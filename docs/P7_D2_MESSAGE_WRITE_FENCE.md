@@ -43,9 +43,15 @@ Local Windows verification on 2026-11-01: 330/330 targeted server regressions,
 completed runs. Production/client TypeScript, strict test type ratchet, server
 lint and server build passed. Initial failing regression reports are preserved
 outside the checkout, including asynchronous expiry, file-send bypass and
-retryable mutation refusal cases. The initial full server run did not finish;
-four large rejected-upload tests still fail with Windows `ECONNRESET` and are
-not classified as passed.
+retryable mutation refusal cases. The initial full server run did not finish.
+Two upload suites initially recorded 64 passes and four Windows `ECONNRESET`
+failures. An isolated Express/Supertest probe reproduced an early 413 response
+being hidden by `Connection: close` while the client was still writing its
+large body. Using keep-alive in those test helpers makes the real response
+readable: all 68 tests now pass, including their unchanged status, response
+body and no-disk-write assertions. No transport error is accepted as success;
+the production upload route was not changed. The original failure reports
+remain preserved.
 
 The dedicated `p7-write-expiry.yml` workflow uses disposable PostgreSQL 16 and
 Redis services without host data volumes. Its new integration suite exercises

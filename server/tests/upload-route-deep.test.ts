@@ -107,8 +107,12 @@ const app = buildApp();
 
 function auth(id = 'u1') { return `Bearer ${id}`; }
 function chunkReq(id: string, index: number, total: number, body: Buffer, opts: { user?: string; name?: string; type?: string } = {}) {
+  // Keep the response readable when admission rejects before a large body is
+  // consumed. Connection: close can reset the Windows writer before Supertest
+  // reads the real refusal. Status/body and no-write assertions remain required.
   return request(app)
     .post('/api/upload/chunk')
+    .set('Connection', 'keep-alive')
     .set('Authorization', auth(opts.user ?? 'u1'))
     .set('Content-Type', 'application/octet-stream')
     .set('x-upload-id', id)
