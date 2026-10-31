@@ -893,8 +893,8 @@ test('all production message mutations invalidate every cached first-page varian
   const owner = read('server/lib/messageMutations.ts');
   assert.match(owner, /await invalidateChannelMessages\(channelId\);\s*\n\s*const unavailableBeforePublish = await unavailableChannel\(msg\);\s*\n\s*if \(unavailableBeforePublish\) return unavailableBeforePublish;\s*\n\s*io\?\.to\(`channel:\$\{channelId\}`\)\.emit\('message:edited'/,
     'an edit must invalidate the cached page BEFORE announcing it');
-  assert.match(owner, /await invalidateChannelMessages\(channelId\);\s*\n\s*io\?\.to\(`channel:\$\{channelId\}`\)\.emit\('message:deleted'/,
-    'a delete must invalidate the cached page BEFORE announcing it, or a refetching client resurrects the message');
+  assert.match(owner, /export async function deleteChannelMessage[\s\S]*?await invalidateChannelMessages\(channelId\);[\s\S]{0,600}?const unavailableBeforePublish = await unavailableChannel\(msg\);\s*\n\s*if \(unavailableBeforePublish\) return unavailableBeforePublish;\s*\n\s*io\?\.to\(`channel:\$\{channelId\}`\)\.emit\('message:deleted'/,
+    'a delete must invalidate the cache and refuse expired/unverifiable channel state BEFORE publishing');
   const routes = read('server/routes/messages.ts');
   assert.match(routes, /await deleteChannelMessage\(req\.app\.get\('io'\)/, 'HTTP delete must use the shared owner');
   assert.match(routes, /await editChannelMessage\(req\.app\.get\('io'\)/, 'HTTP edit must use the shared owner');
