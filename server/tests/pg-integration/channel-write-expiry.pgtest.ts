@@ -81,7 +81,7 @@ it.each(['expired', 'tombstoned', 'wrong-tenant'])('refuses %s SQL authority and
   expect(await preflightChannelWrite(f.channel, tenant)).toBe('denied');
   await send(f, randomUUID(), tenant);
   expect(replies).toEqual([expect.objectContaining({ event: 'error:message', data: expect.objectContaining({ code: state === 'wrong-tenant' ? 'NOT_A_MEMBER' : 'CHANNEL_NOT_FOUND' }) })]);
-  expect((await q('SELECT count(*) FROM messages WHERE "channelId"=$1', [f.channel])).rows[0].count).toBe('1');
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "channelId"=$1', [f.channel])).rows[0].count).toBe(1);
   expect(events).toEqual([]);
 });
 
@@ -103,7 +103,7 @@ it('deduplicates same-ID replay through real Redis/PG, then refuses replay after
   // Discard that recorder acknowledgement; the second handler invocation retries the same ID.
   replies.length = 0; events.length = 0; await send(f, ackId);
   expect(replies.filter(r => r.event === 'message:ack')).toHaveLength(1); expect(events).toEqual([]);
-  expect((await q('SELECT count(*) FROM messages WHERE "userId"=$1 AND "ackId"=$2', [f.user, ackId])).rows[0].count).toBe('1');
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2', [f.user, ackId])).rows[0].count).toBe(1);
   await expire(f); replies.length = 0; await send(f, ackId);
   expect(replies).toEqual([expect.objectContaining({ data: expect.objectContaining({ code: 'CHANNEL_NOT_FOUND' }) })]);
 });
@@ -127,17 +127,17 @@ it('retains a committed row but suppresses publication if expiry follows its ins
   jest.spyOn(Messages, 'create').mockImplementationOnce(async data => { const result = await original(data); await expire(f); return result; });
   await send(f, ackId); expect(events).toEqual([]);
   expect(replies).toEqual([expect.objectContaining({ data: expect.objectContaining({ code: 'CHANNEL_NOT_FOUND' }) })]);
-  expect((await q('SELECT count(*) FROM messages WHERE "ackId"=$1', [ackId])).rows[0].count).toBe('1');
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "ackId"=$1', [ackId])).rows[0].count).toBe(1);
 });
 
 it('terminates a real scheduled claim when expiry occurs during content enforcement', async () => {
   const f = await seed();
   const scheduled = await ScheduledMessages.insert({ userId: f.user, channelId: f.channel, serverId: f.server,
-    username: `write-${f.user}`, content: 'Scheduled fixture', sendAt: Date.now() - 1000 });
+    username: `write-${f.user}`, displayName: `write-${f.user}`, avatarColor: '#5865f2', content: 'Scheduled fixture', sendAt: Date.now() - 1000 });
   const original = policy.checkMessageContent;
   jest.spyOn(policy, 'checkMessageContent').mockImplementationOnce(async (...args) => { const result = await original(...args); await expire(f); return result; });
   await _dispatchDueForTest();
   const row = await ScheduledMessages.findById(scheduled._id, f.user);
   expect(row).toMatchObject({ sent: false, failureReason: 'channel_not_live' });
-  expect((await q('SELECT count(*) FROM messages WHERE "scheduledId"=$1', [scheduled._id])).rows[0].count).toBe('0');
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "scheduledId"=$1', [scheduled._id])).rows[0].count).toBe(0);
 });
