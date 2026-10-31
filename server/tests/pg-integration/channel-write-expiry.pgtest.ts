@@ -15,6 +15,7 @@ const { preflightChannelWrite } = require('../../lib/channelWriteExpiryGuard') a
 const { sendChannelMessage } = require('../../socket/handlers/messages-send') as typeof import('../../socket/handlers/messages-send');
 const { getAckRecord } = require('../../lib/deliveryAck') as typeof import('../../lib/deliveryAck');
 const policy = require('../../lib/messageContentPolicy') as typeof import('../../lib/messageContentPolicy');
+const messageCache = require('../../lib/messageCache') as typeof import('../../lib/messageCache');
 const { _dispatchDueForTest } = require('../../jobs/scheduledMessages') as typeof import('../../jobs/scheduledMessages');
 const messagesRouter = require('../../routes/messages');
 const q = (sql: string, values: unknown[] = []) => db._pool.query(sql, values);
@@ -178,6 +179,24 @@ it('refuses a real message edit if the parent expires across moderation', async 
   jest.spyOn(policy, 'checkEditedContent').mockImplementationOnce(async (...args) => { const result = await original(...args); await expire(f); return result; });
   expect((await edit(f)).status).toBe(404); expect(events).toEqual([]);
   expect((await q('SELECT content FROM messages WHERE _id=$1', [f.message])).rows[0].content).toBe('Original fixture message');
+});
+
+it('refuses a real authenticated HTTP delete response/broadcast after a committed cascade races expiry', async () => {
+  const f = await seed();
+  const original = messageCache.invalidateChannelMessages;
+  jest.spyOn(messageCache, 'invalidateChannelMessages').mockImplementationOnce(async channelId => {
+    await original(channelId);
+    await expire(f);
+  });
+  const response = await request(app).delete(`/api/messages/${f.message}`)
+    .set('Authorization', `Bearer ${f.token}`);
+  expect(response.status).toBe(404);
+  expect(events).toEqual([]);
+  // Refusal is NOT evidence of rollback: the real SQL transaction already
+  // scrubbed the row before the channel became expired.
+  const row = (await q('SELECT content,"deletedAt" FROM messages WHERE _id=$1', [f.message])).rows[0];
+  expect(row.content).toBe('[Mesaj silindi]');
+  expect(row.deletedAt).not.toBeNull();
 });
 
 it('retains a committed row but suppresses publication if expiry follows its insert', async () => {

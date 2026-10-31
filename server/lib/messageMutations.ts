@@ -197,6 +197,11 @@ export async function deleteChannelMessage(io: HandlerServer | null | undefined,
   if (!deleted) return { ok: false, code: 'FAILED' };
 
   await invalidateChannelMessages(channelId);
+  // A delete cascade may commit while channel expiry/cleanup races. As with
+  // edits, recheck after the asynchronous cache invalidation and BEFORE any
+  // success response or publication. A refusal does not roll back the cascade.
+  const unavailableBeforePublish = await unavailableChannel(msg);
+  if (unavailableBeforePublish) return unavailableBeforePublish;
   io?.to(`channel:${channelId}`).emit('message:deleted', { id: input.messageId, clientNonce: input.clientNonce });
   return { ok: true, message: null };
 }
