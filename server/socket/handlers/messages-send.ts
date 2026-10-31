@@ -205,6 +205,13 @@ export async function sendChannelMessage(
       availability === 'unverifiable' ? 'Kanal doğrulanamadı; gönderim onaylanamadı.' : 'Kanal artık kullanılamıyor.');
     return false;
   };
+  const priorDeliveryIsBound = (deliveryUserId: unknown, deliveryChannelId: unknown, deliveryServerId: unknown): boolean => {
+    if (deliveryUserId === user._id && deliveryChannelId === channelId && deliveryServerId === serverId) return true;
+    // A per-user nonce identifies one delivery, not a new send after switching
+    // channels. Do not expose that delivery's id or rewrite its ACK cache.
+    reject('NONCE_CONFLICT', 'Bu gönderim kimliği bu kanal için yeniden kullanılamıyor. Yeni bir mesaj olarak tekrar deneyin.');
+    return false;
+  };
 
   // UZUNLUK once kontrol edilir. Sema de `content` icin `max: 2000` uygular;
   // sema ONCE calisirsa asiri uzun mesaj genel `INVALID_PAYLOAD` ile reddedilir
@@ -353,6 +360,9 @@ export async function sendChannelMessage(
   if (validAckId) {
     const existing = await getAckRecord(ackId, user._id);
     if (existing) {
+      // Channel ids are globally unique, and the requested channel/server pair
+      // was authorized above. Legacy cache records do not carry a server id.
+      if (!priorDeliveryIsBound(existing.userId, existing.channelId, serverId)) return;
       if (!await channelIsLive()) return;
       sendAck(socket, ackId, existing);
       return;
@@ -362,6 +372,7 @@ export async function sendChannelMessage(
     // a backend restart and closes the ACK-lost -> replay duplicate window.
     const durable = await Messages.findByAckIdForUser(ackId, user._id);
     if (durable) {
+      if (!priorDeliveryIsBound(durable.userId, durable.channelId, durable.serverId)) return;
       const record = {
         messageId: String(durable._id), channelId: String(durable.channelId),
         userId: user._id, ts: Number(durable.createdAt ?? Date.now()),
@@ -506,6 +517,7 @@ export async function sendChannelMessage(
     if (validAckId) {
       const durable = await Messages.findByAckIdForUser(ackId, user._id);
       if (durable) {
+        if (!priorDeliveryIsBound(durable.userId, durable.channelId, durable.serverId)) return;
         const record = {
           messageId: String(durable._id), channelId: String(durable.channelId),
           userId: user._id, ts: Number(durable.createdAt ?? Date.now()),

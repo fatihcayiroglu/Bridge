@@ -31,7 +31,20 @@ Post-write checks suppress a success response/broadcast but do not undo a row
 already committed. Thread creation can leave partial persisted work when a
 later check refuses. Commit-time fencing, cleanup/retention semantics and
 lifecycle integration require separate review and real database evidence.
-Cached acknowledgement payload/channel binding is outside this correction.
+Prior delivery acknowledgements are also bound to the requested account and
+channel. Cached, durable and concurrent INSERT-winner paths refuse a different
+scope with bounded `NONCE_CONFLICT`, without revealing the original message id,
+overwriting its cache or creating another message. Durable rows must also match
+the requested server. Legacy cache records omit serverId; their globally unique
+channel id is checked after the current channel/server pair is authorized.
+The existing per-user ACK uniqueness scope is preserved: another account can
+still use the same id, while a retry in the original channel remains valid.
+
+Immutable original-payload binding remains open. Comparing an old send against
+the message's current content would incorrectly reject a valid retry after an
+edit; a separately reviewed persisted payload fingerprint is required. These
+scope checks do not claim to detect different content under the same id in the
+same channel.
 
 PR #375 and integrations containing it must not enter production main without
 explicit owner approval. No deployment or production data access is needed.

@@ -13,6 +13,7 @@ const adapter = require('../../lib/redisAdapter') as typeof import('../../lib/re
 const { makeToken } = require('../../middleware/auth') as typeof import('../../middleware/auth');
 const { preflightChannelWrite } = require('../../lib/channelWriteExpiryGuard') as typeof import('../../lib/channelWriteExpiryGuard');
 const { sendChannelMessage } = require('../../socket/handlers/messages-send') as typeof import('../../socket/handlers/messages-send');
+const { getAckRecord } = require('../../lib/deliveryAck') as typeof import('../../lib/deliveryAck');
 const policy = require('../../lib/messageContentPolicy') as typeof import('../../lib/messageContentPolicy');
 const { _dispatchDueForTest } = require('../../jobs/scheduledMessages') as typeof import('../../jobs/scheduledMessages');
 const messagesRouter = require('../../routes/messages');
@@ -45,6 +46,11 @@ async function send(f: Fixture, ackId: string, serverId = f.server) {
   const user = await Users.findById(f.user); if (!user) throw new Error('DISPOSABLE_USER_REQUIRED');
   await sendChannelMessage({ channelId: f.channel, serverId, content: 'Fixture send', ackId }, socket, io, user, new Map());
 }
+async function siblingChannel(f: Fixture): Promise<Fixture> {
+  const channel = randomUUID();
+  await q('INSERT INTO channels (_id,"serverId",name,"createdAt") VALUES ($1,$2,$3,$4)', [channel, f.server, 'Sibling fixture channel', Date.now()]);
+  return { ...f, channel };
+}
 const edit = (f: Fixture, token = f.token) => request(app).patch(`/api/messages/${f.message}`)
   .set('Authorization', `Bearer ${token}`).send({ content: 'Edited fixture message' });
 beforeAll(async () => {
@@ -58,8 +64,8 @@ afterEach(async () => {
   for (const f of fixtures.splice(0)) {
     await db.scheduledMsgs.remove({ serverId: f.server });
     await q('DELETE FROM messages WHERE "serverId"=$1', [f.server]);
-    await q('DELETE FROM channel_expiry_tombstones WHERE "channelId"=$1', [f.channel]);
-    await q('DELETE FROM channels WHERE _id=$1', [f.channel]);
+    await q('DELETE FROM channel_expiry_tombstones WHERE "serverId"=$1', [f.server]);
+    await q('DELETE FROM channels WHERE "serverId"=$1', [f.server]);
     await q('DELETE FROM members WHERE "serverId"=$1', [f.server]);
     await q('DELETE FROM servers WHERE _id=$1', [f.server]);
     await q('DELETE FROM users WHERE _id=$1', [f.user]);
@@ -100,19 +106,71 @@ it('enforces actual bearer revocation and other-account visibility', async () =>
 it('deduplicates same-ID replay through real Redis/PG, then refuses replay after expiry', async () => {
   const f = await seed(), ackId = randomUUID(); await send(f, ackId);
   expect(replies.filter(r => r.event === 'message:ack')).toHaveLength(1);
+  const originalAck = replies.filter(r => r.event === 'message:ack')[0]!.data;
+  expect(originalAck).toMatchObject({ ackId, channelId: f.channel });
   // Discard that recorder acknowledgement; the second handler invocation retries the same ID.
   replies.length = 0; events.length = 0; await send(f, ackId);
   expect(replies.filter(r => r.event === 'message:ack')).toHaveLength(1); expect(events).toEqual([]);
+  expect(replies.filter(r => r.event === 'message:ack')[0]!.data).toEqual(originalAck);
   expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2', [f.user, ackId])).rows[0].count).toBe(1);
   await expire(f); replies.length = 0; await send(f, ackId);
   expect(replies).toEqual([expect.objectContaining({ data: expect.objectContaining({ code: 'CHANNEL_NOT_FOUND' }) })]);
 });
 
 it('isolates identical acknowledgement IDs across accounts in actual persisted rows', async () => {
-  const a = await seed(), b = await seed(), ackId = randomUUID(); await send(a, ackId); await send(b, ackId);
+  const a = await seed(), b = await seed(), ackId = randomUUID(); await Promise.all([send(a, ackId), send(b, ackId)]);
   const rows = (await q('SELECT "userId","channelId" FROM messages WHERE "ackId"=$1', [ackId])).rows;
   expect(rows).toEqual(expect.arrayContaining([{ userId: a.user, channelId: a.channel }, { userId: b.user, channelId: b.channel }]));
   expect(rows).toHaveLength(2);
+});
+
+it.each(['cache-hit', 'cache-miss'])('refuses the same account replaying an ACK into another channel (%s)', async mode => {
+  const f = await seed(), other = await siblingChannel(f), ackId = randomUUID();
+  await send(f, ackId);
+  const canonical = (await q('SELECT _id FROM messages WHERE "userId"=$1 AND "ackId"=$2', [f.user, ackId])).rows[0]._id;
+  expect(replies).toEqual([expect.objectContaining({ event: 'message:ack', data: expect.objectContaining({ ackId, messageId: canonical, channelId: f.channel }) })]);
+  if (mode === 'cache-miss') {
+    await adapter.cache.del(`msg:ack:${f.user}:${ackId}`);
+    expect(await getAckRecord(ackId, f.user)).toBeNull();
+  }
+  replies.length = 0; events.length = 0;
+  await send(other, ackId);
+  expect(replies).toEqual([expect.objectContaining({ event: 'error:message', data: expect.objectContaining({ code: 'NONCE_CONFLICT', ackId }) })]);
+  expect(JSON.stringify(replies)).not.toContain(canonical);
+  expect(events).toEqual([]);
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2', [f.user, ackId])).rows[0].count).toBe(1);
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "channelId"=$1', [other.channel])).rows[0].count).toBe(0);
+  expect(await getAckRecord(ackId, f.user)).toEqual(mode === 'cache-hit'
+    ? expect.objectContaining({ messageId: canonical, channelId: f.channel, userId: f.user }) : null);
+  replies.length = 0;
+  await send(f, ackId);
+  expect(replies).toEqual([expect.objectContaining({ event: 'message:ack', data: expect.objectContaining({ ackId, messageId: canonical, channelId: f.channel }) })]);
+  expect(events).toEqual([]);
+});
+
+it.each(['same-channel', 'different-channel'])('binds concurrent same-ID INSERTs to one canonical row (%s)', async scope => {
+  const f = await seed(), other = scope === 'same-channel' ? f : await siblingChannel(f), ackId = randomUUID();
+  const create = Messages.create.bind(Messages);
+  let arrivals = 0;
+  let release: () => void = () => { throw new Error('INSERT barrier not initialized'); };
+  const bothAtInsert = new Promise<void>(resolve => { release = resolve; });
+  jest.spyOn(Messages, 'create').mockImplementation(async data => {
+    arrivals += 1;
+    if (arrivals === 2) release();
+    await bothAtInsert;
+    return create(data);
+  });
+  await Promise.all([send(f, ackId), send(other, ackId)]);
+  expect(arrivals).toBe(2);
+  const rows = (await q('SELECT _id,"channelId" FROM messages WHERE "userId"=$1 AND "ackId"=$2', [f.user, ackId])).rows;
+  expect(rows).toHaveLength(1);
+  const acknowledgements = replies.filter(r => r.event === 'message:ack');
+  expect(acknowledgements).toHaveLength(scope === 'same-channel' ? 2 : 1);
+  for (const ack of acknowledgements) expect(ack.data).toMatchObject({ ackId, messageId: rows[0]._id, channelId: rows[0].channelId });
+  expect(replies.filter(r => r.event === 'error:message')).toEqual(scope === 'same-channel' ? []
+    : [expect.objectContaining({ data: expect.objectContaining({ code: 'NONCE_CONFLICT', ackId }) })]);
+  expect(events.filter(e => e.event === 'message:new')).toHaveLength(1);
+  expect(events.filter(e => e.event === 'message:new')[0]).toMatchObject({ data: { _id: rows[0]._id, channelId: rows[0].channelId } });
 });
 
 it('refuses a real message edit if the parent expires across moderation', async () => {

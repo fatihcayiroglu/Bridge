@@ -616,6 +616,57 @@ describe('sendChannelMessage', () => {
     expect(io._emitted).toHaveLength(0);
   });
 
+  describe('prior delivery belongs to the requested account and channel', () => {
+    function expectScopeConflict() {
+      expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+        event: 'message:send', code: 'NONCE_CONFLICT', ackId: 'ack-boundary', tmpId: 'tmp-boundary',
+      });
+      expect(JSON.stringify(socket._emitted)).not.toContain('private-original-id');
+      expect(mockSendAck).not.toHaveBeenCalled();
+      expect(mockSetAckRecord).not.toHaveBeenCalled();
+      expect(io._emitted).toEqual([]);
+    }
+
+    const payload = () => ({ channelId: channel._id, serverId: server._id,
+      content: 'new channel send', ackId: 'ack-boundary', _tmpId: 'tmp-boundary' });
+
+    it.each(['channel', 'user'])('refuses a cached ACK with a different %s', async scope => {
+      mockGetAckRecord.mockResolvedValue({ messageId: 'private-original-id', ts: Date.now(),
+        channelId: scope === 'channel' ? 'another-channel' : channel._id,
+        userId: scope === 'user' ? 'another-user' : user._id });
+      await sendChannelMessage(payload(), socket, io, user, new Map());
+      expectScopeConflict();
+      expect(await mockDb.messages.count({})).toBe(0);
+      expect(mockCheckSpamAsync).not.toHaveBeenCalled();
+    });
+
+    it.each(['channel', 'server'])('refuses a durable ACK with a different %s after a cache miss', async scope => {
+      await mockDb.messages.insert(makeMessage(scope === 'channel' ? 'another-channel' : channel._id,
+        scope === 'server' ? 'another-server' : server._id, user._id,
+        { _id: 'private-original-id', ackId: 'ack-boundary', content: 'original content' }));
+      await sendChannelMessage(payload(), socket, io, user, new Map());
+      expectScopeConflict();
+      expect(await mockDb.messages.count({ ackId: 'ack-boundary' })).toBe(1);
+      expect(mockCheckSpamAsync).not.toHaveBeenCalled();
+    });
+
+    it.each(['channel', 'server'])('refuses a concurrent INSERT winner with a different %s', async scope => {
+      const create = jest.spyOn(Messages, 'create').mockImplementationOnce(async () => {
+        await mockDb.messages.insert(makeMessage(scope === 'channel' ? 'another-channel' : channel._id,
+          scope === 'server' ? 'another-server' : server._id, user._id,
+          { _id: 'private-original-id', ackId: 'ack-boundary', content: 'original content' }));
+        throw new Error('duplicate key value violates unique constraint');
+      });
+      try {
+        await sendChannelMessage(payload(), socket, io, user, new Map());
+      } finally {
+        create.mockRestore();
+      }
+      expectScopeConflict();
+      expect(await mockDb.messages.count({ ackId: 'ack-boundary' })).toBe(1);
+    });
+  });
+
   it('backend restart — cache boşken kalıcı ackId aynı kanonik mesajı döndürür', async () => {
     const durable = makeMessage(channel._id, server._id, user._id, {
       _id: 'msg-durable', ackId: 'ack-after-restart', content: 'already committed',
