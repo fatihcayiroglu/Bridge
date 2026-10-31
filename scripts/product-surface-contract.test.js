@@ -10,7 +10,8 @@ const ROOT = path.resolve(__dirname, '..');
 const scanner = require(path.join(ROOT, 'client/scripts/production-reachable-coverage.js'));
 
 function read(rel) {
-  return fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  // Source contracts have the same meaning in LF and Windows CRLF checkouts.
+  return fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n');
 }
 
 function reachableHits(pattern) {
@@ -429,7 +430,11 @@ test('pin and reaction production clients send retry-safe target state while ser
   assert.match(handler, /typeof desiredPinned === 'boolean' \? desiredPinned : !msg\.pinned/);
   assert.match(handler, /typeof desiredActive === 'boolean'[\s\S]{0,220}setReactionStateAtomic/);
   assert.match(handler, /message:reaction'[\s\S]{0,220}clientNonce/);
-  assert.match(handler, /event: 'message:react'[\s\S]{0,160}MUTATION_REJECTED/);
+  // Refusals now select a retryable code for an availability outage. Check the
+  // helper's default AND the emitted code/nonce rather than literal proximity.
+  // messages-edit-expiry.test.ts also executes both refusal paths.
+  assert.match(handler, /const rejectMutation = \(code = 'MUTATION_REJECTED'\): void => \{[\s\S]{0,180}event: 'message:react',[\s\S]{0,60}code,[\s\S]{0,60}clientNonce/);
+  assert.match(handler, /rejectMutation\(availability === 'unverifiable' \? 'AVAILABILITY_UNVERIFIABLE' : 'MUTATION_REJECTED'\)/);
   assert.match(repo, /async setReactionStateAtomic\(/);
   assert.match(repo, /WHEN \$4::boolean/);
 });
@@ -877,7 +882,7 @@ test('all production message mutations invalidate every cached first-page varian
     'bridge-forwarded messages must go through the canonical persisted-message publisher');
   assert.match(
     activity,
-    /export async function publishPersistedMessage[\s\S]*?await invalidateChannelMessages\(channelId\);\s*\n\s*broadcastPersistedMessage\(io, message\);/,
+    /export async function publishPersistedMessage[\s\S]*?await invalidateChannelMessages\(channelId\);\s*\n\s*if \(beforeBroadcast && !await beforeBroadcast\(\)\) return;\s*\n\s*broadcastPersistedMessage\(io, message\);/,
     'the canonical publisher must invalidate the channel cache BEFORE broadcasting, '
     + 'or a client that refetches on the broadcast can be served the stale page');
 
@@ -886,7 +891,7 @@ test('all production message mutations invalidate every cached first-page varian
   const editInvalidations = edit.match(/invalidateChannelMessages\(/g) ?? [];
   assert.ok(editInvalidations.length >= 2, 'pin and reaction must invalidate the canonical channel message cache');
   const owner = read('server/lib/messageMutations.ts');
-  assert.match(owner, /await invalidateChannelMessages\(channelId\);\s*\n\s*io\?\.to\(`channel:\$\{channelId\}`\)\.emit\('message:edited'/,
+  assert.match(owner, /await invalidateChannelMessages\(channelId\);\s*\n\s*const unavailableBeforePublish = await unavailableChannel\(msg\);\s*\n\s*if \(unavailableBeforePublish\) return unavailableBeforePublish;\s*\n\s*io\?\.to\(`channel:\$\{channelId\}`\)\.emit\('message:edited'/,
     'an edit must invalidate the cached page BEFORE announcing it');
   assert.match(owner, /await invalidateChannelMessages\(channelId\);\s*\n\s*io\?\.to\(`channel:\$\{channelId\}`\)\.emit\('message:deleted'/,
     'a delete must invalidate the cached page BEFORE announcing it, or a refetching client resurrects the message');

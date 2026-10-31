@@ -36,7 +36,7 @@ async function seed(): Promise<Fixture> {
   await q('INSERT INTO members ("userId","serverId",roles,"joinedAt") VALUES ($1,$2,$3::jsonb,$4)', [f.user, f.server, '[]', Date.now()]);
   await q('INSERT INTO channels (_id,"serverId",name,"createdAt") VALUES ($1,$2,$3,$4)', [f.channel, f.server, 'Write expiry fixture', Date.now()]);
   await Messages.create({ _id: f.message, channelId: f.channel, serverId: f.server, userId: f.user,
-    username: `write-${f.user}`, content: 'Original fixture message', type: 'normal', reactions: {}, createdAt: Date.now() });
+    username: `write-${f.user}`, displayName: `write-${f.user}`, content: 'Original fixture message', type: 'normal', reactions: {}, createdAt: Date.now() });
   f.token = makeToken({ _id: f.user, username: `write-${f.user}`, tokenVersion: 0 });
   return f;
 }
