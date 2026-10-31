@@ -14,7 +14,11 @@ a channel is live. Test-mode fallback uses the existing isolated test store.
 Message send/replay, file send, edit, delete, reactions, pins, bulk deletion,
 reports, thread creation/replies and scheduled dispatch check availability.
 Rechecks after asynchronous moderation, permission, acknowledgement-cache and
-publication-cache work close known stale-admission windows. Scheduled dispatch
+publication-cache work close known stale-admission windows. Shared single-message
+delete now repeats the availability proof after its cascade and cache invalidation,
+before returning success or broadcasting. If expiry or a database outage occurs
+after the cascade commits, the row can remain scrubbed while success/publication
+is refused; this is not a rollback or a transaction-level expiry barrier. Scheduled dispatch
 also rechecks authority before finalizing its claim and broadcasting.
 
 Socket store outages return `AVAILABILITY_UNVERIFIABLE` where the protocol has
@@ -29,7 +33,8 @@ These checks are **not a transaction-level write fence**. Expiry can still
 occur between a successful query and a subsequent write, or during a commit.
 Post-write checks suppress a success response/broadcast but do not undo a row
 already committed. Thread creation can leave partial persisted work when a
-later check refuses. Commit-time fencing, cleanup/retention semantics and
+later check refuses. Multi-message bulk deletion still has a separate commit
+window and is outside this single-message follow-up. Commit-time fencing, cleanup/retention semantics and
 lifecycle integration require separate review and real database evidence.
 Cached acknowledgement payload/channel binding is outside this correction.
 
