@@ -20,6 +20,15 @@ import { classifyChannelExpiryWithTombstone } from '../lib/channelExpiry';
 
 interface CursorData { ts: number; id: string; dir: 'before' | 'after' }
 
+async function refuseUnavailableWrite(channelId: string, serverId: string, res: Response, missing = 'Channel not found'): Promise<boolean> {
+  const availability = await preflightChannelWrite(channelId, serverId);
+  if (availability === 'live') return false;
+  res.status(availability === 'unverifiable' ? 503 : 404).json({
+    error: availability === 'unverifiable' ? 'Channel availability could not be verified' : missing,
+  });
+  return true;
+}
+
 function parseLegacyTimestampQuery(value: unknown): number | undefined | null {
   if (value === undefined) return undefined;
   if (typeof value !== 'string' || !/^\d+$/.test(value)) return null;
@@ -498,7 +507,7 @@ router.delete('/bulk', authMiddleware, async (req: Request, res: Response) => {
     // P7 D2: bulk delete mutates channel content. Expired/tombstoned channels
     // refuse like missing ones (404, bounded — no per-channel existence
     // oracle); unverifiable liveness fails closed with 503 and nothing is
-    // soft-deleted, so a partial batch can never strand survivors.
+    // soft-deleted at admission. This preflight does not lock the later batch.
     const bulkAvailability = await preflightChannelWrite(channelId, serverId);
     if (bulkAvailability !== 'live') {
       return void res.status(bulkAvailability === 'unverifiable' ? 503 : 404)
@@ -515,6 +524,7 @@ router.delete('/bulk', authMiddleware, async (req: Request, res: Response) => {
 
   // P7 B2: past the moderation burst a `moderation-burst` proof is needed.
   if (!(await enforceStepUp(req, res, _u.id, 'messages.bulk_delete'))) return;
+  for (const channelId of channelIds) if (await refuseUnavailableWrite(channelId, serverId, res)) return;
   const count = await Messages.bulkSoftDelete(uniqueIds, _u.id);
   res.json({ deleted: count });
 });
@@ -639,12 +649,14 @@ router.post('/:id/report', authMiddleware, limits.moderation(), async (req: Requ
   }
   if (String(msg.userId ?? '') === _u.id) return void res.status(400).json({ error: 'Cannot report your own message' });
 
+  if (await refuseUnavailableWrite(String(msg.channelId), String(msg.serverId), res, 'Message not available')) return;
   const result = await MessageReports.create({
     serverId: String(msg.serverId), channelId: String(msg.channelId), messageId,
     reporterId: _u.id,
     reason: reason as 'spam' | 'harassment' | 'hate' | 'sexual' | 'violence' | 'other',
     detail,
   });
+  if (await refuseUnavailableWrite(String(msg.channelId), String(msg.serverId), res, 'Message not available')) return;
   return void res.status(result.created ? 201 : 200).json({ reported: true, created: result.created, id: String(result.row._id) });
 });
 
@@ -728,6 +740,7 @@ router.post('/:id/react', authMiddleware, limits.react(), async (req: Request, r
   // kazanmasina ve digerinin SESSIZCE KAYBOLMASINA yol aciyordu (olculdu:
   // iki kullanici / iki emoji → 200,200 ama yalnizca 1 reaksiyon hayatta).
   // PostgreSQL'de degisim TEK ifadede yapilir; pencere kalmaz.
+  if (await refuseUnavailableWrite(msg.channelId, msg.serverId, res)) return;
   const atomic = await Messages.toggleReactionAtomic(
     String(req.params.id ?? ''), emoji, _u.id,
   );
@@ -735,7 +748,9 @@ router.post('/:id/react', authMiddleware, limits.react(), async (req: Request, r
     return void res.status(400).json({ error: 'Max 20 unique reactions per message' });
   }
   if (atomic !== null) {
-    res.json(await Messages.findById(String(req.params.id ?? '')));
+    const updated = await Messages.findById(String(req.params.id ?? ''));
+    if (await refuseUnavailableWrite(msg.channelId, msg.serverId, res)) return;
+    res.json(updated);
     return;
   }
 
@@ -749,7 +764,9 @@ router.post('/:id/react', authMiddleware, limits.react(), async (req: Request, r
   if (users.length === 0) delete reactions[emoji]; else reactions[emoji] = users;
 
   await Messages.update(String(req.params.id ?? ''), { reactions });
-  res.json(await Messages.findById(String(req.params.id ?? '')));
+  const updated = await Messages.findById(String(req.params.id ?? ''));
+  if (await refuseUnavailableWrite(msg.channelId, msg.serverId, res)) return;
+  res.json(updated);
 });
 
  

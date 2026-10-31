@@ -83,6 +83,7 @@ jest.mock('../lib/_optional-require', () => ({
 }));
 
 import { sendChannelMessage } from '../socket/handlers/messages-send';
+import { Messages } from '../db/repositories';
 
 function makeSocket(id: string = 'sock-exp-1') {
   const handlers: Record<string, unknown> = {};
@@ -125,6 +126,7 @@ describe('sendChannelMessage — P7 D2 channel expiry write fence', () => {
   let io: ReturnType<typeof makeIo>;
 
   beforeEach(async () => {
+    jest.restoreAllMocks();
     mockDb._reset();
     mockDb._pool = undefined;
     jest.clearAllMocks();
@@ -199,5 +201,39 @@ describe('sendChannelMessage — P7 D2 channel expiry write fence', () => {
     const refusal = requireEmitted(socket._emitted, 'error:message');
     expect(refusal!.data).toMatchObject({ event: 'message:send', code: 'AVAILABILITY_UNVERIFIABLE', ackId: 'ack-exp-2' });
     expect(await mockDb.messages.findOne({ channelId: live._id })).toBeNull();
+  });
+
+  it('rechecks after asynchronous spam enforcement before inserting', async () => {
+    mockCheckSpamAsync.mockImplementationOnce(async () => {
+      await mockDb.channels.update({ _id: live._id }, { $set: { expiresAt: 1, expiryVersion: 1 } });
+      return { blocked: false };
+    });
+    await sendChannelMessage({ channelId: live._id, serverId: server._id, content: 'delayed', ackId: 'delay-send' }, socket as never, io as never, user, new Map());
+    expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({ code: 'CHANNEL_NOT_FOUND', ackId: 'delay-send' });
+    expect(await mockDb.messages.findOne({ channelId: live._id })).toBeNull();
+    expect(io._emitted).toEqual([]); expect(mockSendAck).not.toHaveBeenCalled();
+  });
+
+  it('never returns a cached acknowledgement after expiry during its lookup', async () => {
+    mockGetAckRecord.mockImplementationOnce(async () => {
+      await mockDb.channels.update({ _id: live._id }, { $set: { expiresAt: 1, expiryVersion: 1 } });
+      return { messageId: 'existing', channelId: live._id, userId: user._id, ts: 1 };
+    });
+    await sendChannelMessage({ channelId: live._id, serverId: server._id, content: 'replay', ackId: 'delay-ack' }, socket as never, io as never, user, new Map());
+    expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({ code: 'CHANNEL_NOT_FOUND', ackId: 'delay-ack' });
+    expect(mockSendAck).not.toHaveBeenCalled(); expect(io._emitted).toEqual([]);
+  });
+
+  it('suppresses publication after expiry at an already-committed insert, without pretending rollback', async () => {
+    const original = Messages.create.bind(Messages);
+    jest.spyOn(Messages, 'create').mockImplementationOnce(async data => {
+      const result = await original(data);
+      await mockDb.channels.update({ _id: live._id }, { $set: { expiresAt: 1, expiryVersion: 1 } });
+      return result;
+    });
+    await sendChannelMessage({ channelId: live._id, serverId: server._id, content: 'persisted', ackId: 'delay-commit' }, socket as never, io as never, user, new Map());
+    expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({ code: 'CHANNEL_NOT_FOUND' });
+    expect(await mockDb.messages.findOne({ channelId: live._id })).not.toBeNull();
+    expect(io._emitted).toEqual([]); expect(mockSendAck).not.toHaveBeenCalled();
   });
 });

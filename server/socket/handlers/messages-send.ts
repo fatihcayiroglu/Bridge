@@ -198,6 +198,13 @@ export async function sendChannelMessage(
       ...(validAckId ? { ackId } : {}), ...(validTmpId ? { tmpId: _tmpId } : {}),
     });
   };
+  const channelIsLive = async (): Promise<boolean> => {
+    const availability = await preflightChannelWrite(channelId, serverId);
+    if (availability === 'live') return true;
+    reject(availability === 'unverifiable' ? 'AVAILABILITY_UNVERIFIABLE' : 'CHANNEL_NOT_FOUND',
+      availability === 'unverifiable' ? 'Kanal doğrulanamadı; gönderim onaylanamadı.' : 'Kanal artık kullanılamıyor.');
+    return false;
+  };
 
   // UZUNLUK once kontrol edilir. Sema de `content` icin `max: 2000` uygular;
   // sema ONCE calisirsa asiri uzun mesaj genel `INVALID_PAYLOAD` ile reddedilir
@@ -280,16 +287,7 @@ export async function sendChannelMessage(
   // (AVAILABILITY_UNVERIFIABLE) and nothing is persisted. The channel record
   // above is a cache read; only the preflight consults live expiry/tombstone
   // state. docs/P7_D2_MESSAGE_WRITE_FENCE.md keeps the residual race honest.
-  const availability = await preflightChannelWrite(channelId, serverId);
-  if (availability !== 'live') {
-    reject(
-      availability === 'unverifiable' ? 'AVAILABILITY_UNVERIFIABLE' : 'CHANNEL_NOT_FOUND',
-      availability === 'unverifiable'
-        ? 'Kanal doğrulanamadı; mesaj gönderilmedi.'
-        : 'Kanal artık kullanılamıyor.',
-    );
-    return;
-  }
+  if (!await channelIsLive()) return;
 
   const sendPerms = await getCachedPerms(user._id, serverId, resolvePermissions, channelId);
   // Knowing a channel id must never be enough to write into a channel the
@@ -355,6 +353,7 @@ export async function sendChannelMessage(
   if (validAckId) {
     const existing = await getAckRecord(ackId, user._id);
     if (existing) {
+      if (!await channelIsLive()) return;
       sendAck(socket, ackId, existing);
       return;
     }
@@ -369,6 +368,7 @@ export async function sendChannelMessage(
         ...(validTmpId ? { tmpId: _tmpId } : {}),
       };
       await setAckRecord(ackId, record);
+      if (!await channelIsLive()) return;
       sendAck(socket, ackId, record);
       return;
     }
@@ -486,6 +486,7 @@ export async function sendChannelMessage(
 
   let msg;
   let insertError: unknown;
+  if (!await channelIsLive()) return;
   try {
     msg = await Messages.create(msgData);
   } catch (error) {
@@ -511,12 +512,14 @@ export async function sendChannelMessage(
           ...(validTmpId ? { tmpId: _tmpId } : {}),
         };
         await setAckRecord(ackId, record);
+        if (!await channelIsLive()) return;
         sendAck(socket, ackId, record);
         return;
       }
     }
     throw insertError ?? new Error('Message insert returned no row');
   }
+  if (!await channelIsLive()) return;
   const publicMsg = { ...msg } as Record<string, unknown>;
   delete publicMsg.ackId;
   io.to(`channel:${channelId}`).emit('message:new', publicMsg);
@@ -535,6 +538,7 @@ export async function sendChannelMessage(
       ...(validTmpId ? { tmpId: _tmpId } : {}),
     };
     await setAckRecord(ackId, ackRecord);
+    if (!await channelIsLive()) return;
     sendAck(socket, ackId, ackRecord);
   } else if (validTmpId && _tmpId) {
     sendTmpAck(socket, _tmpId, String(msg._id), channelId);
@@ -750,6 +754,13 @@ export function registerSendHandlers(
     const rejectFile = (code: string, message: string): void => {
       socket.emit('error:message', { event: 'file:send', code, message });
     };
+    const fileChannelIsLive = async (): Promise<boolean> => {
+      const availability = await preflightChannelWrite(channelId, serverId);
+      if (availability === 'live') return true;
+      rejectFile(availability === 'unverifiable' ? 'AVAILABILITY_UNVERIFIABLE' : 'CHANNEL_NOT_FOUND',
+        availability === 'unverifiable' ? 'Kanal doğrulanamadı; dosya gönderimi onaylanamadı.' : 'Kanal artık kullanılamıyor.');
+      return false;
+    };
     if (!validateSocketPayload({ channelId, serverId, fileName, fileUrl, fileType }, socketSchemas.fileSend).valid) {
       logger.debug({ event: 'file_send.drop', reason: 'invalid_payload', channelId, serverId }, '[file:send] gecersiz govde');
       rejectFile('INVALID_PAYLOAD', 'Dosya gönderme isteği geçersiz.');
@@ -835,6 +846,7 @@ export function registerSendHandlers(
     // dogru sekilde dolduruyor; dosya yolu ondan AYRISMIS.
     //
     // Duzeltme kanonik metin yoluyla BIREBIR ayni alanlari verir.
+    if (!await fileChannelIsLive()) return;
     const msg = await Messages.create({
       _id: uuidv4(), channelId, serverId, userId: user._id, username: user.username,
       displayName: user.displayName, avatarColor: user.avatarColor, avatarUrl: user.avatarUrl || null,
@@ -845,7 +857,7 @@ export function registerSendHandlers(
     // ama REST okuma yolu 45 saniyeye kadar eski listeyi donduruyordu.
     // Acik istemci socket push'uyla gorur; sayfayi yenileyen ya da ikinci
     // cihazdan bakan kullanici GORMEZDI.
-    await publishPersistedMessage(io, msg);
+    await publishPersistedMessage(io, msg, fileChannelIsLive);
   }));
 
   // TYPING — Final21 Faz 16'da TEK SAHİBE taşındı: `handlers/infra.ts`.

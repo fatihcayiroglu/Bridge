@@ -25,6 +25,8 @@ jest.mock('../lib/redisAdapter', () => ({
 }));
 
 import { deleteChannelMessage, editChannelMessage } from '../lib/messageMutations';
+import * as policy from '../lib/messageContentPolicy';
+import * as messageCache from '../lib/messageCache';
 
 function ioDouble() {
   const emitted: Array<{ room: string; event: string }> = [];
@@ -44,6 +46,7 @@ let msg: ReturnType<typeof makeMessage>;
 let expiredMsg: ReturnType<typeof makeMessage>;
 
 beforeEach(async () => {
+  jest.restoreAllMocks();
   mockDb._reset();
   mockDb._pool = undefined;
   owner = makeUser({ username: 'owner' });
@@ -63,6 +66,28 @@ beforeEach(async () => {
 });
 
 describe('P7 D2 message mutations in an expired channel', () => {
+  it('refuses an edit if expiry occurs while moderation is awaited', async () => {
+    jest.spyOn(policy, 'checkEditedContent').mockImplementationOnce(async () => {
+      await mockDb.channels.update({ _id: channel._id }, { $set: { expiresAt: 1, expiryVersion: 1 } });
+      return null;
+    });
+    const { io, emitted } = ioDouble();
+    expect(await editChannelMessage(io, { actorId: owner._id, messageId: msg._id, content: 'late edit' }))
+      .toEqual({ ok: false, code: 'NOT_FOUND' });
+    expect((await mockDb.messages.findOne({ _id: msg._id }))?.content).toBe('live content');
+    expect(emitted).toEqual([]);
+  });
+
+  it('suppresses an edited-content response and broadcast after expiry during cache invalidation', async () => {
+    jest.spyOn(messageCache, 'invalidateChannelMessages').mockImplementationOnce(async () => {
+      await mockDb.channels.update({ _id: channel._id }, { $set: { expiresAt: 1, expiryVersion: 1 } });
+    });
+    const { io, emitted } = ioDouble();
+    expect(await editChannelMessage(io, { actorId: owner._id, messageId: msg._id, content: 'committed edit' }))
+      .toEqual({ ok: false, code: 'NOT_FOUND' });
+    expect((await mockDb.messages.findOne({ _id: msg._id }))?.content).toBe('committed edit');
+    expect(emitted).toEqual([]);
+  });
   it('refuses an edit exactly like a missing message and stores nothing', async () => {
     const { io } = ioDouble();
     const result = await editChannelMessage(io, {

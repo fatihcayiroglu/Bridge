@@ -71,6 +71,13 @@ interface DeleteInput {
 
 type StoredMessage = NonNullable<Awaited<ReturnType<typeof Messages.findById>>>;
 
+async function unavailableChannel(msg: StoredMessage): Promise<{ ok: false; code: MutationFailureCode } | null> {
+  const availability = await preflightChannelWrite(msg.channelId, msg.serverId);
+  return availability === 'live' ? null : {
+    ok: false, code: availability === 'unverifiable' ? 'AVAILABILITY_UNVERIFIABLE' : 'NOT_FOUND',
+  };
+}
+
 async function loadVisible(actorId: string, messageId: string, channelId: string | undefined): Promise<
   { ok: true; msg: StoredMessage; membership: Record<string, unknown> } | { ok: false; code: MutationFailureCode }
 > {
@@ -84,10 +91,8 @@ async function loadVisible(actorId: string, messageId: string, channelId: string
   // exactly like a missing one — same code, no existence oracle. Editing or
   // deleting into a channel whose liveness cannot be proven is refused as
   // retryable, never written (docs/P7_D2_MESSAGE_WRITE_FENCE.md).
-  const availability = await preflightChannelWrite(String(msg.channelId), String(msg.serverId));
-  if (availability !== 'live') {
-    return { ok: false, code: availability === 'unverifiable' ? 'AVAILABILITY_UNVERIFIABLE' : 'NOT_FOUND' };
-  }
+  const unavailable = await unavailableChannel(msg);
+  if (unavailable) return unavailable;
   return { ok: true, msg, membership: membership as unknown as Record<string, unknown> };
 }
 
@@ -143,6 +148,8 @@ export async function editChannelMessage(io: HandlerServer | null | undefined, i
     return { ok: false, code: 'AUTOMOD_UNAVAILABLE' };
   }
 
+  const unavailableBeforeWrite = await unavailableChannel(msg);
+  if (unavailableBeforeWrite) return unavailableBeforeWrite;
   const history = Array.isArray(msg.editHistory) ? [...msg.editHistory] : [];
   // Each version keeps the format it was stored in (legacy decodes, raw does not).
   history.push({ content: msg.content ?? '', editedAt: msg.editedAt || msg.createdAt, contentFormat: msg.contentFormat ?? 0 });
@@ -156,6 +163,8 @@ export async function editChannelMessage(io: HandlerServer | null | undefined, i
   const channelId = String(msg.channelId);
   // Invalidate BEFORE announcing: a client that refetches on the event must not get the old page.
   await invalidateChannelMessages(channelId);
+  const unavailableBeforePublish = await unavailableChannel(msg);
+  if (unavailableBeforePublish) return unavailableBeforePublish;
   io?.to(`channel:${channelId}`).emit('message:edited', { ...updated, clientNonce: input.clientNonce });
   return { ok: true, message: updated as unknown as Record<string, unknown> | null };
 }
@@ -168,6 +177,8 @@ export async function deleteChannelMessage(io: HandlerServer | null | undefined,
 
   const perms = await resolvePermissions(input.actorId, String(msg.serverId), channelId).catch(() => 0);
   if (msg.userId !== input.actorId && !hasPermission(perms, PERMS.MANAGE_MESSAGES)) return { ok: false, code: 'FORBIDDEN' };
+  const unavailableBeforeDelete = await unavailableChannel(msg);
+  if (unavailableBeforeDelete) return unavailableBeforeDelete;
 
   // Delete is desired-state idempotent. A retry after a lost confirmation does
   // not run the destructive cascade again; current authorization is still

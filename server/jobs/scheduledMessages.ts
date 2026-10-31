@@ -145,6 +145,11 @@ async function dispatchDue(): Promise<void> {
             continue;
           }
 
+          const currentAuthority = await verifyDispatchAuthority(scheduled);
+          if (!currentAuthority.ok) {
+            await ScheduledMessages.markFailed(scheduled._id, WORKER_ID, currentAuthority.reason, now);
+            continue;
+          }
           msg = await Messages.create({
             _id:         uuidv4(),
             channelId:   scheduled.channelId,
@@ -162,14 +167,20 @@ async function dispatchDue(): Promise<void> {
           });
         }
 
-        const finalized = await ScheduledMessages.finalizeSent(scheduled._id, WORKER_ID, now);
-        if (!finalized) {
-          throw new Error('scheduled_claim_lost_before_finalize');
-        }
-
         // A scheduled post used to skip history-cache invalidation: its author reloading
         // within the cache TTL did not see the message they had scheduled.
-        await publishPersistedMessage(_io, msg);
+        await publishPersistedMessage(_io, msg, async () => {
+          // Cache invalidation may itself wait on another service. Keep both
+          // admission and finalization after that wait, before any broadcast.
+          const currentAuthority = await verifyDispatchAuthority(scheduled);
+          if (!currentAuthority.ok) {
+            await ScheduledMessages.markFailed(scheduled._id, WORKER_ID, currentAuthority.reason, now);
+            return false;
+          }
+          const finalized = await ScheduledMessages.finalizeSent(scheduled._id, WORKER_ID, now);
+          if (!finalized) throw new Error('scheduled_claim_lost_before_finalize');
+          return true;
+        });
       } catch (msgErr) {
         const err = msgErr as Error;
         const attempts = normalizedAttempts(scheduled.dispatchAttempts);

@@ -1398,6 +1398,16 @@ describe('registerSendHandlers', () => {
     registerSendHandlers(socket as never, io as never, user, new Map());
   });
 
+  it('file:send refuses an expired channel even for a valid owned upload', async () => {
+    await mockDb.uploads.insert({ _id: 'expired-upload', userId: user._id, key: 'uploads/expired.txt',
+      originalName: 'expired.txt', mimeType: 'text/plain', createdAt: Date.now() });
+    await mockDb.channels.update({ _id: channel._id }, { $set: { expiresAt: 1, expiryVersion: 1 } });
+    await socket._trigger('file:send', { channelId: channel._id, serverId: server._id,
+      fileName: 'expired.txt', fileUrl: '/uploads/expired.txt', fileType: 'text/plain' });
+    expect(findEmitted(socket._emitted, 'error:message')?.data).toMatchObject({ event: 'file:send', code: 'CHANNEL_NOT_FOUND' });
+    expect(await mockDb.messages.find({ channelId: channel._id })).toEqual([]); expect(io._emitted).toEqual([]);
+  });
+
   it('message:send handler kayıtlı', () => {
     expect(socket._handlers['message:send']).toBeDefined();
   });

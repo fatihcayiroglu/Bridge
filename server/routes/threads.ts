@@ -23,6 +23,15 @@ async function channelPermissions(userId: string, serverId: string, channelId: s
   return resolvePermissions(userId, serverId, channelId).catch(() => 0);
 }
 
+async function requireLiveWriteChannel(channelId: string, serverId: string, res: express.Response, missing = 'Channel not found'): Promise<boolean> {
+  const availability = await preflightChannelWrite(channelId, serverId);
+  if (availability === 'live') return true;
+  res.status(availability === 'unverifiable' ? 503 : 404).json({
+    error: availability === 'unverifiable' ? 'Channel availability could not be verified' : missing,
+  });
+  return false;
+}
+
 /** The HTTP answer for content the message policy refused. */
 function sendContentRefusal(res: express.Response, refusal: MessageContentRefusal) {
   const { status, body } = contentRefusalHttp(refusal);
@@ -126,6 +135,7 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
     }, req.app.get('io'));
     if (refusal) return sendContentRefusal(res, refusal);
 
+    if (!await requireLiveWriteChannel(channelId, channel.serverId, res)) return;
     const now  = Date.now();
 
     const thread = await Threads.insert({
@@ -145,6 +155,7 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
     });
 
     // ilk mesajı thread içine ekle
+    if (!await requireLiveWriteChannel(channelId, channel.serverId, res)) return;
     if (firstMessage?.trim()) {
       await Threads.insertMessage({
         threadId:    thread._id,
@@ -161,6 +172,7 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
       });
     }
 
+    if (!await requireLiveWriteChannel(channelId, channel.serverId, res)) return;
     const io = req.app.get('io');
     if (io) io.to(`channel:${channelId}`).emit('forum:thread:created', thread);
 
@@ -194,6 +206,7 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
   }
 
   const threadName = (name?.trim() || parent.content?.slice(0, 50) || 'Thread').slice(0, 100);
+  if (!await requireLiveWriteChannel(parent.channelId, parent.serverId, res, 'Message not found')) return;
   const result = await Threads.createForParentAtomic({
     channelId:       parent.channelId,
     serverId:        parent.serverId,
@@ -204,6 +217,7 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
     lastMessageAt:   Date.now(),
     messageCount:    0,
   });
+  if (!await requireLiveWriteChannel(parent.channelId, parent.serverId, res, 'Message not found')) return;
   if (!result.created) return res.status(409).json({ error: 'Thread already exists', thread: result.thread });
 
   res.json(result.thread);
@@ -355,7 +369,10 @@ router.post('/:threadId/messages', authMiddleware, limits.messages(), async (req
   // A retry of a stored reply answers with it and is not counted again.
   const nonce = typeof clientNonce === 'string' ? clientNonce : null;
   const stored = nonce ? await Threads.findMessageByClientNonce(thread._id, _u.id, nonce) : null;
-  if (stored) return res.status(200).json(stored);
+  if (stored) {
+    if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
+    return res.status(200).json(stored);
+  }
 
   // A thread reply is a message: the same P7 abuse limits, mass-mention limit
   // and AutoMod rules as a channel message (one owner, see the module).
@@ -370,6 +387,7 @@ router.post('/:threadId/messages', authMiddleware, limits.messages(), async (req
   }, req.app.get('io'));
   if (refusal) return sendContentRefusal(res, refusal);
 
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   const inserted = await Threads.insertMessageIdempotent({
     threadId:    thread._id,
     channelId:   thread.channelId,
@@ -385,12 +403,14 @@ router.post('/:threadId/messages', authMiddleware, limits.messages(), async (req
     createdAt:   Date.now(),
   });
   const msg = inserted.message;
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
 
   // Retry after a lost HTTP response returns the canonical row and MUST NOT
   // increment counters or emit notifications a second time.
   if (!inserted.created) return res.status(200).json(msg);
 
   await Threads.recordReply(thread._id, thread.parentMessageId);
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
 
   // Persistence is complete; the server is the sole realtime authority.
   const threadIo = req.app.get('io');

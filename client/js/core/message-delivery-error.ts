@@ -18,6 +18,8 @@ export function messageDeliveryError(code: unknown, kind: 'channel' | 'dm' | 'gd
       return t('delivery_file_unavailable', 'Dosya artık kullanılamıyor. Eki yeniden seçip gönderin.');
     case 'CHANNEL_NOT_FOUND':
       return t('delivery_channel_unavailable', 'Bu kanal artık kullanılamıyor.');
+    case 'AVAILABILITY_UNVERIFIABLE':
+      return t('delivery_unconfirmed', 'Gönderim henüz doğrulanamadı. Aynı gönderimi daha sonra yeniden deneyebilirsin.');
     case 'MISSING_PERMISSION':
     case 'PERMISSION_DENIED':
       return kind === 'channel'

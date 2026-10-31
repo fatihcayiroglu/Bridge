@@ -189,4 +189,13 @@ describe('message:pin / message:react / message:edit — P7 D2 channel expiry wr
     expect(refusal.data).toMatchObject({ code: 'AVAILABILITY_UNVERIFIABLE', clientNonce: 'nonce-exp-3' });
     expect((await mockDb.messages.findOne({ _id: msg._id }))?.content).toBe('live');
   });
+
+  it('keeps an unprovable reaction retryable instead of permanently rejecting its nonce', async () => {
+    attachPgPoolStub(mockDb);
+    mockDb._pool!.query.mockRejectedValue(new Error('connection refused'));
+    await socket._trigger('message:react', { messageId: msg._id, channelId: channel._id, emoji: '👍', active: true, clientNonce: 'retry-reaction' });
+    expect(requireEmitted(socket._emitted, 'error:message').data)
+      .toMatchObject({ event: 'message:react', code: 'AVAILABILITY_UNVERIFIABLE', clientNonce: 'retry-reaction' });
+    expect(findEmitted(io._emitted, 'message:reaction')).toBeUndefined();
+  });
 });

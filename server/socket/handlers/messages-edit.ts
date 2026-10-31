@@ -42,8 +42,10 @@ export function registerEditHandlers(
     const perms = await getCachedPerms(user._id, serverId, resolvePermissions, channelId);
     if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.MANAGE_MESSAGES)) return;
     const pinned = typeof desiredPinned === 'boolean' ? desiredPinned : !msg.pinned;
+    if (await preflightChannelWrite(channelId, serverId) !== 'live') return;
     if (Boolean(msg.pinned) !== pinned) await Messages.update(messageId, { pinned });
     await invalidateChannelMessages(String(channelId));
+    if (await preflightChannelWrite(channelId, serverId) !== 'live') return;
     io.to(`channel:${channelId}`).emit('message:pinned', { messageId, pinned });
   }));
 
@@ -113,11 +115,11 @@ export function registerEditHandlers(
     // P7 A5: production clients send desired state + clientNonce. Every
     // authoritative refusal for such a request returns one bounded terminal
     // result, without revealing whether an inaccessible message exists.
-    const rejectMutation = (): void => {
+    const rejectMutation = (code = 'MUTATION_REJECTED'): void => {
       if (!clientNonce) return;
       socket.emit('error:message', {
         event: 'message:react',
-        code: 'MUTATION_REJECTED',
+        code,
         clientNonce,
       });
     };
@@ -144,11 +146,14 @@ export function registerEditHandlers(
     }
     // P7 D2: reactions mutate channel content. Expired/tombstoned channels (and
     // any channel whose liveness cannot be proven) refuse, bounded and without
-    // an existence oracle — the same terminal MUTATION_REJECTED as above.
-    if (await preflightChannelWrite(String(msg.channelId), String(msg.serverId)) !== 'live') {
-      rejectMutation();
-      return;
-    }
+    // an existence oracle. A store outage preserves the retryable nonce.
+    const reactionIsLive = async (): Promise<boolean> => {
+      const availability = await preflightChannelWrite(String(msg.channelId), String(msg.serverId));
+      if (availability === 'live') return true;
+      rejectMutation(availability === 'unverifiable' ? 'AVAILABILITY_UNVERIFIABLE' : 'MUTATION_REJECTED');
+      return false;
+    };
+    if (!await reactionIsLive()) return;
     const reactionPerms = await resolvePermissions(user._id, String(msg.serverId), String(msg.channelId));
     if (!hasPermission(reactionPerms, PERMS.ADD_REACTIONS)) {
       rejectMutation();
@@ -160,6 +165,7 @@ export function registerEditHandlers(
       : (msg.reactions as Record<string, string[]> | undefined) ?? {};
     const wasPresent = (before[emoji] ?? []).includes(user._id);
     const targetActive = typeof desiredActive === 'boolean' ? desiredActive : !wasPresent;
+    if (!await reactionIsLive()) return;
     const atomic = typeof desiredActive === 'boolean'
       ? await Messages.setReactionStateAtomic(messageId, emoji, user._id, targetActive)
       : await Messages.toggleReactionAtomic(messageId, emoji, user._id);
@@ -195,6 +201,7 @@ export function registerEditHandlers(
 
     const added = (reactions[emoji] ?? []).includes(user._id);
     await invalidateChannelMessages(String(msg.channelId));
+    if (!await reactionIsLive()) return;
     io.to(`channel:${String(msg.channelId)}`).emit('message:reaction', {
       messageId,
       reactions,
