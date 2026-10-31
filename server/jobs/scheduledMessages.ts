@@ -6,6 +6,7 @@ import type { Server as SocketServer } from 'socket.io';
 
 import { ScheduledMessages, Users, Messages, Members, Channels } from '../db/repositories';
 import { publishPersistedMessage } from '../lib/channelActivity';
+import { preflightChannelWrite } from '../lib/channelWriteExpiryGuard';
 import { hasPermission, PERMS, resolvePermissions } from '../lib/permissions';
 import { parsePersistedNonNegativeInteger } from '../lib/persistedInteger';
 import { isMemberTimedOut } from '../lib/memberTimeout';
@@ -71,6 +72,17 @@ async function verifyDispatchAuthority(scheduled: {
   if (!channel || String(channel.serverId ?? '') !== scheduled.serverId) {
     return { ok: false, reason: 'channel_scope_invalid' };
   }
+
+  // P7 D2: a scheduled post is a channel-content write AT DISPATCH TIME, and
+  // the dispatch is exactly the "delayed worker" the expiry contract forbids
+  // from republishing. An expired/tombstoned channel never posts (terminal
+  // 'channel_not_live' — including the crash-recovery path that reuses an
+  // already-committed row). Unprovable liveness throws and is retried like any
+  // dispatch error, so a store outage cannot destroy a pending schedule.
+  // docs/P7_D2_MESSAGE_WRITE_FENCE.md.
+  const availability = await preflightChannelWrite(scheduled.channelId, scheduled.serverId);
+  if (availability === 'denied') return { ok: false, reason: 'channel_not_live' };
+  if (availability === 'unverifiable') throw new Error('channel_availability_unverifiable');
 
   const perms = await resolvePermissions(scheduled.userId, scheduled.serverId, scheduled.channelId);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.SEND_MESSAGES)) {

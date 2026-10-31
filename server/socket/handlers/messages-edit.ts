@@ -11,6 +11,7 @@ import { invalidateChannelMessages } from '../../lib/messageCache';
 import logger from '../../lib/logger';
 // Edit and delete rules live in ONE place, shared with the HTTP routes (Final21 Phase 16).
 import { deleteChannelMessage, editChannelMessage } from '../../lib/messageMutations';
+import { preflightChannelWrite } from '../../lib/channelWriteExpiryGuard';
 import { validateSocketPayload, socketSchemas } from '../../middleware/validate';
 import type { AuthUser, SocketUser } from './messages-types';
 import { isolateSocketHandler } from '../handlerIsolation';
@@ -33,6 +34,11 @@ export function registerEditHandlers(
     // Bu kontrol olmadan saldırgan, MANAGE_MESSAGES yetkisi olmayan başka bir
     // sunucunun mesajını kendi sunucusundan pin/unpin yapabilirdi.
     if (msg.channelId !== channelId || msg.serverId !== serverId) return;
+    // P7 D2: pin/unpin is a channel-content mutation. An expired or tombstoned
+    // channel refuses every mutation, like a missing one. Unverifiable liveness
+    // also refuses (fail closed); the client's optimistic pin simply does not
+    // confirm. docs/P7_D2_MESSAGE_WRITE_FENCE.md.
+    if (await preflightChannelWrite(channelId, serverId) !== 'live') return;
     const perms = await getCachedPerms(user._id, serverId, resolvePermissions, channelId);
     if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.MANAGE_MESSAGES)) return;
     const pinned = typeof desiredPinned === 'boolean' ? desiredPinned : !msg.pinned;
@@ -52,7 +58,10 @@ export function registerEditHandlers(
     if (!result.ok && clientNonce) {
       socket.emit('error:message', {
         event: 'message:delete',
-        code: 'MUTATION_REJECTED',
+        // Terminal policy/existence refusals stay grouped under one bounded
+        // code; an unprovable channel liveness is retryable and must not be
+        // folded into it (durable P7 delete operations).
+        code: result.code === 'AVAILABILITY_UNVERIFIABLE' ? 'AVAILABILITY_UNVERIFIABLE' : 'MUTATION_REJECTED',
         clientNonce,
       });
     }
@@ -74,9 +83,12 @@ export function registerEditHandlers(
     // The client needs a deterministic terminal result for durable P7
     // operations. Preserve useful, authorized conflict/moderation codes; group
     // existence/permission refusals into one bounded code to avoid turning the
-    // socket into a message-existence oracle.
+    // socket into a message-existence oracle. AVAILABILITY_UNVERIFIABLE stays
+    // public because it is retryable: the durable operation must NOT be
+    // terminally rejected by a store outage the way a policy refusal is.
     const publicCode = result.code === 'AUTOMOD_BLOCKED'
       || result.code === 'AUTOMOD_UNAVAILABLE'
+      || result.code === 'AVAILABILITY_UNVERIFIABLE'
       || result.code === 'CONFLICT'
       ? result.code
       : 'MUTATION_REJECTED';
@@ -127,6 +139,13 @@ export function registerEditHandlers(
     // SUNUCU UYELIGI KANAL GORUNURLUGU DEGILDIR (ayni kusur ailesi: pins/files,
     // search, ai/semantic). Goremedigi bir kanaldaki mesaja tepki verilemez.
     if (!(await canViewChannel(user._id, String(msg.serverId), String(msg.channelId)))) {
+      rejectMutation();
+      return;
+    }
+    // P7 D2: reactions mutate channel content. Expired/tombstoned channels (and
+    // any channel whose liveness cannot be proven) refuse, bounded and without
+    // an existence oracle — the same terminal MUTATION_REJECTED as above.
+    if (await preflightChannelWrite(String(msg.channelId), String(msg.serverId)) !== 'live') {
       rejectMutation();
       return;
     }

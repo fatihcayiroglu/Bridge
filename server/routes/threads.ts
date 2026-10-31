@@ -10,6 +10,7 @@ import { hasPermission, PERMS, resolvePermissions } from './roles';
 import { limits } from '../middleware/rateLimit';
 import { processNotifications } from '../lib/notifications';
 import { checkMessageContent, contentRefusalHttp, type MessageContentRefusal } from '../lib/messageContentPolicy';
+import { preflightChannelWrite } from '../lib/channelWriteExpiryGuard';
 import logger from '../lib/logger';
 import { isMemberTimedOut, parseMemberTimeoutUntil } from '../lib/memberTimeout';
 
@@ -88,6 +89,18 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
     if (!channel) return res.status(404).json({ error: 'Channel not found' });
     if (channel.type !== 'forum') return res.status(400).json({ error: 'Not a forum channel' });
 
+    // P7 D2: a thread (and its first message) is channel content. Expired or
+    // tombstoned channels refuse thread creation like a missing channel;
+    // unverifiable liveness fails closed with 503 and nothing is created.
+    // docs/P7_D2_MESSAGE_WRITE_FENCE.md.
+    const forumAvailability = await preflightChannelWrite(channelId, channel.serverId);
+    if (forumAvailability !== 'live') {
+      return res.status(forumAvailability === 'unverifiable' ? 503 : 404).json(
+        forumAvailability === 'unverifiable'
+          ? { error: 'Channel availability could not be verified' }
+          : { error: 'Channel not found' });
+    }
+
     const member = await memberCheck(_u.id, channel.serverId);
     if (!member) return res.status(403).json({ error: 'Not a member' });
     if (isMemberTimedOut(member.timeoutUntil))
@@ -159,6 +172,17 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
 
   const parent = await Messages.findById(parentMessageId);
   if (!parent) return res.status(404).json({ error: 'Message not found' });
+
+  // P7 D2: a thread rooted in a message is channel content. Expired/tombstoned
+  // parent channels refuse exactly like a missing message (bounded 404);
+  // unverifiable liveness fails closed with 503.
+  const parentAvailability = await preflightChannelWrite(String(parent.channelId ?? ''), String(parent.serverId ?? ''));
+  if (parentAvailability !== 'live') {
+    return res.status(parentAvailability === 'unverifiable' ? 503 : 404).json(
+      parentAvailability === 'unverifiable'
+        ? { error: 'Channel availability could not be verified' }
+        : { error: 'Message not found' });
+  }
 
   const member = await memberCheck(_u.id, parent.serverId);
   if (!member) return res.status(403).json({ error: 'Not a member' });
@@ -301,6 +325,17 @@ router.post('/:threadId/messages', authMiddleware, limits.messages(), async (req
 
   const thread = await Threads.findById(String(req.params.threadId ?? ''));
   if (!thread) return res.status(404).json({ error: 'Thread not found' });
+
+  // P7 D2: a thread reply is a channel-content write. Expired/tombstoned parent
+  // channels refuse like a missing thread (bounded 404, no existence oracle);
+  // unverifiable liveness fails closed with 503 and nothing is inserted.
+  const replyAvailability = await preflightChannelWrite(String(thread.channelId ?? ''), String(thread.serverId ?? ''));
+  if (replyAvailability !== 'live') {
+    return res.status(replyAvailability === 'unverifiable' ? 503 : 404).json(
+      replyAvailability === 'unverifiable'
+        ? { error: 'Channel availability could not be verified' }
+        : { error: 'Thread not found' });
+  }
 
   const member = await memberCheck(_u.id, thread.serverId);
   if (!member) return res.status(403).json({ error: 'Not a member' });

@@ -14,6 +14,7 @@ import logger from '../lib/logger';
 import { enforceStepUp } from '../lib/stepUp';
 import db from '../db/loader';
 import { channelLiveForMessageRead } from '../lib/channelReadExpiryGuard';
+import { preflightChannelWrite } from '../lib/channelWriteExpiryGuard';
 import { classifyChannelExpiryWithTombstone } from '../lib/channelExpiry';
 
 
@@ -494,6 +495,17 @@ router.delete('/bulk', authMiddleware, async (req: Request, res: Response) => {
 
   const channelIds = Array.from(new Set(rows.map(message => String(message.channelId))));
   for (const channelId of channelIds) {
+    // P7 D2: bulk delete mutates channel content. Expired/tombstoned channels
+    // refuse like missing ones (404, bounded — no per-channel existence
+    // oracle); unverifiable liveness fails closed with 503 and nothing is
+    // soft-deleted, so a partial batch can never strand survivors.
+    const bulkAvailability = await preflightChannelWrite(channelId, serverId);
+    if (bulkAvailability !== 'live') {
+      return void res.status(bulkAvailability === 'unverifiable' ? 503 : 404)
+        .json(bulkAvailability === 'unverifiable'
+          ? { error: 'Channel availability could not be verified' }
+          : { error: 'Channel not found' });
+    }
     const channelPerms = await resolvePermissions(_u.id, serverId, channelId).catch(() => 0);
     if (!hasPermission(channelPerms, PERMS.VIEW_CHANNELS) ||
         !hasPermission(channelPerms, PERMS.MANAGE_MESSAGES)) {
@@ -537,6 +549,7 @@ function sendMutationRefusal(res: Response, code: MutationFailureCode, reason?: 
     case 'INVALID':             res.status(400).json({ error: reason === 'type' ? 'Cannot edit this message type' : 'Invalid message content' }); return;
     case 'AUTOMOD_BLOCKED':     res.status(422).json({ error: reason || 'Blocked by AutoMod', code }); return;
     case 'AUTOMOD_UNAVAILABLE': res.status(503).json({ error: 'AutoMod could not be evaluated; nothing was changed', code }); return;
+    case 'AVAILABILITY_UNVERIFIABLE': res.status(503).json({ error: 'Channel availability could not be verified', code }); return;
     case 'CONFLICT':            res.status(409).json({ error: 'Message changed since editing began', code }); return;
     default:                    res.status(500).json({ error: 'Message could not be changed' });
   }
@@ -609,6 +622,17 @@ router.post('/:id/report', authMiddleware, limits.moderation(), async (req: Requ
   if (!msg || msg.deletedAt) return void res.status(404).json({ error: 'Message not available' });
   const channel = await Channels.findByIdAndServer(String(msg.channelId ?? ''), String(msg.serverId ?? ''));
   if (!channel) return void res.status(404).json({ error: 'Message not available' });
+  // P7 D2: reporting is a write against the channel content graph. An expired
+  // or tombstoned channel is inaccessible content — the same bounded 404 as a
+  // missing message, so this endpoint stays a non-oracle. Unverifiable liveness
+  // fails closed with 503 and nothing is recorded.
+  const reportAvailability = await preflightChannelWrite(String(msg.channelId ?? ''), String(msg.serverId ?? ''));
+  if (reportAvailability !== 'live') {
+    return void res.status(reportAvailability === 'unverifiable' ? 503 : 404)
+      .json(reportAvailability === 'unverifiable'
+        ? { error: 'Channel availability could not be verified' }
+        : { error: 'Message not available' });
+  }
   const perms = await resolvePermissions(_u.id, String(msg.serverId ?? ''), String(msg.channelId ?? '')).catch(() => 0);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.READ_HISTORY)) {
     return void res.status(404).json({ error: 'Message not available' });

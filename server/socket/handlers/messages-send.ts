@@ -21,6 +21,7 @@ import { extractUrls, fetchLinkPreview } from '../../lib/linkPreview';
 import { checkSpamAsync } from '../../lib/security';
 import { mentionPingGate } from '../../lib/abusePolicy';
 import { checkMessageContent, machineContentRefused } from '../../lib/messageContentPolicy';
+import { preflightChannelWrite } from '../../lib/channelWriteExpiryGuard';
 // Sprint 120: T5 — Server-side DOMPurify sanitization eklendi
 // sanitizeMessage() (regex tabanlı) yerine sanitizeMessageContent() (DOMPurify/jsdom) kullanılıyor
 import { normalizeMessageText, RAW_TEXT_FORMAT } from '../../lib/storedText';
@@ -269,6 +270,24 @@ export async function sendChannelMessage(
       event: 'message:send', code: 'CHANNEL_NOT_FOUND', message: 'Kanal artık kullanılamıyor.',
       ...(validAckId ? { ackId } : {}), ...(validTmpId ? { tmpId: _tmpId } : {}),
     });
+    return;
+  }
+
+  // P7 D2 write fence: a send is a channel-content write, including a replay
+  // from a resumed offline outbox. An expired/tombstoned channel is refused
+  // exactly like a missing one (CHANNEL_NOT_FOUND: terminal, no existence
+  // oracle). When liveness cannot be proven at all the refusal is retryable
+  // (AVAILABILITY_UNVERIFIABLE) and nothing is persisted. The channel record
+  // above is a cache read; only the preflight consults live expiry/tombstone
+  // state. docs/P7_D2_MESSAGE_WRITE_FENCE.md keeps the residual race honest.
+  const availability = await preflightChannelWrite(channelId, serverId);
+  if (availability !== 'live') {
+    reject(
+      availability === 'unverifiable' ? 'AVAILABILITY_UNVERIFIABLE' : 'CHANNEL_NOT_FOUND',
+      availability === 'unverifiable'
+        ? 'Kanal doğrulanamadı; mesaj gönderilmedi.'
+        : 'Kanal artık kullanılamıyor.',
+    );
     return;
   }
 

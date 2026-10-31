@@ -18,6 +18,7 @@
 // Both surfaces now call these functions; they differ only in how they report a refusal.
 
 import { Members, Messages, Users } from '../db/repositories';
+import { preflightChannelWrite } from './channelWriteExpiryGuard';
 import { deleteMessageWithCascade } from './deleteMessageCascade';
 import logger from './logger';
 import { invalidateChannelMessages } from './messageCache';
@@ -36,6 +37,7 @@ export type MutationFailureCode =
   | 'FORBIDDEN'            // visible, but not allowed to change THIS message
   | 'AUTOMOD_BLOCKED'
   | 'AUTOMOD_UNAVAILABLE'  // rules could not be evaluated: fail closed
+  | 'AVAILABILITY_UNVERIFIABLE' // channel liveness could not be proven: fail closed
   | 'CONFLICT'             // a newer authoritative edit exists
   | 'FAILED';              // storage refused the change
 
@@ -77,6 +79,14 @@ async function loadVisible(actorId: string, messageId: string, channelId: string
   const membership = await Members.findOne(actorId, msg.serverId);
   if (!membership || !(await canViewChannel(actorId, String(msg.serverId), String(msg.channelId)))) {
     return { ok: false, code: 'NOT_VISIBLE' };
+  }
+  // P7 D2: an expired or tombstoned channel refuses every content mutation,
+  // exactly like a missing one — same code, no existence oracle. Editing or
+  // deleting into a channel whose liveness cannot be proven is refused as
+  // retryable, never written (docs/P7_D2_MESSAGE_WRITE_FENCE.md).
+  const availability = await preflightChannelWrite(String(msg.channelId), String(msg.serverId));
+  if (availability !== 'live') {
+    return { ok: false, code: availability === 'unverifiable' ? 'AVAILABILITY_UNVERIFIABLE' : 'NOT_FOUND' };
   }
   return { ok: true, msg, membership: membership as unknown as Record<string, unknown> };
 }
