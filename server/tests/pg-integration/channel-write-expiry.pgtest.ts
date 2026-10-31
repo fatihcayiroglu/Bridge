@@ -133,7 +133,7 @@ it('retains a committed row but suppresses publication if expiry follows its ins
 it('terminates a real scheduled claim when expiry occurs during content enforcement', async () => {
   const f = await seed();
   const scheduled = await ScheduledMessages.insert({ userId: f.user, channelId: f.channel, serverId: f.server,
-    username: `write-${f.user}`, displayName: `write-${f.user}`, avatarColor: '#5865f2', content: 'Scheduled fixture', sendAt: Date.now() - 1000 });
+    username: `write-${f.user}`, displayName: `write-${f.user}`, avatarColor: '#2d9cdb', content: 'Scheduled fixture', sendAt: Date.now() - 1000 });
   const original = policy.checkMessageContent;
   jest.spyOn(policy, 'checkMessageContent').mockImplementationOnce(async (...args) => { const result = await original(...args); await expire(f); return result; });
   await _dispatchDueForTest();
