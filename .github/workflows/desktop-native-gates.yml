@@ -4,7 +4,7 @@ name: Desktop Linux + macOS + Windows native gates
 # Installed desktop clients connect to a Bridge server; no server is bundled.
 on:
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, codex/p7-088-integrated-candidate-20261101]
     paths:
       - 'electron/**'
       # The packaged app connects to the live web UI; PRs changing shared
@@ -116,7 +116,9 @@ jobs:
 
   macos:
     name: macOS x64 + arm64 — unsigned DMG/ZIP package contracts
-    runs-on: macos-14
+    # Original macos-14 job was cancelled before runner allocation during the
+    # scheduled retirement brownout (actions/runner-images#13518).
+    runs-on: macos-15
     timeout-minutes: 65
     steps:
       - uses: actions/checkout@v7

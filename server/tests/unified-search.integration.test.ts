@@ -110,6 +110,13 @@ withDb('Birlesik arama — canli PostgreSQL', () => {
       ['it-msg-deleted', CHANNEL, SERVER, A, `silinmis ${TERM}`, Date.now()],
     );
 
+    // Migration 088 requires a real, canonically scoped parent thread. Keep
+    // this fixture inside the same rolled-back transaction as its reply.
+    await q(
+      `INSERT INTO threads (_id,"channelId","serverId","parentMessageId","createdBy","createdAt","lastMessageAt")
+       VALUES ($1,$2,$3,$4,$5,$6,$6)`,
+      [THREAD, CHANNEL, SERVER, 'it-msg-plain', A, Date.now()],
+    );
     await q(
       `INSERT INTO thread_messages (_id,"threadId","channelId","serverId","userId",username,"displayName",content,"createdAt")
        VALUES ($1,$2,$3,$4,$5,'ayse','Ayse',$6,$7)`,

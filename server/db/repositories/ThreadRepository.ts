@@ -79,6 +79,9 @@ class ThreadRepository {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      // Match the INSERT fence/lifecycle lock order before taking the parent
+      // message lock; parent-first would invert channel deletion's ordering.
+      await client.query('SELECT _id FROM channels WHERE _id=$1 FOR SHARE', [channelId]);
       const locked = await client.query<Record<string, unknown>>(
         'SELECT _id,"channelId","serverId" FROM messages WHERE _id=$1 AND "channelId"=$2 AND "serverId"=$3 FOR UPDATE',
         [parentMessageId, channelId, serverId],

@@ -51,6 +51,19 @@ beforeEach(() => {
   mockInvalidate.mockResolvedValue(undefined);
 });
 
+it('checks optional publication admission after invalidation and suppresses both events on denial', async () => {
+  const io = recordingIo();
+  const admission = jest.fn(async () => { expect(mockInvalidate).toHaveBeenCalledWith('c1'); return false; });
+  await publishPersistedMessage(io, message, admission);
+  expect(admission).toHaveBeenCalledTimes(1); expect(io.events).toEqual([]);
+});
+
+it('never publishes when the post-invalidation admission cannot be verified', async () => {
+  const io = recordingIo(); const failure = new Error('authority unavailable');
+  await expect(publishPersistedMessage(io, message, async () => { throw failure; })).rejects.toBe(failure);
+  expect(io.events).toEqual([]);
+});
+
 describe('channel:activity carries no message content', () => {
   it('emits only identifiers and time to the channel watch room', () => {
     const io = recordingIo();

@@ -30,11 +30,12 @@ RUN('gerçek PostgreSQL — okunmamış kanal etkinliği', () => {
   };
   const channel = (id: string, serverId: string, type = 'text') =>
     q(`INSERT INTO channels (_id, "serverId", name, type, "createdAt") VALUES ($1, $2, $1, $3, 1)`, [`${P}-${id}`, serverId, type]);
-  const message = (id: string, channelId: string, userId: string, createdAt: number, deletedAt: number | null = null) =>
+  const message = (id: string, channelId: string, userId: string, createdAt: number, deletedAt: number | null = null,
+    serverId = `${P}-srv`) =>
     q(
       `INSERT INTO messages (_id, "channelId", "serverId", "userId", username, "displayName", content, "createdAt", "deletedAt")
        VALUES ($1, $2, $3, $4, 'u', 'U', 'm', $5, $6)`,
-      [`${P}-${id}`, `${P}-${channelId}`, `${P}-srv`, userId, createdAt, deletedAt],
+      [`${P}-${id}`, `${P}-${channelId}`, serverId, userId, createdAt, deletedAt],
     );
 
   beforeAll(async () => {
@@ -59,8 +60,8 @@ RUN('gerçek PostgreSQL — okunmamış kanal etkinliği', () => {
     await channel('read-to-latest', `${P}-srv`);           await message('g1', 'read-to-latest', OTHER, 2_000);
     await channel('only-deleted', `${P}-srv`);             await message('h1', 'only-deleted', OTHER, 2_000, 2_500);
     await channel('voice', `${P}-srv`, 'voice');           await message('i1', 'voice', OTHER, 2_000);
-    await channel('banned-server-channel', `${P}-banned-srv`); await message('j1', 'banned-server-channel', OTHER, 2_000);
-    await channel('not-member-channel', `${P}-not-member-srv`); await message('k1', 'not-member-channel', OTHER, 2_000);
+    await channel('banned-server-channel', `${P}-banned-srv`); await message('j1', 'banned-server-channel', OTHER, 2_000, null, `${P}-banned-srv`);
+    await channel('not-member-channel', `${P}-not-member-srv`); await message('k1', 'not-member-channel', OTHER, 2_000, null, `${P}-not-member-srv`);
     await channel('mine-after-cursor', `${P}-srv`);        await message('l1', 'mine-after-cursor', OTHER, 2_000); await message('l2', 'mine-after-cursor', ME, 4_000);
 
     const cursor = (channelId: string, at: number, messageId: string) =>

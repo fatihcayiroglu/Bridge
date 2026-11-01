@@ -18,6 +18,8 @@ export function messageDeliveryError(code: unknown, kind: 'channel' | 'dm' | 'gd
       return t('delivery_file_unavailable', 'Dosya artık kullanılamıyor. Eki yeniden seçip gönderin.');
     case 'CHANNEL_NOT_FOUND':
       return t('delivery_channel_unavailable', 'Bu kanal artık kullanılamıyor.');
+    case 'AVAILABILITY_UNVERIFIABLE':
+      return t('delivery_unconfirmed', 'Gönderim henüz doğrulanamadı. Aynı gönderimi daha sonra yeniden deneyebilirsin.');
     case 'MISSING_PERMISSION':
     case 'PERMISSION_DENIED':
       return kind === 'channel'
@@ -35,6 +37,8 @@ export function messageDeliveryError(code: unknown, kind: 'channel' | 'dm' | 'gd
       return t('delivery_dm_new_limit', 'Kısa sürede çok fazla yeni konuşma başlattın. Birkaç dakika sonra yeniden dene.');
     case 'NONCE_CONFLICT':
       return t('delivery_idempotency_failed', 'Bu gönderim güvenli biçimde yeniden kullanılamadı. Mesajı yeniden gönderin.');
+    case 'ACK_PAYLOAD_MISMATCH':
+      return t('delivery_ack_payload_mismatch', 'Bu gönderim kimliği farklı bir mesaja ait. Mesajı yeniden gönderin.');
     case 'INVALID_PAYLOAD':
       return t('delivery_invalid_request', 'Mesaj gönderme isteği geçersizdi. Yeniden deneyin.');
     default:
