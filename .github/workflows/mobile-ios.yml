@@ -6,7 +6,7 @@ name: Mobile iOS
 
 on:
   pull_request:
-    branches: [main, develop, codex/p7-086-integration-audit-20261101, chatgpt/p7-ios-frontboard-launch-diagnostics-20261101]
+    branches: [main, develop, codex/p7-086-integration-audit-20261101, chatgpt/p7-ios-frontboard-launch-diagnostics-20261101, codex/p7-ios-pinned-toolchains-20261101]
     paths:
       - 'mobile/**'
       - 'client/**'
@@ -48,6 +48,7 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
       IOS_SIMULATOR_RUNTIME_ID: ${{ matrix.runtime }}
+      IOS_UI_CONFIRMATION_TEST: '1'
     steps:
       - uses: actions/checkout@v7
       - name: Record and require the selected native toolchain
@@ -85,6 +86,12 @@ jobs:
           npx cap add ios
           node mobile/scripts/apply-ios-overlay.js
           npx cap sync ios
+      - name: Add the isolated XCTest UI confirmation target
+        run: |
+          set -euo pipefail
+          gem install xcodeproj -v 1.27.0 --no-document --user-install
+          ruby -c e2e/ios/add-ui-test-target.rb
+          ruby e2e/ios/add-ui-test-target.rb
       - name: Check iOS smoke harness syntax
         run: |
           bash -n e2e/ios/run-simulator-smoke.sh
@@ -98,10 +105,17 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -n 40
+      - name: Build the real XCTest UI runner
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme BridgeDeepLinkUITests -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build-for-testing \
+            2>&1 | tee e2e/ios/results/ui-test-build.log | tail -n 50
       - name: Simulator smoke
         timeout-minutes: 30
         run: |
-          APP=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
+          APP=build/Build/Products/Debug-iphonesimulator/App.app
           echo "app: $APP"
           cp "$APP/Info.plist" e2e/ios/results/built-app-Info.plist
           cat e2e/ios/results/early-boot.log 2>/dev/null || true
