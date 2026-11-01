@@ -25,12 +25,31 @@ This change makes no new React Native durability or compatibility claim.
 
 ## Remaining acceptance requirements
 
-These checks are **not a transaction-level write fence**. Expiry can still
-occur between a successful query and a subsequent write, or during a commit.
-Post-write checks suppress a success response/broadcast but do not undo a row
-already committed. Thread creation can leave partial persisted work when a
-later check refuses. Commit-time fencing, cleanup/retention semantics and
-lifecycle integration require separate review and real database evidence.
+New message rows are fenced at commit time (migration 086): a BEFORE
+INSERT trigger on `messages` refuses the INSERT itself — SQLSTATE BR001,
+message `BRIDGE_CHANNEL_WRITE_FENCE` — when the channel row is missing,
+belongs to another tenant, carries a tombstone, or its `expiresAt` has
+passed the SQL clock. This closes the preflight-to-commit race for NEW
+content from every writer (socket send, file send, thread reply, scheduled
+dispatch, webhook, bridge crosspost, plugin, system log): the handler maps
+the refusal to the same bounded `CHANNEL_NOT_FOUND` denial, and the
+scheduled dispatcher marks its schedule terminally
+(`channel_write_fence`) instead of spending its retry budget on a
+permanent refusal. The fence holds FOR SHARE on the channels row for the
+insert's transaction, so an in-flight expiry UPDATE waits until the insert
+commits, and an expiry committed first is re-read and still refused; the
+future tombstone writer (issue #321) must lock or update the channels row
+before inserting a tombstone, or a tombstone written without touching that
+row could still interleave with an in-flight insert.
+
+UPDATE-time fencing is deliberately NOT included: edits, reactions, pins
+and soft deletes must keep working on expired channels so moderation and
+retention can operate. Expiry can still occur between a successful
+preflight and a non-message write (thread metadata, reports, bulk
+operations), or during those commits; post-write checks suppress a
+success response/broadcast but do not undo a row already committed.
+Cleanup/retention semantics and lifecycle integration still require
+separate review and real database evidence.
 Prior delivery acknowledgements are also bound to the requested account and
 channel. Cached, durable and concurrent INSERT-winner paths refuse a different
 scope with bounded `NONCE_CONFLICT`, without revealing the original message id,
@@ -117,3 +136,16 @@ persisted through the real adapter, faithful replay, mismatch refusal with
 and without Redis, legacy-row compatibility — run in the dedicated
 `p7-write-expiry.yml` workflow on the exact head and are unverified until
 that run completes.
+
+2026-11-01 commit-time write fence (migration 086): local Windows
+verification — 119/119 messages-send Jest, 142/142 across the two
+send/scheduler suites, 42/42 expiry regression suites, 129/129
+product-surface contracts, server and strict TypeScript, zero skipped
+tests in those completed runs. The real PostgreSQL 16 fence regressions —
+preflight forced live with expiry and tombstone committed before the
+INSERT; a held expiry UPDATE blocking the INSERT then refusing it; a held
+INSERT delaying the expiry UPDATE until commit; missing-channel and
+cross-tenant INSERT refusals; scheduled dispatch marked terminally on a
+fence refusal — plus the migration-rollback chain and the full unweakened
+Quality Gate run on the exact head in `p7-write-expiry.yml` and are
+unverified until those runs complete.
