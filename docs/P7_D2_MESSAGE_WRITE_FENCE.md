@@ -186,6 +186,30 @@ explicit owner approval. No deployment or production data access is needed.
 
 ## Verification and evidence
 
+Migration 089 fixes a separate relation-resolution bypass. Real PostgreSQL16
+tests reproduced an expired-channel insert, a hidden-tombstone insert and a
+wrong-tenant tombstone using same-name temporary tables from a NOLOGIN,
+non-superuser role without TRIGGER privilege. The original failing run is
+retained. Two additional ownership fixtures initially lacked required fields;
+those are corrected without changing their BR001 assertions.
+
+The public-schema application guards from086/087/088 now have function-local
+`search_path = pg_catalog, public, pg_temp`. Explicitly placing pg_temp last
+matters: omitting it would still search temporary relations first. The setting
+does not elevate privileges, alter trigger bodies/lock modes, rewrite data,
+or leak into the caller's search path. New tests exercise expiry, tombstones,
+parent/thread ownership,087 tenant checks, valid public writes under explicit
+temporary-first caller paths, invoker privileges and populated downgrade
+refusal. Existing lock/isolation tests must remain green with the fixed lookup.
+089 is for the existing public-schema installation; custom-schema relocation
+is not newly supported. Populated downgrade refuses under table locks and
+requires forward repair. Clock-only durable-COMMIT acceptance remains
+UNSATISFIED. Exact fixed-head real SQL and full Quality remain required.
+
+PostgreSQL's [search_path documentation](https://www.postgresql.org/docs/16/runtime-config-client.html#GUC-SEARCH-PATH)
+describes implicit pg_temp relation lookup and function-local settings are
+defined by [ALTER FUNCTION](https://www.postgresql.org/docs/16/sql-alterfunction.html).
+
 Local Windows verification on 2026-11-01: 330/330 targeted server regressions,
 55/55 client regressions and 51/51 Electron tests; zero skipped tests in those
 completed runs. Production/client TypeScript, strict test type ratchet, server

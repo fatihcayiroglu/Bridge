@@ -97,6 +97,112 @@ afterEach(async () => {
 });
 afterAll(async () => { await adapter.disconnect(); await db._pool.end(); });
 
+// Disposable, non-owner SQL caller. Role/grants/temp tables and any attempted
+// writes are rolled back together, including when an assertion fails.
+async function asUnprivilegedWriter(run: (client: PoolClient) => Promise<void>): Promise<void> {
+  const client = await db._pool.connect();
+  const role = `p7_fence_${randomUUID().replace(/-/g, '')}`;
+  try {
+    await client.query('BEGIN');
+    await client.query(`CREATE ROLE "${role}" NOLOGIN`);
+    await client.query(`GRANT USAGE ON SCHEMA public TO "${role}"`);
+    await client.query(`GRANT SELECT, INSERT, UPDATE ON public.channels, public.messages, public.threads, public.thread_messages, public.channel_expiry_tombstones TO "${role}"`);
+    const database = String((await client.query('SELECT current_database() AS name')).rows[0].name).replace(/"/g, '""');
+    await client.query(`GRANT TEMP ON DATABASE "${database}" TO "${role}"`);
+    await client.query(`SET LOCAL ROLE "${role}"`);
+    const privilege = (await client.query("SELECT current_user AS name, has_table_privilege(current_user,'public.messages','TRIGGER') AS trigger_privilege, rolsuper FROM pg_roles WHERE rolname=current_user")).rows[0];
+    expect(privilege).toMatchObject({ name: role, trigger_privilege: false, rolsuper: false });
+    await run(client);
+  } finally { await client.query('ROLLBACK'); client.release(); }
+}
+
+describe('canonical fence relation lookup under an unprivileged caller search path', () => {
+  const shadowChannels = (client: PoolClient) => client.query('CREATE TEMP TABLE channels (_id TEXT,"serverId" TEXT,"expiresAt" BIGINT,"expiryVersion" BIGINT)');
+
+  it('refuses an expired public channel even when a temporary channels row claims it is permanent', async () => {
+    const f = await seed(); await expire(f);
+    await asUnprivilegedWriter(async client => {
+      await shadowChannels(client);
+      await client.query('INSERT INTO pg_temp.channels VALUES ($1,$2,NULL,0)', [f.channel, f.server]);
+      await expect(insertFixtureMessage(client, f, randomUUID())).rejects.toMatchObject({ code: 'BR001' });
+    });
+  });
+
+  it('refuses a canonical tombstone hidden by an empty temporary tombstone table', async () => {
+    const f = await seed();
+    await q('INSERT INTO channel_expiry_tombstones ("channelId","serverId","expiredAt","expiryVersion","recordedAt") VALUES ($1,$2,1,1,1)', [f.channel, f.server]);
+    await asUnprivilegedWriter(async client => {
+      await client.query('CREATE TEMP TABLE channel_expiry_tombstones ("channelId" TEXT)');
+      await expect(insertFixtureMessage(client, f, randomUUID())).rejects.toMatchObject({ code: 'BR001' });
+    });
+  });
+
+  it('refuses a wrong-scope parent message despite its forged temporary messages counterpart', async () => {
+    const f = await seed(), sibling = await siblingChannel(f);
+    await asUnprivilegedWriter(async client => {
+      await client.query('CREATE TEMP TABLE messages (_id TEXT,"channelId" TEXT,"serverId" TEXT)');
+      await client.query('INSERT INTO pg_temp.messages VALUES ($1,$2,$3)', [f.message, sibling.channel, f.server]);
+      await expect(client.query('INSERT INTO public.threads (_id,"channelId","serverId","parentMessageId","createdBy","createdAt","lastMessageAt") VALUES ($1,$2,$3,$4,$5,1,1)', [randomUUID(), sibling.channel, f.server, f.message, f.user]))
+        .rejects.toMatchObject({ code: 'BR001' });
+    });
+  });
+
+  it('refuses a wrong-scope reply despite a forged temporary thread', async () => {
+    const f = await seed(), sibling = await siblingChannel(f);
+    const thread = await Threads.insert({ channelId: f.channel, serverId: f.server, parentMessageId: f.message, createdBy: f.user, lastMessageAt: Date.now() });
+    await asUnprivilegedWriter(async client => {
+      await client.query('CREATE TEMP TABLE threads (_id TEXT,"channelId" TEXT,"serverId" TEXT)');
+      await client.query('INSERT INTO pg_temp.threads VALUES ($1,$2,$3)', [thread._id, sibling.channel, f.server]);
+      await expect(client.query('INSERT INTO public.thread_messages (_id,"threadId","channelId","serverId","userId",username,"displayName",content,"createdAt") VALUES ($1,$2,$3,$4,$5,$5,$5,$6,1)', [randomUUID(), thread._id, sibling.channel, f.server, f.user, 'Must refuse']))
+        .rejects.toMatchObject({ code: 'BR001' });
+    });
+  });
+
+  it('validates tombstone ownership against the actual channel instead of a temporary impostor', async () => {
+    const f = await seed(), other = await seed();
+    await asUnprivilegedWriter(async client => {
+      await shadowChannels(client);
+      await client.query('INSERT INTO pg_temp.channels VALUES ($1,$2,NULL,0)', [f.channel, other.server]);
+      await expect(client.query('INSERT INTO public.channel_expiry_tombstones ("channelId","serverId","expiredAt","expiryVersion","recordedAt") VALUES ($1,$2,1,1,1)', [f.channel, other.server]))
+        .rejects.toMatchObject({ code: 'BR002' });
+    });
+  });
+
+  it('admits valid public content when empty temporary names shadow every lookup table', async () => {
+    const f = await seed(), id = randomUUID();
+    await asUnprivilegedWriter(async client => {
+      await shadowChannels(client);
+      await client.query('CREATE TEMP TABLE channel_expiry_tombstones ("channelId" TEXT)');
+      await client.query('SET LOCAL search_path = pg_temp, public');
+      const before = (await client.query('SHOW search_path')).rows;
+      await insertFixtureMessage(client, f, id);
+      expect((await client.query('SHOW search_path')).rows).toEqual(before);
+      expect((await client.query('SELECT count(*)::integer AS n FROM public.messages WHERE _id=$1', [id])).rows[0].n).toBe(1);
+    });
+    expect((await q('SELECT count(*)::integer AS n FROM public.messages WHERE _id=$1', [id])).rows[0].n).toBe(0);
+  });
+
+  it('pins all three guards locally without SECURITY DEFINER privilege elevation', async () => {
+    const names = ['messages_channel_write_fence', 'channel_tombstone_write_interlock', 'thread_channel_write_fence'];
+    const rows = (await q('SELECT proname,prosecdef,proconfig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=$1 AND p.proname=ANY($2::text[])', ['public', names])).rows;
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row).toMatchObject({ prosecdef: false, proconfig: ['search_path=pg_catalog, public, pg_temp'] });
+  });
+
+  it('refuses a populated lookup-hardening downgrade without losing data or function settings', async () => {
+    const f = await seed(), client = await db._pool.connect();
+    const down = readFileSync(path.join(__dirname, '../../db/migrations_pg/rollback/089_channel_fence_canonical_search_path.down.sql'), 'utf8');
+    try {
+      await client.query('BEGIN'); await client.query('SAVEPOINT protected_down');
+      await expect(client.query(down)).rejects.toThrow('refusing canonical fence lookup downgrade');
+      await client.query('ROLLBACK TO SAVEPOINT protected_down');
+      expect((await client.query('SELECT count(*)::integer AS n FROM public.messages WHERE _id=$1', [f.message])).rows[0].n).toBe(1);
+      expect((await client.query("SELECT proconfig FROM pg_proc WHERE oid='public.messages_channel_write_fence()'::regprocedure")).rows[0].proconfig)
+        .toEqual(['search_path=pg_catalog, public, pg_temp']);
+    } finally { await client.query('ROLLBACK'); client.release(); }
+  });
+});
+
 it('proves permanent and active parent availability using the actual SQL clock', async () => {
   const f = await seed(); expect(await preflightChannelWrite(f.channel, f.server)).toBe('live');
   await q('UPDATE channels SET "expiresAt"=FLOOR(EXTRACT(EPOCH FROM clock_timestamp())*1000)::BIGINT+120000,"expiryVersion"=1 WHERE _id=$1', [f.channel]);
