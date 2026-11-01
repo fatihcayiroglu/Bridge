@@ -227,6 +227,29 @@ it.each(['forged-id', 'forged-timestamp', 'foreign-row-id'])(
   },
 );
 
+it.each(['wrong-channel', 'wrong-user'])(
+  'restores a canonical real PostgreSQL ACK despite forged Redis scope (%s)',
+  async corruption => {
+    const f = await seed(), ackId = randomUUID();
+    await send(f, ackId);
+    const initial = replies.filter(r => r.event === 'message:ack')[0]!.data;
+    const canonical = await getAckRecord(ackId, f.user);
+    expect(canonical).not.toBeNull();
+    const forged = {
+      ...canonical,
+      ...(corruption === 'wrong-channel' ? { channelId: randomUUID() } : { userId: randomUUID() }),
+    };
+    await adapter.cache.set(`msg:ack:${f.user}:${ackId}`, forged, 300);
+    replies.length = 0; events.length = 0;
+    await send(f, ackId);
+    expect(replies).toEqual([expect.objectContaining({ event: 'message:ack', data: initial })]);
+    expect(events).toEqual([]);
+    expect(await getAckRecord(ackId, f.user)).toEqual(canonical);
+    expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2',
+      [f.user, ackId])).rows[0].count).toBe(1);
+  },
+);
+
 it('persists a payload fingerprint with the real row and binds replay content to it', async () => {
   const f = await seed(), ackId = randomUUID();
   const user = await Users.findById(f.user); if (!user) throw new Error('DISPOSABLE_USER_REQUIRED');
