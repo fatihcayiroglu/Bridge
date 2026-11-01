@@ -40,6 +40,14 @@ channel id is checked after the current channel/server pair is authorized.
 The existing per-user ACK uniqueness scope is preserved: another account can
 still use the same id, while a retry in the original channel remains valid.
 
+ACK cache entries must have bounded string identifiers, the expected owner and
+a safe integer timestamp. Corrupt entries are cache misses: the existing
+per-user durable lookup reconstructs the acknowledgement without another insert
+or broadcast. Only known ACK fields leave the cache reader. A new delivery's
+ACK uses the persisted creation timestamp, matching the durable recovery path;
+cache loss/restart must not change that acknowledgement's timestamp. These
+checks validate cache metadata, not cryptographic authenticity or payload identity.
+
 Immutable original-payload binding remains open. Comparing an old send against
 the message's current content would incorrectly reject a valid retry after an
 edit; a separately reviewed persisted payload fingerprint is required. These

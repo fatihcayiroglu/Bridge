@@ -546,7 +546,7 @@ export async function sendChannelMessage(
   // Delivery ACK
   if (validAckId) {
     const ackRecord = {
-      messageId: String(msg._id), channelId, userId: user._id, ts: Date.now(),
+      messageId: String(msg._id), channelId, userId: user._id, ts: Number(msg.createdAt ?? Date.now()),
       ...(validTmpId ? { tmpId: _tmpId } : {}),
     };
     await setAckRecord(ackId, ackRecord);

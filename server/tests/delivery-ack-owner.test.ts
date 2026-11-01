@@ -14,13 +14,43 @@ describe('delivery ACK accelerator and wire contract', () => {
   beforeEach(() => { jest.clearAllMocks(); });
 
   it('scopes cached ACK ids by user and returns null/object without widening authority', async () => {
-    mockGet.mockResolvedValueOnce(null).mockResolvedValueOnce({ messageId: 'm1', channelId: 'c1', userId: 'u1', ts: 7 });
+    mockGet.mockResolvedValueOnce(null).mockResolvedValueOnce({ messageId: 'm1', channelId: 'c1', userId: 'u2', ts: 7 });
     await expect(getAckRecord('same-ack', 'u1')).resolves.toBeNull();
     await expect(getAckRecord('same-ack', 'u2')).resolves.toEqual(expect.objectContaining({ messageId: 'm1' }));
     expect(mockGet.mock.calls).toEqual([
       ['msg:ack:u1:same-ack'],
       ['msg:ack:u2:same-ack'],
     ]);
+  });
+
+  it.each([
+    ['primitive', 'not-a-record'],
+    ['array', []],
+    ['missing message id', { channelId: 'c1', userId: 'u1', ts: 7 }],
+    ['object message id', { messageId: { id: 'm1' }, channelId: 'c1', userId: 'u1', ts: 7 }],
+    ['empty message id', { messageId: '', channelId: 'c1', userId: 'u1', ts: 7 }],
+    ['blank message id', { messageId: '  ', channelId: 'c1', userId: 'u1', ts: 7 }],
+    ['missing channel', { messageId: 'm1', userId: 'u1', ts: 7 }],
+    ['different owner', { messageId: 'm1', channelId: 'c1', userId: 'u2', ts: 7 }],
+    ['string timestamp', { messageId: 'm1', channelId: 'c1', userId: 'u1', ts: '7' }],
+    ['invalid timestamp', { messageId: 'm1', channelId: 'c1', userId: 'u1', ts: NaN }],
+    ['negative timestamp', { messageId: 'm1', channelId: 'c1', userId: 'u1', ts: -1 }],
+    ['fractional timestamp', { messageId: 'm1', channelId: 'c1', userId: 'u1', ts: 7.5 }],
+    ['unsafe timestamp', { messageId: 'm1', channelId: 'c1', userId: 'u1', ts: Number.MAX_SAFE_INTEGER + 1 }],
+    ['object optimistic id', { messageId: 'm1', channelId: 'c1', userId: 'u1', ts: 7, tmpId: { id: 'tmp' } }],
+    ['oversize optimistic id', { messageId: 'm1', channelId: 'c1', userId: 'u1', ts: 7, tmpId: 't'.repeat(65) }],
+  ])('treats a corrupt cached ACK as a miss: %s', async (_name, value) => {
+    mockGet.mockResolvedValueOnce(value);
+    await expect(getAckRecord('ack-1', 'u1')).resolves.toBeNull();
+    expect(mockSet).not.toHaveBeenCalled();
+  });
+
+  it('returns only canonical ACK fields from a valid cached record', async () => {
+    mockGet.mockResolvedValueOnce({ messageId: 'm1', channelId: 'c1', userId: 'u1', ts: 0,
+      tmpId: 'tmp-1', privateDiagnostic: 'must not propagate' });
+    await expect(getAckRecord('ack-1', 'u1')).resolves.toEqual({
+      messageId: 'm1', channelId: 'c1', userId: 'u1', ts: 0, tmpId: 'tmp-1',
+    });
   });
 
   it('stores the canonical record under the record owner with the bounded five-minute TTL', async () => {

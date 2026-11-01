@@ -799,6 +799,26 @@ describe('sendChannelMessage', () => {
     expect(mockSendAck).toHaveBeenCalled();
   });
 
+  it('keeps the ACK timestamp equal to the persisted creation time across an INSERT wait', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(100);
+    const create = Messages.create.bind(Messages);
+    const insert = jest.spyOn(Messages, 'create').mockImplementationOnce(async data => {
+      const row = await create(data);
+      clock.mockReturnValue(200);
+      return row;
+    });
+    try {
+      await sendChannelMessage({ channelId: channel._id, serverId: server._id,
+        content: 'stable timestamp', ackId: 'ack-stable-clock' }, socket, io, user, new Map());
+    } finally {
+      insert.mockRestore();
+      clock.mockRestore();
+    }
+    expect(mockSendAck).toHaveBeenCalledWith(socket, 'ack-stable-clock', expect.objectContaining({ ts: 100 }));
+    expect(mockSetAckRecord).toHaveBeenCalledWith('ack-stable-clock', expect.objectContaining({ ts: 100 }));
+    expect((await mockDb.messages.findOne({ ackId: 'ack-stable-clock' }))?.createdAt).toBe(100);
+  });
+
   it('yalnızca _tmpId — sendTmpAck çağrılır', async () => {
     await sendChannelMessage(
       {

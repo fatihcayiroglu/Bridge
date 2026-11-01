@@ -112,6 +112,10 @@ it('deduplicates same-ID replay through real Redis/PG, then refuses replay after
   replies.length = 0; events.length = 0; await send(f, ackId);
   expect(replies.filter(r => r.event === 'message:ack')).toHaveLength(1); expect(events).toEqual([]);
   expect(replies.filter(r => r.event === 'message:ack')[0]!.data).toEqual(originalAck);
+  await adapter.cache.del(`msg:ack:${f.user}:${ackId}`);
+  replies.length = 0; await send(f, ackId);
+  expect(replies).toEqual([expect.objectContaining({ event: 'message:ack', data: originalAck })]);
+  expect(events).toEqual([]);
   expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2', [f.user, ackId])).rows[0].count).toBe(1);
   await expire(f); replies.length = 0; await send(f, ackId);
   expect(replies).toEqual([expect.objectContaining({ data: expect.objectContaining({ code: 'CHANNEL_NOT_FOUND' }) })]);
@@ -171,6 +175,26 @@ it.each(['same-channel', 'different-channel'])('binds concurrent same-ID INSERTs
     : [expect.objectContaining({ data: expect.objectContaining({ code: 'NONCE_CONFLICT', ackId }) })]);
   expect(events.filter(e => e.event === 'message:new')).toHaveLength(1);
   expect(events.filter(e => e.event === 'message:new')[0]).toMatchObject({ data: { _id: rows[0]._id, channelId: rows[0].channelId } });
+});
+
+it.each(['missing-message', 'object-message', 'invalid-time', 'foreign-owner', 'object-tmp'])('recovers the canonical persisted ACK from corrupt real Redis data (%s)', async corruption => {
+  const f = await seed(), ackId = randomUUID(); await send(f, ackId);
+  const original = replies.filter(r => r.event === 'message:ack')[0]!.data;
+  const canonical = await getAckRecord(ackId, f.user);
+  expect(canonical).not.toBeNull();
+  const damaged: Record<string, unknown> = { ...canonical };
+  if (corruption === 'missing-message') delete damaged.messageId;
+  if (corruption === 'object-message') damaged.messageId = { notAnId: true };
+  if (corruption === 'invalid-time') damaged.ts = 'invalid';
+  if (corruption === 'foreign-owner') damaged.userId = randomUUID();
+  if (corruption === 'object-tmp') damaged.tmpId = { notAnId: true };
+  await adapter.cache.set(`msg:ack:${f.user}:${ackId}`, damaged, 300);
+  expect(await getAckRecord(ackId, f.user)).toBeNull();
+  replies.length = 0; events.length = 0; await send(f, ackId);
+  expect(replies).toEqual([expect.objectContaining({ event: 'message:ack', data: original })]);
+  expect(events).toEqual([]);
+  expect(await getAckRecord(ackId, f.user)).toEqual(canonical);
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2', [f.user, ackId])).rows[0].count).toBe(1);
 });
 
 it('refuses a real message edit if the parent expires across moderation', async () => {
