@@ -52,14 +52,23 @@ even when Redis returns structurally valid metadata: forged message identifiers
 or timestamps are replaced from SQL, and an orphan cached ACK cannot authorize
 a delivery. A failed SQL lookup emits retryable AVAILABILITY_UNVERIFIABLE rather
 than acknowledging a cache-only claim. This deliberately adds one indexed SQL
-read on ACK replay; it does not add a payload fingerprint or guarantee the
+read on ACK replay; it does not guarantee the
 underlying ACK record cannot be modified by a privileged database operator.
 
-Immutable original-payload binding remains open. Comparing an old send against
-the message's current content would incorrectly reject a valid retry after an
-edit; a separately reviewed persisted payload fingerprint is required. These
-scope checks do not claim to detect different content under the same id in the
-same channel.
+Original-payload binding is durable (migration 085). Every new ackId delivery
+persists a SHA-256 fingerprint of the canonical send payload
+(`lib/ackPayloadBinding.ts`) beside the per-user unique key. A replay — cached,
+durable or concurrent-INSERT-race — must reproduce that fingerprint to be
+acknowledged; different content under an already-delivered id in the same
+channel is refused with terminal `ACK_PAYLOAD_MISMATCH` (no second row, no
+publication, no cache rewrite, no policy side effects). The fingerprint is
+computed from the payload at send and replay time, never from the row's
+current content, so a faithful retry after a later edit is still
+acknowledged; the echo-only `_tmpId` is not content and is excluded. Rows
+written before migration 085 carry no fingerprint and keep the pre-binding
+replay behaviour; that legacy window closes only as old rows age out. The
+binding defends against replay confusion, not against a privileged database
+operator who can rewrite both the row and its fingerprint.
 
 PR #375 and integrations containing it must not enter production main without
 explicit owner approval. No deployment or production data access is needed.
@@ -90,3 +99,21 @@ network interruption test. Integration is unverified until the exact-head CI
 run completes successfully with zero skipped tests. No assertion or audit
 threshold is relaxed. High-severity audit findings were patched; remaining
 low/moderate advisories are still reported by npm audit.
+
+2026-11-01 payload binding (migration 085): fingerprint computed at send and
+verified on both durable replay paths, terminal `ACK_PAYLOAD_MISMATCH`
+refusal, fail-closed rollback, schema/allowlist/entity registration and
+client product copy in all ten locales. Local Windows verification on the
+stacked child head: 276/276 targeted server regressions across eleven
+suites (including the extended messages-send suite, 115/115), 128/128
+product-surface contracts (one new binding contract), the remaining
+release-integrity checks, server and client TypeScript, and server lint;
+zero skipped tests in those completed runs. Pre-existing local-Windows-only
+failures (shell/openssl-dependent backup and portable-key suites, one
+path-separator self-check, one localStorage-dependent client suite) were
+re-measured on the parent head and are unchanged by this work; Linux CI is
+the authority for those. Real PostgreSQL 16/Redis regressions — fingerprint
+persisted through the real adapter, faithful replay, mismatch refusal with
+and without Redis, legacy-row compatibility — run in the dedicated
+`p7-write-expiry.yml` workflow on the exact head and are unverified until
+that run completes.
