@@ -17,6 +17,7 @@ target.add_file_references([source])
 target.add_dependency(app)
 target.build_configurations.each do |configuration|
   configuration.build_settings.merge!(
+    'PRODUCT_NAME' => '$(TARGET_NAME)',
     'PRODUCT_BUNDLE_IDENTIFIER' => 'com.bridge.app.uitests',
     'SWIFT_VERSION' => '5.0',
     'GENERATE_INFOPLIST_FILE' => 'YES',
