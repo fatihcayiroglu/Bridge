@@ -32,6 +32,7 @@ import { processNotifications, incrementUnread } from '../../lib/notifications';
 import logger from '../../lib/logger';
 import { isChannelE2EEEnabled } from '../../lib/channelE2EE';
 import { getAckRecord, setAckRecord, sendAck, sendTmpAck } from '../../lib/deliveryAck';
+import { ackPayloadFingerprint } from '../../lib/ackPayloadBinding';
 import { tryRequire } from '../../lib/_optional-require';
 import { validateSocketPayload, socketSchemas } from '../../middleware/validate';
 import type { SandboxedHooks } from '../../plugins/loader';
@@ -374,6 +375,19 @@ export async function sendChannelMessage(
     }
     if (durable) {
       if (!priorDeliveryIsBound(durable.userId, durable.channelId, durable.serverId)) return;
+      // P7 payload binding: the ackId names one payload, not just one row.
+      // A durable fingerprint that this replay does not reproduce means the
+      // client is claiming DIFFERENT content under an already-delivered id;
+      // acknowledging it would confirm delivery of something never persisted.
+      // Refuse terminally — the original delivery stands and a new send needs
+      // a new id. Rows written before migration 085 have no fingerprint; their
+      // replays keep the pre-binding behaviour (documented legacy window).
+      if (typeof durable.ackFingerprint === 'string' && durable.ackFingerprint
+          && ackPayloadFingerprint(payload) !== durable.ackFingerprint) {
+        reject('ACK_PAYLOAD_MISMATCH',
+          'Bu gönderim kimliği farklı bir mesaja ait. Mesajı yeni bir gönderim olarak tekrar deneyin.');
+        return;
+      }
       const record = {
         messageId: String(durable._id), channelId: String(durable.channelId),
         userId: user._id, ts: Number(durable.createdAt ?? Date.now()),
@@ -474,7 +488,10 @@ export async function sendChannelMessage(
     type: type || 'normal',
     reactions: {},
     createdAt: Date.now(),
-    ...(validAckId ? { ackId } : {}),
+    // Bind the idempotency key to the payload it delivers (migrations_pg/085):
+    // a later replay of this ackId must reproduce this fingerprint to be
+    // acknowledged. Computed from the payload, never from mutable row state.
+    ...(validAckId ? { ackId, ackFingerprint: ackPayloadFingerprint(payload) } : {}),
   };
   let replyTargetUserId: string | null = null;
 
@@ -532,6 +549,15 @@ export async function sendChannelMessage(
       const durable = await Messages.findByAckIdForUser(ackId, user._id);
       if (durable) {
         if (!priorDeliveryIsBound(durable.userId, durable.channelId, durable.serverId)) return;
+        // Same binding as the replay branch above: the unique-index winner's
+        // fingerprint must reproduce from THIS request's payload, otherwise
+        // the "loser" is a different message, not a retry of the winner.
+        if (typeof durable.ackFingerprint === 'string' && durable.ackFingerprint
+            && ackPayloadFingerprint(payload) !== durable.ackFingerprint) {
+          reject('ACK_PAYLOAD_MISMATCH',
+            'Bu gönderim kimliği farklı bir mesaja ait. Mesajı yeni bir gönderim olarak tekrar deneyin.');
+          return;
+        }
         const record = {
           messageId: String(durable._id), channelId: String(durable.channelId),
           userId: user._id, ts: Number(durable.createdAt ?? Date.now()),

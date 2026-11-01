@@ -1865,6 +1865,7 @@ const translations: Record<string, string> = {
   "delivery_too_many_mentions": "一条消息中提及的人过多。请减少提及人数后重新发送。",
   "delivery_dm_new_limit": "短时间内发起的新对话过多。请几分钟后重试。",
   "delivery_idempotency_failed": "无法安全复用此次发送。请重新发送消息。",
+  "delivery_ack_payload_mismatch": "此发送ID属于另一条消息。请重新发送消息。",
   "delivery_invalid_request": "消息发送请求无效。请重试。",
   "mutation_moderation_blocked": "此编辑被服务器管理规则阻止。",
   "mutation_moderation_unavailable": "无法完成管理检查。编辑未应用。",

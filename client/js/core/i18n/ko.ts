@@ -1865,6 +1865,7 @@ const translations: Record<string, string> = {
   "delivery_too_many_mentions": "한 메시지에서 너무 많은 사람을 멘션했습니다. 멘션 수를 줄여 다시 보내세요.",
   "delivery_dm_new_limit": "짧은 시간에 새 대화를 너무 많이 시작했습니다. 몇 분 후 다시 시도하세요.",
   "delivery_idempotency_failed": "이 전송을 안전하게 재사용할 수 없습니다. 메시지를 다시 보내세요.",
+  "delivery_ack_payload_mismatch": "이 전송 ID는 다른 메시지의 것입니다. 메시지를 다시 보내세요.",
   "delivery_invalid_request": "메시지 전송 요청이 올바르지 않습니다. 다시 시도하세요.",
   "mutation_moderation_blocked": "이 편집은 서버 조정 규칙에 의해 차단되었습니다.",
   "mutation_moderation_unavailable": "조정 검사를 완료할 수 없습니다. 편집이 적용되지 않았습니다.",

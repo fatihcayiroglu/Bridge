@@ -1865,6 +1865,7 @@ const translations: Record<string, string> = {
   "delivery_too_many_mentions": "Du hast zu viele Personen in einer Nachricht erwähnt. Erwähne weniger Personen und sende sie erneut.",
   "delivery_dm_new_limit": "Du hast in kurzer Zeit zu viele neue Unterhaltungen begonnen. Versuche es in ein paar Minuten erneut.",
   "delivery_idempotency_failed": "Dieser Sendevorgang konnte nicht sicher wiederverwendet werden. Sende die Nachricht erneut.",
+  "delivery_ack_payload_mismatch": "Diese Sendekennung gehört zu einer anderen Nachricht. Sende die Nachricht erneut.",
   "delivery_invalid_request": "Die Anfrage zum Senden der Nachricht war ungültig. Versuche es erneut.",
   "mutation_moderation_blocked": "Diese Bearbeitung wurde durch die Moderationsregeln des Servers blockiert.",
   "mutation_moderation_unavailable": "Die Moderationsprüfung konnte nicht abgeschlossen werden. Die Bearbeitung wurde nicht angewendet.",
