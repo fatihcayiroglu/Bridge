@@ -28,6 +28,27 @@ function reachableHits(pattern) {
   return hits;
 }
 
+test('iOS simulator smoke preserves FrontBoard launch failures and records OS registration evidence', () => {
+  const smoke = read('e2e/ios/run-simulator-smoke.sh');
+  const workflow = read('.github/workflows/mobile-ios.yml');
+  assert.ok(smoke.includes('listapps-before-launch.plist'),
+    'installed bundle directory alone is not proof of launchability');
+  assert.ok(smoke.includes('listapps-after-launch-failure.plist'),
+    'capture post-failure app registry rather than retrying the unchanged job');
+  assert.ok(smoke.includes('FBSOpenApplicationServiceErrorDomain'),
+    'terminal FrontBoard launch failures must be recognized explicitly');
+  assert.ok(smoke.includes('terminal simctl launch error'),
+    'do not wait for WKWebView readiness after a rejected launch');
+  for (const id of ['I02', 'I03', 'I04', 'I07']) {
+    assert.ok(smoke.includes('record FAIL ' + id + ' '),
+      'launch failures must stay visible in native acceptance: ' + id);
+  }
+  assert.ok(workflow.includes('bash -n e2e/ios/run-simulator-smoke.sh'),
+    'CI must syntax-check the actual script it executes');
+  assert.ok(workflow.includes('name: ios-simulator-evidence'),
+    'failure diagnostics must remain downloadable as artifacts');
+});
+
 test('production-reachable client code does not use native alert/confirm/prompt dialogs', () => {
   const hits = reachableHits(/\b(?:alert|confirm|prompt)\s*\(/g);
   assert.deepEqual(hits, [], `native browser dialog calls remain:\n${hits.join('\n')}`);

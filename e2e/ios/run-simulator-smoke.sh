@@ -92,9 +92,30 @@ for _ in $(seq 1 60); do grep -q "Filtering the log data" "$OSLOG" 2>/dev/null &
 step "OS log stream: $(head -1 "$OSLOG" 2>/dev/null | cut -c1-80)"
 
 # ── I02 / I03: cold launch survives and the native bridge comes up in the WebView ────────────
-# The container path proves the install registered with the simulator (LaunchServices).
+# An app container proves on-disk installation only; LaunchServices/FrontBoard readiness is checked separately.
 container=$(limit 60 xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" 2>&1 || true)
 step "app container: ${container}"
+# get_app_container establishes an on-disk install, not a successful FrontBoard
+# registration. Independently capture the OS LaunchServices registry before
+# attempting to launch. This is diagnostic evidence, never an I02 PASS.
+LISTAPPS_BEFORE="$(pwd)/$OUT/listapps-before-launch.plist"
+if limit 60 xcrun simctl listapps "$UDID" > "$LISTAPPS_BEFORE" 2>&1; then
+  registered=$(plutil -convert json -o - "$LISTAPPS_BEFORE" 2>/dev/null | python3 -c '
+import json,sys
+try:
+    apps=json.load(sys.stdin)
+    entry=apps.get(sys.argv[1])
+    if not isinstance(entry,dict):
+        print("not-listed")
+    else:
+        print("listed path=" + str(entry.get("Path", "unknown")))
+except Exception as exc:
+    print("unreadable:" + type(exc).__name__)
+' "$BUNDLE_ID")
+else
+  registered="listapps-command-failed"
+fi
+step "pre-launch LaunchServices registration: ${registered:-unreadable}"
 start=$(date +%s)
 # The app's stdout/stderr go straight to files, unbuffered. (Relayed through `--console-pty`,
 # Capacitor's console lines arrived minutes late or not at all before the relay was stopped —
@@ -116,10 +137,26 @@ ready=0; launched=0; ready_after=""; launch_after=""
 for _ in $(seq 1 450); do
   if [ "$ready" = 0 ] && console | grep -q "Capacitor entegrasyonu hazır — ios"; then ready=1; ready_after=$(( $(date +%s) - start )); fi
   if [ "$launched" = 0 ] && ! kill -0 "$LAUNCHER" 2>/dev/null; then launched=1; launch_after=$(( $(date +%s) - start )); fi
+  # A terminal FrontBoard rejection cannot subsequently produce a WKWebView
+  # readiness log. Preserve the failure rather than spending the remaining
+  # 900-second loop waiting for a process the OS refused to start.
+  if [ "$launched" = 1 ] && grep -Eq 'FBSOpenApplicationServiceErrorDomain|Simulator device failed to launch|An error was encountered processing the command' "$LAUNCH_OUT" 2>/dev/null; then
+    step "terminal simctl launch error; collecting registration evidence without waiting for impossible ready event"
+    break
+  fi
   [ "$ready" = 1 ] && [ "$launched" = 1 ] && break
   sleep 2
 done
 launch_out=$(cat "$LAUNCH_OUT" 2>/dev/null)
+if printf '%s' "$launch_out" | grep -Eq 'FBSOpenApplicationServiceErrorDomain|Simulator device failed to launch'; then
+  LISTAPPS_AFTER="$(pwd)/$OUT/listapps-after-launch-failure.plist"
+  limit 60 xcrun simctl listapps "$UDID" > "$LISTAPPS_AFTER" 2>&1 || true
+  container_after=$(limit 60 xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" 2>&1 || true)
+  step "FrontBoard rejection: registered_before=${registered:-unknown}; container_after=${container_after}; listapps_after=$LISTAPPS_AFTER"
+  # Collect focused CoreSimulator registration lines, not a fabricated retry.
+  # The original OS log and failed launch command remain in the artifact.
+  grep -i -E 'LaunchServices|FrontBoard|MobileInstallation|SBMainWorkspace|NotFound' "$OSLOG" | tail -40 | cut -c1-300 || true
+fi
 launched_pid=$(printf '%s\n' "$launch_out" | sed -n "s/^${BUNDLE_ID}: \([0-9][0-9]*\).*/\1/p" | head -1)
 step "launch completed=${launched} after ${launch_after:-?} s (${launch_out}); bridge ready=${ready} after ${ready_after:-?} s"
 sleep 3
