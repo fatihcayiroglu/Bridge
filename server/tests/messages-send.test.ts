@@ -601,6 +601,9 @@ describe('sendChannelMessage', () => {
 
   it('ackId dedup — mevcut ACK varsa yeniden mesaj oluşturulmaz', async () => {
     const existing = { messageId: 'msg-existing', channelId: channel._id, userId: user._id, ts: Date.now() };
+    await mockDb.messages.insert(makeMessage(channel._id, server._id, user._id, {
+      _id: existing.messageId, ackId: 'ack-dup-1', content: 'dup', createdAt: existing.ts,
+    }));
     mockGetAckRecord.mockResolvedValue(existing);
 
     await sendChannelMessage(
@@ -614,6 +617,59 @@ describe('sendChannelMessage', () => {
     expect(mockSendAck).toHaveBeenCalledWith(socket, 'ack-dup-1', existing);
     expect(mockGetAckRecord).toHaveBeenCalledWith('ack-dup-1', user._id);
     expect(io._emitted).toHaveLength(0);
+  });
+
+  it('never ACKs a plausible but forged Redis message id; repairs it from durable state', async () => {
+    const stored = makeMessage(channel._id, server._id, user._id, {
+      _id: 'real-ack-message', ackId: 'ack-verified', content: 'original',
+    });
+    await mockDb.messages.insert(stored);
+    mockGetAckRecord.mockResolvedValue({
+      messageId: 'unrelated-message', channelId: channel._id,
+      userId: user._id, ts: Number(stored.createdAt) + 1234,
+    });
+    await sendChannelMessage({ channelId: channel._id, serverId: server._id,
+      content: 'original', ackId: 'ack-verified' }, socket, io, user, new Map());
+    expect(mockSendAck).toHaveBeenCalledWith(socket, 'ack-verified', expect.objectContaining({
+      messageId: 'real-ack-message', ts: stored.createdAt,
+    }));
+    expect(mockSetAckRecord).toHaveBeenCalledWith('ack-verified', expect.objectContaining({
+      messageId: 'real-ack-message', ts: stored.createdAt,
+    }));
+    expect(io._emitted.filter(x => x.ev === 'message:new')).toHaveLength(0);
+  });
+
+  it('refuses an orphan Redis ACK rather than acknowledging an uncommitted message', async () => {
+    mockGetAckRecord.mockResolvedValue({
+      messageId: 'phantom', channelId: channel._id,
+      userId: user._id, ts: Date.now(),
+    });
+    await sendChannelMessage({ channelId: channel._id, serverId: server._id,
+      content: 'not yet durable', ackId: 'ack-phantom' }, socket, io, user, new Map());
+    expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+      code: 'AVAILABILITY_UNVERIFIABLE', ackId: 'ack-phantom',
+    });
+    expect(mockSendAck).not.toHaveBeenCalled();
+    expect(mockSetAckRecord).not.toHaveBeenCalled();
+    expect(await mockDb.messages.count({ ackId: 'ack-phantom' })).toBe(0);
+    expect(io._emitted.filter(x => x.ev === 'message:new')).toHaveLength(0);
+  });
+
+  it('never trusts Redis when the durable ACK read itself is unavailable', async () => {
+    mockGetAckRecord.mockResolvedValue({
+      messageId: 'plausible-but-unverified', channelId: channel._id,
+      userId: user._id, ts: Date.now(),
+    });
+    const lookup = jest.spyOn(Messages, 'findByAckIdForUser').mockRejectedValueOnce(new Error('DB offline'));
+    try {
+      await sendChannelMessage({ channelId: channel._id, serverId: server._id,
+        content: 'not verified', ackId: 'ack-offline' }, socket, io, user, new Map());
+    } finally { lookup.mockRestore(); }
+    expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+      code: 'AVAILABILITY_UNVERIFIABLE', ackId: 'ack-offline',
+    });
+    expect(mockSendAck).not.toHaveBeenCalled();
+    expect(io._emitted.filter(x => x.ev === 'message:new')).toHaveLength(0);
   });
 
   describe('prior delivery belongs to the requested account and channel', () => {
