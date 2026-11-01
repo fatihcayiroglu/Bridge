@@ -88,6 +88,32 @@ describe('P7 D2 message mutations in an expired channel', () => {
     expect((await mockDb.messages.findOne({ _id: msg._id }))?.content).toBe('committed edit');
     expect(emitted).toEqual([]);
   });
+  it('suppresses delete success and broadcast if expiry arrives during cache invalidation', async () => {
+    jest.spyOn(messageCache, 'invalidateChannelMessages').mockImplementationOnce(async () => {
+      await mockDb.channels.update({ _id: channel._id }, { $set: { expiresAt: 1, expiryVersion: 1 } });
+    });
+    const { io, emitted } = ioDouble();
+    expect(await deleteChannelMessage(io, { actorId: owner._id, messageId: msg._id }))
+      .toEqual({ ok: false, code: 'NOT_FOUND' });
+    // The cascade committed before the post-check. There is no rollback claim.
+    const stored = await mockDb.messages.findOne({ _id: msg._id });
+    expect(stored?.deletedAt).toBeTruthy();
+    expect(emitted).toEqual([]);
+  });
+
+  it('keeps a post-delete store outage retryable and does not publish a stale event', async () => {
+    jest.spyOn(messageCache, 'invalidateChannelMessages').mockImplementationOnce(async () => {
+      attachPgPoolStub(mockDb);
+      mockDb._pool!.query.mockRejectedValue(new Error('connection refused'));
+    });
+    const { io, emitted } = ioDouble();
+    expect(await deleteChannelMessage(io, { actorId: owner._id, messageId: msg._id }))
+      .toEqual({ ok: false, code: 'AVAILABILITY_UNVERIFIABLE' });
+    const stored = await mockDb.messages.findOne({ _id: msg._id });
+    expect(stored?.deletedAt).toBeTruthy();
+    expect(emitted).toEqual([]);
+  });
+
   it('refuses an edit exactly like a missing message and stores nothing', async () => {
     const { io } = ioDouble();
     const result = await editChannelMessage(io, {

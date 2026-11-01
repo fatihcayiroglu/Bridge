@@ -14,7 +14,11 @@ a channel is live. Test-mode fallback uses the existing isolated test store.
 Message send/replay, file send, edit, delete, reactions, pins, bulk deletion,
 reports, thread creation/replies and scheduled dispatch check availability.
 Rechecks after asynchronous moderation, permission, acknowledgement-cache and
-publication-cache work close known stale-admission windows. Scheduled dispatch
+publication-cache work close known stale-admission windows. Shared single-message
+delete now repeats the availability proof after its cascade and cache invalidation,
+before returning success or broadcasting. If expiry or a database outage occurs
+after the cascade commits, the row can remain scrubbed while success/publication
+is refused; this is not a rollback or a transaction-level expiry barrier. Scheduled dispatch
 also rechecks authority before finalizing its claim and broadcasting.
 
 Socket store outages return `AVAILABILITY_UNVERIFIABLE` where the protocol has
@@ -113,6 +117,10 @@ written before migration 085 carry no fingerprint and keep the pre-binding
 replay behaviour; that legacy window closes only as old rows age out. The
 binding defends against replay confusion, not against a privileged database
 operator who can rewrite both the row and its fingerprint.
+
+Multi-message bulk deletion still has a separate commit window and is outside
+this single-message delete-publication follow-up. No postcheck rolls back
+a cascade that has already committed.
 
 PR #375 and integrations containing it must not enter production main without
 explicit owner approval. No deployment or production data access is needed.
