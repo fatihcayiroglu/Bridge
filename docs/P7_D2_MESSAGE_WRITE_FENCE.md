@@ -77,12 +77,12 @@ operations), or during those commits; post-write checks suppress a
 success response/broadcast but do not undo a row already committed.
 Cleanup/retention semantics and lifecycle integration still require
 separate review and real database evidence.
-Prior delivery acknowledgements are also bound to the requested account and
-channel. Cached, durable and concurrent INSERT-winner paths refuse a different
-scope with bounded `NONCE_CONFLICT`, without revealing the original message id,
-overwriting its cache or creating another message. Durable rows must also match
-the requested server. Legacy cache records omit serverId; their globally unique
-channel id is checked after the current channel/server pair is authorized.
+Prior delivery acknowledgements are bound to the requested account, channel
+and server using the canonical per-user SQL row. Cached hints cannot cause a
+terminal scope refusal. Durable and concurrent INSERT-winner scope mismatches
+return bounded `NONCE_CONFLICT` without revealing the original message id,
+overwriting its cache or creating another message. Current channel/server
+authorization and availability are checked before returning an old delivery.
 The existing per-user ACK uniqueness scope is preserved: another account can
 still use the same id, while a retry in the original channel remains valid.
 
