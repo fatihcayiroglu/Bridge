@@ -142,18 +142,18 @@ describe('canonical fence relation lookup under an unprivileged caller search pa
     await asUnprivilegedWriter(async client => {
       await client.query('CREATE TEMP TABLE messages (_id TEXT,"channelId" TEXT,"serverId" TEXT)');
       await client.query('INSERT INTO pg_temp.messages VALUES ($1,$2,$3)', [f.message, sibling.channel, f.server]);
-      await expect(client.query('INSERT INTO public.threads (_id,"channelId","serverId","parentMessageId","createdBy","createdAt") VALUES ($1,$2,$3,$4,$5,1)', [randomUUID(), sibling.channel, f.server, f.message, f.user]))
+      await expect(client.query('INSERT INTO public.threads (_id,"channelId","serverId","parentMessageId","createdBy","createdAt","lastMessageAt") VALUES ($1,$2,$3,$4,$5,1,1)', [randomUUID(), sibling.channel, f.server, f.message, f.user]))
         .rejects.toMatchObject({ code: 'BR001' });
     });
   });
 
   it('refuses a wrong-scope reply despite a forged temporary thread', async () => {
     const f = await seed(), sibling = await siblingChannel(f);
-    const thread = await Threads.insert({ channelId: f.channel, serverId: f.server, parentMessageId: f.message, createdBy: f.user });
+    const thread = await Threads.insert({ channelId: f.channel, serverId: f.server, parentMessageId: f.message, createdBy: f.user, lastMessageAt: Date.now() });
     await asUnprivilegedWriter(async client => {
       await client.query('CREATE TEMP TABLE threads (_id TEXT,"channelId" TEXT,"serverId" TEXT)');
       await client.query('INSERT INTO pg_temp.threads VALUES ($1,$2,$3)', [thread._id, sibling.channel, f.server]);
-      await expect(client.query('INSERT INTO public.thread_messages (_id,"threadId","channelId","serverId","userId",content,"createdAt") VALUES ($1,$2,$3,$4,$5,$6,1)', [randomUUID(), thread._id, sibling.channel, f.server, f.user, 'Must refuse']))
+      await expect(client.query('INSERT INTO public.thread_messages (_id,"threadId","channelId","serverId","userId",username,"displayName",content,"createdAt") VALUES ($1,$2,$3,$4,$5,$5,$5,$6,1)', [randomUUID(), thread._id, sibling.channel, f.server, f.user, 'Must refuse']))
         .rejects.toMatchObject({ code: 'BR001' });
     });
   });
@@ -173,10 +173,33 @@ describe('canonical fence relation lookup under an unprivileged caller search pa
     await asUnprivilegedWriter(async client => {
       await shadowChannels(client);
       await client.query('CREATE TEMP TABLE channel_expiry_tombstones ("channelId" TEXT)');
+      await client.query('SET LOCAL search_path = pg_temp, public');
+      const before = (await client.query('SHOW search_path')).rows;
       await insertFixtureMessage(client, f, id);
+      expect((await client.query('SHOW search_path')).rows).toEqual(before);
       expect((await client.query('SELECT count(*)::integer AS n FROM public.messages WHERE _id=$1', [id])).rows[0].n).toBe(1);
     });
     expect((await q('SELECT count(*)::integer AS n FROM public.messages WHERE _id=$1', [id])).rows[0].n).toBe(0);
+  });
+
+  it('pins all three guards locally without SECURITY DEFINER privilege elevation', async () => {
+    const names = ['messages_channel_write_fence', 'channel_tombstone_write_interlock', 'thread_channel_write_fence'];
+    const rows = (await q('SELECT proname,prosecdef,proconfig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=$1 AND p.proname=ANY($2::text[])', ['public', names])).rows;
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row).toMatchObject({ prosecdef: false, proconfig: ['search_path=pg_catalog, public, pg_temp'] });
+  });
+
+  it('refuses a populated lookup-hardening downgrade without losing data or function settings', async () => {
+    const f = await seed(), client = await db._pool.connect();
+    const down = readFileSync(path.join(__dirname, '../../db/migrations_pg/rollback/089_channel_fence_canonical_search_path.down.sql'), 'utf8');
+    try {
+      await client.query('BEGIN'); await client.query('SAVEPOINT protected_down');
+      await expect(client.query(down)).rejects.toThrow('refusing canonical fence lookup downgrade');
+      await client.query('ROLLBACK TO SAVEPOINT protected_down');
+      expect((await client.query('SELECT count(*)::integer AS n FROM public.messages WHERE _id=$1', [f.message])).rows[0].n).toBe(1);
+      expect((await client.query("SELECT proconfig FROM pg_proc WHERE oid='public.messages_channel_write_fence()'::regprocedure")).rows[0].proconfig)
+        .toEqual(['search_path=pg_catalog, public, pg_temp']);
+    } finally { await client.query('ROLLBACK'); client.release(); }
   });
 });
 
