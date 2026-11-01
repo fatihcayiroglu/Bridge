@@ -232,6 +232,10 @@ RUN('real PostgreSQL + pgvector — the embedding writer and its live caller (P6
 
   it('vector search ranks only visible, live rows of the server', async () => {
     await seedServer(`${P}-s10`);
+    // These messages override seedMessage's default channel. Both parents
+    // must exist in the same tenant before migration 086 admits their INSERTs.
+    await q(`INSERT INTO channels (_id,"serverId",name,"createdAt") VALUES ($1,$3,'public',1),($2,$3,'private',1)`,
+      [`${P}-s10-pub`, `${P}-s10-priv`, `${P}-s10`]);
     const visible = await seedMessage(`${P}-s10`, 'wombat budget review', { channelId: `${P}-s10-pub` });
     const hidden = await seedMessage(`${P}-s10`, 'wombat budget secret', { channelId: `${P}-s10-priv` });
     const gone = await seedMessage(`${P}-s10`, 'wombat budget gone', { channelId: `${P}-s10-pub` });
