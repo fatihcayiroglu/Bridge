@@ -664,6 +664,28 @@ describe('087 database-enforced tombstone interlock', () => {
       await insertTombstone(client, { channel: 'retained', server: 'owner' });
     } finally { await client.query('ROLLBACK'); client.release(); }
   });
+
+  it('serializes rollback emptiness verification with an in-flight tombstone commit', async () => {
+    const f = await seed(), writer = await db._pool.connect(), rollback = await db._pool.connect();
+    let pending: Promise<unknown> | undefined;
+    let refusal: Promise<unknown> | undefined;
+    try {
+      await writer.query('BEGIN'); await insertTombstone(writer, f);
+      await rollback.query('BEGIN');
+      const writerPid = await backendPid(writer), rollbackPid = await backendPid(rollback);
+      pending = rollback.query(readFileSync(path.join(__dirname, '../../db/migrations_pg/rollback/087_channel_tombstone_write_interlock.down.sql'), 'utf8'));
+      refusal = expect(pending).rejects.toThrow('refusing interlock rollback');
+      await requireBlockedBy(rollbackPid, writerPid);
+      await writer.query('COMMIT'); await refusal;
+    } finally {
+      await writer.query('ROLLBACK');
+      await pending?.catch(() => undefined); await refusal;
+      await rollback.query('ROLLBACK');
+      writer.release(); rollback.release();
+    }
+    expect(await preflightChannelWrite(f.channel, f.server)).toBe('denied');
+    expect((await q("SELECT count(*)::integer AS n FROM pg_trigger WHERE tgrelid='channel_expiry_tombstones'::regclass AND tgname='channel_tombstone_write_interlock'")).rows[0].n).toBe(1);
+  });
 });
 
 it('holds the channel row until the insert commits, so an expiry update waits instead of interleaving', async () => {
