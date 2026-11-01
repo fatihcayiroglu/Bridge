@@ -48,9 +48,11 @@ ACK uses the persisted creation timestamp, matching the durable recovery path;
 cache loss/restart must not change that acknowledgement's timestamp. These
 checks validate cache metadata, not cryptographic authenticity or payload identity.
 The follow-up ACK authority check now re-reads the per-user durable PostgreSQL row
-even when Redis returns structurally valid metadata: forged message identifiers
-or timestamps are replaced from SQL, and an orphan cached ACK cannot authorize
-a delivery. A failed SQL lookup emits retryable AVAILABILITY_UNVERIFIABLE rather
+even when Redis returns structurally valid metadata: forged message identifiers,
+timestamps, channel ids and user ids are replaced from SQL, and an orphan
+cached ACK cannot authorize a delivery. A cache-only scope conflict is
+never terminal: the canonical per-user SQL row decides whether a different
+channel is actually bound to that ackId. A failed SQL lookup emits retryable AVAILABILITY_UNVERIFIABLE rather
 than acknowledging a cache-only claim. This deliberately adds one indexed SQL
 read on ACK replay; it does not guarantee the
 underlying ACK record cannot be modified by a privileged database operator.
