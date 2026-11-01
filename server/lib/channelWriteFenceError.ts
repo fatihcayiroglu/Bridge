@@ -1,11 +1,12 @@
 // server/lib/channelWriteFenceError.ts
-// P7 D2: recognition for the commit-time channel write fence
+// P7 D2: recognition for the statement-time channel write fence
 // (migrations_pg/086, trigger messages_channel_write_fence).
 //
 // The preflight (lib/channelWriteExpiryGuard.ts) proves liveness BEFORE a
 // write; this fence is the database's own refusal AT the insert, closing
-// the residual race where the channel expired between that proof and the
-// commit. Any writer hitting it must deny the mutation exactly like the
+// race where the channel expired between that proof and the INSERT.
+// Clock-only expiry after INSERT is not rechecked at COMMIT. Any writer
+// hitting this refusal must deny the mutation exactly like the
 // preflight does — bounded CHANNEL_NOT_FOUND / 404, no existence oracle,
 // nothing persisted, nothing broadcast.
 

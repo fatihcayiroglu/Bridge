@@ -5,6 +5,7 @@ import { randomUUID } from 'crypto';
 import express from 'express';
 import request from 'supertest';
 import type { HandlerServer, HandlerSocket } from '../../socket/handler-contracts';
+import type { PoolClient } from 'pg';
 if (!process.env.PG_TEST_URL || !process.env.REDIS_TEST_URL) throw new Error('Explicit disposable PG_TEST_URL and REDIS_TEST_URL required');
 process.env.REDIS_URL = process.env.REDIS_TEST_URL;
 const db = require('../../db/loader').default as typeof import('../../db/postgres').default;
@@ -19,6 +20,21 @@ const policy = require('../../lib/messageContentPolicy') as typeof import('../..
 const { _dispatchDueForTest } = require('../../jobs/scheduledMessages') as typeof import('../../jobs/scheduledMessages');
 const messagesRouter = require('../../routes/messages');
 const q = (sql: string, values: unknown[] = []) => db._pool.query(sql, values);
+const insertFixtureMessage = (client: Pick<PoolClient, 'query'>, f: Fixture, id: string) => client.query(
+  'INSERT INTO messages (_id,"channelId","serverId","userId",username,"displayName",content,"createdAt") VALUES ($1,$2,$3,$4,$5,$5,$6,$7)',
+  [id, f.channel, f.server, f.user, `write-${f.user}`, 'Boundary fixture', Date.now()],
+);
+async function backendPid(client: PoolClient): Promise<number> {
+  return Number((await client.query('SELECT pg_backend_pid() AS pid')).rows[0].pid);
+}
+async function requireBlockedBy(waiter: number, blocker: number): Promise<void> {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    if ((await q('SELECT $2::integer = ANY(pg_blocking_pids($1::integer)) AS blocked', [waiter, blocker])).rows[0].blocked) return;
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  throw new Error('EXPECTED_CHANNEL_ROW_LOCK_NOT_OBSERVED');
+}
 const events: Array<{ event: string; data: unknown }> = [];
 const replies: Array<{ event: string; data: unknown }> = [];
 const io: HandlerServer = { to: () => ({ emit: (event, ...args) => events.push({ event, data: args[0] }) }) };
@@ -312,7 +328,7 @@ it('terminates a real scheduled claim when expiry occurs during content enforcem
 });
 
 // ════════════════════════════════════════════════════════════════════════
-// migrations_pg/086: the commit-time channel write fence. The preflight
+// migrations_pg/086: the statement-time channel write fence. The preflight
 // proves liveness BEFORE a write; these cases prove the database itself
 // still refuses the INSERT when the channel dies between that proof and
 // the statement — the residual race this migration closes.
@@ -320,7 +336,7 @@ it('terminates a real scheduled claim when expiry occurs during content enforcem
 const fenceConstants = require('../../lib/channelWriteFenceError') as typeof import('../../lib/channelWriteFenceError');
 const guardModule = require('../../lib/channelWriteExpiryGuard') as typeof import('../../lib/channelWriteExpiryGuard');
 
-it('refuses the INSERT itself when the channel expires between preflight and commit', async () => {
+it('refuses the INSERT itself when the channel expires after preflight but before INSERT', async () => {
   const f = await seed(), ackId = randomUUID();
   await expire(f);
   // Simulate the race the fence exists for: the preflight ran while the
@@ -339,7 +355,7 @@ it('refuses the INSERT itself when the channel expires between preflight and com
   expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "ackId"=$1', [ackId])).rows[0].count).toBe(0);
 });
 
-it('refuses the INSERT itself when a tombstone appears between preflight and commit', async () => {
+it('refuses the INSERT itself when a tombstone appears after preflight but before INSERT', async () => {
   const f = await seed(), ackId = randomUUID();
   await q('INSERT INTO channel_expiry_tombstones' +
     ' ("channelId","serverId","expiredAt","expiryVersion","recordedAt","cleanupState")' +
@@ -398,11 +414,97 @@ it('closes the preflight-to-commit race: an expiry committed while the INSERT wa
   expect((await q('SELECT count(*)::integer AS count FROM messages WHERE _id=$1', [id])).rows[0].count).toBe(0);
 });
 
+it('refuses an INSERT blocked behind a channel DELETE after that DELETE commits', async () => {
+  const f = await seed(), id = randomUUID();
+  const writer = await db._pool.connect(), deleter = await db._pool.connect();
+  let pending: Promise<unknown> | undefined;
+  try {
+    const writerPid = await backendPid(writer), deleterPid = await backendPid(deleter);
+    await deleter.query('BEGIN');
+    await deleter.query('DELETE FROM channels WHERE _id=$1', [f.channel]);
+    await writer.query('BEGIN');
+    pending = insertFixtureMessage(writer, f, id).then(() => ({ inserted: true }), error => ({ inserted: false, code: error.code }));
+    await requireBlockedBy(writerPid, deleterPid);
+    await deleter.query('COMMIT');
+    expect(await pending).toEqual({ inserted: false, code: fenceConstants.CHANNEL_WRITE_FENCE_SQLSTATE });
+  } finally {
+    await deleter.query('ROLLBACK');
+    await pending;
+    await writer.query('ROLLBACK');
+    writer.release(); deleter.release();
+  }
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE _id=$1', [id])).rows[0].count).toBe(0);
+});
+
+it('rolls back an entire multi-row INSERT when one parent is expired', async () => {
+  const f = await seed(), other = await siblingChannel(f), first = randomUUID(), second = randomUUID();
+  await expire(other);
+  await expect(q('INSERT INTO messages (_id,"channelId","serverId","userId",username,"displayName",content,"createdAt") VALUES ($1,$3,$5,$6,$6,$6,$7,$8),($2,$4,$5,$6,$6,$6,$7,$8)',
+    [first, second, f.channel, other.channel, f.server, f.user, 'Mixed batch', Date.now()]))
+    .rejects.toMatchObject({ code: fenceConstants.CHANNEL_WRITE_FENCE_SQLSTATE });
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE _id=ANY($1::text[])', [[first, second]])).rows[0].count).toBe(0);
+});
+
+it.each(['live', 'expired'])('runs the fence before ON CONFLICT DO NOTHING (%s parent)', async state => {
+  const f = await seed();
+  if (state === 'expired') await expire(f);
+  const duplicate = q('INSERT INTO messages (_id,"channelId","serverId","userId",username,"displayName",content,"createdAt") VALUES ($1,$2,$3,$4,$4,$4,$5,$6) ON CONFLICT (_id) DO NOTHING',
+    [f.message, f.channel, f.server, f.user, 'Must not replace original', Date.now()]);
+  if (state === 'expired') await expect(duplicate).rejects.toMatchObject({ code: fenceConstants.CHANNEL_WRITE_FENCE_SQLSTATE });
+  else expect((await duplicate).rowCount).toBe(0);
+  expect((await q('SELECT content FROM messages WHERE _id=$1', [f.message])).rows[0].content).toBe('Original fixture message');
+});
+
+it('keeps moderation and retention UPDATEs available after parent expiry', async () => {
+  const f = await seed(); await expire(f);
+  expect((await q('UPDATE messages SET content=$2,"deletedAt"=$3,"deletedBy"=$4 WHERE _id=$1',
+    [f.message, '[Mesaj silindi]', Date.now(), f.user])).rowCount).toBe(1);
+  expect((await q('SELECT content,"deletedAt" IS NOT NULL AS deleted FROM messages WHERE _id=$1', [f.message])).rows[0])
+    .toEqual({ content: '[Mesaj silindi]', deleted: true });
+});
+
+describe('086 known limitations — characterization, not full commit-time acceptance', () => {
+  it('still commits a row if only the database clock passes expiry after its INSERT', async () => {
+    const f = await seed(), id = randomUUID(), writer = await db._pool.connect();
+    try {
+      await writer.query('BEGIN');
+      await writer.query('UPDATE channels SET "expiresAt"=FLOOR(EXTRACT(EPOCH FROM clock_timestamp())*1000)::BIGINT+2000,"expiryVersion"=1 WHERE _id=$1', [f.channel]);
+      await insertFixtureMessage(writer, f, id);
+      expect((await writer.query('SELECT "expiresAt">FLOOR(EXTRACT(EPOCH FROM clock_timestamp())*1000)::BIGINT AS live FROM channels WHERE _id=$1', [f.channel])).rows[0].live).toBe(true);
+      await writer.query('SELECT pg_sleep(GREATEST(0,("expiresAt"-FLOOR(EXTRACT(EPOCH FROM clock_timestamp())*1000)::BIGINT)/1000.0)+0.02) FROM channels WHERE _id=$1', [f.channel]);
+      expect((await writer.query('SELECT "expiresAt"<=FLOOR(EXTRACT(EPOCH FROM clock_timestamp())*1000)::BIGINT AS expired FROM channels WHERE _id=$1', [f.channel])).rows[0].expired).toBe(true);
+      // Current BEFORE INSERT trigger has already run. COMMIT does not repeat it.
+      await writer.query('COMMIT');
+    } finally {
+      await writer.query('ROLLBACK'); writer.release();
+    }
+    expect((await q('SELECT count(*)::integer AS count FROM messages WHERE _id=$1', [id])).rows[0].count).toBe(1);
+    expect(await preflightChannelWrite(f.channel, f.server)).toBe('denied');
+  });
+
+  it('still commits an admitted row if another writer adds a tombstone without taking the channel lock', async () => {
+    const f = await seed(), id = randomUUID(), writer = await db._pool.connect();
+    try {
+      await writer.query('BEGIN');
+      await insertFixtureMessage(writer, f, id);
+      // This intentionally violates the documented lifecycle protocol, using
+      // a different backend. The migration does not enforce that protocol.
+      await q('INSERT INTO channel_expiry_tombstones ("channelId","serverId","expiredAt","expiryVersion","recordedAt") VALUES ($1,$2,1,1,2)', [f.channel, f.server]);
+      await writer.query('COMMIT');
+    } finally {
+      await writer.query('ROLLBACK'); writer.release();
+    }
+    expect((await q('SELECT count(*)::integer AS count FROM messages WHERE _id=$1', [id])).rows[0].count).toBe(1);
+    expect(await preflightChannelWrite(f.channel, f.server)).toBe('denied');
+  });
+});
+
 it('holds the channel row until the insert commits, so an expiry update waits instead of interleaving', async () => {
   const f = await seed();
   const writer = await db._pool.connect();
   const expirer = await db._pool.connect();
   try {
+    const writerPid = await backendPid(writer), expirerPid = await backendPid(expirer);
     await writer.query('BEGIN');
     await writer.query('INSERT INTO messages (_id,"channelId","serverId","userId",username,"displayName",content,"createdAt") VALUES ($1,$2,$3,$4,$5,$5,$6,$7)',
       [randomUUID(), f.channel, f.server, f.user, `write-${f.user}`, 'live insert', Date.now()]);
@@ -411,7 +513,7 @@ it('holds the channel row until the insert commits, so an expiry update waits in
     let expiryCommitted = false;
     const expiry = expirer.query('UPDATE channels SET "expiresAt"=1,"expiryVersion"=1 WHERE _id=$1', [f.channel])
       .then(() => { expiryCommitted = true; });
-    await new Promise(resolve => setTimeout(resolve, 300));
+    await requireBlockedBy(expirerPid, writerPid);
     expect(expiryCommitted).toBe(false);
     await writer.query('COMMIT');
     await expiry;

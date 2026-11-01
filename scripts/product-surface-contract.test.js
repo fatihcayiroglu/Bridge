@@ -198,7 +198,7 @@ test('channel ACK replay is bound to the durable payload it delivered, not just 
 });
 
 
-test('the channel write fence is enforced by PostgreSQL at commit time, not only by the preflight', () => {
+test('the channel write fence is enforced by PostgreSQL at INSERT under a channel row lock, not only by the preflight', () => {
   const migration = read('server/db/migrations_pg/086_message_channel_write_fence.sql');
   const rollback = read('server/db/migrations_pg/rollback/086_message_channel_write_fence.down.sql');
   const fenceError = read('server/lib/channelWriteFenceError.ts');

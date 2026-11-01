@@ -25,13 +25,13 @@ This change makes no new React Native durability or compatibility claim.
 
 ## Remaining acceptance requirements
 
-New message rows are fenced at commit time (migration 086): a BEFORE
+New `messages` rows are fenced at INSERT time (migration 086): a BEFORE
 INSERT trigger on `messages` refuses the INSERT itself — SQLSTATE BR001,
 message `BRIDGE_CHANNEL_WRITE_FENCE` — when the channel row is missing,
 belongs to another tenant, carries a tombstone, or its `expiresAt` has
-passed the SQL clock. This closes the preflight-to-commit race for NEW
-content from every writer (socket send, file send, thread reply, scheduled
-dispatch, webhook, bridge crosspost, plugin, system log): the handler maps
+passed the SQL clock. This closes the preflight-to-INSERT race for writers
+of this table (socket send, file send, scheduled dispatch, webhook, bridge
+crosspost, plugin, system log): the handler maps
 the refusal to the same bounded `CHANNEL_NOT_FOUND` denial, and the
 scheduled dispatcher marks its schedule terminally
 (`channel_write_fence`) instead of spending its retry budget on a
@@ -42,9 +42,32 @@ future tombstone writer (issue #321) must lock or update the channels row
 before inserting a tombstone, or a tombstone written without touching that
 row could still interleave with an in-flight insert.
 
-UPDATE-time fencing is deliberately NOT included: edits, reactions, pins
-and soft deletes must keep working on expired channels so moderation and
-retention can operate. Expiry can still occur between a successful
+**Full commit-time expiry acceptance remains unsatisfied.** The trigger is
+not deferred and COMMIT does not repeat its clock check. A row admitted while
+live can still commit after `expiresAt` if only time advances, without a
+concurrent channel update. The characterization tests record this admitted
+row and a denied later availability query; their success is evidence of the
+limitation, not a security closure. A second characterization records a
+tombstone committed by a backend that did not lock the channel: the already
+admitted INSERT can still commit. The lock protocol is an obligation on
+lifecycle writers, not enforced on the tombstone table by migration 086.
+
+Thread replies/first posts use `thread_messages`, not `messages`; migration
+086 does not fence that table or thread metadata. Their route preflight and
+postchecks do not establish transaction-level fencing. `messages` has no
+channel foreign key here: an admitted insert holding FOR SHARE blocks a
+concurrent parent DELETE, but this does not prove that later deletion cannot
+leave orphan rows. Lifecycle deletion/cleanup ordering needs separate review.
+
+Focused real-PG tests also retain strict mixed-batch atomic rollback,
+BEFORE-trigger execution for ON CONFLICT DO NOTHING, deletion-lock refusal,
+and moderation/retention UPDATE behavior. Lock assertions observe actual
+`pg_blocking_pids`, rather than treating elapsed time alone as proof.
+
+UPDATE-time SQL fencing is deliberately NOT included, so internal moderation
+and retention can still update expired-channel rows. User-facing mutation
+routes keep their existing authorization and availability checks; this does
+not grant ordinary edits/deletes into expired channels. Expiry can still occur between a successful
 preflight and a non-message write (thread metadata, reports, bulk
 operations), or during those commits; post-write checks suppress a
 success response/broadcast but do not undo a row already committed.
