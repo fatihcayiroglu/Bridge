@@ -22,6 +22,7 @@ import { checkSpamAsync } from '../../lib/security';
 import { mentionPingGate } from '../../lib/abusePolicy';
 import { checkMessageContent, machineContentRefused } from '../../lib/messageContentPolicy';
 import { preflightChannelWrite } from '../../lib/channelWriteExpiryGuard';
+import { isChannelWriteFenceError } from '../../lib/channelWriteFenceError';
 // Sprint 120: T5 — Server-side DOMPurify sanitization eklendi
 // sanitizeMessage() (regex tabanlı) yerine sanitizeMessageContent() (DOMPurify/jsdom) kullanılıyor
 import { normalizeMessageText, RAW_TEXT_FORMAT } from '../../lib/storedText';
@@ -532,6 +533,14 @@ export async function sendChannelMessage(
   try {
     msg = await Messages.create(msgData);
   } catch (error) {
+    // P7 commit-time fence (migrations_pg/086): PostgreSQL itself refused
+    // this INSERT — the channel expired, was tombstoned or vanished between
+    // the preflight and the statement. Same bounded denial as the preflight:
+    // nothing was persisted, so no recovery lookup, replay or broadcast.
+    if (isChannelWriteFenceError(error)) {
+      reject('CHANNEL_NOT_FOUND', 'Kanal artık kullanılamıyor.');
+      return;
+    }
     insertError = error;
     // The INSERT can commit while its reply is lost (connection cut at the
     // commit). The row id was generated HERE, so a durable row carrying it
@@ -899,12 +908,23 @@ export function registerSendHandlers(
     //
     // Duzeltme kanonik metin yoluyla BIREBIR ayni alanlari verir.
     if (!await fileChannelIsLive()) return;
-    const msg = await Messages.create({
-      _id: uuidv4(), channelId, serverId, userId: user._id, username: user.username,
-      displayName: user.displayName, avatarColor: user.avatarColor, avatarUrl: user.avatarUrl || null,
-      content: '', type: 'file', fileName: safeFileName, fileUrl, fileType,
-      reactions: {}, createdAt: Date.now(),
-    });
+    let msg;
+    try {
+      msg = await Messages.create({
+        _id: uuidv4(), channelId, serverId, userId: user._id, username: user.username,
+        displayName: user.displayName, avatarColor: user.avatarColor, avatarUrl: user.avatarUrl || null,
+        content: '', type: 'file', fileName: safeFileName, fileUrl, fileType,
+        reactions: {}, createdAt: Date.now(),
+      });
+    } catch (error) {
+      // P7 commit-time fence (migrations_pg/086): same bounded denial as the
+      // preflight above; nothing was persisted and nothing is broadcast.
+      if (isChannelWriteFenceError(error)) {
+        rejectFile('CHANNEL_NOT_FOUND', 'Kanal artık kullanılamıyor.');
+        return;
+      }
+      throw error;
+    }
     // Dosya gonderimi ONCEDEN onbellegi HIC dusurmuyordu: mesaj kaliciydi
     // ama REST okuma yolu 45 saniyeye kadar eski listeyi donduruyordu.
     // Acik istemci socket push'uyla gorur; sayfayi yenileyen ya da ikinci

@@ -149,6 +149,23 @@ describe('scheduled message dispatcher', () => {
     const row = await mockDbInstance.scheduledMsgs.findOne({ _id: scheduled._id });
     expect(row.sent).toBe(false); expect(row.failureReason).toBe('channel_not_live');
   });
+
+  it('fails a schedule terminally when the commit-time fence refuses the insert', async () => {
+    jest.useFakeTimers();
+    const scheduled = await seedScheduledMsg();
+    // migrations_pg/086: the trigger refusal is permanent — retrying cannot
+    // revive an expired/tombstoned/missing channel, so the bounded retry
+    // budget must not be spent on it.
+    mockCreateFailure = Object.assign(new Error('BRIDGE_CHANNEL_WRITE_FENCE'), { code: 'BR001' });
+    startScheduledJob(null); await tick();
+    expect(await mockDbInstance.messages.find({ scheduledId: scheduled._id })).toEqual([]);
+    const row = await mockDbInstance.scheduledMsgs.findOne({ _id: scheduled._id });
+    expect(row.sent).toBe(false);
+    expect(row.failureReason).toBe('channel_write_fence');
+    expect(row.lastError).toBe('channel_write_fence');
+    expect(row.claimUntil).toBeNull();
+    expect(row.claimOwner).toBeNull();
+  });
   beforeEach(async () => {
     mockDbInstance._reset();
     mockCreateFailure = null;

@@ -88,7 +88,16 @@ RUN('P7 D2 search, saved and inbox expiry — real PostgreSQL', () => {
     await message(LIVE, SERVER, 0, t);
     await message(TOMB, SERVER, 0, t);
     // A message row that claims SERVER while its channel belongs to OTHER_SERVER.
-    await message(FOREIGN, SERVER, 0, t);
+    // The migrations_pg/086 commit-time write fence refuses exactly this
+    // cross-tenant INSERT from any writer, so this deliberately corrupt row —
+    // which the read filters must keep excluding — can only be seeded the way
+    // pre-fence legacy corruption would exist: with the fence trigger off.
+    await q('ALTER TABLE messages DISABLE TRIGGER messages_channel_write_fence');
+    try {
+      await message(FOREIGN, SERVER, 0, t);
+    } finally {
+      await q('ALTER TABLE messages ENABLE TRIGGER messages_channel_write_fence');
+    }
     // 130 doomed messages, all newer than the live one: enough to fill the
     // 100-row inbox window ahead of the single live mention.
     for (let n = 0; n < 130; n++) await message(DOOMED, SERVER, n, t + 1000 + n);

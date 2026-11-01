@@ -41,8 +41,12 @@ RUN('real PostgreSQL + pgvector — the embedding writer and its live caller (P6
   let db: any; let pgvector: any; let jobs: any;
   const q = async (sql: string, params: unknown[] = []) => (await db._pool.query(sql, params)).rows;
 
-  const seedServer = async (id: string, aiEnabled = true) =>
-    q(`INSERT INTO servers (_id, name, "ownerId", "createdAt", "aiEnabled") VALUES ($1, 'S', 'o', 1, $2)`, [id, aiEnabled]);
+  const seedServer = async (id: string, aiEnabled = true) => {
+    await q(`INSERT INTO servers (_id, name, "ownerId", "createdAt", "aiEnabled") VALUES ($1, 'S', 'o', 1, $2)`, [id, aiEnabled]);
+    // migrations_pg/086 commit-time write fence: seedMessage writes messages
+    // into `${id}-c`; that channels row must exist first.
+    await q(`INSERT INTO channels (_id,"serverId",name,"createdAt") VALUES ($1,$2,'c',1)`, [`${id}-c`, id]);
+  };
   let seq = 0;
   const seedMessage = async (serverId: string, content: string, extra: Record<string, unknown> = {}) => {
     const id = `${P}-m${++seq}`;
@@ -55,6 +59,7 @@ RUN('real PostgreSQL + pgvector — the embedding writer and its live caller (P6
   const sweep = (opts = {}) => jobs.runEmbedSweep(db._pool, { batchSize: 1000, windowMs: 3_600_000, ...opts });
   const cleanup = async () => {
     await q(`DELETE FROM messages WHERE _id LIKE $1`, [`${P}-%`]);
+    await q(`DELETE FROM channels WHERE _id LIKE $1`, [`${P}-%`]);
     await q(`DELETE FROM servers WHERE _id LIKE $1`, [`${P}-%`]);
   };
 

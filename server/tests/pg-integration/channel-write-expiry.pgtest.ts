@@ -310,3 +310,117 @@ it('terminates a real scheduled claim when expiry occurs during content enforcem
   expect(row).toMatchObject({ sent: false, failureReason: 'channel_not_live' });
   expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "scheduledId"=$1', [scheduled._id])).rows[0].count).toBe(0);
 });
+
+// ════════════════════════════════════════════════════════════════════════
+// migrations_pg/086: the commit-time channel write fence. The preflight
+// proves liveness BEFORE a write; these cases prove the database itself
+// still refuses the INSERT when the channel dies between that proof and
+// the statement — the residual race this migration closes.
+// ════════════════════════════════════════════════════════════════════════
+const fenceConstants = require('../../lib/channelWriteFenceError') as typeof import('../../lib/channelWriteFenceError');
+const guardModule = require('../../lib/channelWriteExpiryGuard') as typeof import('../../lib/channelWriteExpiryGuard');
+
+it('refuses the INSERT itself when the channel expires between preflight and commit', async () => {
+  const f = await seed(), ackId = randomUUID();
+  await expire(f);
+  // Simulate the race the fence exists for: the preflight ran while the
+  // channel was still live; the expiry committed before the INSERT. Only
+  // the migration 086 trigger can still refuse this write now.
+  const spy = jest.spyOn(guardModule, 'preflightChannelWrite').mockResolvedValue('live');
+  try {
+    await send(f, ackId);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(replies).toEqual([expect.objectContaining({
+    event: 'error:message', data: expect.objectContaining({ code: 'CHANNEL_NOT_FOUND', ackId }),
+  })]);
+  expect(events).toEqual([]);
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "ackId"=$1', [ackId])).rows[0].count).toBe(0);
+});
+
+it('refuses the INSERT itself when a tombstone appears between preflight and commit', async () => {
+  const f = await seed(), ackId = randomUUID();
+  await q('INSERT INTO channel_expiry_tombstones' +
+    ' ("channelId","serverId","expiredAt","expiryVersion","recordedAt","cleanupState")' +
+    ' VALUES ($1,$2,$3,1,$4,$5)', [f.channel, f.server, Date.now(), Date.now(), 'pending']);
+  const spy = jest.spyOn(guardModule, 'preflightChannelWrite').mockResolvedValue('live');
+  try {
+    await send(f, ackId);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(replies).toEqual([expect.objectContaining({
+    event: 'error:message', data: expect.objectContaining({ code: 'CHANNEL_NOT_FOUND', ackId }),
+  })]);
+  expect(events).toEqual([]);
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "ackId"=$1', [ackId])).rows[0].count).toBe(0);
+});
+
+it('refuses a message INSERT from any writer when the channel row is missing', async () => {
+  const f = await seed();
+  await expect(Messages.create({
+    _id: randomUUID(), channelId: randomUUID(), serverId: f.server, userId: f.user,
+    username: `write-${f.user}`, displayName: `write-${f.user}`, content: 'orphan', createdAt: Date.now(),
+  })).rejects.toMatchObject({ code: fenceConstants.CHANNEL_WRITE_FENCE_SQLSTATE });
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "serverId"=$1', [f.server])).rows[0].count).toBe(1);
+});
+
+it('refuses a cross-tenant message INSERT even with a valid channel row', async () => {
+  const f = await seed();
+  await expect(Messages.create({
+    _id: randomUUID(), channelId: f.channel, serverId: randomUUID(), userId: f.user,
+    username: `write-${f.user}`, displayName: `write-${f.user}`, content: 'cross-tenant', createdAt: Date.now(),
+  })).rejects.toMatchObject({ code: fenceConstants.CHANNEL_WRITE_FENCE_SQLSTATE });
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "channelId"=$1', [f.channel])).rows[0].count).toBe(1);
+});
+
+it('closes the preflight-to-commit race: an expiry committed while the INSERT waits is still refused', async () => {
+  const f = await seed(), id = randomUUID();
+  const client = await db._pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('UPDATE channels SET "expiresAt"=1,"expiryVersion"=1 WHERE _id=$1', [f.channel]);
+    // The fence takes FOR SHARE on the channels row inside the INSERT, so
+    // this insert must wait for the uncommitted expiry above; once that
+    // commits, the re-read row is expired and the INSERT is refused.
+    const insert = Messages.create({
+      _id: id, channelId: f.channel, serverId: f.server, userId: f.user,
+      username: `write-${f.user}`, displayName: `write-${f.user}`, content: 'raced insert', createdAt: Date.now(),
+    });
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await client.query('COMMIT');
+    await expect(insert).rejects.toMatchObject({ code: fenceConstants.CHANNEL_WRITE_FENCE_SQLSTATE });
+  } finally {
+    await client.query('ROLLBACK').catch(() => undefined);
+    client.release();
+  }
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE _id=$1', [id])).rows[0].count).toBe(0);
+});
+
+it('holds the channel row until the insert commits, so an expiry update waits instead of interleaving', async () => {
+  const f = await seed();
+  const writer = await db._pool.connect();
+  const expirer = await db._pool.connect();
+  try {
+    await writer.query('BEGIN');
+    await writer.query('INSERT INTO messages (_id,"channelId","serverId","userId",username,"displayName",content,"createdAt") VALUES ($1,$2,$3,$4,$5,$5,$6,$7)',
+      [randomUUID(), f.channel, f.server, f.user, `write-${f.user}`, 'live insert', Date.now()]);
+    // The fence's FOR SHARE is held until this transaction commits: the
+    // write that started while the channel was live may finish.
+    let expiryCommitted = false;
+    const expiry = expirer.query('UPDATE channels SET "expiresAt"=1,"expiryVersion"=1 WHERE _id=$1', [f.channel])
+      .then(() => { expiryCommitted = true; });
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(expiryCommitted).toBe(false);
+    await writer.query('COMMIT');
+    await expiry;
+    expect(expiryCommitted).toBe(true);
+    expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "channelId"=$1 AND content=$2',
+      [f.channel, 'live insert'])).rows[0].count).toBe(1);
+  } finally {
+    await writer.query('ROLLBACK').catch(() => undefined);
+    await expirer.query('ROLLBACK').catch(() => undefined);
+    writer.release(); expirer.release();
+  }
+});

@@ -198,6 +198,55 @@ test('channel ACK replay is bound to the durable payload it delivered, not just 
 });
 
 
+test('the channel write fence is enforced by PostgreSQL at commit time, not only by the preflight', () => {
+  const migration = read('server/db/migrations_pg/086_message_channel_write_fence.sql');
+  const rollback = read('server/db/migrations_pg/rollback/086_message_channel_write_fence.down.sql');
+  const fenceError = read('server/lib/channelWriteFenceError.ts');
+  const send = read('server/socket/handlers/messages-send.ts');
+  const scheduled = read('server/jobs/scheduledMessages.ts');
+
+  // The fence must be a BEFORE INSERT trigger on messages: any writer
+  // (socket, worker, webhook, bridge) is refused at statement time.
+  assert.match(migration, /CREATE TRIGGER messages_channel_write_fence[\s\S]*?BEFORE INSERT ON messages/);
+  assert.match(migration, /FOR SHARE/,
+    'the fence must hold a shared lock on the channels row so an in-flight expiry waits and a committed expiry is re-read');
+  // All four refusal conditions, each with the fixed machine-readable marker.
+  const refusals = migration.match(/RAISE EXCEPTION 'BRIDGE_CHANNEL_WRITE_FENCE'/g) ?? [];
+  assert.equal(refusals.length, 4,
+    'missing, cross-tenant, tombstoned and clock-expired channels must each refuse the INSERT');
+  for (const detail of ['channel_missing', 'channel_tenant_mismatch', 'channel_tombstoned', 'channel_expired']) {
+    assert.match(migration, new RegExp(`DETAIL = '${detail}'`), `the ${detail} refusal must name itself`);
+  }
+  assert.match(migration, /ERRCODE = 'BR001'/);
+  assert.match(migration, /clock_timestamp\(\)/,
+    'expiry is judged by the SQL clock, never the application clock');
+  assert.match(migration, /channel_expiry_tombstones/,
+    'a durable tombstone must refuse even if the channel row was recreated');
+  // Edits/reactions/pins/soft deletes are UPDATEs and must stay unfenced:
+  // moderation and retention keep working on expired channels.
+  assert.doesNotMatch(migration, /BEFORE UPDATE/,
+    'UPDATE-time fencing would block moderation and retention on expired channels');
+
+  // The down is a pure structural reversal (LOSSLESS_PASS).
+  assert.match(rollback, /DROP TRIGGER IF EXISTS messages_channel_write_fence ON messages/);
+  assert.match(rollback, /DROP FUNCTION IF EXISTS messages_channel_write_fence\(\)/);
+
+  // Recognition helper: SQLSTATE first, message token as the wrapped fallback.
+  assert.match(fenceError, /export function isChannelWriteFenceError\(/);
+  assert.match(fenceError, /CHANNEL_WRITE_FENCE_SQLSTATE = 'BR001'/);
+  assert.match(fenceError, /includes\(CHANNEL_WRITE_FENCE_MESSAGE\)/);
+
+  // Both socket insert sites deny exactly like the preflight: bounded
+  // CHANNEL_NOT_FOUND, nothing persisted, nothing broadcast.
+  const handlerDenials = send.match(/isChannelWriteFenceError\(error\)[\s\S]{0,220}?'CHANNEL_NOT_FOUND'/g) ?? [];
+  assert.equal(handlerDenials.length, 2,
+    'message:send and file:send must both translate the fence refusal to the bounded denial');
+  // The scheduled dispatcher must NOT burn its retry budget on a permanent refusal.
+  assert.match(scheduled, /isChannelWriteFenceError\(msgErr\)[\s\S]{0,400}?markFailed\(scheduled\._id, WORKER_ID, 'channel_write_fence'/,
+    'a fence refusal is terminal for a schedule: retrying cannot revive the channel');
+});
+
+
 test('P2P and SFU ICE configuration share the canonical TURN authority', () => {
   const turn = read('server/lib/turnConfig.ts');
   const health = read('server/routes/health.ts');

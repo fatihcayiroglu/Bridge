@@ -7,6 +7,7 @@ import type { Server as SocketServer } from 'socket.io';
 import { ScheduledMessages, Users, Messages, Members, Channels } from '../db/repositories';
 import { publishPersistedMessage } from '../lib/channelActivity';
 import { preflightChannelWrite } from '../lib/channelWriteExpiryGuard';
+import { isChannelWriteFenceError } from '../lib/channelWriteFenceError';
 import { hasPermission, PERMS, resolvePermissions } from '../lib/permissions';
 import { parsePersistedNonNegativeInteger } from '../lib/persistedInteger';
 import { isMemberTimedOut } from '../lib/memberTimeout';
@@ -182,6 +183,25 @@ async function dispatchDue(): Promise<void> {
           return true;
         });
       } catch (msgErr) {
+        // P7 commit-time fence (migrations_pg/086): the INSERT itself was
+        // refused because the channel expired, was tombstoned or vanished.
+        // Retrying cannot revive the channel: fail the schedule terminally
+        // instead of burning the bounded retry budget on a permanent refusal.
+        if (isChannelWriteFenceError(msgErr)) {
+          try {
+            await ScheduledMessages.markFailed(scheduled._id, WORKER_ID, 'channel_write_fence', Date.now());
+          } catch (markErr) {
+            logger.error(
+              { event: 'scheduled_msg_mark_failed_persist_fail', id: scheduled._id, err: (markErr as Error).message },
+              'Failed to persist terminal scheduled-message failure',
+            );
+          }
+          logger.warn(
+            { event: 'scheduled_msg_channel_write_fence', id: scheduled._id },
+            'Scheduled message was not posted because its channel refused the write at commit time',
+          );
+          continue;
+        }
         const err = msgErr as Error;
         const attempts = normalizedAttempts(scheduled.dispatchAttempts);
         const reason = err.message || 'dispatch_failed';
