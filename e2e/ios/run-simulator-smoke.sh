@@ -83,7 +83,12 @@ OSLOG="$(pwd)/$OUT/oslog.txt"
 ( xcrun simctl spawn "$UDID" log stream --style compact --level debug \
     --predicate 'process == "App" OR eventMessage CONTAINS[c] "com.bridge.app" OR eventMessage CONTAINS[c] "openURL"' > "$OSLOG" 2>&1 ) &
 LOGGER=$!
-trap 'kill "$LOGGER" 2>/dev/null || true' EXIT
+UI_RUNNER=""
+cleanup() {
+  kill "$LOGGER" 2>/dev/null || true
+  [ -z "$UI_RUNNER" ] || kill "$UI_RUNNER" 2>/dev/null || true
+}
+trap cleanup EXIT
 for _ in $(seq 1 60); do grep -q "Filtering the log data" "$OSLOG" 2>/dev/null && break; sleep 1; done
 step "OS log stream: $(head -1 "$OSLOG" 2>/dev/null | cut -c1-80)"
 
@@ -178,15 +183,50 @@ fi
 if [ -n "$launched_pid" ] && [ "$launched" = 1 ]; then
   # The OS log (started before the launch, above) places a missing dispatch: URL never routed,
   # routed but not delivered, or delivered but not to JS.
+  ui_ready=0
+  if [ "${IOS_UI_CONFIRMATION_TEST:-0}" = 1 ]; then
+    UI_LOG="$(pwd)/$OUT/ui-confirmation-xctest.log"
+    step "starting real XCTest confirmation driver (one test, no test retry)"
+    ( limit 600 xcodebuild test-without-building \
+        -project ios/App/App.xcodeproj -scheme BridgeDeepLinkUITests -configuration Debug \
+        -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build \
+        -resultBundlePath "$(pwd)/$OUT/ui-confirmation.xcresult" \
+        -parallel-testing-enabled NO \
+        -only-testing:BridgeDeepLinkUITests/BridgeDeepLinkUITests/testAcceptBridgeOpenConfirmation \
+        CODE_SIGNING_ALLOWED=NO > "$UI_LOG" 2>&1 ) &
+    UI_RUNNER=$!
+    for _ in $(seq 1 300); do
+      if grep -q 'BRIDGE_UI_CONFIRMATION_WAITING' "$UI_LOG"; then ui_ready=1; break; fi
+      kill -0 "$UI_RUNNER" 2>/dev/null || break
+      sleep 1
+    done
+  fi
   step "opening com.bridge.app://channel/p4-ios-smoke-channel"
   limit 120 xcrun simctl openurl "$UDID" "com.bridge.app://channel/p4-ios-smoke-channel" 2>&1 | tail -3 || true
-  for attempt in 1 2; do
+  # The UI-automated path issues exactly one URL. Legacy diagnostic mode
+  # retains its existing second URL, without counting routing as I07 success.
+  attempts="1 2"
+  [ "${IOS_UI_CONFIRMATION_TEST:-0}" = 1 ] && attempts="1"
+  for attempt in $attempts; do
     for _ in $(seq 1 15); do
       console | grep -q "Deep link dispatched: navigate:channel" && break 2
       sleep 2
     done
-    [ "$attempt" = 1 ] && { step "second openurl"; limit 120 xcrun simctl openurl "$UDID" "com.bridge.app://channel/p4-ios-smoke-channel-2" 2>&1 | tail -3 || true; }
+    [ "$attempt" = 1 ] && [ "${IOS_UI_CONFIRMATION_TEST:-0}" != 1 ] && { step "second openurl"; limit 120 xcrun simctl openurl "$UDID" "com.bridge.app://channel/p4-ios-smoke-channel-2" 2>&1 | tail -3 || true; }
   done
+  if [ -n "$UI_RUNNER" ]; then
+    ui_status=0
+    wait "$UI_RUNNER" || ui_status=$?
+    UI_RUNNER=""
+    if [ "$ui_ready" = 1 ] && [ "$ui_status" = 0 ] \
+        && grep -q 'BRIDGE_UI_CONFIRMATION_ACCEPTED' "$UI_LOG" \
+        && grep -Eq 'Test Case .*testAcceptBridgeOpenConfirmation.* passed' "$UI_LOG" \
+        && grep -Eq 'Executed 1 test, with 0 failures' "$UI_LOG"; then
+      record PASS I08 "real XCTest system confirmation driver executes" "one test passed; exact Bridge alert accepted and app foreground asserted; xcresult retained"
+    else
+      record FAIL I08 "real XCTest system confirmation driver executes" "exit=$ui_status; requires one executed, passing test and actual confirmation; see ui-confirmation-xctest.log"
+    fi
+  fi
   kill "$LOGGER" 2>/dev/null || true
   step "OS log lines about the URL hand-off"
   grep -i -E "Opening URL|open URL with scheme|systemModalAlert|Deactivation reason|application:open" "$OSLOG" | tail -30 | cut -c1-260 || true
@@ -200,8 +240,9 @@ else
 fi
 # I07 — the link inside the running app. iOS asks the user to confirm ("Open in “Bridge”?") before
 # handing a custom-scheme URL from another process to an app; measured on f829c17/52a59db as the
-# app's `deactivationReasons = systemModalAlert` right after openurl. A headless simctl run cannot
-# tap that alert, so without the dispatch line this is UNVERIFIED (never PASS) — and a FAIL if no
+# app's `deactivationReasons = systemModalAlert` right after openurl. The optional real XCTest
+# driver accepts only this app's confirmation. Without the dispatch line this is UNVERIFIED
+# (never PASS) — and a FAIL if no
 # such alert was shown. The bridge's handling of the URL is covered by mobile/tests/deep-link-scheme
 # and the same JS path on the Android emulator (DL04).
 if console | grep -q "Deep link dispatched: navigate:channel"; then
