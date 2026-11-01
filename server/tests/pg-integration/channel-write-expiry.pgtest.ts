@@ -13,6 +13,7 @@ const adapter = require('../../lib/redisAdapter') as typeof import('../../lib/re
 const { makeToken } = require('../../middleware/auth') as typeof import('../../middleware/auth');
 const { preflightChannelWrite } = require('../../lib/channelWriteExpiryGuard') as typeof import('../../lib/channelWriteExpiryGuard');
 const { sendChannelMessage } = require('../../socket/handlers/messages-send') as typeof import('../../socket/handlers/messages-send');
+const { ackPayloadFingerprint } = require('../../lib/ackPayloadBinding') as typeof import('../../lib/ackPayloadBinding');
 const { getAckRecord } = require('../../lib/deliveryAck') as typeof import('../../lib/deliveryAck');
 const policy = require('../../lib/messageContentPolicy') as typeof import('../../lib/messageContentPolicy');
 const { _dispatchDueForTest } = require('../../jobs/scheduledMessages') as typeof import('../../jobs/scheduledMessages');
@@ -225,6 +226,63 @@ it.each(['forged-id', 'forged-timestamp', 'foreign-row-id'])(
       [f.user, ackId])).rows[0].count).toBe(1);
   },
 );
+
+it('persists a payload fingerprint with the real row and binds replay content to it', async () => {
+  const f = await seed(), ackId = randomUUID();
+  const user = await Users.findById(f.user); if (!user) throw new Error('DISPOSABLE_USER_REQUIRED');
+  const sendAs = (content: string) => sendChannelMessage(
+    { channelId: f.channel, serverId: f.server, content, ackId }, socket, io, user, new Map());
+
+  await sendAs('binding original');
+  const row = (await q('SELECT _id,"ackFingerprint" FROM messages WHERE "userId"=$1 AND "ackId"=$2',
+    [f.user, ackId])).rows[0];
+  expect(row.ackFingerprint).toMatch(/^[0-9a-f]{64}$/);
+  expect(row.ackFingerprint).toBe(ackPayloadFingerprint({ type: 'normal', content: 'binding original' }));
+
+  // Faithful replay still acknowledges the canonical row.
+  replies.length = 0; events.length = 0;
+  await sendAs('binding original');
+  expect(replies.filter(r => r.event === 'message:ack')).toHaveLength(1);
+  expect(replies.filter(r => r.event === 'message:ack')[0]!.data).toMatchObject({ ackId, messageId: row._id });
+  expect(events).toEqual([]);
+
+  // Different content under the same id is a DIFFERENT message: terminal
+  // refusal, no second row, no publication, no cache rewrite.
+  replies.length = 0; events.length = 0;
+  await sendAs('binding different');
+  expect(replies).toEqual([expect.objectContaining({
+    event: 'error:message', data: expect.objectContaining({ code: 'ACK_PAYLOAD_MISMATCH', ackId }),
+  })]);
+  expect(events).toEqual([]);
+  expect(await getAckRecord(ackId, f.user)).toMatchObject({ messageId: row._id, channelId: f.channel });
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2',
+    [f.user, ackId])).rows[0].count).toBe(1);
+
+  // The durable row, not Redis, is the binding authority: a cache-miss
+  // replay with yet other content is refused the same way.
+  await adapter.cache.del(`msg:ack:${f.user}:${ackId}`);
+  replies.length = 0;
+  await sendAs('binding different again');
+  expect(replies).toEqual([expect.objectContaining({
+    event: 'error:message', data: expect.objectContaining({ code: 'ACK_PAYLOAD_MISMATCH', ackId }),
+  })]);
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2',
+    [f.user, ackId])).rows[0].count).toBe(1);
+});
+
+it('keeps acknowledging real legacy rows that predate the fingerprint binding', async () => {
+  const f = await seed(), ackId = randomUUID(), legacyId = randomUUID();
+  await q('INSERT INTO messages (_id,"channelId","serverId","userId",username,"displayName",content,"createdAt","ackId") VALUES ($1,$2,$3,$4,$5,$5,$6,$7,$8)',
+    [legacyId, f.channel, f.server, f.user, `write-${f.user}`, 'legacy binding row', Date.now(), ackId]);
+  const user = await Users.findById(f.user); if (!user) throw new Error('DISPOSABLE_USER_REQUIRED');
+  replies.length = 0; events.length = 0;
+  await sendChannelMessage({ channelId: f.channel, serverId: f.server, content: 'different replay content', ackId },
+    socket, io, user, new Map());
+  expect(replies.filter(r => r.event === 'message:ack')).toHaveLength(1);
+  expect(replies.filter(r => r.event === 'message:ack')[0]!.data).toMatchObject({ ackId, messageId: legacyId });
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2',
+    [f.user, ackId])).rows[0].count).toBe(1);
+});
 
 it('refuses a real message edit if the parent expires across moderation', async () => {
   const f = await seed(), original = policy.checkEditedContent;

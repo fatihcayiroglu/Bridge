@@ -113,6 +113,7 @@ jest.mock('../lib/_optional-require', () => ({
 
 import { sendChannelMessage, registerSendHandlers } from '../socket/handlers/messages-send';
 import { Bridges, Channels, Messages, Notifications } from '../db/repositories';
+import { ackPayloadFingerprint } from '../lib/ackPayloadBinding';
 import { requireDoc } from './helpers/mockDb';
 
 // ── Yardımcılar ────────────────────────────────────────────────
@@ -720,6 +721,169 @@ describe('sendChannelMessage', () => {
       }
       expectScopeConflict();
       expect(await mockDb.messages.count({ ackId: 'ack-boundary' })).toBe(1);
+    });
+  });
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // DURABLE ACK PAYLOAD BINDING (migrations_pg/085)
+  // Bir ackId TEK bir payload'u tanımlar; "bu kullanıcı bu kanalda bir mesaj"
+  // değil. Aynı kanalda farklı içerikle yapılan replay eskiden original
+  // mesajın ACK'i ile onaylanıyordu — sunucu hiç saklamadığı içerik için
+  // "teslim edildi" diyordu.
+  // ══════════════════════════════════════════════════════════════════════════
+  describe('durable ACK payload binding (migration 085)', () => {
+    it('stores a SHA-256 payload fingerprint on first delivery; none without an ackId', async () => {
+      await sendChannelMessage(
+        { channelId: channel._id, serverId: server._id, content: 'fingerprinted', ackId: 'ack-fp-store' },
+        socket as never, io as never, user, new Map(),
+      );
+      const row = await mockDb.messages.findOne({ ackId: 'ack-fp-store' });
+      expect(row?.ackFingerprint).toBe(ackPayloadFingerprint({ type: 'normal', content: 'fingerprinted' }));
+      expect(String(row?.ackFingerprint)).toMatch(/^[0-9a-f]{64}$/);
+
+      await sendChannelMessage(
+        { channelId: channel._id, serverId: server._id, content: 'no ack id' },
+        socket as never, io as never, user, new Map(),
+      );
+      const bare = await mockDb.messages.findOne({ content: 'no ack id' });
+      expect(bare?.ackFingerprint).toBeUndefined();
+    });
+
+    it('refuses a same-channel replay whose content differs from the durable binding', async () => {
+      await mockDb.messages.insert(makeMessage(channel._id, server._id, user._id, {
+        _id: 'msg-fp-bound', ackId: 'ack-fp-mismatch', content: 'original content',
+        ackFingerprint: ackPayloadFingerprint({ type: 'normal', content: 'original content' }),
+      }));
+
+      await sendChannelMessage(
+        { channelId: channel._id, serverId: server._id, content: 'different content',
+          ackId: 'ack-fp-mismatch', _tmpId: 'tmp-fp-mismatch' },
+        socket as never, io as never, user, new Map(),
+      );
+
+      expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+        event: 'message:send', code: 'ACK_PAYLOAD_MISMATCH',
+        ackId: 'ack-fp-mismatch', tmpId: 'tmp-fp-mismatch',
+      });
+      expect(mockSendAck).not.toHaveBeenCalled();
+      expect(mockSetAckRecord).not.toHaveBeenCalled();
+      expect(io._emitted).toEqual([]);
+      // İdempotency kontrolü politika yan etkilerinden ÖNCE gelir: mismatch
+      // replay'i spam/automod sayacını da tetiklememeli.
+      expect(mockCheckSpamAsync).not.toHaveBeenCalled();
+      expect(await mockDb.messages.count({ ackId: 'ack-fp-mismatch' })).toBe(1);
+      // Orijinal mesajın içeriği değişmedi: binding payload'a ait, satırın
+      // o anki içeriğine değil (sonradan düzenlenen mesaj retry'ı bozmaz).
+      expect((await mockDb.messages.findOne({ ackId: 'ack-fp-mismatch' }))?.content).toBe('original content');
+    });
+
+    it('acknowledges a faithful replay that reproduces the durable fingerprint', async () => {
+      await mockDb.messages.insert(makeMessage(channel._id, server._id, user._id, {
+        _id: 'msg-fp-faithful', ackId: 'ack-fp-faithful', content: 'stable payload',
+        createdAt: 1234,
+        ackFingerprint: ackPayloadFingerprint({ type: 'normal', content: 'stable payload' }),
+      }));
+
+      await sendChannelMessage(
+        { channelId: channel._id, serverId: server._id, content: 'stable payload',
+          ackId: 'ack-fp-faithful', _tmpId: 'tmp-fp-faithful' },
+        socket as never, io as never, user, new Map(),
+      );
+
+      expect(mockSendAck).toHaveBeenCalledWith(socket, 'ack-fp-faithful', expect.objectContaining({
+        messageId: 'msg-fp-faithful', tmpId: 'tmp-fp-faithful',
+      }));
+      expect(findEmitted(socket._emitted, 'error:message')).toBeUndefined();
+      expect(await mockDb.messages.count({ ackId: 'ack-fp-faithful' })).toBe(1);
+    });
+
+    it('does not bind the echo-only tmpId: a faithful replay may carry a different one', async () => {
+      await mockDb.messages.insert(makeMessage(channel._id, server._id, user._id, {
+        _id: 'msg-fp-tmp', ackId: 'ack-fp-tmp', content: 'same content',
+        ackFingerprint: ackPayloadFingerprint({ type: 'normal', content: 'same content' }),
+      }));
+
+      await sendChannelMessage(
+        { channelId: channel._id, serverId: server._id, content: 'same content',
+          ackId: 'ack-fp-tmp', _tmpId: 'a-completely-different-tmp-id' },
+        socket as never, io as never, user, new Map(),
+      );
+
+      expect(mockSendAck).toHaveBeenCalledWith(socket, 'ack-fp-tmp', expect.objectContaining({
+        messageId: 'msg-fp-tmp', tmpId: 'a-completely-different-tmp-id',
+      }));
+    });
+
+    it('legacy rows without a fingerprint keep the pre-binding replay behaviour', async () => {
+      await mockDb.messages.insert(makeMessage(channel._id, server._id, user._id, {
+        _id: 'msg-fp-legacy', ackId: 'ack-fp-legacy', content: 'legacy original',
+      }));
+
+      await sendChannelMessage(
+        { channelId: channel._id, serverId: server._id, content: 'legacy replay with other content',
+          ackId: 'ack-fp-legacy' },
+        socket as never, io as never, user, new Map(),
+      );
+
+      expect(mockSendAck).toHaveBeenCalledWith(socket, 'ack-fp-legacy', expect.objectContaining({
+        messageId: 'msg-fp-legacy',
+      }));
+      expect(findEmitted(socket._emitted, 'error:message')).toBeUndefined();
+    });
+
+    it('refuses a concurrent INSERT winner whose payload differs from the loser', async () => {
+      const create = jest.spyOn(Messages, 'create').mockImplementationOnce(async () => {
+        await mockDb.messages.insert(makeMessage(channel._id, server._id, user._id, {
+          _id: 'msg-fp-race-winner', ackId: 'ack-fp-race', content: 'winner content',
+          ackFingerprint: ackPayloadFingerprint({ type: 'normal', content: 'winner content' }),
+        }));
+        throw new Error('duplicate key value violates unique constraint');
+      });
+      try {
+        await sendChannelMessage(
+          { channelId: channel._id, serverId: server._id, content: 'loser content',
+            ackId: 'ack-fp-race', _tmpId: 'tmp-fp-race' },
+          socket as never, io as never, user, new Map(),
+        );
+      } finally {
+        create.mockRestore();
+      }
+
+      expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+        code: 'ACK_PAYLOAD_MISMATCH', ackId: 'ack-fp-race', tmpId: 'tmp-fp-race',
+      });
+      expect(mockSendAck).not.toHaveBeenCalled();
+      expect(mockSetAckRecord).not.toHaveBeenCalled();
+      expect(await mockDb.messages.count({ ackId: 'ack-fp-race' })).toBe(1);
+    });
+
+    it('binds file references: a replay naming a different file is a different message', async () => {
+      // Her iki başvuru da KAYITLI ve çağırana ait: dosya sahipliği kontrolü
+      // geçer, reddi yaratan yalnızca payload binding olmalı.
+      for (const name of ['first', 'second']) {
+        await mockDb.uploads.insert({
+          _id: `up-fp-${name}`, userId: user._id, key: `uploads/${name}.png`,
+          originalName: `${name}.png`, mimeType: 'image/png', createdAt: Date.now(),
+        });
+      }
+      await mockDb.messages.insert(makeMessage(channel._id, server._id, user._id, {
+        _id: 'msg-fp-file', ackId: 'ack-fp-file', type: 'file',
+        ackFingerprint: ackPayloadFingerprint({
+          type: 'file', content: '', fileUrl: '/uploads/first.png', fileName: 'first.png', fileType: 'image/png',
+        }),
+      }));
+
+      await sendChannelMessage(
+        { channelId: channel._id, serverId: server._id, type: 'file',
+          fileUrl: '/uploads/second.png', fileName: 'second.png', fileType: 'image/png',
+          ackId: 'ack-fp-file' },
+        socket as never, io as never, user, new Map(),
+      );
+
+      expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+        code: 'ACK_PAYLOAD_MISMATCH', ackId: 'ack-fp-file',
+      });
+      expect(mockSendAck).not.toHaveBeenCalled();
     });
   });
 

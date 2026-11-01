@@ -153,6 +153,50 @@ test('DM and GDM optimistic sends have durable idempotent delivery contracts', (
   assert.match(migration, /UNIQUE/);
 });
 
+test('channel ACK replay is bound to the durable payload it delivered, not just its scope', () => {
+  const send = read('server/socket/handlers/messages-send.ts');
+  const binding = read('server/lib/ackPayloadBinding.ts');
+  const migration = read('server/db/migrations_pg/085_message_ack_payload_fingerprint.sql');
+  const rollback = read('server/db/migrations_pg/rollback/085_message_ack_payload_fingerprint.down.sql');
+  const schema = read('server/db/postgres/schema.ts');
+  const pgCollection = read('server/db/postgres/pgCollection.ts');
+  const entities = read('server/db/repositories/types/entities.d.ts');
+  const deliveryCopy = read('client/js/core/message-delivery-error.ts');
+
+  // One deterministic fingerprint helper, computed from the payload at BOTH
+  // first send and replay. Comparing the row's CURRENT content instead would
+  // incorrectly reject a valid retry after a later edit.
+  assert.match(binding, /export function ackPayloadFingerprint\(/);
+  assert.match(binding, /replyToId: text\(payload\.replyToId\)/,
+    'the reply target is part of the delivered payload');
+  assert.doesNotMatch(binding, /normalizeMessageText/,
+    'the fingerprint binds the payload as sent; storage normalization must not shift it');
+  const projection = binding.match(/const projection = \{[\s\S]*?\};/)?.[0] ?? '';
+  assert.ok(projection.includes('replyToId'), 'the projection must be extractable for the tmpId check');
+  assert.doesNotMatch(projection, /tmpId/,
+    'the optimistic-render echo is not content and must not break faithful replays');
+
+  assert.match(send, /validAckId \? \{ ackId, ackFingerprint: ackPayloadFingerprint\(payload\) \} : \{\}/,
+    'first delivery must persist the payload fingerprint next to the ackId');
+  const bindingChecks = send.match(/ackPayloadFingerprint\(payload\) !== durable\.ackFingerprint/g) ?? [];
+  assert.equal(bindingChecks.length, 2,
+    'both the durable replay and the concurrent INSERT-race loser must verify the binding');
+  assert.match(send, /typeof durable\.ackFingerprint === 'string' && durable\.ackFingerprint[\s\S]{0,200}ackPayloadFingerprint/,
+    'legacy rows without a fingerprint must keep the pre-binding replay behaviour');
+
+  assert.match(migration, /ALTER TABLE messages ADD COLUMN IF NOT EXISTS "ackFingerprint" TEXT/);
+  assert.match(migration, /messages_ack_fingerprint_check/);
+  assert.match(rollback, /Cannot roll back 085/,
+    'the down must fail closed once fingerprints are populated instead of destroying evidence');
+  assert.match(rollback, /DROP COLUMN IF EXISTS "ackFingerprint"/);
+  assert.match(schema, /"ackFingerprint" TEXT/);
+  assert.match(pgCollection, /'ackFingerprint'/,
+    'the column allowlist must admit the binding column or every write 500s on real PostgreSQL');
+  assert.match(entities, /ackFingerprint\?: string \| null/);
+  assert.match(deliveryCopy, /case 'ACK_PAYLOAD_MISMATCH'/,
+    'the refusal must reach the sender as bounded product copy, not raw server text');
+});
+
 
 test('P2P and SFU ICE configuration share the canonical TURN authority', () => {
   const turn = read('server/lib/turnConfig.ts');
