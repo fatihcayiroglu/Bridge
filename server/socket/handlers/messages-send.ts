@@ -21,6 +21,7 @@ import { extractUrls, fetchLinkPreview } from '../../lib/linkPreview';
 import { checkSpamAsync } from '../../lib/security';
 import { mentionPingGate } from '../../lib/abusePolicy';
 import { checkMessageContent, machineContentRefused } from '../../lib/messageContentPolicy';
+import { preflightChannelWrite } from '../../lib/channelWriteExpiryGuard';
 // Sprint 120: T5 — Server-side DOMPurify sanitization eklendi
 // sanitizeMessage() (regex tabanlı) yerine sanitizeMessageContent() (DOMPurify/jsdom) kullanılıyor
 import { normalizeMessageText, RAW_TEXT_FORMAT } from '../../lib/storedText';
@@ -197,6 +198,20 @@ export async function sendChannelMessage(
       ...(validAckId ? { ackId } : {}), ...(validTmpId ? { tmpId: _tmpId } : {}),
     });
   };
+  const channelIsLive = async (): Promise<boolean> => {
+    const availability = await preflightChannelWrite(channelId, serverId);
+    if (availability === 'live') return true;
+    reject(availability === 'unverifiable' ? 'AVAILABILITY_UNVERIFIABLE' : 'CHANNEL_NOT_FOUND',
+      availability === 'unverifiable' ? 'Kanal doğrulanamadı; gönderim onaylanamadı.' : 'Kanal artık kullanılamıyor.');
+    return false;
+  };
+  const priorDeliveryIsBound = (deliveryUserId: unknown, deliveryChannelId: unknown, deliveryServerId: unknown): boolean => {
+    if (deliveryUserId === user._id && deliveryChannelId === channelId && deliveryServerId === serverId) return true;
+    // A per-user nonce identifies one delivery, not a new send after switching
+    // channels. Do not expose that delivery's id or rewrite its ACK cache.
+    reject('NONCE_CONFLICT', 'Bu gönderim kimliği bu kanal için yeniden kullanılamıyor. Yeni bir mesaj olarak tekrar deneyin.');
+    return false;
+  };
 
   // UZUNLUK once kontrol edilir. Sema de `content` icin `max: 2000` uygular;
   // sema ONCE calisirsa asiri uzun mesaj genel `INVALID_PAYLOAD` ile reddedilir
@@ -272,6 +287,15 @@ export async function sendChannelMessage(
     return;
   }
 
+  // P7 D2 write fence: a send is a channel-content write, including a replay
+  // from a resumed offline outbox. An expired/tombstoned channel is refused
+  // exactly like a missing one (CHANNEL_NOT_FOUND: terminal, no existence
+  // oracle). When liveness cannot be proven at all the refusal is retryable
+  // (AVAILABILITY_UNVERIFIABLE) and nothing is persisted. The channel record
+  // above is a cache read; only the preflight consults live expiry/tombstone
+  // state. docs/P7_D2_MESSAGE_WRITE_FENCE.md keeps the residual race honest.
+  if (!await channelIsLive()) return;
+
   const sendPerms = await getCachedPerms(user._id, serverId, resolvePermissions, channelId);
   // Knowing a channel id must never be enough to write into a channel the
   // current user cannot view. SEND_MESSAGES alone is not a visibility grant.
@@ -336,6 +360,10 @@ export async function sendChannelMessage(
   if (validAckId) {
     const existing = await getAckRecord(ackId, user._id);
     if (existing) {
+      // Channel ids are globally unique, and the requested channel/server pair
+      // was authorized above. Legacy cache records do not carry a server id.
+      if (!priorDeliveryIsBound(existing.userId, existing.channelId, serverId)) return;
+      if (!await channelIsLive()) return;
       sendAck(socket, ackId, existing);
       return;
     }
@@ -344,12 +372,14 @@ export async function sendChannelMessage(
     // a backend restart and closes the ACK-lost -> replay duplicate window.
     const durable = await Messages.findByAckIdForUser(ackId, user._id);
     if (durable) {
+      if (!priorDeliveryIsBound(durable.userId, durable.channelId, durable.serverId)) return;
       const record = {
         messageId: String(durable._id), channelId: String(durable.channelId),
         userId: user._id, ts: Number(durable.createdAt ?? Date.now()),
         ...(validTmpId ? { tmpId: _tmpId } : {}),
       };
       await setAckRecord(ackId, record);
+      if (!await channelIsLive()) return;
       sendAck(socket, ackId, record);
       return;
     }
@@ -467,6 +497,7 @@ export async function sendChannelMessage(
 
   let msg;
   let insertError: unknown;
+  if (!await channelIsLive()) return;
   try {
     msg = await Messages.create(msgData);
   } catch (error) {
@@ -486,18 +517,21 @@ export async function sendChannelMessage(
     if (validAckId) {
       const durable = await Messages.findByAckIdForUser(ackId, user._id);
       if (durable) {
+        if (!priorDeliveryIsBound(durable.userId, durable.channelId, durable.serverId)) return;
         const record = {
           messageId: String(durable._id), channelId: String(durable.channelId),
           userId: user._id, ts: Number(durable.createdAt ?? Date.now()),
           ...(validTmpId ? { tmpId: _tmpId } : {}),
         };
         await setAckRecord(ackId, record);
+        if (!await channelIsLive()) return;
         sendAck(socket, ackId, record);
         return;
       }
     }
     throw insertError ?? new Error('Message insert returned no row');
   }
+  if (!await channelIsLive()) return;
   const publicMsg = { ...msg } as Record<string, unknown>;
   delete publicMsg.ackId;
   io.to(`channel:${channelId}`).emit('message:new', publicMsg);
@@ -512,10 +546,11 @@ export async function sendChannelMessage(
   // Delivery ACK
   if (validAckId) {
     const ackRecord = {
-      messageId: String(msg._id), channelId, userId: user._id, ts: Date.now(),
+      messageId: String(msg._id), channelId, userId: user._id, ts: Number(msg.createdAt ?? Date.now()),
       ...(validTmpId ? { tmpId: _tmpId } : {}),
     };
     await setAckRecord(ackId, ackRecord);
+    if (!await channelIsLive()) return;
     sendAck(socket, ackId, ackRecord);
   } else if (validTmpId && _tmpId) {
     sendTmpAck(socket, _tmpId, String(msg._id), channelId);
@@ -731,6 +766,13 @@ export function registerSendHandlers(
     const rejectFile = (code: string, message: string): void => {
       socket.emit('error:message', { event: 'file:send', code, message });
     };
+    const fileChannelIsLive = async (): Promise<boolean> => {
+      const availability = await preflightChannelWrite(channelId, serverId);
+      if (availability === 'live') return true;
+      rejectFile(availability === 'unverifiable' ? 'AVAILABILITY_UNVERIFIABLE' : 'CHANNEL_NOT_FOUND',
+        availability === 'unverifiable' ? 'Kanal doğrulanamadı; dosya gönderimi onaylanamadı.' : 'Kanal artık kullanılamıyor.');
+      return false;
+    };
     if (!validateSocketPayload({ channelId, serverId, fileName, fileUrl, fileType }, socketSchemas.fileSend).valid) {
       logger.debug({ event: 'file_send.drop', reason: 'invalid_payload', channelId, serverId }, '[file:send] gecersiz govde');
       rejectFile('INVALID_PAYLOAD', 'Dosya gönderme isteği geçersiz.');
@@ -816,6 +858,7 @@ export function registerSendHandlers(
     // dogru sekilde dolduruyor; dosya yolu ondan AYRISMIS.
     //
     // Duzeltme kanonik metin yoluyla BIREBIR ayni alanlari verir.
+    if (!await fileChannelIsLive()) return;
     const msg = await Messages.create({
       _id: uuidv4(), channelId, serverId, userId: user._id, username: user.username,
       displayName: user.displayName, avatarColor: user.avatarColor, avatarUrl: user.avatarUrl || null,
@@ -826,7 +869,7 @@ export function registerSendHandlers(
     // ama REST okuma yolu 45 saniyeye kadar eski listeyi donduruyordu.
     // Acik istemci socket push'uyla gorur; sayfayi yenileyen ya da ikinci
     // cihazdan bakan kullanici GORMEZDI.
-    await publishPersistedMessage(io, msg);
+    await publishPersistedMessage(io, msg, fileChannelIsLive);
   }));
 
   // TYPING — Final21 Faz 16'da TEK SAHİBE taşındı: `handlers/infra.ts`.

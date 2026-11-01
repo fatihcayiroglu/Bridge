@@ -140,8 +140,11 @@ function loadApp(env: Env = {}, opts: { redisDown?: 'quota' | 'limiter'; quota?:
 }
 
 function chunk(app: express.Express, user: string, uploadId: string, index: number, total: number, body: Buffer) {
+  // Read the actual early refusal without a Connection: close writer reset on
+  // Windows. A transport error is still a failure; every status/body is asserted.
   return request(app)
     .post('/api/upload/chunk')
+    .set('Connection', 'keep-alive')
     .set('Authorization', `Bearer ${user}`)
     .set('Content-Type', 'application/octet-stream')
     .set('x-upload-id', uploadId)
