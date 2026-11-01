@@ -688,13 +688,42 @@ describe('sendChannelMessage', () => {
     const payload = () => ({ channelId: channel._id, serverId: server._id,
       content: 'new channel send', ackId: 'ack-boundary', _tmpId: 'tmp-boundary' });
 
-    it.each(['channel', 'user'])('refuses a cached ACK with a different %s', async scope => {
-      mockGetAckRecord.mockResolvedValue({ messageId: 'private-original-id', ts: Date.now(),
+    it.each(['channel', 'user'])('never treats a forged cached %s as a terminal scope verdict', async scope => {
+      mockGetAckRecord.mockResolvedValue({ messageId: 'untrusted-cache-id', ts: Date.now(),
         channelId: scope === 'channel' ? 'another-channel' : channel._id,
         userId: scope === 'user' ? 'another-user' : user._id });
       await sendChannelMessage(payload(), socket, io, user, new Map());
-      expectScopeConflict();
+      expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+        event: 'message:send', code: 'AVAILABILITY_UNVERIFIABLE',
+        ackId: 'ack-boundary', tmpId: 'tmp-boundary',
+      });
+      expect(JSON.stringify(socket._emitted)).not.toContain('untrusted-cache-id');
+      expect(mockSendAck).not.toHaveBeenCalled();
+      expect(mockSetAckRecord).not.toHaveBeenCalled();
+      expect(io._emitted).toEqual([]);
       expect(await mockDb.messages.count({})).toBe(0);
+      expect(mockCheckSpamAsync).not.toHaveBeenCalled();
+    });
+
+    it.each(['channel', 'user'])('repairs a forged cached %s from the real per-user row', async scope => {
+      const saved = makeMessage(channel._id, server._id, user._id, {
+        _id: 'verified-original-id', ackId: 'ack-boundary',
+        content: 'new channel send',
+        ackFingerprint: ackPayloadFingerprint({ type: 'normal', content: 'new channel send' }),
+      });
+      await mockDb.messages.insert(saved);
+      mockGetAckRecord.mockResolvedValue({ messageId: 'untrusted-cache-id', ts: Date.now() + 5000,
+        channelId: scope === 'channel' ? 'another-channel' : channel._id,
+        userId: scope === 'user' ? 'another-user' : user._id });
+      await sendChannelMessage(payload(), socket, io, user, new Map());
+      expect(findEmitted(socket._emitted, 'error:message')).toBeUndefined();
+      expect(mockSendAck).toHaveBeenCalledWith(socket, 'ack-boundary', expect.objectContaining({
+        messageId: 'verified-original-id', channelId: channel._id, userId: user._id, ts: saved.createdAt,
+      }));
+      expect(mockSetAckRecord).toHaveBeenCalledWith('ack-boundary', expect.objectContaining({
+        messageId: 'verified-original-id', channelId: channel._id, userId: user._id, ts: saved.createdAt,
+      }));
+      expect(io._emitted).toEqual([]);
       expect(mockCheckSpamAsync).not.toHaveBeenCalled();
     });
 

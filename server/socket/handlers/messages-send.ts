@@ -364,8 +364,9 @@ export async function sendChannelMessage(
     // A structurally valid Redis record can still name a different/nonexistent
     // message. The per-user UNIQUE PostgreSQL row is the delivery authority;
     // cache entries are hints only, not permission to acknowledge an id.
-    // Preserve fail-closed scope handling for a cached foreign channel/user.
-    if (existing && !priorDeliveryIsBound(existing.userId, existing.channelId, serverId)) return;
+    // Never decide terminal scope from Redis: a syntactically valid stale or
+    // forged cache channel could falsely reject a legitimate durable replay.
+    // Scope and payload checks belong to the authoritative per-user SQL row.
 
     let durable: Awaited<ReturnType<typeof Messages.findByAckIdForUser>>;
     try {
