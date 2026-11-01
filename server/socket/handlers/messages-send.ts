@@ -359,18 +359,19 @@ export async function sendChannelMessage(
   // mutable policy/rate-limit side effect below.
   if (validAckId) {
     const existing = await getAckRecord(ackId, user._id);
-    if (existing) {
-      // Channel ids are globally unique, and the requested channel/server pair
-      // was authorized above. Legacy cache records do not carry a server id.
-      if (!priorDeliveryIsBound(existing.userId, existing.channelId, serverId)) return;
-      if (!await channelIsLive()) return;
-      sendAck(socket, ackId, existing);
+    // A structurally valid Redis record can still name a different/nonexistent
+    // message. The per-user UNIQUE PostgreSQL row is the delivery authority;
+    // cache entries are hints only, not permission to acknowledge an id.
+    // Preserve fail-closed scope handling for a cached foreign channel/user.
+    if (existing && !priorDeliveryIsBound(existing.userId, existing.channelId, serverId)) return;
+
+    let durable: Awaited<ReturnType<typeof Messages.findByAckIdForUser>>;
+    try {
+      durable = await Messages.findByAckIdForUser(ackId, user._id);
+    } catch {
+      reject('AVAILABILITY_UNVERIFIABLE', 'Mesaj kaydı doğrulanamadı; yeniden denenecek.');
       return;
     }
-
-    // Redis/in-memory is only an acceleration layer. Database truth survives
-    // a backend restart and closes the ACK-lost -> replay duplicate window.
-    const durable = await Messages.findByAckIdForUser(ackId, user._id);
     if (durable) {
       if (!priorDeliveryIsBound(durable.userId, durable.channelId, durable.serverId)) return;
       const record = {
@@ -378,9 +379,22 @@ export async function sendChannelMessage(
         userId: user._id, ts: Number(durable.createdAt ?? Date.now()),
         ...(validTmpId ? { tmpId: _tmpId } : {}),
       };
-      await setAckRecord(ackId, record);
+      // Rebuild a tampered/stale/legacy cache entry from the durable row.
+      // Do not use the cached messageId, timestamp or tmpId as authority.
+      if (!existing || existing.messageId !== record.messageId ||
+          existing.channelId !== record.channelId || existing.userId !== record.userId ||
+          existing.ts !== record.ts || existing.tmpId !== record.tmpId) {
+        await setAckRecord(ackId, record);
+      }
       if (!await channelIsLive()) return;
       sendAck(socket, ackId, record);
+      return;
+    }
+    if (existing) {
+      // An orphan cache key cannot authorize a delivery or start a second
+      // INSERT under an ambiguous idempotency key. Fail retryably.
+      if (!await channelIsLive()) return;
+      reject('AVAILABILITY_UNVERIFIABLE', 'Önceki gönderim doğrulanamadı; yeniden denenecek.');
       return;
     }
   }
