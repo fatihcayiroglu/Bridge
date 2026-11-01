@@ -6,7 +6,7 @@ name: Mobile iOS
 
 on:
   pull_request:
-    branches: [main, develop, codex/p7-086-integration-audit-20261101, chatgpt/p7-ios-frontboard-launch-diagnostics-20261101, codex/p7-ios-pinned-toolchains-20261101]
+    branches: [main, develop, codex/p7-086-integration-audit-20261101, chatgpt/p7-ios-frontboard-launch-diagnostics-20261101, codex/p7-ios-pinned-toolchains-20261101, codex/p7-088-integrated-candidate-20261101]
     paths:
       - 'mobile/**'
       - 'client/**'
@@ -86,6 +86,10 @@ jobs:
           npx cap add ios
           node mobile/scripts/apply-ios-overlay.js
           npx cap sync ios
+      - name: Instrument the actual generated URL delegate (CI diagnostics only)
+        run: |
+          node mobile/scripts/instrument-ios-url-diagnostics.js > e2e/ios/results/native-AppDelegate.sha256.json
+          cp ios/App/App/AppDelegate.swift e2e/ios/results/native-AppDelegate.swift
       - name: Add the isolated XCTest UI confirmation target
         run: |
           set -euo pipefail
@@ -95,8 +99,8 @@ jobs:
       - name: Check iOS smoke harness syntax
         run: |
           bash -n e2e/ios/run-simulator-smoke.sh
-          node node_modules/jest/bin/jest.js --config jest.mobile.config.js --runInBand --runTestsByPath mobile/tests/ios-simulator-selection.test.js --json --outputFile=e2e/ios/results/selection-tests.json
-          node scripts/require-no-skipped-tests.js e2e/ios/results/selection-tests.json --label "explicit iOS runtime selection"
+          node node_modules/jest/bin/jest.js --config jest.mobile.config.js --runInBand --runTestsByPath mobile/tests/ios-simulator-selection.test.js mobile/tests/ios-dispatch-acceptance.test.js mobile/tests/ios-url-diagnostics.test.js --json --outputFile=e2e/ios/results/selection-tests.json
+          node scripts/require-no-skipped-tests.js e2e/ios/results/selection-tests.json --label "explicit iOS runtime selection and real dispatch acceptance"
           node --test scripts/product-surface-contract.test.js
       - name: xcodebuild (Debug, iphonesimulator)
         run: |
@@ -119,7 +123,9 @@ jobs:
           echo "app: $APP"
           cp "$APP/Info.plist" e2e/ios/results/built-app-Info.plist
           cat e2e/ios/results/early-boot.log 2>/dev/null || true
-          IOS_APP_PATH="$APP" bash e2e/ios/run-simulator-smoke.sh
+          IOS_APP_PATH="$APP" \
+            IOS_UI_RUNNER_APP_PATH=build/Build/Products/Debug-iphonesimulator/BridgeDeepLinkUITests-Runner.app \
+            bash e2e/ios/run-simulator-smoke.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:

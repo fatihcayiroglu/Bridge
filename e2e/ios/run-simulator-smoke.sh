@@ -92,6 +92,27 @@ trap cleanup EXIT
 for _ in $(seq 1 60); do grep -q "Filtering the log data" "$OSLOG" 2>/dev/null && break; sleep 1; done
 step "OS log stream: $(head -1 "$OSLOG" 2>/dev/null | cut -c1-80)"
 
+# Xcode's just-in-time runner install was recorded successful by LaunchServices
+# at22:01:50 in run41354419694, but FrontBoard still rejected its first launch
+# as NotFound at22:02:03. Prepare the exact runner once before the app's cold
+# launch/WKWebView work. No runner launch/retry, arbitrary sleep or reset occurs.
+# The later actual XCTest, not an installed container/LS record, proves launch.
+if [ "${IOS_UI_CONFIRMATION_TEST:-0}" = 1 ]; then
+  UI_APP="${IOS_UI_RUNNER_APP_PATH:?IOS_UI_RUNNER_APP_PATH is required for real UI automation}"
+  UI_BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$UI_APP/Info.plist" 2>/dev/null || true)
+  if [ "$UI_BUNDLE" != com.bridge.app.uitests.xctrunner ]; then
+    record FAIL I08 "the exact XCTest runner bundle is available" "expected com.bridge.app.uitests.xctrunner; no unrelated app or test substitute is allowed"
+    exit 1
+  fi
+  cp "$UI_APP/Info.plist" "$OUT/built-ui-runner-Info.plist"
+  step "installing the exact UI runner once before cold launch"
+  if ! limit 600 xcrun simctl install "$UDID" "$UI_APP" > "$OUT/ui-runner-install.log" 2>&1; then
+    record FAIL I08 "the XCTest runner installs" "single install failed; see ui-runner-install.log; no test executed"
+    exit 1
+  fi
+  limit 60 xcrun simctl listapps "$UDID" > "$OUT/ui-runner-listapps-after-install.plist" 2>&1 || true
+fi
+
 # ── I02 / I03: cold launch survives and the native bridge comes up in the WebView ────────────
 # An app container proves on-disk installation only; LaunchServices/FrontBoard readiness is checked separately.
 container=$(limit 60 xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" 2>&1 || true)
@@ -185,6 +206,7 @@ if [ -n "$launched_pid" ] && [ "$launched" = 1 ]; then
   # routed but not delivered, or delivered but not to JS.
   ui_ready=0
   if [ "${IOS_UI_CONFIRMATION_TEST:-0}" = 1 ]; then
+    limit 60 xcrun simctl listapps "$UDID" > "$OUT/ui-runner-listapps-before-test.plist" 2>&1 || true
     UI_LOG="$(pwd)/$OUT/ui-confirmation-xctest.log"
     step "starting real XCTest confirmation driver (one test, no test retry)"
     ( limit 600 xcodebuild test-without-building \
@@ -200,6 +222,17 @@ if [ -n "$launched_pid" ] && [ "$launched" = 1 ]; then
       kill -0 "$UI_RUNNER" 2>/dev/null || break
       sleep 1
     done
+    if [ "$ui_ready" != 1 ]; then
+      ui_status=0
+      wait "$UI_RUNNER" || ui_status=$?
+      UI_RUNNER=""
+      limit 60 xcrun simctl listapps "$UDID" > "$OUT/ui-runner-listapps-after-failure.plist" 2>&1 || true
+      record FAIL I08 "real XCTest confirmation driver becomes ready" "exit=$ui_status; no waiting marker; test was not ready; see runner/OS/registry evidence"
+      record NOTEXECUTED I04 "iOS routes com.bridge.app:// links to Bridge" "UI prerequisite failed; no URL was opened"
+      record NOTEXECUTED I07 "the URL is dispatched inside the running app" "UI prerequisite failed; no URL was opened; not a delivery result"
+      echo "TOTAL fail=$fails not_executed=2 (UI prerequisite failure; no test retry or URL resend)" | tee -a "$RESULTS"
+      exit 1
+    fi
   fi
   step "opening com.bridge.app://channel/p4-ios-smoke-channel"
   limit 120 xcrun simctl openurl "$UDID" "com.bridge.app://channel/p4-ios-smoke-channel" 2>&1 | tail -3 || true
@@ -224,6 +257,7 @@ if [ -n "$launched_pid" ] && [ "$launched" = 1 ]; then
         && grep -Eq 'Executed 1 test, with 0 failures' "$UI_LOG"; then
       record PASS I08 "real XCTest system confirmation driver executes" "one test passed; exact Bridge alert accepted and app foreground asserted; xcresult retained"
     else
+      limit 60 xcrun simctl listapps "$UDID" > "$OUT/ui-runner-listapps-after-failure.plist" 2>&1 || true
       record FAIL I08 "real XCTest system confirmation driver executes" "exit=$ui_status; requires one executed, passing test and actual confirmation; see ui-confirmation-xctest.log"
     fi
   fi
@@ -241,17 +275,25 @@ fi
 # I07 — the link inside the running app. iOS asks the user to confirm ("Open in “Bridge”?") before
 # handing a custom-scheme URL from another process to an app; measured on f829c17/52a59db as the
 # app's `deactivationReasons = systemModalAlert` right after openurl. The optional real XCTest
-# driver accepts only this app's confirmation. Without the dispatch line this is UNVERIFIED
-# (never PASS) — and a FAIL if no
-# such alert was shown. The bridge's handling of the URL is covered by mobile/tests/deep-link-scheme
+# driver accepts only this app's confirmation. Without the dispatch line, an
+# enabled real UI driver must FAIL I07. Only legacy mode without the driver may
+# record an unaccepted alert as UNVERIFIED. The bridge's handling of the URL is covered by mobile/tests/deep-link-scheme
 # and the same JS path on the Android emulator (DL04).
-if console | grep -q "Deep link dispatched: navigate:channel"; then
+dispatch_observed=0; alert_observed=0
+console | grep -q "Deep link dispatched: navigate:channel" && dispatch_observed=1
+grep -q "systemModalAlert" "${OSLOG:-/dev/null}" 2>/dev/null && alert_observed=1
+dispatch_status=$(node e2e/ios/classify-dispatch.cjs "$dispatch_observed" "$alert_observed" "${IOS_UI_CONFIRMATION_TEST:-0}") || dispatch_status=FAIL
+if [ "$dispatch_status" = PASS ]; then
   record PASS I07 "com.bridge.app://channel/<id> is dispatched inside the running app" "bridge dispatch line in the app console"
-elif grep -q "systemModalAlert" "${OSLOG:-/dev/null}" 2>/dev/null; then
+elif [ "$dispatch_status" = UNVERIFIED ]; then
   record UNVERIFIED I07 "com.bridge.app://channel/<id> is dispatched inside the running app" "iOS showed its open-confirmation alert (systemModalAlert); a headless run cannot accept it — needs a device or UI automation"
+elif [ "${IOS_UI_CONFIRMATION_TEST:-0}" = 1 ]; then
+  record FAIL I07 "com.bridge.app://channel/<id> is dispatched inside the running app" "real UI driver enabled but actual internal dispatch absent; accepted alert/foreground is not delivery; see console, OS and XCTest logs"
 else
   record FAIL I07 "com.bridge.app://channel/<id> is dispatched inside the running app" "no dispatch and no confirmation alert; $(console | grep -i -E 'deep|appUrlOpen' | tail -3 | tr '\n' ' ' | cut -c1-300)"
 fi
+step "native URL callback stages (no URL content)"
+console | grep -F '[BridgeURL]' | tail -8 || true
 limit 60 xcrun simctl io "$UDID" screenshot "$OUT/after-deeplink.png" >/dev/null 2>&1 || true
 record MEASURED I05 "launch command → WKWebView bridge ready (simulator on a CI runner)" "${ready_after:-not ready} s; launch completed after ${launch_after:-—} s"
 
