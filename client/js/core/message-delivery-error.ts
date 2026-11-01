@@ -37,6 +37,8 @@ export function messageDeliveryError(code: unknown, kind: 'channel' | 'dm' | 'gd
       return t('delivery_dm_new_limit', 'Kısa sürede çok fazla yeni konuşma başlattın. Birkaç dakika sonra yeniden dene.');
     case 'NONCE_CONFLICT':
       return t('delivery_idempotency_failed', 'Bu gönderim güvenli biçimde yeniden kullanılamadı. Mesajı yeniden gönderin.');
+    case 'ACK_PAYLOAD_MISMATCH':
+      return t('delivery_ack_payload_mismatch', 'Bu gönderim kimliği farklı bir mesaja ait. Mesajı yeniden gönderin.');
     case 'INVALID_PAYLOAD':
       return t('delivery_invalid_request', 'Mesaj gönderme isteği geçersizdi. Yeniden deneyin.');
     default:

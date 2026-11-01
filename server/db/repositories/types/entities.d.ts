@@ -227,6 +227,13 @@ export interface Message {
   content?: string;
   /** 0/absent = LEGACY (sanitized, entity-encoded), 1 = RAW typed text. Final21 Phase 16, lib/storedText.ts. */
   contentFormat?: 0 | 1;
+  /**
+   * P7 (migrations_pg/085): SHA-256 of the canonical send payload bound to
+   * the per-user ackId idempotency key. NULL on legacy rows. Compared only
+   * against a REPLAYED payload, never against the row's current content
+   * (a faithful retry after a later edit must still be acknowledged).
+   */
+  ackFingerprint?: string | null;
   attachments?: string; // JSON string: Attachment[]
   embeds?: string | null;      // JSON string: Embed[]
   pinned?: 0 | 1;

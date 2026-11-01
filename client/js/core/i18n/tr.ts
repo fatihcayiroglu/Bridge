@@ -1836,6 +1836,7 @@ const translations: Record<string, string> = {
   "delivery_too_many_mentions": "Bir mesajda çok fazla kişiyi etiketledin. Daha az kişi etiketleyip yeniden gönder.",
   "delivery_dm_new_limit": "Kısa sürede çok fazla yeni konuşma başlattın. Birkaç dakika sonra yeniden dene.",
   "delivery_idempotency_failed": "Bu gönderim güvenli biçimde yeniden kullanılamadı. Mesajı yeniden gönderin.",
+  "delivery_ack_payload_mismatch": "Bu gönderim kimliği farklı bir mesaja ait. Mesajı yeniden gönderin.",
   "delivery_invalid_request": "Mesaj gönderme isteği geçersizdi. Yeniden deneyin.",
   "mutation_moderation_blocked": "Bu düzenleme sunucu moderasyon kuralları tarafından engellendi.",
   "mutation_moderation_unavailable": "Moderasyon denetimi şu anda tamamlanamadı. Düzenleme uygulanmadı.",

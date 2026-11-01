@@ -1831,6 +1831,7 @@ const translations: Record<string, string> = {
   "delivery_too_many_mentions": "You mentioned too many people in one message. Mention fewer people and send it again.",
   "delivery_dm_new_limit": "You started too many new conversations in a short time. Try again in a few minutes.",
   "delivery_idempotency_failed": "This send could not be safely reused. Send the message again.",
+  "delivery_ack_payload_mismatch": "This send id belongs to a different message. Send the message again.",
   "delivery_invalid_request": "The message send request was invalid. Try again.",
   "mutation_moderation_blocked": "This edit was blocked by server moderation rules.",
   "mutation_moderation_unavailable": "The moderation check could not be completed. The edit was not applied.",
