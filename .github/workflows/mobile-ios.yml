@@ -6,7 +6,7 @@ name: Mobile iOS
 
 on:
   pull_request:
-    branches: [main, develop, codex/p7-086-integration-audit-20261101]
+    branches: [main, develop, codex/p7-086-integration-audit-20261101, chatgpt/p7-ios-frontboard-launch-diagnostics-20261101]
     paths:
       - 'mobile/**'
       - 'client/**'
@@ -32,11 +32,38 @@ permissions:
 
 jobs:
   simulator:
-    name: iOS simulator build + launch (AUTOMATED / SIMULATOR)
+    name: iOS ${{ matrix.ios }} / Xcode ${{ matrix.xcode }} (AUTOMATED / SIMULATOR)
     runs-on: macos-15
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - xcode: '16.4'
+            ios: '18.5'
+            runtime: 'com.apple.CoreSimulator.SimRuntime.iOS-18-5'
+          - xcode: '26.2'
+            ios: '26.2'
+            runtime: 'com.apple.CoreSimulator.SimRuntime.iOS-26-2'
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+      IOS_SIMULATOR_RUNTIME_ID: ${{ matrix.runtime }}
     steps:
       - uses: actions/checkout@v7
+      - name: Record and require the selected native toolchain
+        run: |
+          set -euo pipefail
+          mkdir -p e2e/ios/results
+          test -d "$DEVELOPER_DIR"
+          {
+            sw_vers
+            echo "DEVELOPER_DIR=$DEVELOPER_DIR"
+            echo "IOS_SIMULATOR_RUNTIME_ID=$IOS_SIMULATOR_RUNTIME_ID"
+            xcodebuild -version
+            xcrun --sdk iphonesimulator --show-sdk-version
+          } | tee e2e/ios/results/toolchain.txt
+          test "$(xcrun --sdk iphonesimulator --show-sdk-version)" = "${{ matrix.ios }}"
+          xcrun simctl list runtimes -j > e2e/ios/results/runtimes.json
       - name: Boot the simulator early (it warms up while the app builds)
         run: |
           mkdir -p e2e/ios/results
@@ -59,9 +86,14 @@ jobs:
           node mobile/scripts/apply-ios-overlay.js
           npx cap sync ios
       - name: Check iOS smoke harness syntax
-        run: bash -n e2e/ios/run-simulator-smoke.sh
+        run: |
+          bash -n e2e/ios/run-simulator-smoke.sh
+          node node_modules/jest/bin/jest.js --config jest.mobile.config.js --runInBand --runTestsByPath mobile/tests/ios-simulator-selection.test.js --json --outputFile=e2e/ios/results/selection-tests.json
+          node scripts/require-no-skipped-tests.js e2e/ios/results/selection-tests.json --label "explicit iOS runtime selection"
+          node --test scripts/product-surface-contract.test.js
       - name: xcodebuild (Debug, iphonesimulator)
         run: |
+          set -o pipefail
           xcodebuild -version
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
@@ -71,11 +103,12 @@ jobs:
         run: |
           APP=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
           echo "app: $APP"
+          cp "$APP/Info.plist" e2e/ios/results/built-app-Info.plist
           cat e2e/ios/results/early-boot.log 2>/dev/null || true
           IOS_APP_PATH="$APP" bash e2e/ios/run-simulator-smoke.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ios-simulator-evidence
+          name: ios-simulator-evidence-${{ matrix.ios }}-xcode-${{ matrix.xcode }}
           path: e2e/ios/results/
           retention-days: 30

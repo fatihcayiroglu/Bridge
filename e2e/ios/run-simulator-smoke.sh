@@ -12,18 +12,14 @@ OUT="${IOS_EVIDENCE_DIR:-e2e/ios/results}"
 limit() { local secs=$1; shift; perl -e 'alarm shift; exec @ARGV' "$secs" "$@"; }
 step() { echo "[ios-smoke $(date -u +%H:%M:%S)] $*"; }
 pick_simulator() {
-  limit 120 xcrun simctl list devices available -j | python3 -c '
-import json,sys
-d=json.load(sys.stdin)["devices"]
-cands=[(rt,x) for rt,xs in d.items() if "iOS" in rt for x in xs if x["name"].startswith("iPhone")]
-cands.sort(key=lambda c: c[0])
-print(cands[-1][1]["udid"] if cands else "")'
+  local runtime="${IOS_SIMULATOR_RUNTIME_ID:-com.apple.CoreSimulator.SimRuntime.iOS-$(xcrun --sdk iphonesimulator --show-sdk-version | tr '.' '-')}"
+  limit 120 xcrun simctl list devices available -j | node e2e/ios/select-simulator.cjs "$runtime"
 }
 # A fresh simulator on the CI runner needs minutes after boot before an app launches promptly
 # (measured: the app process started ~7 min after `simctl launch`). The workflow boots it at the
 # start of the job with --boot-only, so it warms up while dependencies install and Xcode builds.
 if [ "${1:-}" = "--boot-only" ]; then
-  udid=$(pick_simulator)
+  if ! udid=$(pick_simulator); then step "requested simulator unavailable"; exit 1; fi
   step "early boot: $udid"
   xcrun simctl boot "$udid" 2>/dev/null || true
   xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || true
