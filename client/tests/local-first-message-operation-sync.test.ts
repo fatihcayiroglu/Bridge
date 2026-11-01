@@ -41,6 +41,25 @@ afterEach(() => {
 });
 
 describe('P7 durable message operation replay owner', () => {
+  it('keeps an availability refusal queued with the original nonce and no immediate retry', async () => {
+    await queueEditMessageOperation({ opId: 'availability-edit', channelId: 'c1', messageId: 'm1', content: 'preserved edit', baseVersion: 42 });
+    await rejectMessageOperation('availability-edit', 'AVAILABILITY_UNVERIFIABLE');
+    expect(socket.emit).toHaveBeenCalledTimes(1);
+    await expect(getLocalFirstOperation('u1', 'availability-edit')).resolves.toMatchObject({ state: 'queued', attempts: 1, lastError: 'AVAILABILITY_UNVERIFIABLE' });
+    await replayMessageOperations(false);
+    expect(socket.emit).toHaveBeenCalledTimes(2);
+    expect(socket.emit).toHaveBeenLastCalledWith('message:edit', { messageId: 'm1', channelId: 'c1', content: 'preserved edit', clientNonce: 'availability-edit', baseVersion: 42 });
+  });
+
+  it('requeues a late availability response only under the originating account', async () => {
+    await queueDeleteMessageOperation({ opId: 'availability-old-account', channelId: 'c1', messageId: 'm1' });
+    BridgeRegistry.register('getMe', (() => ({ _id: 'u2' })) as AnyFn);
+    await rejectMessageOperation('availability-old-account', 'AVAILABILITY_UNVERIFIABLE');
+    await expect(getLocalFirstOperation('u1', 'availability-old-account')).resolves.toMatchObject({ state: 'queued' });
+    await expect(getLocalFirstOperation('u2', 'availability-old-account')).resolves.toBeNull();
+    await replayMessageOperations(false);
+    expect(socket.emit).toHaveBeenCalledTimes(1);
+  });
   it('persists an edit before emitting it with the same stable nonce and base version', async () => {
     const queued = await queueEditMessageOperation({
       opId: 'edit-op-1',

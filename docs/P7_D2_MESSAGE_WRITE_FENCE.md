@@ -1,0 +1,184 @@
+# P7 channel write availability boundaries
+
+This development branch extends `f8ce8e8f`; it does not activate expiring
+channels or import the lifecycle implementation from PR #375. P7 remains open.
+
+## Contract
+
+`channelWriteExpiryGuard` delegates to the canonical channel read-availability
+query. PostgreSQL supplies the clock, channel tenant and tombstone checks.
+Permanent channels remain writable. Missing, expired, tombstoned or wrong-tenant
+channels are denied. A database failure is `unverifiable`, never evidence that
+a channel is live. Test-mode fallback uses the existing isolated test store.
+
+Message send/replay, file send, edit, delete, reactions, pins, bulk deletion,
+reports, thread creation/replies and scheduled dispatch check availability.
+Rechecks after asynchronous moderation, permission, acknowledgement-cache and
+publication-cache work close known stale-admission windows. Shared single-message
+delete now repeats the availability proof after its cascade and cache invalidation,
+before returning success or broadcasting. If expiry or a database outage occurs
+after the cascade commits, the row can remain scrubbed while success/publication
+is refused; this is not a rollback or a transaction-level expiry barrier. Scheduled dispatch
+also rechecks authority before finalizing its claim and broadcasting.
+
+Socket store outages return `AVAILABILITY_UNVERIFIABLE` where the protocol has
+a refusal response. The web client's encrypted mutation journal retains the
+original operation/nonce as queued for later explicit or reconnection replay;
+it does not immediately loop or turn the outage into a terminal rejection.
+This change makes no new React Native durability or compatibility claim.
+
+## Remaining acceptance requirements
+
+New `messages` rows are fenced at INSERT time (migration 086): a BEFORE
+INSERT trigger on `messages` refuses the INSERT itself — SQLSTATE BR001,
+message `BRIDGE_CHANNEL_WRITE_FENCE` — when the channel row is missing,
+belongs to another tenant, carries a tombstone, or its `expiresAt` has
+passed the SQL clock. This closes the preflight-to-INSERT race for writers
+of this table (socket send, file send, scheduled dispatch, webhook, bridge
+crosspost, plugin, system log): the handler maps
+the refusal to the same bounded `CHANNEL_NOT_FOUND` denial, and the
+scheduled dispatcher marks its schedule terminally
+(`channel_write_fence`) instead of spending its retry budget on a
+permanent refusal. The fence holds FOR SHARE on the channels row for the
+insert's transaction, so an in-flight expiry UPDATE waits until the insert
+commits, and an expiry committed first is re-read and still refused; the
+future tombstone writer (issue #321) must lock or update the channels row
+before inserting a tombstone, or a tombstone written without touching that
+row could still interleave with an in-flight insert.
+
+**Full commit-time expiry acceptance remains unsatisfied.** The trigger is
+not deferred and COMMIT does not repeat its clock check. A row admitted while
+live can still commit after `expiresAt` if only time advances, without a
+concurrent channel update. The characterization tests record this admitted
+row and a denied later availability query; their success is evidence of the
+limitation, not a security closure. A second characterization records a
+tombstone committed by a backend that did not lock the channel: the already
+admitted INSERT can still commit. The lock protocol is an obligation on
+lifecycle writers, not enforced on the tombstone table by migration 086.
+
+Thread replies/first posts use `thread_messages`, not `messages`; migration
+086 does not fence that table or thread metadata. Their route preflight and
+postchecks do not establish transaction-level fencing. `messages` has no
+channel foreign key here: an admitted insert holding FOR SHARE blocks a
+concurrent parent DELETE, but this does not prove that later deletion cannot
+leave orphan rows. Lifecycle deletion/cleanup ordering needs separate review.
+
+Focused real-PG tests also retain strict mixed-batch atomic rollback,
+BEFORE-trigger execution for ON CONFLICT DO NOTHING, deletion-lock refusal,
+and moderation/retention UPDATE behavior. Lock assertions observe actual
+`pg_blocking_pids`, rather than treating elapsed time alone as proof.
+
+UPDATE-time SQL fencing is deliberately NOT included, so internal moderation
+and retention can still update expired-channel rows. User-facing mutation
+routes keep their existing authorization and availability checks; this does
+not grant ordinary edits/deletes into expired channels. Expiry can still occur between a successful
+preflight and a non-message write (thread metadata, reports, bulk
+operations), or during those commits; post-write checks suppress a
+success response/broadcast but do not undo a row already committed.
+Cleanup/retention semantics and lifecycle integration still require
+separate review and real database evidence.
+Prior delivery acknowledgements are bound to the requested account, channel
+and server using the canonical per-user SQL row. Cached hints cannot cause a
+terminal scope refusal. Durable and concurrent INSERT-winner scope mismatches
+return bounded `NONCE_CONFLICT` without revealing the original message id,
+overwriting its cache or creating another message. Current channel/server
+authorization and availability are checked before returning an old delivery.
+The existing per-user ACK uniqueness scope is preserved: another account can
+still use the same id, while a retry in the original channel remains valid.
+
+ACK cache entries must have bounded string identifiers, the expected owner and
+a safe integer timestamp. Corrupt entries are cache misses: the existing
+per-user durable lookup reconstructs the acknowledgement without another insert
+or broadcast. Only known ACK fields leave the cache reader. A new delivery's
+ACK uses the persisted creation timestamp, matching the durable recovery path;
+cache loss/restart must not change that acknowledgement's timestamp. These
+checks validate cache metadata, not cryptographic authenticity or payload identity.
+The follow-up ACK authority check now re-reads the per-user durable PostgreSQL row
+even when Redis returns structurally valid metadata: forged message identifiers,
+timestamps, channel ids and user ids are replaced from SQL, and an orphan
+cached ACK cannot authorize a delivery. A cache-only scope conflict is
+never terminal: the canonical per-user SQL row decides whether a different
+channel is actually bound to that ackId. A failed SQL lookup emits retryable AVAILABILITY_UNVERIFIABLE rather
+than acknowledging a cache-only claim. This deliberately adds one indexed SQL
+read on ACK replay; it does not guarantee the
+underlying ACK record cannot be modified by a privileged database operator.
+
+Original-payload binding is durable (migration 085). Every new ackId delivery
+persists a SHA-256 fingerprint of the canonical send payload
+(`lib/ackPayloadBinding.ts`) beside the per-user unique key. A replay — cached,
+durable or concurrent-INSERT-race — must reproduce that fingerprint to be
+acknowledged; different content under an already-delivered id in the same
+channel is refused with terminal `ACK_PAYLOAD_MISMATCH` (no second row, no
+publication, no cache rewrite, no policy side effects). The fingerprint is
+computed from the payload at send and replay time, never from the row's
+current content, so a faithful retry after a later edit is still
+acknowledged; the echo-only `_tmpId` is not content and is excluded. Rows
+written before migration 085 carry no fingerprint and keep the pre-binding
+replay behaviour; that legacy window closes only as old rows age out. The
+binding defends against replay confusion, not against a privileged database
+operator who can rewrite both the row and its fingerprint.
+
+Multi-message bulk deletion still has a separate commit window and is outside
+this single-message delete-publication follow-up. No postcheck rolls back
+a cascade that has already committed.
+
+PR #375 and integrations containing it must not enter production main without
+explicit owner approval. No deployment or production data access is needed.
+
+## Verification and evidence
+
+Local Windows verification on 2026-11-01: 330/330 targeted server regressions,
+55/55 client regressions and 51/51 Electron tests; zero skipped tests in those
+completed runs. Production/client TypeScript, strict test type ratchet, server
+lint and server build passed. Initial failing regression reports are preserved
+outside the checkout, including asynchronous expiry, file-send bypass and
+retryable mutation refusal cases. The initial full server run did not finish.
+Two upload suites initially recorded 64 passes and four Windows `ECONNRESET`
+failures. An isolated Express/Supertest probe reproduced an early 413 response
+being hidden by `Connection: close` while the client was still writing its
+large body. Using keep-alive in those test helpers makes the real response
+readable: all 68 tests now pass, including their unchanged status, response
+body and no-disk-write assertions. No transport error is accepted as success;
+the production upload route was not changed. The original failure reports
+remain preserved.
+
+The dedicated `p7-write-expiry.yml` workflow uses disposable PostgreSQL 16 and
+Redis services without host data volumes. Its new integration suite exercises
+the real adapter, SQL clock/tombstones, bearer middleware, revoked sessions,
+cross-account denial, stable-ID replay, post-commit refusal and worker claims.
+Socket transport is a recorder; this is not a genuine native/browser PKCE or
+network interruption test. Integration is unverified until the exact-head CI
+run completes successfully with zero skipped tests. No assertion or audit
+threshold is relaxed. High-severity audit findings were patched; remaining
+low/moderate advisories are still reported by npm audit.
+
+2026-11-01 payload binding (migration 085): fingerprint computed at send and
+verified on both durable replay paths, terminal `ACK_PAYLOAD_MISMATCH`
+refusal, fail-closed rollback, schema/allowlist/entity registration and
+client product copy in all ten locales. Local Windows verification on the
+stacked child head: 276/276 targeted server regressions across eleven
+suites (including the extended messages-send suite, 115/115), 128/128
+product-surface contracts (one new binding contract), the remaining
+release-integrity checks, server and client TypeScript, and server lint;
+zero skipped tests in those completed runs. Pre-existing local-Windows-only
+failures (shell/openssl-dependent backup and portable-key suites, one
+path-separator self-check, one localStorage-dependent client suite) were
+re-measured on the parent head and are unchanged by this work; Linux CI is
+the authority for those. Real PostgreSQL 16/Redis regressions — fingerprint
+persisted through the real adapter, faithful replay, mismatch refusal with
+and without Redis, legacy-row compatibility — run in the dedicated
+`p7-write-expiry.yml` workflow on the exact head and are unverified until
+that run completes.
+
+2026-11-01 commit-time write fence (migration 086): local Windows
+verification — 119/119 messages-send Jest, 142/142 across the two
+send/scheduler suites, 42/42 expiry regression suites, 129/129
+product-surface contracts, server and strict TypeScript, zero skipped
+tests in those completed runs. The real PostgreSQL 16 fence regressions —
+preflight forced live with expiry and tombstone committed before the
+INSERT; a held expiry UPDATE blocking the INSERT then refusing it; a held
+INSERT delaying the expiry UPDATE until commit; missing-channel and
+cross-tenant INSERT refusals; scheduled dispatch marked terminally on a
+fence refusal — plus the migration-rollback chain and the full unweakened
+Quality Gate run on the exact head in `p7-write-expiry.yml` and are
+unverified until those runs complete.

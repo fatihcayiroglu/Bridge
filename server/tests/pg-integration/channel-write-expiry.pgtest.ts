@@ -1,0 +1,570 @@
+/** Genuine PostgreSQL/Redis and production HTTP bearer authentication.
+ * Socket handlers use typed transport recorders: this is not a native app or
+ * full Socket.IO authentication/network-interruption acceptance test. */
+import { randomUUID } from 'crypto';
+import express from 'express';
+import request from 'supertest';
+import type { HandlerServer, HandlerSocket } from '../../socket/handler-contracts';
+import type { PoolClient } from 'pg';
+if (!process.env.PG_TEST_URL || !process.env.REDIS_TEST_URL) throw new Error('Explicit disposable PG_TEST_URL and REDIS_TEST_URL required');
+process.env.REDIS_URL = process.env.REDIS_TEST_URL;
+const db = require('../../db/loader').default as typeof import('../../db/postgres').default;
+const { Messages, Users, ScheduledMessages } = require('../../db/repositories') as typeof import('../../db/repositories');
+const adapter = require('../../lib/redisAdapter') as typeof import('../../lib/redisAdapter');
+const { makeToken } = require('../../middleware/auth') as typeof import('../../middleware/auth');
+const { preflightChannelWrite } = require('../../lib/channelWriteExpiryGuard') as typeof import('../../lib/channelWriteExpiryGuard');
+const { sendChannelMessage } = require('../../socket/handlers/messages-send') as typeof import('../../socket/handlers/messages-send');
+const { ackPayloadFingerprint } = require('../../lib/ackPayloadBinding') as typeof import('../../lib/ackPayloadBinding');
+const { getAckRecord } = require('../../lib/deliveryAck') as typeof import('../../lib/deliveryAck');
+const policy = require('../../lib/messageContentPolicy') as typeof import('../../lib/messageContentPolicy');
+const messageCache = require('../../lib/messageCache') as typeof import('../../lib/messageCache');
+const { _dispatchDueForTest } = require('../../jobs/scheduledMessages') as typeof import('../../jobs/scheduledMessages');
+const messagesRouter = require('../../routes/messages');
+const q = (sql: string, values: unknown[] = []) => db._pool.query(sql, values);
+const insertFixtureMessage = (client: Pick<PoolClient, 'query'>, f: Fixture, id: string) => client.query(
+  'INSERT INTO messages (_id,"channelId","serverId","userId",username,"displayName",content,"createdAt") VALUES ($1,$2,$3,$4,$5,$5,$6,$7)',
+  [id, f.channel, f.server, f.user, `write-${f.user}`, 'Boundary fixture', Date.now()],
+);
+async function backendPid(client: PoolClient): Promise<number> {
+  return Number((await client.query('SELECT pg_backend_pid() AS pid')).rows[0].pid);
+}
+async function requireBlockedBy(waiter: number, blocker: number): Promise<void> {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    if ((await q('SELECT $2::integer = ANY(pg_blocking_pids($1::integer)) AS blocked', [waiter, blocker])).rows[0].blocked) return;
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  throw new Error('EXPECTED_CHANNEL_ROW_LOCK_NOT_OBSERVED');
+}
+const events: Array<{ event: string; data: unknown }> = [];
+const replies: Array<{ event: string; data: unknown }> = [];
+const io: HandlerServer = { to: () => ({ emit: (event, ...args) => events.push({ event, data: args[0] }) }) };
+const socket: HandlerSocket = { id: 'pg-expiry-recorder', rooms: new Set(), on: () => undefined,
+  join: () => undefined, leave: () => undefined, to: io.to,
+  emit: (event, ...args) => replies.push({ event, data: args[0] }) };
+const app = express(); app.use(express.json()); app.set('io', io); app.use('/api/messages', messagesRouter);
+app.use((_error: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => res.status(500).json({ error: 'Fixture request failed' }));
+interface Fixture { user: string; server: string; channel: string; message: string; token: string }
+const fixtures: Fixture[] = [];
+async function seed(): Promise<Fixture> {
+  const f = { user: randomUUID(), server: randomUUID(), channel: randomUUID(), message: randomUUID(), token: '' };
+  fixtures.push(f);
+  await q('INSERT INTO users (_id,username,"displayName",password,"createdAt") VALUES ($1,$2,$2,$3,$4)',
+    [f.user, `write-${f.user}`, 'fixture-password-not-used-for-login', Date.now()]);
+  await q('INSERT INTO servers (_id,name,"ownerId","createdAt") VALUES ($1,$2,$3,$4)', [f.server, 'Write expiry fixture', f.user, Date.now()]);
+  await q('INSERT INTO members ("userId","serverId",roles,"joinedAt") VALUES ($1,$2,$3::jsonb,$4)', [f.user, f.server, '[]', Date.now()]);
+  await q('INSERT INTO channels (_id,"serverId",name,"createdAt") VALUES ($1,$2,$3,$4)', [f.channel, f.server, 'Write expiry fixture', Date.now()]);
+  await Messages.create({ _id: f.message, channelId: f.channel, serverId: f.server, userId: f.user,
+    username: `write-${f.user}`, displayName: `write-${f.user}`, content: 'Original fixture message', type: 'normal', reactions: {}, createdAt: Date.now() });
+  f.token = makeToken({ _id: f.user, username: `write-${f.user}`, tokenVersion: 0 });
+  return f;
+}
+const expire = (f: Fixture) => q('UPDATE channels SET "expiresAt"=1,"expiryVersion"=1 WHERE _id=$1', [f.channel]);
+async function send(f: Fixture, ackId: string, serverId = f.server) {
+  const user = await Users.findById(f.user); if (!user) throw new Error('DISPOSABLE_USER_REQUIRED');
+  await sendChannelMessage({ channelId: f.channel, serverId, content: 'Fixture send', ackId }, socket, io, user, new Map());
+}
+async function siblingChannel(f: Fixture): Promise<Fixture> {
+  const channel = randomUUID();
+  await q('INSERT INTO channels (_id,"serverId",name,"createdAt") VALUES ($1,$2,$3,$4)', [channel, f.server, 'Sibling fixture channel', Date.now()]);
+  return { ...f, channel };
+}
+const edit = (f: Fixture, token = f.token) => request(app).patch(`/api/messages/${f.message}`)
+  .set('Authorization', `Bearer ${token}`).send({ content: 'Edited fixture message' });
+beforeAll(async () => {
+  expect(Number((await q('SHOW server_version_num')).rows[0].server_version_num)).toBeGreaterThanOrEqual(160000);
+  expect(await adapter.applyAdapter({})).toBe(true); expect(adapter.isRedisAvailable()).toBe(true);
+  expect(await adapter.redisClient()!.ping()).toBe('PONG');
+});
+beforeEach(() => { events.length = 0; replies.length = 0; });
+afterEach(async () => {
+  jest.restoreAllMocks();
+  for (const f of fixtures.splice(0)) {
+    await db.scheduledMsgs.remove({ serverId: f.server });
+    await q('DELETE FROM messages WHERE "serverId"=$1', [f.server]);
+    await q('DELETE FROM channel_expiry_tombstones WHERE "serverId"=$1', [f.server]);
+    await q('DELETE FROM channels WHERE "serverId"=$1', [f.server]);
+    await q('DELETE FROM members WHERE "serverId"=$1', [f.server]);
+    await q('DELETE FROM servers WHERE _id=$1', [f.server]);
+    await q('DELETE FROM users WHERE _id=$1', [f.user]);
+  }
+});
+afterAll(async () => { await adapter.disconnect(); await db._pool.end(); });
+
+it('proves permanent and active parent availability using the actual SQL clock', async () => {
+  const f = await seed(); expect(await preflightChannelWrite(f.channel, f.server)).toBe('live');
+  await q('UPDATE channels SET "expiresAt"=FLOOR(EXTRACT(EPOCH FROM clock_timestamp())*1000)::BIGINT+120000,"expiryVersion"=1 WHERE _id=$1', [f.channel]);
+  expect(await preflightChannelWrite(f.channel, f.server)).toBe('live');
+});
+
+it.each(['expired', 'tombstoned', 'wrong-tenant'])('refuses %s SQL authority and does not write or acknowledge', async state => {
+  const f = await seed();
+  if (state === 'expired') await expire(f);
+  if (state === 'tombstoned') await q('INSERT INTO channel_expiry_tombstones ("channelId","serverId","expiredAt","expiryVersion","recordedAt") VALUES ($1,$2,1,1,2)', [f.channel, f.server]);
+  const tenant = state === 'wrong-tenant' ? randomUUID() : f.server;
+  expect(await preflightChannelWrite(f.channel, tenant)).toBe('denied');
+  await send(f, randomUUID(), tenant);
+  expect(replies).toEqual([expect.objectContaining({ event: 'error:message', data: expect.objectContaining({ code: state === 'wrong-tenant' ? 'NOT_A_MEMBER' : 'CHANNEL_NOT_FOUND' }) })]);
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "channelId"=$1', [f.channel])).rows[0].count).toBe(1);
+  expect(events).toEqual([]);
+});
+
+it('authenticates a live HTTP edit, then refuses an expired parent without another edit', async () => {
+  const f = await seed(); expect((await edit(f)).status).toBe(200); await expire(f); events.length = 0;
+  expect((await edit(f)).status).toBe(404); expect(events).toEqual([]);
+  expect((await q('SELECT content FROM messages WHERE _id=$1', [f.message])).rows[0].content).toBe('Edited fixture message');
+});
+
+it('enforces actual bearer revocation and other-account visibility', async () => {
+  const a = await seed(), b = await seed(); expect((await edit(a, b.token)).status).toBe(403);
+  await q('UPDATE users SET "tokenVersion"=1 WHERE _id=$1', [a.user]); expect((await edit(a)).status).toBe(401);
+  expect((await q('SELECT content FROM messages WHERE _id=$1', [a.message])).rows[0].content).toBe('Original fixture message');
+});
+
+it('deduplicates same-ID replay through real Redis/PG, then refuses replay after expiry', async () => {
+  const f = await seed(), ackId = randomUUID(); await send(f, ackId);
+  expect(replies.filter(r => r.event === 'message:ack')).toHaveLength(1);
+  const originalAck = replies.filter(r => r.event === 'message:ack')[0]!.data;
+  expect(originalAck).toMatchObject({ ackId, channelId: f.channel });
+  // Discard that recorder acknowledgement; the second handler invocation retries the same ID.
+  replies.length = 0; events.length = 0; await send(f, ackId);
+  expect(replies.filter(r => r.event === 'message:ack')).toHaveLength(1); expect(events).toEqual([]);
+  expect(replies.filter(r => r.event === 'message:ack')[0]!.data).toEqual(originalAck);
+  await adapter.cache.del(`msg:ack:${f.user}:${ackId}`);
+  replies.length = 0; await send(f, ackId);
+  expect(replies).toEqual([expect.objectContaining({ event: 'message:ack', data: originalAck })]);
+  expect(events).toEqual([]);
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2', [f.user, ackId])).rows[0].count).toBe(1);
+  await expire(f); replies.length = 0; await send(f, ackId);
+  expect(replies).toEqual([expect.objectContaining({ data: expect.objectContaining({ code: 'CHANNEL_NOT_FOUND' }) })]);
+});
+
+it('isolates identical acknowledgement IDs across accounts in actual persisted rows', async () => {
+  const a = await seed(), b = await seed(), ackId = randomUUID(); await Promise.all([send(a, ackId), send(b, ackId)]);
+  const rows = (await q('SELECT "userId","channelId" FROM messages WHERE "ackId"=$1', [ackId])).rows;
+  expect(rows).toEqual(expect.arrayContaining([{ userId: a.user, channelId: a.channel }, { userId: b.user, channelId: b.channel }]));
+  expect(rows).toHaveLength(2);
+});
+
+it.each(['cache-hit', 'cache-miss'])('refuses the same account replaying an ACK into another channel (%s)', async mode => {
+  const f = await seed(), other = await siblingChannel(f), ackId = randomUUID();
+  await send(f, ackId);
+  const canonical = (await q('SELECT _id FROM messages WHERE "userId"=$1 AND "ackId"=$2', [f.user, ackId])).rows[0]._id;
+  expect(replies).toEqual([expect.objectContaining({ event: 'message:ack', data: expect.objectContaining({ ackId, messageId: canonical, channelId: f.channel }) })]);
+  if (mode === 'cache-miss') {
+    await adapter.cache.del(`msg:ack:${f.user}:${ackId}`);
+    expect(await getAckRecord(ackId, f.user)).toBeNull();
+  }
+  replies.length = 0; events.length = 0;
+  await send(other, ackId);
+  expect(replies).toEqual([expect.objectContaining({ event: 'error:message', data: expect.objectContaining({ code: 'NONCE_CONFLICT', ackId }) })]);
+  expect(JSON.stringify(replies)).not.toContain(canonical);
+  expect(events).toEqual([]);
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2', [f.user, ackId])).rows[0].count).toBe(1);
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "channelId"=$1', [other.channel])).rows[0].count).toBe(0);
+  expect(await getAckRecord(ackId, f.user)).toEqual(mode === 'cache-hit'
+    ? expect.objectContaining({ messageId: canonical, channelId: f.channel, userId: f.user }) : null);
+  replies.length = 0;
+  await send(f, ackId);
+  expect(replies).toEqual([expect.objectContaining({ event: 'message:ack', data: expect.objectContaining({ ackId, messageId: canonical, channelId: f.channel }) })]);
+  expect(events).toEqual([]);
+});
+
+it.each(['same-channel', 'different-channel'])('binds concurrent same-ID INSERTs to one canonical row (%s)', async scope => {
+  const f = await seed(), other = scope === 'same-channel' ? f : await siblingChannel(f), ackId = randomUUID();
+  const create = Messages.create.bind(Messages);
+  let arrivals = 0;
+  let release: () => void = () => { throw new Error('INSERT barrier not initialized'); };
+  const bothAtInsert = new Promise<void>(resolve => { release = resolve; });
+  jest.spyOn(Messages, 'create').mockImplementation(async data => {
+    arrivals += 1;
+    if (arrivals === 2) release();
+    await bothAtInsert;
+    return create(data);
+  });
+  await Promise.all([send(f, ackId), send(other, ackId)]);
+  expect(arrivals).toBe(2);
+  const rows = (await q('SELECT _id,"channelId" FROM messages WHERE "userId"=$1 AND "ackId"=$2', [f.user, ackId])).rows;
+  expect(rows).toHaveLength(1);
+  const acknowledgements = replies.filter(r => r.event === 'message:ack');
+  expect(acknowledgements).toHaveLength(scope === 'same-channel' ? 2 : 1);
+  for (const ack of acknowledgements) expect(ack.data).toMatchObject({ ackId, messageId: rows[0]._id, channelId: rows[0].channelId });
+  expect(replies.filter(r => r.event === 'error:message')).toEqual(scope === 'same-channel' ? []
+    : [expect.objectContaining({ data: expect.objectContaining({ code: 'NONCE_CONFLICT', ackId }) })]);
+  expect(events.filter(e => e.event === 'message:new')).toHaveLength(1);
+  expect(events.filter(e => e.event === 'message:new')[0]).toMatchObject({ data: { _id: rows[0]._id, channelId: rows[0].channelId } });
+});
+
+it.each(['missing-message', 'object-message', 'invalid-time', 'foreign-owner', 'object-tmp'])('recovers the canonical persisted ACK from corrupt real Redis data (%s)', async corruption => {
+  const f = await seed(), ackId = randomUUID(); await send(f, ackId);
+  const original = replies.filter(r => r.event === 'message:ack')[0]!.data;
+  const canonical = await getAckRecord(ackId, f.user);
+  expect(canonical).not.toBeNull();
+  const damaged: Record<string, unknown> = { ...canonical };
+  if (corruption === 'missing-message') delete damaged.messageId;
+  if (corruption === 'object-message') damaged.messageId = { notAnId: true };
+  if (corruption === 'invalid-time') damaged.ts = 'invalid';
+  if (corruption === 'foreign-owner') damaged.userId = randomUUID();
+  if (corruption === 'object-tmp') damaged.tmpId = { notAnId: true };
+  await adapter.cache.set(`msg:ack:${f.user}:${ackId}`, damaged, 300);
+  expect(await getAckRecord(ackId, f.user)).toBeNull();
+  replies.length = 0; events.length = 0; await send(f, ackId);
+  expect(replies).toEqual([expect.objectContaining({ event: 'message:ack', data: original })]);
+  expect(events).toEqual([]);
+  expect(await getAckRecord(ackId, f.user)).toEqual(canonical);
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2', [f.user, ackId])).rows[0].count).toBe(1);
+});
+
+it.each(['forged-id', 'forged-timestamp', 'foreign-row-id'])(
+  'reconciles a structurally valid but untrusted Redis ACK with the real PostgreSQL row (%s)',
+  async corruption => {
+    const f = await seed(), ackId = randomUUID();
+    await send(f, ackId);
+    const initial = replies.filter(r => r.event === 'message:ack')[0]!.data;
+    const canonical = await getAckRecord(ackId, f.user);
+    expect(canonical).not.toBeNull();
+    const forged: Record<string, unknown> = { ...canonical };
+    if (corruption === 'forged-id') forged.messageId = randomUUID();
+    if (corruption === 'forged-timestamp') forged.ts = Number(canonical!.ts) + 10000;
+    if (corruption === 'foreign-row-id') {
+      const other = await seed();
+      forged.messageId = other.message;
+    }
+    await adapter.cache.set(`msg:ack:${f.user}:${ackId}`, forged, 300);
+    // Structural validation alone accepts these fields; only the persisted
+    // per-user unique ACK row can prove their actual identity and timestamp.
+    expect(await getAckRecord(ackId, f.user)).toMatchObject(forged);
+    replies.length = 0; events.length = 0;
+    await send(f, ackId);
+    expect(replies).toEqual([expect.objectContaining({ event: 'message:ack', data: initial })]);
+    expect(events).toEqual([]);
+    expect(await getAckRecord(ackId, f.user)).toEqual(canonical);
+    expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2',
+      [f.user, ackId])).rows[0].count).toBe(1);
+  },
+);
+
+it.each(['wrong-channel', 'wrong-user'])(
+  'restores a canonical real PostgreSQL ACK despite forged Redis scope (%s)',
+  async corruption => {
+    const f = await seed(), ackId = randomUUID();
+    await send(f, ackId);
+    const initial = replies.filter(r => r.event === 'message:ack')[0]!.data;
+    const canonical = await getAckRecord(ackId, f.user);
+    expect(canonical).not.toBeNull();
+    const forged = {
+      ...canonical,
+      ...(corruption === 'wrong-channel' ? { channelId: randomUUID() } : { userId: randomUUID() }),
+    };
+    await adapter.cache.set(`msg:ack:${f.user}:${ackId}`, forged, 300);
+    replies.length = 0; events.length = 0;
+    await send(f, ackId);
+    expect(replies).toEqual([expect.objectContaining({ event: 'message:ack', data: initial })]);
+    expect(events).toEqual([]);
+    expect(await getAckRecord(ackId, f.user)).toEqual(canonical);
+    expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2',
+      [f.user, ackId])).rows[0].count).toBe(1);
+  },
+);
+
+it('persists a payload fingerprint with the real row and binds replay content to it', async () => {
+  const f = await seed(), ackId = randomUUID();
+  const user = await Users.findById(f.user); if (!user) throw new Error('DISPOSABLE_USER_REQUIRED');
+  const sendAs = (content: string) => sendChannelMessage(
+    { channelId: f.channel, serverId: f.server, content, ackId }, socket, io, user, new Map());
+
+  await sendAs('binding original');
+  const row = (await q('SELECT _id,"ackFingerprint" FROM messages WHERE "userId"=$1 AND "ackId"=$2',
+    [f.user, ackId])).rows[0];
+  expect(row.ackFingerprint).toMatch(/^[0-9a-f]{64}$/);
+  expect(row.ackFingerprint).toBe(ackPayloadFingerprint({ type: 'normal', content: 'binding original' }));
+
+  // Faithful replay still acknowledges the canonical row.
+  replies.length = 0; events.length = 0;
+  await sendAs('binding original');
+  expect(replies.filter(r => r.event === 'message:ack')).toHaveLength(1);
+  expect(replies.filter(r => r.event === 'message:ack')[0]!.data).toMatchObject({ ackId, messageId: row._id });
+  expect(events).toEqual([]);
+
+  // Different content under the same id is a DIFFERENT message: terminal
+  // refusal, no second row, no publication, no cache rewrite.
+  replies.length = 0; events.length = 0;
+  await sendAs('binding different');
+  expect(replies).toEqual([expect.objectContaining({
+    event: 'error:message', data: expect.objectContaining({ code: 'ACK_PAYLOAD_MISMATCH', ackId }),
+  })]);
+  expect(events).toEqual([]);
+  expect(await getAckRecord(ackId, f.user)).toMatchObject({ messageId: row._id, channelId: f.channel });
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2',
+    [f.user, ackId])).rows[0].count).toBe(1);
+
+  // The durable row, not Redis, is the binding authority: a cache-miss
+  // replay with yet other content is refused the same way.
+  await adapter.cache.del(`msg:ack:${f.user}:${ackId}`);
+  replies.length = 0;
+  await sendAs('binding different again');
+  expect(replies).toEqual([expect.objectContaining({
+    event: 'error:message', data: expect.objectContaining({ code: 'ACK_PAYLOAD_MISMATCH', ackId }),
+  })]);
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2',
+    [f.user, ackId])).rows[0].count).toBe(1);
+});
+
+it('keeps acknowledging real legacy rows that predate the fingerprint binding', async () => {
+  const f = await seed(), ackId = randomUUID(), legacyId = randomUUID();
+  await q('INSERT INTO messages (_id,"channelId","serverId","userId",username,"displayName",content,"createdAt","ackId") VALUES ($1,$2,$3,$4,$5,$5,$6,$7,$8)',
+    [legacyId, f.channel, f.server, f.user, `write-${f.user}`, 'legacy binding row', Date.now(), ackId]);
+  const user = await Users.findById(f.user); if (!user) throw new Error('DISPOSABLE_USER_REQUIRED');
+  replies.length = 0; events.length = 0;
+  await sendChannelMessage({ channelId: f.channel, serverId: f.server, content: 'different replay content', ackId },
+    socket, io, user, new Map());
+  expect(replies.filter(r => r.event === 'message:ack')).toHaveLength(1);
+  expect(replies.filter(r => r.event === 'message:ack')[0]!.data).toMatchObject({ ackId, messageId: legacyId });
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2',
+    [f.user, ackId])).rows[0].count).toBe(1);
+});
+
+it('refuses a real message edit if the parent expires across moderation', async () => {
+  const f = await seed(), original = policy.checkEditedContent;
+  jest.spyOn(policy, 'checkEditedContent').mockImplementationOnce(async (...args) => { const result = await original(...args); await expire(f); return result; });
+  expect((await edit(f)).status).toBe(404); expect(events).toEqual([]);
+  expect((await q('SELECT content FROM messages WHERE _id=$1', [f.message])).rows[0].content).toBe('Original fixture message');
+});
+
+it('refuses a real authenticated HTTP delete response/broadcast after a committed cascade races expiry', async () => {
+  const f = await seed();
+  const original = messageCache.invalidateChannelMessages;
+  jest.spyOn(messageCache, 'invalidateChannelMessages').mockImplementationOnce(async channelId => {
+    await original(channelId);
+    await expire(f);
+  });
+  const response = await request(app).delete(`/api/messages/${f.message}`)
+    .set('Authorization', `Bearer ${f.token}`);
+  expect(response.status).toBe(404);
+  expect(events).toEqual([]);
+  // Refusal is NOT evidence of rollback: the real SQL transaction already
+  // scrubbed the row before the channel became expired.
+  const row = (await q('SELECT content,"deletedAt" FROM messages WHERE _id=$1', [f.message])).rows[0];
+  expect(row.content).toBe('[Mesaj silindi]');
+  expect(row.deletedAt).not.toBeNull();
+});
+
+it('retains a committed row but suppresses publication if expiry follows its insert', async () => {
+  const f = await seed(), original = Messages.create.bind(Messages), ackId = randomUUID();
+  jest.spyOn(Messages, 'create').mockImplementationOnce(async data => { const result = await original(data); await expire(f); return result; });
+  await send(f, ackId); expect(events).toEqual([]);
+  expect(replies).toEqual([expect.objectContaining({ data: expect.objectContaining({ code: 'CHANNEL_NOT_FOUND' }) })]);
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "ackId"=$1', [ackId])).rows[0].count).toBe(1);
+});
+
+it('terminates a real scheduled claim when expiry occurs during content enforcement', async () => {
+  const f = await seed();
+  const scheduled = await ScheduledMessages.insert({ userId: f.user, channelId: f.channel, serverId: f.server,
+    username: `write-${f.user}`, displayName: `write-${f.user}`, avatarColor: '#2d9cdb', content: 'Scheduled fixture', sendAt: Date.now() - 1000 });
+  const original = policy.checkMessageContent;
+  jest.spyOn(policy, 'checkMessageContent').mockImplementationOnce(async (...args) => { const result = await original(...args); await expire(f); return result; });
+  await _dispatchDueForTest();
+  const row = await ScheduledMessages.findById(scheduled._id, f.user);
+  expect(row).toMatchObject({ sent: false, failureReason: 'channel_not_live' });
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "scheduledId"=$1', [scheduled._id])).rows[0].count).toBe(0);
+});
+
+// ════════════════════════════════════════════════════════════════════════
+// migrations_pg/086: the statement-time channel write fence. The preflight
+// proves liveness BEFORE a write; these cases prove the database itself
+// still refuses the INSERT when the channel dies between that proof and
+// the statement — the residual race this migration closes.
+// ════════════════════════════════════════════════════════════════════════
+const fenceConstants = require('../../lib/channelWriteFenceError') as typeof import('../../lib/channelWriteFenceError');
+const guardModule = require('../../lib/channelWriteExpiryGuard') as typeof import('../../lib/channelWriteExpiryGuard');
+
+it('refuses the INSERT itself when the channel expires after preflight but before INSERT', async () => {
+  const f = await seed(), ackId = randomUUID();
+  await expire(f);
+  // Simulate the race the fence exists for: the preflight ran while the
+  // channel was still live; the expiry committed before the INSERT. Only
+  // the migration 086 trigger can still refuse this write now.
+  const spy = jest.spyOn(guardModule, 'preflightChannelWrite').mockResolvedValue('live');
+  try {
+    await send(f, ackId);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(replies).toEqual([expect.objectContaining({
+    event: 'error:message', data: expect.objectContaining({ code: 'CHANNEL_NOT_FOUND', ackId }),
+  })]);
+  expect(events).toEqual([]);
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "ackId"=$1', [ackId])).rows[0].count).toBe(0);
+});
+
+it('refuses the INSERT itself when a tombstone appears after preflight but before INSERT', async () => {
+  const f = await seed(), ackId = randomUUID();
+  await q('INSERT INTO channel_expiry_tombstones' +
+    ' ("channelId","serverId","expiredAt","expiryVersion","recordedAt","cleanupState")' +
+    ' VALUES ($1,$2,$3,1,$4,$5)', [f.channel, f.server, Date.now(), Date.now(), 'pending']);
+  const spy = jest.spyOn(guardModule, 'preflightChannelWrite').mockResolvedValue('live');
+  try {
+    await send(f, ackId);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(replies).toEqual([expect.objectContaining({
+    event: 'error:message', data: expect.objectContaining({ code: 'CHANNEL_NOT_FOUND', ackId }),
+  })]);
+  expect(events).toEqual([]);
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "ackId"=$1', [ackId])).rows[0].count).toBe(0);
+});
+
+it('refuses a message INSERT from any writer when the channel row is missing', async () => {
+  const f = await seed();
+  await expect(Messages.create({
+    _id: randomUUID(), channelId: randomUUID(), serverId: f.server, userId: f.user,
+    username: `write-${f.user}`, displayName: `write-${f.user}`, content: 'orphan', createdAt: Date.now(),
+  })).rejects.toMatchObject({ code: fenceConstants.CHANNEL_WRITE_FENCE_SQLSTATE });
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "serverId"=$1', [f.server])).rows[0].count).toBe(1);
+});
+
+it('refuses a cross-tenant message INSERT even with a valid channel row', async () => {
+  const f = await seed();
+  await expect(Messages.create({
+    _id: randomUUID(), channelId: f.channel, serverId: randomUUID(), userId: f.user,
+    username: `write-${f.user}`, displayName: `write-${f.user}`, content: 'cross-tenant', createdAt: Date.now(),
+  })).rejects.toMatchObject({ code: fenceConstants.CHANNEL_WRITE_FENCE_SQLSTATE });
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "channelId"=$1', [f.channel])).rows[0].count).toBe(1);
+});
+
+it('closes the preflight-to-commit race: an expiry committed while the INSERT waits is still refused', async () => {
+  const f = await seed(), id = randomUUID();
+  const client = await db._pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('UPDATE channels SET "expiresAt"=1,"expiryVersion"=1 WHERE _id=$1', [f.channel]);
+    // The fence takes FOR SHARE on the channels row inside the INSERT, so
+    // this insert must wait for the uncommitted expiry above; once that
+    // commits, the re-read row is expired and the INSERT is refused.
+    const insert = Messages.create({
+      _id: id, channelId: f.channel, serverId: f.server, userId: f.user,
+      username: `write-${f.user}`, displayName: `write-${f.user}`, content: 'raced insert', createdAt: Date.now(),
+    });
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await client.query('COMMIT');
+    await expect(insert).rejects.toMatchObject({ code: fenceConstants.CHANNEL_WRITE_FENCE_SQLSTATE });
+  } finally {
+    await client.query('ROLLBACK').catch(() => undefined);
+    client.release();
+  }
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE _id=$1', [id])).rows[0].count).toBe(0);
+});
+
+it('refuses an INSERT blocked behind a channel DELETE after that DELETE commits', async () => {
+  const f = await seed(), id = randomUUID();
+  const writer = await db._pool.connect(), deleter = await db._pool.connect();
+  let pending: Promise<unknown> | undefined;
+  try {
+    const writerPid = await backendPid(writer), deleterPid = await backendPid(deleter);
+    await deleter.query('BEGIN');
+    await deleter.query('DELETE FROM channels WHERE _id=$1', [f.channel]);
+    await writer.query('BEGIN');
+    pending = insertFixtureMessage(writer, f, id).then(() => ({ inserted: true }), error => ({ inserted: false, code: error.code }));
+    await requireBlockedBy(writerPid, deleterPid);
+    await deleter.query('COMMIT');
+    expect(await pending).toEqual({ inserted: false, code: fenceConstants.CHANNEL_WRITE_FENCE_SQLSTATE });
+  } finally {
+    await deleter.query('ROLLBACK');
+    await pending;
+    await writer.query('ROLLBACK');
+    writer.release(); deleter.release();
+  }
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE _id=$1', [id])).rows[0].count).toBe(0);
+});
+
+it('rolls back an entire multi-row INSERT when one parent is expired', async () => {
+  const f = await seed(), other = await siblingChannel(f), first = randomUUID(), second = randomUUID();
+  await expire(other);
+  await expect(q('INSERT INTO messages (_id,"channelId","serverId","userId",username,"displayName",content,"createdAt") VALUES ($1,$3,$5,$6,$6,$6,$7,$8),($2,$4,$5,$6,$6,$6,$7,$8)',
+    [first, second, f.channel, other.channel, f.server, f.user, 'Mixed batch', Date.now()]))
+    .rejects.toMatchObject({ code: fenceConstants.CHANNEL_WRITE_FENCE_SQLSTATE });
+  expect((await q('SELECT count(*)::integer AS count FROM messages WHERE _id=ANY($1::text[])', [[first, second]])).rows[0].count).toBe(0);
+});
+
+it.each(['live', 'expired'])('runs the fence before ON CONFLICT DO NOTHING (%s parent)', async state => {
+  const f = await seed();
+  if (state === 'expired') await expire(f);
+  const duplicate = q('INSERT INTO messages (_id,"channelId","serverId","userId",username,"displayName",content,"createdAt") VALUES ($1,$2,$3,$4,$4,$4,$5,$6) ON CONFLICT (_id) DO NOTHING',
+    [f.message, f.channel, f.server, f.user, 'Must not replace original', Date.now()]);
+  if (state === 'expired') await expect(duplicate).rejects.toMatchObject({ code: fenceConstants.CHANNEL_WRITE_FENCE_SQLSTATE });
+  else expect((await duplicate).rowCount).toBe(0);
+  expect((await q('SELECT content FROM messages WHERE _id=$1', [f.message])).rows[0].content).toBe('Original fixture message');
+});
+
+it('keeps moderation and retention UPDATEs available after parent expiry', async () => {
+  const f = await seed(); await expire(f);
+  expect((await q('UPDATE messages SET content=$2,"deletedAt"=$3,"deletedBy"=$4 WHERE _id=$1',
+    [f.message, '[Mesaj silindi]', Date.now(), f.user])).rowCount).toBe(1);
+  expect((await q('SELECT content,"deletedAt" IS NOT NULL AS deleted FROM messages WHERE _id=$1', [f.message])).rows[0])
+    .toEqual({ content: '[Mesaj silindi]', deleted: true });
+});
+
+describe('086 known limitations — characterization, not full commit-time acceptance', () => {
+  it('still commits a row if only the database clock passes expiry after its INSERT', async () => {
+    const f = await seed(), id = randomUUID(), writer = await db._pool.connect();
+    try {
+      await writer.query('BEGIN');
+      await writer.query('UPDATE channels SET "expiresAt"=FLOOR(EXTRACT(EPOCH FROM clock_timestamp())*1000)::BIGINT+2000,"expiryVersion"=1 WHERE _id=$1', [f.channel]);
+      await insertFixtureMessage(writer, f, id);
+      expect((await writer.query('SELECT "expiresAt">FLOOR(EXTRACT(EPOCH FROM clock_timestamp())*1000)::BIGINT AS live FROM channels WHERE _id=$1', [f.channel])).rows[0].live).toBe(true);
+      await writer.query('SELECT pg_sleep(GREATEST(0,("expiresAt"-FLOOR(EXTRACT(EPOCH FROM clock_timestamp())*1000)::BIGINT)/1000.0)+0.02) FROM channels WHERE _id=$1', [f.channel]);
+      expect((await writer.query('SELECT "expiresAt"<=FLOOR(EXTRACT(EPOCH FROM clock_timestamp())*1000)::BIGINT AS expired FROM channels WHERE _id=$1', [f.channel])).rows[0].expired).toBe(true);
+      // Current BEFORE INSERT trigger has already run. COMMIT does not repeat it.
+      await writer.query('COMMIT');
+    } finally {
+      await writer.query('ROLLBACK'); writer.release();
+    }
+    expect((await q('SELECT count(*)::integer AS count FROM messages WHERE _id=$1', [id])).rows[0].count).toBe(1);
+    expect(await preflightChannelWrite(f.channel, f.server)).toBe('denied');
+  });
+
+  it('still commits an admitted row if another writer adds a tombstone without taking the channel lock', async () => {
+    const f = await seed(), id = randomUUID(), writer = await db._pool.connect();
+    try {
+      await writer.query('BEGIN');
+      await insertFixtureMessage(writer, f, id);
+      // This intentionally violates the documented lifecycle protocol, using
+      // a different backend. The migration does not enforce that protocol.
+      await q('INSERT INTO channel_expiry_tombstones ("channelId","serverId","expiredAt","expiryVersion","recordedAt") VALUES ($1,$2,1,1,2)', [f.channel, f.server]);
+      await writer.query('COMMIT');
+    } finally {
+      await writer.query('ROLLBACK'); writer.release();
+    }
+    expect((await q('SELECT count(*)::integer AS count FROM messages WHERE _id=$1', [id])).rows[0].count).toBe(1);
+    expect(await preflightChannelWrite(f.channel, f.server)).toBe('denied');
+  });
+});
+
+it('holds the channel row until the insert commits, so an expiry update waits instead of interleaving', async () => {
+  const f = await seed();
+  const writer = await db._pool.connect();
+  const expirer = await db._pool.connect();
+  try {
+    const writerPid = await backendPid(writer), expirerPid = await backendPid(expirer);
+    await writer.query('BEGIN');
+    await writer.query('INSERT INTO messages (_id,"channelId","serverId","userId",username,"displayName",content,"createdAt") VALUES ($1,$2,$3,$4,$5,$5,$6,$7)',
+      [randomUUID(), f.channel, f.server, f.user, `write-${f.user}`, 'live insert', Date.now()]);
+    // The fence's FOR SHARE is held until this transaction commits: the
+    // write that started while the channel was live may finish.
+    let expiryCommitted = false;
+    const expiry = expirer.query('UPDATE channels SET "expiresAt"=1,"expiryVersion"=1 WHERE _id=$1', [f.channel])
+      .then(() => { expiryCommitted = true; });
+    await requireBlockedBy(expirerPid, writerPid);
+    expect(expiryCommitted).toBe(false);
+    await writer.query('COMMIT');
+    await expiry;
+    expect(expiryCommitted).toBe(true);
+    expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "channelId"=$1 AND content=$2',
+      [f.channel, 'live insert'])).rows[0].count).toBe(1);
+  } finally {
+    await writer.query('ROLLBACK').catch(() => undefined);
+    await expirer.query('ROLLBACK').catch(() => undefined);
+    writer.release(); expirer.release();
+  }
+});

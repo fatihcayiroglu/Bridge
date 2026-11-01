@@ -26,11 +26,23 @@ export interface AckRecord {
   tmpId?:    string; // Sprint 96: optimistic render için client geçici ID
 }
 
+function isAckIdentifier(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 64 && value.trim().length > 0;
+}
+
 /**
  * Bir ackId daha önce görülmüş mü? (deduplication)
  */
 export async function getAckRecord(ackId: string, userId: string): Promise<AckRecord | null> {
-  return (await cache.get(redisKey(userId, ackId))) as AckRecord | null;
+  const cached: unknown = await cache.get(redisKey(userId, ackId));
+  if (!cached || typeof cached !== 'object' || Array.isArray(cached)) return null;
+  const { messageId, channelId, userId: ownerId, ts, tmpId } = cached as Record<string, unknown>;
+  if (!isAckIdentifier(messageId) || !isAckIdentifier(channelId) || ownerId !== userId
+      || typeof ts !== 'number' || !Number.isSafeInteger(ts) || ts < 0
+      || (tmpId !== undefined && !isAckIdentifier(tmpId))) return null;
+  // Redis is an accelerator, not delivery authority. Malformed/foreign records
+  // fall back to the caller's per-user durable lookup; never echo their fields.
+  return { messageId, channelId, userId, ts, ...(typeof tmpId === 'string' ? { tmpId } : {}) };
 }
 
 /**
