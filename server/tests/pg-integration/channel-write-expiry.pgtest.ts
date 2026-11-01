@@ -197,6 +197,35 @@ it.each(['missing-message', 'object-message', 'invalid-time', 'foreign-owner', '
   expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2', [f.user, ackId])).rows[0].count).toBe(1);
 });
 
+it.each(['forged-id', 'forged-timestamp', 'foreign-row-id'])(
+  'reconciles a structurally valid but untrusted Redis ACK with the real PostgreSQL row (%s)',
+  async corruption => {
+    const f = await seed(), ackId = randomUUID();
+    await send(f, ackId);
+    const initial = replies.filter(r => r.event === 'message:ack')[0]!.data;
+    const canonical = await getAckRecord(ackId, f.user);
+    expect(canonical).not.toBeNull();
+    const forged: Record<string, unknown> = { ...canonical };
+    if (corruption === 'forged-id') forged.messageId = randomUUID();
+    if (corruption === 'forged-timestamp') forged.ts = Number(canonical!.ts) + 10000;
+    if (corruption === 'foreign-row-id') {
+      const other = await seed();
+      forged.messageId = other.message;
+    }
+    await adapter.cache.set(`msg:ack:${f.user}:${ackId}`, forged, 300);
+    // Structural validation alone accepts these fields; only the persisted
+    // per-user unique ACK row can prove their actual identity and timestamp.
+    expect(await getAckRecord(ackId, f.user)).toMatchObject(forged);
+    replies.length = 0; events.length = 0;
+    await send(f, ackId);
+    expect(replies).toEqual([expect.objectContaining({ event: 'message:ack', data: initial })]);
+    expect(events).toEqual([]);
+    expect(await getAckRecord(ackId, f.user)).toEqual(canonical);
+    expect((await q('SELECT count(*)::integer AS count FROM messages WHERE "userId"=$1 AND "ackId"=$2',
+      [f.user, ackId])).rows[0].count).toBe(1);
+  },
+);
+
 it('refuses a real message edit if the parent expires across moderation', async () => {
   const f = await seed(), original = policy.checkEditedContent;
   jest.spyOn(policy, 'checkEditedContent').mockImplementationOnce(async (...args) => { const result = await original(...args); await expire(f); return result; });
