@@ -6,7 +6,7 @@ name: Mobile iOS
 
 on:
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, codex/p7-086-integration-audit-20261101]
     paths:
       - 'mobile/**'
       - 'client/**'
@@ -58,6 +58,8 @@ jobs:
           npx cap add ios
           node mobile/scripts/apply-ios-overlay.js
           npx cap sync ios
+      - name: Check iOS smoke harness syntax
+        run: bash -n e2e/ios/run-simulator-smoke.sh
       - name: xcodebuild (Debug, iphonesimulator)
         run: |
           xcodebuild -version
