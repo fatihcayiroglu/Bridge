@@ -92,7 +92,7 @@ for _ in $(seq 1 60); do grep -q "Filtering the log data" "$OSLOG" 2>/dev/null &
 step "OS log stream: $(head -1 "$OSLOG" 2>/dev/null | cut -c1-80)"
 
 # ── I02 / I03: cold launch survives and the native bridge comes up in the WebView ────────────
-# The container path proves the install registered with the simulator (LaunchServices).
+# An app container proves on-disk installation only; LaunchServices/FrontBoard readiness is checked separately.
 container=$(limit 60 xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" 2>&1 || true)
 step "app container: ${container}"
 # get_app_container establishes an on-disk install, not a successful FrontBoard
