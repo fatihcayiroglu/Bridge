@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    branches: [main, develop, test-integrity/integrated-audit, wip/p7-channel-write-expiry, chatgpt/p7-ack-redis-durable-authority-20261101, claude/p7-ack-payload-binding-20261101, claude/p7-commit-time-expiry-fence-20261101, chatgpt/p7-086-quality-gate-fixtures-20261101, codex/p7-086-integration-audit-20261101]
+    branches: [main, develop, test-integrity/integrated-audit, wip/p7-channel-write-expiry, chatgpt/p7-ack-redis-durable-authority-20261101, claude/p7-ack-payload-binding-20261101, claude/p7-commit-time-expiry-fence-20261101, chatgpt/p7-086-quality-gate-fixtures-20261101, codex/p7-086-integration-audit-20261101, codex/p7-tombstone-write-interlock-20261101]
   workflow_dispatch:
   # Agir tarayici/medya paketleri her PR'da degil, gecelik kosar.
   schedule:
