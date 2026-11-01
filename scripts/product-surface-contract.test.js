@@ -31,21 +31,21 @@ function reachableHits(pattern) {
 test('iOS simulator smoke preserves FrontBoard launch failures and records OS registration evidence', () => {
   const smoke = read('e2e/ios/run-simulator-smoke.sh');
   const workflow = read('.github/workflows/mobile-ios.yml');
-  assert.match(smoke, /listapps-before-launch\\.plist/,
+  assert.ok(smoke.includes('listapps-before-launch.plist'),
     'installed bundle directory alone is not proof of launchability');
-  assert.match(smoke, /listapps-after-launch-failure\\.plist/,
+  assert.ok(smoke.includes('listapps-after-launch-failure.plist'),
     'capture post-failure app registry rather than retrying the unchanged job');
-  assert.match(smoke, /FBSOpenApplicationServiceErrorDomain/,
+  assert.ok(smoke.includes('FBSOpenApplicationServiceErrorDomain'),
     'terminal FrontBoard launch failures must be recognized explicitly');
-  assert.match(smoke, /terminal simctl launch error/,
+  assert.ok(smoke.includes('terminal simctl launch error'),
     'do not wait for WKWebView readiness after a rejected launch');
   for (const id of ['I02', 'I03', 'I04', 'I07']) {
-    assert.match(smoke, new RegExp('record FAIL ' + id + '\\b'),
+    assert.ok(smoke.includes('record FAIL ' + id + ' '),
       'launch failures must stay visible in native acceptance: ' + id);
   }
-  assert.match(workflow, /bash -n e2e\\/ios\\/run-simulator-smoke\\.sh/,
+  assert.ok(workflow.includes('bash -n e2e/ios/run-simulator-smoke.sh'),
     'CI must syntax-check the actual script it executes');
-  assert.match(workflow, /name: ios-simulator-evidence/,
+  assert.ok(workflow.includes('name: ios-simulator-evidence'),
     'failure diagnostics must remain downloadable as artifacts');
 });
 
