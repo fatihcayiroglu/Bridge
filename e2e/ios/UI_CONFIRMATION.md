@@ -44,3 +44,20 @@ Ruby, Swift compilation and real UI execution require the macOS workflow.
 Until those jobs complete, this change's native acceptance is UNVERIFIED.
 Simulator evidence does not establish physical-device or iOS 16.4 compatibility,
 browser authentication, APNs, microphone/camera behavior or startup targets.
+
+The first strict run41354419694 at2738936d failed on iOS26.2 before any
+XCTest case executed: LaunchServices recorded successful runner installation
+at22:01:50, then FrontBoard rejected com.bridge.app.uitests.xctrunner as
+unknown at22:02:03. The full first xcresult/OS/runner evidence is retained.
+The harness had opened its URL after the runner died; that is now refused.
+I08 FAILs and I04/I07 are explicitly NOTEXECUTED if the driver never becomes
+ready. No unexecuted native case is counted as PASS.
+
+The follow-up prepares the exact built runner with one explicit install before
+the main app's cold launch/WKWebView work, recording its Info.plist, install and
+before/after LaunchServices snapshots. It neither launches/retries the runner
+nor adds arbitrary waits, longer deadlines or simulator resets. This tests a
+deployment-order hypothesis; installation/LS presence still does not prove
+FrontBoard readiness. Only one actual XCTest and real JS dispatch can pass
+I08/I07. A later successful run alone cannot close the historical FrontBoard
+root cause or prove the iOS18.5 delivery gap fixed.

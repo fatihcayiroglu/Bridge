@@ -119,7 +119,9 @@ jobs:
           echo "app: $APP"
           cp "$APP/Info.plist" e2e/ios/results/built-app-Info.plist
           cat e2e/ios/results/early-boot.log 2>/dev/null || true
-          IOS_APP_PATH="$APP" bash e2e/ios/run-simulator-smoke.sh
+          IOS_APP_PATH="$APP" \
+            IOS_UI_RUNNER_APP_PATH=build/Build/Products/Debug-iphonesimulator/BridgeDeepLinkUITests-Runner.app \
+            bash e2e/ios/run-simulator-smoke.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:
