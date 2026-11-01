@@ -607,7 +607,7 @@ describe('087 database-enforced tombstone interlock', () => {
       first.release(); second.release();
     }
     expect((await q('SELECT count(*)::integer AS n FROM channel_expiry_tombstones WHERE "channelId"=$1', [f.channel])).rows[0].n).toBe(1);
-    expect((await q('SELECT "expiryVersion","expiresAt" FROM channels WHERE _id=$1', [f.channel])).rows[0]).toEqual({ expiryVersion: '0', expiresAt: null });
+    expect((await q('SELECT "expiryVersion","expiresAt" FROM channels WHERE _id=$1', [f.channel])).rows[0]).toEqual({ expiryVersion: 0, expiresAt: null });
   });
 
   it('rolls back a mixed-tenant bulk tombstone INSERT atomically', async () => {
