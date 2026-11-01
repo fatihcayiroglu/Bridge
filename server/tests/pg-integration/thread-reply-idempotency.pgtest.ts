@@ -91,8 +91,23 @@ RUN('real PostgreSQL — thread reply idempotency', () => {
   const rows = async (threadId: string) =>
     q(`SELECT _id, "userId", "clientNonce", content FROM thread_messages WHERE "threadId" = $1 ORDER BY "createdAt", _id`, [threadId]);
 
+  beforeAll(async () => {
+    await cleanup();
+    // These are real forum replies, so their canonical parents must exist.
+    // Previously this nonce-only fixture inserted orphan thread_messages.
+    for (const id of [ALICE, BOB]) await q('INSERT INTO users (_id,username,"displayName",password,"createdAt") VALUES ($1,$1,$1,$2,1)', [id, 'nonce-fixture-not-used-for-login']);
+    await q('INSERT INTO servers (_id,name,"ownerId","createdAt") VALUES ($1,$1,$2,1)', [`${P}-srv`, ALICE]);
+    await q('INSERT INTO channels (_id,"serverId",name,type,"createdAt") VALUES ($1,$2,$1,$3,1)', [`${P}-ch`, `${P}-srv`, 'forum']);
+    for (const id of [T1, T2]) await q('INSERT INTO threads (_id,"channelId","serverId","createdBy","createdAt","lastMessageAt") VALUES ($1,$2,$3,$4,1,1)', [id, `${P}-ch`, `${P}-srv`, ALICE]);
+  });
   beforeEach(cleanup);
-  afterAll(cleanup);
+  afterAll(async () => {
+    await cleanup();
+    await q('DELETE FROM threads WHERE _id=ANY($1::text[])', [[T1, T2]]);
+    await q('DELETE FROM channels WHERE _id=$1', [`${P}-ch`]);
+    await q('DELETE FROM servers WHERE _id=$1', [`${P}-srv`]);
+    await q('DELETE FROM users WHERE _id=ANY($1::text[])', [[ALICE, BOB]]);
+  });
 
   it('eight concurrent sends with one nonce store one reply; every caller gets that reply, one reports created', async () => {
     const race = raceThePrechecks(8);

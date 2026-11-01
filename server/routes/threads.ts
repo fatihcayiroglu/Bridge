@@ -11,6 +11,7 @@ import { limits } from '../middleware/rateLimit';
 import { processNotifications } from '../lib/notifications';
 import { checkMessageContent, contentRefusalHttp, type MessageContentRefusal } from '../lib/messageContentPolicy';
 import { preflightChannelWrite } from '../lib/channelWriteExpiryGuard';
+import { isChannelWriteFenceError } from '../lib/channelWriteFenceError';
 import logger from '../lib/logger';
 import { isMemberTimedOut, parseMemberTimeoutUntil } from '../lib/memberTimeout';
 
@@ -672,6 +673,13 @@ router.delete('/:threadId', authMiddleware, async (req, res) => {
   if (io) io.to(`channel:${thread.channelId}`).emit('forum:thread:deleted', { threadId: thread._id, channelId: thread.channelId });
 
   res.json({ ok: true });
+});
+
+// An expiry/scope race refused by the database is the same bounded denial
+// as an unavailable channel, never a SQL detail/existence oracle or success.
+router.use((error: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (isChannelWriteFenceError(error)) return res.status(404).json({ error: 'Channel not found' });
+  next(error);
 });
 
 export default router;

@@ -101,6 +101,11 @@ jobs:
           node dist/db/postgres/index.js
           node node_modules/jest/bin/jest.js --config jest.pg.config.js --runInBand --runTestsByPath tests/pg-integration/channel-write-expiry.pgtest.ts --json --outputFile=write-expiry-pg16.json
           node ../scripts/require-no-skipped-tests.js write-expiry-pg16.json --label "real PostgreSQL16 and Redis write boundaries"
+      - name: Live search planner against the same PostgreSQL 16 schema, zero skipped
+        working-directory: server
+        run: |
+          SEARCH_IT_DATABASE_URL="$PG_TEST_URL" node node_modules/jest/bin/jest.js --runInBand --forceExit --runTestsByPath tests/unified-search.integration.test.ts --testPathIgnorePatterns=/node_modules/ --json --outputFile=write-expiry-search.json
+          node ../scripts/require-no-skipped-tests.js write-expiry-search.json --label "real PostgreSQL16 live search planner"
       - name: Preserve first-attempt evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -110,4 +115,5 @@ jobs:
             server/write-expiry-unit.json
             client/write-expiry-client.json
             server/write-expiry-pg16.json
+            server/write-expiry-search.json
           if-no-files-found: error
