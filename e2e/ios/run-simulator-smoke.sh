@@ -241,17 +241,25 @@ fi
 # I07 — the link inside the running app. iOS asks the user to confirm ("Open in “Bridge”?") before
 # handing a custom-scheme URL from another process to an app; measured on f829c17/52a59db as the
 # app's `deactivationReasons = systemModalAlert` right after openurl. The optional real XCTest
-# driver accepts only this app's confirmation. Without the dispatch line this is UNVERIFIED
-# (never PASS) — and a FAIL if no
-# such alert was shown. The bridge's handling of the URL is covered by mobile/tests/deep-link-scheme
+# driver accepts only this app's confirmation. Without the dispatch line, an
+# enabled real UI driver must FAIL I07. Only legacy mode without the driver may
+# record an unaccepted alert as UNVERIFIED. The bridge's handling of the URL is covered by mobile/tests/deep-link-scheme
 # and the same JS path on the Android emulator (DL04).
-if console | grep -q "Deep link dispatched: navigate:channel"; then
+dispatch_observed=0; alert_observed=0
+console | grep -q "Deep link dispatched: navigate:channel" && dispatch_observed=1
+grep -q "systemModalAlert" "${OSLOG:-/dev/null}" 2>/dev/null && alert_observed=1
+dispatch_status=$(node e2e/ios/classify-dispatch.cjs "$dispatch_observed" "$alert_observed" "${IOS_UI_CONFIRMATION_TEST:-0}") || dispatch_status=FAIL
+if [ "$dispatch_status" = PASS ]; then
   record PASS I07 "com.bridge.app://channel/<id> is dispatched inside the running app" "bridge dispatch line in the app console"
-elif grep -q "systemModalAlert" "${OSLOG:-/dev/null}" 2>/dev/null; then
+elif [ "$dispatch_status" = UNVERIFIED ]; then
   record UNVERIFIED I07 "com.bridge.app://channel/<id> is dispatched inside the running app" "iOS showed its open-confirmation alert (systemModalAlert); a headless run cannot accept it — needs a device or UI automation"
+elif [ "${IOS_UI_CONFIRMATION_TEST:-0}" = 1 ]; then
+  record FAIL I07 "com.bridge.app://channel/<id> is dispatched inside the running app" "real UI driver enabled but actual internal dispatch absent; accepted alert/foreground is not delivery; see console, OS and XCTest logs"
 else
   record FAIL I07 "com.bridge.app://channel/<id> is dispatched inside the running app" "no dispatch and no confirmation alert; $(console | grep -i -E 'deep|appUrlOpen' | tail -3 | tr '\n' ' ' | cut -c1-300)"
 fi
+step "native URL callback stages (no URL content)"
+console | grep -F '[BridgeURL]' | tail -8 || true
 limit 60 xcrun simctl io "$UDID" screenshot "$OUT/after-deeplink.png" >/dev/null 2>&1 || true
 record MEASURED I05 "launch command → WKWebView bridge ready (simulator on a CI runner)" "${ready_after:-not ready} s; launch completed after ${launch_after:-—} s"
 

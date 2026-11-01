@@ -13,12 +13,17 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
   func application(_ app: UIApplication, open url: URL,
     options: [UIOpenURLOptionsKey: Any] = [:]) -> Bool {
+    // Stage markers only. Never log URL, auth code, query, fragment or payload.
+    NSLog("[BridgeURL] native openURL received")
     // Bridge deep link: bridge://
     if url.scheme == "bridge" {
       NotificationCenter.default.post(name: .capacitorOpenURL, object: url)
+      NSLog("[BridgeURL] legacy notification forwarded")
       return true
     }
-    return ApplicationDelegateProxy.shared.application(app, open: url, options: options)
+    let accepted = ApplicationDelegateProxy.shared.application(app, open: url, options: options)
+    NSLog("[BridgeURL] proxy accepted=%@", accepted ? "true" : "false")
+    return accepted
   }
 
   func application(_ application: UIApplication,
