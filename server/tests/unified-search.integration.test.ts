@@ -113,8 +113,8 @@ withDb('Birlesik arama — canli PostgreSQL', () => {
     // Migration 088 requires a real, canonically scoped parent thread. Keep
     // this fixture inside the same rolled-back transaction as its reply.
     await q(
-      `INSERT INTO threads (_id,"channelId","serverId","parentMessageId","createdBy","createdAt")
-       VALUES ($1,$2,$3,$4,$5,$6)`,
+      `INSERT INTO threads (_id,"channelId","serverId","parentMessageId","createdBy","createdAt","lastMessageAt")
+       VALUES ($1,$2,$3,$4,$5,$6,$6)`,
       [THREAD, CHANNEL, SERVER, 'it-msg-plain', A, Date.now()],
     );
     await q(
