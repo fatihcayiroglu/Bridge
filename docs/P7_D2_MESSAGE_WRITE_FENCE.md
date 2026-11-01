@@ -41,24 +41,83 @@ scheduled dispatcher marks its schedule terminally
 (`channel_write_fence`) instead of spending its retry budget on a
 permanent refusal. The fence holds FOR SHARE on the channels row for the
 insert's transaction, so an in-flight expiry UPDATE waits until the insert
-commits, and an expiry committed first is re-read and still refused; the
-future tombstone writer (issue #321) must lock or update the channels row
-before inserting a tombstone, or a tombstone written without touching that
-row could still interleave with an in-flight insert.
+commits, and an expiry committed first is re-read and still refused.
+
+Migration 087 enforces the tombstone side of this protocol with a BEFORE
+INSERT trigger on `channel_expiry_tombstones`. It performs a no-op UPDATE
+of the existing channel's `expiryVersion`: the value is unchanged, but the
+row lock conflicts with the message fence's FOR SHARE until transaction end.
+The new row version also forces a stale REPEATABLE READ / SERIALIZABLE
+message writer to abort instead of overlooking a committed tombstone in its
+older snapshot. A plain FOR UPDATE lock alone would not provide that version
+change. Message-first and tombstone-first transactions have an explicit
+ordering; rollback releases the lock without creating a durable refusal.
+Existing-parent tenant mismatches and attempts to move a tombstone's channel
+or server identity raise BR002. Cleanup-state updates remain available, and
+parentless tombstones are allowed so deletion cannot erase durable refusal.
+No expiry deadline or expiryVersion value is modified. Bulk writers can
+deadlock on inconsistent channel order; PostgreSQL aborts a participant,
+never admits a bypass. Lifecycle workers must use consistent ordering and
+handle transaction failure without treating it as successful cleanup.
 
 **Full commit-time expiry acceptance remains unsatisfied.** The trigger is
 not deferred and COMMIT does not repeat its clock check. A row admitted while
 live can still commit after `expiresAt` if only time advances, without a
 concurrent channel update. The characterization tests record this admitted
 row and a denied later availability query; their success is evidence of the
-limitation, not a security closure. A second characterization records a
-tombstone committed by a backend that did not lock the channel: the already
-admitted INSERT can still commit. The lock protocol is an obligation on
-lifecycle writers, not enforced on the tombstone table by migration 086.
+limitation, not a security closure. The earlier 086-only unlocked-tombstone
+characterization is preserved in #720's history; with 087 the equivalent
+writer must wait for the admitted message to end before its tombstone can
+commit. Real-PG regression assertions now require the blocking backend
+relationship and both COMMIT/ROLLBACK outcomes. This interlock does not add a
+clock-at-COMMIT check. It also does not delete messages admitted before the
+tombstone, implement cleanup workers, validate historic tombstones, prevent
+privileged trigger disablement/deletion. Thread protection is added separately
+by migration 088 below.
+
+087 rollback refuses while any durable tombstone exists, leaving its trigger
+and all data intact; an empty isolated down/up cycle is tested. Do not delete
+security records to force a downgrade. Deployments must use a forward repair
+when retained tombstones prevent rollback. 084/086 migration bytes remain
+unchanged. Exact-head real-PostgreSQL/Redis CI is required before claiming
+this new interlock verified; source checks and unit mocks are not proof.
 
 Thread replies/first posts use `thread_messages`, not `messages`; migration
-086 does not fence that table or thread metadata. Their route preflight and
-postchecks do not establish transaction-level fencing. `messages` has no
+086 alone does not fence that table or thread metadata. Migration 088 adds
+BEFORE INSERT guards to both `threads` and `thread_messages`, using BR001 and
+the existing bounded channel-unavailable refusal. It locks the canonical
+channel FOR SHARE, verifies its server, and then locks/verifies the referenced
+thread (reply) or optional parent message (message-rooted thread). A reply's
+claimed channel/server MUST match the actual thread; a claimed parent message
+MUST exist in the same channel/server. Forum NULL parents remain valid.
+The SQL clock/tombstone check occurs AFTER reference-lock waits, preventing
+an early liveness check from being carried across a long thread/parent wait.
+087's no-op channel UPDATE interlocks tombstoners with both new INSERT paths;
+stale REPEATABLE READ/SERIALIZABLE snapshots fail closed. These structural
+guards do not grant membership, permissions, or permission to post to a locked
+thread; route authorization/content policy remains required.
+
+Production writer audit: the forum-create route uses Threads.insert and
+Threads.insertMessage; message-rooted creation uses createForParentAtomic;
+reply submission uses insertMessageIdempotent, whose insertMessage delegates
+to db.threadMessages.insert. All new SQL INSERTs hit the guards, including
+future direct writers. createForParentAtomic now takes the channel lock before
+its parent-message lock, matching lifecycle/fence ordering. Thread routes map
+BR001 to a fixed404 without SQL details, counters, success events or ACKs.
+
+088 does not rewrite historical rows, add destructive FKs, fence UPDATE/DELETE,
+or supply a full durable-COMMIT clock guarantee. The clock-only limitation is
+explicitly characterized for replies at all three isolation levels. Existing
+forum metadata and first-reply writes are separate transactions: a later
+refusal does not roll back already committed metadata. Scope-moving internal
+UPDATEs and later deletion/cleanup still need lifecycle review; no claim of
+permanent referential consistency is made. Populated rollback refuses under
+table locks without deleting data; empty down/up and interrupted-up recovery
+are tested. Installing it on old data preserves that data while refusing new
+invalid writes. The pre-existing nonce-only real-PG fixture now seeds actual
+forum channels/threads/users; nonce collision/assertion semantics are unchanged.
+
+`messages` has no
 channel foreign key here: an admitted insert holding FOR SHARE blocks a
 concurrent parent DELETE, but this does not prove that later deletion cannot
 leave orphan rows. Lifecycle deletion/cleanup ordering needs separate review.
