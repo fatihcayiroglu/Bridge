@@ -47,6 +47,13 @@ or broadcast. Only known ACK fields leave the cache reader. A new delivery's
 ACK uses the persisted creation timestamp, matching the durable recovery path;
 cache loss/restart must not change that acknowledgement's timestamp. These
 checks validate cache metadata, not cryptographic authenticity or payload identity.
+The follow-up ACK authority check now re-reads the per-user durable PostgreSQL row
+even when Redis returns structurally valid metadata: forged message identifiers
+or timestamps are replaced from SQL, and an orphan cached ACK cannot authorize
+a delivery. A failed SQL lookup emits retryable AVAILABILITY_UNVERIFIABLE rather
+than acknowledging a cache-only claim. This deliberately adds one indexed SQL
+read on ACK replay; it does not add a payload fingerprint or guarantee the
+underlying ACK record cannot be modified by a privileged database operator.
 
 Immutable original-payload binding remains open. Comparing an old send against
 the message's current content would incorrectly reject a valid retry after an
