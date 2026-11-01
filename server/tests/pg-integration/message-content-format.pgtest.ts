@@ -18,9 +18,18 @@ const P = 'pgt-fmt';
 
 RUN('gerçek PostgreSQL — mesaj metni yazıldığı gibi saklanır', () => {
   const q = async (sql: string, params: unknown[] = []) => (await db._pool.query(sql, params)).rows;
-  const cleanup = () => q(`DELETE FROM messages WHERE _id LIKE $1`, [`${P}-%`]);
+  const cleanup = async () => {
+    await q(`DELETE FROM messages WHERE _id LIKE $1`, [`${P}-%`]);
+    await q(`DELETE FROM channels WHERE _id LIKE $1`, [`${P}-%`]);
+  };
 
-  beforeAll(cleanup);
+  beforeAll(async () => {
+    await cleanup();
+    // migrations_pg/086 commit-time write fence: messages INSERTs must
+    // reference existing channels rows. Create the fixture channels first.
+    await q(`INSERT INTO channels (_id,"serverId",name,"createdAt") VALUES ($1,$2,'c',1),($3,$2,'c',1)`,
+      [`${P}-ch`, `${P}-srv`, `${P}-ch2`]);
+  });
   afterAll(cleanup);
 
   it('the column exists with the LEGACY default, so every pre-existing row reads as legacy', async () => {

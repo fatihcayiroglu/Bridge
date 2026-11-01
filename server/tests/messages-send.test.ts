@@ -114,6 +114,7 @@ jest.mock('../lib/_optional-require', () => ({
 import { sendChannelMessage, registerSendHandlers } from '../socket/handlers/messages-send';
 import { Bridges, Channels, Messages, Notifications } from '../db/repositories';
 import { ackPayloadFingerprint } from '../lib/ackPayloadBinding';
+import { isChannelWriteFenceError, CHANNEL_WRITE_FENCE_SQLSTATE, CHANNEL_WRITE_FENCE_MESSAGE } from '../lib/channelWriteFenceError';
 import { requireDoc } from './helpers/mockDb';
 
 // ── Yardımcılar ────────────────────────────────────────────────
@@ -884,6 +885,67 @@ describe('sendChannelMessage', () => {
         code: 'ACK_PAYLOAD_MISMATCH', ackId: 'ack-fp-file',
       });
       expect(mockSendAck).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('commit-time channel write fence (migration 086)', () => {
+    it('isChannelWriteFenceError matches the trigger SQLSTATE and message token, nothing else', () => {
+      expect(isChannelWriteFenceError(
+        Object.assign(new Error(CHANNEL_WRITE_FENCE_MESSAGE), { code: CHANNEL_WRITE_FENCE_SQLSTATE }),
+      )).toBe(true);
+      // Wrapped error that lost the SQLSTATE but kept the fixed message.
+      expect(isChannelWriteFenceError(new Error(`query failed: ${CHANNEL_WRITE_FENCE_MESSAGE}`))).toBe(true);
+      expect(isChannelWriteFenceError(
+        Object.assign(new Error('unrelated'), { code: 'BR001' }),
+      )).toBe(true);
+      // Other database errors must keep their own semantics.
+      expect(isChannelWriteFenceError(
+        Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' }),
+      )).toBe(false);
+      expect(isChannelWriteFenceError(new Error('connection terminated'))).toBe(false);
+      expect(isChannelWriteFenceError(null)).toBe(false);
+      expect(isChannelWriteFenceError('BRIDGE_CHANNEL_WRITE_FENCE')).toBe(false);
+    });
+
+    it('refuses the send when PostgreSQL rejects the INSERT at the fence trigger', async () => {
+      const create = jest.spyOn(Messages, 'create').mockImplementationOnce(async () => {
+        throw Object.assign(new Error(CHANNEL_WRITE_FENCE_MESSAGE), { code: CHANNEL_WRITE_FENCE_SQLSTATE });
+      });
+      try {
+        await sendChannelMessage(
+          { channelId: channel._id, serverId: server._id, content: 'fence refused', ackId: 'ack-fence',
+            _tmpId: 'tmp-fence' },
+          socket as never, io as never, user, new Map(),
+        );
+      } finally {
+        create.mockRestore();
+      }
+
+      // Same bounded denial as the preflight: no existence oracle, no second
+      // code path, ackId/tmpId echoed so the client can fail the pending send.
+      expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+        event: 'message:send', code: 'CHANNEL_NOT_FOUND',
+        ackId: 'ack-fence', tmpId: 'tmp-fence',
+      });
+      expect(mockSendAck).not.toHaveBeenCalled();
+      expect(mockSetAckRecord).not.toHaveBeenCalled();
+      expect(io._emitted).toEqual([]);
+      expect(await mockDb.messages.count({ ackId: 'ack-fence' })).toBe(0);
+    });
+
+    it('keeps the ambiguous-INSERT recovery semantics for non-fence insert errors', async () => {
+      const create = jest.spyOn(Messages, 'create').mockImplementationOnce(async () => {
+        throw Object.assign(new Error('connection terminated'), { code: '57P01' });
+      });
+      try {
+        await expect(sendChannelMessage(
+          { channelId: channel._id, serverId: server._id, content: 'transport lost', ackId: 'ack-not-fence' },
+          socket as never, io as never, user, new Map(),
+        )).rejects.toThrow('connection terminated');
+      } finally {
+        create.mockRestore();
+      }
+      expect(findEmitted(socket._emitted, 'error:message')).toBeUndefined();
     });
   });
 
@@ -1847,6 +1909,26 @@ describe('registerSendHandlers', () => {
     const broadcast = requireEmitted(io._emitted, 'message:new');
     expect(broadcast).toBeDefined();
     expect((broadcast!.data as { type: string }).type).toBe('file');
+  });
+
+  it('file:send refuses the upload when the INSERT is rejected by the fence trigger', async () => {
+    await mockDb.uploads.insert({ _id: 'up-fence', userId: user._id, key: 'uploads/fence.txt',
+      originalName: 'fence.txt', mimeType: 'text/plain', createdAt: Date.now() });
+    const create = jest.spyOn(Messages, 'create').mockImplementationOnce(async () => {
+      throw Object.assign(new Error(CHANNEL_WRITE_FENCE_MESSAGE), { code: CHANNEL_WRITE_FENCE_SQLSTATE });
+    });
+    try {
+      await socket._trigger('file:send', { channelId: channel._id, serverId: server._id,
+        fileName: 'fence.txt', fileUrl: '/uploads/fence.txt', fileType: 'text/plain' });
+    } finally {
+      create.mockRestore();
+    }
+
+    expect(findEmitted(socket._emitted, 'error:message')?.data).toMatchObject({
+      event: 'file:send', code: 'CHANNEL_NOT_FOUND',
+    });
+    expect(findEmitted(io._emitted, 'message:new')).toBeUndefined();
+    expect(await mockDb.messages.count({ fileUrl: '/uploads/fence.txt' })).toBe(0);
   });
 
   it('file:send — geçersiz URL reddedilir', async () => {
