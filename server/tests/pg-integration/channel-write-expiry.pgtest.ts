@@ -2,6 +2,8 @@
  * Socket handlers use typed transport recorders: this is not a native app or
  * full Socket.IO authentication/network-interruption acceptance test. */
 import { randomUUID } from 'crypto';
+import { readFileSync } from 'fs';
+import path from 'path';
 import express from 'express';
 import request from 'supertest';
 import type { HandlerServer, HandlerSocket } from '../../socket/handler-contracts';
@@ -524,20 +526,165 @@ describe('086 known limitations — characterization, not full commit-time accep
     expect(await preflightChannelWrite(f.channel, f.server)).toBe('denied');
   });
 
-  it('still commits an admitted row if another writer adds a tombstone without taking the channel lock', async () => {
-    const f = await seed(), id = randomUUID(), writer = await db._pool.connect();
+});
+
+const insertTombstone = (client: Pick<PoolClient, 'query'>, f: Pick<Fixture, 'channel' | 'server'>) => client.query(
+  'INSERT INTO channel_expiry_tombstones ("channelId","serverId","expiredAt","expiryVersion","recordedAt") VALUES ($1,$2,1,1,2)',
+  [f.channel, f.server],
+);
+
+describe('087 database-enforced tombstone interlock', () => {
+  it('makes even an unlocked tombstone writer wait for the admitted message transaction', async () => {
+    const f = await seed(), id = randomUUID();
+    const writer = await db._pool.connect(), tombstoner = await db._pool.connect();
+    let pending: Promise<unknown> | undefined;
     try {
       await writer.query('BEGIN');
       await insertFixtureMessage(writer, f, id);
-      // This intentionally violates the documented lifecycle protocol, using
-      // a different backend. The migration does not enforce that protocol.
-      await q('INSERT INTO channel_expiry_tombstones ("channelId","serverId","expiredAt","expiryVersion","recordedAt") VALUES ($1,$2,1,1,2)', [f.channel, f.server]);
+      const writerPid = await backendPid(writer), tombstonerPid = await backendPid(tombstoner);
+      // No explicit channel lock: the new tombstone trigger must supply it.
+      pending = insertTombstone(tombstoner, f);
+      await requireBlockedBy(tombstonerPid, writerPid);
+      expect((await q('SELECT count(*)::integer AS n FROM channel_expiry_tombstones WHERE "channelId"=$1', [f.channel])).rows[0].n).toBe(0);
       await writer.query('COMMIT');
+      await pending;
     } finally {
-      await writer.query('ROLLBACK'); writer.release();
+      await writer.query('ROLLBACK');
+      await pending?.catch(() => undefined);
+      writer.release(); tombstoner.release();
     }
-    expect((await q('SELECT count(*)::integer AS count FROM messages WHERE _id=$1', [id])).rows[0].count).toBe(1);
+    // Linearized BEFORE the tombstone, not a message admitted after it.
+    expect((await q('SELECT count(*)::integer AS n FROM messages WHERE _id=$1', [id])).rows[0].n).toBe(1);
     expect(await preflightChannelWrite(f.channel, f.server)).toBe('denied');
+  });
+
+  it.each(['COMMIT', 'ROLLBACK'] as const)('a waiting message observes tombstone %s correctly', async end => {
+    const f = await seed(), id = randomUUID();
+    const tombstoner = await db._pool.connect(), writer = await db._pool.connect();
+    let pending: ReturnType<typeof insertFixtureMessage> | undefined;
+    let outcome: Promise<unknown> | undefined;
+    try {
+      await tombstoner.query('BEGIN'); await insertTombstone(tombstoner, f);
+      const tombstonerPid = await backendPid(tombstoner), writerPid = await backendPid(writer);
+      pending = insertFixtureMessage(writer, f, id);
+      outcome = end === 'COMMIT'
+        ? expect(pending).rejects.toMatchObject({ code: 'BR001', detail: 'channel_tombstoned' })
+        : expect(pending).resolves.toMatchObject({ rowCount: 1 });
+      await requireBlockedBy(writerPid, tombstonerPid);
+      await tombstoner.query(end); await outcome;
+    } finally {
+      await tombstoner.query('ROLLBACK');
+      await pending?.catch(() => undefined);
+      await outcome;
+      tombstoner.release(); writer.release();
+    }
+    expect((await q('SELECT count(*)::integer AS n FROM messages WHERE _id=$1', [id])).rows[0].n).toBe(end === 'COMMIT' ? 0 : 1);
+  });
+
+  it.each(['REPEATABLE READ', 'SERIALIZABLE'] as const)('rejects a stale %s message snapshot after tombstone commit', async isolation => {
+    const f = await seed(), writer = await db._pool.connect();
+    try {
+      await writer.query(`BEGIN ISOLATION LEVEL ${isolation}`);
+      // Establish the snapshot while the channel is live, before the other commit.
+      await writer.query('SELECT _id FROM channels WHERE _id=$1', [f.channel]);
+      await insertTombstone(db._pool, f);
+      await expect(insertFixtureMessage(writer, f, randomUUID())).rejects.toMatchObject({ code: '40001' });
+    } finally { await writer.query('ROLLBACK'); writer.release(); }
+  });
+
+  it('serializes concurrent duplicate workers without a second tombstone', async () => {
+    const f = await seed(), first = await db._pool.connect(), second = await db._pool.connect();
+    let pending: ReturnType<typeof insertTombstone> | undefined;
+    try {
+      await first.query('BEGIN'); await insertTombstone(first, f);
+      const firstPid = await backendPid(first), secondPid = await backendPid(second);
+      pending = second.query('INSERT INTO channel_expiry_tombstones ("channelId","serverId","expiredAt","expiryVersion","recordedAt") VALUES ($1,$2,1,1,2) ON CONFLICT ("channelId") DO NOTHING', [f.channel, f.server]);
+      await requireBlockedBy(secondPid, firstPid);
+      await first.query('COMMIT');
+      expect((await pending).rowCount).toBe(0);
+    } finally {
+      await first.query('ROLLBACK'); await pending?.catch(() => undefined);
+      first.release(); second.release();
+    }
+    expect((await q('SELECT count(*)::integer AS n FROM channel_expiry_tombstones WHERE "channelId"=$1', [f.channel])).rows[0].n).toBe(1);
+    expect((await q('SELECT "expiryVersion","expiresAt" FROM channels WHERE _id=$1', [f.channel])).rows[0]).toEqual({ expiryVersion: 0, expiresAt: null });
+  });
+
+  it('rolls back a mixed-tenant bulk tombstone INSERT atomically', async () => {
+    const a = await seed(), b = await seed();
+    await expect(q('INSERT INTO channel_expiry_tombstones ("channelId","serverId","expiredAt","expiryVersion","recordedAt") VALUES ($1,$2,1,1,2),($3,$2,1,1,2)', [a.channel, a.server, b.channel]))
+      .rejects.toMatchObject({ code: 'BR002' });
+    expect((await q('SELECT count(*)::integer AS n FROM channel_expiry_tombstones WHERE "channelId"=ANY($1::text[])', [[a.channel, b.channel]])).rows[0].n).toBe(0);
+    expect(await preflightChannelWrite(a.channel, a.server)).toBe('live');
+    expect(await preflightChannelWrite(b.channel, b.server)).toBe('live');
+  });
+
+  it('does not let ON CONFLICT hide a wrong-tenant tombstone attempt', async () => {
+    const f = await seed(); await insertTombstone(db._pool, f);
+    await expect(q('INSERT INTO channel_expiry_tombstones ("channelId","serverId","expiredAt","expiryVersion","recordedAt") VALUES ($1,$2,1,1,2) ON CONFLICT DO NOTHING', [f.channel, randomUUID()]))
+      .rejects.toMatchObject({ code: 'BR002' });
+  });
+
+  it.each(['channelId', 'serverId'] as const)('refuses changing durable tombstone %s identity', async field => {
+    const f = await seed(); await insertTombstone(db._pool, f);
+    await expect(q(`UPDATE channel_expiry_tombstones SET "${field}"=$2 WHERE "channelId"=$1`, [f.channel, randomUUID()]))
+      .rejects.toMatchObject({ code: 'BR002' });
+    expect(await preflightChannelWrite(f.channel, f.server)).toBe('denied');
+  });
+
+  it('retains parentless tombstones and permits legitimate cleanup progress updates', async () => {
+    const f = await seed();
+    await q('DELETE FROM messages WHERE "channelId"=$1', [f.channel]);
+    await q('DELETE FROM channels WHERE _id=$1', [f.channel]);
+    await insertTombstone(db._pool, f);
+    expect((await q('UPDATE channel_expiry_tombstones SET "cleanupState"=$2 WHERE "channelId"=$1', [f.channel, 'converged'])).rowCount).toBe(1);
+    expect(await preflightChannelWrite(f.channel, f.server)).toBe('denied');
+  });
+
+  it('refuses a populated rollback without losing protection, then supports an empty down/up cycle', async () => {
+    // Isolate migration DDL from the shared production-schema integration fixture.
+    const client = await db._pool.connect(), schema = `pgt_087_${randomUUID().replace(/-/g, '')}`;
+    const sql = (file: string) => readFileSync(path.join(__dirname, '../../db/migrations_pg', file), 'utf8');
+    try {
+      await client.query('BEGIN');
+      await client.query(`CREATE SCHEMA "${schema}"`);
+      await client.query(`SET LOCAL search_path TO "${schema}"`);
+      await client.query('CREATE TABLE channels (_id TEXT PRIMARY KEY,"serverId" TEXT,"expiryVersion" BIGINT NOT NULL DEFAULT 0); CREATE TABLE channel_expiry_tombstones ("channelId" TEXT PRIMARY KEY,"serverId" TEXT,"expiredAt" BIGINT,"expiryVersion" BIGINT,"recordedAt" BIGINT)');
+      await client.query(sql('087_channel_tombstone_write_interlock.sql'));
+      await insertTombstone(client, { channel: 'retained', server: 'owner' });
+      await client.query('SAVEPOINT before_down');
+      await expect(client.query(sql('rollback/087_channel_tombstone_write_interlock.down.sql'))).rejects.toThrow('refusing interlock rollback');
+      await client.query('ROLLBACK TO SAVEPOINT before_down');
+      expect((await client.query("SELECT count(*)::integer AS n FROM pg_trigger WHERE tgrelid='channel_expiry_tombstones'::regclass AND NOT tgisinternal")).rows[0].n).toBe(1);
+      expect((await client.query('SELECT count(*)::integer AS n FROM channel_expiry_tombstones')).rows[0].n).toBe(1);
+      await client.query('DELETE FROM channel_expiry_tombstones');
+      await client.query(sql('rollback/087_channel_tombstone_write_interlock.down.sql'));
+      expect((await client.query("SELECT to_regprocedure('channel_tombstone_write_interlock()') AS fn")).rows[0].fn).toBeNull();
+      await client.query(sql('087_channel_tombstone_write_interlock.sql'));
+      await insertTombstone(client, { channel: 'retained', server: 'owner' });
+    } finally { await client.query('ROLLBACK'); client.release(); }
+  });
+
+  it('serializes rollback emptiness verification with an in-flight tombstone commit', async () => {
+    const f = await seed(), writer = await db._pool.connect(), rollback = await db._pool.connect();
+    let pending: Promise<unknown> | undefined;
+    let refusal: Promise<unknown> | undefined;
+    try {
+      await writer.query('BEGIN'); await insertTombstone(writer, f);
+      await rollback.query('BEGIN');
+      const writerPid = await backendPid(writer), rollbackPid = await backendPid(rollback);
+      pending = rollback.query(readFileSync(path.join(__dirname, '../../db/migrations_pg/rollback/087_channel_tombstone_write_interlock.down.sql'), 'utf8'));
+      refusal = expect(pending).rejects.toThrow('refusing interlock rollback');
+      await requireBlockedBy(rollbackPid, writerPid);
+      await writer.query('COMMIT'); await refusal;
+    } finally {
+      await writer.query('ROLLBACK');
+      await pending?.catch(() => undefined); await refusal;
+      await rollback.query('ROLLBACK');
+      writer.release(); rollback.release();
+    }
+    expect(await preflightChannelWrite(f.channel, f.server)).toBe('denied');
+    expect((await q("SELECT count(*)::integer AS n FROM pg_trigger WHERE tgrelid='channel_expiry_tombstones'::regclass AND tgname='channel_tombstone_write_interlock'")).rows[0].n).toBe(1);
   });
 });
 
