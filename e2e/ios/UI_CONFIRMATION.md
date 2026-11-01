@@ -39,6 +39,15 @@ never a replacement for the existing JS dispatch line. The original FrontBoard
 failure and intermittent delivery remain open until controlled evidence explains
 them; a later green does not establish a causal repair.
 
+The first marker change accidentally touched only the reference delegate under
+mobile/ios; the overlay applies plist/project settings, not that Swift file.
+Those absent markers cannot prove a native callback was absent. The reference
+change is reverted. The CI-only hook now instruments the actual generated
+ios/App/App/AppDelegate.swift after cap sync, refusing an unknown/duplicate
+proxy return. The compiled source and its SHA256 are retained alongside runtime
+logs. Tests verify the generated/reference distinction and unchanged surrounding
+template/line endings. Routing behavior and proxy return values remain intact.
+
 Windows local checks cover existing source contracts and runtime selection;
 Ruby, Swift compilation and real UI execution require the macOS workflow.
 Until those jobs complete, this change's native acceptance is UNVERIFIED.
