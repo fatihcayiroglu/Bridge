@@ -240,15 +240,9 @@ if [ -n "$launched_pid" ] && [ "$launched" = 1 ]; then
   limit 120 xcrun simctl openurl "$UDID" "com.bridge.app://channel/p4-ios-smoke-channel" 2>&1 | tail -3 || true
   # The UI-automated path issues exactly one URL. Legacy diagnostic mode
   # retains its existing second URL, without counting routing as I07 success.
-  attempts="1 2"
-  [ "${IOS_UI_CONFIRMATION_TEST:-0}" = 1 ] && attempts="1"
-  for attempt in $attempts; do
-    for _ in $(seq 1 15); do
-      console_has "Deep link dispatched: navigate:channel" && break 2
-      sleep 2
-    done
-    [ "$attempt" = 1 ] && [ "${IOS_UI_CONFIRMATION_TEST:-0}" != 1 ] && { step "second openurl"; limit 120 xcrun simctl openurl "$UDID" "com.bridge.app://channel/p4-ios-smoke-channel-2" 2>&1 | tail -3 || true; }
-  done
+  # Complete the real confirmation prerequisite before spending the existing
+  # dispatch poll budget. The driver may take longer than that budget; UIKit's
+  # native callback and JS dispatch can follow the driver's final assertion.
   if [ -n "$UI_RUNNER" ]; then
     ui_status=0
     wait "$UI_RUNNER" || ui_status=$?
@@ -263,6 +257,15 @@ if [ -n "$launched_pid" ] && [ "$launched" = 1 ]; then
       record FAIL I08 "real XCTest system confirmation driver executes" "exit=$ui_status; requires one executed, passing test and actual confirmation; see ui-confirmation-xctest.log"
     fi
   fi
+  attempts="1 2"
+  [ "${IOS_UI_CONFIRMATION_TEST:-0}" = 1 ] && attempts="1"
+  for attempt in $attempts; do
+    for _ in $(seq 1 15); do
+      console_has "Deep link dispatched: navigate:channel" && break 2
+      sleep 2
+    done
+    [ "$attempt" = 1 ] && [ "${IOS_UI_CONFIRMATION_TEST:-0}" != 1 ] && { step "second openurl"; limit 120 xcrun simctl openurl "$UDID" "com.bridge.app://channel/p4-ios-smoke-channel-2" 2>&1 | tail -3 || true; }
+  done
   kill "$LOGGER" 2>/dev/null || true
   step "OS log lines about the URL hand-off"
   grep -i -E "Opening URL|open URL with scheme|systemModalAlert|Deactivation reason|application:open" "$OSLOG" | tail -30 | cut -c1-260 || true
