@@ -13,7 +13,8 @@ jest.mock('../middleware/rateLimit', () => ({ limits: {
 } }));
 jest.mock('../lib/messageContentPolicy', () => ({ checkMessageContent: jest.fn(async () => null) }));
 import * as policy from '../lib/messageContentPolicy';
-import { Threads } from '../db/repositories';
+import * as availability from '../lib/channelWriteExpiryGuard';
+import { Threads, Members } from '../db/repositories';
 import router from '../routes/threads';
 const user = makeUser(), server = makeServer(user._id), channel = makeChannel(server._id, { type: 'forum' });
 const parent = makeMessage(channel._id, server._id, user._id);
@@ -33,6 +34,46 @@ beforeEach(async () => {
   app.use((_error: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => res.status(500).json({ error: 'Fixture write failed' }));
 });
 const send = (path: string, body: Record<string, unknown>) => request(app).post(path).set('Authorization', `Bearer ${token}`).send(body);
+const read = (surface: string) => request(app).get(surface === 'topic' ? `/api/threads/${thread._id}`
+  : surface === 'history' ? `/api/threads/${thread._id}/messages` : `/api/threads/channel/${channel._id}`).set('Authorization', `Bearer ${token}`);
+
+it.each(['topic', 'history', 'list'])('fails closed when the initial %s authority cannot be consulted', async surface => {
+  jest.spyOn(availability, 'preflightChannelRead').mockResolvedValueOnce('unverifiable');
+  const response = await read(surface);
+  expect(response.status).toBe(503); expect(response.body).toEqual({ error: 'Channel availability could not be verified' });
+});
+it.each(['topic', 'history', 'list'])('fails closed when the final %s authority cannot be consulted', async surface => {
+  jest.spyOn(availability, 'preflightChannelRead').mockResolvedValueOnce('live').mockResolvedValueOnce('unverifiable');
+  const response = await read(surface);
+  expect(response.status).toBe(503); expect(response.body).toEqual({ error: 'Channel availability could not be verified' });
+});
+
+it.each(['topic', 'history', 'list'])('refuses expired %s content even for the server owner', async surface => {
+  await db.threadMessages.insert({ _id: 'read-secret', threadId: thread._id, channelId: channel._id, serverId: server._id,
+    userId: user._id, content: 'Expired private reply', createdAt: 1 });
+  await expire(); const response = await read(surface);
+  expect(response.status).toBe(404);
+  expect(response.body).toEqual({ error: surface === 'list' ? 'Channel not found' : 'Thread not found' });
+});
+it.each(['topic', 'history'])('refuses orphaned %s rows whose canonical channel disappeared', async surface => {
+  await db.channels.remove({ _id: channel._id }); const response = await read(surface);
+  expect(response.status).toBe(404); expect(response.body).toEqual({ error: 'Thread not found' });
+});
+it.each(['topic', 'history', 'list'])('rechecks %s availability after asynchronous membership reads', async surface => {
+  const original = Members.findOne.bind(Members);
+  jest.spyOn(Members, 'findOne').mockImplementationOnce(async (...args) => { const result = await original(...args); await expire(); return result; });
+  const response = await read(surface); expect(response.status).toBe(404);
+});
+it('does not expose history that expires during the actual message lookup', async () => {
+  const original = Threads.findMessages.bind(Threads);
+  jest.spyOn(Threads, 'findMessages').mockImplementationOnce(async (...args) => { const result = await original(...args); await expire(); return result; });
+  const response = await read('history'); expect(response.status).toBe(404); expect(response.body).toEqual({ error: 'Thread not found' });
+});
+it('does not expose a topic list that expires during its actual lookup', async () => {
+  const original = Threads.findByChannel.bind(Threads);
+  jest.spyOn(Threads, 'findByChannel').mockImplementationOnce(async (...args) => { const result = await original(...args); await expire(); return result; });
+  const response = await read('list'); expect(response.status).toBe(404); expect(response.body).toEqual({ error: 'Channel not found' });
+});
 
 it.each(['forum', 'reply'])('refuses %s writes if expiry occurs during content enforcement', async kind => {
   jest.mocked(policy.checkMessageContent).mockImplementationOnce(async () => { await expire(); return null; });

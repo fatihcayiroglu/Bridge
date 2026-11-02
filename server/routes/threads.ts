@@ -10,7 +10,7 @@ import { hasPermission, PERMS, resolvePermissions } from './roles';
 import { limits } from '../middleware/rateLimit';
 import { processNotifications } from '../lib/notifications';
 import { checkMessageContent, contentRefusalHttp, type MessageContentRefusal } from '../lib/messageContentPolicy';
-import { preflightChannelWrite } from '../lib/channelWriteExpiryGuard';
+import { preflightChannelWrite, preflightChannelRead } from '../lib/channelWriteExpiryGuard';
 import { isChannelWriteFenceError } from '../lib/channelWriteFenceError';
 import { ThreadLockedError } from '../db/repositories/ThreadRepository';
 import logger from '../lib/logger';
@@ -35,6 +35,15 @@ async function channelPermissions(userId: string, serverId: string, channelId: s
 
 async function requireLiveWriteChannel(channelId: string, serverId: string, res: express.Response, missing = 'Channel not found'): Promise<boolean> {
   const availability = await preflightChannelWrite(channelId, serverId);
+  if (availability === 'live') return true;
+  res.status(availability === 'unverifiable' ? 503 : 404).json({
+    error: availability === 'unverifiable' ? 'Channel availability could not be verified' : missing,
+  });
+  return false;
+}
+
+async function requireLiveReadChannel(channelId: string, serverId: string, res: express.Response, missing = 'Channel not found'): Promise<boolean> {
+  const availability = await preflightChannelRead(channelId, serverId);
   if (availability === 'live') return true;
   res.status(availability === 'unverifiable' ? 503 : 404).json({
     error: availability === 'unverifiable' ? 'Channel availability could not be verified' : missing,
@@ -247,9 +256,11 @@ router.get('/:threadId', authMiddleware, async (req, res) => {
   const _u = castAuthed(req).user;
   const thread = await Threads.findById(String(req.params.threadId ?? ''));
   if (!thread) return res.status(404).json({ error: 'Thread not found' });
+  if (!await requireLiveReadChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   const member = await memberCheck(_u.id, thread.serverId);
   if (!member) return res.status(403).json({ error: 'Not a member' });
   if (!await canReadThread(_u.id, thread)) return res.status(403).json({ error: 'No permission' });
+  if (!await requireLiveReadChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   res.json(thread);
 });
 
@@ -284,6 +295,7 @@ router.get('/:threadId/messages', authMiddleware, async (req, res) => {
   const _u = castAuthed(req).user;
   const thread = await Threads.findById(String(req.params.threadId ?? ''));
   if (!thread) return res.status(404).json({ error: 'Thread not found' });
+  if (!await requireLiveReadChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   const member = await memberCheck(_u.id, thread.serverId);
   if (!member) return res.status(403).json({ error: 'Not a member' });
   if (!await canReadThread(_u.id, thread)) return res.status(403).json({ error: 'No permission' });
@@ -295,6 +307,7 @@ router.get('/:threadId/messages', authMiddleware, async (req, res) => {
   }
 
   const msgs = await Threads.findMessages(String(req.params.threadId ?? ''), { limit, before });
+  if (!await requireLiveReadChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   res.json(msgs.reverse());
 });
 
@@ -491,6 +504,7 @@ router.get('/channel/:channelId', authMiddleware, async (req, res) => {
   const _u = castAuthed(req).user;
   const channel = await Channels.findById(String(req.params.channelId ?? ''));
   if (!channel) return res.status(404).json({ error: 'Channel not found' });
+  if (!await requireLiveReadChannel(channel._id, channel.serverId, res)) return;
   const member = await memberCheck(_u.id, channel.serverId);
   if (!member) return res.status(403).json({ error: 'Not a member' });
   const perms = await channelPermissions(_u.id, channel.serverId, String(req.params.channelId ?? ''));
@@ -522,6 +536,7 @@ router.get('/channel/:channelId', authMiddleware, async (req, res) => {
     tags: threadTags(t.tags),
   }));
 
+  if (!await requireLiveReadChannel(channel._id, channel.serverId, res)) return;
   res.json(threads);
 });
 

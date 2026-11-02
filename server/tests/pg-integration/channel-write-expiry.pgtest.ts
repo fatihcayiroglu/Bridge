@@ -11,7 +11,8 @@ import type { PoolClient } from 'pg';
 if (!process.env.PG_TEST_URL || !process.env.REDIS_TEST_URL) throw new Error('Explicit disposable PG_TEST_URL and REDIS_TEST_URL required');
 process.env.REDIS_URL = process.env.REDIS_TEST_URL;
 const db = require('../../db/loader').default as typeof import('../../db/postgres').default;
-const { Messages, Users, ScheduledMessages, Threads } = require('../../db/repositories') as typeof import('../../db/repositories');
+const { Messages, Users, ScheduledMessages, Threads, Members } = require('../../db/repositories') as typeof import('../../db/repositories');
+const readAuthority = require('../../lib/channelReadExpiryGuard') as typeof import('../../lib/channelReadExpiryGuard');
 const adapter = require('../../lib/redisAdapter') as typeof import('../../lib/redisAdapter');
 const { makeToken } = require('../../middleware/auth') as typeof import('../../middleware/auth');
 const { preflightChannelWrite } = require('../../lib/channelWriteExpiryGuard') as typeof import('../../lib/channelWriteExpiryGuard');
@@ -96,6 +97,80 @@ afterEach(async () => {
   }
 });
 afterAll(async () => { await adapter.disconnect(); await db._pool.end(); });
+
+describe('thread HTTP read availability against real PostgreSQL and Redis', () => {
+  const surfaces = ['topic', 'history', 'list'] as const;
+  type Surface = typeof surfaces[number];
+  async function seedTopic() {
+    const f = await seed();
+    const thread = await Threads.insert({ channelId: f.channel, serverId: f.server, parentMessageId: f.message,
+      createdBy: f.user, name: 'Private read fixture', createdAt: Date.now(), lastMessageAt: Date.now() });
+    const replyId = randomUUID();
+    await q('INSERT INTO thread_messages (_id,"threadId","channelId","serverId","userId",username,"displayName",content,"createdAt") VALUES ($1,$2,$3,$4,$5,$5,$5,$6,$7)',
+      [replyId, thread._id, f.channel, f.server, f.user, 'Private read reply', Date.now()]);
+    return { f, thread, replyId };
+  }
+  function read(f: Fixture, threadId: string, surface: Surface) {
+    return request(app).get(surface === 'topic' ? `/api/threads/${threadId}`
+      : surface === 'history' ? `/api/threads/${threadId}/messages` : `/api/threads/channel/${f.channel}`)
+      .set('Authorization', `Bearer ${f.token}`);
+  }
+  function assertDenied(response: request.Response, surface: Surface) {
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: surface === 'list' ? 'Channel not found' : 'Thread not found' });
+  }
+  it.each(surfaces)('preserves live %s content for permanent and active channels', async surface => {
+    const { f, thread, replyId } = await seedTopic();
+    for (const active of [false, true]) {
+      if (active) await q('UPDATE channels SET "expiresAt"=$2,"expiryVersion"=1 WHERE _id=$1', [f.channel, Date.now() + 60000]);
+      const response = await read(f, thread._id, surface);
+      expect(response.status).toBe(200);
+      if (surface === 'topic') expect(response.body).toMatchObject({ _id: thread._id, name: 'Private read fixture' });
+      else if (surface === 'history') expect(response.body).toEqual([expect.objectContaining({ _id: replyId, content: 'Private read reply' })]);
+      else expect(response.body).toEqual([expect.objectContaining({ _id: thread._id, name: 'Private read fixture' })]);
+    }
+  });
+  it.each(surfaces)('refuses expired %s content even for the owner', async surface => {
+    const { f, thread } = await seedTopic(); await expire(f);
+    assertDenied(await read(f, thread._id, surface), surface);
+  });
+  it.each(surfaces)('refuses tombstoned %s content while its channel row remains permanent', async surface => {
+    const { f, thread } = await seedTopic();
+    await q('INSERT INTO channel_expiry_tombstones ("channelId","serverId","expiredAt","expiryVersion","recordedAt") VALUES ($1,$2,1,1,1)', [f.channel, f.server]);
+    assertDenied(await read(f, thread._id, surface), surface);
+  });
+  it.each(surfaces)('refuses orphaned %s content after canonical channel deletion', async surface => {
+    const { f, thread } = await seedTopic(); await q('DELETE FROM channels WHERE _id=$1', [f.channel]);
+    assertDenied(await read(f, thread._id, surface), surface);
+  });
+  it.each(surfaces)('rechecks %s after expiry during real membership lookup', async surface => {
+    const { f, thread } = await seedTopic();
+    const original = Members.findOne.bind(Members);
+    jest.spyOn(Members, 'findOne').mockImplementationOnce(async (...args) => { const result = await original(...args); await expire(f); return result; });
+    assertDenied(await read(f, thread._id, surface), surface);
+  });
+  it('suppresses history that expires during its real SQL lookup', async () => {
+    const { f, thread } = await seedTopic(); const original = Threads.findMessages.bind(Threads);
+    jest.spyOn(Threads, 'findMessages').mockImplementationOnce(async (...args) => { const result = await original(...args); await expire(f); return result; });
+    assertDenied(await read(f, thread._id, 'history'), 'history');
+  });
+  it('suppresses the list that expires during its real SQL lookup', async () => {
+    const { f, thread } = await seedTopic(); const original = Threads.findByChannel.bind(Threads);
+    jest.spyOn(Threads, 'findByChannel').mockImplementationOnce(async (...args) => { const result = await original(...args); await expire(f); return result; });
+    assertDenied(await read(f, thread._id, 'list'), 'list');
+  });
+  for (const final of [false, true]) {
+    it.each(surfaces)(`returns 503 when the ${final ? 'final' : 'initial'} %s authority fails`, async surface => {
+      const { f, thread } = await seedTopic(); const original = readAuthority.channelLiveForMessageRead;
+      const fault = jest.spyOn(readAuthority, 'channelLiveForMessageRead');
+      if (final) fault.mockImplementationOnce(original);
+      fault.mockRejectedValueOnce(new Error('Controlled read-authority failure'));
+      const response = await read(f, thread._id, surface);
+      expect(response.status).toBe(503); expect(response.body).toEqual({ error: 'Channel availability could not be verified' });
+      expect(events).toEqual([]);
+    });
+  }
+});
 
 // Disposable, non-owner SQL caller. Role/grants/temp tables and any attempted
 // writes are rolled back together, including when an assertion fails.
