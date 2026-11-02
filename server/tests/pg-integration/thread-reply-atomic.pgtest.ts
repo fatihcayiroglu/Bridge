@@ -64,6 +64,7 @@ async function blockedWriter(blocker: number, sql: string) {
 beforeAll(async () => {
   expect(Math.floor(Number((await q('SHOW server_version_num')).rows[0].server_version_num) / 10000)).toBe(expectedPostgresMajor(process.env.PG_TEST_EXPECTED_MAJOR));
   expect(await adapter.applyAdapter({})).toBe(true); expect(await adapter.redisClient()!.ping()).toBe('PONG');
+  await q('CREATE SEQUENCE p7_reply_after_insert_clock');
   await q(`CREATE FUNCTION p7_reply_counter_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
     IF TG_TABLE_NAME='threads' THEN
       IF NEW.name='atomic-fail-thread-count' AND NEW."messageCount">OLD."messageCount" THEN RAISE EXCEPTION 'fixture thread counter refusal' USING ERRCODE='23514'; END IF;
@@ -74,6 +75,10 @@ beforeAll(async () => {
   await q('CREATE TRIGGER p7_reply_parent_fault BEFORE UPDATE ON messages FOR EACH ROW EXECUTE FUNCTION p7_reply_counter_fault()');
   await q(`CREATE FUNCTION p7_reply_barrier() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
     IF NEW.content='atomic-reply-barrier' THEN PERFORM pg_advisory_xact_lock(${barrier}::bigint); END IF;
+    IF NEW.content='atomic-reply-after-insert-expiry' THEN
+      PERFORM nextval('p7_reply_after_insert_clock');
+      PERFORM pg_sleep(GREATEST(0,("expiresAt"-FLOOR(EXTRACT(EPOCH FROM clock_timestamp())*1000)::bigint)/1000.0)+0.02) FROM channels WHERE _id=NEW."channelId";
+    END IF;
     RETURN NEW; END $$`);
   await q('CREATE TRIGGER p7_reply_barrier AFTER INSERT ON thread_messages FOR EACH ROW EXECUTE FUNCTION p7_reply_barrier()');
 });
@@ -95,6 +100,7 @@ afterAll(async () => {
   await q('DROP TRIGGER IF EXISTS p7_reply_barrier ON thread_messages'); await q('DROP FUNCTION IF EXISTS p7_reply_barrier()');
   await q('DROP TRIGGER IF EXISTS p7_reply_thread_fault ON threads'); await q('DROP TRIGGER IF EXISTS p7_reply_parent_fault ON messages');
   await q('DROP FUNCTION IF EXISTS p7_reply_counter_fault()');
+  await q('DROP SEQUENCE IF EXISTS p7_reply_after_insert_clock');
   await adapter.disconnect(); await db._pool.end();
 });
 
@@ -120,8 +126,32 @@ it('one real lost HTTP acknowledgement retries the same nonce/row without duplic
   const stored = (await q('SELECT _id FROM thread_messages WHERE "threadId"=$1', [f.thread])).rows[0];
   const retry = await request(app).post(`/api/threads/${f.thread}/messages`).set('Authorization', `Bearer ${f.token}`).send(body);
   expect(retry.status).toBe(200); expect(retry.body._id).toBe(stored._id);
+  const history = await request(app).get(`/api/threads/${f.thread}/messages`).set('Authorization', `Bearer ${f.token}`);
+  expect(history.status).toBe(200);
+  expect(history.body).toEqual([expect.objectContaining({ _id: stored._id, clientNonce: body.clientNonce, content: body.content })]);
   expect(await counts(f)).toEqual({ stored: 1, replies: 1, parent: 1 });
   expect(events.filter(event => event.event === 'thread:message:new')).toHaveLength(1);
+});
+it('real HTTP counter SQL failure publishes no ACK/event and same-nonce recovery creates one complete history row', async () => {
+  const f = await seed(); const body = { content: 'Recoverable reply', clientNonce: 'http-counter-fault-nonce' };
+  await q('UPDATE messages SET content=$2 WHERE _id=$1', [f.parent, 'atomic-fail-parent-count']);
+  const failed = await request(app).post(`/api/threads/${f.thread}/messages`).set('Authorization', `Bearer ${f.token}`).send(body);
+  expect(failed.status).toBe(500); expect(await counts(f)).toEqual({ stored: 0, replies: 0, parent: 0 }); expect(events).toEqual([]);
+  await q('UPDATE messages SET content=$2 WHERE _id=$1', [f.parent, 'Parent']);
+  const retry = await request(app).post(`/api/threads/${f.thread}/messages`).set('Authorization', `Bearer ${f.token}`).send(body);
+  expect(retry.status).toBe(200); expect(await counts(f)).toEqual({ stored: 1, replies: 1, parent: 1 });
+  const history = await request(app).get(`/api/threads/${f.thread}/messages`).set('Authorization', `Bearer ${f.token}`);
+  expect(history.status).toBe(200); expect(history.body).toEqual([expect.objectContaining({ _id: retry.body._id })]);
+  expect(events.filter(event => event.event === 'thread:message:new')).toHaveLength(1);
+});
+it('characterizes UNSATISFIED post-INSERT clock expiry: a complete unit persists, while HTTP publication is denied', async () => {
+  const f = await seed();
+  await q('UPDATE channels SET "expiresAt"=FLOOR(EXTRACT(EPOCH FROM clock_timestamp())*1000)::bigint+2000,"expiryVersion"=1 WHERE _id=$1', [f.channel]);
+  const response = await request(app).post(`/api/threads/${f.thread}/messages`).set('Authorization', `Bearer ${f.token}`).send({ content: 'atomic-reply-after-insert-expiry', clientNonce: 'after-insert-clock-nonce' });
+  expect((await q('SELECT is_called FROM p7_reply_after_insert_clock')).rows[0].is_called).toBe(true);
+  expect((await q('SELECT "expiresAt"<=FLOOR(EXTRACT(EPOCH FROM clock_timestamp())*1000)::bigint AS expired FROM channels WHERE _id=$1', [f.channel])).rows[0].expired).toBe(true);
+  expect(response.status).toBe(404); expect(await counts(f)).toEqual({ stored: 1, replies: 1, parent: 1 });
+  expect(events).toEqual([]); // This passing characterization is NOT expiry acceptance or rollback proof.
 });
 it('eight truly overlapping same-nonce transactions expose no partial rows and count exactly once', async () => {
   const f = await seed(); const holder = await db._pool.connect(); const writes: Array<ReturnType<typeof Threads.appendReplyAtomic>> = [];

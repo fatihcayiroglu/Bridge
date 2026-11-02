@@ -61,6 +61,13 @@ lastMessageAt, expiry/locking while waiting and corrupted replay scope refusal.
 A genuine bearer HTTP fixture destroys the TCP response only when the actual
 production handler returns the committed message; retry must return its same
 id with exactly one stored row, one counter increment and one recorded event.
+The authenticated history endpoint must also contain exactly that one row.
+An actual HTTP parent-counter SQL fault must expose no success ACK/event and
+recover once under the same nonce. An explicit UNSATISFIED characterization
+waits in an AFTER INSERT fixture hook until the SQL deadline passes, proves
+that admission occurred, and observes the complete persisted unit plus404/no
+publication. Passing that counterexample does not close expiry acceptance or
+claim rollback of the already committed message.
 That is backend HTTP acknowledgement-loss evidence, not native PKCE, simulator,
 WebSocket-client, TLS, encrypted offline recovery or physical-device evidence.
 
