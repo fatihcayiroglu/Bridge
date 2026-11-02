@@ -113,6 +113,8 @@ jest.mock('../lib/_optional-require', () => ({
 
 import { sendChannelMessage, registerSendHandlers } from '../socket/handlers/messages-send';
 import { Bridges, Channels, Messages, Notifications } from '../db/repositories';
+import { ackPayloadFingerprint } from '../lib/ackPayloadBinding';
+import { isChannelWriteFenceError, CHANNEL_WRITE_FENCE_SQLSTATE, CHANNEL_WRITE_FENCE_MESSAGE } from '../lib/channelWriteFenceError';
 import { requireDoc } from './helpers/mockDb';
 
 // ── Yardımcılar ────────────────────────────────────────────────
@@ -601,6 +603,9 @@ describe('sendChannelMessage', () => {
 
   it('ackId dedup — mevcut ACK varsa yeniden mesaj oluşturulmaz', async () => {
     const existing = { messageId: 'msg-existing', channelId: channel._id, userId: user._id, ts: Date.now() };
+    await mockDb.messages.insert(makeMessage(channel._id, server._id, user._id, {
+      _id: existing.messageId, ackId: 'ack-dup-1', content: 'dup', createdAt: existing.ts,
+    }));
     mockGetAckRecord.mockResolvedValue(existing);
 
     await sendChannelMessage(
@@ -614,6 +619,363 @@ describe('sendChannelMessage', () => {
     expect(mockSendAck).toHaveBeenCalledWith(socket, 'ack-dup-1', existing);
     expect(mockGetAckRecord).toHaveBeenCalledWith('ack-dup-1', user._id);
     expect(io._emitted).toHaveLength(0);
+  });
+
+  it('never ACKs a plausible but forged Redis message id; repairs it from durable state', async () => {
+    const stored = makeMessage(channel._id, server._id, user._id, {
+      _id: 'real-ack-message', ackId: 'ack-verified', content: 'original',
+    });
+    await mockDb.messages.insert(stored);
+    mockGetAckRecord.mockResolvedValue({
+      messageId: 'unrelated-message', channelId: channel._id,
+      userId: user._id, ts: Number(stored.createdAt) + 1234,
+    });
+    await sendChannelMessage({ channelId: channel._id, serverId: server._id,
+      content: 'original', ackId: 'ack-verified' }, socket, io, user, new Map());
+    expect(mockSendAck).toHaveBeenCalledWith(socket, 'ack-verified', expect.objectContaining({
+      messageId: 'real-ack-message', ts: stored.createdAt,
+    }));
+    expect(mockSetAckRecord).toHaveBeenCalledWith('ack-verified', expect.objectContaining({
+      messageId: 'real-ack-message', ts: stored.createdAt,
+    }));
+    expect(io._emitted.filter(x => x.ev === 'message:new')).toHaveLength(0);
+  });
+
+  it('refuses an orphan Redis ACK rather than acknowledging an uncommitted message', async () => {
+    mockGetAckRecord.mockResolvedValue({
+      messageId: 'phantom', channelId: channel._id,
+      userId: user._id, ts: Date.now(),
+    });
+    await sendChannelMessage({ channelId: channel._id, serverId: server._id,
+      content: 'not yet durable', ackId: 'ack-phantom' }, socket, io, user, new Map());
+    expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+      code: 'AVAILABILITY_UNVERIFIABLE', ackId: 'ack-phantom',
+    });
+    expect(mockSendAck).not.toHaveBeenCalled();
+    expect(mockSetAckRecord).not.toHaveBeenCalled();
+    expect(await mockDb.messages.count({ ackId: 'ack-phantom' })).toBe(0);
+    expect(io._emitted.filter(x => x.ev === 'message:new')).toHaveLength(0);
+  });
+
+  it('never trusts Redis when the durable ACK read itself is unavailable', async () => {
+    mockGetAckRecord.mockResolvedValue({
+      messageId: 'plausible-but-unverified', channelId: channel._id,
+      userId: user._id, ts: Date.now(),
+    });
+    const lookup = jest.spyOn(Messages, 'findByAckIdForUser').mockRejectedValueOnce(new Error('DB offline'));
+    try {
+      await sendChannelMessage({ channelId: channel._id, serverId: server._id,
+        content: 'not verified', ackId: 'ack-offline' }, socket, io, user, new Map());
+    } finally { lookup.mockRestore(); }
+    expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+      code: 'AVAILABILITY_UNVERIFIABLE', ackId: 'ack-offline',
+    });
+    expect(mockSendAck).not.toHaveBeenCalled();
+    expect(io._emitted.filter(x => x.ev === 'message:new')).toHaveLength(0);
+  });
+
+  describe('prior delivery belongs to the requested account and channel', () => {
+    function expectScopeConflict() {
+      expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+        event: 'message:send', code: 'NONCE_CONFLICT', ackId: 'ack-boundary', tmpId: 'tmp-boundary',
+      });
+      expect(JSON.stringify(socket._emitted)).not.toContain('private-original-id');
+      expect(mockSendAck).not.toHaveBeenCalled();
+      expect(mockSetAckRecord).not.toHaveBeenCalled();
+      expect(io._emitted).toEqual([]);
+    }
+
+    const payload = () => ({ channelId: channel._id, serverId: server._id,
+      content: 'new channel send', ackId: 'ack-boundary', _tmpId: 'tmp-boundary' });
+
+    it.each(['channel', 'user'])('never treats a forged cached %s as a terminal scope verdict', async scope => {
+      mockGetAckRecord.mockResolvedValue({ messageId: 'untrusted-cache-id', ts: Date.now(),
+        channelId: scope === 'channel' ? 'another-channel' : channel._id,
+        userId: scope === 'user' ? 'another-user' : user._id });
+      await sendChannelMessage(payload(), socket, io, user, new Map());
+      expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+        event: 'message:send', code: 'AVAILABILITY_UNVERIFIABLE',
+        ackId: 'ack-boundary', tmpId: 'tmp-boundary',
+      });
+      expect(JSON.stringify(socket._emitted)).not.toContain('untrusted-cache-id');
+      expect(mockSendAck).not.toHaveBeenCalled();
+      expect(mockSetAckRecord).not.toHaveBeenCalled();
+      expect(io._emitted).toEqual([]);
+      expect(await mockDb.messages.count({})).toBe(0);
+      expect(mockCheckSpamAsync).not.toHaveBeenCalled();
+    });
+
+    it.each(['channel', 'user'])('repairs a forged cached %s from the real per-user row', async scope => {
+      const saved = makeMessage(channel._id, server._id, user._id, {
+        _id: 'verified-original-id', ackId: 'ack-boundary',
+        content: 'new channel send',
+        ackFingerprint: ackPayloadFingerprint({ type: 'normal', content: 'new channel send' }),
+      });
+      await mockDb.messages.insert(saved);
+      mockGetAckRecord.mockResolvedValue({ messageId: 'untrusted-cache-id', ts: Date.now() + 5000,
+        channelId: scope === 'channel' ? 'another-channel' : channel._id,
+        userId: scope === 'user' ? 'another-user' : user._id });
+      await sendChannelMessage(payload(), socket, io, user, new Map());
+      expect(findEmitted(socket._emitted, 'error:message')).toBeUndefined();
+      expect(mockSendAck).toHaveBeenCalledWith(socket, 'ack-boundary', expect.objectContaining({
+        messageId: 'verified-original-id', channelId: channel._id, userId: user._id, ts: saved.createdAt,
+      }));
+      expect(mockSetAckRecord).toHaveBeenCalledWith('ack-boundary', expect.objectContaining({
+        messageId: 'verified-original-id', channelId: channel._id, userId: user._id, ts: saved.createdAt,
+      }));
+      expect(io._emitted).toEqual([]);
+      expect(mockCheckSpamAsync).not.toHaveBeenCalled();
+    });
+
+    it.each(['channel', 'server'])('refuses a durable ACK with a different %s after a cache miss', async scope => {
+      await mockDb.messages.insert(makeMessage(scope === 'channel' ? 'another-channel' : channel._id,
+        scope === 'server' ? 'another-server' : server._id, user._id,
+        { _id: 'private-original-id', ackId: 'ack-boundary', content: 'original content' }));
+      await sendChannelMessage(payload(), socket, io, user, new Map());
+      expectScopeConflict();
+      expect(await mockDb.messages.count({ ackId: 'ack-boundary' })).toBe(1);
+      expect(mockCheckSpamAsync).not.toHaveBeenCalled();
+    });
+
+    it.each(['channel', 'server'])('refuses a concurrent INSERT winner with a different %s', async scope => {
+      const create = jest.spyOn(Messages, 'create').mockImplementationOnce(async () => {
+        await mockDb.messages.insert(makeMessage(scope === 'channel' ? 'another-channel' : channel._id,
+          scope === 'server' ? 'another-server' : server._id, user._id,
+          { _id: 'private-original-id', ackId: 'ack-boundary', content: 'original content' }));
+        throw new Error('duplicate key value violates unique constraint');
+      });
+      try {
+        await sendChannelMessage(payload(), socket, io, user, new Map());
+      } finally {
+        create.mockRestore();
+      }
+      expectScopeConflict();
+      expect(await mockDb.messages.count({ ackId: 'ack-boundary' })).toBe(1);
+    });
+  });
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // DURABLE ACK PAYLOAD BINDING (migrations_pg/085)
+  // Bir ackId TEK bir payload'u tanımlar; "bu kullanıcı bu kanalda bir mesaj"
+  // değil. Aynı kanalda farklı içerikle yapılan replay eskiden original
+  // mesajın ACK'i ile onaylanıyordu — sunucu hiç saklamadığı içerik için
+  // "teslim edildi" diyordu.
+  // ══════════════════════════════════════════════════════════════════════════
+  describe('durable ACK payload binding (migration 085)', () => {
+    it('stores a SHA-256 payload fingerprint on first delivery; none without an ackId', async () => {
+      await sendChannelMessage(
+        { channelId: channel._id, serverId: server._id, content: 'fingerprinted', ackId: 'ack-fp-store' },
+        socket as never, io as never, user, new Map(),
+      );
+      const row = await mockDb.messages.findOne({ ackId: 'ack-fp-store' });
+      expect(row?.ackFingerprint).toBe(ackPayloadFingerprint({ type: 'normal', content: 'fingerprinted' }));
+      expect(String(row?.ackFingerprint)).toMatch(/^[0-9a-f]{64}$/);
+
+      await sendChannelMessage(
+        { channelId: channel._id, serverId: server._id, content: 'no ack id' },
+        socket as never, io as never, user, new Map(),
+      );
+      const bare = await mockDb.messages.findOne({ content: 'no ack id' });
+      expect(bare?.ackFingerprint).toBeUndefined();
+    });
+
+    it('refuses a same-channel replay whose content differs from the durable binding', async () => {
+      await mockDb.messages.insert(makeMessage(channel._id, server._id, user._id, {
+        _id: 'msg-fp-bound', ackId: 'ack-fp-mismatch', content: 'original content',
+        ackFingerprint: ackPayloadFingerprint({ type: 'normal', content: 'original content' }),
+      }));
+
+      await sendChannelMessage(
+        { channelId: channel._id, serverId: server._id, content: 'different content',
+          ackId: 'ack-fp-mismatch', _tmpId: 'tmp-fp-mismatch' },
+        socket as never, io as never, user, new Map(),
+      );
+
+      expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+        event: 'message:send', code: 'ACK_PAYLOAD_MISMATCH',
+        ackId: 'ack-fp-mismatch', tmpId: 'tmp-fp-mismatch',
+      });
+      expect(mockSendAck).not.toHaveBeenCalled();
+      expect(mockSetAckRecord).not.toHaveBeenCalled();
+      expect(io._emitted).toEqual([]);
+      // İdempotency kontrolü politika yan etkilerinden ÖNCE gelir: mismatch
+      // replay'i spam/automod sayacını da tetiklememeli.
+      expect(mockCheckSpamAsync).not.toHaveBeenCalled();
+      expect(await mockDb.messages.count({ ackId: 'ack-fp-mismatch' })).toBe(1);
+      // Orijinal mesajın içeriği değişmedi: binding payload'a ait, satırın
+      // o anki içeriğine değil (sonradan düzenlenen mesaj retry'ı bozmaz).
+      expect((await mockDb.messages.findOne({ ackId: 'ack-fp-mismatch' }))?.content).toBe('original content');
+    });
+
+    it('acknowledges a faithful replay that reproduces the durable fingerprint', async () => {
+      await mockDb.messages.insert(makeMessage(channel._id, server._id, user._id, {
+        _id: 'msg-fp-faithful', ackId: 'ack-fp-faithful', content: 'stable payload',
+        createdAt: 1234,
+        ackFingerprint: ackPayloadFingerprint({ type: 'normal', content: 'stable payload' }),
+      }));
+
+      await sendChannelMessage(
+        { channelId: channel._id, serverId: server._id, content: 'stable payload',
+          ackId: 'ack-fp-faithful', _tmpId: 'tmp-fp-faithful' },
+        socket as never, io as never, user, new Map(),
+      );
+
+      expect(mockSendAck).toHaveBeenCalledWith(socket, 'ack-fp-faithful', expect.objectContaining({
+        messageId: 'msg-fp-faithful', tmpId: 'tmp-fp-faithful',
+      }));
+      expect(findEmitted(socket._emitted, 'error:message')).toBeUndefined();
+      expect(await mockDb.messages.count({ ackId: 'ack-fp-faithful' })).toBe(1);
+    });
+
+    it('does not bind the echo-only tmpId: a faithful replay may carry a different one', async () => {
+      await mockDb.messages.insert(makeMessage(channel._id, server._id, user._id, {
+        _id: 'msg-fp-tmp', ackId: 'ack-fp-tmp', content: 'same content',
+        ackFingerprint: ackPayloadFingerprint({ type: 'normal', content: 'same content' }),
+      }));
+
+      await sendChannelMessage(
+        { channelId: channel._id, serverId: server._id, content: 'same content',
+          ackId: 'ack-fp-tmp', _tmpId: 'a-completely-different-tmp-id' },
+        socket as never, io as never, user, new Map(),
+      );
+
+      expect(mockSendAck).toHaveBeenCalledWith(socket, 'ack-fp-tmp', expect.objectContaining({
+        messageId: 'msg-fp-tmp', tmpId: 'a-completely-different-tmp-id',
+      }));
+    });
+
+    it('legacy rows without a fingerprint keep the pre-binding replay behaviour', async () => {
+      await mockDb.messages.insert(makeMessage(channel._id, server._id, user._id, {
+        _id: 'msg-fp-legacy', ackId: 'ack-fp-legacy', content: 'legacy original',
+      }));
+
+      await sendChannelMessage(
+        { channelId: channel._id, serverId: server._id, content: 'legacy replay with other content',
+          ackId: 'ack-fp-legacy' },
+        socket as never, io as never, user, new Map(),
+      );
+
+      expect(mockSendAck).toHaveBeenCalledWith(socket, 'ack-fp-legacy', expect.objectContaining({
+        messageId: 'msg-fp-legacy',
+      }));
+      expect(findEmitted(socket._emitted, 'error:message')).toBeUndefined();
+    });
+
+    it('refuses a concurrent INSERT winner whose payload differs from the loser', async () => {
+      const create = jest.spyOn(Messages, 'create').mockImplementationOnce(async () => {
+        await mockDb.messages.insert(makeMessage(channel._id, server._id, user._id, {
+          _id: 'msg-fp-race-winner', ackId: 'ack-fp-race', content: 'winner content',
+          ackFingerprint: ackPayloadFingerprint({ type: 'normal', content: 'winner content' }),
+        }));
+        throw new Error('duplicate key value violates unique constraint');
+      });
+      try {
+        await sendChannelMessage(
+          { channelId: channel._id, serverId: server._id, content: 'loser content',
+            ackId: 'ack-fp-race', _tmpId: 'tmp-fp-race' },
+          socket as never, io as never, user, new Map(),
+        );
+      } finally {
+        create.mockRestore();
+      }
+
+      expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+        code: 'ACK_PAYLOAD_MISMATCH', ackId: 'ack-fp-race', tmpId: 'tmp-fp-race',
+      });
+      expect(mockSendAck).not.toHaveBeenCalled();
+      expect(mockSetAckRecord).not.toHaveBeenCalled();
+      expect(await mockDb.messages.count({ ackId: 'ack-fp-race' })).toBe(1);
+    });
+
+    it('binds file references: a replay naming a different file is a different message', async () => {
+      // Her iki başvuru da KAYITLI ve çağırana ait: dosya sahipliği kontrolü
+      // geçer, reddi yaratan yalnızca payload binding olmalı.
+      for (const name of ['first', 'second']) {
+        await mockDb.uploads.insert({
+          _id: `up-fp-${name}`, userId: user._id, key: `uploads/${name}.png`,
+          originalName: `${name}.png`, mimeType: 'image/png', createdAt: Date.now(),
+        });
+      }
+      await mockDb.messages.insert(makeMessage(channel._id, server._id, user._id, {
+        _id: 'msg-fp-file', ackId: 'ack-fp-file', type: 'file',
+        ackFingerprint: ackPayloadFingerprint({
+          type: 'file', content: '', fileUrl: '/uploads/first.png', fileName: 'first.png', fileType: 'image/png',
+        }),
+      }));
+
+      await sendChannelMessage(
+        { channelId: channel._id, serverId: server._id, type: 'file',
+          fileUrl: '/uploads/second.png', fileName: 'second.png', fileType: 'image/png',
+          ackId: 'ack-fp-file' },
+        socket as never, io as never, user, new Map(),
+      );
+
+      expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+        code: 'ACK_PAYLOAD_MISMATCH', ackId: 'ack-fp-file',
+      });
+      expect(mockSendAck).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('commit-time channel write fence (migration 086)', () => {
+    it('isChannelWriteFenceError matches the trigger SQLSTATE and message token, nothing else', () => {
+      expect(isChannelWriteFenceError(
+        Object.assign(new Error(CHANNEL_WRITE_FENCE_MESSAGE), { code: CHANNEL_WRITE_FENCE_SQLSTATE }),
+      )).toBe(true);
+      // Wrapped error that lost the SQLSTATE but kept the fixed message.
+      expect(isChannelWriteFenceError(new Error(`query failed: ${CHANNEL_WRITE_FENCE_MESSAGE}`))).toBe(true);
+      expect(isChannelWriteFenceError(
+        Object.assign(new Error('unrelated'), { code: 'BR001' }),
+      )).toBe(true);
+      // Other database errors must keep their own semantics.
+      expect(isChannelWriteFenceError(
+        Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' }),
+      )).toBe(false);
+      expect(isChannelWriteFenceError(new Error('connection terminated'))).toBe(false);
+      expect(isChannelWriteFenceError(null)).toBe(false);
+      expect(isChannelWriteFenceError('BRIDGE_CHANNEL_WRITE_FENCE')).toBe(false);
+    });
+
+    it('refuses the send when PostgreSQL rejects the INSERT at the fence trigger', async () => {
+      const create = jest.spyOn(Messages, 'create').mockImplementationOnce(async () => {
+        throw Object.assign(new Error(CHANNEL_WRITE_FENCE_MESSAGE), { code: CHANNEL_WRITE_FENCE_SQLSTATE });
+      });
+      try {
+        await sendChannelMessage(
+          { channelId: channel._id, serverId: server._id, content: 'fence refused', ackId: 'ack-fence',
+            _tmpId: 'tmp-fence' },
+          socket as never, io as never, user, new Map(),
+        );
+      } finally {
+        create.mockRestore();
+      }
+
+      // Same bounded denial as the preflight: no existence oracle, no second
+      // code path, ackId/tmpId echoed so the client can fail the pending send.
+      expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({
+        event: 'message:send', code: 'CHANNEL_NOT_FOUND',
+        ackId: 'ack-fence', tmpId: 'tmp-fence',
+      });
+      expect(mockSendAck).not.toHaveBeenCalled();
+      expect(mockSetAckRecord).not.toHaveBeenCalled();
+      expect(io._emitted).toEqual([]);
+      expect(await mockDb.messages.count({ ackId: 'ack-fence' })).toBe(0);
+    });
+
+    it('keeps the ambiguous-INSERT recovery semantics for non-fence insert errors', async () => {
+      const create = jest.spyOn(Messages, 'create').mockImplementationOnce(async () => {
+        throw Object.assign(new Error('connection terminated'), { code: '57P01' });
+      });
+      try {
+        await expect(sendChannelMessage(
+          { channelId: channel._id, serverId: server._id, content: 'transport lost', ackId: 'ack-not-fence' },
+          socket as never, io as never, user, new Map(),
+        )).rejects.toThrow('connection terminated');
+      } finally {
+        create.mockRestore();
+      }
+      expect(findEmitted(socket._emitted, 'error:message')).toBeUndefined();
+    });
   });
 
   it('backend restart — cache boşken kalıcı ackId aynı kanonik mesajı döndürür', async () => {
@@ -746,6 +1108,26 @@ describe('sendChannelMessage', () => {
       channelId: channel._id, userId: user._id, tmpId: 'tmp-1',
     }));
     expect(mockSendAck).toHaveBeenCalled();
+  });
+
+  it('keeps the ACK timestamp equal to the persisted creation time across an INSERT wait', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(100);
+    const create = Messages.create.bind(Messages);
+    const insert = jest.spyOn(Messages, 'create').mockImplementationOnce(async data => {
+      const row = await create(data);
+      clock.mockReturnValue(200);
+      return row;
+    });
+    try {
+      await sendChannelMessage({ channelId: channel._id, serverId: server._id,
+        content: 'stable timestamp', ackId: 'ack-stable-clock' }, socket, io, user, new Map());
+    } finally {
+      insert.mockRestore();
+      clock.mockRestore();
+    }
+    expect(mockSendAck).toHaveBeenCalledWith(socket, 'ack-stable-clock', expect.objectContaining({ ts: 100 }));
+    expect(mockSetAckRecord).toHaveBeenCalledWith('ack-stable-clock', expect.objectContaining({ ts: 100 }));
+    expect((await mockDb.messages.findOne({ ackId: 'ack-stable-clock' }))?.createdAt).toBe(100);
   });
 
   it('yalnızca _tmpId — sendTmpAck çağrılır', async () => {
@@ -1398,6 +1780,16 @@ describe('registerSendHandlers', () => {
     registerSendHandlers(socket as never, io as never, user, new Map());
   });
 
+  it('file:send refuses an expired channel even for a valid owned upload', async () => {
+    await mockDb.uploads.insert({ _id: 'expired-upload', userId: user._id, key: 'uploads/expired.txt',
+      originalName: 'expired.txt', mimeType: 'text/plain', createdAt: Date.now() });
+    await mockDb.channels.update({ _id: channel._id }, { $set: { expiresAt: 1, expiryVersion: 1 } });
+    await socket._trigger('file:send', { channelId: channel._id, serverId: server._id,
+      fileName: 'expired.txt', fileUrl: '/uploads/expired.txt', fileType: 'text/plain' });
+    expect(findEmitted(socket._emitted, 'error:message')?.data).toMatchObject({ event: 'file:send', code: 'CHANNEL_NOT_FOUND' });
+    expect(await mockDb.messages.find({ channelId: channel._id })).toEqual([]); expect(io._emitted).toEqual([]);
+  });
+
   it('message:send handler kayıtlı', () => {
     expect(socket._handlers['message:send']).toBeDefined();
   });
@@ -1546,6 +1938,26 @@ describe('registerSendHandlers', () => {
     const broadcast = requireEmitted(io._emitted, 'message:new');
     expect(broadcast).toBeDefined();
     expect((broadcast!.data as { type: string }).type).toBe('file');
+  });
+
+  it('file:send refuses the upload when the INSERT is rejected by the fence trigger', async () => {
+    await mockDb.uploads.insert({ _id: 'up-fence', userId: user._id, key: 'uploads/fence.txt',
+      originalName: 'fence.txt', mimeType: 'text/plain', createdAt: Date.now() });
+    const create = jest.spyOn(Messages, 'create').mockImplementationOnce(async () => {
+      throw Object.assign(new Error(CHANNEL_WRITE_FENCE_MESSAGE), { code: CHANNEL_WRITE_FENCE_SQLSTATE });
+    });
+    try {
+      await socket._trigger('file:send', { channelId: channel._id, serverId: server._id,
+        fileName: 'fence.txt', fileUrl: '/uploads/fence.txt', fileType: 'text/plain' });
+    } finally {
+      create.mockRestore();
+    }
+
+    expect(findEmitted(socket._emitted, 'error:message')?.data).toMatchObject({
+      event: 'file:send', code: 'CHANNEL_NOT_FOUND',
+    });
+    expect(findEmitted(io._emitted, 'message:new')).toBeUndefined();
+    expect(await mockDb.messages.count({ fileUrl: '/uploads/fence.txt' })).toBe(0);
   });
 
   it('file:send — geçersiz URL reddedilir', async () => {

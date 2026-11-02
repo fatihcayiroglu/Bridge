@@ -6,6 +6,8 @@ import type { Server as SocketServer } from 'socket.io';
 
 import { ScheduledMessages, Users, Messages, Members, Channels } from '../db/repositories';
 import { publishPersistedMessage } from '../lib/channelActivity';
+import { preflightChannelWrite } from '../lib/channelWriteExpiryGuard';
+import { isChannelWriteFenceError } from '../lib/channelWriteFenceError';
 import { hasPermission, PERMS, resolvePermissions } from '../lib/permissions';
 import { parsePersistedNonNegativeInteger } from '../lib/persistedInteger';
 import { isMemberTimedOut } from '../lib/memberTimeout';
@@ -72,6 +74,17 @@ async function verifyDispatchAuthority(scheduled: {
     return { ok: false, reason: 'channel_scope_invalid' };
   }
 
+  // P7 D2: a scheduled post is a channel-content write AT DISPATCH TIME, and
+  // the dispatch is exactly the "delayed worker" the expiry contract forbids
+  // from republishing. An expired/tombstoned channel never posts (terminal
+  // 'channel_not_live' — including the crash-recovery path that reuses an
+  // already-committed row). Unprovable liveness throws and is retried like any
+  // dispatch error, so a store outage cannot destroy a pending schedule.
+  // docs/P7_D2_MESSAGE_WRITE_FENCE.md.
+  const availability = await preflightChannelWrite(scheduled.channelId, scheduled.serverId);
+  if (availability === 'denied') return { ok: false, reason: 'channel_not_live' };
+  if (availability === 'unverifiable') throw new Error('channel_availability_unverifiable');
+
   const perms = await resolvePermissions(scheduled.userId, scheduled.serverId, scheduled.channelId);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.SEND_MESSAGES)) {
     return { ok: false, reason: 'send_permission_revoked' };
@@ -133,6 +146,11 @@ async function dispatchDue(): Promise<void> {
             continue;
           }
 
+          const currentAuthority = await verifyDispatchAuthority(scheduled);
+          if (!currentAuthority.ok) {
+            await ScheduledMessages.markFailed(scheduled._id, WORKER_ID, currentAuthority.reason, now);
+            continue;
+          }
           msg = await Messages.create({
             _id:         uuidv4(),
             channelId:   scheduled.channelId,
@@ -150,15 +168,40 @@ async function dispatchDue(): Promise<void> {
           });
         }
 
-        const finalized = await ScheduledMessages.finalizeSent(scheduled._id, WORKER_ID, now);
-        if (!finalized) {
-          throw new Error('scheduled_claim_lost_before_finalize');
-        }
-
         // A scheduled post used to skip history-cache invalidation: its author reloading
         // within the cache TTL did not see the message they had scheduled.
-        await publishPersistedMessage(_io, msg);
+        await publishPersistedMessage(_io, msg, async () => {
+          // Cache invalidation may itself wait on another service. Keep both
+          // admission and finalization after that wait, before any broadcast.
+          const currentAuthority = await verifyDispatchAuthority(scheduled);
+          if (!currentAuthority.ok) {
+            await ScheduledMessages.markFailed(scheduled._id, WORKER_ID, currentAuthority.reason, now);
+            return false;
+          }
+          const finalized = await ScheduledMessages.finalizeSent(scheduled._id, WORKER_ID, now);
+          if (!finalized) throw new Error('scheduled_claim_lost_before_finalize');
+          return true;
+        });
       } catch (msgErr) {
+        // P7 commit-time fence (migrations_pg/086): the INSERT itself was
+        // refused because the channel expired, was tombstoned or vanished.
+        // Retrying cannot revive the channel: fail the schedule terminally
+        // instead of burning the bounded retry budget on a permanent refusal.
+        if (isChannelWriteFenceError(msgErr)) {
+          try {
+            await ScheduledMessages.markFailed(scheduled._id, WORKER_ID, 'channel_write_fence', Date.now());
+          } catch (markErr) {
+            logger.error(
+              { event: 'scheduled_msg_mark_failed_persist_fail', id: scheduled._id, err: (markErr as Error).message },
+              'Failed to persist terminal scheduled-message failure',
+            );
+          }
+          logger.warn(
+            { event: 'scheduled_msg_channel_write_fence', id: scheduled._id },
+            'Scheduled message was not posted because its channel refused the write at commit time',
+          );
+          continue;
+        }
         const err = msgErr as Error;
         const attempts = normalizedAttempts(scheduled.dispatchAttempts);
         const reason = err.message || 'dispatch_failed';

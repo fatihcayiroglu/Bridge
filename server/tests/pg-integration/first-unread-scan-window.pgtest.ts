@@ -43,6 +43,15 @@ RUN('gerçek PostgreSQL — ilk okunmamış ayracı taraması sınırlı', () =>
 
   beforeAll(async () => {
     await q('DELETE FROM messages WHERE "channelId" = $1 OR "channelId" LIKE $2', [CHANNEL, 'pgt-fu-bg-%']);
+    await q('DELETE FROM channels WHERE _id = $1 OR _id LIKE $2', [CHANNEL, 'pgt-fu-bg-%']);
+    // migrations_pg/086 commit-time write fence: every messages INSERT must
+    // reference an existing channels row. Create the fixture channels first.
+    await q('INSERT INTO channels (_id,"serverId",name,"createdAt") VALUES ($1,$2,$1,1)', [CHANNEL, SERVER]);
+    await q(
+      `INSERT INTO channels (_id,"serverId",name,"createdAt")
+       SELECT 'pgt-fu-bg-' || g, $1, 'bg', 1 FROM generate_series(0, 299) AS g`,
+      [SERVER],
+    );
 
     // ── TEMSİLİ PLAN İÇİN ARKA PLAN HACMİ ────────────────────────────────
     // İlk sürüm yalnızca test kanalının ~3 000 satırını yazıyordu. O boyutta

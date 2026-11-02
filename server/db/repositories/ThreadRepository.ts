@@ -77,14 +77,17 @@ class ThreadRepository {
     }
 
     const client = await pool.connect();
+    let discard: Error | undefined;
     try {
       await client.query('BEGIN');
+      // Match the INSERT fence/lifecycle lock order before taking the parent
+      // message lock; parent-first would invert channel deletion's ordering.
+      await client.query('SELECT _id FROM channels WHERE _id=$1 FOR SHARE', [channelId]);
       const locked = await client.query<Record<string, unknown>>(
         'SELECT _id,"channelId","serverId" FROM messages WHERE _id=$1 AND "channelId"=$2 AND "serverId"=$3 FOR UPDATE',
         [parentMessageId, channelId, serverId],
       );
       if (!locked.rows[0]) {
-        await client.query('ROLLBACK');
         throw new Error('Parent message disappeared or changed scope');
       }
       const existing = await client.query<Record<string, unknown>>(
@@ -128,10 +131,10 @@ class ThreadRepository {
       await client.query('COMMIT');
       return { thread, created: true };
     } catch (err) {
-      try { await client.query('ROLLBACK'); } catch { /* preserve original */ }
+      try { await client.query('ROLLBACK'); } catch (rollbackError) { discard = rollbackError as Error; }
       throw err;
     } finally {
-      client.release();
+      client.release(discard);
     }
   }
 

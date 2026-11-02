@@ -213,6 +213,8 @@ CREATE TABLE IF NOT EXISTS messages (
   -- Durable client idempotency key. Per-user unique index prevents duplicate
   -- persistence across ACK loss, reconnect, and backend restart.
   "ackId" TEXT,
+  "ackFingerprint" TEXT CONSTRAINT messages_ack_fingerprint_check
+    CHECK ("ackFingerprint" IS NULL OR char_length("ackFingerprint") = 64),
   username TEXT NOT NULL,
   "displayName" TEXT NOT NULL,
   "avatarColor" TEXT NOT NULL DEFAULT '#2d9cdb',
