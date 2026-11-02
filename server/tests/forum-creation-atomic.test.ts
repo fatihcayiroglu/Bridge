@@ -12,8 +12,15 @@ beforeEach(async () => {
 });
 afterEach(() => { jest.restoreAllMocks(); db._pool = undefined; process.env.NODE_ENV = oldEnv; });
 
+function rowsFor(sql: string, values: unknown[] = []): Array<Record<string, unknown>> {
+  if (sql.startsWith('SELECT')) return [{ _id: 'forum' }];
+  if (sql.startsWith('INSERT INTO public.threads')) return [{ _id: values[0], channelId: values[1], serverId: values[2], name: values[3],
+    parentMessageId: null, createdBy: values[4], createdAt: values[5], lastMessageAt: values[5],
+    messageCount: values[6], firstMessage: values[7], tags: JSON.parse(String(values[8])), participantCount: 1, pinned: false, locked: false }];
+  return [];
+}
 function attachClient() {
-  const client = { query: jest.fn(async (sql: string, _values?: unknown[]) => ({ rows: sql.startsWith('SELECT') ? [{ _id: 'forum' }] : [] })), release: jest.fn() };
+  const client = { query: jest.fn(async (sql: string, values?: unknown[]) => ({ rows: rowsFor(sql, values) })), release: jest.fn() };
   const connect = jest.fn(async () => client);
   db._pool = { connect } as unknown as import('pg').Pool;
   return { client, connect };
@@ -29,7 +36,7 @@ it('owns both SQL INSERTs on one connection and returns only after COMMIT', asyn
   expect(client.query.mock.calls[1]?.[0]).toContain('FOR SHARE');
   expect(client.query.mock.calls[2]?.[1]).toEqual([topic._id, 'forum', 'server', 'Topic', 'author', 10, 1, 'Preview', '["tag"]']);
   expect(client.query.mock.calls[3]?.[1]).toEqual([expect.any(String), topic._id, 'forum', 'server', 'author', 'author', 'Author', '#2d9cdb', 'First post', 10]);
-  expect(topic).toMatchObject({ messageCount: 1, parentMessageId: null, tags: '["tag"]' });
+  expect(topic).toMatchObject({ messageCount: 1, parentMessageId: null, tags: ['tag'] });
   expect(client.release).toHaveBeenCalledWith(undefined);
 });
 
@@ -43,9 +50,9 @@ it('creates a zero-count forum without a first post in the same transaction', as
 
 it.each(['BEGIN', 'SELECT', 'INSERT INTO public.threads', 'INSERT INTO public.thread_messages', 'COMMIT'])('rolls back and preserves an actual %s failure', async phase => {
   const { client } = attachClient(); const failure = new Error('original failure');
-  client.query.mockImplementation(async sql => {
+  client.query.mockImplementation(async (sql, values) => {
     if (sql.startsWith(phase)) throw failure;
-    return { rows: sql.startsWith('SELECT') ? [{ _id: 'forum' }] : [] };
+    return { rows: rowsFor(sql, values) };
   });
   await expect(Threads.createForumAtomic(input, post)).rejects.toBe(failure);
   expect(client.query.mock.calls.at(-1)?.[0]).toBe('ROLLBACK');
@@ -54,10 +61,10 @@ it.each(['BEGIN', 'SELECT', 'INSERT INTO public.threads', 'INSERT INTO public.th
 
 it('discards a connection when ROLLBACK fails, preserving the original write error', async () => {
   const { client } = attachClient(); const failure = new Error('write'); const rollback = new Error('rollback');
-  client.query.mockImplementation(async sql => {
+  client.query.mockImplementation(async (sql, values) => {
     if (sql === 'ROLLBACK') throw rollback;
     if (sql.startsWith('INSERT INTO public.thread_messages')) throw failure;
-    return { rows: sql.startsWith('SELECT') ? [{ _id: 'forum' }] : [] };
+    return { rows: rowsFor(sql, values) };
   });
   await expect(Threads.createForumAtomic(input, post)).rejects.toBe(failure);
   expect(client.release).toHaveBeenCalledWith(rollback);
@@ -67,6 +74,14 @@ it('denies an absent/wrong-tenant/non-forum locked channel before either INSERT'
   const { client } = attachClient(); client.query.mockResolvedValue({ rows: [] });
   await expect(Threads.createForumAtomic(input, post)).rejects.toMatchObject({ code: 'BR001' });
   expect(client.query.mock.calls.some(call => call[0].startsWith('INSERT'))).toBe(false);
+});
+
+it('rolls back a suppressed metadata INSERT instead of returning the caller input', async () => {
+  const { client } = attachClient();
+  client.query.mockImplementation(async sql => ({ rows: sql.startsWith('SELECT') ? [{ _id: 'forum' }] : [] }));
+  await expect(Threads.createForumAtomic(input, post)).rejects.toThrow('no persisted row');
+  expect(client.query.mock.calls.at(-1)?.[0]).toBe('ROLLBACK');
+  expect(client.query.mock.calls.some(call => call[0].includes('public.thread_messages'))).toBe(false);
 });
 
 it('never falls back to the test store in production without a pool', async () => {

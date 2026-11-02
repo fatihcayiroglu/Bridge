@@ -83,18 +83,20 @@ class ThreadRepository {
       // changes blocked until both INSERTs commit or roll back together.
       const channel = await client.query('SELECT _id FROM public.channels WHERE _id=$1 AND "serverId"=$2 AND type=$3 FOR SHARE', [channelId, serverId, 'forum']);
       if (!channel.rows.length) throw refuse();
-      await client.query(
+      const inserted = await client.query<Record<string, unknown>>(
         `INSERT INTO public.threads (_id,"channelId","serverId","parentMessageId",name,"createdBy","createdAt","lastMessageAt","messageCount","firstMessage",tags,"participantCount",pinned,locked)
-         VALUES ($1,$2,$3,NULL,$4,$5,$6,$6,$7,$8,$9::jsonb,1,FALSE,FALSE)`,
+         VALUES ($1,$2,$3,NULL,$4,$5,$6,$6,$7,$8,$9::jsonb,1,FALSE,FALSE) RETURNING *`,
         [thread._id, channelId, serverId, name, createdBy, createdAt, thread.messageCount, thread.firstMessage, JSON.stringify(tags)],
       );
+      const persisted = inserted.rows[0];
+      if (!persisted) throw new Error('Forum insert returned no persisted row');
       if (message) await client.query(
         `INSERT INTO public.thread_messages (_id,"threadId","channelId","serverId","userId",username,"displayName","avatarColor",content,type,reactions,"createdAt")
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'normal','{}'::jsonb,$10)`,
         [message._id, thread._id, channelId, serverId, createdBy, message.username, message.displayName, message.avatarColor, message.content, createdAt],
       );
       await client.query('COMMIT');
-      return thread;
+      return persisted;
     } catch (error) {
       try { await client.query('ROLLBACK'); } catch (rollbackError) { discard = rollbackError as Error; }
       throw error;

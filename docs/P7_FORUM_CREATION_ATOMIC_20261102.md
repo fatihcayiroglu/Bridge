@@ -16,6 +16,15 @@ creator, thread id and tenant scope are derived once inside the repository;
 post input cannot override them. Failure to roll back discards the connection
 without masking the original operation error.
 
+Compatibility review also found native JSONB arrays were being reparsed as
+JSON text in forum listing/filtering; an actual array became an empty tag
+list. The negative control reproduced this with46 passed/1 failed/zero skipped.
+The reader now accepts native arrays and legacy JSON text, refusing malformed
+values. The transaction uses INSERT RETURNING * so the response reflects the
+actual persisted PostgreSQL row, as the previous PgCollection insert did.
+The test-only adapter retains its existing representation. A suppressed
+metadata INSERT fails closed instead of fabricating a persisted response.
+
 The HTTP route keeps content/permission checks before the transaction and its
 availability/publication check after successful COMMIT. It emits no creation
 event until the complete unit has committed. Empty forum topics remain valid.
@@ -24,7 +33,9 @@ production persistence or evidence of PostgreSQL concurrency.
 
 ## Verification
 
-- Local focused repository/route regression set: 203 passed, zero failed/skipped.
+- Local focused repository/route regression set: initially203; final compatibility
+  correction205 passed, zero failed/skipped. The real bearer HTTP test now
+  asserts POST tag representation and GET tag-filter roundtrip on PostgreSQL.
 - Local source contracts: 130 passed, zero failed/skipped.
 - Production types pass. The first strict test-type check caught a widened
   ChannelType fixture literal; the fixture was corrected without changing the
@@ -49,6 +60,9 @@ production persistence or evidence of PostgreSQL concurrency.
   The correction starts the actual adapter and requires PONG, matching server
   prerequisites. Original status assertions/security controls are unchanged;
   the original complete CI log and artifact remain first-failure evidence.
+- Intermediate f4770e21 passed101 SQL (88 existing+13 forum),16 planner,
+  406 server and55 client cases on real PG16.15/Redis. That evidence does not
+  qualify the later RETURNING/tag compatibility head, which needs fresh CI.
 
 ## Remaining acceptance
 

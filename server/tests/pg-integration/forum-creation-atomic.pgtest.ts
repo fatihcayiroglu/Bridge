@@ -149,8 +149,14 @@ it('keeps independent simultaneous forum creations complete', async () => {
 });
 it.each([false, true])('real bearer HTTP first-post fault=%s publishes only committed complete topics', async fault => {
   const f = await seed();
-  const response = await request(app).post('/api/threads').set('Authorization', `Bearer ${f.token}`).send({ channelId: f.channel, name: 'Atomic topic', firstMessage: fault ? 'atomic-forum-reject' : 'First post' });
+  const response = await request(app).post('/api/threads').set('Authorization', `Bearer ${f.token}`).send({ channelId: f.channel, name: 'Atomic topic', tags: ['help', 'bug'], firstMessage: fault ? 'atomic-forum-reject' : 'First post' });
   expect(response.status).toBe(fault ? 500 : 201);
   expect(await counts(f)).toEqual(fault ? { topics: 0, posts: 0 } : { topics: 1, posts: 1 });
   expect(events).toHaveLength(fault ? 0 : 1);
+  if (!fault) {
+    expect(response.body.thread.tags).toEqual(['help', 'bug']);
+    const listed = await request(app).get(`/api/threads/channel/${f.channel}?tag=help`).set('Authorization', `Bearer ${f.token}`);
+    expect(listed.status).toBe(200); expect(listed.body).toHaveLength(1);
+    expect(listed.body[0]).toMatchObject({ _id: response.body.thread._id, tags: ['help', 'bug'], messageCount: 1 });
+  }
 });

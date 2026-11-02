@@ -16,6 +16,14 @@ import logger from '../lib/logger';
 import { isMemberTimedOut, parseMemberTimeoutUntil } from '../lib/memberTimeout';
 
 // ── helpers ────────────────────────────────────────────────────
+function threadTags(value: unknown): string[] {
+  let parsed: unknown = value;
+  if (typeof value === 'string') {
+    try { parsed = JSON.parse(value); } catch { return []; }
+  }
+  return Array.isArray(parsed) ? parsed.filter((tag): tag is string => typeof tag === 'string') : [];
+}
+
 async function memberCheck(userId: string, serverId: string) {
   return Members.findOne(userId, serverId);
 }
@@ -494,7 +502,7 @@ router.get('/channel/:channelId', authMiddleware, async (req, res) => {
   let threads = await Threads.findByChannel(String(req.params.channelId ?? ''));
 
   // filter
-  if (tag)    threads = threads.filter(t => { try { return JSON.parse(String(t.tags || '[]')).includes(tag); } catch { return false; } });
+  if (tag)    threads = threads.filter(t => threadTags(t.tags).includes(tag));
   if (search) threads = threads.filter(t => String(t.name ?? '').toLowerCase().includes(search.toLowerCase()));
 
   // sort
@@ -510,7 +518,7 @@ router.get('/channel/:channelId', authMiddleware, async (req, res) => {
   // parse tags JSON
   threads = threads.slice(0, 100).map(t => ({
     ...t,
-    tags: (() => { try { return JSON.parse(String(t.tags || '[]')); } catch { return []; } })(),
+    tags: threadTags(t.tags),
   }));
 
   res.json(threads);

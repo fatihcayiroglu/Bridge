@@ -522,6 +522,15 @@ describe('forum listing and thread management branches', () => {
     expect(latest.body[0]._id).toBe('beta'); // pinned wins after latest sort
   });
 
+  it('lists and filters native PostgreSQL JSONB tag arrays without losing them', async () => {
+    const forum = makeChannel(server._id, { type: 'forum' }); await db.channels.insert(forum);
+    await db.threads.insert({ _id: 'native-jsonb-tags', channelId: forum._id, serverId: server._id,
+      name: 'JSONB topic', tags: ['help', 'bug'], createdAt: 1, lastMessageAt: 1, messageCount: 0 });
+    const response = await request(app).get(`/api/threads/channel/${forum._id}?tag=help`).set('Authorization', `Bearer ${token}`);
+    expect(response.status).toBe(200); expect(response.body).toHaveLength(1);
+    expect(response.body[0].tags).toEqual(['help', 'bug']);
+  });
+
   it('channel listing rejects missing channel, non-member and revoked history permission', async () => {
     expect((await request(app).get('/api/threads/channel/missing').set('Authorization', `Bearer ${token}`)).status).toBe(404);
     const outsider = makeUser(); await db.users.insert(outsider);
