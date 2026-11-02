@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    branches: [main, develop, test-integrity/integrated-audit, wip/p7-channel-write-expiry, chatgpt/p7-ack-redis-durable-authority-20261101, claude/p7-ack-payload-binding-20261101, claude/p7-commit-time-expiry-fence-20261101, chatgpt/p7-086-quality-gate-fixtures-20261101, codex/p7-086-integration-audit-20261101, codex/p7-tombstone-write-interlock-20261101, codex/p7-thread-insert-fence-20261101]
+    branches: [main, develop, test-integrity/integrated-audit, wip/p7-channel-write-expiry, chatgpt/p7-ack-redis-durable-authority-20261101, claude/p7-ack-payload-binding-20261101, claude/p7-commit-time-expiry-fence-20261101, chatgpt/p7-086-quality-gate-fixtures-20261101, codex/p7-086-integration-audit-20261101, codex/p7-tombstone-write-interlock-20261101, codex/p7-thread-insert-fence-20261101, codex/p7-socket-rejoin-current-20261102]
   workflow_dispatch:
   # Agir tarayici/medya paketleri her PR'da degil, gecelik kosar.
   schedule:
@@ -455,9 +455,10 @@ jobs:
       # test:pg fails closed without PG_TEST_URL; the Redis and S3 suites fall
       # back to describe.skip without REDIS_TEST_URL / MINIO_TEST_ENDPOINT, so the
       # result is checked for skips as well.
-      - name: Real PostgreSQL/Redis/MinIO integration suite
+      - name: Real PostgreSQL 18/Redis/MinIO integration suite
         run: cd server && npm run test:pg -- --json --outputFile=pg-jest-results.json && node ../scripts/require-no-skipped-tests.js pg-jest-results.json --label "real PostgreSQL/Redis/S3"
         env:
+          PG_TEST_EXPECTED_MAJOR: '18'
           PG_TEST_URL: postgresql://bridge:test_password@localhost:5432/bridge_test
           REDIS_TEST_URL: redis://localhost:6379
           MINIO_TEST_ENDPOINT: http://127.0.0.1:9000
