@@ -391,6 +391,18 @@ export async function rejectMessageOperation(opIdInput: string, code?: string): 
   const current = await getLocalFirstOperation(userId, opId).catch(() => null);
   if (!current || current.state === 'applied' || current.state === 'rejected' || current.state === 'superseded') return;
 
+  if (code === 'AVAILABILITY_UNVERIFIABLE') {
+    // A server storage outage is not a policy rejection. Keep the encrypted
+    // operation and original nonce for a later explicit/reconnection replay;
+    // do not immediately emit again into the same outage.
+    const queued = await transitionLocalFirstOperation(userId, opId, 'queued', { lastError: code }).catch(error => {
+      log.warn('Mutation kuyruğa geri yazılamadı', error);
+      return null;
+    });
+    if (queued) dispatchLifecycle('bridge:message-operation-queued', queued);
+    return;
+  }
+
   const rejected = await transitionLocalFirstOperation(userId, opId, 'rejected', {
     lastError: String(code ?? 'MUTATION_REJECTED'),
   }).catch(error => {

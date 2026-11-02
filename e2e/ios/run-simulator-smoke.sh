@@ -7,23 +7,20 @@
 # WKWebView content is not driven (no WebDriver for it here); what is asserted is what the OS and
 # the app's own console can prove.
 set -uo pipefail
+. e2e/ios/console-evidence.sh || exit 1
 
 OUT="${IOS_EVIDENCE_DIR:-e2e/ios/results}"
 limit() { local secs=$1; shift; perl -e 'alarm shift; exec @ARGV' "$secs" "$@"; }
 step() { echo "[ios-smoke $(date -u +%H:%M:%S)] $*"; }
 pick_simulator() {
-  limit 120 xcrun simctl list devices available -j | python3 -c '
-import json,sys
-d=json.load(sys.stdin)["devices"]
-cands=[(rt,x) for rt,xs in d.items() if "iOS" in rt for x in xs if x["name"].startswith("iPhone")]
-cands.sort(key=lambda c: c[0])
-print(cands[-1][1]["udid"] if cands else "")'
+  local runtime="${IOS_SIMULATOR_RUNTIME_ID:-com.apple.CoreSimulator.SimRuntime.iOS-$(xcrun --sdk iphonesimulator --show-sdk-version | tr '.' '-')}"
+  limit 120 xcrun simctl list devices available -j | node e2e/ios/select-simulator.cjs "$runtime"
 }
 # A fresh simulator on the CI runner needs minutes after boot before an app launches promptly
 # (measured: the app process started ~7 min after `simctl launch`). The workflow boots it at the
 # start of the job with --boot-only, so it warms up while dependencies install and Xcode builds.
 if [ "${1:-}" = "--boot-only" ]; then
-  udid=$(pick_simulator)
+  if ! udid=$(pick_simulator); then step "requested simulator unavailable"; exit 1; fi
   step "early boot: $udid"
   xcrun simctl boot "$udid" 2>/dev/null || true
   xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || true
@@ -87,14 +84,61 @@ OSLOG="$(pwd)/$OUT/oslog.txt"
 ( xcrun simctl spawn "$UDID" log stream --style compact --level debug \
     --predicate 'process == "App" OR eventMessage CONTAINS[c] "com.bridge.app" OR eventMessage CONTAINS[c] "openURL"' > "$OSLOG" 2>&1 ) &
 LOGGER=$!
-trap 'kill "$LOGGER" 2>/dev/null || true' EXIT
+UI_RUNNER=""
+cleanup() {
+  kill "$LOGGER" 2>/dev/null || true
+  [ -z "$UI_RUNNER" ] || kill "$UI_RUNNER" 2>/dev/null || true
+}
+trap cleanup EXIT
 for _ in $(seq 1 60); do grep -q "Filtering the log data" "$OSLOG" 2>/dev/null && break; sleep 1; done
 step "OS log stream: $(head -1 "$OSLOG" 2>/dev/null | cut -c1-80)"
 
+# Xcode's just-in-time runner install was recorded successful by LaunchServices
+# at22:01:50 in run41354419694, but FrontBoard still rejected its first launch
+# as NotFound at22:02:03. Prepare the exact runner once before the app's cold
+# launch/WKWebView work. No runner launch/retry, arbitrary sleep or reset occurs.
+# The later actual XCTest, not an installed container/LS record, proves launch.
+if [ "${IOS_UI_CONFIRMATION_TEST:-0}" = 1 ]; then
+  UI_APP="${IOS_UI_RUNNER_APP_PATH:?IOS_UI_RUNNER_APP_PATH is required for real UI automation}"
+  UI_BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$UI_APP/Info.plist" 2>/dev/null || true)
+  if [ "$UI_BUNDLE" != com.bridge.app.uitests.xctrunner ]; then
+    record FAIL I08 "the exact XCTest runner bundle is available" "expected com.bridge.app.uitests.xctrunner; no unrelated app or test substitute is allowed"
+    exit 1
+  fi
+  cp "$UI_APP/Info.plist" "$OUT/built-ui-runner-Info.plist"
+  step "installing the exact UI runner once before cold launch"
+  if ! limit 600 xcrun simctl install "$UDID" "$UI_APP" > "$OUT/ui-runner-install.log" 2>&1; then
+    record FAIL I08 "the XCTest runner installs" "single install failed; see ui-runner-install.log; no test executed"
+    exit 1
+  fi
+  limit 60 xcrun simctl listapps "$UDID" > "$OUT/ui-runner-listapps-after-install.plist" 2>&1 || true
+fi
+
 # ── I02 / I03: cold launch survives and the native bridge comes up in the WebView ────────────
-# The container path proves the install registered with the simulator (LaunchServices).
+# An app container proves on-disk installation only; LaunchServices/FrontBoard readiness is checked separately.
 container=$(limit 60 xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" 2>&1 || true)
 step "app container: ${container}"
+# get_app_container establishes an on-disk install, not a successful FrontBoard
+# registration. Independently capture the OS LaunchServices registry before
+# attempting to launch. This is diagnostic evidence, never an I02 PASS.
+LISTAPPS_BEFORE="$(pwd)/$OUT/listapps-before-launch.plist"
+if limit 60 xcrun simctl listapps "$UDID" > "$LISTAPPS_BEFORE" 2>&1; then
+  registered=$(plutil -convert json -o - "$LISTAPPS_BEFORE" 2>/dev/null | python3 -c '
+import json,sys
+try:
+    apps=json.load(sys.stdin)
+    entry=apps.get(sys.argv[1])
+    if not isinstance(entry,dict):
+        print("not-listed")
+    else:
+        print("listed path=" + str(entry.get("Path", "unknown")))
+except Exception as exc:
+    print("unreadable:" + type(exc).__name__)
+' "$BUNDLE_ID")
+else
+  registered="listapps-command-failed"
+fi
+step "pre-launch LaunchServices registration: ${registered:-unreadable}"
 start=$(date +%s)
 # The app's stdout/stderr go straight to files, unbuffered. (Relayed through `--console-pty`,
 # Capacitor's console lines arrived minutes late or not at all before the relay was stopped —
@@ -112,14 +156,31 @@ LAUNCH_OUT="$(pwd)/$OUT/launch.out"
     --stdout="$CONSOLE" --stderr="$CONSOLE_ERR" "$UDID" "$BUNDLE_ID" > "$LAUNCH_OUT" 2>&1 ) &
 LAUNCHER=$!
 console() { cat "$CONSOLE" "$CONSOLE_ERR" 2>/dev/null; }
+console_has() { ios_console_has "$1" "$CONSOLE" "$CONSOLE_ERR"; }
 ready=0; launched=0; ready_after=""; launch_after=""
 for _ in $(seq 1 450); do
-  if [ "$ready" = 0 ] && console | grep -q "Capacitor entegrasyonu hazır — ios"; then ready=1; ready_after=$(( $(date +%s) - start )); fi
+  if [ "$ready" = 0 ] && console_has "Capacitor entegrasyonu hazır — ios"; then ready=1; ready_after=$(( $(date +%s) - start )); fi
   if [ "$launched" = 0 ] && ! kill -0 "$LAUNCHER" 2>/dev/null; then launched=1; launch_after=$(( $(date +%s) - start )); fi
+  # A terminal FrontBoard rejection cannot subsequently produce a WKWebView
+  # readiness log. Preserve the failure rather than spending the remaining
+  # 900-second loop waiting for a process the OS refused to start.
+  if [ "$launched" = 1 ] && grep -Eq 'FBSOpenApplicationServiceErrorDomain|Simulator device failed to launch|An error was encountered processing the command' "$LAUNCH_OUT" 2>/dev/null; then
+    step "terminal simctl launch error; collecting registration evidence without waiting for impossible ready event"
+    break
+  fi
   [ "$ready" = 1 ] && [ "$launched" = 1 ] && break
   sleep 2
 done
 launch_out=$(cat "$LAUNCH_OUT" 2>/dev/null)
+if printf '%s' "$launch_out" | grep -Eq 'FBSOpenApplicationServiceErrorDomain|Simulator device failed to launch'; then
+  LISTAPPS_AFTER="$(pwd)/$OUT/listapps-after-launch-failure.plist"
+  limit 60 xcrun simctl listapps "$UDID" > "$LISTAPPS_AFTER" 2>&1 || true
+  container_after=$(limit 60 xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" 2>&1 || true)
+  step "FrontBoard rejection: registered_before=${registered:-unknown}; container_after=${container_after}; listapps_after=$LISTAPPS_AFTER"
+  # Collect focused CoreSimulator registration lines, not a fabricated retry.
+  # The original OS log and failed launch command remain in the artifact.
+  grep -i -E 'LaunchServices|FrontBoard|MobileInstallation|SBMainWorkspace|NotFound' "$OSLOG" | tail -40 | cut -c1-300 || true
+fi
 launched_pid=$(printf '%s\n' "$launch_out" | sed -n "s/^${BUNDLE_ID}: \([0-9][0-9]*\).*/\1/p" | head -1)
 step "launch completed=${launched} after ${launch_after:-?} s (${launch_out}); bridge ready=${ready} after ${ready_after:-?} s"
 sleep 3
@@ -145,15 +206,63 @@ fi
 if [ -n "$launched_pid" ] && [ "$launched" = 1 ]; then
   # The OS log (started before the launch, above) places a missing dispatch: URL never routed,
   # routed but not delivered, or delivered but not to JS.
+  ui_ready=0
+  if [ "${IOS_UI_CONFIRMATION_TEST:-0}" = 1 ]; then
+    limit 60 xcrun simctl listapps "$UDID" > "$OUT/ui-runner-listapps-before-test.plist" 2>&1 || true
+    UI_LOG="$(pwd)/$OUT/ui-confirmation-xctest.log"
+    step "starting real XCTest confirmation driver (one test, no test retry)"
+    ( limit 600 xcodebuild test-without-building \
+        -project ios/App/App.xcodeproj -scheme BridgeDeepLinkUITests -configuration Debug \
+        -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build \
+        -resultBundlePath "$(pwd)/$OUT/ui-confirmation.xcresult" \
+        -parallel-testing-enabled NO \
+        -only-testing:BridgeDeepLinkUITests/BridgeDeepLinkUITests/testAcceptBridgeOpenConfirmation \
+        CODE_SIGNING_ALLOWED=NO > "$UI_LOG" 2>&1 ) &
+    UI_RUNNER=$!
+    for _ in $(seq 1 300); do
+      if grep -q 'BRIDGE_UI_CONFIRMATION_WAITING' "$UI_LOG"; then ui_ready=1; break; fi
+      kill -0 "$UI_RUNNER" 2>/dev/null || break
+      sleep 1
+    done
+    if [ "$ui_ready" != 1 ]; then
+      ui_status=0
+      wait "$UI_RUNNER" || ui_status=$?
+      UI_RUNNER=""
+      limit 60 xcrun simctl listapps "$UDID" > "$OUT/ui-runner-listapps-after-failure.plist" 2>&1 || true
+      record FAIL I08 "real XCTest confirmation driver becomes ready" "exit=$ui_status; no waiting marker; test was not ready; see runner/OS/registry evidence"
+      record NOTEXECUTED I04 "iOS routes com.bridge.app:// links to Bridge" "UI prerequisite failed; no URL was opened"
+      record NOTEXECUTED I07 "the URL is dispatched inside the running app" "UI prerequisite failed; no URL was opened; not a delivery result"
+      echo "TOTAL fail=$fails not_executed=2 (UI prerequisite failure; no test retry or URL resend)" | tee -a "$RESULTS"
+      exit 1
+    fi
+  fi
   step "opening com.bridge.app://channel/p4-ios-smoke-channel"
   limit 120 xcrun simctl openurl "$UDID" "com.bridge.app://channel/p4-ios-smoke-channel" 2>&1 | tail -3 || true
-  for attempt in 1 2; do
+  # The UI-automated path issues exactly one URL. Legacy diagnostic mode
+  # retains its existing second URL, without counting routing as I07 success.
+  attempts="1 2"
+  [ "${IOS_UI_CONFIRMATION_TEST:-0}" = 1 ] && attempts="1"
+  for attempt in $attempts; do
     for _ in $(seq 1 15); do
-      console | grep -q "Deep link dispatched: navigate:channel" && break 2
+      console_has "Deep link dispatched: navigate:channel" && break 2
       sleep 2
     done
-    [ "$attempt" = 1 ] && { step "second openurl"; limit 120 xcrun simctl openurl "$UDID" "com.bridge.app://channel/p4-ios-smoke-channel-2" 2>&1 | tail -3 || true; }
+    [ "$attempt" = 1 ] && [ "${IOS_UI_CONFIRMATION_TEST:-0}" != 1 ] && { step "second openurl"; limit 120 xcrun simctl openurl "$UDID" "com.bridge.app://channel/p4-ios-smoke-channel-2" 2>&1 | tail -3 || true; }
   done
+  if [ -n "$UI_RUNNER" ]; then
+    ui_status=0
+    wait "$UI_RUNNER" || ui_status=$?
+    UI_RUNNER=""
+    if [ "$ui_ready" = 1 ] && [ "$ui_status" = 0 ] \
+        && grep -q 'BRIDGE_UI_CONFIRMATION_ACCEPTED' "$UI_LOG" \
+        && grep -Eq 'Test Case .*testAcceptBridgeOpenConfirmation.* passed' "$UI_LOG" \
+        && grep -Eq 'Executed 1 test, with 0 failures' "$UI_LOG"; then
+      record PASS I08 "real XCTest system confirmation driver executes" "one test passed; exact Bridge alert accepted and app foreground asserted; xcresult retained"
+    else
+      limit 60 xcrun simctl listapps "$UDID" > "$OUT/ui-runner-listapps-after-failure.plist" 2>&1 || true
+      record FAIL I08 "real XCTest system confirmation driver executes" "exit=$ui_status; requires one executed, passing test and actual confirmation; see ui-confirmation-xctest.log"
+    fi
+  fi
   kill "$LOGGER" 2>/dev/null || true
   step "OS log lines about the URL hand-off"
   grep -i -E "Opening URL|open URL with scheme|systemModalAlert|Deactivation reason|application:open" "$OSLOG" | tail -30 | cut -c1-260 || true
@@ -167,17 +276,26 @@ else
 fi
 # I07 — the link inside the running app. iOS asks the user to confirm ("Open in “Bridge”?") before
 # handing a custom-scheme URL from another process to an app; measured on f829c17/52a59db as the
-# app's `deactivationReasons = systemModalAlert` right after openurl. A headless simctl run cannot
-# tap that alert, so without the dispatch line this is UNVERIFIED (never PASS) — and a FAIL if no
-# such alert was shown. The bridge's handling of the URL is covered by mobile/tests/deep-link-scheme
+# app's `deactivationReasons = systemModalAlert` right after openurl. The optional real XCTest
+# driver accepts only this app's confirmation. Without the dispatch line, an
+# enabled real UI driver must FAIL I07. Only legacy mode without the driver may
+# record an unaccepted alert as UNVERIFIED. The bridge's handling of the URL is covered by mobile/tests/deep-link-scheme
 # and the same JS path on the Android emulator (DL04).
-if console | grep -q "Deep link dispatched: navigate:channel"; then
+dispatch_observed=0; alert_observed=0
+console_has "Deep link dispatched: navigate:channel" && dispatch_observed=1
+grep -q "systemModalAlert" "${OSLOG:-/dev/null}" 2>/dev/null && alert_observed=1
+dispatch_status=$(node e2e/ios/classify-dispatch.cjs "$dispatch_observed" "$alert_observed" "${IOS_UI_CONFIRMATION_TEST:-0}") || dispatch_status=FAIL
+if [ "$dispatch_status" = PASS ]; then
   record PASS I07 "com.bridge.app://channel/<id> is dispatched inside the running app" "bridge dispatch line in the app console"
-elif grep -q "systemModalAlert" "${OSLOG:-/dev/null}" 2>/dev/null; then
+elif [ "$dispatch_status" = UNVERIFIED ]; then
   record UNVERIFIED I07 "com.bridge.app://channel/<id> is dispatched inside the running app" "iOS showed its open-confirmation alert (systemModalAlert); a headless run cannot accept it — needs a device or UI automation"
+elif [ "${IOS_UI_CONFIRMATION_TEST:-0}" = 1 ]; then
+  record FAIL I07 "com.bridge.app://channel/<id> is dispatched inside the running app" "real UI driver enabled but actual internal dispatch absent; accepted alert/foreground is not delivery; see console, OS and XCTest logs"
 else
   record FAIL I07 "com.bridge.app://channel/<id> is dispatched inside the running app" "no dispatch and no confirmation alert; $(console | grep -i -E 'deep|appUrlOpen' | tail -3 | tr '\n' ' ' | cut -c1-300)"
 fi
+step "native URL callback stages (no URL content)"
+console | grep -F '[BridgeURL]' | tail -8 || true
 limit 60 xcrun simctl io "$UDID" screenshot "$OUT/after-deeplink.png" >/dev/null 2>&1 || true
 record MEASURED I05 "launch command → WKWebView bridge ready (simulator on a CI runner)" "${ready_after:-not ready} s; launch completed after ${launch_after:-—} s"
 

@@ -4,6 +4,8 @@
 import { v4 as uuidv4 } from 'uuid';
 import db from '../loader';
 import { postgresPoolOrTestFallback } from './postgresInvariant';
+import { classifyChannelExpiryWithTombstone } from '../../lib/channelExpiry';
+import { CHANNEL_WRITE_FENCE_MESSAGE, CHANNEL_WRITE_FENCE_SQLSTATE } from '../../lib/channelWriteFenceError';
 
 class ThreadRepository {
   private parentCreateTail: Promise<void> = Promise.resolve();
@@ -24,6 +26,79 @@ class ThreadRepository {
 
   async insert(data: Record<string, unknown>) {
     return db.threads.insert({ _id: uuidv4(), createdAt: Date.now(), messageCount: 0, ...data });
+  }
+
+  /** Persist forum metadata and its optional first post as one unit. SQL
+   * fences still admit each INSERT; this is not a durable-COMMIT deadline. */
+  async createForumAtomic(data: Record<string, unknown>, firstPost: Record<string, unknown> | null): Promise<Record<string, unknown>> {
+    const channelId = typeof data.channelId === 'string' ? data.channelId.trim() : '';
+    const serverId = typeof data.serverId === 'string' ? data.serverId.trim() : '';
+    const createdBy = typeof data.createdBy === 'string' ? data.createdBy.trim() : '';
+    const name = typeof data.name === 'string' ? data.name : '';
+    const createdAt = Number(data.createdAt ?? Date.now());
+    const tags: unknown = typeof data.tags === 'string' ? JSON.parse(data.tags) : (data.tags ?? []);
+    if (!channelId || !serverId || !createdBy || !name.trim() || name.length > 100 ||
+        !Number.isSafeInteger(createdAt) || createdAt < 0 || data.parentMessageId != null ||
+        !Array.isArray(tags) || tags.some(tag => typeof tag !== 'string')) {
+      throw new TypeError('invalid forum thread fields');
+    }
+    if (firstPost && (typeof firstPost.content !== 'string' || !firstPost.content.trim() ||
+        firstPost.content.length > 2000 || typeof firstPost.username !== 'string' || !firstPost.username)) {
+      throw new TypeError('invalid forum first message fields');
+    }
+    const thread = { _id: uuidv4(), channelId, serverId, parentMessageId: null,
+      name, createdBy, createdAt, lastMessageAt: createdAt, messageCount: firstPost ? 1 : 0,
+      firstMessage: typeof data.firstMessage === 'string' ? data.firstMessage : '',
+      tags: typeof data.tags === 'string' ? data.tags : tags, participantCount: 1, pinned: false, locked: false };
+    const message = firstPost ? { _id: uuidv4(), threadId: thread._id, channelId, serverId,
+      userId: createdBy, username: firstPost.username,
+      displayName: typeof firstPost.displayName === 'string' ? firstPost.displayName : firstPost.username,
+      avatarColor: typeof firstPost.avatarColor === 'string' ? firstPost.avatarColor : '#2d9cdb',
+      content: String(firstPost.content).trim(), type: 'normal', reactions: {}, createdAt } : null;
+    const pool = postgresPoolOrTestFallback(db._pool, 'atomic forum creation');
+    const refuse = () => Object.assign(new Error(CHANNEL_WRITE_FENCE_MESSAGE), { code: CHANNEL_WRITE_FENCE_SQLSTATE });
+    if (!pool) {
+      // Test adapter only: compensate our own new rows. This is not claimed
+      // as PostgreSQL transaction/concurrency evidence or a production store.
+      const requireLiveForum = async () => {
+        const channel = await db.channels.findOne({ _id: channelId, serverId });
+        if (!channel || channel.type !== 'forum' || !classifyChannelExpiryWithTombstone(channel, null, Date.now()).accessible) throw refuse();
+      };
+      await requireLiveForum();
+      await this.insert(thread);
+      try {
+        if (message) { await requireLiveForum(); await this.insertMessage(message); }
+        return thread;
+      } catch (error) {
+        await db.threadMessages.remove({ threadId: thread._id });
+        await db.threads.remove({ _id: thread._id });
+        throw error;
+      }
+    }
+    const client = await pool.connect();
+    let discard: Error | undefined;
+    try {
+      await client.query('BEGIN');
+      // Follow the existing channel-before-thread lock order. Keep lifecycle
+      // changes blocked until both INSERTs commit or roll back together.
+      const channel = await client.query('SELECT _id FROM public.channels WHERE _id=$1 AND "serverId"=$2 AND type=$3 FOR SHARE', [channelId, serverId, 'forum']);
+      if (!channel.rows.length) throw refuse();
+      await client.query(
+        `INSERT INTO public.threads (_id,"channelId","serverId","parentMessageId",name,"createdBy","createdAt","lastMessageAt","messageCount","firstMessage",tags,"participantCount",pinned,locked)
+         VALUES ($1,$2,$3,NULL,$4,$5,$6,$6,$7,$8,$9::jsonb,1,FALSE,FALSE)`,
+        [thread._id, channelId, serverId, name, createdBy, createdAt, thread.messageCount, thread.firstMessage, JSON.stringify(tags)],
+      );
+      if (message) await client.query(
+        `INSERT INTO public.thread_messages (_id,"threadId","channelId","serverId","userId",username,"displayName","avatarColor",content,type,reactions,"createdAt")
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'normal','{}'::jsonb,$10)`,
+        [message._id, thread._id, channelId, serverId, createdBy, message.username, message.displayName, message.avatarColor, message.content, createdAt],
+      );
+      await client.query('COMMIT');
+      return thread;
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (rollbackError) { discard = rollbackError as Error; }
+      throw error;
+    } finally { client.release(discard); }
   }
 
   /**
@@ -79,6 +154,9 @@ class ThreadRepository {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      // Match the INSERT fence/lifecycle lock order before taking the parent
+      // message lock; parent-first would invert channel deletion's ordering.
+      await client.query('SELECT _id FROM channels WHERE _id=$1 FOR SHARE', [channelId]);
       const locked = await client.query<Record<string, unknown>>(
         'SELECT _id,"channelId","serverId" FROM messages WHERE _id=$1 AND "channelId"=$2 AND "serverId"=$3 FOR UPDATE',
         [parentMessageId, channelId, serverId],
