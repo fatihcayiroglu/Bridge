@@ -6,7 +6,7 @@ name: Mobile iOS
 
 on:
   pull_request:
-    branches: [main, develop, codex/p7-086-integration-audit-20261101, chatgpt/p7-ios-frontboard-launch-diagnostics-20261101, codex/p7-ios-pinned-toolchains-20261101, codex/p7-088-integrated-candidate-20261101]
+    branches: [main, develop, codex/p7-086-integration-audit-20261101, chatgpt/p7-ios-frontboard-launch-diagnostics-20261101, codex/p7-ios-pinned-toolchains-20261101, codex/p7-088-integrated-candidate-20261101, codex/p7-native-evidence-integration-20261102]
     paths:
       - 'mobile/**'
       - 'client/**'
@@ -99,7 +99,7 @@ jobs:
       - name: Check iOS smoke harness syntax
         run: |
           bash -n e2e/ios/run-simulator-smoke.sh
-          node node_modules/jest/bin/jest.js --config jest.mobile.config.js --runInBand --runTestsByPath mobile/tests/ios-simulator-selection.test.js mobile/tests/ios-dispatch-acceptance.test.js mobile/tests/ios-url-diagnostics.test.js mobile/tests/ios-console-evidence.test.js --json --outputFile=e2e/ios/results/selection-tests.json
+          node node_modules/jest/bin/jest.js --config jest.mobile.config.js --runInBand --runTestsByPath mobile/tests/ios-simulator-selection.test.js mobile/tests/ios-dispatch-acceptance.test.js mobile/tests/ios-url-diagnostics.test.js mobile/tests/ios-console-evidence.test.js mobile/tests/ios-url-lifecycle-audit.test.js --json --outputFile=e2e/ios/results/selection-tests.json
           node scripts/require-no-skipped-tests.js e2e/ios/results/selection-tests.json --label "explicit iOS runtime selection and real dispatch acceptance"
           node --test scripts/product-surface-contract.test.js
       - name: xcodebuild (Debug, iphonesimulator)
@@ -116,6 +116,17 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO build-for-testing \
             2>&1 | tee e2e/ios/results/ui-test-build.log | tail -n 50
+      - name: Audit the built iOS URL scheme and generated native delegate
+        run: |
+          set -euo pipefail
+          APP=build/Build/Products/Debug-iphonesimulator/App.app
+          plutil -convert json -o e2e/ios/results/built-app-Info.json "$APP/Info.plist"
+          node e2e/ios/audit-ios-url-lifecycle.cjs \
+            e2e/ios/results/built-app-Info.json \
+            e2e/ios/results/native-AppDelegate.swift \
+            e2e/ios/results/native-AppDelegate.sha256.json \
+            "$(xcrun --sdk iphonesimulator --show-sdk-version)" \
+            | tee e2e/ios/results/native-url-lifecycle-audit.json
       - name: Simulator smoke
         timeout-minutes: 30
         run: |
