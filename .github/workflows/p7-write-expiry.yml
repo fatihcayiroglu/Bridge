@@ -99,7 +99,7 @@ jobs:
           NODE_ENV: production
         run: |
           node dist/db/postgres/index.js
-          node node_modules/jest/bin/jest.js --config jest.pg.config.js --runInBand --runTestsByPath tests/pg-integration/channel-write-expiry.pgtest.ts tests/pg-integration/forum-creation-atomic.pgtest.ts --json --outputFile=write-expiry-pg16.json
+          node node_modules/jest/bin/jest.js --config jest.pg.config.js --runInBand --runTestsByPath tests/pg-integration/channel-write-expiry.pgtest.ts tests/pg-integration/forum-creation-atomic.pgtest.ts tests/pg-integration/thread-reply-atomic.pgtest.ts --json --outputFile=write-expiry-pg16.json
           node ../scripts/require-no-skipped-tests.js write-expiry-pg16.json --label "real PostgreSQL16 and Redis write boundaries"
       - name: Live search planner against the same PostgreSQL 16 schema, zero skipped
         working-directory: server

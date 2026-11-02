@@ -12,6 +12,7 @@ import { processNotifications } from '../lib/notifications';
 import { checkMessageContent, contentRefusalHttp, type MessageContentRefusal } from '../lib/messageContentPolicy';
 import { preflightChannelWrite } from '../lib/channelWriteExpiryGuard';
 import { isChannelWriteFenceError } from '../lib/channelWriteFenceError';
+import { ThreadLockedError } from '../db/repositories/ThreadRepository';
 import logger from '../lib/logger';
 import { isMemberTimedOut, parseMemberTimeoutUntil } from '../lib/memberTimeout';
 
@@ -369,6 +370,9 @@ router.post('/:threadId/messages', authMiddleware, limits.messages(), async (req
   const nonce = typeof clientNonce === 'string' ? clientNonce : null;
   const stored = nonce ? await Threads.findMessageByClientNonce(thread._id, _u.id, nonce) : null;
   if (stored) {
+    if (stored.channelId !== thread.channelId || stored.serverId !== thread.serverId || stored.userId !== _u.id) {
+      return res.status(404).json({ error: 'Thread not found' });
+    }
     if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
     return res.status(200).json(stored);
   }
@@ -387,7 +391,7 @@ router.post('/:threadId/messages', authMiddleware, limits.messages(), async (req
   if (refusal) return sendContentRefusal(res, refusal);
 
   if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
-  const inserted = await Threads.insertMessageIdempotent({
+  const inserted = await Threads.appendReplyAtomic({
     threadId:    thread._id,
     channelId:   thread.channelId,
     serverId:    thread.serverId,
@@ -407,9 +411,6 @@ router.post('/:threadId/messages', authMiddleware, limits.messages(), async (req
   // Retry after a lost HTTP response returns the canonical row and MUST NOT
   // increment counters or emit notifications a second time.
   if (!inserted.created) return res.status(200).json(msg);
-
-  await Threads.recordReply(thread._id, thread.parentMessageId);
-  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
 
   // Persistence is complete; the server is the sole realtime authority.
   const threadIo = req.app.get('io');
@@ -676,6 +677,7 @@ router.delete('/:threadId', authMiddleware, async (req, res) => {
 // An expiry/scope race refused by the database is the same bounded denial
 // as an unavailable channel, never a SQL detail/existence oracle or success.
 router.use((error: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (error instanceof ThreadLockedError) return res.status(423).json({ error: 'Thread is locked' });
   if (isChannelWriteFenceError(error)) return res.status(404).json({ error: 'Channel not found' });
   next(error);
 });
