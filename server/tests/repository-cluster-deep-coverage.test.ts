@@ -856,10 +856,11 @@ describe('repository core deep behavior', () => {
     });
 
     it('preserves the original PostgreSQL error when rollback also fails', async () => {
+      const rollbackError = new Error('rollback failed');
       const client = pgClient((sql) => {
         if (/SELECT _id,"channelId","serverId"/.test(sql)) return { rows: [{ _id: 'parent' }] };
         if (/INSERT INTO threads/.test(sql)) throw new Error('thread insert failed');
-        if (sql === 'ROLLBACK') throw new Error('rollback failed');
+        if (sql === 'ROLLBACK') throw rollbackError;
         return { rows: [] };
       });
       (mockDb as unknown as { _pool: { connect: jest.Mock } })._pool = {
@@ -867,6 +868,19 @@ describe('repository core deep behavior', () => {
       };
       await expect(Threads.createForParentAtomic(scope)).rejects.toThrow('thread insert failed');
       expect(client.release).toHaveBeenCalledTimes(1);
+      expect(client.release).toHaveBeenCalledWith(rollbackError);
+    });
+
+    it('preserves missing-parent refusal and discards the client after one failed rollback', async () => {
+      const rollbackError = new Error('rollback transport failure');
+      const client = pgClient(sql => {
+        if (sql === 'ROLLBACK') throw rollbackError;
+        return { rows: [] };
+      });
+      (mockDb as unknown as { _pool: { connect: jest.Mock } })._pool = { connect: jest.fn().mockResolvedValue(client) };
+      await expect(Threads.createForParentAtomic(scope)).rejects.toThrow('Parent message disappeared');
+      expect(client.query.mock.calls.filter(call => call[0] === 'ROLLBACK')).toHaveLength(1);
+      expect(client.release).toHaveBeenCalledWith(rollbackError);
     });
   });
 });
