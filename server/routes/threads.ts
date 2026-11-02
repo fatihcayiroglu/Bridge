@@ -139,7 +139,7 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
     if (!await requireLiveWriteChannel(channelId, channel.serverId, res)) return;
     const now  = Date.now();
 
-    const thread = await Threads.insert({
+    const thread = await Threads.createForumAtomic({
       channelId,
       serverId:         channel.serverId,
       parentMessageId:  null,
@@ -153,16 +153,7 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
       participantCount: 1,
       pinned:           false,
       locked:           false,
-    });
-
-    // ilk mesajı thread içine ekle
-    if (!await requireLiveWriteChannel(channelId, channel.serverId, res)) return;
-    if (firstMessage?.trim()) {
-      await Threads.insertMessage({
-        threadId:    thread._id,
-        channelId,
-        serverId:    channel.serverId,
-        userId:      _u.id,
+    }, firstMessage?.trim() ? {
         username:    user.username,
         displayName: user.displayName,
         avatarColor: user.avatarColor || '#2d9cdb',
@@ -170,8 +161,7 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
         type:        'normal',
         reactions:   {},
         createdAt:   now,
-      });
-    }
+    } : null);
 
     if (!await requireLiveWriteChannel(channelId, channel.serverId, res)) return;
     const io = req.app.get('io');

@@ -30,6 +30,7 @@ beforeEach(async () => {
   await db.messages.insert(parent); await db.threads.insert(thread);
   emit = jest.fn(); app = express(); app.use(express.json()); app.set('io', { to: () => ({ emit }) });
   app.use('/api/threads', router);
+  app.use((_error: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => res.status(500).json({ error: 'Fixture write failed' }));
 });
 const send = (path: string, body: Record<string, unknown>) => request(app).post(path).set('Authorization', `Bearer ${token}`).send(body);
 
@@ -58,5 +59,24 @@ it('suppresses committed reply content after expiry during counter updates', asy
   jest.spyOn(Threads, 'recordReply').mockImplementationOnce(async (...args) => { const result = await original(...args); await expire(); return result; });
   const response = await send(`/api/threads/${thread._id}/messages`, { content: 'Committed reply', clientNonce: 'committed-reply-nonce' });
   expect(response.status).toBe(404); expect(await db.threadMessages.find({ channelId: channel._id })).toHaveLength(1);
+  expect(emit).not.toHaveBeenCalled();
+});
+
+it('rolls back forum metadata when its first message cannot be stored', async () => {
+  jest.spyOn(Threads, 'insertMessage').mockRejectedValueOnce(new Error('First message storage failed'));
+  const response = await send('/api/threads', { channelId: channel._id, name: 'Atomic forum post', firstMessage: 'Required first message' });
+  expect(response.status).toBe(500);
+  expect(await db.threads.find({ channelId: channel._id })).toHaveLength(1);
+  expect(await db.threadMessages.find({ channelId: channel._id })).toEqual([]);
+  expect(emit).not.toHaveBeenCalled();
+});
+
+it('removes uncommitted forum metadata if the channel expires before its first message', async () => {
+  const original = Threads.insert.bind(Threads);
+  jest.spyOn(Threads, 'insert').mockImplementationOnce(async (...args) => { const result = await original(...args); await expire(); return result; });
+  const response = await send('/api/threads', { channelId: channel._id, name: 'Atomic forum post', firstMessage: 'Required first message' });
+  expect(response.status).toBe(404);
+  expect(await db.threads.find({ channelId: channel._id })).toHaveLength(1);
+  expect(await db.threadMessages.find({ channelId: channel._id })).toEqual([]);
   expect(emit).not.toHaveBeenCalled();
 });
