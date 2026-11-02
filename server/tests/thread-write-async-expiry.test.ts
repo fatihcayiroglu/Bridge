@@ -164,3 +164,53 @@ it('removes uncommitted forum metadata if the channel expires before its first m
   expect(await db.threadMessages.find({ channelId: channel._id })).toEqual([]);
   expect(emit).not.toHaveBeenCalled();
 });
+
+// P7: permission alone must not allow mutations on unavailable channels.
+// A final check suppresses stale publications after asynchronous storage,
+// but this does not turn metadata UPDATE/DELETE into an atomic transaction.
+type ThreadManagementCase = 'pin' | 'lock' | 'rename' | 'delete';
+const managementCases: ThreadManagementCase[] = ['pin', 'lock', 'rename', 'delete'];
+function manageThread(kind: ThreadManagementCase) {
+  const path = `/api/threads/${thread._id}`;
+  switch (kind) {
+    case 'pin': return request(app).patch(`${path}/pin`).set('Authorization', `Bearer ${token}`).send({ pinned: true });
+    case 'lock': return request(app).patch(`${path}/lock`).set('Authorization', `Bearer ${token}`).send({ locked: true });
+    case 'rename': return request(app).patch(path).set('Authorization', `Bearer ${token}`).send({ name: 'Updated secret title' });
+    case 'delete': return request(app).delete(path).set('Authorization', `Bearer ${token}`);
+  }
+}
+
+it.each(managementCases)('refuses expired channel management %s before any mutation', async kind => {
+  await expire();
+  const response = await manageThread(kind);
+  expect(response.status).toBe(404);
+  expect(response.body).toEqual({ error: 'Thread not found' });
+  const retained = await db.threads.findOne({ _id: thread._id });
+  expect(retained).toMatchObject({ name: thread.name, messageCount: 0 });
+  expect(retained?.pinned ?? false).toBe(false);
+  expect(retained?.locked ?? false).toBe(false);
+  expect(emit).not.toHaveBeenCalled();
+});
+
+it.each(managementCases)('fails closed if channel availability is unavailable for %s', async kind => {
+  const proof = jest.spyOn(availability, 'preflightChannelWrite').mockResolvedValueOnce('unverifiable');
+  const response = await manageThread(kind);
+  expect(proof).toHaveBeenCalledTimes(1);
+  expect(response.status).toBe(503);
+  expect(response.body).toEqual({ error: 'Channel availability could not be verified' });
+  expect(await db.threads.findOne({ _id: thread._id })).toMatchObject({ name: thread.name });
+  expect(emit).not.toHaveBeenCalled();
+});
+
+it.each(managementCases)('does not acknowledge or broadcast %s if authority fails after storage', async kind => {
+  const proof = jest.spyOn(availability, 'preflightChannelWrite')
+    .mockResolvedValueOnce('live').mockResolvedValueOnce('denied');
+  const response = await manageThread(kind);
+  expect(proof).toHaveBeenCalledTimes(2);
+  expect(response.status).toBe(404);
+  expect(response.body).toEqual({ error: 'Thread not found' });
+  expect(emit).not.toHaveBeenCalled();
+  // A post-write denial cannot retroactively roll back committed metadata.
+  if (kind === 'delete') expect(await db.threads.findOne({ _id: thread._id })).toBeFalsy();
+  else expect(await db.threads.findOne({ _id: thread._id })).toBeTruthy();
+});

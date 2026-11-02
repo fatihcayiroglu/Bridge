@@ -561,10 +561,15 @@ router.patch('/:threadId/pin', authMiddleware, async (req, res) => {
   if (!thread) return res.status(404).json({ error: 'Thread not found' });
   const perms = await channelPermissions(_u.id, thread.serverId, thread.channelId);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.MANAGE_MESSAGES)) return res.status(403).json({ error: 'No permission' });
+  // Mutations must not proceed when the canonical channel is expired, tombstoned or unverifiable.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
 
   if (typeof req.body?.pinned !== 'boolean') return res.status(400).json({ error: 'pinned must be boolean' });
   const pinned = req.body.pinned ? 1 : 0;
   await Threads.setPinned(String(req.params.threadId ?? ''), req.body.pinned);
+  // The write may have completed, but expiry during asynchronous storage must
+  // not publish it or acknowledge the action as successful.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   const io = req.app.get('io');
   if (io) io.to(`channel:${thread.channelId}`).emit('forum:thread:updated', { threadId: thread._id, pinned });
   res.json({ ok: true, pinned });
@@ -591,10 +596,15 @@ router.patch('/:threadId/lock', authMiddleware, async (req, res) => {
   if (!thread) return res.status(404).json({ error: 'Thread not found' });
   const perms = await channelPermissions(_u.id, thread.serverId, thread.channelId);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.MANAGE_MESSAGES)) return res.status(403).json({ error: 'No permission' });
+  // Mutations must not proceed when the canonical channel is expired, tombstoned or unverifiable.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
 
   if (typeof req.body?.locked !== 'boolean') return res.status(400).json({ error: 'locked must be boolean' });
   const locked = req.body.locked ? 1 : 0;
   await Threads.setLocked(String(req.params.threadId ?? ''), req.body.locked);
+  // The write may have completed, but expiry during asynchronous storage must
+  // not publish it or acknowledge the action as successful.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   const io = req.app.get('io');
   if (io) io.to(`channel:${thread.channelId}`).emit('forum:thread:updated', { threadId: thread._id, locked });
   res.json({ ok: true, locked });
@@ -635,6 +645,8 @@ router.patch('/:threadId', authMiddleware, async (req, res) => {
   const canEdit = hasPermission(perms, PERMS.VIEW_CHANNELS) &&
     (thread.createdBy === _u.id || hasPermission(perms, PERMS.MANAGE_MESSAGES));
   if (!canEdit) return res.status(403).json({ error: 'No permission' });
+  // Mutations must not proceed when the canonical channel is expired, tombstoned or unverifiable.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
 
   const patch: Record<string, unknown> = {};
   const patchBody = (req.body && typeof req.body === 'object' && !Array.isArray(req.body))
@@ -652,6 +664,9 @@ router.patch('/:threadId', authMiddleware, async (req, res) => {
   if (!Object.keys(patch).length) return res.status(400).json({ error: 'Nothing to update' });
 
   await Threads.update(String(req.params.threadId ?? ''), patch);
+  // The write may have completed, but expiry during asynchronous storage must
+  // not publish it or acknowledge the action as successful.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   const io = req.app.get('io');
   if (io) io.to(`channel:${thread.channelId}`).emit('forum:thread:updated', { threadId: thread._id });
   res.json({ ok: true });
@@ -680,9 +695,14 @@ router.delete('/:threadId', authMiddleware, async (req, res) => {
 
   const perms = await channelPermissions(_u.id, thread.serverId, thread.channelId);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.MANAGE_MESSAGES)) return res.status(403).json({ error: 'No permission' });
+  // Mutations must not proceed when the canonical channel is expired, tombstoned or unverifiable.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
 
   await Threads.deleteThread(String(req.params.threadId ?? ''));
   await Messages.clearThreadFromParent(thread.parentMessageId);
+  // The write may have completed, but expiry during asynchronous storage must
+  // not publish it or acknowledge the action as successful.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   const io = req.app.get('io');
   if (io) io.to(`channel:${thread.channelId}`).emit('forum:thread:deleted', { threadId: thread._id, channelId: thread.channelId });
 
