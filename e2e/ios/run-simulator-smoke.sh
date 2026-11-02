@@ -7,6 +7,7 @@
 # WKWebView content is not driven (no WebDriver for it here); what is asserted is what the OS and
 # the app's own console can prove.
 set -uo pipefail
+. e2e/ios/console-evidence.sh || exit 1
 
 OUT="${IOS_EVIDENCE_DIR:-e2e/ios/results}"
 limit() { local secs=$1; shift; perl -e 'alarm shift; exec @ARGV' "$secs" "$@"; }
@@ -155,9 +156,10 @@ LAUNCH_OUT="$(pwd)/$OUT/launch.out"
     --stdout="$CONSOLE" --stderr="$CONSOLE_ERR" "$UDID" "$BUNDLE_ID" > "$LAUNCH_OUT" 2>&1 ) &
 LAUNCHER=$!
 console() { cat "$CONSOLE" "$CONSOLE_ERR" 2>/dev/null; }
+console_has() { ios_console_has "$1" "$CONSOLE" "$CONSOLE_ERR"; }
 ready=0; launched=0; ready_after=""; launch_after=""
 for _ in $(seq 1 450); do
-  if [ "$ready" = 0 ] && console | grep -q "Capacitor entegrasyonu hazır — ios"; then ready=1; ready_after=$(( $(date +%s) - start )); fi
+  if [ "$ready" = 0 ] && console_has "Capacitor entegrasyonu hazır — ios"; then ready=1; ready_after=$(( $(date +%s) - start )); fi
   if [ "$launched" = 0 ] && ! kill -0 "$LAUNCHER" 2>/dev/null; then launched=1; launch_after=$(( $(date +%s) - start )); fi
   # A terminal FrontBoard rejection cannot subsequently produce a WKWebView
   # readiness log. Preserve the failure rather than spending the remaining
@@ -242,7 +244,7 @@ if [ -n "$launched_pid" ] && [ "$launched" = 1 ]; then
   [ "${IOS_UI_CONFIRMATION_TEST:-0}" = 1 ] && attempts="1"
   for attempt in $attempts; do
     for _ in $(seq 1 15); do
-      console | grep -q "Deep link dispatched: navigate:channel" && break 2
+      console_has "Deep link dispatched: navigate:channel" && break 2
       sleep 2
     done
     [ "$attempt" = 1 ] && [ "${IOS_UI_CONFIRMATION_TEST:-0}" != 1 ] && { step "second openurl"; limit 120 xcrun simctl openurl "$UDID" "com.bridge.app://channel/p4-ios-smoke-channel-2" 2>&1 | tail -3 || true; }
@@ -280,7 +282,7 @@ fi
 # record an unaccepted alert as UNVERIFIED. The bridge's handling of the URL is covered by mobile/tests/deep-link-scheme
 # and the same JS path on the Android emulator (DL04).
 dispatch_observed=0; alert_observed=0
-console | grep -q "Deep link dispatched: navigate:channel" && dispatch_observed=1
+console_has "Deep link dispatched: navigate:channel" && dispatch_observed=1
 grep -q "systemModalAlert" "${OSLOG:-/dev/null}" 2>/dev/null && alert_observed=1
 dispatch_status=$(node e2e/ios/classify-dispatch.cjs "$dispatch_observed" "$alert_observed" "${IOS_UI_CONFIRMATION_TEST:-0}") || dispatch_status=FAIL
 if [ "$dispatch_status" = PASS ]; then

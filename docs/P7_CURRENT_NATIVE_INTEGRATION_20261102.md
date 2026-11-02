@@ -44,3 +44,27 @@ clock-only INSERT-to-durable-COMMIT gap and the other lifecycle/cleanup limits i
 `P7_D2_MESSAGE_WRITE_FENCE.md` remain unsatisfied. Human review, explicit owner
 approval and final main verification are still required before production
 integration; #375 must not be imported or merged without that approval.
+
+## Verified console-probe correction
+
+The first combined iOS run41405678793 on `b85dab6b` failed I07 on iOS26.2,
+while iOS18.5 passed. iOS26.2's real XCTest and native URL receipt/proxy stages
+passed. Artifact13124400299 (SHA256
+`700d5c2080ace0b0a2036fb5bb09a05c70f3f13835d212ab316caef2e74f1833`)
+retains the actual dispatch line. Its generated Swift hash also matches the
+retained source manifest. Do not relabel that first failure as passed.
+
+The exact retained files reproduce a quiet-pipeline false negative: across20
+local observations, grep found the marker every time but cat exited141 once.
+Under pipefail that successful observation becomes a false condition. The
+reader now greps both files directly for readiness, the existing dispatch poll
+and final classification. Missing actual dispatch still FAILs I07. No timeout,
+URL retry, relaunch, JS injection, native behavior or classification is relaxed.
+
+Five executable Bash/Node regressions cover the large-log SIGPIPE hazard,
+positive direct reads, absent dispatch despite native markers, literal matching,
+missing evidence and production wiring. Combined mobile tests171/171, focused
+iOS tests29/29 and source contracts130/130 pass, with zero skips. The new Bash
+regressions also run on each real macOS matrix job. New exact-head native CI is
+required. Retained-file contents do not establish when the line arrived during
+the original run, nor explain every historical delivery/FrontBoard failure.
