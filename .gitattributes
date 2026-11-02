@@ -1,0 +1,2 @@
+# Keep the generated bridge byte-identical to esbuild on Windows checkouts.
+mobile/capacitor-bridge.js text eol=lf
