@@ -43,6 +43,12 @@ production persistence or evidence of PostgreSQL concurrency.
   hook was reached before its first-post refusal. The concurrency test observes
   pg_blocking_pids for both the writer's advisory barrier and the lifecycle
   writer's channel lock. Another connection sees neither uncommitted row.
+- First exact-head PG16 run41421512045: 99 passed/2 failed/zero skipped.
+  The two real bearer HTTP cases returned503 because the fixture did not boot
+  the configured Redis adapter, so the production rate limiter failed closed.
+  The correction starts the actual adapter and requires PONG, matching server
+  prerequisites. Original status assertions/security controls are unchanged;
+  the original complete CI log and artifact remain first-failure evidence.
 
 ## Remaining acceptance
 

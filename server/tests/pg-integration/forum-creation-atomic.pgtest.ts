@@ -4,7 +4,9 @@ import { randomUUID } from 'crypto';
 import express from 'express';
 import request from 'supertest';
 if (!process.env.PG_TEST_URL || !process.env.REDIS_TEST_URL) throw new Error('Explicit disposable PG_TEST_URL and REDIS_TEST_URL required');
+process.env.REDIS_URL = process.env.REDIS_TEST_URL;
 const db = require('../../db/loader').default as typeof import('../../db/postgres').default;
+const adapter = require('../../lib/redisAdapter') as typeof import('../../lib/redisAdapter');
 const { Threads } = require('../../db/repositories') as typeof import('../../db/repositories');
 const { makeToken } = require('../../middleware/auth') as typeof import('../../middleware/auth');
 const router = require('../../routes/threads');
@@ -41,6 +43,8 @@ async function blocked(waiter: number, blocker: number) {
 
 beforeAll(async () => {
   expect(Math.floor(Number((await q('SHOW server_version_num')).rows[0].server_version_num) / 10000)).toBe(16);
+  expect(await adapter.applyAdapter({})).toBe(true);
+  expect(await adapter.redisClient()!.ping()).toBe('PONG');
   // Fixture-only triggers; original migrations/functions are not changed.
   await q('CREATE SEQUENCE p7_forum_clock_reached');
   await q(`CREATE FUNCTION p7_forum_first_post_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
@@ -74,6 +78,7 @@ afterAll(async () => {
   await q('DROP FUNCTION IF EXISTS p7_forum_metadata_barrier()');
   await q('DROP FUNCTION IF EXISTS p7_forum_first_post_fault()');
   await q('DROP SEQUENCE IF EXISTS p7_forum_clock_reached');
+  await adapter.disconnect();
   await db._pool.end();
 });
 
