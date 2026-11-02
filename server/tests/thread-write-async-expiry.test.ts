@@ -62,6 +62,49 @@ it('suppresses committed reply content after expiry during counter updates', asy
   expect(emit).not.toHaveBeenCalled();
 });
 
+it('rolls back a reply whose counter update fails, then safely retries the same nonce', async () => {
+  jest.spyOn(Threads, 'recordReply').mockRejectedValueOnce(new Error('counter update failed'));
+  const body = { content: 'Atomic reply', clientNonce: 'atomic-counter-nonce' };
+  const failed = await send(`/api/threads/${thread._id}/messages`, body);
+  expect(failed.status).toBe(500);
+  expect(await db.threadMessages.find({ threadId: thread._id })).toEqual([]);
+  expect((await db.threads.findOne({ _id: thread._id }))?.messageCount).toBe(0);
+  expect(emit).not.toHaveBeenCalled();
+  const retried = await send(`/api/threads/${thread._id}/messages`, body);
+  expect(retried.status).toBe(200);
+  expect(await db.threadMessages.find({ threadId: thread._id })).toHaveLength(1);
+  expect((await db.threads.findOne({ _id: thread._id }))?.messageCount).toBe(1);
+  expect((await db.messages.findOne({ _id: parent._id }))?.threadCount).toBe(1);
+  expect(emit).toHaveBeenCalledTimes(1);
+});
+
+it('rolls back the reply and topic counter when the parent counter update fails', async () => {
+  jest.spyOn(db.messages, 'update').mockRejectedValueOnce(new Error('parent counter failed'));
+  const response = await send(`/api/threads/${thread._id}/messages`, { content: 'Atomic reply', clientNonce: 'atomic-parent-nonce' });
+  expect(response.status).toBe(500);
+  expect(await db.threadMessages.find({ threadId: thread._id })).toEqual([]);
+  expect((await db.threads.findOne({ _id: thread._id }))?.messageCount).toBe(0);
+  expect((await db.messages.findOne({ _id: parent._id }))?.threadCount ?? 0).toBe(0);
+  expect(emit).not.toHaveBeenCalled();
+});
+
+it('refuses a nonce row with mismatched canonical tenant/channel scope', async () => {
+  await db.threadMessages.insert({ _id: 'wrong-scope-reply', threadId: thread._id, userId: user._id,
+    channelId: 'other-channel', serverId: 'other-server', clientNonce: 'wrong-scope-nonce', content: 'Must not be exposed', createdAt: 1 });
+  const response = await send(`/api/threads/${thread._id}/messages`, { content: 'Retry', clientNonce: 'wrong-scope-nonce' });
+  expect(response.status).toBe(404); expect(response.body).toEqual({ error: 'Thread not found' });
+  expect(emit).not.toHaveBeenCalled();
+});
+
+it('refuses a thread locked while asynchronous content enforcement is running', async () => {
+  jest.mocked(policy.checkMessageContent).mockImplementationOnce(async () => {
+    await db.threads.update({ _id: thread._id }, { $set: { locked: true } }); return null;
+  });
+  const response = await send(`/api/threads/${thread._id}/messages`, { content: 'Late reply', clientNonce: 'locked-thread-nonce' });
+  expect(response.status).toBe(423); expect(response.body).toEqual({ error: 'Thread is locked' });
+  expect(await db.threadMessages.find({ threadId: thread._id })).toEqual([]); expect(emit).not.toHaveBeenCalled();
+});
+
 it('rolls back forum metadata when its first message cannot be stored', async () => {
   jest.spyOn(Threads, 'insertMessage').mockRejectedValueOnce(new Error('First message storage failed'));
   const response = await send('/api/threads', { channelId: channel._id, name: 'Atomic forum post', firstMessage: 'Required first message' });
