@@ -237,7 +237,14 @@ if [ -n "$launched_pid" ] && [ "$launched" = 1 ]; then
     fi
   fi
   step "opening com.bridge.app://channel/p4-ios-smoke-channel"
-  limit 120 xcrun simctl openurl "$UDID" "com.bridge.app://channel/p4-ios-smoke-channel" 2>&1 | tail -3 || true
+  # Preserve the primary command's actual status before tail/pipeline handling.
+  # Nonzero is diagnostic, not proof of the failure's cause; zero is not URL
+  # delivery. I07 still requires actual application dispatch independently.
+  openurl_started=$SECONDS
+  openurl_status=0
+  limit 120 xcrun simctl openurl "$UDID" "com.bridge.app://channel/p4-ios-smoke-channel" > "$OUT/primary-openurl.log" 2>&1 || openurl_status=$?
+  printf '{"exitStatus":%s,"elapsedSeconds":%s,"timeoutSeconds":120}\n' "$openurl_status" "$((SECONDS - openurl_started))" > "$OUT/primary-openurl.json"
+  tail -3 "$OUT/primary-openurl.log" || true
   # The UI-automated path issues exactly one URL. Legacy diagnostic mode
   # retains its existing second URL, without counting routing as I07 success.
   # Complete the real confirmation prerequisite before spending the existing
