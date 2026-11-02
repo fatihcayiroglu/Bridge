@@ -99,7 +99,7 @@ jobs:
       - name: Check iOS smoke harness syntax
         run: |
           bash -n e2e/ios/run-simulator-smoke.sh
-          node node_modules/jest/bin/jest.js --config jest.mobile.config.js --runInBand --runTestsByPath mobile/tests/ios-simulator-selection.test.js mobile/tests/ios-dispatch-acceptance.test.js mobile/tests/ios-url-diagnostics.test.js mobile/tests/ios-console-evidence.test.js mobile/tests/ios-handoff-order.test.js --json --outputFile=e2e/ios/results/selection-tests.json
+          node node_modules/jest/bin/jest.js --config jest.mobile.config.js --runInBand --runTestsByPath mobile/tests/ios-simulator-selection.test.js mobile/tests/ios-dispatch-acceptance.test.js mobile/tests/ios-url-diagnostics.test.js mobile/tests/ios-console-evidence.test.js mobile/tests/ios-handoff-order.test.js mobile/tests/ios-openurl-command.test.js --json --outputFile=e2e/ios/results/selection-tests.json
           node scripts/require-no-skipped-tests.js e2e/ios/results/selection-tests.json --label "explicit iOS runtime selection and real dispatch acceptance"
           node --test scripts/product-surface-contract.test.js
       - name: xcodebuild (Debug, iphonesimulator)
