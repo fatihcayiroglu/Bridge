@@ -10,16 +10,45 @@ import { hasPermission, PERMS, resolvePermissions } from './roles';
 import { limits } from '../middleware/rateLimit';
 import { processNotifications } from '../lib/notifications';
 import { checkMessageContent, contentRefusalHttp, type MessageContentRefusal } from '../lib/messageContentPolicy';
+import { preflightChannelWrite, preflightChannelRead } from '../lib/channelWriteExpiryGuard';
+import { isChannelWriteFenceError } from '../lib/channelWriteFenceError';
+import { ThreadLockedError } from '../db/repositories/ThreadRepository';
 import logger from '../lib/logger';
 import { isMemberTimedOut, parseMemberTimeoutUntil } from '../lib/memberTimeout';
 
 // ── helpers ────────────────────────────────────────────────────
+function threadTags(value: unknown): string[] {
+  let parsed: unknown = value;
+  if (typeof value === 'string') {
+    try { parsed = JSON.parse(value); } catch { return []; }
+  }
+  return Array.isArray(parsed) ? parsed.filter((tag): tag is string => typeof tag === 'string') : [];
+}
+
 async function memberCheck(userId: string, serverId: string) {
   return Members.findOne(userId, serverId);
 }
 
 async function channelPermissions(userId: string, serverId: string, channelId: string): Promise<number> {
   return resolvePermissions(userId, serverId, channelId).catch(() => 0);
+}
+
+async function requireLiveWriteChannel(channelId: string, serverId: string, res: express.Response, missing = 'Channel not found'): Promise<boolean> {
+  const availability = await preflightChannelWrite(channelId, serverId);
+  if (availability === 'live') return true;
+  res.status(availability === 'unverifiable' ? 503 : 404).json({
+    error: availability === 'unverifiable' ? 'Channel availability could not be verified' : missing,
+  });
+  return false;
+}
+
+async function requireLiveReadChannel(channelId: string, serverId: string, res: express.Response, missing = 'Channel not found'): Promise<boolean> {
+  const availability = await preflightChannelRead(channelId, serverId);
+  if (availability === 'live') return true;
+  res.status(availability === 'unverifiable' ? 503 : 404).json({
+    error: availability === 'unverifiable' ? 'Channel availability could not be verified' : missing,
+  });
+  return false;
 }
 
 /** The HTTP answer for content the message policy refused. */
@@ -88,6 +117,18 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
     if (!channel) return res.status(404).json({ error: 'Channel not found' });
     if (channel.type !== 'forum') return res.status(400).json({ error: 'Not a forum channel' });
 
+    // P7 D2: a thread (and its first message) is channel content. Expired or
+    // tombstoned channels refuse thread creation like a missing channel;
+    // unverifiable liveness fails closed with 503 and nothing is created.
+    // docs/P7_D2_MESSAGE_WRITE_FENCE.md.
+    const forumAvailability = await preflightChannelWrite(channelId, channel.serverId);
+    if (forumAvailability !== 'live') {
+      return res.status(forumAvailability === 'unverifiable' ? 503 : 404).json(
+        forumAvailability === 'unverifiable'
+          ? { error: 'Channel availability could not be verified' }
+          : { error: 'Channel not found' });
+    }
+
     const member = await memberCheck(_u.id, channel.serverId);
     if (!member) return res.status(403).json({ error: 'Not a member' });
     if (isMemberTimedOut(member.timeoutUntil))
@@ -113,9 +154,10 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
     }, req.app.get('io'));
     if (refusal) return sendContentRefusal(res, refusal);
 
+    if (!await requireLiveWriteChannel(channelId, channel.serverId, res)) return;
     const now  = Date.now();
 
-    const thread = await Threads.insert({
+    const thread = await Threads.createForumAtomic({
       channelId,
       serverId:         channel.serverId,
       parentMessageId:  null,
@@ -129,15 +171,7 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
       participantCount: 1,
       pinned:           false,
       locked:           false,
-    });
-
-    // ilk mesajı thread içine ekle
-    if (firstMessage?.trim()) {
-      await Threads.insertMessage({
-        threadId:    thread._id,
-        channelId,
-        serverId:    channel.serverId,
-        userId:      _u.id,
+    }, firstMessage?.trim() ? {
         username:    user.username,
         displayName: user.displayName,
         avatarColor: user.avatarColor || '#2d9cdb',
@@ -145,9 +179,9 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
         type:        'normal',
         reactions:   {},
         createdAt:   now,
-      });
-    }
+    } : null);
 
+    if (!await requireLiveWriteChannel(channelId, channel.serverId, res)) return;
     const io = req.app.get('io');
     if (io) io.to(`channel:${channelId}`).emit('forum:thread:created', thread);
 
@@ -160,6 +194,17 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
   const parent = await Messages.findById(parentMessageId);
   if (!parent) return res.status(404).json({ error: 'Message not found' });
 
+  // P7 D2: a thread rooted in a message is channel content. Expired/tombstoned
+  // parent channels refuse exactly like a missing message (bounded 404);
+  // unverifiable liveness fails closed with 503.
+  const parentAvailability = await preflightChannelWrite(String(parent.channelId ?? ''), String(parent.serverId ?? ''));
+  if (parentAvailability !== 'live') {
+    return res.status(parentAvailability === 'unverifiable' ? 503 : 404).json(
+      parentAvailability === 'unverifiable'
+        ? { error: 'Channel availability could not be verified' }
+        : { error: 'Message not found' });
+  }
+
   const member = await memberCheck(_u.id, parent.serverId);
   if (!member) return res.status(403).json({ error: 'Not a member' });
   const parentPerms = await channelPermissions(_u.id, parent.serverId, parent.channelId);
@@ -170,6 +215,7 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
   }
 
   const threadName = (name?.trim() || parent.content?.slice(0, 50) || 'Thread').slice(0, 100);
+  if (!await requireLiveWriteChannel(parent.channelId, parent.serverId, res, 'Message not found')) return;
   const result = await Threads.createForParentAtomic({
     channelId:       parent.channelId,
     serverId:        parent.serverId,
@@ -180,6 +226,7 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
     lastMessageAt:   Date.now(),
     messageCount:    0,
   });
+  if (!await requireLiveWriteChannel(parent.channelId, parent.serverId, res, 'Message not found')) return;
   if (!result.created) return res.status(409).json({ error: 'Thread already exists', thread: result.thread });
 
   res.json(result.thread);
@@ -209,9 +256,11 @@ router.get('/:threadId', authMiddleware, async (req, res) => {
   const _u = castAuthed(req).user;
   const thread = await Threads.findById(String(req.params.threadId ?? ''));
   if (!thread) return res.status(404).json({ error: 'Thread not found' });
+  if (!await requireLiveReadChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   const member = await memberCheck(_u.id, thread.serverId);
   if (!member) return res.status(403).json({ error: 'Not a member' });
   if (!await canReadThread(_u.id, thread)) return res.status(403).json({ error: 'No permission' });
+  if (!await requireLiveReadChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   res.json(thread);
 });
 
@@ -246,6 +295,7 @@ router.get('/:threadId/messages', authMiddleware, async (req, res) => {
   const _u = castAuthed(req).user;
   const thread = await Threads.findById(String(req.params.threadId ?? ''));
   if (!thread) return res.status(404).json({ error: 'Thread not found' });
+  if (!await requireLiveReadChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   const member = await memberCheck(_u.id, thread.serverId);
   if (!member) return res.status(403).json({ error: 'Not a member' });
   if (!await canReadThread(_u.id, thread)) return res.status(403).json({ error: 'No permission' });
@@ -257,6 +307,7 @@ router.get('/:threadId/messages', authMiddleware, async (req, res) => {
   }
 
   const msgs = await Threads.findMessages(String(req.params.threadId ?? ''), { limit, before });
+  if (!await requireLiveReadChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   res.json(msgs.reverse());
 });
 
@@ -302,6 +353,17 @@ router.post('/:threadId/messages', authMiddleware, limits.messages(), async (req
   const thread = await Threads.findById(String(req.params.threadId ?? ''));
   if (!thread) return res.status(404).json({ error: 'Thread not found' });
 
+  // P7 D2: a thread reply is a channel-content write. Expired/tombstoned parent
+  // channels refuse like a missing thread (bounded 404, no existence oracle);
+  // unverifiable liveness fails closed with 503 and nothing is inserted.
+  const replyAvailability = await preflightChannelWrite(String(thread.channelId ?? ''), String(thread.serverId ?? ''));
+  if (replyAvailability !== 'live') {
+    return res.status(replyAvailability === 'unverifiable' ? 503 : 404).json(
+      replyAvailability === 'unverifiable'
+        ? { error: 'Channel availability could not be verified' }
+        : { error: 'Thread not found' });
+  }
+
   const member = await memberCheck(_u.id, thread.serverId);
   if (!member) return res.status(403).json({ error: 'Not a member' });
   if (thread.locked) return res.status(423).json({ error: 'Thread is locked' });
@@ -320,7 +382,13 @@ router.post('/:threadId/messages', authMiddleware, limits.messages(), async (req
   // A retry of a stored reply answers with it and is not counted again.
   const nonce = typeof clientNonce === 'string' ? clientNonce : null;
   const stored = nonce ? await Threads.findMessageByClientNonce(thread._id, _u.id, nonce) : null;
-  if (stored) return res.status(200).json(stored);
+  if (stored) {
+    if (stored.channelId !== thread.channelId || stored.serverId !== thread.serverId || stored.userId !== _u.id) {
+      return res.status(404).json({ error: 'Thread not found' });
+    }
+    if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
+    return res.status(200).json(stored);
+  }
 
   // A thread reply is a message: the same P7 abuse limits, mass-mention limit
   // and AutoMod rules as a channel message (one owner, see the module).
@@ -335,7 +403,8 @@ router.post('/:threadId/messages', authMiddleware, limits.messages(), async (req
   }, req.app.get('io'));
   if (refusal) return sendContentRefusal(res, refusal);
 
-  const inserted = await Threads.insertMessageIdempotent({
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
+  const inserted = await Threads.appendReplyAtomic({
     threadId:    thread._id,
     channelId:   thread.channelId,
     serverId:    thread.serverId,
@@ -350,12 +419,11 @@ router.post('/:threadId/messages', authMiddleware, limits.messages(), async (req
     createdAt:   Date.now(),
   });
   const msg = inserted.message;
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
 
   // Retry after a lost HTTP response returns the canonical row and MUST NOT
   // increment counters or emit notifications a second time.
   if (!inserted.created) return res.status(200).json(msg);
-
-  await Threads.recordReply(thread._id, thread.parentMessageId);
 
   // Persistence is complete; the server is the sole realtime authority.
   const threadIo = req.app.get('io');
@@ -436,6 +504,7 @@ router.get('/channel/:channelId', authMiddleware, async (req, res) => {
   const _u = castAuthed(req).user;
   const channel = await Channels.findById(String(req.params.channelId ?? ''));
   if (!channel) return res.status(404).json({ error: 'Channel not found' });
+  if (!await requireLiveReadChannel(channel._id, channel.serverId, res)) return;
   const member = await memberCheck(_u.id, channel.serverId);
   if (!member) return res.status(403).json({ error: 'Not a member' });
   const perms = await channelPermissions(_u.id, channel.serverId, String(req.params.channelId ?? ''));
@@ -448,7 +517,7 @@ router.get('/channel/:channelId', authMiddleware, async (req, res) => {
   let threads = await Threads.findByChannel(String(req.params.channelId ?? ''));
 
   // filter
-  if (tag)    threads = threads.filter(t => { try { return JSON.parse(String(t.tags || '[]')).includes(tag); } catch { return false; } });
+  if (tag)    threads = threads.filter(t => threadTags(t.tags).includes(tag));
   if (search) threads = threads.filter(t => String(t.name ?? '').toLowerCase().includes(search.toLowerCase()));
 
   // sort
@@ -464,9 +533,10 @@ router.get('/channel/:channelId', authMiddleware, async (req, res) => {
   // parse tags JSON
   threads = threads.slice(0, 100).map(t => ({
     ...t,
-    tags: (() => { try { return JSON.parse(String(t.tags || '[]')); } catch { return []; } })(),
+    tags: threadTags(t.tags),
   }));
 
+  if (!await requireLiveReadChannel(channel._id, channel.serverId, res)) return;
   res.json(threads);
 });
 
@@ -491,10 +561,15 @@ router.patch('/:threadId/pin', authMiddleware, async (req, res) => {
   if (!thread) return res.status(404).json({ error: 'Thread not found' });
   const perms = await channelPermissions(_u.id, thread.serverId, thread.channelId);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.MANAGE_MESSAGES)) return res.status(403).json({ error: 'No permission' });
+  // Mutations must not proceed when the canonical channel is expired, tombstoned or unverifiable.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
 
   if (typeof req.body?.pinned !== 'boolean') return res.status(400).json({ error: 'pinned must be boolean' });
   const pinned = req.body.pinned ? 1 : 0;
   await Threads.setPinned(String(req.params.threadId ?? ''), req.body.pinned);
+  // The write may have completed, but expiry during asynchronous storage must
+  // not publish it or acknowledge the action as successful.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   const io = req.app.get('io');
   if (io) io.to(`channel:${thread.channelId}`).emit('forum:thread:updated', { threadId: thread._id, pinned });
   res.json({ ok: true, pinned });
@@ -521,10 +596,15 @@ router.patch('/:threadId/lock', authMiddleware, async (req, res) => {
   if (!thread) return res.status(404).json({ error: 'Thread not found' });
   const perms = await channelPermissions(_u.id, thread.serverId, thread.channelId);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.MANAGE_MESSAGES)) return res.status(403).json({ error: 'No permission' });
+  // Mutations must not proceed when the canonical channel is expired, tombstoned or unverifiable.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
 
   if (typeof req.body?.locked !== 'boolean') return res.status(400).json({ error: 'locked must be boolean' });
   const locked = req.body.locked ? 1 : 0;
   await Threads.setLocked(String(req.params.threadId ?? ''), req.body.locked);
+  // The write may have completed, but expiry during asynchronous storage must
+  // not publish it or acknowledge the action as successful.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   const io = req.app.get('io');
   if (io) io.to(`channel:${thread.channelId}`).emit('forum:thread:updated', { threadId: thread._id, locked });
   res.json({ ok: true, locked });
@@ -565,6 +645,8 @@ router.patch('/:threadId', authMiddleware, async (req, res) => {
   const canEdit = hasPermission(perms, PERMS.VIEW_CHANNELS) &&
     (thread.createdBy === _u.id || hasPermission(perms, PERMS.MANAGE_MESSAGES));
   if (!canEdit) return res.status(403).json({ error: 'No permission' });
+  // Mutations must not proceed when the canonical channel is expired, tombstoned or unverifiable.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
 
   const patch: Record<string, unknown> = {};
   const patchBody = (req.body && typeof req.body === 'object' && !Array.isArray(req.body))
@@ -582,6 +664,9 @@ router.patch('/:threadId', authMiddleware, async (req, res) => {
   if (!Object.keys(patch).length) return res.status(400).json({ error: 'Nothing to update' });
 
   await Threads.update(String(req.params.threadId ?? ''), patch);
+  // The write may have completed, but expiry during asynchronous storage must
+  // not publish it or acknowledge the action as successful.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   const io = req.app.get('io');
   if (io) io.to(`channel:${thread.channelId}`).emit('forum:thread:updated', { threadId: thread._id });
   res.json({ ok: true });
@@ -610,13 +695,26 @@ router.delete('/:threadId', authMiddleware, async (req, res) => {
 
   const perms = await channelPermissions(_u.id, thread.serverId, thread.channelId);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.MANAGE_MESSAGES)) return res.status(403).json({ error: 'No permission' });
+  // Mutations must not proceed when the canonical channel is expired, tombstoned or unverifiable.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
 
   await Threads.deleteThread(String(req.params.threadId ?? ''));
   await Messages.clearThreadFromParent(thread.parentMessageId);
+  // The write may have completed, but expiry during asynchronous storage must
+  // not publish it or acknowledge the action as successful.
+  if (!await requireLiveWriteChannel(thread.channelId, thread.serverId, res, 'Thread not found')) return;
   const io = req.app.get('io');
   if (io) io.to(`channel:${thread.channelId}`).emit('forum:thread:deleted', { threadId: thread._id, channelId: thread.channelId });
 
   res.json({ ok: true });
+});
+
+// An expiry/scope race refused by the database is the same bounded denial
+// as an unavailable channel, never a SQL detail/existence oracle or success.
+router.use((error: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (error instanceof ThreadLockedError) return res.status(423).json({ error: 'Thread is locked' });
+  if (isChannelWriteFenceError(error)) return res.status(404).json({ error: 'Channel not found' });
+  next(error);
 });
 
 export default router;

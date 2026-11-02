@@ -218,6 +218,10 @@ const ALLOWED_COLUMNS = new Set([
   // access. This identifier allowlist is NOT an authorization gate and does
   // not activate expiry APIs, cleanup, or tombstone reads on any route.
   'expiryVersion', 'expiredAt', 'recordedAt', 'cleanupState',
+  // P7 migration 085: durable ACK payload binding on messages
+  // (lib/ackPayloadBinding.ts). Written once with the row; read only by the
+  // ACK replay verification in socket/handlers/messages-send.ts.
+  'ackFingerprint',
 ]);
 
 /**

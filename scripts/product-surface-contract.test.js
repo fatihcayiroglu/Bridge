@@ -10,7 +10,8 @@ const ROOT = path.resolve(__dirname, '..');
 const scanner = require(path.join(ROOT, 'client/scripts/production-reachable-coverage.js'));
 
 function read(rel) {
-  return fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  // Source contracts have the same meaning in LF and Windows CRLF checkouts.
+  return fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n');
 }
 
 function reachableHits(pattern) {
@@ -26,6 +27,27 @@ function reachableHits(pattern) {
   }
   return hits;
 }
+
+test('iOS simulator smoke preserves FrontBoard launch failures and records OS registration evidence', () => {
+  const smoke = read('e2e/ios/run-simulator-smoke.sh');
+  const workflow = read('.github/workflows/mobile-ios.yml');
+  assert.ok(smoke.includes('listapps-before-launch.plist'),
+    'installed bundle directory alone is not proof of launchability');
+  assert.ok(smoke.includes('listapps-after-launch-failure.plist'),
+    'capture post-failure app registry rather than retrying the unchanged job');
+  assert.ok(smoke.includes('FBSOpenApplicationServiceErrorDomain'),
+    'terminal FrontBoard launch failures must be recognized explicitly');
+  assert.ok(smoke.includes('terminal simctl launch error'),
+    'do not wait for WKWebView readiness after a rejected launch');
+  for (const id of ['I02', 'I03', 'I04', 'I07']) {
+    assert.ok(smoke.includes('record FAIL ' + id + ' '),
+      'launch failures must stay visible in native acceptance: ' + id);
+  }
+  assert.ok(workflow.includes('bash -n e2e/ios/run-simulator-smoke.sh'),
+    'CI must syntax-check the actual script it executes');
+  assert.ok(workflow.includes('name: ios-simulator-evidence'),
+    'failure diagnostics must remain downloadable as artifacts');
+});
 
 test('production-reachable client code does not use native alert/confirm/prompt dialogs', () => {
   const hits = reachableHits(/\b(?:alert|confirm|prompt)\s*\(/g);
@@ -150,6 +172,99 @@ test('DM and GDM optimistic sends have durable idempotent delivery contracts', (
   assert.match(migration, /idx_dm_messages_client_nonce/);
   assert.match(migration, /idx_gdm_messages_client_nonce/);
   assert.match(migration, /UNIQUE/);
+});
+
+test('channel ACK replay is bound to the durable payload it delivered, not just its scope', () => {
+  const send = read('server/socket/handlers/messages-send.ts');
+  const binding = read('server/lib/ackPayloadBinding.ts');
+  const migration = read('server/db/migrations_pg/085_message_ack_payload_fingerprint.sql');
+  const rollback = read('server/db/migrations_pg/rollback/085_message_ack_payload_fingerprint.down.sql');
+  const schema = read('server/db/postgres/schema.ts');
+  const pgCollection = read('server/db/postgres/pgCollection.ts');
+  const entities = read('server/db/repositories/types/entities.d.ts');
+  const deliveryCopy = read('client/js/core/message-delivery-error.ts');
+
+  // One deterministic fingerprint helper, computed from the payload at BOTH
+  // first send and replay. Comparing the row's CURRENT content instead would
+  // incorrectly reject a valid retry after a later edit.
+  assert.match(binding, /export function ackPayloadFingerprint\(/);
+  assert.match(binding, /replyToId: text\(payload\.replyToId\)/,
+    'the reply target is part of the delivered payload');
+  assert.doesNotMatch(binding, /normalizeMessageText/,
+    'the fingerprint binds the payload as sent; storage normalization must not shift it');
+  const projection = binding.match(/const projection = \{[\s\S]*?\};/)?.[0] ?? '';
+  assert.ok(projection.includes('replyToId'), 'the projection must be extractable for the tmpId check');
+  assert.doesNotMatch(projection, /tmpId/,
+    'the optimistic-render echo is not content and must not break faithful replays');
+
+  assert.match(send, /validAckId \? \{ ackId, ackFingerprint: ackPayloadFingerprint\(payload\) \} : \{\}/,
+    'first delivery must persist the payload fingerprint next to the ackId');
+  const bindingChecks = send.match(/ackPayloadFingerprint\(payload\) !== durable\.ackFingerprint/g) ?? [];
+  assert.equal(bindingChecks.length, 2,
+    'both the durable replay and the concurrent INSERT-race loser must verify the binding');
+  assert.match(send, /typeof durable\.ackFingerprint === 'string' && durable\.ackFingerprint[\s\S]{0,200}ackPayloadFingerprint/,
+    'legacy rows without a fingerprint must keep the pre-binding replay behaviour');
+
+  assert.match(migration, /ALTER TABLE messages ADD COLUMN IF NOT EXISTS "ackFingerprint" TEXT/);
+  assert.match(migration, /messages_ack_fingerprint_check/);
+  assert.match(rollback, /Cannot roll back 085/,
+    'the down must fail closed once fingerprints are populated instead of destroying evidence');
+  assert.match(rollback, /DROP COLUMN IF EXISTS "ackFingerprint"/);
+  assert.match(schema, /"ackFingerprint" TEXT/);
+  assert.match(pgCollection, /'ackFingerprint'/,
+    'the column allowlist must admit the binding column or every write 500s on real PostgreSQL');
+  assert.match(entities, /ackFingerprint\?: string \| null/);
+  assert.match(deliveryCopy, /case 'ACK_PAYLOAD_MISMATCH'/,
+    'the refusal must reach the sender as bounded product copy, not raw server text');
+});
+
+
+test('the channel write fence is enforced by PostgreSQL at INSERT under a channel row lock, not only by the preflight', () => {
+  const migration = read('server/db/migrations_pg/086_message_channel_write_fence.sql');
+  const rollback = read('server/db/migrations_pg/rollback/086_message_channel_write_fence.down.sql');
+  const fenceError = read('server/lib/channelWriteFenceError.ts');
+  const send = read('server/socket/handlers/messages-send.ts');
+  const scheduled = read('server/jobs/scheduledMessages.ts');
+
+  // The fence must be a BEFORE INSERT trigger on messages: any writer
+  // (socket, worker, webhook, bridge) is refused at statement time.
+  assert.match(migration, /CREATE TRIGGER messages_channel_write_fence[\s\S]*?BEFORE INSERT ON messages/);
+  assert.match(migration, /FOR SHARE/,
+    'the fence must hold a shared lock on the channels row so an in-flight expiry waits and a committed expiry is re-read');
+  // All four refusal conditions, each with the fixed machine-readable marker.
+  const refusals = migration.match(/RAISE EXCEPTION 'BRIDGE_CHANNEL_WRITE_FENCE'/g) ?? [];
+  assert.equal(refusals.length, 4,
+    'missing, cross-tenant, tombstoned and clock-expired channels must each refuse the INSERT');
+  for (const detail of ['channel_missing', 'channel_tenant_mismatch', 'channel_tombstoned', 'channel_expired']) {
+    assert.match(migration, new RegExp(`DETAIL = '${detail}'`), `the ${detail} refusal must name itself`);
+  }
+  assert.match(migration, /ERRCODE = 'BR001'/);
+  assert.match(migration, /clock_timestamp\(\)/,
+    'expiry is judged by the SQL clock, never the application clock');
+  assert.match(migration, /channel_expiry_tombstones/,
+    'a durable tombstone must refuse even if the channel row was recreated');
+  // Edits/reactions/pins/soft deletes are UPDATEs and must stay unfenced:
+  // moderation and retention keep working on expired channels.
+  assert.doesNotMatch(migration, /BEFORE UPDATE/,
+    'UPDATE-time fencing would block moderation and retention on expired channels');
+
+  // The down is a pure structural reversal (LOSSLESS_PASS).
+  assert.match(rollback, /DROP TRIGGER IF EXISTS messages_channel_write_fence ON messages/);
+  assert.match(rollback, /DROP FUNCTION IF EXISTS messages_channel_write_fence\(\)/);
+
+  // Recognition helper: SQLSTATE first, message token as the wrapped fallback.
+  assert.match(fenceError, /export function isChannelWriteFenceError\(/);
+  assert.match(fenceError, /CHANNEL_WRITE_FENCE_SQLSTATE = 'BR001'/);
+  assert.match(fenceError, /includes\(CHANNEL_WRITE_FENCE_MESSAGE\)/);
+
+  // Both socket insert sites deny exactly like the preflight: bounded
+  // CHANNEL_NOT_FOUND, nothing persisted, nothing broadcast.
+  const handlerDenials = send.match(/isChannelWriteFenceError\(error\)[\s\S]{0,220}?'CHANNEL_NOT_FOUND'/g) ?? [];
+  assert.equal(handlerDenials.length, 2,
+    'message:send and file:send must both translate the fence refusal to the bounded denial');
+  // The scheduled dispatcher must NOT burn its retry budget on a permanent refusal.
+  assert.match(scheduled, /isChannelWriteFenceError\(msgErr\)[\s\S]{0,400}?markFailed\(scheduled\._id, WORKER_ID, 'channel_write_fence'/,
+    'a fence refusal is terminal for a schedule: retrying cannot revive the channel');
 });
 
 
@@ -429,7 +544,11 @@ test('pin and reaction production clients send retry-safe target state while ser
   assert.match(handler, /typeof desiredPinned === 'boolean' \? desiredPinned : !msg\.pinned/);
   assert.match(handler, /typeof desiredActive === 'boolean'[\s\S]{0,220}setReactionStateAtomic/);
   assert.match(handler, /message:reaction'[\s\S]{0,220}clientNonce/);
-  assert.match(handler, /event: 'message:react'[\s\S]{0,160}MUTATION_REJECTED/);
+  // Refusals now select a retryable code for an availability outage. Check the
+  // helper's default AND the emitted code/nonce rather than literal proximity.
+  // messages-edit-expiry.test.ts also executes both refusal paths.
+  assert.match(handler, /const rejectMutation = \(code = 'MUTATION_REJECTED'\): void => \{[\s\S]{0,180}event: 'message:react',[\s\S]{0,60}code,[\s\S]{0,60}clientNonce/);
+  assert.match(handler, /rejectMutation\(availability === 'unverifiable' \? 'AVAILABILITY_UNVERIFIABLE' : 'MUTATION_REJECTED'\)/);
   assert.match(repo, /async setReactionStateAtomic\(/);
   assert.match(repo, /WHEN \$4::boolean/);
 });
@@ -553,11 +672,14 @@ test('threads are production-reachable through the safe Svelte owner with retry-
   assert.match(list, /openThread/);
 
   assert.match(route, /clientNonce\.length < 8 \|\| clientNonce\.length > 128/);
-  assert.match(route, /insertMessageIdempotent/);
+  assert.match(route, /await Threads\.appendReplyAtomic\(/);
   const duplicateReturn = route.indexOf('if (!inserted.created) return res.status(200).json(msg);');
-  const recordReply = route.indexOf('await Threads.recordReply');
-  assert.ok(duplicateReturn >= 0 && recordReply > duplicateReturn,
-    'duplicate retry must return before counters/notifications/realtime side effects');
+  const publication = route.indexOf("emit('thread:message:new'");
+  assert.ok(duplicateReturn >= 0 && publication > duplicateReturn,
+    'duplicate retry must return before notifications/realtime side effects');
+  assert.doesNotMatch(route, /await Threads\.recordReply\(/,
+    'counter updates must belong to the atomic repository operation, not a later route write');
+  assert.match(repo, /async appendReplyAtomic\(/);
   assert.match(repo, /async insertMessageIdempotent\(/);
   assert.match(repo, /findMessageByClientNonce/);
   assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS/);
@@ -877,7 +999,7 @@ test('all production message mutations invalidate every cached first-page varian
     'bridge-forwarded messages must go through the canonical persisted-message publisher');
   assert.match(
     activity,
-    /export async function publishPersistedMessage[\s\S]*?await invalidateChannelMessages\(channelId\);\s*\n\s*broadcastPersistedMessage\(io, message\);/,
+    /export async function publishPersistedMessage[\s\S]*?await invalidateChannelMessages\(channelId\);\s*\n\s*if \(beforeBroadcast && !await beforeBroadcast\(\)\) return;\s*\n\s*broadcastPersistedMessage\(io, message\);/,
     'the canonical publisher must invalidate the channel cache BEFORE broadcasting, '
     + 'or a client that refetches on the broadcast can be served the stale page');
 
@@ -886,10 +1008,10 @@ test('all production message mutations invalidate every cached first-page varian
   const editInvalidations = edit.match(/invalidateChannelMessages\(/g) ?? [];
   assert.ok(editInvalidations.length >= 2, 'pin and reaction must invalidate the canonical channel message cache');
   const owner = read('server/lib/messageMutations.ts');
-  assert.match(owner, /await invalidateChannelMessages\(channelId\);\s*\n\s*io\?\.to\(`channel:\$\{channelId\}`\)\.emit\('message:edited'/,
+  assert.match(owner, /await invalidateChannelMessages\(channelId\);\s*\n\s*const unavailableBeforePublish = await unavailableChannel\(msg\);\s*\n\s*if \(unavailableBeforePublish\) return unavailableBeforePublish;\s*\n\s*io\?\.to\(`channel:\$\{channelId\}`\)\.emit\('message:edited'/,
     'an edit must invalidate the cached page BEFORE announcing it');
-  assert.match(owner, /await invalidateChannelMessages\(channelId\);\s*\n\s*io\?\.to\(`channel:\$\{channelId\}`\)\.emit\('message:deleted'/,
-    'a delete must invalidate the cached page BEFORE announcing it, or a refetching client resurrects the message');
+  assert.match(owner, /export async function deleteChannelMessage[\s\S]*?await invalidateChannelMessages\(channelId\);[\s\S]{0,600}?const unavailableBeforePublish = await unavailableChannel\(msg\);\s*\n\s*if \(unavailableBeforePublish\) return unavailableBeforePublish;\s*\n\s*io\?\.to\(`channel:\$\{channelId\}`\)\.emit\('message:deleted'/,
+    'a delete must invalidate the cache and refuse expired/unverifiable channel state BEFORE publishing');
   const routes = read('server/routes/messages.ts');
   assert.match(routes, /await deleteChannelMessage\(req\.app\.get\('io'\)/, 'HTTP delete must use the shared owner');
   assert.match(routes, /await editChannelMessage\(req\.app\.get\('io'\)/, 'HTTP edit must use the shared owner');
