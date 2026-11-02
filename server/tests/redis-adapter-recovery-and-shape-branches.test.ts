@@ -1,4 +1,4 @@
-import { recordOf, recordsOf } from './helpers/narrow';
+import { recordOf } from './helpers/narrow';
 // server/tests/redis-adapter-recovery-and-shape-branches.test.ts
 //
 // ════════════════════════════════════════════════════════════════════════════
