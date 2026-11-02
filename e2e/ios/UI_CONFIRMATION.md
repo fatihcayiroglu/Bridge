@@ -20,6 +20,13 @@ The `.xcresult`, before/after XCTest screenshots, runner/build logs and the
 original app/OS console logs are retained even on failure. No test retries are
 enabled. A driver failure is FAIL, not a manual fallback PASS.
 
+The existing dispatch observation budget starts after the real UI driver
+completes. Run41416223104 classified I07 before a later console tail contained
+actual JS dispatch: spending that budget before confirmation consumed it on
+the prerequisite. Poll count/interval, single URL and final dispatch assertion
+are unchanged. See `docs/P7_IOS_NATIVE_OBSERVABILITY_20261102.md` for first-run
+timestamps, artifact digest and executable ordering/negative controls.
+
 I07 independently requires `Deep link dispatched: navigate:channel` in the
 original application console. A routing line, UI test pass or successful build
 cannot substitute for this dispatch evidence. Legacy runs without the driver

@@ -7,6 +7,11 @@ const { instrumentSource, instrumentIosUrlDiagnostics } = require('../scripts/in
 const original = [
   'import UIKit', 'import Capacitor',
   'class AppDelegate {',
+  '    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {',
+  '        return true', '    }',
+  ...['applicationWillResignActive', 'applicationDidEnterBackground', 'applicationWillEnterForeground', 'applicationDidBecomeActive'].flatMap(name => [
+    `    func ${name}(_ application: UIApplication) {`, '    }',
+  ]),
   '    func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {',
   '        return ApplicationDelegateProxy.shared.application(app, open: url, options: options)',
   '    }', '}', '',
@@ -42,4 +47,36 @@ describe('actual generated iOS URL diagnostics', () => {
   it('refuses a second instrumentation rather than changing the original proxy return again', () => {
     expect(() => instrumentSource(instrumentSource(original))).toThrow('refusing unknown source');
   });
+  it('adds only fixed lifecycle log calls and preserves every original callback and return', () => {
+    const next = instrumentSource(original);
+    const logs = next.split('\n').filter(line => line.includes('NSLog(')).map(line => line.trim());
+    expect(logs).toEqual([
+      'NSLog("[BridgeURL] lifecycle didFinishLaunching")',
+      ...['applicationWillResignActive', 'applicationDidEnterBackground', 'applicationWillEnterForeground', 'applicationDidBecomeActive']
+        .map(name => `NSLog("[BridgeURL] lifecycle ${name}")`),
+      'NSLog("[BridgeURL] native openURL received")',
+      'NSLog("[BridgeURL] proxy accepted=%@", bridgeURLAccepted ? "true" : "false")',
+    ]);
+    // Reversibility guards against changing application behavior while adding
+    // evidence. There are no URL/options/state payloads, new callbacks or waits.
+    const restored = next.split('\n').filter(line => !line.includes('NSLog(')).join('\n')
+      .replace('let bridgeURLAccepted = ApplicationDelegateProxy.shared.application(app, open: url, options: options)',
+        'return ApplicationDelegateProxy.shared.application(app, open: url, options: options)')
+      .replace(/^.*return bridgeURLAccepted\n/m, '');
+    expect(restored).toBe(original);
+  });
+  it.each(['didFinishLaunchingWithOptions', 'applicationWillResignActive', 'applicationDidEnterBackground', 'applicationWillEnterForeground', 'applicationDidBecomeActive'])(
+    'refuses an absent or duplicate lifecycle hook without changing the generated input: %s', name => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bridge-ios-calibration-'));
+      try {
+        const file = path.join(root, 'ios/App/App/AppDelegate.swift');
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        const hookLine = original.split('\n').find(line => line.includes(name));
+        for (const source of [original.replace(name, 'unexpectedCallback'), original + hookLine + '\n']) {
+          fs.writeFileSync(file, source);
+          expect(() => instrumentIosUrlDiagnostics(root)).toThrow('refusing unknown source');
+          expect(fs.readFileSync(file, 'utf8')).toBe(source);
+        }
+      } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    });
 });
