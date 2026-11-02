@@ -74,3 +74,7 @@ export async function preflightChannelWrite(
     return 'denied';
   }
 }
+
+// Reads and writes share the same authoritative channel/tenant/tombstone/clock
+// policy. A read-named alias avoids a second classifier or cache-based policy.
+export const preflightChannelRead = preflightChannelWrite;
