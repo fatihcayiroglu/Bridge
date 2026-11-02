@@ -64,7 +64,7 @@ jobs:
           REDIS_URL: ''
           REDIS_TEST_URL: ''
         run: |
-          node node_modules/jest/bin/jest.js --runInBand --runTestsByPath tests/postgres-test-major.test.ts tests/forum-creation-atomic.test.ts tests/channel-write-expiry-guard.test.ts tests/message-mutations-expiry.test.ts tests/messages-edit-expiry.test.ts tests/messages-send-expiry.test.ts tests/thread-write-async-expiry.test.ts tests/jobs-scheduledMessages.test.ts tests/channel-activity.test.ts tests/delivery-ack-owner.test.ts tests/messages-send.test.ts tests/messages-edit.test.ts tests/message-mutations.test.ts tests/threads.test.ts tests/thread-reply-send-policy.test.ts tests/threads-forum-authorization-branches.test.ts tests/scheduled-send-policy.test.ts --json --outputFile=write-expiry-unit.json
+          node node_modules/jest/bin/jest.js --runInBand --runTestsByPath tests/thread-reply-atomic.test.ts tests/postgres-test-major.test.ts tests/forum-creation-atomic.test.ts tests/channel-write-expiry-guard.test.ts tests/message-mutations-expiry.test.ts tests/messages-edit-expiry.test.ts tests/messages-send-expiry.test.ts tests/thread-write-async-expiry.test.ts tests/jobs-scheduledMessages.test.ts tests/channel-activity.test.ts tests/delivery-ack-owner.test.ts tests/messages-send.test.ts tests/messages-edit.test.ts tests/message-mutations.test.ts tests/threads.test.ts tests/thread-reply-send-policy.test.ts tests/threads-forum-authorization-branches.test.ts tests/scheduled-send-policy.test.ts --json --outputFile=write-expiry-unit.json
           node ../scripts/require-no-skipped-tests.js write-expiry-unit.json --label "write expiry unit regressions"
       - name: Durable operation recovery and account isolation, zero skipped
         working-directory: client

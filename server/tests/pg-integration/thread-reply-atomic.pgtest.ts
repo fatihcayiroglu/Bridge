@@ -2,6 +2,7 @@
 import { randomUUID } from 'crypto';
 import express from 'express';
 import request from 'supertest';
+import { expectedPostgresMajor } from './expectedPostgresMajor';
 if (!process.env.PG_TEST_URL || !process.env.REDIS_TEST_URL) throw new Error('Explicit disposable PG_TEST_URL and REDIS_TEST_URL required');
 process.env.REDIS_URL = process.env.REDIS_TEST_URL;
 const db = require('../../db/loader').default as typeof import('../../db/postgres').default;
@@ -61,7 +62,7 @@ async function blockedWriter(blocker: number, sql: string) {
   throw new Error('Expected blocked production reply query not observed');
 }
 beforeAll(async () => {
-  expect(Math.floor(Number((await q('SHOW server_version_num')).rows[0].server_version_num) / 10000)).toBe(16);
+  expect(Math.floor(Number((await q('SHOW server_version_num')).rows[0].server_version_num) / 10000)).toBe(expectedPostgresMajor(process.env.PG_TEST_EXPECTED_MAJOR));
   expect(await adapter.applyAdapter({})).toBe(true); expect(await adapter.redisClient()!.ping()).toBe('PONG');
   await q(`CREATE FUNCTION p7_reply_counter_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
     IF TG_TABLE_NAME='threads' THEN
@@ -145,7 +146,7 @@ it('identical nonce values are isolated per user and per thread', async () => {
   await q('INSERT INTO threads (_id,"channelId","serverId",name,"createdBy","createdAt","lastMessageAt") VALUES ($1,$2,$3,$1,$4,1,1)', [otherThread, f.channel, f.server, f.user]);
   const results = await Promise.all([
     Threads.appendReplyAtomic(data(f, 'shared-actor-nonce')),
-    Threads.appendReplyAtomic({ ...data(f, 'shared-actor-nonce'), userId: f.other }),
+    Threads.appendReplyAtomic({ ...data(f, 'shared-actor-nonce'), userId: f.other, username: f.other, displayName: f.other }),
     Threads.appendReplyAtomic({ ...data(f, 'shared-actor-nonce'), threadId: otherThread }),
   ]);
   expect(new Set(results.map(result => result.message._id)).size).toBe(3);

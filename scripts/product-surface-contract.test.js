@@ -672,11 +672,14 @@ test('threads are production-reachable through the safe Svelte owner with retry-
   assert.match(list, /openThread/);
 
   assert.match(route, /clientNonce\.length < 8 \|\| clientNonce\.length > 128/);
-  assert.match(route, /insertMessageIdempotent/);
+  assert.match(route, /await Threads\.appendReplyAtomic\(/);
   const duplicateReturn = route.indexOf('if (!inserted.created) return res.status(200).json(msg);');
-  const recordReply = route.indexOf('await Threads.recordReply');
-  assert.ok(duplicateReturn >= 0 && recordReply > duplicateReturn,
-    'duplicate retry must return before counters/notifications/realtime side effects');
+  const publication = route.indexOf("emit('thread:message:new'");
+  assert.ok(duplicateReturn >= 0 && publication > duplicateReturn,
+    'duplicate retry must return before notifications/realtime side effects');
+  assert.doesNotMatch(route, /await Threads\.recordReply\(/,
+    'counter updates must belong to the atomic repository operation, not a later route write');
+  assert.match(repo, /async appendReplyAtomic\(/);
   assert.match(repo, /async insertMessageIdempotent\(/);
   assert.match(repo, /findMessageByClientNonce/);
   assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS/);
