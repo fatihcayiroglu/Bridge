@@ -3,6 +3,7 @@
 import { randomUUID } from 'crypto';
 import express from 'express';
 import request from 'supertest';
+import { expectedPostgresMajor } from './expectedPostgresMajor';
 if (!process.env.PG_TEST_URL || !process.env.REDIS_TEST_URL) throw new Error('Explicit disposable PG_TEST_URL and REDIS_TEST_URL required');
 process.env.REDIS_URL = process.env.REDIS_TEST_URL;
 const db = require('../../db/loader').default as typeof import('../../db/postgres').default;
@@ -42,7 +43,7 @@ async function blocked(waiter: number, blocker: number) {
 }
 
 beforeAll(async () => {
-  expect(Math.floor(Number((await q('SHOW server_version_num')).rows[0].server_version_num) / 10000)).toBe(16);
+  expect(Math.floor(Number((await q('SHOW server_version_num')).rows[0].server_version_num) / 10000)).toBe(expectedPostgresMajor(process.env.PG_TEST_EXPECTED_MAJOR));
   expect(await adapter.applyAdapter({})).toBe(true);
   expect(await adapter.redisClient()!.ping()).toBe('PONG');
   // Fixture-only triggers; original migrations/functions are not changed.

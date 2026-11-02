@@ -63,6 +63,14 @@ production persistence or evidence of PostgreSQL concurrency.
 - Intermediate f4770e21 passed101 SQL (88 existing+13 forum),16 planner,
   406 server and55 client cases on real PG16.15/Redis. That evidence does not
   qualify the later RETURNING/tag compatibility head, which needs fresh CI.
+- Full Quality41424089972 on bd085797 failed13 forum setup cases while329
+  other PG/Redis/S3 cases passed: its actual service is PostgreSQL18, whereas
+  the new suite hardcoded16. The dedicated P7 lane remains actual PostgreSQL16
+  and independently refuses any other major before Jest. Each workflow now
+  declares its exact expected test major (16 or18); the suite still checks
+  exact equality, and parser tests reject ambiguous declarations. No liveness,
+  SQL, rollback, HTTP, coverage or concurrency assertion is removed. Old full
+  failure logs/artifact remain evidence; neither lane substitutes for the other.
 
 ## Remaining acceptance
 
