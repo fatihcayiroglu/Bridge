@@ -13,6 +13,18 @@ ROOT="$(mktemp -d)"
 COMPOSITOR_PID=""
 APP_PID=""
 cleanup() {
+  local status=$?
+  trap - EXIT
+  # Preserve bounded structural facts before removing the isolated profile/logs.
+  # The collector exports no raw titles, URLs, environment or arbitrary text.
+  # The existing console failure tail stays intact. Collection failure cannot
+  # turn a red smoke green.
+  if ! node electron/scripts/ci-wayland-evidence.cjs \
+    "${ROOT}/app.log" "${ROOT}/weston.log" \
+    electron/release/wayland-evidence.json "${status}"; then
+    echo "Failed to preserve Wayland structural evidence" >&2
+    [[ "${status}" -ne 0 ]] || status=1
+  fi
   [[ -z "${APP_PID}" ]] || { kill "${APP_PID}" 2>/dev/null || true; wait "${APP_PID}" 2>/dev/null || true; }
   [[ -z "${COMPOSITOR_PID}" ]] || { kill "${COMPOSITOR_PID}" 2>/dev/null || true; wait "${COMPOSITOR_PID}" 2>/dev/null || true; }
   if [[ -f "${ROOT}/app.log" ]]; then
@@ -20,6 +32,7 @@ cleanup() {
     grep -E -- 'xdg_surface@[0-9]+\.get_toplevel|xdg_toplevel@[0-9]+\.set_title' "${ROOT}/app.log" | head -8 || true
   fi
   rm -rf "${ROOT}"
+  exit "${status}"
 }
 trap cleanup EXIT
 

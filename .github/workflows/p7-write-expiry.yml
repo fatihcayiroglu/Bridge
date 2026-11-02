@@ -1,0 +1,119 @@
+name: P7 write expiry real PostgreSQL 16 and Redis
+on:
+  pull_request:
+    paths:
+      - 'server/**'
+      - 'client/js/core/local-first/message-operation-sync.ts'
+      - 'client/js/core/message-input-utils.ts'
+      - 'client/js/core/message-delivery-error.ts'
+      - 'client/tests/local-first-message-operation-sync.test.ts'
+      - 'package*.json'
+      - '.github/workflows/p7-write-expiry.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres16-write-boundaries:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: bridge_expiry_test
+          POSTGRES_PASSWORD: disposable_expiry_ci_only
+          POSTGRES_DB: bridge_expiry_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U bridge_expiry_test -d bridge_expiry_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PG_TEST_URL: postgresql://bridge_expiry_test:disposable_expiry_ci_only@127.0.0.1:5432/bridge_expiry_test
+      DATABASE_URL: postgresql://bridge_expiry_test:disposable_expiry_ci_only@127.0.0.1:5432/bridge_expiry_test
+      REDIS_URL: redis://127.0.0.1:6379/0
+      REDIS_TEST_URL: redis://127.0.0.1:6379/0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.20.0'
+      - name: Install exact root and server dependency graphs
+        run: |
+          npm ci --ignore-scripts --no-fund
+          npm ci --prefix server --ignore-scripts --no-fund
+      - name: Production types, strict test types, lint and build
+        working-directory: server
+        run: |
+          npm run typecheck
+          npm run typecheck:test-strict
+          npm run lint
+          npm run build
+      - name: Message, worker and thread regressions, zero skipped
+        working-directory: server
+        env:
+          REDIS_URL: ''
+          REDIS_TEST_URL: ''
+        run: |
+          node node_modules/jest/bin/jest.js --runInBand --runTestsByPath tests/channel-write-expiry-guard.test.ts tests/message-mutations-expiry.test.ts tests/messages-edit-expiry.test.ts tests/messages-send-expiry.test.ts tests/thread-write-async-expiry.test.ts tests/jobs-scheduledMessages.test.ts tests/channel-activity.test.ts tests/delivery-ack-owner.test.ts tests/messages-send.test.ts tests/messages-edit.test.ts tests/message-mutations.test.ts tests/threads.test.ts tests/thread-reply-send-policy.test.ts tests/threads-forum-authorization-branches.test.ts tests/scheduled-send-policy.test.ts --json --outputFile=write-expiry-unit.json
+          node ../scripts/require-no-skipped-tests.js write-expiry-unit.json --label "write expiry unit regressions"
+      - name: Durable operation recovery and account isolation, zero skipped
+        working-directory: client
+        run: |
+          node ../node_modules/vitest/vitest.mjs run tests/local-first-message-operation-sync.test.ts tests/local-first-message-operation-lifecycle.test.ts tests/local-first-message-operation-failures.test.ts tests/message-delivery-state.test.ts --reporter=json --outputFile=write-expiry-client.json
+          node ../scripts/require-no-skipped-tests.js write-expiry-client.json --label "availability recovery client regressions"
+      - name: Ephemeral authentication secrets for disposable users
+        run: |
+          for key in JWT_SECRET REFRESH_SECRET; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            echo "$key=$value" >> "$GITHUB_ENV"
+          done
+      - name: Require actual PostgreSQL 16 and Redis
+        run: |
+          node - <<'NODE'
+          const {Pool}=require('./server/node_modules/pg');
+          const {createClient}=require('./server/node_modules/redis');
+          (async()=>{
+            const pg=new Pool({connectionString:process.env.PG_TEST_URL});
+            const redis=createClient({url:process.env.REDIS_TEST_URL});
+            try {
+              const n=Number((await pg.query('SHOW server_version_num')).rows[0].server_version_num);
+              if(Math.floor(n/10000)!==16)throw Error('POSTGRES16_REQUIRED');
+              await redis.connect();if(await redis.ping()!=='PONG')throw Error('REDIS_REQUIRED');
+              console.log(JSON.stringify({postgresVersion:n,redisPong:true}));
+            } finally {if(redis.isOpen)await redis.quit();await pg.end();}
+          })().catch(()=>{console.error('REAL_SERVICE_PREREQUISITE_FAILED');process.exitCode=1});
+          NODE
+      - name: Initialize fresh disposable schema and run real integration
+        working-directory: server
+        env:
+          NODE_ENV: production
+        run: |
+          node dist/db/postgres/index.js
+          node node_modules/jest/bin/jest.js --config jest.pg.config.js --runInBand --runTestsByPath tests/pg-integration/channel-write-expiry.pgtest.ts --json --outputFile=write-expiry-pg16.json
+          node ../scripts/require-no-skipped-tests.js write-expiry-pg16.json --label "real PostgreSQL16 and Redis write boundaries"
+      - name: Live search planner against the same PostgreSQL 16 schema, zero skipped
+        working-directory: server
+        run: |
+          SEARCH_IT_DATABASE_URL="$PG_TEST_URL" node node_modules/jest/bin/jest.js --runInBand --forceExit --runTestsByPath tests/unified-search.integration.test.ts --testPathIgnorePatterns=/node_modules/ --json --outputFile=write-expiry-search.json
+          node ../scripts/require-no-skipped-tests.js write-expiry-search.json --label "real PostgreSQL16 live search planner"
+      - name: Preserve first-attempt evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p7-write-expiry-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+          path: |
+            server/write-expiry-unit.json
+            client/write-expiry-client.json
+            server/write-expiry-pg16.json
+            server/write-expiry-search.json
+          if-no-files-found: error

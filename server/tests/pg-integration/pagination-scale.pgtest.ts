@@ -81,6 +81,17 @@ RUN('real PostgreSQL — deterministic pagination at scale', () => {
          FROM generate_series(1, $6::int) AS i`,
       [runId, channelId, messageServerId, ownerId, base, MESSAGE_COUNT],
     );
+    // Migration 086 fences every message INSERT against its real channel and
+    // tenant. The 50 synthetic background channels must exist before seeding
+    // their 90,000 messages; otherwise the fixture tests a nonexistent parent
+    // and BR001 correctly rejects the entire INSERT.
+    await q(
+      `INSERT INTO channels (_id, "serverId", name, type, "createdAt")
+       SELECT $1 || '_background_channel_' || i, $2, 'background ' || i,
+              'text', $3::bigint
+         FROM generate_series(0, 49) AS i`,
+      [runId, messageServerId, Date.now()],
+    );
     // Real tables contain many channels. Without background traffic a global
     // createdAt index can look artificially cheap because every row matches
     // the target channel, which is not the production selectivity regime.

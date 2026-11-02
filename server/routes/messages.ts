@@ -14,10 +14,20 @@ import logger from '../lib/logger';
 import { enforceStepUp } from '../lib/stepUp';
 import db from '../db/loader';
 import { channelLiveForMessageRead } from '../lib/channelReadExpiryGuard';
+import { preflightChannelWrite } from '../lib/channelWriteExpiryGuard';
 import { classifyChannelExpiryWithTombstone } from '../lib/channelExpiry';
 
 
 interface CursorData { ts: number; id: string; dir: 'before' | 'after' }
+
+async function refuseUnavailableWrite(channelId: string, serverId: string, res: Response, missing = 'Channel not found'): Promise<boolean> {
+  const availability = await preflightChannelWrite(channelId, serverId);
+  if (availability === 'live') return false;
+  res.status(availability === 'unverifiable' ? 503 : 404).json({
+    error: availability === 'unverifiable' ? 'Channel availability could not be verified' : missing,
+  });
+  return true;
+}
 
 function parseLegacyTimestampQuery(value: unknown): number | undefined | null {
   if (value === undefined) return undefined;
@@ -494,6 +504,17 @@ router.delete('/bulk', authMiddleware, async (req: Request, res: Response) => {
 
   const channelIds = Array.from(new Set(rows.map(message => String(message.channelId))));
   for (const channelId of channelIds) {
+    // P7 D2: bulk delete mutates channel content. Expired/tombstoned channels
+    // refuse like missing ones (404, bounded — no per-channel existence
+    // oracle); unverifiable liveness fails closed with 503 and nothing is
+    // soft-deleted at admission. This preflight does not lock the later batch.
+    const bulkAvailability = await preflightChannelWrite(channelId, serverId);
+    if (bulkAvailability !== 'live') {
+      return void res.status(bulkAvailability === 'unverifiable' ? 503 : 404)
+        .json(bulkAvailability === 'unverifiable'
+          ? { error: 'Channel availability could not be verified' }
+          : { error: 'Channel not found' });
+    }
     const channelPerms = await resolvePermissions(_u.id, serverId, channelId).catch(() => 0);
     if (!hasPermission(channelPerms, PERMS.VIEW_CHANNELS) ||
         !hasPermission(channelPerms, PERMS.MANAGE_MESSAGES)) {
@@ -503,6 +524,7 @@ router.delete('/bulk', authMiddleware, async (req: Request, res: Response) => {
 
   // P7 B2: past the moderation burst a `moderation-burst` proof is needed.
   if (!(await enforceStepUp(req, res, _u.id, 'messages.bulk_delete'))) return;
+  for (const channelId of channelIds) if (await refuseUnavailableWrite(channelId, serverId, res)) return;
   const count = await Messages.bulkSoftDelete(uniqueIds, _u.id);
   res.json({ deleted: count });
 });
@@ -537,6 +559,7 @@ function sendMutationRefusal(res: Response, code: MutationFailureCode, reason?: 
     case 'INVALID':             res.status(400).json({ error: reason === 'type' ? 'Cannot edit this message type' : 'Invalid message content' }); return;
     case 'AUTOMOD_BLOCKED':     res.status(422).json({ error: reason || 'Blocked by AutoMod', code }); return;
     case 'AUTOMOD_UNAVAILABLE': res.status(503).json({ error: 'AutoMod could not be evaluated; nothing was changed', code }); return;
+    case 'AVAILABILITY_UNVERIFIABLE': res.status(503).json({ error: 'Channel availability could not be verified', code }); return;
     case 'CONFLICT':            res.status(409).json({ error: 'Message changed since editing began', code }); return;
     default:                    res.status(500).json({ error: 'Message could not be changed' });
   }
@@ -609,18 +632,31 @@ router.post('/:id/report', authMiddleware, limits.moderation(), async (req: Requ
   if (!msg || msg.deletedAt) return void res.status(404).json({ error: 'Message not available' });
   const channel = await Channels.findByIdAndServer(String(msg.channelId ?? ''), String(msg.serverId ?? ''));
   if (!channel) return void res.status(404).json({ error: 'Message not available' });
+  // P7 D2: reporting is a write against the channel content graph. An expired
+  // or tombstoned channel is inaccessible content — the same bounded 404 as a
+  // missing message, so this endpoint stays a non-oracle. Unverifiable liveness
+  // fails closed with 503 and nothing is recorded.
+  const reportAvailability = await preflightChannelWrite(String(msg.channelId ?? ''), String(msg.serverId ?? ''));
+  if (reportAvailability !== 'live') {
+    return void res.status(reportAvailability === 'unverifiable' ? 503 : 404)
+      .json(reportAvailability === 'unverifiable'
+        ? { error: 'Channel availability could not be verified' }
+        : { error: 'Message not available' });
+  }
   const perms = await resolvePermissions(_u.id, String(msg.serverId ?? ''), String(msg.channelId ?? '')).catch(() => 0);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.READ_HISTORY)) {
     return void res.status(404).json({ error: 'Message not available' });
   }
   if (String(msg.userId ?? '') === _u.id) return void res.status(400).json({ error: 'Cannot report your own message' });
 
+  if (await refuseUnavailableWrite(String(msg.channelId), String(msg.serverId), res, 'Message not available')) return;
   const result = await MessageReports.create({
     serverId: String(msg.serverId), channelId: String(msg.channelId), messageId,
     reporterId: _u.id,
     reason: reason as 'spam' | 'harassment' | 'hate' | 'sexual' | 'violence' | 'other',
     detail,
   });
+  if (await refuseUnavailableWrite(String(msg.channelId), String(msg.serverId), res, 'Message not available')) return;
   return void res.status(result.created ? 201 : 200).json({ reported: true, created: result.created, id: String(result.row._id) });
 });
 
@@ -704,6 +740,7 @@ router.post('/:id/react', authMiddleware, limits.react(), async (req: Request, r
   // kazanmasina ve digerinin SESSIZCE KAYBOLMASINA yol aciyordu (olculdu:
   // iki kullanici / iki emoji → 200,200 ama yalnizca 1 reaksiyon hayatta).
   // PostgreSQL'de degisim TEK ifadede yapilir; pencere kalmaz.
+  if (await refuseUnavailableWrite(msg.channelId, msg.serverId, res)) return;
   const atomic = await Messages.toggleReactionAtomic(
     String(req.params.id ?? ''), emoji, _u.id,
   );
@@ -711,7 +748,9 @@ router.post('/:id/react', authMiddleware, limits.react(), async (req: Request, r
     return void res.status(400).json({ error: 'Max 20 unique reactions per message' });
   }
   if (atomic !== null) {
-    res.json(await Messages.findById(String(req.params.id ?? '')));
+    const updated = await Messages.findById(String(req.params.id ?? ''));
+    if (await refuseUnavailableWrite(msg.channelId, msg.serverId, res)) return;
+    res.json(updated);
     return;
   }
 
@@ -725,7 +764,9 @@ router.post('/:id/react', authMiddleware, limits.react(), async (req: Request, r
   if (users.length === 0) delete reactions[emoji]; else reactions[emoji] = users;
 
   await Messages.update(String(req.params.id ?? ''), { reactions });
-  res.json(await Messages.findById(String(req.params.id ?? '')));
+  const updated = await Messages.findById(String(req.params.id ?? ''));
+  if (await refuseUnavailableWrite(msg.channelId, msg.serverId, res)) return;
+  res.json(updated);
 });
 
  
