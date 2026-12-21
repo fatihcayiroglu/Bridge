@@ -19,7 +19,8 @@
     "dist:win": "npm run compile && electron-builder --win",
     "dist:mac": "npm run compile && electron-builder --mac",
     "dist:linux": "npm run compile && electron-builder --linux",
-    "icons": "node scripts/build-icons.cjs"
+    "icons": "node scripts/build-icons.cjs",
+    "postinstall": "node scripts/patch-electron-universal.cjs"
   },
   "build": {
     "afterPack": "./scripts/pack-core-sidecar.cjs",
@@ -129,8 +130,7 @@
     "ts-jest": "^29.4.11",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3",
-    "temp": "file:../vendor/temp",
-    "@electron/universal": "file:../vendor/electron-universal"
+    "temp": "file:../vendor/temp"
   },
   "overrides": {
     "js-yaml": "4.3.2",
@@ -170,7 +170,7 @@
       ".": "4.3.4",
       "glob": "14.0.6"
     },
-    "@electron/universal": "$@electron/universal",
+    "@electron/universal": "3.0.6",
     "plist": "5.2.2",
     "temp": "$temp"
   },

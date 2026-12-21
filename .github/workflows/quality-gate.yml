@@ -94,7 +94,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           cd server && npm ci --no-audit --no-fund
-          # The vendored @electron/universal contract (test:release-integrity) runs
+          # The @electron/universal plist-patch contract (test:release-integrity) runs
           # against electron's installed tree; the Electron binary is not needed.
           cd ../electron && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-audit --no-fund
       - name: Minimum-runtime release contracts
