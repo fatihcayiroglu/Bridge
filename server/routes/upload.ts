@@ -550,12 +550,19 @@ router.get('/chunk/:uploadId', authMiddleware, async (req, res) => {
     try { staged = await readObjectChunkStaging(sessionKey); }
     catch { return unavailable(); }
     if (!staged) return res.status(404).json({ state: 'unknown' });
-    const received = Object.keys(staged.chunks)
+    const candidates = Object.keys(staged.chunks)
       .map((field) => Number(field))
       .filter((index) => Number.isSafeInteger(index) && index >= 0)
       .sort((a, b) => a - b);
+    // Advertise only indexes that resolve to a stored record, so `received` and `digests` always agree.
+    const received: number[] = [];
     const digests: Record<string, string> = {};
-    for (const index of received) digests[String(index)] = staged.chunks[index].sha256;
+    for (const index of candidates) {
+      const record = staged.chunks[index];
+      if (!record) continue;
+      received.push(index);
+      digests[String(index)] = record.sha256;
+    }
     return res.json({
       state: 'partial',
       totalChunks: staged.manifest.totalChunks,

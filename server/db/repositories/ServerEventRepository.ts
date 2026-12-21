@@ -292,6 +292,8 @@ class ServerEventRepository {
        ) SELECT EXISTS (SELECT FROM eligible) AS eligible, EXISTS (SELECT FROM created) AS created`,
       [event.id, event.server_id, event.channel_id, userId],
     );
+    // EXISTS() aggregates always yield exactly one row; a missing row is a driver fault, never eligibility.
+    if (!result) throw new Error('Event invitation query returned no row');
     if (result.created) return 'created';
     return result.eligible ? 'exists' : 'unavailable';
   }

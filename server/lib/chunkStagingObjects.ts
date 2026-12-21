@@ -305,8 +305,8 @@ export async function sweepObjectChunkStaging(): Promise<{ removedSessions: numb
   const objects = await adapter.listFilesPrefix(OBJECT_STAGING_PREFIX);
   const sessions = new Set<string>();
   for (const object of objects) {
-    const parts = object.key.split('/');
-    if (parts.length >= 3 && parts[0] === 'chunk-staging') sessions.add(parts[1]);
+    const [root, sessionKey, ...rest] = object.key.split('/');
+    if (root === 'chunk-staging' && sessionKey !== undefined && rest.length >= 1) sessions.add(sessionKey);
   }
   let removedSessions = 0;
   let removedObjects = 0;

@@ -103,7 +103,10 @@ export function complementarySuppress(parts: readonly Cell[]): Cell[] {
   const hidden = parts.filter((p) => p.suppressed).length;
   if (hidden !== 1) return parts.map((p) => ({ ...p }));
   let smallest = -1;
-  parts.forEach((p, i) => { if (!p.suppressed && p.people !== null && (smallest < 0 || p.people < (parts[smallest].people as number))) smallest = i; });
+  let smallestPeople = Number.POSITIVE_INFINITY;
+  parts.forEach((p, i) => {
+    if (!p.suppressed && p.people !== null && (smallest < 0 || p.people < smallestPeople)) { smallest = i; smallestPeople = p.people; }
+  });
   return parts.map((p, i) => (i === smallest ? { key: p.key, people: null, events: null, suppressed: true } : { ...p }));
 }
 

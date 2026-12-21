@@ -96,8 +96,9 @@ async function sendForOccurrence(event: EventReminderRow, windowMin: number, now
         if (performance.now() >= deadline) return;
         await sendToRecipient(event, user_id, windowMin, now, deadline);
       }
-      if (recipients.length < PAGE_SIZE) return;
-      cursor = recipients[recipients.length - 1].user_id;
+      const lastRecipient = recipients[recipients.length - 1];
+      if (recipients.length < PAGE_SIZE || !lastRecipient) return;
+      cursor = lastRecipient.user_id;
     }
   } catch (err) {
     logger.warn({ err, eventId: event.id, windowMin }, '[EventReminder] Occurrence could not be scanned');
@@ -123,8 +124,9 @@ export async function sendEventReminders(now = new Date()): Promise<void> {
           if (performance.now() >= deadline) break;
           await sendForOccurrence(event, windowMin, now, deadline);
         }
-        if (events.length < PAGE_SIZE) break;
-        cursor = events[events.length - 1].id;
+        const lastEvent = events[events.length - 1];
+        if (events.length < PAGE_SIZE || !lastEvent) break;
+        cursor = lastEvent.id;
       }
     } catch (err) {
       logger.error({ err, windowMin }, '[EventReminder] Reminder window query failed');

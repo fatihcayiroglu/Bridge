@@ -143,6 +143,7 @@ function inspectLinearMemory(bytes: Uint8Array): { imported: MemoryImportLimits 
     for (;;) {
       if (p >= bytes.length || shift > 28) throw new Error('eof');
       const b = bytes[p++];
+      if (b === undefined) throw new Error('eof');
       result |= (b & 0x7f) << shift;
       if (!(b & 0x80)) return result >>> 0;
       shift += 7;

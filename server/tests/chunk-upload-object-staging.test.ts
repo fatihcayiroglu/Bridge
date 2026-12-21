@@ -427,6 +427,8 @@ describe('object chunk staging', () => {
       });
     });
     expect(job).toBeDefined();
+    if (!job) throw new Error('chunkSessionSweeper did not load');
+    const sweeper = job;
 
     const savedEnv: UploadEnv = {
       BRIDGE_UPLOAD_ROOT: process.env.BRIDGE_UPLOAD_ROOT,
@@ -440,9 +442,9 @@ describe('object chunk staging', () => {
     process.env.BRIDGE_CHUNK_STAGING_BACKEND = 'object';
     process.env.PRIVATE_STORAGE_PROVIDER = 's3';
     delete process.env.CDN_PROVIDER;
-    let result: Awaited<ReturnType<typeof job.runChunkSessionSweeperWithObjectStaging>> | undefined;
+    let result: Awaited<ReturnType<typeof sweeper.runChunkSessionSweeperWithObjectStaging>> | undefined;
     try {
-      result = await job.runChunkSessionSweeperWithObjectStaging();
+      result = await sweeper.runChunkSessionSweeperWithObjectStaging();
     } finally {
       for (const [key, value] of Object.entries(savedEnv)) {
         if (value === undefined) delete process.env[key];

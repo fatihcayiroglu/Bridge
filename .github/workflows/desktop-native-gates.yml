@@ -136,7 +136,7 @@ jobs:
 
   macos:
     name: macOS x64 + arm64 — unsigned DMG/ZIP package contracts
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 65
     steps:
       - uses: actions/checkout@v7
