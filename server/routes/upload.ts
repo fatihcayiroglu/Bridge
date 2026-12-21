@@ -1060,7 +1060,7 @@ router.post('/chunk', authMiddleware, limits.uploadChunk(), async (req, res) => 
       return res.json({ done: false, received: chunkIndex, duplicate: commitResult === 'duplicate' });
     }
 
-    let finalization: { acquired: boolean; release(): void | Promise<void> } | null = null;
+    let finalization: { acquired: boolean; release(): void | Promise<void> } | null;
     try {
       if (OBJECT_CHUNK_STAGING) {
         const objectLease = await acquireObjectFinalizationLock(sessionKey);

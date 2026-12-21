@@ -26,7 +26,6 @@ const bool = (v: unknown): boolean => v === true;
 export function redactDiagnosticText(value: unknown, max = 500): string {
   if (typeof value !== 'string') return '';
   return value
-    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
     .replace(/\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*/g, '[token]')
     .replace(/\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]+/gi, '$1 [token]')

@@ -72,3 +72,7 @@ electron/release/
 !/client/js/core/uploads/
 /client/js/core/uploads/*
 !/client/js/core/uploads/*.ts
+
+# Vendored temp compatibility package (source, not runtime data)
+!/vendor/temp/
+!/vendor/temp/**

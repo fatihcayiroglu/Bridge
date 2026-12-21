@@ -311,7 +311,7 @@ export async function sweepObjectChunkStaging(): Promise<{ removedSessions: numb
   let removedSessions = 0;
   let removedObjects = 0;
   for (const sessionKey of sessions) {
-    let meta: ObjectChunkMeta | null = null;
+    let meta: ObjectChunkMeta | null;
     try {
       meta = await cache.getAuthoritative<ObjectChunkMeta>(objectMetaKey(sessionKey));
     } catch (error) {
