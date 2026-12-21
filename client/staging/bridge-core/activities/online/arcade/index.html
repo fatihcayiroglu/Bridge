@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Bridge Arcade 3D — loopback lab</title>
+<style>
+  :root{color-scheme:dark;font-family:system-ui,sans-serif}
+  [hidden]{display:none !important}
+  body{margin:0;background:#0d1117;color:#e6edf3;display:grid;grid-template-columns:320px 1fr;min-height:100vh}
+  aside{padding:12px;border-right:1px solid #30363d;overflow:auto}
+  main{position:relative;min-height:60vh}
+  canvas#view{width:100%;height:100%;display:block;touch-action:none}
+  canvas#minimap{position:absolute;right:10px;top:10px;width:180px;height:180px;border:1px solid #30363d;border-radius:6px}
+  #hud{position:absolute;left:10px;top:10px;background:#0d1117cc;padding:8px 10px;border-radius:6px;max-width:60%}
+  #hud p{margin:2px 0}
+  button,select,input{font:inherit;padding:6px 10px;border-radius:6px;border:1px solid #30363d;background:#21262d;color:#e6edf3}
+  button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #58a6ff;outline-offset:2px}
+  button:disabled{opacity:.5}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;align-items:center}
+  #touch{position:absolute;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
+  #touch .pad,#touch .btns{display:grid;gap:6px;pointer-events:auto}
+  #touch .pad{grid-template-columns:repeat(3,56px)}
+  #touch button{width:56px;height:56px;font-size:20px}
+  .lobby{border:1px solid #30363d;border-radius:6px;padding:6px;margin:4px 0}
+  .warn{color:#f0b429;font-size:.9em}
+  @media (max-width:760px){body{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid #30363d}}
+</style>
+</head>
+<body>
+<aside aria-label="Arcade controls">
+  <h1 style="font-size:1.2em">Bridge Arcade 3D</h1>
+  <p class="warn">Loopback lab only. Invitations are demo capabilities, not Bridge accounts.</p>
+  <p id="who" aria-live="polite">Connecting…</p>
+  <label for="game">Game</label>
+  <div class="row"><select id="game"></select><button id="create">Create lobby</button></div>
+  <div id="lobbies" aria-label="Open lobbies"></div>
+  <h2 style="font-size:1em">Match</h2>
+  <p id="matchInfo" aria-live="polite">Not in a match.</p>
+  <ul id="roster"></ul>
+  <div class="row"><button id="start" disabled>Start</button><button id="restart" disabled>Play again</button><button id="leave" disabled>Leave</button></div>
+  <section id="aimControls" hidden aria-label="Aim controls">
+    <div class="row"><label for="angle">Aim</label><input id="angle" type="range" min="-180" max="180" step="1" value="0"></div>
+    <div class="row"><label for="power">Power</label><input id="power" type="range" min="5" max="100" step="1" value="50"></div>
+    <div class="row"><button id="shoot">Shoot (Space)</button></div>
+    <div id="placeControls" class="row" hidden><label for="px">Cue x</label><input id="px" type="range" min="1" max="19" step="0.1" value="5">
+      <label for="pz">z</label><input id="pz" type="range" min="1" max="9" step="0.1" value="5"><button id="place">Place cue ball</button></div>
+  </section>
+  <section id="dropControls" hidden><button id="drop">Drop block (Space)</button></section>
+  <section id="escapeControls" hidden class="row"><label for="code">Keypad code</label><input id="code" inputmode="numeric" maxlength="3" size="4" pattern="[0-9]{3}"><button id="interact">Interact (E)</button></section>
+  <p style="font-size:.85em">Keys: W A S D / arrows move · Space jump/shoot/drop · E or Enter action · Q / R rotate camera.</p>
+  <p id="error" role="alert"></p>
+</aside>
+<main>
+  <canvas id="view" aria-label="3D game view"></canvas>
+  <canvas id="minimap" width="180" height="180" aria-hidden="true"></canvas>
+  <div id="hud" aria-live="polite" aria-atomic="true"></div>
+  <div id="touch" aria-hidden="true">
+    <div class="pad"><span></span><button data-dir="0,-1">▲</button><span></span><button data-dir="-1,0">◀</button><span></span><button data-dir="1,0">▶</button><span></span><button data-dir="0,1">▼</button><span></span></div>
+    <div class="btns"><button id="tJump">⤒</button><button id="tAction">●</button></div>
+  </div>
+</main>
+<script type="module" src="/arcade/client.js"></script>
+</body>
+</html>

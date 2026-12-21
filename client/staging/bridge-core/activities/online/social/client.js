@@ -122,8 +122,12 @@ async function activatePortal(portalId){
  try {
   const launch=await api('/api/room/portal','POST',{membershipId,portalId});
   // An explicit local path allowlist prevents hostile server URLs becoming navigation.
-  if(launch.gameId!=='mini-golf'||launch.launchPath!=='/')throw new Error('invalid_portal_response');
-  location.href=`/#invite=${token}`;
+  // Only two local shapes are ever navigable: the legacy Mini Golf lab ('/') or
+  // the arcade for exactly the portal that was activated. Anything else is refused.
+  if(launch.gameId!==portalId)throw new Error('invalid_portal_response');
+  if(launch.gameId==='mini-golf'&&launch.launchPath==='/'){location.href=`/#invite=${token}`;return;}
+  if(!/^[a-z0-9-]{1,40}$/.test(launch.gameId)||launch.launchPath!==`/arcade/#game=${launch.gameId}`)throw new Error('invalid_portal_response');
+  location.href=`/arcade/#game=${launch.gameId}&invite=${token}`;
   return;
  }catch(err){message='Portal reddedildi: '+err.message;}
  finally{busy=false;paint(message);}

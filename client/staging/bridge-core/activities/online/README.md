@@ -215,3 +215,19 @@ Run the complete staging test suite from repository root:
 node --experimental-strip-types --test $(find client/staging/bridge-core/activities client/staging/bridge-core/controller-pass -name '*.test.mjs' | sort)
 tsc -p client/tsconfig.activities-staging.json --noEmit
 ```
+
+## V10 — Ten-game arcade (isolated laboratory, 2026-12-21)
+
+`node server.mjs [port] [seats]` now also prints **ARCADE** links for Alice, Bob and
+`guest3…guestN` (`seats` 2–16, default 4; guests can use only the arcade). Open each link in its own
+window on this computer, choose a game, **Create lobby**, let the others **Join**, and the host
+presses **Start**. All ten games are playable; every social-world portal now opens its game.
+
+Rules, physics and scenes live in `../games/*.ts` and are compiled by `build-online.mjs` into
+`generated/games/*.mjs`, shared by the server (authority) and the browser (rendering only).
+Details, evidence and gaps: `docs/p7-p10-offline/ACTIVITIES-V2-ARCADE-20261221.md`.
+
+```bash
+node --experimental-strip-types --test client/staging/bridge-core/activities/tests/games.test.mjs
+node --test client/staging/bridge-core/activities/online/arcade/tests/arcade-http.test.mjs
+```

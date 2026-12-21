@@ -120,15 +120,15 @@ const portal = (id: MiniGameId, title: string, x: number, z: number, stage: 'lab
   Object.freeze({id, gameId:id, title, position:Object.freeze({x,z}), stage, activationRadius:2.0});
 export const WORLD_PORTALS: readonly Readonly<WorldPortal>[] = Object.freeze([
   portal('mini-golf', 'Mini Golf 3D', -12, 23, 'lab'),
-  portal('eight-ball-pool', '8-Ball Pool 3D', -6, 23, 'planned'),
-  portal('tower-chaos', 'Tower Chaos 3D', 0, 23, 'planned'),
-  portal('mini-kart-racing', 'Mini Kart Racing', 6, 23, 'planned'),
-  portal('parkour-party', 'Parkour Party', 12, 23, 'planned'),
-  portal('mini-football', 'Mini Football', -12, 42, 'planned'),
-  portal('hide-and-seek', 'Hide & Seek 3D', -6, 42, 'planned'),
-  portal('dodgeball-arena', 'Dodgeball Arena', 0, 42, 'planned'),
-  portal('escape-room', 'Escape Room 3D', 6, 42, 'planned'),
-  portal('last-one-standing', 'Last One Standing', 12, 42, 'planned'),
+  portal('eight-ball-pool', '8-Ball Pool 3D', -6, 23, 'lab'),
+  portal('tower-chaos', 'Tower Chaos 3D', 0, 23, 'lab'),
+  portal('mini-kart-racing', 'Mini Kart Racing', 6, 23, 'lab'),
+  portal('parkour-party', 'Parkour Party', 12, 23, 'lab'),
+  portal('mini-football', 'Mini Football', -12, 42, 'lab'),
+  portal('hide-and-seek', 'Hide & Seek 3D', -6, 42, 'lab'),
+  portal('dodgeball-arena', 'Dodgeball Arena', 0, 42, 'lab'),
+  portal('escape-room', 'Escape Room 3D', 6, 42, 'lab'),
+  portal('last-one-standing', 'Last One Standing', 12, 42, 'lab'),
 ]);
 export function nearbyWorldPortal(position: WorldPoint, portalId: string): Readonly<WorldPortal> | null {
   if (!isWorldPosition(position) || typeof portalId !== 'string') return null;

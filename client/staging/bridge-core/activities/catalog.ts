@@ -14,21 +14,24 @@ export interface GameCatalogEntry {
   readonly minPlayers: number;
   readonly maxPlayers: number;
   readonly renderer: '3d';
-  /** A staged core is NOT a playable production release. */
-  readonly stage: 'planned' | 'staged-core';
+  /**
+   * 'lab-playable': a server-authoritative rules engine, 3D scene and loopback
+   * multiplayer lab exist (games/*.ts). This is NOT a production release.
+   */
+  readonly stage: 'planned' | 'staged-core' | 'lab-playable';
 }
 
 const GAME_DEFINITIONS: GameCatalogEntry[] = [
-  { id: 'mini-golf', title: 'Mini Golf 3D', minPlayers: 2, maxPlayers: 8, renderer: '3d', stage: 'staged-core' },
-  { id: 'eight-ball-pool', title: '8-Ball Pool 3D', minPlayers: 2, maxPlayers: 2, renderer: '3d', stage: 'planned' },
-  { id: 'tower-chaos', title: 'Tower Chaos 3D', minPlayers: 2, maxPlayers: 8, renderer: '3d', stage: 'planned' },
-  { id: 'mini-kart-racing', title: 'Mini Kart Racing', minPlayers: 2, maxPlayers: 8, renderer: '3d', stage: 'planned' },
-  { id: 'parkour-party', title: 'Parkour Party', minPlayers: 2, maxPlayers: 12, renderer: '3d', stage: 'planned' },
-  { id: 'mini-football', title: 'Mini Football', minPlayers: 2, maxPlayers: 10, renderer: '3d', stage: 'planned' },
-  { id: 'hide-and-seek', title: 'Hide & Seek 3D', minPlayers: 3, maxPlayers: 12, renderer: '3d', stage: 'planned' },
-  { id: 'dodgeball-arena', title: 'Dodgeball Arena', minPlayers: 2, maxPlayers: 12, renderer: '3d', stage: 'planned' },
-  { id: 'escape-room', title: 'Escape Room 3D', minPlayers: 2, maxPlayers: 6, renderer: '3d', stage: 'planned' },
-  { id: 'last-one-standing', title: 'Last One Standing', minPlayers: 2, maxPlayers: 16, renderer: '3d', stage: 'planned' },
+  { id: 'mini-golf', title: 'Mini Golf 3D', minPlayers: 2, maxPlayers: 8, renderer: '3d', stage: 'lab-playable' },
+  { id: 'eight-ball-pool', title: '8-Ball Pool 3D', minPlayers: 2, maxPlayers: 2, renderer: '3d', stage: 'lab-playable' },
+  { id: 'tower-chaos', title: 'Tower Chaos 3D', minPlayers: 2, maxPlayers: 8, renderer: '3d', stage: 'lab-playable' },
+  { id: 'mini-kart-racing', title: 'Mini Kart Racing', minPlayers: 2, maxPlayers: 8, renderer: '3d', stage: 'lab-playable' },
+  { id: 'parkour-party', title: 'Parkour Party', minPlayers: 2, maxPlayers: 12, renderer: '3d', stage: 'lab-playable' },
+  { id: 'mini-football', title: 'Mini Football', minPlayers: 2, maxPlayers: 10, renderer: '3d', stage: 'lab-playable' },
+  { id: 'hide-and-seek', title: 'Hide & Seek 3D', minPlayers: 3, maxPlayers: 12, renderer: '3d', stage: 'lab-playable' },
+  { id: 'dodgeball-arena', title: 'Dodgeball Arena', minPlayers: 2, maxPlayers: 12, renderer: '3d', stage: 'lab-playable' },
+  { id: 'escape-room', title: 'Escape Room 3D', minPlayers: 2, maxPlayers: 6, renderer: '3d', stage: 'lab-playable' },
+  { id: 'last-one-standing', title: 'Last One Standing', minPlayers: 2, maxPlayers: 16, renderer: '3d', stage: 'lab-playable' },
 ];
 
 export const MINI_GAMES: readonly GameCatalogEntry[] = Object.freeze(
