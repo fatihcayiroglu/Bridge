@@ -67,3 +67,8 @@ e2e/test-results/
 electron/release/
 /android/
 /ios/
+
+# Bridge client upload source files
+!/client/js/core/uploads/
+/client/js/core/uploads/*
+!/client/js/core/uploads/*.ts
