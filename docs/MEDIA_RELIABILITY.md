@@ -496,7 +496,10 @@ part of the device validation below.
   for the root cause, the unmerged prototypes and their measured audio cost.
   Reproduced on the P2 build (4 of 10 cycles); **not reproduced on the P3
   build** (0 of 16). How often real bufferbloat or a cellular link reaches
-  that floor is not measured.
+  that floor is not measured. **2026-12-22, mediasoup 3.34.0 (adopted):** on
+  the hosted media lab, A→B video resumed within 15 s in 2 of 10 cycles
+  (3.26.0 on the same lab code: 0 of 4). MEDIA-11 remains open; see
+  `docs/MEDIASOUP_334_ADOPTION.md`.
 
 - **Human perceptual quality** (echo, noise suppression, loudness, lip sync):
   the fake capture device has no acoustic path. HUMAN VALIDATION REQUIRED
