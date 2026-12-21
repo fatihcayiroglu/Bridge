@@ -328,6 +328,53 @@
   const boundHandlers: Array<[string, (...args: unknown[]) => void]> = [];
 
   /** Dinleyiciyi bağlar ve sonradan çözebilmek için referansını saklar. */
+  // ══════════════════════════════════════════════════════════════════════
+  // KENDİ YAYINIMIZ ACK'TEN ÖNCE GELİRSE (tests/message-own-echo-before-ack)
+  // ══════════════════════════════════════════════════════════════════════
+  // Sunucu kaydettiği mesajı ÖNCE odaya (`message:new`), SONRA gönderene
+  // (`message:ack`) yollar. Arada liste aynı mesajı iki kez gösteriyordu:
+  // gerçek satır + `pending:<ackId>` satırı (e2e keyboard-journeys, yerelde
+  // 8/20). Yayında ackId yoktur (sunucu bilerek siler), bu yüzden eşleştirme
+  // ACK'in `messageId`'si ile yapılır: bekleyen gönderimimiz varken gelen kendi
+  // yayınımız kısa süre tutulur; ACK gelince iyimser satır onun kanonik
+  // içeriğine YERİNDE dönüşür (`_key` korunur → odak ve DOM düğümü kalır).
+  // ACK gelmezse süre dolunca eskisi gibi eklenir: mesaj asla kaybolmaz.
+  const OWN_ECHO_HOLD_MS = 1_500;
+  const heldOwnEchoes = new Map<string, { msg: Message; timer: ReturnType<typeof setTimeout> }>();
+  /** ACK'i yayından önce gelmiş mesaj kimlikleri (yayın gelince satırı günceller). */
+  const ackedOptimistic = new Set<string>();
+  const ACKED_OPTIMISTIC_MAX = 200;
+
+  function hasOwnPendingSend(target: string): boolean {
+    const rows = BridgeRegistry.call<Message[]>('getMessages') ?? [];
+    return rows.some(m => m.channelId === target && m.pending === true && String(m._id).startsWith('pending:'));
+  }
+
+  function holdOwnEcho(msg: Message): void {
+    const previous = heldOwnEchoes.get(msg._id);
+    if (previous) clearTimeout(previous.timer);
+    const timer = setTimeout(() => {
+      heldOwnEchoes.delete(msg._id);
+      if (msg.channelId !== channelId) return;
+      if (BridgeRegistry.call<boolean>('appendMessage', msg)) notifyUpdated();
+    }, OWN_ECHO_HOLD_MS);
+    heldOwnEchoes.set(msg._id, { msg, timer });
+  }
+
+  function rememberAckedOptimistic(messageId: string): void {
+    if (ackedOptimistic.size >= ACKED_OPTIMISTIC_MAX) {
+      const oldest = ackedOptimistic.values().next().value;
+      if (oldest !== undefined) ackedOptimistic.delete(oldest);
+    }
+    ackedOptimistic.add(messageId);
+  }
+
+  function clearOwnEchoState(): void {
+    for (const { timer } of heldOwnEchoes.values()) clearTimeout(timer);
+    heldOwnEchoes.clear();
+    ackedOptimistic.clear();
+  }
+
   function bindOne(socket: SocketLike, event: string, handler: (...args: unknown[]) => void): void {
     socket.on(event, handler);
     boundHandlers.push([event, handler]);
@@ -352,8 +399,15 @@
       const msg = args[0] as Message;
       if (!isNonEmptyString(msg?._id) || !isNonEmptyString(msg.channelId) || msg.channelId !== channelId) return;
       liveSinceLoad?.added.add(msg._id);
-      if (BridgeRegistry.call<boolean>('appendMessage', msg)) notifyUpdated();
       const userId = currentHistoryUserId();
+      if (ackedOptimistic.delete(msg._id)) {
+        // ACK geldi, iyimser satır zaten bu kimliği taşıyor: kanonik alanları işle.
+        if (BridgeRegistry.call<boolean>('updateMessage', msg)) notifyUpdated();
+      } else if (userId && msg.userId === userId && hasOwnPendingSend(msg.channelId)) {
+        holdOwnEcho(msg);
+      } else if (BridgeRegistry.call<boolean>('appendMessage', msg)) {
+        notifyUpdated();
+      }
       if (userId) {
         void appendLocalFirstHistory(userId, msg.channelId, msg)
           .catch(error => log.warn('Canlı mesaj yerel geçmişe yazılamadı', error));
@@ -369,13 +423,25 @@
       if (!isNonEmptyString(key) || !isNonEmptyString(payload?.messageId)) return;
       liveSinceLoad?.added.add(payload.messageId);
 
-      BridgeRegistry.call('replaceMessage', `pending:${key}`, {
+      const held = heldOwnEchoes.get(payload.messageId);
+      if (held) {
+        clearTimeout(held.timer);
+        heldOwnEchoes.delete(payload.messageId);
+      }
+      const replaced = BridgeRegistry.call<boolean>('replaceMessage', `pending:${key}`, {
+        ...(held?.msg ?? {}),
         _id: payload.messageId,
         pending: false,
         queued: false,
         failed: false,
-        ...(payload.ts ? { createdAt: payload.ts } : {}),
+        ...(!held && payload.ts ? { createdAt: payload.ts } : {}),
       });
+      if (!replaced && held && held.msg.channelId === channelId) {
+        BridgeRegistry.call('appendMessage', held.msg);
+      } else if (replaced && !held) {
+        // Yayın henüz gelmedi: geldiğinde eklenmez, bu satırı günceller.
+        rememberAckedOptimistic(payload.messageId);
+      }
       BridgeRegistry.call('resolvePendingSend', key);
       notifyUpdated();
     });
@@ -578,6 +644,7 @@
    */
   function onAuthLogout(): void {
     requestSeq += 1;
+    clearOwnEchoState();
     channelId = null;
     joinedChannel = null;
     joinedSocket = null;
@@ -694,6 +761,7 @@
     // Faz 10.4: bağlı olduğumuz sockete ait dinleyicileri bırak.
     unbindSocketEvents();
     clearTypingTimers();
+    clearOwnEchoState();
     BridgeRegistry.unregister('loadMessages');
     BridgeRegistry.unregister('loadOlderMessages');
     BridgeRegistry.unregister('getActiveChannelId');
