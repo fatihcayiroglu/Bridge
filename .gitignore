@@ -76,3 +76,6 @@ electron/release/
 # Vendored temp compatibility package (source, not runtime data)
 !/vendor/temp/
 !/vendor/temp/**
+!/vendor/electron-universal/
+!/vendor/electron-universal/**
+/vendor/electron-universal/node_modules/
