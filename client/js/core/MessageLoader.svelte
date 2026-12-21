@@ -18,6 +18,7 @@
   State sahibi AppState'tir; burada yerel kopya tutulmaz.
 -->
 <script lang="ts">
+  import { onVoiceMessageDeleted } from './voice/transcription/runtime.ts';
   import { t } from './i18n/reactive.svelte.ts';
   import { onMount, onDestroy, type Snippet } from 'svelte';
   import { BridgeRegistry } from './bridge-registry.js';
@@ -64,6 +65,7 @@
   type LiveSinceLoad = { added: Set<string>; removed: Set<string>; edited: Map<string, Message> };
   let liveSinceLoad: LiveSinceLoad | null = null;
   let joinedChannel: string | null = null;
+  let joinedSocket: SocketLike | null = null;
   // Faz 10.4: `socketBound` boolean'ı kaldırıldı — yerine `boundSocket`
   // referansı kullanılıyor (bkz. bindSocketEvents). Boolean guard, socket
   // nesnesi değiştiğinde yeniden bağlamayı engelleyerek ölü dinleyici
@@ -83,6 +85,12 @@
 
   function getSocket(): SocketLike | null {
     return BridgeRegistry.get('socket');
+  }
+
+  function emitChannelJoin(socket: SocketLike, target: string): void {
+    socket.emit('channel:join', target);
+    joinedChannel = target;
+    joinedSocket = socket;
   }
 
   function currentHistoryUserId(): string | null {
@@ -267,8 +275,22 @@
 
   // ── Kanal geçişi ───────────────────────────────────────────────────────────
   function onChannelSelected(event: Event): void {
-    const detail = (event as CustomEvent<{ channelId?: string }>).detail;
+    const detail = (event as CustomEvent<{ channelId?: string | null }>).detail;
     const next = detail?.channelId;
+    if (next === null) {
+      requestSeq += 1;
+      channelId = null;
+      liveSinceLoad = null;
+      if (joinedChannel) getSocket()?.emit('channel:leave', joinedChannel);
+      joinedChannel = null;
+      joinedSocket = null;
+      clearTypingTimers();
+      updateTypingBar();
+      BridgeRegistry.call('setMessagesLoading', false);
+      BridgeRegistry.call('setMessagesOffline', false);
+      notifyUpdated();
+      return;
+    }
     if (!next) return;
 
     channelId = next;
@@ -279,8 +301,7 @@
     const socket = getSocket();
     if (socket) {
       if (joinedChannel && joinedChannel !== next) socket.emit('channel:leave', joinedChannel);
-      socket.emit('channel:join', next);
-      joinedChannel = next;
+      emitChannelJoin(socket, next);
     }
 
     void loadMessages(next);
@@ -423,6 +444,8 @@
     bindOne(socket, 'message:deleted', (...args: unknown[]) => {
       const payload = args[0] as { id?: string; clientNonce?: string };
       if (!isNonEmptyString(payload?.id)) return;
+      // P8-07: a local transcript of a deleted voice message is deleted with it.
+      onVoiceMessageDeleted(payload.id);
       if (liveSinceLoad) {
         liveSinceLoad.removed.add(payload.id);
         liveSinceLoad.added.delete(payload.id);
@@ -540,11 +563,10 @@
   // ── Boot ───────────────────────────────────────────────────────────────────
   function onSocketReady(): void {
     bindSocketEvents();
-    // Socket geç bağlandıysa mevcut kanala katıl.
+    // Room membership belongs to this socket object, independently of listeners.
     const socket = getSocket();
-    if (socket && channelId && joinedChannel !== channelId) {
-      socket.emit('channel:join', channelId);
-      joinedChannel = channelId;
+    if (socket && channelId && (joinedChannel !== channelId || joinedSocket !== socket)) {
+      emitChannelJoin(socket, channelId);
     }
   }
 
@@ -558,9 +580,14 @@
     requestSeq += 1;
     channelId = null;
     joinedChannel = null;
+    joinedSocket = null;
     lastForegroundRefreshAt = 0;
     liveSinceLoad = null;
     BridgeRegistry.call('setMessagesOffline', false);
+    // The ended session's messages leave the view (even hidden) before anyone
+    // else signs in on this page.
+    BridgeRegistry.call('setMessages', []);
+    notifyUpdated(); // the list panel re-reads only on this signal
     if (lastHistoryUserId) closeLocalFirstHistoryRuntime(lastHistoryUserId);
     lastHistoryUserId = '';
   }
@@ -586,7 +613,7 @@
     if (lastForegroundRefreshAt && now - lastForegroundRefreshAt < FOREGROUND_EVENT_COALESCE_MS) return;
     lastForegroundRefreshAt = now;
     const socket = getSocket() as (SocketLike & { connected?: boolean }) | null;
-    if (socket?.connected === true) socket.emit('channel:join', channelId);
+    if (socket?.connected === true) emitChannelJoin(socket, channelId);
     log.info('Foreground resume: active channel history is being reconciled');
     void loadMessages(channelId);
   }
@@ -606,15 +633,25 @@
   function onSocketReconnected(): void {
     const socket = getSocket();
     if (!socket || !channelId) return;
-    socket.emit('channel:join', channelId);
-    joinedChannel = channelId;
+    emitChannelJoin(socket, channelId);
     lastForegroundRefreshAt = Date.now();
     log.info('Yeniden bağlanma sonrası mesajlar senkronize ediliyor');
     void loadMessages(channelId);
   }
 
+  /**
+   * P7 offline reload: a channel opened in a local-only session shows its
+   * cached window. When the server validates the session, the same channel is
+   * read again from the server; joining the room alone would not fetch what
+   * was written meanwhile.
+   */
+  function onAuthSuccess(): void {
+    if (channelId) void loadMessages(channelId);
+  }
+
   onMount(() => {
     document.addEventListener('bridge:channel-selected', onChannelSelected);
+    document.addEventListener('bridge:auth-success', onAuthSuccess);
     document.addEventListener('bridge:socket-ready', onSocketReady);
     document.addEventListener('bridge:socket-reconnected', onSocketReconnected);
     document.addEventListener('bridge:auth-logout', onAuthLogout);
@@ -627,8 +664,8 @@
     const channel = BridgeRegistry.call<{ _id?: string } | null>('getCurrentChannel');
     if (channel?._id) {
       channelId = channel._id;
-      getSocket()?.emit('channel:join', channel._id);
-      joinedChannel = channel._id;
+      const socket = getSocket();
+      if (socket) emitChannelJoin(socket, channel._id);
       void loadMessages(channel._id);
     }
   });
@@ -643,7 +680,9 @@
     requestSeq += 1;
     channelId = null;
     joinedChannel = null;
+    joinedSocket = null;
     document.removeEventListener('bridge:channel-selected', onChannelSelected);
+    document.removeEventListener('bridge:auth-success', onAuthSuccess);
     document.removeEventListener('bridge:socket-ready', onSocketReady);
     document.removeEventListener('bridge:socket-reconnected', onSocketReconnected);
     document.removeEventListener('bridge:auth-logout', onAuthLogout);

@@ -1,0 +1,24 @@
+# G1: the desktop-bench GPUI workloads (identical sources to the frozen ../gpui-app) built against the
+# Bridge GPUI fork in ../../gpui-spikes/vendor/gpui, so renderer fixes can be measured against the frozen
+# binaries with the same fixture and runner. Binaries: bench-gpui-next(.exe), bench-gpui-next-chat(.exe).
+[package]
+name = "bench-gpui-next"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+gpui = "=0.2.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+futures = "0.3"
+env_logger = { version = "0.11", default-features = false }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+[patch.crates-io]
+xattr = { path = "../../gpui-spikes/vendor/xattr" }
+gpui = { path = "../../gpui-spikes/vendor/gpui" }

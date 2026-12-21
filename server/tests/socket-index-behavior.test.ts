@@ -38,6 +38,8 @@ const mockRegisterActivityHandlers = jest.fn();
 const mockRegisterSuperReactionHandlers = jest.fn();
 const mockRegisterClipHandlers = jest.fn();
 const mockRegisterDrawTogetherHandlers = jest.fn();
+const mockRegisterWatchTogetherHandlers = jest.fn();
+const mockRegisterChessHandlers = jest.fn();
 const mockRegisterChannelE2EEHandlers = jest.fn();
 
 const voiceRooms = new Map<string, any[]>();
@@ -128,11 +130,17 @@ jest.mock('../socket/handlers/activities', () => ({ registerActivityHandlers: (.
 jest.mock('../socket/handlers/super-reactions', () => ({ registerSuperReactionHandlers: (...a: any[]) => mockRegisterSuperReactionHandlers(...a) }));
 jest.mock('../socket/handlers/clips', () => ({ registerClipHandlers: (...a: any[]) => mockRegisterClipHandlers(...a) }));
 jest.mock('../socket/handlers/activities/draw-together', () => ({ registerDrawTogetherHandlers: (...a: any[]) => mockRegisterDrawTogetherHandlers(...a) }));
+jest.mock('../socket/handlers/activities/watch-together', () => ({ registerWatchTogetherHandlers: (...a: any[]) => mockRegisterWatchTogetherHandlers(...a) }));
+jest.mock('../socket/handlers/activities/chess-arbiter', () => ({
+  registerChessHandlers: (...a: any[]) => mockRegisterChessHandlers(...a),
+  endChessSession: jest.fn(async () => {}),
+}));
 jest.mock('../socket/handlers/channelE2EEHandlers', () => ({ registerChannelE2EEHandlers: (...a: any[]) => mockRegisterChannelE2EEHandlers(...a) }));
 jest.mock('../socket/handlers/members', () => ({ setupMemberships: (...a: any[]) => mockSetupMemberships(...a) }));
 
 interface FakeSocket {
   id: string;
+  connected: boolean;
   handshake: any;
   conn: any;
   userId?: string;
@@ -153,6 +161,7 @@ function makeSocket(): FakeSocket {
   const handlers = new Map<string, Function>();
   return {
     id: 'sock-1',
+    connected: true,
     handshake: { address: '10.0.0.4', headers: {}, auth: { token: 'jwt' } },
     conn: { remoteAddress: '10.0.0.5' },
     _bridgeMarkAuthenticated: jest.fn().mockResolvedValue(true),
@@ -302,6 +311,17 @@ describe('socket/index production connection state machine', () => {
     mockUsersFindById.mockRejectedValueOnce(new Error('db'));
     expect((await invokeMiddleware(jwtMw, makeSocket())).message).toBe('Auth check failed');
 
+    // The media token (purpose 'media', 7-day httpOnly cookie scoped to /uploads) carries the same id and
+    // version as an access token. HTTP authMiddleware refuses it; the socket handshake must too, or it would
+    // be a full realtime session for a credential that is only meant to authorise attachment downloads.
+    mockVerifyToken.mockReturnValueOnce({ id: 'u1', username: 'alice', v: 3, purpose: 'media' });
+    const lookupsBefore = mockUsersFindById.mock.calls.length;
+    const mediaSocket = makeSocket();
+    expect((await invokeMiddleware(jwtMw, mediaSocket)).message).toBe('Unauthorized');
+    expect(mediaSocket.userId).toBeUndefined();
+    expect(mockUsersFindById.mock.calls.length).toBe(lookupsBefore); // refused before any user lookup
+    expect(mediaSocket._bridgeReleaseConnectionLimit).toHaveBeenCalledTimes(1);
+
     mockVerifyToken.mockReturnValueOnce({ id: 'u1', username: 'alice' });
     mockUsersFindById.mockResolvedValueOnce({ _id: 'u1', tokenVersion: 0 });
     const socket = makeSocket();
@@ -378,6 +398,14 @@ describe('socket/index production connection state machine', () => {
     expect(mockRegisterCanvasHandlers).toHaveBeenCalled();
     expect(mockRegisterActivityHandlers).toHaveBeenCalledWith(socket, io, 'u1');
     expect(mockRegisterDrawTogetherHandlers).toHaveBeenCalledWith(socket, io, expect.objectContaining({ _id: 'u1', displayName: 'alice', avatarColor: '#2d9cdb' }));
+    // Round 9: Watch Together is composed here exactly once, with the
+    // authenticated identity (not a socket fallback from the lifecycle module).
+    expect(mockRegisterWatchTogetherHandlers).toHaveBeenCalledTimes(1);
+    expect(mockRegisterWatchTogetherHandlers).toHaveBeenCalledWith(socket, io, expect.objectContaining({ _id: 'u1', displayName: 'alice', avatarColor: '#2d9cdb' }));
+    // Chess is in the activity allowlist and mountable in the client; its arbiter
+    // must be composed here or every chess:* event is silently unhandled.
+    expect(mockRegisterChessHandlers).toHaveBeenCalledTimes(1);
+    expect(mockRegisterChessHandlers).toHaveBeenCalledWith(socket, io, 'u1');
     expect(mockRegisterSFUHandlers).toHaveBeenCalled();
     expect(mockRegisterInfraHandlers).toHaveBeenCalled();
     expect(socket.emit).toHaveBeenCalledWith('userAuthenticated', 'u1');
@@ -396,6 +424,55 @@ describe('socket/index production connection state machine', () => {
     expect(mockUsersUpdate).toHaveBeenCalledWith('u1', { status: 'online' });
     expect(mockRegisterSFUHandlers).not.toHaveBeenCalled();
     expect(io.to('server:s1').emit).toHaveBeenCalledWith('user:status', { userId: 'u1', status: 'online' });
+  });
+
+  test.each([
+    ['user lookup', () => mockUsersFindById, { _id: 'u1', username: 'alice', tokenVersion: 3 }, false],
+    ['presence registration', () => mockTrackSocket, undefined, true],
+    ['status write', () => mockUsersUpdate, undefined, true],
+    ['membership setup', () => mockSetupMemberships, { memberships: [{ serverId: 's1' }], refreshMemberships: jest.fn() }, true],
+  ] as const)('does not finish bootstrap after transport closure during %s', async (stage, operation, result, tracked) => {
+    const { io, connection } = await setup();
+    const socket = makeSocket(); socket.userId = 'u1'; socket.tokenV = 3;
+    let signalStarted!: () => void;
+    const started = new Promise<void>(resolve => { signalStarted = resolve; });
+    let release!: (value: unknown) => void;
+    const pendingOperation = new Promise<unknown>(resolve => { release = resolve; });
+    operation().mockImplementationOnce(() => { signalStarted(); return pendingOperation; });
+
+    const initialization = connection(socket);
+    await started;
+    socket.connected = false;
+    // Real Socket.IO emits disconnect at transport closure, not again after
+    // initialization eventually finishes. No synthetic late disconnect.
+    const disconnect = socket.handlers.get('disconnect')?.('transport close');
+    release(result);
+    await initialization;
+    await disconnect;
+
+    expect(socket.emit).not.toHaveBeenCalledWith('userAuthenticated', 'u1');
+    expect(mockRegisterMessageHandlers).not.toHaveBeenCalled();
+    expect(io.to('server:s1').emit).not.toHaveBeenCalledWith('user:status', { userId: 'u1', status: 'online' });
+    expect(mockHandleDisconnect).toHaveBeenCalledTimes(tracked ? 1 : 0);
+    if (tracked) {
+      expect(mockHandleDisconnect).toHaveBeenCalledWith(socket, expect.objectContaining({ _id: 'u1' }), expect.any(Object));
+    } else {
+      expect(mockTrackSocket).not.toHaveBeenCalled();
+    }
+    if (stage === 'user lookup' || stage === 'presence registration') {
+      expect(mockUsersUpdate).not.toHaveBeenCalledWith('u1', { status: 'online' });
+    }
+  });
+
+  test('cleans partial bootstrap ownership when authoritative presence registration fails', async () => {
+    const { connection } = await setup();
+    const socket = makeSocket(); socket.userId = 'u1'; socket.tokenV = 3;
+    mockTrackSocket.mockRejectedValueOnce(new Error('presence registration unavailable'));
+    await connection(socket);
+    expect(socket.disconnect).toHaveBeenCalledWith(true);
+    expect(mockHandleDisconnect).toHaveBeenCalledTimes(1);
+    expect(socket.emit).not.toHaveBeenCalledWith('userAuthenticated', 'u1');
+    expect(mockRegisterMessageHandlers).not.toHaveBeenCalled();
   });
 
   test('periodic token check fails closed when auth DB revalidation fails', async () => {

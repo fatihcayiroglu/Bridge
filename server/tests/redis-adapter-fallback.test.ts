@@ -72,6 +72,26 @@ describe('redisAdapter in-memory production fallback', () => {
     await expect(cache.getAuthoritative('t:auth-del')).resolves.toBeNull();
   });
 
+  it('delAuthoritativeIfField removes a fallback record only when its owner marker matches', async () => {
+    await cache.setAuthoritative('t:owner', { sdkGrantId: 'g1', state: 'x' }, 60);
+    await cache.delAuthoritativeIfField('t:owner', 'sdkGrantId', 'g2');
+    await expect(cache.getAuthoritative('t:owner')).resolves.toEqual({ sdkGrantId: 'g1', state: 'x' });
+    await cache.delAuthoritativeIfField('t:owner', 'state', 'y');
+    await expect(cache.getAuthoritative('t:owner')).resolves.toEqual({ sdkGrantId: 'g1', state: 'x' });
+    await cache.delAuthoritativeIfField('t:owner', 'sdkGrantId', 'g1');
+    await expect(cache.getAuthoritative('t:owner')).resolves.toBeNull();
+
+    // Scalar and missing records are left untouched instead of throwing.
+    await cache.setAuthoritative('t:owner-scalar', 5, 60);
+    await cache.delAuthoritativeIfField('t:owner-scalar', 'sdkGrantId', 'g1');
+    await expect(cache.getAuthoritative('t:owner-scalar')).resolves.toBe(5);
+    await expect(cache.delAuthoritativeIfField('t:owner-missing', 'sdkGrantId', 'g1')).resolves.toBeUndefined();
+  });
+
+  it('luaEvalAuthoritative falls back to the local Lua contract when Redis is not configured', async () => {
+    await expect(cache.luaEvalAuthoritative('return 1', ['t:lua-auth'], ['a'])).resolves.toBeNull();
+  });
+
   it('zero TTL remains available and delete removes it', async () => {
     await cache.set('t:persistent', 7, 0);
     await expect(cache.get('t:persistent')).resolves.toBe(7);

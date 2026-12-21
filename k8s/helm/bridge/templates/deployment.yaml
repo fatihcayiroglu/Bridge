@@ -49,6 +49,10 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- if le (int (mul (int .Values.terminationGracePeriodSeconds) 1000)) (int (add (int .Values.shutdown.readinessDrainMs) 10000)) }}
+      {{- fail "terminationGracePeriodSeconds must exceed shutdown.readinessDrainMs + 10 s (the server close budget)" }}
+      {{- end }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       {{- with .Values.affinity }}
@@ -81,6 +85,8 @@ spec:
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
+            - name: BRIDGE_SHUTDOWN_READINESS_DRAIN_MS
+              value: {{ .Values.shutdown.readinessDrainMs | quote }}
             {{- if .Values.postgresql.enabled }}
             # Parola çizelgenin kullandığı Secret'tan gelir; `$(POSTGRES_PASSWORD)` başka türlü
             # yalnızca kullanıcı onu ayrıca `secrets` içine kopyalarsa tanımlı oluyordu.

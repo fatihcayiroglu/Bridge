@@ -24,7 +24,9 @@ import type { IRouter, Request, Response, RequestHandler } from 'express';
 import type { Server as IOServer } from 'socket.io';
 import logger from '../lib/logger';
 import { registerPluginActionHandlers } from './actions';
+import { isWasmManifest, loadWasmPlugin, wasmPluginsEnabled, type LoadedWasmPlugin } from './wasmPluginHost';
 import { isAllowed } from './allowlist';
+import { pluginApiVersion } from './apiVersion';
 import type { PluginMeta as AllowlistPluginMeta } from './allowlist';
 import {
   PLUGIN_DB_PERMISSIONS, PLUGIN_HOOK_PERMISSIONS, isPluginActionEvent,
@@ -37,6 +39,8 @@ export interface PluginMeta {
   id?: string;
   name?: string;
   version?: string;
+  /** X-P8-F: plugin API contract (plugins/apiVersion.ts); absent means the legacy contract 1. */
+  bridgeApi?: unknown;
   description?: string;
   author?: string;
   disabled?: boolean;
@@ -371,6 +375,19 @@ const loadedPlugins = new Map<string, LoadedPlugin>();
 // Track successful ownership per app so an accidental second loadPlugins() call
 // is idempotent instead of duplicating HTTP routes/global hook subscriptions.
 const loadedPluginIdsByApp = new WeakMap<object, Set<string>>();
+const wasmPluginsByApp = new WeakMap<IRouter, LoadedWasmPlugin[]>();
+
+export async function stopWasmPlugins(app: IRouter): Promise<void> {
+  const plugins = wasmPluginsByApp.get(app);
+  if (!plugins) return;
+  wasmPluginsByApp.delete(app);
+  const ids = loadedPluginIdsByApp.get(app);
+  for (const plugin of plugins) {
+    plugin.unload();
+    ids?.delete(plugin.pluginId);
+  }
+  await Promise.all(plugins.map(plugin => plugin.idle()));
+}
 
 // ── DB read-only proxy ────────────────────────────────────────
 function makeReadOnlyDb(
@@ -466,7 +483,8 @@ export async function loadPlugins(
     const metaPath   = path.join(pluginDir, 'plugin.json');
     const mainPath   = resolvePluginMain(pluginDir);
 
-    if (!fs.existsSync(metaPath) || !mainPath) continue;
+    // A WASM plugin has no JS entry point; its module is checked in the wasm branch below.
+    if (!fs.existsSync(metaPath)) continue;
 
     let meta: PluginMeta;
     try {
@@ -489,6 +507,28 @@ export async function loadPlugins(
       );
       continue;
     }
+    // X-P8-F: WebAssembly plugins run in the isolated runtime (plugins/wasmRuntime.ts), not in `vm`.
+    // Off unless BRIDGE_WASM_PLUGINS=true; same allow-list, identity and capability policy as JS plugins.
+    if (isWasmManifest(meta)) {
+      if (meta.disabled) continue;
+      if (!wasmPluginsEnabled()) {
+        logger.info({ plugin: declaredPluginId, event: 'plugins.wasm.disabled_by_flag' }, 'WASM plugin skipped: BRIDGE_WASM_PLUGINS is not enabled.');
+        continue;
+      }
+      if (loadedForApp.has(declaredPluginId)) continue;
+      const loaded = loadWasmPlugin({ pluginDir, meta: meta as Record<string, unknown>, hooks, logger });
+      if ('error' in loaded) {
+        logger.warn({ plugin: declaredPluginId, reason: loaded.error, event: 'plugins.wasm.rejected' }, 'WASM plugin rejected.');
+        continue;
+      }
+      loadedForApp.add(declaredPluginId);
+      const plugins = wasmPluginsByApp.get(app) ?? [];
+      plugins.push(loaded);
+      wasmPluginsByApp.set(app, plugins);
+      continue;
+    }
+    if (!mainPath) continue;
+
     if (!bundledPluginIds.has(declaredPluginId) && !allowUnsafeLocalPlugins) {
       logger.warn(
         { plugin: declaredPluginId, production: isProduction, event: 'plugins.untrusted_local_rejected' },
@@ -839,6 +879,7 @@ export function registerPluginListRoute(app: IRouter, authMiddleware: RequestHan
       id:          meta.id,
       name:        meta.name,
       version:     meta.version,
+      bridgeApi:   pluginApiVersion(meta),
       description: meta.description,
       author:      meta.author,
     }));

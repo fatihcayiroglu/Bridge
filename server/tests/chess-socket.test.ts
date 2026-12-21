@@ -243,6 +243,7 @@ describe('chess socket endgame and abuse-control branches', () => {
 
   it('rejects moves against a missing or already-finished game without creating state', async () => {
     const ch='ch-no-game';
+    await joinVoiceRoom(clientA, ch); // mutasyon kapisi: soket ses odasinda olmali
     const missing=waitFor(clientA,'chess:invalid');
     clientA.emit('chess:move',{channelId:ch,from:'e2',to:'e4'});
     expect((await missing as any).reason).toMatch(/mevcut değil|bitti/i);
@@ -259,6 +260,7 @@ describe('chess socket endgame and abuse-control branches', () => {
 
   it('rejects malformed algebraic coordinates before board access', async () => {
     const ch='ch-bad-square';
+    await joinVoiceRoom(clientA, ch);
     await chessStore.set(ch,(await import('../socket/handlers/activities/chess-arbiter'))._internal.newGame('userA','userB'));
     for (const [from,to] of [['z9','e4'],['e2','z9'],['a0','a1']]) {
       const p=waitFor(clientA,'chess:invalid');
@@ -333,10 +335,56 @@ describe('chess socket endgame and abuse-control branches', () => {
   });
 
   it('contains coordination failures and reports a generic server error to the mover', async () => {
+    await joinVoiceRoom(clientA, 'ch-lock-error');
     const spy=jest.spyOn(chessStore,'withLock').mockRejectedValueOnce(new Error('coordination down'));
     const p=waitFor(clientA,'chess:invalid');
     clientA.emit('chess:move',{channelId:'ch-lock-error',from:'e2',to:'e4'});
     expect(await p).toMatchObject({reason:'Sunucu hatası.'});
     spy.mockRestore();
+  });
+});
+
+// ── Pinned SFU nodes: the chess panel rides the admitted media socket ────────
+// On a pinned SFU node the client's panel socket holds `voice:<id>` only; the
+// app socket (in `channel:<id>`) is a different connection. The arbiter used to
+// broadcast solely to `channel:<id>`, so a pinned guest never learned it was
+// seated (waiting overlay stuck) and never saw the applied move. The fix fans
+// out to `[channel:${id}, voice:${id}]`, mirroring activities.ts. These tests
+// pin a socket to `voice:` ONLY so a regression to channel-only fails here.
+describe('chess broadcasts reach pinned media sockets (voice-only)', () => {
+  async function joinVoiceOnly(client: ClientSocket, channelId: string) {
+    const serverSocket = ioServer.sockets.sockets.get(present(client.id, 'istemci soket kimligi'));
+    if (!serverSocket) throw new Error('missing server socket');
+    await Promise.resolve(serverSocket.join(`voice:${channelId}`));
+    expect(serverSocket.rooms.has(`channel:${channelId}`)).toBe(false); // media socket, not app socket
+  }
+
+  it('chess:started reaches a socket that is in voice: only', async () => {
+    const ch = 'ch-voice-start';
+    await emitAndWait(clientA, 'chess:join', { channelId: ch }, clientA, 'chess:joined'); // white, both rooms
+    await joinVoiceOnly(clientB, ch);                                                    // pinned guest
+
+    const startedPromise = waitFor(clientB, 'chess:started');
+    clientB.emit('chess:join', { channelId: ch });                                       // takes black
+    const started = await startedPromise as { state: GameState };
+
+    expect(started.state.blackUserId).toBe('userB');
+    expect(started.state.whiteUserId).toBe('userA');
+  });
+
+  it('chess:move_applied reaches a socket that is in voice: only', async () => {
+    const ch = 'ch-voice-move';
+    await emitAndWait(clientA, 'chess:join', { channelId: ch }, clientA, 'chess:joined');
+    await joinVoiceOnly(clientB, ch);
+    const startedPromise = waitFor(clientB, 'chess:started');
+    clientB.emit('chess:join', { channelId: ch });
+    await startedPromise;
+
+    const movePromise = waitFor(clientB, 'chess:move_applied'); // voice-only observer
+    clientA.emit('chess:move', { channelId: ch, from: 'e2', to: 'e4' });
+    const applied = await movePromise as { move: { notation: string }; state: GameState };
+
+    expect(applied.move.notation).toBe('e2e4');
+    expect(applied.state.turn).toBe('b');
   });
 });

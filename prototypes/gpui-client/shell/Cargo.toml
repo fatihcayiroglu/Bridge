@@ -1,0 +1,65 @@
+# Native platform shell for the GPUI desktop client (workstream G5): window state, single instance,
+# tray, shortcuts and push-to-talk, bridge:// deep links, signed automatic updates.
+#
+
+[package]
+name = "bridge-shell"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+# Owner/release tool for the update signing procedure (docs/p7-p10-offline/GPUI-UPDATE-SIGNING.md).
+[[bin]]
+name = "bridge-update-sign"
+path = "src/bin/bridge-update-sign.rs"
+
+# Stable entry point of an install: picks the version (trial boots, rollback) and starts it.
+[[bin]]
+name = "bridge-launcher"
+path = "src/bin/bridge-launcher.rs"
+
+[dependencies]
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std", "zeroize"] }
+sha2 = "0.10"
+base64 = "0.22"
+getrandom = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zeroize = "1"
+# Decodes the embedded tray icon (same major as tray-icon's).
+png = "0.18"
+
+# Linux tray: StatusNotifierItem + dbusmenu over D-Bus, no GTK.
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+ksni = { version = "0.3.8", default-features = false, features = ["blocking", "async-io"] }
+
+# Windows notification area / macOS menu bar (no GTK on Linux: not used there).
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tray-icon = { version = "0.27", default-features = false }
+# Opt-in system-wide hotkeys. Kept off Linux: no portable X11/Wayland backend, and Electron
+# registers none there either.
+global-hotkey = { version = "0.11", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+# Owner-only named pipe for argument forwarding (the only unsafe code stays in win-cred-local).
+win-cred-local = { path = "../../../rust/win-cred-local", features = ["pipe"] }
+tokio = { version = "1", features = ["rt", "net", "io-util", "time", "sync", "macros"] }
+# Per-user bridge:// registration under HKCU\Software\Classes (safe API).
+winreg = "0.55"
+
+[dev-dependencies]
+tempfile = "3"
+
+# The SNI test inspects the tray over a real session bus.
+[target.'cfg(all(unix, not(target_os = "macos")))'.dev-dependencies]
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

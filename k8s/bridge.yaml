@@ -41,6 +41,9 @@ spec:
         prometheus.io/port: "3001"
         prometheus.io/path: "/metrics"
     spec:
+      # X-P9-E: readiness drain (10 s) + server close budget (10 s) + margin. See
+      # docs/p7-p10-offline/features/SHUTDOWN-READINESS-DRAIN.md.
+      terminationGracePeriodSeconds: 30
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -80,6 +83,10 @@ spec:
                 secretKeyRef:
                   name: bridge-secrets
                   key: REDIS_URL
+            # X-P9-E: on SIGTERM /api/health/ready answers 503 at once; keep serving 10 s so endpoints drop the pod
+            # before it stops accepting connections.
+            - name: BRIDGE_SHUTDOWN_READINESS_DRAIN_MS
+              value: "10000"
           resources:
             requests:
               cpu: 250m

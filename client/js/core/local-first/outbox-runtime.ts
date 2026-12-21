@@ -14,12 +14,20 @@ import { createBrowserLocalFirstStore, type BrowserLocalFirstStore } from './ind
 import {
   EncryptedOutboxRepository,
   LOCAL_OUTBOX_MAX_ENTRIES,
+  applyOutboxChanges,
+  compareOutboxEntries,
   type LegacyOutboxSource,
+  type OutboxChange,
 } from './outbox.ts';
 
 interface UserOutboxRuntime {
   storage: BrowserLocalFirstStore;
   repository: EncryptedOutboxRepository;
+}
+
+interface LocalOutboxWrites {
+  starting: boolean;
+  pending: Map<string, OutboxChange>;
 }
 
 export class LocalFirstOutboxMigrationConflictError extends Error {
@@ -39,7 +47,7 @@ export interface LocalFirstOutboxStorageStatus {
 
 const runtimes = new Map<string, Promise<UserOutboxRuntime>>();
 const volatile = new Map<string, OutboxEntry[]>();
-const generations = new Map<string, number>();
+const accountWrites = new Map<string, LocalOutboxWrites>();
 const chains = new Map<string, Promise<void>>();
 const persistenceErrors = new Map<string, string>();
 
@@ -53,18 +61,15 @@ function cloneEntries(entries: readonly OutboxEntry[]): OutboxEntry[] {
   return entries.map(entry => cloneLocalFirstJson(entry));
 }
 
-function sortEntries(entries: OutboxEntry[]): OutboxEntry[] {
-  return entries.sort((a, b) => a.createdAt - b.createdAt || a.ackId.localeCompare(b.ackId));
-}
-
-function generation(userId: string): number {
-  return generations.get(userId) ?? 0;
-}
-
-function bump(userId: string): number {
-  const next = generation(userId) + 1;
-  generations.set(userId, next);
-  return next;
+function recordChange(changes: Map<string, OutboxChange>, ackId: string, change: OutboxChange): void {
+  const earlier = changes.get(ackId);
+  if (change.kind !== 'patch' || !earlier) {
+    changes.set(ackId, change);
+  } else if (earlier.kind === 'patch') {
+    changes.set(ackId, { kind: 'patch', patch: { ...earlier.patch, ...change.patch } });
+  } else if (earlier.kind === 'put') {
+    changes.set(ackId, { kind: 'put', entry: { ...earlier.entry, ...change.patch } });
+  }
 }
 
 function legacySource(): LegacyOutboxSource {
@@ -84,30 +89,67 @@ function notePersistenceError(userId: string, error: unknown): void {
   }
 }
 
+async function persistChanges(
+  userId: string, repository: EncryptedOutboxRepository, writes: LocalOutboxWrites,
+  runtime: Promise<UserOutboxRuntime>,
+): Promise<void> {
+  if (!writes.pending.size) return;
+  const batch = new Map(writes.pending);
+  writes.pending.clear();
+  try {
+    const committed = await repository.applyChanges(batch);
+    if (runtimes.get(userId) !== runtime) return;
+    volatile.set(userId, applyOutboxChanges(committed, writes.pending));
+    persistenceErrors.delete(userId);
+  } catch (error) {
+    // Pending changes accepted during this write come after the failed batch.
+    // Keep the optimistic state and retry those changes on the next mutation.
+    const later = new Map(writes.pending);
+    writes.pending.clear();
+    for (const [ackId, change] of [...batch, ...later]) recordChange(writes.pending, ackId, change);
+    if (runtimes.get(userId) === runtime) notePersistenceError(userId, error);
+  }
+}
+
 function createRuntime(userIdInput: string): Promise<UserOutboxRuntime> {
   const userId = requireUserId(userIdInput);
   const existing = runtimes.get(userId);
   if (existing) return existing;
 
-  const startedGeneration = generation(userId);
-  const operation = createBrowserLocalFirstStore(userId).then(async storage => {
-    const repository = new EncryptedOutboxRepository(userId, storage.store);
-    const migration = await repository.migrateLegacy(legacySource());
-    if (migration.status === 'conflict') {
-      storage.store.close();
-      throw new LocalFirstOutboxMigrationConflictError(userId);
-    }
+  const writes = accountWrites.get(userId) ?? { starting: true, pending: new Map<string, OutboxChange>() };
+  accountWrites.set(userId, writes);
+  // Capture the predecessor before a caller can enqueue work on this new
+  // runtime. Restoring before accepted old writes finish loses their queue;
+  // reading chains later could instead wait on our own initialization.
+  const precedingWrites = chains.get(userId) ?? Promise.resolve();
+  const operation: Promise<UserOutboxRuntime> = createBrowserLocalFirstStore(userId).then(async storage => {
+    try {
+      await precedingWrites.catch(() => undefined);
+      const repository = new EncryptedOutboxRepository(userId, storage.store);
+      const migration = await repository.migrateLegacy(legacySource());
+      if (migration.status === 'conflict') {
+        throw new LocalFirstOutboxMigrationConflictError(userId);
+      }
 
-    const restored = await repository.restoreAfterRestart();
-    if (generation(userId) === startedGeneration) {
-      volatile.set(userId, cloneEntries(restored));
+      const restored = await repository.restoreAfterRestart();
+      // An optimistic send or acknowledgement may arrive before IndexedDB opens.
+      // Apply only those ackId changes to the verified queue, including on retry.
+      writes.starting = false;
+      if (runtimes.get(userId) === operation) {
+        volatile.set(userId, applyOutboxChanges(restored, writes.pending));
+      }
+      await persistChanges(userId, repository, writes, operation);
+      return { storage, repository };
+    } catch (error) {
+      storage.store.close();
+      throw error;
     }
-    return { storage, repository };
   });
 
   // Failed initialization must be retryable after the caller surfaces it.
   void operation.catch(error => {
-    if (runtimes.get(userId) === operation) runtimes.delete(userId);
+    if (runtimes.get(userId) !== operation) return;
+    runtimes.delete(userId);
     notePersistenceError(userId, error);
   });
 
@@ -118,18 +160,22 @@ function createRuntime(userIdInput: string): Promise<UserOutboxRuntime> {
 function enqueue(
   userId: string,
   runtime: Promise<UserOutboxRuntime>,
-  task: (value: UserOutboxRuntime) => Promise<void>,
+  ackId: string,
+  change: OutboxChange,
 ): void {
+  const writes = accountWrites.get(userId)!;
+  recordChange(writes.pending, ackId, change);
+  const starting = writes.starting;
   const previous = chains.get(userId) ?? Promise.resolve();
   const next = previous
     .catch(() => undefined)
     .then(async () => {
       const value = await runtime;
-      await task(value);
-      persistenceErrors.delete(userId);
+      if (starting) return; // Initialization persists the rebased startup changes.
+      await persistChanges(userId, value.repository, writes, runtime);
     })
     .catch(error => {
-      notePersistenceError(userId, error);
+      if (runtimes.get(userId) === runtime) notePersistenceError(userId, error);
     });
 
   chains.set(userId, next);
@@ -147,7 +193,7 @@ export function readLocalFirstOutbox(userIdInput: string): OutboxEntry[] {
   const cached = volatile.get(userId);
   if (cached) return cloneEntries(cached);
 
-  const legacy = sortEntries(cloneEntries(readLegacyOutbox(userId)));
+  const legacy = cloneEntries(readLegacyOutbox(userId)).sort(compareOutboxEntries);
   volatile.set(userId, legacy);
   return cloneEntries(legacy);
 }
@@ -157,29 +203,25 @@ export function readLocalFirstOutbox(userIdInput: string): OutboxEntry[] {
  */
 export async function hydrateLocalFirstOutbox(userIdInput: string): Promise<OutboxEntry[]> {
   const userId = requireUserId(userIdInput);
-  await createRuntime(userId);
+  const runtime = createRuntime(userId);
+  await runtime;
+  if (runtimes.get(userId) !== runtime) return [];
   return readLocalFirstOutbox(userId);
 }
 
 export function putLocalFirstOutboxEntry(entry: OutboxEntry): boolean {
   const userId = requireUserId(entry.userId);
-  // Start initialization before bumping generation so a late initial snapshot
-  // cannot overwrite this newly accepted optimistic mutation.
   const runtime = createRuntime(userId);
   const entries = readLocalFirstOutbox(userId);
   const index = entries.findIndex(item => item.ackId === entry.ackId);
   if (index < 0 && entries.length >= LOCAL_OUTBOX_MAX_ENTRIES) return false;
 
-  if (index >= 0) entries[index] = cloneLocalFirstJson(entry);
-  else entries.push(cloneLocalFirstJson(entry));
-  sortEntries(entries);
-  bump(userId);
-  volatile.set(userId, cloneEntries(entries));
-
-  const snapshot = cloneEntries(entries);
-  enqueue(userId, runtime, async value => {
-    await value.repository.write(snapshot);
-  });
+  const next = cloneLocalFirstJson(entry);
+  if (index >= 0) entries[index] = next;
+  else entries.push(next);
+  entries.sort(compareOutboxEntries);
+  volatile.set(userId, entries);
+  enqueue(userId, runtime, entry.ackId, { kind: 'put', entry: next });
   return true;
 }
 
@@ -194,28 +236,19 @@ export function patchLocalFirstOutboxEntry(
   const index = entries.findIndex(entry => entry.ackId === ackId);
   if (index < 0) return null;
 
-  entries[index] = { ...entries[index], ...patch };
-  bump(userId);
-  volatile.set(userId, cloneEntries(entries));
-
-  const snapshot = cloneEntries(entries);
-  enqueue(userId, runtime, async value => {
-    await value.repository.write(snapshot);
-  });
-  return cloneLocalFirstJson(entries[index]);
+  const next = { ...entries[index], ...patch };
+  entries[index] = next;
+  volatile.set(userId, entries);
+  enqueue(userId, runtime, ackId, { kind: 'patch', patch: { ...patch } });
+  return cloneLocalFirstJson(next);
 }
 
 export function removeLocalFirstOutboxEntry(userIdInput: string, ackId: string): void {
   const userId = requireUserId(userIdInput);
   const runtime = createRuntime(userId);
   const entries = readLocalFirstOutbox(userId).filter(entry => entry.ackId !== ackId);
-  bump(userId);
-  volatile.set(userId, cloneEntries(entries));
-
-  const snapshot = cloneEntries(entries);
-  enqueue(userId, runtime, async value => {
-    await value.repository.write(snapshot);
-  });
+  volatile.set(userId, entries);
+  enqueue(userId, runtime, ackId, { kind: 'remove' });
 }
 
 export function localFirstOutboxForChannel(userId: string, channelId: string): OutboxEntry[] {
@@ -251,7 +284,7 @@ export function closeLocalFirstOutboxRuntime(userIdInput: string): void {
   const pending = chains.get(userId) ?? Promise.resolve();
   runtimes.delete(userId);
   volatile.delete(userId);
-  generations.delete(userId);
+  accountWrites.delete(userId);
   persistenceErrors.delete(userId);
 
   void pending
@@ -272,7 +305,7 @@ export function resetLocalFirstOutboxRuntimeForTests(): void {
   }
   runtimes.clear();
   volatile.clear();
-  generations.clear();
+  accountWrites.clear();
   chains.clear();
   persistenceErrors.clear();
 }

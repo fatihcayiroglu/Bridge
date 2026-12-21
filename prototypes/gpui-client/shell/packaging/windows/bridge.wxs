@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Bridge (GPUI) per-user Windows installer, WiX Toolset v4+.
+
+  Layout (see shell/src/update/layout.rs):
+    %LOCALAPPDATA%\Programs\Bridge\bridge-launcher.exe            stable entry point
+    %LOCALAPPDATA%\Programs\Bridge\versions\<Version>\bridge-gpui.exe
+    %LOCALAPPDATA%\Programs\Bridge\install-state.json             written by the launcher hook
+
+  Build (owner/release machine):
+    wix build bridge.wxs -d Version=1.2.3 -d SourceDir=<dir with bridge-launcher.exe, bridge-gpui.exe> -o Bridge-1.2.3.msi
+  Then Authenticode-sign the two executables BEFORE packaging and the .msi after (owner action:
+  certificate purchase and signing are not done by workstreams; docs/p7-p10-offline/GPUI-UPDATE-SIGNING.md).
+
+  Per-user (no elevation), like Electron's NSIS per-user install. Updates after the first
+  install are applied by the app itself (signed manifest → versions\<new>\), not by MSI.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Bridge" Manufacturer="Bridge" Version="$(var.Version)"
+           UpgradeCode="5D0F6E2A-8C1B-4E37-9A5D-0B7C2E1F4A63" Scope="perUser" Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Bridge is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsDir" Name="Programs">
+        <Directory Id="INSTALLDIR" Name="Bridge">
+          <Directory Id="VersionsDir" Name="versions">
+            <Directory Id="VersionDir" Name="$(var.Version)" />
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <ComponentGroup Id="Bridge">
+      <Component Directory="INSTALLDIR" Guid="*">
+        <File Id="Launcher" Source="$(var.SourceDir)\bridge-launcher.exe" KeyPath="no" />
+        <RegistryValue Root="HKCU" Key="Software\Bridge\Desktop" Name="InstallDir" Type="string" Value="[INSTALLDIR]" KeyPath="yes" />
+        <!-- bridge:// for this user, same values as Electron's setAsDefaultProtocolClient
+             (shell/src/deeplink.rs windows_protocol_entries), pointing at the stable launcher. -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\bridge" Type="string" Value="URL:bridge" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\bridge" Name="URL Protocol" Type="string" Value="" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\bridge\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]bridge-launcher.exe&quot; &quot;%1&quot;" />
+        <RemoveFolder Id="RemoveVersions" Directory="VersionsDir" On="uninstall" />
+        <RemoveFolder Id="RemoveInstall" On="uninstall" />
+      </Component>
+      <Component Directory="VersionDir" Guid="*">
+        <File Id="App" Source="$(var.SourceDir)\bridge-gpui.exe" KeyPath="yes" />
+      </Component>
+      <Component Directory="ProgramMenuFolder" Guid="*">
+        <Shortcut Id="StartMenu" Name="Bridge" Target="[INSTALLDIR]bridge-launcher.exe" WorkingDirectory="INSTALLDIR" />
+        <RegistryValue Root="HKCU" Key="Software\Bridge\Desktop" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="Main">
+      <ComponentGroupRef Id="Bridge" />
+    </Feature>
+
+    <!-- Records the installed version (refuses to overwrite an existing install-state.json). -->
+    <CustomAction Id="InitInstallState" Directory="INSTALLDIR" Execute="deferred" Impersonate="yes" Return="check"
+                  ExeCommand="&quot;[INSTALLDIR]bridge-launcher.exe&quot; --bridge-shell-init $(var.Version) bridge-gpui.exe" />
+    <InstallExecuteSequence>
+      <Custom Action="InitInstallState" After="InstallFiles" Condition="NOT Installed" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

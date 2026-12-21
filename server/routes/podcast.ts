@@ -17,14 +17,15 @@ import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 const router  = express.Router();
 import { v4 as uuidv4 } from 'uuid';
 import { Channels, Servers, Users, Podcasts } from '../db/repositories';
-import { authMiddleware, verifyToken } from '../middleware/auth';
+import type { PodcastEpisode } from '../db/repositories/types/entities';
+import { authMiddleware, verifyAccessToken } from '../middleware/auth';
 // Stage → Podcast kayıt pipeline
 import path from 'path';
 import fs from 'fs';
 import { spawn } from 'child_process';
 import logger from '../lib/logger';
 import db from '../db/loader';
-import { PERMS, hasPermission, resolvePermissions } from '../lib/permissions';
+import { PERMS, hasPermission, resolvePermissions, resolveRolePermissionResolution } from '../lib/permissions';
 import { hasLiveUploadReference } from '../lib/uploadReferenceSafety';
 import { assertUrlIsPublic } from '../lib/ssrfGuard';
 import { parseBoundedPositiveIntQuery } from '../lib/queryNumbers';
@@ -215,6 +216,35 @@ function parsePublishedFlag(value: unknown, defaultValue = true): boolean | null
   if (value === true || value === 'true' || value === 1 || value === '1') return true;
   if (value === false || value === 'false' || value === 0 || value === '0') return false;
   return null;
+}
+
+/**
+ * X-P9-I (tenant-isolation inventory, 2026-11-25): the public feeds need no login, so they may only answer for a
+ * channel that opted into podcasting (saved podcast settings or at least one published episode). Before this, ANY
+ * channel id answered with the channel's name, which disclosed private channel names to anyone holding an id.
+ */
+/**
+ * A login-free podcast answer is allowed only while @everyone can still VIEW the channel. A channel that published
+ * episodes and was later made private (or whose server/channel is gone) must stop leaking titles, descriptions and
+ * audio paths at once. Any resolution failure counts as "not public".
+ */
+async function channelPubliclyViewable(channel: { _id?: unknown; serverId?: unknown } | null | undefined): Promise<boolean> {
+  if (!channel?._id || !channel.serverId) return false;
+  let everyone: Awaited<ReturnType<typeof resolveRolePermissionResolution>>;
+  try {
+    everyone = await resolveRolePermissionResolution('__everyone__', String(channel.serverId), String(channel._id));
+  } catch {
+    return false;
+  }
+  return Boolean(everyone && hasPermission(everyone.permissions, PERMS.VIEW_CHANNELS));
+}
+
+async function publicPodcastFeed(channelId: string): Promise<{ channel: { name?: string }; episodes: PodcastEpisode[] } | null> {
+  const channel = await Channels.findById(channelId);
+  if (!channel || !(await channelPubliclyViewable(channel))) return null;
+  const [saved, episodes] = await Promise.all([Podcasts.findSettingsByChannel(channelId), Podcasts.findPublishedEpisodes(channelId)]);
+  if (!saved && episodes.length === 0) return null;
+  return { channel, episodes };
 }
 
 async function getPodcastSettings(channelId: string) {
@@ -410,11 +440,12 @@ async function getPodcastSettings(channelId: string) {
  */
 router.get('/:channelId/rss', async (req, res) => {
   const channelId = String(req.params.channelId ?? '');
-  const channel  = await Channels.findById(channelId);
-  if (!channel) return res.status(404).send('Channel not found');
+  const feed = await publicPodcastFeed(channelId);
+  // Same answer for "no such channel" and "not a podcast": the id's existence is not revealed either.
+  if (!feed) return res.status(404).send('Channel not found');
+  const { channel, episodes } = feed;
 
   const settings = await getPodcastSettings(channelId);
-  const episodes = await Podcasts.findPublishedEpisodes(channelId);
   episodes.sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0));
 
   const base      = INSTANCE();
@@ -486,11 +517,11 @@ ${items}
 // ── JSON Feed (modern alternatif) ─────────────────────────────
 router.get('/:channelId/feed.json', async (req, res) => {
   const channelId = String(req.params.channelId ?? '');
-  const channel  = await Channels.findById(channelId);
-  if (!channel) { res.status(404).json({ error: 'Channel not found' }); return; }
+  const feed = await publicPodcastFeed(channelId);
+  if (!feed) { res.status(404).json({ error: 'Channel not found' }); return; }
+  const { channel, episodes } = feed;
 
   const settings = await getPodcastSettings(channelId);
-  const episodes = await Podcasts.findPublishedEpisodes(channelId);
   episodes.sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0));
 
   const base = INSTANCE();
@@ -523,7 +554,10 @@ router.get('/:channelId/feed.json', async (req, res) => {
 router.get('/embed/:episodeId', async (req, res) => {
   const cspNonce = String(res.locals.cspNonce || '');
   const ep = await Podcasts.findEpisodeOne({ _id: String(req.params.episodeId ?? ''), published: true });
-  if (!ep) return res.status(404).send('Episode not found or unpublished');
+  // Same answer when the episode's channel is gone or no longer public (no oracle).
+  if (!ep || !(await channelPubliclyViewable(await Channels.findById(String(ep.channelId ?? ''))))) {
+    return res.status(404).send('Episode not found or unpublished');
+  }
 
   const base     = INSTANCE();
   const audioUrl = ep.audioUrl || `${base}/uploads/${ep.filename}`;
@@ -668,11 +702,11 @@ router.get('/:channelId/episodes', async (req, res) => {
     // ISTEGE BAGLI KIMLIK: bu rota `authMiddleware` TASIMAZ (kamuya acik
     // besleme). Bu yuzden `req.user` HICBIR ZAMAN dolmaz — token gonderilse
     // bile. Taslak gorebilmek icin token BURADA, kanonik dogrulayiciyla
-    // cozulur; token yoksa/gecersizse istek reddedilmez, yalnizca
+    // cozulur (medya jetonu ve iptal edilmis jeton REDDEDILIR); token yoksa/gecersizse istek reddedilmez, yalnizca
     // yayinlanmis kumeye daraltilir.
     const header = String(req.headers.authorization ?? '');
     const authed = header.startsWith('Bearer ')
-      ? verifyToken(header.slice(7))
+      ? await verifyAccessToken(header.slice(7))
       : null;
     if (authed?.id) {
       const channel = await Channels.findById(channelId);
@@ -693,7 +727,12 @@ router.get('/:channelId/episodes', async (req, res) => {
 
   if (!wantsUnpublished || !maySeeDrafts) filter.published = true;
 
-  const episodes = await Podcasts.findEpisodes(filter);
+  // Anonymous/non-manager callers only see channels that are still public; otherwise the same empty answer as for a
+  // channel that does not exist.
+  const publicOnly = !maySeeDrafts;
+  const episodes = publicOnly && !(await channelPubliclyViewable(await Channels.findById(channelId)))
+    ? []
+    : await Podcasts.findEpisodes(filter);
   episodes.sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0));
 
   const pageNum = parseBoundedPositiveIntQuery(page, 1, 1_000_000);

@@ -12,13 +12,15 @@ describe('app/setupSocket runtime owner', () => {
     const ctor = jest.fn().mockImplementation((_server, opts) => ({ opts }));
     jest.doMock('socket.io', () => ({ Server: ctor }));
     jest.resetModules();
-    const { createSocketServer } = require('../app/setupSocket') as typeof import('../app/setupSocket');
+    const { createSocketServer, refuseHandshakesWhileDraining } = require('../app/setupSocket') as typeof import('../app/setupSocket');
     const http = {} as any;
     const io = createSocketServer(http, ['https://app.example']);
     expect(ctor).toHaveBeenCalledWith(http, {
       cors: { origin: ['https://app.example'], methods: ['GET', 'POST'] },
       transports: ['websocket', 'polling'],
       maxHttpBufferSize: 1e6,
+      // P9 (2026-12-09): a draining node refuses new sessions (tests/socket-handshake-draining.test.ts).
+      allowRequest: refuseHandshakesWhileDraining,
     });
     expect(io).toEqual(expect.objectContaining({ opts: expect.any(Object) }));
   });

@@ -1,0 +1,14 @@
+[package]
+name = "bridge-a11y-spike"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "a11y-demo"
+path = "src/main.rs"
+
+[dependencies]
+gpui = { workspace = true, features = ["accesskit"] }
+bridge-text-field = { path = "../text-field" }
+unicode-segmentation = "1.12"

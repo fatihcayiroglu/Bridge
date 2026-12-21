@@ -23,6 +23,7 @@ import { render, fireEvent, cleanup, waitFor } from '@testing-library/svelte';
 const PERM_KICK    = 1 << 4;
 const PERM_BAN     = 1 << 5;
 const PERM_TIMEOUT = 1 << 7;
+const PERM_MANAGE_SERVER = 1 << 3;
 const PERM_ADMIN   = 1 << 30;
 
 let myPerms = 0;
@@ -50,9 +51,9 @@ vi.mock('../js/core/globals.js', () => ({ getAPI: () => '' }));
 vi.mock('../js/core/bridge-registry.js', () => ({
   BridgeRegistry: {
     has:  (k: string) => k in registryMap,
-    call: (k: string) => {
+    call: (k: string, ...args: unknown[]) => {
       const v = registryMap[k];
-      return typeof v === 'function' ? (v as () => unknown)() : v;
+      return typeof v === 'function' ? (v as (...a: unknown[]) => unknown)(...args) : v;
     },
     register: (k: string, fn: unknown) => { registryMap[k] = fn; },
     unregister: (k: string) => { delete registryMap[k]; },
@@ -99,6 +100,93 @@ beforeEach(() => {
 });
 
 afterEach(() => cleanup());
+
+const raidStatus = (level: 'off' | 'balanced' | 'strict', active = false) => ({
+  level,
+  active,
+  lockdownUntil: active ? Date.now() + 60_000 : null,
+  policy: level === 'off' ? null : {
+    windowMs: 10_000,
+    maxUniqueAccounts: level === 'strict' ? 10 : 30,
+    lockdownMs: level === 'strict' ? 300_000 : 600_000,
+    refuseJoins: level === 'strict',
+    youngAccountMs: 86_400_000,
+  },
+});
+
+describe('raid protection controls', () => {
+  it('shows server policy to a MANAGE_SERVER moderator and persists the selected level', async () => {
+    myPerms = PERM_MANAGE_SERVER;
+    let current = raidStatus('balanced');
+    apiMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith('/raid-protection')) {
+        if (init?.method === 'PATCH') {
+          current = raidStatus(JSON.parse(String(init.body)).level);
+          return ok(current);
+        }
+        return ok(current);
+      }
+      return ok([]);
+    });
+    render(ModerationTab);
+
+    await waitFor(() => expect(document.querySelector('[aria-labelledby="mod-raid-title"]')?.textContent).toContain('30'));
+    expect(document.querySelector('[aria-labelledby="mod-action-title"]')).toBeNull();
+    expect(document.querySelector('[aria-labelledby="mod-raid-title"]')?.textContent).toContain('10');
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('[aria-labelledby="mod-raid-title"] [aria-pressed="false"]:last-of-type')!);
+
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
+    expect(calls('PATCH')[0]![0]).toBe('/api/servers/s1/raid-protection');
+    expect(JSON.parse(String((calls('PATCH')[0]![1] as RequestInit).body))).toEqual({ level: 'strict' });
+    await waitFor(() => expect(document.querySelector('[aria-labelledby="mod-raid-title"]')?.textContent).toContain('10'));
+  });
+
+  it('ends an active response with the server reversal endpoint', async () => {
+    myPerms = PERM_MANAGE_SERVER;
+    let current = raidStatus('strict', true);
+    apiMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith('/raid-protection')) {
+        if (init?.method === 'PATCH') {
+          current = raidStatus('strict');
+          return ok(current);
+        }
+        return ok(current);
+      }
+      return ok([]);
+    });
+    render(ModerationTab);
+    await waitFor(() => expect(document.querySelector<HTMLButtonElement>('[aria-labelledby="mod-raid-title"] .mod-btn-warn')).toBeTruthy());
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('[aria-labelledby="mod-raid-title"] .mod-btn-warn')!);
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
+    expect(JSON.parse(String((calls('PATCH')[0]![1] as RequestInit).body))).toEqual({ clearLockdown: true });
+    await waitFor(() => expect(document.querySelector('[aria-labelledby="mod-raid-title"] .mod-btn-warn')).toBeNull());
+  });
+
+  it('does not offer policy changes when the server denies status or the selected server changes', async () => {
+    myPerms = PERM_MANAGE_SERVER;
+    apiMock = vi.fn(async (url: string) => String(url).endsWith('/raid-protection') ? fail(403) : ok([]));
+    const first = render(ModerationTab);
+    await waitFor(() => expect(document.querySelector('[aria-labelledby="mod-raid-title"]')).toBeTruthy());
+    expect(document.querySelector('[aria-pressed]')).toBeNull();
+    first.unmount();
+
+    apiMock = vi.fn(async (url: string) => String(url).endsWith('/raid-protection') ? ok(raidStatus('balanced')) : ok([]));
+    render(ModerationTab);
+    await waitFor(() => expect(document.querySelector('[aria-pressed="false"]')).toBeTruthy());
+    stillCurrent = false;
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('[aria-pressed="false"]')!);
+    expect(calls('PATCH')).toHaveLength(0);
+  });
+
+  it('does not offer policy changes for a malformed status response', async () => {
+    myPerms = PERM_MANAGE_SERVER;
+    apiMock = vi.fn(async (url: string) => String(url).endsWith('/raid-protection')
+      ? ok({ level: 'strict', active: true, lockdownUntil: null, policy: {} }) : ok([]));
+    render(ModerationTab);
+    await waitFor(() => expect(document.querySelector('[aria-labelledby="mod-raid-title"] [role="alert"]')).toBeTruthy());
+    expect(document.querySelector('[aria-pressed]')).toBeNull();
+  });
+});
 
 // ════════════════════════════════════════════════════════════════════════════
 describe('görünürlük — yetkisiz kullanıcı', () => {
@@ -539,5 +627,160 @@ describe('erişilebilirlik ve boş durumlar', () => {
 
     await waitFor(() => expect(byText('Yasakla')!.disabled).toBe(true));
     release(ok());
+  });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// P7 B5 (#336) — THE QUEUE SHOWS WHAT WAS REPORTED
+// ════════════════════════════════════════════════════════════════════════════
+// The server sends the snapshot it took when the report was filed (`evidence`)
+// and how the message differs now (`currentState`). The queue shows the snapshot
+// first, so the reported author cannot change what the moderator reviews.
+describe('rapor kuyruğu — raporlanan içerik', () => {
+  const PERM_MANAGE_MESSAGES = 1 << 9;
+  const reportRow = (over: Record<string, unknown> = {}) => ({
+    id: 'r1', messageId: 'm1', channelId: 'c1', reason: 'harassment', createdAt: 1,
+    channel: { _id: 'c1', name: 'genel' },
+    message: { displayName: 'Abuser', preview: 'totally benign now' },
+    evidence: { state: 'captured', text: 'abusive original text', truncated: false, authorName: 'Abuser', messageType: 'normal' },
+    currentState: 'edited',
+    reporter: { _id: 'u2', displayName: 'Reporter' },
+    ...over,
+  });
+  const withReports = (reports: unknown[]) => vi.fn(async (url: string) =>
+    String(url).includes('/reports') ? ok({ reports }) : ok([]));
+  const content = () => document.querySelector('.mod-report-content')?.textContent ?? '';
+  const stateLine = () => document.querySelector('.mod-report-state')?.textContent ?? '';
+  const jump = () => byText(t('pin_jump'));
+
+  beforeEach(() => { myPerms = PERM_MANAGE_MESSAGES; });
+
+  it('an edited message: the reported text first, the new text below it', async () => {
+    apiMock = withReports([reportRow()]);
+    render(ModerationTab);
+    await waitFor(() => expect(content()).toContain('abusive original text'));
+    expect(content()).not.toContain('totally benign now');
+    expect(stateLine()).toBe(t('moderation_report_edited_since'));
+    expect(document.querySelector('.mod-report-now')?.textContent)
+      .toBe(t('moderation_report_now', undefined, { text: 'totally benign now' }));
+    expect(jump()?.disabled).toBe(false);
+  });
+
+  it('a soft-deleted message shows the report-time text and cannot jump into hidden history', async () => {
+    apiMock = withReports([reportRow({ currentState: 'deleted', message: { displayName: 'Abuser', preview: '[Mesaj silindi]' } })]);
+    render(ModerationTab);
+    await waitFor(() => expect(content()).toContain('abusive original text'));
+    expect(content()).not.toContain('[Mesaj silindi]');
+    expect(stateLine()).toBe(t('moderation_report_deleted_since'));
+    expect(document.querySelector('.mod-report-now')).toBeNull();
+    expect(jump()?.disabled).toBe(true);
+  });
+
+  it('a removed message: the snapshot, and no jump to a message that is gone', async () => {
+    apiMock = withReports([reportRow({ currentState: 'removed', message: { displayName: 'Abuser', preview: '' } })]);
+    render(ModerationTab);
+    await waitFor(() => expect(content()).toContain('abusive original text'));
+    expect(stateLine()).toBe(t('moderation_report_removed'));
+    expect(jump()?.disabled).toBe(true);
+  });
+
+  it('a report whose channel expired or was deleted: the snapshot, a "channel gone" label, no jump (P7 D2)', async () => {
+    apiMock = withReports([reportRow({
+      channel: { _id: 'c1', name: null, available: false },
+      currentState: 'removed', message: { displayName: 'Abuser', preview: '' },
+    })]);
+    render(ModerationTab);
+    await waitFor(() => expect(content()).toContain('abusive original text'));
+    const meta = document.querySelector('.mod-report-meta')?.textContent ?? '';
+    expect(meta).toContain(t('moderation_report_channel_gone'));
+    expect(meta).not.toContain('#c1');
+    expect(jump()?.disabled).toBe(true);
+  });
+
+  it('an unchanged message shows no state line', async () => {
+    apiMock = withReports([reportRow({ currentState: 'unchanged', message: { displayName: 'Abuser', preview: 'abusive original text' } })]);
+    render(ModerationTab);
+    await waitFor(() => expect(content()).toContain('abusive original text'));
+    expect(document.querySelector('.mod-report-state')).toBeNull();
+    expect(jump()?.disabled).toBe(false);
+  });
+
+  it('a report filed before snapshots shows the current message and says so', async () => {
+    apiMock = withReports([reportRow({ evidence: { state: 'not_captured' }, currentState: 'unknown' })]);
+    render(ModerationTab);
+    await waitFor(() => expect(content()).toContain('totally benign now'));
+    expect(stateLine()).toBe(t('moderation_report_no_snapshot'));
+  });
+
+  it('an encrypted message says the server cannot read it', async () => {
+    apiMock = withReports([reportRow({ evidence: { state: 'captured', text: '', messageType: 'e2ee', authorName: 'Abuser' }, currentState: 'unchanged' })]);
+    render(ModerationTab);
+    await waitFor(() => expect(content()).toContain(t('moderation_report_encrypted')));
+  });
+
+  it('an attachment-only message names the file; a cut text says it was shortened', async () => {
+    apiMock = withReports([
+      reportRow({ evidence: { state: 'captured', text: '', messageType: 'file', fileName: 'proof.png', authorName: 'Abuser' }, currentState: 'unchanged' }),
+      reportRow({ id: 'r2', messageId: 'm2', evidence: { state: 'captured', text: 'long text', truncated: true, authorName: 'Abuser' }, currentState: 'unchanged' }),
+    ]);
+    render(ModerationTab);
+    await waitFor(() => expect(document.querySelectorAll('.mod-report-content')).toHaveLength(2));
+    const [file, cut] = [...document.querySelectorAll('.mod-report-content')].map(n => n.textContent ?? '');
+    expect(file).toContain(t('moderation_report_attachment', undefined, { name: 'proof.png' }));
+    expect(cut).toContain(t('moderation_report_truncated'));
+  });
+
+  // P7 B5 (093): a thread reply's report carries its thread. The reply is not in
+  // the channel's message list, so the jump opens the channel and then the thread.
+  it('a thread reply is labelled; its jump opens the channel, then the thread', async () => {
+    const navigate = vi.fn(async () => true);
+    const openThread = vi.fn();
+    registryMap.navigateToChannel = navigate;
+    registryMap.openExistingThread = openThread;
+    apiMock = withReports([reportRow({ threadId: 't1', currentState: 'unchanged' })]);
+    render(ModerationTab);
+    await waitFor(() => expect(document.querySelector('.mod-report-kind')?.textContent).toBe(t('moderation_report_thread_reply')));
+    jump()!.click();
+    await waitFor(() => expect(openThread).toHaveBeenCalledWith('t1'));
+    expect(navigate.mock.calls[0]!.slice(0, 2)).toEqual(['c1', undefined]);
+  });
+
+  it('a channel message report has no thread label and jumps straight to the message', async () => {
+    const navigate = vi.fn(async () => true);
+    const openThread = vi.fn();
+    registryMap.navigateToChannel = navigate;
+    registryMap.openExistingThread = openThread;
+    apiMock = withReports([reportRow({ currentState: 'unchanged' })]);
+    render(ModerationTab);
+    await waitFor(() => expect(content()).toContain('abusive original text'));
+    expect(document.querySelector('.mod-report-kind')).toBeNull();
+    jump()!.click();
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(navigate.mock.calls[0]!.slice(0, 2)).toEqual(['c1', 'm1']);
+    expect(openThread).not.toHaveBeenCalled();
+  });
+
+  it('a thread jump stops, and says so, when the channel cannot be opened', async () => {
+    const openThread = vi.fn();
+    registryMap.navigateToChannel = vi.fn(async () => false);
+    registryMap.openExistingThread = openThread;
+    apiMock = withReports([reportRow({ threadId: 't1', currentState: 'unchanged' })]);
+    render(ModerationTab);
+    await waitFor(() => expect(jump()).toBeTruthy());
+    jump()!.click();
+    await waitFor(() => expect(document.body.textContent).toContain(t('ui_raporlanan_mesaj_su_anda_acilamiyor')));
+    expect(openThread).not.toHaveBeenCalled();
+  });
+
+  it('the snapshot author name wins over the current one; a cleared snapshot says so', async () => {
+    apiMock = withReports([
+      reportRow({ message: { displayName: 'Renamed Later', preview: 'x' }, currentState: 'unchanged' }),
+      reportRow({ id: 'r2', messageId: 'm2', evidence: { state: 'scrubbed' }, currentState: 'unknown' }),
+    ]);
+    render(ModerationTab);
+    await waitFor(() => expect(document.querySelectorAll('.mod-report-content')).toHaveLength(2));
+    const [named, cleared] = [...document.querySelectorAll('.mod-report-content')].map(n => n.textContent ?? '');
+    expect(named).toContain('Abuser:');
+    expect(cleared).toContain(t('moderation_report_evidence_cleared'));
   });
 });

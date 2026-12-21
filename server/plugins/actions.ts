@@ -8,6 +8,8 @@ import { systemMsg } from '../socket/handlers/messages-types';
 import { deleteMessageWithCascade } from '../lib/deleteMessageCascade';
 import { invalidateChannelMessages } from '../lib/messageCache';
 import { publishPersistedMessage } from '../lib/channelActivity';
+import { recheckLiveAccess } from '../lib/liveAccessRecheck';
+import { invalidatePerms } from '../lib/permCache';
 import logger from '../lib/logger';
 import { PERMS } from '../lib/permissions';
 import { parsePermissionMask } from '../lib/permissionMaskInvariant';
@@ -182,6 +184,8 @@ export function registerPluginActionHandlers(hooks: HookBus, io: IOServer): void
 
       roles.push(roleId);
       await Members.setRoles(userId, serverId, roles);
+      invalidatePerms(serverId, userId);
+      recheckLiveAccess(serverId, { userId }); // A channel may deny the new role.
 
       // Role membership is tenant-scoped state. Never broadcast it to every
       // connected account: only sockets that joined this server's room may

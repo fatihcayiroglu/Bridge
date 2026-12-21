@@ -137,7 +137,11 @@ beforeEach(() => {
   for (const name of storedFiles()) fs.rmSync(path.join(ROOT, name), { recursive: true, force: true });
 });
 
-afterAll(() => { fs.rmSync(ROOT, { recursive: true, force: true }); });
+// Teardown only (no assertion depends on it). On Windows a just-written file can be held open for a
+// moment by the OS or an antivirus scanner; removing the directory then fails with EPERM/EBUSY and the
+// whole suite was reported as failed (measured in a full coverage run, 2026-11-24). Node's own retry
+// options for exactly those codes are used; product behaviour is asserted above, not here.
+afterAll(() => { fs.rmSync(ROOT, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 function storedFiles(dir = ROOT): string[] {
   return fs.readdirSync(dir).filter(n => n !== '_chunks' && n !== 'server-gifs');

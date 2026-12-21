@@ -63,6 +63,32 @@
   // SUNUCUDA eler — istemci filtresine guvenilmez.
   interface ProfileRole { _id: string; name: string; color: string; position: number }
   let roles = $state<ProfileRole[]>([]);
+  // X-P8-D: the member's game activity, only when the server says this viewer may see it.
+  let gameActivity = $state<{ state: string; detail: string } | null>(null);
+  // P10-04: music presence ("Listening to …") from the same per-viewer lookup.
+  let listeningActivity = $state<{ state: string; detail: string } | null>(null);
+
+  async function loadGameActivity(id: string, generation: number): Promise<void> {
+    try {
+      const apiFetch = BridgeRegistry.get<(u: string, o?: RequestInit) => Promise<Response>>('apiFetch');
+      if (!apiFetch) return;
+      const res = await apiFetch(`${apiBase()}/api/v1/game-activity/lookup`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userIds: [id] }),
+      });
+      if (generation !== requestGeneration || !res.ok) return;
+      type Seen = Record<string, { state?: unknown; detail?: unknown }>;
+      const data = await res.json() as { activities?: Seen; listening?: Seen };
+      if (generation !== requestGeneration) return;
+      const pick = (map: Seen | undefined) => {
+        const a = map?.[id];
+        return a && typeof a.state === 'string' && a.state ? { state: a.state, detail: typeof a.detail === 'string' ? a.detail : '' } : null;
+      };
+      gameActivity = pick(data.activities);
+      listeningActivity = pick(data.listening);
+    } catch (err) {
+      log.warn('Game activity lookup failed', err);
+    }
+  }
   let rolesExpanded = $state(false);
 
   /** Kompakt gorunumde ilk N rol; gerisi [+N] ile acilir. */
@@ -323,7 +349,10 @@
     isVisible = true;
     friendState = 'unknown'; friendNote = ''; friendBusy = false;
     blockState = 'unknown'; blockNote = ''; blockBusy = false;
+    gameActivity = null;
+    listeningActivity = null;
     void load(id, generation);
+    void loadGameActivity(id, generation);
     void loadFriendState(id, generation);
     void loadBlockState(id, generation);
     void loadRoles(id, generation);
@@ -393,6 +422,8 @@
         <p class="mp-presence"><span class={`mp-dot mp-dot-${profile.status}`} aria-hidden="true"></span>{presenceLabel}</p>
       {/if}
       {#if statusLine}<p class="mp-status">{statusLine}</p>{/if}
+      {#if gameActivity}<p class="mp-status mp-game" data-testid="profile-game-activity">{t('game_activity_playing', 'Oyunda')}: {gameActivity.state}{#if gameActivity.detail}{' · '}{gameActivity.detail}{/if}</p>{/if}
+      {#if listeningActivity}<p class="mp-status mp-game" data-testid="profile-listening-activity">{t('listening_activity_label', 'Dinliyor')}: {listeningActivity.state}{#if listeningActivity.detail}{' · '}{listeningActivity.detail}{/if}</p>{/if}
       {#if profile.pronouns}<p class="mp-meta">{profile.pronouns}</p>{/if}
       {#if profile.bio}<p class="mp-bio">{profile.bio}</p>{/if}
 

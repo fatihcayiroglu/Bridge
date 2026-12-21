@@ -145,6 +145,53 @@ describe('oda kapasitesi ve tekrar katılım', () => {
     expect(await __getVoiceRoomForTest(CH_A)).toHaveLength(25);
   });
 
+  it('dolu bir odaya geçmeye çalışmak kişiyi MEVCUT aramasından düşürmez', async () => {
+    // ÖLÇÜLEN KUSUR: `voice:join` önce eski odadan ayrılıyor, SONRA hedef odada
+    // kapasite denetimi yapıyordu. Hedef doluysa kullanıcı "voice:full" alıyor
+    // ama artık hiçbir odada değildi — süren bir aramadan sessizce düşüyordu.
+    // Kapasite retti, kişinin mevcut oturumuna dokunmamalıdır.
+    const full = Array.from({ length: 25 }, (_, i) => ({
+      socketId: `dolu-${i}`, userId: `u${i}`, displayName: `U${i}`, avatarColor: '#000',
+    }));
+    await __setVoiceRoomForTest(CH_B, full);
+    const io = makeIo();
+    const socket = makeSocket('s-mevcut');
+    register(socket, io);
+    await socket._trigger('voice:join', { channelId: CH_A, serverId: SRV });
+    socket._emitted.length = 0;
+    io._emitted.length = 0;
+
+    await socket._trigger('voice:join', { channelId: CH_B, serverId: SRV, requestId: 'req-full' });
+
+    expect(socket._emitted.map(e => e.event)).toEqual(['voice:full', 'voice:join-rejected']);
+    // Mevcut oda korunur: üyelik, roster ve soket odası.
+    expect(socket._rooms.has(`voice:${CH_A}`)).toBe(true);
+    expect(socket._rooms.has(`voice:${CH_B}`)).toBe(false);
+    expect(await __getVoiceRoomForTest(CH_A)).toHaveLength(1);
+    expect(await __getVoiceRoomForTest(CH_B)).toHaveLength(25);
+    // Eski odadan ayrılma duyurusu YAPILMAZ.
+    expect(io._emitted.some(e => e.event === 'voice:room-update'
+      && (e.data as { channelId: string }).channelId === CH_A)).toBe(false);
+  });
+
+  it('hedef oda ön okuması başarısız olursa geçiş engellenmez (danışma amaçlıdır)', async () => {
+    // Kapasite ön kontrolü SALT danışmadır: depo okuması hata verirse geçiş
+    // eskisi gibi kilitli mutasyona bırakılır. Yeni bir ret yolu eklenmez.
+    const socket = makeSocket('s-okuma-hatasi');
+    register(socket, makeIo());
+    await socket._trigger('voice:join', { channelId: CH_A, serverId: SRV });
+    expect(socket._rooms.has(`voice:${CH_A}`)).toBe(true);
+
+    redisAvailable.mockReturnValue(true);
+    const redis = jest.requireMock<{ cache: { getAuthoritative: jest.Mock } }>('../lib/redisAdapter');
+    (redis.cache.getAuthoritative as jest.Mock).mockRejectedValueOnce(new Error('redis down'));
+
+    await socket._trigger('voice:join', { channelId: CH_B, serverId: SRV });
+
+    expect(socket._emitted.some(e => e.event === 'voice:join-rejected')).toBe(false);
+    expect(socket._rooms.has(`voice:${CH_B}`)).toBe(true);
+  });
+
   it('aynı soket ikinci kez katılınca çiftlenmez ve kendi kaydını listede görmez', async () => {
     const socket = makeSocket('s-tekrar');
     register(socket, makeIo());

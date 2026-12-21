@@ -47,7 +47,9 @@ test('a skipped test fails the step and is named', () => {
   const r = run(result(['passed', 'pending']));
   assert.equal(r.code, 1);
   assert.match(r.out, /1 test\(s\) skipped or todo/);
-  assert.match(r.out, /tests\/a\.test\.ts › suite t1 \(pending\)/);
+  // path.join is platform-separator-dependent: the checker must NAME the
+  // skipped test either way; the assertion accepts both separators.
+  assert.match(r.out, /tests[\/\\]a\.test\.ts › suite t1 \(pending\)/);
 });
 
 test('a todo test fails the step', () => {

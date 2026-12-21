@@ -41,7 +41,7 @@ afterAll(() => {
   if (savedUploadRoot === undefined) delete process.env.BRIDGE_UPLOAD_ROOT; else process.env.BRIDGE_UPLOAD_ROOT = savedUploadRoot;
 });
 
-import accountRouter from '../routes/account';
+import accountRouter, { exportOwnPoll, exportOwnPollVote } from '../routes/account';
 import { stepUpHeader } from './helpers/stepUp';
 import * as stepUp from '../lib/stepUp';
 
@@ -76,12 +76,18 @@ function installSqlModel(opts: {
     if (sql.includes('FROM group_dm_conversations g WHERE')) return { rows: opts.groupOwners ?? [] };
     if (sql.includes('SELECT * FROM friendships')) return { rows: opts.exportRows?.friendships ?? [] };
     if (sql.includes('SELECT * FROM blocks')) return { rows: opts.exportRows?.blocks ?? [] };
+    if (sql.includes('FROM polls WHERE "createdBy"=$1')) return { rows: opts.exportRows?.pollsCreated ?? [] };
+    if (sql.includes('FROM polls WHERE EXISTS')) return { rows: opts.exportRows?.pollsVoted ?? [] };
     if (sql.includes('WITH upload_refs')) return { rows: [{ referenced: (opts.referencedKeys ?? []).includes(String(params?.[0])) }] };
-    const m = sql.match(/SELECT \* FROM "([^"]+)"/);
+    const m = sql.match(/^SELECT [\s\S]*? FROM "([^"]+)"/);
     if (m) return { rows: opts.exportRows?.[m[1]] ?? [] };
     throw new Error(`unexpected SQL: ${sql}`);
   });
-  txQuery.mockImplementation(async () => ({ rows: [], rowCount: 1 }));
+  txQuery.mockImplementation(async (sql: string, params?: unknown[]) => (
+    sql.includes('FOR UPDATE')
+      ? { rows: [{ _id: params?.[0] }], rowCount: 1 }
+      : { rows: [], rowCount: 1 }
+  ));
 }
 
 describe('account export/delete production behavior', () => {
@@ -144,6 +150,206 @@ describe('account export/delete production behavior', () => {
     expect(res.body.data.blocksCreated).toHaveLength(1);
     expect(query.mock.calls.some(([sql]) => String(sql).includes('blocks WHERE "blockedId"'))).toBe(false);
     expect(info).toHaveBeenCalledWith(expect.objectContaining({ event: 'account.export.generated' }), expect.any(String));
+  });
+
+  it('X-P10-I: exports the suggestion opt-in, own event RSVPs/invitations and current activities; activity cache failure is noted, not fatal', async () => {
+    const { setActivity, clearActivity, _resetActivityThrottle_TEST_ONLY } = await import('../lib/gameActivity');
+    const { cache } = await import('../lib/redisAdapter');
+    _resetActivityThrottle_TEST_ONLY();
+    await setActivity('me', { gameId: 'manual', state: 'So What' }, 'friends', Date.now(), 'listening');
+    users.findById.mockResolvedValue({ _id: 'me', username: 'alice', friendSuggestions: true });
+    installSqlModel({
+      tables: ['server_event_rsvp', 'server_event_invitations'],
+      columns: { server_event_rsvp: ['user_id'], server_event_invitations: ['user_id'] },
+      exportRows: {
+        server_event_rsvp: [{ event_id: 'e1', user_id: 'me', status: 'going' }],
+        server_event_invitations: [{ event_id: 'e2', user_id: 'me', status: 'pending' }],
+      },
+    });
+    try {
+      const res = await request(app()).get('/api/account/export').set(EXPORT_PROOF());
+      expect(res.status).toBe(200);
+      expect(res.body.profile.friendSuggestions).toBe(true);
+      expect(res.body.data.eventRsvps).toEqual([{ event_id: 'e1', user_id: 'me', status: 'going' }]);
+      expect(res.body.data.eventInvitations).toEqual([{ event_id: 'e2', user_id: 'me', status: 'pending' }]);
+      expect(res.body.data.activity.game).toBeNull();
+      expect(res.body.data.activity.listening.presence.state).toBe('So What');
+      expect(res.body.notes.activity).toBeUndefined();
+      expect(query.mock.calls.filter(([sql]) => String(sql).includes('"server_event_rsvp"')).every(([sql, p]) => String(sql).includes('WHERE "user_id" = $1') && (p as unknown[])[0] === 'me')).toBe(true);
+
+      const spy = jest.spyOn(cache, 'getAuthoritative').mockRejectedValue(new Error('redis down'));
+      try {
+        const degraded = await request(app()).get('/api/account/export').set(EXPORT_PROOF());
+        expect(degraded.status).toBe(200);
+        expect(degraded.body.data.activity).toBeNull();
+        expect(degraded.body.notes.activity).toMatch(/could not be read/);
+      } finally { spy.mockRestore(); }
+    } finally { await clearActivity('me', 'listening'); }
+  });
+
+  it('P10: exports own voice messages, group-DM memberships, podcast episodes and polls without other voters', async () => {
+    installSqlModel({
+      tables: ['voice_messages', 'group_dm_members', 'podcast_episodes', 'polls'],
+      columns: { voice_messages: ['userId'], group_dm_members: ['userId'], podcast_episodes: ['createdBy'] },
+      exportRows: {
+        voice_messages: [{ _id: 'v1', userId: 'me', url: '/u/v1.ogg', duration: 3.2 }],
+        group_dm_members: [{ _id: 'gm1', groupId: 'g1', userId: 'me', joinedAt: 1 }],
+        podcast_episodes: [{ _id: 'pe1', createdBy: 'me', title: 'Episode 1' }],
+        pollsCreated: [{ _id: 'p1', createdBy: 'me', question: 'Lunch?', options: [
+          { id: '0', text: 'Pizza', votes: ['other-voter', 'me'] }, { id: '1', text: 'Soup', votes: ['second-voter'] }] }],
+        pollsVoted: [{ _id: 'p2', createdBy: 'someone', serverId: 's1', channelId: 'c1', question: 'When?', options: [
+          { id: '0', text: 'Now', votes: ['other-voter'] }, { id: '1', text: 'Later', votes: ['me', 'second-voter'] }] }],
+      },
+    });
+    const res = await request(app()).get('/api/account/export').set(EXPORT_PROOF());
+    expect(res.status).toBe(200);
+    expect(res.body.data.voiceMessages).toEqual([{ _id: 'v1', userId: 'me', url: '/u/v1.ogg', duration: 3.2 }]);
+    expect(res.body.data.groupDmMemberships).toEqual([{ _id: 'gm1', groupId: 'g1', userId: 'me', joinedAt: 1 }]);
+    expect(res.body.data.podcastEpisodes).toEqual([{ _id: 'pe1', createdBy: 'me', title: 'Episode 1' }]);
+    expect(res.body.data.pollsCreated).toEqual([{ _id: 'p1', createdBy: 'me', question: 'Lunch?', options: [
+      { id: '0', text: 'Pizza', voteCount: 2 }, { id: '1', text: 'Soup', voteCount: 1 }] }]);
+    expect(res.body.data.pollVotes).toEqual([{ pollId: 'p2', serverId: 's1', channelId: 'c1', question: 'When?', optionIds: ['1'] }]);
+    const polls = JSON.stringify([res.body.data.pollsCreated, res.body.data.pollVotes]);
+    expect(polls).not.toMatch(/other-voter|second-voter/);
+    // Every new query is scoped to the caller.
+    for (const marker of ['"voice_messages"', '"group_dm_members"', '"podcast_episodes"', 'FROM polls']) {
+      const calls = query.mock.calls.filter(([sql]) => String(sql).includes(marker) && String(sql).startsWith('SELECT'));
+      expect({ marker, calls: calls.length }).toEqual({ marker, calls: marker === 'FROM polls' ? 2 : 1 });
+      expect(calls.every(([sql, params]) => String(sql).includes('$1') && (params as unknown[])[0] === 'me')).toBe(true);
+    }
+  });
+
+  it('P10: exports the person\'s own rows that had no export decision, through fixed column lists where set', async () => {
+    const own: Record<string, [string, string, string[]]> = {
+      linkedAccounts: ['user_connections', 'userId', ['_id', 'userId', 'platform', 'handle', 'verified', 'createdAt', 'accessToken']],
+      ownedGroupDms: ['group_dm_conversations', 'ownerId', ['_id', 'name', 'ownerId', 'iconUrl', 'createdAt']],
+      threadsCreated: ['threads', 'createdBy', ['_id', 'createdBy']],
+      eventsCreated: ['server_events', 'creator_id', ['id', 'creator_id']],
+      federatedFollowRequests: ['ap_outgoing_follows', 'fromUserId', ['_id', 'fromUserId', 'targetActorUrl', 'activityId', 'accepted', 'acceptedAt', 'createdAt']],
+      botRatings: ['bot_ratings', 'userId', ['_id', 'userId']],
+      onboardingAnswers: ['onboarding_completions', 'userId', ['_id', 'userId']],
+      unreadCounts: ['unread_counts', 'userId', ['_id', 'userId']],
+      soundboardStats: ['soundboard_user_stats', 'userId', ['userId']],
+      channelFollowsCreated: ['channel_follows', 'followedByUserId', ['_id', 'followedByUserId']],
+      canvasStrokes: ['canvas_strokes', 'userId', ['id', 'userId']],
+    };
+    installSqlModel({
+      tables: Object.values(own).map(([t]) => t),
+      columns: Object.fromEntries(Object.values(own).map(([t, , cols]) => [t, cols])),
+      exportRows: Object.fromEntries(Object.entries(own).map(([key, [t]]) => [t, [{ _id: `${key}-row` }]])),
+    });
+    const res = await request(app()).get('/api/account/export').set(EXPORT_PROOF());
+    expect(res.status).toBe(200);
+    for (const [key, [table, column]] of Object.entries(own)) {
+      expect({ key, rows: res.body.data[key] }).toEqual({ key, rows: [{ _id: `${key}-row` }] });
+      const calls = query.mock.calls.filter(([sql]) => String(sql).startsWith('SELECT') && String(sql).includes(`FROM "${table}"`));
+      expect({ table, calls: calls.length }).toEqual({ table, calls: 1 });
+      const [sql, params] = calls[0] as [string, unknown[]];
+      expect(sql).toContain(`WHERE "${column}" = $1`);
+      expect(params[0]).toBe('me');
+    }
+    // Fixed column lists: a column outside the list (here a token) is never selected; the bot token table is not read.
+    const select = (t: string) => String(query.mock.calls.find(([sql]) => String(sql).includes(`FROM "${t}"`))?.[0]);
+    expect(select('user_connections')).toBe('SELECT "_id", "platform", "handle", "verified", "createdAt" FROM "user_connections" WHERE "userId" = $1 LIMIT 50000');
+    expect(select('user_connections')).not.toContain('accessToken');
+    expect(select('ap_outgoing_follows')).not.toContain('activityId');
+    expect(query.mock.calls.some(([sql]) => /FROM "?bots"?/.test(String(sql)))).toBe(false);
+    // 2026-12-10: nothing is pending any more; withheld fields are named and can be asked for separately.
+    expect(res.body.notes.pending).toBeUndefined();
+    expect(res.body.notes.withheld).toContain('/api/account/data-requests');
+  });
+
+  it('P10: exports client error reports, federation records and received notifications privacy-filtered, even if the database returns more columns', async () => {
+    const SECRET = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtZSJ9.c2lnbmF0dXJlc2lnbmF0dXJl';
+    installSqlModel({
+      tables: ['client_error_events', 'ap_activities', 'ap_follows', 'ap_likes', 'ap_announces', 'ap_messages', 'notifications'],
+      columns: {
+        client_error_events: ['_id', 'type', 'message', 'source', 'line', 'col', 'stack', 'url', 'user_agent', 'lang', 'user_id', 'ip', 'created_at'],
+        ap_activities: ['_id', 'targetUserId', 'actorUserId', 'actorUrl', 'type', 'activityId', 'noteId', 'activity', 'processed',
+          'processedAt', 'claimOwner', 'claimUntil', 'attempts', 'lastError', 'publishedAt', 'createdAt'],
+        ap_follows: ['_id', 'actorUrl', 'targetUserId', 'activityId', 'actorInbox', 'accepted', 'createdAt'],
+        ap_likes: ['_id', 'actorUrl', 'fromUserId', 'activityId', 'objectUrl', 'targetUserId', 'createdAt'],
+        ap_announces: ['_id', 'actorUrl', 'fromUserId', 'activityId', 'objectUrl', 'targetUserId', 'createdAt'],
+        ap_messages: ['_id', 'actorUrl', 'channelId', 'content', 'apId', 'targetUserId', 'summary', 'attachments', 'visibility', 'published', 'createdAt'],
+        notifications: ['_id', 'userId', 'type', 'actorUrl', 'activityId', 'noteId', 'noteUrl', 'dmId', 'serverId', 'channelId', 'messageId', 'actorId', 'read', 'createdAt'],
+      },
+      // Hostile rows: everything the tables hold, including what must never leave (a broken SELECT, a new column).
+      exportRows: {
+        client_error_events: [{ _id: 'ce1', type: 'error', message: `token=${SECRET} at https://bridge.example/app?sid=abc from 203.0.113.9`,
+          source: 'script', line: 10, col: 2, stack: 'at /home/bridge/server/app.js:1', url: 'https://bridge.example/c/1?code=xyz',
+          user_agent: 'Mozilla/5.0 Secret', lang: 'tr-TR', user_id: 'me', ip: '203.0.113.9', created_at: '1700000000000',
+          has_ip: true, has_user_agent: true, has_url: true, has_stack: true }],
+        ap_activities: [
+          { _id: 'a1', actorUserId: 'me', type: 'Create', activityId: 'https://bridge.example/users/me/activities/1',
+            noteId: 'https://bridge.example/users/me/notes/1', claimOwner: 'worker-7@10.0.0.5', lastError: 'ECONNREFUSED 10.0.0.9:5432',
+            activity: { '@context': 'x', signature: { signatureValue: SECRET }, privateKeyPem: 'KEY', object: {
+              id: 'https://bridge.example/users/me/notes/1', type: 'Note', content: 'my own post', to: ['https://www.w3.org/ns/activitystreams#Public'],
+              cc: ['https://bridge.example/users/me/followers?token=abc'], secretField: 'x' } }, publishedAt: 5, createdAt: 5 },
+          { _id: 'a2', targetUserId: 'me', actorUserId: 'other-local-user', actorUrl: 'https://remote.example/users/bob?key=1',
+            type: 'Create', activityId: 'https://remote.example/a/9', activity: { object: { content: 'bob private text' } },
+            claimOwner: 'w', lastError: 'boom', createdAt: 6 }],
+        ap_follows: [{ _id: 'f1', actorUrl: 'https://remote.example/users/carol', targetUserId: 'me', activityId: 'https://remote.example/f/1',
+          actorInbox: 'https://remote.example/inbox', accepted: true, createdAt: 7 }],
+        ap_likes: [{ _id: 'l1', fromUserId: 'me', objectUrl: 'https://remote.example/n/1', activityId: null, actorUrl: 'https://bridge.example/users/me', createdAt: 8 }],
+        ap_announces: [{ _id: 'b1', targetUserId: 'me', actorUrl: 'https://remote.example/users/dan', objectUrl: 'https://bridge.example/users/me/notes/1', createdAt: 9 }],
+        ap_messages: [{ _id: 'm1', targetUserId: 'me', actorUrl: 'https://remote.example/users/eve', content: 'eve private dm', summary: 's',
+          attachments: [{ url: 'https://remote.example/f.png' }], apId: 'https://remote.example/n/2', visibility: 'direct', published: 10, createdAt: 11 }],
+        notifications: [{ _id: 'n1', userId: 'me', type: 'mention', actorId: 'someone-else', actorUrl: 'https://remote.example/users/eve',
+          noteUrl: 'https://remote.example/n/3', serverId: 's1', channelId: 'c1', messageId: 'msg1', read: false, createdAt: 12,
+          has_actorId: true, has_actorUrl: true, has_noteUrl: true }],
+      },
+    });
+    const res = await request(app()).get('/api/account/export').set(EXPORT_PROOF());
+    expect(res.status).toBe(200);
+    const d = res.body.data;
+    expect(d.clientErrorReports).toEqual([{ id: 'ce1', type: 'error', source: 'script', language: 'tr-TR', createdAt: 1700000000000,
+      message: 'token=[redacted] at [url] from [ip]', withheld: ['ip', 'userAgent', 'pageUrl', 'stack'] }]);
+    expect(d.federatedActivities).toEqual([
+      { id: 'a1', direction: 'sent', type: 'Create', activityId: 'https://bridge.example/users/me/activities/1',
+        noteId: 'https://bridge.example/users/me/notes/1', publishedAt: 5, note: { id: 'https://bridge.example/users/me/notes/1',
+          type: 'Note', content: 'my own post', summary: null, sensitive: false, inReplyTo: null, published: null, updated: null,
+          to: ['https://www.w3.org/ns/activitystreams#Public'], cc: ['https://bridge.example/users/me/followers'] } },
+      { id: 'a2', direction: 'received', type: 'Create', activityId: 'https://remote.example/a/9', noteId: null,
+        remoteActorUrl: 'https://remote.example/users/bob', receivedAt: 6, withheld: ['activityDocument'] }]);
+    expect(d.federatedFollowers).toEqual([{ id: 'f1', remoteActorUrl: 'https://remote.example/users/carol',
+      activityId: 'https://remote.example/f/1', accepted: true, followedAt: 7 }]);
+    expect(d.federatedLikes).toEqual([{ id: 'l1', direction: 'sent', objectUrl: 'https://remote.example/n/1', activityId: null, createdAt: 8 }]);
+    expect(d.federatedAnnounces).toEqual([{ id: 'b1', direction: 'received', objectUrl: 'https://bridge.example/users/me/notes/1',
+      activityId: null, remoteActorUrl: 'https://remote.example/users/dan', createdAt: 9 }]);
+    expect(d.federatedMessagesReceived).toEqual([{ id: 'm1', remoteActorUrl: 'https://remote.example/users/eve',
+      noteId: 'https://remote.example/n/2', inReplyTo: null, visibility: 'direct', published: 10, receivedAt: 11, withheld: ['content'] }]);
+    expect(d.notificationsReceived).toEqual([{ id: 'n1', type: 'mention', read: false, serverId: 's1', channelId: 'c1', dmId: null,
+      messageId: 'msg1', createdAt: 12, withheld: ['actor', 'remoteNote'] }]);
+    // Nothing secret, infrastructural or belonging to someone else reaches the file.
+    const file = JSON.stringify(res.body);
+    for (const leaked of [SECRET, '203.0.113.9', 'Mozilla', '/home/bridge', 'code=xyz', 'sid=abc', 'worker-7', '10.0.0', 'ECONNREFUSED',
+      'signature', 'privateKeyPem', 'KEY"', 'secretField', 'bob private text', 'eve private dm', 'f.png', 'someone-else',
+      'other-local-user', 'remote.example/inbox', 'remote.example/n/3', '?token', '?key']) {
+      expect({ leaked, found: file.includes(leaked) }).toEqual({ leaked, found: false });
+    }
+    // Scope: every filtered query is bound to the caller; IP, user agent, URL, stack, claims and errors are never selected.
+    const filteredSql = query.mock.calls.map(([sql, params]) => [String(sql), params as unknown[]] as const)
+      .filter(([sql]) => /FROM "(client_error_events|ap_\w+|notifications)"/.test(sql));
+    expect(filteredSql).toHaveLength(7);
+    for (const [sql, params] of filteredSql) {
+      expect(sql).toMatch(/ WHERE "\w+" = \$1( OR "\w+" = \$1)? LIMIT 50000$/);
+      expect(params).toEqual(['me']);
+      expect(sql).not.toMatch(/"(ip|user_agent|url|stack|line|col|lastError|claimOwner|claimUntil|attempts|processed|actorInbox|content|summary|attachments|actorId|noteUrl)"\s*(,|FROM)/);
+    }
+  });
+
+  it('P10: a fixed column list with none of its columns on the schema exports nothing instead of SELECT * or failing', async () => {
+    installSqlModel({ tables: ['user_connections'], columns: { user_connections: ['userId', 'accessToken'] } });
+    const res = await request(app()).get('/api/account/export').set(EXPORT_PROOF());
+    expect(res.status).toBe(200);
+    expect(res.body.data.linkedAccounts).toEqual([]);
+    expect(query.mock.calls.some(([sql]) => String(sql).includes('FROM "user_connections"'))).toBe(false);
+  });
+
+  it('P10: a poll row without options or votes exports empty lists instead of failing', () => {
+    expect(exportOwnPoll({ _id: 'p', options: null })).toEqual({ _id: 'p', options: [] });
+    expect(exportOwnPoll({ _id: 'p', options: [null, { id: '0', text: 'x' }] })).toEqual({ _id: 'p', options: [{ id: '0', text: 'x', voteCount: 0 }] });
+    expect(exportOwnPollVote({ _id: 'p' }, 'me')).toEqual({ pollId: 'p', serverId: null, channelId: null, question: null, optionIds: [] });
   });
 
   it('export fails visibly when PostgreSQL query fails', async () => {
@@ -518,7 +724,9 @@ describe('account export/delete production behavior', () => {
       },
       serverOwners: [{ _id: 'solo', name: 'Solo', cnt: '1' }],
     });
-    txQuery.mockImplementation(async () => ({ rows: [], rowCount: 1 }));
+    txQuery.mockImplementation(async (sql: string) => ({
+      rows: sql.includes('FOR UPDATE') ? [{ _id: 'me' }] : [], rowCount: 1,
+    }));
     auth.revokeAllForUser.mockRejectedValueOnce(new Error('already removed'));
 
     const res = await request(app()).delete('/api/account').send({ confirm: 'DELETE', password: 'correct' });

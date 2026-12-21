@@ -61,13 +61,33 @@ export const SOCKET_RL: Record<string, { max: number; windowMs: number }> = {
   'dm:send':       { max: _n('RL_SOCK_DM_MAX', 10),  windowMs: _n('RL_SOCK_DM_WIN', 10_000) },
   'gdm:send':      { max: _n('RL_SOCK_GDM_MAX', 10),  windowMs: _n('RL_SOCK_GDM_WIN', 10_000) },
   'typing:start':  { max: _n('RL_SOCK_TYPING_MAX', 30),  windowMs: _n('RL_SOCK_TYPING_WIN', 5_000) },
-  'voice:signal':  { max: _n('RL_SOCK_SIGNAL_MAX', 60),  windowMs: _n('RL_SOCK_SIGNAL_WIN', 10_000) },
+  // P2P voice signaling (`webrtc:offer|answer|ice-candidate`) has no per-event entry: it counts only in `*` below.
   'soundboard:play': { max: _n('RL_SOCK_SOUNDBOARD_MAX', 6), windowMs: _n('RL_SOCK_SOUNDBOARD_WIN', 5_000) },
   'channel:join':  { max: _n('RL_SOCK_JOIN_MAX', 20),  windowMs: _n('RL_SOCK_JOIN_WIN', 10_000) },
   // Watch recomputes visibility for a whole server; one per server switch/reconnect is normal.
   'channels:watch': { max: _n('RL_SOCK_WATCH_MAX', 10), windowMs: _n('RL_SOCK_WATCH_WIN', 10_000) },
+  // SFU signaling has its own per-user bucket instead of sharing `*`: a receiving client sends two events per
+  // remote producer (consume + resume), so a 60-person camera room is ~250 events at join time. Sharing `*`
+  // silently dropped consumers (peers never heard) and starved chat (tests/socket-sfu-signaling-budget.test.ts).
+  // Still bounded: a flood beyond this is cut off, and every handler authorizes the room itself.
+  'sfu:*':         { max: _n('RL_SOCK_SFU_MAX', 1200), windowMs: _n('RL_SOCK_SFU_WIN', 60_000) },
+  // P8-06 spatial voice: a drag sends a few positions per second. Its own bounded bucket (like sfu:*), so moving
+  // on the voice map can never starve chat in the shared bucket; the client throttles to 4/s.
+  'voice:position': { max: _n('RL_SOCK_VOICE_POS_MAX', 300), windowMs: _n('RL_SOCK_VOICE_POS_WIN', 60_000) },
+  // P8-06 team radio: sent on team change and push-to-radio press/release only.
+  'voice:radio':   { max: _n('RL_SOCK_VOICE_RADIO_MAX', 120), windowMs: _n('RL_SOCK_VOICE_RADIO_WIN', 60_000) },
+  // Draw Together: the page sends at most 10 cursor and 10 stroke updates per second. In the shared bucket a few
+  // seconds of drawing dropped the user's chat, `draw:stroke-end` and leave events.
+  'draw:cursor':   { max: _n('RL_SOCK_DRAW_CURSOR_MAX', 900), windowMs: _n('RL_SOCK_DRAW_CURSOR_WIN', 60_000) },
+  'draw:stroke':   { max: _n('RL_SOCK_DRAW_STROKE_MAX', 900), windowMs: _n('RL_SOCK_DRAW_STROKE_WIN', 60_000) },
   '*':             { max: _n('RL_SOCK_EVENT_MAX', 200),  windowMs: _n('RL_SOCK_EVENT_WIN', 60_000) },
 };
+
+/** Media signaling events counted in the `sfu:*` bucket rather than the general one. */
+export const isSfuSignalingEvent = (event: string): boolean => event.startsWith('sfu:');
+
+/** Events limited only by their own bucket and not counted in the shared `*` bucket. */
+const OWN_BUCKET_EVENTS = new Set(['voice:position', 'voice:radio', 'draw:cursor', 'draw:stroke']);
 
 // ── Atomic Redis / in-memory sliding-window owner ───────────────────────────
 // Shared by the per-event socket gate and the P7 B1 abuse policy
@@ -161,8 +181,14 @@ export function createRateLimitedSocket(
             target.emit('error:ratelimit', { event, message: 'Çok hızlı! Yavaşla.' });
             return;
           }
-          // Global limit
-          if (!(await socketGlobalCheck(userId))) {
+          // Global limit (SFU signaling uses its own bounded bucket instead)
+          if (isSfuSignalingEvent(event)) {
+            if (!(await socketRateCheck(userId, 'sfu:*'))) {
+              logger.warn(`[RateLimit] Socket SFU signaling throttled: ${event} user=${userId}`);
+              target.emit('error:ratelimit', { event, message: 'Çok hızlı! Yavaşla.' });
+              return;
+            }
+          } else if (!OWN_BUCKET_EVENTS.has(event) && !(await socketGlobalCheck(userId))) {
             logger.warn(`[RateLimit] Socket global throttled: user=${userId}`);
             return;
           }

@@ -166,9 +166,8 @@ async function openPanel(): Promise<void> {
  * sunucuları listelediğini varsayıyordu; 8 hatanın tek ortak nedeni buydu.
  *
  * Tüm sunucu kümesini gerektiren testler önce '✨ Yeni' sekmesine geçer —
- * bu sekme `allServers`ı tarihe göre sıralar (:100-101). Kategori ve arama
- * filtreleri sekme listesinin ÜZERİNE uygulanır (:118-128), dolayısıyla
- * doğru sekme bu testlerin ön koşuludur.
+ * bu sekme `allServers`ı tarihe göre sıralar. Kategori filtresi arama
+ * yapılmadığında sekme listesine uygulanır.
  */
 async function showAllServers(): Promise<void> {
   await waitFor(() => screen.getByText('✨ Yeni'));
@@ -180,6 +179,11 @@ function makeOkResponse(data: unknown): Response {
     ok: true,
     json: () => Promise.resolve(data),
   } as unknown as Response;
+}
+
+function discoverSearchBody(url: string, options?: RequestInit): { query: string; sort: string; category?: string } | undefined {
+  if (!url.endsWith('/api/v1/discover/search') || typeof options?.body !== 'string') return undefined;
+  return JSON.parse(options.body) as { query: string; sort: string; category?: string };
 }
 
 // İZOLASYON: Vitest altında @testing-library/svelte'in otomatik temizliği
@@ -368,7 +372,6 @@ describe('DiscoverPanel — kategori filtresi', () => {
 
 describe('DiscoverPanel — arama', () => {
   test('arama query sunucuları filtreler', async () => {
-    // Arama da aktif sekmenin listesi üzerinde çalışır (:121-128).
     render(DiscoverPanel);
     await openPanel();
     await showAllServers();
@@ -381,6 +384,73 @@ describe('DiscoverPanel — arama', () => {
       expect(screen.queryByText('Gaming Hub')).not.toBeInTheDocument();
       expect(screen.getByText('Müzik Kulübü')).toBeInTheDocument();
     }, { timeout: 500 }); // debounce 200ms
+  });
+
+  test('a text query finds a community outside the loaded tabs and explains the match', async () => {
+    const fullCatalogResult = { _id: 'small-unloaded', name: 'Small community', searchMatch: 'tag' };
+    mockApiFetch.mockImplementation((url: string, options?: RequestInit) => {
+      if (discoverSearchBody(url, options)?.query === 'music') return Promise.resolve(makeOkResponse([fullCatalogResult]));
+      return Promise.resolve(makeOkResponse(url.includes('/discover/featured') ? mockFeatured : mockServers));
+    });
+    render(DiscoverPanel);
+    await openPanel();
+    await screen.findByText('✨ Yeni');
+    await fireEvent.input(screen.getByRole('textbox', { name: 'Topluluk ara...' }), { target: { value: ' music ' } });
+    expect(await screen.findByText('Small community')).toBeInTheDocument();
+    expect(screen.getByText('Bir etiket eşleşiyor')).toBeInTheDocument();
+    expect(screen.queryByText('Gaming Hub')).not.toBeInTheDocument();
+    expect(mockApiFetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/v1\/discover\/search$/),
+      expect.objectContaining({
+        method: 'POST', body: JSON.stringify({ query: 'music', sort: 'members' }),
+        signal: expect.any(AbortSignal), cache: 'no-store',
+      }));
+  });
+
+  test('sort and category changes discard superseded responses', async () => {
+    const first = deferred<Response>();
+    mockApiFetch.mockImplementation((url: string, options?: RequestInit) => {
+      const body = discoverSearchBody(url, options);
+      if (body?.query === 'orbit' && body.sort === 'members') return first.promise;
+      if (body?.query === 'orbit' && body.sort === 'name' && body.category === 'science') {
+        return Promise.resolve(makeOkResponse([{ _id: 'current', name: 'Orbit current' }]));
+      }
+      return Promise.resolve(makeOkResponse(url.includes('/discover/featured') ? mockFeatured : mockServers));
+    });
+    render(DiscoverPanel);
+    await openPanel();
+    const input = await screen.findByPlaceholderText('Topluluk ara...');
+    await fireEvent.input(input, { target: { value: 'orbit' } });
+    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/v1\/discover\/search$/),
+      expect.objectContaining({ body: JSON.stringify({ query: 'orbit', sort: 'members' }) })));
+    const signal = mockApiFetch.mock.calls.find(([url, options]) => discoverSearchBody(url, options)?.query === 'orbit')?.[1]?.signal;
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Sıralama' }), { target: { value: 'name' } });
+    await fireEvent.click(screen.getByText('🔬 Bilim'));
+    expect(signal?.aborted).toBe(true);
+    expect(await screen.findByText('Orbit current')).toBeInTheDocument();
+    first.resolve(makeOkResponse([{ _id: 'stale', name: 'Orbit stale' }]));
+    await tick();
+    expect(screen.queryByText('Orbit stale')).not.toBeInTheDocument();
+    expect(screen.getByText('Orbit current')).toBeInTheDocument();
+  });
+
+  test('a failed search offers retry without discarding existing discovery data', async () => {
+    let attempts = 0;
+    mockApiFetch.mockImplementation((url: string, options?: RequestInit) => {
+      if (discoverSearchBody(url, options)?.query === 'orbit') {
+        if (++attempts === 1) return Promise.resolve(new Response(null, { status: 503 }));
+        return Promise.resolve(makeOkResponse([{ _id: 'retry', name: 'Orbit recovered' }]));
+      }
+      return Promise.resolve(makeOkResponse(url.includes('/discover/featured') ? mockFeatured : mockServers));
+    });
+    render(DiscoverPanel);
+    await openPanel();
+    const input = await screen.findByPlaceholderText('Topluluk ara...');
+    await fireEvent.input(input, { target: { value: 'orbit' } });
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Yeniden dene' }));
+    expect(await screen.findByText('Orbit recovered')).toBeInTheDocument();
+    await fireEvent.input(input, { target: { value: '' } });
+    expect(screen.getByText('✨ Yeni')).toBeInTheDocument();
   });
 
   test('boş arama tüm sunucuları gösterir', async () => {

@@ -29,12 +29,16 @@ test.beforeAll(async ({ request }) => {
   // REST ile mesaj gönderme ucu YOK; kanonik yol sokettir. Anti-spam kullanıcı bazlıdır: tempo korunur.
   const sock = await openSocket(token);
   try {
-    await joinChannelConfirmed(sock, channelId, serverId);
+    // The join probe is a real message: pace it with the sender key too, or the first send below can fall inside
+    // the per-user anti-spam window (error:spam spam_rate) and silently never persist.
+    await joinChannelConfirmed(sock, channelId, serverId, 'alice');
     for (let i = 1; i <= 3; i += 1) {
       await paceSends('alice');
       const ackId = `ux21-${Date.now()}-${i}`;
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, 8_000);
+      // A send that is not acknowledged is a fixture failure, never something to continue past.
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`ux21 mesaj ${i}: ack alınamadı (spam/hata olayı?)`)), 8_000);
+        sock.on('error:spam', (d: { ackId?: string; reason?: string }) => { if (d?.ackId === ackId) { clearTimeout(timer); reject(new Error(`ux21 mesaj ${i} reddedildi: ${d.reason}`)); } });
         sock.on('message:ack', (d: { ackId?: string }) => { if (d?.ackId === ackId) { clearTimeout(timer); resolve(); } });
         sock.emit('message:send', { channelId, serverId, content: `ux21 mesaj ${i}`, ackId });
       });

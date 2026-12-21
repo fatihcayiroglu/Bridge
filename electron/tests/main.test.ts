@@ -23,7 +23,13 @@ afterAll(() => { for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, f
 
 const flush = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
-async function loadMain(options: { packaged?: boolean; serverOrigin?: string | null; argv?: string[] } = {}): Promise<Loaded> {
+function setTestPlatform(platform: NodeJS.Platform): () => void {
+  const original = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  Object.defineProperty(process, 'platform', { ...original, value: platform });
+  return () => { Object.defineProperty(process, 'platform', original); };
+}
+
+async function loadMain(options: { packaged?: boolean; serverOrigin?: string | null; argv?: string[]; trayUnavailable?: boolean } = {}): Promise<Loaded> {
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'bridge-desktop-test-'));
   tempDirs.push(userData);
   if (options.serverOrigin) {
@@ -37,6 +43,7 @@ async function loadMain(options: { packaged?: boolean; serverOrigin?: string | n
       const electron = require('electron');
       electron.app.getPath.mockImplementation(() => userData);
       electron.app.isPackaged = options.packaged ?? false;
+      if (options.trayUnavailable) electron.Tray.creationError = new Error('Tray unavailable');
       const main = require('../main');
       loaded = { electron, main, userData };
     });
@@ -61,7 +68,89 @@ function bridgeHealthResponse(body: unknown = { status: 'ok', check: 'liveness' 
   return { ok: true, json: async () => body };
 }
 
+describe('main-only Bridge core authority', () => {
+  it('observes only a configured origin and the exact application main frame', async () => {
+    const restorePlatform = setTestPlatform('linux');
+    try {
+      const origin = 'https://bridge.example.test';
+      const { electron, userData } = await loadMain({ serverOrigin: origin });
+      const contents = mainWindowOf(electron).webContents;
+      const observer = electron.session.defaultSession.webRequest.onSendHeaders.mock.calls[0][0];
+      const authorization = `Bearer header.${Buffer.from(JSON.stringify({ id: 'alice' })).toString('base64url')}.signature`;
+      const request = {
+        id: 12, url: `${origin}/api/me`, method: 'GET', resourceType: 'xhr',
+        webContents: contents, frame: contents.mainFrame, requestHeaders: { authorization },
+      };
+      observer({ ...request, webContents: undefined });
+      observer({ ...request, webContents: new electron.BrowserWindow().webContents });
+      observer({ ...request, frame: { url: origin } });
+      observer({ ...request, url: 'https://other.example.test/api/me' });
+      observer({ ...request, resourceType: 'image' });
+      expect(electron.net.fetch).not.toHaveBeenCalled();
+
+      electron.net.fetch.mockResolvedValueOnce(new Response(JSON.stringify({ _id: 'someone-else' }), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      }));
+      observer(request);
+      await flush();
+      expect(electron.net.fetch).toHaveBeenCalledTimes(1);
+      expect(electron.net.fetch).toHaveBeenCalledWith(`${origin}/api/me`, expect.objectContaining({
+        credentials: 'omit', redirect: 'error', headers: { authorization, accept: 'application/json' },
+      }));
+      expect(fs.existsSync(path.join(userData, 'bridge-core'))).toBe(false);
+      expect(electron.ipcMain.handle.mock.calls.some(([channel]: [string]) => channel.includes('bridge-core'))).toBe(false);
+    } finally {
+      restorePlatform();
+    }
+  });
+});
+
 describe('first run — connect to a server', () => {
+  it('reveals the successfully loaded connection page even if hidden first paint never arrives', async () => {
+    const { electron } = await loadMain();
+    const connect = connectWindowOf(electron);
+    connect.webContents.emit('dom-ready');
+    expect(connect.show).not.toHaveBeenCalled();
+    connect.webContents.emit('did-finish-load');
+    expect(connect.show).toHaveBeenCalledTimes(1);
+    expect(connect.isVisible()).toBe(true);
+    connect.emit('ready-to-show');
+    expect(connect.show).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reveal a connection page from DOM readiness or a failed load', async () => {
+    const { electron } = await loadMain();
+    const connect = connectWindowOf(electron);
+    connect.webContents.emit('dom-ready');
+    connect.webContents.emit('did-fail-load', {}, -2, 'private-load-error', 'file:///private-profile');
+    expect(connect.show).not.toHaveBeenCalled();
+  });
+
+  it('ignores late readiness from a closed connection window after its replacement is created', async () => {
+    const { electron, main } = await loadMain();
+    const original = connectWindowOf(electron);
+    original.close();
+    electron.app.emit('activate');
+    const replacement = main._testing.getConnectWindow();
+    expect(replacement).toBeTruthy();
+    expect(replacement).not.toBe(original);
+    original.webContents.emit('did-finish-load');
+    original.emit('ready-to-show');
+    expect(original.show).not.toHaveBeenCalled();
+    expect(replacement!.show).not.toHaveBeenCalled();
+    (replacement!.webContents as any).emit('did-finish-load');
+    expect(replacement!.show).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores readiness after the native connection window is destroyed', async () => {
+    const { electron } = await loadMain();
+    const connect = connectWindowOf(electron);
+    connect.isDestroyed.mockReturnValue(true);
+    connect.webContents.emit('did-finish-load');
+    connect.emit('ready-to-show');
+    expect(connect.show).not.toHaveBeenCalled();
+  });
+
   it('opens only the connect window, with the connect preload and the local connect page', async () => {
     const { electron } = await loadMain();
     const connect = connectWindowOf(electron);
@@ -249,7 +338,7 @@ describe('shell chrome', () => {
     expect(viewItems(installed.electron).some((item) => item.label === 'DevTools')).toBe(false);
   });
 
-  it('closes natively on macOS; Linux/Windows hide to tray with one notification', async () => {
+  it('closes natively on macOS and hides to the tray on Linux and Windows', async () => {
     const { electron } = await loadMain({ serverOrigin: ORIGIN });
     const win = mainWindowOf(electron);
     const onMac = process.platform === 'darwin';
@@ -260,7 +349,38 @@ describe('shell chrome', () => {
       else expect(event.preventDefault).toHaveBeenCalledTimes(1);
     }
     expect(win.hide).toHaveBeenCalledTimes(onMac ? 0 : 2);
-    expect(electron.Tray.instances[0].displayBalloon).toHaveBeenCalledTimes(onMac ? 0 : 1);
+    expect(electron.Tray.instances[0].displayBalloon).toHaveBeenCalledTimes(process.platform === 'win32' ? 1 : 0);
+  });
+
+  it('opens the configured main window and allows closing on Linux when tray creation fails', async () => {
+    const restorePlatform = setTestPlatform('linux');
+    const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { electron } = await loadMain({ serverOrigin: ORIGIN, argv: ['--background'], trayUnavailable: true });
+      const win = mainWindowOf(electron);
+      expect(win).toBeDefined();
+      win.emit('ready-to-show');
+      expect(win.show).toHaveBeenCalledTimes(1);
+      const event = { preventDefault: jest.fn() };
+      win.emit('close', event);
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(win.hide).not.toHaveBeenCalled();
+    } finally {
+      warning.mockRestore();
+      restorePlatform();
+    }
+  });
+
+  it('opens the first-run window on Linux when tray creation fails', async () => {
+    const restorePlatform = setTestPlatform('linux');
+    const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { electron } = await loadMain({ trayUnavailable: true });
+      expect(connectWindowOf(electron)).toBeDefined();
+    } finally {
+      warning.mockRestore();
+      restorePlatform();
+    }
   });
 
   it('quits for real from the tray menu', async () => {
@@ -304,11 +424,12 @@ describe('shell chrome', () => {
 });
 
 describe('preloads', () => {
-  it('the web app gets notifications and the updater — no server process control', () => {
+  it('exposes only the notification, update and overlay bridges to the web app', () => {
     jest.isolateModules(() => {
       const electron = require('electron');
       require('../preload');
-      expect(Object.keys(electron._exposedApis).sort()).toEqual(['bridgeUpdater', 'electronBridge']);
+      expect(Object.keys(electron._exposedApis).sort()).toEqual(['bridgeOverlay', 'bridgeUpdater', 'electronBridge']);
+      expect(Object.keys(electron._exposedApis.bridgeOverlay).sort()).toEqual(['getState', 'onState', 'update']);
       (electron._exposedApis.electronBridge as { notify: (t: string, b: string) => void }).notify('Title', 'Body');
       expect(electron.ipcRenderer.send).toHaveBeenCalledWith('bridge:notify', { title: 'Title', body: 'Body' });
     });

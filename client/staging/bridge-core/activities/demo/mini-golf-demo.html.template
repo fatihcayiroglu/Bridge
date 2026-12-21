@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Bridge Activities V2 | Mini Golf 3D</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;color:#eaf7f8;background:#080f1c}*{box-sizing:border-box}body{margin:0;padding:25px;background:radial-gradient(ellipse at 50% -20%,#16415a,#080f1c 66%);min-height:100vh}main{max-width:1180px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}h1{font-size:clamp(24px,4vw,38px);margin:0;letter-spacing:-.03em}.sub{color:#a8bdcc;margin:8px 0 0}.tag{font-size:12px;letter-spacing:.09em;text-transform:uppercase;background:#163f4a;border:1px solid #286c74;color:#94efe1;padding:8px 11px;border-radius:50px;white-space:nowrap}.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}.screen{position:relative;overflow:hidden;background:#102535;border:1px solid #2d5164;border-radius:20px;box-shadow:0 22px 60px #0008}.screen canvas{width:100%;height:auto;aspect-ratio:16/10;display:block;background:linear-gradient(#102a3d,#285565)}.screen .hint{position:absolute;bottom:16px;left:17px;color:#d4eff7;background:#081626cc;padding:8px 12px;border-radius:9px;font-size:12px;pointer-events:none}.panel{padding:20px;background:#112334;border:1px solid #284257;border-radius:20px;display:flex;flex-direction:column;gap:18px}.panel h2{font-size:17px;margin:0}.field{display:flex;justify-content:space-between;gap:12px;color:#a9c0ce;font-size:14px}.field strong{color:#d2ffff;font-variant-numeric:tabular-nums}label{font-size:13px;color:#dceef5;display:flex;justify-content:space-between;gap:10px}input[type=range]{width:100%;accent-color:#45d9bd;margin-top:8px;cursor:pointer}button{font:inherit;cursor:pointer;border:0;padding:13px 16px;border-radius:12px;background:#25506a;color:#efffff;font-weight:650}button.primary{background:#34cfae;color:#062a2b}button:disabled{opacity:.4;cursor:not-allowed}button:focus-visible,input:focus-visible{outline:3px solid #ffd173;outline-offset:3px}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}ul{padding:0;margin:5px 0;list-style:none}li{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #294459;font-size:14px}.score{font-variant-numeric:tabular-nums;color:#a8fae5}.status{min-height:58px;border-radius:10px;background:#0b1c2b;color:#bbe5ef;padding:12px 14px;font-size:13px;line-height:1.5}.footer{margin:15px 0;color:#9eb2c0;font-size:12px;line-height:1.6}.fallback{display:none;position:absolute;inset:0;align-items:center;justify-content:center;padding:30px;text-align:center;background:#102535}#view[data-renderer="unavailable"]+.fallback{display:flex}kbd{font-family:inherit;background:#294456;border-radius:4px;padding:2px 5px}@media(max-width:790px){body{padding:12px}.layout{grid-template-columns:1fr}.panel{padding:15px}header{flex-wrap:wrap}.screen .hint{position:static;border-radius:0}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>⛳ Bridge Mini Golf <span style="color:#43dfba">3D</span></h1><p class="sub">Activities V2 · aynı cihazda iki kişilik oynanabilir test sahası</p></div><span class="tag">Yerel demo · P8 staging</span></header>
+<div class="layout">
+<section class="screen" aria-label="Üç boyutlu mini golf sahası"><canvas id="view" width="960" height="600" aria-label="Mini golf 3D oyun sahası"></canvas><div class="fallback">WebGL bu tarayıcıda kullanılamıyor. Oyunu Chrome, Edge veya Firefox'ta donanım hızlandırmasıyla aç.</div><div class="hint">Hedef: deliğe en az vuruşla ulaş · engeli dolaş · sırayla oyna</div></section>
+<aside class="panel"><h2>Oyun kontrolü</h2><div class="field"><span>Sıra</span><strong id="turn">—</strong></div><label for="angle">Vuruş açısı <strong id="angleValue">0°</strong></label><input id="angle" type="range" min="-180" max="180" step="5" value="0"><label for="power">Güç <strong id="powerValue">4.0</strong></label><input id="power" type="range" min="0.2" max="8" step="0.2" value="4"><div class="buttons"><button class="primary" id="shoot">Vur ⛳</button><button id="restart">Yeniden başlat</button></div><h2>Skor tablosu</h2><ul id="scores" aria-live="polite"></ul><div class="status" id="status" role="status" aria-live="polite">Oyun hazırlanıyor…</div></aside>
+</div>
+<p class="footer">Klavye: <kbd>←</kbd>/<kbd>→</kbd> açı · <kbd>↑</kbd>/<kbd>↓</kbd> güç · <kbd>Boşluk</kbd> vur. Bu demo yalnızca yerel hot-seat testidir: gerçek sunucu, internet üzerinden çok oyunculu oynanış, hesap yetkilendirmesi ve üretim sürümü değildir. Harici ağ bağlantısı veya oyun motoru kütüphanesi kullanmaz.</p>
+</main>
+<script>
+/* Compiled deterministic TypeScript game engine (actual production-candidate core). */
+/*__BRIDGE_GOLF_CORE__*/
+/* Offline WebGL demo UI. */
+/*__BRIDGE_GOLF_DEMO__*/
+</script>
+</body>
+</html>

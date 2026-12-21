@@ -83,7 +83,7 @@ function simulateApnsResponse(
   // `on`/`end` UYELERI okunuyor; `jest.Mock` tek bir fonksiyonu temsil eder
   // ve boyle uyeleri yoktur. Ikizin gercek sekli yazilir.
   requestMock: { on: jest.Mock; end: jest.Mock; setEncoding?: jest.Mock; write?: jest.Mock },
-  statusCode: number,
+  statusCode: number | string | string[] | undefined,
   body = '',
 ): void {
   const handlers: Record<string, ((arg?: unknown) => void)[]> = {};
@@ -314,6 +314,27 @@ describe('sendAPNs — HTTP/2 native', () => {
 
   afterEach(() => {
     ['APNS_KEY_PATH','APNS_KEY_ID','APNS_TEAM_ID','APNS_BUNDLE_ID','APNS_ENV'].forEach(k => delete process.env[k]);
+  });
+
+  it.each([
+    { label: 'a string HTTP 503', status: '503', expected: ['retryable'] },
+    { label: 'an array HTTP 429', status: ['429'], expected: ['retryable'] },
+    { label: 'a missing HTTP status', status: undefined, expected: [] },
+    { label: 'a malformed HTTP status', status: 'invalid', expected: [] },
+    { label: 'a negative HTTP status', status: '-1', expected: [] },
+  ])('classifies $label without deleting the device or reporting acceptance', async ({ status, expected }) => {
+    const remove = jest.spyOn(require('../db/repositories').Notifications, 'removeNativeTokenWhere')
+      .mockResolvedValue(undefined as never);
+    const req = { on: jest.fn(), write: jest.fn(), end: jest.fn(), setEncoding: jest.fn() };
+    simulateApnsResponse(req, status, '{}');
+    mockHttp2Session.request.mockReturnValueOnce(req);
+    const report = jest.fn();
+
+    await pushSender.sendAPNs('device-abc', { title: 'Bridge', body: 'test' }, report);
+
+    expect(mockHttp2Session.request).toHaveBeenCalledTimes(1);
+    expect(report.mock.calls.map(([outcome]) => outcome)).toEqual(expected);
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it('200 → başarılı, DB\'ye dokunulmaz', async () => {
@@ -575,6 +596,35 @@ describe('clearBadge — iOS APNs + FCM', () => {
     const ps = require('../lib/pushSender');
     await expect(ps.clearBadge('user-db-fail')).resolves.toBeUndefined();
     expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('waits for OAuth recovery before clearing an Android badge and retains the token on provider overload', async () => {
+    const { Notifications } = require('../db/repositories') as typeof import('../db/repositories');
+    jest.spyOn(Notifications, 'findNativeTokensForUser').mockResolvedValue([{ token: 'android', platform: 'android' }] as never);
+    const remove = jest.spyOn(Notifications, 'removeNativeTokenWhere').mockResolvedValue(undefined as never);
+    mockFetch
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: 'recovered-token' }) })
+      .mockResolvedValueOnce({ ok: false, status: 503, text: async () => 'UNAVAILABLE' });
+    const { clearBadge } = require('../lib/pushSender') as typeof import('../lib/pushSender');
+
+    await clearBadge('u');
+    expect(mockFetch.mock.calls.map(([url]) => url)).toEqual(['https://oauth2.googleapis.com/token']);
+    await clearBadge('u');
+
+    expect(mockFetch.mock.calls.map(([url]) => url)).toEqual([
+      'https://oauth2.googleapis.com/token',
+      'https://oauth2.googleapis.com/token',
+      'https://fcm.googleapis.com/v1/projects/test-project/messages:send',
+    ]);
+    expect(mockFetch.mock.calls[2]?.[1]).toEqual(expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: 'Bearer recovered-token' }),
+    }));
+    expect(JSON.parse(mockFetch.mock.calls[2]?.[1].body)).toMatchObject({
+      message: { token: 'android', data: { badge: '0', type: 'badge_clear' } },
+    });
+    expect(mockHttp2Session.request).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it('skips APNs badge I/O when the signing key cannot be read', async () => {

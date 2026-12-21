@@ -1,0 +1,21 @@
+# Patches to the vendored crates (GPUI capability spikes)
+
+`vendor/gpui` and `vendor/xattr` are copies of `prototypes/desktop-bench/gpui-app/vendor/` (that
+folder is benchmark-frozen and was not modified). Upstream sources: crates.io `gpui 0.2.2`,
+`xattr 0.2.3`.
+
+| Crate | File | Change | Why |
+|---|---|---|---|
+| xattr 0.2.3 | `src/sys/mod.rs` | `ENOATTR` = `libc::ENODATA` | Build break with current `libc` (inherited from desktop-bench) |
+| gpui 0.2.2 | `src/platform/linux/wayland/client.rs` | accept `xdg_wm_base` v1 | WSLg compositor offers v1 only (inherited from desktop-bench) |
+| gpui 0.2.2 | `Cargo.toml` | feature `accesskit`; optional deps `accesskit 0.25.2`, `accesskit_unix 0.24.1` (Linux/FreeBSD), `accesskit_windows 0.35.2` (Windows) | Spike 2 |
+| gpui 0.2.2 | `src/accessibility.rs` (new) | Per-window AccessKit adapter; `Window::set_accessibility_tree`, `update_accessibility`, `on_accessibility_action`, `accessibility_is_active` | Spike 2 |
+| gpui 0.2.2 | `src/accessibility.rs` (G4, 2026-12-10) | macOS branch: `accesskit_macos::SubclassingAdapter` on the window's NSView, gated on feature `accesskit-macos` (declared by G1 per request R5 in WORKSTREAM-G4.md; until then the gate is never true and macOS behaves as before). Focus via `update_view_focus_state`; updates raise queued events. Not compiled on macOS (no macOS host). | NSAccessibility / VoiceOver path |
+| gpui 0.2.2 | `src/gpui.rs` | `pub mod accessibility` behind the feature | Spike 2 |
+| gpui 0.2.2 | `src/window.rs` | `Window.accessibility` field; adapter created right after the platform window opens; `window_focus_changed` in the active-status callback; `window_bounds_changed` in `bounds_changed` | Spike 2 |
+| gpui 0.2.2 | `src/platform.rs`, `src/window.rs`, `src/platform/windows/window.rs`, `src/platform/linux/x11/window.rs` | Bridge-local G5 patch for reversible Win32 tray hiding and reporting X11 restore-bound availability | Let the application preserve the normal frame and restore a hidden window through the tray |
+
+The spike-2 accessibility changes compile with the `accesskit` feature.
+`GPUI_DISABLE_ACCESSKIT=1` disables the adapter at run time.
+
+When bringing in a GPUI security update, compare its window APIs with the Bridge-local G5 changes and reapply the behaviors still needed. Verify the locked Windows build and tray regressions, then check hide and restore on an interactive Windows desktop and saved geometry under X11.

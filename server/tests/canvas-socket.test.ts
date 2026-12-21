@@ -278,6 +278,53 @@ describe('production canvas socket handler', () => {
     expect(canvasState.get('channel-1')?.strokes).toHaveLength(1);
   });
 
+  it('includes strokes drawn while join authorization is in flight in the state-sync snapshot', async () => {
+    await seedMembership('user-1');
+    await db.members.insert({ _id: 'member-user-2', userId: 'user-2', serverId: 'server-1' });
+    const io = makeIo();
+    const owner = makeSocket('owner-socket');
+    const joiner = makeSocket('joiner-socket');
+    registerCanvasHandlers(owner as never, io as never, { _id: 'user-1', displayName: 'Alice' });
+    registerCanvasHandlers(joiner as never, io as never, { _id: 'user-2', displayName: 'Bob' });
+    await owner.trigger('canvas:join', { channelId: 'channel-1' });
+
+    // Stall the joiner's SECOND authorization (the post-room re-check) until
+    // the owner draw has committed. The regression window is exactly that
+    // gap: a snapshot loaded before the room join must not be emitted stale.
+    const { Members } = require('../db/repositories');
+    const originalFindOne = Members.findOne.bind(Members);
+    let releaseGate!: () => void;
+    const gate = new Promise<void>((resolve) => { releaseGate = resolve; });
+    let joinerLookups = 0;
+    Members.findOne = async (userId: string, serverId?: string) => {
+      if (userId === 'user-2') {
+        joinerLookups += 1;
+        if (joinerLookups >= 2) await gate;
+      }
+      return originalFindOne(userId, serverId);
+    };
+    try {
+      const joining = joiner.trigger('canvas:join', { channelId: 'channel-1' });
+      for (let i = 0; i < 200 && joinerLookups < 2; i++) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      expect(joinerLookups).toBeGreaterThanOrEqual(2);
+      await owner.trigger('canvas:draw', {
+        channelId: 'channel-1',
+        stroke: { id: 'during-join', tool: 'pen', color: '#fff', width: 2, points: [{ x: 1, y: 1 }] },
+      });
+      releaseGate();
+      await joining;
+    } finally {
+      releaseGate();
+      Members.findOne = originalFindOne;
+    }
+
+    const sync = joiner.emitted.find(({ event }) => event === 'canvas:state-sync');
+    const strokes = (sync?.data as { strokes?: Array<{ id: string }> } | undefined)?.strokes ?? [];
+    expect(strokes.map((s) => s.id)).toContain('during-join');
+  });
+
   it('only deletes the authenticated user\'s stroke and clears shared state', async () => {
     await seedMembership('user-1');
     await db.members.insert({ _id: 'member-user-2', userId: 'user-2', serverId: 'server-1' });

@@ -5,6 +5,29 @@ import { vi } from 'vitest';
 // Client testlerinin tek canonical koşucusu Vitest'tir.
 // Jest compatibility global'i tutulmaz; testler doğrudan `vi.*` kullanır.
 
+// ── WEB STORAGE: Node 25 global'i jsdom'unkini ortmesin ────────────────────
+// Node 25 Web Storage'i varsayilan olarak acar ve `globalThis.localStorage` /
+// `sessionStorage` icin KENDI erisimcilerini tanimlar. `--localstorage-file`
+// gecerli bir yol olmadan bunlar `Storage` metodu olmayan duz bir nesne dondurur
+// ve "`--localstorage-file` was provided without a valid path" uyarisi basilir.
+// Vitest 4.1.12 jsdom penceresini global'e kopyalarken `global`de ZATEN olan bir
+// anahtari yalnizca kendi KEYS listesindeyse ezer (getWindowKeys); bu listede
+// `localStorage`/`sessionStorage` yok. Sonuc: Node'un bozuk nesnesi kalir ve
+// `window === globalThis` oldugu icin `window.localStorage` de odur (olculdu:
+// Node 25.8.1'de 12/12 `localStorage.clear is not a function`, Node 22'de 12/12
+// PASS). Burada yalnizca bu durumda jsdom'un GERCEK Storage nesneleri geri
+// baglanir; Node 22/24'te (jsdom'unki zaten yerindeyken) hicbir sey degismez.
+{
+  const jsdomWindow = (globalThis as unknown as { jsdom?: { window: Window } }).jsdom?.window;
+  for (const name of ['localStorage', 'sessionStorage'] as const) {
+    const real = jsdomWindow?.[name];
+    const current = (globalThis as unknown as Record<string, unknown>)[name] as Partial<Storage> | undefined;
+    if (real && current !== real && typeof current?.clear !== 'function') {
+      Object.defineProperty(globalThis, name, { configurable: true, enumerable: true, get: () => real });
+    }
+  }
+}
+
 // ── Tarayıcı API'leri ────────────────────────────────────────────────────────
 // jsdom bazı medya API'lerini implemente etmiyor; voice/recorder testleri bunları
 // yalnızca varlık/temizlik kontrolü için kullanıyor (davranış bypass edilmiyor).

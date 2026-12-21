@@ -21,6 +21,8 @@
   // Sprint 120: VoicePanel refactor — PTT ve ScreenShare controller'ları
   import VoicePTTController from './VoicePTTController.svelte';
   import VoiceScreenShareController from './VoiceScreenShareController.svelte';
+  import SpatialVoiceMap from './voice/SpatialVoiceMap.svelte';
+  import { flushVoicePanelBuffer } from './voice-panel-adapter.ts';
 
 
   // ── Tipler ────────────────────────────────────────────────────────────────
@@ -86,6 +88,35 @@
    */
   let peerVolumes = $state<Map<string, number>>(new Map());
   let inVoice = $state(false);
+  /** P8-06: true while remote voices play through the spatial mixer (the <audio> elements stay attached but muted). */
+  let spatialActive = $state(false);
+
+  type OverlayState = { supported: boolean; enabled: boolean };
+  type OverlayParticipant = { name: string; speaking: boolean; muted: boolean; self: boolean };
+  const overlayBridge = (window as Window & { bridgeOverlay?: {
+    getState(): Promise<OverlayState>;
+    onState(callback: (state: OverlayState) => void): () => void;
+    update(model: { participants: OverlayParticipant[] }): void;
+  } }).bridgeOverlay;
+  let overlayEnabled = $state(false);
+  let overlaySessionActive = $state(false);
+  let localSpeaking = $state(false);
+
+  $effect(() => {
+    if (!overlayBridge || !overlayEnabled) return;
+    const participants: OverlayParticipant[] = [];
+    if (overlaySessionActive && inVoice && !reconnecting) {
+      const ownName = currentUser()?.displayName;
+      if (ownName) participants.push({ name: ownName, self: true, muted, speaking: !muted && localSpeaking });
+      for (const [key, peer] of peers) {
+        if (participants.length >= 25) break;
+        if (key === 'local') continue;
+        const state = peerStates.get(peer.socketId);
+        participants.push({ name: peer.displayName, self: false, muted: state?.muted === true, speaking: state?.muted !== true && state?.speaking === true });
+      }
+    }
+    overlayBridge.update({ participants });
+  });
 
   const PEER_VOLUME_PREFIX = 'bridge:voice-peer-volume:';
 
@@ -119,6 +150,15 @@
   function peerForSocket(socketId: string): PeerInfo | undefined {
     const base = baseAudioSocketId(socketId);
     return peers.get(base) ?? [...voiceChannelPeers().values()].find(peer => peer.socketId === base);
+  }
+
+  function selfUserId(): string {
+    const me = (BridgeRegistry.get('getMe') as (() => { _id?: string; id?: string } | null) | undefined)?.();
+    return String(me?._id ?? me?.id ?? '');
+  }
+  function displayNameForUser(userId: string): string {
+    for (const peer of [...peers.values(), ...voiceChannelPeers().values()]) if (peer.id === userId) return peer.displayName || userId;
+    return userId;
   }
 
   function playbackVolumeForSocket(socketId: string): number {
@@ -193,8 +233,10 @@
   let showScreenShareView = $state(false);
   let ssChannelName       = $state('');
   let sharerName          = $state('');
-  let localScreenStream   = $state<MediaStream | null>(null);
-  let remoteScreenStream  = $state<MediaStream | null>(null);
+  // `$state.raw`: a MediaStream is a platform object that is only ever
+  // reassigned wholesale; deep-proxying it would break identity checks.
+  let localScreenStream   = $state.raw<MediaStream | null>(null);
+  let remoteScreenStream  = $state.raw<MediaStream | null>(null);
   /**
    * socketId -> goruntu tasiyan son uzak akis.
    *
@@ -297,8 +339,10 @@
   export function toggleMute(): void {
     const r = rtc();
     if (!r) return;
-    muted = !r.muted;
-    r.setMuted(muted);
+    r.setMuted(!r.muted);
+    // Microphone recovery can wait for permission/publication. Mirror the
+    // engine's committed state; its local-state event completes the UI later.
+    muted = r.muted;
     document.dispatchEvent(new CustomEvent('bridge:voice-mute-changed', { detail: { muted } }));
   }
 
@@ -345,8 +389,10 @@
       || BridgeRegistry.call<boolean>('isSoundboardUserSuppressed', userId) === true;
   }
 
-  function toggleSoundboardUserSuppression(userId: string): void {
-    if (!userId) return;
+  function toggleSoundboardUserSuppression(peerKey: string, renderedUserId: string): void {
+    // The current roster can change before Svelte removes or updates this button.
+    const userId = peers.get(peerKey)?.id;
+    if (!userId || userId !== renderedUserId) return;
     const suppressed = !isSoundboardUserSuppressed(userId);
     BridgeRegistry.call('setSoundboardUserSuppressed', userId, suppressed);
     const next = new Set(locallySuppressedSoundboardUsers);
@@ -484,16 +530,21 @@
 
   // ── Peer Rendering ────────────────────────────────────────────────────────
 
-  export function renderVoicePeer(peer: PeerInfo, isLocal = false): void {
+  export function renderVoicePeer(peer: Omit<PeerInfo, 'id'> & { id?: string; userId?: string }, isLocal = false): void {
     const key = isLocal ? 'local' : peer.socketId;
-    if (peers.has(key)) return;
-    peers = new Map(peers).set(key, peer);
+    const id = peer.id || peer.userId || '';
+    const current = peers.get(key);
+    if (current && (current.id || !id)) return;
+    peers = new Map(peers).set(key, { ...peer, id });
   }
 
   export function removeVoicePeer(socketId: string): void {
     const m = new Map(peers);
     m.delete(socketId);
     peers = m;
+    const states = new Map(peerStates);
+    states.delete(socketId);
+    peerStates = states;
     const audio = new Map(remoteAudioStreams);
     audio.delete(socketId);
     remoteAudioStreams = audio;
@@ -509,7 +560,7 @@
   }
 
   export function updatePeerState(socketId: string, state: PeerState): void {
-    peerStates = new Map(peerStates).set(socketId, state);
+    peerStates = new Map(peerStates).set(socketId, { ...peerStates.get(socketId), ...state });
 
     // SIRALAMA: `voice:peer-state` track'ten ONCE de SONRA da gelebilir.
     // Sonra geldiginde `attachRemoteStream` paylasimi anlayamamis olur; bu
@@ -556,6 +607,15 @@
       const next = new Map(remoteAudioStreams);
       next.delete(audioKey);
       remoteAudioStreams = next;
+    }
+
+    // On a screen-stop signal, discard the old stream candidate even when
+    // another peer owns the visible screen. Otherwise a later screen-start
+    // state packet can resurrect frozen frames from the previous capture.
+    if (remoteVideoStreams.has(socketId)) {
+      const next = new Map(remoteVideoStreams);
+      next.delete(socketId);
+      remoteVideoStreams = next;
     }
 
     // Yalnizca GERCEKTEN o kisinin paylasimi gosteriliyorsa temizle: baska
@@ -617,11 +677,23 @@
       remoteAudioStreams = new Map(remoteAudioStreams).set(key, stream);
     }
 
+    // Explicit camera media has a separate visible tile. In P2P, camera
+    // ontrack previously created no tile at all; sharing state could instead
+    // misroute the camera into the full-screen display view.
+    if (kind === 'video' && stream.getVideoTracks().length > 0) {
+      const peer = peerForSocket(socketId);
+      sfuAddVideoTile(`${socketId}-video`, stream,
+        peer?.displayName ?? t('adm_user', 'Kullanıcı'), false, false);
+    }
+
     // Görüntü taşıyan akış SAKLANIR: paylaşım durumu track'ten SONRA gelebilir
     // (aşağıya bakınız) ve o an akışa yeniden ulaşmak gerekir. SFU kamera
     // akışı (`kind === 'video'`) paylaşım adayı DEĞİLDİR: saklansaydı paylaşım
     // durumu geldiğinde kamera ekran görünümüne yükselirdi.
     if (stream.getVideoTracks().length > 0 && kind !== 'video') {
+      // Explicit P2P/SFU kind prevents a camera from becoming the screen
+      // candidate when a peer is sharing both. Legacy untyped streams retain
+      // their fallback behavior only until the upgraded RTC path is in use.
       remoteVideoStreams = new Map(remoteVideoStreams).set(socketId, stream);
     }
 
@@ -733,6 +805,7 @@
 
   function _onVoiceJoined(): void {
     inVoice = true;
+    overlaySessionActive = true;
     reconnecting = false;
     muted = Boolean(rtc()?.muted);
     deafened = Boolean(rtc()?.deafened);
@@ -758,6 +831,7 @@
 
   function _onVoiceLeft(): void {
     inVoice = false;
+    clearOverlaySession();
     reconnecting = false;
     remoteAudioStreams = new Map();
     peers = new Map();
@@ -768,6 +842,15 @@
     videoOn = false;
     screenSharing = false;
     showScreenShareView = false;
+  }
+
+  function clearOverlaySession(): void {
+    overlaySessionActive = false;
+    localSpeaking = false;
+  }
+
+  function updateOverlaySpeaking(event: Event): void {
+    localSpeaking = overlaySessionActive && (event as CustomEvent<boolean>).detail === true;
   }
 
   function _onChannelSelected(): void {
@@ -863,6 +946,34 @@
     BridgeRegistry.register('voicePanel:isPttCapturing',      isPttCapturing);
     BridgeRegistry.register('voicePanel:startReply',          startReply);
     BridgeRegistry.register('voicePanel:pinMessage',          pinMessage);
+    // Peers and streams that arrived while this panel was still mounting.
+    flushVoicePanelBuffer();
+
+    if (!overlayBridge) return;
+    let mounted = true;
+    let stateChanged = false;
+    overlaySessionActive = inVoice;
+    const applyState = ({ supported, enabled }: OverlayState): void => {
+      overlayEnabled = supported && enabled;
+    };
+    const unsubscribe = overlayBridge.onState(state => {
+      stateChanged = true;
+      applyState(state);
+    });
+    void overlayBridge.getState().then(state => {
+      if (mounted && !stateChanged) applyState(state);
+    }).catch(() => { /* Older desktop builds may not have the overlay controller. */ });
+    document.addEventListener('bridge:auth-transition', clearOverlaySession);
+    document.addEventListener('bridge:auth-logout', clearOverlaySession);
+    document.addEventListener('bridge:voice-local-speaking', updateOverlaySpeaking);
+    return () => {
+      mounted = false;
+      unsubscribe();
+      document.removeEventListener('bridge:auth-transition', clearOverlaySession);
+      document.removeEventListener('bridge:auth-logout', clearOverlaySession);
+      document.removeEventListener('bridge:voice-local-speaking', updateOverlaySpeaking);
+      if (overlayEnabled) overlayBridge.update({ participants: [] });
+    };
   });
 
   onDestroy(() => {
@@ -1047,7 +1158,7 @@
                 title={isSoundboardUserSuppressed(peer.id)
                   ? t('voice_soundboard_unsuppress', 'Bu kullanıcının soundboard seslerini aç')
                   : t('voice_soundboard_suppress', 'Bu kullanıcıdan gelen soundboard seslerini sustur')}
-                onclick={() => toggleSoundboardUserSuppression(peer.id)}
+                onclick={() => toggleSoundboardUserSuppression(key, peer.id)}
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15 9a4 4 0 0 1 0 6"/>{#if isSoundboardUserSuppressed(peer.id)}<path d="m4 4 16 16"/>{/if}</svg>
               </button>
@@ -1086,6 +1197,18 @@
       {/each}
     </div>
 
+    <!-- P8-06 spatial voice (opt-in): positions on a per-channel map; mixing happens on this device. -->
+    <SpatialVoiceMap
+      getRtc={() => getRtc() as never}
+      selfId={selfUserId()}
+      streams={remoteAudioStreams}
+      userIdFor={(key) => peerForSocket(key)?.id}
+      nameFor={displayNameForUser}
+      volumeFor={playbackVolumeForSocket}
+      {deafened}
+      bind:active={spatialActive}
+    />
+
     <!-- Remote audio playback has a concrete DOM owner. -->
     <div class="remote-audio-host" aria-hidden="true">
       {#each [...remoteAudioStreams.entries()] as [socketId, stream] (socketId)}
@@ -1099,7 +1222,7 @@
           autoplay
           class="remote-audio"
           data-socket={socketId}
-          muted={deafened}
+          muted={deafened || spatialActive}
           volume={playbackVolumeForSocket(socketId)}
           use:remoteAudio={stream}
         ></audio>

@@ -163,6 +163,24 @@ describe('redisAdapter connected protocol paths',()=>{
     await expect(c.luaEvalAuthoritative('return 1',['sec:lua'],['a'])).resolves.toEqual(['lua-ok']);
     expect(pub.eval).toHaveBeenCalledWith('return 1',{keys:['bridge:cache:sec:lua'],arguments:['a']});
 
+    // Owner-bound delete: the script sees the cache-prefixed key and the literal
+    // field/value arguments, and the record survives a mismatch.
+    pub.eval.mockImplementationOnce(async(script:string,opts:{keys:string[];arguments:string[]})=>{
+      expect(script).toContain('cjson.decode');
+      const record=JSON.parse(pub.kv.get(opts.keys[0])??'null');
+      if(record && record[opts.arguments[0]]===opts.arguments[1]){ pub.kv.delete(opts.keys[0]); return 1; }
+      return 0;
+    });
+    await c.setAuthoritative('sec:owner',{sdkGrantId:'g1',state:'x'},30);
+    await expect(c.delAuthoritativeIfField('sec:owner','sdkGrantId','g2')).resolves.toBeUndefined();
+    expect(pub.eval).toHaveBeenLastCalledWith(expect.stringContaining('DEL'),{keys:['bridge:cache:sec:owner'],arguments:['sdkGrantId','g2']});
+    await expect(c.getAuthoritative('sec:owner')).resolves.toEqual({sdkGrantId:'g1',state:'x'});
+    pub.eval.mockImplementationOnce(async(_script:string,opts:{keys:string[];arguments:string[]})=>{
+      pub.kv.delete(opts.keys[0]); return 1;
+    });
+    await expect(c.delAuthoritativeIfField('sec:owner','sdkGrantId','g1')).resolves.toBeUndefined();
+    await expect(c.getAuthoritative('sec:owner')).resolves.toBeNull();
+
     await expect(r.redisAuthoritativeCommand('owned command', async client => {
       expect(client).toBe(pub);
       return 'authoritative-result';
@@ -181,6 +199,7 @@ describe('redisAdapter connected protocol paths',()=>{
     await expect(c.takeAuthoritative('oauth:state')).rejects.toThrow(/authoritative cache unavailable/);
     await expect(c.delAuthoritative('oauth:state')).rejects.toThrow(/authoritative cache unavailable/);
     await expect(c.delAuthoritative('voice:room:c1')).rejects.toThrow(/authoritative cache unavailable/);
+    await expect(c.delAuthoritativeIfField('voice:room:c1','sdkGrantId','g1')).rejects.toThrow(/authoritative cache unavailable/);
     await expect(c.luaEvalAuthoritative('return 1',['chess:game:c1'],[])).rejects.toThrow(/authoritative cache unavailable/);
   });
 

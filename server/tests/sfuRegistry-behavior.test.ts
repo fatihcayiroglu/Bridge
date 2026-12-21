@@ -31,16 +31,28 @@ function fakeRedis() {
         if(!store.has(opts.keys[1]!)) store.set(opts.keys[1]!,String(now));
         const epoch=Number(store.get(opts.keys[1]!));
         store.set(opts.keys[2]!,a[4]!);                                  // own node lease
-        const owner=store.get(key);
+        const raw=store.get(key);
+        const nodeOf=(value:string|undefined):string|undefined=>{
+          if(!value) return undefined;
+          try { const o:unknown=JSON.parse(value);
+            if(o && typeof o==='object' && typeof (o as {n?:unknown}).n==='string') return (o as {n:string}).n;
+          } catch { /* legacy */ }
+          return value;
+        };
+        const owner=nodeOf(raw);
+        const value=a[6]!;
         const claim=script.includes("'takeover'");
-        if(owner===a[0]){ttls.set(key,Number(a[1]));return claim?['owned',a[0]]:1;}
-        if(owner===undefined){
-          if(claim && now-epoch<Number(a[2])) return ['settling',''];
-          store.set(key,a[0]!);ttls.set(key,Number(a[1]));return claim?['owned',a[0]]:1;
+        if(claim){
+          if(owner===a[0]) {store.set(key,value);ttls.set(key,Number(a[1]));return ['owned',a[0]];}
+          if(raw===undefined){
+            if(now-epoch<Number(a[2])) return ['settling',''];
+            store.set(key,value);ttls.set(key,Number(a[1]));return ['owned',a[0]];
+          }
+          if(store.has(`${a[3]}${owner}`)) return ['remote',owner];
+          store.set(key,value);ttls.set(key,Number(a[1]));return ['takeover',owner];
         }
-        if(!claim) return 0;
-        if(store.has(`${a[3]}${owner}`)) return ['remote',owner];
-        store.set(key,a[0]!);ttls.set(key,Number(a[1]));return ['takeover',owner];
+        if(raw!==undefined && raw!==value) return 0;
+        store.set(key,value);ttls.set(key,Number(a[1]));return 1;
       }
       if(store.get(key)!==a[0]) return 0;
       if(script.includes("redis.call('DEL'")) return store.delete(key)?1:0;
@@ -75,11 +87,12 @@ describe('sfuRegistry ownership state machine',()=>{
 
   it('single-node mode owns everything and returns empty cluster lists/stats',async()=>{
     const {mod}=await load({redisUrl:false});
-    expect(await mod.claimRoom('c')).toEqual({owned:true,owner:'node-test'});
+    const singleClaim=await mod.claimRoom('c');
+    expect(singleClaim).toMatchObject({owned:true,owner:'node-test'});
     expect(await mod.getRoomOwner('c')).toBe('node-test');
     expect(await mod.isLocalRoom('c')).toBe(true);
-    await expect(mod.releaseRoom('c')).resolves.toBeUndefined();
-    await expect(mod.refreshRoom('c')).resolves.toBe(true);
+    await expect(mod.releaseRoom('c',singleClaim.leaseToken!)).resolves.toBeUndefined();
+    await expect(mod.refreshRoom('c',singleClaim.leaseToken!)).resolves.toBe(true);
     expect(await mod.listLocalRooms()).toEqual([]);
     expect(await mod.listAllRooms()).toEqual([]);
     expect(await mod.getStats()).toEqual({mode:'single-node',instanceId:'node-test',totalRooms:0,localRooms:0,rooms:[]});
@@ -121,8 +134,8 @@ describe('sfuRegistry ownership state machine',()=>{
   it('atomic claim wins once, renews own lease, and reports a LIVE remote owner',async()=>{
     const {mod,r}=await load();
     settledEpoch(r);
-    expect(await mod.claimRoom('a')).toEqual({owned:true,owner:'node-test'});
-    expect(r.store.get(K('a'))).toBe('node-test');
+    expect(await mod.claimRoom('a')).toMatchObject({owned:true,owner:'node-test'});
+    expect(JSON.parse(r.store.get(K('a'))!).n).toBe('node-test');
     expect(r.ttls.get(K('a'))).toBe(3600);
     // One atomic script decides; ownership is never inferred from a separate read.
     expect(r.set).not.toHaveBeenCalled();
@@ -130,7 +143,7 @@ describe('sfuRegistry ownership state machine',()=>{
 
     // second claim observes our own ownership and renews
     r.ttls.set(K('a'),5);
-    expect(await mod.claimRoom('a')).toEqual({owned:true,owner:'node-test'});
+    expect(await mod.claimRoom('a')).toMatchObject({owned:true,owner:'node-test'});
     expect(r.ttls.get(K('a'))).toBe(3600);
     // claiming keeps this node's liveness lease
     expect(r.store.has('bridge:sfu:node:node-test')).toBe(true);
@@ -147,8 +160,8 @@ describe('sfuRegistry ownership state machine',()=>{
     const {mod,r}=await load();
     settledEpoch(r);
     r.store.set(K('orphan'),'node-dead');           // no bridge:sfu:node:node-dead
-    expect(await mod.claimRoom('orphan')).toEqual({owned:true,owner:'node-test'});
-    expect(r.store.get(K('orphan'))).toBe('node-test');
+    expect(await mod.claimRoom('orphan')).toMatchObject({owned:true,owner:'node-test'});
+    expect(JSON.parse(r.store.get(K('orphan'))!).n).toBe('node-test');
   });
 
   // P1 multi-node SFU-08: Redis restarted empty while a room was live; another
@@ -159,8 +172,9 @@ describe('sfuRegistry ownership state machine',()=>{
     await expect(mod.claimRoom('fresh')).rejects.toBeInstanceOf(mod.SfuRegistrySettlingError);
     expect(r.store.has(K('fresh'))).toBe(false);
     // the live owner re-asserts its room during the window (heartbeat)
-    await expect(mod.refreshRoom('fresh')).resolves.toBe(true);
-    expect(r.store.get(K('fresh'))).toBe('node-test');
+    const lease=JSON.stringify({n:'node-test',g:'known-existing-room'});
+    await expect(mod.refreshRoom('fresh',lease)).resolves.toBe(true);
+    expect(r.store.get(K('fresh'))).toBe(lease);
   });
 
   // Measured in the harness: with the epoch created lazily by the first claim,
@@ -187,23 +201,77 @@ describe('sfuRegistry ownership state machine',()=>{
     single.mod.stopRegistryMaintenance();
   });
 
+  // Measured 2026-12-02 (official matrix, failover): after SIGTERM + restart the
+  // successor (same INSTANCE_ID, new boot nonce) hit SFU_NODE_ID_CONFLICT until
+  // the old node lease expired, so pinned joins were refused as UNAVAILABLE.
+  it('graceful shutdown retires only its own node lease and stops claiming/re-asserting',async()=>{
+    const {mod,r}=await load();
+    const NODE='bridge:sfu:node:node-test';
+    settledEpoch(r);
+    const claim=await mod.claimRoom('retire');
+    expect(claim.owned).toBe(true);
+    expect(r.store.has(NODE)).toBe(true);                                  // claim wrote our liveness lease
+    await expect(mod.retireNodeLease()).resolves.toBe(true);
+    expect(r.store.has(NODE)).toBe(false);
+    await expect(mod.claimRoom('after-retire')).rejects.toThrow(/shutting down/);
+    await expect(mod.refreshRoom('retire',claim.leaseToken!)).resolves.toBe(false);
+    expect(r.store.has(NODE)).toBe(false);                                 // nothing re-created the lease
+    expect(r.store.has(K('after-retire'))).toBe(false);
+    await mod.releaseRoom('retire',claim.leaseToken!);                     // room release still works
+    expect(r.store.has(K('retire'))).toBe(false);
+  });
+
+  it('retiring never removes a lease held by a different live process with the same id',async()=>{
+    const {mod,r}=await load();
+    const NODE='bridge:sfu:node:node-test';
+    r.store.set(NODE,'other-boot-nonce');
+    await expect(mod.retireNodeLease()).resolves.toBe(false);
+    expect(r.store.get(NODE)).toBe('other-boot-nonce');
+    const single=await load({redisUrl:false});
+    await expect(single.mod.retireNodeLease()).resolves.toBe(false);
+    await expect(single.mod.claimRoom('single')).resolves.toMatchObject({owned:true});   // single-node unaffected
+  });
+
+  it('retiring waits for a re-assertion already in flight before deleting the lease',async()=>{
+    const {mod,r}=await load();
+    const NODE='bridge:sfu:node:node-test';
+    settledEpoch(r);
+    const claim=await mod.claimRoom('inflight');
+    let releaseEval!:()=>void;
+    const realEval=r.eval.getMockImplementation()!;
+    r.eval.mockImplementationOnce(async(script:string,opts:{keys:string[];arguments:string[]})=>{
+      await new Promise<void>(res=>{releaseEval=res;});
+      return realEval(script,opts);
+    });
+    const refreshing=mod.refreshRoom('inflight',claim.leaseToken!);
+    await new Promise(res=>setImmediate(res));
+    const retiring=mod.retireNodeLease();
+    await new Promise(res=>setImmediate(res));
+    expect(r.store.has(NODE)).toBe(true);                                  // not deleted under the refresh
+    releaseEval();
+    await expect(refreshing).resolves.toBe(true);
+    await expect(retiring).resolves.toBe(true);
+    expect(r.store.has(NODE)).toBe(false);                                 // the late write did not survive
+  });
+
   it('release and refresh act only for the canonical local owner',async()=>{
     const {mod,r}=await load();
-    r.store.set(K('local'),'node-test'); r.store.set(K('remote'),'node-other');
+    const lease=JSON.stringify({n:'node-test',g:'current'});
+    r.store.set(K('local'),lease); r.store.set(K('remote'),'node-other');
     r.ttls.set(K('local'),5);
-    await expect(mod.refreshRoom('local')).resolves.toBe(true);
+    await expect(mod.refreshRoom('local',lease)).resolves.toBe(true);
     expect(r.ttls.get(K('local'))).toBe(3600);
-    await expect(mod.refreshRoom('remote')).resolves.toBe(false);
+    await expect(mod.refreshRoom('remote',lease)).resolves.toBe(false);
     expect(r.store.get(K('remote'))).toBe('node-other');
-    await mod.releaseRoom('remote'); expect(r.store.get(K('remote'))).toBe('node-other');
-    await mod.releaseRoom('local'); expect(r.store.has(K('local'))).toBe(false);
+    await mod.releaseRoom('remote',lease); expect(r.store.get(K('remote'))).toBe('node-other');
+    await mod.releaseRoom('local',lease); expect(r.store.has(K('local'))).toBe(false);
   });
 
   it('release/refresh cannot delete or extend ownership re-acquired by another node',async()=>{
     const {mod,r}=await load();
     r.store.set(K('race'),'node-other'); r.ttls.set(K('race'),17);
-    await mod.releaseRoom('race');
-    await expect(mod.refreshRoom('race')).resolves.toBe(false);
+    await mod.releaseRoom('race',JSON.stringify({n:'node-test',g:'race-old'}));
+    await expect(mod.refreshRoom('race',JSON.stringify({n:'node-test',g:'race-old'}))).resolves.toBe(false);
     expect(r.store.get(K('race'))).toBe('node-other');
     expect(r.ttls.get(K('race'))).toBe(17);
   });

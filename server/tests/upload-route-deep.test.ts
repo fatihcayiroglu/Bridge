@@ -1,8 +1,10 @@
 import os from 'os';
 import path from 'path';
 import fs from 'fs';
+import http from 'http';
 import express from 'express';
 import request from 'supertest';
+import type { AddressInfo } from 'net';
 import { TINY_GIF } from './helpers/tinyImages';
 
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'bridge-upload-route-deep-'));
@@ -92,7 +94,7 @@ jest.mock('../lib/logger', () => ({
 }));
 
 const router = require('../routes/upload').default;
-const { chunkSessionKey } = require('../lib/chunkUploadSafety') as typeof import('../lib/chunkUploadSafety');
+const { chunkSessionKey, chunkFileName } = require('../lib/chunkUploadSafety') as typeof import('../lib/chunkUploadSafety');
 // Chunk quota state (sessions/bytes per user) is module-level; each test here
 // exercises finalization, not the quota, so every test starts from zero.
 const { _resetChunkQuotaForTest } = require('../lib/chunkUploadQuota') as typeof import('../lib/chunkUploadQuota');
@@ -404,6 +406,181 @@ describe('chunk route resumability and finalization', () => {
     expect(res.status).toBe(413);
     expect(res.body.error).toMatch(/single chunk too large/i);
     expect(mockCommitChunk).not.toHaveBeenCalled();
+  });
+
+  it('delivers the 413 to a Connection: close client instead of resetting the socket', async () => {
+    // Regression: this refusal is decided from Content-Length, before a byte of
+    // the body is read. Answering while the declared body is still in flight
+    // left unread data in the socket; with `Connection: close` (Node's HTTP
+    // client, supertest and several SDKs send it) the server reset the
+    // connection and the client saw ECONNRESET instead of the 413, so it
+    // retried a chunk that can never be accepted.
+    const server = app.listen(0);
+    try {
+      const { port } = server.address() as AddressInfo;
+      const size = 10 * 1024 * 1024 + 1;
+      const status = await new Promise<number>((resolve, reject) => {
+        const req = http.request({
+          port,
+          method: 'POST',
+          path: '/api/upload/chunk',
+          headers: {
+            Authorization: auth(),
+            'Content-Type': 'application/octet-stream',
+            Connection: 'close',
+            'Content-Length': String(size),
+            'x-upload-id': 'close-refusal',
+            'x-chunk-index': '0',
+            'x-total-chunks': '2',
+            'x-file-name': 'file.txt',
+            'x-file-type': 'text/plain',
+          },
+        }, (res) => {
+          res.resume();
+          res.on('end', () => resolve(res.statusCode ?? 0));
+        });
+        req.on('error', reject);
+        req.end(Buffer.alloc(size, 0x61));
+      });
+      expect(status).toBe(413);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('delivers the 413 to a slow client that streams the oversize body in pieces', async () => {
+    // Same refusal, but the body arrives over several writes with gaps: the
+    // answer must wait for the drain and still be the 413, not a reset.
+    const server = app.listen(0);
+    try {
+      const { port } = server.address() as AddressInfo;
+      const size = 10 * 1024 * 1024 + 1;
+      const status = await new Promise<number>((resolve, reject) => {
+        const req = http.request({
+          port,
+          method: 'POST',
+          path: '/api/upload/chunk',
+          headers: {
+            Authorization: auth(),
+            'Content-Type': 'application/octet-stream',
+            Connection: 'close',
+            'Content-Length': String(size),
+            'x-upload-id': 'slow-refusal',
+            'x-chunk-index': '0',
+            'x-total-chunks': '2',
+            'x-file-name': 'file.txt',
+            'x-file-type': 'text/plain',
+          },
+        }, (res) => {
+          res.resume();
+          res.on('end', () => resolve(res.statusCode ?? 0));
+        });
+        req.on('error', reject);
+        const piece = 1024 * 1024;
+        let sent = 0;
+        const pump = (): void => {
+          if (sent >= size) { req.end(); return; }
+          const chunk = Buffer.alloc(Math.min(piece, size - sent), 0x61);
+          sent += chunk.length;
+          req.write(chunk);
+          setTimeout(pump, 5);
+        };
+        pump();
+      });
+      expect(status).toBe(413);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('delivers the 411 to a Connection: close client that streams a chunked body', async () => {
+    // `Content-Length` is mandatory, but a chunked body can still be in flight
+    // when that decision is made. Answering before the drain resets the socket,
+    // so the client would see ECONNRESET instead of the 411 that tells it to
+    // declare a length. This test pins the refusal delivery for that case.
+    const server = app.listen(0);
+    try {
+      const { port } = server.address() as AddressInfo;
+      const size = 8 * 1024 * 1024;
+      const status = await new Promise<number>((resolve, reject) => {
+        const req = http.request({
+          port,
+          method: 'POST',
+          path: '/api/upload/chunk',
+          headers: {
+            Authorization: auth(),
+            'Content-Type': 'application/octet-stream',
+            Connection: 'close',
+            'Transfer-Encoding': 'chunked',
+            'x-upload-id': 'chunked-refusal',
+            'x-chunk-index': '0',
+            'x-total-chunks': '2',
+            'x-file-name': 'file.txt',
+            'x-file-type': 'text/plain',
+          },
+        }, (res) => {
+          res.resume();
+          res.on('end', () => resolve(res.statusCode ?? 0));
+        });
+        req.on('error', reject);
+        const piece = 1024 * 1024;
+        let sent = 0;
+        const pump = (): void => {
+          if (sent >= size) { req.end(); return; }
+          req.write(Buffer.alloc(piece, 0x61));
+          sent += piece;
+          setTimeout(pump, 2);
+        };
+        pump();
+      });
+      expect(status).toBe(411);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('cleans up when the client aborts mid-body and keeps serving later uploads', async () => {
+    const server = app.listen(0);
+    try {
+      const { port } = server.address() as AddressInfo;
+      await new Promise<void>((resolve) => {
+        const req = http.request({
+          port,
+          method: 'POST',
+          path: '/api/upload/chunk',
+          headers: {
+            Authorization: auth(),
+            'Content-Type': 'application/octet-stream',
+            'Content-Length': String(4 * 1024 * 1024),
+            'x-upload-id': 'aborted-upload',
+            'x-chunk-index': '0',
+            'x-total-chunks': '2',
+            'x-file-name': 'file.txt',
+            'x-file-type': 'text/plain',
+          },
+        });
+        req.on('error', () => resolve());
+        req.write(Buffer.alloc(256 * 1024, 0x61));
+        setTimeout(() => { req.destroy(); resolve(); }, 5);
+      });
+      // An abort mid-body must not leave a committed chunk or a stray `.part`
+      // temp file behind; the session shell (manifest) is created from the
+      // headers before the body arrives and may remain for a retry.
+      const sessionDir = path.join(ROOT, '_chunks', chunkSessionKey('u1', 'aborted-upload'));
+      // The server removes the temp file asynchronously once it sees the abort. A fixed 50 ms sleep
+      // failed under a loaded full run (the `.part` was still there). Poll instead, bounded at 5 s:
+      // a temp file that is never removed still fails this test.
+      const partFiles = (): string[] => (fs.existsSync(sessionDir) ? fs.readdirSync(sessionDir).filter((name) => name.includes('.part_')) : []);
+      const deadline = Date.now() + 5_000;
+      while (partFiles().length > 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 25));
+      expect(partFiles()).toEqual([]);
+      expect(fs.existsSync(path.join(sessionDir, chunkFileName(0)))).toBe(false);
+      // The server is still healthy for the next upload.
+      const ok = await chunkReq('after-abort', 0, 1, Buffer.from('ok'));
+      expect(ok.status).toBe(200);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 
   it('turns manifest creation and read failures into 500s and purges the corrupt session', async () => {

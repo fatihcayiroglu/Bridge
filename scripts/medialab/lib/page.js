@@ -132,7 +132,7 @@
   const OUT_KEYS = ['kind', 'rid', 'ssrc', 'mid', 'packetsSent', 'bytesSent', 'retransmittedPacketsSent', 'nackCount', 'pliCount', 'firCount',
     'frameWidth', 'frameHeight', 'framesPerSecond', 'framesEncoded', 'keyFramesEncoded', 'qualityLimitationReason', 'qualityLimitationDurations',
     'targetBitrate', 'active', 'scalabilityMode', 'encoderImplementation', 'codecId', 'headerBytesSent'];
-  const IN_KEYS = ['kind', 'ssrc', 'mid', 'trackIdentifier', 'packetsReceived', 'packetsLost', 'bytesReceived', 'jitter', 'jitterBufferDelay',
+  const IN_KEYS = ['kind', 'transportId', 'ssrc', 'mid', 'trackIdentifier', 'packetsReceived', 'packetsLost', 'bytesReceived', 'jitter', 'jitterBufferDelay',
     'jitterBufferEmittedCount', 'jitterBufferTargetDelay', 'concealedSamples', 'silentConcealedSamples', 'totalSamplesReceived', 'concealmentEvents',
     'insertedSamplesForDeceleration', 'removedSamplesForAcceleration', 'fecPacketsReceived', 'fecPacketsDiscarded', 'packetsDiscarded',
     'nackCount', 'pliCount', 'firCount', 'framesDecoded', 'framesDropped', 'framesReceived', 'keyFramesDecoded', 'frameWidth', 'frameHeight',
@@ -143,10 +143,25 @@
   window.__mlSample = async () => {
     const pcs = [];
     for (const pc of ml.pcs) {
-      const entry = { id: pc.__mlId, conn: pc.connectionState, ice: pc.iceConnectionState, outbound: [], inbound: [], remoteInbound: [] };
+      const entry = { id: pc.__mlId, conn: pc.connectionState, ice: pc.iceConnectionState, outbound: [], inbound: [], remoteInbound: [], transports: [] };
       if (pc.connectionState === 'closed') { pcs.push(entry); continue; }
+      // A batch can contain many peer connections. Timestamp each getStats
+      // individually: the batch's final `t` may be much later if another PC
+      // is slow. Never relabel an earlier video/ICE snapshot with that time.
+      entry.statsSampleStartMs = Date.now();
       let stats;
-      try { stats = await pc.getStats(); } catch { pcs.push(entry); continue; }
+      try { stats = await pc.getStats(); }
+      catch {
+        entry.statsSampleEndMs = Date.now();
+        // Never present an empty stats report as an ordinary empty/idle PC.
+        // Use a fixed marker: the exception text can contain URLs or tokens.
+        entry.statsError = 'getStats-rejected';
+        pcs.push(entry);
+        continue;
+      }
+      entry.statsSampleEndMs = Date.now();
+      entry.conn = pc.connectionState;
+      entry.ice = pc.iceConnectionState;
       const byId = new Map();
       stats.forEach((r) => byId.set(r.id, r));
       stats.forEach((r) => {
@@ -155,16 +170,22 @@
           entry.iceState = r.iceState;
           entry.selectedCandidatePairChanges = r.selectedCandidatePairChanges;
           const pair = byId.get(r.selectedCandidatePairId);
-          if (pair) {
-            const lc = byId.get(pair.localCandidateId) || {};
-            const rc = byId.get(pair.remoteCandidateId) || {};
-            entry.pair = {
-              state: pair.state, rtt: pair.currentRoundTripTime, availableOutgoingBitrate: pair.availableOutgoingBitrate,
-              bytesSent: pair.bytesSent, bytesReceived: pair.bytesReceived, consentRequestsSent: pair.consentRequestsSent,
-              local: { type: lc.candidateType, protocol: lc.protocol, relayProtocol: lc.relayProtocol, address: lc.address, port: lc.port, url: lc.url },
-              remote: { type: rc.candidateType, protocol: rc.protocol, address: rc.address, port: rc.port },
-            };
-          }
+          const lc = (pair && byId.get(pair.localCandidateId)) || {};
+          const rc = (pair && byId.get(pair.remoteCandidateId)) || {};
+          const selectedPair = pair ? {
+            state: pair.state, rtt: pair.currentRoundTripTime, availableOutgoingBitrate: pair.availableOutgoingBitrate,
+            bytesSent: pair.bytesSent, bytesReceived: pair.bytesReceived, consentRequestsSent: pair.consentRequestsSent,
+            local: { type: lc.candidateType, protocol: lc.protocol, relayProtocol: lc.relayProtocol, address: lc.address, port: lc.port, url: lc.url },
+            remote: { type: rc.candidateType, protocol: rc.protocol, address: rc.address, port: rc.port },
+          } : null;
+          // A PeerConnection can have multiple transports. Keep exact IDs so
+          // MEDIA-11 can bind the video receiver to its *own* ICE candidate pair
+          // rather than accidentally using the last transport in the report.
+          entry.transports.push({ id: r.id, dtlsState: r.dtlsState, iceState: r.iceState,
+            selectedCandidatePairId: r.selectedCandidatePairId,
+            selectedCandidatePairChanges: r.selectedCandidatePairChanges, pair: selectedPair });
+          // Legacy aggregate is retained only for old general diagnostics.
+          if (selectedPair) entry.pair = selectedPair;
         } else if (r.type === 'outbound-rtp') {
           const o = pick(r, OUT_KEYS);
           const codec = byId.get(r.codecId);
@@ -236,6 +257,8 @@
     }, 200);
   };
   window.__mlTimeline = (since = 0) => ml.timeline.filter((e) => e.t >= since);
+  // Transfer the harness buffer to the runner so heap samples measure the app.
+  window.__mlDrainTimeline = () => ml.timeline.splice(0, ml.timeline.length);
   window.__mlEvents = (since = 0) => ml.events.filter((e) => e.t >= since);
 
   // Local capture tracks the app holds (leak check for camera/screen).

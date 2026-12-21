@@ -10,15 +10,20 @@ import {
   generateLocalFirstKey,
   type LocalFirstEnvelope,
 } from './crypto.ts';
+import { isLocalAccountErased } from './erased-accounts.ts';
 
 export const LOCAL_FIRST_RECORD_VERSION = 1;
+const MAX_ATOMIC_WRITE_ATTEMPTS = 8;
+export type RecordMutationGuard = () => boolean;
 
 export type LocalFirstNamespace =
   | 'draft'
   | 'outbox'
   | 'history'
   | 'oplog'
-  | 'search-meta';
+  | 'search-meta'
+  | 'session'
+  | 'navigation';
 
 export interface EncryptedLocalRecord {
   id: string;
@@ -34,8 +39,16 @@ export interface LocalFirstRecordBackend {
   readonly kind: string;
   readonly durable: boolean;
   get(id: string): Promise<EncryptedLocalRecord | null>;
-  put(record: EncryptedLocalRecord): Promise<void>;
-  delete(id: string): Promise<void>;
+  // A guard must be checked after asynchronous preparation, immediately
+  // before enqueuing the mutation/transaction, with no intervening await.
+  put(record: EncryptedLocalRecord, isCurrent?: RecordMutationGuard): Promise<void>;
+  delete(id: string, isCurrent?: RecordMutationGuard): Promise<void>;
+  compareAndSwap?(
+    id: string,
+    expected: EncryptedLocalRecord | null,
+    replacement: EncryptedLocalRecord | null,
+    isCurrent: RecordMutationGuard,
+  ): Promise<boolean>;
   listByPrefix(prefix: string): Promise<EncryptedLocalRecord[]>;
   clearPrefix(prefix: string): Promise<void>;
   close?(): void;
@@ -46,6 +59,17 @@ export interface LocalFirstKeyProvider {
   readonly durable: boolean;
   getOrCreate(userId: string): Promise<CryptoKey>;
   delete(userId: string): Promise<void>;
+  close?(): void;
+}
+
+/** Platform cipher for keys that remain inside a native keystore. */
+export interface LocalFirstCipher {
+  readonly userId: string;
+  readonly kind: string;
+  readonly durable: boolean;
+  encryptJson(value: unknown, scope: string): Promise<LocalFirstEnvelope>;
+  decryptJson<T>(envelope: LocalFirstEnvelope, scope: string): Promise<T>;
+  deleteKey(): Promise<void>;
   close?(): void;
 }
 
@@ -106,16 +130,29 @@ function validRecord(
   );
 }
 
+/** A new encryption uses a fresh IV, so existing v1 envelopes can serve as generations. */
+export function sameEncryptedRecord(a: EncryptedLocalRecord | null, b: EncryptedLocalRecord | null): boolean {
+  if (!a || !b) return a === b;
+  if (!a.envelope || !b.envelope) return false;
+  return a.id === b.id && a.userId === b.userId && a.namespace === b.namespace && a.recordId === b.recordId
+    && a.v === b.v && a.updatedAt === b.updatedAt && a.envelope.v === b.envelope.v
+    && a.envelope.alg === b.envelope.alg && a.envelope.iv === b.envelope.iv && a.envelope.ct === b.envelope.ct;
+}
+
 export class EncryptedLocalStore {
   readonly durable: boolean;
 
   constructor(
     readonly userId: string,
     private readonly backend: LocalFirstRecordBackend,
-    private readonly keys: LocalFirstKeyProvider,
+    private readonly keys: LocalFirstKeyProvider | null,
+    private readonly cipher?: LocalFirstCipher,
   ) {
     segment(userId, 'userId');
-    this.durable = backend.durable && keys.durable;
+    if (Boolean(keys) === Boolean(cipher) || (cipher && cipher.userId !== userId)) {
+      throw new Error('Exactly one account-bound local encryption provider is required');
+    }
+    this.durable = backend.durable && (cipher?.durable ?? keys?.durable ?? false);
   }
 
   get backendKind(): string {
@@ -123,7 +160,17 @@ export class EncryptedLocalStore {
   }
 
   get keyProviderKind(): string {
-    return this.keys.kind;
+    return this.cipher?.kind ?? this.keys!.kind;
+  }
+
+  private async encrypt(value: unknown, scope: string): Promise<LocalFirstEnvelope> {
+    if (this.cipher) return this.cipher.encryptJson(value, scope);
+    return encryptLocalJson(await this.keys!.getOrCreate(this.userId), value, scope);
+  }
+
+  private async decrypt<T>(envelope: LocalFirstEnvelope, scope: string): Promise<T> {
+    if (this.cipher) return this.cipher.decryptJson<T>(envelope, scope);
+    return decryptLocalJson<T>(await this.keys!.getOrCreate(this.userId), envelope, scope);
   }
 
   async putJson<T>(
@@ -131,47 +178,84 @@ export class EncryptedLocalStore {
     recordId: string,
     value: T,
     updatedAt = Date.now(),
+    isCurrent?: RecordMutationGuard,
   ): Promise<void> {
     if (!Number.isFinite(updatedAt) || updatedAt < 0) throw new Error('updatedAt is invalid');
-    const key = await this.keys.getOrCreate(this.userId);
-    const envelope = await encryptLocalJson(
-      key,
-      value,
-      localRecordScope(this.userId, namespace, recordId),
-    );
-    await this.backend.put({
+    if (isCurrent && !isCurrent()) return;
+    const record = await this.encodeRecord(namespace, recordId, value, updatedAt);
+    // A write that was already in flight when the account was erased is
+    // dropped instead of re-creating a record (see erased-accounts.ts).
+    if (isLocalAccountErased(this.userId)) throw new Error('Local data for this account was erased');
+    if (isCurrent && !isCurrent()) return;
+    if (isCurrent) await this.backend.put(record, isCurrent);
+    else await this.backend.put(record);
+  }
+
+  private async encodeRecord(
+    namespace: LocalFirstNamespace, recordId: string, value: unknown, updatedAt: number,
+  ): Promise<EncryptedLocalRecord> {
+    return {
       id: localRecordId(this.userId, namespace, recordId),
       userId: this.userId,
       namespace,
       recordId,
       v: LOCAL_FIRST_RECORD_VERSION,
-      envelope,
+      envelope: await this.encrypt(value, localRecordScope(this.userId, namespace, recordId)),
       updatedAt,
-    });
+    };
   }
 
   async getJson<T>(namespace: LocalFirstNamespace, recordId: string): Promise<T | null> {
     const id = localRecordId(this.userId, namespace, recordId);
     const record = await this.backend.get(id);
+    return this.decodeRecord<T>(record, namespace, recordId);
+  }
+
+  private async decodeRecord<T>(
+    record: EncryptedLocalRecord | null, namespace: LocalFirstNamespace, recordId: string,
+  ): Promise<T | null> {
     if (!record) return null;
     if (!validRecord(record, this.userId, namespace, recordId)) {
       throw new LocalFirstCorruptionError('Local-first record metadata is invalid');
     }
 
     try {
-      const key = await this.keys.getOrCreate(this.userId);
-      return await decryptLocalJson<T>(
-        key,
-        record.envelope,
-        localRecordScope(this.userId, namespace, recordId),
-      );
+      return await this.decrypt<T>(record.envelope, localRecordScope(this.userId, namespace, recordId));
     } catch (cause) {
       throw new LocalFirstCorruptionError('Local-first record authentication failed', cause);
     }
   }
 
-  async delete(namespace: LocalFirstNamespace, recordId: string): Promise<void> {
-    await this.backend.delete(localRecordId(this.userId, namespace, recordId));
+  /**
+   * Update one encrypted record. The transform may run again on a newer value
+   * and must be synchronous and side-effect-free. Undefined leaves it intact.
+   * WebCrypto only runs outside the physical transaction.
+   */
+  async updateJson<T>(
+    namespace: LocalFirstNamespace,
+    recordId: string,
+    update: (current: T | null) => T | null | undefined,
+  ): Promise<T | null> {
+    const id = localRecordId(this.userId, namespace, recordId);
+    if (!this.backend.compareAndSwap) throw new Error('Atomic local-first record updates are unavailable');
+    const isCurrent = () => !isLocalAccountErased(this.userId);
+    for (let attempt = 0; attempt < MAX_ATOMIC_WRITE_ATTEMPTS; attempt += 1) {
+      if (!isCurrent()) throw new Error('Local data for this account was erased');
+      const expected = await this.backend.get(id);
+      const current = await this.decodeRecord<T>(expected, namespace, recordId);
+      if (!isCurrent()) throw new Error('Local data for this account was erased');
+      const next = update(current);
+      if (next === undefined) return current;
+      const replacement = next === null ? null : await this.encodeRecord(namespace, recordId, next, Date.now());
+      if (await this.backend.compareAndSwap(id, expected, replacement, isCurrent)) return next;
+    }
+    throw new Error('Concurrent local-first update could not be committed');
+  }
+
+  async delete(namespace: LocalFirstNamespace, recordId: string, isCurrent?: RecordMutationGuard): Promise<void> {
+    const id = localRecordId(this.userId, namespace, recordId);
+    if (isCurrent) await this.backend.delete(id, isCurrent);
+    else await this.backend.delete(id);
   }
 
   async list<T>(
@@ -190,14 +274,9 @@ export class EncryptedLocalStore {
         throw new LocalFirstCorruptionError('Local-first namespace contains an invalid record');
       }
       try {
-        const key = await this.keys.getOrCreate(this.userId);
         result.push({
           recordId: row.recordId,
-          value: await decryptLocalJson<T>(
-            key,
-            row.envelope,
-            localRecordScope(this.userId, namespace, row.recordId),
-          ),
+          value: await this.decrypt<T>(row.envelope, localRecordScope(this.userId, namespace, row.recordId)),
           updatedAt: row.updatedAt,
         });
       } catch (cause) {
@@ -219,12 +298,14 @@ export class EncryptedLocalStore {
    */
   async wipeAccount(): Promise<void> {
     await this.backend.clearPrefix(localUserPrefix(this.userId));
-    await this.keys.delete(this.userId);
+    if (this.cipher) await this.cipher.deleteKey();
+    else await this.keys!.delete(this.userId);
   }
 
   close(): void {
     this.backend.close?.();
-    this.keys.close?.();
+    this.keys?.close?.();
+    this.cipher?.close?.();
   }
 }
 
@@ -237,12 +318,24 @@ export class MemoryRecordBackend implements LocalFirstRecordBackend {
     return this.records.get(id) ?? null;
   }
 
-  async put(record: EncryptedLocalRecord): Promise<void> {
+  async put(record: EncryptedLocalRecord, isCurrent?: RecordMutationGuard): Promise<void> {
+    if (isCurrent && !isCurrent()) return;
     this.records.set(record.id, structuredClone(record));
   }
 
-  async delete(id: string): Promise<void> {
+  async delete(id: string, isCurrent?: RecordMutationGuard): Promise<void> {
+    if (isCurrent && !isCurrent()) return;
     this.records.delete(id);
+  }
+
+  async compareAndSwap(
+    id: string, expected: EncryptedLocalRecord | null, replacement: EncryptedLocalRecord | null,
+    isCurrent: RecordMutationGuard,
+  ): Promise<boolean> {
+    if (!isCurrent() || !sameEncryptedRecord(this.records.get(id) ?? null, expected)) return false;
+    if (replacement) this.records.set(id, structuredClone(replacement));
+    else this.records.delete(id);
+    return true;
   }
 
   async listByPrefix(prefix: string): Promise<EncryptedLocalRecord[]> {

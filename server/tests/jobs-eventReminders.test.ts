@@ -4,7 +4,7 @@ process.env.NODE_ENV = 'test';
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
 
-const mockCacheStore: Record<string, string> = {};
+const mockCacheStore: Record<string, unknown> = {};
 let mockRedisAvailable = true;
 
 jest.mock('../lib/redisAdapter', () => ({
@@ -12,13 +12,18 @@ jest.mock('../lib/redisAdapter', () => ({
   cache: {
     get: jest.fn(async (key: string) => mockCacheStore[key] ?? null),
     set: jest.fn(async (key: string, val: string) => { mockCacheStore[key] = val; }),
-    setIfAbsentAuthoritative: jest.fn(async (key: string, val: string) => {
+    setIfAbsentAuthoritative: jest.fn(async (key: string, val: unknown) => {
       if (mockCacheStore[key] !== undefined) return false;
       mockCacheStore[key] = val;
       return true;
     }),
     del: jest.fn(async (key: string) => { delete mockCacheStore[key]; }),
-    delAuthoritative: jest.fn(async (key: string) => { delete mockCacheStore[key]; }),
+    delAuthoritativeIfField: jest.fn(async (key: string, field: string, value: string) => {
+      const record = mockCacheStore[key];
+      if (record && typeof record === 'object' && (record as Record<string, unknown>)[field] === value) {
+        delete mockCacheStore[key];
+      }
+    }),
     invalidatePattern: jest.fn().mockResolvedValue(undefined),
     increment:         jest.fn().mockResolvedValue(1),
   },
@@ -37,8 +42,12 @@ const mockMembers = {
     async (userId, serverId) => ({ userId, serverId }),
   ),
 };
+const mockFindPref = jest.fn<Promise<{ level: string; muteUntil?: number } | null>, [string, string]>();
+const mockFindChannel = jest.fn<Promise<object | null>, [string, string]>();
 jest.mock('../db/repositories', () => ({
   Members: mockMembers,
+  Channels: { findByIdAndServer: mockFindChannel },
+  Notifications: { findPref: mockFindPref },
 }));
 
 const mockResolvePermissions = jest.fn(async (..._args: unknown[]) => 1 << 0);
@@ -63,7 +72,10 @@ jest.mock('../lib/logger', () => ({
 // Mock doğru katmanı (pool) hedeflemeli; aksi hâlde testler kendi mock'larını
 // test eder, gerçek implementasyonu değil.
 
-interface EventRow   { id: string; server_id: string; title: string; starts_at: Date; channel_id: string | null; }
+interface EventRow {
+  id: string; server_id: string; title: string; starts_at: Date; occurrence_at: Date;
+  revision: string; channel_id: string | null;
+}
 interface RsvpRow    { user_id: string; }
 
 const _events: EventRow[]  = [];
@@ -71,11 +83,17 @@ const _rsvps:  { event_id: string; user_id: string; status: string }[] = [];
 
 // `params` ISTEGE BAGLIdir: urun `query(sql)` de cagirabiliyor.
 const mockPoolQuery = jest.fn(async (sql: string, params: unknown[] = []) => {
+  if (sql.includes('JOIN server_event_rsvp')) {
+    const [eventId, , revision, userId] = params;
+    const active = _events.some(e => e.id === eventId && e.revision === revision)
+      && _rsvps.some(r => r.event_id === eventId && r.user_id === userId && r.status !== 'not_going');
+    return { rows: active ? [{ active }] : [] };
+  }
   if (sql.includes('FROM server_events')) {
     const [from, to] = params as [string, string];
     const rows = _events.filter(e => {
-      const ts = e.starts_at.getTime();
-      return ts >= new Date(from).getTime() && ts <= new Date(to).getTime();
+      const ts = e.occurrence_at.getTime();
+      return ts >= new Date(from).getTime() && ts < new Date(to).getTime();
     });
     return { rows };
   }
@@ -97,11 +115,14 @@ jest.mock('../db/postgres/pool', () => ({
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function makeEvent(minutesFromNow: number, id = 'evt-1'): EventRow {
+  const start = new Date(Date.now() + minutesFromNow * 60_000);
   return {
     id,
     server_id:  'srv-1',
     title:      'Test Etkinliği',
-    starts_at:  new Date(Date.now() + minutesFromNow * 60_000),
+    starts_at: start,
+    occurrence_at: start,
+    revision: '2027-01-01T00:00:00Z',
     channel_id: 'ch-1',
   };
 }
@@ -119,6 +140,8 @@ function resetAll() {
   jest.clearAllMocks();
   mockMembers.findOne.mockImplementation(async (userId: string, serverId: string) => ({ userId, serverId }));
   mockResolvePermissions.mockResolvedValue(1 << 0);
+  mockFindPref.mockResolvedValue(null);
+  mockFindChannel.mockResolvedValue({});
   mockSendPushToUser.mockResolvedValue(undefined);
   mockRedisAvailable = true;
   delete process.env.REDIS_URL;
@@ -127,9 +150,7 @@ function resetAll() {
 // ── Import after mocks ────────────────────────────────────────────────────────
 
 import { sendEventReminders, startEventReminderJob, stopEventReminderJob } from '../jobs/eventReminders';
-import { ServerEvents } from '../db/repositories/ServerEventRepository';
 import { cache } from '../lib/redisAdapter';
-import { sendPushToUser } from '../lib/pushSender';
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
@@ -210,18 +231,21 @@ describe('startEventReminderJob', () => {
   });
 
   it('claims each recipient atomically with a 300s TTL', async () => {
-    seedEvent(makeEvent(5));
+    const occurrence = makeEvent(5);
+    seedEvent({ ...occurrence, starts_at: new Date(occurrence.starts_at.getTime() - 86_400_000) });
     seedRsvp('evt-1', 'user-f', 'going');
 
     await sendEventReminders();
 
-    const claimCalls = (cache.setIfAbsentAuthoritative as jest.Mock).mock.calls;
-    const claim = claimCalls.find(([k]: [string]) => k === 'evtremind:evt-1:5:user-f');
-    expect(claim).toBeDefined();
-    expect(claim[2]).toBe(300); // TTL must be 5 minutes
+    expect(cache.setIfAbsentAuthoritative).toHaveBeenCalledWith(
+      `evtremind:evt-1:${occurrence.occurrence_at.toISOString()}:5:user-f`,
+      { owner: expect.any(String) }, 300,
+    );
   });
 
   it('releases only the failed recipient claim so retry does not duplicate successful pushes', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2027-01-31T10:00:00Z'));
     seedEvent(makeEvent(5));
     seedRsvp('evt-1', 'user-ok', 'going');
     seedRsvp('evt-1', 'user-retry', 'going');
@@ -233,13 +257,35 @@ describe('startEventReminderJob', () => {
     });
 
     await sendEventReminders();
+    jest.setSystemTime(new Date('2027-01-31T10:01:00Z'));
     await sendEventReminders();
 
     const okCalls = mockSendPushToUser.mock.calls.filter(([u]) => u === 'user-ok');
     const retryCalls = mockSendPushToUser.mock.calls.filter(([u]) => u === 'user-retry');
     expect(okCalls).toHaveLength(1);
     expect(retryCalls).toHaveLength(2);
-    expect(cache.delAuthoritative).toHaveBeenCalledWith('evtremind:evt-1:5:user-retry');
+    const key = 'evtremind:evt-1:5:user-retry';
+    const claims = jest.mocked(cache.setIfAbsentAuthoritative).mock.calls.filter(([candidate]) => candidate === key);
+    const failedClaim = claims[0][1] as { owner: string };
+    expect(cache.delAuthoritativeIfField).toHaveBeenCalledWith(key, 'owner', failedClaim.owner);
+    expect(claims[1][1]).not.toEqual(claims[0][1]);
+  });
+
+  it('preserves a replacement claim if an earlier dispatch fails after losing its claim', async () => {
+    seedEvent(makeEvent(5));
+    seedRsvp('evt-1', 'user-retry');
+    const key = 'evtremind:evt-1:5:user-retry';
+    const replacement = { owner: 'replacement-worker' };
+    mockSendPushToUser.mockImplementationOnce(async () => {
+      mockCacheStore[key] = replacement;
+      throw new Error('late delivery failure');
+    });
+
+    await sendEventReminders();
+
+    expect(mockCacheStore[key]).toEqual(replacement);
+    await sendEventReminders();
+    expect(mockSendPushToUser).toHaveBeenCalledTimes(1);
   });
 
 
@@ -251,6 +297,48 @@ describe('startEventReminderJob', () => {
     await sendEventReminders();
 
     expect(mockSendPushToUser).not.toHaveBeenCalled();
+  });
+
+  it('honors inherited and explicit notification preferences', async () => {
+    seedEvent(makeEvent(5));
+    for (const userId of ['muted', 'override', 'expired', 'mentions', 'bad-pref']) seedRsvp('evt-1', userId);
+    mockFindPref.mockImplementation(async (userId, scope) => {
+      if (userId === 'bad-pref') throw new Error('preferences unavailable');
+      if (userId === 'muted' && scope === 'server:srv-1') return { level: 'mute' };
+      if (userId === 'override') return { level: scope === 'ch-1' ? 'all' : 'mute' };
+      if (userId === 'expired' && scope === 'ch-1') return { level: 'mute', muteUntil: Date.now() - 1 };
+      if (userId === 'mentions' && scope === 'ch-1') return { level: 'mentions' };
+      return null;
+    });
+    await sendEventReminders();
+    expect(mockSendPushToUser.mock.calls.map(([userId]) => userId)).toEqual(['override', 'expired']);
+  });
+
+  it('does not use an orphaned or moved channel to authorize a reminder', async () => {
+    seedEvent(makeEvent(5));
+    seedRsvp('evt-1', 'user-e');
+    mockFindChannel.mockResolvedValue(null);
+    await sendEventReminders();
+    expect(mockSendPushToUser).not.toHaveBeenCalled();
+  });
+
+  it('honors a legacy claim for the first occurrence while old workers drain', async () => {
+    seedEvent(makeEvent(5));
+    seedRsvp('evt-1', 'user-e');
+    mockCacheStore['evtremind:evt-1:5:user-e'] = '1';
+    await sendEventReminders();
+    expect(mockSendPushToUser).not.toHaveBeenCalled();
+  });
+
+  it('catches a due reminder after a missed poll and never sends it more than once', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2027-01-31T10:00:00Z'));
+    seedEvent(makeEvent(5));
+    seedRsvp('evt-1', 'user-e');
+    jest.setSystemTime(new Date('2027-01-31T10:01:00Z'));
+    await sendEventReminders();
+    await sendEventReminders();
+    expect(mockSendPushToUser).toHaveBeenCalledTimes(1);
   });
 
   it('fails closed in configured cluster mode when Redis is unavailable', async () => {
@@ -307,13 +395,10 @@ describe('startEventReminderJob', () => {
   });
 
   it('continues processing other events if push throws', async () => {
-    jest.spyOn(ServerEvents, 'findScheduledInWindow').mockResolvedValueOnce([
-      { id: 'evt-fail', server_id: 'srv-1', title: 'Test Etkinliği', starts_at: new Date(), channel_id: 'ch-1' },
-      { id: 'evt-ok', server_id: 'srv-1', title: 'Test Etkinliği', starts_at: new Date(), channel_id: 'ch-1' },
-    ] as never).mockResolvedValueOnce([] as never);
-    jest.spyOn(ServerEvents, 'findAttendees').mockImplementation(async (eventId: string) => [
-      { user_id: eventId === 'evt-fail' ? 'user-bad' : 'user-good' },
-    ]);
+    seedEvent(makeEvent(5, 'evt-fail'));
+    seedEvent(makeEvent(5, 'evt-ok'));
+    seedRsvp('evt-fail', 'user-bad');
+    seedRsvp('evt-ok', 'user-good');
 
     mockSendPushToUser
       .mockRejectedValueOnce(new Error('push failed'))

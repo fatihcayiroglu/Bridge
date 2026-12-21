@@ -153,4 +153,16 @@ describe('kritik yüzeyler kanonik jeton kullanır', () => {
     expect(read('js/core/OnboardingWizard.svelte')).toMatch(/z-index:\s*var\(--z-onboard/);
     expect(read('js/core/EmptyServerStart.svelte')).toMatch(/z-index:\s*var\(--z-modal/);
   });
+
+  it('keeps DM call controls above open conversations', () => {
+    const tokens = read('css/tokens.css');
+    const panel = tokens.match(/--z-dm-panel:\s*(\d+)\s*;/);
+    const call = tokens.match(/--z-dm-call:\s*(\d+)\s*;/);
+    expect(panel).not.toBeNull();
+    expect(call).not.toBeNull();
+    expect(Number(call?.[1])).toBeGreaterThan(Number(panel?.[1]));
+    expect(read('js/core/DmCallPanel.svelte')).toMatch(/z-index:\s*var\(--z-dm-call\)/);
+    expect(read('js/core/DmPanel.svelte')).toMatch(/z-index:\s*var\(--z-dm-panel\)/);
+    expect(read('js/core/GroupDmPanel.svelte')).toMatch(/z-index:\s*var\(--z-dm-panel\)/);
+  });
 });

@@ -272,11 +272,11 @@ describe('dinamik ölçekleme — scale-down', () => {
 // ── Load tracking testleri ────────────────────────────────────
 describe('worker load tracking', () => {
   beforeEach(async () => {
-    await initMediasoup();
+    expect(await initMediasoup(undefined, undefined, 2)).toBe(true);
+    expect(sfuWorkers).toHaveLength(2);
   });
 
-  it('getNextWorkerWithIndex — en düşük yüklü worker seçilir', async () => {
-    await initMediasoup(); // 2. worker ekle
+  it('getNextWorkerWithIndex — en düşük yüklü worker seçilir', () => {
     incrementWorkerLoad(0);
     incrementWorkerLoad(0);
     incrementWorkerLoad(0); // worker 0: yük=3

@@ -11,6 +11,7 @@
   interface Summary {
     memberCount: number; channelCount: number; totalMessages: number;
     activeUsers7d: number; activeUsers30d: number; isOwner: boolean;
+    communityParticipationEnabled?: boolean;
     topUsers: Array<{ userId?: string; displayName: string; msgCount: number }>;
     channelBreakdown: Array<{ channelId: string; channelName: string; msgCount: number }>;
   }
@@ -30,6 +31,9 @@
     dau: number; wau: number; mau: number;
     dauRate: number; wauRate: number; mauRate: number; dauMauRatio: number;
   }
+  interface Participation {
+    days: Array<{ day: string; minimumPeople: number | null }>;
+  }
 
   let loading = $state(true);
   let refreshing = $state(false);
@@ -39,6 +43,8 @@
   let growth = $state<Growth | null>(null);
   let activity = $state<Activity | null>(null);
   let retention = $state<Retention | null>(null);
+  let participation = $state<Participation | null>(null);
+  let participationError = $state(false);
   let days = $state(30);
   let generation = 0;
 
@@ -90,6 +96,16 @@
       ]);
       if (myGeneration !== generation || !currentServer()) return;
       summary = s; growth = g; activity = a; retention = r; days = nextDays;
+      participation = null;
+      participationError = false;
+      if (s.communityParticipationEnabled) {
+        try {
+          const result = await fetchJson<Participation>(`/api/servers/${sid}/stats/participation`);
+          if (myGeneration === generation && currentServer()) participation = result;
+        } catch {
+          if (myGeneration === generation && currentServer()) participationError = true;
+        }
+      }
     } catch (err) {
       if (myGeneration !== generation) return;
       error = safeApiErrorMessage(err, t('analytics_load_failed', 'Analitik verileri yüklenemedi.'), { report: true });
@@ -169,6 +185,22 @@
     </div>
 
     <div class="analytics-grid">
+      {#if participation || participationError}
+        <section class="panel">
+          <h4>{t('analytics_last_week_participation')}</h4>
+          {#if participation}
+            <p class="insight">{t('analytics_participation_threshold')}</p>
+            <dl class="participation-days">
+              {#each participation.days as row (row.day)}
+                <div><dt><time datetime={row.day}>{row.day}</time></dt>
+                  <dd>{row.minimumPeople === null ? '–' : `${nf.format(row.minimumPeople)}+`}</dd></div>
+              {/each}
+            </dl>
+          {:else}
+            <p class="inline-error" role="alert">{t('analytics_load_failed')}</p>
+          {/if}
+        </section>
+      {/if}
       <section class="panel">
         <h4>{t("analytics_growth")}</h4>
         <div class="trend" aria-label={t('analytics_growth_aria', undefined, { days })}>
@@ -250,6 +282,9 @@
   .metric-grid strong { font-size:var(--type-title-lg); }.metric-grid span { color:var(--text-muted); font-size:var(--type-caption); }
   .analytics-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); }
   .panel { min-width:0; padding:14px; border:1px solid var(--border-subtle); border-radius:var(--radius-surface); background:var(--surface-1); display:grid; gap:10px; }
+  .participation-days { display:grid; gap:var(--space-1); margin:0; }
+  .participation-days div { display:flex; justify-content:space-between; }
+  .participation-days dd { margin:0; font-variant-numeric:tabular-nums; }
   .trend { height:104px; display:flex; align-items:end; gap:2px; padding-top:6px; border-bottom:1px solid var(--border-subtle); overflow:hidden; }
   .trend-bar { flex:1; min-width:2px; max-width:14px; background:var(--brand); border-radius:3px 3px 0 0; opacity:.78; }
   .retention-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }

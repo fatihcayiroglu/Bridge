@@ -155,7 +155,7 @@ test.describe('Dosya Yükleme Akışları', () => {
     const sender = await openSocket(tokens.alice);
     try {
       await paceSends('alice');
-      await joinChannelConfirmed(observer, testChannelId, testServerId);
+      await joinChannelConfirmed(observer, testChannelId, testServerId, 'bob');
 
       const upload = await request.post(`${BASE_URL}/api/upload`, {
         headers: { Authorization: `Bearer ${tokens.alice}` },

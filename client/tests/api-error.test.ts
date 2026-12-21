@@ -64,6 +64,27 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// P7: on every lab page load (142/143) a client-synthesized `409 AUTH_SESSION_CHANGED` (apiFetch's
+// cross-account fence, no URL) was reported here as a real API error. A cancellation is not a failure.
+describe('handleApiError — P7: a client-side session-change cancellation is not an error', () => {
+  it('a marked cancellation shows no toast and is classified as cancelled', async () => {
+    const marker = await import('../js/core/session-cancellation.ts').catch(() => null);
+    expect(marker, 'core/session-cancellation.ts must exist').not.toBeNull();
+    const cancelled = res(409, '');
+    marker!.markSessionChangeCancellation(cancelled);
+    const info = handleApiError(cancelled) as { cancelled?: boolean; status: number };
+    expect(shown()).toHaveLength(0);
+    expect(info.cancelled).toBe(true);
+    expect(info.status).toBe(409);
+  });
+
+  it('a real server 409 is still shown: the cancellation marker cannot be produced by a response body', () => {
+    handleApiError(res(409));
+    expect(shown()).toHaveLength(1);
+    expect(firstText().toLowerCase()).toContain('değişmiş');
+  });
+});
+
 describe('handleApiError — HTTP durum kodu eşlemesi', () => {
   const cases: Array<[number, string, string]> = [
     [400, 'error',   'geçersiz'],
@@ -124,6 +145,15 @@ describe('handleApiError — ağ ve bilinmeyen girişler', () => {
 
   it('TimeoutError ağ hatası olarak tanınır', () => {
     expect(handleApiError(err('timed out', 'TimeoutError')).network).toBe(true);
+  });
+
+  it("the service worker's offline answer is a network error, a real 503 is not", () => {
+    const offline = { ...res(503), headers: new Headers({ 'X-Bridge-Offline': '1' }) } as unknown as Response;
+    const info = handleApiError(offline, { silent: true });
+    expect([info.network, info.status, info.key]).toEqual([true, 0, 'error_network']);
+
+    const server = handleApiError(res(503), { silent: true });
+    expect([server.network, server.status, server.key]).toEqual([false, 503, 'error_server']);
   });
 
   it('sıradan Error ağ hatası SAYILMAZ, genel metin gösterilir', () => {

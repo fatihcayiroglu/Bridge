@@ -89,7 +89,7 @@ test.describe('gönderim hata anlambilimi', () => {
     // Regresyon koruması: düzeltme mutlu yolu BOZMAMALI.
     const sock = await openSocket(token);
     try {
-      await joinChannelConfirmed(sock, channelId, serverId);
+      await joinChannelConfirmed(sock, channelId, serverId, 'bob');
       const ackId = `ok-${Date.now()}`;
       const res = await sendAndAwait(sock, {
         channelId, serverId, content: 'gecerli mesaj', ackId,
@@ -105,7 +105,7 @@ test.describe('gönderim hata anlambilimi', () => {
     //            yerine gerçek sebebi gösterebilir.
     const sock = await openSocket(token);
     try {
-      await joinChannelConfirmed(sock, channelId, serverId);
+      await joinChannelConfirmed(sock, channelId, serverId, 'bob');
       const ackId = `long-${Date.now()}`;
       const res = await sendAndAwait(sock, {
         channelId, serverId, content: 'x'.repeat(2_500), ackId,
@@ -121,7 +121,7 @@ test.describe('gönderim hata anlambilimi', () => {
   test('BOŞ içerik REDDEDİLİR — sessizce düşmez', async () => {
     const sock = await openSocket(token);
     try {
-      await joinChannelConfirmed(sock, channelId, serverId);
+      await joinChannelConfirmed(sock, channelId, serverId, 'bob');
       const ackId = `empty-${Date.now()}`;
       const res = await sendAndAwait(sock, {
         channelId, serverId, content: '   ', ackId,
@@ -135,7 +135,7 @@ test.describe('gönderim hata anlambilimi', () => {
   test('ŞEMAYA UYMAYAN yük REDDEDİLİR — sessizce düşmez', async () => {
     const sock = await openSocket(token);
     try {
-      await joinChannelConfirmed(sock, channelId, serverId);
+      await joinChannelConfirmed(sock, channelId, serverId, 'bob');
       const ackId = `bad-${Date.now()}`;
       const res = await sendAndAwait(sock, {
         channelId: 12345, serverId, content: 'merhaba', type: 'text', ackId,
@@ -149,7 +149,7 @@ test.describe('gönderim hata anlambilimi', () => {
     // Hata metni kullanıcıya gösterilebilir olmalı; iç şema/yol/yığın DEĞİL.
     const sock = await openSocket(token);
     try {
-      await joinChannelConfirmed(sock, channelId, serverId);
+      await joinChannelConfirmed(sock, channelId, serverId, 'bob');
       const res = await sendAndAwait(sock, {
         channelId: 12345, serverId, content: 'merhaba', type: 'text', ackId: 'leak-1',
       });
@@ -177,7 +177,7 @@ test.describe('hız sınırı reddi bekleyen gönderimle eşleşir', () => {
     const cid = String((ch as { _id?: string })?._id ?? '');
     const sock = await openSocket(t2);
     try {
-      await joinChannelConfirmed(sock, cid, sid);
+      await joinChannelConfirmed(sock, cid, sid, 'media2');
       const outcome = new Map<string, string>();
       sock.on('message:ack', (d: Record<string, unknown>) => { if (d?.ackId) outcome.set(String(d.ackId), 'ack'); });
       sock.on('error:spam', (d: Record<string, unknown>) => { if (d?.ackId) outcome.set(String(d.ackId), `spam:${String(d.reason)}`); });

@@ -16,6 +16,19 @@ function makeLog() {
 }
 
 describe('P7 encrypted non-send operation log', () => {
+  it('breaks timestamp ties by raw UTF-16 opId order for listing and replay', async () => {
+    const { log } = makeLog();
+    for (const opId of ['\uFF61', 'é', '😀', 'z', 'a', 'A', 'e\u0301', 'earlier']) {
+      await log.enqueue({
+        opId, userId: 'u1', channelId: 'c1', targetId: `m-${opId}`,
+        kind: 'delete-message', payload: {}, createdAt: opId === 'earlier' ? 1 : 2,
+      }, 2);
+    }
+    const expected = ['earlier', 'A', 'a', 'e\u0301', 'z', 'é', '😀', '\uFF61'];
+    expect((await log.listAll()).map(value => value.opId)).toEqual(expected);
+    expect((await log.listActive()).map(value => value.opId)).toEqual(expected);
+  });
+
   it('tracks queued -> sending -> applied with stable op id', async () => {
     const { log } = makeLog();
     await log.enqueue({

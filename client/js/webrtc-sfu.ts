@@ -11,13 +11,19 @@ import type { BridgeSocket } from './webrtc-base';
 // mediasoup-client is loaded on demand; the loader also unwraps the CommonJS
 // namespace shape the production bundle produces (see the loader module).
 import { loadMediasoupClient } from './core/mediasoup-client-loader.ts';
-import { voicePanelAdapter, type VoicePanelAdapter } from './core/voice-panel-adapter.ts';
+import { voicePanelAdapter, clearVoicePanelBuffer, type VoicePanelAdapter } from './core/voice-panel-adapter.ts';
+import { applyVoiceOutputDevice, readSavedSpeakerDevice } from './core/voice-actions.ts';
 import { BridgeRegistry } from './core/bridge-registry.ts';
 import { getAPI } from './core/globals.ts';
 import { readToken } from './core/auth-compat.ts';
 import { t } from './core/i18n/index';
 import { micErrorMessage } from './core/mic-error.ts';
 import { SFU_SCREEN_PRESETS as SCREEN_PRESETS, SCREEN_BITRATES, normalizeScreenQuality, type ScreenQuality } from './core/rtc-screen-quality.ts';
+import {
+  RECEIVE_QUALITY_DEFAULT, isReceiveQuality, layersForQuality, loadReceiveQuality, type ReceiveQuality,
+} from './core/voice/receive-quality.ts';
+import { browserEncodeProbe, codecNegotiationEnabled, deviceVideoCodecs, planVideoCodec, type VideoSource } from './core/media/codec-plan.ts';
+import { isConnectionAuthorityError } from './core/socket-authority.ts';
 
 import { createLogger } from './core/logger.ts';
 const log = createLogger('SFU');
@@ -26,17 +32,28 @@ const log = createLogger('SFU');
 type ConnectableBridgeSocket = BridgeSocket & { connect(): BridgeSocket };
 type IoFactory = (url: string, opts: Record<string, unknown>) => ConnectableBridgeSocket;
 const SFU_SIGNAL_TIMEOUT_MS = 10_000;
+const SFU_RESUME_TIMEOUT_MS = 2_500;
+const SFU_RESUME_AUTH_WAIT_MS = 12_000;
 const SFU_CAPABILITY_TIMEOUT_MS = 1_500;
 // How long a lost media session keeps retrying before the call is ended.
 // It must outlive an SFU owner's liveness lease (SFU_NODE_LEASE_MS, 30 s)
 // plus the registry settle window so a surviving node can take the room over.
 const SFU_RECOVERY_WINDOW_MS = 90_000;
 const SFU_RECOVERY_MAX_BACKOFF_MS = 8_000;
+// After a fresh start or registry loss the server refuses brand-new rooms for a
+// settle window (server REGISTRY_SETTLE_MS, 22 s by default) while live owners
+// re-assert theirs. That refusal (`SETTLING`) is temporary, so a join waits it
+// out in short steps instead of failing.
+const SFU_SETTLE_WAIT_MS = 45_000;
+const SFU_SETTLE_RETRY_MIN_MS = 250;
+const SFU_SETTLE_RETRY_MAX_MS = 3_000;
+const SFU_CONSUME_ATTEMPTS = 3;
+const SFU_CONSUME_RETRY_MS = 1_000;
 // A session that the server refused (authorization, invalid room) is never
 // retried: recovery goes through the same checks as a manual join.
 const SFU_TERMINAL_CODES = new Set(['FORBIDDEN', 'INVALID_ROOM', 'INVALID_JOIN', 'SESSION_MISMATCH']);
-// Only transport-level socket losses are recovered. A server- or client-
-// initiated disconnect (revocation, logout, replacement) ends the call.
+// Recover transport failures and explicitly marked connection authority loss.
+// Revocation, logout and replacement end the call.
 const TRANSIENT_DISCONNECT_REASONS = new Set(['transport close', 'transport error', 'ping timeout']);
 
 /**
@@ -67,14 +84,27 @@ export function cameraSimulcastEncodings(track: Pick<MediaStreamTrack, 'getSetti
 }
 
 /** An `sfu:error` as an Error whose name carries the server's code. */
-function sfuError(data: { message?: unknown; code?: unknown }, fallback: string): Error {
-  const error = new Error(typeof data.message === 'string' ? data.message : fallback);
+function sfuError(data: { message?: unknown; code?: unknown; retryAfterMs?: unknown }, fallback: string): Error {
+  const error = new Error(typeof data.message === 'string' ? data.message : fallback) as Error & { retryAfterMs?: number };
   if (typeof data.code === 'string') error.name = `SfuError:${data.code}`;
+  if (typeof data.retryAfterMs === 'number' && Number.isFinite(data.retryAfterMs)) error.retryAfterMs = data.retryAfterMs;
   return error;
+}
+
+/** Milliseconds to wait before asking again, or null when the refusal is not a settle window. */
+function settleRetryDelay(err: unknown): number | null {
+  if (!(err instanceof Error) || err.name !== 'SfuError:SETTLING') return null;
+  const hint = (err as Error & { retryAfterMs?: number }).retryAfterMs ?? 1_000;
+  return Math.min(SFU_SETTLE_RETRY_MAX_MS, Math.max(SFU_SETTLE_RETRY_MIN_MS, hint));
 }
 
 function isSignalingTimeout(err: unknown): boolean {
   return err instanceof Error && /timed out|timeout/i.test(err.message) && !err.name.startsWith('SfuError:');
+}
+
+/** A consume worth asking again: no reply in time, or the server's transient CONSUME_FAILED. */
+function isTransientConsumeFailure(err: unknown): boolean {
+  return isSignalingTimeout(err) || (err instanceof Error && err.name === 'SfuError:CONSUME_FAILED');
 }
 
 function isTerminalSfuError(err: unknown): boolean {
@@ -123,6 +153,9 @@ export interface PeerInfo {
   producers?: Array<{ producerId: string; kind: string }>;
 }
 
+type PendingConsume = { producerId: string; socketId: string; kind: string };
+type SfuJoined = { existingPeers: PeerInfo[]; resumed?: boolean; requestId?: string; resumeToken?: string };
+
 /**
  * Remote media of one peer, one MediaStream per producer kind. The UI keys its
  * elements by stream: microphone and system audio are separate `<audio>`
@@ -150,6 +183,8 @@ interface PeerState {
 
 // ── Mediasoup client type stubs ───────────────────────────────────────────────
 interface MediasoupTransport {
+  readonly closed?: boolean;
+  readonly connectionState?: RTCPeerConnectionState;
   on(event: string, fn: (...args: unknown[]) => void): void;
   close(): void;
   produce(opts: unknown): Promise<MediasoupProducer>;
@@ -171,7 +206,13 @@ interface MediasoupConsumer {
   resume(): Promise<void> | void;
   track: MediaStreamTrack;
   readonly id: string;
+  /** `simple` for audio/screen, `simulcast` for camera. Optional: older servers omit it. */
+  readonly type?: string;
   _socketId?: string;
+  /** Layer metadata from `sfu:consumed`, used to clamp a preference to a real layer. */
+  _simulcast?: boolean;
+  _screenShare?: boolean;
+  _spatialLayers?: number;
 }
 
 interface MediasoupDevice {
@@ -190,12 +231,18 @@ class BridgeRTC {
   readonly socket: BridgeSocket;
   /** Canonical SFU signaling socket. It may be a node-targeted connection. */
   private _sfuSocket: BridgeSocket;
+  /** The connection that holds this client's `voice:<channel>` room (P8-06 spatial voice relays on it). */
+  get mediaSocket(): BridgeSocket { return this._sfuSocket; }
   private _dedicatedSfuSocket: BridgeSocket | null = null;
   device: MediasoupDevice | null           = null;
+  /** Last codec decision per video source (P8-03 diagnostics; only filled when codec negotiation is on). */
+  videoCodecPlans: Partial<Record<VideoSource, string>> = {};
   sendTransport: MediasoupTransport | null = null;
   recvTransport: MediasoupTransport | null = null;
   producers: Map<string, MediasoupProducer>          = new Map();
   consumers: Map<string, MediasoupConsumer>          = new Map();
+  /** P8-03: this receiver's video layer preference, applied to every (new) camera consumer. */
+  private _receiveQuality: ReceiveQuality = loadReceiveQuality();
   peerStreams: Map<string, PeerStreams> = new Map();
   localStream: MediaStream | null          = null;
   screenStream: MediaStream | null         = null;
@@ -209,7 +256,7 @@ class BridgeRTC {
   screenAudioActive                        = false;
   selectedMicId: string | null             = null;
   selectedCameraId: string | null          = null;
-  selectedSpeakerId: string | null         = null;
+  selectedSpeakerId: string | null         = readSavedSpeakerDevice();
   channelBitrate                           = 64_000;
 
   // P2P fallback state
@@ -233,17 +280,26 @@ class BridgeRTC {
   // Producers announced before this client's receive transport exists: the
   // existing peers listed in `sfu:joined`, or a `sfu:new-producer` that races
   // transport setup. They are consumed as soon as the transport is ready.
-  private _pendingConsumes: Array<{ producerId: string; socketId: string; kind: string }> = [];
+  private _pendingConsumes: PendingConsume[] = [];
+  private _consumesInFlight = new Map<string, PendingConsume>();
+  private _authenticatedSockets = new WeakSet<BridgeSocket>();
+  private _resumedSignaling = false;
   // Media session recovery: a lost SFU session (ICE failure, or the socket
   // carrying SFU signaling dropped) is re-established through the normal,
   // fully re-authorized join path instead of leaving a dead call on screen.
   private _recovery: Promise<void> | null = null;
+  /** P7 (MEDIA-11 LC-05): the microphone ended underneath the call. "Unmuted" must then mean "heard". */
+  private _microphoneLost = false;
+  private _micRestore: Promise<boolean> | null = null;
+  private _muteRequested = false;
+  private _microphoneNegotiationPending = false;
   // Set while we deliberately close a stale signaling transport: Socket.IO
   // reports that as 'forced close', which must not end the call.
   private _forcedSignalingClose = false;
   // Socket id that carried the current SFU session; a recovery join names it
   // so the owner drops that (same-user) peer instead of keeping a ghost.
   private _sfuSessionSocketId: string | null = null;
+  private _sfuResumeToken: string | null = null;
 
   constructor(socket: BridgeSocket) {
     this.socket = socket;
@@ -379,7 +435,8 @@ class BridgeRTC {
     socket: BridgeSocket,
     channelId: string,
     requestId: string,
-  ): Promise<{ existingPeers: PeerInfo[] }> {
+    onResumed?: (data: SfuJoined) => void,
+  ): Promise<SfuJoined> {
     return new Promise((resolve, reject) => {
       let timer: ReturnType<typeof setTimeout> | null = null;
       const cleanup = (): void => {
@@ -389,20 +446,28 @@ class BridgeRTC {
         socket.off('sfu:error', onError as (...args: unknown[]) => void);
       };
       const onJoined = (raw: unknown): void => {
-        const data = raw as { requestId?: unknown; existingPeers: PeerInfo[] };
+        const data = raw as SfuJoined;
+        if (onResumed && data.requestId !== requestId) return;
         if (typeof data.requestId === 'string' && data.requestId !== requestId) return;
         cleanup();
-        resolve({ existingPeers: data.existingPeers });
+        try {
+          if (data.resumed === true) onResumed?.(data);
+          resolve(data);
+        } catch (error) {
+          reject(error);
+        }
       };
       const onRedirect = (raw: unknown): void => {
-        const data = raw as { channelId?: string; ownerNodeId?: string | null };
+        const data = raw as { channelId?: string; ownerNodeId?: string | null; requestId?: unknown };
         if (data.channelId && data.channelId !== channelId) return;
-        if (typeof (raw as { requestId?: unknown }).requestId === 'string' && (raw as { requestId: string }).requestId !== requestId) return;
+        if (onResumed && data.requestId !== requestId) return;
+        if (typeof data.requestId === 'string' && data.requestId !== requestId) return;
         cleanup();
         reject(new SfuRedirectSignal(data.ownerNodeId ?? null, channelId));
       };
       const onError = (raw: unknown): void => {
         const data = raw as { requestId?: unknown; operation?: unknown; message?: unknown; code?: unknown };
+        if (onResumed && data.requestId !== requestId) return;
         if (typeof data.requestId === 'string' && data.requestId !== requestId) return;
         if (typeof data.operation === 'string' && data.operation !== 'join') return;
         cleanup();
@@ -411,7 +476,7 @@ class BridgeRTC {
       socket.on('sfu:joined', onJoined as (...args: unknown[]) => void);
       socket.on('sfu:redirect', onRedirect as (...args: unknown[]) => void);
       socket.on('sfu:error', onError as (...args: unknown[]) => void);
-      timer = setTimeout(() => { cleanup(); reject(new Error('SFU join timed out')); }, SFU_SIGNAL_TIMEOUT_MS);
+      timer = setTimeout(() => { cleanup(); reject(new Error('SFU join timed out')); }, onResumed ? SFU_RESUME_TIMEOUT_MS : SFU_SIGNAL_TIMEOUT_MS);
     });
   }
 
@@ -507,7 +572,7 @@ class BridgeRTC {
       localStorage.getItem(canonical) || localStorage.getItem(legacy);
     this.selectedMicId     = read('bridge:device:mic', 'bridge-mic');
     this.selectedCameraId  = read('bridge:device:camera', 'bridge-camera');
-    this.selectedSpeakerId = read('bridge:device:speaker', 'bridge-speaker');
+    this.selectedSpeakerId = readSavedSpeakerDevice();
     this.echoCancellation  = localStorage.getItem('bridge:device:echo')  !== 'false';
     this.noiseSuppression  = localStorage.getItem('bridge:device:noise') !== 'false';
     this.autoGainControl   = localStorage.getItem('bridge:device:gain')  !== 'false';
@@ -568,6 +633,7 @@ class BridgeRTC {
         return;
       }
       this.localStream = stream;
+      for (const track of stream.getAudioTracks()) this._watchMicrophoneTrack(stream, track);
     } catch (err) {
       rawStream?.getTracks().forEach(track => track.stop());
       if (generation !== this._sessionGeneration) return;
@@ -606,11 +672,25 @@ class BridgeRTC {
     serverId: string,
     sessionGeneration = this._sessionGeneration,
   ): Promise<void> {
+    const settleDeadline = Date.now() + SFU_SETTLE_WAIT_MS;
     for (let attempt = 0; attempt < 4; attempt++) {
       this._assertSessionGeneration(sessionGeneration);
       const signalingSocket = this._sfuSocket;
       try {
-        const { rtpCapabilities } = await this._waitForRtpCapabilities(signalingSocket, channelId);
+        let capabilities: { rtpCapabilities: unknown } | null = null;
+        while (!capabilities) {
+          try {
+            capabilities = await this._waitForRtpCapabilities(signalingSocket, channelId);
+          } catch (err) {
+            const delay = settleRetryDelay(err);
+            if (delay === null || Date.now() + delay > settleDeadline) throw err;
+            log.info(`[SFU] Oda ${channelId} henüz kurulamıyor (kayıt yerleşiyor); ${delay} ms sonra yeniden denenecek`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+            this._assertSessionGeneration(sessionGeneration);
+            if (signalingSocket !== this._sfuSocket) throw err;
+          }
+        }
+        const { rtpCapabilities } = capabilities;
         this._assertSessionGeneration(sessionGeneration);
         // A redirect swaps `_sfuSocket`; never continue a stale attempt on the
         // previous node after awaiting network work.
@@ -634,16 +714,18 @@ class BridgeRTC {
           channelId, serverId, rtpCapabilities: this.device.rtpCapabilities, requestId: joinRequestId,
           ...(replaces ? { replaces } : {}),
         });
-        await joined;
+        const joinedSession = await joined;
         this._assertSessionGeneration(sessionGeneration);
         if (signalingSocket !== this._sfuSocket) continue;
+        this._resumedSignaling = false;
+        this._sfuSessionSocketId = signalingSocket.id ?? null;
+        this._sfuResumeToken = joinedSession?.resumeToken ?? null;
 
         await this._createSendTransport(channelId, sessionGeneration);
         this._assertSessionGeneration(sessionGeneration);
         await this._createRecvTransport(channelId, sessionGeneration);
         this._assertSessionGeneration(sessionGeneration);
         await this._consumePending(sessionGeneration);
-        this._sfuSessionSocketId = signalingSocket.id ?? null;
         this._redirectCount = 0;
         return;
       } catch (e) {
@@ -803,13 +885,16 @@ class BridgeRTC {
         producer.close();
         return;
       }
-      producer.on('trackended', () => this._onMicrophoneLost());
+      producer.on('trackended', () => {
+        if (this.producers.get('audio') === producer) this._onMicrophoneLost();
+      });
       this.producers.set('audio', producer);
     } catch (e) { log.error('[SFU] audio produce error:', e); }
   }
 
   // ── Consume ───────────────────────────────────────────────────────────────
   private async _consume(producerId: string, socketId: string, kind: string): Promise<MediasoupConsumer | null> {
+    if (this.consumers.has(producerId) || this._consumesInFlight.has(producerId)) return null;
     if (!this.recvTransport || !this.device) {
       // The join flow creates the receive transport only AFTER `sfu:joined`.
       // Dropping these producers made a late joiner deaf to everyone already
@@ -820,27 +905,59 @@ class BridgeRTC {
       return null;
     }
     const socket = this._sfuSocket;
+    const transport = this.recvTransport;
+    const pending = { producerId, socketId, kind };
+    this._consumesInFlight.set(producerId, pending);
 
+    const current = () => socket === this._sfuSocket && transport === this.recvTransport &&
+      this._consumesInFlight.get(producerId) === pending;
     try {
-      const requestId = this._nextSfuRequestId('consume');
-      const consumed = this._waitForEvent<{
+      type Consumed = {
         producerId: string; consumerId: string; kind: string; rtpParameters: unknown;
-      }>(socket, 'sfu:consumed', d => d.producerId === producerId, SFU_SIGNAL_TIMEOUT_MS, {
-        requestId, operation: 'consume',
-      });
-      socket.emit('sfu:consume', {
-        channelId: this.currentChannelId, producerId,
-        rtpCapabilities: this.device.rtpCapabilities, requestId,
-      });
-      const d = await consumed;
-      if (socket !== this._sfuSocket || !this.recvTransport) return null;
+        simulcast?: boolean; spatialLayers?: number;
+      };
+      let reply: Consumed | null = null;
+      // A lost reply or a transient server failure used to leave this
+      // participant silent for the rest of the call. Ask again a bounded number
+      // of times; every refusal (authorization, gone, incompatible) is final.
+      for (let attempt = 1; !reply; attempt++) {
+        const requestId = this._nextSfuRequestId('consume');
+        const consumed = this._waitForEvent<Consumed>(socket, 'sfu:consumed', d => d.producerId === producerId, SFU_SIGNAL_TIMEOUT_MS, {
+          requestId, operation: 'consume',
+        });
+        socket.emit('sfu:consume', {
+          channelId: this.currentChannelId, producerId,
+          rtpCapabilities: this.device!.rtpCapabilities, requestId,
+          ...(this._resumedSignaling ? { recover: true } : {}),
+        });
+        try {
+          reply = await consumed;
+        } catch (err) {
+          if (attempt >= SFU_CONSUME_ATTEMPTS || !isTransientConsumeFailure(err)) throw err;
+          log.warn(`[SFU] consume ${producerId} failed (attempt ${attempt}); retrying`, err);
+          await new Promise(resolve => setTimeout(resolve, SFU_CONSUME_RETRY_MS * attempt));
+          if (!current()) return null;
+        }
+      }
+      if (!current()) return null;
+      const d = reply;
 
-      const consumer = await this.recvTransport.consume({
+      const consumer = await transport.consume({
         id: d.consumerId, producerId: d.producerId,
         kind: d.kind, rtpParameters: d.rtpParameters,
       });
+      if (!current()) { consumer.close(); return null; }
+      socketId = pending.socketId;
       consumer._socketId = socketId;
+      // Layer metadata is authoritative when the server sends it; otherwise fall back to the
+      // consumer's own type (mediasoup-client exposes `type`).
+      consumer._simulcast = typeof d.simulcast === 'boolean'
+        ? d.simulcast
+        : consumer.type === 'simulcast' ? true : consumer.type ? false : undefined;
+      consumer._spatialLayers = Number.isInteger(d.spatialLayers) ? d.spatialLayers : undefined;
+      consumer._screenShare = kind === 'screen';
       this.consumers.set(producerId, consumer);
+      if (this._receiveQuality !== RECEIVE_QUALITY_DEFAULT) this._applyReceiveQuality(producerId, consumer);
 
       const targetStream = this._peerStream(socketId, kind, consumer.track.kind);
       targetStream.addTrack(consumer.track);
@@ -858,6 +975,8 @@ class BridgeRTC {
     } catch (e) {
       log.error('[SFU] consume error:', e);
       return null;
+    } finally {
+      if (this._consumesInFlight.get(producerId) === pending) this._consumesInFlight.delete(producerId);
     }
   }
 
@@ -891,21 +1010,75 @@ class BridgeRTC {
     const generation = this._sessionGeneration;
     log.warn(`[SFU] media session lost (${reason}); re-establishing`);
     document.dispatchEvent(new CustomEvent('bridge:voice-reconnecting', { detail: { reason } }));
-    this._recovery = this._runRecovery(channelId, serverId, generation)
+    const recovery = this._runRecovery(channelId, serverId, generation, reason !== 'transport-failed')
       .catch(err => log.error('[SFU] recovery error:', err))
-      .finally(() => { this._recovery = null; });
+      .finally(() => { if (this._recovery === recovery) this._recovery = null; });
+    this._recovery = recovery;
   }
 
-  private async _runRecovery(channelId: string, serverId: string, generation: number): Promise<void> {
+  private async _tryResume(channelId: string, serverId: string, generation: number, allowRedirect = true): Promise<boolean> {
+    this._assertSessionGeneration(generation);
+    const socket = this._sfuSocket;
+    const previousId = this._sfuSessionSocketId;
+    const resumeToken = this._sfuResumeToken;
+    const { device, sendTransport, recvTransport } = this;
+    const usable = (transport: MediasoupTransport | null): boolean => Boolean(transport && !transport.closed &&
+      transport.connectionState !== 'failed' && transport.connectionState !== 'closed');
+    if (!previousId || !resumeToken || !device || !usable(sendTransport) || !usable(recvTransport)) return false;
+    if (!await this._waitForSocketAuthentication(socket, SFU_RESUME_AUTH_WAIT_MS)) return false;
+    this._assertSessionGeneration(generation);
+    const socketId = socket.id;
+    if (socket !== this._sfuSocket || !socket.connected || !socketId || socketId === previousId) return false;
+
+    const requestId = this._nextSfuRequestId('join');
+    const joined = this._waitForSfuJoin(socket, channelId, requestId, ({ existingPeers, resumeToken: nextToken }) => {
+      this._assertSessionGeneration(generation);
+      if (socket !== this._sfuSocket || socket.id !== socketId || !socket.connected) return;
+      this._sfuSessionSocketId = socketId;
+      this._sfuResumeToken = nextToken ?? null;
+      this._resumedSignaling = true;
+      this._reconcileResumedPeers(existingPeers);
+    });
+    socket.emit('sfu:join', {
+      channelId, serverId, rtpCapabilities: device.rtpCapabilities, requestId, replaces: previousId, resume: true, resumeToken,
+    });
+    try {
+      await joined;
+      this._assertSessionGeneration(generation);
+      return this._sfuSessionSocketId === socketId && this._resumedSignaling && socket === this._sfuSocket &&
+        socket.id === socketId && socket.connected && usable(sendTransport) && usable(recvTransport);
+    } catch (error) {
+      this._assertSessionGeneration(generation);
+      if (error instanceof SfuRedirectSignal && allowRedirect && socket === this._sfuSocket) {
+        try { await this._connectSfuOwner(error.ownerNodeId); }
+        catch { return false; }
+        return this._tryResume(channelId, serverId, generation, false);
+      }
+      if (isTerminalSfuError(error)) throw error;
+      return false;
+    }
+  }
+
+  private async _runRecovery(channelId: string, serverId: string, generation: number, tryResume = false): Promise<void> {
     const deadline = Date.now() + SFU_RECOVERY_WINDOW_MS;
     let backoff = 0;
     for (let attempt = 1; Date.now() < deadline; attempt++) {
       if (backoff) await new Promise(r => setTimeout(r, backoff));
       if (generation !== this._sessionGeneration) return;
       backoff = Math.min(SFU_RECOVERY_MAX_BACKOFF_MS, backoff ? backoff * 2 : 1_000);
-      if (!await this._waitForMainSocket(deadline - Date.now())) break;
-      if (generation !== this._sessionGeneration) return;
       try {
+        if (tryResume) {
+          tryResume = false;
+          if (await this._tryResume(channelId, serverId, generation)) {
+            _vaui()?.init(this._sfuSocket);
+            this._broadcastState();
+            document.dispatchEvent(new CustomEvent('bridge:voice-reconnected', { detail: { attempt } }));
+            return;
+          }
+        }
+        if (generation !== this._sessionGeneration) return;
+        if (!await this._waitForMainSocket(deadline - Date.now())) break;
+        if (generation !== this._sessionGeneration) return;
         this._teardownMediaForRecovery();
         const known = new Set(this.peerStreams.keys());
         await this._sfuJoin(channelId, serverId, generation);
@@ -955,15 +1128,20 @@ class BridgeRTC {
   /** Resolves true once the main socket is connected and authenticated. */
   private _waitForMainSocket(timeoutMs: number): Promise<boolean> {
     if (this.socket.connected) return Promise.resolve(true);
+    return this._waitForSocketAuthentication(this.socket, timeoutMs);
+  }
+
+  private _waitForSocketAuthentication(socket: BridgeSocket, timeoutMs: number): Promise<boolean> {
+    if (socket.connected && this._authenticatedSockets.has(socket)) return Promise.resolve(true);
     return new Promise<boolean>((resolve) => {
       const done = (ok: boolean): void => {
         clearTimeout(timer);
-        this.socket.off('userAuthenticated', onReady as (...args: unknown[]) => void);
+        socket.off('userAuthenticated', onReady);
         resolve(ok);
       };
       const onReady = (): void => done(true);
       const timer = setTimeout(() => done(false), Math.max(0, timeoutMs));
-      this.socket.on('userAuthenticated', onReady as (...args: unknown[]) => void);
+      socket.on('userAuthenticated', onReady);
     });
   }
 
@@ -974,6 +1152,8 @@ class BridgeRTC {
    */
   private _teardownMediaForRecovery(): void {
     this._pendingConsumes = [];
+    this._consumesInFlight.clear();
+    this._resumedSignaling = false;
     for (const c of this.consumers.values()) c.close?.();
     for (const p of this.producers.values()) p.close?.();
     this.consumers.clear();
@@ -1057,7 +1237,13 @@ class BridgeRTC {
 
   private _cleanupVoiceState(): void {
     this._sfuSessionSocketId = null;
+    this._sfuResumeToken = null;
     this._sessionGeneration += 1;
+    clearVoicePanelBuffer();   // nothing from this call may be handed to the panel later
+    this._microphoneLost = false;   // a lost-mic state never leaks into the next call
+    this._micRestore = null;
+    this._muteRequested = false;
+    this._microphoneNegotiationPending = false;
     this._videoGeneration += 1;
     this._screenGeneration += 1;
     this._sfuCleanup();
@@ -1081,6 +1267,8 @@ class BridgeRTC {
 
   private _sfuCleanup(): void {
     this._pendingConsumes = [];
+    this._consumesInFlight.clear();
+    this._resumedSignaling = false;
     for (const c of this.consumers.values()) c.close?.();
     for (const p of this.producers.values()) p.close?.();
     this.consumers.clear();
@@ -1104,8 +1292,59 @@ class BridgeRTC {
     this._sfuSocket.emit('sfu:close-producer', { kind });
   }
 
+  // ── P8-03: per-receiver simulcast layer selection ─────────────────────────
+  /** The receiver's current video quality choice. */
+  get receiveQuality(): ReceiveQuality { return this._receiveQuality; }
+
+  /**
+   * Ask the SFU to forward a cheaper/richer camera layer to THIS device. Only affects received video:
+   * audio and screen shares are untouched, and a peer that publishes a single layer simply ignores it.
+   * The choice is remembered and applied to camera consumers created later in the same session.
+   */
+  setReceiveQuality(quality: unknown): boolean {
+    if (!isReceiveQuality(quality)) return false;
+    if (quality === this._receiveQuality) return true;
+    this._receiveQuality = quality;
+    for (const [producerId, consumer] of this.consumers) this._applyReceiveQuality(producerId, consumer);
+    return true;
+  }
+
+  /**
+   * Low-level preference for one consumer. Returns false (and sends nothing) for a malformed layer, a
+   * producer that is not consumed here, or when not in a voice channel.
+   */
+  setPreferredLayer(producerId: string, spatialLayer: number, temporalLayer: number): boolean {
+    if (typeof producerId !== 'string' || producerId.length === 0 || producerId.length > 128) return false;
+    if (!Number.isInteger(spatialLayer) || !Number.isInteger(temporalLayer)) return false;
+    if (spatialLayer < 0 || spatialLayer > 2 || temporalLayer < 0 || temporalLayer > 2) return false;
+    if (!this.currentChannelId || !this.consumers.has(producerId)) return false;
+    this._sfuSocket.emit('sfu:set-preferred-layer', { producerId, spatialLayer, temporalLayer });
+    return true;
+  }
+
+  private _applyReceiveQuality(producerId: string, consumer: MediasoupConsumer): void {
+    if (consumer.track?.kind !== 'video' || consumer._screenShare) return;
+    // A consumer the server declared non-simulcast has exactly one layer.
+    if (consumer._simulcast === false) return;
+    const target = layersForQuality(this._receiveQuality);
+    const published = consumer._spatialLayers;
+    const maxSpatial = Number.isInteger(published) && (published as number) >= 1
+      ? Math.min((published as number) - 1, 2)
+      : 2;
+    this.setPreferredLayer(producerId, Math.min(target.spatialLayer, maxSpatial), target.temporalLayer);
+  }
+
   // ── Mute / deafen ─────────────────────────────────────────────────────────
   setMuted(muted: boolean): void {
+    this._muteRequested = muted;
+    if (!muted && this._microphoneUnavailable()) {
+      // P7 (MEDIA-11 LC-05): measured — after the device loss, unmute flipped the flag and broadcast
+      // `muted:false` with NO producer and an ended track: everyone saw an unmuted speaker nobody could
+      // hear. Re-acquire and publish first; "unmuted" is broadcast only once a live mic is being sent.
+      if (!this.muted) { this.muted = true; this._broadcastState(); }
+      void this._restoreMicrophone();
+      return;
+    }
     this.muted = muted;
     this.localStream?.getAudioTracks().forEach(t => { t.enabled = !muted; });
     const audioProducer = this.producers.get('audio');
@@ -1113,10 +1352,128 @@ class BridgeRTC {
     this._broadcastState();
   }
 
+  /** In a call, nothing can currently be heard: the mic was lost, has ended, or is not published. */
+  private _microphoneUnavailable(): boolean {
+    if (!this.currentChannelId) return false;
+    if (!this.localStream) return true;
+    const live = this.localStream.getAudioTracks().find(track => track.readyState !== 'ended');
+    if (this._microphoneLost || !live) return true;
+    return this._sfuAvailable && !!this.sendTransport && !this.producers.has('audio');
+  }
+
+  /**
+   * Reuse a live microphone track or capture a new one (same constraints as joinVoice), publish it, and
+   * only then report "unmuted". Single-flight and fenced by the session generation; on failure the user
+   * stays muted and is told why (micErrorMessage), never shown as heard.
+   */
+  private _restoreMicrophone(): Promise<boolean> {
+    if (this._micRestore) return this._micRestore;
+    const generation = this._sessionGeneration;
+    const run = async (): Promise<boolean> => {
+      const stream = this.localStream;
+      if (!stream || !this.currentChannelId) return false;
+      const previousTracks = stream.getAudioTracks();
+      let rawStream: MediaStream | null = null;
+      let cleanStream: MediaStream | null = null;
+      let adopted = false;
+      try {
+        let track = stream.getAudioTracks().find(candidate => candidate.readyState !== 'ended') ?? null;
+        if (!track) {
+          const nsModule = _ns();
+          const nsEnabled = nsModule?.enabled !== false;
+          rawStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              ...this.audioProcessingConstraints(),
+              echoCancellation: this.echoCancellation && nsEnabled,
+              noiseSuppression: this.noiseSuppression && nsEnabled,
+              ...(this.selectedMicId ? { deviceId: { exact: this.selectedMicId } } : {}),
+            },
+            video: false,
+          });
+          cleanStream = nsModule ? await nsModule.process(rawStream) : rawStream;
+          track = cleanStream.getAudioTracks()[0] ?? null;
+          if (!track || track.readyState === 'ended') throw new Error('Microphone returned no live audio track');
+          if (generation !== this._sessionGeneration || stream !== this.localStream) return false;
+          // readyState is authoritative even if the browser/producer missed
+          // its ended event. The old producer still owns the ended track.
+          this._closeProducer('audio');
+          for (const old of stream.getAudioTracks()) {
+            stream.removeTrack(old);
+            try { old.stop(); } catch { /* already ended */ }
+          }
+          stream.addTrack(track);
+          this._watchMicrophoneTrack(stream, track);
+          adopted = true;
+        }
+        track.enabled = false;
+        if (this._sfuAvailable) {
+          if (!this.sendTransport) throw new Error('Microphone transport is unavailable');
+          if (!this.producers.has('audio')) await this._produceAudio(generation);
+          if (generation !== this._sessionGeneration) return false;
+          const producer = this.producers.get('audio');
+          if (!producer) throw new Error('Microphone could not be published');
+          if (this._muteRequested || this.deafened) producer.pause(); else producer.resume();
+        } else {
+          for (const pc of this.peers.values()) {
+            // Screen sound is also audio, but belongs to a separate capture.
+            const sender = pc.getSenders().find(candidate => candidate.track !== null && previousTracks.includes(candidate.track));
+            if (sender) {
+              if (sender.track !== track) await sender.replaceTrack(track);
+            } else {
+              pc.addTrack(track, stream);
+              this._microphoneNegotiationPending = true;
+            }
+          }
+          if (this._microphoneNegotiationPending) {
+            for (const [socketId, pc] of this.peers) await this._p2pRenegotiate(pc, socketId, true);
+          }
+          if (generation !== this._sessionGeneration) return false;
+          this._microphoneNegotiationPending = false;
+        }
+        if (track.readyState === 'ended') throw new Error('Microphone capture ended');
+        track.enabled = !this._muteRequested && !this.deafened;
+        this._microphoneLost = false;
+        this.muted = !track.enabled;
+        this._broadcastState();
+        return true;
+      } catch (err) {
+        if (generation === this._sessionGeneration) {
+          this._microphoneLost = true;
+          this.muted = true;
+          this.localStream?.getAudioTracks().forEach(track => { track.enabled = false; });
+          _app()?.toast(micErrorMessage(err), 'error');
+          this._broadcastState();
+        }
+        return false;
+      } finally {
+        if (!adopted) {
+          cleanStream?.getTracks().forEach(captured => captured.stop());
+          if (rawStream && cleanStream !== rawStream) rawStream.getTracks().forEach(captured => captured.stop());
+        }
+      }
+    };
+    const job = run().finally(() => { if (this._micRestore === job) this._micRestore = null; });
+    this._micRestore = job;
+    return job;
+  }
+
+  /** After a committed microphone change: publish it if the audio producer is gone (e.g. after a loss). */
+  private async _publishMicrophoneIfMissing(generation: number): Promise<void> {
+    if (!this._sfuAvailable || !this.sendTransport || this.producers.has('audio')) return;
+    const track = this.localStream?.getAudioTracks()[0];
+    if (!track || track.readyState === 'ended') throw new Error('Microphone returned no live audio track');
+    track.enabled = !this.muted;
+    await this._produceAudio(generation);
+    const producer = this.producers.get('audio');
+    if (!producer || generation !== this._sessionGeneration) return;
+    if (this.muted) producer.pause();
+    this._microphoneLost = false;
+  }
+
   setDeafened(deafened: boolean): void {
     this.deafened = deafened;
     document.querySelectorAll<HTMLMediaElement>('.remote-audio').forEach(el => { el.muted = deafened; });
-    if (deafened && !this.muted) this.setMuted(true);
+    if (deafened && (!this.muted || this._micRestore)) this.setMuted(true);
     this._broadcastState();
   }
 
@@ -1175,22 +1532,38 @@ class BridgeRTC {
   }
 
   private _produceCamera(transport: MediasoupTransport, track: MediaStreamTrack): Promise<MediasoupProducer> {
-    return transport.produce({
-      track,
-      stopTracks: false,
-      encodings: cameraSimulcastEncodings(track),
-      codecOptions: { videoGoogleStartBitrate: 1000 },
-    });
+    const fallback = { track, stopTracks: false, encodings: cameraSimulcastEncodings(track), codecOptions: { videoGoogleStartBitrate: 1000 } };
+    if (!codecNegotiationEnabled()) return transport.produce(fallback);
+    return this._produceWithCodecPlan(transport, 'camera', fallback, 900_000);
   }
 
   private _produceScreen(transport: MediasoupTransport, track: MediaStreamTrack): Promise<MediasoupProducer> {
-    return transport.produce({
-      track,
-      stopTracks: false,
-      appData:   { screen: true },
-      encodings: [{ maxBitrate: SCREEN_BITRATES[this._screenQuality] }],
-      codecOptions: { videoGoogleStartBitrate: 1000 },
+    const maxBitrate = SCREEN_BITRATES[this._screenQuality];
+    const fallback = { track, stopTracks: false, appData: { screen: true }, encodings: [{ maxBitrate }], codecOptions: { videoGoogleStartBitrate: 1000 } };
+    if (!codecNegotiationEnabled()) return transport.produce(fallback);
+    return this._produceWithCodecPlan(transport, 'screen', fallback, maxBitrate);
+  }
+
+  /**
+   * P8-03 (flag `bridge:media:codec-negotiation`, default off): produce with a codec/SVC mode the router and
+   * this browser both support, else the proven default. A producer that fails with the chosen codec is retried
+   * once with the default and the reason is kept in `videoCodecPlans` for diagnostics.
+   */
+  private async _produceWithCodecPlan(
+    transport: MediasoupTransport, source: VideoSource,
+    fallback: { encodings: RTCRtpEncodingParameters[] } & Record<string, unknown>, maxBitrate: number,
+  ): Promise<MediasoupProducer> {
+    const plan = await planVideoCodec({
+      source, enabled: true, deviceCodecs: deviceVideoCodecs(this.device?.rtpCapabilities), probe: browserEncodeProbe(),
     });
+    this.videoCodecPlans[source] = plan.reason;
+    if (!plan.codec || !plan.scalabilityMode) return transport.produce(fallback);
+    try {
+      return await transport.produce({ ...fallback, codec: plan.codec, encodings: [{ maxBitrate, scalabilityMode: plan.scalabilityMode }] });
+    } catch (err) {
+      this.videoCodecPlans[source] = `${plan.reason}:produce-failed:${err instanceof Error ? err.message : String(err)}`;
+      return transport.produce(fallback);
+    }
   }
 
   private _produceScreenAudio(transport: MediasoupTransport, track: MediaStreamTrack): Promise<MediasoupProducer> {
@@ -1372,6 +1745,7 @@ class BridgeRTC {
       }
       previousTracks.forEach(track => { track.stop(); targetStream.removeTrack(track); });
       targetStream.addTrack(newTrack);
+      await this._publishMicrophoneIfMissing(generation);
     } catch (err) {
       cleanStream?.getTracks().forEach(track => track.stop());
       if (rawStream && cleanStream !== rawStream) rawStream.getTracks().forEach(track => track.stop());
@@ -1415,6 +1789,7 @@ class BridgeRTC {
       }
       previousTracks.forEach(t => { t.stop(); targetStream.removeTrack(t); });
       targetStream.addTrack(newTrack);
+      await this._publishMicrophoneIfMissing(generation);
       _app()?.toast(t('rtc_mic_changed', 'Mikrofon değiştirildi ✓'), 'success');
     } catch {
       cleanStream?.getTracks().forEach(track => track.stop());
@@ -1460,14 +1835,10 @@ class BridgeRTC {
   }
 
   async setSpeakerDevice(deviceId: string): Promise<void> {
-    this.selectedSpeakerId = deviceId;
-    localStorage.setItem('bridge:device:speaker', deviceId);
-    localStorage.setItem('bridge-speaker', deviceId);
-    type AudioEl = HTMLMediaElement & { setSinkId?(id: string): Promise<void> };
-    document.querySelectorAll<AudioEl>('.remote-audio, audio').forEach(el => {
-      el.setSinkId?.(deviceId).catch(() => {});
-    });
-    _app()?.toast(t('rtc_spk_changed', 'Hoparlör değiştirildi ✓'), 'success');
+    const previous = this.selectedSpeakerId;
+    this.selectedSpeakerId = deviceId || null;
+    applyVoiceOutputDevice(deviceId);
+    if (this.selectedSpeakerId !== previous) _app()?.toast(t('rtc_spk_changed', 'Hoparlör değiştirildi ✓'), 'success');
   }
 
   setChannelBitrate(bitrate: number): void {
@@ -1478,8 +1849,17 @@ class BridgeRTC {
 
   // ── Socket events ─────────────────────────────────────────────────────────
   private _bindSocketEvents(socket: BridgeSocket): void {
+    let authorityUnavailable = false;
+    this._onSocket(socket, 'userAuthenticated', () => {
+      authorityUnavailable = false;
+      this._authenticatedSockets.add(socket);
+    });
+    this._onSocket(socket, 'error', (payload: unknown) => {
+      if (isConnectionAuthorityError(payload)) authorityUnavailable = true;
+    });
     // ─ SFU events ─────────────────────────────────────────────────────────
     this._onSocket(socket, 'sfu:joined', async (raw: unknown) => {
+      if ((raw as SfuJoined).resumed === true || socket !== this._sfuSocket) return;
       const { existingPeers, iceServers, iceTransportPolicy } =
         raw as { existingPeers: PeerInfo[]; iceServers?: RTCIceServer[]; iceTransportPolicy?: RTCIceTransportPolicy };
 
@@ -1510,6 +1890,12 @@ class BridgeRTC {
       _app()?.renderVoicePeer(peer, false);
     });
 
+    this._onSocket(socket, 'sfu:peer-reattached', (raw: unknown) => {
+      if (socket !== this._sfuSocket || !this.currentChannelId || !this._sfuAvailable) return;
+      const peer = raw as PeerInfo & { previousSocketId: string };
+      this._moveSfuPeer(peer.previousSocketId, peer);
+    });
+
     this._onSocket(socket, 'sfu:new-producer', async (raw: unknown) => {
       const { socketId, producerId, kind } = raw as { socketId: string; userId?: string; producerId: string; kind: string };
       await this._consume(producerId, socketId, kind);
@@ -1517,24 +1903,12 @@ class BridgeRTC {
 
     this._onSocket(socket, 'sfu:producer-closed', (raw: unknown) => {
       const { producerId } = raw as { producerId: string };
-      this._pendingConsumes = this._pendingConsumes.filter(p => p.producerId !== producerId);
-      const consumer = this.consumers.get(producerId);
-      if (consumer) {
-        consumer.close?.();
-        this.consumers.delete(producerId);
-        // Otherwise the peer's stream keeps the ended track and a restarted
-        // camera or share adds its new track next to it; a <video> element
-        // renders only one video track of a stream.
-        const streams = consumer._socketId ? this.peerStreams.get(consumer._socketId) : undefined;
-        if (streams) for (const stream of peerStreamList(streams)) stream.removeTrack(consumer.track);
-      }
+      this._removeSfuConsumer(producerId);
     });
 
     this._onSocket(socket, 'sfu:peer-left', (raw: unknown) => {
       const { socketId } = raw as { socketId: string };
-      this._pendingConsumes = this._pendingConsumes.filter(p => p.socketId !== socketId);
-      this._cleanupPeerStreams(socketId);
-      _app()?.removeVoicePeer(socketId);
+      this._removeSfuPeer(socketId);
     });
 
     // ─ P2P fallback events ────────────────────────────────────────────────
@@ -1563,8 +1937,19 @@ class BridgeRTC {
 
     // ─ Common events ──────────────────────────────────────────────────────
     this._onSocket(socket, 'voice:peer-state', (raw: unknown) => {
-      const { socketId, ...state } = raw as { socketId: string } & PeerState;
+      if (!raw || typeof raw !== 'object') return;
+      const { socketId, channelId, ...state } = raw as { socketId?: unknown; channelId?: unknown } & PeerState;
+      if (!this.currentChannelId || (channelId !== undefined && channelId !== this.currentChannelId)) return;
+      if (typeof socketId !== 'string' || !socketId) return;
       _app()?.updatePeerState(socketId, state);
+    });
+
+    this._onSocket(socket, 'voice:activity', (raw: unknown) => {
+      if (socket !== this.mediaSocket || !this.currentChannelId || !raw || typeof raw !== 'object') return;
+      const { socketId, speaking, channelId } = raw as { socketId?: unknown; speaking?: unknown; channelId?: unknown };
+      if (channelId !== undefined && channelId !== this.currentChannelId) return;
+      if (typeof socketId !== 'string' || !socketId || typeof speaking !== 'boolean') return;
+      _app()?.updatePeerSpeaking?.(socketId, speaking);
     });
 
     // P2P signalling (fallback)
@@ -1606,12 +1991,18 @@ class BridgeRTC {
     });
 
     this._onSocket(socket, 'disconnect', (reason: unknown) => {
+      this._authenticatedSockets.delete(socket);
       const forced = reason === 'forced close' && socket === this.socket && this._forcedSignalingClose;
+      const recoverAuthority = authorityUnavailable && reason === 'io server disconnect';
+      authorityUnavailable = false;
       if (socket === this.socket) this._forcedSignalingClose = false;
-      const transient = forced || (typeof reason === 'string' && TRANSIENT_DISCONNECT_REASONS.has(reason));
+      const transient = forced || recoverAuthority || (typeof reason === 'string' && TRANSIENT_DISCONNECT_REASONS.has(reason));
       if (socket === this._dedicatedSfuSocket) {
-        // The owner node discards our peer when this socket drops.
         if (transient && this.currentChannelId && this._sfuAvailable) this._recoverSession('sfu-socket-lost');
+        else if (!transient && this.currentChannelId) {
+          this._cleanupVoiceState();
+          document.dispatchEvent(new CustomEvent('bridge:voice-left', { detail: { reason: 'socket-disconnect' } }));
+        }
         return;
       }
       if (socket !== this.socket) return;
@@ -1652,10 +2043,21 @@ class BridgeRTC {
    * before, the call silently kept going with nothing being sent.
    */
   private _onMicrophoneLost(): void {
+    if (!this.currentChannelId || this._microphoneLost) return;
     this._closeProducer('audio');
+    this._microphoneLost = true;
+    this._muteRequested = true;
     this.muted = true;
     _app().toast(t('rtc_mic_lost', 'Mikrofon bağlantısı kesildi — sesin iletilmiyor.'), 'error');
     this._broadcastState();
+  }
+
+  private _watchMicrophoneTrack(stream: MediaStream, track: MediaStreamTrack): void {
+    const onEnded = (): void => {
+      if (this.localStream === stream && stream.getAudioTracks().includes(track)) this._onMicrophoneLost();
+    };
+    if (typeof track.addEventListener === 'function') track.addEventListener('ended', onEnded, { once: true });
+    else track.onended = onEnded;
   }
 
   /** The stream a consumer of `kind` belongs to; created on first use. */
@@ -1682,6 +2084,83 @@ class BridgeRTC {
     }
   }
 
+  private _removeSfuConsumer(producerId: string): void {
+    this._pendingConsumes = this._pendingConsumes.filter(p => p.producerId !== producerId);
+    this._consumesInFlight.delete(producerId);
+    const consumer = this.consumers.get(producerId);
+    if (!consumer) return;
+    consumer.close();
+    this.consumers.delete(producerId);
+    const streams = consumer._socketId ? this.peerStreams.get(consumer._socketId) : undefined;
+    if (streams) for (const stream of peerStreamList(streams)) stream.removeTrack(consumer.track);
+  }
+
+  private _removeSfuPeer(socketId: string): void {
+    this._socketToUserId.delete(socketId);
+    this._pendingConsumes = this._pendingConsumes.filter(p => p.socketId !== socketId);
+    for (const [id, pending] of this._consumesInFlight) {
+      if (pending.socketId === socketId) this._consumesInFlight.delete(id);
+    }
+    this._cleanupPeerStreams(socketId);
+    _app().removeVoicePeer(socketId);
+  }
+
+  private _moveSfuPeer(previousId: string, peer: PeerInfo): void {
+    const { socketId, userId } = peer;
+    if (socketId === previousId) return;
+    const previousUser = this._socketToUserId.get(previousId);
+    if (previousUser && userId && previousUser !== userId) return;
+    this._socketToUserId.delete(previousId);
+    this._socketToUserId.set(socketId, userId ?? previousUser ?? '');
+    for (const consumer of this.consumers.values()) {
+      if (consumer._socketId === previousId) consumer._socketId = socketId;
+    }
+    for (const pending of [...this._pendingConsumes, ...this._consumesInFlight.values()]) {
+      if (pending.socketId === previousId) pending.socketId = socketId;
+    }
+    const streams = this.peerStreams.get(previousId);
+    this.peerStreams.delete(previousId);
+    _app().removeVoicePeer(previousId);
+    _app().renderVoicePeer(peer, false);
+    if (!streams) return;
+    this.peerStreams.set(socketId, streams);
+    for (const [kind, stream] of [['audio', streams.audio], ['video', streams.video],
+      ['screen', streams.screen], ['screen-audio', streams.screenAudio]] as const) {
+      if (!stream?.getTracks().length) continue;
+      _app().attachRemoteStream(socketId, stream, kind);
+      if (kind === 'screen' || kind === 'video') _app().sfuHandleNewProducer(socketId, userId, stream, kind);
+    }
+  }
+
+  private _reconcileResumedPeers(peers: PeerInfo[]): void {
+    // Requests on the previous Socket.IO connection cannot complete here.
+    this._consumesInFlight.clear();
+    this._pendingConsumes = [];
+    const producerIds = new Set(peers.flatMap(peer => (peer.producers ?? []).map(producer => producer.producerId)));
+    for (const id of this.consumers.keys()) {
+      if (!producerIds.has(id)) this._removeSfuConsumer(id);
+    }
+    const peerIds = new Set(peers.map(peer => peer.socketId));
+    for (const peer of peers) {
+      // Producer IDs identify retained media even when its owner's socket
+      // also changed. A user ID alone can refer to several open tabs.
+      for (const { producerId } of peer.producers ?? []) {
+        const previousId = this.consumers.get(producerId)?._socketId;
+        if (previousId && !peerIds.has(previousId)) this._moveSfuPeer(previousId, peer);
+      }
+      this._socketToUserId.set(peer.socketId, peer.userId ?? '');
+      _app().renderVoicePeer(peer, false);
+    }
+    for (const socketId of new Set([...this._socketToUserId.keys(), ...this.peerStreams.keys()])) {
+      if (!peerIds.has(socketId)) this._removeSfuPeer(socketId);
+    }
+    for (const peer of peers) {
+      for (const { producerId, kind } of peer.producers ?? []) {
+        if (!this.consumers.has(producerId)) void this._consume(producerId, peer.socketId, kind);
+      }
+    }
+  }
+
   // ── P2P fallback ──────────────────────────────────────────────────────────
   private _p2pAttachScreenTracks(pc: RTCPeerConnection): void {
     const stream = this.screenStream;
@@ -1692,17 +2171,24 @@ class BridgeRTC {
     }
   }
 
-  private async _p2pRenegotiate(pc: RTCPeerConnection, targetSocketId: string): Promise<void> {
-    if (pc.signalingState === 'closed' || this.peers.get(targetSocketId) !== pc) return;
+  private async _p2pRenegotiate(pc: RTCPeerConnection, targetSocketId: string, strict = false): Promise<void> {
+    if (pc.signalingState === 'closed' || this.peers.get(targetSocketId) !== pc || (strict && pc.signalingState !== 'stable')) {
+      if (strict) throw new Error('Microphone renegotiation is not ready');
+      return;
+    }
     try {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      if (this.peers.get(targetSocketId) !== pc || (pc.signalingState as string) === 'closed') return;
+      if (this.peers.get(targetSocketId) !== pc || (pc.signalingState as string) === 'closed') {
+        if (strict) throw new Error('Microphone peer changed');
+        return;
+      }
       this.socket.emit('webrtc:offer', {
         targetSocketId, offer: pc.localDescription, channelId: this.currentChannelId,
       });
     } catch (e) {
       log.warn('[P2P] Screen-share renegotiation failed:', e);
+      if (strict) throw e;
     }
   }
 

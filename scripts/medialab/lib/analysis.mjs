@@ -82,13 +82,120 @@ export function rtp(sample) {
 
 /** Rates between two samples (kbit/s, loss %, concealment %). */
 export function rates(a, b) {
-  // Difference only transports alive in both samples; one created inside the
-  // window counts from zero, one closed inside it is dropped (its final
-  // counters are unknown). Summing across a replaced transport would go
-  // negative when a session is re-established mid-window.
-  const liveB = new Set(b.pcs.filter((p) => p.conn !== 'closed').map((p) => p.id));
-  const ra = rtp({ ...a, pcs: a.pcs.filter((p) => liveB.has(p.id)) }); const rb = rtp(b);
+  // Difference only counters present in both samples. A transport or RTP stream
+  // created inside the window counts from zero. One that ends inside it is
+  // dropped: its final counters are unknown.
+  // Summing across it would go negative, both when a session is re-established
+  // mid-window and when one consumer is replaced by another (new SSRC) on a
+  // transport that lives on.
+  const liveB = new Map(b.pcs.filter((p) => p.conn !== 'closed').map((p) => [p.id, p]));
+  const streamKey = (x) => `${x.kind}:${x.ssrc}:${x.mid ?? ''}`;
+  const alsoIn = (list, later) => {
+    const keys = new Set((later ?? []).map(streamKey));
+    return (list ?? []).filter((x) => keys.has(streamKey(x)));
+  };
+  const aShared = a.pcs.filter((p) => liveB.has(p.id)).map((p) => {
+    const q = liveB.get(p.id);
+    return { ...p, outbound: alsoIn(p.outbound, q.outbound), inbound: alsoIn(p.inbound, q.inbound), remoteInbound: alsoIn(p.remoteInbound, q.remoteInbound) };
+  });
+  const ra = rtp({ ...a, pcs: aShared }); const rb = rtp(b);
   const dt = (b.t - a.t) / 1000;
+  // MEDIA-11 recovery needs *newly decoded* frames, not a cumulative counter
+  // from a newly discovered/replaced consumer. The older aggregate metrics
+  // deliberately count a new stream from zero for diagnostic continuity;
+  // those metrics are not reliable proof of liveness or full resolution.
+  const confirmedVideo = [];
+  // The batch's top-level `t` can be delayed by unrelated RTCPeerConnections:
+  // __mlSample() obtains every PC's getStats sequentially. MEDIA-11 liveness
+  // proof must use *this receiver's* measured interval and must fail closed
+  // when getStats failed, when measurements overlap, or when they are stale.
+  // The legacy aggregate diagnostic rates above continue using batch time.
+  const liveA = a.pcs.filter((p) => p.conn !== 'closed');
+  const livePeersB = b.pcs.filter((p) => p.conn !== 'closed');
+  // Browser instrumentation uses numeric peer IDs (starting at zero). The
+  // string IDs in older offline test fixtures are also supported. A missing,
+  // NaN or object ID must not match the same synthetic key twice and appear
+  // to prove continuity of a receiver that was never identified.
+  const validPeerId = (id) =>
+    (Number.isSafeInteger(id) && id >= 0) ||
+    (typeof id === 'string' && id.trim().length > 0);
+  const uniquePeers = (list) => list.every((p) => validPeerId(p.id)) &&
+    new Set(list.map((p) => p.id)).size === list.length;
+  const validSsrc = (ssrc) => Number.isSafeInteger(ssrc) && ssrc > 0 && ssrc <= 0xffffffff;
+  // getStats optional IDs are only evidence if they are stable when present.
+  // A replaced track/codec/transport can reuse the old SSRC and RTP mid.
+  const sameOptionalId = (before, after, field) => {
+    const oldValue = before[field], newValue = after[field];
+    if (oldValue == null && newValue == null) return true;
+    return typeof oldValue === 'string' && oldValue.trim().length > 0 && oldValue === newValue;
+  };
+  const validVideoIdentity = (before, after) => validSsrc(before.ssrc) &&
+    validSsrc(after.ssrc) &&
+    ['mid', 'transportId', 'trackIdentifier', 'codecId']
+      .every((field) => sameOptionalId(before, after, field));
+  const failedStats = [...liveA, ...livePeersB].some((p) => p.statsError);
+  const validPeerTiming = (sample, peer) =>
+    Number.isSafeInteger(sample.t) &&
+    Number.isSafeInteger(peer.statsSampleStartMs) &&
+    Number.isSafeInteger(peer.statsSampleEndMs) &&
+    peer.statsSampleStartMs <= peer.statsSampleEndMs &&
+    peer.statsSampleEndMs <= sample.t &&
+    sample.t - peer.statsSampleEndMs <= 5000 &&
+    peer.statsSampleEndMs - peer.statsSampleStartMs <= 2000;
+  if (Number.isFinite(dt) && dt > 0 && uniquePeers(liveA) &&
+      uniquePeers(livePeersB) && !failedStats) {
+    for (const earlier of liveA) {
+      const later = liveB.get(earlier.id);
+      if (!later || !validPeerTiming(a, earlier) || !validPeerTiming(b, later)) continue;
+      // Decoded counters from a failed/disconnected receiver are not proof of
+      // a usable video path. The first observation may precede reconnection,
+      // but the later observation must describe a healthy connection.
+      if (later.conn !== 'connected' ||
+          (later.ice != null && !['connected', 'completed'].includes(later.ice)) ||
+          (later.dtlsState != null && later.dtlsState !== 'connected')) continue;
+      if (later.statsSampleStartMs <= earlier.statsSampleEndMs) continue;
+      const videoDt = (later.statsSampleEndMs - earlier.statsSampleEndMs) / 1000;
+      // MEDIA-11 polls roughly once per second. A larger gap cannot prove
+      // video is flowing *now* (it may have decoded frames long before clear).
+      if (videoDt <= 0 || videoDt > 5) continue;
+      const oldVideos = (earlier.inbound ?? []).filter((s) => s.kind === 'video' && s.mid !== 'probator');
+      const laterVideos = (later.inbound ?? []).filter((s) => s.kind === 'video' && s.mid !== 'probator');
+      const before = new Map(oldVideos.map((s) => [streamKey(s), s]));
+      const beforeKeys = oldVideos.map(streamKey);
+      const afterKeys = laterVideos.map(streamKey);
+      for (const stream of laterVideos) {
+        const key = streamKey(stream);
+        if (beforeKeys.filter((v) => v === key).length !== 1 ||
+            afterKeys.filter((v) => v === key).length !== 1) continue;
+        const prior = before.get(key);
+        if (!prior || !validVideoIdentity(prior, stream)) continue;
+        const oldFrames = prior.framesDecoded;
+        const newFrames = stream.framesDecoded;
+        if (!Number.isSafeInteger(oldFrames) || oldFrames < 0 ||
+            !Number.isSafeInteger(newFrames) || newFrames <= oldFrames) continue;
+        const fps = (newFrames - oldFrames) / videoDt;
+        // The reported dimensions describe the latest decoded frame, not
+        // each frame in the interval. During a simulcast up/downscale, the
+        // cumulative frame delta might be almost entirely at the old size.
+        // Preserve the decoded-frame rate for diagnostics, but only attribute
+        // it to a resolution when both endpoints report the same valid size.
+        // The next stable interval may then establish full-resolution recovery.
+        const stableResolution = Number.isSafeInteger(prior.frameWidth) && prior.frameWidth > 0 &&
+          Number.isSafeInteger(prior.frameHeight) && prior.frameHeight > 0 &&
+          prior.frameWidth === stream.frameWidth && prior.frameHeight === stream.frameHeight;
+        confirmedVideo.push({ fps,
+          width: stableResolution ? stream.frameWidth : null,
+          height: stableResolution ? stream.frameHeight : null });
+      }
+    }
+  }
+  const confirmedVideoFps = Math.round(confirmedVideo.reduce((n, stream) => n + stream.fps, 0) * 10) / 10;
+  // Report a resolution only for an individual stream decoding at >= 1 fps;
+  // otherwise a stopped 640x480 layer could falsely prove full recovery.
+  const confirmedVideoInRes = [...new Set(confirmedVideo.filter((stream) =>
+    stream.fps >= 1 && Number.isSafeInteger(stream.width) && stream.width > 0 &&
+    Number.isSafeInteger(stream.height) && stream.height > 0)
+    .map((stream) => `${stream.width}x${stream.height}`))];
   const kbps = (x, y) => Math.round(((y - x) * 8) / dt / 100) / 10;
   const pct = (num, den) => (den > 0 ? Math.round((num / den) * 1000) / 10 : 0);
   const aRecv = rb.audioIn.packets - ra.audioIn.packets;
@@ -109,6 +216,8 @@ export function rates(a, b) {
     concealedPct: pct(rb.audioIn.concealed - ra.audioIn.concealed, rb.audioIn.samples - ra.audioIn.samples),
     jitterBufferMs: jbE > 0 ? Math.round((jbD / jbE) * 1000) : null,
     videoFps: Math.round(((rb.videoIn.frames - ra.videoIn.frames) / dt) * 10) / 10,
+    confirmedVideoFps,
+    confirmedVideoInRes,
     freezes: rb.videoIn.freezes - ra.videoIn.freezes,
     nack: rb.videoIn.nack - ra.videoIn.nack,
     pli: rb.videoIn.pli - ra.videoIn.pli,

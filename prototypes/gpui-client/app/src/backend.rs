@@ -1,0 +1,3079 @@
+//! Backend: executes [`Command`]s against the real server on a dedicated tokio runtime and
+//! reports [`NetEvent`]s. The GPUI side only sees two channels, so headless tests can drive the
+//! UI with a scripted fake instead (see tests/).
+
+use std::{
+    io,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use bridge_net::{Api, ApiError, LoginOutcome, Realtime, RealtimeEvent, Runtime};
+use chrono;
+use tokio::{
+    sync::{
+        mpsc::{self, UnboundedReceiver, UnboundedSender},
+        oneshot, watch,
+    },
+    task::{JoinHandle, JoinSet},
+};
+
+use bridge_voice::devices::{self, VoiceControls};
+
+use crate::{
+    media,
+    messaging::{self, Cmd as MsgCmd, Event as MsgEvent},
+    moderation::{self, Cmd as ModerationCmd},
+    notifications,
+    search::{self, Cmd as SearchCmd},
+    state::{
+        AccessChange, AudioDevices, CanvasEvent, ChessEvent, ChessPromotion, ChessState, Command,
+        ConnState, DeviceChoice, NetEvent, VoicePrefs,
+    },
+    video::VideoTiles,
+    voice::{self, CaptureCommand, JoinVoice, NativeVoice, ProducerEvent, VoiceControl, run_voice},
+};
+
+/// Enumerate OS audio devices (blocking; run off the async workers). Names only, no audio.
+fn audio_devices() -> AudioDevices {
+    let map = |list: Vec<devices::DeviceInfo>| {
+        list.into_iter()
+            .map(|d| DeviceChoice {
+                id: d.id,
+                name: d.name,
+                is_default: d.is_default,
+            })
+            .collect()
+    };
+    let mut out = AudioDevices {
+        host: devices::host_name(),
+        ..AudioDevices::default()
+    };
+    match (devices::input_devices(), devices::output_devices()) {
+        (Ok(i), Ok(o)) => {
+            out.inputs = map(i);
+            out.outputs = map(o);
+        }
+        (Err(e), _) | (_, Err(e)) => out.error = Some(e.to_string()),
+    }
+    out
+}
+
+fn list_devices(ev: UnboundedSender<NetEvent>) {
+    tokio::task::spawn_blocking(move || {
+        let _ = ev.send(NetEvent::AudioDevices(audio_devices()));
+    });
+}
+
+/// The server id of the voice room the backend is currently admitted to, if it is `channel_id`.
+/// Chess mutations use the same gate as activity discovery: online, not revoked, same channel.
+fn admitted_voice(voice: &watch::Sender<VoiceControl>, channel_id: &str) -> Option<String> {
+    let voice = voice.borrow();
+    voice
+        .requested
+        .as_ref()
+        .filter(|request| voice.online && !voice.revoked && request.channel_id == channel_id)
+        .map(|request| request.server_id.clone())
+}
+
+/// Translate one `chess:*` payload into a reducer event. Chess events carry no channel id; the
+/// caller attributes them to the admitted voice channel (the room the server broadcast to).
+fn chess_event(event: &str, payload: &serde_json::Value) -> Option<ChessEvent> {
+    let color = || {
+        payload
+            .get("color")
+            .and_then(serde_json::Value::as_str)
+            .filter(|color| *color == "w" || *color == "b")
+            .map(str::to_string)
+    };
+    let state = || payload.get("state").and_then(ChessState::from_json);
+    match event {
+        "chess:joined" => state().map(|state| ChessEvent::Joined {
+            color: color(),
+            state,
+        }),
+        "chess:state" => state().map(|state| ChessEvent::State {
+            color: color(),
+            state,
+        }),
+        "chess:started" => state().map(|state| ChessEvent::Started { state }),
+        "chess:move_applied" => state().map(|state| ChessEvent::MoveApplied { state }),
+        "chess:invalid" => payload
+            .get("reason")
+            .and_then(serde_json::Value::as_str)
+            .map(|reason| ChessEvent::Invalid {
+                reason: reason.to_string(),
+            }),
+        "chess:game_over" => Some(ChessEvent::GameOver {
+            result: payload
+                .get("result")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("draw")
+                .to_string(),
+            reason: payload
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("Oyun bitti.")
+                .to_string(),
+            state: state()?,
+        }),
+        "chess:draw_offered" => payload
+            .get("by")
+            .and_then(serde_json::Value::as_str)
+            .map(|by| ChessEvent::DrawOffered { by: by.to_string() }),
+        _ => None,
+    }
+}
+
+/// Translate one `canvas:*` payload into a reducer event. Canvas events carry a
+/// channelId; the caller validates that it matches the joined canvas.
+fn canvas_event(event: &str, payload: &serde_json::Value) -> Option<CanvasEvent> {
+    let channel_id = payload
+        .get("channelId")
+        .and_then(serde_json::Value::as_str)?;
+    let _ = channel_id;
+    match event {
+        "canvas:state-sync" => {
+            let strokes = payload
+                .get("strokes")
+                .and_then(serde_json::Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            let cleared_at = payload.get("clearedAt").and_then(serde_json::Value::as_u64);
+            Some(CanvasEvent::StateSync {
+                strokes,
+                cleared_at,
+            })
+        }
+        "canvas:draw" => {
+            let stroke = payload.get("stroke").cloned()?;
+            Some(CanvasEvent::Draw { stroke })
+        }
+        "canvas:stroke-delete" => {
+            let stroke_id = payload
+                .get("strokeId")
+                .and_then(serde_json::Value::as_str)?
+                .to_string();
+            Some(CanvasEvent::StrokeDelete { stroke_id })
+        }
+        "canvas:clear" => {
+            let cleared_at = payload.get("clearedAt").and_then(serde_json::Value::as_u64);
+            Some(CanvasEvent::Clear { cleared_at })
+        }
+        _ => None,
+    }
+}
+
+fn draw_points(value: &serde_json::Value) -> Option<Vec<crate::draw_ui::StrokePoint>> {
+    let arr = value.as_array()?;
+    let points: Vec<crate::draw_ui::StrokePoint> = arr
+        .iter()
+        .filter_map(|p| {
+            let o = p.as_object()?;
+            let x = o.get("x").and_then(|v| v.as_f64())?;
+            let y = o.get("y").and_then(|v| v.as_f64())?;
+            if !x.is_finite() || !y.is_finite() || x.abs() > 1_000_000.0 || y.abs() > 1_000_000.0 {
+                return None;
+            }
+            Some(crate::draw_ui::StrokePoint {
+                x: x.round() as i32,
+                y: y.round() as i32,
+            })
+        })
+        .collect();
+    (!points.is_empty()).then_some(points)
+}
+
+fn json_str<'a>(payload: &'a serde_json::Value, key: &str) -> Option<&'a str> {
+    payload.get(key).and_then(serde_json::Value::as_str)
+}
+
+fn json_u64(payload: &serde_json::Value, key: &str) -> Option<u64> {
+    payload.get(key).and_then(serde_json::Value::as_u64)
+}
+
+/// Translate one `draw:*` activity payload. Stroke packets carry no session
+/// id (the voice-attempt stamp is the scope); `draw:state` carries both ids.
+fn draw_activity_event(
+    event: &str,
+    payload: &serde_json::Value,
+) -> Option<crate::state::DrawActivityEvent> {
+    use crate::state::DrawActivityEvent as E;
+    Some(match event {
+        "draw:state" => E::State {
+            session_id: json_str(payload, "sessionId")?.to_string(),
+            strokes: payload
+                .get("strokes")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default(),
+            participants: payload
+                .get("participants")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default(),
+        },
+        "draw:stroke" => E::Stroke {
+            stroke: payload.clone(),
+            point_offset: payload
+                .get("pointOffset")
+                .and_then(|v| v.as_u64())
+                .and_then(|n| usize::try_from(n).ok()),
+        },
+        "draw:stroke-end" => E::StrokeEnd {
+            stroke_id: json_str(payload, "strokeId")?.to_string(),
+            points: payload.get("points").and_then(draw_points),
+        },
+        "draw:undo" => E::Undo {
+            stroke_id: json_str(payload, "strokeId")?.to_string(),
+            by_user_id: json_str(payload, "byUserId")?.to_string(),
+        },
+        "draw:clear" => E::Clear,
+        "draw:ended" => E::Ended,
+        "draw:host-changed" => E::HostChanged {
+            new_host_user_id: json_str(payload, "newHostUserId").map(str::to_string),
+        },
+        "draw:participant-joined" => E::ParticipantJoined {
+            user_id: json_str(payload, "userId")?.to_string(),
+            display_name: json_str(payload, "displayName")
+                .unwrap_or_default()
+                .to_string(),
+            color: json_str(payload, "color").unwrap_or("#2d9cdb").to_string(),
+        },
+        "draw:participant-left" => E::ParticipantLeft {
+            user_id: json_str(payload, "userId")?.to_string(),
+            display_name: json_str(payload, "displayName")
+                .unwrap_or_default()
+                .to_string(),
+            still_present: payload
+                .get("stillPresent")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
+        },
+        "draw:cursor" => E::Cursor {
+            user_id: json_str(payload, "userId")?.to_string(),
+            x: payload.get("x").and_then(|v| v.as_f64())?,
+            y: payload.get("y").and_then(|v| v.as_f64())?,
+        },
+        "draw:tool" => E::Tool {
+            user_id: json_str(payload, "userId")?.to_string(),
+            tool: json_str(payload, "tool").unwrap_or("pen").to_string(),
+            color: json_str(payload, "color").unwrap_or("#ffffff").to_string(),
+            size: payload
+                .get("size")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(2)
+                .min(100) as u8,
+        },
+        "draw:error" => E::Error {
+            message: json_str(payload, "message")
+                .unwrap_or("Draw error.")
+                .to_string(),
+        },
+        _ => return None,
+    })
+}
+
+/// Translate one `wt:*` Watch Together payload.
+fn watch_event(event: &str, payload: &serde_json::Value) -> Option<crate::state::WatchEvent> {
+    use crate::state::WatchEvent as E;
+    Some(match event {
+        "wt:state" => E::State {
+            session_id: json_str(payload, "sessionId")?.to_string(),
+            video_id: json_str(payload, "videoId").map(str::to_string),
+            playing: payload
+                .get("playing")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
+            position_ms: json_u64(payload, "positionMs")?,
+            updated_at: json_u64(payload, "updatedAt").unwrap_or(0),
+            revision: json_u64(payload, "revision").unwrap_or(0),
+            participants: payload
+                .get("participants")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|p| {
+                            p.as_str().map(str::to_string).or_else(|| {
+                                p.get("userId").and_then(|v| v.as_str()).map(str::to_string)
+                            })
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            host_user_id: json_str(payload, "hostUserId").map(str::to_string),
+        },
+        "wt:load" => E::Load {
+            video_id: json_str(payload, "videoId")?.to_string(),
+            revision: json_u64(payload, "revision")?,
+        },
+        "wt:play" => E::Play {
+            position_ms: json_u64(payload, "positionMs")?,
+            updated_at: json_u64(payload, "updatedAt").unwrap_or(0),
+            revision: json_u64(payload, "revision")?,
+        },
+        "wt:pause" => E::Pause {
+            position_ms: json_u64(payload, "positionMs")?,
+            updated_at: json_u64(payload, "updatedAt").unwrap_or(0),
+            revision: json_u64(payload, "revision")?,
+        },
+        "wt:seek" => E::Seek {
+            position_ms: json_u64(payload, "positionMs")?,
+            updated_at: json_u64(payload, "updatedAt").unwrap_or(0),
+            revision: json_u64(payload, "revision")?,
+        },
+        "wt:participant-joined" => E::ParticipantJoined {
+            user_id: json_str(payload, "userId")?.to_string(),
+        },
+        "wt:participant-left" => E::ParticipantLeft {
+            user_id: json_str(payload, "userId")?.to_string(),
+        },
+        "wt:host-changed" => E::HostChanged {
+            new_host_user_id: json_str(payload, "newHostUserId").map(str::to_string),
+        },
+        "wt:ended" => E::Ended,
+        "wt:error" => E::Error {
+            message: json_str(payload, "message")
+                .unwrap_or("Watch error.")
+                .to_string(),
+        },
+        _ => return None,
+    })
+}
+
+fn chess_move_payload(
+    channel_id: String,
+    session_id: String,
+    from: String,
+    to: String,
+    promote_to: Option<ChessPromotion>,
+) -> serde_json::Value {
+    let mut payload = serde_json::json!({
+        "channelId": channel_id,
+        "sessionId": session_id,
+        "from": from,
+        "to": to,
+    });
+    if let Some(promotion) = promote_to {
+        payload["promoteTo"] = serde_json::json!(promotion.wire());
+    }
+    payload
+}
+
+/// Legacy packets omit both fields. A scoped packet must name both the room and session.
+fn chess_session_scope(payload: &serde_json::Value, channel_id: &str) -> Option<Option<String>> {
+    match (payload.get("channelId"), payload.get("sessionId")) {
+        (None, None) => Some(None),
+        (Some(channel), Some(session)) if channel.as_str() == Some(channel_id) => session
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .map(|id| Some(id.to_owned())),
+        _ => None,
+    }
+}
+
+/// UI-side handle: send commands, receive events.
+pub struct BackendLink {
+    pub commands: UnboundedSender<Command>,
+    pub events: UnboundedReceiver<NetEvent>,
+}
+
+/// Test/fake side of a link.
+pub struct BackendPeer {
+    pub commands: UnboundedReceiver<Command>,
+    pub events: UnboundedSender<NetEvent>,
+}
+
+pub fn link() -> (BackendLink, BackendPeer) {
+    let (ctx, crx) = mpsc::unbounded_channel();
+    let (etx, erx) = mpsc::unbounded_channel();
+    (
+        BackendLink {
+            commands: ctx,
+            events: erx,
+        },
+        BackendPeer {
+            commands: crx,
+            events: etx,
+        },
+    )
+}
+
+pub struct Credentials {
+    pub base_url: String,
+    pub username: String,
+    pub password: String,
+}
+
+const T: Duration = Duration::from_secs(15);
+const SEND_RETRIES: u32 = 3;
+const VOICE_EVENT_CAPACITY: usize = 128;
+const SHUTDOWN_LIMIT: Duration = Duration::from_secs(60);
+const SOCKET_CLOSE_LIMIT: Duration = Duration::from_secs(5);
+
+/// A privacy-sensitive key release cannot wait for the command queue or a REST response.
+#[derive(Clone)]
+pub struct TalkControl {
+    controls: Arc<VoiceControls>,
+    state: Arc<Mutex<TalkState>>,
+}
+
+#[derive(Default)]
+struct TalkState {
+    admitted_attempt: Option<u64>,
+    immediate_preferences: bool,
+}
+
+impl TalkControl {
+    fn new() -> Self {
+        Self {
+            controls: VoiceControls::new(),
+            state: Arc::new(Mutex::new(TalkState::default())),
+        }
+    }
+
+    pub(crate) fn set_admission(&self, attempt: Option<u64>) {
+        let state = self.state.lock();
+        self.controls.set_talk_key(false);
+        if let Ok(mut state) = state {
+            state.admitted_attempt = attempt;
+        }
+    }
+
+    pub(crate) fn set_key(&self, attempt: Option<u64>, down: bool) {
+        if let Ok(state) = self.state.lock() {
+            if !down || (attempt.is_some() && state.admitted_attempt == attempt) {
+                self.controls.set_talk_key(down);
+            }
+        } else {
+            self.controls.set_talk_key(false);
+        }
+    }
+
+    pub(crate) fn apply_preferences(&self, prefs: &VoicePrefs, immediate: bool) {
+        let Ok(mut state) = self.state.lock() else {
+            self.controls.set_talk_key(false);
+            self.controls.set_muted(true);
+            return;
+        };
+        // The GUI applies outgoing audio preferences before queuing the device selection.
+        // An older queued preference must never undo that immediate privacy change.
+        if state.immediate_preferences && !immediate {
+            return;
+        }
+        state.immediate_preferences |= immediate;
+        if self.controls.push_to_talk() != prefs.push_to_talk {
+            self.controls.set_talk_key(false);
+        }
+        self.controls.set_muted(prefs.muted);
+        self.controls.set_deafened(prefs.deafened);
+        self.controls.set_push_to_talk(prefs.push_to_talk);
+    }
+}
+
+pub struct NetworkRuntime {
+    talk_control: TalkControl,
+    runtime: Runtime,
+    task: JoinHandle<io::Result<()>>,
+    stop: oneshot::Sender<()>,
+}
+
+impl NetworkRuntime {
+    pub fn talk_control(&self) -> TalkControl {
+        self.talk_control.clone()
+    }
+
+    /// Wait for the backend to release its media peer and close the socket
+    /// before the shell drops Tokio's runtime.
+    pub fn shutdown(self) -> io::Result<()> {
+        let Self {
+            talk_control,
+            runtime,
+            mut task,
+            stop,
+        } = self;
+        talk_control.set_admission(None);
+        let _ = stop.send(());
+        let result = runtime
+            .handle()
+            .block_on(async { tokio::time::timeout(SHUTDOWN_LIMIT, &mut task).await });
+        match result {
+            Ok(result) => result.map_err(io::Error::other)?,
+            Err(_) => {
+                task.abort();
+                Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    format!("network shutdown exceeded {SHUTDOWN_LIMIT:?}"),
+                ))
+            }
+        }
+    }
+}
+
+/// Start the real backend. The returned runtime must be kept alive by the caller.
+pub fn start_network(
+    creds: Credentials,
+    video_tiles: VideoTiles,
+) -> std::io::Result<(BackendLink, NetworkRuntime)> {
+    let runtime = Runtime::new()?;
+    let (ui, peer) = link();
+    let (stop, shutdown) = oneshot::channel();
+    let talk_control = TalkControl::new();
+    let task = runtime.spawn(run(
+        creds,
+        peer,
+        shutdown,
+        video_tiles,
+        talk_control.clone(),
+    ));
+    Ok((
+        ui,
+        NetworkRuntime {
+            talk_control,
+            runtime,
+            task,
+            stop,
+        },
+    ))
+}
+
+async fn run(
+    creds: Credentials,
+    mut peer: BackendPeer,
+    mut shutdown: oneshot::Receiver<()>,
+    video_tiles: VideoTiles,
+    talk_control: TalkControl,
+) -> io::Result<()> {
+    let ev = peer.events.clone();
+    let send = |e: NetEvent| {
+        let _ = ev.send(e);
+    };
+    send(NetEvent::Connection(ConnState::Connecting));
+    let api = match Api::new(&creds.base_url) {
+        Ok(a) => a,
+        Err(e) => {
+            send(NetEvent::LoginFailed(e.to_string()));
+            return Ok(());
+        }
+    };
+    let login = tokio::select! {
+        biased;
+        _ = &mut shutdown => return Ok(()),
+        login = api.login(&creds.username, &creds.password) => login,
+    };
+    let session = match login {
+        Ok(LoginOutcome::Authenticated(s)) => s,
+        Ok(LoginOutcome::TwoFactorRequired { .. }) => {
+            send(NetEvent::LoginFailed(
+                ApiError::TwoFactorRequired.to_string(),
+            ));
+            return Ok(());
+        }
+        Err(e) => {
+            send(NetEvent::LoginFailed(e.to_string()));
+            return Ok(());
+        }
+    };
+    let token = session.token.clone();
+    send(NetEvent::LoggedIn { user: session.user });
+    let connected = tokio::select! {
+        biased;
+        _ = &mut shutdown => return Ok(()),
+        connected = Realtime::connect(&creds.base_url, &token, T) => connected,
+    };
+    let (rt, mut rt_events) = match connected {
+        Ok(x) => x,
+        Err(e) => {
+            send(NetEvent::Connection(ConnState::Offline));
+            send(NetEvent::Error(format!("socket: {e}")));
+            return Ok(());
+        }
+    };
+    send(NetEvent::Connection(ConnState::Online));
+    let rt = Arc::new(rt);
+    // Conversations are listed once online (and the selected one refetched after reconnects).
+    {
+        let (api, rt, token, ev) = (api.clone(), rt.clone(), token.clone(), ev.clone());
+        tokio::spawn(
+            async move { messaging_exec(&api, &rt, &token, MsgCmd::LoadInbox, &ev).await },
+        );
+    }
+    let (voice_control, voice_state) = watch::channel(VoiceControl {
+        generation: rt.generation(),
+        online: true,
+        ..VoiceControl::default()
+    });
+    let (voice_events, producer_signals) = mpsc::channel(VOICE_EVENT_CAPACITY);
+    // Local privacy controls must remain available when the network event queue is full.
+    let (capture_events, capture_commands) = mpsc::unbounded_channel();
+    let controls = talk_control.controls.clone();
+    let device_choice = Arc::new(std::sync::Mutex::new(voice::DeviceChoice::default()));
+    let driver = NativeVoice {
+        realtime: rt.clone(),
+        controls: controls.clone(),
+        talk_control: talk_control.clone(),
+        devices: device_choice.clone(),
+        video_tiles,
+    };
+    let voice_worker = tokio::spawn(run_voice(
+        driver,
+        voice_state,
+        producer_signals,
+        capture_commands,
+        ev.clone(),
+    ));
+    list_devices(ev.clone());
+
+    // Realtime events → NetEvents. SFU events go to the voice session (what
+    // consumes a new producer), never to the messaging reducer.
+    let fwd = ev.clone();
+    let pump_voice = voice_control.clone();
+    let pump_talk = talk_control.clone();
+    let (pump_api, pump_rt, pump_token) = (api.clone(), rt.clone(), token.clone());
+    let pump = tokio::spawn(async move {
+        while let Some(e) = rt_events.recv().await {
+            let out = match e {
+                RealtimeEvent::MessageNew(m) => NetEvent::Message(*m),
+                RealtimeEvent::Authenticated { generation } if generation > 1 => {
+                    pump_voice.send_modify(|voice| {
+                        pump_talk.set_admission(None);
+                        voice.generation = generation;
+                        voice.online = true;
+                        let _ = fwd.send(NetEvent::Connection(ConnState::Online));
+                    });
+                    // Conversations may have changed while offline (the open one is reloaded by the reducer).
+                    let (api, rt, token, ev) = (
+                        pump_api.clone(),
+                        pump_rt.clone(),
+                        pump_token.clone(),
+                        fwd.clone(),
+                    );
+                    tokio::spawn(async move {
+                        messaging_exec(&api, &rt, &token, MsgCmd::LoadInbox, &ev).await
+                    });
+                    continue;
+                }
+                RealtimeEvent::Authenticated { .. } => continue,
+                RealtimeEvent::Disconnected { .. } => {
+                    pump_voice.send_modify(|voice| {
+                        pump_talk.set_admission(None);
+                        voice.online = false;
+                    });
+                    NetEvent::Connection(ConnState::Reconnecting)
+                }
+                RealtimeEvent::Other { event, payload } => {
+                    if let Some(change) = AccessChange::from_realtime(&event, &payload) {
+                        if fwd.send(NetEvent::AccessChanged(change)).is_err() {
+                            break;
+                        }
+                        continue;
+                    }
+                    if let Some(live) = bridge_net::messaging::classify(&event, &payload) {
+                        if fwd.send(NetEvent::Messaging(MsgEvent::Live(live))).is_err() {
+                            break;
+                        }
+                        continue;
+                    }
+                    if let Some(chess) = chess_event(&event, &payload) {
+                        let voice = pump_voice.borrow();
+                        if let Some(request) = voice
+                            .requested
+                            .as_ref()
+                            .filter(|_| voice.online && !voice.revoked)
+                            && let Some(session_id) =
+                                chess_session_scope(&payload, &request.channel_id)
+                        {
+                            let _ = fwd.send(NetEvent::Chess {
+                                attempt: request.attempt,
+                                channel_id: request.channel_id.clone(),
+                                session_id,
+                                event: chess,
+                            });
+                        }
+                        continue;
+                    }
+                    if let Some(draw) = draw_activity_event(&event, &payload) {
+                        let voice = pump_voice.borrow();
+                        // Scope: current admitted voice attempt; a payload naming
+                        // another channel is dropped, never re-stamped.
+                        let channel_ok = payload
+                            .get("channelId")
+                            .and_then(serde_json::Value::as_str)
+                            .is_none_or(|id| {
+                                voice.requested.as_ref().is_some_and(|r| r.channel_id == id)
+                            });
+                        if channel_ok
+                            && let Some(request) = voice
+                                .requested
+                                .as_ref()
+                                .filter(|_| voice.online && !voice.revoked)
+                        {
+                            let _ = fwd.send(NetEvent::DrawActivity {
+                                attempt: request.attempt,
+                                channel_id: request.channel_id.clone(),
+                                session_id: payload
+                                    .get("sessionId")
+                                    .and_then(serde_json::Value::as_str)
+                                    .filter(|id| !id.is_empty())
+                                    .map(str::to_string),
+                                event: draw,
+                            });
+                        }
+                        continue;
+                    }
+                    if let Some(watch) = watch_event(&event, &payload) {
+                        let voice = pump_voice.borrow();
+                        let channel_ok = payload
+                            .get("channelId")
+                            .and_then(serde_json::Value::as_str)
+                            .is_none_or(|id| {
+                                voice.requested.as_ref().is_some_and(|r| r.channel_id == id)
+                            });
+                        if channel_ok
+                            && let Some(request) = voice
+                                .requested
+                                .as_ref()
+                                .filter(|_| voice.online && !voice.revoked)
+                        {
+                            let _ = fwd.send(NetEvent::Watch {
+                                attempt: request.attempt,
+                                channel_id: request.channel_id.clone(),
+                                session_id: payload
+                                    .get("sessionId")
+                                    .and_then(serde_json::Value::as_str)
+                                    .filter(|id| !id.is_empty())
+                                    .map(str::to_string),
+                                event: watch,
+                            });
+                        }
+                        continue;
+                    }
+                    if let Some(canvas) = canvas_event(&event, &payload) {
+                        if let Some(channel_id) =
+                            payload.get("channelId").and_then(serde_json::Value::as_str)
+                        {
+                            let _ = fwd.send(NetEvent::Canvas {
+                                channel_id: channel_id.to_string(),
+                                event: canvas,
+                            });
+                        }
+                        continue;
+                    }
+                    if event == "activity:error" {
+                        // The server's refusal names no channel; it answers our last start/join.
+                        let voice = pump_voice.borrow();
+                        if let Some(request) = voice
+                            .requested
+                            .as_ref()
+                            .filter(|_| voice.online && !voice.revoked)
+                        {
+                            let message = payload
+                                .get("message")
+                                .and_then(serde_json::Value::as_str)
+                                .unwrap_or("Aktivite reddedildi.")
+                                .to_string();
+                            if let Some(session_id) =
+                                chess_session_scope(&payload, &request.channel_id)
+                            {
+                                let _ = fwd.send(NetEvent::Chess {
+                                    attempt: request.attempt,
+                                    channel_id: request.channel_id.clone(),
+                                    session_id,
+                                    event: ChessEvent::ActivityError { message },
+                                });
+                            }
+                        }
+                    } else if matches!(
+                        event.as_str(),
+                        "activity:started" | "activity:ended" | "activity:participants_updated"
+                    ) {
+                        let voice = pump_voice.borrow();
+                        let channel = payload.get("channelId").and_then(serde_json::Value::as_str);
+                        if let Some(request) = voice.requested.as_ref().filter(|request| {
+                            voice.online
+                                && !voice.revoked
+                                && channel == Some(request.channel_id.as_str())
+                        }) {
+                            let activity = match event.as_str() {
+                                "activity:started" => payload
+                                    .get("activityId")
+                                    .and_then(serde_json::Value::as_str)
+                                    .zip(
+                                        payload
+                                            .get("sessionId")
+                                            .and_then(serde_json::Value::as_str),
+                                    )
+                                    .zip(
+                                        payload
+                                            .get("hostUserId")
+                                            .and_then(serde_json::Value::as_str),
+                                    )
+                                    .filter(|((_, session_id), _)| !session_id.is_empty())
+                                    .map(|((activity_id, session_id), host_user_id)| {
+                                        ChessEvent::ActivityStarted {
+                                            activity_id: activity_id.to_string(),
+                                            session_id: session_id.to_string(),
+                                            host_user_id: host_user_id.to_string(),
+                                        }
+                                    }),
+                                "activity:ended" => payload
+                                    .get("sessionId")
+                                    .and_then(serde_json::Value::as_str)
+                                    .filter(|session_id| !session_id.is_empty())
+                                    .map(|session_id| ChessEvent::ActivityEnded {
+                                        session_id: session_id.into(),
+                                    }),
+                                _ => None,
+                            };
+                            if let Some(activity) = activity {
+                                let _ = fwd.send(NetEvent::Chess {
+                                    attempt: request.attempt,
+                                    channel_id: request.channel_id.clone(),
+                                    session_id: None,
+                                    event: activity,
+                                });
+                            }
+                            let _ = fwd.send(NetEvent::VoiceActivityChanged {
+                                attempt: request.attempt,
+                                channel_id: request.channel_id.clone(),
+                            });
+                        }
+                    } else if event == "voice:evicted" {
+                        pump_voice.send_if_modified(|voice| {
+                            let channel =
+                                payload.get("channelId").and_then(serde_json::Value::as_str);
+                            if !voice.revoked
+                                && voice.requested.as_ref().is_some_and(|request| {
+                                    Some(request.channel_id.as_str()) == channel
+                                })
+                            {
+                                pump_talk.set_admission(None);
+                                voice.revoked = true;
+                                return true;
+                            }
+                            false
+                        });
+                    } else if matches!(event.as_str(), "sfu:new-producer" | "sfu:producer-closed") {
+                        let voice = pump_voice.borrow();
+                        if let Some(request) = voice
+                            .requested
+                            .as_ref()
+                            .filter(|_| voice.online && !voice.revoked)
+                        {
+                            let _ = voice_events.try_send(ProducerEvent {
+                                attempt: request.attempt,
+                                generation: voice.generation,
+                                name: event,
+                                payload,
+                            });
+                        }
+                    }
+                    continue;
+                }
+            };
+            if fwd.send(out).is_err() {
+                break;
+            }
+        }
+        pump_voice.send_modify(|voice| {
+            pump_talk.set_admission(None);
+            voice.online = false;
+        });
+    });
+
+    let mut sends = JoinSet::new();
+    loop {
+        let cmd = tokio::select! {
+            biased;
+            _ = &mut shutdown => break,
+            _ = sends.join_next(), if !sends.is_empty() => continue,
+            cmd = peer.commands.recv() => match cmd {
+                Some(cmd) => cmd,
+                None => break,
+            },
+        };
+        let (api, rt, token, ev) = (api.clone(), rt.clone(), token.clone(), ev.clone());
+        match cmd {
+            Command::Shutdown => break,
+            Command::JoinVoice {
+                attempt,
+                server_id,
+                channel_id,
+            } => {
+                voice_control.send_modify(|voice| {
+                    talk_control.set_admission(None);
+                    voice.requested = Some(JoinVoice {
+                        attempt,
+                        server_id,
+                        channel_id,
+                    });
+                    voice.revoked = false;
+                });
+            }
+            Command::LeaveVoice => {
+                voice_control.send_modify(|voice| {
+                    talk_control.set_admission(None);
+                    voice.requested = None;
+                    voice.revoked = false;
+                });
+            }
+            Command::LoadVoiceActivity {
+                attempt,
+                query,
+                channel_id,
+            } => {
+                let authority = voice_control.subscribe();
+                let (generation, server_id) = {
+                    let voice = authority.borrow();
+                    let Some(request) = voice.requested.as_ref().filter(|request| {
+                        voice.online
+                            && !voice.revoked
+                            && request.attempt == attempt
+                            && request.channel_id == channel_id
+                    }) else {
+                        continue;
+                    };
+                    (voice.generation, request.server_id.clone())
+                };
+                sends.spawn(async move {
+                    let result = rt
+                        .list_voice_activity(&channel_id, MUTATION_T)
+                        .await
+                        .and_then(|session| {
+                            if session
+                                .as_ref()
+                                .is_some_and(|session| session.server_id != server_id)
+                            {
+                                return Err(ApiError::Decode(
+                                    "activity:list_result targets another server".into(),
+                                ));
+                            }
+                            Ok(session)
+                        })
+                        .map_err(|error| error.to_string());
+                    let voice = authority.borrow();
+                    if voice.generation == generation
+                        && voice.online
+                        && !voice.revoked
+                        && voice.requested.as_ref().is_some_and(|request| {
+                            request.attempt == attempt && request.channel_id == channel_id
+                        })
+                    {
+                        let _ = ev.send(NetEvent::VoiceActivity {
+                            attempt,
+                            query,
+                            channel_id,
+                            result,
+                        });
+                    }
+                });
+            }
+            // Chess mutations are gated on the same admitted voice room as `activity:list`.
+            Command::ChessStart { channel_id } => {
+                let Some(server_id) = admitted_voice(&voice_control, &channel_id) else {
+                    continue;
+                };
+                sends.spawn(async move {
+                    let _ = rt
+                        .emit(
+                            "activity:start",
+                            serde_json::json!({
+                                "activityId": "chess",
+                                "channelId": channel_id,
+                                "serverId": server_id,
+                            }),
+                        )
+                        .await;
+                });
+            }
+            Command::ChessJoin {
+                channel_id,
+                session_id,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                sends.spawn(async move {
+                    // The browser bridge sends the same pair: become an activity participant,
+                    // then ask the arbiter for a seat (or spectator state).
+                    let _ = rt
+                        .emit(
+                            "activity:join",
+                            serde_json::json!({
+                                "channelId": channel_id,
+                                "sessionId": session_id,
+                            }),
+                        )
+                        .await;
+                    let _ = rt
+                        .emit(
+                            "chess:join",
+                            serde_json::json!({ "channelId": channel_id, "sessionId": session_id }),
+                        )
+                        .await;
+                });
+            }
+            Command::ChessMove {
+                channel_id,
+                session_id,
+                from,
+                to,
+                promote_to,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                sends.spawn(async move {
+                    let payload = chess_move_payload(channel_id, session_id, from, to, promote_to);
+                    let _ = rt.emit("chess:move", payload).await;
+                });
+            }
+            Command::ChessResign {
+                channel_id,
+                session_id,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                sends.spawn(async move {
+                    let _ = rt
+                        .emit(
+                            "chess:resign",
+                            serde_json::json!({ "channelId": channel_id, "sessionId": session_id }),
+                        )
+                        .await;
+                });
+            }
+            Command::ChessDrawOffer {
+                channel_id,
+                session_id,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                sends.spawn(async move {
+                    let _ = rt
+                        .emit(
+                            "chess:draw_offer",
+                            serde_json::json!({ "channelId": channel_id, "sessionId": session_id }),
+                        )
+                        .await;
+                });
+            }
+            Command::ChessDrawAccept {
+                channel_id,
+                session_id,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                sends.spawn(async move {
+                    let _ = rt
+                        .emit(
+                            "chess:draw_accept",
+                            serde_json::json!({ "channelId": channel_id, "sessionId": session_id }),
+                        )
+                        .await;
+                });
+            }
+            // Activity mutations share the admitted-voice gate with Chess.
+            // They are emitted INLINE (awaited), not spawned: stroke start /
+            // point windows / stroke-end and watch load/play/pause/seek are
+            // order-sensitive, and concurrent spawn tasks can overtake each
+            // other (observed live: stroke-end finalizing before its start).
+            Command::ActivityStart {
+                activity_id,
+                channel_id,
+            } => {
+                let Some(server_id) = admitted_voice(&voice_control, &channel_id) else {
+                    continue;
+                };
+                let _ = rt
+                    .emit(
+                        "activity:start",
+                        serde_json::json!({
+                            "activityId": activity_id,
+                            "channelId": channel_id,
+                            "serverId": server_id,
+                        }),
+                    )
+                    .await;
+            }
+            Command::ActivityJoin {
+                channel_id,
+                session_id,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit(
+                        "activity:join",
+                        serde_json::json!({
+                            "channelId": channel_id,
+                            "sessionId": session_id,
+                        }),
+                    )
+                    .await;
+            }
+            Command::DrawJoin {
+                channel_id,
+                session_id,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit(
+                        "draw:join",
+                        serde_json::json!({ "channelId": channel_id, "sessionId": session_id }),
+                    )
+                    .await;
+            }
+            Command::DrawLeave { channel_id } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit("draw:leave", serde_json::json!({ "channelId": channel_id }))
+                    .await;
+            }
+            Command::DrawStrokeStart {
+                channel_id,
+                stroke_id,
+                tool,
+                color,
+                size,
+                opacity,
+                points,
+                text,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let mut payload = serde_json::json!({
+                    "channelId": channel_id, "strokeId": stroke_id, "tool": tool,
+                    "color": color, "size": size, "opacity": opacity,
+                    "points": points.iter().map(|p| serde_json::json!({ "x": p.x, "y": p.y })).collect::<Vec<_>>(),
+                });
+                if let Some(text) = text {
+                    payload["text"] = serde_json::json!(text);
+                }
+                let _ = rt.emit("draw:stroke", payload).await;
+            }
+            Command::DrawStrokePoints {
+                channel_id,
+                stroke_id,
+                point_offset,
+                points,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt.emit("draw:stroke", serde_json::json!({
+                    "channelId": channel_id, "strokeId": stroke_id, "pointOffset": point_offset,
+                    "points": points.iter().map(|p| serde_json::json!({ "x": p.x, "y": p.y })).collect::<Vec<_>>(),
+                })).await;
+            }
+            Command::DrawStrokeEnd {
+                channel_id,
+                stroke_id,
+                points,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt.emit("draw:stroke-end", serde_json::json!({
+                    "channelId": channel_id, "strokeId": stroke_id,
+                    "points": points.iter().map(|p| serde_json::json!({ "x": p.x, "y": p.y })).collect::<Vec<_>>(),
+                })).await;
+            }
+            Command::DrawUndo { channel_id } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit("draw:undo", serde_json::json!({ "channelId": channel_id }))
+                    .await;
+            }
+            Command::DrawClear { channel_id } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit("draw:clear", serde_json::json!({ "channelId": channel_id }))
+                    .await;
+            }
+            Command::DrawTool {
+                channel_id,
+                tool,
+                color,
+                size,
+                opacity,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt.emit("draw:tool", serde_json::json!({
+                    "channelId": channel_id, "tool": tool, "color": color, "size": size, "opacity": opacity,
+                })).await;
+            }
+            Command::DrawCursor { channel_id, x, y } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                sends.spawn(async move {
+                    let _ = rt
+                        .emit(
+                            "draw:cursor",
+                            serde_json::json!({ "channelId": channel_id, "x": x, "y": y }),
+                        )
+                        .await;
+                });
+            }
+            Command::WatchJoin {
+                channel_id,
+                session_id,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit(
+                        "wt:join",
+                        serde_json::json!({ "channelId": channel_id, "sessionId": session_id }),
+                    )
+                    .await;
+            }
+            Command::WatchLeave { channel_id } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit("wt:leave", serde_json::json!({ "channelId": channel_id }))
+                    .await;
+            }
+            Command::WatchLoad {
+                channel_id,
+                video_id,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit(
+                        "wt:load",
+                        serde_json::json!({ "channelId": channel_id, "videoId": video_id }),
+                    )
+                    .await;
+            }
+            Command::WatchPlay {
+                channel_id,
+                position_ms,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit(
+                        "wt:play",
+                        serde_json::json!({ "channelId": channel_id, "positionMs": position_ms }),
+                    )
+                    .await;
+            }
+            Command::WatchPause {
+                channel_id,
+                position_ms,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit(
+                        "wt:pause",
+                        serde_json::json!({ "channelId": channel_id, "positionMs": position_ms }),
+                    )
+                    .await;
+            }
+            Command::WatchSeek {
+                channel_id,
+                position_ms,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let _ = rt
+                    .emit(
+                        "wt:seek",
+                        serde_json::json!({ "channelId": channel_id, "positionMs": position_ms }),
+                    )
+                    .await;
+            }
+            Command::WatchSyncRequest { channel_id } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                sends.spawn(async move {
+                    let _ = rt
+                        .emit(
+                            "wt:sync-request",
+                            serde_json::json!({ "channelId": channel_id }),
+                        )
+                        .await;
+                });
+            }
+            Command::CanvasJoin { channel_id } => {
+                sends.spawn(async move {
+                    let _ = rt
+                        .emit(
+                            "canvas:join",
+                            serde_json::json!({ "channelId": channel_id }),
+                        )
+                        .await;
+                });
+            }
+            Command::CanvasLeave { channel_id } => {
+                sends.spawn(async move {
+                    let _ = rt
+                        .emit(
+                            "canvas:leave",
+                            serde_json::json!({ "channelId": channel_id }),
+                        )
+                        .await;
+                });
+            }
+            Command::CanvasDraw { channel_id, stroke } => {
+                sends.spawn(async move {
+                    let _ = rt
+                        .emit(
+                            "canvas:draw",
+                            serde_json::json!({ "channelId": channel_id, "stroke": stroke }),
+                        )
+                        .await;
+                });
+            }
+            Command::CanvasStrokeDelete {
+                channel_id,
+                stroke_id,
+            } => {
+                sends.spawn(async move {
+                    let _ = rt
+                        .emit(
+                            "canvas:stroke-delete",
+                            serde_json::json!({ "channelId": channel_id, "strokeId": stroke_id }),
+                        )
+                        .await;
+                });
+            }
+            Command::CanvasClear { channel_id } => {
+                sends.spawn(async move {
+                    let _ = rt
+                        .emit(
+                            "canvas:clear",
+                            serde_json::json!({ "channelId": channel_id }),
+                        )
+                        .await;
+                });
+            }
+            Command::CanvasStateRequest { channel_id } => {
+                sends.spawn(async move {
+                    let _ = rt
+                        .emit(
+                            "canvas:state-request",
+                            serde_json::json!({ "channelId": channel_id }),
+                        )
+                        .await;
+                });
+            }
+            Command::VoicePrefs(prefs) => {
+                talk_control.apply_preferences(&prefs, false);
+                *device_choice.lock().unwrap() = voice::DeviceChoice {
+                    input: prefs.input_device,
+                    output: prefs.output_device,
+                };
+            }
+            Command::TalkKey(down) => {
+                let voice = voice_control.borrow();
+                let attempt = voice.requested.as_ref().map(|request| request.attempt);
+                talk_control.set_key(attempt, down);
+            }
+            // Messaging requests run concurrently, like sends: none may block navigation.
+            Command::Messaging(cmd) => {
+                sends.spawn(async move { messaging_exec(&api, &rt, &token, cmd, &ev).await });
+            }
+            Command::Search(cmd) => {
+                sends.spawn(async move { search_exec(&api, &rt, &token, cmd, &ev).await });
+            }
+            Command::Notifications(cmd) => {
+                sends.spawn(async move { notifications_exec(&api, &token, cmd, &ev).await });
+            }
+            Command::Moderation(cmd) => {
+                sends.spawn(async move { moderation_exec(&api, &token, cmd, &ev).await });
+            }
+            Command::ListAudioDevices => list_devices(ev.clone()),
+            Command::ListCaptureTargets => {
+                tokio::task::spawn_blocking(move || {
+                    let _ = ev.send(NetEvent::CaptureTargets(media::discover()));
+                });
+            }
+            Command::Capture { attempt, action } => {
+                let voice = voice_control.borrow();
+                if voice.online
+                    && !voice.revoked
+                    && voice
+                        .requested
+                        .as_ref()
+                        .is_some_and(|request| request.attempt == attempt)
+                    && capture_events
+                        .send(CaptureCommand {
+                            attempt,
+                            generation: voice.generation,
+                            action,
+                        })
+                        .is_err()
+                {
+                    let _ = ev.send(NetEvent::CaptureError {
+                        attempt,
+                        error: "Medya denetimi meşgul".into(),
+                    });
+                }
+            }
+            // Sends run concurrently so a slow ack never blocks navigation.
+            Command::Send {
+                server_id,
+                channel_id,
+                content,
+                ack_id,
+            } => {
+                let mut connection = voice_control.subscribe();
+                let generation = connection.borrow().generation;
+                sends.spawn(async move {
+                    tokio::select! {
+                        biased;
+                        _ = connection.wait_for(|state| !state.online || state.generation != generation) => {},
+                        _ = async {
+                            let mut last = String::new();
+                            for attempt in 0..SEND_RETRIES {
+                                match rt.send_message(&server_id, &channel_id, &content, Some(ack_id.clone()), T).await {
+                                    Ok(a) if a.channel_id == channel_id && !a.message_id.is_empty() => {
+                                        let _ = ev.send(NetEvent::SendAcked { ack_id, message_id: a.message_id });
+                                        return;
+                                    }
+                                    Ok(_) => {
+                                        last = "invalid channel acknowledgement".into();
+                                    }
+                                    Err(e @ ApiError::Refused { .. }) => {
+                                        let _ = ev.send(NetEvent::SendFailed { ack_id, error: e.to_string() });
+                                        return;
+                                    }
+                                    Err(e) => {
+                                        last = e.to_string();
+                                        tokio::time::sleep(Duration::from_millis(500 * (attempt as u64 + 1))).await;
+                                    }
+                                }
+                            }
+                            let _ = ev.send(NetEvent::ChannelSendDeferred { ack_id, error: last });
+                        } => {},
+                    }
+                });
+            }
+            other => {
+                let out = tokio::select! {
+                    biased;
+                    _ = &mut shutdown => break,
+                    out = exec(&api, &rt, &token, other) => out,
+                };
+                if let Some(out) = out
+                    && ev.send(out).is_err()
+                {
+                    break;
+                }
+            }
+        }
+    }
+    voice_control.send_modify(|voice| {
+        talk_control.set_admission(None);
+        voice.shutdown = true;
+    });
+    sends.shutdown().await;
+    let voice_cleanup = voice_worker.await.map_err(io::Error::other);
+    pump.abort();
+    let _ = pump.await;
+    let signaling_cleanup = match Arc::try_unwrap(rt) {
+        Ok(rt) => tokio::time::timeout(SOCKET_CLOSE_LIMIT, rt.close())
+            .await
+            .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "signaling disconnect timed out")),
+        Err(rt) => Err(io::Error::other(format!(
+            "signaling cleanup has {} remaining owners",
+            Arc::strong_count(&rt)
+        ))),
+    };
+    send(NetEvent::Connection(ConnState::Offline));
+    voice_cleanup.and(signaling_cleanup)
+}
+
+async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<NetEvent> {
+    let r: Result<Option<NetEvent>, ApiError> = async {
+        Ok(Some(match cmd {
+            Command::LoadServers { query } => {
+                let result = api.servers(token).await.map_err(|error| err_text(&error));
+                NetEvent::Servers { query, result }
+            }
+            Command::UseInvite { generation, code } => {
+                let result = api
+                    .use_invite(token, &code)
+                    .await
+                    .map_err(|error| err_text(&error))
+                    .and_then(|server| {
+                        server
+                            .get("_id")
+                            .or_else(|| server.get("id"))
+                            .and_then(serde_json::Value::as_str)
+                            .filter(|id| !id.is_empty())
+                            .map(str::to_owned)
+                            .ok_or_else(|| "invite: response has no server id".into())
+                    });
+                NetEvent::InviteResult { generation, result }
+            }
+            Command::LoadDeepLinkServers { generation } => {
+                let result = api.servers(token).await.map_err(|error| err_text(&error));
+                NetEvent::DeepLinkServers { generation, result }
+            }
+            Command::LoadDeepLinkChannels {
+                generation,
+                server_id,
+            } => {
+                let result = api
+                    .channels(token, &server_id)
+                    .await
+                    .map_err(|error| err_text(&error));
+                NetEvent::DeepLinkChannels {
+                    generation,
+                    server_id,
+                    result,
+                }
+            }
+            Command::LoadChannels { query, server_id } => {
+                let result = api
+                    .channels(token, &server_id)
+                    .await
+                    .map_err(|error| err_text(&error));
+                NetEvent::Channels {
+                    query,
+                    server_id,
+                    result,
+                }
+            }
+            Command::LoadHistory { channel_id, cursor } => {
+                let older = cursor.is_some();
+                let page = api
+                    .messages(token, &channel_id, crate::state::PAGE, cursor.as_deref())
+                    .await?;
+                NetEvent::History {
+                    channel_id,
+                    page,
+                    older,
+                }
+            }
+            Command::JoinChannel { channel_id } => {
+                rt.join_channel(&channel_id).await?;
+                return Ok(None);
+            }
+            Command::LeaveChannel { channel_id } => {
+                rt.leave_channel(&channel_id).await?;
+                return Ok(None);
+            }
+            Command::Send { .. }
+            | Command::Messaging(_)
+            | Command::Search(_)
+            | Command::Notifications(_)
+            | Command::Moderation(_)
+            | Command::Shutdown
+            | Command::JoinVoice { .. }
+            | Command::LeaveVoice
+            | Command::LoadVoiceActivity { .. }
+            | Command::VoicePrefs(_)
+            | Command::TalkKey(_)
+            | Command::ListAudioDevices
+            | Command::ListCaptureTargets
+            | Command::Capture { .. }
+            | Command::ChessStart { .. }
+            | Command::ChessJoin { .. }
+            | Command::ChessMove { .. }
+            | Command::ChessResign { .. }
+            | Command::ChessDrawOffer { .. }
+            | Command::ChessDrawAccept { .. }
+            | Command::CanvasJoin { .. }
+            | Command::CanvasLeave { .. }
+            | Command::CanvasDraw { .. }
+            | Command::CanvasStrokeDelete { .. }
+            | Command::CanvasClear { .. }
+            | Command::CanvasStateRequest { .. }
+            | Command::ActivityStart { .. }
+            | Command::ActivityJoin { .. }
+            | Command::DrawJoin { .. }
+            | Command::DrawLeave { .. }
+            | Command::DrawStrokeStart { .. }
+            | Command::DrawStrokePoints { .. }
+            | Command::DrawStrokeEnd { .. }
+            | Command::DrawUndo { .. }
+            | Command::DrawClear { .. }
+            | Command::DrawTool { .. }
+            | Command::DrawCursor { .. }
+            | Command::WatchJoin { .. }
+            | Command::WatchLeave { .. }
+            | Command::WatchLoad { .. }
+            | Command::WatchPlay { .. }
+            | Command::WatchPause { .. }
+            | Command::WatchSeek { .. }
+            | Command::WatchSyncRequest { .. } => {
+                unreachable!("handled by the caller")
+            }
+        }))
+    }
+    .await;
+    r.unwrap_or_else(|e| Some(NetEvent::Error(e.to_string())))
+}
+
+const MUTATION_T: Duration = Duration::from_secs(10);
+
+fn err_text(e: &ApiError) -> String {
+    match e {
+        ApiError::Refused { payload, .. } => payload
+            .get("message")
+            .or_else(|| payload.get("error"))
+            .or_else(|| payload.get("code"))
+            .or_else(|| payload.get("reason"))
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string)
+            .unwrap_or_else(|| e.to_string()),
+        other => other.to_string(),
+    }
+}
+
+/// Where downloaded attachments go: the user's Downloads folder (falls back to the home folder).
+fn downloads_dir() -> std::path::PathBuf {
+    let home = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    let d = home.join("Downloads");
+    if d.is_dir() { d } else { home }
+}
+
+/// A file name that cannot leave the target folder, and a free path for it.
+fn save_path(dir: &std::path::Path, file_name: &str) -> std::path::PathBuf {
+    let clean: String = file_name
+        .chars()
+        .map(|c| {
+            if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let clean = clean.trim_matches(|c| c == '.' || c == ' ');
+    let clean = if clean.is_empty() { "ek" } else { clean };
+    let (stem, ext) = match clean.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() => (s.to_string(), format!(".{e}")),
+        _ => (clean.to_string(), String::new()),
+    };
+    let mut p = dir.join(clean);
+    let mut n = 1;
+    while p.exists() {
+        p = dir.join(format!("{stem} ({n}){ext}"));
+        n += 1;
+    }
+    p
+}
+
+/// Execute one messaging command against the real server and report its outcome.
+async fn messaging_exec(
+    api: &Api,
+    rt: &Realtime,
+    token: &str,
+    cmd: MsgCmd,
+    ev: &UnboundedSender<NetEvent>,
+) {
+    let send = |e: MsgEvent| {
+        let _ = ev.send(NetEvent::Messaging(e));
+    };
+    let fail = |what: &str, e: &ApiError| {
+        let _ = ev.send(NetEvent::Messaging(MsgEvent::MutationFailed {
+            what: what.into(),
+            error: err_text(e),
+        }));
+    };
+    match cmd {
+        MsgCmd::LoadInbox => match tokio::try_join!(api.dm_list(token), api.gdm_list(token)) {
+            Ok((dms, groups)) => send(MsgEvent::Inbox { dms, groups }),
+            Err(e) => fail("sohbetler", &e),
+        },
+        MsgCmd::OpenDm { user_id } => match api.dm_open(token, &user_id).await {
+            Ok(c) => send(MsgEvent::DmOpened(c)),
+            Err(e) => fail("DM", &e),
+        },
+        MsgCmd::CreateGroup { name, member_ids } => {
+            match api.gdm_create(token, &name, &member_ids).await {
+                Ok(g) => {
+                    let _ = rt.gdm_join(&g.id).await;
+                    send(MsgEvent::GroupCreated(g));
+                }
+                Err(e) => fail("grup", &e),
+            }
+        }
+        MsgCmd::JoinConv(key) => {
+            let r = match &key {
+                messaging::ConvKey::Dm(id) => rt.dm_join(id).await,
+                messaging::ConvKey::Group(id) => rt.gdm_join(id).await,
+            };
+            if let Err(e) = r {
+                fail("sohbet odası", &e);
+            }
+        }
+        MsgCmd::LoadConv { key, before } => {
+            let older = before.is_some();
+            let r = match &key {
+                messaging::ConvKey::Dm(id) => {
+                    api.dm_messages(token, id, messaging::CONV_PAGE, before.as_ref())
+                        .await
+                }
+                messaging::ConvKey::Group(id) => {
+                    api.gdm_messages(token, id, messaging::CONV_PAGE, before.as_ref())
+                        .await
+                }
+            };
+            match r {
+                Ok(messages) => send(MsgEvent::History {
+                    key,
+                    messages,
+                    older,
+                }),
+                Err(e) => fail("geçmiş", &e),
+            }
+        }
+        MsgCmd::MarkConvRead(key) => {
+            let r = match &key {
+                messaging::ConvKey::Dm(id) => rt.dm_read(id).await,
+                messaging::ConvKey::Group(id) => rt.gdm_read(id).await,
+            };
+            if let Err(e) = r {
+                fail("okundu", &e);
+            }
+        }
+        MsgCmd::SendConv {
+            key,
+            to_user_id,
+            content,
+            nonce,
+        } => {
+            let mut last = None;
+            for attempt in 0..SEND_RETRIES {
+                let r = match (&key, &to_user_id) {
+                    (messaging::ConvKey::Dm(_), Some(to)) => {
+                        rt.dm_send(to, &content, &nonce, T).await
+                    }
+                    (messaging::ConvKey::Group(gid), _) => {
+                        rt.gdm_send(gid, &content, &nonce, T).await
+                    }
+                    (messaging::ConvKey::Dm(_), None) => Err(ApiError::Refused {
+                        event: "dm:send".into(),
+                        payload: serde_json::json!({ "message": "alıcı bilinmiyor" }),
+                    }),
+                };
+                match r {
+                    Ok(message) => {
+                        return send(MsgEvent::ConvSent {
+                            key,
+                            nonce,
+                            message,
+                        });
+                    }
+                    // Refusals are final; transport failures retry with the same nonce (idempotent).
+                    Err(e @ ApiError::Refused { .. }) => {
+                        return send(MsgEvent::ConvSendFailed {
+                            key,
+                            nonce,
+                            error: err_text(&e),
+                        });
+                    }
+                    Err(e) => {
+                        last = Some(err_text(&e));
+                        tokio::time::sleep(Duration::from_millis(500 * (attempt as u64 + 1))).await;
+                    }
+                }
+            }
+            send(MsgEvent::ConvSendFailed {
+                key,
+                nonce,
+                error: last.unwrap_or_default(),
+            });
+        }
+        MsgCmd::React {
+            target,
+            emoji,
+            active,
+            nonce,
+        } => {
+            let r = match &target {
+                messaging::ReactTarget::Channel {
+                    channel_id,
+                    message_id,
+                } => rt
+                    .react(channel_id, message_id, &emoji, active, &nonce, MUTATION_T)
+                    .await
+                    .map(|_| ()),
+                messaging::ReactTarget::Dm { dm_id, message_id } => rt
+                    .dm_react(dm_id, message_id, &emoji, MUTATION_T)
+                    .await
+                    .map(|_| ()),
+            };
+            if let Err(e) = r {
+                fail("tepki", &e);
+            }
+        }
+        MsgCmd::Edit {
+            channel_id,
+            message_id,
+            content,
+            base_version,
+            nonce,
+        } => {
+            if let Err(e) = rt
+                .edit_message(
+                    &channel_id,
+                    &message_id,
+                    &content,
+                    Some(base_version),
+                    &nonce,
+                    MUTATION_T,
+                )
+                .await
+            {
+                fail("düzenleme", &e);
+            }
+        }
+        MsgCmd::Delete {
+            channel_id,
+            message_id,
+            nonce,
+        } => {
+            if let Err(e) = rt
+                .delete_message(&channel_id, &message_id, &nonce, MUTATION_T)
+                .await
+            {
+                fail("silme", &e);
+            }
+        }
+        MsgCmd::OpenThread { parent_message_id } => {
+            let thread = match api.thread_open(token, &parent_message_id).await {
+                Ok(t) => t,
+                Err(e) => {
+                    return send(MsgEvent::ThreadOpenFailed {
+                        parent_message_id,
+                        error: err_text(&e),
+                    });
+                }
+            };
+            if let Err(e) = rt.thread_join(&thread.id, T).await {
+                return send(MsgEvent::ThreadOpenFailed {
+                    parent_message_id,
+                    error: err_text(&e),
+                });
+            }
+            let thread_id = thread.id.clone();
+            send(MsgEvent::ThreadOpened(thread));
+            match api
+                .thread_messages(token, &thread_id, messaging::CONV_PAGE, None)
+                .await
+            {
+                Ok(messages) => send(MsgEvent::ThreadHistory {
+                    thread_id,
+                    messages,
+                    older: false,
+                }),
+                Err(e) => fail("iş parçacığı", &e),
+            }
+        }
+        MsgCmd::LoadThread { thread_id, before } => {
+            let older = before.is_some();
+            match api
+                .thread_messages(token, &thread_id, messaging::CONV_PAGE, before.as_ref())
+                .await
+            {
+                Ok(messages) => send(MsgEvent::ThreadHistory {
+                    thread_id,
+                    messages,
+                    older,
+                }),
+                Err(e) => fail("iş parçacığı", &e),
+            }
+        }
+        MsgCmd::LeaveThread { thread_id } => {
+            let _ = rt.thread_leave(&thread_id).await;
+        }
+        MsgCmd::ThreadReply {
+            thread_id,
+            content,
+            nonce,
+        } => match api.thread_reply(token, &thread_id, &content, &nonce).await {
+            Ok(message) => send(MsgEvent::ThreadReplied {
+                thread_id,
+                nonce,
+                message,
+            }),
+            Err(e) => send(MsgEvent::ThreadReplyFailed {
+                thread_id,
+                nonce,
+                error: err_text(&e),
+            }),
+        },
+        MsgCmd::UploadAndSend {
+            server_id,
+            channel_id,
+            file_name,
+            mime,
+            source,
+            caption,
+            ack_id,
+            upload_id,
+            resume,
+            expected_sha256,
+        } => {
+            let up = match match source {
+                // Path uploads stream from disk in bounded chunks; the session id +
+                // resume flag continue an interrupted chunked upload on retry, and the
+                // recorded SHA-256 identity is verified before any chunk is sent.
+                crate::messaging::UploadSource::Path(path) => {
+                    api.upload_file_with_id(
+                        token,
+                        &file_name,
+                        &mime,
+                        &path,
+                        &upload_id,
+                        resume,
+                        expected_sha256.as_deref(),
+                    )
+                    .await
+                }
+                crate::messaging::UploadSource::Bytes(bytes) => {
+                    api.upload(token, &file_name, &mime, bytes).await
+                }
+            } {
+                Ok(up) => up,
+                Err(e) => {
+                    let _ = ev.send(NetEvent::SendFailed {
+                        ack_id,
+                        error: format!("yükleme: {}", err_text(&e)),
+                    });
+                    return;
+                }
+            };
+            let mut last = String::new();
+            for attempt in 0..SEND_RETRIES {
+                match rt
+                    .send_file_message(
+                        &server_id,
+                        &channel_id,
+                        &caption,
+                        &up,
+                        Some(ack_id.clone()),
+                        T,
+                    )
+                    .await
+                {
+                    Ok(a) => {
+                        let _ = ev.send(NetEvent::SendAcked {
+                            ack_id,
+                            message_id: a.message_id,
+                        });
+                        return;
+                    }
+                    Err(e @ ApiError::Refused { .. }) => {
+                        let _ = ev.send(NetEvent::SendFailed {
+                            ack_id,
+                            error: err_text(&e),
+                        });
+                        return;
+                    }
+                    Err(e) => {
+                        last = err_text(&e);
+                        tokio::time::sleep(Duration::from_millis(500 * (attempt as u64 + 1))).await;
+                    }
+                }
+            }
+            let _ = ev.send(NetEvent::SendFailed {
+                ack_id,
+                error: last,
+            });
+        }
+        MsgCmd::FetchAttachment { url } => match api.download(token, &url).await {
+            Ok((mime, bytes)) => send(MsgEvent::Attachment {
+                url,
+                mime,
+                bytes: Arc::new(bytes),
+            }),
+            Err(e) => send(MsgEvent::AttachmentFailed {
+                url,
+                error: err_text(&e),
+            }),
+        },
+        MsgCmd::SaveAttachment { url, file_name } => match api.download(token, &url).await {
+            Ok((_, bytes)) => {
+                let path = save_path(&downloads_dir(), &file_name);
+                match tokio::task::spawn_blocking({
+                    let path = path.clone();
+                    move || std::fs::write(&path, bytes)
+                })
+                .await
+                {
+                    Ok(Ok(())) => send(MsgEvent::Saved {
+                        path: path.display().to_string(),
+                    }),
+                    Ok(Err(e)) => fail("indirme", &ApiError::Transport(e.to_string())),
+                    Err(e) => fail("indirme", &ApiError::Transport(e.to_string())),
+                }
+            }
+            Err(e) => fail("indirme", &e),
+        },
+        MsgCmd::MarkChannelRead {
+            channel_id,
+            message_id,
+        } => {
+            // Best effort, like the web client: a failed read cursor never disturbs the view.
+            let _ = api.mark_channel_read(token, &channel_id, &message_id).await;
+        }
+    }
+}
+
+/// `GET /api/v1/search`: membership and channel-visibility allowlists are pushed into
+/// the query server-side; the response shapes (messages + channels + members) are
+/// decoded into [`search::Hit`]s and reported back.
+async fn search_exec(
+    api: &bridge_net::Api,
+    _rt: &bridge_net::Realtime,
+    token: &str,
+    cmd: SearchCmd,
+    ev: &tokio::sync::mpsc::UnboundedSender<crate::state::NetEvent>,
+) {
+    let SearchCmd::Search {
+        generation,
+        server_id,
+        channel_id,
+        query,
+        limit,
+        offset,
+    } = cmd;
+    let scope = bridge_net::SearchQuery {
+        server_id: Some(&server_id),
+        channel_id: channel_id.as_deref(),
+        limit: Some(limit),
+        offset: Some(offset),
+    };
+    match api.search(token, &query, &scope).await {
+        Ok(results) => {
+            let _ = ev.send(crate::state::NetEvent::Search(search::Event::Search {
+                generation,
+                results,
+            }));
+        }
+        Err(e) => {
+            let _ = ev.send(crate::state::NetEvent::Search(
+                search::Event::SearchFailed {
+                    generation,
+                    error: e.to_string(),
+                },
+            ));
+        }
+    }
+}
+
+/// `GET /api/v1/inbox` and `GET /api/v1/notification-prefs`: re-authorized attention
+/// items and per-server preferences; every route re-authorizes server-side.
+async fn notifications_exec(
+    api: &bridge_net::Api,
+    token: &str,
+    cmd: notifications::Cmd,
+    ev: &tokio::sync::mpsc::UnboundedSender<crate::state::NetEvent>,
+) {
+    match cmd {
+        notifications::Cmd::LoadInbox { filter, generation } => {
+            match api.inbox(token, Some(&filter)).await {
+                Ok(response) => {
+                    let _ = ev.send(crate::state::NetEvent::Notifications(
+                        notifications::Event::Inbox {
+                            generation,
+                            response,
+                        },
+                    ));
+                }
+                Err(e) => {
+                    let _ = ev.send(crate::state::NetEvent::Notifications(
+                        notifications::Event::InboxFailed {
+                            generation,
+                            error: e.to_string(),
+                        },
+                    ));
+                }
+            }
+        }
+        notifications::Cmd::MarkRead { id } => {
+            let _ = api.inbox_mark_read(token, &id).await;
+        }
+        notifications::Cmd::MarkReadAll => {
+            let _ = api.inbox_read_all(token).await;
+        }
+        notifications::Cmd::LoadPrefs {
+            server_id,
+            generation,
+        } => match api.notification_prefs(token, &server_id).await {
+            Ok(prefs) => {
+                let _ = ev.send(crate::state::NetEvent::Notifications(
+                    notifications::Event::Prefs { generation, prefs },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Notifications(
+                    notifications::Event::PrefsFailed {
+                        generation,
+                        error: e.to_string(),
+                    },
+                ));
+            }
+        },
+        notifications::Cmd::PutChannelPref {
+            channel_id,
+            level,
+            mute_until,
+        } => {
+            let _ = api
+                .put_channel_pref(token, &channel_id, &level, mute_until)
+                .await;
+        }
+        notifications::Cmd::PutServerPref {
+            server_id,
+            level,
+            mute_until,
+        } => {
+            let _ = api
+                .put_server_pref(token, &server_id, &level, mute_until)
+                .await;
+        }
+        notifications::Cmd::PutWatchWords {
+            server_id,
+            keywords,
+            generation,
+        } => match api.put_watch_words(token, &server_id, &keywords).await {
+            Ok(_) => {
+                // Fetch full prefs from server to preserve all settings
+                match api.notification_prefs(token, &server_id).await {
+                    Ok(prefs) => {
+                        let _ = ev.send(crate::state::NetEvent::Notifications(
+                            notifications::Event::Prefs { generation, prefs },
+                        ));
+                    }
+                    Err(e) => {
+                        let _ = ev.send(crate::state::NetEvent::Notifications(
+                            notifications::Event::PrefsFailed {
+                                generation,
+                                error: e.to_string(),
+                            },
+                        ));
+                    }
+                }
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Notifications(
+                    notifications::Event::PrefsFailed {
+                        generation,
+                        error: e.to_string(),
+                    },
+                ));
+            }
+        },
+        notifications::Cmd::DeletePref { channel_id } => {
+            let _ = api.delete_pref(token, &channel_id).await;
+        }
+    }
+}
+
+/// Map a `403 STEP_UP_REQUIRED` API error to the corresponding moderation event.
+/// Returns `None` for every other error so callers can fall back to their failure event.
+fn moderation_step_up_event(e: &ApiError, generation: u64) -> Option<moderation::Event> {
+    match e {
+        ApiError::StepUpRequired { action, scope } => Some(moderation::Event::StepUpRequired {
+            action: action.clone(),
+            scope: scope.clone(),
+            generation,
+        }),
+        _ => None,
+    }
+}
+
+/// Reduce a server id to a filename-safe token for generated export filenames.
+fn export_filename_token(raw: &str) -> String {
+    let mut out = String::new();
+    for ch in raw.chars() {
+        let safe = ch.is_ascii_alphanumeric() || ch == '-' || ch == '_';
+        out.push(if safe { ch } else { '_' });
+        if out.len() >= 32 {
+            break;
+        }
+    }
+    let out = out.trim_matches(|c| c == '_' || c == '-').to_string();
+    if out.is_empty() {
+        "server".to_string()
+    } else {
+        out
+    }
+}
+
+/// `GET /servers/:serverId/reports`, `PUT .../reports/:reportId`,
+/// `GET /servers/:serverId/audit-log`, `POST .../members/:userId/timeout|kick`,
+/// `GET|POST|DELETE /servers/:serverId/bans`. Permission-checked server-side.
+async fn moderation_exec(
+    api: &bridge_net::Api,
+    token: &str,
+    cmd: ModerationCmd,
+    ev: &tokio::sync::mpsc::UnboundedSender<crate::state::NetEvent>,
+) {
+    match cmd {
+        ModerationCmd::LoadReports {
+            server_id,
+            generation,
+        } => match api.moderation_reports(token, &server_id).await {
+            Ok(reports) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::Reports {
+                        generation,
+                        reports: Box::new(reports),
+                    },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::ReportsFailed {
+                        generation,
+                        error: e.to_string(),
+                    },
+                ));
+            }
+        },
+        ModerationCmd::ResolveReport {
+            server_id,
+            report_id,
+            resolution,
+            generation,
+        } => {
+            match api
+                .moderation_resolve_report(token, &server_id, &report_id, &resolution)
+                .await
+            {
+                Ok(resolution_resp) => {
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::ReportResolved {
+                            resolution: Box::new(resolution_resp),
+                            generation,
+                        },
+                    ));
+                }
+                Err(e) => {
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::ReportResolveFailed {
+                            error: e.to_string(),
+                            generation,
+                        },
+                    ));
+                }
+            }
+        }
+        ModerationCmd::LoadAuditLog {
+            server_id,
+            limit,
+            offset,
+            generation,
+        } => {
+            match api
+                .moderation_audit_log(token, &server_id, limit, offset)
+                .await
+            {
+                Ok(log) => {
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::AuditLog { generation, log },
+                    ));
+                }
+                Err(e) => {
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::AuditLogFailed {
+                            generation,
+                            error: e.to_string(),
+                        },
+                    ));
+                }
+            }
+        }
+        ModerationCmd::TimeoutMember {
+            server_id,
+            user_id,
+            duration_ms,
+            generation,
+        } => {
+            match api
+                .moderation_timeout(token, &server_id, &user_id, duration_ms)
+                .await
+            {
+                Ok(_) => {
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::MemberActioned {
+                            action: "timeout".into(),
+                            user_id,
+                            generation,
+                        },
+                    ));
+                }
+                Err(e) => {
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::MemberActionFailed {
+                            action: "timeout".into(),
+                            error: e.to_string(),
+                            generation,
+                        },
+                    ));
+                }
+            }
+        }
+        ModerationCmd::KickMember {
+            server_id,
+            user_id,
+            reason: _,
+            generation,
+        } => match api.moderation_kick(token, &server_id, &user_id).await {
+            Ok(_) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::MemberActioned {
+                        action: "kick".into(),
+                        user_id,
+                        generation,
+                    },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::MemberActionFailed {
+                        action: "kick".into(),
+                        error: e.to_string(),
+                        generation,
+                    },
+                ));
+            }
+        },
+        ModerationCmd::LoadBans {
+            server_id,
+            generation,
+        } => match api.moderation_bans(token, &server_id).await {
+            Ok(bans) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::Bans {
+                        server_id,
+                        bans,
+                        generation,
+                    },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::BansFailed {
+                        server_id,
+                        error: e.to_string(),
+                        generation,
+                    },
+                ));
+            }
+        },
+        ModerationCmd::BanMember {
+            server_id,
+            user_id,
+            reason,
+            generation,
+        } => {
+            match api
+                .moderation_ban(token, &server_id, &user_id, &reason)
+                .await
+            {
+                Ok(_) => {
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::MemberActioned {
+                            action: "ban".into(),
+                            user_id,
+                            generation,
+                        },
+                    ));
+                }
+                Err(e) => {
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::MemberActionFailed {
+                            action: "ban".into(),
+                            error: e.to_string(),
+                            generation,
+                        },
+                    ));
+                }
+            }
+        }
+        ModerationCmd::UnbanMember {
+            server_id,
+            user_id,
+            generation,
+        } => match api.moderation_unban(token, &server_id, &user_id).await {
+            Ok(_) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::MemberActioned {
+                        action: "unban".into(),
+                        user_id,
+                        generation,
+                    },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::MemberActionFailed {
+                        action: "unban".into(),
+                        error: e.to_string(),
+                        generation,
+                    },
+                ));
+            }
+        },
+        ModerationCmd::LoadRoles {
+            server_id,
+            generation,
+        } => match api.list_roles(token, &server_id).await {
+            Ok(roles) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::Roles {
+                        server_id,
+                        roles,
+                        generation,
+                    },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::RolesFailed {
+                        server_id,
+                        error: e.to_string(),
+                        generation,
+                    },
+                ));
+            }
+        },
+        ModerationCmd::LoadAutoMod {
+            server_id,
+            generation,
+        } => match api.automod_list_rules(token, &server_id).await {
+            Ok(rules) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::AutoMod {
+                        server_id,
+                        rules,
+                        generation,
+                    },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::AutoModFailed {
+                        server_id,
+                        error: e.to_string(),
+                        generation,
+                    },
+                ));
+            }
+        },
+        ModerationCmd::LoadCommunity { generation } => match api.discover(token).await {
+            Ok(discover) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::Community {
+                        servers: discover.servers,
+                        generation,
+                    },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::CommunityFailed {
+                        error: e.to_string(),
+                        generation,
+                    },
+                ));
+            }
+        },
+        ModerationCmd::LoadPortability { generation } => {
+            match api.portability_export(token).await {
+                Ok(export) => {
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::Portability { export, generation },
+                    ));
+                }
+                Err(e) => {
+                    let event = moderation_step_up_event(&e, generation).unwrap_or_else(|| {
+                        moderation::Event::PortabilityFailed {
+                            error: e.to_string(),
+                            generation,
+                        }
+                    });
+                    let _ = ev.send(crate::state::NetEvent::Moderation(event));
+                }
+            }
+        }
+        ModerationCmd::DownloadPortability { generation } => {
+            match api.portability_download(token).await {
+                Ok(data) => {
+                    let filename = format!(
+                        "bridge-personal-export-{}.json",
+                        chrono::Utc::now().format("%Y-%m-%d")
+                    );
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::PortabilityDownloaded {
+                            data,
+                            filename,
+                            generation,
+                        },
+                    ));
+                }
+                Err(e) => {
+                    let event = moderation_step_up_event(&e, generation).unwrap_or_else(|| {
+                        moderation::Event::PortabilityDownloadFailed {
+                            error: e.to_string(),
+                            generation,
+                        }
+                    });
+                    let _ = ev.send(crate::state::NetEvent::Moderation(event));
+                }
+            }
+        }
+        ModerationCmd::DownloadServerPortability {
+            server_id,
+            generation,
+        } => match api.server_portability_download(token, &server_id).await {
+            Ok(data) => {
+                let filename = format!(
+                    "bridge-server-export-{}-{}.json",
+                    export_filename_token(&server_id),
+                    chrono::Utc::now().format("%Y-%m-%d")
+                );
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::ServerPortabilityDownloaded {
+                        server_id,
+                        data,
+                        filename,
+                        generation,
+                    },
+                ));
+            }
+            Err(e) => {
+                let event = moderation_step_up_event(&e, generation).unwrap_or_else(|| {
+                    moderation::Event::ServerPortabilityDownloadFailed {
+                        server_id,
+                        error: e.to_string(),
+                        generation,
+                    }
+                });
+                let _ = ev.send(crate::state::NetEvent::Moderation(event));
+            }
+        },
+        ModerationCmd::DownloadServerPortabilityAttested {
+            server_id,
+            generation,
+        } => {
+            match api
+                .server_portability_attested_download(token, &server_id)
+                .await
+            {
+                Ok(data) => {
+                    let filename = format!(
+                        "bridge-server-attested-export-{}-{}.json",
+                        export_filename_token(&server_id),
+                        chrono::Utc::now().format("%Y-%m-%d")
+                    );
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::ServerPortabilityDownloaded {
+                            server_id,
+                            data,
+                            filename,
+                            generation,
+                        },
+                    ));
+                }
+                Err(e) => {
+                    let event = moderation_step_up_event(&e, generation).unwrap_or_else(|| {
+                        moderation::Event::ServerPortabilityDownloadFailed {
+                            server_id,
+                            error: e.to_string(),
+                            generation,
+                        }
+                    });
+                    let _ = ev.send(crate::state::NetEvent::Moderation(event));
+                }
+            }
+        }
+        ModerationCmd::SubmitStepUp {
+            password,
+            scope,
+            generation,
+        } => match api.step_up_password(token, &password, &scope).await {
+            Ok(_) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::StepUpGranted { scope, generation },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::StepUpFailed {
+                        error: e.to_string(),
+                        generation,
+                    },
+                ));
+            }
+        },
+        ModerationCmd::CreateRole {
+            server_id,
+            name,
+            color,
+            permissions,
+            generation,
+        } => match api
+            .create_role(token, &server_id, &name, &color, permissions)
+            .await
+        {
+            Ok(role) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::RoleCreated { role, generation },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::RoleActionFailed {
+                        error: e.to_string(),
+                        generation,
+                    },
+                ));
+            }
+        },
+        ModerationCmd::UpdateRole {
+            server_id,
+            role_id,
+            name,
+            color,
+            permissions,
+            generation,
+        } => match api
+            .update_role(
+                token,
+                &server_id,
+                &role_id,
+                name.as_deref(),
+                color.as_deref(),
+                permissions,
+            )
+            .await
+        {
+            Ok(role) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::RoleUpdated { role, generation },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::RoleActionFailed {
+                        error: e.to_string(),
+                        generation,
+                    },
+                ));
+            }
+        },
+        ModerationCmd::DeleteRole {
+            server_id,
+            role_id,
+            generation,
+        } => match api.delete_role(token, &server_id, &role_id).await {
+            Ok(_) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::RoleDeleted {
+                        role_id,
+                        generation,
+                    },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::RoleActionFailed {
+                        error: e.to_string(),
+                        generation,
+                    },
+                ));
+            }
+        },
+        ModerationCmd::AssignRole {
+            server_id,
+            user_id,
+            role_id,
+            generation,
+        } => match api.assign_role(token, &server_id, &user_id, &role_id).await {
+            Ok(true) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::MemberActioned {
+                        action: "assign_role".into(),
+                        user_id,
+                        generation,
+                    },
+                ));
+            }
+            Ok(false) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::MemberActionFailed {
+                        action: "assign_role".into(),
+                        error: "Server rejected role assignment (hierarchy/permission)".into(),
+                        generation,
+                    },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::MemberActionFailed {
+                        action: "assign_role".into(),
+                        error: e.to_string(),
+                        generation,
+                    },
+                ));
+            }
+        },
+        ModerationCmd::RemoveRole {
+            server_id,
+            user_id,
+            role_id,
+            generation,
+        } => match api.remove_role(token, &server_id, &user_id, &role_id).await {
+            Ok(true) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::MemberActioned {
+                        action: "remove_role".into(),
+                        user_id,
+                        generation,
+                    },
+                ));
+            }
+            Ok(false) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::MemberActionFailed {
+                        action: "remove_role".into(),
+                        error: "Server rejected role removal (hierarchy/permission)".into(),
+                        generation,
+                    },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::MemberActionFailed {
+                        action: "remove_role".into(),
+                        error: e.to_string(),
+                        generation,
+                    },
+                ));
+            }
+        },
+        ModerationCmd::CreateAutoModRule {
+            server_id,
+            rule_type,
+            config,
+            enabled,
+            generation,
+        } => match api
+            .automod_create_rule(token, &server_id, &rule_type, config, enabled)
+            .await
+        {
+            Ok(rule) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::AutoModRuleCreated { rule, generation },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::AutoModActionFailed {
+                        error: e.to_string(),
+                        generation,
+                    },
+                ));
+            }
+        },
+        ModerationCmd::UpdateAutoModRule {
+            server_id,
+            rule_id,
+            config,
+            enabled,
+            generation,
+        } => match api
+            .automod_update_rule(token, &server_id, &rule_id, config, enabled)
+            .await
+        {
+            Ok(rule) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::AutoModRuleUpdated { rule, generation },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::AutoModActionFailed {
+                        error: e.to_string(),
+                        generation,
+                    },
+                ));
+            }
+        },
+        ModerationCmd::DeleteAutoModRule {
+            server_id,
+            rule_id,
+            generation,
+        } => match api.automod_delete_rule(token, &server_id, &rule_id).await {
+            Ok(_) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::AutoModRuleDeleted {
+                        rule_id,
+                        generation,
+                    },
+                ));
+            }
+            Err(e) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::AutoModActionFailed {
+                        error: e.to_string(),
+                        generation,
+                    },
+                ));
+            }
+        },
+        ModerationCmd::CreateDataAccessRequest {
+            categories,
+            generation,
+        } => match api.create_data_access_request(token, &categories).await {
+            Ok(request) => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::DataAccessRequestCreated {
+                        request,
+                        generation,
+                    },
+                ));
+            }
+            Err(e) => {
+                let event = moderation_step_up_event(&e, generation).unwrap_or_else(|| {
+                    moderation::Event::DataAccessRequestFailed {
+                        error: e.to_string(),
+                        generation,
+                    }
+                });
+                let _ = ev.send(crate::state::NetEvent::Moderation(event));
+            }
+        },
+        ModerationCmd::LoadDataAccessRequests { generation } => {
+            match api.data_access_requests(token).await {
+                Ok(requests) => {
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::DataAccessRequests {
+                            requests: requests.requests,
+                            generation,
+                        },
+                    ));
+                }
+                Err(e) => {
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::DataAccessRequestFailed {
+                            error: e.to_string(),
+                            generation,
+                        },
+                    ));
+                }
+            }
+        }
+        ModerationCmd::JoinCommunityServer {
+            server_id,
+            generation,
+        } => {
+            // Joining a discoverable community goes through `POST /discover/:id/join`;
+            // the server applies join authorization (ban, MFA, raid lock) server-side.
+            match api.accept_invite(token, &server_id).await {
+                Ok(true) => {
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::CommunityJoined {
+                            server_id,
+                            generation,
+                        },
+                    ));
+                }
+                Ok(false) => {
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::CommunityJoinFailed {
+                            server_id,
+                            error: "sunucu katılımı onaylanmadı".into(),
+                            generation,
+                        },
+                    ));
+                }
+                Err(e) => {
+                    let _ = ev.send(crate::state::NetEvent::Moderation(
+                        moderation::Event::CommunityJoinFailed {
+                            server_id,
+                            error: err_text(&e),
+                            generation,
+                        },
+                    ));
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ChessPromotion, chess_move_payload, chess_session_scope, save_path};
+
+    #[test]
+    fn chess_scope_rejects_partial_and_foreign_routes() {
+        let json = |channel_id: &str, session_id: &str| {
+            serde_json::json!({
+                "channelId": channel_id, "sessionId": session_id,
+            })
+        };
+        assert_eq!(
+            chess_session_scope(&serde_json::json!({}), "v1"),
+            Some(None)
+        );
+        assert_eq!(
+            chess_session_scope(&json("v1", "s2"), "v1"),
+            Some(Some("s2".into()))
+        );
+        assert_eq!(chess_session_scope(&json("v2", "s2"), "v1"), None);
+        assert_eq!(chess_session_scope(&json("v1", ""), "v1"), None);
+        assert_eq!(
+            chess_session_scope(&serde_json::json!({"sessionId": "s2"}), "v1"),
+            None
+        );
+    }
+
+    #[test]
+    fn queued_preferences_cannot_reopen_the_microphone() {
+        let gate = super::TalkControl::new();
+        gate.set_admission(Some(1));
+        let open = super::VoicePrefs::default();
+        assert!(gate.controls.transmitting());
+
+        let ptt = super::VoicePrefs {
+            push_to_talk: true,
+            ..open.clone()
+        };
+        gate.apply_preferences(&ptt, true);
+        assert!(!gate.controls.transmitting());
+        gate.apply_preferences(&open, false);
+        assert!(!gate.controls.transmitting());
+
+        gate.set_key(Some(1), true);
+        assert!(gate.controls.transmitting());
+        gate.apply_preferences(
+            &super::VoicePrefs {
+                muted: true,
+                ..ptt.clone()
+            },
+            true,
+        );
+        gate.apply_preferences(&ptt, false);
+        assert!(!gate.controls.transmitting());
+    }
+
+    #[test]
+    fn talk_control_requires_current_voice_admission_and_fails_closed_on_rejoin() {
+        let gate = super::TalkControl::new();
+        gate.controls.set_push_to_talk(true);
+        gate.set_key(Some(1), true);
+        assert!(!gate.controls.transmitting());
+
+        gate.set_admission(Some(1));
+        assert!(
+            !gate.controls.transmitting(),
+            "press before admission cannot arm a call"
+        );
+        gate.set_key(Some(1), true);
+        assert!(gate.controls.transmitting());
+        gate.set_key(Some(1), false);
+        assert!(!gate.controls.transmitting());
+
+        gate.set_key(Some(1), true);
+        gate.set_admission(None);
+        assert!(
+            !gate.controls.transmitting(),
+            "release during transport loss"
+        );
+        gate.set_key(Some(1), true);
+        gate.set_admission(Some(1));
+        assert!(
+            !gate.controls.transmitting(),
+            "same-room reconnect requires a new press"
+        );
+
+        gate.set_admission(Some(2));
+        gate.set_key(Some(1), true);
+        assert!(
+            !gate.controls.transmitting(),
+            "stale attempt cannot open another call"
+        );
+        gate.set_key(Some(2), true);
+        assert!(gate.controls.transmitting());
+        gate.set_admission(None);
+        assert!(!gate.controls.transmitting());
+    }
+
+    #[test]
+    fn chess_move_payload_omits_promotion_or_sends_the_arbiter_piece_code() {
+        assert_eq!(
+            chess_move_payload("v1".into(), "game".into(), "e2".into(), "e4".into(), None),
+            serde_json::json!({ "channelId": "v1", "sessionId": "game", "from": "e2", "to": "e4" }),
+        );
+        for (promotion, code) in [
+            (ChessPromotion::Queen, "Q"),
+            (ChessPromotion::Rook, "R"),
+            (ChessPromotion::Bishop, "B"),
+            (ChessPromotion::Knight, "N"),
+        ] {
+            assert_eq!(
+                chess_move_payload(
+                    "v1".into(),
+                    "game".into(),
+                    "a7".into(),
+                    "a8".into(),
+                    Some(promotion)
+                ),
+                serde_json::json!({ "channelId": "v1", "sessionId": "game", "from": "a7", "to": "a8", "promoteTo": code }),
+            );
+        }
+    }
+
+    #[test]
+    fn saved_names_stay_in_the_folder_and_never_overwrite() {
+        let dir = std::env::temp_dir().join(format!("g2-save-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = save_path(&dir, "../../etc/passwd");
+        assert_eq!(p.parent().unwrap(), dir);
+        assert!(!p.file_name().unwrap().to_string_lossy().contains('/'));
+        let p = save_path(&dir, "rapor.pdf");
+        std::fs::write(&p, b"x").unwrap();
+        let q = save_path(&dir, "rapor.pdf");
+        assert_eq!(q.file_name().unwrap().to_string_lossy(), "rapor (1).pdf");
+        assert_eq!(
+            save_path(&dir, "...")
+                .file_name()
+                .unwrap()
+                .to_string_lossy(),
+            "ek"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

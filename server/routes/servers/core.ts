@@ -13,6 +13,7 @@ import { invalidateMemberships } from '../../lib/presenceCache';
 import { invalidatePerms } from '../../lib/permCache';
 import { invalidateMemberCount } from '../discover';
 import { evictUserFromServerRooms } from '../../lib/liveMembership';
+import { recheckLiveAccess } from '../../lib/liveAccessRecheck';
 import { envSafeInt } from '../../lib/envNumbers';
 import { joinDiscoverableServer, afterMemberJoined } from '../../lib/serverMembership';
 import { parseServerMfaLevelWrite } from '../../lib/serverMfaPolicy';
@@ -1192,9 +1193,12 @@ router.delete('/:sid', authMiddleware, limits.servers(), async (req, res) => {
   // Tek canonical owner: production PostgreSQL'de bütün server graph tek
   // transaction'da silinir. Route-level paralel kaskadlar yarım tenant ve
   // yeni tablolar eklendikçe orphan veri bırakıyordu.
+  // Read first: afterwards nothing links the open voice and activity rooms to this server.
+  const deletedChannelIds = await Channels.findIdsByServer(sid);
   const result = await Servers.deleteGraphAtomic(sid, _u.id);
   if (result === 'not_found') return res.status(404).json({ error: 'Server not found' });
   if (result === 'owner_mismatch') return res.status(403).json({ error: 'Only the current server owner can delete it' });
+  recheckLiveAccess(sid, { deletedChannelIds });
   res.json({ deleted: true });
 });
 

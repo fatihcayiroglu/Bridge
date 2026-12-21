@@ -1,0 +1,1 @@
+TAILN=60 bash /mnt/c/Users/fatih/EVREN-Bridge-Dev/20261118-002730/prototypes/desktop-bench/try-app.sh iced wayland WGPU_BACKEND=vulkan WAYLAND_DEBUG=1 2>&1 | grep -v -E 'wl_buffer|wl_callback|\.done\(|\.damage|dmabuf|\.frame\(|\.commit\(' | tail -30

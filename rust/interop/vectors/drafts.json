@@ -1,0 +1,874 @@
+{
+ "userId": "user-1",
+ "scenario": [
+  {
+   "op": "read",
+   "identity": {
+    "userId": "user-1",
+    "kind": "channel",
+    "serverId": "s:ğ /",
+    "conversationId": "c:😀%"
+   },
+   "now": 10,
+   "result": null,
+   "records": []
+  },
+  {
+   "op": "write",
+   "identity": {
+    "userId": "user-1",
+    "kind": "channel",
+    "serverId": "s:ğ /",
+    "conversationId": "c:😀%"
+   },
+   "text": "unfinished message é 😀",
+   "attachmentPending": false,
+   "now": 11.5,
+   "result": {
+    "v": 1,
+    "text": "unfinished message é 😀",
+    "savedAt": 11.5,
+    "attachmentPending": false
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:channel%3As%253A%25C4%259F%2520%252F%3Ac%253A%25F0%259F%2598%2580%2525",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "channel:s%3A%C4%9F%20%2F:c%3A%F0%9F%98%80%25",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAB",
+      "ct": "bvTJ3n7FHDx6SylNzpwYgnv5dToNwTzhFyBuvFVDEjlftqRYCNwbpNn97yMfhXFWSlcnsMffLGmLOT8ELMH6a2wcAJRlGfiorsJa1mID/oi41r9qF+Ut8W9raa3lJJDM1NHy+A=="
+     },
+     "updatedAt": 11.5
+    }
+   ]
+  },
+  {
+   "op": "write",
+   "identity": {
+    "userId": "user-1",
+    "kind": "dm",
+    "conversationId": "d1"
+   },
+   "text": "",
+   "attachmentPending": true,
+   "now": 0,
+   "result": {
+    "v": 1,
+    "text": "",
+    "savedAt": 0,
+    "attachmentPending": true
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:channel%3As%253A%25C4%259F%2520%252F%3Ac%253A%25F0%259F%2598%2580%2525",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "channel:s%3A%C4%9F%20%2F:c%3A%F0%9F%98%80%25",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAB",
+      "ct": "bvTJ3n7FHDx6SylNzpwYgnv5dToNwTzhFyBuvFVDEjlftqRYCNwbpNn97yMfhXFWSlcnsMffLGmLOT8ELMH6a2wcAJRlGfiorsJa1mID/oi41r9qF+Ut8W9raa3lJJDM1NHy+A=="
+     },
+     "updatedAt": 11.5
+    },
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "channelConversationIds",
+   "serverId": "s:ğ /",
+   "result": [
+    "c:😀%"
+   ],
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:channel%3As%253A%25C4%259F%2520%252F%3Ac%253A%25F0%259F%2598%2580%2525",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "channel:s%3A%C4%9F%20%2F:c%3A%F0%9F%98%80%25",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAB",
+      "ct": "bvTJ3n7FHDx6SylNzpwYgnv5dToNwTzhFyBuvFVDEjlftqRYCNwbpNn97yMfhXFWSlcnsMffLGmLOT8ELMH6a2wcAJRlGfiorsJa1mID/oi41r9qF+Ut8W9raa3lJJDM1NHy+A=="
+     },
+     "updatedAt": 11.5
+    },
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "migrate",
+   "identity": {
+    "userId": "user-1",
+    "kind": "channel",
+    "serverId": "s:ğ /",
+    "conversationId": "c:😀%"
+   },
+   "legacy": {
+    "v": 1,
+    "text": "legacy text",
+    "savedAt": 9,
+    "attachmentPending": false
+   },
+   "now": 12,
+   "result": {
+    "result": {
+     "status": "already-encrypted",
+     "snapshot": {
+      "v": 1,
+      "text": "unfinished message é 😀",
+      "savedAt": 11.5,
+      "attachmentPending": false
+     }
+    },
+    "legacyAfter": {
+     "v": 1,
+     "text": "legacy text",
+     "savedAt": 9,
+     "attachmentPending": false
+    }
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:channel%3As%253A%25C4%259F%2520%252F%3Ac%253A%25F0%259F%2598%2580%2525",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "channel:s%3A%C4%9F%20%2F:c%3A%F0%9F%98%80%25",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAB",
+      "ct": "bvTJ3n7FHDx6SylNzpwYgnv5dToNwTzhFyBuvFVDEjlftqRYCNwbpNn97yMfhXFWSlcnsMffLGmLOT8ELMH6a2wcAJRlGfiorsJa1mID/oi41r9qF+Ut8W9raa3lJJDM1NHy+A=="
+     },
+     "updatedAt": 11.5
+    },
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "migrate",
+   "identity": {
+    "userId": "user-1",
+    "kind": "gdm",
+    "conversationId": "g1"
+   },
+   "legacy": null,
+   "now": 12,
+   "result": {
+    "result": {
+     "status": "nothing-to-migrate",
+     "snapshot": null
+    },
+    "legacyAfter": null
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:channel%3As%253A%25C4%259F%2520%252F%3Ac%253A%25F0%259F%2598%2580%2525",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "channel:s%3A%C4%9F%20%2F:c%3A%F0%9F%98%80%25",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAB",
+      "ct": "bvTJ3n7FHDx6SylNzpwYgnv5dToNwTzhFyBuvFVDEjlftqRYCNwbpNn97yMfhXFWSlcnsMffLGmLOT8ELMH6a2wcAJRlGfiorsJa1mID/oi41r9qF+Ut8W9raa3lJJDM1NHy+A=="
+     },
+     "updatedAt": 11.5
+    },
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "migrate",
+   "identity": {
+    "userId": "user-1",
+    "kind": "gdm",
+    "conversationId": "g1"
+   },
+   "legacy": {
+    "v": 1,
+    "text": 4,
+    "savedAt": 9,
+    "attachmentPending": false
+   },
+   "now": 12,
+   "result": {
+    "result": {
+     "status": "nothing-to-migrate",
+     "snapshot": null
+    },
+    "legacyAfter": {
+     "v": 1,
+     "text": 4,
+     "savedAt": 9,
+     "attachmentPending": false
+    }
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:channel%3As%253A%25C4%259F%2520%252F%3Ac%253A%25F0%259F%2598%2580%2525",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "channel:s%3A%C4%9F%20%2F:c%3A%F0%9F%98%80%25",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAB",
+      "ct": "bvTJ3n7FHDx6SylNzpwYgnv5dToNwTzhFyBuvFVDEjlftqRYCNwbpNn97yMfhXFWSlcnsMffLGmLOT8ELMH6a2wcAJRlGfiorsJa1mID/oi41r9qF+Ut8W9raa3lJJDM1NHy+A=="
+     },
+     "updatedAt": 11.5
+    },
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "migrate",
+   "identity": {
+    "userId": "user-1",
+    "kind": "gdm",
+    "conversationId": "g1"
+   },
+   "legacy": {
+    "v": 1,
+    "text": "﻿ 　",
+    "savedAt": 9,
+    "attachmentPending": false
+   },
+   "now": 12,
+   "result": {
+    "result": {
+     "status": "nothing-to-migrate",
+     "snapshot": null
+    },
+    "legacyAfter": {
+     "v": 1,
+     "text": "﻿ 　",
+     "savedAt": 9,
+     "attachmentPending": false
+    }
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:channel%3As%253A%25C4%259F%2520%252F%3Ac%253A%25F0%259F%2598%2580%2525",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "channel:s%3A%C4%9F%20%2F:c%3A%F0%9F%98%80%25",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAB",
+      "ct": "bvTJ3n7FHDx6SylNzpwYgnv5dToNwTzhFyBuvFVDEjlftqRYCNwbpNn97yMfhXFWSlcnsMffLGmLOT8ELMH6a2wcAJRlGfiorsJa1mID/oi41r9qF+Ut8W9raa3lJJDM1NHy+A=="
+     },
+     "updatedAt": 11.5
+    },
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "migrate",
+   "identity": {
+    "userId": "user-1",
+    "kind": "gdm",
+    "conversationId": "g1"
+   },
+   "legacy": {
+    "v": 1,
+    "text": "legacy text",
+    "savedAt": 9,
+    "attachmentPending": false
+   },
+   "now": 12,
+   "result": {
+    "result": {
+     "status": "migrated",
+     "snapshot": {
+      "v": 1,
+      "text": "legacy text",
+      "savedAt": 9,
+      "attachmentPending": false
+     }
+    },
+    "legacyAfter": null
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:channel%3As%253A%25C4%259F%2520%252F%3Ac%253A%25F0%259F%2598%2580%2525",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "channel:s%3A%C4%9F%20%2F:c%3A%F0%9F%98%80%25",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAB",
+      "ct": "bvTJ3n7FHDx6SylNzpwYgnv5dToNwTzhFyBuvFVDEjlftqRYCNwbpNn97yMfhXFWSlcnsMffLGmLOT8ELMH6a2wcAJRlGfiorsJa1mID/oi41r9qF+Ut8W9raa3lJJDM1NHy+A=="
+     },
+     "updatedAt": 11.5
+    },
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    },
+    {
+     "id": "u:user-1|n:draft|r:gdm%3Agdm%3Ag1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "gdm:gdm:g1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAD",
+      "ct": "dgZ4kWxHnfjH9+8LiT9c7W/kkD4+AnIqWU0FRsdnBSCISit3ngyR6eeJR6i2g72doIuwiJZRqA0w2xGeW/36v0hv4rPtdAgltal4TWBEDNGezA=="
+     },
+     "updatedAt": 9
+    }
+   ]
+  },
+  {
+   "op": "read",
+   "identity": {
+    "userId": "user-1",
+    "kind": "gdm",
+    "conversationId": "g1"
+   },
+   "now": 604800009,
+   "result": {
+    "v": 1,
+    "text": "legacy text",
+    "savedAt": 9,
+    "attachmentPending": false
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:channel%3As%253A%25C4%259F%2520%252F%3Ac%253A%25F0%259F%2598%2580%2525",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "channel:s%3A%C4%9F%20%2F:c%3A%F0%9F%98%80%25",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAB",
+      "ct": "bvTJ3n7FHDx6SylNzpwYgnv5dToNwTzhFyBuvFVDEjlftqRYCNwbpNn97yMfhXFWSlcnsMffLGmLOT8ELMH6a2wcAJRlGfiorsJa1mID/oi41r9qF+Ut8W9raa3lJJDM1NHy+A=="
+     },
+     "updatedAt": 11.5
+    },
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    },
+    {
+     "id": "u:user-1|n:draft|r:gdm%3Agdm%3Ag1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "gdm:gdm:g1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAD",
+      "ct": "dgZ4kWxHnfjH9+8LiT9c7W/kkD4+AnIqWU0FRsdnBSCISit3ngyR6eeJR6i2g72doIuwiJZRqA0w2xGeW/36v0hv4rPtdAgltal4TWBEDNGezA=="
+     },
+     "updatedAt": 9
+    }
+   ]
+  },
+  {
+   "op": "read",
+   "identity": {
+    "userId": "user-1",
+    "kind": "gdm",
+    "conversationId": "g1"
+   },
+   "now": 604800010,
+   "result": null,
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:channel%3As%253A%25C4%259F%2520%252F%3Ac%253A%25F0%259F%2598%2580%2525",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "channel:s%3A%C4%9F%20%2F:c%3A%F0%9F%98%80%25",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAB",
+      "ct": "bvTJ3n7FHDx6SylNzpwYgnv5dToNwTzhFyBuvFVDEjlftqRYCNwbpNn97yMfhXFWSlcnsMffLGmLOT8ELMH6a2wcAJRlGfiorsJa1mID/oi41r9qF+Ut8W9raa3lJJDM1NHy+A=="
+     },
+     "updatedAt": 11.5
+    },
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "read",
+   "identity": {
+    "userId": "user-1",
+    "kind": "dm",
+    "conversationId": "d1"
+   },
+   "now": 1800000000000,
+   "result": {
+    "v": 1,
+    "text": "",
+    "savedAt": 0,
+    "attachmentPending": true
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:channel%3As%253A%25C4%259F%2520%252F%3Ac%253A%25F0%259F%2598%2580%2525",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "channel:s%3A%C4%9F%20%2F:c%3A%F0%9F%98%80%25",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAB",
+      "ct": "bvTJ3n7FHDx6SylNzpwYgnv5dToNwTzhFyBuvFVDEjlftqRYCNwbpNn97yMfhXFWSlcnsMffLGmLOT8ELMH6a2wcAJRlGfiorsJa1mID/oi41r9qF+Ut8W9raa3lJJDM1NHy+A=="
+     },
+     "updatedAt": 11.5
+    },
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "write",
+   "identity": {
+    "userId": "user-1",
+    "kind": "channel",
+    "serverId": "s:ğ /",
+    "conversationId": "c:😀%"
+   },
+   "text": "﻿ 　",
+   "attachmentPending": false,
+   "now": 12,
+   "result": null,
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "seed",
+   "recordId": "channel:s%3A%C4%9F%20%2F:c%3A%F0%9F%98%80%25",
+   "value": {
+    "v": 1,
+    "text": "legacy text",
+    "savedAt": 9,
+    "attachmentPending": "yes"
+   },
+   "now": 12,
+   "result": null,
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:channel%3As%253A%25C4%259F%2520%252F%3Ac%253A%25F0%259F%2598%2580%2525",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "channel:s%3A%C4%9F%20%2F:c%3A%F0%9F%98%80%25",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/zqG/ODbRs0baf5Hc484wC9fpj8E6ESGxXcIf7TkEqWdUbT8xummxF6UYP4wVfLo06JgYoyHvRl/BLorZ/kMrj2QbK/tqaDZJE8g=="
+     },
+     "updatedAt": 12
+    },
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "read",
+   "identity": {
+    "userId": "user-1",
+    "kind": "channel",
+    "serverId": "s:ğ /",
+    "conversationId": "c:😀%"
+   },
+   "now": 12,
+   "result": null,
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "seed",
+   "recordId": "channel:s%3A%C4%9F%20%2F:%FF",
+   "value": {
+    "v": 1,
+    "text": "legacy text",
+    "savedAt": 9,
+    "attachmentPending": false
+   },
+   "now": 12,
+   "result": null,
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:channel%3As%253A%25C4%259F%2520%252F%3A%25FF",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "channel:s%3A%C4%9F%20%2F:%FF",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8cNzGFZ813jn5jRpUIW0AIUKtPDiTMO8zW7kA74DdZzJu9KVGHcBuA7llyDPMqha+qGFt9jubiUz2cmCzAjXpLmEGf0A3xo0U3Ng=="
+     },
+     "updatedAt": 12
+    },
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "channelConversationIds",
+   "serverId": "s:ğ /",
+   "error": {
+    "name": "URIError",
+    "message": "URI malformed"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:channel%3As%253A%25C4%259F%2520%252F%3A%25FF",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "channel:s%3A%C4%9F%20%2F:%FF",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8cNzGFZ813jn5jRpUIW0AIUKtPDiTMO8zW7kA74DdZzJu9KVGHcBuA7llyDPMqha+qGFt9jubiUz2cmCzAjXpLmEGf0A3xo0U3Ng=="
+     },
+     "updatedAt": 12
+    },
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "deleteRecord",
+   "recordId": "channel:s%3A%C4%9F%20%2F:%FF",
+   "result": null,
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "read",
+   "identity": {
+    "userId": "user-1",
+    "kind": "channel",
+    "serverId": "",
+    "conversationId": "c:😀%"
+   },
+   "now": 12,
+   "error": {
+    "name": "Error",
+    "message": "Channel draft requires serverId"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "read",
+   "identity": {
+    "userId": "user-1",
+    "kind": "channel",
+    "serverId": "s:ğ /",
+    "conversationId": ""
+   },
+   "now": 12,
+   "error": {
+    "name": "Error",
+    "message": "Draft identity is incomplete"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "write",
+   "identity": {
+    "userId": "user-1",
+    "kind": "dm",
+    "conversationId": "d1"
+   },
+   "text": "bad time",
+   "attachmentPending": false,
+   "now": -1,
+   "error": {
+    "name": "Error",
+    "message": "updatedAt is invalid"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:draft|r:dm%3Adm%3Ad1",
+     "userId": "user-1",
+     "namespace": "draft",
+     "recordId": "dm:dm:d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPNaERlVXvJrqo1RrGYzGvu+l9oCl35OvCQQpqnSwRGkEmujFT7Df2AQHNjbMX9opUQH7ZE04T49FwHIhL5EQ=="
+     },
+     "updatedAt": 0
+    }
+   ]
+  },
+  {
+   "op": "clear",
+   "identity": {
+    "userId": "user-1",
+    "kind": "dm",
+    "conversationId": "d1"
+   },
+   "result": null,
+   "records": []
+  }
+ ]
+}

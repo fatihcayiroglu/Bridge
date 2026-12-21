@@ -180,11 +180,22 @@
 </div>
 
 <script>
+    // Round 9: konak bu sayfayı `sandbox` (allow-same-origin YOK) altında
+    // gömer — sayfa OPAK origin'de çalışır ve `location.origin` "null"
+    // dizgesidir. Gönderim hedefi embedder origin'ini document.referrer'dan
+    // türetilir; referrer tükenemezse (katı referrer politikaları) '*'
+    // kullanılır — veri oyun durumu verisidir, sır değildir; sunucu CSP
+    // frame-ancestors 'self' üçüncü taraf gömmeyi tarayıcı düzeyinde yasaklar.
+    function bridgeTargetOrigin() {
+      try { return document.referrer ? new URL(document.referrer).origin : '*'; }
+      catch (_) { return '*'; }
+    }
+    const bridgeOrigin = bridgeTargetOrigin();
     // Activity bridge messages are privileged UI/control messages. Accept and
-    // emit them only across the same-origin Bridge parent boundary; external
-    // child frames (for example YouTube) must not be able to impersonate it.
+    // emit them only across the Bridge parent boundary; external child frames
+    // (for example YouTube) must not be able to impersonate it.
     function postToBridgeParent(message) {
-      parent.postMessage(message, location.origin);
+      parent.postMessage(message, bridgeTargetOrigin());
     }
 
 // ── State ─────────────────────────────────────────────────────
@@ -196,6 +207,37 @@ let currentSize = 4;
 let drawing = false;
 let currentStrokeId = null;
 let currentPoints = [];
+const maxPointsPerStroke = 500; // Matches the server's draw stroke limit.
+const pointWindowSize = 5;
+const sendIntervalMs = 100; // Stays below the server's draw:cursor and draw:stroke limits.
+let sentPoints = 0;
+const sendCursor = atMostEvery(sendIntervalMs, (pos) => {
+  postToBridgeParent({ type: 'draw-together:send', event: 'draw:cursor',
+    payload: { channelId, x: pos.x / cmain.width, y: pos.y / cmain.height } });
+});
+// Sends every point not sent yet, overlapping the previous update so one lost update leaves no gap.
+const sendPoints = atMostEvery(sendIntervalMs, () => {
+  if (!drawing || sentPoints >= currentPoints.length) return;
+  const pointOffset = Math.max(0, sentPoints - pointWindowSize + 1);
+  sentPoints = currentPoints.length;
+  postToBridgeParent({
+    type: 'draw-together:send',
+    event: 'draw:stroke',
+    payload: { channelId, strokeId: currentStrokeId, pointOffset, points: currentPoints.slice(pointOffset) }
+  });
+});
+
+// Runs now if the interval has passed, otherwise once when it has, with the latest argument.
+function atMostEvery(ms, run) {
+  let last = -Infinity, timer = null, latest;
+  return (value) => {
+    latest = value;
+    if (timer !== null) return;
+    const fire = () => { timer = null; last = performance.now(); run(latest); };
+    const wait = last + ms - performance.now();
+    if (wait <= 0) fire(); else timer = setTimeout(fire, wait);
+  };
+}
 let participants = new Map(); // userId → { displayName, color, isHost }
 let remoteCursors = new Map(); // userId → { x, y, color, name }
 
@@ -218,7 +260,10 @@ window.addEventListener('resize', resizeCanvases);
 
 // ── postMessage bridge (parent ↔ iframe) ──────────────────────
 window.addEventListener('message', (e) => {
-      if (e.source !== parent || e.origin !== location.origin) return;
+      if (e.source !== parent) return;
+      // Konak somut origin'inden gelir; origin türetilebildiyse eşleşmeli
+      // (tükenemediyse yalnız source kimliğine güvenilir — yukarıdaki not).
+      if (bridgeOrigin !== '*' && e.origin !== bridgeOrigin) return;
   const d = e.data;
   if (!d || !d.type) return;
   switch (d.type) {
@@ -243,13 +288,15 @@ window.addEventListener('message', (e) => {
       break;
 
     // Remote stroke events
-    case 'draw-together:stroke':      applyRemoteStroke(d.stroke);      break;
+    // The activity bridge forwards the server's stroke flattened into the message
+    // (`{ ...stroke, type }`); an explicit `{ stroke }` wrapper is accepted too.
+    case 'draw-together:stroke':      applyRemoteStroke(d.stroke ?? d); break;
     case 'draw-together:stroke-end':  finalizeRemoteStroke(d.strokeId, d.points); break;
     case 'draw-together:undo':        removeStroke(d.strokeId);         break;
-    case 'draw-together:clear':       clearAll();                       break;
+    case 'draw-together:clear':       clearAll(); if (drawing) restartStroke(); break;
     case 'draw-together:cursor':      updateRemoteCursor(d);            break;
     case 'draw-together:participant-joined': addParticipant(d);         break;
-    case 'draw-together:participant-left':   removeParticipant(d.userId); break;
+    case 'draw-together:participant-left':   if (!d.stillPresent) removeParticipant(d.userId); break;
     case 'draw-together:error':       console.warn('[draw-together]', d.message); break;
   }
 });
@@ -309,12 +356,29 @@ function getPos(e) {
 
 function genId() { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
 
+// Announces the whole current stroke. After a clear the server no longer has it and
+// would reject point updates; if it does still have it, this replaces it with the same points.
+function restartStroke() {
+  sentPoints = currentPoints.length;
+  postToBridgeParent({
+    type: 'draw-together:send',
+    event: 'draw:stroke',
+    payload: {
+      channelId, strokeId: currentStrokeId,
+      tool: currentTool, color: currentColor, size: currentSize, opacity: 1,
+      points: currentPoints.slice(),
+    }
+  });
+  drawActivePreview();
+}
+
 wrap.addEventListener('pointerdown', (e) => {
   if (!channelId) return;
   drawing = true;
   currentStrokeId = genId();
   const pos = getPos(e);
   currentPoints = [pos];
+  sentPoints = 1;
   postToBridgeParent({
     type: 'draw-together:send',
     event: 'draw:stroke',
@@ -330,19 +394,12 @@ wrap.addEventListener('pointerdown', (e) => {
 
 wrap.addEventListener('pointermove', (e) => {
   const pos = getPos(e);
-  // Cursor broadcast (throttled in parent)
-  postToBridgeParent({ type: 'draw-together:send', event: 'draw:cursor',
-    payload: { channelId, x: pos.x / cmain.width, y: pos.y / cmain.height } });
+  sendCursor(pos);
 
-  if (!drawing) return;
+  if (!drawing || currentPoints.length >= maxPointsPerStroke) return;
   currentPoints.push(pos);
   drawActivePreview();
-
-  postToBridgeParent({
-    type: 'draw-together:send',
-    event: 'draw:stroke',
-    payload: { channelId, strokeId: currentStrokeId, points: currentPoints.slice(-5) }
-  });
+  sendPoints();
 });
 
 wrap.addEventListener('pointerup',  finishStroke);
@@ -374,11 +431,36 @@ function drawActivePreview() {
 }
 
 // ── Remote stroke handling ────────────────────────────────────
+const samePoint = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y;
+
+// Point updates carry the sender's last few points, overlapping the ones already
+// received. Append only what follows the last point we hold.
+function appendPoints(held, update) {
+  const last = held[held.length - 1];
+  let from = 0;
+  for (let i = update.length - 1; i >= 0; i--) {
+    if (samePoint(update[i], last)) { from = i + 1; break; }
+  }
+  return held.concat(update.slice(from));
+}
+
 function applyRemoteStroke(stroke) {
-  if (!stroke || stroke.userId === myUserId) return;
+  if (!stroke || typeof stroke.id !== 'string' || stroke.userId === myUserId) return;
+  const { type: _type, points, pointOffset, ...fields } = stroke;
+  if (!Array.isArray(points)) return;
   const existing = remoteStrokes.find(s => s.id === stroke.id);
-  if (existing) { Object.assign(existing, stroke); }
-  else { remoteStrokes.push({ ...stroke, complete: false }); }
+  const held = existing?.points || [];
+  if (existing?.complete) return;
+  if (pointOffset !== undefined && (!Number.isSafeInteger(pointOffset) || pointOffset < 0 || pointOffset > held.length)) return;
+  const merged = pointOffset === undefined
+    ? appendPoints(held, points)
+    : held.concat(points.slice(held.length - pointOffset));
+  if (merged.length === held.length) return;
+  if (existing) {
+    Object.assign(existing, fields, { points: merged, complete: false });
+  } else {
+    remoteStrokes.push({ ...fields, points: merged, complete: false });
+  }
   redrawAll();
 }
 

@@ -19,6 +19,7 @@ const repos = {
   Users: { findById: jest.fn(), update: jest.fn(async () => undefined), count: jest.fn(), searchPaginated: jest.fn() },
   Servers: { findRecentSorted: jest.fn(), findById: jest.fn(), deleteGraphAtomic: jest.fn() },
   Members: { findByServerIds: jest.fn() },
+  Channels: { findIdsByServer: jest.fn() },
   Auth: { revokeAllForUser: jest.fn(async () => undefined) },
 };
 const fakeDb: { _pool?: unknown; _transaction: jest.Mock } = { _pool: undefined, _transaction: jest.fn() };
@@ -41,6 +42,7 @@ import express from 'express';
 import request from 'supertest';
 import { usersRouter } from '../routes/admin/users';
 import { stepUpHeader } from './helpers/stepUp';
+import { registerLiveAccessRecheck } from '../lib/liveAccessRecheck';
 
 function app() {
   const a = express();
@@ -177,11 +179,16 @@ describe('the rest of the admin users router', () => {
 
     repos.Servers.findById.mockImplementation(async (id: string) => (id === 'none' ? null : { _id: id, name: 'S' }));
     expect((await request(app()).delete('/api/admin/servers/none').set(stepUpHeader('admin1', 'destructive-admin'))).status).toBe(404);
+    const recheck = jest.fn(async () => 0);
+    registerLiveAccessRecheck(recheck);
+    repos.Channels.findIdsByServer.mockResolvedValue(['c1']);
     repos.Servers.deleteGraphAtomic.mockResolvedValueOnce('not_found');
     expect((await request(app()).delete('/api/admin/servers/raced').set(stepUpHeader('admin1', 'destructive-admin'))).status).toBe(404);
     repos.Servers.deleteGraphAtomic.mockResolvedValueOnce('deleted');
     const del = await request(app()).delete('/api/admin/servers/s1').set(stepUpHeader('admin1', 'destructive-admin'));
+    registerLiveAccessRecheck(null);
     expect(del.status).toBe(200);
+    expect(recheck.mock.calls).toEqual([['s1', { deletedChannelIds: ['c1'] }]]);
     expect(logAction).toHaveBeenCalledWith('admin1', 'delete_server', 's1', { name: 'S' });
   });
 });

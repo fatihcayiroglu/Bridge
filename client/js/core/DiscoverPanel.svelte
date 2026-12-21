@@ -32,8 +32,11 @@
     featured?:    boolean;
     createdAt?:   number;
     _trendScore?: number;
+    searchMatch?: SearchMatch;
   }
 
+  type SearchMatch = 'name' | 'description' | 'tag';
+  type SearchSort = 'members' | 'name' | 'newest';
   type DiscoverTab      = 'featured' | 'trending' | 'new' | 'foryou';
   type DiscoverCategory =
     | '' | 'gaming' | 'education' | 'tech' | 'art'
@@ -74,6 +77,11 @@
   let tab          = $state<DiscoverTab>('featured');
   let category     = $state<DiscoverCategory>('');
   let query        = $state('');
+  const searching  = $derived(query.trim().length > 0);
+  let searchSort   = $state<SearchSort>('members');
+  let searchResults = $state<DiscoverServer[]>([]);
+  let searchPending = $state(false);
+  let searchError   = $state('');
   let page         = $state(0);
   let joining      = $state<Set<string>>(new Set());
   let requestSeq   = 0;
@@ -129,6 +137,8 @@
       verified: raw.verified === true,
       featured: raw.featured === true,
       createdAt: boundedNumber(raw.createdAt, Number.MAX_SAFE_INTEGER),
+      searchMatch: raw.searchMatch === 'name' || raw.searchMatch === 'description' || raw.searchMatch === 'tag'
+        ? raw.searchMatch : undefined,
     };
   }
 
@@ -179,6 +189,7 @@
   });
 
   const filteredList = $derived.by((): DiscoverServer[] => {
+    if (searching) return searchResults;
     let list: DiscoverServer[];
 
     switch (tab) {
@@ -205,15 +216,6 @@
     if (category) {
       list = list.filter(s => s.category === category || (s.tags ?? []).includes(category));
     }
-    if (query) {
-      const lq = query.toLowerCase();
-      list = list.filter(s =>
-        s.name.toLowerCase().includes(lq) ||
-        (s.description ?? '').toLowerCase().includes(lq) ||
-        (s.tags ?? []).some(t => t.toLowerCase().includes(lq))
-      );
-    }
-
     return list;
   });
 
@@ -291,6 +293,7 @@
     if (!serverId || memberCount === undefined || onlineCount === undefined) return;
     allServers = allServers.map(s => withRealtimeCounts(s, serverId, { memberCount, onlineCount }));
     featured = featured.map(s => withRealtimeCounts(s, serverId, { memberCount, onlineCount }));
+    searchResults = searchResults.map(s => withRealtimeCounts(s, serverId, { memberCount, onlineCount }));
   }
 
   function onOnlineUpdate(payload: unknown): void {
@@ -301,6 +304,7 @@
     if (!serverId || count === undefined) return;
     allServers = allServers.map(s => withRealtimeCounts(s, serverId, { onlineCount: count }));
     featured = featured.map(s => withRealtimeCounts(s, serverId, { onlineCount: count }));
+    searchResults = searchResults.map(s => withRealtimeCounts(s, serverId, { onlineCount: count }));
   }
 
   function unsubscribeRealtimeCounts(): void {
@@ -363,12 +367,78 @@
   // ── Debounced search ─────────────────────────────────────────────────────────
 
   let searchDebounce: ReturnType<typeof setTimeout>;
-  function onSearchInput(e: Event): void {
+  let searchRequest: AbortController | undefined;
+
+  function cancelSearch(): void {
     clearTimeout(searchDebounce);
-    searchDebounce = setTimeout(() => {
-      query = (e.target as HTMLInputElement).value;
-      page  = 0;
-    }, 200);
+    searchRequest?.abort();
+    searchRequest = undefined;
+  }
+
+  function searchMatchLabel(match: SearchMatch): string {
+    switch (match) {
+      case 'name': return t('discover_match_name', 'Topluluk adı eşleşiyor');
+      case 'description': return t('discover_match_description', 'Açıklama eşleşiyor');
+      case 'tag': return t('discover_match_tag', 'Bir etiket eşleşiyor');
+    }
+  }
+
+  function findSearchMatch(server: DiscoverServer, text: string): SearchMatch | undefined {
+    if (server.name.toLowerCase().includes(text)) return 'name';
+    if (server.description?.toLowerCase().includes(text)) return 'description';
+    if (server.tags?.some((tag) => tag.toLowerCase().includes(text))) return 'tag';
+    return undefined;
+  }
+
+  async function loadSearch(text: string, signal: AbortSignal): Promise<void> {
+    try {
+      const result = await apiFetch(`${getAPI()}/api/v1/discover/search`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: text, sort: searchSort, category: category || undefined }),
+        signal,
+        cache: 'no-store',
+      });
+      if (!result.ok) throw new ApiResponseError(result);
+      const rows = await result.json() as unknown;
+      if (signal.aborted) return;
+      const normalizedText = text.toLowerCase();
+      searchResults = normalizeServers(rows, MAX_SERVERS).flatMap((server) => {
+        const match = server.searchMatch ?? findSearchMatch(server, normalizedText);
+        return match ? [{ ...server, searchMatch: match }] : [];
+      });
+    } catch (cause) {
+      if (!signal.aborted) {
+        searchError = safeApiErrorMessage(cause, t('discover_search_failed', 'Topluluk araması yapılamadı. Tekrar dene.'), { report: true });
+      }
+    } finally {
+      if (!signal.aborted) searchPending = false;
+    }
+  }
+
+  function updateSearch(): void {
+    cancelSearch();
+    page = 0;
+    searchResults = [];
+    searchError = '';
+    const text = query.trim();
+    searchPending = Boolean(text);
+    if (!text) return;
+    const request = new AbortController();
+    searchRequest = request;
+    searchDebounce = setTimeout(() => void loadSearch(text, request.signal), 200);
+  }
+
+  function onSearchInput(e: Event): void {
+    query = (e.target as HTMLInputElement).value.slice(0, 120);
+    updateSearch();
+  }
+
+  function setSearchSort(event: Event): void {
+    const sort = (event.target as HTMLSelectElement).value;
+    if (sort !== 'members' && sort !== 'name' && sort !== 'newest') return;
+    searchSort = sort;
+    updateSearch();
   }
 
   function setTab(t: DiscoverTab): void {
@@ -378,7 +448,7 @@
 
   function setCat(c: DiscoverCategory): void {
     category = c;
-    page     = 0;
+    updateSearch();
   }
 
   // ── Görünürlük sözleşmesi ────────────────────────────────────────────────────
@@ -403,7 +473,8 @@
 
   function close(): void {
     requestSeq += 1;
-    clearTimeout(searchDebounce);
+    query = '';
+    updateSearch();
     isVisible = false;
     unsubscribeRealtimeCounts();   // bayat socket dinleyicisi bırakma
   }
@@ -427,7 +498,7 @@
       document.removeEventListener('bridge:socket-ready', onSocketReady);
       document.removeEventListener('bridge:socket-reconnected', onSocketReady);
       requestSeq += 1;
-      clearTimeout(searchDebounce);
+      cancelSearch();
       unsubscribeRealtimeCounts();
       if (BridgeRegistry.get('showDiscoverPanel') === open) BridgeRegistry.unregister('showDiscoverPanel');
       if (BridgeRegistry.get('openDiscoverPanel') === open) BridgeRegistry.unregister('openDiscoverPanel');
@@ -476,7 +547,9 @@
           <input
             type="text"
             class="discover-search-input"
+            aria-label={t('attr_topluluk_ara_66d38cb', 'Topluluk ara...')}
             placeholder={t('attr_topluluk_ara_66d38cb', "Topluluk ara...")}
+            maxlength="120"
             value={query}
             oninput={onSearchInput}
           />
@@ -485,6 +558,7 @@
     </div>
 
     <!-- Tabs -->
+    {#if !searching}
     <div class="discover-tabs">
       {#each ([['featured',t("surface_one_c_kan_06f876")],['trending',t('discover_tab_trending', '📈 Trend')],['new',t('discover_tab_new', '✨ Yeni')],['foryou',t("surface_sizin_icin_0ccd9c")]] as const).filter(([id]) => visibleTabs.includes(id)) as [id, label]}
         <button
@@ -496,6 +570,18 @@
         >{label}</button>
       {/each}
     </div>
+    {:else}
+      <div class="discover-search-options">
+        <label>
+          {t('discover_search_sort', 'Sıralama')}
+          <select class="btn btn-secondary" value={searchSort} onchange={setSearchSort}>
+            <option value="members">{t('discover_sort_members', 'Üye sayısı')}</option>
+            <option value="newest">{t('discover_sort_newest', 'En yeni')}</option>
+            <option value="name">{t('discover_sort_name', 'Ad')}</option>
+          </select>
+        </label>
+      </div>
+    {/if}
 
     <!-- Category chips -->
     <div class="discover-categories">
@@ -511,7 +597,7 @@
     </div>
 
     <!-- Trending stats bar -->
-    {#if tab === 'trending'}
+    {#if tab === 'trending' && !searching}
       <div class="discover-stats-bar">
         <span><span class="online-dot">●</span> <strong>{totalOnline.toLocaleString()}</strong> {t('disc_online', 'çevrimiçi')}</span>
         <span>👥 <strong>{totalMembers.toLocaleString()}</strong> {t('disc_total_members', 'toplam üye')}</span>
@@ -520,7 +606,7 @@
     {/if}
 
     <!-- Featured section (tab = featured + featured listesi doluysa) -->
-    {#if tab === 'featured' && featured.length > 0 && !query && !category}
+    {#if tab === 'featured' && featured.length > 0 && !searching && !category}
       <section class="discover-featured-section">
         <h2 class="discover-section-title">{t('disc_featured', '⭐ Öne Çıkan Sunucular')}</h2>
         <div class="discover-featured-list">
@@ -561,12 +647,19 @@
 
     <!-- Server Grid -->
     <div class="discover-grid">
-      {#if pagedServers.length === 0}
+      {#if searching && searchPending}
+        <div class="discover-empty" role="status">{t('sec_loading', 'Yükleniyor…')}</div>
+      {:else if searching && searchError}
+        <div class="discover-empty">
+          <p role="alert">{searchError}</p>
+          <button class="btn btn-secondary btn-sm" onclick={updateSearch}>{t('retry')}</button>
+        </div>
+      {:else if pagedServers.length === 0}
         <div class="discover-empty">
           <span style="font-size:48px">😕</span>
           <p>{t('disc_none_found', 'Topluluk bulunamadı')}</p>
-          {#if query || category}
-            <button class="btn btn-secondary btn-sm" onclick={() => { query = ''; category = ''; page = 0; }}>
+          {#if searching || category}
+            <button class="btn btn-secondary btn-sm" onclick={() => { query = ''; category = ''; updateSearch(); }}>
               {t('markup_filtreleri_temizle_9cc74ff', "Filtreleri Temizle")}
             </button>
           {/if}
@@ -618,6 +711,10 @@
 
               {#if s.description}
                 <p class="discover-card-desc">{s.description}</p>
+              {/if}
+
+              {#if searching && s.searchMatch}
+                <p class="discover-card-desc">{searchMatchLabel(s.searchMatch)}</p>
               {/if}
 
               {#if s.tags?.length}
@@ -782,6 +879,15 @@
     color: var(--text-1);
     font-weight: 700;
     box-shadow: 0 1px 4px rgba(0,0,0,.2);
+  }
+
+  .discover-search-options {
+    margin-bottom: 16px;
+  }
+  .discover-search-options label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
 
   /* Categories */

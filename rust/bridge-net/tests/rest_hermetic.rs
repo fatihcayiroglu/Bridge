@@ -1,0 +1,385 @@
+//! Hermetic REST tests: `Api` against an in-process HTTP/1.1 stub on 127.0.0.1. They pin the wire
+//! behaviour moved from bridge-api (headers, `/api/refresh` cookie scoping, CSRF on mutations,
+//! `prevCursor` paging, error mapping). The live suite (`tests/live_server.rs`) checks the same
+//! flows against the real server.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use bridge_net::{Api, ApiError, LoginOutcome, Runtime, USER_AGENT, random_id};
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::net::TcpListener;
+
+#[derive(Debug, Clone)]
+struct Request {
+    method: String,
+    target: String,
+    headers: HashMap<String, String>,
+    body: Value,
+}
+
+impl Request {
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers.get(name).map(String::as_str)
+    }
+    fn bearer(&self) -> &str {
+        self.header("authorization")
+            .and_then(|value| value.strip_prefix("Bearer "))
+            .unwrap_or("")
+    }
+}
+
+type Reply = (u16, Vec<(&'static str, String)>, String);
+
+fn ok(body: Value) -> Reply {
+    (200, vec![], body.to_string())
+}
+
+/// The stub server's routes: a small model of the Bridge endpoints the client calls.
+fn route(request: &Request) -> Reply {
+    let path = request.target.split('?').next().unwrap();
+    let csrf_ok = request.header("x-csrf-token") == Some("csrf-1");
+    match (request.method.as_str(), path) {
+        ("POST", "/api/v1/login") => match request.body["username"].as_str().unwrap() {
+            "twofa" => (
+                202,
+                vec![],
+                json!({"requiresTwoFactor": true, "tempToken": "tmp-1"}).to_string(),
+            ),
+            "twofa-flag" => ok(json!({"requiresTwoFactor": true})),
+            "no-token" => ok(json!({"user": {"_id": "u1"}})),
+            "bad-user" => ok(json!({"token": "t", "user": {"name": "no id"}})),
+            "wrong" => (401, vec![], "é".repeat(600)),
+            _ => (
+                200,
+                vec![(
+                    "Set-Cookie",
+                    "bridge_refresh=r1; Path=/api/refresh; HttpOnly".to_string(),
+                )],
+                json!({"token": "acc-1", "user": {"_id": "u1", "username": "ayse"}}).to_string(),
+            ),
+        },
+        ("POST", "/api/v1/register") => ok(json!({
+            "token": "acc-r",
+            "user": {"_id": "u9", "username": request.body["username"], "displayName": request.body["displayName"]},
+        })),
+        ("POST", "/api/refresh") => match request.header("cookie") {
+            Some(cookie) if cookie.contains("bridge_refresh=r1") => ok(json!({"token": "acc-2"})),
+            Some(_) => ok(json!({"ok": true})),
+            None => (401, vec![], "no refresh cookie".to_string()),
+        },
+        ("GET", "/api/v1/me") => match request.bearer() {
+            "direct" => ok(json!({"_id": "u2", "username": "direct"})),
+            "bad" => ok(json!({"user": {"username": "no id"}})),
+            _ => ok(json!({"user": {"_id": "u1", "username": "ayse"}})),
+        },
+        ("GET", "/api/v1/csrf-token") => match request.bearer() {
+            "alt" => ok(json!({"csrfToken": "csrf-2"})),
+            "none" => ok(json!({})),
+            _ => ok(json!({"token": "csrf-1"})),
+        },
+        ("GET", "/api/v1/servers") => match request.bearer() {
+            "garbage" => (200, vec![], "<html>".to_string()),
+            _ => ok(json!([{"_id": "s1", "name": "Sunucu"}])),
+        },
+        ("GET", "/api/v1/servers/s1/channels") => ok(json!({"channels": [
+            {"_id": "c2", "name": "ikinci", "position": 2},
+            {"_id": "c1", "name": "birinci", "position": 1},
+        ]})),
+        ("GET", "/api/v1/servers/s2/channels") => {
+            ok(json!([{"_id": "c3", "name": "tek", "type": "voice"}]))
+        }
+        ("GET", "/api/v1/servers/s3/channels") => ok(json!({"channels": [{"name": "no id"}]})),
+        ("GET", "/api/v1/channels/c1/messages") => ok(json!({
+            "messages": [
+                {"_id": "m1", "channelId": "c1", "content": "eski", "createdAt": 1},
+                {"_id": "m2", "channelId": "c1", "content": "yeni", "createdAt": 2},
+            ],
+            "hasMore": true, "prevCursor": "older-1", "nextCursor": null,
+        })),
+        ("GET", "/api/v1/channels/empty/messages") => ok(json!({"messages": []})),
+        ("POST", _) if !csrf_ok => (403, vec![], "csrf".to_string()),
+        ("POST", "/api/v1/servers") => ok(json!({"_id": "s9", "name": request.body["name"]})),
+        ("POST", "/api/v1/servers/s1/channels") => ok(json!({
+            "_id": "c9", "name": request.body["name"], "type": request.body["type"],
+        })),
+        ("POST", "/api/v1/servers/invites") => match request.body["serverId"].as_str() {
+            Some("s1") => ok(json!({"code": "inv-1"})),
+            _ => ok(json!({})),
+        },
+        ("POST", "/api/v1/servers/invites/inv-1/use") => (200, vec![], String::new()),
+        _ => (404, vec![], format!("no route {path}")),
+    }
+}
+
+/// Serve `route` on a fresh port; every request is recorded.
+async fn stub() -> (String, Arc<Mutex<Vec<Request>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let seen = log.clone();
+    tokio::spawn(async move {
+        loop {
+            let (stream, _) = listener.accept().await.unwrap();
+            let seen = seen.clone();
+            tokio::spawn(async move {
+                let (read, mut write) = stream.into_split();
+                let mut read = BufReader::new(read);
+                loop {
+                    let mut line = String::new();
+                    if read.read_line(&mut line).await.unwrap_or(0) == 0 {
+                        return;
+                    }
+                    let mut parts = line.split_whitespace();
+                    let method = parts.next().unwrap().to_string();
+                    let target = parts.next().unwrap().to_string();
+                    let mut headers = HashMap::new();
+                    loop {
+                        let mut header = String::new();
+                        read.read_line(&mut header).await.unwrap();
+                        let header = header.trim_end();
+                        if header.is_empty() {
+                            break;
+                        }
+                        let (name, value) = header.split_once(':').unwrap();
+                        headers.insert(name.to_ascii_lowercase(), value.trim().to_string());
+                    }
+                    let length: usize = headers
+                        .get("content-length")
+                        .map_or(0, |value| value.parse().unwrap());
+                    let mut body = vec![0; length];
+                    read.read_exact(&mut body).await.unwrap();
+                    let request = Request {
+                        method,
+                        target,
+                        headers,
+                        body: serde_json::from_slice(&body).unwrap_or(Value::Null),
+                    };
+                    let (status, extra, body) = route(&request);
+                    seen.lock().unwrap().push(request);
+                    let mut response = format!(
+                        "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\n",
+                        body.len()
+                    );
+                    for (name, value) in extra {
+                        response.push_str(&format!("{name}: {value}\r\n"));
+                    }
+                    response.push_str("\r\n");
+                    response.push_str(&body);
+                    if write.write_all(response.as_bytes()).await.is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+    });
+    (base, log)
+}
+
+fn requests_to(log: &Mutex<Vec<Request>>, path: &str) -> Vec<Request> {
+    log.lock()
+        .unwrap()
+        .iter()
+        .filter(|request| request.target.split('?').next() == Some(path))
+        .cloned()
+        .collect()
+}
+
+#[tokio::test]
+async fn login_sends_honest_headers_and_the_refresh_cookie_only_to_its_path() {
+    let (base, log) = stub().await;
+    let api = Api::new(&format!("{base}/")).unwrap();
+    assert_eq!(api.base(), base, "a trailing slash is trimmed");
+    let LoginOutcome::Authenticated(session) = api.login("ayse", "parola").await.unwrap() else {
+        panic!("expected a session");
+    };
+    assert_eq!(
+        (session.token.as_str(), session.user.id.as_str()),
+        ("acc-1", "u1")
+    );
+    let login = &requests_to(&log, "/api/v1/login")[0];
+    assert_eq!(login.header("user-agent"), Some(USER_AGENT));
+    assert_eq!(USER_AGENT, "BridgeDesktop-GPUI/0.1.0 (native; +prototype)");
+    assert_eq!(
+        login.header("accept"),
+        Some("application/json, text/plain, */*")
+    );
+    assert_eq!(
+        login.header("accept-language"),
+        Some("tr-TR,tr;q=0.9,en;q=0.8")
+    );
+    assert!(login.header("accept-encoding").unwrap().contains("gzip"));
+    assert_eq!(login.header("content-type"), Some("application/json"));
+    assert_eq!(
+        login.body,
+        json!({"username": "ayse", "password": "parola"})
+    );
+    assert!(login.header("authorization").is_none());
+
+    let me = api.me("acc-1").await.unwrap();
+    assert_eq!(me.username, "ayse");
+    let me_request = &requests_to(&log, "/api/v1/me")[0];
+    assert_eq!(me_request.header("authorization"), Some("Bearer acc-1"));
+    assert!(
+        me_request.header("cookie").is_none(),
+        "the refresh cookie is scoped to /api/refresh"
+    );
+    assert_eq!(api.refresh().await.unwrap(), "acc-2");
+    let refresh = &requests_to(&log, "/api/refresh")[0];
+    assert!(refresh.header("authorization").is_none());
+    assert_eq!(refresh.body, json!({}));
+
+    // Without the cookie the server refuses the refresh.
+    let fresh = Api::new(&base).unwrap();
+    let error = fresh.refresh().await.unwrap_err();
+    assert_eq!(error.status(), Some(401));
+    assert!(matches!(&error, ApiError::Http { body, .. } if body == "no refresh cookie"));
+}
+
+#[tokio::test]
+async fn login_variants_and_errors_map_to_typed_outcomes() {
+    let (base, _) = stub().await;
+    let api = Api::new(&base).unwrap();
+    match api.login("twofa", "p").await.unwrap() {
+        LoginOutcome::TwoFactorRequired { temp_token } => assert_eq!(temp_token, "tmp-1"),
+        other => panic!("{other:?}"),
+    }
+    match api.login("twofa-flag", "p").await.unwrap() {
+        LoginOutcome::TwoFactorRequired { temp_token } => assert_eq!(temp_token, ""),
+        other => panic!("{other:?}"),
+    }
+    let decode = |error: ApiError| match error {
+        ApiError::Decode(message) => message,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(
+        decode(api.login("no-token", "p").await.unwrap_err()),
+        "no token"
+    );
+    assert!(decode(api.login("bad-user", "p").await.unwrap_err()).starts_with("user: "));
+    let error = api.login("wrong", "p").await.unwrap_err();
+    assert_eq!(error.status(), Some(401));
+    match &error {
+        ApiError::Http { body, .. } => assert_eq!(body.chars().count(), 500, "bounded by chars"),
+        other => panic!("{other:?}"),
+    }
+    assert!(error.to_string().starts_with("http 401: é"));
+
+    let session = api.register("yeni", "Parola-1", "Çağrı").await.unwrap();
+    assert_eq!(
+        (session.token.as_str(), session.user.display_name.as_str()),
+        ("acc-r", "Çağrı")
+    );
+
+    assert_eq!(api.me("direct").await.unwrap().id, "u2");
+    assert!(decode(api.me("bad").await.unwrap_err()).starts_with("me: "));
+    let garbage = decode(api.servers("garbage").await.unwrap_err());
+    assert!(
+        garbage.starts_with("/api/v1/servers: ") && garbage.ends_with("<html>"),
+        "{garbage}"
+    );
+
+    let unreachable = Api::new("http://127.0.0.1:1").unwrap();
+    let error = unreachable.servers("t").await.unwrap_err();
+    assert!(matches!(error, ApiError::Transport(_)), "{error:?}");
+    assert_eq!(error.status(), None);
+}
+
+#[tokio::test]
+async fn mutations_fetch_a_csrf_token_and_listings_decode_server_shapes() {
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    assert_eq!(api.csrf_token("acc-1").await.unwrap(), "csrf-1");
+    assert_eq!(api.csrf_token("alt").await.unwrap(), "csrf-2");
+    assert!(matches!(
+        api.csrf_token("none").await.unwrap_err(),
+        ApiError::Decode(message) if message == "csrf-token: no token"
+    ));
+
+    let server = api.create_server("acc-1", "Yeni").await.unwrap();
+    assert_eq!((server.id.as_str(), server.name.as_str()), ("s9", "Yeni"));
+    let create = &requests_to(&log, "/api/v1/servers")
+        .into_iter()
+        .find(|request| request.method == "POST")
+        .unwrap();
+    assert_eq!(create.header("x-csrf-token"), Some("csrf-1"));
+    assert_eq!(create.header("authorization"), Some("Bearer acc-1"));
+    // A CSRF token from another session is refused by the server.
+    assert_eq!(
+        api.create_server("alt", "x").await.unwrap_err().status(),
+        Some(403)
+    );
+
+    let text = api.create_channel("acc-1", "s1", "genel").await.unwrap();
+    assert_eq!(text.kind, "text");
+    assert!(text.is_text());
+    let voice = api
+        .create_channel_of_kind("acc-1", "s1", "ses", "voice")
+        .await
+        .unwrap();
+    assert_eq!(voice.kind, "voice");
+    assert!(!voice.is_text());
+    assert_eq!(api.create_invite("acc-1", "s1").await.unwrap(), "inv-1");
+    assert!(matches!(
+        api.create_invite("acc-1", "nocode").await.unwrap_err(),
+        ApiError::Decode(message) if message == "invite: no code"
+    ));
+    assert_eq!(api.use_invite("acc-1", "inv-1").await.unwrap(), Value::Null);
+
+    let servers = api.servers("acc-1").await.unwrap();
+    assert_eq!(servers[0].name, "Sunucu");
+    let channels = api.channels("acc-1", "s1").await.unwrap();
+    let ids: Vec<_> = channels.iter().map(|channel| channel.id.as_str()).collect();
+    assert_eq!(ids, ["c1", "c2"], "sorted by position");
+    assert_eq!(api.channels("acc-1", "s2").await.unwrap()[0].kind, "voice");
+    assert!(matches!(
+        api.channels("acc-1", "s3").await.unwrap_err(),
+        ApiError::Decode(message) if message.starts_with("channels: ")
+    ));
+}
+
+#[tokio::test]
+async fn message_pages_clamp_the_limit_and_encode_the_prev_cursor() {
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let page = api.messages("acc-1", "c1", 0, None).await.unwrap();
+    assert!(page.has_more);
+    assert_eq!(page.older_cursor(), Some("older-1"));
+    let older = api
+        .messages("acc-1", "c1", 500, page.older_cursor())
+        .await
+        .unwrap();
+    assert_eq!(older.messages.len(), 2);
+    api.messages("acc-1", "c1", 50, Some("a+b/c=ç"))
+        .await
+        .unwrap();
+    let targets: Vec<String> = requests_to(&log, "/api/v1/channels/c1/messages")
+        .into_iter()
+        .map(|request| request.target)
+        .collect();
+    assert_eq!(
+        targets,
+        [
+            "/api/v1/channels/c1/messages?limit=1",
+            "/api/v1/channels/c1/messages?limit=100&cursor=older-1",
+            "/api/v1/channels/c1/messages?limit=50&cursor=a%2Bb%2Fc%3D%C3%A7",
+        ]
+    );
+    let last = api.last_message("acc-1", "c1").await.unwrap().unwrap();
+    assert_eq!(last.content, "yeni");
+    assert!(api.last_message("acc-1", "empty").await.unwrap().is_none());
+}
+
+#[test]
+fn the_network_runtime_runs_futures_for_non_tokio_shells() {
+    let runtime = Runtime::new().unwrap();
+    let task = runtime.spawn(async { 40 + 2 });
+    assert_eq!(runtime.handle().block_on(task).unwrap(), 42);
+    assert_eq!(format!("{runtime:?}"), "Runtime { .. }");
+    let id = random_id("gpui");
+    assert_eq!(id.len(), "gpui-".len() + 32);
+    assert!(id.starts_with("gpui-"));
+    assert!(id[5..].bytes().all(|byte| byte.is_ascii_hexdigit()));
+    assert_ne!(random_id("gpui"), id);
+}

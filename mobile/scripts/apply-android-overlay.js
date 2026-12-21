@@ -30,6 +30,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { redactAndroidPluginLogs, AndroidLogRedactionError } = require('./redact-android-plugin-logs.js');
 
 class OverlayError extends Error {}
 
@@ -72,6 +73,11 @@ function applyAndroidOverlay({ root = path.resolve(__dirname, '../..'), ifPresen
       `applicationId="${applicationId}" namespace="${namespace}". Hiçbir dosya kopyalanmadı.`);
   }
 
+  // P7 log privacy: fail closed on an unreviewed Capacitor Android source BEFORE copying anything.
+  // Debug-build logcat keeps callback id, plugin, method and error code, but not call options
+  // or error payloads (redact-android-plugin-logs.js).
+  redactAndroidPluginLogs(root);
+
   const copied = [];
   for (const rel of listFiles(overlay)) {
     const dest = path.join(target, rel);
@@ -87,7 +93,7 @@ if (require.main === module) {
   try {
     applyAndroidOverlay({ ifPresent: process.argv.includes('--if-present') });
   } catch (err) {
-    console.error(`❌ ${err instanceof OverlayError ? err.message : err.stack}`);
+    console.error(`❌ ${err instanceof OverlayError || err instanceof AndroidLogRedactionError ? err.message : err.stack}`);
     process.exit(1);
   }
 }

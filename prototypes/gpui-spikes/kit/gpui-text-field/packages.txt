@@ -1,0 +1,12 @@
+xdotool
+fonts-noto-color-emoji
+fonts-noto-core
+libxkbcommon-x11-0
+libxcb-xkb1
+libvulkan1
+mesa-vulkan-drivers
+vulkan-tools
+python3
+ibus
+ibus-mozc
+ibus-libpinyin

@@ -12,6 +12,7 @@
 // Sprint 108: join/leave/membership mantığı → handlers/members.ts
 
 import logger from '../lib/logger';
+import { trackShutdownWork } from '../lib/shutdownDrain';
 
 import { verifyToken, verifiedTokenSubject, _invalidateTokenCache } from '../middleware/auth';
 import { sanitizeUser, normalizePresenceVisibility, normalizePresenceStatus } from '../lib/userUtils';
@@ -30,6 +31,7 @@ import { registerInfraHandlers, handleDisconnect } from './handlers/infra';
 import { registerCanvasHandlers } from './handlers/canvas';
 import { registerDmReadHandlers } from './handlers/dm-read';
 import { registerDiscoverHandlers, pushMemberCount } from './handlers/discover';
+import { registerVoicePositionHandlers } from './handlers/voice-position'; // P8-06 spatial voice
 import { trackSocket, markOffline, getMembershipsCached, startPresenceReaper } from '../lib/presenceCache';
 import { bindVoiceEvictionClusterControl, registerLocalVoiceEvictor, registerLocalVoicePublishRevoker } from '../lib/liveMembership';
 import { evictLocalVoiceSessions, revokeLocalVoicePublishing } from './voiceEviction';
@@ -38,6 +40,8 @@ import { registerActivityHandlers }      from './handlers/activities';
 import { registerSuperReactionHandlers } from './handlers/super-reactions';
 import { registerClipHandlers }          from './handlers/clips';
 import { registerDrawTogetherHandlers }  from './handlers/activities/draw-together'; // Sprint 83
+import { registerWatchTogetherHandlers } from './handlers/activities/watch-together'; // Round 9
+import { registerChessHandlers }         from './handlers/activities/chess-arbiter'; // Round 9
 import { registerChannelE2EEHandlers }   from './handlers/channelE2EEHandlers';       // Sprint 89
 // Sprint 108: membership mantığı ayrıştırıldı
 import { setupMemberships }              from './handlers/members';
@@ -194,7 +198,9 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
     }
 
     const decoded = verifyToken(rawToken);
-    if (!decoded) {
+    // verifyToken checks the signature only. The media token is signed with the same secret and carries the
+    // same id/version, but its scope is /uploads; HTTP authMiddleware refuses it and so must the handshake.
+    if (!decoded || (decoded as { purpose?: string }).purpose === 'media') {
       await releaseConnectionLimitReservation(socket);
       return next(new Error('Unauthorized'));
     }
@@ -255,6 +261,7 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
       return socket.disconnect(true);
     }
     if (!user) return socket.disconnect(true);
+    if (!socket.connected) return;
 
     const safeUser = sanitizeUser(user);
     const socketUser = {
@@ -267,6 +274,25 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
       avatarUrl: user.avatarUrl ?? '',
     };
     socketUsers.set(socket.id, socketUser);
+
+    async function cleanupSocket(
+      reason: string,
+      tokenCheckTimer: ReturnType<typeof setInterval> | null = null,
+      tokenExpiryTimer: ReturnType<typeof setTimeout> | null = null,
+    ): Promise<void> {
+      socket.removeAllListeners();
+      try {
+        await handleDisconnect(socket, socketUser, {
+          socketUsers, typingTimers, _socketRateStore,
+          leaveVoice, voiceActivity, tokenCheckTimer, tokenExpiryTimer, io,
+        });
+      } catch (err) {
+        logger.error({ err, userId: socketUser._id, event: 'socket.disconnect_cleanup_failed' }, 'Socket disconnect cleanup failed.');
+      }
+      if (process.env.NODE_ENV !== 'production') {
+        logger.debug({ userId: socketUser._id, reason, remainingSockets: socketUsers.size, event: 'socket.disconnect' }, 'Socket disconnected.');
+      }
+    }
 
     // ════════════════════════════════════════════════════════════════════════
     // KISISEL ODA, HAZIR SINYALINDEN ONCE
@@ -300,16 +326,27 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
     try {
       await trackSocket(user._id, socket.id, presenceVisible);
     } catch (err) {
-      socketUsers.delete(socket.id);
       logger.error({ err, userId: user._id, event: 'socket.presence_registration_failed' },
         'Authoritative presence registration failed; disconnecting fail-closed.');
-      return socket.disconnect(true);
+      socket.disconnect(true);
+      await cleanupSocket('bootstrap_presence_failed');
+      return;
+    }
+    // Bootstrap awaits can finish after transport closure, before the normal
+    // disconnect listener exists. Release ownership and stop initialization.
+    if (!socket.connected) {
+      await cleanupSocket('bootstrap_disconnected');
+      return;
     }
     const preferredStatus = normalizePresenceStatus((user as unknown as { presenceStatus?: unknown }).presenceStatus);
     const connectedStatus = presenceVisible ? preferredStatus : 'offline';
     // `presenceStatus` is the durable user preference. `status` is only the
     // effective live state and may be forced offline by privacy/disconnect.
     try { await Users.update(user._id, { status: connectedStatus }); } catch {}
+    if (!socket.connected) {
+      await cleanupSocket('bootstrap_disconnected');
+      return;
+    }
     if (connectedStatus === 'offline') {
       try { await markOffline(user._id); } catch (err) {
         logger.warn({ err, userId: user._id, event: 'socket.presence_manual_offline_failed' },
@@ -317,8 +354,17 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
       }
     }
 
+    if (!socket.connected) {
+      await cleanupSocket('bootstrap_disconnected');
+      return;
+    }
+
     // Sprint 108: membership mantığı handlers/members.ts'e taşındı
     const { memberships, refreshMemberships } = await setupMemberships(socket, user);
+    if (!socket.connected) {
+      await cleanupSocket('bootstrap_disconnected');
+      return;
+    }
 
     // ════════════════════════════════════════════════════════════════════════
     // TEK YAYIN, ÇOK ODA (Final21 Faz 16)
@@ -341,6 +387,7 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
     registerMessageHandlers(rateLimitedSocket, io, socketUser, socketUsers);
     registerChannelE2EEHandlers(rateLimitedSocket, io, socketUser);   // Sprint 89
     registerVoiceHandlers(rateLimitedSocket, io, socketUser, { sfuReady: isSFUReady() });
+    registerVoicePositionHandlers(rateLimitedSocket, io, socketUser);
     registerMusicHandlers(rateLimitedSocket, io, socketUser);
     registerDmHandlers(rateLimitedSocket, io, socketUser, socketUsers);
     registerGroupDmHandlers(rateLimitedSocket, io, socketUser, socketUsers);
@@ -361,6 +408,18 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
       displayName: user.displayName ?? user.username,
       avatarColor: user.avatarColor ?? '#2d9cdb',
     });
+    // Round 9: Watch Together sunucu senkronu (istemci montajı sahibin
+    // kararıyla kapalı; handler istemci bağlanana dek hareketsizdir)
+    registerWatchTogetherHandlers(rateLimitedSocket, io, {
+      _id:         user._id,
+      displayName: user.displayName ?? user.username,
+      avatarColor: user.avatarColor ?? '#2d9cdb',
+    });
+    // Round 9: Chess arbiter was never composed on the production connection
+    // path, so activity:start('chess') created a session but every chess:*
+    // event was unhandled. The client already mounts chess; register the
+    // single owner here (activities.ts intentionally does not).
+    registerChessHandlers(rateLimitedSocket, io, user._id);
 
     // SFU: Mediasoup kuruluysa SFU event'lerini kaydet
     if (isSFUReady()) {
@@ -439,21 +498,9 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
       : null;
     tokenExpiryTimer?.unref?.();
 
-    // DISCONNECT
-    socket.on('disconnect', async (reason) => {
-      socket.removeAllListeners();
-      try {
-        await handleDisconnect(socket, socketUser, {
-          socketUsers, typingTimers, _socketRateStore,
-          leaveVoice, voiceActivity, tokenCheckTimer, tokenExpiryTimer, io,
-        });
-      } catch (err) {
-        logger.error({ err, userId: user._id, event: 'socket.disconnect_cleanup_failed' }, 'Socket disconnect cleanup failed.');
-      }
-      if (process.env.NODE_ENV !== 'production') {
-        logger.debug({ userId: user._id, reason, remainingSockets: socketUsers.size, event: 'socket.disconnect' }, 'Socket disconnected.');
-      }
-    });
+    // DISCONNECT — tracked so graceful shutdown closes Redis only after the
+    // voice/presence/lease release has finished (lib/shutdownDrain.ts).
+    socket.on('disconnect', reason => trackShutdownWork(cleanupSocket(reason, tokenCheckTimer, tokenExpiryTimer)));
   });
 
   return { voiceRooms };

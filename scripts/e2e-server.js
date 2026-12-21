@@ -339,7 +339,6 @@ const env = {
   //             tanimlanmazsa davranis bit duzeyinde AYNIDIR. Projedeki
   //             diger TUM sinirlar zaten boyle calisiyordu.
   RL_SOCK_EVENT_MAX: process.env.E2E_RL_SOCK_EVENT_MAX || '20000',
-  RL_SOCK_SIGNAL_MAX: process.env.E2E_RL_SOCK_SIGNAL_MAX || '5000',
   // Ayni sinif: kullanici basina olay VERIMI. Paralel iscilerle kosan tam
   // paket TEK bir kimlikle (alice) coklu spec'ten mesaj gonderip kanala
   // katiliyor; urun sinirlari `message:send` 20/10sn ve `channel:join`

@@ -64,6 +64,7 @@ jest.mock('../lib/permissions', () => {
 jest.mock('../middleware/rateLimit', () => ({
   limits: {
     api:   (req: unknown, res: unknown, next: () => void) => next(),
+    serverEvents: () => (req: unknown, res: unknown, next: () => void) => next(),
     // limits.write KANONİK olarak bir FABRİKADIR.
     write: () => (req: unknown, res: unknown, next: () => void) => next(),
   },

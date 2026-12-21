@@ -28,6 +28,44 @@ export interface OutboxMigrationResult {
   entries: OutboxEntry[];
 }
 
+type OutboxPatch = Partial<Pick<OutboxEntry, 'state' | 'attempts' | 'lastAttemptAt' | 'lastError'>>;
+
+export type OutboxChange =
+  | { kind: 'put'; entry: OutboxEntry }
+  | { kind: 'patch'; patch: OutboxPatch }
+  | { kind: 'remove' };
+
+/** Keep optimistic, persisted and replayed queues in the same order across locales. */
+export function compareOutboxEntries(a: OutboxEntry, b: OutboxEntry): number {
+  const byTime = a.createdAt - b.createdAt;
+  if (byTime) return byTime;
+  if (a.ackId === b.ackId) return 0;
+  return a.ackId < b.ackId ? -1 : 1;
+}
+
+export function applyOutboxChanges(
+  entries: readonly OutboxEntry[], changes: ReadonlyMap<string, OutboxChange>,
+): OutboxEntry[] {
+  const result = new Map(entries.map(entry => [entry.ackId, entry]));
+  for (const [ackId, change] of changes) {
+    switch (change.kind) {
+      case 'put':
+        result.set(ackId, change.entry);
+        break;
+      case 'patch': {
+        const entry = result.get(ackId);
+        // Another window may already have received the ACK and deleted it.
+        if (entry) result.set(ackId, { ...entry, ...change.patch });
+        break;
+      }
+      case 'remove':
+        result.delete(ackId);
+        break;
+    }
+  }
+  return [...result.values()].sort(compareOutboxEntries);
+}
+
 function validState(value: unknown): value is OutboxState {
   return value === 'queued' || value === 'sending' || value === 'failed';
 }
@@ -98,7 +136,7 @@ function normalize(
     seen.add(entry.ackId);
     result.push(cloneLocalFirstJson(entry));
   }
-  return result.sort((a, b) => a.createdAt - b.createdAt || a.ackId.localeCompare(b.ackId));
+  return result.sort(compareOutboxEntries);
 }
 
 function sameEntries(a: readonly OutboxEntry[], b: readonly OutboxEntry[]): boolean {
@@ -114,7 +152,10 @@ export class EncryptedOutboxRepository {
   }
 
   async read(): Promise<OutboxEntry[]> {
-    const raw = await this.store.getJson<unknown>('outbox', LOCAL_OUTBOX_RECORD_ID);
+    return this.entriesFromSnapshot(await this.store.getJson<unknown>('outbox', LOCAL_OUTBOX_RECORD_ID));
+  }
+
+  private entriesFromSnapshot(raw: unknown): OutboxEntry[] {
     if (raw === null) return [];
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
       throw new Error('Invalid local-first outbox snapshot');
@@ -124,6 +165,21 @@ export class EncryptedOutboxRepository {
       throw new Error('Invalid local-first outbox snapshot');
     }
     return normalize(this.userId, snapshot.entries as OutboxEntry[]);
+  }
+
+  private async update(change: (entries: OutboxEntry[]) => OutboxEntry[]): Promise<OutboxEntry[]> {
+    const result = await this.store.updateJson<unknown>('outbox', LOCAL_OUTBOX_RECORD_ID, raw => {
+      const current = this.entriesFromSnapshot(raw);
+      const next = normalize(this.userId, change(current));
+      // A no-op restore or ACK must not replace an already-current snapshot.
+      if (sameEntries(current, next)) return undefined;
+      return next.length ? { v: LOCAL_OUTBOX_VERSION, entries: next } satisfies LocalOutboxSnapshot : null;
+    });
+    return this.entriesFromSnapshot(result);
+  }
+
+  async applyChanges(changes: ReadonlyMap<string, OutboxChange>): Promise<OutboxEntry[]> {
+    return this.update(entries => applyOutboxChanges(entries, changes));
   }
 
   async write(entries: readonly OutboxEntry[]): Promise<OutboxEntry[]> {
@@ -143,33 +199,24 @@ export class EncryptedOutboxRepository {
 
   async put(entry: OutboxEntry): Promise<OutboxEntry[]> {
     if (!validLocalOutboxEntry(entry, this.userId)) throw new Error('Invalid local-first outbox entry');
-    const entries = await this.read();
-    const index = entries.findIndex(item => item.ackId === entry.ackId);
-    if (index >= 0) entries[index] = cloneLocalFirstJson(entry);
-    else {
-      if (entries.length >= LOCAL_OUTBOX_MAX_ENTRIES) throw new Error('Local-first outbox is full');
-      entries.push(cloneLocalFirstJson(entry));
-    }
-    return this.write(entries);
+    return this.applyChanges(new Map([[entry.ackId, { kind: 'put', entry: cloneLocalFirstJson(entry) }]]));
   }
 
   async patch(
     ackId: string,
-    patch: Partial<Pick<OutboxEntry, 'state' | 'attempts' | 'lastAttemptAt' | 'lastError'>>,
+    patch: OutboxPatch,
   ): Promise<OutboxEntry | null> {
-    const entries = await this.read();
-    const index = entries.findIndex(entry => entry.ackId === ackId);
-    if (index < 0) return null;
-    const next = { ...entries[index], ...patch };
-    if (!validLocalOutboxEntry(next, this.userId)) throw new Error('Invalid local-first outbox patch');
-    entries[index] = next;
-    await this.write(entries);
-    return cloneLocalFirstJson(next);
+    const entries = await this.update(current => {
+      const next = applyOutboxChanges(current, new Map([[ackId, { kind: 'patch', patch }]]));
+      const updated = next.find(entry => entry.ackId === ackId);
+      if (updated && !validLocalOutboxEntry(updated, this.userId)) throw new Error('Invalid local-first outbox patch');
+      return next;
+    });
+    return entries.find(entry => entry.ackId === ackId) ?? null;
   }
 
   async remove(ackId: string): Promise<void> {
-    const entries = await this.read();
-    await this.write(entries.filter(entry => entry.ackId !== ackId));
+    await this.applyChanges(new Map([[ackId, { kind: 'remove' }]]));
   }
 
   /**
@@ -177,11 +224,9 @@ export class EncryptedOutboxRepository {
    * server. Convert 'sending' back to 'queued' and replay the SAME ackId.
    */
   async restoreAfterRestart(): Promise<OutboxEntry[]> {
-    const restored = (await this.read()).map(entry =>
+    return this.update(entries => entries.map(entry =>
       entry.state === 'sending' ? { ...entry, state: 'queued' as const } : entry,
-    );
-    await this.write(restored);
-    return restored;
+    ));
   }
 
   /**
@@ -213,7 +258,9 @@ export class EncryptedOutboxRepository {
       return { status: 'conflict', entries: encrypted };
     }
 
-    const written = await this.write(legacyEntries);
+    // Another window may populate encrypted storage after the first read.
+    const written = await this.update(entries => entries.length ? entries : legacyEntries);
+    if (!sameEntries(written, legacyEntries)) return { status: 'conflict', entries: written };
     const verified = await this.read();
     if (!sameEntries(written, verified)) {
       throw new Error('Encrypted outbox migration verification failed');

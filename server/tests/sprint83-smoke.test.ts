@@ -535,7 +535,7 @@ describe('draw-together handler', () => {
     expect(err).toBeDefined();
   });
 
-  it('draw:stroke — bundled client strokeId + point-only update contract is accepted', async () => {
+  it('draw:stroke — accepts legacy point-only frames and broadcasts only the live window', async () => {
     const socket = makeDrawSocket('s-dt-wire');
     const io     = makeDrawIo();
     registerDrawTogetherHandlers(socket as never, io as never, {
@@ -549,19 +549,24 @@ describe('draw-together handler', () => {
     (socket as unknown as { to: () => { emit: (ev: string, data: unknown) => void } }).to =
       () => ({ emit: (ev, data) => broadcasts.push({ ev, data }) });
 
+    const first = { x: 1, y: 2 };
+    const points = [{ x: 3, y: 4 }, { x: 5, y: 6 }];
     await socket._trigger('draw:stroke', {
       channelId: 'ch-wire', strokeId: 'client-stroke-1', tool: 'pen', color: '#123456',
-      size: 4, opacity: 1, points: [{ x: 1, y: 2 }],
+      size: 4, opacity: 1, points: [first],
     });
     await socket._trigger('draw:stroke', {
       channelId: 'ch-wire', strokeId: 'client-stroke-1',
-      points: [{ x: 3, y: 4 }, { x: 5, y: 6 }],
+      points,
     });
 
     const active = drawSessions.get('ch-wire')!.activeStrokes.get('s-dt-wire');
     expect(active?.id).toBe('client-stroke-1');
-    expect(active?.points).toEqual([{ x: 3, y: 4 }, { x: 5, y: 6 }]);
-    expect(broadcasts.filter(event => event.ev === 'draw:stroke')).toHaveLength(2);
+    expect(active?.points).toEqual([first, ...points]);
+    expect(broadcasts.filter(event => event.ev === 'draw:stroke')).toMatchObject([
+      { data: { id: 'client-stroke-1', pointOffset: 0, points: [first] } },
+      { data: { id: 'client-stroke-1', pointOffset: 1, points } },
+    ]);
   });
 
   it('draw inputs reject non-finite numeric values before state or broadcast mutation', async () => {

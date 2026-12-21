@@ -26,7 +26,11 @@ jest.mock('../lib/presenceCache', () => ({
 }));
 
 jest.mock('../middleware/rateLimit', () => ({
-  limits: { write: () => (_req: unknown, _res: unknown, next: () => void) => next() },
+  ...jest.requireActual('../middleware/rateLimit'),
+  limits: {
+    ...jest.requireActual('../middleware/rateLimit').limits,
+    write: () => (_req: unknown, _res: unknown, next: () => void) => next(),
+  },
 }));
 
 import request from 'supertest';

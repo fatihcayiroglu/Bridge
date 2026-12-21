@@ -287,19 +287,20 @@ test.describe('klavye — günlük görev tamamlama', () => {
 
   test('ok tuşlarıyla mesajlar arasında gezinilir', async ({ page }) => {
     expect(await openChannel(page)).toBe(true);
-    for (const b of ['ok1', 'ok2']) {
+    const bodies = ['ok1', 'ok2'].map(prefix => `${prefix}-${Date.now().toString(36)}`);
+    const [older, newer] = bodies.map(body => page.locator('.msg').filter({ hasText: body }));
+    for (const [at, row] of [older, newer].entries()) {
       await page.locator('#msg-input').focus();
-      await page.keyboard.type(`${b}-${Date.now().toString(36)}`);
+      await page.keyboard.type(bodies[at]);
       await sendAsAlice(page);
-      await page.waitForTimeout(300);
+      await expect(row).toHaveAttribute('data-id', /^(?!pending:).+$/);
     }
-    await page.locator('.msg[tabindex="0"]').first().focus();
-    const first = await page.evaluate(() => document.activeElement?.getAttribute('data-id'));
+    await expect(newer).toHaveAttribute('tabindex', '0');
+    await newer.focus();
+    await expect(newer).toBeFocused();
     await page.keyboard.press('ArrowUp');
-    await page.waitForTimeout(200);
-    const second = await page.evaluate(() => document.activeElement?.getAttribute('data-id'));
-    expect(second, 'ArrowUp odağı taşımadı').not.toBe(first);
-    expect(second).toBeTruthy();
+    await expect(older).toBeFocused();
+    await expect(older).toHaveAttribute('tabindex', '0');
   });
 
   // ══════════════════════════════════════════════════════════════════════

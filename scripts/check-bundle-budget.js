@@ -45,6 +45,10 @@ const metaFile = path.join(distDir, 'meta.json');
 // TOTAL  : sevk edilen tüm JS (initial + talebe göre yüklenen her şey).
 const JS_BUDGET    = Number(process.env.BRIDGE_BUNDLE_JS_BUDGET    || 1200 * 1024);
 const TOTAL_BUDGET = Number(process.env.BRIDGE_BUNDLE_TOTAL_BUDGET || 3500 * 1024);
+// P8-07: the on-device transcription worker is a SEPARATE build (not in meta.json, never in the app graph) and is
+// downloaded only after a user opts in. It gets its own ceiling so it cannot grow unnoticed. Measured 2026-11-25:
+// 491 KB (Transformers.js 4.3.2 + ONNX Runtime WASM loader); the model and .wasm come from the server, not here.
+const WORKER_BUDGET = Number(process.env.BRIDGE_TRANSCRIPTION_WORKER_BUDGET || 560 * 1024);
 const CSS_BUDGET   = Number(process.env.BRIDGE_BUNDLE_CSS_BUDGET   || 250  * 1024);
 const CHUNK_BUDGET = Number(process.env.BRIDGE_CHUNK_BUDGET        || 150  * 1024);
 const ENTRY_BUDGET = Number(process.env.BRIDGE_ENTRY_BUDGET        || 80   * 1024);
@@ -101,6 +105,8 @@ const componentCssFiles = scanDir(path.join(distDir, 'js'), '.css');
 const componentCss      = componentCssFiles.reduce((s, f) => s + f.size, 0);
 const totalShipped      = graph.totalBytes + componentCss;
 
+const workerFile   = path.join(distDir, 'js', 'transcription-worker.js');
+const workerBytes  = fs.existsSync(workerFile) ? fs.statSync(workerFile).size : null;
 const worstPage    = graph.pages[0];
 const initialRatio = graph.worstInitialBytes / JS_BUDGET;
 const totalRatio   = totalShipped / TOTAL_BUDGET;
@@ -115,6 +121,9 @@ console.log(`│  JS ilk indirme ${toBar(initialRatio)} ${toKb(graph.worstInitia
 console.log(`│  Toplam sevk    ${toBar(totalRatio)} ${toKb(totalShipped).padStart(9)} / ${toKb(TOTAL_BUDGET)} │`);
 console.log(`│    └ bilesen CSS                    ${toKb(componentCss).padStart(9)}            │`);
 console.log(`│  CSS            ${toBar(cssRatio)} ${toKb(totalCss).padStart(9)} / ${toKb(CSS_BUDGET)} │`);
+if (workerBytes !== null) {
+  console.log(`│  Opt-in worker  ${toBar(workerBytes / WORKER_BUDGET)} ${toKb(workerBytes).padStart(9)} / ${toKb(WORKER_BUDGET)} │`);
+}
 console.log('└──────────────────────────────────────────────────────────┘\n');
 
 console.log('📄 Sayfa başına indirme:');
@@ -185,6 +194,7 @@ if (CI) {
     },
     total: { bytes: totalShipped, js: graph.totalBytes, componentCss, budget: TOTAL_BUDGET, passed: totalShipped <= TOTAL_BUDGET },
     css:   { total: totalCss, budget: CSS_BUDGET, passed: totalCss <= CSS_BUDGET },
+    transcriptionWorker: workerBytes === null ? null : { bytes: workerBytes, budget: WORKER_BUDGET, passed: workerBytes <= WORKER_BUDGET },
     chunkWarnings: chunkWarnings.length,
     entryWarnings: entryWarnings.length,
     orphanFiles:   graph.orphanFiles.length,
@@ -204,6 +214,9 @@ if (graph.worstInitialBytes > JS_BUDGET) {
 }
 if (totalShipped > TOTAL_BUDGET) {
   failures.push(`Toplam sevk edilen bütçe aşıldı (JS + bilesen CSS): ${toKb(totalShipped - TOTAL_BUDGET)} fazla`);
+}
+if (workerBytes !== null && workerBytes > WORKER_BUDGET) {
+  failures.push(`Transcription worker budget exceeded: ${toKb(workerBytes - WORKER_BUDGET)} over (${toKb(workerBytes)} / ${toKb(WORKER_BUDGET)})`);
 }
 if (totalCss > CSS_BUDGET) {
   failures.push(`CSS bütçesi aşıldı: ${toKb(totalCss - CSS_BUDGET)} fazla`);

@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Bridge Activities V2 | Mini Golf 3D</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;color:#eaf7f8;background:#080f1c}*{box-sizing:border-box}body{margin:0;padding:25px;background:radial-gradient(ellipse at 50% -20%,#16415a,#080f1c 66%);min-height:100vh}main{max-width:1180px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}h1{font-size:clamp(24px,4vw,38px);margin:0;letter-spacing:-.03em}.sub{color:#a8bdcc;margin:8px 0 0}.tag{font-size:12px;letter-spacing:.09em;text-transform:uppercase;background:#163f4a;border:1px solid #286c74;color:#94efe1;padding:8px 11px;border-radius:50px;white-space:nowrap}.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}.screen{position:relative;overflow:hidden;background:#102535;border:1px solid #2d5164;border-radius:20px;box-shadow:0 22px 60px #0008}.screen canvas{width:100%;height:auto;aspect-ratio:16/10;display:block;background:linear-gradient(#102a3d,#285565)}.screen .hint{position:absolute;bottom:16px;left:17px;color:#d4eff7;background:#081626cc;padding:8px 12px;border-radius:9px;font-size:12px;pointer-events:none}.panel{padding:20px;background:#112334;border:1px solid #284257;border-radius:20px;display:flex;flex-direction:column;gap:18px}.panel h2{font-size:17px;margin:0}.field{display:flex;justify-content:space-between;gap:12px;color:#a9c0ce;font-size:14px}.field strong{color:#d2ffff;font-variant-numeric:tabular-nums}label{font-size:13px;color:#dceef5;display:flex;justify-content:space-between;gap:10px}input[type=range]{width:100%;accent-color:#45d9bd;margin-top:8px;cursor:pointer}button{font:inherit;cursor:pointer;border:0;padding:13px 16px;border-radius:12px;background:#25506a;color:#efffff;font-weight:650}button.primary{background:#34cfae;color:#062a2b}button:disabled{opacity:.4;cursor:not-allowed}button:focus-visible,input:focus-visible{outline:3px solid #ffd173;outline-offset:3px}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}ul{padding:0;margin:5px 0;list-style:none}li{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #294459;font-size:14px}.score{font-variant-numeric:tabular-nums;color:#a8fae5}.status{min-height:58px;border-radius:10px;background:#0b1c2b;color:#bbe5ef;padding:12px 14px;font-size:13px;line-height:1.5}.footer{margin:15px 0;color:#9eb2c0;font-size:12px;line-height:1.6}.fallback{display:none;position:absolute;inset:0;align-items:center;justify-content:center;padding:30px;text-align:center;background:#102535}#view[data-renderer="unavailable"]+.fallback{display:flex}kbd{font-family:inherit;background:#294456;border-radius:4px;padding:2px 5px}@media(max-width:790px){body{padding:12px}.layout{grid-template-columns:1fr}.panel{padding:15px}header{flex-wrap:wrap}.screen .hint{position:static;border-radius:0}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>⛳ Bridge Mini Golf <span style="color:#43dfba">3D</span></h1><p class="sub">Activities V2 · aynı cihazda iki kişilik oynanabilir test sahası</p></div><span class="tag">Yerel demo · P8 staging</span></header>
+<div class="layout">
+<section class="screen" aria-label="Üç boyutlu mini golf sahası"><canvas id="view" width="960" height="600" aria-label="Mini golf 3D oyun sahası"></canvas><div class="fallback">WebGL bu tarayıcıda kullanılamıyor. Oyunu Chrome, Edge veya Firefox'ta donanım hızlandırmasıyla aç.</div><div class="hint">Hedef: deliğe en az vuruşla ulaş · engeli dolaş · sırayla oyna</div></section>
+<aside class="panel"><h2>Oyun kontrolü</h2><div class="field"><span>Sıra</span><strong id="turn">—</strong></div><label for="angle">Vuruş açısı <strong id="angleValue">0°</strong></label><input id="angle" type="range" min="-180" max="180" step="5" value="0"><label for="power">Güç <strong id="powerValue">4.0</strong></label><input id="power" type="range" min="0.2" max="8" step="0.2" value="4"><div class="buttons"><button class="primary" id="shoot">Vur ⛳</button><button id="restart">Yeniden başlat</button></div><h2>Skor tablosu</h2><ul id="scores" aria-live="polite"></ul><div class="status" id="status" role="status" aria-live="polite">Oyun hazırlanıyor…</div></aside>
+</div>
+<p class="footer">Klavye: <kbd>←</kbd>/<kbd>→</kbd> açı · <kbd>↑</kbd>/<kbd>↓</kbd> güç · <kbd>Boşluk</kbd> vur. Bu demo yalnızca yerel hot-seat testidir: gerçek sunucu, internet üzerinden çok oyunculu oynanış, hesap yetkilendirmesi ve üretim sürümü değildir. Harici ağ bağlantısı veya oyun motoru kütüphanesi kullanmaz.</p>
+</main>
+<script>
+/* Compiled deterministic TypeScript game engine (actual production-candidate core). */
+const ID = /^[A-Za-z0-9_-]{1,128}$/;
+const MAX_SHOT = 8;
+const MAX_STROKES = 12;
+const SUBSTEPS_PER_UNIT = 24;
+const ROUND_DIGITS = 10_000;
+function validPoint(p) {
+    return p !== null && typeof p === 'object'
+        && Number.isFinite(p.x) && Number.isFinite(p.y);
+}
+function inside(point, course) {
+    return point.x >= 0 && point.x <= course.width
+        && point.y >= 0 && point.y <= course.height;
+}
+function insideObstacle(point, obstacle) {
+    return point.x >= obstacle.x && point.x <= obstacle.x + obstacle.width
+        && point.y >= obstacle.y && point.y <= obstacle.y + obstacle.height;
+}
+function distance(a, b) {
+    return Math.hypot(a.x - b.x, a.y - b.y);
+}
+function rounded(value) {
+    return Math.round(value * ROUND_DIGITS) / ROUND_DIGITS;
+}
+function copyPoint(p) { return { x: p.x, y: p.y }; }
+function validateGolfCourse(course) {
+    if (!course || typeof course.id !== 'string' || !ID.test(course.id) || !Number.isFinite(course.width)
+        || !Number.isFinite(course.height) || course.width < 10 || course.width > 100
+        || course.height < 6 || course.height > 100 || !validPoint(course.tee)
+        || !validPoint(course.cup) || !inside(course.tee, course)
+        || !inside(course.cup, course) || !Number.isFinite(course.cupRadius)
+        || course.cupRadius < 0.2 || course.cupRadius > 1.5
+        || !Array.isArray(course.obstacles) || course.obstacles.length > 64
+        || distance(course.tee, course.cup) <= course.cupRadius) {
+        throw new TypeError('invalid_course');
+    }
+    for (const obstacle of course.obstacles) {
+        if (!obstacle || !Number.isFinite(obstacle.x) || !Number.isFinite(obstacle.y)
+            || !Number.isFinite(obstacle.width) || !Number.isFinite(obstacle.height)
+            || obstacle.width <= 0 || obstacle.height <= 0
+            || !inside({ x: obstacle.x, y: obstacle.y }, course)
+            || !inside({ x: obstacle.x + obstacle.width, y: obstacle.y + obstacle.height }, course)
+            || insideObstacle(course.tee, obstacle) || insideObstacle(course.cup, obstacle)) {
+            throw new TypeError('invalid_obstacle');
+        }
+    }
+}
+/** One hole, turn-based; a physics/render adapter can be added without trusting the client. */
+class MiniGolfRound {
+    sessionId;
+    course;
+    players;
+    versionNumber = 0;
+    currentIndex = 0;
+    constructor(sessionId, course, authenticatedPlayerIds) {
+        validateGolfCourse(course);
+        if (typeof sessionId !== 'string' || !ID.test(sessionId) || !Array.isArray(authenticatedPlayerIds)
+            || authenticatedPlayerIds.length < 2 || authenticatedPlayerIds.length > 8
+            || new Set(authenticatedPlayerIds).size !== authenticatedPlayerIds.length
+            || authenticatedPlayerIds.some(id => typeof id !== 'string' || !ID.test(id))) {
+            throw new TypeError('invalid_session_or_players');
+        }
+        // Immutable owned copy: the caller cannot mutate the course after validation.
+        this.course = Object.freeze({ ...course, tee: { ...course.tee }, cup: { ...course.cup },
+            obstacles: Object.freeze(course.obstacles.map(obstacle => Object.freeze({ ...obstacle }))) });
+        this.sessionId = sessionId;
+        this.players = authenticatedPlayerIds.map(id => ({ id, ball: copyPoint(course.tee),
+            strokes: 0, holed: false, finished: false }));
+    }
+    get snapshot() {
+        const current = this.players[this.currentIndex];
+        return {
+            sessionId: this.sessionId, version: this.versionNumber,
+            currentPlayerId: current && !this.players.every(p => p.finished) ? current.id : null,
+            finished: this.players.every(p => p.finished),
+            players: this.players.map(p => ({ ...p, ball: copyPoint(p.ball) })),
+        };
+    }
+    /** Rejects stale/replayed commands, wrong actor and unbounded/NaN vectors. */
+    shoot(actorId, expectedVersion, vector) {
+        if (!Number.isSafeInteger(expectedVersion) || expectedVersion !== this.versionNumber) {
+            throw new Error('stale_version');
+        }
+        const current = this.players[this.currentIndex];
+        if (!current || this.players.every(p => p.finished))
+            throw new Error('round_finished');
+        if (current.id !== actorId)
+            throw new Error('wrong_turn');
+        if (!validPoint(vector) || Math.hypot(vector.x, vector.y) < 0.2
+            || Math.hypot(vector.x, vector.y) > MAX_SHOT)
+            throw new TypeError('invalid_shot');
+        const length = Math.hypot(vector.x, vector.y);
+        const steps = Math.ceil(length * SUBSTEPS_PER_UNIT);
+        const dx = vector.x / steps;
+        const dy = vector.y / steps;
+        let ball = copyPoint(current.ball);
+        let holed = false;
+        // Substeps prevent tunnelling through narrow obstacles and cups.
+        for (let step = 0; step < steps; step++) {
+            const candidate = { x: ball.x + dx, y: ball.y + dy };
+            if (!inside(candidate, this.course) || this.course.obstacles.some(o => insideObstacle(candidate, o)))
+                break;
+            ball = candidate;
+            if (distance(ball, this.course.cup) <= this.course.cupRadius) {
+                ball = copyPoint(this.course.cup);
+                holed = true;
+                break;
+            }
+        }
+        const strokes = current.strokes + 1;
+        this.players[this.currentIndex] = {
+            id: current.id, ball: { x: rounded(ball.x), y: rounded(ball.y) },
+            strokes, holed, finished: holed || strokes >= MAX_STROKES,
+        };
+        this.versionNumber++;
+        if (!this.players.every(p => p.finished)) {
+            for (let offset = 1; offset <= this.players.length; offset++) {
+                const nextIndex = (this.currentIndex + offset) % this.players.length;
+                if (!this.players[nextIndex].finished) {
+                    this.currentIndex = nextIndex;
+                    break;
+                }
+            }
+        }
+        return this.snapshot;
+    }
+}
+/** Simple, reviewable course for deterministic tests and eventual 3D renderer. */
+const STARTER_COURSE = Object.freeze({
+    id: 'starter-hole-1', width: 20, height: 10,
+    tee: Object.freeze({ x: 1, y: 5 }), cup: Object.freeze({ x: 18, y: 5 }),
+    cupRadius: 0.45,
+    obstacles: Object.freeze([Object.freeze({ x: 8, y: 3, width: 1, height: 4 })]),
+});
+
+/* Offline WebGL demo UI. */
+'use strict';
+/* Local 3D proof of gameplay. Game rules are the compiled MiniGolfRound source. */
+(function () {
+  const $ = id => document.getElementById(id);
+  const canvas = $('view');
+  const status = $('status');
+  const angleSlider = $('angle');
+  const powerSlider = $('power');
+  const players = ['alice', 'bob'];
+  const playerNames = { alice: 'Oyuncu 1', bob: 'Oyuncu 2' };
+  let round = new MiniGolfRound('demo_local', STARTER_COURSE, players);
+
+  /* BRIDGE_RENDERER_START */
+  function mul4(a,b) {
+    const out = new Float32Array(16);
+    for (let c=0;c<4;c++) for (let r=0;r<4;r++) {
+      let n=0; for (let k=0;k<4;k++) n += a[k*4+r]*b[c*4+k];
+      out[c*4+r]=n;
+    }
+    return out;
+  }
+  function perspective(fov, aspect, near, far) {
+    const f=1/Math.tan(fov/2), nf=1/(near-far);
+    return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)*nf,-1,0,0,2*far*near*nf,0]);
+  }
+  function lookAt(eye,target) {
+    function unit(v){const n=Math.hypot(...v);return v.map(x=>x/n);}
+    function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+    const z=unit(eye.map((v,i)=>v-target[i])),x=unit(cross([0,1,0],z)),y=cross(z,x);
+    return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-x.reduce((s,v,i)=>s+v*eye[i],0),-y.reduce((s,v,i)=>s+v*eye[i],0),-z.reduce((s,v,i)=>s+v*eye[i],0),1]);
+  }
+  class WebGLCourse {
+    constructor(target) {
+      const gl=target.getContext('webgl',{alpha:false,antialias:true}) || target.getContext('experimental-webgl');
+      if (!gl) throw new Error('WebGL desteklenmiyor');
+      this.gl=gl;
+      const shader=(kind,src)=>{const s=gl.createShader(kind);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));return s;};
+      const program=gl.createProgram();
+      gl.attachShader(program,shader(gl.VERTEX_SHADER,'attribute vec3 aPos;attribute vec3 aColor;uniform mat4 uVP;varying vec3 vColor;void main(){vColor=aColor;gl_Position=uVP*vec4(aPos,1.0);}'));
+      gl.attachShader(program,shader(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 vColor;void main(){gl_FragColor=vec4(vColor,1.0);}'));
+      gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error('shader link failed');
+      this.program=program;this.pos=gl.getAttribLocation(program,'aPos');this.color=gl.getAttribLocation(program,'aColor');this.vp=gl.getUniformLocation(program,'uVP');this.buffer=gl.createBuffer();
+      this.viewProj=mul4(perspective(Math.PI/3.25,target.width/target.height,0.1,130),lookAt([10,20,29],[10,0,5]));
+      gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+      this.vertices=[];
+    }
+    tri(a,b,c,color) {for(const p of [a,b,c])this.vertices.push(...p,...color);}
+    quad(a,b,c,d,color){this.tri(a,b,c,color);this.tri(a,c,d,color);}
+    box(x,y,z,w,h,d,c) {
+      const X=x+w,Y=y+h,Z=z+d,p=(a,b,e)=>[a,b,e];
+      const shade=(k)=>c.map(v=>Math.min(1,v*k));
+      this.quad(p(x,Y,z),p(X,Y,z),p(X,Y,Z),p(x,Y,Z),shade(1.06));
+      this.quad(p(x,y,Z),p(X,y,Z),p(X,Y,Z),p(x,Y,Z),shade(.8));
+      this.quad(p(x,y,z),p(x,y,Z),p(x,Y,Z),p(x,Y,z),shade(.65));
+      this.quad(p(X,y,Z),p(X,y,z),p(X,Y,z),p(X,Y,Z),shade(.93));
+      this.quad(p(X,y,z),p(x,y,z),p(x,Y,z),p(X,Y,z),shade(.72));
+    }
+    disc(x,y,z,r,c,segments=28) {
+      for(let i=0;i<segments;i++){
+        const a=2*Math.PI*i/segments,b=2*Math.PI*(i+1)/segments;
+        this.tri([x,y,z],[x+r*Math.cos(a),y,z+r*Math.sin(a)],[x+r*Math.cos(b),y,z+r*Math.sin(b)],c);
+      }
+    }
+    ball(x,y,z,r,color){
+      const segments=13,rings=9;
+      for(let j=0;j<rings;j++) for(let i=0;i<segments;i++) {
+        const a0=2*Math.PI*i/segments,a1=2*Math.PI*(i+1)/segments;
+        const v0=-Math.PI/2+Math.PI*j/rings,v1=-Math.PI/2+Math.PI*(j+1)/rings;
+        const point=(a,v)=>[x+r*Math.cos(v)*Math.cos(a),y+r*Math.sin(v),z+r*Math.cos(v)*Math.sin(a)];
+        const c=color.map(t=>Math.min(1,t*(0.67+0.38*(Math.sin(v1)+1)/2)));
+        this.quad(point(a0,v0),point(a1,v0),point(a1,v1),point(a0,v1),c);
+      }
+    }
+    arrow(p,angle,power){
+      const dx=Math.cos(angle),dz=Math.sin(angle),len=power*0.65;
+      const x=p.x,z=p.y,y=0.34,w=.11;
+      const n=[-dz*w,dx*w],a=[x+n[0],y,z+n[1]],b=[x-n[0],y,z-n[1]],c=[x+dx*len-n[0],y,z+dz*len-n[1]],d=[x+dx*len+n[0],y,z+dz*len+n[1]];
+      this.quad(a,b,c,d,[.99,.82,.26]);
+      const tip=[x+dx*(len+.42),y,z+dz*(len+.42)];this.tri([c[0]-n[0],y,c[2]-n[1]],[d[0]+n[0],y,d[2]+n[1]],tip,[1,.96,.48]);
+    }
+    render(snapshot, angle,power){
+      this.vertices.length=0;
+      this.box(-.45,-.7,-.45,20.9,.74,10.9,[.1,.28,.29]);
+      this.box(0,-.04,0,20,.09,10,[.15,.58,.39]);
+      for(let i=1;i<20;i+=2)this.box(i,.014,0,.025,.008,10,[.17,.62,.41]);
+      for(let j=2;j<10;j+=2)this.box(0,.014,j,20,.008,.025,[.17,.62,.41]);
+      this.box(-.4,0,-.4,20.8,.38,.4,[.25,.69,.63]);this.box(-.4,0,10,20.8,.38,.4,[.25,.69,.63]);
+      this.box(-.4,0,0,.4,.38,10,[.25,.69,.63]);this.box(20,0,0,.4,.38,10,[.25,.69,.63]);
+      for(const o of STARTER_COURSE.obstacles){
+        this.box(o.x,0,o.y,o.width,.88,o.height,[.78,.48,.29]);
+        this.box(o.x,.88,o.y,o.width,.1,o.height,[.98,.69,.43]);
+      }
+      const hole=STARTER_COURSE.cup;
+      this.disc(hole.x,.075,hole.y,STARTER_COURSE.cupRadius+.12,[.86,.9,.57]);
+      this.disc(hole.x,.08,hole.y,STARTER_COURSE.cupRadius,[.035,.12,.16]);
+      this.box(hole.x-.033,.08,hole.y-.033,.066,2.0,.066,[.94,.95,.95]);
+      this.quad([hole.x,2.05,hole.y],[hole.x+1.2,1.77,hole.y],[hole.x,1.55,hole.y],[hole.x,2.05,hole.y],[.98,.39,.39]);
+      for(let i=0;i<snapshot.players.length;i++) {
+        const player=snapshot.players[i];if(player.holed)continue;
+        const selected=player.id===snapshot.currentPlayerId;
+        this.disc(player.ball.x,.1,player.ball.y,.4,[.06,.29,.27]);
+        this.ball(player.ball.x,.42,player.ball.y,.32,i===0?[.95,.98,1]:[1,.56,.35]);
+        if(selected)this.arrow(player.ball,angle,power);
+      }
+      const gl=this.gl;
+      gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+      gl.clearColor(.035,.11,.18,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(this.program);gl.uniformMatrix4fv(this.vp,false,this.viewProj);
+      gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(this.vertices),gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(this.pos);gl.vertexAttribPointer(this.pos,3,gl.FLOAT,false,24,0);
+      gl.enableVertexAttribArray(this.color);gl.vertexAttribPointer(this.color,3,gl.FLOAT,false,24,12);
+      gl.drawArrays(gl.TRIANGLES,0,this.vertices.length/6);
+    }
+  }
+
+  /* BRIDGE_RENDERER_END */
+  let renderer;
+  try {
+    renderer = new WebGLCourse(canvas);
+    canvas.dataset.renderer = 'webgl';
+  } catch (err) {
+    canvas.dataset.renderer = 'unavailable';
+    status.textContent = '3D görüntü başlatılamadı: ' + String(err.message);
+  }
+
+  const angle=()=>Number(angleSlider.value)*Math.PI/180;
+  const power=()=>Number(powerSlider.value);
+  const textShot=(id)=> `${playerNames[id]} vuruş yaptı.`;
+  function update(message) {
+    const snap=round.snapshot;
+    $('turn').textContent=snap.finished?'Bitti':playerNames[snap.currentPlayerId];
+    $('scores').replaceChildren(...snap.players.map(p=>{
+      const li=document.createElement('li'),name=document.createElement('span'),value=document.createElement('span');
+      name.textContent=playerNames[p.id]+(p.holed?' ✅':'');value.className='score';value.textContent=`${p.strokes} vuruş`;li.append(name,value);return li;
+    }));
+    if(snap.finished){
+      const ranked=[...snap.players].sort((a,b)=>a.strokes-b.strokes);
+      const winning=ranked.filter(p=>p.strokes===ranked[0].strokes);
+      status.textContent=winning.length===1?`${playerNames[winning[0].id]} kazandı!`: 'Beraberlik!';
+    }else status.textContent=message||`${playerNames[snap.currentPlayerId]} için açıyı ve gücü belirle, ardından Vur.`;
+    $('shoot').disabled=snap.finished||!renderer;
+    $('angleValue').textContent=angleSlider.value+'°';$('powerValue').textContent=power().toFixed(1);
+    canvas.dataset.gameVersion=String(snap.version);
+    canvas.dataset.currentPlayer=snap.currentPlayerId||'finished';
+    if(renderer)renderer.render(snap,angle(),power());
+  }
+  function shoot(){
+    const snap=round.snapshot;
+    if(snap.finished)return;
+    const vector={x:Math.cos(angle())*power(),y:Math.sin(angle())*power()};
+    try{round.shoot(snap.currentPlayerId,snap.version,vector);update(textShot(snap.currentPlayerId));}
+    catch(err){status.textContent='Geçersiz vuruş: '+err.message;}
+  }
+  $('shoot').addEventListener('click',shoot);
+  $('restart').addEventListener('click',()=>{round=new MiniGolfRound('demo_local',STARTER_COURSE,players);update('Yeni tur başladı.');});
+  for(const slider of [angleSlider,powerSlider])slider.addEventListener('input',()=>update());
+  document.addEventListener('keydown',event=>{
+    if(event.target instanceof HTMLInputElement&&event.target.type==='range')return;
+    if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
+      event.preventDefault();angleSlider.value=String(Math.max(-180,Math.min(180,Number(angleSlider.value)+(event.key==='ArrowLeft'?-5:5))));update();
+    }else if(event.key==='ArrowUp'||event.key==='ArrowDown'){
+      event.preventDefault();powerSlider.value=String(Math.max(.2,Math.min(8,power()+(event.key==='ArrowUp'?.2:-.2))));update();
+    }else if(event.code==='Space'){event.preventDefault();shoot();}
+  });
+  update();
+  canvas.dataset.ready='1';
+  // Local E2E: Chrome --headless --dump-dom file://...?... verifies actual UI & game core linkage.
+  if(new URLSearchParams(location.search).has('selftest')){
+    const before=round.snapshot;
+    $('shoot').click();
+    const after=round.snapshot;
+    const ok=before.version===0 && after.version===1 && before.currentPlayerId==='alice'
+      && after.currentPlayerId==='bob' && after.players[0].strokes===1
+      && $('scores').children.length===2;
+    canvas.dataset.selftest=ok?'pass':'fail';
+  }
+})();
+
+</script>
+</body>
+</html>

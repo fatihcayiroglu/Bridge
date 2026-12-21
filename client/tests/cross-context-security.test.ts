@@ -7,12 +7,36 @@ const CLIENT = path.resolve(__dirname, '..');
 const read = (...parts: string[]) => fs.readFileSync(path.join(CLIENT, ...parts), 'utf8');
 
 describe('cross-context security boundaries', () => {
-  it.each(['watch-together', 'chess', 'draw-together'])(
-    '%s accepts Bridge control messages only from its same-origin parent',
+  // watch-together hâlâ same-origin sözleşmesiyle taşınır (mount edilmez;
+  // konak onu açmaz). chess / draw-together Round 9'da OPAK origin'e
+  // geçti: konak sandbox="allow-scripts" (allow-same-origin YOK) ile gömer,
+  // sayfa location.origin === "null" altında çalışır. Güvenlik sınırı
+  // origin karşılaştırmasından KAYNAK KİMLİĞİNE (e.source === parent)
+  // taşındı; gönderim hedefi embedder origin'inin document.referrer'dan
+  // türetilmişidir (referrer tükenemezse '*' — veri oyun verisidir, sır
+  // değildir; sunucu CSP frame-ancestors 'self' kötü niyetli gömmeyi
+  // tarayıcı düzeyinde yasaklar).
+  it('watch-together accepts Bridge control messages only from its same-origin parent', () => {
+    const src = read('activities', 'watch-together', 'index.html');
+    expect(src).toContain('if (e.source !== parent || e.origin !== location.origin) return;');
+    expect(src).toContain('parent.postMessage(message, location.origin);');
+    expect(src).not.toMatch(/parent\.postMessage\([^;]*,\s*['"]\*['"]\s*\)/s);
+  });
+
+  it.each(['chess', 'draw-together'])(
+    '%s accepts Bridge control messages only from its embedder parent (opak origin, Round 9)',
     (activity) => {
       const src = read('activities', activity, 'index.html');
-      expect(src).toContain('if (e.source !== parent || e.origin !== location.origin) return;');
-      expect(src).toContain('parent.postMessage(message, location.origin);');
+      // 1) KAYNAK KİMLİĞİ — mesaj YALNIZ parent penceresinden:
+      expect(src).toContain('if (e.source !== parent) return;');
+      // 2) Origin karşılaştırması artık location.origin İLE YAPILMAZ
+      //    (opak origin altında o "null" dizgesidir ve her mesajı düşürürdü):
+      expect(src).not.toMatch(/e\.origin !== location\.origin/);
+      // 3) Gönderim hedefi referrer'dan türetilen origin'dir; koşullu
+      //    '*' fallback koşulludur (referrer tükenemezse) — koşulsuz sabit
+      //    '*' DEĞİL:
+      expect(src).toContain('function bridgeTargetOrigin()');
+      expect(src).toContain('parent.postMessage(message, bridgeTargetOrigin());');
       expect(src).not.toMatch(/parent\.postMessage\([^;]*,\s*['"]\*['"]\s*\)/s);
     },
   );
@@ -26,6 +50,24 @@ describe('cross-context security boundaries', () => {
     expect(src).toContain("syncEvent.tag === LOCAL_FIRST_SYNC_TAG");
     expect(src).toContain("client.postMessage({ type: 'SW_LOCAL_FIRST_REPLAY', reason })");
     expect(src).not.toMatch(/url:\s*data\.url\b/);
+  });
+
+  it("marks the service worker's answer to a failed API fetch so the page can tell it from a server 503", () => {
+    const src = read('sw.ts');
+    const start = src.indexOf("if (url.pathname.startsWith('/api/')) {");
+    const offline = src.slice(start, src.indexOf('caches.match(event.request)', start));
+    expect(offline).toContain("JSON.stringify({ error: 'offline'");
+    expect(offline).toContain("headers:    { 'Content-Type': 'application/json', 'X-Bridge-Offline': '1' }");
+    expect(read('js', 'core', 'api-error.ts')).toContain("response.headers.get('X-Bridge-Offline') === '1'");
+  });
+
+  it('keeps a network-first copy of the Socket.IO client script only, never of the transport', () => {
+    const src = read('sw.ts');
+    const block = src.slice(src.indexOf("url.pathname === '/socket.io/socket.io.js'"), src.indexOf("if (url.pathname.startsWith('/socket.io/')) return;"));
+    expect(block).toContain('event.respondWith(fetch(event.request).then(');
+    expect(block).toContain('.catch(async (): Promise<Response> => (await caches.match(event.request))');
+    expect(src.indexOf("url.pathname === '/socket.io/socket.io.js'"))
+      .toBeLessThan(src.indexOf("if (url.pathname.startsWith('/socket.io/')) return;"));
   });
 
   it('built service-worker runtime ignores legacy outbox injection and wakes only page replay owners', async () => {

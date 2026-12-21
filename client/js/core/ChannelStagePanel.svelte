@@ -99,7 +99,8 @@
     // mesajının yanında görünmez; tek gerçek panel unmount edilmeden saklanır.
     if (voicePanel) voicePanel.style.display = kind === 'voice' && voiceStackReady ? 'flex' : 'none';
 
-    log.info(`Sahne: ${kind}${channelName ? ` (#${channelName})` : ''}`);
+    // P7 log privacy: the stage kind only, never the channel name.
+    log.info(`Sahne: ${kind}`);
   }
 
   /**

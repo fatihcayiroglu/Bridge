@@ -31,6 +31,9 @@
 
 import fs from 'fs';
 import path from 'path';
+import { drawStore } from '../socket/handlers/activities/draw-store';
+import { registerDrawTogetherHandlers } from '../socket/handlers/activities/draw-together';
+import type { HandlerSocket } from './helpers/socketDoubles';
 
 const SRV = path.join(__dirname, '..');
 const read = (p: string) => fs.readFileSync(path.join(SRV, p), 'utf8');
@@ -80,15 +83,42 @@ describe('draw-together — kanal erişimi', () => {
     expect(src).toContain('canViewChannel(');
   });
 
-  it('yüksek frekanslı olaylar ODA ÜYELİĞİNE bağlı', () => {
-    // Her stroke icin veritabanina gitmek hem pahali hem gereksizdir; oda
-    // uyeligi sunucu tarafi durumdur ve istemci tarafindan uydurulamaz.
-    for (const ev of ['draw:stroke', 'draw:stroke-end', 'draw:undo', 'draw:clear', 'draw:cursor']) {
-      const i = src.indexOf(`socket.on('${ev}'`);
-      expect({ ev, found: i > -1 }).toEqual({ ev, found: true });
-      const body = src.slice(i, i + 500);
-      expect({ ev, guarded: body.includes('inCanvasRoom(socket, channelId)') })
-        .toEqual({ ev, guarded: true });
+  it('requires canvas room membership before mutations acquire the lock or events broadcast', async () => {
+    const channelId = 'draw-guard-channel';
+    const handlers = new Map<string, unknown>();
+    const broadcast = jest.fn();
+    const io = { to: () => ({ emit: broadcast }) };
+    const socket = {
+      id: 'draw-guard-socket',
+      rooms: new Set([`voice:${channelId}`]),
+      on(event, listener) { handlers.set(event, listener); },
+      emit: jest.fn(),
+      join: jest.fn(),
+      leave: jest.fn(),
+      to: io.to,
+    } satisfies HandlerSocket;
+    registerDrawTogetherHandlers(socket, io, { _id: 'draw-guard-user', displayName: 'Drawer', avatarColor: '#123456' });
+    const tool = { tool: 'pen', color: '#123456', size: 4, opacity: 1 };
+    const events = [
+      ['draw:stroke', { ...tool, strokeId: 'stroke', points: [{ x: 1, y: 2 }] }],
+      ['draw:stroke-end', { strokeId: 'stroke' }],
+      ['draw:undo', {}],
+      ['draw:clear', {}],
+      ['draw:cursor', { x: 1, y: 2 }],
+      ['draw:tool', tool],
+    ] as const;
+    const lock = jest.spyOn(drawStore, 'withLock');
+    try {
+      for (const [event, data] of events) {
+        const handler = handlers.get(event);
+        if (typeof handler !== 'function') throw new Error(`Missing ${event} listener`);
+        await handler({ channelId, ...data });
+        expect(lock).not.toHaveBeenCalled();
+        expect(broadcast).not.toHaveBeenCalled();
+        expect(socket.emit).not.toHaveBeenCalled();
+      }
+    } finally {
+      lock.mockRestore();
     }
   });
 

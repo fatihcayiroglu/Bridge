@@ -127,12 +127,78 @@ test('restore.sh uses one psql transaction for the entire stdin dump, without ps
   assert.equal(args[args.indexOf('-v') + 1], 'ON_ERROR_STOP=1', 'SQL errors must stop restore');
 });
 
-test('the backup image ships the restore half and the scripts are executable in git', () => {
+function assertBackupScriptModes(root) {
+  const git = (args) => spawnSync('git', args, {
+    cwd: root, encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' },
+  });
+  const checkout = git(['rev-parse', '--show-toplevel']);
+  assert.ifError(checkout.error);
+  let modes;
+  if (checkout.status === 0) {
+    assert.equal(fs.realpathSync(checkout.stdout.trim()), fs.realpathSync(root));
+    const index = git(['ls-files', '-s', 'backup/']);
+    assert.equal(index.status, 0, index.stderr);
+    modes = index.stdout;
+  } else {
+    assert.match(checkout.stderr, /not a git repository/);
+    assert.ok(fs.lstatSync(path.join(root, 'RELEASE_MANIFEST.sha256')).isFile(), 'extracted release must have a manifest');
+  }
+  for (const name of ['backup.sh', 'restore.sh', 'verify-backup.sh', 'scheduler.sh']) {
+    const file = fs.lstatSync(path.join(root, 'backup', name));
+    assert.ok(file.isFile(), `${name} must be a regular file`);
+    assert.equal(file.mode & 0o7777, 0o755, `${name} must be 0755 on disk`);
+    if (modes !== undefined) {
+      assert.match(modes, new RegExp(`^100755 \\S+ 0\\s+backup/${name.replace('.', '[.]')}$`, 'm'), `${name} must be 100755 in git`);
+    }
+  }
+}
+
+test('the backup image ships restore and backup scripts preserve executable modes in checkout and release', (t) => {
   const dockerfile = fs.readFileSync(path.join(REPO, 'backup/Dockerfile'), 'utf8');
   assert.match(dockerfile, /COPY restore\.sh \/usr\/local\/bin\/restore\.sh/);
   assert.match(dockerfile, /COPY verify-backup\.sh \/usr\/local\/bin\/verify-backup\.sh/);
-  const modes = spawnSync('git', ['ls-files', '-s', 'backup/'], { cwd: REPO, encoding: 'utf8' }).stdout;
-  for (const f of ['backup.sh', 'restore.sh', 'verify-backup.sh', 'scheduler.sh']) {
-    assert.match(modes, new RegExp(`^100755 \\S+ \\d+\\s+backup/${f.replace('.', '\\.')}$`, 'm'), `${f} must be 100755 in git`);
+  assertBackupScriptModes(REPO);
+
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'bridge-backup-modes-'));
+  t.after(() => fs.rmSync(fixture, { recursive: true, force: true }));
+  fs.cpSync(path.join(REPO, 'backup'), path.join(fixture, 'backup'), { recursive: true });
+  fs.writeFileSync(path.join(fixture, 'RELEASE_MANIFEST.sha256'), '');
+  const restore = path.join(fixture, 'backup/restore.sh');
+  fs.chmodSync(restore, 0o644);
+  assert.throws(() => assertBackupScriptModes(fixture), /restore.sh must be 0755 on disk/);
+  fs.chmodSync(restore, 0o755);
+  assertBackupScriptModes(fixture);
+
+  for (const args of [['init', '-q'], ['-c', 'core.filemode=true', 'add', 'backup/']]) {
+    const command = spawnSync('git', args, { cwd: fixture, encoding: 'utf8' });
+    assert.equal(command.status, 0, command.stderr);
   }
+  assertBackupScriptModes(fixture);
+  const chmod = spawnSync('git', ['update-index', '--chmod=-x', 'backup/restore.sh'], { cwd: fixture, encoding: 'utf8' });
+  assert.equal(chmod.status, 0, chmod.stderr);
+  assert.throws(() => assertBackupScriptModes(fixture), /restore.sh must be 100755 in git/);
+});
+
+test('backup.sh writes the database dump and its checksum readable by the owner only', () => {
+  // A dump holds password hashes, refresh tokens and every message. It used to be created under the inherited
+  // umask (0644 with the usual 022), i.e. readable by every local user and by any sidecar sharing the volume.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bk-perms-'));
+  const bin = path.join(dir, 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'pg_dump'), `#!/bin/sh\nprintf '%s' ${JSON.stringify(sqlDump(2_000))}\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'rsync'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const root = path.join(dir, 'backups');
+  const r = spawnSync('bash', ['-c', `umask 022; exec bash ${JSON.stringify(path.join(REPO, 'backup/backup.sh'))}`], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, BACKUP_ROOT: root, UPLOADS_DIR: dir + '/', POSTGRES_PASSWORD: 'test-only', S3_BUCKET: '' },
+  });
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  const pg = path.join(root, 'postgres');
+  const files = fs.readdirSync(pg);
+  assert.equal(files.filter((f) => f.endsWith('.sql.gz')).length, 1, 'one dump written');
+  for (const f of files) {
+    const mode = fs.statSync(path.join(pg, f)).mode & 0o777;
+    assert.equal(mode & 0o077, 0, `${f} is mode ${mode.toString(8)}; group/other must have no access`);
+  }
+  assert.equal(fs.statSync(pg).mode & 0o077, 0, 'the dump directory is private too');
 });

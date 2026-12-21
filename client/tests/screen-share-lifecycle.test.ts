@@ -121,12 +121,19 @@ describe('yakalama izleri temizlenir', () => {
   it('durdurmada TÜM ekran track\'leri stop edilir', () => {
     // Yalnızca video track'i durdurmak, izin göstergesini (tarayıcı
     // "paylaşıyorsunuz" çubuğu) açık bırakırdı.
-    const fn = RTC.slice(RTC.indexOf('stopScreenShare(): void {'));
-    expect(fn.slice(0, 400)).toMatch(/screenStream\?\.getTracks\(\)\.forEach\(t => t\.stop\(\)\)/);
+    // The audio track is stopped by `_detachScreenAudio` (which runs first);
+    // every OTHER captured track must be stopped here.
+    const start = RTC.indexOf('stopScreenShare(): void {');
+    expect(start).toBeGreaterThan(-1);
+    const fn = RTC.slice(start, RTC.indexOf('async setChannelBitrate', start));
+    expect(fn).toMatch(/this\._detachScreenAudio\(false\)/);
+    expect(fn).toMatch(/screenStream\?\.getTracks\(\)\.forEach\(t => \{ if \(t !== removedAudio\) t\.stop\(\); \}\)/);
   });
 
   it('durdurmada paylaşım durumu yayınlanır', () => {
-    const fn = RTC.slice(RTC.indexOf('stopScreenShare(): void {'));
-    expect(fn.slice(0, 400)).toMatch(/_broadcastState\(\)/);
+    const start = RTC.indexOf('stopScreenShare(): void {');
+    expect(start).toBeGreaterThan(-1);
+    const fn = RTC.slice(start, RTC.indexOf('async setChannelBitrate', start));
+    expect(fn).toMatch(/_broadcastState\(\)/);
   });
 });

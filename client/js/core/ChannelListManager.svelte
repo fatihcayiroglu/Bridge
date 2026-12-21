@@ -27,8 +27,15 @@
   import { readToken } from './auth-compat.js';
   import { mountOrUpdateChannelList, unmountChannelList } from './channel-list/channel-list-svelte.js';
   import { apiFetch } from './api-fetch.js';
-  import { activeChannelSurvives, decideAccessReaction, type AccessEvent } from './channel-list/access-revocation.ts';
-  import { navigationOwner, lastTextChannel, rememberTextChannel } from './navigation-selection.js';
+  import { activeChannelSurvives, decideAccessReaction, openChannelExpired, resumeReloadDue, RESUME_HIDDEN_MIN_MS, channelsChangedDelay, type AccessEvent } from './channel-list/access-revocation.ts';
+  import { reconcileLocalChannels } from './local-first/channel-reconcile.ts';
+  import { readCachedChannelList, saveCachedChannelList } from './local-first/navigation-cache.ts';
+  import { isNetworkFailure } from './api-error.js';
+  import { channelExpiresAt, formatChannelExpiry } from './channel-list/channel-expiry.ts';
+  import {
+    navigationOwner, lastTextChannel, rememberTextChannel, navigationPreferencesReady, noteNavigationRestoration,
+  } from './navigation-selection.js';
+  import { noteAutoSelection, noteNavigateBranch, notePendingOutcome, type PendingOutcome } from './navigation-intent-diagnostics.js';
   const log = createLogger('ChannelListManager');
 
   let { children }: { children?: Snippet } = $props();
@@ -68,7 +75,11 @@
   // restored the user's identity. That provisional first-channel selection
   // must not mask their remembered authorized choice once auth succeeds.
   let provisionalPreAuthSelection = false;
+  // True until the first channel selection of this page load. Only the automatic restoration made
+  // at that moment is marked `boot` (mobile.ts leaves user-opened drawers alone for it).
+  let bootSelectionPending = true;
   let requestSeq = 0;
+  let authReloadServerId: string | null = null;
   let pendingNavigation: PendingNavigation | null = null;
   let destroyed = false;
   const collapsed = new Set<string>(readCollapsed());
@@ -134,8 +145,9 @@
     return result;
   }
 
-  function finishPendingNavigation(intent: PendingNavigation, success: boolean): void {
+  function finishPendingNavigation(intent: PendingNavigation, success: boolean, outcome: PendingOutcome): void {
     clearTimeout(intent.timeoutId);
+    notePendingOutcome(outcome);
     if (pendingNavigation === intent) pendingNavigation = null;
     intent.resolve(success);
   }
@@ -215,6 +227,7 @@
       await renderView();
 
     }
+    if (seq !== requestSeq || destroyed) return;
 
     try {
       // Faz 4: apiFetch → 401'de access token'ı yeniler ve isteği bir kez tekrarlar.
@@ -231,12 +244,26 @@
           log.warn('Kanal kategorileri yüklenemedi; güvenli yedek gruplama kullanılacak', error);
           return null;
         });
-      const response = await channelResponsePromise;
-      if (!response.ok) {
-        log.warn('Kanal listesi isteği başarısız', { status: response.status, serverId: targetServerId });
-        throw new Error('channel-list-load-failed');
+      const response: unknown = await channelResponsePromise.catch((error: unknown) => error);
+      const me0 = BridgeRegistry.call<{ _id?: string; id?: string } | null>('getMe');
+      const cacheUser = me0?._id ?? me0?.id ?? null;
+      let data: unknown;
+      // P7 offline reload / server unreachable: the last authorized list for
+      // this server, read-only. It never reconciles or purges local data and
+      // never becomes a remembered selection (see below).
+      let cached: { channels: unknown[]; categories: unknown[] } | null = null;
+      const ok = Boolean(response) && typeof response === 'object' && (response as { ok?: unknown }).ok === true;
+      if (ok) {
+        data = await (response as Response).json() as unknown;
+      } else {
+        cached = cacheUser && isNetworkFailure(response)
+          ? await readCachedChannelList(cacheUser, targetServerId) : null;
+        if (!cached) {
+          log.warn('Kanal listesi isteği başarısız', { status: (response as { status?: unknown } | null)?.status, serverId: targetServerId });
+          throw new Error('channel-list-load-failed');
+        }
+        data = cached.channels;
       }
-      const data = await response.json() as unknown;
 
       // Race guard: geç dönen eski isteğin yanıtı yeni sunucunun state'ini ezemez.
       if (seq !== requestSeq) {
@@ -245,6 +272,23 @@
       }
 
       channels = sanitizeChannels(data);
+      // A newly created channel can be selected before its authorized list
+      // response arrives. Persist only after that response confirms it. Never
+      // overwrite a returning owner's preference with a pre-auth fallback.
+      if (!provisionalPreAuthSelection && !cached) {
+        const selected = channels.find(c => c._id === activeChannelId);
+        if (selected) rememberAuthorizedTextSelection(selected);
+      }
+      // P7 D2: the authorized list is the truth for this server. Encrypted
+      // history and queued sends of channels it no longer contains (expired,
+      // deleted, access lost while offline) are purged, not kept for offline
+      // search or a later retry.
+      const me = BridgeRegistry.call<{ _id?: string; id?: string } | null>('getMe');
+      const reconcileUser = cached ? null : me?._id ?? me?.id ?? null;
+      if (reconcileUser) {
+        void reconcileLocalChannels(reconcileUser, targetServerId, channels.map(c => c._id))
+          .catch((error: unknown) => log.warn('Yerel kanal kopyaları temizlenemedi', error));
+      }
       // Final21 Faz 16: açık kanal yetkili listede artık YOKSA (erişim kaldırıldı,
       // kanal silindi) görünüm onu bırakır. Aksi hâlde `activeChannelId` dolu
       // kaldığı için aşağıdaki otomatik seçim hiç çalışmaz ve kullanıcı okuyamadığı
@@ -252,13 +296,17 @@
       if (!activeChannelSurvives(activeChannelId, channels.map(c => c._id))) {
         activeChannelId = null;
         BridgeRegistry.call('setCurrentChannel', null);
+        // Invalidate loaders/composer work immediately, including when there
+        // is no remaining visible channel to auto-select below.
+        document.dispatchEvent(new CustomEvent('bridge:channel-selected', { detail: { channelId: null } }));
       }
       // Render the primary response immediately. Categories arrive below and
       // update this same canonical view when available.
-      categories = [];
+      categories = cached ? sanitizeCategories(cached.categories) : [];
       BridgeRegistry.call('setCurrentServerChannels', channels);
       log.info(`${channels.length} kanal yüklendi`);
       await renderView();
+      if (seq !== requestSeq || destroyed) return;
       isLoading = false;
 
       // Cross-server navigation is consumed only AFTER the authorized list
@@ -271,10 +319,10 @@
         if (target) {
           selectChannel(target, intent.messageId);
           if (intent.messageId) BridgeRegistry.call('jumpToMessage', intent.messageId);
-          finishPendingNavigation(intent, true);
+          finishPendingNavigation(intent, true, 'selected');
           selectedByPendingNavigation = true;
         } else {
-          finishPendingNavigation(intent, false);
+          finishPendingNavigation(intent, false, 'missing');
           BridgeRegistry.call('toast', t("gdm_gone", "Bu konuşma artık kullanılamıyor."), 'warning');
         }
       }
@@ -285,19 +333,28 @@
       // remembered ID is accepted ONLY when the fresh, authorized API list
       // contains it. Voice/stage is not restored automatically (no implicit
       // microphone/camera access).
+      // #490: on Android the remembered ID comes from the acknowledged
+      // native store (WebView localStorage can roll back on force-stop).
+      // Bounded and never rejects; the list may change meanwhile, so the
+      // request and the user's own selection are re-checked afterwards.
+      await navigationPreferencesReady();
+      if (seq !== requestSeq || destroyed) return;
       const first = channels.find(c => (c.type ?? 'text') === 'text');
       const owner = navigationOwner(BridgeRegistry.call('getMe'));
       const rememberedId = owner ? lastTextChannel(owner, targetServerId) : null;
       const remembered = channels.find(c =>
         c._id === rememberedId && (c.type ?? 'text') === 'text');
       if (!activeChannelId && !selectedByPendingNavigation && (remembered || first)) {
-        selectChannel((remembered || first)!);
+        selectChannel((remembered || first)!, undefined, { boot: true });
+        noteAutoSelection();
         provisionalPreAuthSelection = owner === null;
+        noteNavigationRestoration('channel', remembered ? 'restored' : rememberedId ? 'refused' : 'none');
       }
 
       // Apply optional presentation metadata only if this request is still the
       // current server. HTTP, network and malformed-JSON failures all preserve
       // the already-rendered channel list and its fallback grouping.
+      if (cached) return;
       const categoryResponse = await categoryResponsePromise;
       if (seq !== requestSeq) return;
       if (categoryResponse?.ok) {
@@ -310,12 +367,16 @@
           log.warn('Kanal kategori yanıtı geçersiz; güvenli yedek gruplama kullanılacak', error);
         }
       }
+      if (cacheUser) {
+        void saveCachedChannelList(cacheUser, targetServerId, { channels, categories })
+          .catch((error: unknown) => log.warn('Kanal listesi yerel kopyası yazılamadı', error));
+      }
     } catch (error) {
       if (seq !== requestSeq) return;
       log.error('Kanal listesi yüklenemedi', error);
       loadError = t('error_generic', 'Bir hata oluştu. Lütfen tekrar dene.');
       if (pendingNavigation?.serverId === targetServerId) {
-        finishPendingNavigation(pendingNavigation, false);
+        finishPendingNavigation(pendingNavigation, false, 'load-failed');
       }
     } finally {
       if (seq === requestSeq) isLoading = false;
@@ -323,12 +384,24 @@
   }
 
   // ── Kanal seçimi ───────────────────────────────────────────────────────────
-  function selectChannel(channel: Channel, historyMessageId?: string): void {
+  function rememberAuthorizedTextSelection(channel: Channel): void {
+    const authorized = channels.find(c => c._id === channel._id);
+    if (authorized && (authorized.type ?? 'text') === 'text' && serverId) {
+      rememberTextChannel(navigationOwner(BridgeRegistry.call('getMe')), serverId, authorized._id);
+    }
+  }
+
+  function selectChannel(channel: Channel, historyMessageId?: string, options?: { boot?: boolean }): void {
     if (destroyed) return;
+    const boot = options?.boot === true && bootSelectionPending;
+    bootSelectionPending = false;
     provisionalPreAuthSelection = false;
     const safeChannel = sanitizeChannel(channel);
     if (!safeChannel) return;
     channel = safeChannel;
+    // Reselecting an already-visible fallback is still a user's durable
+    // navigation choice once authentication has identified its owner.
+    rememberAuthorizedTextSelection(channel);
     if (historyMessageId !== undefined && !nonEmptyString(historyMessageId)) historyMessageId = undefined;
     if (channel._id === activeChannelId) {
       // Aynı kanal içindeki arama/Inbox/Saved hedefi ayrı bir anlamlı konumdur.
@@ -364,9 +437,6 @@
 
     activeChannelId = channel._id;
     BridgeRegistry.call('setCurrentChannel', channel);
-    if ((channel.type ?? 'text') === 'text' && serverId) {
-      rememberTextChannel(navigationOwner(BridgeRegistry.call('getMe')), serverId, channel._id);
-    }
 
     // Kanal başlığı — legacy channel-list.ts:123-126 (DOM kopyalanmadı, davranış korundu)
     const iconEl  = document.getElementById('ch-h-icon');
@@ -375,6 +445,7 @@
     if (iconEl)  iconEl.dataset.channelType = channelIconKind(channel.type);
     if (nameEl)  nameEl.textContent  = channel.name;
     if (topicEl) topicEl.textContent = channel.topic ?? '';
+    renderExpiryNotice(topicEl, channel);
 
     // Faz 8.3 — SAHİPLİK: metin/ses görünüm geçişi buradan ALINDI.
     // Liste bileşeni yalnızca SEÇİM yapar; hangi sahnenin görüneceğine
@@ -385,11 +456,12 @@
     void renderView(); // aktif kanal vurgusu
 
     // Faz 4 dikişi — mevcut sözleşme (js/mobile.ts:190 dinliyor), yeni event icat edilmedi.
-    document.dispatchEvent(new CustomEvent('bridge:channel-selected', { detail: { channelId: channel._id } }));
+    document.dispatchEvent(new CustomEvent('bridge:channel-selected', { detail: boot ? { channelId: channel._id, boot: true } : { channelId: channel._id } }));
 
     recordChannelLocation(channel, historyMessageId);
 
-    log.info(`Kanal seçildi: #${channel.name}`);
+    // P7 log privacy: an id prefix, never the user-chosen channel name (it reaches device logs in Debug builds).
+    log.info(`Kanal seçildi (${String(channel._id).slice(0, 8)})`);
   }
 
   function recordChannelLocation(channel: Channel, messageId?: string): void {
@@ -415,8 +487,9 @@
 
   function onLogout(): void {
     requestSeq += 1;
+    authReloadServerId = null;
     provisionalPreAuthSelection = false;
-    if (pendingNavigation) finishPendingNavigation(pendingNavigation, false);
+    if (pendingNavigation) finishPendingNavigation(pendingNavigation, false, 'logout');
     channels = [];
     categories = [];
     serverId = null;
@@ -428,15 +501,36 @@
     void renderView();
   }
 
-  function onAuthSuccess(): void {
+  function onAuthTransition(): void {
+    // Invalidate work outside apiFetch too (JSON parsing, rendering and a
+    // pending cross-server navigation). Only a fresh authorized list after
+    // auth-success may resume the interrupted load.
+    if (isLoading) authReloadServerId = serverId;
+    requestSeq += 1;
+    isLoading = false;
+    if (pendingNavigation) finishPendingNavigation(pendingNavigation, false, 'superseded');
+  }
+
+  async function onAuthSuccess(): Promise<void> {
+    // auth-success itself advances the HTTP fence too, even when another
+    // producer repeats it without auth-transition.
+    if (isLoading) onAuthTransition();
+    const interruptedServer = authReloadServerId;
+    authReloadServerId = null;
+    if (interruptedServer && interruptedServer === serverId) await loadChannels(interruptedServer, true);
     if (!provisionalPreAuthSelection || !serverId) return;
+    const seq = requestSeq;
+    await navigationPreferencesReady();
+    // A user selection or server switch during the read supersedes it.
+    if (destroyed || seq !== requestSeq || !provisionalPreAuthSelection || !serverId) return;
     const owner = navigationOwner(BridgeRegistry.call('getMe'));
     if (!owner) return;
     provisionalPreAuthSelection = false;
     const remembered = lastTextChannel(owner, serverId);
     const authorized = channels.find(c =>
       c._id === remembered && (c.type ?? 'text') === 'text');
-    if (authorized && authorized._id !== activeChannelId) selectChannel(authorized);
+    if (authorized && authorized._id !== activeChannelId) { selectChannel(authorized); noteAutoSelection(); }
+    noteNavigationRestoration('channel', authorized ? 'restored' : remembered ? 'refused' : 'none');
   }
 
   // ── ERİŞİM DEĞİŞİKLİKLERİ (Final21 Faz 16) ─────────────────────────────────
@@ -444,7 +538,7 @@
   // gizlediğinde `channel:access-revoked`, her kanal yetkisi yazımında
   // `permissions:updated` yayar. Hiçbirini dinleyen istemci kodu YOKTU.
   type AccessSocket = { on?(e: string, h: (p: unknown) => void): unknown; off?(e: string, h: (p: unknown) => void): unknown };
-  const ACCESS_EVENTS: AccessEvent[] = ['membership:revoked', 'channel:access-revoked', 'permissions:updated'];
+  const ACCESS_EVENTS: AccessEvent[] = ['membership:revoked', 'channel:access-revoked', 'permissions:updated', 'channel:expired', 'channels:changed'];
   const accessHandlers = new Map<AccessEvent, (payload: unknown) => void>(
     ACCESS_EVENTS.map(event => [event, (payload: unknown) => onAccessEvent(event, payload)]),
   );
@@ -453,12 +547,88 @@
   function onAccessEvent(event: AccessEvent, payload: unknown): void {
     const reaction = decideAccessReaction(event, payload, { currentServerId: serverId, activeChannelId });
     if (reaction.reloadServers) BridgeRegistry.call('loadServers');
+    if (event === 'channels:changed' && reaction.reloadChannelsOf) {
+      scheduleListRefresh(reaction.reloadChannelsOf);
+      return;
+    }
+    if (event === 'channel:expired' && reaction.reloadChannelsOf) {
+      const openBefore = activeChannelId;
+      const expiredServer = reaction.reloadChannelsOf;
+      void loadChannels(expiredServer, true).then(() => {
+        // Only an authorized, current list may say the open channel is gone.
+        if (!loadError && serverId === expiredServer && openChannelExpired(openBefore, channels.map(c => c._id))) {
+          BridgeRegistry.call('toast', t('channel_expired', 'Bu kanalın süresi doldu.'), 'info');
+        }
+      });
+      return;
+    }
     if (reaction.reloadChannelsOf) void loadChannels(reaction.reloadChannelsOf, true);
     if (reaction.notice === 'server-access-lost') {
       BridgeRegistry.call('toast', t('access_server_lost', 'Bu sunucuya erişimin kaldırıldı.'), 'warning');
     } else if (reaction.notice === 'channel-access-lost') {
       BridgeRegistry.call('toast', t('access_channel_lost', 'Bu kanala erişimin kaldırıldı.'), 'warning');
     }
+  }
+
+  /**
+   * P7 D2 (#321): an expiring channel says so in its header, as an absolute server-authoritative
+   * time (a relative "in 3 h" would go stale on screen). Text only; role="note" for screen readers.
+   */
+  function renderExpiryNotice(anchor: HTMLElement | null, channel: Channel): void {
+    let el = document.getElementById('ch-h-expiry');
+    const shown = formatChannelExpiry(channelExpiresAt(channel), Date.now());
+    if (!shown) { el?.remove(); return; }
+    if (!el && anchor?.parentElement) {
+      el = document.createElement('span');
+      el.id = 'ch-h-expiry';
+      el.className = 'ch-h-expiry';
+      el.setAttribute('role', 'note');
+      anchor.after(el);
+    }
+    if (!el) return;
+    el.dataset.soon = shown.soon ? 'true' : 'false';
+    el.textContent = t('channel_expiry_notice', 'Bu kanal ve mesajları {when} tarihinde silinecek.', { when: shown.absolute });
+  }
+
+  // Another member or device changed this server's channels: one refetch per burst, spread
+  // with jitter across members, and only if the user is still on that server when it fires.
+  let listRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+  function scheduleListRefresh(target: string): void {
+    if (listRefreshTimer) clearTimeout(listRefreshTimer);
+    listRefreshTimer = setTimeout(() => {
+      listRefreshTimer = null;
+      if (!destroyed && serverId === target) void loadChannels(target, true);
+    }, channelsChangedDelay());
+  }
+
+  // P7 D2: refetch after a background/offline window (see resumeReloadDue).
+  let lastResumeReloadAt = 0;
+  function reloadAfterResume(): void {
+    const now = Date.now();
+    if (destroyed || !resumeReloadDue(serverId, lastResumeReloadAt, now)) return;
+    lastResumeReloadAt = now;
+    void loadChannels(serverId!, true);
+  }
+  function onAppStateChange(event: Event): void {
+    if ((event as CustomEvent<{ active?: boolean }>).detail?.active === true) reloadAfterResume();
+  }
+  let hiddenSince = 0;
+  function onVisibilityResume(): void {
+    if (document.visibilityState === 'hidden') { hiddenSince = Date.now(); return; }
+    if (document.visibilityState !== 'visible' || hiddenSince === 0) return;
+    const hiddenFor = Date.now() - hiddenSince;
+    hiddenSince = 0;
+    if (hiddenFor >= RESUME_HIDDEN_MIN_MS) reloadAfterResume();
+  }
+  function onPageShowResume(event: Event): void {
+    if ((event as PageTransitionEvent).persisted) reloadAfterResume();
+  }
+  function onSocketReconnected(): void {
+    syncAccessSocket();
+    // A resume read can precede server room admission and miss a mutation.
+    // Reconcile after readiness independently of the resume throttle; use the
+    // existing bounded jitter/coalescer and permission-filtered API.
+    if (serverId) scheduleListRefresh(serverId);
   }
 
   function syncAccessSocket(): void {
@@ -471,9 +641,13 @@
 
   onMount(() => {
     syncAccessSocket();
-    document.addEventListener('bridge:socket-ready', syncAccessSocket);
-    document.addEventListener('bridge:socket-reconnected', syncAccessSocket);
+    document.addEventListener('bridge:socket-ready', onSocketReconnected);
+    document.addEventListener('bridge:socket-reconnected', onSocketReconnected);
+    window.addEventListener('bridge:appstate', onAppStateChange);
+    document.addEventListener('visibilitychange', onVisibilityResume);
+    window.addEventListener('pageshow', onPageShowResume);
     document.addEventListener('bridge:load-channels', onLoadChannels);
+    document.addEventListener('bridge:auth-transition', onAuthTransition);
     document.addEventListener('bridge:auth-success', onAuthSuccess);
     document.addEventListener('bridge:auth-logout', onLogout);
     // ServerSwitcher bu bileşenden önce sunucu seçmiş olabilir.
@@ -507,7 +681,8 @@
       // was read as "no such channel" → "not available" toast, then the first text channel was
       // auto-selected. The intent now waits for that authorized list and is decided there.
       if (isLoading && serverId && (targetServerId ?? serverId) === serverId) {
-        if (pendingNavigation) finishPendingNavigation(pendingNavigation, false);
+        noteNavigateBranch('pending-same-server');
+        if (pendingNavigation) finishPendingNavigation(pendingNavigation, false, 'superseded');
         return new Promise<boolean>(resolve => {
           const intent: PendingNavigation = {
             serverId: serverId as string,
@@ -516,7 +691,7 @@
             resolve,
             timeoutId: setTimeout(() => {
               if (pendingNavigation !== intent) return;
-              finishPendingNavigation(intent, false);
+              finishPendingNavigation(intent, false, 'timeout');
               BridgeRegistry.call('toast', t("gdm_gone", "Bu konuşma artık kullanılamıyor."), 'warning');
             }, 10_000),
           };
@@ -524,8 +699,9 @@
         });
       }
       if (targetServerId && targetServerId !== serverId) {
-        if (!BridgeRegistry.has('selectServer')) return false;
-        if (pendingNavigation) finishPendingNavigation(pendingNavigation, false);
+        if (!BridgeRegistry.has('selectServer')) { noteNavigateBranch('rejected'); return false; }
+        noteNavigateBranch('pending-switch');
+        if (pendingNavigation) finishPendingNavigation(pendingNavigation, false, 'superseded');
         return new Promise<boolean>(resolve => {
           const intent: PendingNavigation = {
             serverId: targetServerId,
@@ -534,7 +710,7 @@
             resolve,
             timeoutId: setTimeout(() => {
               if (pendingNavigation !== intent) return;
-              finishPendingNavigation(intent, false);
+              finishPendingNavigation(intent, false, 'timeout');
               BridgeRegistry.call('toast', t("gdm_gone", "Bu konuşma artık kullanılamıyor."), 'warning');
             }, 10_000),
           };
@@ -542,10 +718,12 @@
           BridgeRegistry.call('selectServer', targetServer);
         });
       } else {
+        noteNavigateBranch('unavailable');
         BridgeRegistry.call('toast', t("gdm_gone", "Bu konuşma artık kullanılamıyor."), 'warning');
       }
       return false;
     }
+    noteNavigateBranch('direct');
     selectChannel(target, messageId);
     // Mesaj kimligi verildiyse liste sahibine iletilir (varsa) — burada
     // kaydirma mantigi TEKRARLANMAZ.
@@ -568,18 +746,23 @@
 
   onDestroy(() => {
     destroyed = true;
+    if (listRefreshTimer) clearTimeout(listRefreshTimer);
     requestSeq += 1;
     document.removeEventListener('bridge:load-channels', onLoadChannels);
+    document.removeEventListener('bridge:auth-transition', onAuthTransition);
     document.removeEventListener('bridge:auth-success', onAuthSuccess);
     document.removeEventListener('bridge:auth-logout', onLogout);
-    document.removeEventListener('bridge:socket-ready', syncAccessSocket);
-    document.removeEventListener('bridge:socket-reconnected', syncAccessSocket);
+    document.removeEventListener('bridge:socket-ready', onSocketReconnected);
+    document.removeEventListener('bridge:socket-reconnected', onSocketReconnected);
+    window.removeEventListener('bridge:appstate', onAppStateChange);
+    document.removeEventListener('visibilitychange', onVisibilityResume);
+    window.removeEventListener('pageshow', onPageShowResume);
     for (const [event, handler] of accessHandlers) accessSocket?.off?.(event, handler);
     accessSocket = null;
     BridgeRegistry.unregister('loadChannels');
     BridgeRegistry.unregister('selectChannel');
     BridgeRegistry.unregister('navigateToChannel');
-    if (pendingNavigation) finishPendingNavigation(pendingNavigation, false);
+    if (pendingNavigation) finishPendingNavigation(pendingNavigation, false, 'superseded');
     BridgeRegistry.unregister('createChannel');
     unmountChannelList();
   });

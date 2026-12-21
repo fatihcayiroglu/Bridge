@@ -194,6 +194,7 @@ export interface MediasoupRouter {
 
 export interface MediasoupTransport {
   id:             string;
+  readonly closed: boolean;
   iceParameters:  IceParameters;
   iceCandidates:  IceCandidate[];
   dtlsParameters: DtlsParameters;
@@ -217,6 +218,8 @@ export interface MediasoupProducer {
   id:   string;
   kind: 'audio' | 'video';
   type: 'simple' | 'simulcast' | 'svc' | 'pipe';
+  /** Present on the real mediasoup producer; used to report the simulcast layer count. */
+  rtpParameters?: RtpParameters;
   close(): void;
   on(event: 'score',                  cb: (scores: ProducerScore[]) => void): void;
   on(event: 'videoorientationchange', cb: (orientation: VideoOrientation) => void): void;
@@ -246,6 +249,8 @@ export interface SfuRoom {
   _refreshInterval?: ReturnType<typeof setInterval>;
   /** Dinamik ölçekleme için: bu room'u yöneten worker'ın sfuWorkers dizisindeki indeksi */
   _workerIndex?:     number;
+  /** Opaque ownership generation; a room must never release a later room's Redis lease. */
+  _leaseToken:       string;
 }
 
 export interface SfuPeer {
@@ -275,6 +280,8 @@ export interface BridgeSocket extends Socket {
   userId?:              string;
   currentVoiceChannel?: string | null;
   currentVoiceServer?:  string | null;
+  /** Activities own this hook; the SFU departure paths call it. */
+  leaveActivitiesForChannel?: (channelId: string) => Promise<void>;
 }
 
 /**

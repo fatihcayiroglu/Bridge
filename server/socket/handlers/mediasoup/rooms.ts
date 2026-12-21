@@ -2,9 +2,11 @@
 // SFU room yaşam döngüsü — oluşturma, temizleme, peer listesi
 
 import logger from '../../../lib/logger';
+import { logRoutineMediaInfo } from '../../../lib/routineMediaLog';
 import * as sfuRegistry from '../../../lib/sfuRegistry';
+import { trackShutdownWork } from '../../../lib/shutdownDrain';
 import { config } from './config';
-import { getNextWorkerWithIndex, incrementWorkerLoad, decrementWorkerLoad } from './workers';
+import { getNextWorkerWithIndex, incrementWorkerLoad, decrementWorkerLoad, isWorkerAvailableForRoom } from './workers';
 import type { SfuRoom, SfuPeer, MediasoupTransport, MediasoupRouter } from './types';
 
 export const sfuRooms  = new Map<string, SfuRoom>();
@@ -101,6 +103,7 @@ export async function getOrCreateRoom(channelId: string): Promise<SfuRoom> {
 
   const creationPromise = (async (): Promise<SfuRoom> => {
     let ownershipClaimed = false;
+    let claimedLeaseToken: string | null = null;
     try {
       // ── ÖNCE SAHİPLİK, SONRA ROUTER ────────────────────────────────────
       // Kayıt talebi eskiden router OLUŞTURULDUKTAN SONRA ve ATEŞLE-UNUT
@@ -117,17 +120,23 @@ export async function getOrCreateRoom(channelId: string): Promise<SfuRoom> {
       const claim = await sfuRegistry.claimRoom(channelId);
 
       if (!claim.owned) {
-        logger.info({ channelId, owner: claim.owner, event: 'sfu.room.claim_lost' },
-          '[SFU] Oda başka bir node tarafından sahiplenildi; yerel oda açılmıyor.');
+        logRoutineMediaInfo({ event: 'sfu.room.claim_lost' });
         throw new RoomOwnedElsewhereError(channelId, claim.owner);
       }
       ownershipClaimed = true;
+      claimedLeaseToken = claim.leaseToken;
 
       const { worker, index: workerIdx } = getNextWorkerWithIndex();
       const router = await worker.createRouter({ mediaCodecs: config.mediaCodecs });
+      // Worker death/replacement can occur while native createRouter awaits.
+      // Never register a router that belongs to a dead or superseded worker.
+      if (!isWorkerAvailableForRoom(worker, workerIdx)) {
+        try { router.close(); } catch { /* worker already terminated */ }
+        throw new Error('[mediasoup] Worker became unavailable during room creation.');
+      }
       incrementWorkerLoad(workerIdx);
 
-      const room: SfuRoom = { router, peers: new Map(), createdAt: Date.now(), channelId, _workerIndex: workerIdx };
+      const room: SfuRoom = { router, peers: new Map(), createdAt: Date.now(), channelId, _workerIndex: workerIdx, _leaseToken: claim.leaseToken };
       sfuRooms.set(channelId, room);
       _armRoomLeaseWatchdog(channelId, room);
       // RTP-capability discovery creates the router before a peer joins. If the
@@ -138,7 +147,7 @@ export async function getOrCreateRoom(channelId: string): Promise<SfuRoom> {
 
       room._refreshInterval = setInterval(
         () => {
-          void sfuRegistry.refreshRoom(channelId).then((stillOwned) => {
+          void sfuRegistry.refreshRoom(channelId, room._leaseToken).then((stillOwned) => {
             if (sfuRooms.get(channelId) !== room) return;
             if (stillOwned === false) {
               _invalidateRoomOwnership(channelId, room, 'lease_owned_by_another_node');
@@ -159,6 +168,9 @@ export async function getOrCreateRoom(channelId: string): Promise<SfuRoom> {
       const workerCloseCapableRouter = router as MediasoupRouter & { on?: (event: string, listener: () => void) => void };
       if (typeof workerCloseCapableRouter.on === 'function') {
         workerCloseCapableRouter.on('workerclose', () => {
+          // An old worker may notify us after this room has been removed and a
+          // new one claimed the same channel. Never release that new lease.
+          if (sfuRooms.get(channelId) !== room) return;
           logger.warn(`[SFU] Worker kapandı, room temizleniyor — channel: ${channelId}`);
           clearInterval(room._refreshInterval);
           _clearScheduledRoomCleanup(channelId);
@@ -174,19 +186,23 @@ export async function getOrCreateRoom(channelId: string): Promise<SfuRoom> {
 
           if (room._workerIndex !== undefined) decrementWorkerLoad(room._workerIndex);
           if (sfuRooms.get(channelId) === room) sfuRooms.delete(channelId);
-          sfuRegistry.releaseRoom(channelId).catch((err: Error) => {
+          // mediasoup closes its workers on SIGTERM, so this is the path that hands room
+          // ownership back during a graceful shutdown. Tracked: the shutdown drain awaits it
+          // before exit (lib/shutdownDrain.ts). Untracked, it raced process exit and a surviving
+          // node waited for the owner's node lease to expire (MEDIA-11 FO-04: takeover at +25.7 s).
+          trackShutdownWork(sfuRegistry.releaseRoom(channelId, room._leaseToken).catch((err: Error) => {
             logger.warn({ err: err.message, channelId, event: 'sfu.registry.release_failed' }, '[SFU] Registry room release failed after worker close.');
-          });
+          }));
         });
       }
 
-      logger.info(`[SFU] Room oluşturuldu — channel: ${channelId}, node: ${sfuRegistry.INSTANCE_ID}`);
+      logRoutineMediaInfo({ event: 'sfu.room.created' });
       return room;
     } catch (err) {
       // A failed worker/router creation must not strand ownership for an hour
       // and redirect healthy nodes back to a room that does not exist.
       if (ownershipClaimed && !sfuRooms.has(channelId)) {
-        await sfuRegistry.releaseRoom(channelId).catch((releaseErr: Error) => {
+        await sfuRegistry.releaseRoom(channelId, claimedLeaseToken!).catch((releaseErr: Error) => {
           logger.warn({ err: releaseErr.message, channelId, event: 'sfu.registry.release_failed' },
             '[SFU] Failed creation ownership lease could not be released.');
         });
@@ -209,12 +225,18 @@ export function cleanupRoom(channelId: string): void {
     clearInterval(room._refreshInterval);
     _clearRoomLeaseWatchdog(channelId);
     if (room._workerIndex !== undefined) decrementWorkerLoad(room._workerIndex);
-    room.router.close();
+    // Remove ownership before closing the native router: a close callback
+    // may synchronously raise workerclose and must not double-release.
     sfuRooms.delete(channelId);
-    sfuRegistry.releaseRoom(channelId).catch((err: Error) => {
+    try { room.router.close(); } catch (err) {
+      logger.warn({ err: (err as Error).message, channelId, event: 'sfu.room.close_failed' },
+        '[SFU] Router close failed after local room removal.');
+    }
+    // Tracked for the same reason as the workerclose release (graceful shutdown drain).
+    trackShutdownWork(sfuRegistry.releaseRoom(channelId, room._leaseToken).catch((err: Error) => {
       logger.warn({ err: err.message, channelId, event: 'sfu.registry.release_failed' }, '[SFU] Registry room release failed during cleanup.');
-    });
-    logger.info(`[SFU] Boş room temizlendi — channel: ${channelId}`);
+    }));
+    logRoutineMediaInfo({ event: 'sfu.room.cleaned' });
   }
 }
 

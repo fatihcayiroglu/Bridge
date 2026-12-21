@@ -27,13 +27,15 @@ import { getPrivateStorageAdapter, getStorageAdapter } from './lib/storageAdapte
 import { startCleanupJob, stopCleanupJob }        from './jobs/cleanupUploads';
 import { startChunkSessionSweeper, stopChunkSessionSweeper } from './jobs/chunkSessionSweeper';
 import { startNodeLiveness, stopNodeLiveness } from './lib/nodeLiveness';
-import { startRegistryMaintenance, stopRegistryMaintenance } from './lib/sfuRegistry';
+import { retireNodeLease, startRegistryMaintenance, stopRegistryMaintenance } from './lib/sfuRegistry';
 import { startScheduledJob, stopScheduledJob }      from './jobs/scheduledMessages';
 import { startAutoModerationJob, stopAutoModerationJob } from './jobs/autoModeration';
 import { startFederationHeartbeat, stopFederationHeartbeat } from './jobs/federationHeartbeat';
 import { startFederationDeliveryWorker, stopFederationDeliveryWorker } from './routes/federation/delivery';
 import { startEventReminderJob, stopEventReminderJob } from './jobs/eventReminders';
 import { startSavedMessageReminderJob, stopSavedMessageReminderJob } from './jobs/savedMessageReminders';
+import { startChannelExpiryJob, stopChannelExpiryJob } from './jobs/channelExpiry';
+import { startReportEvidenceRetentionJob, stopReportEvidenceRetentionJob } from './jobs/reportEvidenceRetention';
 import { startOutgoingWebhookDeliveryJob, stopOutgoingWebhookDeliveryJob } from './routes/outgoingWebhooks';
 // Sprint 120: A4 — pgvector geçmiş mesaj batch embed job kayıt altına alındı
 import { scheduleEmbedHistoryJob, cancelEmbedHistoryJob, scheduleEmbedSweep, cancelEmbedSweep } from './jobs/embedHistory';
@@ -43,9 +45,11 @@ import { authMiddleware, startAuthCleanup, stopAuthCleanup }     from './middlew
 import { createApp }                            from './app/createApp';
 import { pluginRouterOf, setupRoutes }          from './app/setupRoutes';
 import { createSocketServer, setupSocketInfra } from './app/setupSocket';
-import { loadPlugins, registerPluginListRoute } from './plugins/loader';
+import { loadPlugins, registerPluginListRoute, stopWasmPlugins } from './plugins/loader';
 import { envSafeInt } from './lib/envNumbers';
-import { createGracefulShutdown } from './lib/gracefulShutdown';
+import { createGracefulShutdown, trackServerConnections } from './lib/gracefulShutdown';
+import { drainShutdownWork, trackShutdownWork } from './lib/shutdownDrain';
+import { disconnect as disconnectRedis, releaseRedisSignalHooks } from './lib/redisAdapter';
 
 // ── Güvenlik: JWT_SECRET erken kontrol ──────────────────────────────────────
 // Detaylı doğrulama lib/env.ts içinde yapılır; bu blok açık bir hata mesajı için.
@@ -65,6 +69,8 @@ const { app, allowedOrigins } = createApp();
 setupRoutes(app);
 
 const server = http.createServer(app);
+// Every TCP connection, including upgraded WebSockets: lets shutdown release vanished peers.
+const serverConnections = trackServerConnections(server);
 const io: SocketServer = createSocketServer(server, allowedOrigins);
 app.set('io', io);
 const pluginRouter = pluginRouterOf(app);
@@ -98,6 +104,9 @@ async function bootstrap(): Promise<void> {
   startAutoModerationJob(io);
   startEventReminderJob();
   startSavedMessageReminderJob();
+  // P7 D2: claims expired channels and cleans their graph (no-op until expiry is configurable).
+  startChannelExpiryJob(io);
+  startReportEvidenceRetentionJob();   // P7 B5: report evidence retention
   startFederationHeartbeat();
   // P5 SH-01b: after initSchema — the queue table is created by the migration chain.
   startFederationDeliveryWorker();
@@ -138,12 +147,30 @@ bootstrap().catch((err: Error) => {
 // SIGINT:  Ctrl-C (geliştirme ortamı)
 // Socket.IO kapatılmadan HTTP sunucusu kapanamıyordu: bağlı tek bir istemci bile kapanışı
 // zorlamaya (kod 1) düşürüyordu (Final21 Faz 19; lib/gracefulShutdown.ts).
+// MEDIA-11 netchange:crash: Redis artık KENDİ sinyal dinleyicisiyle kapanışla yarışmaz;
+// sıra burada: io.close → ayrılma temizliği → Redis → çıkış. Eşi kaybolmuş bağlantılar
+// 2 sn'lik el sıkışma süresinden sonra yok edilir.
+releaseRedisSignalHooks();
 const gracefulShutdown = createGracefulShutdown({
   io,
+  drain: drainShutdownWork,
+  // Oda bırakmaları `drain` ile bitti; şimdi düğüm canlılık kirası (aynı
+  // INSTANCE_ID ile yeniden başlayan halef ~30 sn kilitlenmesin), sonra Redis.
+  closeDependencies: async () => {
+    await retireNodeLease().catch((err: Error) => {
+      logger.warn({ err: err.message, event: 'sfu_registry.node_lease_retire_failed' },
+        '[SFU Registry] Node lease could not be retired; a restarted successor waits for lease expiry.');
+    });
+    await disconnectRedis();
+  },
+  forceCloseConnections: serverConnections.destroyAll,
   stopJobs: () => {
+    void trackShutdownWork(stopWasmPlugins(pluginRouter));
     stopAuthCleanup();
     stopEventReminderJob();
     stopSavedMessageReminderJob();
+    stopChannelExpiryJob();
+    stopReportEvidenceRetentionJob();
     stopFederationHeartbeat();   // Sprint 97: zaten vardı
     stopFederationDeliveryWorker();   // P5 SH-01b
     stopOutgoingWebhookDeliveryJob();

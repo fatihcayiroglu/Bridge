@@ -6,24 +6,30 @@
 //
 //   node scripts/medialab/run.mjs [--scenarios e2e,turn,...] [--out DIR] [--work DIR]
 //
-// Exit code: 0 when no check reports FAIL, 1 otherwise. BLOCKED / SKIPPED
-// never count as PASS and are listed separately; INFO is a measurement.
+// Exit code: 0 only when every requested scenario has a PASS and NO FAIL,
+// BLOCKED or SKIPPED rows. Empty/INFO-only evidence must never be green.
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { Lab } from './lib/lab.mjs';
+import { parseMediaLabOptions, DEFAULT_SCENARIOS } from './lib/scenario-selection.mjs';
+import { finalizeLabRun } from './lib/teardown-gate.mjs';
 
-const args = process.argv.slice(2);
-const opt = (name, fallback) => {
-  const i = args.indexOf(`--${name}`);
-  return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : fallback;
-};
+// Validate all scenario import specifiers BEFORE importing Lab or creating any
+// filesystem/network resources. Invalid input must never reach root-privileged
+// dynamic imports or bring up a network namespace.
+let config;
+try {
+  config = parseMediaLabOptions(process.argv.slice(2));
+} catch {
+  console.error('BLOCKED: invalid media-lab arguments or scenario selection');
+  process.exit(2);
+}
+const { Lab } = await import('./lib/lab.mjs');
+export const ALL = DEFAULT_SCENARIOS;
+const selected = config.selected;
 
-export const ALL = ['e2e', 'turn', 'impair', 'netchange', 'failover', 'lifecycle', 'authz', 'multiuser', 'soak'];
-const selected = opt('scenarios', ALL.join(',')).split(',').map((s) => s.trim()).filter(Boolean);
-
-const lab = new Lab({ workDir: opt('work', undefined) });
-const outDir = opt('out', path.join(lab.workDir, 'report'));
+const lab = new Lab({ workDir: config.workDir });
+const outDir = config.outDir || path.join(lab.workDir, 'report');
 fs.mkdirSync(outDir, { recursive: true });
 
 const results = [];
@@ -76,23 +82,27 @@ try {
   record('lab', 'lab:crash', 'lab failed', 'FAIL', err.stack || String(err));
 } finally {
   const topology = (() => { try { return lab.topology(); } catch { return null; } })();
-  const count = (s) => results.filter((r) => r.status === s).length;
-  const summary = { PASS: count('PASS'), FAIL: count('FAIL'), BLOCKED: count('BLOCKED'), SKIPPED: count('SKIPPED'), INFO: count('INFO') };
-  fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify({ generatedAt: new Date().toISOString(), topology, summary, results, measurements }, null, 2));
+  // Never publish a passing report before lab shutdown finishes. A cleanup
+  // error or timeout is itself FAIL evidence and makes the exit non-zero.
+  const finished = await finalizeLabRun(results, selected, () => lab.down());
+  const { verdict, teardown } = finished;
+  const finalResults = finished.results;
+  const summary = verdict.summary;
+  fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify({ generatedAt: new Date().toISOString(), topology, selected, summary, verdict, teardown, results: finalResults, measurements }, null, 2));
   const md = [
     '# Bridge media lab report', '',
     `Generated: ${new Date().toISOString()}`, '',
     `PASS ${summary.PASS} · FAIL ${summary.FAIL} · BLOCKED ${summary.BLOCKED} · SKIPPED ${summary.SKIPPED} · INFO ${summary.INFO}`, '',
-    'SKIPPED and BLOCKED are not passes. INFO rows are measurements.', '',
+    'SKIPPED and BLOCKED invalidate acceptance. INFO rows are measurements.', '',
+    `Teardown: ${teardown.status}${teardown.reason ? ` (${teardown.reason})` : ''}`, '',
+    `Verdict: ${verdict.ok ? 'PASS' : 'FAIL'}${verdict.reasons.length ? ` — ${verdict.reasons.join('; ')}` : ''}`, '',
     '| scenario | id | check | status | detail |', '|---|---|---|---|---|',
-    ...results.map((r) => `| ${r.scenario} | ${r.id} | ${r.name} | ${r.status} | ${String(r.detail).replace(/\|/g, '\\|').replace(/\n/g, ' ').slice(0, 400)} |`),
+    ...finalResults.map((r) => `| ${r.scenario} | ${r.id} | ${r.name} | ${r.status} | ${String(r.detail).replace(/\|/g, '\\|').replace(/\n/g, ' ').slice(0, 400)} |`),
     '', '## Measurements', '', '| key | value | unit | note |', '|---|---|---|---|',
     ...Object.entries(measurements).map(([k, m]) => `| ${k} | ${typeof m.value === 'object' ? JSON.stringify(m.value).replace(/\|/g, '\\|') : m.value} | ${m.unit} | ${m.note || ''} |`),
   ].join('\n');
   fs.writeFileSync(path.join(outDir, 'report.md'), md);
   console.log(`\nsummary: ${JSON.stringify(summary)}\nreport: ${outDir}`);
-  // The report is written first: a teardown that hangs must not lose it.
-  await Promise.race([lab.down().catch(() => undefined), new Promise((r) => setTimeout(r, 60_000))]);
-  if (summary.FAIL > 0) exitCode = 1;
+  if (!verdict.ok) exitCode = 1;
   process.exit(exitCode);
 }

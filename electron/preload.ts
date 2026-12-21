@@ -37,6 +37,20 @@ contextBridge.exposeInMainWorld('electronBridge', {
   },
 });
 
+// P8-05 — voice overlay (opt-in). Only display names and flags cross this bridge;
+// the main process checks the sender and bounds every payload.
+type OverlayState = { supported: boolean; enabled: boolean };
+contextBridge.exposeInMainWorld('bridgeOverlay', {
+  getState: (): Promise<OverlayState> => ipcRenderer.invoke('overlay:get-state'),
+  onState: (callback: (state: OverlayState) => void): (() => void) => {
+    const listener = (_: IpcRendererEvent, state: OverlayState): void => callback(state);
+    ipcRenderer.on('overlay:state', listener);
+    return () => ipcRenderer.removeListener('overlay:state', listener);
+  },
+  update: (model: { participants: Array<{ name: string; speaking: boolean; muted: boolean; self: boolean }> }): void =>
+    ipcRenderer.send('overlay:update', model),
+});
+
 // (Final21 Phase 12) The `serverControl` API is gone: the desktop app no longer
 // starts a bundled server; it connects to one (see main.ts / desktopSettings.ts).
 

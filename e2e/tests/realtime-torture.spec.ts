@@ -292,8 +292,8 @@ test('gercek zamanli iskence — nihai durum dogrulugu', async ({ request }) => 
       const sc = socketScope();
       const alice = await sc.open(T.alice);
       const carol = await sc.open(T.carol);
-      await joinChannelConfirmed(alice, channelId, serverId);
-      await joinChannelConfirmed(carol, channelId, serverId);
+      await joinChannelConfirmed(alice, channelId, serverId, 'alice');
+      await joinChannelConfirmed(carol, channelId, serverId, 'carol');
 
       const tag = `t2-${Date.now().toString(36)}`;
       const expected: string[] = [];
@@ -340,7 +340,7 @@ test('gercek zamanli iskence — nihai durum dogrulugu', async ({ request }) => 
       const s = scenario('T3', 'dusen ACK sonrasi tekrar — idempotensi');
       const sc = socketScope();
       const alice = await sc.open(T.alice);
-      await joinChannelConfirmed(alice, channelId, serverId);
+      await joinChannelConfirmed(alice, channelId, serverId, 'alice');
 
       const tag = `t3-${Date.now().toString(36)}`;
       const ackId = `${tag}-fixed-ack`;
@@ -378,8 +378,8 @@ test('gercek zamanli iskence — nihai durum dogrulugu', async ({ request }) => 
       const sc = socketScope();
       const alice = await sc.open(T.alice);
       const bob = await sc.open(T.bob);
-      await joinChannelConfirmed(alice, channelId, serverId);
-      await joinChannelConfirmed(bob, channelId, serverId);
+      await joinChannelConfirmed(alice, channelId, serverId, 'alice');
+      await joinChannelConfirmed(bob, channelId, serverId, 'bob');
       bob.emit('channel:join', channelId);
       bob.emit('channel:join', channelId);
       await sleep(600);
@@ -419,9 +419,9 @@ test('gercek zamanli iskence — nihai durum dogrulugu', async ({ request }) => 
       const alice = await sc.open(T.alice);
       const tab1 = await sc.open(T.bob);
       const tab2 = await sc.open(T.bob);
-      await joinChannelConfirmed(alice, channelId, serverId);
-      await joinChannelConfirmed(tab1, channelId, serverId);
-      await joinChannelConfirmed(tab2, channelId, serverId);
+      await joinChannelConfirmed(alice, channelId, serverId, 'alice');
+      await joinChannelConfirmed(tab1, channelId, serverId, 'bob');
+      await joinChannelConfirmed(tab2, channelId, serverId, 'bob');
 
       const tag = `t5-${Date.now().toString(36)}`;
       const seen = [new Map<string, number>(), new Map<string, number>()];
@@ -489,7 +489,7 @@ test('gercek zamanli iskence — nihai durum dogrulugu', async ({ request }) => 
       } else {
         const before = await unreadCountFor(request, T.bob, unreadChannelId) ?? 0;
         const alice = await sc.open(T.alice);
-        await joinChannelConfirmed(alice, unreadChannelId, serverId);
+        await joinChannelConfirmed(alice, unreadChannelId, serverId, 'alice');
 
         const K = 4;
         let delivered = 0;
@@ -590,8 +590,8 @@ test('gercek zamanli iskence — nihai durum dogrulugu', async ({ request }) => 
       const sc = socketScope();
       const alice = await sc.open(T.alice);
       const bob = await sc.open(T.bob);
-      await joinChannelConfirmed(alice, channelId, serverId);
-      await joinChannelConfirmed(bob, channelId, serverId);
+      await joinChannelConfirmed(alice, channelId, serverId, 'alice');
+      await joinChannelConfirmed(bob, channelId, serverId, 'bob');
 
       if (!bobUserId) s.block('bob kimligi okunamadi — yaziyor olayi suzulemedi');
       let lastTyping: boolean | null = null;

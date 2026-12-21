@@ -1,0 +1,30 @@
+GPUI text field — manual IME / keyboard script (spike 1)
+=========================================================
+Run:  KIT_INTERACTIVE=1 KIT_RESULTS=... ./run.sh   (window "Bridge composer spike" opens twice:
+first with GPUI's Wayland backend, then X11/Xwayland). Close the window to go to the next one.
+Every platform IME call is logged (ime_log in manual-*-state.json, stderr in manual-*.log).
+Write what you observe into $KIT_RESULTS/spikes/gpui-text-field/MANUAL-NOTES.txt.
+
+A. Turkish keyboard layouts (Settings > Keyboard > Input Sources: add "Turkish" (Q) and "Turkish (F)")
+  1. Switch to Turkish Q (Super+Space). Type: ı i İ I ş Ş ğ Ğ ü Ü ö Ö ç Ç  — every letter must appear as typed.
+  2. Type "istanbul ılık", Ctrl+A, Alt+U  -> must become "İSTANBUL ILIK"; Alt+L -> back.
+  3. Turkish F layout: repeat step 1.
+  4. Dead keys (e.g. English intl. layout: ' then e -> é; Turkish layouts: AltGr combinations) -> the
+     preedit may show underlined; the committed character must be correct.
+B. IME composition (ibus): add "Japanese (Mozc)" or "Chinese (Intelligent Pinyin)" input source.
+  5. Mozc: type "kanji", press Space to convert, Enter to commit -> converted text appears, the
+     preedit is underlined while composing, the candidate window appears NEXT TO THE CARET
+     (checks bounds_for_range), Enter during composition must NOT send the message.
+  6. Escape during composition cancels it (text before the composition unchanged).
+  7. Ctrl+Z after a committed composition removes the whole composition in one step.
+C. Editing
+  8. Shift+Enter inserts newlines; Up/Down move between lines and keep the column.
+  9. Mouse: click places caret, drag selects, double-click selects word, triple-click selects line,
+     middle-click pastes the PRIMARY selection (select text in another app first).
+  10. Ctrl+C / Ctrl+V with another app (gedit / Firefox) both directions, incl. "😀🇹🇷 ışık".
+D. Emoji / RTL
+  11. Emoji picker: Ctrl+. or Ctrl+; (GNOME) or ibus emoji (Ctrl+Shift+E): insert 👨‍👩‍👧‍👦 and 🇹🇷; Left/Right
+      must step over each emoji as ONE character; Backspace removes it whole. Note if 🇹🇷 renders as "TR" letters.
+  12. Paste "abc שלום def" and "مرحبا": note whether text renders right-to-left and where the
+      caret goes with Left/Right/Home/End and mouse clicks (known gap: caret/selection in RTL runs).
+Report for each item: OK / wrong (what happened) / not testable.

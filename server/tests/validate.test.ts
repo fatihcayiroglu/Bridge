@@ -163,6 +163,17 @@ describe('validateSocketPayload — temel davranış', () => {
   });
 });
 
+describe('socketSchemas.activityList', () => {
+  it('allows both legacy lists and scoped request identifiers', () => {
+    expect(validateSocketPayload({ channelId: 'voice' }, socketSchemas.activityList).valid).toBe(true);
+    expect(validateSocketPayload({ channelId: 'voice', requestId: 'req:123' }, socketSchemas.activityList).valid).toBe(true);
+  });
+
+  it.each(['invalid/value', 'x'.repeat(97), { id: 'value' }])('rejects an invalid request identifier %p', (requestId) => {
+    expect(validateSocketPayload({ channelId: 'voice', requestId }, socketSchemas.activityList).valid).toBe(false);
+  });
+});
+
 describe('socketSchemas.sendMessage', () => {
   it('content max 2000 karakter aşılırsa hata verir', () => {
     const result = validateSocketPayload(

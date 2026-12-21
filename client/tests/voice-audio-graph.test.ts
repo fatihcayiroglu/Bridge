@@ -153,14 +153,19 @@ describe('C — aynı katılımcı için ikinci bağlantı kalmaz', () => {
 // ════════════════════════════════════════════════════════════════════════════
 describe('D — eski mikrofon track\'i yayında kalmaz', () => {
   it('değiştirmede eski track durdurulur VE akıştan çıkarılır', () => {
-    const stops = WEBRTC.match(/getAudioTracks\(\)\.forEach\(t => \{ t\.stop\(\); this\.localStream!\.removeTrack\(t\); \}\)/g) ?? [];
-    // İki yol: `setMicDevice` ve `setAudioProcessing`.
-    expect(stops.length).toBeGreaterThanOrEqual(2);
+    // Both paths (`setMicDevice`, `setAudioProcessing`) share ONE commit
+    // helper; the old track must be removed from the stream and stopped there.
+    const helper = WEBRTC.slice(WEBRTC.indexOf('private async _captureAndReplaceMic'), WEBRTC.indexOf('async setAudioProcessing('));
+    expect(helper.length).toBeGreaterThan(0);
+    expect(helper).toMatch(/originalStream\.removeTrack\(oldTrack\);\s*oldTrack\.stop\(\);/);
+    expect((WEBRTC.match(/await this\._captureAndReplaceMic\(/g) ?? []).length).toBeGreaterThanOrEqual(2);
   });
 
   it('yeni track TÜM senderlara takılır', () => {
-    const replaces = WEBRTC.match(/sender\.replaceTrack\(newTrack\)/g) ?? [];
-    expect(replaces.length).toBeGreaterThanOrEqual(2);
+    const helper = WEBRTC.slice(WEBRTC.indexOf('private async _captureAndReplaceMic'), WEBRTC.indexOf('async setAudioProcessing('));
+    expect(helper).toMatch(/for \(const pc of this\.peers\.values\(\)\)/);
+    expect(helper).toMatch(/sender\.replaceTrack\(freshTrack\)/);
+    expect(helper).toMatch(/const sender = pc\.getSenders\(\)\.find\(s => s\.track != null && oldTracks\.includes\(s\.track\)\)/);
   });
 });
 

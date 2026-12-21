@@ -3,10 +3,13 @@
 
 import { Request, Response, NextFunction } from 'express';
 import logger from '../lib/logger';
+import { isChannelWriteDenied } from '../lib/channelWriteBarrier';
 
 export interface HttpError extends Error {
   status?: number;
   expose?: boolean;
+  /** When set on a 4xx/5xx error, sent as Retry-After (e.g. lib/captcha.ts SecurityStateBusyError). */
+  retryAfterSeconds?: number;
   /** `pg` surucusunun bagalanti hatalarinda doldurdugu alan. */
   code?: string;
 }
@@ -58,6 +61,14 @@ export function errorHandler(
 ): void {
   if (res.headersSent) return;
 
+  // P7 D2: the PostgreSQL write barrier (migration 086) refused a write to an
+  // expired, tombstoned or tenant-mismatched channel. Same answer as a
+  // missing channel; nothing about the reason is disclosed.
+  if (isChannelWriteDenied(err)) {
+    res.status(404).json({ error: 'Channel not found' });
+    return;
+  }
+
   const explicit = err.status && err.status >= 400 && err.status < 600 ? err.status : null;
   // Acikca belirtilmis bir durum kodu HER ZAMAN kazanir; yalnizca
   // siniflandirilmamis hatalar bagimlilik kesintisi olarak yeniden etiketlenir.
@@ -88,7 +99,9 @@ export function errorHandler(
 
   // Tekrar denenebilir bir kesintide istemciye NE ZAMAN deneyecegini soyle.
   // Ic detay SIZDIRILMAZ: yalnizca durum ve bekleme suresi.
-  if (status === 503) res.setHeader('Retry-After', '5');
+  if (Number.isSafeInteger(err.retryAfterSeconds) && (err.retryAfterSeconds as number) > 0) {
+    res.setHeader('Retry-After', String(err.retryAfterSeconds));
+  } else if (status === 503) res.setHeader('Retry-After', '5');
 
   res.status(status).json({ error: message });
 }

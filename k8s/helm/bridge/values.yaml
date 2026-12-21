@@ -119,6 +119,13 @@ readinessProbe:
   periodSeconds: 5
   failureThreshold: 3
 
+# ── Shutdown (X-P9-E) ─────────────────────────────────────────
+# On SIGTERM the pod reports not-ready at once and keeps serving `readinessDrainMs` (0..60000) before closing, so
+# endpoints drop it first. The template refuses a grace period that does not exceed drain + the 10 s close budget.
+shutdown:
+  readinessDrainMs: 10000
+terminationGracePeriodSeconds: 30
+
 # ── Environment ───────────────────────────────────────────────
 env:
   PORT: "3001"

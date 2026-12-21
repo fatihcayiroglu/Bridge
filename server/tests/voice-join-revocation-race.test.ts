@@ -37,7 +37,7 @@ jest.mock('../lib/sfuRegistry', () => ({
   INSTANCE_ID: 'test-node', ROOM_LEASE_TTL_SECONDS: 3600, NODE_LEASE_MS: 30_000, NODE_HEARTBEAT_MS: 10_000,
   isLocalRoom: jest.fn(async () => true),
   getRoomOwner: jest.fn(async () => null),
-  claimRoom: jest.fn(async () => ({ owned: true, owner: 'test-node' })),
+  claimRoom: jest.fn(async (channelId: string) => ({ owned: true, owner: 'test-node', leaseToken: `lease:${channelId}` })),
   releaseRoom: jest.fn(async () => {}),
   refreshRoom: jest.fn(async () => true),
 }));
@@ -115,6 +115,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   jest.restoreAllMocks();
+  (sfuRegistry.isLocalRoom as jest.Mock).mockReset().mockResolvedValue(true);
   lockMock.mockImplementation(realWithKeyLock);
   for (const client of clients.splice(0)) client.close();
   serverSockets.clear();
@@ -330,17 +331,19 @@ function sfuOutcome(client: ClientSocket): Promise<'joined' | string> {
   });
 }
 
-/** Hold the next "is this room local?" registry read until `release` is called. */
-function holdNextRoomLookup() {
+/** Hold the next registry operation until the test has changed room access. */
+function holdRegistryOperation<T>(operation: jest.Mock<Promise<T>>, result: T) {
   const reached = deferred<void>();
   const release = deferred<void>();
-  (sfuRegistry.isLocalRoom as jest.Mock).mockImplementationOnce(async () => {
+  operation.mockImplementationOnce(async () => {
     reached.resolve();
     await release.promise;
-    return true;
+    return result;
   });
   return { reached: reached.promise, release: () => release.resolve() };
 }
+
+const holdNextRoomLookup = () => holdRegistryOperation(sfuRegistry.isLocalRoom as jest.Mock, true);
 
 async function bobInTheSfuRoom() {
   const bob = await connect('bob');
@@ -446,12 +449,20 @@ describe('access revoked while an SFU join is in flight', () => {
     await vdb.channels.insert({ _id: ST, serverId: SRV, name: 'stage', type: 'stage', createdAt: 1 });
     const onStage = jest.spyOn(stage, 'isStageParticipant').mockResolvedValue(true);
     const alice = await connect('alice');
-    const lookup = holdNextRoomLookup();
+    // A new stage room goes through the atomic claim, not the local-room
+    // check reserved for an existing router.
+    const claim = holdRegistryOperation<sfuRegistry.RoomClaim>(sfuRegistry.claimRoom as jest.Mock, {
+      owned: true, owner: 'test-node', leaseToken: `lease:${ST}`,
+    });
     const result = sfuOutcome(alice.client);
     alice.client.emit('sfu:join', { channelId: ST, serverId: SRV, rtpCapabilities: RTP_CAPS });
-    await lookup.reached;             // the first check passed: she was on the stage
-    onStage.mockResolvedValue(false);
-    lookup.release();
+    try {
+      expect(await Promise.race([claim.reached.then(() => 'claim'), result])).toBe('claim');
+      expect(onStage).toHaveBeenCalledWith(ST, 'alice');
+      onStage.mockResolvedValue(false);
+    } finally {
+      claim.release();
+    }
 
     expect(await result).toBe('FORBIDDEN');
     await settle();

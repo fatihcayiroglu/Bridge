@@ -1,0 +1,172 @@
+<!doctype html>
+<!--
+  P8-04 / X-P8-C — hardware vs software video encode throughput in THIS browser on THIS machine (WebCodecs).
+  Encodes the same synthetic 1280x720 frames with each codec and hardwareAcceleration preference, and reports
+  frames/second, the support answer of VideoEncoder.isConfigSupported, and MediaCapabilities' powerEfficient hint.
+  No network, no media from anywhere: frames are drawn on an OffscreenCanvas. Results are printed as JSON into
+  #result and window.__encodeBench. Open via file:// or any static server; run on an otherwise idle machine.
+-->
+<html lang="en">
+<head><meta charset="utf-8"><title>Bridge encode bench</title></head>
+<body>
+<pre id="result">running…</pre>
+<script type="module">
+const W = 1280, H = 720, FRAMES = 240, FPS = 30;
+const CODECS = [
+  { name: 'VP8', codec: 'vp8' },
+  { name: 'VP9', codec: 'vp09.00.10.08' },
+  { name: 'AV1', codec: 'av01.0.04M.08' },
+  { name: 'H264', codec: 'avc1.42001f' },
+];
+const PREFS = ['prefer-hardware', 'prefer-software'];
+const MULTI_MODE = new URLSearchParams(location.search).get('multi') === '1';
+const MULTI_FRAMES = 120;
+const MULTI_CONCURRENCIES = [2, 4];
+
+function frameAt(canvas, ctx, i) {
+  ctx.fillStyle = `hsl(${(i * 3) % 360} 60% 40%)`;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#fff';
+  for (let k = 0; k < 40; k += 1) ctx.fillRect((i * 7 + k * 31) % W, (k * 17 + i * 3) % H, 60, 60);
+  return new VideoFrame(canvas, { timestamp: (i * 1e6) / FPS });
+}
+
+async function bench(entry, pref) {
+  const config = { codec: entry.codec, width: W, height: H, bitrate: 2_500_000, framerate: FPS, hardwareAcceleration: pref, latencyMode: 'realtime' };
+  let support;
+  try { support = await VideoEncoder.isConfigSupported(config); } catch (e) { return { codec: entry.name, pref, supported: false, error: String(e) }; }
+  if (!support.supported) return { codec: entry.name, pref, supported: false };
+  const canvas = new OffscreenCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  let outputs = 0, bytes = 0, error = null;
+  const encoder = new VideoEncoder({ output: (chunk) => { outputs += 1; bytes += chunk.byteLength; }, error: (e) => { error = String(e); } });
+  encoder.configure(config);
+  const t0 = performance.now();
+  for (let i = 0; i < FRAMES; i += 1) {
+    const f = frameAt(canvas, ctx, i);
+    encoder.encode(f, { keyFrame: i % 60 === 0 });
+    f.close();
+    while (encoder.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 0));
+  }
+  await encoder.flush();
+  const ms = performance.now() - t0;
+  encoder.close();
+  let powerEfficient = null;
+  try {
+    const info = await navigator.mediaCapabilities.encodingInfo({ type: 'webrtc', video: { contentType: `video/${entry.name === 'H264' ? 'H264' : entry.name}`, width: W, height: H, bitrate: 2_500_000, framerate: FPS } });
+    powerEfficient = info.powerEfficient;
+  } catch { /* not all browsers answer for webrtc */ }
+  return { codec: entry.name, pref, supported: true, frames: FRAMES, outputs, fps: Math.round((FRAMES / (ms / 1000)) * 10) / 10, ms: Math.round(ms), kbytes: Math.round(bytes / 1024), powerEfficient, error };
+}
+
+async function benchConcurrent(entry, pref, concurrency) {
+  const config = { codec: entry.codec, width: W, height: H, bitrate: 2_500_000, framerate: FPS, hardwareAcceleration: pref, latencyMode: 'realtime' };
+  let support;
+  try { support = await VideoEncoder.isConfigSupported(config); } catch (e) { return { codec: entry.name, pref, concurrency, supported: false, error: String(e) }; }
+  if (!support.supported) return { codec: entry.name, pref, concurrency, supported: false };
+
+  let outputs = 0;
+  let bytes = 0;
+  let error = null;
+  const encoders = Array.from({ length: concurrency }, () => new VideoEncoder({
+    output: (chunk) => { outputs += 1; bytes += chunk.byteLength; },
+    error: (e) => { error = String(e); },
+  }));
+  encoders.forEach((encoder) => encoder.configure(config));
+  const canvases = encoders.map(() => new OffscreenCanvas(W, H));
+  const contexts = canvases.map((canvas) => canvas.getContext('2d'));
+  const waitIdle = async (encoder) => {
+    while (encoder.encodeQueueSize > 8) await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+
+  const t0 = performance.now();
+  for (let i = 0; i < MULTI_FRAMES; i += 1) {
+    await Promise.all(encoders.map((encoder, index) => new Promise((resolve) => {
+      const frame = frameAt(canvases[index], contexts[index], i);
+      encoder.encode(frame, { keyFrame: i % 60 === 0 });
+      frame.close();
+      resolve();
+    })));
+    await Promise.all(encoders.map(waitIdle));
+  }
+  await Promise.all(encoders.map((encoder) => encoder.flush()));
+  const ms = performance.now() - t0;
+  encoders.forEach((encoder) => encoder.close());
+  let powerEfficient = null;
+  try {
+    const info = await navigator.mediaCapabilities.encodingInfo({ type: 'webrtc', video: { contentType: `video/${entry.name === 'H264' ? 'H264' : entry.name}`, width: W, height: H, bitrate: 2_500_000, framerate: FPS } });
+    powerEfficient = info.powerEfficient;
+  } catch { /* not all browsers answer for webrtc */ }
+  return {
+    codec: entry.name,
+    pref,
+    concurrency,
+    supported: true,
+    frames: MULTI_FRAMES * concurrency,
+    outputs,
+    fps: Math.round((MULTI_FRAMES * concurrency / (ms / 1000)) * 10) / 10,
+    ms: Math.round(ms),
+    kbytes: Math.round(bytes / 1024),
+    powerEfficient,
+    error,
+  };
+}
+
+const results = {
+  userAgent: navigator.userAgent,
+  hardwareConcurrency: navigator.hardwareConcurrency,
+  size: `${W}x${H}`,
+  frames: FRAMES,
+  webcodecs: typeof VideoEncoder === 'function',
+  runs: [],
+  ...(MULTI_MODE ? { multiRuns: [] } : {}),
+  startedAt: new Date().toISOString(),
+  inProgress: true,
+  done: false,
+};
+window.__encodeBench = results;
+if (results.webcodecs) {
+  for (const c of CODECS) {
+    for (const p of PREFS) {
+      const startedAt = Date.now();
+      const run = await bench(c, p);
+      run.startedAt = new Date(startedAt).toISOString();
+      run.finishedAt = new Date(Date.now()).toISOString();
+      results.runs.push(run);
+      window.__encodeBench = results;
+    }
+  }
+  if (MULTI_MODE) {
+    window.__encodeBenchMulti = { runs: results.multiRuns, startedAt: new Date().toISOString(), inProgress: true, done: false };
+    for (const c of CODECS) {
+      for (const p of PREFS) {
+        for (const concurrency of MULTI_CONCURRENCIES) {
+          const startedAt = Date.now();
+          const run = await benchConcurrent(c, p, concurrency);
+          run.startedAt = new Date(startedAt).toISOString();
+          run.finishedAt = new Date(Date.now()).toISOString();
+          results.multiRuns.push(run);
+          window.__encodeBenchMulti = {
+            runs: results.multiRuns,
+            startedAt: window.__encodeBenchMulti.startedAt,
+            inProgress: true,
+            done: false,
+          };
+        }
+      }
+    }
+    window.__encodeBenchMulti.finishedAt = new Date().toISOString();
+    window.__encodeBenchMulti.inProgress = false;
+    window.__encodeBenchMulti.done = true;
+  }
+} else {
+  window.__encodeBenchMulti = { runs: [], startedAt: new Date().toISOString(), inProgress: false, done: true };
+}
+results.finishedAt = new Date().toISOString();
+results.inProgress = false;
+results.done = true;
+window.__encodeBench = results;
+document.getElementById('result').textContent = JSON.stringify(results, null, 2);
+</script>
+</body>
+</html>

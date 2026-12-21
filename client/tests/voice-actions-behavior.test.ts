@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BridgeRegistry } from '../js/core/bridge-registry.ts';
-import { applySelectedSink, remoteAudio, setSrcObject } from '../js/core/voice-actions.ts';
+import { applySelectedSink, applyVoiceOutputDevice, remoteAudio, setSrcObject } from '../js/core/voice-actions.ts';
 
-afterEach(() => { BridgeRegistry.unregister('rtc'); vi.restoreAllMocks(); });
+afterEach(() => {
+  BridgeRegistry.unregister('rtc');
+  localStorage.removeItem('bridge:device:speaker');
+  localStorage.removeItem('bridge-speaker');
+  vi.restoreAllMocks();
+});
 
 describe('voice media element actions', () => {
   it('sets, updates, and clears srcObject safely while ignoring a null element', () => {
@@ -36,7 +41,7 @@ describe('voice media element actions', () => {
     expect(media.setSinkId).toHaveBeenCalledWith('missing');
   });
 
-  it('remoteAudio binds stream + sink initially and on updates', () => {
+  it('remoteAudio binds stream + sink initially and on updates', async () => {
     const media = document.createElement('audio') as HTMLAudioElement & { setSinkId: ReturnType<typeof vi.fn> };
     media.setSinkId = vi.fn().mockResolvedValue(undefined);
     BridgeRegistry.register('rtc', { selectedSpeakerId: 'speaker' } as never);
@@ -46,6 +51,26 @@ describe('voice media element actions', () => {
     expect(media.setSinkId).toHaveBeenCalledTimes(1);
     action.update(second);
     expect(media.srcObject).toBe(second);
-    expect(media.setSinkId).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(media.setSinkId).toHaveBeenCalledTimes(2));
+  });
+
+  it('waits for an earlier device request before applying the default reset', async () => {
+    const media = document.createElement('audio');
+    let rejectFirst!: (cause: Error) => void;
+    const sink = vi.fn((_device: string) => Promise.resolve());
+    sink.mockImplementationOnce(() => new Promise<void>((_resolve, reject) => { rejectFirst = reject; }));
+    Object.defineProperty(media, 'setSinkId', { value: sink });
+    document.body.append(media);
+    BridgeRegistry.register('rtc', { selectedSpeakerId: 'headphones' } as never);
+    try {
+      applySelectedSink(media);
+      applyVoiceOutputDevice('');
+      expect(sink.mock.calls).toEqual([['headphones']]);
+
+      rejectFirst(new Error('headphones were disconnected'));
+      await vi.waitFor(() => expect(sink.mock.calls).toEqual([['headphones'], ['']]));
+    } finally {
+      media.remove();
+    }
   });
 });

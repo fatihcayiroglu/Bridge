@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS users (
   "presenceVisibility" TEXT NOT NULL DEFAULT 'visible'
     CONSTRAINT "users_presenceVisibility_check"
     CHECK ("presenceVisibility" IN ('visible', 'hidden')),
+  -- Migration 102: opt-in friend suggestions (off for everyone by default).
+  "friendSuggestions" BOOLEAN NOT NULL DEFAULT FALSE,
   bio TEXT NOT NULL DEFAULT '',
   website TEXT NOT NULL DEFAULT '',
   location TEXT NOT NULL DEFAULT '',
@@ -256,6 +258,10 @@ CREATE INDEX IF NOT EXISTS idx_messages_channel_cursor
   ON messages("channelId", "createdAt" DESC, _id DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_file_url_authz ON messages("fileUrl") WHERE "fileUrl" IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_user_ack ON messages("userId", "ackId") WHERE "ackId" IS NOT NULL;
+-- Account erasure's author lookups (migration 094).
+CREATE INDEX IF NOT EXISTS idx_messages_author ON messages("userId");
+CREATE INDEX IF NOT EXISTS idx_messages_reply_quote_ref
+  ON messages(("replyTo"->>'_id')) WHERE "replyTo" ? 'displayName';
 CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_scheduled_id
   ON messages("scheduledId") WHERE "scheduledId" IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_automod_alert_flagged_msg
@@ -469,6 +475,55 @@ CREATE TABLE IF NOT EXISTS channel_categories (
 );
 CREATE INDEX IF NOT EXISTS idx_cats_server ON channel_categories("serverId");
 
+CREATE TABLE IF NOT EXISTS game_sdk_grants (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  "gameId" TEXT NOT NULL,
+  scopes TEXT[] NOT NULL
+    CONSTRAINT game_sdk_grants_scopes_valid CHECK (
+      cardinality(scopes) BETWEEN 1 AND 2
+      AND array_position(scopes, NULL) IS NULL
+      AND scopes <@ ARRAY['presence:write', 'voice:party']::text[]
+    ),
+  visibility TEXT NOT NULL CONSTRAINT game_sdk_grants_visibility_valid CHECK (visibility IN ('everyone', 'friends', 'hidden')),
+  "tokenHash" TEXT NOT NULL UNIQUE,
+  "tokenVersion" INTEGER NOT NULL,
+  "createdAt" BIGINT NOT NULL,
+  "expiresAt" BIGINT NOT NULL,
+  "lastUsedAt" BIGINT,
+  CONSTRAINT game_sdk_grants_lifetime_valid CHECK ("expiresAt" > "createdAt" AND "expiresAt" - "createdAt" <= 2592000000)
+);
+CREATE INDEX IF NOT EXISTS idx_game_sdk_grants_user ON game_sdk_grants("userId");
+
+CREATE TABLE IF NOT EXISTS personal_data_requests (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL,
+  categories TEXT[] NOT NULL
+    CONSTRAINT personal_data_requests_categories_valid CHECK (
+      cardinality(categories) BETWEEN 1 AND 5
+      AND array_position(categories, NULL) IS NULL
+      AND categories <@ ARRAY['client_error_metadata', 'notification_actors', 'federation_received_content',
+                              'moderation_records', 'other']::text[]
+    ),
+  status TEXT NOT NULL DEFAULT 'received'
+    CONSTRAINT personal_data_requests_status_valid CHECK (status IN ('received', 'completed', 'refused')),
+  resolution TEXT,
+  "createdAt" BIGINT NOT NULL,
+  "dueAt" BIGINT NOT NULL,
+  "closedAt" BIGINT,
+  "closedBy" TEXT,
+  CONSTRAINT personal_data_requests_due_valid CHECK ("dueAt" > "createdAt"),
+  CONSTRAINT personal_data_requests_closed_valid CHECK (
+    (status = 'received' AND resolution IS NULL AND "closedAt" IS NULL AND "closedBy" IS NULL)
+    OR (status = 'completed' AND resolution IS NOT NULL AND resolution IN ('fulfilled', 'no_data')
+        AND "closedAt" IS NOT NULL AND "closedBy" IS NOT NULL)
+    OR (status = 'refused' AND resolution IS NOT NULL AND resolution IN ('identity_not_verified', 'manifestly_unfounded')
+        AND "closedAt" IS NOT NULL AND "closedBy" IS NOT NULL)
+  )
+);
+CREATE INDEX IF NOT EXISTS idx_personal_data_requests_user ON personal_data_requests("userId");
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_personal_data_requests_open ON personal_data_requests("userId") WHERE status = 'received';
+
 CREATE TABLE IF NOT EXISTS notification_prefs (
   _id TEXT PRIMARY KEY,
   "userId" TEXT NOT NULL,
@@ -512,6 +567,7 @@ CREATE TABLE IF NOT EXISTS voice_messages (
   url TEXT NOT NULL,
   duration INTEGER NOT NULL DEFAULT 0,
   transcript TEXT,
+  waveform TEXT,
   "createdAt" BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_vm_channel ON voice_messages("channelId");
@@ -554,6 +610,7 @@ CREATE TABLE IF NOT EXISTS thread_messages (
 );
 CREATE INDEX IF NOT EXISTS idx_tmsg_thread  ON thread_messages("threadId");
 CREATE INDEX IF NOT EXISTS idx_tmsg_created ON thread_messages("createdAt");
+CREATE INDEX IF NOT EXISTS idx_thread_messages_author ON thread_messages("userId"); -- 094
 CREATE UNIQUE INDEX IF NOT EXISTS uq_thread_messages_delivery_nonce ON thread_messages("threadId", "userId", "clientNonce") WHERE "clientNonce" IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS bots (
@@ -806,7 +863,30 @@ CREATE TABLE IF NOT EXISTS server_events (
   cover_image TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT server_events_ends_after_starts CHECK (ends_at IS NULL OR ends_at > starts_at)
+  -- Migration 099: recurrence (both NULL = one-off).
+  recurrence_freq TEXT,
+  recurrence_count INTEGER,
+  -- Migration 101: cancelled occurrence indexes (NULL = none cancelled).
+  recurrence_skips INTEGER[],
+  -- Migration 105: voice-channel activity the event is for (NULL = none).
+  activity TEXT,
+  CONSTRAINT server_events_ends_after_starts CHECK (ends_at IS NULL OR ends_at > starts_at),
+  CONSTRAINT server_events_recurrence_valid CHECK (
+    (recurrence_freq IS NULL AND recurrence_count IS NULL)
+    OR (recurrence_freq IS NOT NULL AND recurrence_count IS NOT NULL
+          AND recurrence_freq IN ('daily', 'weekly', 'monthly') AND recurrence_count BETWEEN 2 AND 52)
+  ),
+  CONSTRAINT server_events_recurrence_skips_valid CHECK (
+      recurrence_skips IS NULL
+      OR (recurrence_count IS NOT NULL
+          AND cardinality(recurrence_skips) BETWEEN 1 AND recurrence_count - 1
+          AND array_position(recurrence_skips, NULL) IS NULL
+          AND 0 <= ALL (recurrence_skips)
+          AND recurrence_count > ALL (recurrence_skips))
+    ),
+  CONSTRAINT server_events_activity_valid CHECK (
+    activity IS NULL OR activity IN ('watch-together', 'chess', 'draw-together')
+  )
 );
 CREATE INDEX IF NOT EXISTS idx_server_events_server_id ON server_events(server_id);
 CREATE INDEX IF NOT EXISTS idx_server_events_starts_at ON server_events(starts_at);
@@ -822,6 +902,14 @@ CREATE TABLE IF NOT EXISTS server_event_rsvp (
 );
 CREATE INDEX IF NOT EXISTS idx_server_event_rsvp_event ON server_event_rsvp(event_id);
 CREATE INDEX IF NOT EXISTS idx_server_event_rsvp_user ON server_event_rsvp(user_id);
+
+CREATE TABLE IF NOT EXISTS server_event_invitations (
+  event_id TEXT NOT NULL REFERENCES server_events(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined')),
+  PRIMARY KEY (event_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_server_event_invitations_user ON server_event_invitations(user_id);
 
 -- ── Personal Saved / Follow-up (migrations_pg/025) ───────────
 -- Yalnız kanonik kimlikler saklanır; metadata API okumasında yeniden
@@ -1027,13 +1115,24 @@ CREATE TABLE IF NOT EXISTS ap_delivery_queue (
 CREATE INDEX IF NOT EXISTS idx_apqueue_nextat ON ap_delivery_queue("nextAt");
 CREATE INDEX IF NOT EXISTS idx_apqueue_claim_due
   ON ap_delivery_queue("nextAt", "claimUntil");
+CREATE TABLE IF NOT EXISTS ap_delivery_dead_letters (
+  _id TEXT PRIMARY KEY,
+  reason TEXT NOT NULL CHECK (reason IN ('attempts_exhausted', 'permanent_failure', 'poison_message', 'invalid_state')),
+  attempts INTEGER CHECK (attempts >= 0),
+  "failedAt" BIGINT NOT NULL CHECK ("failedAt" >= 0)
+);
+CREATE INDEX IF NOT EXISTS idx_ap_delivery_dead_letters_age ON ap_delivery_dead_letters("failedAt", _id);
 
 -- P1 moderation: durable, duplicate-safe user message reports.
 CREATE TABLE IF NOT EXISTS message_reports (
   _id          TEXT PRIMARY KEY,
   "serverId"  TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
-  "channelId" TEXT NOT NULL REFERENCES channels(_id) ON DELETE CASCADE,
-  "messageId" TEXT NOT NULL REFERENCES messages(_id) ON DELETE CASCADE,
+  -- Migration 088: no foreign key. Reports and their evidence outlive an
+  -- expired or deleted channel; retention follows lib/reportEvidence.ts.
+  "channelId" TEXT NOT NULL,
+  -- Migration 085: no foreign key. The report and its evidence snapshot outlive
+  -- a hard delete of the message (ban with message removal, admin purge).
+  "messageId" TEXT NOT NULL,
   "reporterId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
   reason       TEXT NOT NULL,
   detail       TEXT NOT NULL DEFAULT '',
@@ -1042,9 +1141,55 @@ CREATE TABLE IF NOT EXISTS message_reports (
   "resolvedAt" BIGINT,
   "resolvedBy" TEXT REFERENCES users(_id) ON DELETE SET NULL,
   resolution   TEXT,
+  -- Migration 085 (P7 B5, #336): what was reported, captured at report time.
+  -- server/lib/reportEvidence.ts documents the content, access and retention.
+  "evidenceCapturedAt" BIGINT,
+  "evidenceText" TEXT,
+  "evidenceTextTruncated" BOOLEAN,
+  "evidenceAuthorId" TEXT,
+  "evidenceAuthorName" TEXT,
+  "evidenceMessageType" TEXT,
+  "evidenceMessageCreatedAt" BIGINT,
+  "evidenceMessageEditedAt" BIGINT,
+  "evidenceFileName" TEXT,
+  "evidenceFileType" TEXT,
+  "evidenceScrubbedAt" BIGINT,
+  -- Migration 090: recorded when the channel is claimed or deleted ('open' when
+  -- no override in channel_permissions or channel_overrides denied VIEW_CHANNELS
+  -- or MANAGE_MESSAGES, else 'restricted'); NULL means ADMIN only.
+  "channelVisibility" TEXT,
+  -- Migration 093 (P7 B5): NULL for a channel message; the thread's id when
+  -- "messageId" is a reply in thread_messages.
+  "threadId" TEXT,
   CHECK (reason IN ('spam','harassment','hate','sexual','violence','other')),
   CHECK (status IN ('open','resolved','dismissed')),
-  CHECK (resolution IS NULL OR resolution IN ('resolved','dismissed'))
+  CHECK (resolution IS NULL OR resolution IN ('resolved','dismissed')),
+  CONSTRAINT message_reports_evidence_bounds_check CHECK (
+    ("evidenceText" IS NULL OR char_length("evidenceText") <= 4000)
+    AND ("evidenceAuthorId" IS NULL OR char_length("evidenceAuthorId") <= 256)
+    AND ("evidenceAuthorName" IS NULL OR char_length("evidenceAuthorName") <= 256)
+    AND ("evidenceMessageType" IS NULL OR char_length("evidenceMessageType") <= 32)
+    AND ("evidenceFileName" IS NULL OR char_length("evidenceFileName") <= 512)
+    AND ("evidenceFileType" IS NULL OR char_length("evidenceFileType") <= 255)
+    AND ("evidenceCapturedAt" IS NULL OR ("evidenceCapturedAt" > 0 AND "evidenceCapturedAt" <= 9007199254740991))
+    AND ("evidenceMessageCreatedAt" IS NULL OR ("evidenceMessageCreatedAt" > 0 AND "evidenceMessageCreatedAt" <= 9007199254740991))
+    AND ("evidenceMessageEditedAt" IS NULL OR ("evidenceMessageEditedAt" > 0 AND "evidenceMessageEditedAt" <= 9007199254740991))
+    AND ("evidenceScrubbedAt" IS NULL OR ("evidenceScrubbedAt" > 0 AND "evidenceScrubbedAt" <= 9007199254740991))
+  ),
+  CONSTRAINT message_reports_channel_visibility_check CHECK (
+    "channelVisibility" IS NULL OR "channelVisibility" IN ('open', 'restricted')
+  ),
+  CONSTRAINT message_reports_evidence_lifecycle_check CHECK (
+    ("evidenceText" IS NULL OR "evidenceCapturedAt" IS NOT NULL)
+    AND ("evidenceScrubbedAt" IS NULL OR (
+      "evidenceCapturedAt" IS NOT NULL
+      AND "evidenceText" IS NULL AND "evidenceTextTruncated" IS NULL
+      AND "evidenceAuthorId" IS NULL AND "evidenceAuthorName" IS NULL
+      AND "evidenceMessageType" IS NULL AND "evidenceMessageCreatedAt" IS NULL
+      AND "evidenceMessageEditedAt" IS NULL
+      AND "evidenceFileName" IS NULL AND "evidenceFileType" IS NULL
+    ))
+  )
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_message_reports_open_unique
   ON message_reports("reporterId", "messageId") WHERE status = 'open';
@@ -1056,6 +1201,24 @@ CREATE INDEX IF NOT EXISTS idx_message_reports_channel_open
 -- deleted message (measured: 100 000 messages x 20 000 reports ~104 s -> ~2.4 s).
 CREATE INDEX IF NOT EXISTS idx_message_reports_message
   ON message_reports("messageId");
+
+-- Migration 085: old application nodes erasing users must also remove captured
+-- author identity. The trigger executes in the same transaction as the delete.
+CREATE OR REPLACE FUNCTION anonymize_report_evidence_on_user_delete()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE message_reports SET "evidenceAuthorId" = 'deleted-user', "evidenceAuthorName" = ''
+   WHERE "evidenceAuthorId" = OLD._id AND "evidenceScrubbedAt" IS NULL;
+  RETURN OLD;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger
+                  WHERE tgrelid = 'users'::regclass AND tgname = 'message_reports_author_erasure') THEN
+    CREATE TRIGGER message_reports_author_erasure
+      BEFORE DELETE ON users FOR EACH ROW
+      EXECUTE FUNCTION anonymize_report_evidence_on_user_delete();
+  END IF;
+END $$;
 
 
 -- P1 Saved follow-up reminders. Delivery state is separate from the saved item

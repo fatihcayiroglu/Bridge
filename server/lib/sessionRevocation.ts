@@ -6,7 +6,11 @@ type RevocableSocket = {
 };
 
 type SocketIoLike = {
-  in(room: string): { fetchSockets(): Promise<RevocableSocket[]> };
+  in(room: string): {
+    fetchSockets(): Promise<RevocableSocket[]>;
+    emit(event: string, payload: unknown): unknown;
+    disconnectSockets(close?: boolean): unknown;
+  };
 };
 
 /** Testable core: revoke all sockets currently joined to the canonical user room. */
@@ -16,7 +20,16 @@ export async function disconnectUserSockets(
   reason: string,
 ): Promise<number> {
   if (!io || !userId) return 0;
-  const sockets = await io.in(`user:${userId}`).fetchSockets();
+  let sockets: RevocableSocket[];
+  try {
+    sockets = await io.in(`user:${userId}`).fetchSockets();
+  } catch (err) {
+    // One unresponsive node fails the cluster-wide lookup. These broadcasts need no reply, so
+    // every working node still drops the user's sockets; the failure is still reported.
+    io.in(`user:${userId}`).emit('auth:revoked', { reason });
+    io.in(`user:${userId}`).disconnectSockets(true);
+    throw err;
+  }
   for (const socket of sockets) {
     socket.emit('auth:revoked', { reason });
     socket.disconnect(true);

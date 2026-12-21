@@ -10,6 +10,7 @@
 import { createHash } from 'crypto';
 import { Auth, Members, Servers, Users } from '../db/repositories';
 import { envSafeInt } from './envNumbers';
+import { recheckLiveAccess } from './liveAccessRecheck';
 import { cache } from './redisAdapter';
 import logger from './logger';
 
@@ -252,6 +253,7 @@ export async function checkServerJoinRaid(input: {
         accountCreatedSince: Math.max(0, now - policy.youngAccountMs),
         holdUntil: lockdownUntil,
       });
+      if (heldMembers) recheckLiveAccess(serverId);
       await auditAutoLockdown(serverId, level, input.source, count, policy, lockdownUntil, heldMembers);
     } catch (error) {
       logger.error({
@@ -311,6 +313,7 @@ export async function applyRaidJoinHold(serverId: string, userId: string, holdIn
   const current = Number(member?.timeoutUntil);
   if (Number.isFinite(current) && current >= hold.until) return false;
   await Members.setTimeout(serverId, userId, hold.until);
+  recheckLiveAccess(serverId, { userId });
   return true;
 }
 

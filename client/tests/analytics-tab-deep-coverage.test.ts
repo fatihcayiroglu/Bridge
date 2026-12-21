@@ -68,12 +68,13 @@ const ACTIVITY = {
 };
 const RETENTION = { dau: 20, wau: 80, mau: 200, dauRate: 10, wauRate: 40, mauRate: 100, dauMauRatio: 10 };
 
-function routed(over: Partial<Record<'stats' | 'growth' | 'activity' | 'retention' | 'export', Response>> = {}) {
+function routed(over: Partial<Record<'stats' | 'growth' | 'activity' | 'retention' | 'export' | 'participation', Response>> = {}) {
   return vi.fn(async (url: string) => {
     if (url.includes('export.csv')) return over.export ?? ok('csv');
     if (url.includes('/stats/growth')) return over.growth ?? ok(GROWTH);
     if (url.includes('/stats/activity')) return over.activity ?? ok(ACTIVITY);
     if (url.includes('/stats/retention')) return over.retention ?? ok(RETENTION);
+    if (url.includes('/stats/participation')) return over.participation ?? fail(404);
     return over.stats ?? ok(SUMMARY);
   });
 }
@@ -117,6 +118,24 @@ afterEach(() => {
 });
 
 describe('AnalyticsTab rendering', () => {
+  it('loads the opt-in community participation panel and distinguishes bands from withheld values', async () => {
+    apiMock = routed({ stats: ok({ ...SUMMARY, communityParticipationEnabled: true }), participation: ok({ days: [
+      { day: '2026-11-16', minimumPeople: null }, { day: '2026-11-17', minimumPeople: 5 },
+    ] }) });
+    render(AnalyticsTab, { props: { store: store() } });
+    await flush();
+    expect(urls()).toContain('https://bridge.test/api/servers/srv-1/stats/participation');
+    expect([...document.querySelectorAll('.participation-days dd')].map(cell => cell.textContent)).toEqual(['–', '5+']);
+  });
+
+  it('keeps the other panels available if the participation endpoint fails', async () => {
+    apiMock = routed({ stats: ok({ ...SUMMARY, communityParticipationEnabled: true }) });
+    render(AnalyticsTab, { props: { store: store() } });
+    await flush();
+    expect(document.querySelector('.inline-error')).not.toBeNull();
+    expect(text()).toContain('Ada');
+  });
+
   it('renders every panel from a complete payload and requests each scoped endpoint once', async () => {
     render(AnalyticsTab, { props: { store: store() } });
     await flush();

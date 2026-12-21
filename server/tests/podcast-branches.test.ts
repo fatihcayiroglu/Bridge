@@ -1,11 +1,13 @@
 'use strict';
 process.env.NODE_ENV='test';
 process.env.JWT_SECRET='test-jwt-secret-long-enough-32chars!!';
-process.env.RECORDINGS_DIR='/tmp/bridge-podcast-branches';
 
 import { EventEmitter } from 'events';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
+
+process.env.RECORDINGS_DIR = path.join(os.tmpdir(), 'bridge-podcast-branches');
 
 const mockResolvePermissions = jest.fn();
 const mockHasLiveUploadReference = jest.fn();
@@ -22,12 +24,15 @@ jest.mock('../middleware/auth', () => {
       try { req.user=jwt.verify(h.slice(7),process.env.JWT_SECRET); next(); } catch { return res.status(401).json({error:'Invalid token'}); }
     },
     verifyToken:(token:string)=>{ try { return jwt.verify(token,process.env.JWT_SECRET); } catch { return null; } },
+    verifyAccessToken:async(token:string)=>{ try { return jwt.verify(token,process.env.JWT_SECRET); } catch { return null; } },
   };
 });
 jest.mock('../lib/permissions',()=>({
-  PERMS:{MANAGE_CHANNELS:1,MANAGE_SERVER:2},
+  PERMS:{MANAGE_CHANNELS:1,MANAGE_SERVER:2,VIEW_CHANNELS:4},
   hasPermission:(p:number,b:number)=>(p&b)!==0,
   resolvePermissions:(...args:any[])=>mockResolvePermissions(...args),
+  // Public-feed visibility (2026-11-25): these scenarios are public channels (@everyone may VIEW).
+  resolveRolePermissionResolution:async()=>({permissions:4}),
 }));
 jest.mock('../lib/uploadReferenceSafety',()=>({hasLiveUploadReference:(...args:any[])=>mockHasLiveUploadReference(...args)}));
 jest.mock('../lib/ssrfGuard',()=>({assertUrlIsPublic:(...args:any[])=>mockAssertUrlIsPublic(...args)}));

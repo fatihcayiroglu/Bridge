@@ -86,6 +86,15 @@ async function requireOwner(userId: string, serverId: string): Promise<boolean> 
   return server != null && (server as { ownerId: string }).ownerId === userId;
 }
 
+router.get('/:sid/stats/participation', authMiddleware, async (req, res) => {
+  if (process.env.BRIDGE_COMMUNITY_PARTICIPATION !== '1') return res.sendStatus(404);
+  const sid = String(req.params.sid ?? '');
+  if (!await requireOwner(castAuthed(req).user.id, sid)) return res.sendStatus(403);
+  const days = await Stats.getCommunityParticipation(sid);
+  res.setHeader('Cache-Control', 'private, no-store');
+  return res.json({ days });
+});
+
 // ────────────────────────────────────────────────────────────────────────────
 // GET /api/v1/servers/:sid/stats
 // Özet istatistikler (mevcut endpoint — genişletildi)
@@ -117,6 +126,7 @@ router.get('/:sid/stats', authMiddleware, async (req, res) => {
       msgCount:    r.msgCount,
     })),
     isOwner,
+    ...(isOwner && process.env.BRIDGE_COMMUNITY_PARTICIPATION === '1' ? { communityParticipationEnabled: true } : {}),
   });
 });
 

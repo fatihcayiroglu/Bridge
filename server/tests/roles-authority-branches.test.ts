@@ -11,13 +11,13 @@ import express from 'express';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import rolesRouter from '../routes/roles';
-import { Members } from '../db/repositories';
+import { Members, Roles } from '../db/repositories';
 import { PERMS, VALID_BITS } from '../lib/permissions';
 import { _resetRateLimitStoreForTest } from '../middleware/rateLimit';
 
 const db = require('../db/loader');
 const { invalidatePerms } = require('../lib/permCache');
-const { evictUserFromServerRooms } = require('../lib/liveMembership');
+const { evictUserFromServerRooms, evictSocketsWithoutChannelAccessBestEffort } = require('../lib/liveMembership');
 import { requireDoc } from './helpers/mockDb';
 
 const SID = 'roles-authority-server';
@@ -504,6 +504,23 @@ describe('Final21 Phase 17 — role management refusals and defaults', () => {
     expect(res.status).toBe(404);
   });
 
+  it('does not publish a role deletion if a competing transaction removed the row first', async () => {
+    const remove = jest.spyOn(Roles, 'delete').mockResolvedValueOnce(false);
+    try {
+      const res = await request(app())
+        .delete(`/api/servers/${SID}/roles/${LOW_ROLE}`)
+        .set('Authorization', `Bearer ${token(OWNER)}`);
+
+      expect(remove).toHaveBeenCalledWith(LOW_ROLE, SID);
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ error: 'Role not found in this server' });
+      expect(invalidatePerms).not.toHaveBeenCalled();
+      expect(evictSocketsWithoutChannelAccessBestEffort).not.toHaveBeenCalled();
+    } finally {
+      remove.mockRestore();
+    }
+  });
+
   it('assigning a role needs a roleId in an object body', async () => {
     const res = await request(app())
       .post(`/api/servers/${SID}/members/${LOW}/roles`)
@@ -530,6 +547,61 @@ describe('Final21 Phase 17 — role management refusals and defaults', () => {
 
     expect(res.status).toBe(404);
   });
+
+  it('rejects oversized role identifiers before changing permissions or membership', async () => {
+    const assign = jest.spyOn(Members, 'addRole');
+    try {
+      const res = await request(app())
+        .post(`/api/servers/${SID}/members/${LOW}/roles`)
+        .set('Authorization', `Bearer ${token(OWNER)}`)
+        .send({ roleId: 'r'.repeat(129) });
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ error: 'roleId required' });
+      expect(assign).not.toHaveBeenCalled();
+      expect(invalidatePerms).not.toHaveBeenCalled();
+    } finally {
+      assign.mockRestore();
+    }
+  });
+
+  it('projects display defaults for imported roles without exposing stored permissions', async () => {
+    await db.roles.insert({ _id: 'legacy-display-role', serverId: SID, permissions: PERMS.MANAGE_ROLES });
+    await db.members.update({ userId: LOW, serverId: SID }, { $set: { roles: ['legacy-display-role', HIGH_ROLE] } });
+
+    const res = await request(app())
+      .get(`/api/servers/${SID}/members/${LOW}/roles`)
+      .set('Authorization', `Bearer ${token(OWNER)}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([
+      { _id: HIGH_ROLE, name: 'High', color: '#99aab5', position: 100 },
+      { _id: 'legacy-display-role', name: '', color: '#99aab5', position: 0 },
+    ]);
+  });
+
+  it.each(['addRole', 'removeRole'] as const)(
+    'does not invalidate or evict when %s loses the membership after authorization',
+    async method => {
+      const mutation = jest.spyOn(Members, method).mockResolvedValueOnce(null);
+      try {
+        const api = request(app());
+        const path = `/api/servers/${SID}/members/${LOW}/roles`;
+        const pending = method === 'addRole'
+          ? api.post(path).send({ roleId: LOW_ROLE })
+          : api.delete(`${path}/${LOW_ROLE}`);
+        const res = await pending.set('Authorization', `Bearer ${token(OWNER)}`);
+
+        expect(mutation).toHaveBeenCalledWith(LOW, SID, LOW_ROLE);
+        expect(res.status).toBe(404);
+        expect(res.body).toEqual({ error: 'Member not found' });
+        expect(invalidatePerms).not.toHaveBeenCalled();
+        expect(evictSocketsWithoutChannelAccessBestEffort).not.toHaveBeenCalled();
+      } finally {
+        mutation.mockRestore();
+      }
+    },
+  );
 
   it('a plain member cannot strip a role off anyone', async () => {
     await db.members.update({ userId: HIGH, serverId: SID }, { $set: { roles: [HIGH_ROLE] } });

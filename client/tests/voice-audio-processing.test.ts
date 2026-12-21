@@ -138,14 +138,19 @@ describe('ayar CANLI oturuma ulaşır', () => {
     // üzerinde güvenilir biçimde değiştirilemez.
     const fn = CODE.slice(CODE.indexOf('async setAudioProcessing('));
     const body = fn.slice(0, fn.indexOf('async setMicDevice('));
-    expect(body).toMatch(/getUserMedia/);
-    expect(body).toMatch(/replaceTrack/);
+    // Re-acquisition + sender replacement live in the shared helper.
+    expect(body).toMatch(/_captureAndReplaceMic\(/);
+    const helper = CODE.slice(CODE.indexOf('async _captureAndReplaceMic('), CODE.indexOf('async setAudioProcessing('));
+    expect(helper).toMatch(/getUserMedia\(\{ audio: audioConstraints/);
+    expect(helper).toMatch(/replaceTrack\(freshTrack\)/);
+    expect(body).not.toMatch(/applyConstraints/);
   });
 
   it('yeni track TÜM gönderenlere takılır', () => {
     const fn = CODE.slice(CODE.indexOf('async setAudioProcessing('));
     const body = fn.slice(0, fn.indexOf('async setMicDevice('));
-    expect(body).toMatch(/for \(const pc of this\.peers\.values\(\)\)/);
+    const helper = CODE.slice(CODE.indexOf('async _captureAndReplaceMic('), CODE.indexOf('async setAudioProcessing('));
+    expect(helper).toMatch(/for \(const pc of this\.peers\.values\(\)\)/);
   });
 });
 

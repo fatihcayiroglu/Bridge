@@ -76,40 +76,55 @@
   // ── Refs ───────────────────────────────────────────────────────────────────
   let localVideo:  HTMLVideoElement | undefined  = $state();
   let remoteVideo: HTMLVideoElement | undefined  = $state();
+  let remoteAudio: HTMLAudioElement | undefined = $state();
+  let remoteStream = $state.raw<MediaStream | null>(null);
 
   // ── Private (non-reactive) ─────────────────────────────────────────────────
   let _pc:         RTCPeerConnection | null = null;
   let _localStream: MediaStream | null      = null;
   let _screenStream: MediaStream | null     = null;
+  let _screenSharePending = false;
   let _durationInterval: ReturnType<typeof setInterval> | null = null;
   let _ringtoneTimer: ReturnType<typeof setInterval> | null    = null;
   let _endedResetTimer: ReturnType<typeof setTimeout> | null   = null;
 
   type IceConfig = { iceServers: RTCIceServer[]; iceTransportPolicy?: RTCIceTransportPolicy };
-  let ICE: IceConfig = {
-    iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' },
-    ],
-    iceTransportPolicy: 'all',
-  };
+  function defaultIce(): IceConfig {
+    return {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+      ],
+      iceTransportPolicy: 'all',
+    };
+  }
+  let ICE: IceConfig = defaultIce();
   let _iceReady: Promise<void> | null = null;
 
   function ensureIceConfig(): Promise<void> {
     if (_iceReady) return _iceReady;
+    const epoch = _sessionEpoch;
     _iceReady = (async () => {
       const apiFetch = BridgeRegistry.get<(url: string, opts?: RequestInit) => Promise<Response>>('apiFetch');
       if (!apiFetch) throw new Error('Canonical API client unavailable for RTC ICE config');
       const api = (globalThis as { BRIDGE_API?: string }).BRIDGE_API || location.origin;
       const response = await apiFetch(`${api}/api/rtc/ice-config`);
+      // P7 session boundary: the config (including TURN credentials) is issued to
+      // the account that requested it. A response that arrives after logout or an
+      // account replacement must never be installed for the next account's call.
+      _assertCurrentCall(epoch);
       if (!response.ok) throw new Error(`RTC ICE config unavailable (${response.status})`);
       const raw = await response.json() as { iceServers?: unknown; iceTransportPolicy?: unknown };
+      _assertCurrentCall(epoch);
       if (!Array.isArray(raw.iceServers) || raw.iceServers.length === 0) throw new Error('RTC ICE config is malformed');
       ICE = {
         iceServers: raw.iceServers as RTCIceServer[],
         iceTransportPolicy: raw.iceTransportPolicy === 'relay' ? 'relay' : 'all',
       };
     })().catch((err) => {
+      // A retired call/session must not fall back to the previous account's
+      // config: surface it as a session end so the caller's epoch guard wins.
+      if (epoch !== _sessionEpoch || err instanceof SessionEndedError) throw new SessionEndedError();
       // Public STUN remains the compatibility fallback when the config endpoint
       // itself is unavailable. The server is authoritative for relay-only
       // policy whenever it can be reached.
@@ -119,6 +134,11 @@
   }
 
   // ── Effects ────────────────────────────────────────────────────────────────
+  $effect(() => {
+    const player = remoteAudio ?? remoteVideo;
+    if (player) player.srcObject = remoteStream;
+  });
+
   $effect(() => {
     if (isActive) {
       _durationInterval = setInterval(() => { duration++; }, 1000);
@@ -137,6 +157,12 @@
   let _pendingIce: unknown[] = [];
   /** Teklif, uzak aciklama kurulmadan once gelirse burada bekler. */
   let _pendingOffer: RTCSessionDescriptionInit | null = null;
+  /**
+   * Arayan, sunucunun KANONIK `callId`si gelmeden kapattiysa hedef burada
+   * tutulur. Sunucu `dm:call:start`i coktan islemis olabilir; `outgoing`
+   * geldiginde `end` gonderilmezse karsi taraf 30 sn boyunca calar.
+   */
+  let _pendingCallerCancel: string | null = null;
 
   function sock() { return BridgeRegistry.get<{ emit: Function; on: Function; off: Function }>('socket'); }
 
@@ -151,10 +177,17 @@
   function _onIncoming(payload: unknown): void {
     const call = parseIncoming(payload);
     if (!call) return;
-    // Zaten bir gorusmedeysek yeni cagriyi kabul etmeyiz; sunucu 30 sn sonra
-    // `missed` yayar. Ikinci bir gorusme durumu kurmak, iki ayri WebRTC
-    // baglantisinin ayni panelde carpismasi demekti.
-    if (_session) return;
+    // Zaten bir gorusmedeysek yeni cagriyi kabul etmeyiz; ikinci bir gorusme
+    // durumu kurmak iki ayri WebRTC baglantisinin ayni panelde carpismasi
+    // demekti. Sessiz donmek arayani 30 sn caldirirdi: mesgul oldugumuzu
+    // HEMEN bildir, sunucu `declined` yaysin. Ayni cagrinin tekrari aktif
+    // cagriyi yanlislikla reddetmemeli.
+    if (_session) {
+      if (call.callId !== _session.callId) {
+        sock()?.emit(OUTBOUND.decline, callIdPayload(call.callId));
+      }
+      return;
+    }
 
     _setSession({ callId: call.callId, peerUserId: call.callerId, type: call.type, role: 'callee' });
     const callerName = call.callerDisplayName || t('ui_unknown_user', 'Bilinmeyen kullanıcı');
@@ -166,7 +199,18 @@
   /** Sunucunun urettigi KANONIK `callId` — istemcininki degil. */
   function _onOutgoing(payload: unknown): void {
     const out = parseOutgoing(payload);
-    if (!out || !_session || _session.role !== 'caller') return;
+    if (!out) return;
+    // The caller hung up while `start` was in flight: the server has already
+    // created the call and is ringing the callee. Retire it now instead of
+    // waiting out the 30 s ringing timeout.
+    if (!_session) {
+      if (_pendingCallerCancel && out.toUserId === _pendingCallerCancel) {
+        _pendingCallerCancel = null;
+        sock()?.emit(OUTBOUND.end, callIdPayload(out.callId));
+      }
+      return;
+    }
+    if (_session.role !== 'caller') return;
     _setSession({ ..._session, callId: out.callId });
     callStatus = 'ringing';
   }
@@ -189,11 +233,16 @@
     const ready = parseReady(payload);
     if (!ready || !isForCall(_session, payload)) return;
     callStatus = 'connecting';
+    const epoch = _sessionEpoch;
     try {
       await _ensurePeer();
+      _assertCurrentCall(epoch);
+      const pc = _pc!;
       if (ready.role === 'caller') {
-        const offer = await _pc!.createOffer();
-        await _pc!.setLocalDescription(offer);
+        const offer = await pc.createOffer();
+        _assertCurrentCall(epoch, pc);
+        await pc.setLocalDescription(offer);
+        _assertCurrentCall(epoch, pc);
         sock()?.emit(OUTBOUND.offer, offerPayload(_session!, offer));
       } else if (_pendingOffer) {
         // Teklif `ready`den once gelmis olabilir.
@@ -201,6 +250,7 @@
         _pendingOffer = null;
       }
     } catch (err) {
+      if (epoch !== _sessionEpoch || err instanceof SessionEndedError) return;
       log.error('WebRTC kurulamadı', err);
       BridgeRegistry.call('toast', t("ui_arama_baglantisi_kurulamadi", "Arama bağlantısı kurulamadı"), 'error');
       hangUp();
@@ -212,15 +262,29 @@
     const offer = (payload as { offer?: RTCSessionDescriptionInit }).offer;
     if (!offer) return;
     if (!_pc) { _pendingOffer = offer; return; }
-    await _acceptOffer(offer);
+    const epoch = _sessionEpoch;
+    try {
+      await _acceptOffer(offer);
+    } catch (err) {
+      if (epoch !== _sessionEpoch || err instanceof SessionEndedError) return;
+      log.error('WebRTC teklif uygulanamadı', err);
+      hangUp();
+    }
   }
 
   async function _acceptOffer(offer: RTCSessionDescriptionInit): Promise<void> {
+    const epoch = _sessionEpoch;
     await _ensurePeer();
-    await _pc!.setRemoteDescription(new RTCSessionDescription(offer));
+    _assertCurrentCall(epoch);
+    const pc = _pc!;
+    await pc.setRemoteDescription(new RTCSessionDescription(offer));
+    _assertCurrentCall(epoch, pc);
     await _flushIce();
-    const answer = await _pc!.createAnswer();
-    await _pc!.setLocalDescription(answer);
+    _assertCurrentCall(epoch, pc);
+    const answer = await pc.createAnswer();
+    _assertCurrentCall(epoch, pc);
+    await pc.setLocalDescription(answer);
+    _assertCurrentCall(epoch, pc);
     sock()?.emit(OUTBOUND.answer, answerPayload(_session!, answer));
   }
 
@@ -228,7 +292,9 @@
     if (!isForCall(_session, payload) || !_pc) return;
     const answer = (payload as { answer?: RTCSessionDescriptionInit }).answer;
     if (!answer) return;
-    await _pc.setRemoteDescription(new RTCSessionDescription(answer)).catch(err => log.error('setRemote', err));
+    const epoch = _sessionEpoch, pc = _pc;
+    await pc.setRemoteDescription(new RTCSessionDescription(answer)).catch(err => log.error('setRemote', err));
+    if (!_isCurrentCall(epoch, pc)) return;
     await _flushIce();
   }
 
@@ -244,9 +310,11 @@
   async function _flushIce(): Promise<void> {
     if (!_pc?.remoteDescription) return;
     const queued = _pendingIce;
+    const epoch = _sessionEpoch, pc = _pc;
     _pendingIce = [];
     for (const candidate of queued) {
-      await _pc.addIceCandidate(new RTCIceCandidate(candidate as RTCIceCandidateInit))
+      if (!_isCurrentCall(epoch, pc)) return;
+      await pc.addIceCandidate(new RTCIceCandidate(candidate as RTCIceCandidateInit))
         .catch(err => log.warn('addIce(queued)', err));
     }
   }
@@ -282,27 +350,32 @@
 
   async function _ensurePeer(): Promise<void> {
     if (_pc) return;
+    const epoch = _sessionEpoch;
     if (!_localStream) await _acquireMedia();
     await ensureIceConfig();
+    if (epoch !== _sessionEpoch) throw new SessionEndedError();
 
-    _pc = new RTCPeerConnection(ICE);
-    _localStream?.getTracks().forEach(t => _pc!.addTrack(t, _localStream!));
+    const pc = new RTCPeerConnection(ICE);
+    _pc = pc;
+    _localStream?.getTracks().forEach(t => pc.addTrack(t, _localStream!));
 
-    _pc.ontrack = (ev) => {
-      if (remoteVideo) remoteVideo.srcObject = ev.streams[0] ?? null;
+    pc.ontrack = (ev) => {
+      if (!_isCurrentCall(epoch, pc)) return;
+      remoteStream = ev.streams[0] ?? null;
       callStatus = 'active';
       duration = 0;
     };
 
-    _pc.onicecandidate = (ev) => {
-      if (!ev.candidate || !_session) return;
-      sock()?.emit(OUTBOUND.ice, icePayload(_session, ev.candidate.toJSON()));
+    pc.onicecandidate = (ev) => {
+      if (!ev.candidate || !_isCurrentCall(epoch, pc)) return;
+      sock()?.emit(OUTBOUND.ice, icePayload(_session!, ev.candidate.toJSON()));
     };
 
-    _pc.onconnectionstatechange = () => {
-      if (_pc?.connectionState === 'connected') callStatus = 'active';
+    pc.onconnectionstatechange = () => {
+      if (!_isCurrentCall(epoch, pc)) return;
+      if (pc.connectionState === 'connected') callStatus = 'active';
       // Baglanti KOPARSA sessiz kalinmaz; kullanici olu bir ekrana bakmamali.
-      if (_pc?.connectionState === 'failed') {
+      if (pc.connectionState === 'failed') {
         BridgeRegistry.call('toast', t("ui_arama_baglantisi_koptu", "Arama bağlantısı koptu"), 'warning');
         hangUp();
       }
@@ -310,13 +383,44 @@
   }
 
   async function _acquireMedia(): Promise<void> {
-    _localStream = await navigator.mediaDevices.getUserMedia({
+    const epoch = _sessionEpoch;
+    const acquired = await navigator.mediaDevices.getUserMedia({
       // Ses kisitlari kanonik ses yoluyla AYNI (webrtc.ts): yankı, gürültü ve
       // kazanç işlemleri istenir; tarayıcı uygulamayabilir.
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       video: callType === 'video' ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false,
     });
+    // The session ended while the permission/device prompt was pending: release the devices at once.
+    if (epoch !== _sessionEpoch) {
+      acquired.getTracks().forEach(t => t.stop());
+      throw new SessionEndedError();
+    }
+    _localStream = acquired;
     if (localVideo) localVideo.srcObject = _localStream;
+  }
+
+  // ── Oturum sınırı (P7) ───────────────────────────────────────────────────
+  // Logout / account replacement: the server ends this socket's calls on disconnect
+  // (server/socket/handlers/dm.ts) and SocketManager tears the socket down on the same
+  // events. The CLIENT must release its own resources: microphone/camera tracks, the
+  // peer connection and the call overlay. Local only — no signal with the previous
+  // account's callId may go out on a socket that will carry the next account.
+  class SessionEndedError extends Error {}
+  let _sessionEpoch = 0;
+
+  function _isCurrentCall(epoch: number, pc?: RTCPeerConnection | null): boolean {
+    return epoch === _sessionEpoch && _session !== null && (pc === undefined || pc === _pc);
+  }
+
+  function _assertCurrentCall(epoch: number, pc?: RTCPeerConnection | null): void {
+    if (!_isCurrentCall(epoch, pc)) throw new SessionEndedError();
+  }
+
+  function _onSessionChange(): void {
+    _cleanup();
+    // Do not carry the previous account's peer identity into the next session.
+    remoteUser = null;
+    callStatus = 'idle';
   }
 
   // ── Eylemler ──────────────────────────────────────────────────────────────
@@ -324,14 +428,22 @@
   async function startCall(targetUserId: string, type: CallType = 'voice'): Promise<void> {
     if (_session) { BridgeRegistry.call('toast', t("ui_zaten_bir_aramadasiniz", "Zaten bir aramadasınız"), 'warning'); return; }
     if (!targetUserId) return;
+    // A cancelled start that never received `outgoing` must not cancel THIS call.
+    _pendingCallerCancel = null;
 
     // `callId` SUNUCUDAN gelir (`dm:call:outgoing`); burada gecici bos birakilir.
     _setSession({ callId: '', peerUserId: targetUserId, type, role: 'caller' });
+    // A new outgoing call has no display name until `accepted`; never show the
+    // previous call's name on its ringing screen.
+    remoteUser = null;
     callStatus = 'ringing';
+    const epoch = _sessionEpoch;
     try {
       await _acquireMedia();
+      _assertCurrentCall(epoch);
       sock()?.emit(OUTBOUND.start, startPayload(targetUserId, type));
     } catch (err) {
+      if (epoch !== _sessionEpoch || err instanceof SessionEndedError) return;
       log.error('Arama başlatılamadı', err);
       BridgeRegistry.call('toast', t("ui_mikrofona_erisilemedi_arama_baslatilamadi", "Mikrofona erişilemedi; arama başlatılamadı"), 'error');
       _cleanup();
@@ -343,10 +455,13 @@
   async function acceptCall(): Promise<void> {
     if (!_session || _session.role !== 'callee') return;
     callStatus = 'connecting';
+    const epoch = _sessionEpoch;
     try {
       await _acquireMedia();
+      _assertCurrentCall(epoch);
       sock()?.emit(OUTBOUND.accept, callIdPayload(_session.callId));
     } catch (err) {
+      if (epoch !== _sessionEpoch || err instanceof SessionEndedError) return;
       log.error('Arama kabul edilemedi', err);
       BridgeRegistry.call('toast', t("ui_mikrofona_erisilemedi", "Mikrofona erişilemedi"), 'error');
       declineCall();
@@ -360,7 +475,13 @@
   }
 
   function hangUp(): void {
-    if (_session?.callId) sock()?.emit(OUTBOUND.end, callIdPayload(_session.callId));
+    if (_session?.callId) {
+      sock()?.emit(OUTBOUND.end, callIdPayload(_session.callId));
+    } else if (_session?.role === 'caller') {
+      // The server callId has not arrived yet; remember the target so the
+      // cancel can be replayed when `dm:call:outgoing` lands.
+      _pendingCallerCancel = _session.peerUserId;
+    }
     _endLocally();
   }
 
@@ -376,15 +497,33 @@
 
   async function toggleScreenShare() {
     if (!isScreenShare) {
+      if (_screenSharePending) return;
+      const epoch = _sessionEpoch;
+      let display: MediaStream | null = null;
+      _screenSharePending = true;
       try {
-        _screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
-        const screenTrack = _screenStream.getVideoTracks()[0];
+        display = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        // Picker still open when the session ended: never start a capture for an ended session.
+        if (epoch !== _sessionEpoch) { display.getTracks().forEach(t => t.stop()); return; }
+        _screenStream = display;
+        const screenTrack = display.getVideoTracks()[0];
+        if (!screenTrack) throw new Error('Display capture returned no video track');
         const sender = _pc?.getSenders().find(s => s.track?.kind === 'video');
         if (sender) await sender.replaceTrack(screenTrack);
-        screenTrack.onended = () => { isScreenShare = false; _stopScreenShare(); };
+        if (epoch !== _sessionEpoch || _screenStream !== display) return;
+        screenTrack.onended = () => {
+          if (epoch !== _sessionEpoch || _screenStream !== display) return;
+          isScreenShare = false; _stopScreenShare();
+        };
         isScreenShare = true;
       } catch (err) {
+        if (display && _screenStream === display) {
+          _screenStream = null;
+          display.getTracks().forEach(t => t.stop());
+        }
         log.warn('Screen share failed', err);
+      } finally {
+        if (epoch === _sessionEpoch) _screenSharePending = false;
       }
     } else {
       _stopScreenShare();
@@ -403,17 +542,38 @@
   }
 
   function _cleanup() {
+    // Every end/unmount retires pending media, negotiation and event callbacks.
+    _sessionEpoch += 1;
+    // TURN credentials and an in-flight/rejected ICE request belong to the retired
+    // call. Never reuse them when another call starts, even in the same account.
+    _iceReady = null;
+    ICE = defaultIce();
+    _screenStream?.getTracks().forEach(t => { t.onended = null; });
     _localStream?.getTracks().forEach(t => t.stop());
     _screenStream?.getTracks().forEach(t => t.stop());
-    _pc?.close();
+    if (_pc) {
+      _pc.ontrack = null;
+      _pc.onicecandidate = null;
+      _pc.onconnectionstatechange = null;
+      _pc.close();
+    }
+    if (localVideo) localVideo.srcObject = null;
+    if (remoteVideo) remoteVideo.srcObject = null;
+    if (remoteAudio) remoteAudio.srcObject = null;
+    remoteStream = null;
     _localStream = null;
     _screenStream = null;
+    _screenSharePending = false;
     _pc = null;
+    if (_durationInterval) { clearInterval(_durationInterval); _durationInterval = null; }
     if (_ringtoneTimer) { clearInterval(_ringtoneTimer); _ringtoneTimer = null; }
     if (_endedResetTimer) { clearTimeout(_endedResetTimer); _endedResetTimer = null; }
     _pendingIce = [];
     _pendingOffer = null;
     _setSession(null);
+    isMuted = false;
+    isVideoOff = false;
+    isScreenShare = false;
     duration = 0;
   }
 
@@ -440,15 +600,30 @@
   function syncSocketBinding(): void {
     const socket = sock() ?? null;
     if (socket === _bound) return;
+    const replacing = _bound !== null && socket !== null;
     for (const [event, handler] of HANDLERS) _bound?.off?.(event, handler);
     _bound = socket;
     for (const [event, handler] of HANDLERS) _bound?.on?.(event, handler);
+
+    // A replacement socket cannot own a call that the server retired on the old
+    // socket's disconnect (server/socket/handlers/dm.ts 'disconnect'). Keeping
+    // it on screen leaves the user with a dead call whose every signal dies.
+    // A callee that was still ringing is also released on the server so the
+    // caller stops ringing immediately.
+    if (replacing && _session) {
+      if (_session.role === 'callee' && callStatus === 'ringing' && _session.callId) {
+        socket.emit(OUTBOUND.decline, callIdPayload(_session.callId));
+      }
+      _endLocally();
+    }
   }
 
   onMount(() => {
     syncSocketBinding();
     document.addEventListener('bridge:socket-ready', syncSocketBinding);
     document.addEventListener('bridge:socket-reconnected', syncSocketBinding);
+    document.addEventListener('bridge:auth-transition', _onSessionChange);
+    document.addEventListener('bridge:auth-logout', _onSessionChange);
 
     BridgeRegistry.register('startDmCall', (uid: string, type?: CallType) => { void startCall(uid, type ?? 'voice'); });
     BridgeRegistry.register('acceptDmCall', () => { void acceptCall(); });
@@ -462,6 +637,8 @@
     _bound = null;
     document.removeEventListener('bridge:socket-ready', syncSocketBinding);
     document.removeEventListener('bridge:socket-reconnected', syncSocketBinding);
+    document.removeEventListener('bridge:auth-transition', _onSessionChange);
+    document.removeEventListener('bridge:auth-logout', _onSessionChange);
     for (const key of ['startDmCall', 'acceptDmCall', 'declineDmCall', 'hangUpDmCall', 'getDmCallStatus']) {
       BridgeRegistry.unregister?.(key);
     }
@@ -486,6 +663,8 @@
 
     <!-- Avatar (voice only) -->
     {#if callType === 'voice'}
+    <!-- svelte-ignore a11y_media_has_caption -->
+    <audio bind:this={remoteAudio} autoplay></audio>
     <div class="dm-call-avatar-wrap">
       <div class="dm-call-avatar" aria-hidden="true">
         {#if remoteUser?.avatarUrl}
@@ -554,9 +733,7 @@
   background: color-mix(in srgb, var(--bg-0) 82%, transparent);
   display: flex; align-items: center; justify-content: center;
   padding: var(--space-4);
-  /* Gelen/giden arama ortusu bir MODALDIR. Onceden `9999` sabitiydi ve
-     tirmanma yarisinin parcasiydi (bkz. tests/z-index-scale.test.ts). */
-  z-index: var(--layer-modal);
+  z-index: var(--z-dm-call);
   backdrop-filter: blur(4px);
 }
 .dm-call-box {

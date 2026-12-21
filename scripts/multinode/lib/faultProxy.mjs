@@ -14,6 +14,7 @@
 // framing level (1-byte type + int32 length); nothing is rewritten.
 
 import net from 'node:net';
+import http from 'node:http';
 
 const SSL_REQUEST = 80877103;
 const GSS_REQUEST = 80877104;
@@ -24,19 +25,41 @@ export class PgFaultProxy {
     this.targetPort = targetPort;
     this.targetHost = targetHost;
     this.conns = new Set();
+    this.server = null;
+    this._stopPromise = null;
     this.refusing = false;
     this.commitAmbiguity = 0;
     this.stats = { accepted: 0, refused: 0, cut: 0, ambiguousCommits: 0, commitsSeen: 0 };
   }
 
-  start() {
-    this.server = net.createServer((client) => this.#accept(client));
-    return new Promise((resolve) => this.server.listen(this.listenPort, '127.0.0.1', resolve));
+  async start() {
+    if (this.server || this._stopPromise) throw new Error('PostgreSQL fault proxy already started or stopping');
+    const server = net.createServer((client) => this.#accept(client));
+    this.server = server;
+    try {
+      await new Promise((resolve, reject) => {
+        const onError = (error) => { server.off('listening', onListening); reject(error); };
+        const onListening = () => { server.off('error', onError); resolve(); };
+        server.once('error', onError);
+        server.once('listening', onListening);
+        server.listen(this.listenPort, '127.0.0.1');
+      });
+    } catch (error) {
+      if (this.server === server) this.server = null;
+      throw error;
+    }
   }
 
   stop() {
+    if (this._stopPromise) return this._stopPromise;
+    const server = this.server;
+    if (!server) return Promise.resolve();
     this.cutAll();
-    return new Promise((resolve) => this.server?.close(() => resolve()) ?? resolve());
+    this._stopPromise = new Promise((resolve, reject) => server.close((error) => {
+      if (error) reject(error);
+      else { this.server = null; resolve(); }
+    })).finally(() => { this._stopPromise = null; });
+    return this._stopPromise;
   }
 
   refuse(on) { this.refusing = on; if (on) this.cutAll(); }
@@ -67,6 +90,10 @@ export class PgFaultProxy {
     if (this.refusing) { this.stats.refused += 1; client.destroy(); return; }
     this.stats.accepted += 1;
     const upstream = net.connect({ port: this.targetPort, host: this.targetHost });
+    // Each protocol message is forwarded as its own small write; with Nagle on, every query stalled ~44 ms on
+    // delayed ACKs, so lab timings measured the proxy (channel send admission 265 ms vs 4 ms direct, 2026-11-30).
+    client.setNoDelay(true);
+    upstream.setNoDelay(true);
     const conn = { client, upstream, buf: Buffer.alloc(0), startupDone: false, swallowReplies: false };
     this.conns.add(conn);
     const close = () => { client.destroy(); upstream.destroy(); this.conns.delete(conn); };
@@ -156,14 +183,18 @@ export class HttpFaultProxy {
     this.targetPort = targetPort;
     this.targetHost = targetHost;
     this.failing = new Set();
+    this.server = null;
+    this.sockets = new Set();
+    this.activeUpstreams = new Set();
+    this._stopPromise = null;
     this.stats = { forwarded: 0, failed: 0, byMethod: {} };
   }
 
   failMethods(methods = []) { this.failing = new Set(methods.map((m) => m.toUpperCase())); }
 
   async start() {
-    const http = await import('node:http');
-    this.server = http.createServer((req, res) => {
+    if (this.server || this._stopPromise) throw new Error('S3 fault proxy already started or stopping');
+    const server = http.createServer((req, res) => {
       this.stats.byMethod[req.method] = (this.stats.byMethod[req.method] || 0) + 1;
       if (this.failing.has(req.method)) {
         this.stats.failed += 1;
@@ -174,14 +205,61 @@ export class HttpFaultProxy {
       }
       this.stats.forwarded += 1;
       const up = http.request({ host: this.targetHost, port: this.targetPort, method: req.method, path: req.url, headers: req.headers }, (ur) => {
+        ur.on('aborted', () => res.destroy());
+        ur.on('error', () => res.destroy());
+        if (res.destroyed) { ur.destroy(); return; }
         res.writeHead(ur.statusCode, ur.headers);
         ur.pipe(res);
       });
-      up.on('error', () => { if (!res.headersSent) res.writeHead(502).end(); });
+      this.activeUpstreams.add(up);
+      up.once('close', () => this.activeUpstreams.delete(up));
+      up.on('error', () => {
+        // An incomplete upstream response must not leave the caller hanging
+        // after headers were already delivered.
+        if (res.destroyed) return;
+        if (res.headersSent) res.destroy();
+        else res.writeHead(502).end();
+      });
+      req.on('aborted', () => up.destroy());
+      res.on('close', () => { if (!res.writableFinished) up.destroy(); });
       req.pipe(up);
     });
-    return new Promise((resolve) => this.server.listen(this.listenPort, '127.0.0.1', resolve));
+    server.on('connection', (socket) => {
+      this.sockets.add(socket);
+      socket.once('close', () => this.sockets.delete(socket));
+    });
+    this.server = server;
+    try {
+      await new Promise((resolve, reject) => {
+        const onError = (error) => { server.off('listening', onListening); reject(error); };
+        const onListening = () => { server.off('error', onError); resolve(); };
+        server.once('error', onError);
+        server.once('listening', onListening);
+        server.listen(this.listenPort, '127.0.0.1');
+      });
+    } catch (error) {
+      if (this.server === server) this.server = null;
+      this.sockets.clear();
+      throw error;
+    }
   }
 
-  stop() { return new Promise((resolve) => this.server?.close(() => resolve()) ?? resolve()); }
+  stop() {
+    if (this._stopPromise) return this._stopPromise;
+    const server = this.server;
+    if (!server) return Promise.resolve();
+    // Only destroy connections accepted by this proxy and requests it initiated.
+    for (const upstream of this.activeUpstreams) upstream.destroy();
+    for (const socket of this.sockets) socket.destroy();
+    this._stopPromise = new Promise((resolve, reject) => server.close((error) => {
+      if (error) reject(error);
+      else {
+        this.server = null;
+        this.sockets.clear();
+        this.activeUpstreams.clear();
+        resolve();
+      }
+    })).finally(() => { this._stopPromise = null; });
+    return this._stopPromise;
+  }
 }

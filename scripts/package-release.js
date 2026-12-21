@@ -32,6 +32,7 @@ const SOURCE_NAME = path.basename(SOURCE_ROOT);
 const PACKAGE = JSON.parse(fs.readFileSync(path.join(SOURCE_ROOT, 'package.json'), 'utf8'));
 const SAFE_ENV_EXAMPLES = new Set(['.env.example', '.env.docker', '.env.test.example']);
 const EXCLUDED_DIRECTORY_NAMES = new Set([
+  '.evren-handoff',
   '.cache',
   '.git',
   '.minio.sys',
@@ -163,6 +164,9 @@ function isExcluded(relativePath, isDirectory) {
     return true;
   }
   if (lowerRelative === 'uploads' || lowerRelative.startsWith('uploads/')) return true;
+  // P8-07: fetched, pinned third-party model/runtime binaries (~59 MB). They are not source: each server
+  // re-fetches and hash-checks them with scripts/fetch-transcription-assets.mjs.
+  if (lowerRelative === 'server/transcription-assets' || lowerRelative.startsWith('server/transcription-assets/')) return true;
 
   if (lowerRelative === 'server/uploads') return false;
   if (lowerRelative.startsWith('server/uploads/')) {

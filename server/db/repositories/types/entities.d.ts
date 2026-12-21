@@ -250,6 +250,7 @@ export interface Message {
   createdAt: Timestamp;
   editedAt?: Timestamp | null;
   deletedAt?: Timestamp | null;
+  scheduledId?: UUID | null;
 }
 
 export interface Attachment {
@@ -854,7 +855,7 @@ export interface VoiceMessage {
   userId: UUID;
   url: string;
   duration?: number; // saniye
-  waveform?: string; // JSON string: number[]
+  waveform?: string | null; // base64, 1..64 amplitude bytes (lib/voiceWaveform.ts); null/absent = none recorded
   transcript?: string | null;
   createdAt: Timestamp;
 }

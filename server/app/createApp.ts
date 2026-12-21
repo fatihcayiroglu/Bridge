@@ -1,4 +1,5 @@
 import express, { Application, Request, Response, NextFunction } from 'express';
+import { applyTranscriptionWorkerHeaders } from './transcriptionWorkerCsp';
 import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
@@ -122,7 +123,26 @@ export function createApp(): AppBundle {
           mediaSrc:      ["'self'", 'blob:'],
           connectSrc:    ["'self'", 'wss:', 'ws:', ...sentryIngestHosts, ...extraConnect],
           fontSrc:       ["'self'", 'https://fonts.gstatic.com'],
-          frameSrc:      ["'none'"],
+          // Round 8 (Activities entegrasyonu): 'none' → 'self'.
+          // Sesli kanal içindeki ActivityHostPanel, BİRİNCİ TARAF activity
+          // sayfalarını (client/activities/chess, draw-together) same-origin
+          // iframe olarak gömer; postMessage köprüsü `e.source ===
+          // frame.contentWindow` kimlik denetimiyle yalnız bu çerçeveden
+          // mesaj kabul eder (Round 9: origin ya biziz ya opak 'null').
+          // 'self' ÜÇÜNCÜ TARAF gömmeyi (ör. YouTube) hâlâ engeller — bu
+          // KASITLIDIR: watch-together sunucu senkron arka ucu olmadan
+          // mount edilmiyor. Gömülen içerik bu origin'in kendi denetlenen
+          // kodudur; harici kaynak açılmaz.
+          frameSrc:      ["'self'"],
+          // Round 9 (sandbox sertleştirme): activity sayfaları artık
+          // allow-same-origin'siz sandbox altında OPAK origin'de çalışır;
+          // gönderim hedefi referrer origin'idir (fallback '*'). Bu direktif
+          // TÜM Bridge sayfalarının üçüncü taraf sitelerce gömülmesini
+          // tarayıcı düzeyinde yasaklar: (1) sayfa tarafı '*' fallback'inin
+          // kötü niyetli gömücüye karşı maruziyetini kapatır, (2) genel
+          // clickjacking sertleştirmesi sağlar. Kendi originimizden gömme
+          // (ActivityHostPanel → /activities) 'self' ile serbest kalır.
+          frameAncestors: ["'self'"],
           objectSrc:     ["'none'"],
           baseUri:       ["'self'"],
           formAction:    ["'self'"],
@@ -395,6 +415,41 @@ export function createApp(): AppBundle {
     return sendHtmlWithNonce(res, landingPath);
   });
 
+  // ── ACTIVITY SAYFALARI (Round 8 — chess / draw-together) ────────────────────
+  //
+  // `client/activities/<id>/index.html` sayfaları satır içi `<script>` ve
+  // `<style>` blokları taşır. express.static bu dosyaları nonce'suz gönderir;
+  // nonce tabanlı CSP altında tarayıcı o blokları ENGELLER — yani activity
+  // sayfası bugün teknik olarak servis ediliyor ama ÇALIŞMIYOR durumdadır.
+  // Bu rota aynı dosyayı `sendHtmlWithNonce` ile göndererek düzeltir.
+  //
+  // GÜVENLİK NOTLARI:
+  //   · YENİ dosya ortaya çıkarmaz: express.static bu yolu zaten servis
+  //     ediyordu; rota yalnız nonce enjekte eder (okunabilirlik aynıdır).
+  //   · Kimlik katı doğrulanır (`^[a-z0-9][a-z0-9-]*$` — nokta, `..`,
+  //     eğik çizgi, NUL reddedilir) ve çözülen yol `staticRoot/activities`
+  //     altında kalmalıdır (dizin kaçışı önlenir).
+  //   · Sayfanın İÇERİĞİ zaten same-origin birinci taraf koddur; kimlik
+  //     doğrulaması ve kanal yetkileri activity PROTOKOLÜNDE (socket
+  //     handlers/activities.ts, fail-closed) uygulanır — HTTP GET yalnız
+  //     statik sayfayı döndürür, oturum verisi sızdırmaz.
+  //   · Konak (ActivityHostPanel) URL'yi kendisi inşa eder ve yalnız
+  //     bilinen activity kimliklerini kullanır; rota tüm dizinleri
+  //     tarayamaz.
+  const ACTIVITY_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
+  const activitiesRoot = path.resolve(staticRoot, 'activities');
+
+  app.get('/activities/:activityId/index.html', (req: Request, res: Response) => {
+    const { activityId } = req.params;
+    if (typeof activityId !== 'string' || !ACTIVITY_ID_RE.test(activityId)) {
+      return res.status(404).end();
+    }
+    const pagePath = path.resolve(activitiesRoot, activityId, 'index.html');
+    if (!pagePath.startsWith(activitiesRoot + path.sep)) return res.status(404).end();
+    if (!fs.existsSync(pagePath)) return res.status(404).end();
+    return sendHtmlWithNonce(res, pagePath);
+  });
+
   // esbuild's metafile is a BUILD-TIME diagnostic artifact. It contains the
   // module graph and may contain absolute build-machine paths. It is required
   // by the bundle-budget gate, but it is never a browser runtime asset.
@@ -413,6 +468,8 @@ export function createApp(): AppBundle {
         // The worker script is the cache invalidation authority.  Never cache
         // it at HTTP level, even though its other static siblings may be
         // immutable hashed assets.
+        // P8-07: the transcription worker gets its own, worker-scoped policy (app/transcriptionWorkerCsp.ts).
+        applyTranscriptionWorkerHeaders(res, filePath);
         if (path.basename(filePath) === 'sw.js') {
           res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         }

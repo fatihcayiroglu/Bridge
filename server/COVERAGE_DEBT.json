@@ -263,6 +263,38 @@
       "belowGlobal": true,
       "policy": "Ratcheted debt: do not lower; raise only when measured coverage supports it."
     },
+    "./socket/handlers/activities/watch-together.ts": {
+      "currentFloor": {
+        "statements": 99,
+        "lines": 100,
+        "functions": 100,
+        "branches": 95
+      },
+      "targetFloor": {
+        "statements": 99,
+        "lines": 100,
+        "functions": 100,
+        "branches": 95
+      },
+      "belowGlobal": false,
+      "policy": "Explicit per-file ratchet at or above the global floor; do not lower."
+    },
+    "./socket/handlers/activities/watch-store.ts": {
+      "currentFloor": {
+        "statements": 92,
+        "lines": 100,
+        "functions": 100,
+        "branches": 90
+      },
+      "targetFloor": {
+        "statements": 92,
+        "lines": 100,
+        "functions": 100,
+        "branches": 90
+      },
+      "belowGlobal": false,
+      "policy": "Explicit per-file ratchet at or above the global floor; do not lower."
+    },
     "./socket/socketRateLimit.ts": {
       "currentFloor": {
         "lines": 84,

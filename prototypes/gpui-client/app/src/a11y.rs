@@ -1,0 +1,1229 @@
+//! AccessKit semantics for the client window (uses the GPUI `accesskit` patch from
+//! prototypes/gpui-spikes/vendor/gpui; owner: workstream G4). Tree, built from app state after each paint:
+//!
+//! Window "Bridge — #kanal"     (language = the UI locale's BCP 47 tag)
+//! ├─ List "Sunucular"      → ListItem per server (selected state, Click = select)
+//! ├─ List "Kanallar"       → ListItem per text channel (selected, Click = select); Focus
+//! ├─ List "Sesli Kanallar" → ListItem per voice channel (active state, Click = join voice)
+//! ├─ List "Mesajlar"       → ListItem per message row (newest MAX_ROWS loaded rows; RTL rows carry
+//! │                          text direction right-to-left)
+//! ├─ MultilineTextInput "Mesaj" (value, TextRun per line, selection, text direction; SetValue /
+//! │                          ReplaceSelectedText)
+//! ├─ (voice session active) Status "Ses" (live polite, media counters only) + Button "ayrıl" + switches
+//! ├─ Status (live polite)  connection state + errors
+//! └─ Status (live polite)  ANNOUNCE: "New message from {author}: {content}" for the newest delivered row of the
+//!                          open channel that someone else wrote
+//!
+//! Announcements: both AccessKit adapters announce a live node only when its *name* changes (Windows raises
+//! UIA_LiveRegionChangedEventId, `accesskit_windows` adapter.rs; Linux emits `object:announcement`,
+//! `accesskit_atspi_common` node.rs). The message list's name never changes, so the list itself is not live.
+//! New messages are announced through ANNOUNCE instead. It is cleared when the channel changes, and history
+//! loads and own messages are never announced.
+//!
+//! Virtualisation: only the rows GPUI laid out (plus overdraw) have bounds. Rows outside the viewport are
+//! exposed without bounds, capped to the newest MAX_ROWS, and the list reports the total via `size_of_set`.
+//! Assistive technology can scroll an exposed row into the virtual list viewport.
+//!
+//! Strings: every label comes from the message catalogue (`i18n`, locales as the web client).
+
+// The catalogue lives in src/i18n/ (owned by G4) and is declared in lib.rs (R1, applied by G2).
+use crate::i18n;
+
+use std::cell::RefCell;
+
+use gpui::accessibility::accesskit::{
+    Action, ActionData, ActionRequest, Affine, Live, Node, NodeId, Rect, Role, TextDirection,
+    TextPosition, TextSelection, Toggled, TreeId, TreeInfo, TreeUpdate,
+};
+use gpui::{App, Bounds, Focusable, IntoElement, Pixels, Styled, Window, canvas};
+use unicode_segmentation::UnicodeSegmentation;
+
+use crate::chess_ui;
+use crate::search::Hit;
+use crate::state::{Delivery, Row};
+use crate::ui::{BoundsMap, ClientView};
+use i18n::{Locale, Msg};
+
+pub use crate::chess_ui::Control as ChessControl;
+
+pub const ROOT: NodeId = NodeId(1);
+pub const SERVERS: NodeId = NodeId(2);
+pub const CHANNELS: NodeId = NodeId(3);
+pub const MESSAGES: NodeId = NodeId(4);
+pub const COMPOSER: NodeId = NodeId(5);
+pub const STATUS: NodeId = NodeId(6);
+pub const VOICE_CHANNELS: NodeId = NodeId(7);
+pub const VOICE_STATUS: NodeId = NodeId(8);
+pub const VOICE_LEAVE: NodeId = NodeId(9);
+pub const VOICE_MUTE: NodeId = NodeId(10);
+pub const VOICE_DEAFEN: NodeId = NodeId(11);
+pub const VOICE_PTT: NodeId = NodeId(12);
+pub const VOICE_INPUT: NodeId = NodeId(13);
+pub const VOICE_OUTPUT: NodeId = NodeId(14);
+pub const ANNOUNCE: NodeId = NodeId(15);
+pub const CHESS_STATUS: NodeId = NodeId(16);
+pub const CHESS_BOARD: NodeId = NodeId(17);
+pub const DRAW_ACTIVITY_STATUS: NodeId = NodeId(18);
+pub const DRAW_ACTIVITY_BOARD: NodeId = NodeId(19);
+pub const WATCH_PANEL_STATUS: NodeId = NodeId(20);
+pub const THREAD_LIST: NodeId = NodeId(21);
+pub const SEARCH_PANEL: NodeId = NodeId(22);
+pub const MODERATION_CANCEL: NodeId = NodeId(23);
+pub const MODERATION_CONFIRM: NodeId = NodeId(24);
+
+pub fn moderation_confirm_id(confirm: bool) -> NodeId {
+    if confirm {
+        MODERATION_CONFIRM
+    } else {
+        MODERATION_CANCEL
+    }
+}
+const ACTIVITY_CONTROL_BASE: u64 = 7_000_000;
+const THREAD_MESSAGE_BASE: u64 = 8_000_000;
+const SERVER_BASE: u64 = 1_000_000;
+const CHANNEL_BASE: u64 = 2_000_000;
+const MESSAGE_BASE: u64 = 3_000_000;
+const RUN_BASE: u64 = 4_000_000;
+const VOICE_CHANNEL_BASE: u64 = 5_000_000;
+const CHESS_CONTROL_BASE: u64 = 6_000_000;
+const CHESS_SQUARE_BASE: u64 = CHESS_CONTROL_BASE + 10;
+const CHESS_ROW_BASE: u64 = CHESS_SQUARE_BASE + 64;
+pub const MAX_ROWS: usize = 200;
+
+pub fn server_id(i: usize) -> u64 {
+    SERVER_BASE + i as u64
+}
+pub fn channel_id(i: usize) -> u64 {
+    CHANNEL_BASE + i as u64
+}
+pub fn message_id(i: usize) -> u64 {
+    MESSAGE_BASE + i as u64
+}
+pub fn voice_channel_id(i: usize) -> u64 {
+    VOICE_CHANNEL_BASE + i as u64
+}
+pub fn thread_message_id(i: usize) -> u64 {
+    THREAD_MESSAGE_BASE + i as u64
+}
+pub fn search_hit_id(i: usize) -> u64 {
+    THREAD_MESSAGE_BASE + 1_000 + i as u64
+}
+
+pub fn chess_control_id(control: ChessControl) -> NodeId {
+    NodeId(CHESS_CONTROL_BASE + control as u64)
+}
+
+pub fn activity_control_id(index: usize) -> NodeId {
+    NodeId(ACTIVITY_CONTROL_BASE + index as u64)
+}
+
+pub fn chess_square_id(index: usize) -> NodeId {
+    NodeId(CHESS_SQUARE_BASE + index as u64)
+}
+
+/// Overlay that records its parent's bounds for node `id` (parent must be `.relative()`).
+pub fn track(id: u64, map: &BoundsMap) -> impl IntoElement {
+    let map = map.clone();
+    canvas(
+        move |b, _, _| {
+            map.borrow_mut().insert(id, b);
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
+}
+
+fn rect(b: &Bounds<Pixels>) -> Rect {
+    Rect {
+        x0: f32::from(b.left()) as f64,
+        y0: f32::from(b.top()) as f64,
+        x1: f32::from(b.right()) as f64,
+        y1: f32::from(b.bottom()) as f64,
+    }
+}
+
+pub enum Intent {
+    FocusComposer,
+    FocusChannels,
+    FocusMessages,
+    FocusThread,
+    ScrollToThreadMessage(usize),
+    ScrollToMessage(usize),
+    SelectChannel(String),
+    SelectServer(String),
+    JoinVoice(String),
+    LeaveVoice,
+    ToggleMute,
+    ToggleDeafen,
+    TogglePushToTalk,
+    CycleInputDevice,
+    CycleOutputDevice,
+    SetComposerText(String),
+    InsertComposerText(String),
+    FocusChessSquare(usize),
+    FocusChessControl(ChessControl),
+    ActivateChessSquare(usize),
+    ActivateChessControl(ChessControl),
+    FocusDrawActivity,
+    FocusWatchPanel,
+    FocusActivityButton(crate::draw_ui::ActivityButton),
+    ActivateActivityButton(crate::draw_ui::ActivityButton),
+    FocusModerationConfirm(bool),
+    ActivateModerationConfirm(bool),
+    None,
+}
+
+/// Map an assistive-technology action onto a UI intent.
+pub fn interpret(req: &ActionRequest, v: &ClientView) -> Intent {
+    let n = req.target_node.0;
+    let value = || match &req.data {
+        Some(ActionData::Value(s)) => Some(s.to_string()),
+        _ => None,
+    };
+    match req.action {
+        action @ (Action::Click | Action::Focus)
+            if v.state.confirm_action.is_some()
+                && matches!(req.target_node, MODERATION_CANCEL | MODERATION_CONFIRM) =>
+        {
+            let confirm = req.target_node == MODERATION_CONFIRM;
+            if action == Action::Focus {
+                Intent::FocusModerationConfirm(confirm)
+            } else {
+                Intent::ActivateModerationConfirm(confirm)
+            }
+        }
+        Action::Focus if req.target_node == COMPOSER => Intent::FocusComposer,
+        Action::Focus if req.target_node == CHANNELS => Intent::FocusChannels,
+        Action::Focus if req.target_node == MESSAGES => Intent::FocusMessages,
+        Action::Focus if req.target_node == THREAD_LIST => Intent::FocusThread,
+        Action::ScrollIntoView if n >= THREAD_MESSAGE_BASE => {
+            let index = (n - THREAD_MESSAGE_BASE) as usize;
+            let row_count = v
+                .state
+                .inbox
+                .thread
+                .as_ref()
+                .map(|p| p.log.rows.len())
+                .unwrap_or(0);
+            if (row_count.saturating_sub(MAX_ROWS)..row_count).contains(&index) {
+                Intent::ScrollToThreadMessage(index)
+            } else {
+                Intent::None
+            }
+        }
+        Action::ScrollIntoView if (MESSAGE_BASE..RUN_BASE).contains(&n) => {
+            let index = (n - MESSAGE_BASE) as usize;
+            let row_count = v.list_state.item_count();
+            if (row_count.saturating_sub(MAX_ROWS)..row_count).contains(&index) {
+                Intent::ScrollToMessage(index)
+            } else {
+                Intent::None
+            }
+        }
+        Action::Click if req.target_node == VOICE_LEAVE => Intent::LeaveVoice,
+        Action::Click if req.target_node == VOICE_MUTE => Intent::ToggleMute,
+        Action::Click if req.target_node == VOICE_DEAFEN => Intent::ToggleDeafen,
+        Action::Click if req.target_node == VOICE_PTT => Intent::TogglePushToTalk,
+        Action::Click if req.target_node == VOICE_INPUT => Intent::CycleInputDevice,
+        Action::Click if req.target_node == VOICE_OUTPUT => Intent::CycleOutputDevice,
+        Action::Focus
+            if req.target_node == CHESS_BOARD
+                && v.state
+                    .chess
+                    .as_ref()
+                    .is_some_and(|chess| chess.game.is_some()) =>
+        {
+            Intent::FocusChessSquare(v.chess_cursor)
+        }
+        action @ (Action::Click | Action::Focus)
+            if (CHESS_CONTROL_BASE..CHESS_SQUARE_BASE).contains(&n) =>
+        {
+            let control = ChessControl::ALL[(n - CHESS_CONTROL_BASE) as usize];
+            if !control.visible(&v.state) {
+                Intent::None
+            } else if action == Action::Focus {
+                Intent::FocusChessControl(control)
+            } else {
+                Intent::ActivateChessControl(control)
+            }
+        }
+        Action::Focus
+            if req.target_node == DRAW_ACTIVITY_BOARD && v.state.draw_activity.is_some() =>
+        {
+            Intent::FocusDrawActivity
+        }
+        Action::Focus if req.target_node == WATCH_PANEL_STATUS && v.state.watch.is_some() => {
+            Intent::FocusWatchPanel
+        }
+        action @ (Action::Click | Action::Focus)
+            if (ACTIVITY_CONTROL_BASE..ACTIVITY_CONTROL_BASE + 6).contains(&n) =>
+        {
+            let button = crate::draw_ui::ActivityButton::ALL[(n - ACTIVITY_CONTROL_BASE) as usize];
+            if !button.visible(&v.state) {
+                Intent::None
+            } else if action == Action::Focus {
+                Intent::FocusActivityButton(button)
+            } else {
+                Intent::ActivateActivityButton(button)
+            }
+        }
+        action @ (Action::Click | Action::Focus)
+            if (CHESS_SQUARE_BASE..CHESS_ROW_BASE).contains(&n) =>
+        {
+            let index = (n - CHESS_SQUARE_BASE) as usize;
+            let Some(chess) = v.state.chess.as_ref().filter(|chess| chess.game.is_some()) else {
+                return Intent::None;
+            };
+            if action == Action::Focus {
+                Intent::FocusChessSquare(index)
+            } else if chess_ui::square_actionable(chess, index) {
+                Intent::ActivateChessSquare(index)
+            } else {
+                Intent::None
+            }
+        }
+        Action::Click | Action::Focus if (SERVER_BASE..CHANNEL_BASE).contains(&n) => v
+            .state
+            .servers
+            .get((n - SERVER_BASE) as usize)
+            .map(|s| Intent::SelectServer(s.id.clone()))
+            .unwrap_or(Intent::None),
+        Action::Click | Action::Focus if (CHANNEL_BASE..MESSAGE_BASE).contains(&n) => v
+            .state
+            .selected_server
+            .as_deref()
+            .and_then(|sid| {
+                v.state
+                    .text_channels(sid)
+                    .get((n - CHANNEL_BASE) as usize)
+                    .map(|c| c.id.clone())
+            })
+            .map(Intent::SelectChannel)
+            .unwrap_or(Intent::None),
+        Action::Click if (VOICE_CHANNEL_BASE..VOICE_CHANNEL_BASE + 1_000).contains(&n) => v
+            .state
+            .selected_server
+            .as_deref()
+            .and_then(|sid| {
+                v.state
+                    .voice_channels(sid)
+                    .get((n - VOICE_CHANNEL_BASE) as usize)
+                    .map(|c| c.id.clone())
+            })
+            .map(Intent::JoinVoice)
+            .unwrap_or(Intent::None),
+        Action::SetValue if req.target_node == COMPOSER => {
+            value().map(Intent::SetComposerText).unwrap_or(Intent::None)
+        }
+        Action::ReplaceSelectedText if req.target_node == COMPOSER => value()
+            .map(Intent::InsertComposerText)
+            .unwrap_or(Intent::None),
+        _ => Intent::None,
+    }
+}
+
+fn position_for_offset(text: &str, offset: usize) -> TextPosition {
+    let line = text[..offset].matches('\n').count();
+    let line_start = text[..offset].rfind('\n').map(|i| i + 1).unwrap_or(0);
+    TextPosition {
+        node: NodeId(RUN_BASE + line as u64),
+        character_index: text[line_start..offset].graphemes(true).count(),
+    }
+}
+
+/// RightToLeft when the text's first strong character is RTL (UAX #9 P2/P3). Otherwise None: the UI direction
+/// (left-to-right in every supported locale) applies.
+pub fn direction_of(text: &str) -> Option<TextDirection> {
+    i18n::is_rtl(text).then_some(TextDirection::RightToLeft)
+}
+
+/// Accessible label of a message row in locale `l`: "{author}: {content}", plus the delivery state.
+pub fn message_label(l: Locale, row: &Row) -> String {
+    let message = i18n::textf(
+        l,
+        Msg::MessageItem,
+        &[("author", &row.author), ("content", &row.content)],
+    );
+    let state = match &row.delivery {
+        Delivery::Sent => return message,
+        Delivery::Sending { .. } => i18n::text(l, Msg::DeliverySending),
+        Delivery::Failed { .. } => i18n::text(l, Msg::DeliveryFailed),
+    };
+    i18n::textf(
+        l,
+        Msg::MessageItemWithState,
+        &[("message", &message), ("state", state)],
+    )
+}
+
+/// Decides what ANNOUNCE says. Rows are announced only when they arrive while the channel is open: the first
+/// observation of a channel (its history) sets the baseline silently, older pages are prepended (the newest row
+/// does not change), and rows the signed-in user wrote, or that are still sending, are skipped.
+#[derive(Default, Debug)]
+pub struct Announcer {
+    channel: Option<String>,
+    /// Newest announceable row id seen in `channel` (None: the channel has none yet).
+    newest: Option<String>,
+    baseline_set: bool,
+    text: Option<String>,
+    serial: u64,
+}
+
+impl Announcer {
+    /// Observe the open channel. Returns the current announcement (Some until the channel changes).
+    pub fn observe(
+        &mut self,
+        l: Locale,
+        channel: Option<&str>,
+        rows: Option<&[Row]>,
+        me: Option<&str>,
+    ) -> Option<&str> {
+        if self.channel.as_deref() != channel {
+            *self = Announcer {
+                channel: channel.map(str::to_owned),
+                serial: self.serial,
+                ..Default::default()
+            };
+        }
+        // The open channel's log is not loaded yet: keep waiting for its first page (the baseline).
+        let Some(rows) = rows else {
+            return self.text.as_deref();
+        };
+        let newest = rows.iter().rev().find(|r| {
+            matches!(r.delivery, Delivery::Sent)
+                && !r.id.starts_with("local:")
+                && Some(r.author.as_str()) != me
+        });
+        let newest_id = newest.map(|r| r.id.clone());
+        if !self.baseline_set {
+            self.baseline_set = true;
+            self.newest = newest_id;
+            return self.text.as_deref();
+        }
+        if newest_id != self.newest {
+            self.newest = newest_id;
+            if let Some(r) = newest {
+                self.serial += 1;
+                let mut text = i18n::textf(
+                    l,
+                    Msg::NewMessageAnnouncement,
+                    &[("author", &r.author), ("content", &r.content)],
+                );
+                // Two identical announcements in a row would leave the node's name unchanged, and neither adapter
+                // would raise an event. Alternate a trailing ZERO WIDTH SPACE (speech engines skip it).
+                if self.serial % 2 == 0 {
+                    text.push('\u{200B}');
+                }
+                self.text = Some(text);
+            }
+        }
+        self.text.as_deref()
+    }
+}
+
+thread_local! {
+    // One client window per process/UI thread (main.rs). Tests build one view per test thread.
+    static ANNOUNCER: RefCell<Announcer> = RefCell::new(Announcer::default());
+}
+
+pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
+    let l = i18n::locale();
+    let tx = |m: Msg| i18n::text(l, m);
+    let bounds = v.bounds.borrow();
+    let b = |id: u64| bounds.get(&id).map(rect);
+    let mut nodes = vec![];
+    let s = &v.state;
+
+    let title = s
+        .selected_channel
+        .as_ref()
+        .and_then(|c| s.channel(c))
+        .map(|c| format!("Bridge — #{}", c.name))
+        .unwrap_or_else(|| "Bridge".into());
+    let mut root = Node::new(Role::Window);
+    root.set_label(title);
+    root.set_language(l.tag());
+    root.set_transform(Affine::scale(window.scale_factor() as f64));
+    let mut root_children = vec![SERVERS, CHANNELS, VOICE_CHANNELS, MESSAGES, COMPOSER];
+    if s.voice.is_some() {
+        root_children.push(VOICE_STATUS);
+        root_children.push(VOICE_LEAVE);
+        root_children.extend([
+            VOICE_MUTE,
+            VOICE_DEAFEN,
+            VOICE_PTT,
+            VOICE_INPUT,
+            VOICE_OUTPUT,
+        ]);
+    }
+    let chess = s.chess.as_ref();
+    let chess_notice = chess
+        .and_then(|chess| chess.notice.as_deref())
+        .or(s.chess_notice.as_deref());
+    let chess_controls: Vec<_> = ChessControl::ALL
+        .into_iter()
+        .filter(|control| control.visible(s))
+        .collect();
+    if chess.is_some() || chess_notice.is_some() {
+        root_children.push(CHESS_STATUS);
+    }
+    if chess.is_some_and(|chess| chess.game.is_some()) {
+        root_children.push(CHESS_BOARD);
+    }
+    root_children.extend(chess_controls.iter().copied().map(chess_control_id));
+    let activity_buttons: Vec<_> = crate::draw_ui::ActivityButton::ALL
+        .into_iter()
+        .filter(|button| button.visible(s))
+        .collect();
+    if s.draw_activity.is_some() {
+        root_children.push(DRAW_ACTIVITY_STATUS);
+    }
+    if s.draw_activity.as_ref().is_some_and(|panel| panel.joined) {
+        root_children.push(DRAW_ACTIVITY_BOARD);
+    }
+    if s.watch.is_some() {
+        root_children.push(WATCH_PANEL_STATUS);
+    }
+    root_children.extend(
+        activity_buttons
+            .iter()
+            .map(|b| activity_control_id(*b as usize)),
+    );
+    if s.inbox.thread.is_some() {
+        root_children.push(THREAD_LIST);
+    }
+    if s.search.is_some() {
+        root_children.push(SEARCH_PANEL);
+    }
+    if let Some(pending) = &s.confirm_action {
+        root_children.extend([MODERATION_CANCEL, MODERATION_CONFIRM]);
+        for (confirm, msg) in [
+            (false, Msg::ModerationCancel),
+            (true, Msg::ModerationConfirm),
+        ] {
+            let id = moderation_confirm_id(confirm);
+            let mut node = Node::new(Role::Button);
+            node.set_label(if confirm {
+                format!(
+                    "{}: {} — {} — {}",
+                    tx(msg),
+                    pending.action,
+                    pending.server_id,
+                    pending.target
+                )
+            } else {
+                tx(msg).to_string()
+            });
+            node.add_action(Action::Click);
+            node.add_action(Action::Focus);
+            if let Some(r) = b(id.0) {
+                node.set_bounds(r);
+            }
+            nodes.push((id, node));
+        }
+    }
+    root_children.extend([STATUS, ANNOUNCE]);
+    root.set_children(root_children);
+    nodes.push((ROOT, root));
+
+    // Selectable lists use ListBox so platforms expose a selection container.
+    // Servers
+    let mut list = Node::new(Role::ListBox);
+    list.set_label(tx(Msg::ServersList));
+    if let Some(r) = b(SERVERS.0) {
+        list.set_bounds(r)
+    }
+    let ids: Vec<NodeId> = (0..s.servers.len()).map(|i| NodeId(server_id(i))).collect();
+    list.set_children(ids.clone());
+    nodes.push((SERVERS, list));
+    for (i, (id, srv)) in ids.iter().zip(&s.servers).enumerate() {
+        let mut item = Node::new(Role::ListBoxOption);
+        item.set_label(srv.name.clone());
+        if let Some(d) = direction_of(&srv.name) {
+            item.set_text_direction(d)
+        }
+        item.set_selected(s.selected_server.as_deref() == Some(srv.id.as_str()));
+        item.set_position_in_set(i);
+        item.set_size_of_set(s.servers.len());
+        item.add_action(Action::Click);
+        if let Some(r) = b(id.0) {
+            item.set_bounds(r)
+        }
+        nodes.push((*id, item));
+    }
+
+    // Channels
+    let channels = s
+        .selected_server
+        .as_deref()
+        .map(|sid| s.text_channels(sid))
+        .unwrap_or_default();
+    let mut list = Node::new(Role::ListBox);
+    list.set_label(tx(Msg::ChannelsList));
+    list.add_action(Action::Focus);
+    if let Some(r) = b(CHANNELS.0) {
+        list.set_bounds(r)
+    }
+    let ids: Vec<NodeId> = (0..channels.len()).map(|i| NodeId(channel_id(i))).collect();
+    list.set_children(ids.clone());
+    nodes.push((CHANNELS, list));
+    for (i, (id, ch)) in ids.iter().zip(&channels).enumerate() {
+        let mut item = Node::new(Role::ListBoxOption);
+        item.set_label(format!("#{}", ch.name));
+        if let Some(d) = direction_of(&ch.name) {
+            item.set_text_direction(d)
+        }
+        if let Some(t) = &ch.topic {
+            item.set_description(t.clone())
+        }
+        item.set_selected(s.selected_channel.as_deref() == Some(ch.id.as_str()));
+        item.set_position_in_set(i);
+        item.set_size_of_set(channels.len());
+        item.add_action(Action::Click);
+        if let Some(r) = b(id.0) {
+            item.set_bounds(r)
+        }
+        nodes.push((*id, item));
+    }
+
+    // Voice channels (join by Click; media counters in VOICE_STATUS, never audio)
+    let voice_channels = s
+        .selected_server
+        .as_deref()
+        .map(|sid| s.voice_channels(sid))
+        .unwrap_or_default();
+    let mut list = Node::new(Role::ListBox);
+    list.set_label(tx(Msg::VoiceChannelsList));
+    if let Some(r) = b(VOICE_CHANNELS.0) {
+        list.set_bounds(r)
+    }
+    let ids: Vec<NodeId> = (0..voice_channels.len())
+        .map(|i| NodeId(voice_channel_id(i)))
+        .collect();
+    list.set_children(ids.clone());
+    nodes.push((VOICE_CHANNELS, list));
+    for (i, (id, ch)) in ids.iter().zip(&voice_channels).enumerate() {
+        let mut item = Node::new(Role::ListBoxOption);
+        item.set_label(format!("🔊 {}", ch.name));
+        if let Some(d) = direction_of(&ch.name) {
+            item.set_text_direction(d)
+        }
+        item.set_description(tx(Msg::VoiceChannelDescription));
+        item.set_selected(s.voice.as_ref().is_some_and(|v| v.channel_id == ch.id));
+        item.set_position_in_set(i);
+        item.set_size_of_set(voice_channels.len());
+        item.add_action(Action::Click);
+        if let Some(r) = b(id.0) {
+            item.set_bounds(r)
+        }
+        nodes.push((*id, item));
+    }
+
+    // Voice status + leave control, only while a session exists
+    if let Some(v) = &s.voice {
+        let name = s
+            .channel(&v.channel_id)
+            .map(|c| c.name.clone())
+            .unwrap_or_else(|| v.channel_id.clone());
+        let phase = match &v.phase {
+            crate::state::VoicePhase::Joining => tx(Msg::ConnConnecting).to_string(),
+            crate::state::VoicePhase::Connected => i18n::textf(
+                l,
+                Msg::VoiceConnectedDetail,
+                &[
+                    ("frames", &v.sent_frames.to_string()),
+                    ("peers", &v.peers.to_string()),
+                    ("rtp", &v.received_rtp.to_string()),
+                    ("mic", &s.audio_levels.mic.to_string()),
+                    (
+                        "speaking",
+                        if s.audio_levels.transmitting {
+                            tx(Msg::Speaking)
+                        } else {
+                            tx(Msg::Silent)
+                        },
+                    ),
+                    ("speaker", &s.audio_levels.speaker.to_string()),
+                ],
+            ),
+            crate::state::VoicePhase::Failed(e) => {
+                i18n::textf(l, Msg::VoiceFailed, &[("error", e)])
+            }
+        };
+        let mut status = Node::new(Role::Status);
+        status.set_live(Live::Polite);
+        let mut label = i18n::textf(
+            l,
+            Msg::VoiceStatus,
+            &[("channel", &name), ("phase", &phase)],
+        );
+        if let Some(activity) = s.chess_activity_status(l) {
+            label.push_str(" · ");
+            label.push_str(&activity);
+        }
+        if let Some(activity) = s.draw_activity_status(l) {
+            label.push_str(" · ");
+            label.push_str(&activity);
+        }
+        if let Some(activity) = s.watch_activity_status(l) {
+            label.push_str(" · ");
+            label.push_str(&activity);
+        }
+        status.set_label(label);
+        if let Some(r) = b(VOICE_STATUS.0) {
+            status.set_bounds(r)
+        }
+        nodes.push((VOICE_STATUS, status));
+
+        let mut leave = Node::new(Role::Button);
+        leave.set_label(tx(Msg::LeaveVoice));
+        leave.add_action(Action::Click);
+        if let Some(r) = b(VOICE_LEAVE.0) {
+            leave.set_bounds(r)
+        }
+        nodes.push((VOICE_LEAVE, leave));
+
+        // Mute / deafen / push-to-talk switches (stable names, state in Toggled) and device selection.
+        let p = &s.voice_prefs;
+        let ptt = format!(
+            "{}, {}",
+            tx(Msg::PushToTalk),
+            i18n::textf(l, Msg::PushToTalkHint, &[("key", "F8")])
+        );
+        let toggles = [
+            (
+                VOICE_MUTE,
+                format!("{} (Ctrl+Shift+M)", tx(Msg::Mute)),
+                p.muted,
+            ),
+            (
+                VOICE_DEAFEN,
+                format!("{} (Ctrl+Shift+D)", tx(Msg::Deafen)),
+                p.deafened,
+            ),
+            (VOICE_PTT, format!("{ptt} (Ctrl+Shift+T)"), p.push_to_talk),
+        ];
+        for (id, label, on) in toggles {
+            let mut t = Node::new(Role::Switch);
+            t.set_label(label);
+            t.set_toggled(if on { Toggled::True } else { Toggled::False });
+            t.add_action(Action::Click);
+            if let Some(r) = b(id.0) {
+                t.set_bounds(r)
+            }
+            nodes.push((id, t));
+        }
+        let d = &s.audio_devices;
+        for (id, what, list, chosen) in [
+            (VOICE_INPUT, Msg::InputDevice, &d.inputs, &p.input_device),
+            (
+                VOICE_OUTPUT,
+                Msg::OutputDevice,
+                &d.outputs,
+                &p.output_device,
+            ),
+        ] {
+            let mut button = Node::new(Role::Button);
+            button.set_label(i18n::textf(
+                l,
+                Msg::DeviceButton,
+                &[
+                    ("kind", tx(what)),
+                    ("device", &crate::state::AppState::device_name(list, chosen)),
+                    ("count", &list.len().to_string()),
+                ],
+            ));
+            button.add_action(Action::Click);
+            if let Some(r) = b(id.0) {
+                button.set_bounds(r)
+            }
+            nodes.push((id, button));
+        }
+    }
+
+    if chess.is_some() || chess_notice.is_some() {
+        let mut parts = vec![tx(Msg::ChessActivity).to_string()];
+        if let Some(chess) = chess {
+            parts.push(chess_ui::status(l, chess));
+            if chess.pending_promotion.is_some() {
+                parts.push(tx(Msg::ChessPromotionChoose).into());
+            }
+        }
+        if let Some(reason) = chess_notice {
+            parts.push(chess_ui::notice(l, reason).into());
+        }
+        let mut node = Node::new(Role::Status);
+        node.set_live(Live::Polite);
+        node.set_label(parts.join(" · "));
+        if let Some(r) = b(CHESS_STATUS.0) {
+            node.set_bounds(r)
+        }
+        nodes.push((CHESS_STATUS, node));
+    }
+    for &control in &chess_controls {
+        let id = chess_control_id(control);
+        let mut button = Node::new(Role::Button);
+        button.set_label(tx(control.label()));
+        button.add_action(Action::Click);
+        button.add_action(Action::Focus);
+        if let Some(r) = b(id.0) {
+            button.set_bounds(r)
+        }
+        nodes.push((id, button));
+    }
+    if let Some(panel) = s.draw_activity.as_ref() {
+        let mut node = Node::new(Role::Status);
+        node.set_live(Live::Polite);
+        node.set_label(format!(
+            "{} · {} {} · {} {}",
+            tx(Msg::DrawTogetherActivity),
+            tx(Msg::DrawParticipants),
+            panel.participants.len(),
+            panel.strokes.len(),
+            tx(Msg::DrawToolPen),
+        ));
+        if let Some(r) = b(DRAW_ACTIVITY_STATUS.0) {
+            node.set_bounds(r)
+        }
+        nodes.push((DRAW_ACTIVITY_STATUS, node));
+        if panel.joined {
+            let mut board = Node::new(Role::Image);
+            board.set_label(tx(Msg::DrawTogetherActivity));
+            board.add_action(Action::Focus);
+            if let Some(r) = b(DRAW_ACTIVITY_BOARD.0) {
+                board.set_bounds(r)
+            }
+            nodes.push((DRAW_ACTIVITY_BOARD, board));
+        }
+    }
+    if let Some(panel) = s.watch.as_ref() {
+        let mut node = Node::new(Role::Status);
+        node.set_live(Live::Polite);
+        let video = panel.video_id.as_deref().unwrap_or("");
+        node.set_label(format!(
+            "{} · {} · {} {} · r{}",
+            tx(Msg::WatchTogetherActivity),
+            if video.is_empty() {
+                tx(Msg::WatchNoVideo).to_string()
+            } else {
+                video.to_string()
+            },
+            tx(Msg::DrawParticipants),
+            panel.participants.len(),
+            panel.revision,
+        ));
+        if let Some(r) = b(WATCH_PANEL_STATUS.0) {
+            node.set_bounds(r)
+        }
+        nodes.push((WATCH_PANEL_STATUS, node));
+    }
+    for &button in &activity_buttons {
+        let id = activity_control_id(button as usize);
+        let mut node = Node::new(Role::Button);
+        node.set_label(tx(button.label()));
+        node.add_action(Action::Click);
+        node.add_action(Action::Focus);
+        if let Some(r) = b(id.0) {
+            node.set_bounds(r)
+        }
+        nodes.push((id, node));
+    }
+    if let Some((chess, game)) =
+        chess.and_then(|chess| chess.game.as_ref().map(|game| (chess, game)))
+    {
+        let mut board = Node::new(Role::Grid);
+        board.set_label(tx(Msg::ChessBoard));
+        board.add_action(Action::Focus);
+        board.set_children(
+            (0..8)
+                .map(|row| NodeId(CHESS_ROW_BASE + row))
+                .collect::<Vec<_>>(),
+        );
+        if let Some(r) = b(CHESS_BOARD.0) {
+            board.set_bounds(r)
+        }
+        nodes.push((CHESS_BOARD, board));
+        for row in 0..8 {
+            let mut row_node = Node::new(Role::Row);
+            row_node.set_children(
+                (0..8)
+                    .map(|col| chess_square_id(row * 8 + col))
+                    .collect::<Vec<_>>(),
+            );
+            nodes.push((NodeId(CHESS_ROW_BASE + row as u64), row_node));
+            for col in 0..8 {
+                let index = row * 8 + col;
+                let id = chess_square_id(index);
+                let mut square = Node::new(Role::GridCell);
+                square.set_label(chess_ui::square_label(
+                    l,
+                    index,
+                    game.board[index].as_deref(),
+                ));
+                square.set_selected(chess.selected == Some((row, col)));
+                square.add_action(Action::Focus);
+                if chess_ui::square_actionable(chess, index) {
+                    square.add_action(Action::Click);
+                }
+                if let Some(r) = b(id.0) {
+                    square.set_bounds(r)
+                }
+                nodes.push((id, square));
+            }
+        }
+    }
+
+    // Messages (newest MAX_ROWS of the loaded rows)
+    let rows = s.current_log().map(|l| l.rows.as_slice()).unwrap_or(&[]);
+    let first = rows.len().saturating_sub(MAX_ROWS);
+    let mut list = Node::new(Role::List);
+    list.set_label(tx(Msg::MessagesList));
+    list.add_action(Action::Focus);
+    list.set_size_of_set(rows.len());
+    if let Some(r) = b(MESSAGES.0) {
+        list.set_bounds(r)
+    }
+    let ids: Vec<NodeId> = (first..rows.len()).map(|i| NodeId(message_id(i))).collect();
+    list.set_children(ids.clone());
+    nodes.push((MESSAGES, list));
+    for (id, (i, row)) in ids.iter().zip(rows.iter().enumerate().skip(first)) {
+        let mut item = Node::new(Role::ListItem);
+        item.set_label(message_label(l, row));
+        item.add_action(Action::ScrollIntoView);
+        if let Some(d) = direction_of(&row.content) {
+            item.set_text_direction(d)
+        }
+        item.set_position_in_set(i);
+        item.set_size_of_set(rows.len());
+        if let Some(r) = b(id.0) {
+            item.set_bounds(r)
+        }
+        nodes.push((*id, item));
+    }
+
+    // Thread pane replies (newest MAX_ROWS of the pane log), only while the pane is open
+    if let Some(pane) = &s.inbox.thread {
+        let trows = pane.log.rows.as_slice();
+        let tfirst = trows.len().saturating_sub(MAX_ROWS);
+        let mut tlist = Node::new(Role::List);
+        let tlabel = pane
+            .thread
+            .as_ref()
+            .map(|t| {
+                if t.name.is_empty() {
+                    tx(Msg::ThreadTitle).to_string()
+                } else {
+                    t.name.clone()
+                }
+            })
+            .unwrap_or_else(|| tx(Msg::ThreadTitle).to_string());
+        tlist.set_label(tlabel);
+        tlist.add_action(Action::Focus);
+        tlist.set_size_of_set(trows.len());
+        if let Some(r) = b(THREAD_LIST.0) {
+            tlist.set_bounds(r)
+        }
+        let tids: Vec<NodeId> = (tfirst..trows.len())
+            .map(|i| NodeId(thread_message_id(i)))
+            .collect();
+        tlist.set_children(tids.clone());
+        nodes.push((THREAD_LIST, tlist));
+        for (id, (i, row)) in tids.iter().zip(trows.iter().enumerate().skip(tfirst)) {
+            let mut item = Node::new(Role::ListItem);
+            item.set_label(message_label(l, row));
+            item.add_action(Action::ScrollIntoView);
+            if let Some(d) = direction_of(&row.content) {
+                item.set_text_direction(d)
+            }
+            item.set_position_in_set(i);
+            item.set_size_of_set(trows.len());
+            if let Some(r) = b(id.0) {
+                item.set_bounds(r)
+            }
+            nodes.push((*id, item));
+        }
+    }
+
+    // Search panel (workstream G7)
+    if let Some(search) = &s.search {
+        let mut slist = Node::new(Role::List);
+        slist.set_label(tx(Msg::SearchPanel));
+        slist.add_action(Action::Focus);
+        if let Some(r) = b(SEARCH_PANEL.0) {
+            slist.set_bounds(r)
+        }
+        let sids: Vec<NodeId> = (0..search.hits.len())
+            .map(|i| NodeId(search_hit_id(i)))
+            .collect();
+        slist.set_children(sids.clone());
+        nodes.push((SEARCH_PANEL, slist));
+        for (id, (i, hit)) in sids.iter().zip(search.hits.iter().enumerate()) {
+            let mut item = Node::new(Role::ListItem);
+            let label = match hit {
+                Hit::Message { message } => {
+                    let chan = message.channel_name.as_deref().unwrap_or("kanal");
+                    format!("{}: {}", chan, message.message.content)
+                }
+                Hit::Channel { channel } => channel.name.clone(),
+                Hit::Member { user } => user.display_name.clone(),
+            };
+            item.set_label(label);
+            item.add_action(Action::ScrollIntoView);
+            item.set_selected(search.selected == i);
+            item.set_position_in_set(i);
+            item.set_size_of_set(search.hits.len());
+            if let Some(r) = b(id.0) {
+                item.set_bounds(r)
+            }
+            nodes.push((*id, item));
+        }
+    }
+
+    // Composer
+    let field = v.composer.read(cx);
+    let text = field.text().to_string();
+    let mut composer = Node::new(Role::MultilineTextInput);
+    composer.set_label(tx(Msg::ComposerLabel));
+    if text.is_empty() {
+        composer.set_placeholder(field.placeholder.to_string())
+    }
+    composer.set_value(text.clone());
+    let direction = direction_of(&text);
+    if let Some(d) = direction {
+        composer.set_text_direction(d)
+    }
+    for a in [Action::Focus, Action::SetValue, Action::ReplaceSelectedText] {
+        composer.add_action(a)
+    }
+    if let Some(r) = b(COMPOSER.0) {
+        composer.set_bounds(r)
+    }
+    let lines: Vec<&str> = text.split('\n').collect();
+    let run_ids: Vec<NodeId> = (0..lines.len())
+        .map(|i| NodeId(RUN_BASE + i as u64))
+        .collect();
+    for (i, (id, line)) in run_ids.iter().zip(&lines).enumerate() {
+        let mut run = Node::new(Role::TextRun);
+        let value = if i + 1 < lines.len() {
+            format!("{line}\n")
+        } else {
+            line.to_string()
+        };
+        run.set_character_lengths(
+            value
+                .graphemes(true)
+                .map(|g| g.len().min(255) as u8)
+                .collect::<Vec<_>>(),
+        );
+        if let Some(d) = direction_of(line).or(direction) {
+            run.set_text_direction(d)
+        }
+        run.set_value(value);
+        nodes.push((*id, run));
+    }
+    composer.set_children(run_ids);
+    composer.set_text_selection(TextSelection {
+        anchor: position_for_offset(&text, field.model.anchor()),
+        focus: position_for_offset(&text, field.model.cursor()),
+    });
+    nodes.push((COMPOSER, composer));
+
+    // Status
+    let mut status = Node::new(Role::Status);
+    status.set_live(Live::Polite);
+    let conn = match s.conn {
+        Some(crate::state::ConnState::Online) => tx(Msg::ConnOnline),
+        Some(crate::state::ConnState::Reconnecting) => tx(Msg::ConnReconnecting),
+        Some(crate::state::ConnState::Offline) => tx(Msg::ConnOffline),
+        _ => tx(Msg::ConnConnecting),
+    };
+    status.set_label(match &s.last_error {
+        Some(e) => i18n::textf(l, Msg::StatusWithError, &[("status", conn), ("error", e)]),
+        None => conn.to_string(),
+    });
+    if let Some(r) = b(STATUS.0) {
+        status.set_bounds(r)
+    }
+    nodes.push((STATUS, status));
+
+    // New-message announcements
+    let me = s.me.as_ref().map(|u| u.display_name.as_str());
+    let announcement = ANNOUNCER.with_borrow_mut(|a| {
+        a.observe(
+            l,
+            s.selected_channel.as_deref(),
+            s.current_log().map(|log| log.rows.as_slice()),
+            me,
+        )
+        .map(str::to_owned)
+    });
+    let mut announce = Node::new(Role::Status);
+    announce.set_live(Live::Polite);
+    if let Some(text) = announcement {
+        if let Some(d) = direction_of(&text) {
+            announce.set_text_direction(d)
+        }
+        announce.set_label(text);
+    }
+    nodes.push((ANNOUNCE, announce));
+
+    let focus = if s.confirm_action.is_some() && v.moderation_confirm_focus.is_focused(window) {
+        MODERATION_CONFIRM
+    } else if s.confirm_action.is_some() && v.moderation_cancel_focus.is_focused(window) {
+        MODERATION_CANCEL
+    } else if field.focus_handle(cx).is_focused(window) {
+        COMPOSER
+    } else if v.channels_focus.is_focused(window) {
+        // Report the selected channel item, as a listbox does.
+        channels
+            .iter()
+            .position(|c| s.selected_channel.as_deref() == Some(c.id.as_str()))
+            .map(|i| NodeId(channel_id(i)))
+            .unwrap_or(CHANNELS)
+    } else if v.messages_focus.is_focused(window) {
+        MESSAGES
+    } else if v.chess_board_focus.is_focused(window)
+        && chess.is_some_and(|chess| chess.game.is_some())
+    {
+        chess_square_id(v.chess_cursor)
+    } else {
+        chess_controls
+            .into_iter()
+            .find(|control| v.chess_control_focus[*control as usize].is_focused(window))
+            .map_or(ROOT, chess_control_id)
+    };
+    let mut tree = TreeInfo::new(ROOT);
+    tree.toolkit_name = Some("GPUI (Bridge development client)".into());
+    tree.toolkit_version = Some("0.2.2".into());
+    TreeUpdate {
+        nodes,
+        tree: Some(tree),
+        tree_id: TreeId::ROOT,
+        focus,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(id: &str, author: &str, content: &str, delivery: Delivery) -> Row {
+        Row {
+            id: id.into(),
+            author: author.into(),
+            content: content.into(),
+            created_at: 0.0,
+            delivery,
+        }
+    }
+    fn sent(id: &str, author: &str, content: &str) -> Row {
+        row(id, author, content, Delivery::Sent)
+    }
+
+    #[test]
+    fn message_labels_are_localised_with_delivery_state() {
+        let r = sent("m1", "Ayşe", "Günaydın");
+        assert_eq!(message_label(Locale::Tr, &r), "Ayşe: Günaydın");
+        assert_eq!(message_label(Locale::Fr, &r), "Ayşe : Günaydın");
+        assert_eq!(message_label(Locale::Ja, &r), "Ayşe：Günaydın");
+        let sending = row(
+            "local:1",
+            "Ben",
+            "selam",
+            Delivery::Sending { ack_id: "a".into() },
+        );
+        assert_eq!(
+            message_label(Locale::Tr, &sending),
+            "Ben: selam (Gönderiliyor…)"
+        );
+        assert_eq!(
+            message_label(Locale::Zh, &sending),
+            "Ben：selam（正在发送…）"
+        );
+        let failed = row(
+            "local:2",
+            "Ben",
+            "x",
+            Delivery::Failed {
+                ack_id: "a".into(),
+                error: "e".into(),
+            },
+        );
+        assert_eq!(
+            message_label(Locale::En, &failed),
+            "Ben: x (Could not be sent)"
+        );
+    }
+
+    #[test]
+    fn rtl_content_gets_rtl_direction() {
+        assert_eq!(direction_of("مرحبا"), Some(TextDirection::RightToLeft));
+        assert_eq!(direction_of("שלום עולם"), Some(TextDirection::RightToLeft));
+        assert_eq!(direction_of("hello مرحبا"), None);
+        assert_eq!(direction_of("123"), None);
+    }
+
+    #[test]
+    fn announcer_skips_history_own_and_pending_rows_and_announces_arrivals() {
+        let l = Locale::En;
+        let mut a = Announcer::default();
+        // Log not loaded yet, then the history page arrives: baseline, silent.
+        assert_eq!(a.observe(l, Some("c1"), None, Some("Me")), None);
+        let mut rows = vec![sent("m1", "Ece", "old 1"), sent("m2", "Ali", "old 2")];
+        assert_eq!(a.observe(l, Some("c1"), Some(&rows), Some("Me")), None);
+        // Older history prepended: newest unchanged, silent.
+        rows.insert(0, sent("m0", "Ece", "older"));
+        assert_eq!(a.observe(l, Some("c1"), Some(&rows), Some("Me")), None);
+        // Own pending row, then its ack (server id, author = me): silent.
+        rows.push(row(
+            "local:1",
+            "Me",
+            "mine",
+            Delivery::Sending { ack_id: "k".into() },
+        ));
+        assert_eq!(a.observe(l, Some("c1"), Some(&rows), Some("Me")), None);
+        rows.pop();
+        rows.push(sent("m3", "Me", "mine"));
+        assert_eq!(a.observe(l, Some("c1"), Some(&rows), Some("Me")), None);
+        // Someone else writes: announced.
+        rows.push(sent("m4", "Ece", "yeni"));
+        assert_eq!(
+            a.observe(l, Some("c1"), Some(&rows), Some("Me")),
+            Some("New message from Ece: yeni")
+        );
+        // Repainting without change keeps the same text (no new event).
+        assert_eq!(
+            a.observe(l, Some("c1"), Some(&rows), Some("Me")),
+            Some("New message from Ece: yeni")
+        );
+        // Same author and text again: the name still changes (ZWSP alternation), so adapters raise an event.
+        rows.push(sent("m5", "Ece", "yeni"));
+        let second = a
+            .observe(l, Some("c1"), Some(&rows), Some("Me"))
+            .unwrap()
+            .to_string();
+        assert_ne!(second, "New message from Ece: yeni");
+        assert_eq!(
+            second.trim_end_matches('\u{200B}'),
+            "New message from Ece: yeni"
+        );
+        // Channel switch clears the announcement; the new channel's history is a silent baseline.
+        let other = vec![sent("x1", "Ali", "başka")];
+        assert_eq!(a.observe(l, Some("c2"), Some(&other), Some("Me")), None);
+    }
+
+    #[test]
+    fn announcement_is_localised() {
+        let mut a = Announcer::default();
+        let mut rows = vec![sent("m1", "Ece", "a")];
+        a.observe(Locale::Tr, Some("c1"), Some(&rows), None);
+        rows.push(sent("m2", "Ece", "b"));
+        assert_eq!(
+            a.observe(Locale::Tr, Some("c1"), Some(&rows), None),
+            Some("Ece yeni mesaj gönderdi: b")
+        );
+    }
+}

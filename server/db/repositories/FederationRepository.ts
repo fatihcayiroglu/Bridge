@@ -6,6 +6,7 @@ import db from '../loader';
 import { postgresPoolOrTestFallback } from './postgresInvariant';
 import { parsePersistedEpochMillis } from '../../lib/persistedEpoch';
 import { parsePersistedNonNegativeInteger } from '../../lib/persistedInteger';
+import { deadLetterRecord, type DeadLetterRecord } from '../../lib/queueDelivery';
 
 /**
  * P5 FED-02: federation_whitelist / federation_blacklist are
@@ -372,18 +373,35 @@ class FederationRepository {
     return db.apDeliveryQueue.insert(doc);
   }
 
-  async upsertDeliveryEntry(id: string, doc: Record<string, unknown>) {
+  async upsertDeliveryEntry(id: string, doc: Record<string, unknown>, claim?: { owner: string; until: number }) {
     const rawPool = (db as unknown as { _pool?: { query?: (sql: string, values?: unknown[]) => Promise<unknown> } })._pool;
     const pool = postgresPoolOrTestFallback(rawPool?.query ? rawPool : null, 'FederationRepository delivery upsert');
     requiredId(id, 'ActivityPub delivery id');
     const { payload, attempts, nextAt, createdAt } = normalizeDeliveryDoc(doc);
+    if (claim) {
+      requiredId(claim.owner, 'ActivityPub claim owner');
+      if (!Number.isSafeInteger(claim.until) || claim.until <= createdAt) throw new TypeError('Invalid ActivityPub claim deadline');
+      const duration = claim.until - createdAt;
+      // The inline worker may still be posting when the periodic worker wakes.
+      // Publish the row and the inline lease in the same statement.
+      if (pool?.query) {
+        await pool.query(
+          `INSERT INTO ap_delivery_queue (_id, payload, attempts, "nextAt", "createdAt", "claimOwner", "claimUntil")
+           VALUES ($1, $2::jsonb, $3, $4, $5, $6, (EXTRACT(EPOCH FROM statement_timestamp()) * 1000)::bigint + $7::bigint)`,
+          [id, JSON.stringify(payload), attempts, nextAt, createdAt, claim.owner, duration],
+        );
+        return;
+      }
+      return db.apDeliveryQueue.insert({ _id: id, payload, attempts, nextAt, createdAt, claimOwner: claim.owner, claimUntil: claim.until });
+    }
     if (pool?.query) {
       await pool.query(
         `INSERT INTO ap_delivery_queue (_id, payload, attempts, "nextAt", "createdAt", "claimOwner", "claimUntil")
          VALUES ($1,$2::jsonb,$3,$4,$5,NULL,NULL)
          ON CONFLICT (_id) DO UPDATE SET
            payload=EXCLUDED.payload, attempts=EXCLUDED.attempts, "nextAt"=EXCLUDED."nextAt",
-           "createdAt"=EXCLUDED."createdAt", "claimOwner"=NULL, "claimUntil"=NULL`,
+           "createdAt"=EXCLUDED."createdAt", "claimOwner"=NULL, "claimUntil"=NULL
+         WHERE ap_delivery_queue."claimOwner" IS NULL`,
         [id, JSON.stringify(payload), attempts, nextAt, createdAt],
       );
       return;
@@ -411,7 +429,8 @@ class FederationRepository {
       throw new TypeError('Invalid ActivityPub delivery claim parameters');
     }
     const boundedLimit = Math.min(limit, 100);
-    const claimUntil = beforeTs + Math.max(30_000, Math.min(leaseMs, 10 * 60_000));
+    const duration = Math.max(30_000, Math.min(leaseMs, 10 * 60_000));
+    const claimUntil = beforeTs + duration;
     if (!Number.isSafeInteger(claimUntil)) throw new TypeError('Invalid ActivityPub delivery claim deadline');
     const rawPool = (db as unknown as { _pool?: import('pg').Pool })._pool;
     const pool = postgresPoolOrTestFallback(rawPool?.connect ? rawPool : null, 'FederationRepository delivery claim');
@@ -425,18 +444,18 @@ class FederationRepository {
              SELECT _id
                FROM ap_delivery_queue
               WHERE "nextAt" <= $1
-                AND ("claimUntil" IS NULL OR "claimUntil" <= $1)
+                AND ("claimUntil" IS NULL OR "claimUntil" <= EXTRACT(EPOCH FROM statement_timestamp()) * 1000)
               ORDER BY "nextAt" ASC, "createdAt" ASC
               FOR UPDATE SKIP LOCKED
               LIMIT $4
            )
            UPDATE ap_delivery_queue q
               SET "claimOwner" = $2,
-                  "claimUntil" = $3
+                  "claimUntil" = (EXTRACT(EPOCH FROM statement_timestamp()) * 1000)::bigint + $3::bigint
              FROM due
             WHERE q._id = due._id
           RETURNING q.*`,
-          [beforeTs, claimOwner, claimUntil, boundedLimit],
+          [beforeTs, claimOwner, duration, boundedLimit],
         );
         await client.query('COMMIT');
         return result.rows;
@@ -470,10 +489,43 @@ class FederationRepository {
     }
   }
 
+  async renewDeliveryClaim(id: string, claimOwner: string, leaseMs: number): Promise<boolean> {
+    requiredId(id, 'ActivityPub delivery id');
+    requiredId(claimOwner, 'ActivityPub claim owner');
+    if (!Number.isSafeInteger(leaseMs) || leaseMs < 30_000 || leaseMs > 10 * 60_000) {
+      throw new TypeError('Invalid ActivityPub delivery lease duration');
+    }
+    const pg = (db as unknown as { _pool?: import('pg').Pool })._pool;
+    const pool = postgresPoolOrTestFallback(pg?.query ? pg : null, 'FederationRepository delivery renewal');
+    if (pool) {
+      const result = await pool.query(
+        `UPDATE ap_delivery_queue
+            SET "claimUntil" = GREATEST("claimUntil", (EXTRACT(EPOCH FROM clock_timestamp()) * 1000)::bigint + $3::bigint)
+          WHERE _id = $1 AND "claimOwner" = $2
+            AND "claimUntil" > EXTRACT(EPOCH FROM clock_timestamp()) * 1000`,
+        [id, claimOwner, leaseMs],
+      );
+      return result.rowCount === 1;
+    }
+    const now = Date.now();
+    const result = await db.apDeliveryQueue.update({ _id: id, claimOwner, claimUntil: { $gt: now } }, { $set: { claimUntil: now + leaseMs } });
+    return result.updated === 1;
+  }
+
   async releaseDeliveryClaim(id: string, claimOwner: string, doc: Record<string, unknown>) {
     requiredId(id, 'ActivityPub delivery id');
     requiredId(claimOwner, 'ActivityPub claim owner');
     const normalized = normalizeDeliveryDoc(doc);
+    const pg = (db as unknown as { _pool?: import('pg').Pool })._pool;
+    if (pg?.query) {
+      const { payload, attempts, nextAt } = normalized;
+      return pg.query(
+        `UPDATE ap_delivery_queue
+            SET payload = $3::jsonb, attempts = $4, "nextAt" = $5, "claimOwner" = NULL, "claimUntil" = NULL
+          WHERE _id = $1 AND "claimOwner" = $2 AND "claimUntil" > EXTRACT(EPOCH FROM clock_timestamp()) * 1000`,
+        [id, claimOwner, JSON.stringify(payload), attempts, nextAt],
+      );
+    }
     return db.apDeliveryQueue.update(
       { _id: id, claimOwner },
       { $set: { ...normalized, claimOwner: null, claimUntil: null } },
@@ -483,7 +535,51 @@ class FederationRepository {
   async removeDeliveryEntry(id: string, claimOwner?: string) {
     requiredId(id, 'ActivityPub delivery id');
     if (claimOwner !== undefined) requiredId(claimOwner, 'ActivityPub claim owner');
+    const pg = (db as unknown as { _pool?: import('pg').Pool })._pool;
+    if (pg?.query && claimOwner) {
+      return pg.query(
+        `DELETE FROM ap_delivery_queue WHERE _id = $1 AND "claimOwner" = $2
+           AND "claimUntil" > EXTRACT(EPOCH FROM clock_timestamp()) * 1000`,
+        [id, claimOwner],
+      );
+    }
     return db.apDeliveryQueue.remove(claimOwner ? { _id: id, claimOwner } : { _id: id });
+  }
+
+  /** Replace a currently owned delivery with a terminal record in one transaction. */
+  async deadLetterDelivery(id: string, claimOwner: string, reason: DeadLetterRecord['reason'], attempts: number | null): Promise<boolean> {
+    requiredId(claimOwner, 'ActivityPub claim owner');
+    const record = deadLetterRecord({ queue: 'activitypub', messageId: id, reason, attemptsMade: attempts, failedAt: Date.now() });
+    const pg = (db as unknown as { _pool?: import('pg').Pool })._pool;
+    if (!pg?.query) throw new Error('PostgreSQL pool unavailable for ActivityPub dead-lettering');
+    const result = await pg.query(
+      `WITH removed AS (
+         DELETE FROM ap_delivery_queue WHERE _id = $1 AND "claimOwner" = $2
+           AND "claimUntil" > EXTRACT(EPOCH FROM clock_timestamp()) * 1000
+         RETURNING _id
+       )
+       INSERT INTO ap_delivery_dead_letters (_id, reason, attempts, "failedAt")
+       SELECT _id, $3, $4, $5 FROM removed
+       ON CONFLICT (_id) DO NOTHING`,
+      [record.messageId, claimOwner, record.reason, record.attemptsMade, record.failedAt],
+    );
+    return result.rowCount === 1;
+  }
+
+  /** The worker prunes diagnostic metadata in bounded batches using database time. */
+  async pruneDeliveryDeadLetters(): Promise<number> {
+    const pg = (db as unknown as { _pool?: import('pg').Pool })._pool;
+    if (!pg?.query) throw new Error('PostgreSQL pool unavailable for ActivityPub dead-letter pruning');
+    const result = await pg.query(
+      `WITH expired AS (
+         SELECT _id FROM ap_delivery_dead_letters
+          WHERE "failedAt" <= EXTRACT(EPOCH FROM clock_timestamp() - INTERVAL '7 days') * 1000
+          ORDER BY "failedAt", _id
+          FOR UPDATE SKIP LOCKED LIMIT 1000
+       )
+       DELETE FROM ap_delivery_dead_letters d USING expired WHERE d._id = expired._id`,
+    );
+    return result.rowCount ?? 0;
   }
 
   async countPendingDeliveries() {

@@ -8,15 +8,23 @@ import { Federation, Users } from '../../db/repositories';
 import { v4 as uuidv4 } from 'uuid';
 import crypto from 'crypto';
 import { checkFederationACL } from '../admin/federation-acl';
+import type { DeadLetterRecord } from '../../lib/queueDelivery';
 
-interface ApActor { _id: string; username: string; apPublicKey?: string | null; apPrivateKey?: string | null; }
+interface ApActor { _id: string; username: string; }
 interface DeliveryPayload { inboxUrl: string; activity: Record<string, unknown>; fromUser: ApActor | null; }
+interface DeliveryClaim { id: string; owner: string; }
+type TerminalReason = DeadLetterRecord['reason'];
+
+function signingIdentity(actor: ApActor | null): ApActor | null {
+  return actor ? { _id: actor._id, username: actor.username } : null;
+}
 
 function isDeliveryPayload(value: unknown): value is DeliveryPayload {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-    && typeof (value as { inboxUrl?: unknown }).inboxUrl === 'string'
-    && !!(value as { activity?: unknown }).activity
-    && typeof (value as { activity?: unknown }).activity === 'object';
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const { inboxUrl, activity, fromUser } = value as Partial<DeliveryPayload>;
+  return typeof inboxUrl === 'string' && inboxUrl.length > 0
+    && !!activity && typeof activity === 'object' && !Array.isArray(activity)
+    && (fromUser == null || (typeof fromUser._id === 'string' && typeof fromUser.username === 'string'));
 }
 function parseDeliveryAttempts(value: unknown): number {
   let parsed: number;
@@ -65,38 +73,52 @@ export function parseRetrySchedule(raw: string | undefined): number[] {
 const RETRY_DELAYS = parseRetrySchedule(process.env.FEDERATION_DELIVERY_RETRY_DELAYS_MS);
 const INLINE_DELIVERY_WAIT_MS = 1_500;
 const MAX_ATTEMPTS = RETRY_DELAYS.length;
-const RETRY_WORKER_ID = `federation:${process.pid}:${uuidv4()}`;
 const RETRY_LEASE_MS = 120_000;
 const RETRY_BATCH = 50;
+const DEAD_LETTER_SWEEP_MS = 60 * 60_000;
+const newClaimOwner = () => `federation:${process.pid}:${crypto.randomUUID()}`;
 
-async function _persistRetry(id: string, payload: DeliveryPayload, attempt: number, claimOwner?: string): Promise<void> {
-  if (attempt >= MAX_ATTEMPTS) {
-    // Dead letter: the one place a federated activity is knowingly lost —
-    // logged at error level with enough to find it, never its content.
-    logger.error({
-      id, event: 'federation.delivery.max_retries', attempts: attempt,
-      inboxHost: _hostOf(payload.inboxUrl), activityType: payload.activity?.type, activityId: payload.activity?.id,
-    }, 'Federation delivery dead-lettered: retry schedule exhausted; giving up.');
-    await Federation.removeDeliveryEntry(id, claimOwner);
-    return;
-  }
-  const delay = RETRY_DELAYS[attempt] ?? RETRY_DELAYS[RETRY_DELAYS.length - 1]!;
-  const entry = {
-    payload,
+function deliveryEntry(payload: DeliveryPayload, attempt: number) {
+  const now = Date.now();
+  return {
+    payload: { ...payload, fromUser: signingIdentity(payload.fromUser) },
     attempts: attempt,
-    nextAt:   Date.now() + delay,
-    createdAt: Date.now(),
+    nextAt: now + RETRY_DELAYS[attempt]!,
+    createdAt: now,
   };
-  // A durable retry write is part of delivery correctness. Silently swallowing
-  // this error turns a transient DB failure into an undetectable lost message.
-  if (claimOwner) {
-    await Federation.releaseDeliveryClaim(id, claimOwner, entry);
-  } else {
-    await Federation.upsertDeliveryEntry(id, entry);
-  }
+}
+
+async function deadLetter(claim: DeliveryClaim, reason: TerminalReason, attempts: number | null): Promise<void> {
+  if (!await Federation.deadLetterDelivery(claim.id, claim.owner, reason, attempts)) return;
+  const event = reason === 'attempts_exhausted' ? 'federation.delivery.max_retries' : 'federation.delivery.dead_letter';
+  logger.error({ id: claim.id, event, reason, attempts }, 'Federation delivery moved to the dead-letter queue.');
+}
+
+async function _persistRetry(claim: DeliveryClaim, payload: DeliveryPayload, attempt: number): Promise<void> {
+  if (attempt >= MAX_ATTEMPTS) return deadLetter(claim, 'attempts_exhausted', attempt);
+  await Federation.releaseDeliveryClaim(claim.id, claim.owner, deliveryEntry(payload, attempt));
 }
 
 let _retryWorker: ReturnType<typeof setInterval> | null = null;
+let _startupRecovery: ReturnType<typeof setImmediate> | null = null;
+
+async function deliverClaimedEntry(entry: Record<string, unknown>, owner: string, startup: boolean): Promise<void> {
+  const claim = { id: String(entry._id), owner };
+  if (!isDeliveryPayload(entry.payload)) {
+    const event = startup ? 'federation.delivery.invalid_startup_payload' : 'federation.delivery.invalid_queue_payload';
+    logger.warn({ id: claim.id, event }, 'Invalid delivery payload.');
+    return deadLetter(claim, 'poison_message', null);
+  }
+  let attempts: number;
+  try { attempts = parseDeliveryAttempts(entry.attempts); }
+  catch {
+    const event = startup ? 'federation.delivery.invalid_startup_attempts' : 'federation.delivery.invalid_attempts';
+    logger.warn({ id: claim.id, event }, 'Invalid delivery attempt counter.');
+    return deadLetter(claim, 'invalid_state', null);
+  }
+  if (attempts >= MAX_ATTEMPTS) return deadLetter(claim, 'attempts_exhausted', attempts);
+  await _doDeliver(entry.payload, attempts + 1, claim);
+}
 
 /**
  * Starts the durable delivery retry worker and the startup recovery pass.
@@ -110,85 +132,48 @@ let _retryWorker: ReturnType<typeof setInterval> | null = null;
  */
 export function startFederationDeliveryWorker(): void {
   if (_retryWorker) return;
-  // Retry worker — her 30 saniyede bir çalışır; DB'den pending delivery'leri alır
-  _retryWorker = setInterval(async () => {
+  let running = false;
+  let nextSweep = 0;
+  const run = async (startup: boolean) => {
+    if (_retryWorker !== timer || running) return;
+    running = true;
     try {
-      const pending = await Federation.claimPendingDeliveries(Date.now(), RETRY_WORKER_ID, RETRY_LEASE_MS, RETRY_BATCH);
+      const owner = newClaimOwner();
+      const pending = await Federation.claimPendingDeliveries(Date.now(), owner, RETRY_LEASE_MS, RETRY_BATCH);
+      if (startup && pending.length) {
+        logger.info({ count: pending.length, event: 'federation.delivery.startup_recovery' }, 'Recovering pending AP deliveries from previous run.');
+      }
       for (const entry of pending) {
-        if (!isDeliveryPayload(entry.payload)) {
-          logger.warn({ id: entry._id, event: 'federation.delivery.invalid_queue_payload' }, 'Invalid delivery payload; removing poison entry.');
-          await Federation.removeDeliveryEntry(String(entry._id), RETRY_WORKER_ID);
-          continue;
-        }
-        // Do NOT delete before the network attempt. A process crash between
-        // delete and POST would permanently lose the delivery. Persisted attempt
-        // state is security/durability metadata: malformed values are poison, not
-        // "zero retries". Drop such rows instead of creating an endless loop.
-        let attempts: number;
-        try { attempts = parseDeliveryAttempts(entry.attempts); }
-        catch {
-          logger.warn({ id: entry._id, event: 'federation.delivery.invalid_attempts' }, 'Invalid delivery attempts; removing poison entry.');
-          await Federation.removeDeliveryEntry(String(entry._id), RETRY_WORKER_ID);
-          continue;
-        }
-        if (attempts >= MAX_ATTEMPTS) {
-          await Federation.removeDeliveryEntry(String(entry._id), RETRY_WORKER_ID);
-          continue;
-        }
-        await _doDeliver(entry.payload, attempts + 1, String(entry._id), RETRY_WORKER_ID);
+        if (_retryWorker !== timer) break;
+        await deliverClaimedEntry(entry, owner, startup);
+      }
+      if (_retryWorker === timer && Date.now() >= nextSweep) {
+        await Federation.pruneDeliveryDeadLetters();
+        nextSweep = Date.now() + DEAD_LETTER_SWEEP_MS;
       }
     } catch (err) {
-      logger.warn({ err, event: 'federation.delivery.retry_worker_failed' }, 'Retry worker failed; durable entries remain queued.');
+      const event = startup ? 'federation.delivery.startup_recovery_failed' : 'federation.delivery.retry_worker_failed';
+      const errorType = err instanceof Error ? err.name : 'UnknownError';
+      logger.warn({ errorType, event }, 'Delivery batch failed; unresolved entries remain durable.');
+    } finally {
+      running = false;
     }
-  }, 30_000);
-
-  // Node.js process exit'te timer'ı temizle
-  if (_retryWorker.unref) _retryWorker.unref();
-
-  // ── Startup recovery ──────────────────────────────────────────
-  // Server başladığında kalmış pending delivery'leri hemen kuyruğa al.
-  // setImmediate ile event loop'un başlamasını bekle.
-  setImmediate(async () => {
-    try {
-      const pending = await Federation.claimPendingDeliveries(Date.now(), RETRY_WORKER_ID, RETRY_LEASE_MS, RETRY_BATCH);
-      if (pending.length > 0) {
-        logger.info(
-          { count: pending.length, event: 'federation.delivery.startup_recovery' },
-          'Recovering pending AP deliveries from previous run.'
-        );
-        for (const entry of pending) {
-          if (!isDeliveryPayload(entry.payload)) {
-            logger.warn({ id: entry._id, event: 'federation.delivery.invalid_startup_payload' }, 'Invalid startup delivery payload; removing poison entry.');
-            await Federation.removeDeliveryEntry(String(entry._id), RETRY_WORKER_ID);
-            continue;
-          }
-          let attempts: number;
-          try { attempts = parseDeliveryAttempts(entry.attempts); }
-          catch {
-            logger.warn({ id: entry._id, event: 'federation.delivery.invalid_startup_attempts' }, 'Invalid startup delivery attempts; removing poison entry.');
-            await Federation.removeDeliveryEntry(String(entry._id), RETRY_WORKER_ID);
-            continue;
-          }
-          if (attempts >= MAX_ATTEMPTS) {
-            await Federation.removeDeliveryEntry(String(entry._id), RETRY_WORKER_ID);
-            continue;
-          }
-          // Startup recovery is a real retry too. The old path reused the stored
-          // attempt number, so repeated restarts could keep the same delivery at
-          // the same retry generation forever.
-          await _doDeliver(entry.payload, attempts + 1, String(entry._id), RETRY_WORKER_ID);
-        }
-      }
-    } catch (err) {
-      logger.warn({ err, event: 'federation.delivery.startup_recovery_failed' }, 'Startup delivery recovery failed; durable entries remain for the retry worker.');
-    }
+  };
+  const timer = setInterval(() => run(false), 30_000);
+  _retryWorker = timer;
+  timer.unref?.();
+  _startupRecovery = setImmediate(() => {
+    _startupRecovery = null;
+    return run(true);
   });
 }
 
 /** Graceful shutdown / tests. */
 export function stopFederationDeliveryWorker(): void {
   if (_retryWorker) clearInterval(_retryWorker);
+  if (_startupRecovery) clearImmediate(_startupRecovery);
   _retryWorker = null;
+  _startupRecovery = null;
 }
 
 // ── HTTP Signature ─────────────────────────────────────────────
@@ -277,34 +262,38 @@ async function _outboundAcl(url: string): Promise<'allowed' | 'blocked' | 'unkno
   }
 }
 
-async function _aclStops(url: string, payload: DeliveryPayload, attempt: number, retryId: string | null, claimOwner?: string): Promise<boolean> {
+async function _aclStops(url: string, payload: DeliveryPayload, attempt: number, claim: DeliveryClaim): Promise<boolean> {
   const verdict = await _outboundAcl(url);
   if (verdict === 'allowed') return false;
   if (verdict === 'blocked') {
     logger.info({ host: _hostOf(url), activityType: payload.activity?.type, event: 'federation.delivery.blocked_by_acl' },
       'Delivery to a blocked federation domain dropped.');
-    if (retryId) await Federation.removeDeliveryEntry(retryId, claimOwner);
-  } else if (retryId) {
-    await _persistRetry(retryId, payload, attempt, claimOwner);
+    await Federation.removeDeliveryEntry(claim.id, claim.owner);
+  } else {
+    await _persistRetry(claim, payload, attempt);
   }
   return true;
 }
 
-async function _doDeliver(payload: DeliveryPayload, attempt: number, retryId: string | null, claimOwner?: string): Promise<void> {
+async function _doDeliver(payload: DeliveryPayload, attempt: number, claim: DeliveryClaim): Promise<void> {
   const { inboxUrl, activity, fromUser } = payload;
 
+  // Batches can wait behind slow peers. Renew only a still-owned, live lease
+  // before performing remote I/O. An expired worker yields to the next claim.
+  if (!await Federation.renewDeliveryClaim(claim.id, claim.owner, RETRY_LEASE_MS)) return;
+
   // Before resolving: resolving fetches the remote actor document.
-  if (await _aclStops(inboxUrl, payload, attempt, retryId, claimOwner)) return;
+  if (await _aclStops(inboxUrl, payload, attempt, claim)) return;
 
   const targetInbox = await resolveInbox(inboxUrl);
   if (!targetInbox) {
-    logger.warn({ inboxUrl, event: 'federation.delivery.no_inbox' }, 'Could not resolve inbox URL; scheduling retry.');
-    if (retryId) await _persistRetry(retryId, payload, attempt, claimOwner);
+    logger.warn({ host: _hostOf(inboxUrl), event: 'federation.delivery.no_inbox' }, 'Could not resolve inbox URL; scheduling retry.');
+    await _persistRetry(claim, payload, attempt);
     return;
   }
   // The resolved inbox may live on another (blocked) domain than the actor.
   if (_hostOf(targetInbox) !== _hostOf(inboxUrl)
-    && await _aclStops(targetInbox, payload, attempt, retryId, claimOwner)) return;
+    && await _aclStops(targetInbox, payload, attempt, claim)) return;
 
   const body       = JSON.stringify(activity);
   // SECURITY: özel anahtar user_ap_keys tablosundan ayrı sorguyla alınır
@@ -332,25 +321,22 @@ async function _doDeliver(payload: DeliveryPayload, attempt: number, retryId: st
       timeoutMs: 10_000,
     });
   } catch (err) {
-    logger.warn({ err, targetInbox, attempt, event: 'federation.delivery.failed' }, 'Delivery failed; scheduling retry.');
-    if (retryId) await _persistRetry(retryId, payload, attempt, claimOwner);
+    const errorType = err instanceof Error ? err.name : 'UnknownError';
+    logger.warn({ errorType, host: _hostOf(targetInbox), attempt, event: 'federation.delivery.failed' }, 'Delivery failed; scheduling retry.');
+    await _persistRetry(claim, payload, attempt);
     return;
   }
 
   if (!resp.ok) {
-    logger.warn({ status: resp.status, targetInbox, attempt, event: 'federation.delivery.non_2xx' },
-      'Non-2xx response; scheduling retry.');
-    if (retryId) {
-      if (resp.status === 410) await Federation.removeDeliveryEntry(retryId, claimOwner); // kalıcı hata
-      else await _persistRetry(retryId, payload, attempt, claimOwner);
-    }
+    logger.warn({ status: resp.status, host: _hostOf(targetInbox), attempt, event: 'federation.delivery.non_2xx' }, 'Remote inbox returned a non-success status.');
+    if (resp.status === 410) await deadLetter(claim, 'permanent_failure', attempt);
+    else await _persistRetry(claim, payload, attempt);
     return;
   }
 
   // Success is the only normal point at which a durable queue entry is
-  // acknowledged/deleted. Initial deliveries may not have an entry yet; the
-  // repository delete is intentionally idempotent.
-  if (retryId) await Federation.removeDeliveryEntry(retryId, claimOwner);
+  // acknowledged. A late worker cannot remove a newer worker's claim.
+  await Federation.removeDeliveryEntry(claim.id, claim.owner);
 }
 
 // ── Public: can this actor be followed at all? ──────────────────
@@ -395,11 +381,12 @@ export async function resolveFollowTarget(actorUrl: string): Promise<FollowTarge
 // ── Public: deliver one activity to one inbox ──────────────────
 async function deliverApActivity(inboxUrl: string, activity: Record<string, unknown>, fromUser: ApActor | null): Promise<void> {
   const id = uuidv4();
-  const payload: DeliveryPayload = { inboxUrl, activity, fromUser };
-  // Persist BEFORE the first network attempt. Otherwise a process crash after
-  // entering fetchT() but before its promise settles can lose the delivery
-  // without ever creating a retry row. Success removes this durable intent.
-  await _persistRetry(id, payload, 0);
+  const owner = newClaimOwner();
+  const payload: DeliveryPayload = { inboxUrl, activity, fromUser: signingIdentity(fromUser) };
+  const entry = deliveryEntry(payload, 0);
+  // The row and its lease are visible in the same commit, so the periodic
+  // worker cannot start another attempt while the inline delivery is in flight.
+  await Federation.upsertDeliveryEntry(id, entry, { owner, until: entry.createdAt + RETRY_LEASE_MS });
   // P5 FED-09 — measured in the two-instance lab: with one follower's server
   // hanging, publishing took ~8 s (and an inbound Follow held the remote's
   // request open while its Accept was delivered back), because the request
@@ -407,8 +394,8 @@ async function deliverApActivity(inboxUrl: string, activity: Record<string, unkn
   // guarantee; the request now waits at most INLINE_DELIVERY_WAIT_MS for the
   // first attempt, which carries on in the background (its outcome lands in
   // the queue row exactly as before). Fast peers are unaffected.
-  const attempt = _doDeliver(payload, 0, id);
-  attempt.catch((err) => logger.warn({ err, id, event: 'federation.delivery.background_attempt_failed' },
+  const attempt = _doDeliver(payload, 0, { id, owner });
+  attempt.catch((err) => logger.warn({ errorType: err instanceof Error ? err.name : 'UnknownError', id, event: 'federation.delivery.background_attempt_failed' },
     'Background delivery attempt failed; the durable queue row remains for the retry worker.'));
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

@@ -82,6 +82,77 @@ export const NODE_HEARTBEAT_MS = Math.max(1_000, Math.floor(NODE_LEASE_MS / 3));
 export const REGISTRY_SETTLE_MS = NODE_HEARTBEAT_MS * 2 + 2_000;
 const BOOT_NONCE = randomUUID();
 
+// One local room generation may have a Redis re-assertion in flight when its
+// router is closed. A late re-assertion can restore an already-deleted Redis
+// room key (the Lua script must restore missing keys after Redis data loss).
+// Fence each generation *before* any await: releases wait for earlier refresh
+// commands and later refresh calls cannot resurrect a closed room.
+interface RoomLeaseOperations {
+  pendingRefreshes: Set<Promise<boolean>>;
+  released: boolean;
+  evictionTimer?: ReturnType<typeof setTimeout>;
+}
+const roomLeaseOperations = new Map<string, RoomLeaseOperations>();
+const RELEASE_FENCE_RETENTION_MS = NODE_LEASE_MS * 2 + REDIS_COMMAND_TIMEOUT_MS;
+
+function leaseOperationKey(channelId: string, leaseToken: string): string {
+  return JSON.stringify([channelId, leaseToken]);
+}
+
+function ensureLeaseOperations(key: string): RoomLeaseOperations {
+  let state = roomLeaseOperations.get(key);
+  if (!state) {
+    state = { pendingRefreshes: new Set(), released: false };
+    roomLeaseOperations.set(key, state);
+  }
+  return state;
+}
+
+function retainReleaseFence(key: string, state: RoomLeaseOperations): void {
+  if (state.evictionTimer) clearTimeout(state.evictionTimer);
+  // A timer/Redis command from an older room cannot remain pending beyond the
+  // bounded command timeout; keep the tombstone for additional heartbeats so
+  // delayed local callbacks still fail closed without an unbounded token set.
+  state.evictionTimer = setTimeout(() => {
+    if (roomLeaseOperations.get(key) === state) roomLeaseOperations.delete(key);
+  }, RELEASE_FENCE_RETENTION_MS);
+  state.evictionTimer.unref?.();
+}
+
+// Each *room incarnation* gets a different opaque Redis value even when the
+// owning node is unchanged. A delayed release/refresh from an earlier room
+// must never delete or renew a newer room on the same node.
+function newRoomLeaseValue(): string {
+  return JSON.stringify({ n: INSTANCE_ID, g: randomUUID() });
+}
+
+// The public routing API still exposes only node IDs. Read legacy plain-node
+// records during rolling upgrades; new claims replace them atomically.
+function roomOwnerFromValue(value: string | null): string | null {
+  if (value === null) return null;
+  try {
+    const record: unknown = JSON.parse(value);
+    if (record && typeof record === 'object' &&
+        typeof (record as { n?: unknown }).n === 'string' &&
+        typeof (record as { g?: unknown }).g === 'string') {
+      return (record as { n: string }).n;
+    }
+  } catch { /* legacy plain node ID */ }
+  return value;
+}
+
+// Lua receives the SAME encoded value used for atomic compare-and-delete.
+// Legacy records are recognized by their plain node-ID value.
+const ROOM_NODE_LUA = `local function room_node(value)
+  if not value then return nil end
+  local ok, decoded = pcall(cjson.decode, value)
+  if ok and type(decoded) == 'table' and type(decoded.n) == 'string' and type(decoded.g) == 'string' then
+    return decoded.n
+  end
+  return value
+end`;
+
+
 /** Registry epoch creation shared by claim and heartbeat (Redis server clock). */
 const EPOCH_LUA = `local t = redis.call('TIME')
 local now = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
@@ -92,43 +163,55 @@ if not epoch then
 end`;
 
 /** Keep this node's liveness lease; value is the boot nonce of this process. */
-const NODE_LEASE_LUA = `if redis.call('GET', KEYS[3]) == ARGV[5] then
+// A public INSTANCE_ID must identify exactly one live SFU process. Distinct
+// processes have distinct BOOT_NONCE values, even if a deployment accidentally
+// gives them the same INSTANCE_ID. The earlier unconditional SET here let a
+// second process steal the node's liveness lease and then claim/reassert rooms
+// as if it were the first process (split brain). Fail atomically before ANY
+// room write when a different live boot nonce is already registered. Allow a
+// successor only after the previous node lease has actually expired.
+const NODE_LEASE_LUA = `local existing_boot = redis.call('GET', KEYS[3])
+if existing_boot and existing_boot ~= ARGV[5] then
+  return redis.error_reply('SFU_NODE_ID_CONFLICT')
+end
+if existing_boot then
   redis.call('PEXPIRE', KEYS[3], tonumber(ARGV[6]))
 else
   redis.call('SET', KEYS[3], ARGV[5], 'PX', tonumber(ARGV[6]))
 end`;
 
 // KEYS: room, epoch, own node key.
-// ARGV: me, room ttl s, settle ms, node key prefix, boot nonce, node lease ms.
-const CLAIM_LUA = `${EPOCH_LUA}
+// ARGV: me, room ttl s, settle ms, node key prefix, boot nonce, node lease ms, new room value.
+const CLAIM_LUA = `${ROOM_NODE_LUA}
+${EPOCH_LUA}
 ${NODE_LEASE_LUA}
 local me = ARGV[1]
 local ttl = tonumber(ARGV[2])
-local owner = redis.call('GET', KEYS[1])
+local owner = room_node(redis.call('GET', KEYS[1]))
 if owner == me then
-  redis.call('EXPIRE', KEYS[1], ttl)
+  redis.call('SET', KEYS[1], ARGV[7], 'EX', ttl)
   return {'owned', me}
 end
 if not owner then
   if now - epoch < tonumber(ARGV[3]) then return {'settling', ''} end
-  redis.call('SET', KEYS[1], me, 'EX', ttl)
+  redis.call('SET', KEYS[1], ARGV[7], 'EX', ttl)
   return {'owned', me}
 end
 if redis.call('EXISTS', ARGV[4] .. owner) == 1 then return {'remote', owner} end
-redis.call('SET', KEYS[1], me, 'EX', ttl)
+redis.call('SET', KEYS[1], ARGV[7], 'EX', ttl)
 return {'takeover', owner}`;
 
 // Heartbeat + re-assertion of one room this node is serving.
-// KEYS: room, epoch, own node key. ARGV: me, room ttl s, (unused), (unused), boot nonce, node lease ms.
+// KEYS: room, epoch, own node key. ARGV: me, room ttl s, (unused), (unused), boot nonce, node lease ms, exact lease value.
 const REASSERT_LUA = `${EPOCH_LUA}
 ${NODE_LEASE_LUA}
 local owner = redis.call('GET', KEYS[1])
-if owner == ARGV[1] then
+if owner == ARGV[7] then
   redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2]))
   return 1
 end
 if not owner then
-  redis.call('SET', KEYS[1], ARGV[1], 'EX', tonumber(ARGV[2]))
+  redis.call('SET', KEYS[1], ARGV[7], 'EX', tonumber(ARGV[2]))
   return 1
 end
 return 0`;
@@ -177,15 +260,58 @@ export function stopRegistryMaintenance(): void {
   _epochTimer = null;
 }
 
+// ── DÜZENLİ KAPANIŞTA DÜĞÜM KİRASINI BIRAKMA (FO-05 kurulumu, 2026-12-02) ──────
+// Düzenli kapanış odaları bırakıyordu ama düğüm canlılık kirasını
+// (`bridge:sfu:node:<id>`, NODE_LEASE_MS) bırakmıyordu. Aynı INSTANCE_ID ile
+// yeniden başlayan süreç yeni BOOT_NONCE taşır; NODE_LEASE_LUA eski kira
+// dolana kadar her talebi SFU_NODE_ID_CONFLICT ile reddeder. ÖLÇÜLDÜ (resmî
+// matris, failover): SIGTERM + yeniden başlatmadan 13 sn sonra düğüme
+// sabitlenmiş katılım "Ses altyapısı şu anda kullanılamıyor" ile düştü.
+// Kayan güncellemede düğüm başına ~30 sn'ye kadar yeni katılım reddedilir.
+// Kira yalnızca HÂLÂ bu sürecin BOOT_NONCE'ını taşıyorsa silinir: aynı kimliği
+// kullanan başka canlı bir süreç (çift-kimlik koruması) etkilenmez. Bırakmadan
+// sonra bu süreç oda talep etmez ve odayı yeniden ilan etmez; aksi hâlde geç bir
+// kalp atışı kirayı yeniden yazıp halefi tekrar kilitlerdi.
+const RETIRE_NODE_LUA = `if redis.call('GET', KEYS[1]) == ARGV[1] then
+  return redis.call('DEL', KEYS[1])
+end
+return 0`;
+let _nodeLeaseRetired = false;
+
+/**
+ * Graceful shutdown only, after room releases have drained: give up this
+ * process's node liveness lease so a restarted successor with the same
+ * INSTANCE_ID can claim rooms at once. `true` = the lease was ours and removed.
+ */
+export async function retireNodeLease(): Promise<boolean> {
+  _nodeLeaseRetired = true;
+  const r = await _getRedis();
+  if (!r) return false;
+  // A re-assertion already in flight may still (re)write the lease; let it land first.
+  await Promise.allSettled([...roomLeaseOperations.values()].flatMap(s => [...s.pendingRefreshes]));
+  const deleted = await runSfuRedisCommand(r, 'retire node lease', client => client.eval(
+    RETIRE_NODE_LUA, { keys: [`${NODE_KEY_PREFIX}${INSTANCE_ID}`], arguments: [BOOT_NONCE] },
+  ));
+  return Number(deleted) === 1;
+}
+
 /** A brand-new room cannot be claimed while the registry settles after (re)creation. */
 export class SfuRegistrySettlingError extends Error {
   constructor(public readonly channelId: string) {
     super(`[SFU Registry] registry is settling; room ${channelId} cannot be claimed yet`);
+    this.name = 'SfuRegistrySettlingError';
   }
 }
 
-function ownershipArgs(): string[] {
-  return [INSTANCE_ID, String(TTL_SECONDS), String(REGISTRY_SETTLE_MS), NODE_KEY_PREFIX, BOOT_NONCE, String(NODE_LEASE_MS)];
+function ownershipArgs(leaseValue: string): string[] {
+  return [INSTANCE_ID, String(TTL_SECONDS), String(REGISTRY_SETTLE_MS), NODE_KEY_PREFIX,
+    BOOT_NONCE, String(NODE_LEASE_MS), leaseValue];
+}
+
+function requireLeaseToken(leaseToken: string): void {
+  if (typeof leaseToken !== 'string' || !leaseToken) {
+    throw new Error('[SFU Registry] a room generation lease token is required');
+  }
 }
 
 async function runSfuRedisCommand<T>(
@@ -226,10 +352,10 @@ async function runSfuRedisCommand<T>(
   }
 }
 
-async function reassertOwnedRoom(r: RedisClient, key: string): Promise<boolean> {
+async function reassertOwnedRoom(r: RedisClient, key: string, leaseToken: string): Promise<boolean> {
   const result = await runSfuRedisCommand(r, 'reassert owned room', client => client.eval(
     REASSERT_LUA,
-    { keys: [key, EPOCH_KEY, `${NODE_KEY_PREFIX}${INSTANCE_ID}`], arguments: ownershipArgs() },
+    { keys: [key, EPOCH_KEY, `${NODE_KEY_PREFIX}${INSTANCE_ID}`], arguments: ownershipArgs(leaseToken) },
   ));
   return Number(result) === 1;
 }
@@ -275,16 +401,17 @@ export async function _closeForTest(): Promise<void> {
   const client = redis as unknown as { quit?: () => Promise<unknown> } | null;
   redis = null;
   redisConnectPromise = null;
+  for (const state of roomLeaseOperations.values()) {
+    if (state.evictionTimer) clearTimeout(state.evictionTimer);
+  }
+  roomLeaseOperations.clear();
   if (client?.quit) { try { await client.quit(); } catch { /* zaten kapalı */ } }
 }
 
 /** `claimRoom` sonucu — sahiplik kazanıldı mı, kazanılmadıysa sahibi kim. */
-export interface RoomClaim {
-  /** Bu node odanın KANONİK sahibi mi? */
-  owned: boolean;
-  /** Kayıtlı sahip; Redis yoksa `INSTANCE_ID` (tek-node modu). */
-  owner: string | null;
-}
+export type RoomClaim =
+  | { owned: true; owner: string; /** Exact Redis value; never log or reuse for a new room. */ leaseToken: string }
+  | { owned: false; owner: string | null; leaseToken?: never };
 
 /**
  * Bir ses odasını bu node'a ATOMİK olarak kaydet.
@@ -314,24 +441,26 @@ export interface RoomClaim {
  * `owned: true` döner — kendi odamızı kendimizden çalmayız.
  */
 export async function claimRoom(channelId: string): Promise<RoomClaim> {
+  const leaseToken = newRoomLeaseValue();
   const r = await _getRedis();
   // REDIS_URL hiç yapılandırılmamışsa deployment açıkça tek-node modundadır.
   // Yapılandırılmış Redis'in bağlantı hatası ise _getRedis tarafından
   // fırlatılır; multi-node sahipliği varsayımla kazanılmış sayılmaz.
-  if (!r) return { owned: true, owner: INSTANCE_ID };
+  if (!r) return { owned: true, owner: INSTANCE_ID, leaseToken };
+  if (_nodeLeaseRetired) throw new Error('[SFU Registry] node lease retired; this process is shutting down');
 
   // One atomic decision: free → claim, ours → renew, live remote → redirect,
   // remote whose node lease is gone → take over. Never a GET-then-SET race.
   const raw = await runSfuRedisCommand(r, 'claim room', client => client.eval(
     CLAIM_LUA,
-    { keys: [`${KEY_PREFIX}${channelId}`, EPOCH_KEY, `${NODE_KEY_PREFIX}${INSTANCE_ID}`], arguments: ownershipArgs() },
+    { keys: [`${KEY_PREFIX}${channelId}`, EPOCH_KEY, `${NODE_KEY_PREFIX}${INSTANCE_ID}`], arguments: ownershipArgs(leaseToken) },
   ));
   const [status, owner] = Array.isArray(raw) ? raw.map(String) : [String(raw), ''];
-  if (status === 'owned') return { owned: true, owner: INSTANCE_ID };
+  if (status === 'owned') return { owned: true, owner: INSTANCE_ID, leaseToken };
   if (status === 'takeover') {
     logger.warn({ channelId, previousOwner: owner, event: 'sfu.room.takeover' },
       '[SFU Registry] Room owner node lease expired; ownership taken over by this node.');
-    return { owned: true, owner: INSTANCE_ID };
+    return { owned: true, owner: INSTANCE_ID, leaseToken };
   }
   if (status === 'settling') throw new SfuRegistrySettlingError(channelId);
   if (status === 'remote' && owner) return { owned: false, owner };
@@ -342,7 +471,8 @@ export async function claimRoom(channelId: string): Promise<RoomClaim> {
 export async function getRoomOwner(channelId: string): Promise<string | null> {
   const r = await _getRedis();
   if (!r) return INSTANCE_ID;
-  return runSfuRedisCommand(r, 'get room owner', client => client.get(`${KEY_PREFIX}${channelId}`));
+  const value = await runSfuRedisCommand(r, 'get room owner', client => client.get(`${KEY_PREFIX}${channelId}`));
+  return roomOwnerFromValue(value);
 }
 
 /** Bu node bu odanın sahibi mi? */
@@ -352,16 +482,32 @@ export async function isLocalRoom(channelId: string): Promise<boolean> {
 }
 
 /** Oda kaydını sil (oda kapandığında). */
-export async function releaseRoom(channelId: string): Promise<void> {
-  const r = await _getRedis();
-  if (!r) return;
-  await runSfuRedisCommand(r, 'release room', client => client.eval(
-    `if redis.call('GET', KEYS[1]) == ARGV[1] then
+export async function releaseRoom(channelId: string, leaseToken: string): Promise<void> {
+  requireLeaseToken(leaseToken);
+  // In explicit single-node mode there is no Redis room record to fence.
+  if (!process.env.REDIS_URL) return;
+  const key = leaseOperationKey(channelId, leaseToken);
+  const state = ensureLeaseOperations(key);
+  // This is synchronous, before any await. A concurrent heartbeat can no
+  // longer begin a new Redis command for a generation being released.
+  state.released = true;
+  try {
+    // Every earlier refresh registered its promise *before* its first await.
+    // Always delete only after those commands have finished, even if one
+    // failed: its failure must not strand room ownership for an hour.
+    await Promise.allSettled([...state.pendingRefreshes]);
+    const r = await _getRedis();
+    if (!r) return;
+    await runSfuRedisCommand(r, 'release room', client => client.eval(
+      `if redis.call('GET', KEYS[1]) == ARGV[1] then
   return redis.call('DEL', KEYS[1])
 end
 return 0`,
-    { keys: [`${KEY_PREFIX}${channelId}`], arguments: [INSTANCE_ID] },
-  ));
+      { keys: [`${KEY_PREFIX}${channelId}`], arguments: [leaseToken] },
+    ));
+  } finally {
+    retainReleaseFence(key, state);
+  }
 }
 
 /**
@@ -370,10 +516,29 @@ return 0`,
  * `false` = another node owns the room now; the local router must close.
  * Called every NODE_HEARTBEAT_MS per live room.
  */
-export async function refreshRoom(channelId: string): Promise<boolean> {
-  const r = await _getRedis();
-  if (!r) return true;
-  return reassertOwnedRoom(r, `${KEY_PREFIX}${channelId}`);
+export async function refreshRoom(channelId: string, leaseToken: string): Promise<boolean> {
+  requireLeaseToken(leaseToken);
+  if (!process.env.REDIS_URL) return true;
+  if (_nodeLeaseRetired) return false;
+  const key = leaseOperationKey(channelId, leaseToken);
+  const state = ensureLeaseOperations(key);
+  if (state.released) return false;
+  // Register synchronously: releaseRoom must see even a refresh which is
+  // still waiting to connect to Redis. Keep the operation pending until the
+  // re-assertion completes or fails, rather than only until it is submitted.
+  const operation = (async () => {
+    const r = await _getRedis();
+    if (!r) return true;
+    return reassertOwnedRoom(r, `${KEY_PREFIX}${channelId}`, leaseToken);
+  })();
+  state.pendingRefreshes.add(operation);
+  try {
+    return await operation;
+  } finally {
+    state.pendingRefreshes.delete(operation);
+    if (!state.released && state.pendingRefreshes.size === 0 &&
+        roomLeaseOperations.get(key) === state) roomLeaseOperations.delete(key);
+  }
 }
 
 /** Bu node'un sahip olduğu tüm odaları listele. */
@@ -384,7 +549,7 @@ export async function listLocalRooms(): Promise<string[]> {
   const rooms: string[] = [];
   for (const key of keys) {
     const owner = await runSfuRedisCommand(r, 'read local room owner', client => client.get(key));
-    if (owner === INSTANCE_ID) {
+    if (roomOwnerFromValue(owner) === INSTANCE_ID) {
       rooms.push(key.replace(KEY_PREFIX, ''));
     }
   }
@@ -400,7 +565,7 @@ export async function listAllRooms(): Promise<RoomEntry[]> {
   for (const key of keys) {
     const nodeId = await runSfuRedisCommand(r, 'read listed room owner', client => client.get(key));
     if (nodeId) {
-      rooms.push({ channelId: key.replace(KEY_PREFIX, ''), nodeId });
+      rooms.push({ channelId: key.replace(KEY_PREFIX, ''), nodeId: roomOwnerFromValue(nodeId)! });
     }
   }
   return rooms;

@@ -13,6 +13,7 @@ import { getRtcIceConfig, getTurnStatus } from '../lib/turnConfig';
 import { healthCheck as redisHealthCheck } from '../lib/redisAdapter';
 import logger from '../lib/logger';
 import { countPendingMigrations, type MigrationQueryable } from '../db/postgres/versionedMigrations';
+import { isNodeDraining } from '../lib/nodeDraining';
 
 
 import pkg from '../../package.json';
@@ -113,8 +114,11 @@ router.get('/live', (_req: Request, res: Response) => {
 let readinessFailure: string | null = null;
 
 router.get('/ready', async (_req: Request, res: Response) => {
-  let dependency = 'database';
+  let dependency = 'shutdown';
   try {
+    // X-P9-E: a node shutting down leaves rotation first (lib/gracefulShutdown.ts), whatever its dependencies say.
+    if (isNodeDraining()) throw new Error('Node is draining for shutdown');
+    dependency = 'database';
     await pingDb();
     // P5 SH-01: a node whose schema is behind the release's migration chain
     // (BRIDGE_AUTO_MIGRATE=false and nobody ran `migrate-postgres up`) serves

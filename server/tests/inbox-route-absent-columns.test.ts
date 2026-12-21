@@ -26,6 +26,7 @@ const repos = {
     findUnreadChannelAttention: jest.fn(), findUnreadSavedReminders: jest.fn(),
     markSavedReminderRead: jest.fn(), markAllSavedRemindersRead: jest.fn(),
     markAllChannelAttentionRead: jest.fn(), clearAllUnreadCounts: jest.fn(),
+    markAttentionReadById: jest.fn(),
   },
   SavedMessages: { findByIdForUser: jest.fn() },
   Messages: { findWhere: jest.fn() },
@@ -67,6 +68,10 @@ beforeEach(() => {
   repos.Notifications.markAllSavedRemindersRead.mockResolvedValue(undefined);
   repos.Notifications.markAllChannelAttentionRead.mockResolvedValue(undefined);
   repos.Notifications.clearAllUnreadCounts.mockResolvedValue(undefined);
+  // The single-item route tries channel attention first and only falls back to
+  // saved reminders when no attention row matched. Reminder ids must therefore
+  // report zero attention rows in this suite.
+  repos.Notifications.markAttentionReadById.mockResolvedValue(0);
   repos.SavedMessages.findByIdForUser.mockResolvedValue(null);
   repos.Messages.findWhere.mockResolvedValue([]);
   repos.Channels.findWhere.mockResolvedValue([]);

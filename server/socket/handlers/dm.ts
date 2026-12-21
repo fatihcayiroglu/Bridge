@@ -233,6 +233,9 @@ function registerDmHandlers(socket: HandlerSocket, io: HandlerServer, user: { _i
     });
     if (!call) return;
     socketCallIds.add(callId);
+    // Every device of the callee rang. Release the others: a later accept there
+    // is refused without a reply and would leave its microphone open.
+    socket.to(`user:${user._id}`).emit('dm:call:ended', { callId, reason: 'answered_elsewhere' });
 
     // Notify caller
     emitToUser(io, call.callerId, 'dm:call:accepted', {
@@ -258,6 +261,9 @@ function registerDmHandlers(socket: HandlerSocket, io: HandlerServer, user: { _i
     });
     if (!call) return;
     socketCallIds.delete(callId);
+    if (call.calleeId === user._id) {
+      socket.to(`user:${user._id}`).emit('dm:call:ended', { callId, reason: 'declined_elsewhere' });
+    }
     emitToUser(io, call.callerId, 'dm:call:declined', { callId });
   }));
 
@@ -834,3 +840,5 @@ function registerGroupDmHandlers(socket: HandlerSocket, io: HandlerServer, user:
 }
 
 export { registerDmHandlers, registerGroupDmHandlers };
+/** The DM send budget, shared with HTTP voice notes so they cannot bypass it (P8-07). */
+export { _checkDmRate as checkDmSendRate };

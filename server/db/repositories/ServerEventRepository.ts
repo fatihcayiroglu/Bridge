@@ -6,6 +6,8 @@
 // eventReminders job ve serverEvents route bu sınıfı kullanır.
 
 import { pool } from '../postgres/pool';
+import { LAST_OCCURRENCE_SQL, occurrenceStartSql, skippedSql } from '../../lib/eventRecurrence';
+import type { ScheduledActivityId } from '../../lib/scheduledActivities';
 
 // ── Tip tanımları ─────────────────────────────────────────────────────────────
 
@@ -23,6 +25,13 @@ export interface EventRow {
   cover_image: string | null;
   created_at:  Date;
   updated_at:  Date;
+  /** Migration 099: both null = one-off event. */
+  recurrence_freq?:  'daily' | 'weekly' | 'monthly' | null;
+  recurrence_count?: number | null;
+  /** Migration 101: 0-based indexes of cancelled occurrences, NULL when none. */
+  recurrence_skips?: number[] | null;
+  /** Migration 105: voice-channel activity the event is for, NULL for none. */
+  activity?: ScheduledActivityId | null;
 }
 
 export interface EventWithCreatorRow extends EventRow {
@@ -31,6 +40,17 @@ export interface EventWithCreatorRow extends EventRow {
   creator_avatar:       string | null;
   rsvp_count?:          string; // COUNT() → string
   my_rsvp?:             string | null;
+  next_occurrence_at?:  Date | null;
+  server_name?:         string;
+  my_invitation?:       EventInvitationStatus | null;
+}
+
+export type EventInvitationStatus = 'pending' | 'accepted' | 'declined';
+type InvitationEvent = Pick<EventRow, 'id' | 'server_id' | 'channel_id'>;
+
+export interface EventReminderRow extends Pick<EventRow, 'id' | 'server_id' | 'title' | 'starts_at' | 'channel_id'> {
+  occurrence_at: Date;
+  revision: string;
 }
 
 export interface RsvpRow {
@@ -56,6 +76,9 @@ export interface CreateEventInput {
   startsAt:    Date;
   endsAt:      Date | null;
   coverImage:  string | null;
+  recurrenceFreq?:  'daily' | 'weekly' | 'monthly' | null;
+  recurrenceCount?: number | null;
+  activity?: ScheduledActivityId | null;
 }
 
 export type EventStatus = 'scheduled' | 'active' | 'ended' | 'cancelled';
@@ -113,8 +136,8 @@ class ServerEventRepository {
       `SELECT COUNT(*) FROM server_events e
         WHERE e.server_id = $1
           AND e.status    != $2
-          AND ($3::timestamptz IS NULL OR e.starts_at >= $3)
-          AND ($4::timestamptz IS NULL OR e.starts_at <  $4)
+          AND ($3::timestamptz IS NULL OR ${LAST_OCCURRENCE_SQL} >= $3)
+          AND ($4::timestamptz IS NULL OR ${LAST_OCCURRENCE_SQL} <  $4)
           AND (e.channel_id IS NULL OR e.channel_id = ANY($5::text[]))`,
       [serverId, 'cancelled', filterStart, filterEnd, visibleChannelIds],
     );
@@ -122,6 +145,14 @@ class ServerEventRepository {
 
     const eventsRes = await pool.query<EventWithCreatorRow>(
       `SELECT e.*,
+              s.name AS server_name,
+              CASE WHEN $3::timestamptz IS NULL THEN NULL
+                   WHEN e.starts_at >= $3 AND NOT ${skippedSql('0')} THEN e.starts_at
+                   ELSE (SELECT ${occurrenceStartSql('g.n')}
+                           FROM generate_series(1, e.recurrence_count - 1) AS g(n)
+                          WHERE ${occurrenceStartSql('g.n')} >= $3 AND NOT ${skippedSql('g.n')}
+                          ORDER BY g.n LIMIT 1)
+              END AS next_occurrence_at,
               u.username     AS creator_username,
               u."displayName" AS creator_display_name,
               u."avatarUrl"   AS creator_avatar,
@@ -131,15 +162,19 @@ class ServerEventRepository {
                   AND r.status IN ('going','interested')) AS rsvp_count,
               (SELECT r2.status
                  FROM server_event_rsvp r2
-                WHERE r2.event_id = e.id AND r2.user_id = $5) AS my_rsvp
+                WHERE r2.event_id = e.id AND r2.user_id = $5) AS my_rsvp,
+              (SELECT i.status FROM server_event_invitations i
+                WHERE i.event_id = e.id AND i.user_id = $5
+                  AND e.status = 'scheduled' AND ${LAST_OCCURRENCE_SQL} >= NOW()) AS my_invitation
          FROM server_events e
+         JOIN servers s ON s._id = e.server_id
          LEFT JOIN users u ON u._id = e.creator_id
         WHERE e.server_id = $1
           AND e.status    != $2
-          AND ($3::timestamptz IS NULL OR e.starts_at >= $3)
-          AND ($4::timestamptz IS NULL OR e.starts_at <  $4)
+          AND ($3::timestamptz IS NULL OR ${LAST_OCCURRENCE_SQL} >= $3)
+          AND ($4::timestamptz IS NULL OR ${LAST_OCCURRENCE_SQL} <  $4)
           AND (e.channel_id IS NULL OR e.channel_id = ANY($8::text[]))
-        ORDER BY e.starts_at ASC
+        ORDER BY next_occurrence_at ASC, CASE WHEN $3::timestamptz IS NULL THEN e.starts_at END ASC, e.id ASC
         LIMIT $6 OFFSET $7`,
       [serverId, 'cancelled', filterStart, filterEnd, userId, limit, offset, visibleChannelIds],
     );
@@ -244,6 +279,43 @@ class ServerEventRepository {
     );
   }
 
+  async invite(event: InvitationEvent, userId: string): Promise<'created' | 'exists' | 'unavailable'> {
+    const { rows: [result] } = await pool.query<{ eligible: boolean; created: boolean }>(
+      `WITH eligible AS (
+         SELECT e.id, m."userId" FROM server_events e JOIN members m ON m."serverId" = e.server_id
+          WHERE e.id = $1 AND e.server_id = $2 AND e.channel_id IS NOT DISTINCT FROM $3::text
+            AND m."userId" = $4 AND m.banned = FALSE
+            AND e.status = 'scheduled' AND ${LAST_OCCURRENCE_SQL} >= NOW()
+       ), created AS (
+         INSERT INTO server_event_invitations (event_id, user_id) SELECT id, "userId" FROM eligible
+           ON CONFLICT (event_id, user_id) DO NOTHING RETURNING event_id
+       ) SELECT EXISTS (SELECT FROM eligible) AS eligible, EXISTS (SELECT FROM created) AS created`,
+      [event.id, event.server_id, event.channel_id, userId],
+    );
+    if (result.created) return 'created';
+    return result.eligible ? 'exists' : 'unavailable';
+  }
+
+  async respondToInvite(event: InvitationEvent, userId: string, status: Exclude<EventInvitationStatus, 'pending'>): Promise<boolean> {
+    // The response and its RSVP commit together. An already answered invitation cannot overwrite a later RSVP.
+    const result = await pool.query(
+      `WITH response AS (
+         UPDATE server_event_invitations i SET status = $5
+           FROM server_events e JOIN members m ON m."serverId" = e.server_id
+          WHERE i.event_id = e.id AND i.user_id = m."userId"
+            AND e.id = $1 AND e.server_id = $2 AND e.channel_id IS NOT DISTINCT FROM $3::text
+            AND i.user_id = $4 AND m.banned = FALSE AND i.status = 'pending'
+            AND e.status = 'scheduled' AND ${LAST_OCCURRENCE_SQL} >= NOW()
+        RETURNING i.event_id, i.user_id
+       ) INSERT INTO server_event_rsvp (event_id, user_id, status)
+           SELECT event_id, user_id, $6 FROM response
+           ON CONFLICT (event_id, user_id) DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()
+         RETURNING user_id`,
+      [event.id, event.server_id, event.channel_id, userId, status, status === 'accepted' ? 'going' : 'not_going'],
+    );
+    return result.rows.length === 1;
+  }
+
   /**
    * RSVP'si olan kullanıcı sayısı (going + interested).
    */
@@ -262,13 +334,16 @@ class ServerEventRepository {
     const res = await pool.query<EventRow>(
       `INSERT INTO server_events
          (server_id, creator_id, title, description, location,
-          channel_id, starts_at, ends_at, cover_image, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'scheduled')
+          channel_id, starts_at, ends_at, cover_image, status,
+          recurrence_freq, recurrence_count, activity)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'scheduled',$10,$11,$12)
        RETURNING *`,
       [
         input.serverId, input.creatorId, input.title,
         input.description, input.location, input.channelId,
         input.startsAt, input.endsAt, input.coverImage,
+        input.recurrenceFreq ?? null, input.recurrenceCount ?? null,
+        input.activity ?? null,
       ],
     );
     const created = res.rows[0];
@@ -287,6 +362,7 @@ class ServerEventRepository {
     eventId:  string,
     serverId: string,
     fields:   Record<string, unknown>,
+    expectedActivityChannel?: { channelId: string | null; activity: ScheduledActivityId | null },
   ): Promise<EventRow | null> {
     const FIELD_MAP: Record<string, string> = {
       title:       'title',
@@ -297,6 +373,10 @@ class ServerEventRepository {
       endsAt:      'ends_at',
       coverImage:  'cover_image',
       status:      'status',
+      recurrenceFreq:  'recurrence_freq',
+      recurrenceCount: 'recurrence_count',
+      recurrenceSkips: 'recurrence_skips',
+      activity:        'activity',
     };
 
     const sets: string[] = [];
@@ -312,15 +392,57 @@ class ServerEventRepository {
 
     sets.push('updated_at = NOW()');
     vals.push(eventId, serverId);
+    const where = [`id = $${vals.length - 1}`, `server_id = $${vals.length}`];
+    if (expectedActivityChannel) {
+      // Compare the pair the route validated, including NULL on either side.
+      vals.push(expectedActivityChannel.channelId, expectedActivityChannel.activity);
+      where.push(`channel_id IS NOT DISTINCT FROM $${vals.length - 1}`, `activity IS NOT DISTINCT FROM $${vals.length}`);
+    }
 
     const res = await pool.query<EventRow>(
       `UPDATE server_events
           SET ${sets.join(', ')}
-        WHERE id = $${vals.length - 1} AND server_id = $${vals.length}
+        WHERE ${where.join(' AND ')}
         RETURNING *`,
       vals,
     );
     return res.rows[0] ?? null;
+  }
+
+  /**
+   * X-P10-C (migration 101): cancel or restore occurrence `index` of a recurring event in one statement, so two
+   * concurrent changes cannot overwrite each other. Applies only while the schedule is the one the caller looked
+   * at (`expected`): an edit of the date or rule in between clears the list and makes this a no-op ('stale').
+   * Cancelling the last remaining occurrence is refused by the CHECK and reported as 'last'.
+   */
+  async setOccurrenceCancelled(
+    eventId: string, serverId: string, index: number, cancelled: boolean,
+    expected: { startsAt: Date; freq: string; count: number },
+  ): Promise<EventRow | 'stale' | 'last'> {
+    if (!Number.isSafeInteger(index) || index < 0) throw new TypeError('invalid occurrence index');
+    // Two complete statements (not a shared fragment) so the production-SQL gate can verify each one as written.
+    const sql = cancelled
+      ? `UPDATE server_events
+            SET recurrence_skips = (SELECT array_agg(DISTINCT x ORDER BY x)
+                                      FROM unnest(COALESCE(recurrence_skips, '{}'::integer[]) || $3::integer) AS x),
+                updated_at = NOW()
+          WHERE id = $1 AND server_id = $2 AND status = 'scheduled'
+            AND starts_at = $4 AND recurrence_freq = $5 AND recurrence_count = $6 AND $3 < recurrence_count
+          RETURNING *`
+      : `UPDATE server_events
+            SET recurrence_skips = NULLIF(array_remove(recurrence_skips, $3::integer), '{}'::integer[]),
+                updated_at = NOW()
+          WHERE id = $1 AND server_id = $2 AND status = 'scheduled'
+            AND starts_at = $4 AND recurrence_freq = $5 AND recurrence_count = $6 AND $3 < recurrence_count
+          RETURNING *`;
+    try {
+      const res = await pool.query<EventRow>(sql, [eventId, serverId, index, expected.startsAt, expected.freq, expected.count]);
+      return res.rows[0] ?? 'stale';
+    } catch (err) {
+      const pgErr = err as { code?: unknown; constraint?: unknown };
+      if (pgErr.code === '23514' && pgErr.constraint === 'server_events_recurrence_skips_valid') return 'last';
+      throw err;
+    }
   }
 
   async delete(eventId: string, serverId: string): Promise<void> {
@@ -341,7 +463,7 @@ class ServerEventRepository {
     windowEnd:   Date,
     afterId?:    string,
     limit = 100,
-  ): Promise<EventRow[]> {
+  ): Promise<EventReminderRow[]> {
     assertValidWindow(windowStart, windowEnd, afterId, limit);
     const params: unknown[] = [
       windowStart.toISOString(),
@@ -351,19 +473,28 @@ class ServerEventRepository {
     let cursorClause = '';
     if (afterId !== undefined) {
       params.push(afterId);
-      cursorClause = `AND id > $${params.length}`;
+      cursorClause = `AND e.id > $${params.length}`;
     }
 
     params.push(limit);
     const limitPlaceholder = `$${params.length}`;
 
-    const result = await pool.query<EventRow>(
-      `SELECT id, server_id, title, starts_at, channel_id
-         FROM server_events
-        WHERE status    = 'scheduled'
-          AND starts_at BETWEEN $1 AND $2
+    // Each job window is shorter than a day and can match at most one start per event.
+    const result = await pool.query<EventReminderRow>(
+      `SELECT e.id, e.server_id, e.title, e.starts_at, occ.at AS occurrence_at, e.channel_id,
+              e.updated_at::text AS revision
+         FROM server_events e
+         CROSS JOIN LATERAL (
+           SELECT ${occurrenceStartSql('g.n')} AS at
+             FROM generate_series(0, COALESCE(e.recurrence_count, 1) - 1) AS g(n)
+            WHERE NOT ${skippedSql('g.n')}
+         ) occ
+        WHERE e.status = 'scheduled'
+          AND ((e.recurrence_freq IS NULL AND e.starts_at >= $1 AND e.starts_at < $2)
+            OR (e.recurrence_freq IS NOT NULL AND e.starts_at < $2 AND ${LAST_OCCURRENCE_SQL} >= $1))
+          AND occ.at >= $1 AND occ.at < $2
           ${cursorClause}
-        ORDER BY id
+        ORDER BY e.id
         LIMIT ${limitPlaceholder}`,
       params,
     );
@@ -375,15 +506,29 @@ class ServerEventRepository {
    * Bir etkinliğe 'going' veya 'interested' RSVP'si olan kullanıcıları döner.
    * eventReminders job'u kullanır.
    */
-  async findAttendees(eventId: string): Promise<RsvpRow[]> {
+  async findAttendees(eventId: string, afterUserId: string | null = null, limit = 100): Promise<RsvpRow[]> {
+    assertSafePage(limit, 0);
     const result = await pool.query<RsvpRow>(
       `SELECT user_id
          FROM server_event_rsvp
         WHERE event_id = $1
-          AND status IN ('going', 'interested')`,
-      [eventId],
+          AND status IN ('going', 'interested')
+          AND ($2::text IS NULL OR user_id > $2)
+        ORDER BY user_id
+        LIMIT $3`,
+      [eventId, afterUserId, limit],
     );
     return result.rows;
+  }
+
+  async isReminderCurrent(event: EventReminderRow, userId: string): Promise<boolean> {
+    const result = await pool.query(
+      `SELECT 1 FROM server_events e JOIN server_event_rsvp r ON r.event_id = e.id
+        WHERE e.id = $1 AND e.server_id = $2 AND e.status = 'scheduled'
+          AND e.updated_at = $3::timestamptz AND r.user_id = $4 AND r.status IN ('going', 'interested')`,
+      [event.id, event.server_id, event.revision, userId],
+    );
+    return result.rows.length > 0;
   }
 }
 

@@ -44,13 +44,52 @@ function reg<T>(name: string): T | null {
   return BridgeRegistry.get<(...args: unknown[]) => unknown>(name) as T | null;
 }
 
+// The panel mounts with the voice stage, in parallel with the media join. A
+// stream delivered before it registered used to be dropped: the listener had
+// the consumer but no <audio> element, so that participant stayed silent
+// (voice-media browser suite, 1 December 2026). Calls made before the panel
+// registers are held here and handed over by flushVoicePanelBuffer().
+type Held = { name: string; socketId: string; args: unknown[]; streams: MediaStream[] };
+const MAX_HELD = 256;
+let held: Held[] = [];
+
+const isLive = (stream: MediaStream): boolean => stream.getTracks().some(track => track.readyState !== 'ended');
+
+function deliver(name: string, socketId: string, args: unknown[], streams: MediaStream[] = []): void {
+  const target = reg<(...a: unknown[]) => void>(`voicePanel:${name}`);
+  if (target) { target(...args); return; }
+  held.push({ name, socketId, args, streams });
+  if (held.length > MAX_HELD) held = held.slice(-MAX_HELD);
+}
+
+/** Hand everything held to the panel. The panel calls this right after it registers. */
+export function flushVoicePanelBuffer(): void {
+  const pending = held;
+  held = [];
+  for (const entry of pending) {
+    if (entry.streams.some(stream => !isLive(stream))) continue;
+    const target = reg<(...a: unknown[]) => void>(`voicePanel:${entry.name}`);
+    if (target) target(...entry.args);
+    else held.push(entry);
+  }
+}
+
+/** Forget held calls: the call they belonged to is over. */
+export function clearVoicePanelBuffer(): void {
+  held = [];
+}
+
 export const voicePanelAdapter: VoicePanelAdapter = {
   toast,
   showToast: toast,
-  renderVoicePeer: (peer, initiator) => reg<VoicePanelAdapter['renderVoicePeer']>('voicePanel:renderVoicePeer')?.(peer, initiator),
-  removeVoicePeer: socketId => reg<VoicePanelAdapter['removeVoicePeer']>('voicePanel:removeVoicePeer')?.(socketId),
-  attachRemoteStream: (socketId, stream, kind) => reg<VoicePanelAdapter['attachRemoteStream']>('voicePanel:attachRemoteStream')?.(socketId, stream, kind),
-  updatePeerState: (socketId, state) => reg<VoicePanelAdapter['updatePeerState']>('voicePanel:updatePeerState')?.(socketId, state),
-  updatePeerSpeaking: (socketId, speaking) => reg<NonNullable<VoicePanelAdapter['updatePeerSpeaking']>>('voicePanel:updatePeerSpeaking')?.(socketId, speaking),
-  sfuHandleNewProducer: (socketId, userId, stream, kind) => reg<VoicePanelAdapter['sfuHandleNewProducer']>('voicePanel:sfuHandleNewProducer')?.(socketId, userId, stream, kind),
+  renderVoicePeer: (peer, initiator) => deliver('renderVoicePeer', peer.socketId, [peer, initiator]),
+  removeVoicePeer: socketId => {
+    // A peer that left before the panel existed has nothing to show.
+    held = held.filter(entry => entry.socketId !== socketId);
+    reg<VoicePanelAdapter['removeVoicePeer']>('voicePanel:removeVoicePeer')?.(socketId);
+  },
+  attachRemoteStream: (socketId, stream, kind) => deliver('attachRemoteStream', socketId, [socketId, stream, kind], [stream]),
+  updatePeerState: (socketId, state) => deliver('updatePeerState', socketId, [socketId, state]),
+  updatePeerSpeaking: (socketId, speaking) => deliver('updatePeerSpeaking', socketId, [socketId, speaking]),
+  sfuHandleNewProducer: (socketId, userId, stream, kind) => deliver('sfuHandleNewProducer', socketId, [socketId, userId, stream, kind], [stream]),
 };

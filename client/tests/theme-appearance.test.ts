@@ -115,7 +115,14 @@ describe('appearance theme contract', () => {
     select.value = 'en';
     select.dispatchEvent(new Event('change', { bubbles: true }));
     flushSync();
-    await waitFor(() => expect(document.documentElement).toHaveAttribute('lang', 'en'));
+    // Round 8: setLocale dinamik import('./en') bekler; coverage
+    // enstrümantasyonu + 4 worker yükü altında bu yükleme waitFor'ın
+    // varsayılan 1000ms penceresini aşabiliyordu (tam süit coverage
+    // koşumunda 1 kez düştü; izole koşum 7/7 PASS — ürün hatası değil,
+    // yük-bağımlı gecikme). Doğrulanan sözleşme değişmez: lang nihai
+    // olarak 'en' OLMALI. Yalnız yeniden deneme penceresi, süitin kendi
+    // testTimeout'ıyla (5000ms) hizalanır.
+    await waitFor(() => expect(document.documentElement).toHaveAttribute('lang', 'en'), { timeout: 5000 });
     expect(localStorage.getItem('bridge_locale')).toBe('en');
     expect(select.value).toBe('en');
     await waitFor(() => expect(select).not.toBeDisabled());

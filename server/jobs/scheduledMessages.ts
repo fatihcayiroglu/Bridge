@@ -1,6 +1,6 @@
 // server/jobs/scheduledMessages.ts — Scheduled message dispatcher
 import logger from '../lib/logger';
-import { normalizeMessageText, RAW_TEXT_FORMAT } from '../lib/storedText';
+import { normalizeMessageText } from '../lib/storedText';
 import { v4 as uuidv4 } from 'uuid';
 import type { Server as SocketServer } from 'socket.io';
 
@@ -10,10 +10,11 @@ import { hasPermission, PERMS, resolvePermissions } from '../lib/permissions';
 import { parsePersistedNonNegativeInteger } from '../lib/persistedInteger';
 import { isMemberTimedOut } from '../lib/memberTimeout';
 import { checkMessageContent } from '../lib/messageContentPolicy';
+import { isChannelWriteDenied } from '../lib/channelWriteBarrier';
+import type { ScheduledDraft } from '../db/repositories/ScheduledMessageRepository';
 
 let _io: SocketServer | null = null;
 let _scheduledInterval: ReturnType<typeof setInterval> | null = null;
-const WORKER_ID = `scheduled:${process.pid}:${uuidv4()}`;
 const LEASE_MS = 120_000;
 const CLAIM_BATCH = 50;
 const MAX_RETRY_DELAY_MS = 5 * 60_000;
@@ -86,14 +87,15 @@ async function verifyDispatchAuthority(scheduled: {
 }
 
 async function dispatchDue(): Promise<void> {
+  const claimOwner = `scheduled:${process.pid}:${uuidv4()}`;
   try {
     const now = Date.now();
-    const due = await ScheduledMessages.claimDueBefore(now, WORKER_ID, LEASE_MS, CLAIM_BATCH);
+    const due = await ScheduledMessages.claimDueBefore(now, claimOwner, LEASE_MS, CLAIM_BATCH);
     for (const scheduled of due) {
       try {
         const authority = await verifyDispatchAuthority(scheduled);
         if (!authority.ok) {
-          await ScheduledMessages.markFailed(scheduled._id, WORKER_ID, authority.reason, now);
+          await ScheduledMessages.markFailed(scheduled._id, claimOwner, authority.reason, now);
           logger.warn(
             { event: 'scheduled_msg_authority_revoked', id: scheduled._id, reason: authority.reason },
             'Scheduled message was not dispatched because current authorization no longer permits it',
@@ -103,11 +105,12 @@ async function dispatchDue(): Promise<void> {
 
         // Crash recovery: a previous worker may have committed the message and
         // died before finalizing the schedule. Reuse it instead of duplicating.
-        let msg = await Messages.findByScheduledId(scheduled._id);
-        if (!msg) {
+        const previousMessage = await Messages.findByScheduledId(scheduled._id);
+        let draft: ScheduledDraft | null = null;
+        if (!previousMessage) {
           const user = await Users.findById(scheduled.userId);
           if (!user) {
-            await ScheduledMessages.markFailed(scheduled._id, WORKER_ID, 'user_not_found', now);
+            await ScheduledMessages.markFailed(scheduled._id, claimOwner, 'user_not_found', now);
             continue;
           }
 
@@ -125,7 +128,7 @@ async function dispatchDue(): Promise<void> {
           }, _io);
           if (refusal) {
             const reason = refusal.kind === 'spam' ? refusal.reason : refusal.code.toLowerCase();
-            await ScheduledMessages.markFailed(scheduled._id, WORKER_ID, reason, now);
+            await ScheduledMessages.markFailed(scheduled._id, claimOwner, reason, now);
             logger.warn(
               { event: 'scheduled_msg_content_refused', id: scheduled._id, reason },
               'Scheduled message was not posted because its content was refused',
@@ -133,32 +136,45 @@ async function dispatchDue(): Promise<void> {
             continue;
           }
 
-          msg = await Messages.create({
+          draft = {
             _id:         uuidv4(),
-            channelId:   scheduled.channelId,
-            serverId:    scheduled.serverId,
-            userId:      scheduled.userId,
             username:    user.username || scheduled.username,
             displayName: user.displayName || scheduled.displayName,
             avatarColor: user.avatarColor || scheduled.avatarColor,
             content:     normalizeMessageText(scheduled.content),
-            contentFormat: RAW_TEXT_FORMAT,
-            type:        'normal',
-            reactions:   {},
-            createdAt:   now,
-            scheduledId: scheduled._id,
-          });
+          };
         }
 
-        const finalized = await ScheduledMessages.finalizeSent(scheduled._id, WORKER_ID, now);
-        if (!finalized) {
-          throw new Error('scheduled_claim_lost_before_finalize');
+        const msg = await ScheduledMessages.completeDispatch(scheduled._id, claimOwner, scheduled, draft);
+        if (!msg) {
+          logger.warn({ event: 'scheduled_msg_dispatch_stale', id: scheduled._id }, 'Scheduled message claim no longer permits a write');
+          continue;
         }
 
         // A scheduled post used to skip history-cache invalidation: its author reloading
         // within the cache TTL did not see the message they had scheduled.
         await publishPersistedMessage(_io, msg);
       } catch (msgErr) {
+        // BX001 is the authoritative PostgreSQL refusal for an unavailable
+        // channel. Its expiry/tombstone cannot be repaired by waiting: do not
+        // burn the remaining retry budget or re-claim this scheduled post.
+        if (isChannelWriteDenied(msgErr)) {
+          try {
+            await ScheduledMessages.markFailed(scheduled._id, claimOwner, 'channel_unavailable', Date.now());
+          } catch (markErr) {
+            // A failed terminal-state write must not poison the rest of this
+            // batch. The lease can only be recovered when persistence returns.
+            logger.error(
+              { event: 'scheduled_msg_mark_failed_persist_fail', id: scheduled._id, err: (markErr as Error).message },
+              'Failed to persist terminal channel refusal for scheduled message',
+            );
+          }
+          logger.warn(
+            { event: 'scheduled_msg_channel_unavailable', id: scheduled._id },
+            'Scheduled message rejected by authoritative channel write barrier',
+          );
+          continue;
+        }
         const err = msgErr as Error;
         const attempts = normalizedAttempts(scheduled.dispatchAttempts);
         const reason = err.message || 'dispatch_failed';
@@ -166,7 +182,7 @@ async function dispatchDue(): Promise<void> {
         if (attempts >= MAX_DISPATCH_ATTEMPTS) {
           try {
             await ScheduledMessages.markFailed(
-              scheduled._id, WORKER_ID, `dispatch_retry_exhausted:${reason}`, Date.now(),
+              scheduled._id, claimOwner, `dispatch_retry_exhausted:${reason}`, Date.now(),
             );
           } catch (markErr) {
             // A persistence outage for one poisoned schedule must not abort the
@@ -185,7 +201,7 @@ async function dispatchDue(): Promise<void> {
         }
 
         const retryAt = Date.now() + retryDelay(attempts);
-        await ScheduledMessages.releaseClaim(scheduled._id, WORKER_ID, reason, retryAt)
+        await ScheduledMessages.releaseClaim(scheduled._id, claimOwner, reason, retryAt)
           .catch((releaseErr) => {
             logger.error(
               { event: 'scheduled_msg_release_fail', id: scheduled._id, err: (releaseErr as Error).message },

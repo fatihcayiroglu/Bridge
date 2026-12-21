@@ -34,7 +34,8 @@ const CLIENT = path.resolve(__dirname, '..');
 const COVERAGE_JSON = path.join(CLIENT, 'coverage', 'coverage-final.json');
 
 // scripts/build.js gerçek giriş noktaları.
-const ENTRIES = ['js/app.ts', 'js/plugin-marketplace-page.ts', 'sw.ts'];
+// P8-07: `workers/transcription-worker.ts` is a real build entry too (buildTranscriptionWorker → dist/js/transcription-worker.js).
+const ENTRIES = ['js/app.ts', 'js/plugin-marketplace-page.ts', 'sw.ts', 'workers/transcription-worker.ts'];
 
 const SUFFIXES = ['', '.ts', '.tsx', '.svelte', '.js', '/index.ts', '/index.js', '/index.svelte'];
 

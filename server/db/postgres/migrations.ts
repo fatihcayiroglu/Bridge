@@ -18,6 +18,29 @@ import {
   X3DH_SECURITY_INVARIANTS,
 } from '../migrations_pg/057_authentication_security_state_inline';
 
+// Fresh schemas define endpoint/keys directly and have no legacy JSONB
+// `subscription` column. An unconditional UPDATE used to raise PostgreSQL
+// 42703 on every boot (twice per runInlineMigrations pass); the best-effort
+// migration runner then masked that error as legacy drift. Keep the genuine
+// old-data backfill, but execute it only when the old column exists in the
+// current schema. Dynamic SQL prevents planning the absent column up front.
+export const LEGACY_PUSH_SUBSCRIPTIONS_BACKFILL_SQL = `DO $push_backfill$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+     WHERE table_schema = current_schema()
+       AND table_name = 'push_subscriptions'
+       AND column_name = 'subscription'
+  ) THEN
+    EXECUTE $push_update$
+      UPDATE push_subscriptions
+         SET endpoint = subscription->>'endpoint', keys = subscription->'keys'
+       WHERE endpoint IS NULL AND subscription IS NOT NULL
+    $push_update$;
+  END IF;
+END
+$push_backfill$`;
+
 // ── KOLON / INDEX MIGRASYONLARI ─────────────────────────────
 // Mevcut production DB'lere eksik sütunları ekler.
 const COLUMN_MIGRATIONS: string[] = [
@@ -148,11 +171,13 @@ const COLUMN_MIGRATIONS: string[] = [
   `ALTER TABLE dm_messages ADD COLUMN IF NOT EXISTS "clientNonce" TEXT`,
   `ALTER TABLE dm_messages ADD COLUMN IF NOT EXISTS "isEncrypted" BOOLEAN NOT NULL DEFAULT FALSE`,
   `ALTER TABLE dm_messages ADD COLUMN IF NOT EXISTS "e2eData" JSONB`,
+  `ALTER TABLE dm_messages ADD COLUMN IF NOT EXISTS "voiceDuration" INTEGER`,
+  `ALTER TABLE dm_messages ADD COLUMN IF NOT EXISTS "voiceWaveform" TEXT`,
 
   // push_subscriptions — subscription JSONB → endpoint + keys ayrı sütunlar
   `ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS endpoint TEXT`,
   `ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS keys JSONB DEFAULT '{}'`,
-  `UPDATE push_subscriptions SET endpoint = subscription->>'endpoint', keys = subscription->'keys' WHERE endpoint IS NULL AND subscription IS NOT NULL`,
+  LEGACY_PUSH_SUBSCRIPTIONS_BACKFILL_SQL,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_push_endpoint ON push_subscriptions(endpoint)`,
   `CREATE INDEX IF NOT EXISTS idx_nativepush_user ON native_push_tokens("userId")`,
   `CREATE INDEX IF NOT EXISTS idx_dm_messages_ts ON dm_messages("dmId", "createdAt" DESC)`,
@@ -296,6 +321,40 @@ const COLUMN_MIGRATIONS: string[] = [
   // eder ve idx_threads_parent UNIQUE olmadigi icin coklu NULL sorunsuzdur.
   `ALTER TABLE threads ALTER COLUMN "parentMessageId" DROP NOT NULL`,
   `ALTER TABLE voice_messages ADD COLUMN IF NOT EXISTS transcript TEXT`,
+  `ALTER TABLE voice_messages ADD COLUMN IF NOT EXISTS waveform TEXT`,
+  // Migration 099 — server event recurrence.
+  `ALTER TABLE server_events ADD COLUMN IF NOT EXISTS recurrence_freq TEXT`,
+  `ALTER TABLE server_events ADD COLUMN IF NOT EXISTS recurrence_count INTEGER`,
+  `DO $$ BEGIN
+     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'server_events_recurrence_valid') THEN
+       ALTER TABLE server_events ADD CONSTRAINT server_events_recurrence_valid CHECK (
+         (recurrence_freq IS NULL AND recurrence_count IS NULL)
+         OR (recurrence_freq IS NOT NULL AND recurrence_count IS NOT NULL
+          AND recurrence_freq IN ('daily', 'weekly', 'monthly') AND recurrence_count BETWEEN 2 AND 52));
+     END IF;
+   END $$`,
+  // Migration 101 — cancelled single occurrences.
+  `ALTER TABLE server_events ADD COLUMN IF NOT EXISTS recurrence_skips INTEGER[]`,
+  `DO $$ BEGIN
+     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'server_events_recurrence_skips_valid') THEN
+       ALTER TABLE server_events ADD CONSTRAINT server_events_recurrence_skips_valid CHECK (
+      recurrence_skips IS NULL
+      OR (recurrence_count IS NOT NULL
+          AND cardinality(recurrence_skips) BETWEEN 1 AND recurrence_count - 1
+          AND array_position(recurrence_skips, NULL) IS NULL
+          AND 0 <= ALL (recurrence_skips)
+          AND recurrence_count > ALL (recurrence_skips))
+    );
+     END IF;
+   END $$`,
+  // Migration 105 — scheduled voice-channel activity.
+  `ALTER TABLE server_events ADD COLUMN IF NOT EXISTS activity TEXT`,
+  `DO $$ BEGIN
+     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'server_events_activity_valid') THEN
+       ALTER TABLE server_events ADD CONSTRAINT server_events_activity_valid CHECK (
+         activity IS NULL OR activity IN ('watch-together', 'chess', 'draw-together'));
+     END IF;
+   END $$`,
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS transcript TEXT`,
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "webhookId" TEXT`,
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "isWebhook" BOOLEAN NOT NULL DEFAULT FALSE`,
@@ -597,6 +656,13 @@ const EXTRA_TABLES: string[] = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_server_event_rsvp_event ON server_event_rsvp(event_id)`,
   `CREATE INDEX IF NOT EXISTS idx_server_event_rsvp_user ON server_event_rsvp(user_id)`,
+  `CREATE TABLE IF NOT EXISTS server_event_invitations (
+    event_id TEXT NOT NULL REFERENCES server_events(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined')),
+    PRIMARY KEY (event_id, user_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_server_event_invitations_user ON server_event_invitations(user_id)`,
   // Migration 065 — durable chronological read position (separate from unread attention counters).
   `CREATE TABLE IF NOT EXISTS channel_read_positions (
     "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
@@ -775,6 +841,65 @@ const EXTRA_TABLES: string[] = [
   `ALTER TABLE server_bots ADD COLUMN IF NOT EXISTS "grantedScopes" JSONB NOT NULL DEFAULT '["commands"]'::jsonb`,
   // Migration 075 — the language a person reads; NULL until the client reports it.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS locale TEXT`,
+  // Migration 103 — game SDK grants.
+  `CREATE TABLE IF NOT EXISTS game_sdk_grants (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  "gameId" TEXT NOT NULL,
+  scopes TEXT[] NOT NULL
+    CONSTRAINT game_sdk_grants_scopes_valid CHECK (
+      cardinality(scopes) BETWEEN 1 AND 2
+      AND array_position(scopes, NULL) IS NULL
+      AND scopes <@ ARRAY['presence:write', 'voice:party']::text[]
+    ),
+  visibility TEXT NOT NULL CONSTRAINT game_sdk_grants_visibility_valid CHECK (visibility IN ('everyone', 'friends', 'hidden')),
+  "tokenHash" TEXT NOT NULL UNIQUE,
+  "tokenVersion" INTEGER NOT NULL,
+  "createdAt" BIGINT NOT NULL,
+  "expiresAt" BIGINT NOT NULL,
+  "lastUsedAt" BIGINT,
+  CONSTRAINT game_sdk_grants_lifetime_valid CHECK ("expiresAt" > "createdAt" AND "expiresAt" - "createdAt" <= 2592000000)
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_game_sdk_grants_user ON game_sdk_grants("userId")`,
+  // Migration 104 — metadata-only terminal ActivityPub delivery records.
+  `CREATE TABLE IF NOT EXISTS ap_delivery_dead_letters (
+    _id TEXT PRIMARY KEY,
+    reason TEXT NOT NULL CHECK (reason IN ('attempts_exhausted', 'permanent_failure', 'poison_message', 'invalid_state')),
+    attempts INTEGER CHECK (attempts >= 0),
+    "failedAt" BIGINT NOT NULL CHECK ("failedAt" >= 0)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_ap_delivery_dead_letters_age ON ap_delivery_dead_letters("failedAt", _id)`,
+  // Migration 106 — personal-data access requests (P10).
+  `CREATE TABLE IF NOT EXISTS personal_data_requests (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL,
+  categories TEXT[] NOT NULL
+    CONSTRAINT personal_data_requests_categories_valid CHECK (
+      cardinality(categories) BETWEEN 1 AND 5
+      AND array_position(categories, NULL) IS NULL
+      AND categories <@ ARRAY['client_error_metadata', 'notification_actors', 'federation_received_content',
+                              'moderation_records', 'other']::text[]
+    ),
+  status TEXT NOT NULL DEFAULT 'received'
+    CONSTRAINT personal_data_requests_status_valid CHECK (status IN ('received', 'completed', 'refused')),
+  resolution TEXT,
+  "createdAt" BIGINT NOT NULL,
+  "dueAt" BIGINT NOT NULL,
+  "closedAt" BIGINT,
+  "closedBy" TEXT,
+  CONSTRAINT personal_data_requests_due_valid CHECK ("dueAt" > "createdAt"),
+  CONSTRAINT personal_data_requests_closed_valid CHECK (
+    (status = 'received' AND resolution IS NULL AND "closedAt" IS NULL AND "closedBy" IS NULL)
+    OR (status = 'completed' AND resolution IS NOT NULL AND resolution IN ('fulfilled', 'no_data')
+        AND "closedAt" IS NOT NULL AND "closedBy" IS NOT NULL)
+    OR (status = 'refused' AND resolution IS NOT NULL AND resolution IN ('identity_not_verified', 'manifestly_unfounded')
+        AND "closedAt" IS NOT NULL AND "closedBy" IS NOT NULL)
+  )
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_personal_data_requests_user ON personal_data_requests("userId")`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uniq_personal_data_requests_open ON personal_data_requests("userId") WHERE status = 'received'`,
+  // Migration 102 — opt-in friend suggestions.
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "friendSuggestions" BOOLEAN NOT NULL DEFAULT FALSE`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,

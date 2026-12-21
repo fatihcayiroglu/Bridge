@@ -34,6 +34,8 @@ uploads/
 tmp/
 temp/
 server/uploads/
+# P8-07: fetched by scripts/fetch-transcription-assets.mjs (pinned, hash-checked), never committed
+server/transcription-assets/
 server/tmp/
 
 # IDE

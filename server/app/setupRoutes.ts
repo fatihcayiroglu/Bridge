@@ -19,6 +19,9 @@ import friendsRouter                        from '../routes/friends';
 import categoriesRouter                     from '../routes/categories';
 import moderationRouter                     from '../routes/moderation';
 import voiceMsgRouter                       from '../routes/voicemsg';
+import { createTranscriptionAssetsRouter } from '../routes/transcriptionAssets';
+import gameActivityRouter from '../routes/gameActivity';
+import { gameSdkGrantsRouter, sdkRouter } from '../routes/gameSdk';
 import searchRouter                         from '../routes/search';
 import pinsRouter                           from '../routes/pins';
 import statsRouter                          from '../routes/stats';
@@ -47,6 +50,7 @@ import invitePreviewRouter                  from '../routes/invitePreview';
 import mobilePushRouter                     from '../routes/mobilePush';
 import webpushRouter                        from '../routes/webpush';
 import accountRouter                        from '../routes/account';
+import { adminPersonalDataRequestsRouter }  from '../routes/personalDataRequests';
 import interactionsRouter                   from '../routes/interactions';
 import channelPermsRouter                   from '../routes/channelPerms';
 import groupDmRouter                        from '../routes/groupDm';
@@ -134,6 +138,14 @@ export function setupRoutes(app: Application): void {
   // handler'lar bu adı okur. (Sticker paketlerinde düzeltilen hatayla aynı sınıf.)
   mountApi('/servers/:serverId', moderationRouter);
   mountApi('/voice-messages', voiceMsgRouter);
+  // P8-07: static, allow-listed model/runtime files for opt-in on-device transcription (no audio, no user data).
+  // New route: canonical /api/v1 only (no deprecated versionless alias).
+  app.use('/api/v1/transcription-assets', createTranscriptionAssetsRouter());
+  // X-P8-D / P8-06: user-set game activity presence; visibility evaluated per viewer on every read.
+  app.use('/api/v1/game-activity', gameActivityRouter);
+  // P8-06 game SDK (off unless BRIDGE_GAME_SDK): the user's grants, and the API a game calls with its grant token.
+  app.use('/api/v1/game-sdk', gameSdkGrantsRouter);
+  app.use('/api/v1/sdk', sdkRouter);
   mountApi('/search', searchRouter);
   mountApi('/servers', searchRouter);
   mountApi('/channels', pinsRouter);
@@ -162,6 +174,7 @@ export function setupRoutes(app: Application): void {
   mountApi('/step-up', stepUpRouter);       // P7 B2: password step-up proof
   mountApi('/webauthn', webauthnRouter);
   mountApi('/email', emailRouter);
+  mountApi('/admin/data-requests', adminPersonalDataRequestsRouter); // P10: personal-data access requests
   mountApi('/admin', adminRouter);
   mountApi('/sso', ssoRouter);
   app.use('/invite', invitePreviewRouter);

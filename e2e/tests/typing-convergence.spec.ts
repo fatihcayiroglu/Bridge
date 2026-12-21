@@ -85,7 +85,7 @@ test('yaziyor gostergesi SINIRLI surede temizlenir (stop olayi hic gelmese bile)
     // istemcide gösterge sonsuza dek takılı kalırdı.
     const bob = await openSocket(T.bob);
     sockets.push(bob);
-    await joinChannelConfirmed(bob, channelId, serverId);
+    await joinChannelConfirmed(bob, channelId, serverId, 'bob');
     bob.emit('typing:start', { channelId });
 
     const bar = page.locator('#typing-bar');

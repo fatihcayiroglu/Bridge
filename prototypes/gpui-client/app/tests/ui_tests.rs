@@ -1,0 +1,1138 @@
+//! Headless GPUI tests: real views, real key bindings, real AccessKit tree builder; the network is
+//! replaced by a scripted backend peer (commands out / events in), so these run without a server.
+
+use bridge_net::{Channel, Message, MessagePage, Server, User};
+use std::sync::Arc;
+
+#[path = "support/access.rs"]
+mod access_test;
+use access_test::{channels_reply, servers_reply};
+
+use bridge_core::{
+    crypto::LocalKey,
+    store::{KeyProvider, MemoryKeyProvider},
+};
+use bridge_gpui_client::{
+    a11y,
+    backend::{BackendPeer, link},
+    drafts::{DraftOpener, Drafts},
+    spawn_event_pump,
+    state::{Command, ConnState, Delivery, NetEvent},
+    ui::{self, ClientView},
+};
+use gpui::{
+    Entity, Focusable, TestAppContext, VisualTestContext,
+    accessibility::accesskit::{Action, ActionRequest, Role, TreeId},
+};
+use serde_json::json;
+
+fn server(id: &str) -> Server {
+    serde_json::from_value(json!({"_id": id, "name": format!("Sunucu {id}")})).unwrap()
+}
+fn channel(id: &str, name: &str) -> Channel {
+    serde_json::from_value(json!({"_id": id, "serverId": "s1", "name": name, "type": "text"}))
+        .unwrap()
+}
+fn msg(id: &str, cid: &str, at: f64, text: &str) -> Message {
+    serde_json::from_value(json!({"_id": id, "channelId": cid, "userId": "u2", "displayName": "Ayşe", "content": text, "createdAt": at})).unwrap()
+}
+
+struct Harness<'a> {
+    view: Entity<ClientView>,
+    peer: BackendPeer,
+    cx: &'a mut VisualTestContext,
+}
+
+impl Harness<'_> {
+    fn feed(&mut self, ev: NetEvent) {
+        self.peer.events.send(ev).unwrap();
+        self.cx.run_until_parked();
+    }
+    fn drain(&mut self) -> Vec<Command> {
+        let mut out = vec![];
+        while let Ok(c) = self.peer.commands.try_recv() {
+            out.push(c);
+        }
+        out
+    }
+    fn composer_text(&mut self) -> String {
+        self.view
+            .read_with(self.cx, |v, cx| v.composer.read(cx).text().to_string())
+    }
+}
+
+fn setup(cx: &mut TestAppContext) -> Harness<'_> {
+    setup_with(cx, None)
+}
+
+fn setup_with(cx: &mut TestAppContext, drafts: Option<DraftOpener>) -> Harness<'_> {
+    cx.update(ui::bind_keys);
+    let (ui_link, peer) = link();
+    let commands = ui_link.commands.clone();
+    let (view, cx) = cx.add_window_view(move |window, cx| {
+        let mut view = ClientView::new(commands, window, cx);
+        if let Some(opener) = drafts {
+            view.set_draft_opener(opener);
+        }
+        view
+    });
+    let weak = view.downgrade();
+    cx.update(|_, cx| spawn_event_pump(weak, ui_link.events, cx));
+    cx.run_until_parked();
+    let mut h = Harness { view, peer, cx };
+    let me: User =
+        serde_json::from_value(json!({"_id": "u1", "username": "ben", "displayName": "Ben"}))
+            .unwrap();
+    h.feed(NetEvent::LoggedIn { user: me });
+    h.feed(NetEvent::Connection(ConnState::Online));
+    let load_servers = h.drain();
+    h.feed(servers_reply(&load_servers, vec![server("s1")]));
+    let load_channels = h.drain();
+    h.feed(channels_reply(
+        &load_channels,
+        "s1",
+        vec![channel("c1", "genel"), channel("c2", "oyun")],
+    ));
+    assert_eq!(
+        h.drain(),
+        vec![
+            Command::JoinChannel {
+                channel_id: "c1".into()
+            },
+            Command::LoadHistory {
+                channel_id: "c1".into(),
+                cursor: None
+            },
+        ]
+    );
+    h
+}
+
+#[gpui::test]
+fn history_fills_the_virtual_list_and_enter_sends(cx: &mut TestAppContext) {
+    let mut h = setup(cx);
+    let page = MessagePage {
+        messages: (0..120)
+            .map(|i| {
+                msg(
+                    &format!("m{i:03}"),
+                    "c1",
+                    i as f64,
+                    &format!("mesaj {i} ığüşöç"),
+                )
+            })
+            .collect(),
+        has_more: true,
+        next_cursor: Some(json!("newer")),
+        prev_cursor: Some(json!("older")),
+    };
+    h.feed(NetEvent::History {
+        channel_id: "c1".into(),
+        page,
+        older: false,
+    });
+    h.view
+        .read_with(h.cx, |v, _| assert_eq!(v.list_state.item_count(), 120));
+
+    h.cx.simulate_input("Merhaba İstanbul 👋");
+    h.cx.simulate_keystrokes("enter");
+    let cmds = h.drain();
+    assert!(
+        matches!(&cmds[..], [Command::Send { content, channel_id, .. }] if content == "Merhaba İstanbul 👋" && channel_id == "c1"),
+        "{cmds:?}"
+    );
+    assert_eq!(h.composer_text(), "");
+    h.view.read_with(h.cx, |v, _| {
+        assert_eq!(
+            v.list_state.item_count(),
+            121,
+            "optimistic row appended to the list"
+        );
+        assert!(matches!(
+            v.state.current_log().unwrap().rows.last().unwrap().delivery,
+            Delivery::Sending { .. }
+        ));
+    });
+    let Command::Send { ack_id, .. } = cmds[0].clone() else {
+        unreachable!()
+    };
+    h.feed(NetEvent::SendAcked {
+        ack_id,
+        message_id: "srv-1".into(),
+    });
+    h.feed(NetEvent::Message(msg(
+        "srv-1",
+        "c1",
+        500.0,
+        "Merhaba İstanbul 👋",
+    )));
+    h.view.read_with(h.cx, |v, _| {
+        let rows = &v.state.current_log().unwrap().rows;
+        assert_eq!(rows.len(), 121);
+        assert_eq!(rows.last().unwrap().id, "srv-1");
+        assert_eq!(v.list_state.item_count(), 121);
+    });
+}
+
+#[gpui::test]
+fn channel_switch_keeps_encrypted_drafts_per_channel(cx: &mut TestAppContext) {
+    let mut h = setup(cx);
+    h.cx.simulate_input("yarım kalan taslak ç");
+    h.cx.simulate_keystrokes("alt-down");
+    assert_eq!(
+        h.drain(),
+        vec![
+            Command::LeaveChannel {
+                channel_id: "c1".into()
+            },
+            Command::JoinChannel {
+                channel_id: "c2".into()
+            },
+            Command::LoadHistory {
+                channel_id: "c2".into(),
+                cursor: None
+            },
+        ]
+    );
+    assert_eq!(h.composer_text(), "", "c2 has no draft");
+    h.cx.simulate_input("ikinci");
+    h.cx.simulate_keystrokes("alt-up");
+    assert_eq!(
+        h.composer_text(),
+        "yarım kalan taslak ç",
+        "draft restored from bridge-core"
+    );
+    h.cx.simulate_keystrokes("ctrl-z");
+    assert_eq!(
+        h.composer_text(),
+        "yarım kalan taslak ç",
+        "no undo history across channels"
+    );
+    h.cx.simulate_keystrokes("alt-down");
+    assert_eq!(h.composer_text(), "ikinci");
+    h.view.read_with(h.cx, |v, _| {
+        assert!(
+            !v.drafts.as_ref().unwrap().is_durable(),
+            "prototype store is in-memory"
+        )
+    });
+}
+
+#[gpui::test]
+fn keyboard_focus_cycle_and_channel_list_navigation(cx: &mut TestAppContext) {
+    let mut h = setup(cx);
+    let (composer, channels, messages) = h.view.read_with(h.cx, |v, cx| {
+        (
+            v.composer.read(cx).focus_handle(cx),
+            v.channels_focus.clone(),
+            v.messages_focus.clone(),
+        )
+    });
+    h.cx.update(|w, _| assert!(composer.is_focused(w)));
+    h.cx.simulate_keystrokes("tab");
+    h.cx.update(|w, _| assert!(channels.is_focused(w), "composer → channel list"));
+    h.cx.simulate_keystrokes("down");
+    h.view.read_with(h.cx, |v, _| {
+        assert_eq!(v.state.selected_channel.as_deref(), Some("c2"))
+    });
+    h.cx.simulate_keystrokes("tab");
+    h.cx.update(|w, _| assert!(messages.is_focused(w), "channel list → message list"));
+    h.feed(NetEvent::History {
+        channel_id: "c2".into(),
+        page: MessagePage {
+            messages: vec![msg("x1", "c2", 1.0, "a")],
+            has_more: true,
+            next_cursor: Some(json!("newer")),
+            prev_cursor: Some(json!("cur")),
+        },
+        older: false,
+    });
+    h.drain();
+    h.cx.simulate_keystrokes("home");
+    assert_eq!(
+        h.drain(),
+        vec![Command::LoadHistory {
+            channel_id: "c2".into(),
+            cursor: Some("cur".into())
+        }],
+        "Home loads older history"
+    );
+    h.cx.simulate_keystrokes("escape");
+    h.cx.update(|w, _| assert!(composer.is_focused(w), "Escape returns to the composer"));
+    h.cx.simulate_keystrokes("shift-tab");
+    h.cx.update(|w, _| {
+        assert!(
+            messages.is_focused(w) || channels.is_focused(w),
+            "Shift+Tab leaves the composer backwards"
+        )
+    });
+}
+
+#[gpui::test]
+fn channel_list_is_virtualised_and_keyboard_stepping_still_selects(cx: &mut TestAppContext) {
+    let mut h = setup(cx);
+    // 120 text channels in a second server: the list state must mirror all of them
+    // (virtualisation renders only visible rows, but the model count is exact).
+    h.cx.update(|_, cx| {
+        h.view.update(cx, |v, cx| {
+            let cmds = vec![v.state.reload_servers()];
+            v.dispatch(cmds, cx);
+        })
+    });
+    let load_servers = h.drain();
+    h.feed(servers_reply(
+        &load_servers,
+        vec![server("s1"), server("s2")],
+    ));
+    h.cx.update(|_, cx| h.view.update(cx, |v, cx| v.select_server("s2", cx)));
+    let load: Vec<Command> = h
+        .drain()
+        .into_iter()
+        .filter(|c| matches!(c, Command::LoadChannels { .. }))
+        .collect();
+    let many: Vec<Channel> = (0..120)
+        .map(|i| {
+            serde_json::from_value(json!({"_id": format!("ch{i}"), "serverId": "s2", "name": format!("kanal-{i}"), "type": "text"})).unwrap()
+        })
+        .collect();
+    h.feed(channels_reply(&load, "s2", many));
+    h.drain();
+    h.view.read_with(h.cx, |v, _| {
+        assert_eq!(
+            v.channel_list_item_count(),
+            120,
+            "virtual list mirrors every channel"
+        );
+    });
+    // Keyboard: focus channel list, step down twice → third channel selected + revealed.
+    let channels_focus = h.view.read_with(h.cx, |v, _| v.channels_focus.clone());
+    h.cx.update(|w, _| w.focus(&channels_focus));
+    h.cx.simulate_keystrokes("down down");
+    h.view.read_with(h.cx, |v, _| {
+        assert_eq!(v.state.selected_channel.as_deref(), Some("ch2"));
+    });
+}
+
+#[gpui::test]
+fn thread_pane_home_key_loads_the_older_page_once(cx: &mut TestAppContext) {
+    use bridge_gpui_client::messaging::{Cmd as MsgCmd, Event as MsgEvent};
+    use bridge_net::{BeforeCursor, Thread};
+
+    let mut h = setup(cx);
+    h.feed(NetEvent::History {
+        channel_id: "c1".into(),
+        page: MessagePage {
+            messages: vec![msg("a1", "c1", 10.0, "konu")],
+            has_more: false,
+            next_cursor: None,
+            prev_cursor: None,
+        },
+        older: false,
+    });
+    h.drain();
+    h.cx.update(|_, cx| {
+        h.view.update(cx, |v, cx| {
+            let cmds = v.state.open_thread("a1");
+            v.dispatch(cmds, cx);
+        })
+    });
+    assert_eq!(
+        h.drain(),
+        vec![Command::Messaging(MsgCmd::OpenThread {
+            parent_message_id: "a1".into()
+        })]
+    );
+    let thread: Thread = serde_json::from_value(json!({
+        "_id": "t1", "channelId": "c1", "serverId": "s1", "parentMessageId": "a1", "name": "konu"
+    }))
+    .unwrap();
+    h.feed(NetEvent::Messaging(MsgEvent::ThreadOpened(thread)));
+    let replies: Vec<Message> = (1..=50)
+        .map(|i| {
+            msg(
+                &format!("r{i}"),
+                "c1",
+                100.0 + i as f64,
+                &format!("yanıt {i}"),
+            )
+        })
+        .collect();
+    h.feed(NetEvent::Messaging(MsgEvent::ThreadHistory {
+        thread_id: "t1".into(),
+        messages: replies,
+        older: false,
+    }));
+
+    let thread_focus = h.view.read_with(h.cx, |v, _| v.thread_focus.clone());
+    h.cx.update(|w, _| w.focus(&thread_focus));
+    h.cx.update(|w, _| {
+        assert!(
+            thread_focus.is_focused(w),
+            "thread list takes keyboard focus"
+        )
+    });
+    h.cx.simulate_keystrokes("home");
+    assert_eq!(
+        h.drain(),
+        vec![Command::Messaging(MsgCmd::LoadThread {
+            thread_id: "t1".into(),
+            before: Some(BeforeCursor {
+                created_at: 101.0,
+                id: "r1".into()
+            }),
+        })],
+        "Home in the thread pane loads the page before the oldest reply"
+    );
+    h.cx.simulate_keystrokes("home");
+    assert!(
+        h.drain().is_empty(),
+        "no second page while one is in flight"
+    );
+
+    let older: Vec<Message> = [("o1", 90.0), ("o2", 95.0)]
+        .into_iter()
+        .map(|(id, at)| msg(id, "c1", at, "eski"))
+        .collect();
+    h.feed(NetEvent::Messaging(MsgEvent::ThreadHistory {
+        thread_id: "t1".into(),
+        messages: older,
+        older: true,
+    }));
+    h.view.read_with(h.cx, |v, _| {
+        let pane = v.state.inbox.thread.as_ref().unwrap();
+        let ids: Vec<_> = pane.log.rows.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(
+            &ids[..3],
+            ["o1", "o2", "r1"],
+            "older page prepends in the pane"
+        );
+    });
+    h.cx.simulate_keystrokes("home");
+    assert!(
+        h.drain().is_empty(),
+        "short older page exhausts thread history"
+    );
+
+    // AccessKit: the pane is a List node with one item per reply, Focus + ScrollIntoView
+    // map to thread intents (out-of-range indexes are refused).
+    let view = h.view.clone();
+    let tree = h.cx.update(|w, cx| a11y::build_tree(view.read(cx), w, cx));
+    let tlist = tree
+        .nodes
+        .iter()
+        .find(|(n, _)| *n == a11y::THREAD_LIST)
+        .map(|(_, n)| n.clone())
+        .expect("THREAD_LIST node");
+    assert_eq!(tlist.role(), Role::List);
+    assert_eq!(tlist.label(), Some("konu"));
+    assert_eq!(tlist.children().len(), 52);
+    let first = tree
+        .nodes
+        .iter()
+        .find(|(n, _)| *n == gpui::accessibility::accesskit::NodeId(a11y::thread_message_id(0)))
+        .map(|(_, n)| n.clone())
+        .expect("first thread item");
+    assert!(
+        first.label().unwrap_or("").contains("eski"),
+        "oldest prepended reply: {:?}",
+        first.label()
+    );
+    let focus_req = ActionRequest {
+        action: Action::Focus,
+        target_tree: TreeId::ROOT,
+        target_node: a11y::THREAD_LIST,
+        data: None,
+    };
+    let intent = h
+        .view
+        .read_with(h.cx, |v, _| a11y::interpret(&focus_req, v));
+    assert!(matches!(intent, a11y::Intent::FocusThread));
+    let mut scroll_req = ActionRequest {
+        action: Action::ScrollIntoView,
+        target_tree: TreeId::ROOT,
+        target_node: gpui::accessibility::accesskit::NodeId(a11y::thread_message_id(51)),
+        data: None,
+    };
+    let intent = h
+        .view
+        .read_with(h.cx, |v, _| a11y::interpret(&scroll_req, v));
+    assert!(matches!(intent, a11y::Intent::ScrollToThreadMessage(51)));
+    scroll_req.target_node = gpui::accessibility::accesskit::NodeId(a11y::thread_message_id(52));
+    let intent = h
+        .view
+        .read_with(h.cx, |v, _| a11y::interpret(&scroll_req, v));
+    assert!(
+        matches!(intent, a11y::Intent::None),
+        "out-of-range thread index refused"
+    );
+}
+
+#[gpui::test]
+fn recovered_upload_record_survives_until_ack(cx: &mut TestAppContext) {
+    use bridge_gpui_client::upload_sessions::UploadSessionRecord;
+
+    let mut h = setup(cx);
+    h.cx.update(|_, cx| {
+        h.view.update(cx, |v, cx| {
+            v.enable_channel_outbox("http://localhost:3901", cx)
+        })
+    });
+    let file = std::env::temp_dir().join(format!("bridge-g2-recover-ui-{}", std::process::id()));
+    std::fs::write(&file, b"yarim kalan yukleme").unwrap();
+    let record = UploadSessionRecord {
+        ack_id: "ack-ui-rec".into(),
+        upload_id: "up-ui-rec".into(),
+        server_id: "s1".into(),
+        channel_id: "c1".into(),
+        file_name: "buyuk.txt".into(),
+        mime: "text/plain".into(),
+        path: file.clone(),
+        size: 19,
+        modified_at_ms: 0.0,
+        file_sha256: String::new(),
+        created_at: 10.0,
+    };
+    h.view.read_with(h.cx, |v, _| {
+        v.upload_sessions()
+            .expect("sessions open")
+            .put(&record)
+            .unwrap()
+    });
+
+    // A fresh online transition recovers the interrupted upload as a failed row…
+    h.feed(NetEvent::Connection(ConnState::Online));
+    h.view.read_with(h.cx, |v, _| {
+        let row = v
+            .state
+            .logs
+            .get("c1")
+            .and_then(|log| log.rows.iter().find(|r| r.id == "local:ack-ui-rec"))
+            .expect("recovered row surfaced");
+        assert!(matches!(&row.delivery, Delivery::Failed { ack_id, .. } if ack_id == "ack-ui-rec"));
+        // …but the durable record must SURVIVE recovery: a crash before retry must not
+        // lose the session (premature-deletion regression).
+        let left = v.upload_sessions().unwrap().list().unwrap();
+        assert_eq!(
+            left.len(),
+            1,
+            "record deleted at recovery — a second crash would lose it"
+        );
+        assert_eq!(left[0].ack_id, "ack-ui-rec");
+    });
+
+    // Retry resumes the chunk session; the ack finally clears the durable record.
+    h.cx.update(|_, cx| {
+        h.view.update(cx, |v, cx| {
+            let cmds = v.state.retry("ack-ui-rec");
+            v.dispatch(cmds, cx);
+        })
+    });
+    let cmds = h.drain();
+    assert!(
+        cmds.iter().any(|c| matches!(c, Command::Messaging(bridge_gpui_client::messaging::Cmd::UploadAndSend { upload_id, resume: true, .. }) if upload_id == "up-ui-rec")),
+        "retry must resume the chunk session: {cmds:?}"
+    );
+    h.feed(NetEvent::SendAcked {
+        ack_id: "ack-ui-rec".into(),
+        message_id: "srv-up-1".into(),
+    });
+    h.view.read_with(h.cx, |v, _| {
+        assert!(
+            v.upload_sessions().unwrap().list().unwrap().is_empty(),
+            "ack clears the record"
+        );
+    });
+    let _ = std::fs::remove_file(&file);
+}
+
+#[gpui::test]
+fn account_switch_invalidates_pending_uploads(cx: &mut TestAppContext) {
+    let mut h = setup(cx);
+    h.cx.update(|_, cx| {
+        h.view.update(cx, |v, cx| {
+            let cmds = v.state.attach_file_path(
+                "buyuk.txt",
+                std::path::PathBuf::from("/tmp/buyuk.txt"),
+                20_000_000,
+                5.0,
+            );
+            v.dispatch(cmds, cx);
+        })
+    });
+    h.drain();
+    h.view.read_with(h.cx, |v, _| {
+        assert_eq!(v.state.pending_uploads.len(), 1, "u1's upload is pending")
+    });
+
+    // Signing in as a different account resets the state: u1's pending upload must not
+    // be resumable (or retryable) under u2.
+    let u2: User =
+        serde_json::from_value(json!({"_id": "u2", "username": "iki", "displayName": "İki"}))
+            .unwrap();
+    h.feed(NetEvent::LoggedIn { user: u2 });
+    let ack = h
+        .view
+        .read_with(h.cx, |v, _| v.state.pending_uploads.keys().next().cloned());
+    assert!(ack.is_none(), "pending uploads do not cross accounts");
+    h.view
+        .read_with(h.cx, |v, _| assert!(v.state.pending_uploads.is_empty()));
+}
+
+#[gpui::test]
+fn accessibility_tree_reflects_state_and_maps_actions(cx: &mut TestAppContext) {
+    let mut h = setup(cx);
+    let voice_channel = |id: &str, name: &str| {
+        serde_json::from_value(
+            json!({ "_id": id, "serverId": "s1", "name": name, "type": "voice" }),
+        )
+        .unwrap()
+    };
+    let query = h.view.update(h.cx, |v, _| v.state.reload_servers());
+    h.feed(servers_reply(&[query], vec![server("s1"), server("s2")]));
+    h.feed(NetEvent::AccessChanged(
+        bridge_gpui_client::state::AccessChange::ChannelsChanged {
+            server_id: "s1".into(),
+        },
+    ));
+    let refresh = h.drain();
+    h.feed(channels_reply(
+        &refresh,
+        "s1",
+        vec![
+            channel("c1", "genel"),
+            channel("c2", "oyun"),
+            voice_channel("v1", "Sohbet"),
+            voice_channel("v2", "Toplantı"),
+        ],
+    ));
+    assert_eq!(
+        h.drain(),
+        vec![Command::LoadHistory {
+            channel_id: "c1".into(),
+            cursor: None
+        }]
+    );
+    let view = h.view.clone();
+    h.cx.update(|_, cx| {
+        view.update(cx, |v, cx| {
+            let commands = v.state.join_voice("v2");
+            v.dispatch(commands, cx);
+        })
+    });
+    assert!(
+        matches!(&h.drain()[..], [Command::JoinVoice { channel_id, .. }] if channel_id == "v2")
+    );
+    h.feed(NetEvent::History {
+        channel_id: "c1".into(),
+        page: MessagePage {
+            messages: vec![msg("m1", "c1", 1.0, "Günaydın")],
+            has_more: false,
+            next_cursor: None,
+            prev_cursor: None,
+        },
+        older: false,
+    });
+    h.cx.simulate_input("taslak");
+    let tree = h.cx.update(|w, cx| a11y::build_tree(view.read(cx), w, cx));
+    let node = |id| {
+        tree.nodes
+            .iter()
+            .find(|(n, _)| *n == id)
+            .map(|(_, n)| n.clone())
+            .unwrap()
+    };
+    assert_eq!(node(a11y::ROOT).label().unwrap(), "Bridge — #genel");
+    for (id, label, options) in [
+        (
+            a11y::SERVERS,
+            "Sunucular",
+            [("Sunucu s1", true), ("Sunucu s2", false)],
+        ),
+        (
+            a11y::CHANNELS,
+            "Kanallar",
+            [("#genel", true), ("#oyun", false)],
+        ),
+        (
+            a11y::VOICE_CHANNELS,
+            "Sesli Kanallar",
+            [("🔊 Sohbet", false), ("🔊 Toplantı", true)],
+        ),
+    ] {
+        let list = node(id);
+        assert_eq!(list.role(), Role::ListBox);
+        assert_eq!(list.label(), Some(label));
+        assert!(!list.is_multiselectable());
+        assert_eq!(list.children().len(), options.len());
+        for (index, (child_id, (name, selected))) in list.children().iter().zip(options).enumerate()
+        {
+            let item = node(*child_id);
+            assert_eq!(item.role(), Role::ListBoxOption);
+            assert_eq!(item.label(), Some(name));
+            assert_eq!(item.is_selected(), Some(selected));
+            assert_eq!(item.position_in_set(), Some(index));
+            assert!(item.supports_action(Action::Click));
+        }
+    }
+    assert_eq!(node(a11y::MESSAGES).role(), Role::List);
+    let m1 = node(gpui::accessibility::accesskit::NodeId(a11y::message_id(0)));
+    assert_eq!(m1.role(), Role::ListItem);
+    assert_eq!(m1.label().unwrap(), "Ayşe: Günaydın");
+    assert!(m1.supports_action(Action::ScrollIntoView));
+    assert_eq!(node(a11y::COMPOSER).value().unwrap(), "taslak");
+    assert_eq!(node(a11y::STATUS).role(), Role::Status);
+    assert_eq!(tree.focus, a11y::COMPOSER);
+
+    // A screen reader activating the second channel item selects that channel.
+    let req = ActionRequest {
+        action: Action::Click,
+        target_tree: TreeId::ROOT,
+        target_node: gpui::accessibility::accesskit::NodeId(a11y::channel_id(1)),
+        data: None,
+    };
+    let intent = h.view.read_with(h.cx, |v, _| a11y::interpret(&req, v));
+    assert!(matches!(intent, a11y::Intent::SelectChannel(ref id) if id == "c2"));
+
+    let mut scroll = ActionRequest {
+        action: Action::ScrollIntoView,
+        target_tree: TreeId::ROOT,
+        target_node: gpui::accessibility::accesskit::NodeId(a11y::message_id(0)),
+        data: None,
+    };
+    let intent = h.view.read_with(h.cx, |v, _| a11y::interpret(&scroll, v));
+    assert!(matches!(intent, a11y::Intent::ScrollToMessage(0)));
+    scroll.target_node = gpui::accessibility::accesskit::NodeId(a11y::message_id(1));
+    let intent = h.view.read_with(h.cx, |v, _| a11y::interpret(&scroll, v));
+    assert!(matches!(intent, a11y::Intent::None));
+}
+
+#[gpui::test]
+fn home_in_message_list_pages_older_history_through_prev_cursor(cx: &mut TestAppContext) {
+    let mut h = setup(cx);
+    let seed = |n: usize| msg(&format!("s{n:03}"), "c1", n as f64, &format!("seed {n:03}"));
+    // Newest page: seeds 10..60, more history exists before it.
+    let newest = MessagePage {
+        messages: (10..60).map(seed).collect(),
+        has_more: true,
+        next_cursor: None,
+        prev_cursor: Some(json!("before-s010")),
+    };
+    h.feed(NetEvent::History {
+        channel_id: "c1".into(),
+        page: newest,
+        older: false,
+    });
+    h.drain();
+    h.view
+        .read_with(h.cx, |v, _| assert_eq!(v.list_state.item_count(), 50));
+    h.cx.simulate_keystrokes("tab tab"); // composer -> channel list -> message list
+    h.cx.simulate_keystrokes("home");
+    assert_eq!(
+        h.drain(),
+        vec![Command::LoadHistory {
+            channel_id: "c1".into(),
+            cursor: Some("before-s010".into())
+        }]
+    );
+    // Older page (the oldest 10); the server says nothing older remains.
+    let older = MessagePage {
+        messages: (0..10).map(seed).collect(),
+        has_more: false,
+        next_cursor: Some(json!("after-s009")),
+        prev_cursor: Some(json!("before-s000")),
+    };
+    h.feed(NetEvent::History {
+        channel_id: "c1".into(),
+        page: older,
+        older: true,
+    });
+    h.view.read_with(h.cx, |v, _| {
+        assert_eq!(
+            v.list_state.item_count(),
+            60,
+            "older page spliced in front, nothing dropped"
+        );
+        let rows = &v.state.current_log().unwrap().rows;
+        assert_eq!(rows.first().unwrap().content, "seed 000");
+        assert_eq!(rows.last().unwrap().content, "seed 059");
+        assert!(rows.windows(2).all(|w| w[0].created_at <= w[1].created_at));
+    });
+    h.cx.simulate_keystrokes("home");
+    assert!(
+        h.drain().is_empty(),
+        "history exhausted: no further request"
+    );
+}
+
+/// Stands in for the OS credential store across a simulated restart: keys outlive the view,
+/// and the provider reports itself durable (the real binding is covered by durable_drafts.rs).
+struct PersistentTestKeys(MemoryKeyProvider);
+
+impl KeyProvider for PersistentTestKeys {
+    fn kind(&self) -> &str {
+        "test-persistent"
+    }
+    fn durable(&self) -> bool {
+        true
+    }
+    fn get_existing(&self, user_id: &str) -> bridge_core::Result<Option<Arc<LocalKey>>> {
+        self.0.get_existing(user_id)
+    }
+    fn get_or_create(&self, user_id: &str) -> bridge_core::Result<Arc<LocalKey>> {
+        self.0.get_or_create(user_id)
+    }
+    fn delete(&self, user_id: &str) -> bridge_core::Result<()> {
+        self.0.delete(user_id)
+    }
+}
+
+#[gpui::test]
+fn typed_draft_is_restored_after_an_app_restart(cx: &mut TestAppContext) {
+    let dir = std::env::temp_dir().join(format!("bridge-gpui-ui-restart-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let keys: Arc<dyn KeyProvider> = Arc::new(PersistentTestKeys(MemoryKeyProvider::new()));
+    let opener = |keys: Arc<dyn KeyProvider>, path: std::path::PathBuf| -> DraftOpener {
+        Arc::new(move |user: &str| Some(Drafts::durable_with(user, &path, keys.clone()).unwrap()))
+    };
+    let path = dir.join("drafts.sqlite");
+    {
+        let mut h = setup_with(cx, Some(opener(keys.clone(), path.clone())));
+        // Typed only: no channel switch and no explicit save before the "restart".
+        h.cx.simulate_input("yeniden başlatmada kalan taslak ğüş 👍");
+        h.view.read_with(h.cx, |v, _| {
+            assert!(v.drafts.as_ref().unwrap().is_durable())
+        });
+        let _ = h.drain();
+    }
+    let bytes = std::fs::read(&path).unwrap();
+    assert!(
+        !bytes.windows("taslak".len()).any(|w| w == b"taslak"),
+        "plaintext draft in the database"
+    );
+    let mut h = setup_with(cx, Some(opener(keys, path)));
+    assert_eq!(
+        h.composer_text(),
+        "yeniden başlatmada kalan taslak ğüş 👍",
+        "restored for the startup channel"
+    );
+    h.cx.simulate_keystrokes("enter");
+    assert!(h.drain().iter().any(|c| matches!(c, Command::Send { .. })));
+    assert_eq!(h.composer_text(), "");
+    h.view.read_with(h.cx, |v, _| {
+        assert_eq!(
+            v.drafts
+                .as_ref()
+                .unwrap()
+                .load("s1", "c1", ui::now_ms())
+                .unwrap(),
+            None,
+            "sent draft cleared"
+        );
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[gpui::test]
+fn voice_shortcuts_toggle_mute_deafen_and_push_to_talk_with_f8(cx: &mut TestAppContext) {
+    use bridge_gpui_client::state::{VoicePhase, VoicePrefs, VoiceUi};
+    let mut h = setup(cx);
+    h.cx.simulate_keystrokes("ctrl-shift-m");
+    assert_eq!(
+        h.drain(),
+        vec![Command::VoicePrefs(VoicePrefs {
+            muted: true,
+            ..VoicePrefs::default()
+        })]
+    );
+    h.cx.simulate_keystrokes("ctrl-shift-d");
+    assert_eq!(
+        h.drain(),
+        vec![Command::VoicePrefs(VoicePrefs {
+            muted: true,
+            deafened: true,
+            ..VoicePrefs::default()
+        })]
+    );
+    h.cx.simulate_keystrokes("f8");
+    assert_eq!(h.drain(), vec![], "F8 does nothing with an open microphone");
+    h.cx.simulate_keystrokes("ctrl-shift-t");
+    assert_eq!(
+        h.drain(),
+        vec![
+            Command::VoicePrefs(VoicePrefs {
+                muted: true,
+                deafened: true,
+                push_to_talk: true,
+                ..VoicePrefs::default()
+            }),
+            Command::TalkKey(false),
+        ]
+    );
+    h.cx.simulate_keystrokes("f8");
+    assert!(
+        h.drain().is_empty(),
+        "PTT while disconnected never arms a later call"
+    );
+    let voice: Channel =
+        serde_json::from_value(json!({"_id":"v1","serverId":"s1","name":"Ses","type":"voice"}))
+            .unwrap();
+    h.feed(NetEvent::AccessChanged(
+        bridge_gpui_client::state::AccessChange::ChannelsChanged {
+            server_id: "s1".into(),
+        },
+    ));
+    let refresh = h.drain();
+    h.feed(channels_reply(
+        &refresh,
+        "s1",
+        vec![channel("c1", "genel"), voice],
+    ));
+    assert_eq!(
+        h.drain(),
+        vec![Command::LoadHistory {
+            channel_id: "c1".into(),
+            cursor: None
+        }]
+    );
+    h.view.update(h.cx, |view, cx| {
+        let commands = view.state.join_voice("v1");
+        view.dispatch(commands, cx);
+    });
+    let commands = h.drain();
+    let [Command::JoinVoice { attempt, .. }] = commands.as_slice() else {
+        panic!("{commands:?}")
+    };
+    h.feed(NetEvent::Voice {
+        attempt: *attempt,
+        status: VoiceUi {
+            channel_id: "v1".into(),
+            phase: VoicePhase::Connected,
+            sent_frames: 0,
+            peers: 0,
+            received_rtp: 0,
+        },
+    });
+    assert!(matches!(
+        h.drain().as_slice(),
+        [Command::LoadVoiceActivity { .. }]
+    ));
+    h.cx.simulate_keystrokes("ctrl-alt-f8");
+    assert!(
+        h.drain().is_empty(),
+        "modified chord does not trigger the local F8 action"
+    );
+    h.cx.simulate_keystrokes("f8");
+    assert_eq!(h.drain(), vec![Command::TalkKey(true)], "press");
+    h.cx.simulate_event(gpui::KeyUpEvent {
+        keystroke: gpui::Keystroke::parse("f8").unwrap(),
+    });
+    assert_eq!(h.drain(), vec![Command::TalkKey(false)], "release");
+
+    h.cx.update(|window, _| window.activate_window());
+    h.cx.run_until_parked();
+    h.cx.simulate_keystrokes("f8");
+    assert_eq!(h.drain(), vec![Command::TalkKey(true)]);
+    h.cx.deactivate_window();
+    assert_eq!(
+        h.drain(),
+        vec![Command::TalkKey(false)],
+        "focus loss releases without a key-up"
+    );
+    assert_eq!(h.composer_text(), "", "F8 types nothing into the composer");
+}
+
+#[gpui::test]
+fn chess_board_routes_keyboard_moves_and_exposes_the_current_seat_to_accesskit(
+    cx: &mut TestAppContext,
+) {
+    use bridge_gpui_client::{
+        a11y::{ChessControl, Intent},
+        i18n::{self, Msg},
+        state::{AccessChange, ChessEvent, ChessState, VoicePhase, VoiceUi},
+    };
+
+    let mut h = setup(cx);
+    let voice = serde_json::from_value(json!({
+        "_id": "v1", "serverId": "s1", "name": "Ses", "type": "voice"
+    }))
+    .unwrap();
+    h.feed(NetEvent::AccessChanged(AccessChange::ChannelsChanged {
+        server_id: "s1".into(),
+    }));
+    let refresh = h.drain();
+    h.feed(channels_reply(
+        &refresh,
+        "s1",
+        vec![channel("c1", "genel"), voice],
+    ));
+    assert_eq!(
+        h.drain(),
+        vec![Command::LoadHistory {
+            channel_id: "c1".into(),
+            cursor: None
+        }]
+    );
+    h.view.update(h.cx, |view, cx| {
+        let commands = view.state.join_voice("v1");
+        view.dispatch(commands, cx);
+    });
+    let commands = h.drain();
+    let [Command::JoinVoice { attempt, .. }] = commands.as_slice() else {
+        panic!("{commands:?}")
+    };
+    let attempt = *attempt;
+    h.feed(NetEvent::Voice {
+        attempt,
+        status: VoiceUi {
+            channel_id: "v1".into(),
+            phase: VoicePhase::Connected,
+            sent_frames: 0,
+            peers: 0,
+            received_rtp: 0,
+        },
+    });
+    assert!(matches!(
+        h.drain().as_slice(),
+        [Command::LoadVoiceActivity { .. }]
+    ));
+
+    h.cx.simulate_keystrokes("tab tab tab enter");
+    assert_eq!(
+        h.drain(),
+        vec![Command::ChessStart {
+            channel_id: "v1".into()
+        }]
+    );
+    h.feed(NetEvent::Chess {
+        attempt,
+        channel_id: "v1".into(),
+        session_id: None,
+        event: ChessEvent::ActivityStarted {
+            activity_id: "chess".into(),
+            session_id: "match".into(),
+            host_user_id: "u1".into(),
+        },
+    });
+    assert_eq!(
+        h.drain(),
+        vec![Command::ChessJoin {
+            channel_id: "v1".into(),
+            session_id: "match".into()
+        }]
+    );
+    let mut board = vec![vec![None::<&str>; 8]; 8];
+    board[0][4] = Some("bK");
+    board[6][4] = Some("wP");
+    board[7][4] = Some("wK");
+    let position = ChessState::from_json(&json!({
+        "board": board, "turn": "w", "whiteUserId": "u1", "blackUserId": "u2"
+    }))
+    .unwrap();
+    h.feed(NetEvent::Chess {
+        attempt,
+        channel_id: "v1".into(),
+        session_id: Some("match".into()),
+        event: ChessEvent::Joined {
+            color: Some("w".into()),
+            state: position.clone(),
+        },
+    });
+    let view = h.view.clone();
+    h.cx.simulate_keystrokes("escape tab tab tab");
+    let focus =
+        h.cx.update(|window, cx| a11y::build_tree(view.read(cx), window, cx).focus);
+    assert_eq!(
+        focus,
+        a11y::chess_square_id(56),
+        "Tab reaches the Chess grid"
+    );
+    h.cx.simulate_keystrokes("up right right right right");
+    let e2 = a11y::chess_square_id(52);
+    let focus =
+        h.cx.update(|window, cx| a11y::build_tree(view.read(cx), window, cx).focus);
+    assert_eq!(focus, e2, "Arrow keys move the Chess grid cursor to e2");
+    h.cx.simulate_keystrokes("enter");
+    assert!(h.drain().is_empty(), "piece selection produces no command");
+    let tree =
+        h.cx.update(|window, cx| a11y::build_tree(view.read(cx), window, cx));
+    let node = |key| &tree.nodes.iter().find(|(id, _)| *id == key).unwrap().1;
+    assert!(node(a11y::ROOT).children().contains(&a11y::CHESS_BOARD));
+    assert!(node(a11y::ROOT).children().contains(&a11y::CHESS_STATUS));
+    assert_eq!(node(a11y::CHESS_BOARD).role(), Role::Grid);
+    assert_eq!(node(e2).role(), Role::GridCell);
+    assert!(node(e2).label().unwrap().contains("e2"));
+    assert_eq!(node(e2).is_selected(), Some(true));
+    assert_eq!(tree.focus, e2);
+    assert_eq!(
+        node(a11y::chess_control_id(ChessControl::Resign)).label(),
+        Some(i18n::text(i18n::locale(), Msg::ChessResign))
+    );
+
+    h.cx.simulate_keystrokes("up up enter");
+    assert_eq!(
+        h.drain(),
+        vec![Command::ChessMove {
+            channel_id: "v1".into(),
+            session_id: "match".into(),
+            from: "e2".into(),
+            to: "e4".into(),
+            promote_to: None,
+        }]
+    );
+    assert_eq!(h.composer_text(), "");
+
+    let mut spectator_position = position;
+    spectator_position.white_user_id = Some("other".into());
+    h.feed(NetEvent::Chess {
+        attempt,
+        channel_id: "v1".into(),
+        session_id: Some("match".into()),
+        event: ChessEvent::State {
+            color: None,
+            state: spectator_position,
+        },
+    });
+    let request = |action, target_node| ActionRequest {
+        action,
+        target_tree: TreeId::ROOT,
+        target_node,
+        data: None,
+    };
+    h.view.read_with(h.cx, |view, _| {
+        assert!(matches!(
+            a11y::interpret(&request(Action::Focus, e2), view),
+            Intent::FocusChessSquare(52)
+        ));
+        assert!(matches!(
+            a11y::interpret(&request(Action::Click, e2), view),
+            Intent::None
+        ));
+        assert!(matches!(
+            a11y::interpret(
+                &request(Action::Click, a11y::chess_control_id(ChessControl::Resign)),
+                view
+            ),
+            Intent::None
+        ));
+    });
+    h.cx.simulate_keystrokes("down down enter");
+    assert!(
+        h.drain().is_empty(),
+        "the spectator can inspect the board without moving"
+    );
+    h.feed(NetEvent::Chess {
+        attempt,
+        channel_id: "v1".into(),
+        session_id: None,
+        event: ChessEvent::ActivityEnded {
+            session_id: "match".into(),
+        },
+    });
+    h.cx.simulate_input("a");
+    assert_eq!(
+        h.composer_text(),
+        "a",
+        "ending the focused game restores keyboard input to the composer"
+    );
+}

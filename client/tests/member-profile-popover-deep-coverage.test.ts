@@ -647,3 +647,89 @@ describe('MemberProfilePopover — own profile and initials', () => {
     expect(host.querySelector('.mp-avatar')!.textContent!.trim()).toBe('AL');
   });
 });
+
+// ════════════════════════════════════════════════════════════════════════════
+// X-P8-D — game activity in the profile popover (server decides visibility)
+describe('MemberProfilePopover — game activity', () => {
+  const base = async (url: string) => {
+    if (url.includes('/api/users/')) return response(PROFILE);
+    if (url.endsWith('/api/friends')) return response([]);
+    if (url.includes('/roles')) return response([]);
+    return response({}, 404);
+  };
+  const game = () => host.querySelector('[data-testid="profile-game-activity"]');
+
+  it('shows the activity the server returns for this viewer, as text', async () => {
+    installApi(async (url, init) => url.endsWith('/api/v1/game-activity/lookup')
+      ? (JSON.parse(String(init?.body)).userIds[0] === USER_ID
+        ? response({ activities: { [USER_ID]: { gameId: 'chess', state: '<b>Chess</b>', detail: 'Blitz', startedAt: 1 } } })
+        : response({ activities: {} }))
+      : base(url));
+    open();
+    await waitForProfile();
+    await vi.waitFor(() => { flushSync(); expect(game()?.textContent).toContain('<b>Chess</b> · Blitz'); });
+    expect(game()!.querySelector('b')).toBeNull();
+  });
+
+  it('shows nothing when the server returns no visible activity, refuses, or fails', async () => {
+    for (const reply of [() => response({ activities: {} }), () => response({}, 500), () => { throw new TypeError('offline'); }]) {
+      installApi(async (url) => (url.endsWith('/api/v1/game-activity/lookup') ? reply() : base(url)));
+      open();
+      await waitForProfile();
+      await new Promise((r) => setTimeout(r, 0));
+      flushSync();
+      expect(game()).toBeNull();
+      BridgeRegistry.call('closeMemberProfile');
+      flushSync();
+    }
+  });
+
+  it('P10-04: shows "listening" from the same lookup, as text, independently of game activity', async () => {
+    const listening = () => host.querySelector('[data-testid="profile-listening-activity"]');
+    installApi(async (url) => url.endsWith('/api/v1/game-activity/lookup')
+      ? response({ activities: {}, listening: { [USER_ID]: { gameId: 'manual', state: '<i>So What</i>', detail: 'Miles Davis', startedAt: 1 } } })
+      : base(url));
+    open();
+    await waitForProfile();
+    await vi.waitFor(() => { flushSync(); expect(listening()?.textContent).toContain('<i>So What</i> · Miles Davis'); });
+    expect(listening()!.querySelector('i')).toBeNull();
+    expect(game()).toBeNull();
+    BridgeRegistry.call('closeMemberProfile');
+    flushSync();
+    // An older server without the listening field, or one without detail.
+    installApi(async (url) => url.endsWith('/api/v1/game-activity/lookup')
+      ? response({ activities: { [USER_ID]: { state: 'Chess', detail: '' } } })
+      : base(url));
+    open();
+    await waitForProfile();
+    await vi.waitFor(() => { flushSync(); expect(game()?.textContent).toContain('Chess'); });
+    expect(listening()).toBeNull();
+    BridgeRegistry.call('closeMemberProfile');
+    flushSync();
+    installApi(async (url) => url.endsWith('/api/v1/game-activity/lookup')
+      ? response({ activities: {}, listening: { [USER_ID]: { state: 'Solo track' } } })
+      : base(url));
+    open();
+    await waitForProfile();
+    await vi.waitFor(() => { flushSync(); expect(listening()?.textContent).toContain('Solo track'); });
+    expect(listening()!.textContent).not.toContain('·');
+  });
+
+  it('a late answer for a previously opened member is ignored', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    installApi(async (url, init) => {
+      if (!url.endsWith('/api/v1/game-activity/lookup')) return base(url);
+      const id = JSON.parse(String(init?.body)).userIds[0];
+      if (id === 'first') { await gate; return response({ activities: { first: { state: 'Old game', detail: '' } } }); }
+      return response({ activities: {} });
+    });
+    open('first');
+    open(USER_ID);
+    await waitForProfile();
+    release();
+    await new Promise((r) => setTimeout(r, 0));
+    flushSync();
+    expect(game()).toBeNull();
+  });
+});

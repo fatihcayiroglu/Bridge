@@ -9,7 +9,8 @@ import { t } from './core/i18n/index';
 // sözleşmesini arıyordu ve o anahtarı HİÇBİR ŞEY kaydetmiyor → tüm ses
 // hataları sessizce yutuluyordu (mikrofon reddi dahil).
 import { toast } from './core/utils.ts';
-import { voicePanelAdapter, type VoicePanelAdapter } from './core/voice-panel-adapter.ts';
+import { voicePanelAdapter, clearVoicePanelBuffer, type VoicePanelAdapter } from './core/voice-panel-adapter.ts';
+import { applyVoiceOutputDevice, readSavedSpeakerDevice } from './core/voice-actions.ts';
 import { getAPI, currentServerChannels as _getServerChannels } from './core/globals.ts';
 import { apiFetch } from './core/api-fetch.ts';
 import { P2P_SCREEN_PRESETS as SCREEN_PRESETS, SCREEN_BITRATES, SCREEN_FPS, type ScreenQuality } from './core/rtc-screen-quality.ts';
@@ -120,6 +121,8 @@ function stopVAD(): (() => void) | null {
 // ══════════════════════════════════════════════════════════════════════════════
 class BridgeRTC {
   readonly socket: BridgeSocket;
+  /** The connection that holds this client's `voice:<channel>` room (P8-06 spatial voice relays on it). */
+  get mediaSocket(): BridgeSocket { return this.socket; }
   peers: Map<string, RTCPeerConnection>     = new Map();
   localStream: MediaStream | null           = null;
   screenStream: MediaStream | null          = null;
@@ -137,11 +140,32 @@ class BridgeRTC {
   private _screenAudioTrack: MediaStreamTrack | null = null;
   /** Akran -> paylasim sesi gondericisi. Cift ekleme ve sizinti korumasi. */
   private _screenAudioSenders = new Map<RTCPeerConnection, RTCRtpSender>();
+  /** Screen video owns a separate sender: never hijack the camera sender. */
+  private _screenVideoSenders = new Map<RTCPeerConnection, RTCRtpSender>();
   videoOn                                   = false;
   screenSharing                             = false;
+  /** Invalidate display-media promises when the caller leaves or stops sharing. */
+  private _screenGeneration                = 0;
+  private _screenStartPending              = false;
+  /** Cancel stale device permissions on voice exit or subsequent mic changes. */
+  private _micChangeGeneration             = 0;
+  /** Serialize sender updates, never the browser permission prompts. */
+  private _micCommitQueue: Promise<void>    = Promise.resolve();
+  /** P7 (MEDIA-11 LC-05): the microphone ended underneath the call. "Unmuted" must then mean "heard". */
+  private _microphoneLost = false;
+  private _micRestore: Promise<boolean> | null = null;
+  private _muteRequested = false;
+  private _microphoneNegotiationPending = false;
+  /** Cancel stale camera permissions, independent of microphone and screen. */
+  private _videoChangeGeneration             = 0;
+  private _videoStartPending                 = false;
+  /** Camera sender changes must serialize; permission prompts must not. */
+  private _videoCommitQueue: Promise<void>   = Promise.resolve();
+  /** Captures waiting for a sender/SDP commit are owned until committed. */
+  private _pendingCameraTracks = new Set<MediaStreamTrack>();
   selectedMicId: string | null              = null;
   selectedCameraId: string | null           = null;
-  selectedSpeakerId: string | null          = null;
+  selectedSpeakerId: string | null          = readSavedSpeakerDevice();
 
   /**
    * ════════════════════════════════════════════════════════════════════════
@@ -171,6 +195,37 @@ class BridgeRTC {
    * WebRTC signalling are asynchronous. Keep a bounded per-peer queue so a
    * valid candidate is not silently lost during that race. */
   private _pendingIce = new Map<string, RTCIceCandidateInit[]>();
+  /** Remote stream ids are scoped to the exact peer connection, never socket id. */
+  private _remoteMediaStreams = new WeakMap<RTCPeerConnection, { cameraId?: string; screenId?: string }>();
+
+  private _localMediaStreams(): { cameraId?: string; screenId?: string } {
+    // Announce the microphone/camera stream even before a new camera track is
+    // added to it: camera capture renegotiates before committing that track.
+    return {
+      ...(this.localStream?.id ? { cameraId: this.localStream.id } : {}),
+      ...(this.screenStream?.id ? { screenId: this.screenStream.id } : {}),
+    };
+  }
+
+  /** A peer's asynchronous SDP work is valid only while it owns its socket id
+   * in the active voice call. Closing/replacing a peer invalidates every
+   * pending createOffer / setDescription / createAnswer continuation. */
+  private _ownsSignalingPeer(socketId: string, pc: RTCPeerConnection): boolean {
+    return this.peers.get(socketId) === pc && !!this.currentChannelId && this.socket.connected;
+  }
+
+  private _setRemoteMediaStreams(pc: RTCPeerConnection, raw: unknown): void {
+    // Inbound Socket.IO data is untrusted; only bounded stream ids are used.
+    const obj = raw !== null && typeof raw === 'object' && !Array.isArray(raw)
+      ? raw as Record<string, unknown> : {};
+    const valid = (value: unknown): value is string =>
+      typeof value === 'string' && value.length > 0 && value.length <= 128;
+    this._remoteMediaStreams.set(pc, {
+      ...(valid(obj.cameraId) ? { cameraId: obj.cameraId } : {}),
+      ...(valid(obj.screenId) ? { screenId: obj.screenId } : {}),
+    });
+  }
+
 
   private _abrIntervals: Map<RTCPeerConnection, ReturnType<typeof setInterval>> = new Map();
   private _peerDisconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -188,13 +243,20 @@ class BridgeRTC {
 
   // ── Device enumeration ────────────────────────────────────────────────────
   async getDevices(): Promise<{ microphones: MediaDeviceInfo[]; speakers: MediaDeviceInfo[]; cameras: MediaDeviceInfo[] }> {
+    // Some browsers need microphone permission to reveal device labels. That
+    // one-time permission probe must NEVER leave a live capture behind.
+    let permissionProbe: MediaStream | null = null;
     try {
-      await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => {});
+      try { permissionProbe = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch { /* Enumeration can still work without microphone permission. */ }
+      finally {
+        permissionProbe?.getTracks().forEach(track => track.stop());
+      }
       const devices = await navigator.mediaDevices.enumerateDevices();
       return {
         microphones: devices.filter(d => d.kind === 'audioinput'),
-        speakers:    devices.filter(d => d.kind === 'audiooutput'),
-        cameras:     devices.filter(d => d.kind === 'videoinput'),
+        speakers: devices.filter(d => d.kind === 'audiooutput'),
+        cameras: devices.filter(d => d.kind === 'videoinput'),
       };
     } catch (e) {
       log.warn('[WebRTC] getDevices error:', e);
@@ -226,10 +288,9 @@ class BridgeRTC {
 
     const mic     = read('bridge:device:mic',     'bridge-mic');
     const camera  = read('bridge:device:camera',  'bridge-camera');
-    const speaker = read('bridge:device:speaker', 'bridge-speaker');
     if (mic)     this.selectedMicId     = mic;
     if (camera)  this.selectedCameraId  = camera;
-    if (speaker) this.selectedSpeakerId = speaker;
+    this.selectedSpeakerId = readSavedSpeakerDevice();
 
     // Ayarlar -> Cihazlar ile AYNI anahtarlar. Yalnizca acik 'false' kapatir;
     // eksik/bozuk deger guvenli tarafa (ACIK) duser.
@@ -240,7 +301,7 @@ class BridgeRTC {
   setDeafened(deafened: boolean): void {
     this.deafened = deafened;
     document.querySelectorAll<HTMLMediaElement>('.remote-audio').forEach(el => { el.muted = deafened; });
-    if (deafened && !this.muted) this.setMuted(true);
+    if (deafened && (!this.muted || this._micRestore)) this.setMuted(true);
     this._broadcastState();
   }
 
@@ -271,25 +332,35 @@ class BridgeRTC {
     });
 
     this._onSocket('webrtc:offer', async (raw: unknown) => {
-      const { fromSocketId, offer } = raw as { fromSocketId: string; offer: RTCSessionDescriptionInit };
-      await this._handleOffer(fromSocketId, offer);
+      const { fromSocketId, offer, mediaStreams, channelId } = raw as { fromSocketId: string; offer: RTCSessionDescriptionInit; mediaStreams?: unknown; channelId?: unknown };
+      // A delayed offer from a previous room must not create a connection in
+      // the current voice room. The field is optional for older servers.
+      if (channelId !== undefined && channelId !== this.currentChannelId) return;
+      await this._handleOffer(fromSocketId, offer, mediaStreams);
     });
 
     this._onSocket('webrtc:answer', async (raw: unknown) => {
-      const { fromSocketId, answer } = raw as { fromSocketId?: unknown; answer?: unknown };
+      const { fromSocketId, answer, mediaStreams, channelId } = raw as { fromSocketId?: unknown; answer?: unknown; mediaStreams?: unknown; channelId?: unknown };
+      if (channelId !== undefined && channelId !== this.currentChannelId) return;
       if (typeof fromSocketId !== 'string' || !fromSocketId || !answer || typeof answer !== 'object') return;
       const pc = this.peers.get(fromSocketId);
-      if (pc && pc.signalingState !== 'stable') {
+      if (pc && this._ownsSignalingPeer(fromSocketId, pc) && pc.signalingState !== 'stable') {
         try {
+          this._setRemoteMediaStreams(pc, mediaStreams);
           await pc.setRemoteDescription(new RTCSessionDescription(answer as RTCSessionDescriptionInit));
+          if (!this._ownsSignalingPeer(fromSocketId, pc)) return;
           await this._flushPendingIce(fromSocketId, pc);
         } catch (err) { log.warn('[WebRTC] Answer apply error:', err); }
       }
     });
 
     this._onSocket('webrtc:ice-candidate', async (raw: unknown) => {
-      const { fromSocketId, candidate } = raw as { fromSocketId?: unknown; candidate?: unknown };
+      const { fromSocketId, candidate, channelId } = raw as { fromSocketId?: unknown; candidate?: unknown; channelId?: unknown };
+      if (channelId !== undefined && channelId !== this.currentChannelId) return;
       if (typeof fromSocketId !== 'string' || !fromSocketId || !candidate || typeof candidate !== 'object') return;
+      // Socket.IO can deliver an already-buffered event after leave/disconnect.
+      // Do not leave ICE queued for an unrelated future voice session.
+      if (!this.currentChannelId || !this.socket.connected) return;
       const candidateInit = candidate as RTCIceCandidateInit;
       const pc = this.peers.get(fromSocketId);
       if (!pc || !pc.remoteDescription) {
@@ -303,7 +374,12 @@ class BridgeRTC {
     });
 
     this._onSocket('voice:peer-state', (raw: unknown) => {
-      const { socketId, ...state } = raw as { socketId: string } & PeerState;
+      if (!raw || typeof raw !== 'object') return;
+      const { socketId, channelId, ...state } = raw as { socketId?: unknown; channelId?: unknown } & PeerState;
+      // Old Socket.IO deliveries must not repaint the new room. Omitted
+      // channelId remains accepted from older Bridge servers.
+      if (!this.currentChannelId || (channelId !== undefined && channelId !== this.currentChannelId)) return;
+      if (typeof socketId !== 'string' || !socketId) return;
       app()?.updatePeerState(socketId, state);
     });
 
@@ -311,8 +387,10 @@ class BridgeRTC {
     // yayar. Istemcide karsiligi yoktu; katilimci kartlari bu yuzden hicbir
     // zaman konusma durumu gostermiyordu.
     this._onSocket('voice:activity', (raw: unknown) => {
-      const { socketId, speaking } = raw as { socketId?: unknown; speaking?: unknown };
-      if (typeof socketId !== 'string') return;
+      if (!raw || typeof raw !== 'object') return;
+      const { socketId, speaking, channelId } = raw as { socketId?: unknown; speaking?: unknown; channelId?: unknown };
+      if (!this.currentChannelId || (channelId !== undefined && channelId !== this.currentChannelId)) return;
+      if (typeof socketId !== 'string' || !socketId) return;
       app()?.updatePeerSpeaking?.(socketId, speaking === true);
     });
 
@@ -326,6 +404,19 @@ class BridgeRTC {
       document.dispatchEvent(new CustomEvent('bridge:voice-left', {
         detail: { reason: 'socket-disconnect' },
       }));
+    });
+
+    // The server evicted this voice session (access revoked, or the channel
+    // expired). It has already dropped the room and refuses further signaling,
+    // but P2P media flows directly between peers: only this client can close
+    // its peer connections and release the microphone. Same contract as the
+    // SFU engine (webrtc-sfu.ts).
+    this._onSocket('voice:evicted', (raw: unknown) => {
+      const { channelId } = (raw ?? {}) as { channelId?: unknown };
+      if (!this.currentChannelId || channelId !== this.currentChannelId) return;
+      this._cleanupVoiceState();
+      document.dispatchEvent(new CustomEvent('bridge:voice-left', { detail: { reason: 'evicted' } }));
+      toast(t('rtc_voice_evicted', 'Bu ses kanalına erişimin kaldırıldı.'), 'warning');
     });
   }
 
@@ -436,6 +527,8 @@ class BridgeRTC {
         throw error;
       }
       this.localStream = stream;
+      this._microphoneLost = false;
+      for (const track of stream.getAudioTracks()) this._watchMicrophoneTrack(stream, track);
     } catch (err) {
       if (generation !== this._sessionGeneration || this.currentChannelId !== channelId || !this.socket.connected) {
         if (generation === this._sessionGeneration && this.currentChannelId === channelId) this._cleanupVoiceState();
@@ -476,19 +569,43 @@ class BridgeRTC {
   /** Local-only cleanup shared by explicit leave, disconnect and replacement. */
   private _cleanupVoiceState(): void {
     this._sessionGeneration += 1;
+    clearVoicePanelBuffer();   // nothing from this call may be handed to the panel later
+    this._microphoneLost = false;   // a lost-mic state never leaks into the next call
+    this._micRestore = null;
+    this._muteRequested = false;
+    this._microphoneNegotiationPending = false;
+    this._micChangeGeneration += 1;
+    this._videoChangeGeneration += 1;
+    this._videoStartPending = false;
+    for (const track of this._pendingCameraTracks) track.stop();
+    this._pendingCameraTracks.clear();
+    // Leaving a call must invalidate a still-pending browser capture prompt.
+    // A late getDisplayMedia() result must never publish to the next call.
+    this._screenGeneration += 1;
+    this._screenStartPending = false;
+    const exitingScreenAudio = this._screenAudioTrack;
+    exitingScreenAudio?.stop();
+    this._screenAudioTrack = null;
+    this._screenAudioSenders.clear(); // all peer connections are closed below
+    this._screenVideoSenders.clear();
+    this.screenAudioActive = false;
     for (const timer of this._peerDisconnectTimers.values()) clearTimeout(timer);
     this._peerDisconnectTimers.clear();
     this._iceRestartAttempts.clear();
-    for (const pc of this.peers.values()) {
+    // Retire ownership before close(): a browser/test implementation can
+    // synchronously fire `closed`, which would otherwise re-enter _removePeer
+    // and close the same RTCPeerConnection twice.
+    const retiringPeers = [...this.peers.values()];
+    this.peers.clear();
+    for (const pc of retiringPeers) {
       this.stopAdaptiveBitrate(pc);
       pc.close();
     }
-    this.peers.clear();
     this.peerStreams.clear();
     this._pendingIce.clear();
     this.localStream?.getTracks().forEach(t => t.stop());
     this.localStream = null;
-    this.screenStream?.getTracks().forEach(t => t.stop());
+    this.screenStream?.getTracks().forEach(t => { if (t !== exitingScreenAudio) t.stop(); });
     this.screenStream     = null;
     this.currentChannelId = null;
     this.currentServerId  = null;
@@ -513,40 +630,233 @@ class BridgeRTC {
   }
 
   setMuted(muted: boolean): void {
+    this._muteRequested = muted;
+    if (!muted && this._microphoneUnavailable()) {
+      // P7 (MEDIA-11 LC-05): never broadcast "unmuted" while nothing can be heard. Re-capture and attach
+      // to every peer first (the fenced `_captureAndReplaceMic` path); report the state only after that.
+      if (!this.muted) { this.muted = true; this._broadcastState(); }
+      void this._restoreMicrophone();
+      return;
+    }
     this.muted = muted;
     this.localStream?.getAudioTracks().forEach(t => { t.enabled = !muted; });
     this._broadcastState();
   }
 
+  /** In a call, nothing can currently be heard: the microphone was lost, has ended, or never existed. */
+  private _microphoneUnavailable(): boolean {
+    if (!this.currentChannelId) return false;
+    if (!this.localStream) return true;
+    const live = this.localStream.getAudioTracks().find(track => track.readyState !== 'ended');
+    return this._microphoneLost || !live;
+  }
+
+  /** A device loss fires 'ended' (our own `stop()` does not): report it honestly instead of going silent. */
+  private _watchMicrophoneTrack(stream: MediaStream, track: MediaStreamTrack): void {
+    const onEnded = (): void => {
+      if (this.localStream === stream && stream.getAudioTracks().includes(track)) this._onMicrophoneLost();
+    };
+    if (typeof track.addEventListener === 'function') track.addEventListener('ended', onEnded, { once: true });
+    else (track as unknown as { onended: (() => void) | null }).onended = onEnded;
+  }
+
+  /**
+   * The microphone ended underneath the call (device unplugged, permission revoked). Before this the P2P
+   * engine did nothing: peers stopped hearing the user while every UI still showed "unmuted".
+   */
+  private _onMicrophoneLost(): void {
+    if (!this.currentChannelId || this._microphoneLost) return;
+    this._microphoneLost = true;
+    this._muteRequested = true;
+    this.muted = true;
+    toast(t('rtc_mic_lost', 'Mikrofon bağlantısı kesildi — sesin iletilmiyor.'), 'error');
+    this._broadcastState();
+  }
+
+  /** Re-capture, attach to every peer, then report "unmuted". Single-flight; failure keeps the user muted. */
+  private _restoreMicrophone(): Promise<boolean> {
+    if (this._micRestore) return this._micRestore;
+    const generation = this._sessionGeneration;
+    const run = async (): Promise<boolean> => {
+      try {
+        const fresh = await this._captureAndReplaceMic(this.selectedMicId
+          ? { deviceId: { exact: this.selectedMicId }, ...this.audioProcessingConstraints() }
+          : this.audioProcessingConstraints());
+        if (!fresh || generation !== this._sessionGeneration) return false;   // left, superseded or disconnected
+        // Joined without a microphone: peers have no audio sender to replace — add one and renegotiate.
+        for (const pc of this.peers.values()) {
+          if (!pc.getSenders().some(sender => sender.track === fresh)) {
+            pc.addTrack(fresh, this.localStream!);
+            this._microphoneNegotiationPending = true;
+          }
+        }
+        if (this._microphoneNegotiationPending) await this._renegotiateAll(true);
+        if (generation !== this._sessionGeneration) return false;
+        this._microphoneNegotiationPending = false;
+        if (fresh.readyState === 'ended') throw new Error('Microphone capture ended');
+        fresh.enabled = !this._muteRequested && !this.deafened;
+        this._microphoneLost = false;
+        this.muted = !fresh.enabled;
+        this._broadcastState();
+        return true;
+      } catch (err) {
+        if (generation === this._sessionGeneration && this.currentChannelId) {
+          this._microphoneLost = true;
+          this.muted = true;
+          this.localStream?.getAudioTracks().forEach(track => { track.enabled = false; });
+          toast(micErrorMessage(err), 'error');
+          this._broadcastState();
+        }
+        return false;
+      }
+    };
+    const job = run().finally(() => { if (this._micRestore === job) this._micRestore = null; });
+    this._micRestore = job;
+    return job;
+  }
+
+  /**
+   * Change the camera without publishing a late permission result or leaving
+   * an old camera alive after a partially failed peer migration. Screen video
+   * is a separate sender and must never be mistaken for this camera sender.
+   */
+  private async _captureAndReplaceCamera(
+    videoConstraints: MediaTrackConstraints | true, replacingActiveCamera: boolean,
+  ): Promise<boolean> {
+    const generation = ++this._videoChangeGeneration;
+    const voiceGeneration = this._sessionGeneration;
+    const originalStream = this.localStream;
+    const channelId = this.currentChannelId;
+    if (!originalStream || !channelId || !this.socket.connected) return false;
+
+    let captured: MediaStream | null = null;
+    let freshTrack: MediaStreamTrack | null = null;
+    let committed = false;
+    const current = (): boolean => this._videoChangeGeneration === generation &&
+      this._sessionGeneration === voiceGeneration && this.currentChannelId === channelId &&
+      this.localStream === originalStream && this.socket.connected &&
+      this.videoOn === replacingActiveCamera;
+
+    try {
+      captured = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+      if (!current()) return false;
+      freshTrack = captured.getVideoTracks()[0] ?? null;
+      if (!freshTrack) throw new Error('Camera capture returned no video track');
+      this._pendingCameraTracks.add(freshTrack);
+      // An unexpected secondary track is never part of the authorized camera.
+      for (const track of captured.getTracks()) {
+        if (track !== freshTrack) track.stop();
+      }
+
+      const priorCommit = this._videoCommitQueue;
+      let releaseCommit!: () => void;
+      this._videoCommitQueue = new Promise<void>(resolve => { releaseCommit = resolve; });
+      await priorCommit;
+      try {
+        if (!current()) return false;
+        const previousCameraTracks = originalStream.getVideoTracks();
+        type CameraChange = { pc: RTCPeerConnection; sender: RTCRtpSender;
+          oldTrack: MediaStreamTrack | null; added: boolean };
+        const changes: CameraChange[] = [];
+        const restore = async (): Promise<void> => {
+          // Disconnect/leave already closed the peers. Otherwise undo every
+          // sender update before disposing of this cancelled capture.
+          if (voiceGeneration !== this._sessionGeneration || this.localStream !== originalStream) return;
+          for (const { pc, sender, oldTrack, added } of changes.reverse()) {
+            try {
+              if (added) pc.removeTrack(sender);
+              else await sender.replaceTrack(oldTrack);
+            } catch (error) { log.warn('[WebRTC] Camera rollback failed:', error); }
+          }
+        };
+        try {
+          for (const pc of this.peers.values()) {
+            if (!current()) { await restore(); return false; }
+            const sender = pc.getSenders().find(s => s.track != null && previousCameraTracks.includes(s.track));
+            if (sender) {
+              // Record BEFORE the await: a rejected replacement may have
+              // already changed sender.track in a browser or test fake.
+              changes.push({ pc, sender, oldTrack: sender.track, added: false });
+              await sender.replaceTrack(freshTrack);
+            } else {
+              const added = pc.addTrack(freshTrack, originalStream);
+              changes.push({ pc, sender: added, oldTrack: null, added: true });
+            }
+          }
+          if (!current()) { await restore(); return false; }
+          await this._renegotiateAll();
+          if (!current()) { await restore(); return false; }
+        } catch (err) {
+          await restore();
+          throw err;
+        }
+
+        originalStream.addTrack(freshTrack);
+        for (const oldTrack of previousCameraTracks) {
+          originalStream.removeTrack(oldTrack);
+          oldTrack.stop();
+        }
+        this.videoOn = true;
+        this._broadcastState();
+        committed = true;
+        return true;
+      } finally {
+        releaseCommit();
+      }
+    } finally {
+      if (freshTrack) this._pendingCameraTracks.delete(freshTrack);
+      if (!committed && captured) {
+        for (const track of new Set(captured.getTracks())) {
+          try { track.stop(); } catch { /* already disposed */ }
+        }
+      }
+    }
+  }
+
   async enableVideo(enable: boolean): Promise<boolean> {
     if (enable) {
+      if (this.videoOn) return true;
+      if (this._videoStartPending) return false;
+      if (!this.currentChannelId || !this.localStream || !this.socket.connected) return false;
+      this._videoStartPending = true;
+      const startedAt = this._videoChangeGeneration;
       try {
         const vq = videoQuality()?.getConstraints() ?? {};
         const baseConstraints = this.selectedCameraId
           ? { deviceId: { exact: this.selectedCameraId }, ...vq } : { ...vq };
         const videoConstraints = Object.keys(baseConstraints).length ? baseConstraints : true;
-        const videoStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints });
-        const videoTrack  = videoStream.getVideoTracks()[0];
-        if (!this.localStream) this.localStream = new MediaStream();
-        this.localStream.addTrack(videoTrack);
-        for (const pc of this.peers.values()) {
-          const sender = pc.getSenders().find(s => s.track?.kind === 'video');
-          if (sender) await sender.replaceTrack(videoTrack);
-          else pc.addTrack(videoTrack, this.localStream!);
-        }
-        this.videoOn = true;
-        // Cagri SIRASINDA acilan kamera da yeni bir track'tir: pazarlik
-        // yapilmazsa karsi taraf goruntuyu HIC gormezdi.
-        await this._renegotiateAll();
-      } catch {
+        return await this._captureAndReplaceCamera(videoConstraints, false);
+      } catch (err) {
+        log.warn('[WebRTC] Camera enable failed:', err);
         toast(t('rtc_camera_permission_denied', 'Kamera izni verilmedi.'), 'error');
         return false;
+      } finally {
+        // A later camera request may be pending; an older one cannot clear it.
+        if (this._videoChangeGeneration === startedAt + 1) this._videoStartPending = false;
       }
-    } else {
-      this.localStream?.getVideoTracks().forEach(t => { t.stop(); this.localStream?.removeTrack(t); });
-      this.videoOn = false;
     }
+
+    // Revocation is immediate even if a camera capture or sender commit is
+    // still pending: newly acquired tracks are stopped by the generation gate.
+    const generation = ++this._videoChangeGeneration;
+    this._videoStartPending = false;
+    for (const track of this._pendingCameraTracks) track.stop();
+    const stream = this.localStream;
+    const previousTracks = stream?.getVideoTracks() ?? [];
+    for (const track of previousTracks) { track.stop(); stream?.removeTrack(track); }
+    this.videoOn = false;
     this._broadcastState();
+
+    // Detach only the camera sender; preserve a simultaneous display sender.
+    await this._videoCommitQueue;
+    if (generation !== this._videoChangeGeneration || this.localStream !== stream) return true;
+    try {
+      for (const pc of this.peers.values()) {
+        const sender = pc.getSenders().find(s => s.track != null && previousTracks.includes(s.track));
+        if (sender) await sender.replaceTrack(null);
+      }
+      await this._renegotiateAll();
+    } catch (err) { log.warn('[WebRTC] Camera disable negotiation failed:', err); }
     return true;
   }
 
@@ -564,61 +874,89 @@ class BridgeRTC {
    * BULUNMADIGINI da gosterir — ses hicbir zaman iletilmiyor.
    */
   async startScreenShare(quality: ScreenQuality = '1080p60', includeAudio = false): Promise<boolean> {
+    // Starting a capture is not successful until its negotiation has settled.
+    // Do not advertise an in-flight start as a completed sharing session.
+    if (this._screenStartPending) return false;
+    if (this.screenSharing) return true;
+    if (!this.currentChannelId || !this.socket.connected) return false;
+    const generation = ++this._screenGeneration;
+    const voiceGeneration = this._sessionGeneration;
+    this._screenStartPending = true;
     const preset = SCREEN_PRESETS[quality] ?? SCREEN_PRESETS['1080p60'];
-    this._screenQuality = quality;
+    let captured: MediaStream | null = null;
+    let claimed = false;
     try {
-      this.screenStream = await navigator.mediaDevices.getDisplayMedia({
+      captured = await navigator.mediaDevices.getDisplayMedia({
         video: preset as MediaTrackConstraints,
         audio: includeAudio
           ? { echoCancellation: false, noiseSuppression: false, sampleRate: 48000 } as MediaTrackConstraints
           : false,
       });
-      const screenTrack   = this.screenStream.getVideoTracks()[0];
-      screenTrack.onended = () => this.stopScreenShare();
+      if (generation !== this._screenGeneration || voiceGeneration !== this._sessionGeneration) {
+        // The host left, disconnected, or cancelled before the permission
+        // dialog completed. Never claim ownership of a late capture.
+        captured.getTracks().forEach(track => track.stop());
+        return false;
+      }
+      const screenTrack = captured.getVideoTracks()[0];
+      if (!screenTrack) throw new Error('Screen capture returned no video track');
+      // Stop any unrequested/extra capture tracks rather than leaving hidden
+      // devices active outside this session's explicit choice.
+      for (const track of captured.getTracks()) {
+        if (track !== screenTrack && (!includeAudio || track !== captured.getAudioTracks()[0])) track.stop();
+      }
+      this.screenStream = captured;
+      claimed = true;
+      this._screenQuality = quality;
+      // An ended callback from an OLD track must not stop a newer share.
+      screenTrack.onended = () => { if (this.screenStream === captured) this.stopScreenShare(); };
 
-      // ══════════════════════════════════════════════════════════════════
-      // PAYLASIM SESI (SISTEM SESI) — GERCEK YAKALANAN DURUM
-      // ══════════════════════════════════════════════════════════════════
-      // KAPATILAN GERCEK OZELLIK BOSLUGU: `includeAudio` yalnizca
-      // `getDisplayMedia`ya iletiliyordu. Tarayici bir ses track'i verse BILE
-      // yalnizca `getVideoTracks()[0]` akranlara baglaniyordu; ses track'i
-      // sessizce DUSURULUYORDU. Kullanici "sesi de paylas" kutusunu
-      // isaretliyor, tarayici izin istiyor, karsi taraf HICBIR SEY duymuyordu.
-      //
-      // Ayrica: ses track'inin varligi PLATFORMA BAGLIDIR. Chrome sekme
-      // paylasiminda verir, cogu durumda tum ekranda vermez, Firefox/Safari
-      // buyuk olcude hic vermez. Bu yuzden urun, KUTU ISARETLI diye ses
-      // paylasildigini IDDIA ETMEZ; yalnizca GERCEKTEN yakalanani bildirir.
-      this._screenAudioTrack = this.screenStream.getAudioTracks()[0] ?? null;
+      // System audio is opt-in and active only when the browser supplied a
+      // real track. Never replace the microphone sender with display audio.
+      this._screenAudioTrack = includeAudio ? (captured.getAudioTracks()[0] ?? null) : null;
       this.screenAudioActive = Boolean(this._screenAudioTrack);
       if (this._screenAudioTrack) {
-        // Tarayici arayuzunden ses paylasimi tek basina durdurulabilir.
-        this._screenAudioTrack.onended = () => this._detachScreenAudio();
+        const audioTrack = this._screenAudioTrack;
+        audioTrack.onended = () => {
+          if (this._screenAudioTrack === audioTrack) this._detachScreenAudio();
+        };
       }
 
       for (const pc of this.peers.values()) {
-        const sender = pc.getSenders().find(s => s.track?.kind === 'video');
-        if (sender) {
-          await sender.replaceTrack(screenTrack);
-          const params = sender.getParameters();
-          if (params?.encodings?.length) {
-            params.encodings[0].maxBitrate  = SCREEN_BITRATES[quality] ?? 3_000_000;
-            params.encodings[0].maxFramerate = SCREEN_FPS[quality] ?? 30;
-            try { await sender.setParameters(params); } catch { /* non-fatal */ }
-          }
-        } else {
-          pc.addTrack(screenTrack, this.screenStream!);
+        if (generation !== this._screenGeneration || voiceGeneration !== this._sessionGeneration) return false;
+        const sender = this._attachScreenVideoTo(pc);
+        if (!sender) throw new Error('Screen video sender could not be added');
+        // The encoding policy is applied only to the *screen* sender; mutating
+        // the camera's RTP parameters could break camera continuity.
+        const params = sender.getParameters?.();
+        if (params?.encodings?.length) {
+          params.encodings[0].maxBitrate = SCREEN_BITRATES[quality] ?? 3_000_000;
+          params.encodings[0].maxFramerate = SCREEN_FPS[quality] ?? 30;
+          try { await sender.setParameters?.(params); } catch { /* non-fatal */ }
         }
+        if (generation !== this._screenGeneration || voiceGeneration !== this._sessionGeneration) return false;
         this._attachScreenAudioTo(pc);
       }
-      this.screenSharing = true;
-      // Track'ler eklendi; uzak taraf ancak yeniden pazarlikla ogrenir.
+      // Added tracks require renegotiation; publish UI/state only after the
+      // same live capture still owns the completed local negotiation.
       await this._renegotiateAll();
+      if (generation !== this._screenGeneration || voiceGeneration !== this._sessionGeneration || this.screenStream !== captured) {
+        return false;
+      }
+      this.screenSharing = true;
       this._broadcastState();
       return true;
     } catch {
-      toast(t('rtc_share_cancel2', 'Ekran paylaşımı iptal edildi.'), 'error');
+      const stillOwnsCapture = captured !== null && this.screenStream === captured;
+      const stillCurrent = generation === this._screenGeneration;
+      if (stillOwnsCapture && stillCurrent) this.stopScreenShare();
+      // If a previously claimed stream was superseded, stop/leave already
+      // disposed it. Double-stopping is unnecessary and can hit ended hooks.
+      else if (!claimed) captured?.getTracks().forEach(track => track.stop());
+      if (stillCurrent) toast(t('rtc_share_cancel2', 'Ekran paylaşımı iptal edildi.'), 'error');
       return false;
+    } finally {
+      if (generation === this._screenGeneration) this._screenStartPending = false;
     }
   }
 
@@ -638,8 +976,28 @@ class BridgeRTC {
     } catch { /* akran kapaniyor olabilir — olumcul degil */ }
   }
 
+  /** One dedicated sender per peer, distinct from the local camera sender. */
+  private _attachScreenVideoTo(pc: RTCPeerConnection): RTCRtpSender | null {
+    const track = this.screenStream?.getVideoTracks()[0];
+    if (!track || !this.screenStream) return null;
+    const existing = this._screenVideoSenders.get(pc);
+    if (existing) return existing;
+    const sender = pc.addTrack(track, this.screenStream);
+    this._screenVideoSenders.set(pc, sender);
+    return sender;
+  }
+
+  /** Remove only senders belonging to the display stream. */
+  private _detachScreenVideo(): void {
+    for (const [pc, sender] of this._screenVideoSenders) {
+      try { pc.removeTrack(sender); }
+      catch (error) { log.warn('[WebRTC] Screen video detach failed:', error); }
+    }
+    this._screenVideoSenders.clear();
+  }
+
   /** Yalnizca paylasim sesini kaldirir; video paylasimi surer. */
-  private _detachScreenAudio(): void {
+  private _detachScreenAudio(renegotiate = true): void {
     for (const [pc, sender] of this._screenAudioSenders) {
       try { pc.removeTrack(sender); } catch { /* akran kapali olabilir */ }
     }
@@ -647,27 +1005,29 @@ class BridgeRTC {
     try { this._screenAudioTrack?.stop(); } catch { /* zaten durmus */ }
     this._screenAudioTrack = null;
     this.screenAudioActive = false;
-    void this._renegotiateAll();
+    if (renegotiate) {
+      void this._renegotiateAll().catch(err => log.warn('[WebRTC] Screen audio removal negotiation failed:', err));
+    }
     this._broadcastState();
   }
 
   stopScreenShare(): void {
-    // Ses yolu ONCE sokulur: aksi halde `screenStream` null'landiktan sonra
-    // gondericiler sahipsiz kalir ve alicida ASILI bir ses akisi kalirdi.
-    this._detachScreenAudio();
-    this.screenStream?.getTracks().forEach(t => t.stop());
+    this._screenGeneration += 1;
+    this._screenStartPending = false;
+    const wasActive = Boolean(this.screenStream || this.screenSharing ||
+      this._screenAudioSenders.size || this._screenVideoSenders.size);
+    // Remove only display-owned senders, leaving the camera and microphone
+    // untouched. Audio and video removals share one renegotiation.
+    const removedAudio = this._screenAudioTrack;
+    this._detachScreenAudio(false);
+    this._detachScreenVideo();
+    this.screenStream?.getTracks().forEach(t => { if (t !== removedAudio) t.stop(); });
     this.screenStream  = null;
     this.screenSharing = false;
     this._broadcastState();
-    if (this.videoOn) { void this.enableVideo(true); }
-    else {
-      for (const pc of this.peers.values()) {
-        pc.getSenders().find(s => s.track?.kind === 'video')?.replaceTrack(null);
-      }
+    if (wasActive) {
+      void this._renegotiateAll().catch(err => log.warn('[WebRTC] Screen stop negotiation failed:', err));
     }
-    // `replaceTrack(null)` pazarlik gerektirmez ama `removeTrack` (paylasim
-    // sesi) gerektirir; tek yerden yurutulur.
-    void this._renegotiateAll();
   }
 
   async setChannelBitrate(bitrate: number): Promise<void> {
@@ -702,44 +1062,111 @@ class BridgeRTC {
   }
 
   /**
-   * Ses isleme tercihlerini CANLI oturuma uygular.
-   *
-   * `echoCancellation` gibi kisitlar bir track UZERINDE `applyConstraints`
-   * ile degistirilemez guvenilir bicimde — tarayicilar bunlari yakalama
-   * aninda baglar. Bu yuzden track YENIDEN alinir ve gonderenlerde
-   * degistirilir; `setMicDevice` ile AYNI yol.
+   * Permission prompts can resolve in any order and even after voice leave.
+   * Capture concurrently but commit only the newest, still-authorized track.
+   * Keep the OLD microphone alive until all sender replacements succeed.
    */
+  private async _captureAndReplaceMic(audioConstraints: MediaTrackConstraints): Promise<MediaStreamTrack | null> {
+    const changeGeneration = ++this._micChangeGeneration;
+    const voiceGeneration = this._sessionGeneration;
+    const originalStream = this.localStream;
+    const originalChannel = this.currentChannelId;
+    if (!originalStream || !originalChannel) return null;
+
+    let raw: MediaStream | null = null;
+    let processed: MediaStream | null = null;
+    let committed = false;
+    const stopCaptured = (): void => {
+      // The processed stream can share its track with the raw stream.
+      const tracks = new Set<MediaStreamTrack>([
+        ...(raw?.getTracks() ?? []), ...(processed?.getTracks() ?? []),
+      ]);
+      for (const track of tracks) { try { track.stop(); } catch { /* already closed */ } }
+    };
+    const current = (): boolean => changeGeneration === this._micChangeGeneration &&
+      voiceGeneration === this._sessionGeneration && this.currentChannelId === originalChannel &&
+      this.localStream === originalStream && this.socket.connected;
+
+    try {
+      raw = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
+      if (!current()) return null;
+      processed = ns() ? await ns()!.process(raw) : raw;
+      if (!current()) return null;
+      const freshTrack = processed.getAudioTracks()[0];
+      if (!freshTrack || freshTrack.readyState === 'ended') throw new Error('Microphone capture returned no live audio track');
+      // Capture defaults to enabled. Keep the replacement silent until the
+      // requested mute state is committed after all sender updates.
+      freshTrack.enabled = !this.muted;
+
+      // Queue only the sender/stream commit, not the permission prompt. A
+      // slow old permission must not block a more recent user selection.
+      const previousCommit = this._micCommitQueue;
+      let releaseCommit!: () => void;
+      this._micCommitQueue = new Promise<void>(resolve => { releaseCommit = resolve; });
+      await previousCommit;
+      try {
+        if (!current()) return null;
+        const oldTracks = originalStream.getAudioTracks();
+        const swapped: Array<{ sender: RTCRtpSender; oldTrack: MediaStreamTrack }> = [];
+        const restoreSwapped = async (): Promise<void> => {
+          // If voice has left, the peers are already closed. Otherwise restore
+          // the still-active original track even if a newer change superseded
+          // this one; the newer commit is queued behind our cleanup.
+          if (voiceGeneration !== this._sessionGeneration || this.localStream !== originalStream) return;
+          for (const { sender, oldTrack } of swapped.reverse()) {
+            try { await sender.replaceTrack(oldTrack); }
+            catch (rollbackError) { log.warn('[WebRTC] Microphone rollback failed:', rollbackError); }
+          }
+        };
+        try {
+          for (const pc of this.peers.values()) {
+            if (!current()) { await restoreSwapped(); return null; }
+            // Never modify the separate screen-audio sender.
+            const sender = pc.getSenders().find(s => s.track != null && oldTracks.includes(s.track));
+            if (sender) {
+              const oldTrack = sender.track!;
+              // A sender may mutate its track before an asynchronous rejection.
+              // Record the attempted replacement *before* awaiting it so the
+              // failed sender is also restored along with earlier peers.
+              swapped.push({ sender, oldTrack });
+              await sender.replaceTrack(freshTrack);
+            }
+          }
+          if (!current()) { await restoreSwapped(); return null; }
+        } catch (error) {
+          // A partially applied replacement is not a successful switch.
+          await restoreSwapped();
+          throw error;
+        }
+        for (const oldTrack of oldTracks) {
+          originalStream.removeTrack(oldTrack);
+          oldTrack.stop();
+        }
+        originalStream.addTrack(freshTrack);
+        this._watchMicrophoneTrack(originalStream, freshTrack);
+        committed = true;
+        return freshTrack;
+      } finally {
+        releaseCommit();
+      }
+    } finally {
+      if (!committed) stopCaptured();
+    }
+  }
+
   async setAudioProcessing(opts: {
     echoCancellation?: boolean; noiseSuppression?: boolean; autoGainControl?: boolean;
   }): Promise<void> {
     if (typeof opts.echoCancellation === 'boolean') this.echoCancellation = opts.echoCancellation;
     if (typeof opts.noiseSuppression === 'boolean') this.noiseSuppression = opts.noiseSuppression;
     if (typeof opts.autoGainControl  === 'boolean') this.autoGainControl  = opts.autoGainControl;
-
     if (!this.isInVoice() || !this.localStream) return;
 
     try {
-      const nsModule  = ns();
-      const rawStream = await navigator.mediaDevices.getUserMedia({
-        audio: this.selectedMicId
-          ? { deviceId: { exact: this.selectedMicId }, ...this.audioProcessingConstraints() }
-          : this.audioProcessingConstraints(),
-        video: false,
-      });
-      const cleanStream = nsModule ? await nsModule.process(rawStream) : rawStream;
-      const newTrack    = cleanStream.getAudioTracks()[0];
-      if (!newTrack) return;
-
-      this.localStream.getAudioTracks().forEach(t => { t.stop(); this.localStream!.removeTrack(t); });
-      this.localStream.addTrack(newTrack);
-      for (const pc of this.peers.values()) {
-        const sender = pc.getSenders().find(s => s.track?.kind === 'audio');
-        if (sender) await sender.replaceTrack(newTrack);
-      }
-
-      // UYGULANDI MI? Kisit yalnizca ISTEKTIR. Kullanici yanki gidermeyi
-      // acik biraktigi halde tarayici uygulamadiysa bu SESSIZ kalmamali —
-      // hoparlorle konusan iki kisi icin dogrudan yanki demektir.
+      const newTrack = await this._captureAndReplaceMic(this.selectedMicId
+        ? { deviceId: { exact: this.selectedMicId }, ...this.audioProcessingConstraints() }
+        : this.audioProcessingConstraints());
+      if (!newTrack) return; // voice left, selection superseded or disconnected
       const applied = newTrack.getSettings?.() as MediaTrackSettings | undefined;
       if (this.echoCancellation && applied && applied.echoCancellation === false) {
         log.warn({ voice: 'aec_not_applied', applied });
@@ -751,54 +1178,47 @@ class BridgeRTC {
 
   async setMicDevice(deviceId: string): Promise<void> {
     this.selectedMicId = deviceId;
-    // Kanonik anahtar (Ayarlar → Cihazlar ile AYNI). Eski ad da yazılır ki
-    // sürüm geçişinde geriye dönük okuma bozulmasın.
     localStorage.setItem('bridge:device:mic', deviceId);
     localStorage.setItem('bridge-mic', deviceId);
     if (!this.isInVoice() || !this.localStream) return;
     try {
-      const nsModule  = ns();
-      const rawStream = await navigator.mediaDevices.getUserMedia({
-        audio: { deviceId: { exact: deviceId }, ...this.audioProcessingConstraints() },
-        video: false,
+      const applied = await this._captureAndReplaceMic({
+        deviceId: { exact: deviceId }, ...this.audioProcessingConstraints(),
       });
-      const cleanStream = nsModule ? await nsModule.process(rawStream) : rawStream;
-      const newTrack    = cleanStream.getAudioTracks()[0];
-      this.localStream.getAudioTracks().forEach(t => { t.stop(); this.localStream!.removeTrack(t); });
-      this.localStream.addTrack(newTrack);
-      for (const pc of this.peers.values()) {
-        const sender = pc.getSenders().find(s => s.track?.kind === 'audio');
-        if (sender) await sender.replaceTrack(newTrack);
-      }
-      toast(t('rtc_mic_changed', 'Mikrofon değiştirildi ✓'), 'success');
-    } catch { toast(t('rtc_mic_failed', 'Mikrofon değiştirilemedi'), 'error'); }
+      if (applied) toast(t('rtc_mic_changed', 'Mikrofon değiştirildi ✓'), 'success');
+    } catch (err) {
+      log.warn('[WebRTC] Microphone replacement failed:', err);
+      toast(t('rtc_mic_failed', 'Mikrofon değiştirilemedi'), 'error');
+    }
   }
 
   async setCameraDevice(deviceId: string): Promise<void> {
     this.selectedCameraId = deviceId;
+    // The settings UI reads/writes bridge:device:camera; keep the legacy
+    // key updated only for backward compatibility with older clients.
+    localStorage.setItem('bridge:device:camera', deviceId);
     localStorage.setItem('bridge-camera', deviceId);
-    if (!this.videoOn || !this.localStream) return;
+    if (!this.videoOn || !this.localStream) {
+      // Changing the preference while the first camera prompt is open must
+      // invalidate that now-unwanted device's eventual result.
+      this._videoChangeGeneration += 1;
+      this._videoStartPending = false;
+      return;
+    }
     try {
-      const newStream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: deviceId } } });
-      const newTrack  = newStream.getVideoTracks()[0];
-      this.localStream.getVideoTracks().forEach(t => { t.stop(); this.localStream!.removeTrack(t); });
-      this.localStream.addTrack(newTrack);
-      for (const pc of this.peers.values()) {
-        const sender = pc.getSenders().find(s => s.track?.kind === 'video');
-        if (sender) await sender.replaceTrack(newTrack);
-      }
-      toast(t('rtc_cam_changed', 'Kamera değiştirildi ✓'), 'success');
-    } catch { toast(t('rtc_cam_failed', 'Kamera değiştirilemedi'), 'error'); }
+      const changed = await this._captureAndReplaceCamera({ deviceId: { exact: deviceId } }, true);
+      if (changed) toast(t('rtc_cam_changed', 'Kamera değiştirildi ✓'), 'success');
+    } catch (err) {
+      log.warn('[WebRTC] Camera replacement failed:', err);
+      toast(t('rtc_cam_failed', 'Kamera değiştirilemedi'), 'error');
+    }
   }
 
   async setSpeakerDevice(deviceId: string): Promise<void> {
-    this.selectedSpeakerId = deviceId;
-    localStorage.setItem('bridge-speaker', deviceId);
-    type AudioEl = HTMLMediaElement & { setSinkId?(id: string): Promise<void> };
-    document.querySelectorAll<AudioEl>('.remote-audio, audio').forEach(el => {
-      el.setSinkId?.(deviceId).catch(() => {});
-    });
-    toast(t('rtc_spk_changed', 'Hoparlör değiştirildi ✓'), 'success');
+    const previous = this.selectedSpeakerId;
+    this.selectedSpeakerId = deviceId || null;
+    applyVoiceOutputDevice(deviceId);
+    if (this.selectedSpeakerId !== previous) toast(t('rtc_spk_changed', 'Hoparlör değiştirildi ✓'), 'success');
   }
 
   registerVoiceE2EEvents(myUserId: string): void {
@@ -807,12 +1227,16 @@ class BridgeRTC {
 
   // ── Signalling ────────────────────────────────────────────────────────────
   private async _createOffer(targetSocketId: string, peerInfo: PeerInfo): Promise<void> {
+    if (!this.currentChannelId || !this.socket.connected) return;
     const pc = this._createPeerConnection(targetSocketId, peerInfo);
     try {
       const offer = await pc.createOffer();
+      if (!this._ownsSignalingPeer(targetSocketId, pc)) return;
       await pc.setLocalDescription(offer);
+      if (!this._ownsSignalingPeer(targetSocketId, pc)) return;
       this.socket.emit('webrtc:offer', {
         targetSocketId, offer: pc.localDescription, channelId: this.currentChannelId,
+        mediaStreams: this._localMediaStreams(),
       });
     } catch (e) { log.error('[WebRTC] Offer error:', e); }
   }
@@ -839,26 +1263,41 @@ class BridgeRTC {
    * `_handleOffer` yoluyla yanitlar (o yol zaten var olan baglantiyi yeniden
    * kullaniyordu — alma tarafi hazirdi, baslatma tarafi eksikti).
    */
-  private async _renegotiate(pc: RTCPeerConnection, targetSocketId: string): Promise<void> {
+  private async _renegotiate(pc: RTCPeerConnection, targetSocketId: string, strict = false): Promise<void> {
     // Pazarlik zaten surerken ikinci teklif YAPILMAZ.
-    if (pc.signalingState !== 'stable') return;
+    if (!this._ownsSignalingPeer(targetSocketId, pc) || pc.signalingState !== 'stable') {
+      if (strict) throw new Error('Microphone renegotiation is not ready');
+      return;
+    }
     try {
       const offer = await pc.createOffer();
       // `createOffer` beklerken karsi taraftan teklif gelmis olabilir.
-      if (pc.signalingState !== 'stable') return;
+      if (!this._ownsSignalingPeer(targetSocketId, pc) || pc.signalingState !== 'stable') {
+        if (strict) throw new Error('Microphone renegotiation was superseded');
+        return;
+      }
       await pc.setLocalDescription(offer);
+      if (!this._ownsSignalingPeer(targetSocketId, pc)) {
+        if (strict) throw new Error('Microphone peer changed');
+        return;
+      }
       this.socket.emit('webrtc:offer', {
         targetSocketId, offer: pc.localDescription, channelId: this.currentChannelId,
+        mediaStreams: this._localMediaStreams(),
       });
-    } catch (e) { log.error('[WebRTC] Renegotiation error:', e); }
+    } catch (e) {
+      log.error('[WebRTC] Renegotiation error:', e);
+      if (strict) throw e;
+    }
   }
 
   /** Track ekleyen/kaldiran akislar sonrasi TUM akranlarla yeniden pazarlik. */
-  private async _renegotiateAll(): Promise<void> {
-    for (const [socketId, pc] of this.peers) await this._renegotiate(pc, socketId);
+  private async _renegotiateAll(strict = false): Promise<void> {
+    for (const [socketId, pc] of this.peers) await this._renegotiate(pc, socketId, strict);
   }
 
-  private async _handleOffer(fromSocketId: string, offer: RTCSessionDescriptionInit): Promise<void> {
+  private async _handleOffer(fromSocketId: string, offer: RTCSessionDescriptionInit, mediaStreams?: unknown): Promise<void> {
+    if (!this.currentChannelId || !this.socket.connected || !fromSocketId || !offer) return;
     const pc = this.peers.get(fromSocketId) ?? this._createPeerConnection(fromSocketId, { socketId: fromSocketId });
     try {
       // CAKISMA (glare): iki taraf ayni anda teklif ederse bu taraf GERI ALIR
@@ -867,21 +1306,29 @@ class BridgeRTC {
       // paylasim sessizce baslamazdi.
       if (pc.signalingState === 'have-local-offer') {
         await pc.setLocalDescription({ type: 'rollback' } as RTCLocalSessionDescriptionInit);
+        if (!this._ownsSignalingPeer(fromSocketId, pc)) return;
       }
+      this._setRemoteMediaStreams(pc, mediaStreams);
       await pc.setRemoteDescription(new RTCSessionDescription(offer));
+      if (!this._ownsSignalingPeer(fromSocketId, pc)) return;
       await this._flushPendingIce(fromSocketId, pc);
+      if (!this._ownsSignalingPeer(fromSocketId, pc)) return;
       const answer = await pc.createAnswer();
+      if (!this._ownsSignalingPeer(fromSocketId, pc)) return;
       await pc.setLocalDescription(answer);
-      this.socket.emit('webrtc:answer', { targetSocketId: fromSocketId, answer: pc.localDescription });
+      if (!this._ownsSignalingPeer(fromSocketId, pc)) return;
+      this.socket.emit('webrtc:answer', { targetSocketId: fromSocketId, answer: pc.localDescription,
+        channelId: this.currentChannelId, mediaStreams: this._localMediaStreams() });
     } catch (e) { log.error('[WebRTC] Answer error:', e); }
   }
 
   private async _flushPendingIce(socketId: string, pc: RTCPeerConnection): Promise<void> {
-    if (!pc.remoteDescription) return;
+    if (!this._ownsSignalingPeer(socketId, pc) || !pc.remoteDescription) return;
     const pending = this._pendingIce.get(socketId);
     if (!pending?.length) return;
     this._pendingIce.delete(socketId);
     for (const candidate of pending) {
+      if (!this._ownsSignalingPeer(socketId, pc)) return;
       try { await pc.addIceCandidate(new RTCIceCandidate(candidate)); }
       catch (err) { log.warn('[WebRTC] Queued ICE candidate rejected:', err); }
     }
@@ -900,9 +1347,16 @@ class BridgeRTC {
     if (existing) {
       this._clearPeerDisconnectTimer(socketId);
       this._iceRestartAttempts.delete(socketId);
+      // Buffered candidates are scoped to the old SDP/peer connection. Never
+      // apply them to a successor that happens to reuse the same socket id.
+      this._pendingIce.delete(socketId);
       this.stopAdaptiveBitrate(existing);
-      existing.close();
+      // Retire ownership *before* close(). Some implementations can deliver a
+      // state callback synchronously/re-entrantly when closing a connection.
       this.peers.delete(socketId);
+      this._screenVideoSenders.delete(existing);
+      this._screenAudioSenders.delete(existing);
+      existing.close();
     }
 
     // Sprint 120: I7 — iceTransportPolicy sunucudan gelir; FORCE_TURN=true ise 'relay'
@@ -916,15 +1370,19 @@ class BridgeRTC {
       this.localStream.getTracks().forEach(track => pc.addTrack(track, this.localStream!));
     }
 
-    // Paylasim SURERKEN katilan akran da sesi almalidir; aksi halde sonradan
-    // gelen kisi goruntuyu gorup sesi HIC duymazdi.
+    // New peers must receive *both* display video and opted-in audio,
+    // without replacing their camera and microphone senders.
+    this._attachScreenVideoTo(pc);
     this._attachScreenAudioTo(pc);
 
     this._preferOpus(pc);
     this.preferVP9(pc);
 
     pc.onicecandidate = ({ candidate }) => {
-      if (candidate) this.socket.emit('webrtc:ice-candidate', { targetSocketId: socketId, candidate });
+      // An ICE event can arrive after this connection was replaced/closed.
+      // Never send candidates for an obsolete SDP generation to the new peer.
+      if (this.peers.get(socketId) !== pc) return;
+      if (candidate) this.socket.emit('webrtc:ice-candidate', { targetSocketId: socketId, candidate, channelId: this.currentChannelId });
     };
 
     // Faz 12 — kişi-bazlı ses seviyesi ARTIK YOK (uçtan uca kaldırılmış özellik).
@@ -932,12 +1390,26 @@ class BridgeRTC {
     // modülüne uygulatıyordu; ancak üretimde o anahtarı YAZAN kod, uygulayıcıyı
     // KAYDEDEN kod ve bir kullanıcı arayüzü yoktu — yalnız bu okuma kalmıştı.
     // Vestigial bağımlılık kaldırıldı; uzak ses akışının bağlanması değişmedi.
-    pc.ontrack = ({ streams }) => {
-      if (!streams[0]) return;
-      app()?.attachRemoteStream(socketId, streams[0]);
+    pc.ontrack = ({ streams, track }) => {
+      // An obsolete peer cannot render streams even if it shares the socket id.
+      if (this.peers.get(socketId) !== pc || !streams[0]) return;
+      const stream = streams[0];
+      const announced = this._remoteMediaStreams.get(pc);
+      const isScreen = typeof stream.id === 'string' && announced?.screenId === stream.id;
+      // SDP MSIDs identify capture streams. A remote camera and display track
+      // are both kind=video; label/contentHint and peer-sharing state cannot
+      // distinguish them, especially when both are active.
+      const kind = track?.kind === 'audio'
+        ? (isScreen ? 'screen-audio' : 'audio')
+        : (isScreen ? 'screen' : 'video');
+      app()?.attachRemoteStream(socketId, stream, kind);
     };
 
     pc.onconnectionstatechange = () => {
+      // ConnectionState events may be queued across close()/replacement.
+      // In particular a late `closed`/`failed` must not evict a successor,
+      // and a late `connected` must not clear its disconnect grace timer.
+      if (this.peers.get(socketId) !== pc) return;
       const state = pc.connectionState;
       if (state === 'connected') {
         this._clearPeerDisconnectTimer(socketId);
@@ -1004,9 +1476,13 @@ class BridgeRTC {
     this._iceRestartAttempts.delete(socketId);
     const pc = this.peers.get(socketId);
     if (pc) {
-      this.stopAdaptiveBitrate(pc);
-      pc.close();
+      // Drop ownership before close() so a synchronous `closed` callback
+      // cannot recursively remove the same peer or affect its successor.
       this.peers.delete(socketId);
+      this.stopAdaptiveBitrate(pc);
+      this._screenVideoSenders.delete(pc);
+      this._screenAudioSenders.delete(pc);
+      pc.close();
     }
     this._pendingIce.delete(socketId);
   }
@@ -1193,8 +1669,10 @@ export function ensureRtc(): BridgeRTC | null {
    */
   BridgeRegistry.register('voice:applyDeviceSettings', ((payload: unknown) => {
     const p = (payload ?? {}) as {
-      micDeviceId?: unknown; echoCancellation?: unknown; noiseSuppression?: unknown;
+      micDeviceId?: unknown; speakerDeviceId?: unknown; echoCancellation?: unknown; noiseSuppression?: unknown;
     };
+
+    if (typeof p.speakerDeviceId === 'string') void _rtcInstance?.setSpeakerDevice(p.speakerDeviceId);
 
     // ════════════════════════════════════════════════════════════════════════
     // KAPATILAN GERCEK KUSUR — AYAR CANLI OTURUMA ULASMIYORDU

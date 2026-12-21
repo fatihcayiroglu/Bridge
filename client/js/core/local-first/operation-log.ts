@@ -126,6 +126,11 @@ function normalizePayload(
   return { emoji, desired };
 }
 
+function truncateLastError(value: string): string {
+  // Unicode matching replaces lone surrogate units while preserving complete pairs.
+  return value.slice(0, 500).replace(/[\uD800-\uDFFF]/gu, '\uFFFD');
+}
+
 function normalizeOperation(value: LocalOperation): LocalOperation {
   const kind = value.kind;
   if (!['edit-message', 'delete-message', 'reaction-state'].includes(kind)) {
@@ -155,7 +160,7 @@ function normalizeOperation(value: LocalOperation): LocalOperation {
     createdAt,
     updatedAt,
     attempts,
-    ...(value.lastError ? { lastError: String(value.lastError).slice(0, 500) } : {}),
+    ...(value.lastError ? { lastError: truncateLastError(String(value.lastError)) } : {}),
     ...(value.supersededBy ? { supersededBy: required(value.supersededBy, 'supersededBy', 128) } : {}),
   };
 }
@@ -198,7 +203,12 @@ export class EncryptedOperationLog {
     return rows
       .map(row => normalizeOperation(row.value))
       .filter(row => row.userId === this.userId)
-      .sort((a, b) => a.createdAt - b.createdAt || a.opId.localeCompare(b.opId));
+      .sort((a, b) => {
+        const byTime = a.createdAt - b.createdAt;
+        if (byTime) return byTime;
+        if (a.opId === b.opId) return 0;
+        return a.opId < b.opId ? -1 : 1;
+      });
   }
 
   async get(opId: string): Promise<LocalOperation | null> {
@@ -309,7 +319,7 @@ export class EncryptedOperationLog {
       updatedAt: Math.max(now, current.updatedAt),
       attempts: current.attempts + (patch.incrementAttempts ? 1 : 0),
       ...(patch.lastError !== undefined
-        ? { lastError: String(patch.lastError).slice(0, 500) }
+        ? { lastError: String(patch.lastError) }
         : state === 'applied'
           ? { lastError: undefined }
           : {}),

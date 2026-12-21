@@ -57,6 +57,7 @@ interface RedisClient {
   decr(key: string): Promise<number>;
   expire(key: string, seconds: number): Promise<number>;
   hSet(key: string, field: string, value: string): Promise<number>;
+  hSetNX(key: string, field: string, value: string): Promise<number>;
   hGet(key: string, field: string): Promise<string | null>;
   hGetAll(key: string): Promise<Record<string, string>>;
   hDel(key: string, field: string): Promise<number>;
@@ -303,7 +304,7 @@ async function _connect(): Promise<boolean> {
         return false;
       }
       _isRedisAvailable = true;
-      logger.info({ url: REDIS_URL.replace(/:[^@]+@/, ':***@'), event: 'redis.connected' }, 'Redis singleton bağlandı.');
+      logger.info({ event: 'redis.connected' }, 'Redis singleton bağlandı.');
       return true;
     } catch (err) {
       if (_pubClient === attemptPubClient) _pubClient = null;
@@ -545,6 +546,23 @@ return v`,
     if (!client) throw new Error(`Redis authoritative cache unavailable: ${key}`);
     await runRedisCommand(client, `authoritative delete ${key}`, scoped =>
       scoped.del(`bridge:cache:${key}`));
+  },
+
+  /** Atomically delete an authority record only if its owner marker matches. */
+  async delAuthoritativeIfField(key: string, field: string, value: string): Promise<void> {
+    if (!REDIS_URL) {
+      const entry = memCache.get(key);
+      const record = entry?.value as Record<string, unknown> | undefined;
+      if (record?.[field] === value) memCache.delete(key);
+      return;
+    }
+    await this.luaEvalAuthoritative(`local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local ok, record = pcall(cjson.decode, raw)
+if ok and type(record) == 'table' and record[ARGV[1]] == ARGV[2] then
+  return redis.call('DEL', KEYS[1])
+end
+return 0`, [key], [field, value]);
   },
 
   /** Execute a script against cache keys using the same fail-closed authority
@@ -821,7 +839,7 @@ return value`,
         if (Date.now() >= deadline) break;
         await new Promise(resolve => setTimeout(resolve, retryMs));
       }
-      if (!acquired) throw new Error(`Redis mutation lock timeout: ${key}`);
+      if (!acquired) throw new MutationLockTimeoutError(key);
 
       try {
         return await fn();
@@ -1022,6 +1040,61 @@ return count`,
   },
 
   /**
+   * Atomically create one hash field only when it is absent.
+   *
+   * Chunk staging records one field per chunk. A read-modify-write over a
+   * JSON blob would lose concurrent chunks from different nodes; HSETNX
+   * makes "first writer wins" a single server-side operation. The caller
+   * still compares the existing value when HSETNX reports a duplicate so
+   * byte-identical retries stay idempotent and divergent retries are refused.
+   */
+  async hSetNX<T = unknown>(key: string, field: string, value: T): Promise<boolean> {
+    if (_isRedisAvailable && _pubClient) {
+      const added = await runRedisCommand(_pubClient, `hash hsetnx ${key}`, client =>
+        client.hSetNX(`bridge:hash:${key}`, field, JSON.stringify(value)));
+      return added === 1;
+    }
+    const existing = memCache.get(`hash:${key}`)?.value;
+    let h: Record<string, T>;
+    if (!existing || typeof existing !== 'object' || Array.isArray(existing)) {
+      h = Object.create(null) as Record<string, T>;
+      setMemCacheEntry(`hash:${key}`, { value: h });
+    } else if (Object.getPrototypeOf(existing) !== null) {
+      h = Object.assign(Object.create(null) as Record<string, T>, Object.fromEntries(Object.entries(existing)));
+      setMemCacheEntry(`hash:${key}`, { value: h });
+    } else {
+      h = existing as Record<string, T>;
+    }
+    if (Object.prototype.hasOwnProperty.call(h, field)) return false;
+    h[field] = value;
+    return true;
+  },
+
+  /** Refresh the TTL of a string key (object-staging session metadata). */
+  async expire(key: string, ttlSeconds: number): Promise<boolean> {
+    if (_isRedisAvailable && _pubClient) {
+      return (await runRedisCommand(_pubClient, `cache expire ${key}`, client =>
+        client.expire(`bridge:cache:${key}`, Math.max(1, Math.ceil(ttlSeconds))))) === 1;
+    }
+    const entry = memCache.get(key);
+    if (!entry) return false;
+    entry.expiresAt = Date.now() + Math.max(1, ttlSeconds) * 1000;
+    return true;
+  },
+
+  /** Refresh the TTL of a hash key (object-chunk index). */
+  async hExpire(key: string, ttlSeconds: number): Promise<boolean> {
+    if (_isRedisAvailable && _pubClient) {
+      return (await runRedisCommand(_pubClient, `hash expire ${key}`, client =>
+        client.expire(`bridge:hash:${key}`, Math.max(1, Math.ceil(ttlSeconds))))) === 1;
+    }
+    const entry = memCache.get(`hash:${key}`);
+    if (!entry) return false;
+    entry.expiresAt = Date.now() + Math.max(1, ttlSeconds) * 1000;
+    return true;
+  },
+
+  /**
    * Tip-güvenli Lua script çalıştırıcı.
    * Redis yoksa null döner; caller in-memory fallback uygular.
    *
@@ -1181,6 +1254,20 @@ export interface HealthCheckResult {
   clusterWarning?: string;
 }
 
+function redisHealthUrl(raw: string | null): string | undefined {
+  try {
+    const url = new URL(raw || '');
+    if (url.protocol !== 'redis:' && url.protocol !== 'rediss:') return undefined;
+    if (url.username || url.password) url.username = '***';
+    url.password = '';
+    url.search = '';
+    url.hash = '';
+    return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
 async function healthCheck(): Promise<HealthCheckResult> {
   if (!_isRedisAvailable || !_pubClient) {
     return {
@@ -1213,7 +1300,7 @@ async function healthCheck(): Promise<HealthCheckResult> {
       singleton:  true,
       latencyMs,
       usedMemory: usedMemoryMatch?.[1]?.trim() || 'unknown',
-      url:        (REDIS_URL || '').replace(/:[^@]+@/, ':***@'),
+      url:        redisHealthUrl(REDIS_URL),
     };
   } catch (err) {
     return { redis: false, error: err instanceof Error ? err instanceof Error ? err.message : String(err) : String(err) };
@@ -1266,12 +1353,29 @@ async function disconnect(): Promise<void> {
 
 // Graceful shutdown hook. Testlerde/module reload'larda aynı listener'ı
 // defalarca ekleyip MaxListenersExceededWarning üretmemek için global guard kullan.
+// Varsayılan (betikler/araçlar): adaptör kendi kapanışını yönetir. Sunucu çalışma
+// zamanı ise sırayı üstlenir (`releaseRedisSignalHooks`): Redis ancak soket
+// ayrılma temizliği bittikten SONRA kapatılmalıdır (lib/gracefulShutdown.ts).
+// Kayıtlı dinleyicinin referansı saklanır; modül yeniden yüklense bile doğru
+// dinleyici sökülür.
 const redisSignalHookKey = Symbol.for('bridge.redis.signalHookRegistered');
-const redisSignalState = globalThis as typeof globalThis & { [redisSignalHookKey]?: boolean };
+const redisSignalState = globalThis as typeof globalThis & {
+  [redisSignalHookKey]?: false | (() => Promise<void>);
+};
 if (!redisSignalState[redisSignalHookKey]) {
   process.on('SIGTERM', disconnect);
   process.on('SIGINT',  disconnect);
-  redisSignalState[redisSignalHookKey] = true;
+  redisSignalState[redisSignalHookKey] = disconnect;
+}
+
+/** The caller (server runtime) takes over SIGTERM/SIGINT ordering for Redis. Idempotent. */
+function releaseRedisSignalHooks(): void {
+  const registered = redisSignalState[redisSignalHookKey];
+  if (!registered) return;
+  process.off('SIGTERM', registered);
+  process.off('SIGINT',  registered);
+  // `false` (not undefined): a later re-import must not silently re-register it.
+  redisSignalState[redisSignalHookKey] = false;
 }
 
 export {
@@ -1281,6 +1385,7 @@ export {
   redisRateLimiter,
   healthCheck,
   disconnect,
+  releaseRedisSignalHooks,
   publishNotification,
   subscribeToChannel,
   publishToChannel,
@@ -1295,6 +1400,18 @@ export {
  * This helper is for Redis-authoritative deployment state. Deliberate
  * single-node mode should keep using its local owner instead of calling here.
  */
+/**
+ * The lock could not be acquired within its wait budget: the key is busy (contention), not broken. Callers that
+ * guard user requests may answer "try again shortly" (429) instead of an internal error (P9-06 load test,
+ * 2026-11-25: concurrent registrations from one IP surfaced this as HTTP 500).
+ */
+export class MutationLockTimeoutError extends Error {
+  constructor(readonly key: string) {
+    super(`Redis mutation lock timeout: ${key}`);
+    this.name = 'MutationLockTimeoutError';
+  }
+}
+
 export async function redisAuthoritativeCommand<T>(
   operation: string,
   command: (client: unknown) => Promise<T>,

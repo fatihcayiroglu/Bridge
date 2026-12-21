@@ -84,6 +84,14 @@ export interface StorageReadResult {
 export interface StorageAdapter {
   /** Nesne listesi — key + lastModifiedMs içerir */
   listFiles(): Promise<StorageObject[]>;
+  /**
+   * Optional prefix-scoped listing used by the chunk-staging sweeper.
+   *
+   * The local adapter intentionally omits it: chunk staging never uses the
+   * local provider, and admitting a prefix listing there would widen the
+   * cleanup surface of the default single-node deployment.
+   */
+  listFilesPrefix?(prefix: string): Promise<StorageObject[]>;
   /** CDN'e dosya yükle, URL döndür */
   uploadFile(localPath: string, key: string, opts?: UploadOpts): Promise<UploadResult>;
   /** Yetkili uygulama proxy'si için nesneyi oku. */
@@ -174,7 +182,7 @@ const MIME_MAP: Record<string, string> = {
   '.mp4':  'video/mp4',   '.webm': 'video/webm',
   '.mp3':  'audio/mpeg',  '.ogg':  'audio/ogg',
   '.wav':  'audio/wav',   '.flac': 'audio/flac',
-  '.aac':  'audio/aac',
+  '.aac':  'audio/aac',   '.m4a':  'audio/mp4',
 };
 
 function mimeFromPath(filePath: string): string {
@@ -433,6 +441,32 @@ export function buildS3Adapter(cfg: S3AdapterConfig): StorageAdapter {
       return objects;
     },
 
+    async listFilesPrefix(prefix: string): Promise<StorageObject[]> {
+      if (!prefix) return [];
+      const objects: StorageObject[] = [];
+      let continuationToken: string | undefined;
+      do {
+        const cmd = new ListObjectsV2Command({
+          Bucket: cfg.bucket,
+          Prefix: prefix,
+          ContinuationToken: continuationToken,
+          MaxKeys: 1000,
+        });
+        const res = await client.send(cmd) as S3ListResult;
+        for (const obj of res.Contents ?? []) {
+          if (!obj.Key) continue;
+          objects.push({
+            key: obj.Key,
+            lastModifiedMs: obj.LastModified instanceof Date
+              ? obj.LastModified.getTime()
+              : undefined,
+          });
+        }
+        continuationToken = res.IsTruncated ? res.NextContinuationToken : undefined;
+      } while (continuationToken);
+      return objects;
+    },
+
     async uploadFile(
       localPath: string,
       key: string,
@@ -453,7 +487,20 @@ export function buildS3Adapter(cfg: S3AdapterConfig): StorageAdapter {
         CacheControl: cacheControl,
       });
 
-      await client.send(cmd);
+      try {
+        await client.send(cmd);
+      } catch (error) {
+        // send() can reject (e.g. connection refused) before the lazily opened read stream has even opened the
+        // file, and the SDK's checksum hasher still listens on that stream. Close the stream before handing the
+        // failure back, so a caller that deletes its temp file right away cannot make the deferred open() fail
+        // and turn the hasher's rejection into an unhandled one (tests/storage-upload-stream-lifecycle.test.ts).
+        if (!body.closed) {
+          const closed = new Promise<void>((resolve) => body.once('close', () => resolve()));
+          body.destroy();
+          await closed;
+        }
+        throw error;
+      }
       logger.info({ provider: cfg.provider, key, event: 'storage.upload_ok' }, 'Dosya yüklendi');
 
       if (deleteLocal) {

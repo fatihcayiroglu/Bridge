@@ -1,0 +1,63 @@
+[package]
+name = "bridge-gpui-client"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "bridge-gpui"
+path = "src/main.rs"
+
+[features]
+# NO default features. `key-log` compiles the content-free key-delivery diagnostic (src/keylog.rs)
+# for verification builds only; production/release builds must not enable it
+# (tests/keylog_config.rs enforces that it is not a default feature).
+default = []
+key-log = []
+windows-vp8 = ["bridge-voice/windows-vp8"]
+
+[dependencies]
+gpui = { workspace = true, features = ["accesskit"] }
+bridge-net = { path = "../../../rust/bridge-net" }
+bridge-voice = { path = "../bridge-voice" }
+bridge-shell = { path = "../shell" }
+bridge-text-field = { path = "../../gpui-spikes/text-field" }
+# Durable encrypted drafts: SQLite records + account keys in the OS credential store (no plaintext fallback).
+bridge-core = { path = "../../../rust/bridge-core", features = ["sqlite", "os-keystore"] }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+unicode-segmentation = "1.12"
+chrono = { version = "0.4", features = ["serde"] }
+dirs = "6"
+# Decoded video frames handed to GPUI as RenderImage (G3 R1, 2026-12-11; same version gpui already locks).
+image = { version = "=0.25.10", default-features = false }
+
+[dev-dependencies]
+# Inspects the durable draft database in tests (same version bridge-core uses).
+rusqlite = { version = "0.37", features = ["bundled"] }
+# Isolated data directories for window-state persistence tests.
+tempfile = "3"
+gpui = { workspace = true, features = ["test-support", "accesskit"] }
+
+[[test]]
+name = "live_outbox"
+path = "tests/live_outbox.rs"
+test = false
+
+[[test]]
+name = "live_outbox_transport"
+path = "tests/live_outbox_transport.rs"
+test = false
+
+[[test]]
+name = "live_chess"
+path = "tests/live_chess.rs"
+test = false
+
+[[test]]
+name = "live_draw_watch"
+path = "tests/live_draw_watch.rs"
+test = false

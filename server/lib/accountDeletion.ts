@@ -82,6 +82,22 @@ export interface ErasureOptions {
   purgeChannelMessages?: boolean;
 }
 
+/**
+ * P10 (2026-12-09): a poll vote is the voter's id inside `polls.options[].votes`, which no column rule reaches,
+ * so it outlived the erased account. Each such id becomes the tombstone: the vote stays counted (the result is
+ * the community's) and no longer points at the person. Option order and every other field are kept.
+ * $1 = erased user id, $2 = tombstone id.
+ */
+export const ANONYMIZE_POLL_VOTES_SQL = `UPDATE polls SET options = (
+    SELECT jsonb_agg(CASE WHEN jsonb_typeof(o->'votes') = 'array'
+      THEN jsonb_set(o, '{votes}', (
+        SELECT coalesce(jsonb_agg(CASE WHEN v = to_jsonb($1::text) THEN to_jsonb($2::text) ELSE v END ORDER BY i), '[]'::jsonb)
+        FROM jsonb_array_elements(o->'votes') WITH ORDINALITY AS votes(v, i)))
+      ELSE o END ORDER BY n)
+    FROM jsonb_array_elements(options) WITH ORDINALITY AS opts(o, n))
+  WHERE jsonb_typeof(options) = 'array'
+    AND EXISTS (SELECT 1 FROM jsonb_array_elements(options) o WHERE jsonb_typeof(o->'votes') = 'array' AND o->'votes' ? $1)`;
+
 export interface ErasureResult {
   applied: Array<{ table: string; disposition: string; rows: number }>;
   plan: ErasurePlan;
@@ -99,6 +115,12 @@ export async function eraseAccountData(
   let plan: ErasurePlan = { assetUrls: [], channelIds: [], repliesScrubbed: 0 };
 
   await transaction(async (client: Queryable) => {
+    // Serialize with report creation before touching messages or reports. A report
+    // holds FOR SHARE on this row through its INSERT; erasure takes FOR UPDATE
+    // first, then anonymizes every report before deleting the user. On a crash,
+    // PostgreSQL rolls back the entire transaction and releases the row lock.
+    const locked = await client.query(`SELECT _id FROM users WHERE _id = $1 FOR UPDATE`, [userId]);
+    if (locked.rows.length !== 1) throw new Error('Account already erased');
     // Kişinin GÖRÜNÜMÜ (ad/avatar) kimlik bağıyla birlikte gider — satırlar hâlâ
     // `userId` ile bulunabilirken (lib/accountErasure.ts).
     plan = await prepareAuthorErasure(client, userId, present, (table) => tableColumns(p, table));
@@ -142,6 +164,11 @@ export async function eraseAccountData(
           applied.push({ table: rule.table, disposition: 'ANONYMIZE', rows: r.rowCount ?? 0 });
         }
       }
+    }
+
+    if (present.has('polls') && (await tableColumns(p, 'polls')).has('options')) {
+      const r = await client.query(ANONYMIZE_POLL_VOTES_SQL, [userId, TOMBSTONE_USER_ID]);
+      applied.push({ table: 'polls', disposition: 'ANONYMIZE_VOTES', rows: r.rowCount ?? 0 });
     }
 
     // Son adım: kimlik satırının kendisi.

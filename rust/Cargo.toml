@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+members = ["bridge-core", "bridge-core-sidecar", "bridge-net", "win-cred-local"]
+
+[workspace.package]
+edition = "2024"
+license = "UNLICENSED"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

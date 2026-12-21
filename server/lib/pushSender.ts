@@ -37,7 +37,7 @@ export interface WebPushSubscription {
 
 interface WebPushLib {
   setVapidDetails(subject: string, pubKey: string, privKey: string): void;
-  sendNotification(sub: WebPushSubscription, payload: string): Promise<unknown>;
+  sendNotification(sub: WebPushSubscription, payload: string, options?: { timeout: number }): Promise<unknown>;
 }
 
 interface WebPushError extends Error {
@@ -48,6 +48,14 @@ interface WebPushError extends Error {
 interface NativeTokenRow {
   token: string;
   platform?: string;
+}
+
+type PushAttempt = 'accepted' | 'retryable' | 'unknown';
+type ReportPushAttempt = (attempt: PushAttempt) => void;
+
+function reportProviderResponse(status: number | undefined, report?: ReportPushAttempt): void {
+  if (status === undefined) report?.('unknown');
+  else if (status === 429 || status >= 500) report?.('retryable');
 }
 
 function normalizeWebPushRows(rows: unknown): WebPushSubscription[] {
@@ -81,24 +89,24 @@ function normalizeNativeTokenRows(rows: unknown): NativeTokenRow[] {
 
 // ── webpush lazy-loader ───────────────────────────────────────
 let webpush: WebPushLib | null = null;
-let _webpushLoading = false;
+let webPushLoading: Promise<WebPushLib | null> | null = null;
+
+function webPushConfigured(): boolean {
+  return Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+}
 
 async function getWebPush(): Promise<WebPushLib | null> {
   if (webpush) return webpush;
-  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return null;
-  if (_webpushLoading) return null;
-  _webpushLoading = true;
-  try {
-    const mod = await import('web-push');
-    webpush = (mod.default ?? mod) as unknown as WebPushLib;
-    webpush.setVapidDetails(
-      process.env.VAPID_SUBJECT || 'mailto:admin@bridge.app',
-      process.env.VAPID_PUBLIC_KEY,
-      process.env.VAPID_PRIVATE_KEY
-    );
-  } catch { webpush = null; }
-  _webpushLoading = false;
-  return webpush;
+  const publicKey = process.env.VAPID_PUBLIC_KEY;
+  const privateKey = process.env.VAPID_PRIVATE_KEY;
+  if (!publicKey || !privateKey) return null;
+  webPushLoading ??= import('web-push').then(mod => {
+    const provider = (mod.default ?? mod) as unknown as WebPushLib;
+    provider.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:admin@bridge.app', publicKey, privateKey);
+    webpush = provider;
+    return provider;
+  }).catch(() => null).finally(() => { webPushLoading = null; });
+  return webPushLoading;
 }
 
 // ── Retry helper ──────────────────────────────────────────────
@@ -127,9 +135,13 @@ async function _withRetry<T>(
 export async function sendWebPush(
   subscription: WebPushSubscription,
   payload: PushPayload,
+  report?: ReportPushAttempt,
 ): Promise<void> {
   const wp = await getWebPush();
-  if (!wp) return;
+  if (!wp) {
+    if (webPushConfigured()) report?.('retryable');
+    return;
+  }
 
   // ── SSRF: `web-push` KENDI HTTP ISTEGINI YAPAR ────────────────────────────
   //
@@ -157,7 +169,9 @@ export async function sendWebPush(
   }
 
   try {
-    await _withRetry(() => wp.sendNotification(subscription, JSON.stringify(payload)));
+    if (report) await wp.sendNotification(subscription, JSON.stringify(payload), { timeout: 10_000 });
+    else await _withRetry(() => wp.sendNotification(subscription, JSON.stringify(payload)));
+    report?.('accepted');
   } catch (err) {
     const e = err as WebPushError;
     if (e.statusCode === 410 || e.statusCode === 404) {
@@ -168,6 +182,7 @@ export async function sendWebPush(
           "Geçersiz web-push aboneliği DB'den kaldırılamadı.");
       }
     } else {
+      reportProviderResponse(e.statusCode ?? e.status, report);
       logger.warn({ err: e.message, endpoint: subscription.endpoint, event: 'push.webpush.failed' }, 'Web push gönderilemedi.');
     }
   }
@@ -247,12 +262,16 @@ async function getFcmAccessToken(): Promise<string | null> {
 export async function sendFCM(
   fcmToken: string,
   payload: PushPayload,
+  report?: ReportPushAttempt,
 ): Promise<void> {
   const projectId = process.env.FCM_PROJECT_ID;
   if (!projectId) return;
 
   const accessToken = await getFcmAccessToken();
-  if (!accessToken) return;
+  if (!accessToken) {
+    report?.('retryable');
+    return;
+  }
 
   const url = `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`;
   const badge = normalizePushBadge(payload.badge);
@@ -296,7 +315,8 @@ export async function sendFCM(
       signal: AbortSignal.timeout(10_000),
     });
 
-    if (!res.ok) {
+    if (res.ok) report?.('accepted');
+    else {
       const body = await res.text();
       if (res.status === 404 || body.includes('UNREGISTERED')) {
         try {
@@ -307,10 +327,12 @@ export async function sendFCM(
             "Geçersiz FCM tokenı DB'den kaldırılamadı.");
         }
       } else {
+        reportProviderResponse(res.status, report);
         logger.warn(`[FCM v1] Send error ${res.status}:`, body.slice(0, 200));
       }
     }
   } catch (err) {
+    report?.('unknown');
     logger.warn('[FCM v1] Fetch error:', (err as Error).message);
   }
 }
@@ -418,6 +440,7 @@ function apnsHttp2Request(
 export async function sendAPNs(
   deviceToken: string,
   payload: PushPayload,
+  report?: ReportPushAttempt,
 ): Promise<void> {
   const cfg = getApnsConfig();
   if (!cfg) return; // APNs yapılandırılmamış — sessizce geç
@@ -430,6 +453,7 @@ export async function sendAPNs(
   try {
     jwt = getApnsJwt(cfg);
   } catch (err) {
+    report?.('retryable');
     logger.warn('[APNs] JWT üretilemedi:', (err as Error).message);
     return;
   }
@@ -464,7 +488,10 @@ export async function sendAPNs(
     const client = getHttp2Client(host);
     const { status, body } = await apnsHttp2Request(client, headers, bodyStr);
 
-    if (status === 200) return; // başarı
+    if (status === 200) {
+      report?.('accepted');
+      return;
+    }
 
     let reason = '';
     try { reason = (JSON.parse(body) as { reason?: string }).reason ?? body; } catch { reason = body; }
@@ -479,9 +506,11 @@ export async function sendAPNs(
           "Geçersiz APNs tokenı DB'den kaldırılamadı.");
       }
     } else {
+      reportProviderResponse(status, report);
       logger.warn(`[APNs] Send error ${status}: ${reason}`);
     }
   } catch (err) {
+    report?.('unknown');
     logger.warn('[APNs] HTTP/2 istek hatası:', (err as Error).message);
   }
 }
@@ -577,7 +606,16 @@ function getPushDispatchForRuntime(): PushDispatch {
 export async function sendPushToUser(
   userId: string,
   payload: PushPayload,
+  options?: { retryWhenUndelivered: boolean },
 ): Promise<void> {
+  const attempts = new Set<PushAttempt>();
+  const report: ReportPushAttempt | undefined = options?.retryWhenUndelivered
+    ? attempt => { attempts.add(attempt); } : undefined;
+  const dispatchArgs = report ? [report] as const : [] as const;
+  const settle = async (pending: Array<Promise<void>>) => {
+    const results = await Promise.allSettled(pending);
+    if (report && results.some(result => result.status === 'rejected')) report('unknown');
+  };
   try {
     const dispatch = getPushDispatchForRuntime();
     const badge = await getUnreadCount(userId);
@@ -597,16 +635,18 @@ export async function sendPushToUser(
     try {
       webSubs = normalizeWebPushRows(await Notifications.findPushSubscriptionsForUser(userId));
     } catch (err) {
+      report?.('retryable');
       logger.warn({ err, userId, event: 'push.targets.webpush_read_failed' }, 'Web-push targets could not be read');
     }
-    await Promise.allSettled(webSubs.map(sub =>
-      sendWebPush({ endpoint: sub.endpoint, keys: sub.keys }, enrichedPayload)
+    await settle(webSubs.map(sub =>
+      sendWebPush({ endpoint: sub.endpoint, keys: sub.keys }, enrichedPayload, ...dispatchArgs)
     ));
 
     let nativeTokens: Array<NativeTokenRow & { platform?: string }> = [];
     try {
       nativeTokens = normalizeNativeTokenRows(await Notifications.findNativeTokensForUser(userId));
     } catch (err) {
+      report?.('retryable');
       logger.warn({ err, userId, event: 'push.targets.native_read_failed' }, 'Native push targets could not be read');
     }
 
@@ -614,11 +654,11 @@ export async function sendPushToUser(
     // iOS → APNs HTTP/2 (doğrudan), Android → FCM v1
     const apnsEnabled = !!getApnsConfig();
 
-    await Promise.allSettled(nativeTokens.map(r => {
+    await settle(nativeTokens.map(r => {
       if (r.platform === 'ios' && apnsEnabled) {
-        return dispatch.sendAPNs(r.token, enrichedPayload);
+        return dispatch.sendAPNs(r.token, enrichedPayload, ...dispatchArgs);
       }
-      return dispatch.sendFCM(r.token, enrichedPayload);
+      return dispatch.sendFCM(r.token, enrichedPayload, ...dispatchArgs);
     }));
 
     // Legacy FCM token'ları (platform bilgisi olmayan eski kayıtlar)
@@ -626,11 +666,21 @@ export async function sendPushToUser(
     try {
       legacyTokens = normalizeNativeTokenRows(await Notifications.findFcmTokensForUser(userId));
     } catch (err) {
+      report?.('retryable');
       logger.warn({ err, userId, event: 'push.targets.fcm_read_failed' }, 'Legacy FCM targets could not be read');
     }
-    await Promise.allSettled(legacyTokens.map(r => dispatch.sendFCM(r.token, enrichedPayload)));
+    // A migration-era FCM token can also be present in the native table.
+    const nativeTokenSet = new Set(report ? nativeTokens.map(row => row.token) : []);
+    await settle(legacyTokens.filter(row => !nativeTokenSet.has(row.token))
+      .map(row => dispatch.sendFCM(row.token, enrichedPayload, ...dispatchArgs)));
   } catch (err) {
+    report?.('unknown');
     logger.warn('[pushSender] sendPushToUser error:', (err as Error).message);
+  }
+
+  // An accepted or ambiguous provider response must retain the recipient claim.
+  if (attempts.has('retryable') && !attempts.has('accepted') && !attempts.has('unknown')) {
+    throw new Error('Push was not accepted. A reminder retry is safe.');
   }
 }
 

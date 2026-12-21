@@ -184,11 +184,22 @@
   </div>
 
   <script>
+    // Round 9: konak bu sayfayı `sandbox` (allow-same-origin YOK) altında
+    // gömer — sayfa OPAK origin'de çalışır ve `location.origin` "null"
+    // dizgesidir. Gönderim hedefi embedder origin'ini document.referrer'dan
+    // türetilir; referrer tükenemezse (katı referrer politikaları) '*'
+    // kullanılır — veri oyun durumu verisidir, sır değildir; sunucu CSP
+    // frame-ancestors 'self' üçüncü taraf gömmeyi tarayıcı düzeyinde yasaklar.
+    function bridgeTargetOrigin() {
+      try { return document.referrer ? new URL(document.referrer).origin : '*'; }
+      catch (_) { return '*'; }
+    }
+    const bridgeOrigin = bridgeTargetOrigin();
     // Activity bridge messages are privileged UI/control messages. Accept and
-    // emit them only across the same-origin Bridge parent boundary; external
-    // child frames (for example YouTube) must not be able to impersonate it.
+    // emit them only across the Bridge parent boundary; external child frames
+    // (for example YouTube) must not be able to impersonate it.
     function postToBridgeParent(message) {
-      parent.postMessage(message, location.origin);
+      parent.postMessage(message, bridgeTargetOrigin());
     }
 
     // ── Chess Engine ──────────────────────────────────────────────────────────
@@ -214,6 +225,8 @@
 
     let board, turn, selected, validMoves, moveHistory, capturedByWhite, capturedByBlack;
     let lastFrom, lastTo, gameOver, vsBot;
+    // Last position the server sent; null until the first one (starting position).
+    let serverState = null, serverMove = null;
 
     const params = new URLSearchParams(location.search);
     const channelId = params.get('channel') || '';
@@ -343,6 +356,9 @@
       document.getElementById('white-captured').textContent = capturedByWhite.join('');
       document.getElementById('black-captured').textContent = capturedByBlack.join('');
 
+      // Every move goes to the arbiter, the mating one included. Bot games are local.
+      if (!vsBot) postToBridgeParent({ type: 'chess:move', from: toAN(fromR,fromC), to: toAN(toR,toC), channelId, sessionId });
+
       // Check game over
       if (!hasAnyMoves(board, turn)) {
         gameOver = true;
@@ -363,12 +379,31 @@
       if (vsBot && turn === 'b' && !gameOver) {
         setTimeout(doBotMove, 400);
       }
+    }
 
-      // Notify parent
-      postToBridgeParent({ type: 'chess:move', from: toAN(fromR,fromC), to: toAN(toR,toC), channelId, sessionId });
+    // Replace whatever the page shows with the server's position.
+    function showServerPosition() {
+      const s = serverState || { board: initialBoard(), turn: 'w', moveHistory: [] };
+      board = s.board.map(row => [...row]);
+      turn = s.turn;
+      moveHistory = [...(s.moveHistory || [])];
+      gameOver = !!s.gameOver;
+      capturedByWhite = []; capturedByBlack = [];
+      for (const m of moveHistory) {
+        if (m.captured) (col(m.captured) === 'b' ? capturedByWhite : capturedByBlack).push(PIECES[m.captured]);
+      }
+      document.getElementById('white-captured').textContent = capturedByWhite.join('');
+      document.getElementById('black-captured').textContent = capturedByBlack.join('');
+      selected = null; validMoves = [];
+      lastFrom = serverMove ? serverMove.from : null;
+      lastTo   = serverMove ? serverMove.to : null;
+      renderBoard();
+      updateMoveHistory();
+      updateStatus();
     }
 
     function doBotMove() {
+      if (!vsBot || turn !== 'b') return; // the bot game was replaced meanwhile
       // Simple bot: pick random legal move (with mild material preference)
       const moves = [];
       for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
@@ -447,10 +482,12 @@
     function updateMoveHistory() {
       const list = document.getElementById('moves-list');
       const rows = [];
+      const squareLabel = square => Array.isArray(square) ? toAN(square[0], square[1]) : square;
+      const moveLabel = move => `${squareLabel(move.from)}-${squareLabel(move.to)}`;
       for (let i=0;i<moveHistory.length;i+=2) {
         const wm = moveHistory[i];
         const bm = moveHistory[i+1];
-        rows.push(`<div class="move-row"><span style="color:#6b7280">${i/2+1}.</span><span>${wm.from}-${wm.to}</span><span>${bm?bm.from+'-'+bm.to:''}</span></div>`);
+        rows.push(`<div class="move-row"><span style="color:#6b7280">${i/2+1}.</span><span>${moveLabel(wm)}</span><span>${bm ? moveLabel(bm) : ''}</span></div>`);
       }
       list.innerHTML = rows.join('');
       list.scrollTop = list.scrollHeight;
@@ -458,7 +495,10 @@
 
     // Listen for moves from other player (multiplayer) + server validation responses
     window.addEventListener('message', e => {
-      if (e.source !== parent || e.origin !== location.origin) return;
+      if (e.source !== parent) return;
+      // Konak somut origin'inden gelir; origin türetilebildiyse eşleşmeli
+      // (tükenemediyse yalnız source kimliğine güvenilir — yukarıdaki not).
+      if (bridgeOrigin !== '*' && e.origin !== bridgeOrigin) return;
       const d = e.data;
       if (!d || typeof d !== 'object') return;
 
@@ -468,15 +508,14 @@
         const s = d.state;
         if (!s) return;
         // Sunucudan gelen board state'i direkt uygula — client logic'i bypass et
-        board = s.board;
-        turn  = s.turn;
-        moveHistory = s.moveHistory || moveHistory;
-        if (s.inCheck && !s.gameOver) {
-          document.getElementById('status-text').textContent =
-            `⚠️ ${s.turn === 'w' ? 'Beyaz' : 'Siyah'} şah altında!`;
+        serverState = s;
+        serverMove = d.move || (s.moveHistory || []).slice(-1)[0] || null;
+        if (s.whiteUserId && s.blackUserId) {
+          vsBot = false;
+          document.getElementById('waiting-overlay').style.display = 'none';
         }
+        showServerPosition();
         if (s.gameOver) {
-          gameOver = true;
           if (s.result === 'draw') {
             document.getElementById('status-text').textContent = '🤝 Berabere!';
           } else {
@@ -484,20 +523,13 @@
             document.getElementById('status-text').textContent = `♛ ${winner} kazandı!`;
           }
         }
-        selected = null; validMoves = [];
-        lastFrom = d.move ? [d.move.from[0], d.move.from[1]] : lastFrom;
-        lastTo   = d.move ? [d.move.to[0],   d.move.to[1]]   : lastTo;
-        renderBoard();
-        updateMoveHistory();
-        if (!s.gameOver) updateStatus();
         return;
       }
 
       // Sunucu geçersiz hamle bildirimi
       if (d.type === 'chess:invalid' && d.sessionId === sessionId) {
-        // Seçimi temizle, durumu göster
-        selected = null; validMoves = [];
-        renderBoard();
+        // The page already showed the refused move: go back to the server's position.
+        if (!vsBot) showServerPosition();
         const prev = document.getElementById('status-text').textContent;
         document.getElementById('status-text').textContent = `⛔ ${d.reason || 'Geçersiz hamle'}`;
         setTimeout(() => { document.getElementById('status-text').textContent = prev; }, 1500);
@@ -515,7 +547,10 @@
       if (d.type === 'chess:participants') {
         document.getElementById('black-name').textContent = d.participants[0]?.name || 'Siyah';
         document.getElementById('white-name').textContent = d.participants[1]?.name || 'Beyaz';
-        if (d.participants.length >= 2) document.getElementById('waiting-overlay').style.display = 'none';
+        if (d.participants.length >= 2) {
+          if (vsBot) { vsBot = false; showServerPosition(); } // a real opponent replaces the bot game
+          document.getElementById('waiting-overlay').style.display = 'none';
+        }
       }
     });
 

@@ -100,6 +100,19 @@ export async function run({ lab, record, measure }) {
     const outA = rtp(await A.sample()).audioOut;
     record('LC-05', 'microphone track ended by the device: what happens', 'INFO',
       `B stopped hearing A: ${silent.ok}; A UI ${JSON.stringify(uiA)}; A outbound audio streams ${outA.streams}; toast/console ${JSON.stringify(A.console.slice(-2).map((m) => m.text.slice(0, 120)))}`);
+    // Opt-in P7 probe (default run unchanged): after the device loss the user presses unmute. Acceptable outcomes are
+    // "B hears A again and the UI says unmuted" or "the UI stays muted" (re-capture failed, user told). The defect is
+    // the UI reporting unmuted while B hears nothing.
+    if (process.env.MEDIALAB_LC05_UNMUTE === '1') {
+      const before = await A.uiState();
+      if (before.muted) await A.toggleMute();
+      const heard = await waitAudible(B, [0], both, 10_000);
+      const after = await A.uiState();
+      const liveMics = await A.page.evaluate(() => window.__mlCaptured.filter((c) => c.kind === 'audio' && c.track.readyState === 'live').length);
+      const ok = heard.ok ? !after.muted : after.muted;
+      record('LC-05b', 'after the device loss, unmute brings A back for B or leaves A visibly muted (never "unmuted but silent")', ok ? 'PASS' : 'FAIL',
+        `A UI before ${JSON.stringify(before)}; pressed unmute: ${before.muted}; B hears A: ${heard.ok ? `${heard.ms} ms` : 'NO'}; A UI after ${JSON.stringify(after)}; live mic captures ${liveMics}; toast/console ${JSON.stringify(A.console.slice(-2).map((m) => m.text.slice(0, 120)))}`);
+    }
     // Rejoin restores a working microphone.
     await A.leaveVoice(); await sleep(1500); await A.joinVoice(room);
     const back = await waitAudible(B, [0], both, 15_000);

@@ -227,7 +227,7 @@ describe('P7 durable message operation replay owner', () => {
     });
   });
 
-  it('records an ACK timeout without discarding the in-flight operation', async () => {
+  it('records an ACK timeout by re-queuing the durable operation, never discarding it', async () => {
     vi.useFakeTimers();
 
     const queued = await queueEditMessageOperation({
@@ -241,10 +241,61 @@ describe('P7 durable message operation replay owner', () => {
 
     await vi.advanceTimersByTimeAsync(MESSAGE_OPERATION_ACK_TIMEOUT_MS + 1);
 
+    // Deliberate behaviour (Round 6): the timed-out row returns to "queued".
+    // A "sending" row permanently occupies its desired-state key, so the retry
+    // the timeout UI invites could never dispatch while the socket stayed up.
+    // Desired-state server semantics make the row safely replayable, and a
+    // late ACK still resolves it from "queued".
     await expect(getLocalFirstOperation('u1', 'timeout-op')).resolves.toMatchObject({
-      state: 'sending',
+      state: 'queued',
       attempts: 1,
       lastError: 'ack-timeout',
+    });
+  });
+
+  it('frees the desired-state key after an ACK timeout so a same-key retry dispatches', async () => {
+    vi.useFakeTimers();
+
+    const first = await queueEditMessageOperation({
+      opId: 'edit-stranded',
+      channelId: 'c1',
+      messageId: 'm1',
+      content: 'first edit',
+      baseVersion: 7,
+    });
+    expect(first.dispatched).toBe(true);
+
+    // The confirmation is lost while the connection itself stays up.
+    await vi.advanceTimersByTimeAsync(MESSAGE_OPERATION_ACK_TIMEOUT_MS + 1);
+    await expect(getLocalFirstOperation('u1', 'edit-stranded')).resolves.toMatchObject({
+      state: 'queued',
+      lastError: 'ack-timeout',
+    });
+
+    // The retry the timeout UI invites must actually dispatch: the fresh
+    // operation supersedes the re-queued predecessor and is emitted.
+    const retry = await queueEditMessageOperation({
+      opId: 'edit-retry',
+      channelId: 'c1',
+      messageId: 'm1',
+      content: 'second edit',
+      baseVersion: 7,
+    });
+    expect(retry.dispatched).toBe(true);
+    expect(socket.emit).toHaveBeenLastCalledWith('message:edit', {
+      messageId: 'm1',
+      channelId: 'c1',
+      content: 'second edit',
+      clientNonce: 'edit-retry',
+      baseVersion: 7,
+    });
+    await expect(getLocalFirstOperation('u1', 'edit-retry')).resolves.toMatchObject({
+      state: 'sending',
+      attempts: 1,
+    });
+    await expect(getLocalFirstOperation('u1', 'edit-stranded')).resolves.toMatchObject({
+      state: 'superseded',
+      supersededBy: 'edit-retry',
     });
   });
 
@@ -341,9 +392,11 @@ describe('P7 durable operation replay boundary coverage', () => {
     expect(queued.dispatched).toBe(true);
 
     await vi.advanceTimersByTimeAsync(10_001);
+    // Round 6: the timeout re-queues the row (see the suite above); the timer
+    // itself never starts a replay, so attempts still count emits only.
     await expect(getLocalFirstOperation('u1', 'timeout-op')).resolves.toMatchObject({
       opId: 'timeout-op',
-      state: 'sending',
+      state: 'queued',
       lastError: 'ack-timeout',
       attempts: 1,
     });

@@ -84,12 +84,12 @@ function makeIo() {
   return {
     _emitted: emitted,
     _roomSockets: roomSockets,
-    to(target) {
+    to(room: string) {
       return {
-        emit(ev, data) { emitted.push({ ev, data, _target: target }); },
+        emit(ev, data) { emitted.push({ ev, data, _target: room }); },
       };
     },
-    in(room) {
+    in(room: string) {
       return {
         async fetchSockets() {
           return roomSockets.get(room) ?? [];

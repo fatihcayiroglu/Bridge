@@ -44,6 +44,12 @@ export interface RequestContext {
   /** Soket kaynaklı işlerde bağlantı kimliği. */
   socketId?: string;
   /**
+   * W3C trace context for this hop (lib/traceContext.ts). Present only when
+   * `BRIDGE_TRACE_CONTEXT=1`; absent by default, in which case nothing below
+   * changes.
+   */
+  trace?: { traceId: string; spanId: string; parentSpanId?: string; sampled: boolean };
+  /**
    * İSTEK KAPSAMLI hesaplama önbelleği.
    *
    * Yalnızca bu isteğin ömrü boyunca yaşar ve istek bitince bağlamla birlikte
@@ -123,6 +129,10 @@ export function requestContextMixin(): Record<string, string> {
   const fields: Record<string, string> = { requestId: store.requestId };
   if (store.userId) fields.userId = store.userId;
   if (store.socketId) fields.socketId = store.socketId;
+  if (store.trace) {
+    fields.traceId = store.trace.traceId;
+    fields.spanId = store.trace.spanId;
+  }
   return fields;
 }
 

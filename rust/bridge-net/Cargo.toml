@@ -1,0 +1,53 @@
+[package]
+name = "bridge-net"
+# Same version as bridge-api 0.1.0, so the User-Agent (`BridgeDesktop-GPUI/0.1.0`) is unchanged.
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Bridge REST + Socket.IO client for native shells (auth, servers, channels, messages); moved from prototypes/gpui-client/bridge-api"
+
+[dependencies]
+# Exactly bridge-api's dependency set (no additions).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "gzip", "rustls-tls", "cookies"] }
+rust_socketio = { version = "0.6", features = ["async"] }
+futures-util = "0.3"
+thiserror = "2"
+rand = "0.9"
+# Per-chunk and whole-file SHA-256 for the chunked upload protocol (already in the lock via
+# bridge-core/shell; this only adds the bridge-net edge).
+sha2 = "0.10"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "test-util", "net", "io-util"] }
+# Test-only websocket server for the hermetic Socket.IO stub. Already in the graph: it is
+# rust_socketio's own transport (same 0.21 line), so no new network code ships.
+tokio-tungstenite = "0.21"
+
+[lints]
+workspace = true
+
+# The live suite needs a real server. `test = false` keeps it out of every
+# `cargo test` run (plain or `--all-features`), so gates neither build nor
+# report it; it runs only when named: `cargo test -p bridge-net --test live_server`
+# with BRIDGE_DEV_URL set (it panics without one). check.sh still clippy-checks it.
+[[test]]
+name = "live_server"
+path = "tests/live_server.rs"
+test = false
+
+# G2 messaging parity (DMs, groups, edits/deletes, reactions, threads, attachments) against a real
+# server. Same rules as live_server: never part of a plain run; named and BRIDGE_DEV_URL only.
+[[test]]
+name = "live_messaging"
+path = "tests/live_messaging.rs"
+test = false
+
+# G7 search/inbox/notification-prefs against a real server. Same rules as live_messaging.
+[[test]]
+name = "live_g7"
+path = "tests/live_g7.rs"
+test = false

@@ -1,0 +1,29 @@
+# Isolated GPUI development client for Bridge (workstream D). Not production; Electron stays the shell.
+# Build in WSL only: scripts/cargo.sh (target dir on D:, see README.md).
+[workspace]
+resolver = "2"
+members = ["bridge-voice", "app", "shell"]
+
+[workspace.dependencies]
+gpui = "=0.2.2"
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+
+# The PulseAudio protocol client's reactor zero-fills a 1 MiB read buffer at least twice per wake
+# (`pulseaudio` 0.3.2 `Reactor::recv`): 4.8 ms per fill unoptimised vs 0.027 ms at opt-level 3
+# (WSL fixture, 2026-12-03). Unoptimised, every device test (cpal's PulseAudio host and the
+# pulse-direct path alike) answered the server's data requests 10–30+ ms late; release builds
+# never had this. Optimise just that crate in dev/test builds.
+[profile.dev.package.pulseaudio]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[patch.crates-io]
+# Same vendored GPUI (with the AccessKit patch) and xattr fix as prototypes/gpui-spikes.
+xattr = { path = "../gpui-spikes/vendor/xattr" }
+gpui = { path = "../gpui-spikes/vendor/gpui" }
+proc-macro-error2 = { path = "../gpui-spikes/vendor/proc-macro-error2" }

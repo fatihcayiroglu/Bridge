@@ -471,9 +471,15 @@ export const socketSchemas = {
     sessionId:  { type: 'string' as const, required: true, min: 1, max: 64 },
   } satisfies Schema,
 
-  /** activity:leave / activity:list */
+  /** activity:leave */
   activityChannelId: {
     channelId: { type: 'string' as const, required: true, min: 1, max: 64 },
+  } satisfies Schema,
+
+  /** activity:list */
+  activityList: {
+    channelId: { type: 'string' as const, required: true, min: 1, max: 64 },
+    requestId: { type: 'string' as const, max: 96, pattern: /^[A-Za-z0-9:_-]+$/ },
   } satisfies Schema,
 
   // ── Clip schemas ─────────────────────────────────────────────────────────

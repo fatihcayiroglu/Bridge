@@ -25,14 +25,16 @@
 'use strict';
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'podcast-lifecycle-test-secretxxx';
-process.env.RECORDINGS_DIR = '/tmp/bridge-podcast-lifecycle-tests';
 process.env.INSTANCE_ID = 'node-A';
 process.env.COMPLETED_RECORDING_TTL_MS = '60000';
 
+import os from 'os';
 import { present } from './helpers/narrow';
 import { EventEmitter } from 'events';
 import fs from 'fs';
 import path from 'path';
+
+process.env.RECORDINGS_DIR = path.join(os.tmpdir(), 'bridge-podcast-lifecycle-tests');
 
 const mockResolvePermissions = jest.fn();
 const mockHasLiveUploadReference = jest.fn();

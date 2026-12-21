@@ -106,8 +106,8 @@ function makeIo() {
     _emitted: emitted,
     _clusterEmits: clusterEmits,
     _clusterListeners: clusterListeners,
-    to(target) {
-      return { emit(ev, ...args) { emitted.push({ ev, data: args[0], _target: target }); } };
+    to(room: string) {
+      return { emit(ev, ...args) { emitted.push({ ev, data: args[0], _target: room }); } };
     },
     on(event, listener) { clusterListeners[event] = listener; },
     serverSideEmit(event, ...args) { clusterEmits.push({ event, data: args[0] }); },

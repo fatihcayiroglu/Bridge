@@ -24,9 +24,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readSavedSpeakerDevice } from '../js/core/voice-actions.ts';
 
 const CLIENT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = fs.readFileSync(path.join(CLIENT, 'js/webrtc.ts'), 'utf8');
+const VOICE_ACTIONS = fs.readFileSync(path.join(CLIENT, 'js/core/voice-actions.ts'), 'utf8');
 const DEVICES_TAB = fs.readFileSync(
   path.join(CLIENT, 'js/core/settings/tabs/DevicesTab.svelte'), 'utf8');
 
@@ -52,7 +54,8 @@ describe('D/SES — ayarlar ve RTC AYNI depolama anahtarını kullanır', () => 
   it('RTC motoru KANONİK anahtarı okur', () => {
     expect(SRC).toContain("'bridge:device:mic'");
     expect(SRC).toContain("'bridge:device:camera'");
-    expect(SRC).toContain("'bridge:device:speaker'");
+    expect(SRC).toContain('this.selectedSpeakerId = readSavedSpeakerDevice()');
+    expect(VOICE_ACTIONS).toContain("'bridge:device:speaker'");
   });
 
   it('eski anahtarlar geriye dönük uyumluluk için KORUNUR', () => {
@@ -83,7 +86,7 @@ describe('D/SES — kaydedilen cihaz seçimi YÜKLENİR', () => {
     return {
       mic:     read('bridge:device:mic',     'bridge-mic'),
       camera:  read('bridge:device:camera',  'bridge-camera'),
-      speaker: read('bridge:device:speaker', 'bridge-speaker'),
+      speaker: readSavedSpeakerDevice(),
     };
   }
 

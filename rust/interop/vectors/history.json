@@ -1,0 +1,1039 @@
+{
+ "userId": "user-1",
+ "channelId": " c:ğ /😀 ",
+ "scenario": [
+  {
+   "op": "read",
+   "now": 10,
+   "result": null,
+   "records": []
+  },
+  {
+   "op": "update",
+   "message": {
+    "_id": "missing",
+    "channelId": "c:ğ /😀",
+    "content": "body-missing",
+    "createdAt": 1
+   },
+   "now": 10,
+   "result": null,
+   "records": []
+  },
+  {
+   "op": "replace",
+   "messages": [
+    {
+     "_id": "z",
+     "channelId": "c:ğ /😀",
+     "content": "body-z",
+     "createdAt": "3"
+    },
+    {
+     "_id": "a",
+     "channelId": "c:ğ /😀",
+     "content": "body-a",
+     "createdAt": 3
+    },
+    {
+     "_id": "gone",
+     "channelId": "c:ğ /😀",
+     "content": "body-gone",
+     "createdAt": 2
+    },
+    {
+     "_id": "gone",
+     "channelId": "c:ğ /😀",
+     "content": "body-gone",
+     "createdAt": 1
+    },
+    {
+     "_id": "pending:123",
+     "channelId": "c:ğ /😀",
+     "content": "body-pending:123",
+     "createdAt": 1
+    },
+    {
+     "_id": "b",
+     "channelId": "c:ğ /😀",
+     "content": "body-b",
+     "createdAt": 2,
+     "pending": true
+    },
+    {
+     "_id": "f",
+     "channelId": "c:ğ /😀",
+     "content": "body-f",
+     "createdAt": 3,
+     "failed": true
+    },
+    {
+     "_id": "d",
+     "channelId": "c:ğ /😀",
+     "content": "body-d",
+     "createdAt": 3,
+     "deletedAt": []
+    },
+    {
+     "_id": "x",
+     "channelId": "other",
+     "content": "body-x",
+     "createdAt": 0
+    },
+    {
+     "_id": "t",
+     "channelId": "c:ğ /😀",
+     "content": "body-t",
+     "createdAt": "bad"
+    },
+    null,
+    [],
+    {
+     "_id": ""
+    },
+    {
+     "_id": 3
+    }
+   ],
+   "now": 15,
+   "result": {
+    "v": 1,
+    "channelId": "c:ğ /😀",
+    "savedAt": 15,
+    "messages": [
+     {
+      "_id": "t",
+      "channelId": "c:ğ /😀",
+      "content": "body-t",
+      "createdAt": "bad"
+     },
+     {
+      "_id": "gone",
+      "channelId": "c:ğ /😀",
+      "content": "body-gone",
+      "createdAt": 1
+     },
+     {
+      "_id": "a",
+      "channelId": "c:ğ /😀",
+      "content": "body-a",
+      "createdAt": 3
+     },
+     {
+      "_id": "z",
+      "channelId": "c:ğ /😀",
+      "content": "body-z",
+      "createdAt": "3"
+     }
+    ],
+    "tombstones": []
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAB",
+      "ct": "bvTJ3n7FHDxtRjBXgsNWvnG9JnYHiJAbUy/zRr6wUXIY5QaHTUjFSHvl8jRAxmpWXWUy9ZidP33lbj86MdG5MiYFR9YzKvWnpMVR3QldutP2xuDT636v6FxhTUIYfgtmIoPEVCj5zOdkjRThFp4tW2F5eSoVII0Yl8Yg9utzKAFuzwchG0yyqyVNBQ7/x4NY/oJdsckiBehDcHRF0G5z/Wjv2X/teGUIRN3PVTPPK/eYv/Dbkv86IZ1PWoN/VkwSXeR0fi0FlYFOmfyadvh13tZct0GuGWAmtjeH2EZoOoydGWDShAGkfpqJI3xmAaenozBPukXIFJItZGA49vSSqLwQM1go2VuO8BwiIABx0TCa9WEsVuEQSUNS6ab8MjLwtRMaqe1hA8PcPdnwJCVVStadXT0UO+mI8uHJnyARGeXnhZOnuZYZpkco+ONg2+5yDbDEOh0dVGcEpjxugY91DtjnLsv8xRodyPHUpp7ZgqjiwZnT3pnfjzLqNIqu+A=="
+     },
+     "updatedAt": 15
+    }
+   ]
+  },
+  {
+   "op": "mergeOlder",
+   "messages": [
+    {
+     "_id": "t",
+     "channelId": "c:ğ /😀",
+     "content": "replacement",
+     "createdAt": "0b1"
+    },
+    {
+     "_id": "older",
+     "channelId": "c:ğ /😀",
+     "content": "body-older",
+     "createdAt": [
+      -1
+     ]
+    }
+   ],
+   "now": 16,
+   "result": {
+    "v": 1,
+    "channelId": "c:ğ /😀",
+    "savedAt": 16,
+    "messages": [
+     {
+      "_id": "older",
+      "channelId": "c:ğ /😀",
+      "content": "body-older",
+      "createdAt": [
+       -1
+      ]
+     },
+     {
+      "_id": "gone",
+      "channelId": "c:ğ /😀",
+      "content": "body-gone",
+      "createdAt": 1
+     },
+     {
+      "_id": "t",
+      "channelId": "c:ğ /😀",
+      "content": "replacement",
+      "createdAt": "0b1"
+     },
+     {
+      "_id": "a",
+      "channelId": "c:ğ /😀",
+      "content": "body-a",
+      "createdAt": 3
+     },
+     {
+      "_id": "z",
+      "channelId": "c:ğ /😀",
+      "content": "body-z",
+      "createdAt": "3"
+     }
+    ],
+    "tombstones": []
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPaZV1/GSSHxeI1D/KNk8swrlKipelbeajGUJi5QwVpkDvx0wa+QffHCXRwfsXzkB+qp6F/eQdV0KkpOLWWa9QMWUz+GzgTsqp1iGgpnkxonXoaAkLZiiGD6yz+cJIqf8HkJT0s4nzULDcEDMSS/6fnWPH+Dtmo2q2SuE/9A5tT8C0kVthrEkdycX9O/p/sQrEOOujbFkMTd7yB3OGYEifUlqa6tf/Q4k+5Bolh7ebiFMDEiMtnXsj0QccwsCXko1hYh3GJWUvrQwXkKQbx80QyFFD/EDf0q3kzV3+Pn6yfJ7bDhotcUyXrMpRhmZHqS0VIXB4gwyozqXhh/TrIoPVpuI0U0kNP1HFEcwj8qtRwEVnxKODTDzL4cLI8qF8mHI3yfWYmp3QjL+6Tg2VDsi9hH2z7zNHoMAZ8RPz7/ttFi0XvzylrTSN3610K5/AIj+EYpSU00HlgGV+kHXE7id4uxANnZhDX8jhNX+Zs6GaBUnS6owmzUeXmfKxwDtRf54dOKc4nFHVtqZva0YpXzV6Qpw5UvP1QmvaFtTwcqRylDpCW/as68FZt5EFD4Ed5/IkAal3Q1GtBFY8Egw7YVH9dHBZb9sMNbU9CBN1O"
+     },
+     "updatedAt": 16
+    }
+   ]
+  },
+  {
+   "op": "append",
+   "message": {
+    "_id": "n",
+    "channelId": "c:ğ /😀",
+    "content": "body-n",
+    "createdAt": 6
+   },
+   "now": 17,
+   "result": {
+    "v": 1,
+    "channelId": "c:ğ /😀",
+    "savedAt": 17,
+    "messages": [
+     {
+      "_id": "older",
+      "channelId": "c:ğ /😀",
+      "content": "body-older",
+      "createdAt": [
+       -1
+      ]
+     },
+     {
+      "_id": "gone",
+      "channelId": "c:ğ /😀",
+      "content": "body-gone",
+      "createdAt": 1
+     },
+     {
+      "_id": "t",
+      "channelId": "c:ğ /😀",
+      "content": "replacement",
+      "createdAt": "0b1"
+     },
+     {
+      "_id": "a",
+      "channelId": "c:ğ /😀",
+      "content": "body-a",
+      "createdAt": 3
+     },
+     {
+      "_id": "z",
+      "channelId": "c:ğ /😀",
+      "content": "body-z",
+      "createdAt": "3"
+     },
+     {
+      "_id": "n",
+      "channelId": "c:ğ /😀",
+      "content": "body-n",
+      "createdAt": 6
+     }
+    ],
+    "tombstones": []
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAD",
+      "ct": "dgZ4kWxHnfjQ+vYRxWASyG6hy38kGMLQARbX9X2URnrPXQt12VLpsefSAuv7wriVtpalv5ZM7l4FxxH7VPi09g992OmrgWckkYiddoqSMdK4BLMvo4qSK+o3xW8kCfX3XDhPt9BdCRfSXndzbW6/z8PkoichrbRJrhaL26esXt6uDE7q6SGIG6bK7YEWYnCWFn/05BJyKxsN92bEA/FfusP7dHgjdPjd4msMEK3QJj8SuTVzdqZnfVPvQERQtPjw9EwbH5GKIuWlszn5uQyd11x2T+8cX9zjUnlMjrIPjZedBM9yOtQauyIO58BUIEzJAzzTdpNodQeThVQNx32gZA5hBTGTi2lPNqp/mYYyk1NW8LMQBA/IrSML/9nNEv6CsrXmOjbBASHT+sIL/D1L9r4QvlaTBiBehVpI5OmXPBP9UimsXqGrK3peKeBCRTxRHGnzqjSSf82GwNftxRGUQaTGew6Ap7gnrXaU34BPiZ6Zm418lN8EqtE1koSbx9K3x7nYuJ45cGZPvcR4PK0CFv5a82BrLf1xvh0b9jz+Dugujg6lzyvttDuT36oDZbEtJTjfzWw8NflHluRt1iBShf4aQAbRjq0QP/PCLNDLm00En8IP7LdI/m2KlhMJ0XOa7EcEj+8IfWkNH+en/0fgufybWlRm2LXn3zKwOsyh8t0ZgaMyVwnjStnj8Ami/G8qFSBlNKdp222Iag=="
+     },
+     "updatedAt": 17
+    }
+   ]
+  },
+  {
+   "op": "update",
+   "message": {
+    "_id": "n",
+    "content": "partial update",
+    "reaction": {
+     "2": 2,
+     "10": 1,
+     "emoji": "😀"
+    }
+   },
+   "now": 18,
+   "result": {
+    "v": 1,
+    "channelId": "c:ğ /😀",
+    "savedAt": 18,
+    "messages": [
+     {
+      "_id": "older",
+      "channelId": "c:ğ /😀",
+      "content": "body-older",
+      "createdAt": [
+       -1
+      ]
+     },
+     {
+      "_id": "gone",
+      "channelId": "c:ğ /😀",
+      "content": "body-gone",
+      "createdAt": 1
+     },
+     {
+      "_id": "t",
+      "channelId": "c:ğ /😀",
+      "content": "replacement",
+      "createdAt": "0b1"
+     },
+     {
+      "_id": "a",
+      "channelId": "c:ğ /😀",
+      "content": "body-a",
+      "createdAt": 3
+     },
+     {
+      "_id": "z",
+      "channelId": "c:ğ /😀",
+      "content": "body-z",
+      "createdAt": "3"
+     },
+     {
+      "_id": "n",
+      "channelId": "c:ğ /😀",
+      "content": "partial update",
+      "createdAt": 6,
+      "reaction": {
+       "2": 2,
+       "10": 1,
+       "emoji": "😀"
+      }
+     }
+    ],
+    "tombstones": []
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/kpXbUQesi9LfavzYi6Tz4raGxQ/R3CzYQZ6f5CR9SAdVACoAj22lN/1sa1AVCaN4POgZNg2aW3vBZ18JxNCIDtMTvLLRVeXB9pOoeYxV5ETKpxVNQcB+mtVFgNFMqdw+BH9y1s3zeFCF4u6rgQ/SP+paOhHVqJ3+Q+O5/Dzk/p32UyZL/Kvv3dnnA4a2P1zS04kBpG1KiehdGfwUnFGcMnK5cjYLnBGyfyK8jJfl2Of1rlzSSBlUxOjJT3pkqUB8dum3JI8N1Z/GTinlCHikRqfNDR48kGk/4St0OAc312tecrp845wuOfR6xL8+lnwlI4P/ZXueuWjvcMiRpKZZ6XnPKEREhWCEJ4hN/rDL2mro1fqqwWrEzqRY15Mhwqbih+Up7/PJIMSyURgDjhFE+Y6aokF9Xou/3aKCImxIefdeFLaj7fqsmvXn9QCGGAoUsrSauRRtGdvjGZyCax3+IkKtvcb2VE3Paz69GxRpsnL5SDJBzJepYcjNgDJCHVUFJ74iBeGmmLiRWMy10g/On4EXSTjhUwCyrCH64KKkCOOGRUEjLgvCNKVQM8sEpuXxjPvtVE3g1HnZWaClNPaOOx9Hj0nG+Cos6WDs9lnBlaSEZxWUzu9ebJe8yPLBWuELgqu9dg+Y/9iYEbqEinnU7qz3B5xfY+nAdbr6ChCbciGAgFkNo5Cv1tb+YhQnn0ldS4V9NOiYTYwk8qcIm/JL0t/ltD7Qq70iRYoG//rT2/vlLcNp5hVpygjEvRb7O0mxoiAg="
+     },
+     "updatedAt": 18
+    }
+   ]
+  },
+  {
+   "op": "append",
+   "message": {
+    "_id": "failed",
+    "channelId": "c:ğ /😀",
+    "content": "body-failed",
+    "createdAt": 5,
+    "failed": true
+   },
+   "now": 19,
+   "result": {
+    "v": 1,
+    "channelId": "c:ğ /😀",
+    "savedAt": 18,
+    "messages": [
+     {
+      "_id": "older",
+      "channelId": "c:ğ /😀",
+      "content": "body-older",
+      "createdAt": [
+       -1
+      ]
+     },
+     {
+      "_id": "gone",
+      "channelId": "c:ğ /😀",
+      "content": "body-gone",
+      "createdAt": 1
+     },
+     {
+      "_id": "t",
+      "channelId": "c:ğ /😀",
+      "content": "replacement",
+      "createdAt": "0b1"
+     },
+     {
+      "_id": "a",
+      "channelId": "c:ğ /😀",
+      "content": "body-a",
+      "createdAt": 3
+     },
+     {
+      "_id": "z",
+      "channelId": "c:ğ /😀",
+      "content": "body-z",
+      "createdAt": "3"
+     },
+     {
+      "_id": "n",
+      "channelId": "c:ğ /😀",
+      "content": "partial update",
+      "createdAt": 6,
+      "reaction": {
+       "2": 2,
+       "10": 1,
+       "emoji": "😀"
+      }
+     }
+    ],
+    "tombstones": []
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/kpXbUQesi9LfavzYi6Tz4raGxQ/R3CzYQZ6f5CR9SAdVACoAj22lN/1sa1AVCaN4POgZNg2aW3vBZ18JxNCIDtMTvLLRVeXB9pOoeYxV5ETKpxVNQcB+mtVFgNFMqdw+BH9y1s3zeFCF4u6rgQ/SP+paOhHVqJ3+Q+O5/Dzk/p32UyZL/Kvv3dnnA4a2P1zS04kBpG1KiehdGfwUnFGcMnK5cjYLnBGyfyK8jJfl2Of1rlzSSBlUxOjJT3pkqUB8dum3JI8N1Z/GTinlCHikRqfNDR48kGk/4St0OAc312tecrp845wuOfR6xL8+lnwlI4P/ZXueuWjvcMiRpKZZ6XnPKEREhWCEJ4hN/rDL2mro1fqqwWrEzqRY15Mhwqbih+Up7/PJIMSyURgDjhFE+Y6aokF9Xou/3aKCImxIefdeFLaj7fqsmvXn9QCGGAoUsrSauRRtGdvjGZyCax3+IkKtvcb2VE3Paz69GxRpsnL5SDJBzJepYcjNgDJCHVUFJ74iBeGmmLiRWMy10g/On4EXSTjhUwCyrCH64KKkCOOGRUEjLgvCNKVQM8sEpuXxjPvtVE3g1HnZWaClNPaOOx9Hj0nG+Cos6WDs9lnBlaSEZxWUzu9ebJe8yPLBWuELgqu9dg+Y/9iYEbqEinnU7qz3B5xfY+nAdbr6ChCbciGAgFkNo5Cv1tb+YhQnn0ldS4V9NOiYTYwk8qcIm/JL0t/ltD7Qq70iRYoG//rT2/vlLcNp5hVpygjEvRb7O0mxoiAg="
+     },
+     "updatedAt": 18
+    }
+   ]
+  },
+  {
+   "op": "update",
+   "message": {
+    "_id": "missing",
+    "channelId": "c:ğ /😀",
+    "content": "body-missing",
+    "createdAt": 10
+   },
+   "now": 19,
+   "result": {
+    "v": 1,
+    "channelId": "c:ğ /😀",
+    "savedAt": 18,
+    "messages": [
+     {
+      "_id": "older",
+      "channelId": "c:ğ /😀",
+      "content": "body-older",
+      "createdAt": [
+       -1
+      ]
+     },
+     {
+      "_id": "gone",
+      "channelId": "c:ğ /😀",
+      "content": "body-gone",
+      "createdAt": 1
+     },
+     {
+      "_id": "t",
+      "channelId": "c:ğ /😀",
+      "content": "replacement",
+      "createdAt": "0b1"
+     },
+     {
+      "_id": "a",
+      "channelId": "c:ğ /😀",
+      "content": "body-a",
+      "createdAt": 3
+     },
+     {
+      "_id": "z",
+      "channelId": "c:ğ /😀",
+      "content": "body-z",
+      "createdAt": "3"
+     },
+     {
+      "_id": "n",
+      "channelId": "c:ğ /😀",
+      "content": "partial update",
+      "createdAt": 6,
+      "reaction": {
+       "2": 2,
+       "10": 1,
+       "emoji": "😀"
+      }
+     }
+    ],
+    "tombstones": []
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/kpXbUQesi9LfavzYi6Tz4raGxQ/R3CzYQZ6f5CR9SAdVACoAj22lN/1sa1AVCaN4POgZNg2aW3vBZ18JxNCIDtMTvLLRVeXB9pOoeYxV5ETKpxVNQcB+mtVFgNFMqdw+BH9y1s3zeFCF4u6rgQ/SP+paOhHVqJ3+Q+O5/Dzk/p32UyZL/Kvv3dnnA4a2P1zS04kBpG1KiehdGfwUnFGcMnK5cjYLnBGyfyK8jJfl2Of1rlzSSBlUxOjJT3pkqUB8dum3JI8N1Z/GTinlCHikRqfNDR48kGk/4St0OAc312tecrp845wuOfR6xL8+lnwlI4P/ZXueuWjvcMiRpKZZ6XnPKEREhWCEJ4hN/rDL2mro1fqqwWrEzqRY15Mhwqbih+Up7/PJIMSyURgDjhFE+Y6aokF9Xou/3aKCImxIefdeFLaj7fqsmvXn9QCGGAoUsrSauRRtGdvjGZyCax3+IkKtvcb2VE3Paz69GxRpsnL5SDJBzJepYcjNgDJCHVUFJ74iBeGmmLiRWMy10g/On4EXSTjhUwCyrCH64KKkCOOGRUEjLgvCNKVQM8sEpuXxjPvtVE3g1HnZWaClNPaOOx9Hj0nG+Cos6WDs9lnBlaSEZxWUzu9ebJe8yPLBWuELgqu9dg+Y/9iYEbqEinnU7qz3B5xfY+nAdbr6ChCbciGAgFkNo5Cv1tb+YhQnn0ldS4V9NOiYTYwk8qcIm/JL0t/ltD7Qq70iRYoG//rT2/vlLcNp5hVpygjEvRb7O0mxoiAg="
+     },
+     "updatedAt": 18
+    }
+   ]
+  },
+  {
+   "op": "tombstone",
+   "messageId": " gone ",
+   "now": 20,
+   "result": {
+    "v": 1,
+    "channelId": "c:ğ /😀",
+    "savedAt": 20,
+    "messages": [
+     {
+      "_id": "older",
+      "channelId": "c:ğ /😀",
+      "content": "body-older",
+      "createdAt": [
+       -1
+      ]
+     },
+     {
+      "_id": "t",
+      "channelId": "c:ğ /😀",
+      "content": "replacement",
+      "createdAt": "0b1"
+     },
+     {
+      "_id": "a",
+      "channelId": "c:ğ /😀",
+      "content": "body-a",
+      "createdAt": 3
+     },
+     {
+      "_id": "z",
+      "channelId": "c:ğ /😀",
+      "content": "body-z",
+      "createdAt": "3"
+     },
+     {
+      "_id": "n",
+      "channelId": "c:ğ /😀",
+      "content": "partial update",
+      "createdAt": 6,
+      "reaction": {
+       "2": 2,
+       "10": 1,
+       "emoji": "😀"
+      }
+     }
+    ],
+    "tombstones": [
+     {
+      "id": "gone",
+      "deletedAt": 20
+     }
+    ]
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8LOiifK5I5q38mHdQSQfDyCPCdvZ4/eJaR+WA5p2khlJvmbxXKMR6I+ERnO/M3w/yfBFsYgeOsGnqOKhWjbTGQyGyMvlLFPj6c8JBK61ywQA6j5FOGbVASUKGug9dt/lHZCWOcuH9tEvRgjk4cwl0NUel7YBHpcxawuNhuploF07K26jYilUnryuV/+YtnXW20F6kiJEoNNVDWDAStuigV0r69cwalqeWYhCkMnkSsrNeZwaesXoghCzg2px/smZ3GfrAFCa9AQcLU3ZCegISANnx1RmgxXBvwKZxa8+T8G/916R5vSN2k2FCo8jhdZsClrOOKTWFg1qY1vhgGlUMi0dXSjn3agWop1Fwj15hwqcCpFqfPHuv9eX2eTI4Egdh0frV5pce0GHdtk2vjn2DO+0X24X7MagAhaa1KPCt8gMVuaEjuFlnrlzX6qAzJ9dTls3HzwDlPqd+D5gEvcT1f7Yv40V+OP0EduZaw8cUrFTXOtl7m5X4VE+vyaUQKK1w4nUsXDnut/pSpDFdIBkoIyweup9YrNYiOjpo5EK94GaduzDmuMIzJuU27AQ3CskoWTmLf0oHDUTxIzvC0C+dpfFm3G9qPNfitVq+pnqq0cVQyMqA0xMrR1TD9TFrlnjXxW1Kyo3fwdNuHfRcIgSSLszPwpkompWRevjy6WyMZQAIkRtoNnbmsjFx8liWXFwW6MYA="
+     },
+     "updatedAt": 20
+    }
+   ]
+  },
+  {
+   "op": "append",
+   "message": {
+    "_id": "gone",
+    "channelId": "c:ğ /😀",
+    "content": "body-gone",
+    "createdAt": 2
+   },
+   "now": 21,
+   "result": {
+    "v": 1,
+    "channelId": "c:ğ /😀",
+    "savedAt": 20,
+    "messages": [
+     {
+      "_id": "older",
+      "channelId": "c:ğ /😀",
+      "content": "body-older",
+      "createdAt": [
+       -1
+      ]
+     },
+     {
+      "_id": "t",
+      "channelId": "c:ğ /😀",
+      "content": "replacement",
+      "createdAt": "0b1"
+     },
+     {
+      "_id": "a",
+      "channelId": "c:ğ /😀",
+      "content": "body-a",
+      "createdAt": 3
+     },
+     {
+      "_id": "z",
+      "channelId": "c:ğ /😀",
+      "content": "body-z",
+      "createdAt": "3"
+     },
+     {
+      "_id": "n",
+      "channelId": "c:ğ /😀",
+      "content": "partial update",
+      "createdAt": 6,
+      "reaction": {
+       "2": 2,
+       "10": 1,
+       "emoji": "😀"
+      }
+     }
+    ],
+    "tombstones": [
+     {
+      "id": "gone",
+      "deletedAt": 20
+     }
+    ]
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8LOiifK5I5q38mHdQSQfDyCPCdvZ4/eJaR+WA5p2khlJvmbxXKMR6I+ERnO/M3w/yfBFsYgeOsGnqOKhWjbTGQyGyMvlLFPj6c8JBK61ywQA6j5FOGbVASUKGug9dt/lHZCWOcuH9tEvRgjk4cwl0NUel7YBHpcxawuNhuploF07K26jYilUnryuV/+YtnXW20F6kiJEoNNVDWDAStuigV0r69cwalqeWYhCkMnkSsrNeZwaesXoghCzg2px/smZ3GfrAFCa9AQcLU3ZCegISANnx1RmgxXBvwKZxa8+T8G/916R5vSN2k2FCo8jhdZsClrOOKTWFg1qY1vhgGlUMi0dXSjn3agWop1Fwj15hwqcCpFqfPHuv9eX2eTI4Egdh0frV5pce0GHdtk2vjn2DO+0X24X7MagAhaa1KPCt8gMVuaEjuFlnrlzX6qAzJ9dTls3HzwDlPqd+D5gEvcT1f7Yv40V+OP0EduZaw8cUrFTXOtl7m5X4VE+vyaUQKK1w4nUsXDnut/pSpDFdIBkoIyweup9YrNYiOjpo5EK94GaduzDmuMIzJuU27AQ3CskoWTmLf0oHDUTxIzvC0C+dpfFm3G9qPNfitVq+pnqq0cVQyMqA0xMrR1TD9TFrlnjXxW1Kyo3fwdNuHfRcIgSSLszPwpkompWRevjy6WyMZQAIkRtoNnbmsjFx8liWXFwW6MYA="
+     },
+     "updatedAt": 20
+    }
+   ]
+  },
+  {
+   "op": "replace",
+   "messages": [
+    {
+     "_id": "gone",
+     "channelId": "c:ğ /😀",
+     "content": "body-gone",
+     "createdAt": 2
+    },
+    {
+     "_id": "reloaded",
+     "channelId": "c:ğ /😀",
+     "content": "body-reloaded",
+     "createdAt": 3
+    }
+   ],
+   "now": 22,
+   "result": {
+    "v": 1,
+    "channelId": "c:ğ /😀",
+    "savedAt": 22,
+    "messages": [
+     {
+      "_id": "reloaded",
+      "channelId": "c:ğ /😀",
+      "content": "body-reloaded",
+      "createdAt": 3
+     }
+    ],
+    "tombstones": [
+     {
+      "id": "gone",
+      "deletedAt": 20
+     }
+    ]
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeNwnCQ4rvdNpD+mL234h2Z/HEtOiujyA8r7LRZDgxP/dDWW5DlVhgIfIbytbZA9jbTXA49fFm0+kxtxIFSXvZA8jq9Z4tl42LiBlxTyWiPx+IQoWApL8z+qbNUL5dqHha+KXuK9+30hdV88dAylZvYR1VjZsCu+syMX0ezS+SinoyHJPAjZUjTdI3bx+cRDgq/8guyCgZ0IC3SCHPmopojLuEnYfyPU7q+nRWTqUzh4F1HUpxpjPpTEaKVgEt8uUbC24g=="
+     },
+     "updatedAt": 22
+    }
+   ]
+  },
+  {
+   "op": "replace",
+   "channelId": "c2",
+   "messages": [
+    {
+     "_id": "m2"
+    }
+   ],
+   "now": 22,
+   "result": {
+    "v": 1,
+    "channelId": "c2",
+    "savedAt": 22,
+    "messages": [
+     {
+      "_id": "m2"
+     }
+    ],
+    "tombstones": []
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeNwnCQ4rvdNpD+mL234h2Z/HEtOiujyA8r7LRZDgxP/dDWW5DlVhgIfIbytbZA9jbTXA49fFm0+kxtxIFSXvZA8jq9Z4tl42LiBlxTyWiPx+IQoWApL8z+qbNUL5dqHha+KXuK9+30hdV88dAylZvYR1VjZsCu+syMX0ezS+SinoyHJPAjZUjTdI3bx+cRDgq/8guyCgZ0IC3SCHPmopojLuEnYfyPU7q+nRWTqUzh4F1HUpxpjPpTEaKVgEt8uUbC24g=="
+     },
+     "updatedAt": 22
+    },
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac2",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAH",
+      "ct": "m09lPS0mctinN45BXTHdLR8i+qQIVwfK55nkl/M7/unujSGJVPm3QNQg+7ckcfN8tcqQwF//1i5gYVl9o70+Lz9SpUpDbbynGKbcWW7trRBRSzyymVSvbmolJalS4rA="
+     },
+     "updatedAt": 22
+    }
+   ]
+  },
+  {
+   "op": "listAll",
+   "now": 22,
+   "result": [
+    {
+     "v": 1,
+     "channelId": "c:ğ /😀",
+     "savedAt": 22,
+     "messages": [
+      {
+       "_id": "reloaded",
+       "channelId": "c:ğ /😀",
+       "content": "body-reloaded",
+       "createdAt": 3
+      }
+     ],
+     "tombstones": [
+      {
+       "id": "gone",
+       "deletedAt": 20
+      }
+     ]
+    },
+    {
+     "v": 1,
+     "channelId": "c2",
+     "savedAt": 22,
+     "messages": [
+      {
+       "_id": "m2"
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeNwnCQ4rvdNpD+mL234h2Z/HEtOiujyA8r7LRZDgxP/dDWW5DlVhgIfIbytbZA9jbTXA49fFm0+kxtxIFSXvZA8jq9Z4tl42LiBlxTyWiPx+IQoWApL8z+qbNUL5dqHha+KXuK9+30hdV88dAylZvYR1VjZsCu+syMX0ezS+SinoyHJPAjZUjTdI3bx+cRDgq/8guyCgZ0IC3SCHPmopojLuEnYfyPU7q+nRWTqUzh4F1HUpxpjPpTEaKVgEt8uUbC24g=="
+     },
+     "updatedAt": 22
+    },
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac2",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAH",
+      "ct": "m09lPS0mctinN45BXTHdLR8i+qQIVwfK55nkl/M7/unujSGJVPm3QNQg+7ckcfN8tcqQwF//1i5gYVl9o70+Lz9SpUpDbbynGKbcWW7trRBRSzyymVSvbmolJalS4rA="
+     },
+     "updatedAt": 22
+    }
+   ]
+  },
+  {
+   "op": "read",
+   "now": 2592000022,
+   "result": {
+    "v": 1,
+    "channelId": "c:ğ /😀",
+    "savedAt": 22,
+    "messages": [
+     {
+      "_id": "reloaded",
+      "channelId": "c:ğ /😀",
+      "content": "body-reloaded",
+      "createdAt": 3
+     }
+    ],
+    "tombstones": []
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeNwnCQ4rvdNpD+mL234h2Z/HEtOiujyA8r7LRZDgxP/dDWW5DlVhgIfIbytbZA9jbTXA49fFm0+kxtxIFSXvZA8jq9Z4tl42LiBlxTyWiPx+IQoWApL8z+qbNUL5dqHha+KXuK9+30hdV88dAylZvYR1VjZsCu+syMX0ezS+SinoyHJPAjZUjTdI3bx+cRDgq/8guyCgZ0IC3SCHPmopojLuEnYfyPU7q+nRWTqUzh4F1HUpxpjPpTEaKVgEt8uUbC24g=="
+     },
+     "updatedAt": 22
+    },
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac2",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAH",
+      "ct": "m09lPS0mctinN45BXTHdLR8i+qQIVwfK55nkl/M7/unujSGJVPm3QNQg+7ckcfN8tcqQwF//1i5gYVl9o70+Lz9SpUpDbbynGKbcWW7trRBRSzyymVSvbmolJalS4rA="
+     },
+     "updatedAt": 22
+    }
+   ]
+  },
+  {
+   "op": "listAll",
+   "now": 2592000023,
+   "result": [],
+   "records": []
+  },
+  {
+   "op": "seed",
+   "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+   "value": {
+    "v": 2,
+    "channelId": "c:ğ /😀",
+    "savedAt": 100,
+    "messages": [],
+    "tombstones": []
+   },
+   "now": 24,
+   "result": null,
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Mov3kafz1audG8LR4dGVPkIfu2jdHFxsSAGETAAfi2WuD5lQcpKsBREVSQjnLS71BeIq5l6xCXysH2+rBIArlFhS2eq7135PdE0LMqKp6P5fsVmKajyM="
+     },
+     "updatedAt": 24
+    }
+   ]
+  },
+  {
+   "op": "read",
+   "now": 24,
+   "error": {
+    "name": "Error",
+    "message": "Invalid local-first history snapshot"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Mov3kafz1audG8LR4dGVPkIfu2jdHFxsSAGETAAfi2WuD5lQcpKsBREVSQjnLS71BeIq5l6xCXysH2+rBIArlFhS2eq7135PdE0LMqKp6P5fsVmKajyM="
+     },
+     "updatedAt": 24
+    }
+   ]
+  },
+  {
+   "op": "clear",
+   "result": null,
+   "records": []
+  },
+  {
+   "op": "seed",
+   "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+   "value": {
+    "v": 1,
+    "channelId": "other",
+    "savedAt": 100,
+    "messages": [],
+    "tombstones": []
+   },
+   "now": 24,
+   "result": null,
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAJ",
+      "ct": "TbDPBATz8q3j/KmK34fR6Q6kJQ5HxjpLcit/uCugOvsjpwTNUBLqujOgr/kiQvXXh38teQHI9QZ++Zd+r/9bXr6LFmjemMYPqSZS3sm6FQHZH5J6dKYD"
+     },
+     "updatedAt": 24
+    }
+   ]
+  },
+  {
+   "op": "listAll",
+   "now": 24,
+   "error": {
+    "name": "Error",
+    "message": "Local-first history record id mismatch"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:history|r:channel%3Ac%253A%25C4%259F%2520%252F%25F0%259F%2598%2580",
+     "userId": "user-1",
+     "namespace": "history",
+     "recordId": "channel:c%3A%C4%9F%20%2F%F0%9F%98%80",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAJ",
+      "ct": "TbDPBATz8q3j/KmK34fR6Q6kJQ5HxjpLcit/uCugOvsjpwTNUBLqujOgr/kiQvXXh38teQHI9QZ++Zd+r/9bXr6LFmjemMYPqSZS3sm6FQHZH5J6dKYD"
+     },
+     "updatedAt": 24
+    }
+   ]
+  },
+  {
+   "op": "clear",
+   "result": null,
+   "records": []
+  },
+  {
+   "op": "read",
+   "channelId": " ﻿ ",
+   "now": 24,
+   "error": {
+    "name": "Error",
+    "message": "channelId is required"
+   },
+   "records": []
+  },
+  {
+   "op": "replace",
+   "messages": [],
+   "now": -1,
+   "error": {
+    "name": "Error",
+    "message": "updatedAt is invalid"
+   },
+   "records": []
+  }
+ ]
+}

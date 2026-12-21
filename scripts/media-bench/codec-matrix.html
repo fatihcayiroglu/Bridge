@@ -1,0 +1,138 @@
+<!doctype html>
+<!-- P8-03 / X-P8-C — browser codec/SVC capability matrix (queries only).
+
+This page measures what the current browser engine can encode/decode at the named
+resolutions, frame rates, hardware preferences and SVC scalability modes. It does
+not exercise the SFU, a real receiver, CPU load or quality. Those need the P8-03
+acceptance run; this matrix is a prerequisite, not a pass.
+-->
+<html lang="en">
+<head><meta charset="utf-8"><title>Bridge codec matrix</title></head>
+<body>
+<pre id="result">running…</pre>
+<script type="module">
+const CODECS = [
+  { id: 'vp8', contentType: 'video/VP8', webCodecs: 'vp8', svc: false },
+  { id: 'vp9-p0', contentType: 'video/VP9', webCodecs: 'vp09.00.10.08', svc: true },
+  { id: 'vp9-p2', contentType: 'video/VP9', webCodecs: 'vp09.02.10.08', svc: true },
+  { id: 'av1', contentType: 'video/AV1', webCodecs: 'av01.0.04M.08', svc: true },
+  { id: 'h264-baseline', contentType: 'video/H264', webCodecs: 'avc1.42001f', svc: false },
+  { id: 'h264-high', contentType: 'video/H264', webCodecs: 'avc1.640028', svc: false },
+];
+
+const RESOLUTIONS = [
+  { id: '720p', width: 1280, height: 720 },
+  { id: '1080p', width: 1920, height: 1080 },
+];
+const FRAMERATES = [30, 60];
+const PREFS = ['prefer-hardware', 'prefer-software'];
+const SVC_MODES = ['L1T3', 'L3T3_KEY'];
+
+const bitrateFor = (width, height, framerate) => {
+  if (width === 1280 && framerate === 30) return 2_500_000;
+  if (width === 1280 && framerate === 60) return 4_000_000;
+  if (width === 1920 && framerate === 30) return 5_000_000;
+  return 8_000_000;
+};
+
+async function probeEncoder(config) {
+  if (typeof VideoEncoder !== 'function') return { available: false, supported: false, error: 'VideoEncoder unavailable' };
+  try {
+    const result = await VideoEncoder.isConfigSupported(config);
+    return { available: true, supported: result?.supported === true, width: result?.configuration?.width ?? null, height: result?.configuration?.height ?? null, error: null };
+  } catch (err) {
+    return { available: true, supported: false, width: null, height: null, error: String(err?.message ?? err) };
+  }
+}
+
+async function probeDecoder(config) {
+  if (typeof VideoDecoder !== 'function') return { available: false, supported: false, error: 'VideoDecoder unavailable' };
+  try {
+    const result = await VideoDecoder.isConfigSupported(config);
+    return { available: true, supported: result?.supported === true, width: result?.configuration?.width ?? null, height: result?.configuration?.height ?? null, error: null };
+  } catch (err) {
+    return { available: true, supported: false, width: null, height: null, error: String(err?.message ?? err) };
+  }
+}
+
+async function probeMedia(kind, config) {
+  const mc = globalThis.navigator?.mediaCapabilities;
+  if (!mc || typeof mc[kind] !== 'function') return { available: false, supported: false, smooth: false, powerEfficient: false, error: 'MediaCapabilities unavailable' };
+  try {
+    const result = await mc[kind](config);
+    return { available: true, supported: result?.supported === true, smooth: result?.smooth === true, powerEfficient: result?.powerEfficient === true, error: null };
+  } catch (err) {
+    return { available: true, supported: false, smooth: false, powerEfficient: false, error: String(err?.message ?? err) };
+  }
+}
+
+const rows = [];
+if (typeof VideoEncoder === 'function' || typeof VideoDecoder === 'function') {
+  for (const codec of CODECS) {
+    for (const resolution of RESOLUTIONS) {
+      for (const framerate of FRAMERATES) {
+        for (const preference of PREFS) {
+          // Keep a no-mode baseline for SVC-capable codecs so a false SVC result is distinguishable
+          // from the codec itself being unsupported at this resolution/frame rate.
+          const modes = codec.svc ? ['none', ...SVC_MODES] : ['none'];
+          for (const mode of modes) {
+            const bitrate = bitrateFor(resolution.width, resolution.height, framerate);
+            const base = {
+              codec: codec.webCodecs,
+              width: resolution.width,
+              height: resolution.height,
+              bitrate,
+              framerate,
+              hardwareAcceleration: preference,
+              latencyMode: 'realtime',
+            };
+            const config = mode === 'none' ? base : { ...base, scalabilityMode: mode };
+            const [encode, decode, mediaEncoding, mediaDecoding] = await Promise.all([
+              probeEncoder(config),
+              probeDecoder(config),
+              probeMedia('encodingInfo', { type: 'webrtc', video: { contentType: codec.contentType, width: resolution.width, height: resolution.height, bitrate, framerate } }),
+              probeMedia('decodingInfo', { type: 'webrtc', video: { contentType: codec.contentType, width: resolution.width, height: resolution.height, bitrate, framerate } }),
+            ]);
+            rows.push({
+              id: `${codec.id}:${resolution.id}:${framerate}:${preference}:${mode}`,
+              codec: codec.id,
+              contentType: codec.contentType,
+              resolution: resolution.id,
+              width: resolution.width,
+              height: resolution.height,
+              framerate,
+              preference,
+              mode,
+              bitrate,
+              encode,
+              decode,
+              mediaEncoding,
+              mediaDecoding,
+            });
+          }
+        }
+      }
+    }
+  }
+}
+
+const result = {
+  userAgent: navigator.userAgent,
+  hardwareConcurrency: navigator.hardwareConcurrency,
+  deviceMemory: navigator.deviceMemory ?? null,
+  webcodecs: typeof VideoEncoder === 'function' && typeof VideoDecoder === 'function',
+  mediaCapabilities: Boolean(globalThis.navigator?.mediaCapabilities),
+  query: {
+    codecs: CODECS.map((c) => c.id),
+    resolutions: RESOLUTIONS.map((r) => r.id),
+    framerates: FRAMERATES,
+    preferences: PREFS,
+    svcModes: SVC_MODES,
+  },
+  rows,
+};
+window.__codecMatrix = result;
+document.getElementById('result').textContent = JSON.stringify(result, null, 2);
+</script>
+</body>
+</html>

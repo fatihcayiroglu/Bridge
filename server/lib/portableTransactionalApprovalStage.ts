@@ -1,6 +1,9 @@
 // P7 C4 — internal, unmounted approval staging with one physical client.
-// No route invokes this service; no category/role/channel import is enabled.
-// The future route MUST derive ownerId from auth and show mapping choices.
+// The opt-in route POST /api/servers/:sid/portable-import/owner-approval
+// invokes this staging helper. It writes a short-lived, hashed, one-use
+// approval record and commits before returning the token; it performs no
+// category/role/channel import, membership write or data mutation.
+// Callers MUST derive ownerId from auth and show mapping choices.
 import {
   insertPortableImportApprovalWithinTransaction,
   type ApprovalPool, type ApprovalClient,
@@ -95,10 +98,19 @@ export async function stageOwnerConfirmedPortableApproval(input: {
     if (checked.binding.reviewFingerprint !== confirmed ||
         checked.tokenIssued !== false || checked.importSupported !== false) refuse();
 
+    // The destination/topology/grant locks above may have outlived the
+    // credential proof checked on entry. Reuse the same locked verifier.
+    if ((await requireLockedPortableOwnerStepUp({
+      client, ownerId: input.ownerId, stepUpGrant: input.stepUpGrant, now: input.now,
+    })).stepUpVerified !== true) refuse();
+
     // This is the SAME client used by both security validators above.
     const staged = await insertPortableImportApprovalWithinTransaction(
       client, checked.binding, checked.sourceAttestationExpiresAt,
     );
+    if ((await requireLockedPortableOwnerStepUp({
+      client, ownerId: input.ownerId, stepUpGrant: input.stepUpGrant, now: input.now,
+    })).stepUpVerified !== true) refuse();
     commitAttempted = true;
     await client.query('COMMIT');
     committed = true;

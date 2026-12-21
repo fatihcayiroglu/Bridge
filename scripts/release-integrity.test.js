@@ -129,6 +129,7 @@ test('release filter omits generated/private data but preserves authoritative st
     'bot-sdk/dist/index.js',
     'server/.tsbuildinfo',
     'server/uploads/private-message.png',
+    'server/transcription-assets/models/whisper-tiny/onnx/decoder_model_merged_quantized.onnx',
     'server/uploads/_quarantine/untrusted.bin',
     'uploads/runtime.bin',
     'pgdata/base/1',
@@ -340,8 +341,11 @@ test('production-reachable client surfaces do not retain Discord legacy palette 
 
 test('release source excludes historical, legacy, disabled, and deprecated implementation artifacts', () => {
   const root = path.resolve(__dirname, '..');
+  const packager = fs.readFileSync(path.join(root, 'scripts', 'package-release.js'), 'utf8');
+  assert.ok(packager.includes("'.evren-handoff'"), '.evren-handoff must be excluded from release archives');
+
   const forbiddenRoot = /^(?:AI_|CHATGPT_|STRICT_REFACTOR_|BRIDGE_REVIEW_|.*HANDOFF)/i;
-  const rootHits = fs.readdirSync(root).filter((name) => forbiddenRoot.test(name));
+  const rootHits = fs.readdirSync(root).filter((name) => forbiddenRoot.test(name) && name !== '.evren-handoff');
   assert.deepEqual(rootHits, [], `historical root artifacts: ${rootHits.join(', ')}`);
 
   const forbiddenDirs = new Set(['_legacy', '_archived_legacy', 'tests-legacy', 'workflows.disabled']);
@@ -363,7 +367,8 @@ test('release source excludes historical, legacy, disabled, and deprecated imple
   const findings = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === 'node_modules' || entry.name === '.git') continue;
+      // Coordination/evidence and Rust build outputs are not product sources.
+      if (['node_modules', '.git', 'target', '.evren-handoff'].includes(entry.name)) continue;
       const full = path.join(dir, entry.name);
       const relative = path.relative(root, full).split(path.sep).join('/');
       if (entry.isDirectory()) {
@@ -382,7 +387,6 @@ test('release source excludes historical, legacy, disabled, and deprecated imple
   assert.deepEqual(findings, [], `forbidden release artifacts: ${findings.join(', ')}`);
 
   const guard = fs.readFileSync(path.join(root, 'scripts/check-no-legacy.mjs'), 'utf8');
-  const packager = fs.readFileSync(path.join(root, 'scripts/package-release.js'), 'utf8');
   for (const token of ['tests-legacy', 'workflows.disabled', '_archived_legacy', 'client/.storybook', 'client/tests/package.json', 'client/vitest.config.ts', 'server/package.json.presfu', 'fix-registry-calls.sh']) {
     assert.ok(guard.includes(token));
     assert.ok(packager.includes(token));
@@ -467,6 +471,219 @@ test('auth shell uses delegated actions so CSP needs neither unsafe-hashes nor w
   assert.match(auth, /closest<HTMLElement>\('\[data-auth-action\],\[data-auth-tab\]'\)/);
   assert.doesNotMatch(app, /unsafe-hashes/);
   assert.doesNotMatch(app, /wasm-unsafe-eval/);
+});
+
+test('the client coverage gate runs strict client type checking first (tsc x3 + svelte-check, warnings fail)', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf8'));
+  const gate = pkg.scripts['typecheck:client:gate'];
+  for (const project of ['client/tsconfig.json', 'client/tsconfig.strict.json', 'client/tsconfig.bridge5.json']) {
+    assert.match(gate, new RegExp(`tsc -p ${project.replace(/\./g, '\\.')} --noEmit`));
+  }
+  assert.match(gate, /svelte-check --tsconfig \.\/client\/tsconfig\.json --fail-on-warnings/);
+  assert.match(gate, /^[^|;]*$/, 'steps must be chained with && so any failure fails the gate');
+  assert.match(pkg.scripts['test:svelte:coverage'], /^npm run typecheck:client:gate && /);
+});
+
+test('the mediasoup-client unused-code plugin replaces only its three named modules, only inside mediasoup-client/lib', async () => {
+  const src = fs.readFileSync(path.resolve(__dirname, 'build.js'), 'utf8');
+  const start = src.indexOf('const MEDIASOUP_UNUSED_STUBS');
+  const end = src.indexOf('// ── Ana JS build');
+  const { mediasoupUnusedPlugin, MEDIASOUP_UNUSED_STUBS } = new Function(src.slice(start, end) + '; return { mediasoupUnusedPlugin, MEDIASOUP_UNUSED_STUBS };')();
+  assert.deepEqual(Object.keys(MEDIASOUP_UNUSED_STUBS).sort(), ['./handlers/FakeHandler', './handlers/ReactNative106', './test/fakeParameters']);
+  let resolver; let loader;
+  mediasoupUnusedPlugin.setup({ onResolve: (o, fn) => { resolver = { o, fn }; }, onLoad: (o, fn) => { loader = fn; } });
+  const inLib = path.join('x', 'node_modules', 'mediasoup-client', 'lib');
+  assert.equal(resolver.fn({ path: './handlers/ReactNative106', resolveDir: inLib }).namespace, 'bridge-mediasoup-unused');
+  assert.equal(resolver.fn({ path: './handlers/ReactNative106', resolveDir: path.join('x', 'client', 'js') }), undefined);
+  assert.ok(!resolver.o.filter.test('./handlers/Chrome111'));
+  assert.ok(!resolver.o.filter.test('./handlers/Firefox120'));
+  assert.ok(!resolver.o.filter.test('./handlers/Safari12'));
+  assert.match(loader({ path: './handlers/ReactNative106' }).contents, /throw new Error/);
+  assert.match(src, /plugins: \[\s+mediasoupUnusedPlugin,/);
+});
+
+test('i18n compaction: every compacted locale module rebuilds exactly its source table, and the build uses the plugin', () => {
+  const c = require('./i18n-compact.js');
+  const dir = path.join(__dirname, '..', 'client', 'js', 'core', 'i18n');
+  const keys = c.canonicalKeys(dir);
+  assert.ok(keys.length > 2000, `only ${keys.length} keys`);
+  for (const locale of c.LOCALES) {
+    const source = c.readTable(path.join(dir, `${locale}.ts`));
+    const mod = c.compactLocaleModule(source, keys);
+    assert.match(mod, /^import \{ I18N_KEYS \} from "bridge:i18n-keys";\n/);
+    const body = mod.replace(/^import[^\n]*\n/, '').replace('export default translations;', 'return translations;');
+    const rebuilt = new Function('I18N_KEYS', body)(keys);
+    // readTable evaluates in a separate VM realm: compare plain copies (keys and values), not prototypes.
+    assert.deepEqual({ ...rebuilt }, { ...source }, `${locale} differs after compaction`);
+  }
+  // A locale-only key survives, and a key missing in one locale stays missing (fallback behaviour unchanged).
+  const extra = new Function('I18N_KEYS', c.compactLocaleModule({ a: 'A', only_here: 'X' }, ['a', 'b']).replace(/^import[^\n]*\n/, '').replace('export default translations;', 'return translations;'))(['a', 'b']);
+  assert.deepEqual(extra, { a: 'A', only_here: 'X' });
+  const src = fs.readFileSync(path.join(__dirname, 'build.js'), 'utf8');
+  assert.match(src, /plugins: \[\s+mediasoupUnusedPlugin,\s+i18nCompact,/);
+  assert.match(fs.readFileSync(path.join(__dirname, 'i18n-compact.js'), 'utf8'), /LOCALE_FILE = \/\[\\\\\/\]client\[\\\\\/\]js\[\\\\\/\]core\[\\\\\/\]i18n\[\\\\\/\]\(tr\|en\|es\|ru\|ja\|ko\|zh\|pt\|de\|fr\)\\\.ts\$\//);
+});
+
+test('i18n compaction negative controls: a non-string value or code outside the table is refused', () => {
+  const c = require('./i18n-compact.js');
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'i18n-compact-'));
+  try {
+    const head = 'const translations: Record<string, string> = {\n';
+    fs.writeFileSync(path.join(dir, 'bad.ts'), `${head}  "a": 1,\n};\nexport default translations;\n`);
+    assert.throws(() => c.readTable(path.join(dir, 'bad.ts')), /not a string/);
+    fs.writeFileSync(path.join(dir, 'code.ts'), `import x from './x';\n${head}  "a": "A",\n};\nexport default translations;\nexport const y = 1;\n`);
+    assert.throws(() => c.readTable(path.join(dir, 'code.ts')), /unexpected code/);
+    fs.writeFileSync(path.join(dir, 'ok.ts'), `// header comment\n${head}  // section\n  "a": "A",\n};\nexport default translations;\n`);
+    assert.deepEqual({ ...c.readTable(path.join(dir, 'ok.ts')) }, { a: 'A' });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('tenant-isolation inventory: every community/channel-scoped route has a recognised check or a reviewed reason', async () => {
+  const { inventory } = await import('./tenant-isolation-inventory.mjs');
+  const rows = inventory();
+  const missing = rows.filter((r) => r.checks.length === 0 && !r.reviewed).map((r) => `${r.file} ${r.method} ${r.route}`);
+  assert.deepEqual(missing, []);
+  // The inventory must actually see the routes (guards against a parser that silently matches nothing).
+  assert.ok(rows.length >= 100, `only ${rows.length} scoped routes found`);
+  assert.ok(rows.some((r) => r.file === 'serverEvents.ts' && r.route === '/:sid/events/:eid/ics' && r.checks.includes('Members.findOne')));
+});
+
+test('tenant-isolation inventory: community routes behind a scoped mount carry a recognised check or a reviewed reason', async () => {
+  const { mountScopedInventory } = await import('./tenant-isolation-inventory.mjs');
+  const rows = mountScopedInventory();
+  const missing = rows.filter((r) => r.checks.length === 0 && !r.reviewed).map((r) => `${r.file} ${r.method} ${r.path}`);
+  assert.deepEqual(missing, []);
+  assert.ok(rows.length >= 50, `only ${rows.length} mount-scoped routes found`);
+  assert.ok(rows.some((r) => r.file === 'moderation.ts' && r.method === 'PUT' && r.path === '/servers/:serverId/reports/:reportId' && r.checks.includes('canModerateReport')));
+  assert.ok(rows.some((r) => r.file === 'moderation.ts' && r.method === 'GET' && r.path === '/servers/:serverId/reports' && r.checks.includes('canModerateReport')));
+  assert.ok(rows.some((r) => r.file === 'soundboard.ts' && r.method === 'PATCH' && r.path === '/servers/:sid/soundboard/:soundId'));
+  assert.ok(rows.some((r) => r.file === 'channelPerms/overrides.ts' && r.method === 'PUT' && r.path === '/servers/:sid/channels/:cid/permissions/:roleId'));
+  assert.ok(rows.some((r) => r.file === 'automod.ts' && r.method === 'PATCH' && r.checks.includes('checkMod')));
+  assert.ok(rows.some((r) => r.file === 'servers/og-image.ts' && r.path === '/servers/:sid/og-image' && r.reviewed));
+  // A route whose own path names the community id belongs to inventory(), not to the mount-scoped list.
+  assert.ok(!rows.some((r) => r.route === '/:sid/events/:eid/ics'));
+});
+
+test('tenant-isolation inventory: resource-scoped routes outside a community mount resolve through a check or a reviewed reason', async () => {
+  const { resourceScopedInventory } = await import('./tenant-isolation-inventory.mjs');
+  const rows = resourceScopedInventory();
+  const missing = rows.filter((r) => r.checks.length === 0 && !r.reviewed).map((r) => `${r.file} ${r.method} ${r.route}`);
+  assert.deepEqual(missing, []);
+  assert.ok(rows.length >= 15, `only ${rows.length} resource-scoped routes found`);
+  assert.ok(rows.some((r) => r.file === 'threads.ts' && r.method === 'GET' && r.route === '/:threadId' && r.checks.includes('canReadThread')));
+  assert.ok(rows.some((r) => r.file === 'polls.ts' && r.method === 'POST' && r.route === '/:pid/vote' && r.checks.includes('canSeePoll')));
+  assert.ok(rows.some((r) => r.file === 'messages.ts' && r.method === 'DELETE' && r.route === '/:id' && r.checks.includes('deleteChannelMessage')));
+  assert.ok(rows.some((r) => r.file === 'voicemsg.ts' && r.method === 'GET' && r.route === '/:vmId' && r.checks.includes('authorizeVoiceRead')));
+  assert.ok(rows.some((r) => r.file === 'podcast.ts' && r.route === '/embed/:episodeId' && r.reviewed));
+  // A DM upload route takes a user id, not a community resource id.
+  assert.ok(!rows.some((r) => r.file === 'voicemsg.ts' && r.route.startsWith('/dm/')));
+});
+
+test('tenant-isolation inventory negative control: an unguarded route behind a community mount or nested router is reported', async () => {
+  const { mountScopedInventory } = await import('./tenant-isolation-inventory.mjs');
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'mount-inv-'));
+  const routes = path.join(dir, 'routes');
+  fs.mkdirSync(routes, { recursive: true });
+  const setupFile = path.join(dir, 'setupRoutes.ts');
+  fs.writeFileSync(setupFile, [
+    "import widgetRouter from './routes/widgets';",
+    "import subRouter from './routes/sub';",
+    "mountApi('/servers/:sid/widgets', widgetRouter);",
+    "mountApi('/plain', subRouter);",
+  ].join('\n'));
+  fs.writeFileSync(path.join(routes, 'widgets.ts'), [
+    "import subRouter from './sub';",
+    "router.get('/', async (_req, res) => res.json({}));",
+    "router.get('/:wid', async (_req, res) => { await Members.findOne(uid, sid); res.json({}); });",
+    "router.use('/:sid/extra', subRouter);",
+  ].join('\n'));
+  fs.writeFileSync(path.join(routes, 'sub.ts'), [
+    "router.delete('/:x', async (_req, res) => res.json({}));",
+    "router.post('/:x/safe', async (_req, res) => { await hasPermission(perms, flag); res.json({}); });",
+  ].join('\n'));
+  try {
+    const rows = mountScopedInventory(setupFile, routes, new Set());
+    assert.deepEqual(rows.map((r) => [r.path, r.checks.length === 0 && !r.reviewed]), [
+      ['/servers/:sid/widgets/:sid/extra/:x', true],
+      ['/servers/:sid/widgets/:sid/extra/:x/safe', false],
+      ['/servers/:sid/widgets', true],
+      ['/servers/:sid/widgets/:wid', false],
+    ]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('tenant-isolation inventory: routes taking a community/channel id from the body or query have a check or a reviewed reason', async () => {
+  const { bodyQueryInventory } = await import('./tenant-isolation-inventory.mjs');
+  const rows = bodyQueryInventory();
+  assert.deepEqual(rows.filter((r) => r.checks.length === 0 && !r.reviewed).map((r) => `${r.file} ${r.method} ${r.route}`), []);
+  assert.ok(rows.length >= 15, `only ${rows.length} body/query routes found`);
+  assert.ok(rows.some((r) => r.file === 'voicemsg.ts' && r.method === 'POST' && r.route === '/'), 'voice-message upload (body channelId) must be inventoried');
+});
+
+test('tenant-isolation inventory: every socket event reading a community/channel id has a recognised gate or a reviewed reason', async () => {
+  const { socketInventory } = await import('./tenant-isolation-inventory.mjs');
+  const rows = socketInventory();
+  const open = rows.filter((r) => r.checks.length === 0 && !r.reviewed).map((r) => `${r.file} ${r.event}`);
+  assert.deepEqual(open, []);
+  assert.ok(rows.length >= 90, `only ${rows.length} socket events found`);
+  // Commented-out code must not be inventoried: the historical client-relayed channel:deleted exists only in a comment.
+  assert.ok(!rows.some((r) => r.event === 'channel:deleted'));
+});
+
+test('tenant-isolation inventory: every room a socket can join is evicted on membership revocation or not community-owned', async () => {
+  const { roomJoinInventory, evictedRoomPrefixes } = await import('./tenant-isolation-inventory.mjs');
+  const rows = roomJoinInventory();
+  assert.deepEqual(rows.filter((r) => r.status === 'OPEN' || r.status === 'UNRESOLVED').map((r) => `${r.file} ${r.arg}`), []);
+  assert.ok(rows.length >= 20, `only ${rows.length} join sites found`);
+  const evicted = evictedRoomPrefixes();
+  for (const p of ['server', 'thread', 'channel', 'voice', 'stage', 'canvas', 'draw', 'video-grid', 'watch', 'wt']) assert.ok(evicted.has(p), `${p} must be evicted`);
+  // Helper-built, const-built and socketsJoin rooms are resolved, not skipped.
+  assert.ok(rows.some((r) => r.file === 'socket/handlers/activities/draw-together.ts' && r.prefix === 'draw'));
+  assert.ok(rows.some((r) => r.file === 'socket/handlers/canvas.ts' && r.prefix === 'canvas'));
+  assert.ok(rows.some((r) => r.file === 'routes/groupDm.ts' && r.prefix === 'gdm'));
+});
+
+test('room-join inventory negative controls: a new community room, an unresolvable join and a dropped eviction prefix are reported', async () => {
+  const { roomJoinInventory, evictedRoomPrefixes } = await import('./tenant-isolation-inventory.mjs');
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'room-inv-'));
+  const file = path.join(dir, 'newroom.ts');
+  fs.writeFileSync(file, [
+    "socket.join(`secret-feed:${channelId}`);",
+    'socket.join(someRoomVariable);',
+    "path.join(UPLOAD_DIR, 'x'); ['a'].join(',');",
+    "socket.join(`wt:${channelId}`);",
+  ].join('\n'));
+  try {
+    const full = evictedRoomPrefixes();
+    assert.deepEqual(roomJoinInventory([file], full).map((r) => [r.prefix, r.status]),
+      [['secret-feed', 'OPEN'], [null, 'UNRESOLVED'], ['wt', 'evicted']]);
+    const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'lib', 'liveMembership.ts'), 'utf8').replace(", 'wt'", '');
+    assert.equal(roomJoinInventory([file], evictedRoomPrefixes(src))[2].status, 'OPEN');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('tenant-isolation inventory negative control: an unguarded scoped route is reported', async () => {
+  const { inventory } = await import('./tenant-isolation-inventory.mjs');
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'tenant-inv-'));
+  const file = path.join(dir, 'leaky.ts');
+  fs.writeFileSync(file, [
+    "router.get('/:sid/secrets', authMiddleware, async (req, res) => { res.json(await Secrets.all(req.params.sid)); });",
+    "router.get('/:sid/ok', authMiddleware, async (req, res) => { const m = await Members.findOne({}); res.json(m); });",
+    "router.get('/public', async (_req, res) => res.json({}));",
+  ].join('\n'));
+  try {
+    const rows = inventory([file]);
+    assert.deepEqual(rows.map((r) => [r.route, r.checks.length]), [['/:sid/secrets', 0], ['/:sid/ok', 1]]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('wasm-unsafe-eval exists only in the transcription worker policy, never in a document policy', () => {
+  const root = path.resolve(__dirname, '..');
+  const worker = fs.readFileSync(path.join(root, 'server/app/transcriptionWorkerCsp.ts'), 'utf8');
+  const mobile = fs.readFileSync(path.join(root, 'mobile/index.template.html'), 'utf8');
+  assert.match(worker, /script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'/);
+  assert.match(worker, /TRANSCRIPTION_WORKER_FILE = 'transcription-worker\.js'/);
+  assert.doesNotMatch(mobile, /wasm-unsafe-eval/);
 });
 
 test('rollback classification contains no unresolved KNOWN_DEBT and distinguishes expected dependencies', () => {

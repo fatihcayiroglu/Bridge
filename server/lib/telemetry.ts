@@ -47,6 +47,104 @@ const SERVICE_NAME   = process.env.OTEL_SERVICE_NAME || 'bridge';
 const SERVICE_VERSION = BRIDGE_VERSION;
 const ENVIRONMENT    = process.env.NODE_ENV || 'development';
 
+// ── B3 telemetry privacy (P7) ─────────────────────────────────────────────────
+// Both integrations are opt-in (SENTRY_DSN / OTEL_EXPORTER_OTLP_ENDPOINT) and their
+// packages are optional. When an operator enables them, only diagnostic structure
+// may leave the process: no client address, user agent, header values, query
+// strings (tokens travel there, e.g. /uploads?...), cookies, bodies or user records.
+// tests/telemetry-privacy.test.ts drives the real Sentry.init / NodeSDK wiring.
+
+/** Drops `?query` and `#fragment`; keeps scheme, host and path. Non-strings pass through. */
+export function stripUrlQuery(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const cut = value.search(/[?#]/);
+  return cut === -1 ? value : value.slice(0, cut);
+}
+
+type TelemetryRecord = Record<string, unknown>;
+const isRecord = (v: unknown): v is TelemetryRecord => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * Sentry `beforeSend`: allow-list. request → { method, url without query } only;
+ * user (holds ip_address) and extra are removed; breadcrumbs keep structure only.
+ */
+export function scrubSentryEvent<T extends TelemetryRecord>(event: T): T {
+  const out: TelemetryRecord = { ...event };
+  if (isRecord(event.request)) {
+    const req = event.request;
+    out.request = {
+      ...(typeof req.method === 'string' ? { method: req.method } : {}),
+      ...(typeof req.url === 'string' ? { url: stripUrlQuery(req.url) } : {}),
+    };
+  }
+  delete out.user;
+  delete out.extra;
+  if (Array.isArray(event.breadcrumbs)) {
+    out.breadcrumbs = event.breadcrumbs.filter(isRecord).map((b) => {
+      const data = isRecord(b.data) ? b.data : {};
+      const keptData: TelemetryRecord = {};
+      if (typeof data.method === 'string') keptData.method = data.method;
+      if (typeof data.status_code === 'number') keptData.status_code = data.status_code;
+      if (typeof data.url === 'string') keptData.url = stripUrlQuery(data.url);
+      return {
+        ...(typeof b.category === 'string' ? { category: b.category } : {}),
+        ...(typeof b.level === 'string' ? { level: b.level } : {}),
+        ...(typeof b.type === 'string' ? { type: b.type } : {}),
+        ...(typeof b.timestamp === 'number' ? { timestamp: b.timestamp } : {}),
+        ...(Object.keys(keptData).length ? { data: keptData } : {}),
+      };
+    });
+  }
+  return out as T;
+}
+
+const DROPPED_SPAN_ATTRIBUTES = new Set([
+  'http.user_agent', 'user_agent.original', 'http.client_ip', 'client.address', 'client.port',
+  'net.peer.ip', 'net.peer.port', 'net.sock.peer.addr', 'net.sock.peer.port',
+  'network.peer.address', 'network.peer.port', 'url.query',
+]);
+const DROPPED_SPAN_ATTRIBUTE_PREFIXES = ['http.request.header.', 'http.response.header.', 'enduser.'];
+const QUERY_BEARING_SPAN_ATTRIBUTES = new Set(['http.url', 'http.target', 'url.full']);
+
+/** Span attributes with addresses, user agents, header values and queries removed. */
+export function sanitizeSpanAttributes(attributes: unknown): TelemetryRecord {
+  if (!isRecord(attributes)) return {};
+  const out: TelemetryRecord = {};
+  for (const [key, value] of Object.entries(attributes)) {
+    if (DROPPED_SPAN_ATTRIBUTES.has(key)) continue;
+    if (DROPPED_SPAN_ATTRIBUTE_PREFIXES.some((p) => key.startsWith(p))) continue;
+    out[key] = QUERY_BEARING_SPAN_ATTRIBUTES.has(key) ? stripUrlQuery(value) : value;
+  }
+  return out;
+}
+
+type SpanExporterLike = {
+  export(spans: unknown[], resultCallback: (result: unknown) => void): void;
+  shutdown(): Promise<void>;
+  forceFlush?(): Promise<void>;
+};
+
+/** Wraps the trace exporter: every exported span is seen through sanitized attributes. */
+export function privacyFilteringExporter(inner: SpanExporterLike): SpanExporterLike {
+  return {
+    export(spans, resultCallback) {
+      const filtered = spans.map((span) => (isRecord(span)
+        ? new Proxy(span, {
+          // Read from the real span (not the proxy) so getters and methods keep their own `this`.
+          get(target, prop) {
+            const value = Reflect.get(target, prop, target);
+            if (prop === 'attributes') return sanitizeSpanAttributes(value);
+            return typeof value === 'function' ? value.bind(target) : value;
+          },
+        })
+        : span));
+      inner.export(filtered, resultCallback);
+    },
+    shutdown: () => inner.shutdown(),
+    ...(typeof inner.forceFlush === 'function' ? { forceFlush: () => inner.forceFlush!() } : {}),
+  };
+}
+
 // ── OTel başlatma ───────────────────────────────────────────────────────────
 
 let sdk: OtelSDK | null = null;
@@ -101,7 +199,7 @@ function initOpenTelemetry(): void {
         [serviceVersionKey]: SERVICE_VERSION,
         'deployment.environment':      ENVIRONMENT,
       }),
-      traceExporter: exporter,
+      traceExporter: privacyFilteringExporter(exporter as SpanExporterLike),
       instrumentations: getNodeAutoInstrumentations({
         '@opentelemetry/instrumentation-fs': { enabled: false }, // gürültülü
       }),
@@ -138,23 +236,10 @@ function initSentry(): void {
       environment: ENVIRONMENT,
       release:     process.env.SENTRY_RELEASE?.trim() || `${SERVICE_NAME}@${SERVICE_VERSION}`,
       tracesSampleRate: envSafeNumber('SENTRY_TRACES_SAMPLE_RATE', 0.1, { min: 0, max: 1 }),
-      // Authentication/session material must never leave the process via
-      // automatic request context capture.
-      beforeSend(event: Record<string, unknown>) {
-        if (event.request && typeof event.request === 'object') {
-          const request = event.request as Record<string, unknown>;
-          delete request.cookies;
-          if (request.headers && typeof request.headers === 'object') {
-            const headers = request.headers as Record<string, unknown>;
-            for (const key of Object.keys(headers)) {
-              if (['authorization', 'cookie', 'set-cookie', 'x-api-key', 'proxy-authorization'].includes(key.toLowerCase())) {
-                delete headers[key];
-              }
-            }
-          }
-        }
-        return event;
-      },
+      // B3: allow-list (scrubSentryEvent). Request context keeps only method and
+      // the URL without its query; cookies, headers, bodies, user records and
+      // breadcrumb messages never leave the process.
+      beforeSend: scrubSentryEvent,
       // OTel aktifse Sentry trace'lerini OTel üzerinden yönlendir
       integrations: OTEL_ENABLED ? [] : undefined,
     });

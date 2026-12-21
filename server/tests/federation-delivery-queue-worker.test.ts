@@ -41,6 +41,9 @@ const federation = {
   // cagri kaydindan `doc` OKUNAMIYORDU.
   releaseDeliveryClaim: jest.fn<Promise<unknown>, [id: string, claimOwner: string, doc: Record<string, unknown>]>(async () => undefined),
   upsertDeliveryEntry: jest.fn(async () => undefined),
+  deadLetterDelivery: jest.fn(async () => true),
+  renewDeliveryClaim: jest.fn(async () => true),
+  pruneDeliveryDeadLetters: jest.fn(async () => 0),
   findApFollows: jest.fn(async () => [] as unknown),
 };
 const users = { getApPrivateKey: jest.fn(async () => null) };
@@ -87,10 +90,35 @@ beforeEach(() => {
   fetchT.mockResolvedValue(ok());
   federation.claimPendingDeliveries.mockResolvedValue([]);
   federation.findApFollows.mockResolvedValue([]);
+  federation.renewDeliveryClaim.mockResolvedValue(true);
+  federation.deadLetterDelivery.mockResolvedValue(true);
   users.getApPrivateKey.mockResolvedValue(null);
 });
 
 describe('the retry worker drains only rows it can act on', () => {
+  it('uses a fresh lease owner for each batch, including startup recovery', async () => {
+    await startupRecovery!();
+    await workerTick!();
+    await workerTick!();
+    const owners = federation.claimPendingDeliveries.mock.calls.map(call => (call as unknown[])[1]);
+    expect(owners).toHaveLength(3);
+    expect(owners.every(owner => typeof owner === 'string' && owner.length > 0)).toBe(true);
+    expect(new Set(owners).size).toBe(3);
+  });
+
+  it('does not post or mutate a row when its lease cannot be renewed', async () => {
+    federation.claimPendingDeliveries.mockResolvedValue([queueEntry()]);
+    federation.renewDeliveryClaim.mockResolvedValueOnce(false);
+
+    await workerTick!();
+
+    expect(federation.renewDeliveryClaim).toHaveBeenCalledWith('q1', expect.any(String), 120_000);
+    expect(fetchT).not.toHaveBeenCalled();
+    expect(federation.removeDeliveryEntry).not.toHaveBeenCalled();
+    expect(federation.releaseDeliveryClaim).not.toHaveBeenCalled();
+    expect(federation.deadLetterDelivery).not.toHaveBeenCalled();
+  });
+
   it('is registered at the documented interval and unref\'d', () => {
     expect(workerTick).toBeInstanceOf(Function);
   });
@@ -103,33 +131,34 @@ describe('the retry worker drains only rows it can act on', () => {
     expect(federation.removeDeliveryEntry).toHaveBeenCalledWith('q1', expect.any(String));
   });
 
-  it('removes a row whose payload cannot be understood', async () => {
+  it('dead-letters a row whose payload cannot be understood', async () => {
     federation.claimPendingDeliveries.mockResolvedValue([queueEntry({ payload: { nope: true } })]);
     await workerTick!();
 
     expect(fetchT).not.toHaveBeenCalled();
-    expect(federation.removeDeliveryEntry).toHaveBeenCalledWith('q1', expect.any(String));
+    expect(federation.deadLetterDelivery).toHaveBeenCalledWith('q1', expect.any(String), 'poison_message', null);
     expect(warn).toHaveBeenCalledWith(
       expect.objectContaining({ event: 'federation.delivery.invalid_queue_payload' }), expect.any(String));
   });
 
-  it('removes a row whose attempt counter is unusable', async () => {
+  it('dead-letters a row whose attempt counter is unusable', async () => {
     // A corrupt counter is poison, not "zero retries": treating it as zero
     // would loop the same row for ever.
     federation.claimPendingDeliveries.mockResolvedValue([queueEntry({ attempts: 'lots' })]);
     await workerTick!();
 
     expect(fetchT).not.toHaveBeenCalled();
+    expect(federation.deadLetterDelivery).toHaveBeenCalledWith('q1', expect.any(String), 'invalid_state', null);
     expect(warn).toHaveBeenCalledWith(
       expect.objectContaining({ event: 'federation.delivery.invalid_attempts' }), expect.any(String));
   });
 
-  it('removes a row that already exhausted its attempts, without a network call', async () => {
+  it('dead-letters a row that already exhausted its attempts, without a network call', async () => {
     federation.claimPendingDeliveries.mockResolvedValue([queueEntry({ attempts: 3 })]);
     await workerTick!();
 
     expect(fetchT).not.toHaveBeenCalled();
-    expect(federation.removeDeliveryEntry).toHaveBeenCalledWith('q1', expect.any(String));
+    expect(federation.deadLetterDelivery).toHaveBeenCalledWith('q1', expect.any(String), 'attempts_exhausted', 3);
   });
 
   it('processes each claimed row independently', async () => {
@@ -140,7 +169,7 @@ describe('the retry worker drains only rows it can act on', () => {
     await workerTick!();
 
     expect(fetchT).toHaveBeenCalledTimes(1);
-    expect(federation.removeDeliveryEntry).toHaveBeenCalledWith('poison', expect.any(String));
+    expect(federation.deadLetterDelivery).toHaveBeenCalledWith('poison', expect.any(String), 'poison_message', null);
     expect(federation.removeDeliveryEntry).toHaveBeenCalledWith('good', expect.any(String));
   });
 
@@ -182,6 +211,7 @@ describe('startup recovery re-enters the queue as a real retry', () => {
 
     expect(warn).toHaveBeenCalledWith(
       expect.objectContaining({ event: 'federation.delivery.invalid_startup_payload' }), expect.any(String));
+    expect(federation.deadLetterDelivery).toHaveBeenCalledWith('q1', expect.any(String), 'poison_message', null);
     expect(fetchT).not.toHaveBeenCalled();
   });
 
@@ -191,13 +221,14 @@ describe('startup recovery re-enters the queue as a real retry', () => {
 
     expect(warn).toHaveBeenCalledWith(
       expect.objectContaining({ event: 'federation.delivery.invalid_startup_attempts' }), expect.any(String));
+    expect(federation.deadLetterDelivery).toHaveBeenCalledWith('q1', expect.any(String), 'invalid_state', null);
   });
 
   it('removes a startup row that already exhausted its attempts', async () => {
     federation.claimPendingDeliveries.mockResolvedValue([queueEntry({ attempts: 5 })]);
     await startupRecovery!();
     expect(fetchT).not.toHaveBeenCalled();
-    expect(federation.removeDeliveryEntry).toHaveBeenCalledWith('q1', expect.any(String));
+    expect(federation.deadLetterDelivery).toHaveBeenCalledWith('q1', expect.any(String), 'attempts_exhausted', 5);
   });
 
   it('says nothing when there is nothing to recover', async () => {
@@ -251,7 +282,7 @@ describe('retry scheduling', () => {
     expect(entry.nextAt).toBeLessThanOrEqual(now + 600_000);
   });
 
-  it('the retry that reaches the ceiling deletes the row instead of re-queueing', async () => {
+  it('the retry that reaches the ceiling dead-letters instead of re-queueing', async () => {
     fetchT.mockResolvedValue(fail(500));
     // Well below the ceiling: the failure is re-queued.
     federation.claimPendingDeliveries.mockResolvedValue([queueEntry({ attempts: 1 })]);
@@ -265,7 +296,7 @@ describe('retry scheduling', () => {
     await workerTick!();
 
     expect(federation.releaseDeliveryClaim).not.toHaveBeenCalled();
-    expect(federation.removeDeliveryEntry).toHaveBeenCalledWith('q1', expect.any(String));
+    expect(federation.deadLetterDelivery).toHaveBeenCalledWith('q1', expect.any(String), 'attempts_exhausted', 3);
     expect(error).toHaveBeenCalledWith(
       expect.objectContaining({ event: 'federation.delivery.max_retries' }), expect.any(String));
   });
@@ -276,7 +307,7 @@ describe('retry scheduling', () => {
     await workerTick!();
 
     expect(federation.releaseDeliveryClaim).not.toHaveBeenCalled();
-    expect(federation.removeDeliveryEntry).toHaveBeenCalledWith('q1', expect.any(String));
+    expect(federation.deadLetterDelivery).toHaveBeenCalledWith('q1', expect.any(String), 'permanent_failure', 2);
   });
 
   it('a network failure re-queues with an advanced counter', async () => {

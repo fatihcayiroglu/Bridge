@@ -151,6 +151,37 @@ describe('voice:join — yetkilendirme', () => {
 
     expect(s._rooms.has('voice:hic-yok')).toBe(false);
   });
+
+  // ── Timeout (susturma) = sesli katılım yasağı ─────────────────────────────
+  // Moderation documents the intent: "A timed-out member may not stay in a live
+  // call" and the timeout route evicts the member from `voice:`. The SFU media
+  // authority (`handlers/mediasoup/authority.ts`) already refuses a timed-out
+  // member. The P2P join path did NOT, so the evicted member could immediately
+  // re-join `voice:join`, re-appear in the peer list and talk — the moderation
+  // action was undone by one event. One rule must hold on BOTH transports.
+  it('SÜRESİ DOLMAMIŞ timeout almış üye sesli kanala katılamaz', async () => {
+    await vdb.members.insert({
+      userId: 'susturulmus', serverId: SRV, roles: [], joinedAt: 1,
+      timeoutUntil: Date.now() + 60_000,
+    });
+
+    const s = await join('susturulmus', VOICE_CH);
+
+    expect(s._rooms.has(`voice:${VOICE_CH}`)).toBe(false);
+    expect(s.currentVoiceChannel).toBeUndefined();
+  });
+
+  it('süresi GEÇMİŞ timeout üyeyi engellemez (kalıcı yasak değil)', async () => {
+    await vdb.members.insert({
+      userId: 'eski-susturma', serverId: SRV, roles: [], joinedAt: 1,
+      timeoutUntil: Date.now() - 60_000,
+    });
+
+    const s = await join('eski-susturma', VOICE_CH);
+
+    expect(s._rooms.has(`voice:${VOICE_CH}`)).toBe(true);
+    expect(s.currentVoiceChannel).toBe(VOICE_CH);
+  });
 });
 
 describe('WebRTC sinyalleşme — oda bağlama', () => {

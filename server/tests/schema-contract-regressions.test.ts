@@ -372,16 +372,36 @@ describe('Scheduled-message durable dispatch contract', () => {
   });
 
   it('dispatcher re-checks current membership/channel permissions before persistence and finalizes after create', () => {
+    // 2026-11-25: message creation and finalization moved into ScheduledMessages.completeDispatch (Codex v15-v18).
+    // The invariants are unchanged: authority before any write; the message is never finalized without being created.
     const job = read('jobs', 'scheduledMessages.ts');
     const authorityIndex = job.indexOf('verifyDispatchAuthority(scheduled)');
-    const createIndex = job.indexOf('Messages.create({');
-    const finalizeIndex = job.indexOf('ScheduledMessages.finalizeSent');
+    const contentIndex = job.indexOf('checkMessageContent(');
+    const persistIndex = job.indexOf('ScheduledMessages.completeDispatch(');
     expect(authorityIndex).toBeGreaterThan(-1);
-    expect(createIndex).toBeGreaterThan(authorityIndex);
-    expect(finalizeIndex).toBeGreaterThan(createIndex);
+    expect(contentIndex).toBeGreaterThan(authorityIndex);
+    expect(persistIndex).toBeGreaterThan(contentIndex);
+    expect(job).not.toContain('Messages.create({');
     expect(job).toContain('PERMS.VIEW_CHANNELS');
     expect(job).toContain('PERMS.SEND_MESSAGES');
     expect(job).toContain('Messages.findByScheduledId(scheduled._id)');
+
+    const repository = read('db', 'repositories', 'ScheduledMessageRepository.ts');
+    const complete = repository.slice(repository.indexOf('async completeDispatch('), repository.indexOf('async releaseClaim('));
+    // PostgreSQL: the lease-checked "sent" update and the message insert commit or roll back together.
+    const tx = complete.indexOf('withTransaction(');
+    const claimUpdate = complete.indexOf('UPDATE scheduled_msgs SET sent = TRUE');
+    const pgInsert = complete.indexOf('messages.insert(buildMessage())');
+    expect(tx).toBeGreaterThan(-1);
+    expect(claimUpdate).toBeGreaterThan(tx);
+    expect(complete).toContain('"claimOwner" = $2');
+    expect(complete).toContain('if (claimed.rowCount !== 1) return null;');
+    expect(pgInsert).toBeGreaterThan(claimUpdate);
+    // Fallback store: create first, finalize after.
+    const fallbackInsert = complete.indexOf('db.messages.insert(buildMessage())');
+    const fallbackFinalize = complete.indexOf('this.finalizeSent(id, claimOwner, sentAt)');
+    expect(fallbackInsert).toBeGreaterThan(pgInsert);
+    expect(fallbackFinalize).toBeGreaterThan(fallbackInsert);
   });
 });
 

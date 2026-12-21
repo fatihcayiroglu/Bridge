@@ -8,6 +8,7 @@ import MessageLoader from '../js/core/MessageLoader.svelte';
 import { BridgeRegistry, type AnyFn } from '../js/core/bridge-registry.ts';
 import {
   readLocalFirstHistory,
+  clearLocalFirstHistoryChannel,
   replaceLocalFirstHistory,
   resetLocalFirstHistoryRuntimeForTests,
 } from '../js/core/local-first/history-runtime.ts';
@@ -136,6 +137,64 @@ afterEach(() => {
 });
 
 describe('P7 MessageLoader encrypted offline history', () => {
+  it('an explicit cleared selection rejects a delayed response after the expired cache was purged', async () => {
+    const userId = 'expired-response-user';
+    registerState(userId);
+    let resolveResponse!: (value: ReturnType<typeof response>) => void;
+    apiFetchMock.mockImplementation(() => new Promise(resolve => { resolveResponse = resolve; }));
+    render(MessageLoader);
+    select('expired');
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledOnce());
+    currentChannel = null;
+    messages = []; // AppState clears the selected channel and visible messages.
+    document.dispatchEvent(new CustomEvent('bridge:channel-selected', { detail: { channelId: null } }));
+    await clearLocalFirstHistoryChannel(userId, 'expired');
+    let bodyRead = false;
+    resolveResponse({ ok: true, status: 200, headers: new Headers(), typed: async () => {
+      bodyRead = true;
+      return { messages: [{ _id: 'stale', channelId: 'expired', content: 'must stay erased', createdAt: 1 }] };
+    } } as never);
+    await waitFor(() => expect(bodyRead).toBe(true));
+    await waitFor(() => expect(loading).toBe(false));
+    expect(messages).toEqual([]);
+    await expect(readLocalFirstHistory(userId, 'expired')).resolves.toBeNull();
+    expect(BridgeRegistry.call('getActiveChannelId')).toBeNull();
+    expect(socket.emit).toHaveBeenCalledWith('channel:leave', 'expired');
+  });
+
+  it('keeps bare selection notifications compatible and loads a permanent channel after a clear', async () => {
+    registerState('permanent-control-user');
+    apiFetchMock.mockImplementation(async (url: string) => response({ messages: [{
+      _id: url.includes('permanent') ? 'permanent-message' : 'old-message',
+      channelId: url.includes('permanent') ? 'permanent' : 'old', content: 'authorized', createdAt: 1,
+    }] }));
+    render(MessageLoader); select('old');
+    await waitFor(() => expect(loading).toBe(false));
+    document.dispatchEvent(new CustomEvent('bridge:channel-selected'));
+    expect(BridgeRegistry.call('getActiveChannelId')).toBe('old');
+    currentChannel = null; messages = [];
+    document.dispatchEvent(new CustomEvent('bridge:channel-selected', { detail: { channelId: null } }));
+    select('permanent');
+    await waitFor(() => expect(messages.map(row => row._id)).toEqual(['permanent-message']));
+    expect(BridgeRegistry.call('getActiveChannelId')).toBe('permanent');
+    await expect(readLocalFirstHistory('permanent-control-user', 'permanent')).resolves.toMatchObject({ messages: [{ _id: 'permanent-message' }] });
+  });
+
+  it('does not admit a delayed socket message or rejoin after selection is cleared', async () => {
+    registerState('expired-socket-user');
+    apiFetchMock.mockResolvedValue(response({ messages: [] }));
+    render(MessageLoader); select('expired');
+    await waitFor(() => expect(loading).toBe(false));
+    currentChannel = null;
+    document.dispatchEvent(new CustomEvent('bridge:channel-selected', { detail: { channelId: null } }));
+    socket.emit.mockClear();
+    socket.fire('message:new', { _id: 'late-socket', channelId: 'expired', content: 'stale', createdAt: 1 });
+    document.dispatchEvent(new CustomEvent('bridge:socket-reconnected'));
+    expect(messages).toEqual([]);
+    expect(socket.emit).not.toHaveBeenCalled();
+    await expect(readLocalFirstHistory('expired-socket-user', 'expired')).resolves.toMatchObject({ messages: [] });
+  });
+
   it('renders encrypted cached history on a network failure and labels it stale/offline', async () => {
     const userId = 'offline-user';
     const channelId = 'offline-channel';
@@ -155,6 +214,52 @@ describe('P7 MessageLoader encrypted offline history', () => {
     await waitFor(() => expect(loading).toBe(false));
     expect(offline).toBe(true);
     expect(errorText).toBe('');
+  });
+
+  it("uses the cached history when the service worker answers a failed fetch (its offline 503)", async () => {
+    // Under a service worker the page never sees the rejected fetch: it gets a
+    // synthetic 503 marked X-Bridge-Offline (client/sw.ts). Before the marker
+    // was read, this showed "server error" and discarded the cached window.
+    const userId = 'sw-offline-user';
+    const channelId = 'sw-offline-channel';
+    registerState(userId);
+    await replaceLocalFirstHistory(userId, channelId, [{ _id: 'cached-1', channelId, content: 'cached', createdAt: 1 }]);
+    apiFetchMock.mockResolvedValue({
+      ...(response({ error: 'offline' }, 503) as object),
+      headers: new Headers({ 'X-Bridge-Offline': '1' }),
+    });
+
+    render(MessageLoader);
+    select(channelId);
+
+    await waitFor(() => expect(loading).toBe(false));
+    await waitFor(() => expect(messages.map(row => row._id)).toEqual(['cached-1']));
+    expect(offline).toBe(true);
+    expect(errorText).toBe('');
+  });
+
+  it('after an offline open, the server-validated session reads the same channel from the server again', async () => {
+    const userId = 'reload-user';
+    const channelId = 'reload-channel';
+    registerState(userId);
+    await replaceLocalFirstHistory(userId, channelId, [{ _id: 'cached-1', channelId, content: 'cached', createdAt: 1 }]);
+    apiFetchMock.mockResolvedValue({ ...(response({ error: 'offline' }, 503) as object), headers: new Headers({ 'X-Bridge-Offline': '1' }) });
+
+    render(MessageLoader);
+    select(channelId);
+    await waitFor(() => expect(offline).toBe(true));
+
+    apiFetchMock.mockResolvedValue(response({ messages: [
+      { _id: 'cached-1', channelId, content: 'cached', createdAt: 1 },
+      { _id: 'written-meanwhile', channelId, content: 'new', createdAt: 2 },
+    ] }));
+    document.dispatchEvent(new CustomEvent('bridge:auth-success'));
+    await waitFor(() => expect(messages.map(row => row._id)).toEqual(['cached-1', 'written-meanwhile']));
+    expect(offline).toBe(false);
+
+    // Logout (including a refusal after reconnect) empties the view.
+    document.dispatchEvent(new CustomEvent('bridge:auth-logout'));
+    expect(messages).toEqual([]);
   });
 
   it('server-authoritative 403 clears cached history instead of using past authorization', async () => {

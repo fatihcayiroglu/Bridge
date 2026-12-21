@@ -5,6 +5,8 @@
 
 'use strict';
 
+import { checkPluginApiVersion } from './apiVersion';
+
 export interface PluginMeta {
   id?:          unknown;
   name?:        unknown;
@@ -82,6 +84,10 @@ export function validateManifest(meta: PluginMeta): ValidationResult {
   if (typeof meta.version !== 'string' || !/^\d+\.\d+\.\d+/.test(meta.version)) {
     reasons.push(`Geçersiz versiyon: "${String(meta.version)}" — semver formatı bekleniyor (örn. 1.0.0)`);
   }
+
+  // X-P8-F: refuse contracts this host does not implement before any plugin code runs.
+  const api = checkPluginApiVersion(meta);
+  if (!api.ok) reasons.push(api.reason);
 
   if (meta.permissions !== undefined) {
     if (!Array.isArray(meta.permissions)) {

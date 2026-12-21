@@ -17,9 +17,20 @@
 // middleware erken yanıt döndürebileceği (hız sınırı, CSRF, IP yasağı) için
 // başlık hemen burada yazılır — sonraki bir `finish` kancasında değil.
 import type { NextFunction, Request, Response } from 'express';
-import { adoptRequestId, runWithRequestContext } from '../lib/requestContext';
+import { adoptRequestId, runWithRequestContext, type RequestContext } from '../lib/requestContext';
+import { TRACEPARENT_HEADER, adoptTraceContext, formatTraceparent } from '../lib/traceContext';
 
 export const REQUEST_ID_HEADER = 'x-request-id';
+
+/**
+ * W3C trace context is OFF unless `BRIDGE_TRACE_CONTEXT=1`. Off (the default):
+ * no `traceparent` header is read or written and log lines are unchanged.
+ * Read per request so an operator's change needs no code path of its own; the
+ * cost is one environment lookup.
+ */
+export function traceContextEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.BRIDGE_TRACE_CONTEXT === '1';
+}
 
 /**
  * İsteği bir korelasyon bağlamı içinde çalıştırır.
@@ -36,5 +47,15 @@ export function requestIdMiddleware(req: Request, res: Response, next: NextFunct
   (req as Request & { requestId?: string }).requestId = requestId;
   res.setHeader('X-Request-Id', requestId);
 
-  runWithRequestContext({ requestId }, () => next());
+  const context: RequestContext = { requestId };
+  if (traceContextEnabled()) {
+    // An inbound header is adopted only if it is well formed; the caller's
+    // sampling flag is not trusted. The response names THIS hop's span, so a
+    // caller can attach its own child spans to it.
+    const trace = adoptTraceContext(req.headers[TRACEPARENT_HEADER]);
+    context.trace = trace;
+    res.setHeader('traceparent', formatTraceparent(trace));
+  }
+
+  runWithRequestContext(context, () => next());
 }

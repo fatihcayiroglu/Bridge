@@ -29,12 +29,14 @@ type OutgoingFollowRow = { activityId?: string; [key: string]: unknown } | null;
 
 const federation = {
   claimPendingDeliveries:  jest.fn<Promise<DeliveryDoc[]>, [beforeTs: number, claimOwner: string, leaseMs?: number, limit?: number]>(async () => []),
-  removeDeliveryEntry:     jest.fn<Promise<void>, [id: string]>(async () => undefined),
+  removeDeliveryEntry:     jest.fn<Promise<void>, [id: string, claimOwner: string]>(async () => undefined),
   // P5 FED-05: outbound delivery consults the domain ACL; empty lists allow all.
   findBlacklist: jest.fn(async (): Promise<unknown[]> => []),
   findWhitelist: jest.fn(async (): Promise<unknown[]> => []),
   releaseDeliveryClaim:    jest.fn<Promise<unknown>, [id: string, claimOwner: string, doc: DeliveryDoc]>(async () => undefined),
-  upsertDeliveryEntry:     jest.fn<Promise<unknown>, [id: string, doc: DeliveryDoc]>(async () => undefined),
+  upsertDeliveryEntry:     jest.fn<Promise<unknown>, [id: string, doc: DeliveryDoc, claim?: { owner: string; until: number }]>(async () => undefined),
+  deadLetterDelivery: jest.fn(async () => true),
+  renewDeliveryClaim: jest.fn(async () => true),
   insertActivity:          jest.fn<Promise<unknown>, [doc: Record<string, unknown>]>(async () => undefined),
   findApFollows:           jest.fn<Promise<FollowRow[]>, [query: Record<string, unknown>]>(async () => []),
   insertApOutgoingFollow:  jest.fn<Promise<unknown>, [doc: Record<string, unknown>]>(async () => undefined),
@@ -47,7 +49,7 @@ const users = { getApPrivateKey: jest.fn<Promise<string | null>, [userId: string
 let seq = 0;
 
 jest.mock('../lib/fetch', () => ({ fetchT: (...args: unknown[]) => fetchT(...args) }));
-jest.mock('../lib/logger', () => ({ __esModule: true, default: { warn, info } }));
+jest.mock('../lib/logger', () => ({ __esModule: true, default: { warn, info, error: jest.fn() } }));
 jest.mock('../db/repositories', () => ({ Federation: federation, Users: users }));
 jest.mock('uuid', () => ({ v4: jest.fn(() => `uuid-${++seq}`) }));
 
@@ -87,6 +89,17 @@ describe('federation delivery production behavior', () => {
 
     expect(order).toEqual(['persist', 'post', 'ack']);
     expect(fetchT).toHaveBeenCalledWith('https://remote.example/inbox', expect.objectContaining({ method: 'POST' }));
+    const [id, , claim] = federation.upsertDeliveryEntry.mock.calls[0]!;
+    expect(claim).toEqual({ owner: expect.any(String), until: expect.any(Number) });
+    expect(federation.removeDeliveryEntry).toHaveBeenCalledWith(id, claim?.owner);
+  });
+
+  it('persists only the signing identity when given a full user record', async () => {
+    const fullUser = { ...actor, apPrivateKey: 'test-key-marker', email: 'fixture@example.invalid', password: 'test-password-marker' };
+    await delivery.deliverApActivity('https://remote.example/inbox', activity, fullUser);
+
+    const [, row] = federation.upsertDeliveryEntry.mock.calls[0]!;
+    expect(row.payload).toEqual({ inboxUrl: 'https://remote.example/inbox', activity, fromUser: actor });
   });
 
   it('resolves an actor to sharedInbox before delivering', async () => {
@@ -118,28 +131,32 @@ describe('federation delivery production behavior', () => {
 
     await delivery.deliverApActivity('https://remote.example/users/bob', activity, null);
 
-    expect(federation.upsertDeliveryEntry).toHaveBeenCalledTimes(2); // initial intent + retry schedule
+    expect(federation.upsertDeliveryEntry).toHaveBeenCalledTimes(1);
+    expect(federation.releaseDeliveryClaim).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.objectContaining({ attempts: 0 }));
     expect(federation.removeDeliveryEntry).not.toHaveBeenCalled();
   });
 
   it('keeps the durable row queued after a transient network failure', async () => {
     fetchT.mockRejectedValueOnce(new Error('network down'));
     await delivery.deliverApActivity('https://remote.example/inbox', activity, null);
-    expect(federation.upsertDeliveryEntry).toHaveBeenCalledTimes(2);
+    expect(federation.upsertDeliveryEntry).toHaveBeenCalledTimes(1);
+    expect(federation.releaseDeliveryClaim).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.objectContaining({ attempts: 0 }));
     expect(federation.removeDeliveryEntry).not.toHaveBeenCalled();
   });
 
   it('drops a permanently gone 410 target instead of retrying forever', async () => {
     fetchT.mockResolvedValueOnce({ ok: false, status: 410 });
     await delivery.deliverApActivity('https://remote.example/inbox', activity, null);
-    expect(federation.removeDeliveryEntry).toHaveBeenCalledTimes(1);
+    expect(federation.deadLetterDelivery).toHaveBeenCalledWith(expect.any(String), expect.any(String), 'permanent_failure', 0);
+    expect(federation.releaseDeliveryClaim).not.toHaveBeenCalled();
     expect(federation.upsertDeliveryEntry).toHaveBeenCalledTimes(1);
   });
 
   it('requeues retryable non-2xx delivery failures', async () => {
     fetchT.mockResolvedValueOnce({ ok: false, status: 503 });
     await delivery.deliverApActivity('https://remote.example/inbox', activity, null);
-    expect(federation.upsertDeliveryEntry).toHaveBeenCalledTimes(2);
+    expect(federation.upsertDeliveryEntry).toHaveBeenCalledTimes(1);
+    expect(federation.releaseDeliveryClaim).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.objectContaining({ attempts: 0 }));
     expect(federation.removeDeliveryEntry).not.toHaveBeenCalled();
   });
 

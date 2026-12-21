@@ -60,7 +60,7 @@
 import express, { Request, Response } from 'express';
 import { safeCastAuthed as castAuthed } from '../../lib/authSafe';
 export const usersRouter = express.Router();
-import { Users, Servers, Members, Auth } from '../../db/repositories';
+import { Users, Servers, Members, Auth, Channels } from '../../db/repositories';
 import db from '../../db/loader';
 import logger from '../../lib/logger';
 import {
@@ -72,6 +72,7 @@ import { limits } from '../../middleware/rateLimit';
 import { adminOnly, logAction } from './middleware';
 import { requireStepUp } from '../../lib/stepUp';
 import { disconnectLiveUserSessions } from '../../lib/sessionRevocation';
+import { recheckLiveAccess } from '../../lib/liveAccessRecheck';
 import { parseBoundedPositiveIntQuery } from '../../lib/queryNumbers';
 
 // ── GET /api/admin/users ───────────────────────────────────────
@@ -190,8 +191,10 @@ usersRouter.delete('/servers/:id', authMiddleware, limits.moderation(), adminOnl
 
   // Admin ve owner delete aynı graph/durability sahibini kullanır; iki ayrı
   // eksik cascade listesi zamanla birbirinden sapmamalı.
+  const deletedChannelIds = await Channels.findIdsByServer(server._id);
   const result = await Servers.deleteGraphAtomic(server._id);
   if (result === 'not_found') return res.status(404).json({ error: 'Server not found' });
+  recheckLiveAccess(server._id, { deletedChannelIds });
   await logAction(_u.id, 'delete_server', server._id, { name: server.name });
   res.json({ ok: true });
 });

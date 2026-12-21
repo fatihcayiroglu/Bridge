@@ -66,6 +66,17 @@ describe('P7 local-first outbox runtime', () => {
     expect(JSON.stringify(localStorage)).not.toContain('secret-a');
   });
 
+  it('keeps timestamp ties in the same raw ID order before and after hydration', async () => {
+    putLegacyOutboxEntry(entry('é'));
+    putLegacyOutboxEntry(entry('e\u0301'));
+    expect(readLocalFirstOutbox('u1').map(value => value.ackId)).toEqual(['e\u0301', 'é']);
+    expect(putLocalFirstOutboxEntry(entry('A'))).toBe(true);
+    expect(readLocalFirstOutbox('u1').map(value => value.ackId)).toEqual(['A', 'e\u0301', 'é']);
+    await hydrateLocalFirstOutbox('u1');
+    await flushLocalFirstOutbox('u1');
+    expect(readLocalFirstOutbox('u1').map(value => value.ackId)).toEqual(['A', 'e\u0301', 'é']);
+  });
+
   it('patches the same ackId in place', async () => {
     putLocalFirstOutboxEntry(entry('a'));
     const patched = patchLocalFirstOutboxEntry('u1', 'a', {

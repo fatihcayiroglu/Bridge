@@ -1,7 +1,7 @@
 // server/lib/deleteMessageCascade.ts
 // Mesaj silme + thread cascade — messages-edit ve plugin actions ortak kullanımı.
 
-import { Messages } from '../db/repositories';
+import { Messages, VoiceMessages } from '../db/repositories';
 import Threads from '../db/repositories/ThreadRepository';
 import { tryRequire } from './_optional-require';
 import logger from './logger';
@@ -25,6 +25,9 @@ export interface MessageForDelete {
   channelId: string;
   serverId:  string;
   threadId?: string;
+  /** Optional: when absent the row is read so a voice message is never left behind. */
+  type?: string;
+  fileUrl?: string | null;
 }
 
 /** Mesajı sil; tx varsa thread + unread cascade. Başarısızlıkta false döner. */
@@ -39,6 +42,15 @@ export async function deleteMessageWithCascade(
   const isMockDb = !!(db as { _reset?: () => void } | null)?._reset;
   const withTx     = !isMockDb && typeof db?._transaction === 'function';
 
+  // A voice message also owns a voice_messages row (audio reference, waveform, TRANSCRIPT of what the
+  // person said). Deleting the chat message must delete that row too, or the transcript stays readable
+  // through GET /api/voice-messages/:id/transcript and the audio stays referenced (so never reaped).
+  let voiceUrl: string | null = null;
+  try {
+    const row = msg.type !== undefined ? msg : await Messages.findById(messageId) as { type?: string; fileUrl?: string | null } | null;
+    if (row?.type === 'voice_message' && typeof row.fileUrl === 'string' && row.fileUrl) voiceUrl = row.fileUrl;
+  } catch { /* an unreadable row is handled by the delete itself */ }
+
   try {
     if (withTx && db?._transaction) {
       await db._transaction(async (client: DbClient) => {
@@ -46,6 +58,7 @@ export async function deleteMessageWithCascade(
           await client.query('DELETE FROM thread_messages WHERE "threadId" = $1', [msg.threadId]);
           await client.query('DELETE FROM threads WHERE _id = $1', [msg.threadId]);
         }
+        if (voiceUrl) await client.query('DELETE FROM voice_messages WHERE "channelId" = $1 AND url = $2', [channelId, voiceUrl]);
         // Canonical delete semantics are soft-delete across REST, Socket.IO and
         // plugin transports. Scrub every user-controlled payload field so a
         // deleted row cannot leak original plaintext/ciphertext/attachment data
@@ -93,6 +106,7 @@ export async function deleteMessageWithCascade(
         await Messages.deleteByChannel?.(msg.threadId);
         await Threads.delete(msg.threadId);
       }
+      if (voiceUrl) await VoiceMessages.remove({ channelId, url: voiceUrl });
       await Messages.softDelete(messageId, deletedBy);
       // tx'siz yol (mock/in-memory): aynı işaretleme repository üzerinden.
       await Messages.markRepliesDeleted?.(msg.channelId, messageId);

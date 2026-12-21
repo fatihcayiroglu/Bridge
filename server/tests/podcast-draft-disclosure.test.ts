@@ -44,6 +44,7 @@ jest.mock('../middleware/auth', () => ({
     catch { res.status(401).json({ error: 'Invalid token' }); }
   },
   verifyToken: (t: string) => { try { return require('jsonwebtoken').verify(t, 'test-jwt-secret-long-enough-32chars!!'); } catch { return null; } },
+  verifyAccessToken: async (t: string) => { try { return require('jsonwebtoken').verify(t, 'test-jwt-secret-long-enough-32chars!!'); } catch { return null; } },
 }));
 
 import request from 'supertest';

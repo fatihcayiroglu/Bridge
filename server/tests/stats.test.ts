@@ -20,6 +20,7 @@ jest.mock('../db/repositories/StatsRepository.js', () => {
 
   return {
     Stats: {
+      getCommunityParticipation: jest.fn(async () => [{ day: '2026-11-16', minimumPeople: 5 }]),
       getServerStats: jest.fn(async (serverId) => {
         const now = Date.now();
         const messages = await db.messages.find({ serverId });
@@ -107,6 +108,28 @@ describe('Stats Routes', () => {
     await db.members.insert({ userId: ownerId,  serverId, roles: [] });
     await db.members.insert({ userId: memberId, serverId, roles: [] });
     await db.channels.insert({ _id: channelId, serverId, name: 'general', type: 'text' });
+  });
+
+  it('serves the fixed participation view only to the owner and only when enabled', async () => {
+    const previous = process.env.BRIDGE_COMMUNITY_PARTICIPATION;
+    const path = `/api/servers/${serverId}/stats/participation`;
+    const get = (url: string, token: string) => request(app).get(url).set('Authorization', `Bearer ${token}`);
+    try {
+      delete process.env.BRIDGE_COMMUNITY_PARTICIPATION;
+      expect((await get(path, ownerToken)).status).toBe(404);
+      expect((await get(`/api/servers/${serverId}/stats`, ownerToken)).body).not.toHaveProperty('communityParticipationEnabled');
+      process.env.BRIDGE_COMMUNITY_PARTICIPATION = '1';
+      expect((await get(path, memberToken)).status).toBe(403);
+      expect((await get(path, strangerToken)).status).toBe(403);
+      const response = await get(`${path}?days=1&from=2024-01-01`, ownerToken);
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('private, no-store');
+      expect(response.body).toEqual({ days: [{ day: '2026-11-16', minimumPeople: 5 }] });
+      expect((await get(`/api/servers/${serverId}/stats`, ownerToken)).body.communityParticipationEnabled).toBe(true);
+    } finally {
+      if (previous === undefined) delete process.env.BRIDGE_COMMUNITY_PARTICIPATION;
+      else process.env.BRIDGE_COMMUNITY_PARTICIPATION = previous;
+    }
   });
 
   describe('GET /:serverId/stats — access control', () => {

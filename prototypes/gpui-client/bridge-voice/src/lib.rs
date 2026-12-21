@@ -1,0 +1,57 @@
+//! Native voice for Bridge (workstream D, step 5).
+//!
+//! Signalling is Bridge's own `sfu:*` protocol (server/socket/handlers/mediasoup/index.ts) over the
+//! client's existing Socket.IO connection (`bridge_net::Realtime::request`). Media: one webrtc-rs
+//! PeerConnection per mediasoup transport, as mediasoup-client does: a send transport producing
+//! Opus, and ONE recv transport carrying every consumer (the server refuses a second recv
+//! transport), renegotiated when a producer appears.
+//!
+//! OS audio devices: [`devices`] (feature `devices`). Video (camera and screen producers, video
+//! consumers): [`video`] with VP8 through libvpx (WORKSTREAM-G3.md). Not yet here: echo
+//! cancellation / noise suppression, simulcast sending.
+
+pub mod audio;
+#[cfg(feature = "devices")]
+pub mod devices;
+/// Classifies real-time test failures as product failures or independently observed host pauses.
+#[cfg(feature = "devices")]
+#[doc(hidden)]
+pub mod host_pause;
+pub mod sdp;
+mod session;
+pub mod video;
+
+pub use audio::{AudioSink, AudioSource, MeterSink, PeerLevel, SilenceSource, ToneSource};
+pub use session::{VoiceSession, VoiceStats, rtp_capabilities};
+
+#[derive(Debug, thiserror::Error)]
+pub enum VoiceError {
+    #[error(transparent)]
+    Api(#[from] bridge_net::ApiError),
+    #[error("webrtc: {0}")]
+    WebRtc(String),
+    #[error("protocol: {0}")]
+    Protocol(String),
+    #[error("opus: {0}")]
+    Opus(String),
+    #[error("audio device: {0}")]
+    Device(String),
+    #[error("timed out: {0}")]
+    Timeout(String),
+    #[error("video: {0}")]
+    Video(String),
+}
+
+impl From<webrtc::Error> for VoiceError {
+    fn from(e: webrtc::Error) -> Self {
+        VoiceError::WebRtc(e.to_string())
+    }
+}
+
+impl From<opus::Error> for VoiceError {
+    fn from(e: opus::Error) -> Self {
+        VoiceError::Opus(e.to_string())
+    }
+}
+
+pub type Result<T> = std::result::Result<T, VoiceError>;

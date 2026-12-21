@@ -8,6 +8,7 @@
 import { auditProxyConfig } from './clientIp';
 import { validateWebAuthnOriginConfiguration } from './webauthn-origin';
 import { sharedUploadStorageProblem } from './uploadStorageTopology';
+import { parseRegionConfig } from './regionConfig';
 
 const IS_TEST = process.env.NODE_ENV === 'test';
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -313,6 +314,26 @@ const rules = [
       };
     }
     return { name: 'METRICS_SECRET', ok: true };
+  })(),
+
+  // ── P9: regional configuration (optional, ADVISORY ONLY) ─────
+  // With none of BRIDGE_REGION / BRIDGE_REGIONS / BRIDGE_RESIDENCY_ZONES set the
+  // deployment is single-region and nothing is printed.
+  //
+  // This rule can NEVER stop a start, in any environment: it always reports
+  // `ok: true` and at most adds a boot warning. No route, cache or job reads the
+  // regional configuration yet (lib/regionConfig.ts), so refusing to start would
+  // protect nothing and could take down a working single-region deployment over
+  // a stray variable. When a consumer of the configuration is introduced, that
+  // change must decide — with tests — whether an invalid value becomes fatal.
+  ((): EnvResult => {
+    try {
+      parseRegionConfig(process.env);
+      return { name: 'BRIDGE_REGION', ok: true };
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'unknown error';
+      return { name: 'BRIDGE_REGION', ok: true, warn: `Regional configuration is invalid and is ignored: ${reason}` };
+    }
   })(),
 ];
 

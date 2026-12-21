@@ -41,6 +41,23 @@ export async function waitFor(fn, { timeoutMs = 30_000, intervalMs = 100, label 
   throw new Error(`timeout waiting for ${label}${last ? `: ${last.message}` : ''}`);
 }
 
+/** Identify an owned listening socket, rather than trusting an arbitrary process on a fixed port.
+ * The network lab runs on Linux with iproute2; unavailable PID evidence fails closed.
+ * This is a host diagnostic, not a defence against a privileged malicious process.
+ */
+export function listenerOwnedBy(port, pid) {
+  if (!Number.isSafeInteger(port) || port < 1 || port > 65535 || !Number.isSafeInteger(pid) || pid <= 1) return false;
+  const result = spawnSync('ss', ['-H', '-ltnp'], { encoding: 'utf8', timeout: 2000 });
+  if (result.error || result.status !== 0) throw new Error('TCP socket ownership inspection unavailable');
+  return result.stdout.split('\n').some((line) => {
+    const columns = line.trim().split(/\s+/);
+    if (columns.length < 5 || columns[0] !== 'LISTEN') return false;
+    const local = columns[3];
+    if (!local || !local.endsWith(`:${port}`)) return false;
+    return [...line.matchAll(/\bpid=(\d+),/g)].some((match) => Number(match[1]) === pid);
+  });
+}
+
 export function portOpen(port, host = '127.0.0.1') {
   return new Promise((resolve) => {
     const s = net.connect({ port, host });
@@ -112,6 +129,11 @@ export class Cluster {
     this.logs = path.join(this.workDir, 'logs');
     fs.mkdirSync(this.logs, { recursive: true });
     this.pgBin = findPgBin();
+    // Ownership is acquired only after successfully starting an isolated instance.
+    this._pgOwned = false;
+    this._pgRunning = false;
+    this._pgCreated = false;
+    this.nodeEntry = opts.nodeEntry || 'dist/index.js'; // injectable real child entry for isolated lifecycle tests
     this.versions = {};
   }
 
@@ -138,10 +160,13 @@ export class Cluster {
   }
 
   async startPostgres() {
+    if (this._pgOwned || this._pgRunning) throw new Error('PostgreSQL already managed by this cluster');
     if (!this.pgBin) throw new Error('PostgreSQL binaries not found (set MN_PG_BIN)');
     const data = path.join(this.pgDir, 'data');
+    if (fs.existsSync(data)) throw new Error('PostgreSQL data directory already exists and ownership cannot be proved');
     if (!fs.existsSync(data)) {
       fs.mkdirSync(this.pgDir, { recursive: true, mode: 0o700 });
+      this._pgCreated = true;
       const pw = path.join(this.pgDir, 'pgpw');
       fs.writeFileSync(pw, 'mn_pg_password\n');
       if (PG_USER) {
@@ -158,6 +183,8 @@ export class Cluster {
       ].join('\n'));
     }
     runPg(path.join(this.pgBin, 'pg_ctl'), ['-D', data, '-l', path.join(this.pgDir, 'postgres.log'), '-w', 'start']);
+    this._pgOwned = true;
+    this._pgRunning = true;
     this.versions.postgres = run(path.join(this.pgBin, 'postgres'), ['--version']).trim();
     const env = { ...process.env, PGPASSWORD: 'mn_pg_password' };
     const exists = spawnSync('psql', ['-h', '127.0.0.1', '-p', String(this.pgPort), '-U', 'bridge', '-d', 'postgres', '-tAc',
@@ -173,11 +200,15 @@ export class Cluster {
 
   /** `immediate` = crash-like shutdown (no checkpoint); `fast` = clean. */
   stopPostgres(mode = 'immediate') {
+    if (!this._pgOwned || !this._pgRunning) throw new Error('PostgreSQL stop requires this cluster to own a running instance');
     runPg(path.join(this.pgBin, 'pg_ctl'), ['-D', path.join(this.pgDir, 'data'), '-m', mode, '-w', 'stop']);
+    this._pgRunning = false;
   }
 
   restartPostgres() {
+    if (!this._pgOwned || this._pgRunning) throw new Error('PostgreSQL restart requires a stopped cluster-owned instance');
     runPg(path.join(this.pgBin, 'pg_ctl'), ['-D', path.join(this.pgDir, 'data'), '-l', path.join(this.pgDir, 'postgres.log'), '-w', 'start']);
+    this._pgRunning = true;
   }
 
   psql(sql) {
@@ -187,23 +218,60 @@ export class Cluster {
 
   // ── Redis ─────────────────────────────────────────────────────────────────
   async startRedis() {
+    if (this.redisProc) throw new Error('Redis process already tracked by this cluster');
+    // A reachable fixed port is not evidence that OUR redis-server started.
+    if (await portOpen(this.redisPort)) throw new Error('Redis port occupied before startup; refusing to attach');
     const conf = [
       '--port', String(this.redisPort), '--bind', '127.0.0.1', '--save', '', '--appendonly', 'no',
-      '--dir', this.workDir, '--logfile', path.join(this.logs, 'redis.log'),
+      '--daemonize', 'no', '--dir', this.workDir, '--logfile', path.join(this.logs, 'redis.log'),
     ];
-    this.redisProc = spawn('redis-server', conf, { stdio: 'ignore' });
-    await waitFor(() => portOpen(this.redisPort), { label: 'redis' });
-    this.versions.redis = run('redis-server', ['--version']).trim();
+    const child = spawn('redis-server', conf, { stdio: 'ignore' });
+    let spawnError = false;
+    child.once('error', () => { spawnError = true; }); // missing executable must not crash the harness
+    this.redisProc = child;
+    try {
+      await waitFor(async () => {
+        if (spawnError || !Number.isSafeInteger(child.pid) || child.exitCode !== null || child.signalCode !== null) {
+          throw new Error('cluster Redis process failed during startup');
+        }
+        if (!(await portOpen(this.redisPort))) return false;
+        // `INFO server` is queried only for identity, never for shutdown.
+        // It must match the ChildProcess returned by our own spawn().
+        const r = spawnSync('redis-cli', ['-p', String(this.redisPort), 'INFO', 'server'], { encoding: 'utf8', timeout: 1500 });
+        const reportedPid = /^process_id:(\d+)\s*$/m.exec(r.stdout || '');
+        if (r.error || r.status !== 0 || Number(reportedPid?.[1]) !== child.pid) {
+          throw new Error('Redis socket ownership cannot be verified');
+        }
+        return true;
+      }, { label: 'cluster-owned Redis readiness', timeoutMs: 6000, intervalMs: 75 });
+      this.versions.redis = run('redis-server', ['--version']).trim();
+    } catch (err) {
+      // Never signal an unrelated listener. Kill only our spawned child.
+      if (Number.isSafeInteger(child.pid) && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+      // Retain the handle if the process might still be alive so teardown can retry.
+      if (!Number.isSafeInteger(child.pid) || child.exitCode !== null || child.signalCode !== null) this.redisProc = null;
+      throw new Error(`Redis startup rejected: ${err.message}`);
+    }
   }
 
   redisCli(...args) {
     return spawnSync('redis-cli', ['-p', String(this.redisPort), ...args], { encoding: 'utf8' }).stdout.trim();
   }
 
-  /** Connection refused: the process is gone. */
+  /** Only the exact child created by this cluster may be stopped. */
   async stopRedis() {
-    this.redisCli('SHUTDOWN', 'NOSAVE');
-    await waitFor(async () => !(await portOpen(this.redisPort)), { label: 'redis down' });
+    const child = this.redisProc;
+    if (!child) return;
+    if (!Number.isSafeInteger(child.pid) || child.pid <= 1) throw new Error('Redis child identity unavailable');
+    if (child.exitCode === null && child.signalCode === null) {
+      // Redis can be SIGSTOP-pausable in the scenarios. Unpause then terminate
+      // the owned child; NEVER send SHUTDOWN over the fixed TCP port.
+      if (!child.kill('SIGCONT') || !child.kill('SIGTERM')) throw new Error('Redis owned-child stop signal failed');
+      await waitFor(() => child.exitCode !== null || child.signalCode !== null,
+        { label: 'owned Redis process exit', timeoutMs: 5000 });
+    }
+    await waitFor(async () => !(await portOpen(this.redisPort)),
+      { label: 'owned Redis endpoint release', timeoutMs: 3000 });
     this.redisProc = null;
   }
 
@@ -225,18 +293,67 @@ export class Cluster {
   }
 
   // ── S3 ────────────────────────────────────────────────────────────────────
-  async startS3() {
-    if (!process.env.MN_S3_ENDPOINT) {
-      const moto = process.env.MN_MOTO_SERVER;
-      if (!moto) throw new Error('Set MN_S3_ENDPOINT (external S3) or MN_MOTO_SERVER (path to moto_server)');
-      this.s3Proc = spawn(moto, ['-H', '127.0.0.1', '-p', String(this.s3Port)], {
-        stdio: ['ignore', fs.openSync(path.join(this.logs, 's3.log'), 'a'), fs.openSync(path.join(this.logs, 's3.log'), 'a')],
-      });
-      this.versions.s3 = `moto_server ${spawnSync(moto.replace(/moto_server$/, 'python'), ['-c', 'import moto;print(moto.__version__)'], { encoding: 'utf8' }).stdout.trim()}`;
-      await waitFor(() => portOpen(this.s3Port), { label: 's3', timeoutMs: 60_000 });
-    } else {
-      this.versions.s3 = `external ${process.env.MN_S3_ENDPOINT}`;
+  /** Start only a newly spawned moto process. Never adopt an existing port. */
+  async startMoto({ timeoutMs = 60_000 } = {}) {
+    if (this.s3Proc) throw new Error('S3 process already tracked by this cluster');
+    const moto = process.env.MN_MOTO_SERVER;
+    if (!moto) throw new Error('Set MN_MOTO_SERVER (path to moto_server)');
+    if (await portOpen(this.s3Port)) throw new Error('S3 port occupied before startup; refusing to attach');
+    const logfile = fs.openSync(path.join(this.logs, 's3.log'), 'a');
+    let child;
+    try {
+      child = spawn(moto, ['-H', '127.0.0.1', '-p', String(this.s3Port)], { stdio: ['ignore', logfile, logfile] });
+    } finally {
+      fs.closeSync(logfile);
     }
+    const state = { failed: false };
+    child.once('error', () => { state.failed = true; }); // missing executable must not crash the CLI
+    this.s3Proc = child;
+    try {
+      await waitFor(async () => {
+        if (state.failed || !Number.isSafeInteger(child.pid) || child.exitCode !== null || child.signalCode !== null) {
+          throw new Error('owned S3 process failed before readiness');
+        }
+        if (!(await portOpen(this.s3Port))) return false;
+        if (!listenerOwnedBy(this.s3Port, child.pid)) throw new Error('S3 port belongs to another process');
+        return true;
+      }, { label: 'owned S3 listener', timeoutMs, intervalMs: 100 });
+    } catch {
+      // Only signal the exact ChildProcess created by this invocation.
+      if (Number.isSafeInteger(child.pid) && child.exitCode === null && child.signalCode === null) {
+        child.kill('SIGTERM');
+        try { await waitFor(() => child.exitCode !== null || child.signalCode !== null,
+          { label: 'failed S3 child exit', timeoutMs: 3000 }); } catch { /* teardown retries */ }
+      }
+      if (child.exitCode !== null || child.signalCode !== null || !Number.isSafeInteger(child.pid)) this.s3Proc = null;
+      throw new Error('S3 startup ownership could not be verified');
+    }
+    const versionExe = moto.replace(/moto_server$/, 'python');
+    const version = spawnSync(versionExe, ['-c', 'import moto;print(moto.__version__)'],
+      { encoding: 'utf8', timeout: 2000 });
+    this.versions.s3 = version.status === 0 && version.stdout?.trim()
+      ? `moto_server ${version.stdout.trim()}` : 'moto_server (version unavailable)';
+  }
+
+  async stopMoto() {
+    const child = this.s3Proc;
+    if (!child) return;
+    if (!Number.isSafeInteger(child.pid) || child.pid <= 1) {
+      if (child.exitCode !== null || child.signalCode !== null) { this.s3Proc = null; return; }
+      throw new Error('S3 child identity unavailable');
+    }
+    if (child.exitCode === null && child.signalCode === null) {
+      if (!child.kill('SIGTERM')) throw new Error('S3 owned-child stop signal rejected');
+      await waitFor(() => child.exitCode !== null || child.signalCode !== null,
+        { label: 'owned S3 exit', timeoutMs: 5000 });
+    }
+    if (await portOpen(this.s3Port)) throw new Error('S3 port still occupied after owned child exit');
+    this.s3Proc = null;
+  }
+
+  async startS3() {
+    if (!process.env.MN_S3_ENDPOINT) await this.startMoto();
+    else this.versions.s3 = `external ${process.env.MN_S3_ENDPOINT}`;
     const { S3Client, CreateBucketCommand } = await import(path.join(REPO, 'node_modules/@aws-sdk/client-s3/dist-cjs/index.js'));
     this.s3 = new S3Client({
       endpoint: this.s3Endpoint, region: 'us-east-1', forcePathStyle: true,
@@ -335,19 +452,31 @@ export class Cluster {
   }
 
   async startNode(name, extraEnv = {}) {
-    const out = fs.openSync(path.join(this.logs, `node-${name}.log`), 'a');
+    if (!this.nodeNames.includes(name)) throw new Error('unrecognized cluster node');
+    const previous = this.nodes.get(name);
+    if (previous && !previous.exited) throw new Error('node already tracked and running');
+    if (await portOpen(this.nodePort(name))) throw new Error('node port occupied before startup; refusing to attach');
     fs.mkdirSync(this.uploadRoot(name), { recursive: true });
-    const proc = spawn(process.execPath, ['dist/index.js'], {
-      cwd: SERVER, env: { ...process.env, ...this.nodeEnv(name), ...extraEnv }, stdio: ['ignore', out, out],
-    });
-    const node = { name, proc, url: this.nodeUrl(name), startedAt: Date.now(), exited: null };
+    const logfile = fs.openSync(path.join(this.logs, `node-${name}.log`), 'a');
+    let proc;
+    try {
+      proc = spawn(process.execPath, [this.nodeEntry], {
+        cwd: SERVER, env: { ...process.env, ...this.nodeEnv(name), ...extraEnv }, stdio: ['ignore', logfile, logfile],
+      });
+    } finally {
+      fs.closeSync(logfile);
+    }
+    const node = { name, proc, url: this.nodeUrl(name), startedAt: Date.now(), exited: null, spawnFailed: false };
+    proc.once('error', () => { node.spawnFailed = true; });
     proc.once('exit', (code, signal) => {
       node.exited = { code, signal, at: Date.now() };
       this.exitHistory.push({ name, ...node.exited });
     });
     this.nodes.set(name, node);
     await waitFor(async () => {
-      if (node.exited) throw new Error(`node ${name} exited ${JSON.stringify(node.exited)}; see ${path.join(this.logs, `node-${name}.log`)}`);
+      if (node.spawnFailed || node.exited || !Number.isSafeInteger(proc.pid)) throw new Error('owned node process failed');
+      if (!(await portOpen(this.nodePort(name)))) return false;
+      if (!listenerOwnedBy(this.nodePort(name), proc.pid)) throw new Error('node port belongs to another process');
       const r = await fetch(`${node.url}/api/health/ready`).catch(() => null);
       return r?.ok;
     }, { timeoutMs: 60_000, label: `node ${name} ready` });
@@ -359,8 +488,8 @@ export class Cluster {
   async killNode(name, signal = 'SIGKILL') {
     const node = this.nodes.get(name);
     if (!node || node.exited) return;
-    node.proc.kill(signal);
-    await waitFor(() => node.exited, { label: `node ${name} exit` });
+    if (!Number.isSafeInteger(node.proc.pid) || !node.proc.kill(signal)) throw new Error('node stop signal rejected');
+    await waitFor(() => node.exited, { label: `node ${name} exit`, timeoutMs: 5000 });
   }
 
   nodeLog(name) {
@@ -392,15 +521,28 @@ export class Cluster {
   }
 
   async down() {
-    for (const node of this.nodes.values()) if (!node.exited) node.proc.kill('SIGKILL');
-    await this.pgProxy?.stop();
-    try { this.redisCli('SHUTDOWN', 'NOSAVE'); } catch { /* already down */ }
-    this.resumeRedis();
-    try { this.stopPostgres('fast'); } catch { /* already down */ }
-    // The server log is evidence; the data directory is disposable.
-    try { fs.copyFileSync(path.join(this.pgDir, 'postgres.log'), path.join(this.logs, 'postgres.log')); } catch { /* no log */ }
-    if (PG_USER) { try { fs.rmSync(this.pgDir, { recursive: true, force: true }); } catch { /* best effort */ } }
-    await this.s3Proxy?.stop();
-    this.s3Proc?.kill('SIGKILL');
+    // Cleanup remains comprehensive, but failures are never hidden from the
+    // media-lab teardown gate. No fixed-port service gets a remote kill command.
+    const failures = [];
+    const attempt = async (label, action) => {
+      try { await action(); } catch { failures.push(label); }
+    };
+    for (const node of this.nodes.values()) {
+      if (!node.exited) await attempt(`node:${node.name}`, async () => {
+        if (!Number.isSafeInteger(node.proc.pid) || !node.proc.kill('SIGKILL')) throw new Error('node stop signal rejected');
+        await waitFor(() => node.exited, { label: `node ${node.name} exit`, timeoutMs: 5000 });
+      });
+    }
+    await attempt('pg-proxy', () => this.pgProxy?.stop());
+    await attempt('redis', () => this.stopRedis());
+    if (this._pgRunning) await attempt('postgres', () => this.stopPostgres('fast'));
+    // Never read or delete a pre-existing foreign PG data directory.
+    if (this._pgCreated) {
+      try { fs.copyFileSync(path.join(this.pgDir, 'postgres.log'), path.join(this.logs, 'postgres.log')); } catch { /* missing log */ }
+      if (PG_USER && !this._pgRunning) await attempt('pg-files', () => fs.rmSync(this.pgDir, { recursive: true, force: true }));
+    }
+    await attempt('s3-proxy', () => this.s3Proxy?.stop());
+    await attempt('s3', () => this.stopMoto());
+    if (failures.length) throw new Error(`cluster teardown failed at ${failures.join(', ')}`);
   }
 }

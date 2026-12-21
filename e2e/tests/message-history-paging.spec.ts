@@ -46,7 +46,7 @@ test.describe('Message history paging in the message list', () => {
 
     const socket = await openSocket(token);
     try {
-      await joinChannelConfirmed(socket, channelId, serverId, 6, 'alice');
+      await joinChannelConfirmed(socket, channelId, serverId, 'alice');
       for (let i = 0; i < TOTAL; i++) {
         await paceSends('alice');
         const content = `paging-${String(i).padStart(3, '0')}-${stamp}`;

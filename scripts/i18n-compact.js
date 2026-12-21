@@ -1,0 +1,83 @@
+'use strict';
+// scripts/i18n-compact.js — build-time compaction of the locale chunks (X-P8-J bundle budget).
+//
+// Measured 2026-11-25: the 10 locale chunks were 1,493 KB of the 3,494 KB shipped total, and every one of them
+// repeated all 2,605 translation KEYS (~65 KB of key text per locale). This transform ships the key list ONCE, in a
+// shared module, and each locale as an array of values in canonical key order. At runtime each locale module still
+// default-exports exactly the same { key: value } table, so lookups and fallbacks are unchanged; the equivalence is
+// pinned by scripts/release-integrity.test.js for all 10 locales.
+//
+// Only the build uses this; tests and type checks read the TypeScript sources directly.
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const LOCALES = ['tr', 'en', 'es', 'ru', 'ja', 'ko', 'zh', 'pt', 'de', 'fr'];
+const KEYS_MODULE = 'bridge:i18n-keys';
+const LOCALE_FILE = /[\\/]client[\\/]js[\\/]core[\\/]i18n[\\/](tr|en|es|ru|ja|ko|zh|pt|de|fr)\.ts$/;
+
+/** The translations object of a locale source file (same extraction as scripts/check-i18n-usage.js). */
+function readTable(file) {
+  const src = fs.readFileSync(file, 'utf8');
+  const m = /const\s+translations\s*:\s*Record<string,\s*string>\s*=\s*/.exec(src);
+  if (!m) throw new Error(`${file}: translations object not found`);
+  const start = m.index + m[0].length;
+  const exportAt = src.indexOf('export default translations', start);
+  const end = src.lastIndexOf(';', exportAt);
+  if (exportAt < 0 || end < start) throw new Error(`${file}: translations object end not found`);
+  // Refuse anything but a plain table + default export: the transform replaces the whole module.
+  const rest = src.slice(0, m.index).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '').trim() + src.slice(exportAt + 'export default translations'.length).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '').replace(/[;\s]/g, '');
+  if (rest) throw new Error(`${file}: unexpected code outside the translations table`);
+  const table = vm.runInNewContext(`(${src.slice(start, end).trim()})`, Object.create(null), { timeout: 1500 });
+  for (const [key, value] of Object.entries(table)) {
+    if (typeof value !== 'string') throw new Error(`${file}: value of ${key} is not a string`);
+  }
+  return table;
+}
+
+/** Canonical key order: the English table's insertion order. */
+function canonicalKeys(i18nDir) {
+  return Object.keys(readTable(path.join(i18nDir, 'en.ts')));
+}
+
+function keysModule(keys) {
+  return `export const I18N_KEYS = ${JSON.stringify(keys)};\n`;
+}
+
+/** A locale module equivalent to `export default <table>`, using the shared key list. */
+function compactLocaleModule(table, keys) {
+  const known = new Set(keys);
+  const values = keys.map((k) => (Object.prototype.hasOwnProperty.call(table, k) ? table[k] : 0));
+  const extra = {};
+  for (const k of Object.keys(table)) if (!known.has(k)) extra[k] = table[k];
+  return [
+    `import { I18N_KEYS } from ${JSON.stringify(KEYS_MODULE)};`,
+    `const V = ${JSON.stringify(values)};`,
+    'const translations = {};',
+    'for (let i = 0; i < I18N_KEYS.length; i++) if (V[i] !== 0) translations[I18N_KEYS[i]] = V[i];',
+    `Object.assign(translations, ${JSON.stringify(extra)});`,
+    'export default translations;',
+    '',
+  ].join('\n');
+}
+
+/** esbuild plugin; keys are re-read on every build so watch mode never ships a stale list. */
+function i18nCompactPlugin(i18nDir) {
+  return {
+    name: 'bridge-i18n-compact',
+    setup(build) {
+      let keys = null;
+      build.onStart(() => { keys = null; });
+      const current = () => (keys ??= canonicalKeys(i18nDir));
+      build.onResolve({ filter: /^bridge:i18n-keys$/ }, () => ({ path: 'i18n-keys', namespace: 'bridge-i18n' }));
+      build.onLoad({ filter: /.*/, namespace: 'bridge-i18n' }, () => ({ contents: keysModule(current()), loader: 'js' }));
+      build.onLoad({ filter: LOCALE_FILE }, (args) => ({
+        contents: compactLocaleModule(readTable(args.path), current()),
+        loader: 'js',
+        watchFiles: [path.join(i18nDir, 'en.ts')],
+      }));
+    },
+  };
+}
+
+module.exports = { LOCALES, KEYS_MODULE, LOCALE_FILE, readTable, canonicalKeys, keysModule, compactLocaleModule, i18nCompactPlugin };

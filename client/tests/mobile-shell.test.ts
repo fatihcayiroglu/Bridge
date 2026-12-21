@@ -116,6 +116,26 @@ describe('Phase 9 narrow shell controller', () => {
     expect(channels.classList.contains('has-pip')).toBe(false);
   });
 
+  it('boot-time channel restoration does not close a drawer the user just opened (Chromium U-14 race)', () => {
+    BridgeRegistry.call('mobileNav', 'servers');
+    const serverList = document.querySelector('.server-list')!;
+    expect(serverList.classList.contains('open')).toBe(true);
+
+    document.dispatchEvent(new CustomEvent('bridge:channel-selected', { detail: { channelId: 'c1', boot: true } }));
+    expect(serverList.classList.contains('open')).toBe(true);
+    expect(document.getElementById('mobile-backdrop')?.classList.contains('active')).toBe(true);
+  });
+
+  it('every other channel selection still closes narrow drawers', () => {
+    for (const detail of [{ channelId: 'c1' }, { channelId: 'c1', boot: false }, undefined]) {
+      BridgeRegistry.call('mobileNav', 'servers');
+      expect(document.querySelector('.server-list')?.classList.contains('open')).toBe(true);
+      document.dispatchEvent(new CustomEvent('bridge:channel-selected', { detail }));
+      expect(document.querySelector('.server-list')?.classList.contains('open')).toBe(false);
+      expect(document.getElementById('mobile-backdrop')?.classList.contains('active')).toBe(false);
+    }
+  });
+
   it('owns shell data-action clicks without running unrelated actions', () => {
     const btn = document.createElement('button');
     btn.dataset.bridgeAction = 'mobileNav'; btn.dataset.bridgeArg = 'channels';
