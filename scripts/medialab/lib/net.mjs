@@ -42,13 +42,19 @@ export class Net {
   constructor(workDir) {
     this.workDir = workDir;
     // UNIX socket paths are limited to 108 bytes; keep control sockets short.
-    this.ctlDir = fs.mkdtempSync(fs.existsSync('/run') ? '/run/mlab-' : '/tmp/mlab-');
+    this.ctlDir = fs.mkdtempSync(Net.writableDir('/run') ? '/run/mlab-' : '/tmp/mlab-');
     this.clients = new Map(); // index -> { ns, links: Map<link, {proc, ctl, rootIf, active}> }
     // Track only loopback aliases installed by this lab instance. Preserve
     // existing system addresses and keep ours during intermediate resets.
     this.createdLoopbackAliases = new Set();
     // Never remove a table belonging to another lab invocation or service.
     this.ownsFirewall = false;
+  }
+
+  // /run exists on every Linux host but is root-only; unprivileged callers
+  // (ownership contract tests with mock ip/nft) must fall back to /tmp.
+  static writableDir(dir) {
+    try { fs.accessSync(dir, fs.constants.W_OK); return true; } catch { return false; }
   }
 
   static preflight() {

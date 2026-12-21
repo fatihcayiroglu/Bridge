@@ -279,6 +279,8 @@ jobs:
           npm ci --no-audit --no-fund
           cd server && npm ci --no-audit --no-fund
           cd ../electron && npm ci --no-audit --no-fund
+          # Media lab contracts load lab.mjs, which resolves @playwright/test from e2e/.
+          cd ../e2e && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund
       # ══════════════════════════════════════════════════════════════════
       # TAM SUNUCU PAKETI — 7 DOSYALIK ALT KUME YETERSIZDI
       # ══════════════════════════════════════════════════════════════════
