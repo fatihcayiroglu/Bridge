@@ -250,21 +250,35 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("down", SearchDown, Some(CTX_SEARCH)),
         KeyBinding::new("enter", SearchSelect, Some(CTX_SEARCH)),
         KeyBinding::new("escape", SearchClose, Some(CTX_SEARCH)),
-        KeyBinding::new("n", ToggleNotifications, r),
-        KeyBinding::new("m", ToggleModeration, r),
-        KeyBinding::new("a", LoadAuditLog, r),
-        KeyBinding::new("b", LoadBans, r),
-        KeyBinding::new("p", ToggleNotificationPrefs, r),
-        KeyBinding::new("s", PutServerPref, r),
-        KeyBinding::new("d", DeleteChannelPref, r),
-        KeyBinding::new("c", PutChannelPref, r),
-        KeyBinding::new("w", PutWatchWords, r),
-        KeyBinding::new("r", ToggleRoles, r),
-        KeyBinding::new("o", ToggleAutoMod, r),
-        KeyBinding::new("v", ToggleCommunity, r),
-        KeyBinding::new("x", TogglePortability, r),
-        KeyBinding::new("f", ToggleSearch, r),
     ]);
+    // Single-letter shortcuts only where focus is on a list. Bound on the root context they also
+    // matched while a text field (composer, moderation, search query, ...) was focused, and GPUI
+    // turned those letters into actions instead of text: "mesaj" was typed as "ej".
+    for ctx in SHORTCUT_CONTEXTS {
+        cx.bind_keys(single_key_shortcuts(Some(ctx)));
+    }
+}
+
+/// Focus contexts (lists, never text input) where the single-letter shortcuts apply.
+pub const SHORTCUT_CONTEXTS: [&str; 3] = [CTX_CHANNELS, CTX_MESSAGES, CTX_THREAD];
+
+fn single_key_shortcuts(ctx: Option<&str>) -> [KeyBinding; 14] {
+    [
+        KeyBinding::new("n", ToggleNotifications, ctx),
+        KeyBinding::new("m", ToggleModeration, ctx),
+        KeyBinding::new("a", LoadAuditLog, ctx),
+        KeyBinding::new("b", LoadBans, ctx),
+        KeyBinding::new("p", ToggleNotificationPrefs, ctx),
+        KeyBinding::new("s", PutServerPref, ctx),
+        KeyBinding::new("d", DeleteChannelPref, ctx),
+        KeyBinding::new("c", PutChannelPref, ctx),
+        KeyBinding::new("w", PutWatchWords, ctx),
+        KeyBinding::new("r", ToggleRoles, ctx),
+        KeyBinding::new("o", ToggleAutoMod, ctx),
+        KeyBinding::new("v", ToggleCommunity, ctx),
+        KeyBinding::new("x", TogglePortability, ctx),
+        KeyBinding::new("f", ToggleSearch, ctx),
+    ]
 }
 
 /// Push-to-talk key (held).
