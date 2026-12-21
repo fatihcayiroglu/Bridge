@@ -336,6 +336,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "bridge-game-core"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "bridge-net"
 version = "0.1.0"
 dependencies = [

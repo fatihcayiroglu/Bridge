@@ -1,0 +1,303 @@
+//! Last One Standing — port of `games/lastone.ts` (rules, physics, scene).
+
+use crate::kit::{Rng, Vec2, collide_circles, round4, steer};
+use crate::protocol::Intent;
+use crate::scene::{Prim, Scene, avatar, color_for, cube};
+use std::f64::consts::PI;
+
+pub const GRID_N: usize = 10;
+pub const GRID_SIZE: f64 = 2.0;
+const R: f64 = 0.45;
+const RUN: f64 = 6.0;
+const CRACK_DELAY: f64 = 0.25;
+const FALL_DELAY: f64 = 0.8;
+const JUMP_TIME: f64 = 0.55;
+const JUMP_COOLDOWN: f64 = 1.2;
+const SHOVE_RANGE: f64 = 1.5;
+const SHOVE_SPEED: f64 = 9.0;
+const SHOVE_COOLDOWN: f64 = 1.0;
+pub const TIME_LIMIT: f64 = 180.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct StickState {
+    pub dir: Vec2,
+    pub jump: bool,
+    pub action: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Player {
+    pub id: String,
+    pub pos: Vec2,
+    pub vel: Vec2,
+    pub input: StickState,
+    pub facing: f64,
+    pub air: f64,
+    pub jump_cd: f64,
+    pub shove_cd: f64,
+    pub y: f64,
+    pub vy: f64,
+    pub out_at: Option<f64>,
+    jump_held: bool,
+    action_held: bool,
+}
+
+/// `0` solid, `>0` seconds since stepped on (cracking), `-1` gone.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LastOne {
+    pub tiles: Vec<f64>,
+    pub players: Vec<Player>,
+    pub time: f64,
+    pub done: bool,
+}
+
+pub fn tile_at(p: Vec2) -> Option<usize> {
+    #[allow(clippy::cast_precision_loss)]
+    let half = (GRID_N as f64 * GRID_SIZE) / 2.0;
+    let i = ((p.x + half) / GRID_SIZE).floor();
+    let j = ((p.z + half) / GRID_SIZE).floor();
+    #[allow(clippy::cast_precision_loss)]
+    let n = GRID_N as f64;
+    if i < 0.0 || j < 0.0 || i >= n || j >= n {
+        return None;
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    Some(j as usize * GRID_N + i as usize)
+}
+
+impl LastOne {
+    pub fn new(players: &[&str], rng: &mut Rng) -> Self {
+        let mut ring: Vec<String> = players.iter().map(|s| (*s).to_owned()).collect();
+        rng.shuffle(&mut ring);
+        #[allow(clippy::cast_precision_loss)]
+        let radius = GRID_N as f64 * GRID_SIZE * 0.32;
+        #[allow(clippy::cast_precision_loss)]
+        let count = ring.len() as f64;
+        let players = ring
+            .into_iter()
+            .enumerate()
+            .map(|(i, id)| {
+                #[allow(clippy::cast_precision_loss)]
+                let a = (i as f64 / count) * PI * 2.0;
+                Player {
+                    id,
+                    pos: Vec2::new(a.cos() * radius, a.sin() * radius),
+                    vel: Vec2::ZERO,
+                    input: StickState::default(),
+                    facing: a + PI,
+                    air: 0.0,
+                    jump_cd: 0.0,
+                    shove_cd: 0.0,
+                    y: 0.0,
+                    vy: 0.0,
+                    out_at: None,
+                    jump_held: false,
+                    action_held: false,
+                }
+            })
+            .collect();
+        Self {
+            tiles: vec![0.0; GRID_N * GRID_N],
+            players,
+            time: 0.0,
+            done: false,
+        }
+    }
+
+    /// Applies a validated intent for an authenticated player.
+    pub fn apply(&mut self, player: &str, intent: Intent) -> Result<(), &'static str> {
+        let Intent::Stick { dir, jump, action } = intent else {
+            return Err("invalid_input");
+        };
+        let p = self
+            .players
+            .iter_mut()
+            .find(|p| p.id == player)
+            .ok_or("not_in_round")?;
+        p.input = StickState { dir, jump, action };
+        Ok(())
+    }
+
+    fn alive_count(&self) -> usize {
+        self.players.iter().filter(|p| p.out_at.is_none()).count()
+    }
+
+    pub fn tick(&mut self, dt: f64) {
+        if self.done {
+            return;
+        }
+        self.step(dt);
+        if self.alive_count() <= 1 || self.time >= TIME_LIMIT {
+            self.done = true;
+        }
+    }
+
+    fn step(&mut self, dt: f64) {
+        self.time += dt;
+        for t in &mut self.tiles {
+            if *t > 0.0 {
+                *t += dt;
+                if *t >= CRACK_DELAY + FALL_DELAY {
+                    *t = -1.0;
+                }
+            }
+        }
+        for k in 0..self.players.len() {
+            if self.players[k].out_at.is_some() {
+                let p = &mut self.players[k];
+                p.vy -= 20.0 * dt;
+                p.y += p.vy * dt;
+                continue;
+            }
+            let shove;
+            {
+                let p = &mut self.players[k];
+                p.jump_cd = (p.jump_cd - dt).max(0.0);
+                p.shove_cd = (p.shove_cd - dt).max(0.0);
+                let accel = if p.air > 0.0 { 10.0 } else { 35.0 };
+                steer(&mut p.vel, p.input.dir, RUN, accel, dt);
+                if p.input.dir.x.hypot(p.input.dir.z) > 0.1 {
+                    p.facing = p.input.dir.z.atan2(p.input.dir.x);
+                }
+                if p.input.jump && !p.jump_held && p.air <= 0.0 && p.jump_cd == 0.0 {
+                    p.air = JUMP_TIME;
+                    p.jump_cd = JUMP_COOLDOWN;
+                }
+                p.jump_held = p.input.jump;
+                shove = p.input.action && !p.action_held && p.shove_cd == 0.0;
+                p.action_held = p.input.action;
+                if shove {
+                    p.shove_cd = SHOVE_COOLDOWN;
+                }
+            }
+            if shove {
+                let origin = self.players[k].pos;
+                for (o_idx, o) in self.players.iter_mut().enumerate() {
+                    if o_idx == k || o.out_at.is_some() || o.pos.dist(origin) > SHOVE_RANGE {
+                        continue;
+                    }
+                    let n = (o.pos - origin).norm();
+                    o.vel.x += n.x * SHOVE_SPEED;
+                    o.vel.z += n.z * SHOVE_SPEED;
+                }
+            }
+            let time = self.time;
+            let p = &mut self.players[k];
+            p.pos.x += p.vel.x * dt;
+            p.pos.z += p.vel.z * dt;
+            if p.air > 0.0 {
+                p.air -= dt;
+                p.y = (p.air.max(0.0) / JUMP_TIME * PI).sin() * 1.2;
+                continue;
+            }
+            p.y = 0.0;
+            match tile_at(p.pos) {
+                Some(t) if self.tiles[t] >= 0.0 => {
+                    if self.tiles[t] == 0.0 {
+                        self.tiles[t] = 1e-6;
+                    }
+                }
+                _ => {
+                    p.out_at = Some(round4(time));
+                    p.vy = 0.0;
+                }
+            }
+        }
+        let alive: Vec<usize> = (0..self.players.len())
+            .filter(|&i| self.players[i].out_at.is_none())
+            .collect();
+        for a in 0..alive.len() {
+            for b in (a + 1)..alive.len() {
+                let (i, j) = (alive[a], alive[b]);
+                let (left, right) = self.players.split_at_mut(j);
+                let (pi, pj) = (&mut left[i], &mut right[0]);
+                collide_circles(
+                    &mut pi.pos,
+                    &mut pi.vel,
+                    &mut pj.pos,
+                    &mut pj.vel,
+                    R,
+                    R,
+                    0.6,
+                    1.0,
+                    1.0,
+                );
+            }
+        }
+    }
+
+    /// Winners once finished: everyone still standing.
+    pub fn winners(&self) -> Option<Vec<&str>> {
+        self.done.then(|| {
+            self.players
+                .iter()
+                .filter(|p| p.out_at.is_none())
+                .map(|p| p.id.as_str())
+                .collect()
+        })
+    }
+
+    /// Same scene as `lastOneScene` in TypeScript (viewer-centred camera).
+    pub fn scene(&self, viewer: &str) -> Scene {
+        let mut prims: Vec<Prim> = vec![cube(0.0, -14.0, 0.0, 80.0, 0.5, 80.0, [0.15, 0.2, 0.4])];
+        #[allow(clippy::cast_precision_loss)]
+        let half = (GRID_N as f64 * GRID_SIZE) / 2.0;
+        for (k, t) in self.tiles.iter().enumerate() {
+            if *t < 0.0 {
+                continue;
+            }
+            #[allow(clippy::cast_precision_loss)]
+            let (i, j) = ((k % GRID_N) as f64, (k / GRID_N) as f64);
+            let c = if *t > 0.0 {
+                [0.85, 0.45, 0.2]
+            } else {
+                [0.85, 0.85, 0.9]
+            };
+            prims.push(cube(
+                -half + (i + 0.5) * GRID_SIZE,
+                -0.25,
+                -half + (j + 0.5) * GRID_SIZE,
+                GRID_SIZE - 0.08,
+                0.5,
+                GRID_SIZE - 0.08,
+                c,
+            ));
+        }
+        let mut ids: Vec<&str> = self.players.iter().map(|p| p.id.as_str()).collect();
+        ids.sort_unstable();
+        let mut focus = [0.0, 0.0, 0.0];
+        for p in &self.players {
+            let idx = ids.iter().position(|id| *id == p.id).unwrap_or(0);
+            prims.extend(avatar(
+                p.pos.x,
+                p.y,
+                p.pos.z,
+                p.facing,
+                color_for(idx),
+                p.out_at.is_some(),
+            ));
+            if p.id == viewer && p.out_at.is_none() {
+                focus = [p.pos.x * 0.5, 0.0, p.pos.z * 0.5];
+            }
+        }
+        let standing = self.alive_count();
+        let me = self.players.iter().find(|p| p.id == viewer);
+        let hud = vec![
+            format!(
+                "{standing} standing · {:.0} s",
+                (TIME_LIMIT - self.time).max(0.0)
+            ),
+            match me {
+                Some(p) if p.out_at.is_some() => "You fell — spectating".to_owned(),
+                Some(_) => "Space: jump · action: shove".to_owned(),
+                None => "Spectating".to_owned(),
+            },
+        ];
+        Scene {
+            prims,
+            focus,
+            zoom: 20.0,
+            hud,
+        }
+    }
+}
