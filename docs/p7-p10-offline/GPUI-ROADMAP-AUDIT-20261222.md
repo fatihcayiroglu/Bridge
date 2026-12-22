@@ -47,7 +47,8 @@ same change as this audit.
 |---|---|---|---|
 | Host-side permission state machine | `VERIFIED` (contract) | `client/staging/bridge-core/controller-pass/session.ts`; `tests/session.test.mjs` 18/18 on Node 26 (2026-12-22) | — |
 | Rust port for the native client | `VERIFIED` (trace parity) | `rust/bridge-controller-pass`: `tests/parity.rs` replays 273 TypeScript traces (the 18 contract cases, 5 edge cases, 250 fixed-seed fuzz mixes; 15,756 steps, 539 accepted packets) and matches every result, error message, status and input release; 5 of 5 seeded rule mutations caught; fmt, Clippy `-D warnings` and tests clean (2026-12-22) | decides only; the adapter must re-check the foreground process at injection |
-| Signaling auth, DataChannel transport, native input adapter, host UI | `NOT_STARTED` | README items 1–5 | — |
+| Server signaling: authentication, consent, one grant per host | `IN_PROGRESS` | `server/socket/handlers/controller-pass.ts`, off unless `CONTROLLER_PASS_ENABLED=true`; `server/tests/controller-pass-signaling.test.ts` 25/25 with fake sockets and the in-memory store; 6 of 6 seeded rule mutations caught (2026-12-22) | not yet run against live sockets, Redis or two nodes; no client uses it |
+| DataChannel transport, native input adapter, host UI | `NOT_STARTED` | README items 2–5 | SFU viewers have no direct peer connection to the host, so the transport must cover that case |
 | Physical-device acceptance | `BLOCKED` | needs devices | — |
 
 ## CI
@@ -62,5 +63,5 @@ same change as this audit.
 1. ~~Sign-in screen with a masked password field and the two-factor step~~ done on this branch, pending a live run.
 2. Rust ports of the remaining seven games, each behind golden-vector parity, then their native
    scenes in `gpui-arcade`.
-3. Controller Pass: ~~Rust port of the host state machine~~ done (trace parity), then the server
-   signaling and DataChannel transport.
+3. Controller Pass: ~~Rust port of the host state machine~~ done (trace parity); server signaling
+   written and unit-tested, next a live two-node run, then the DataChannel transport.

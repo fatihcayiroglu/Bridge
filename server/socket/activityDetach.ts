@@ -23,6 +23,8 @@ import logger from '../lib/logger';
 export interface ActivityDetachSocket {
   /** `registerActivityHandlers` bu callback'i sokete bağlar. */
   leaveActivitiesForChannel?: (channelId: string) => Promise<void>;
+  /** Set by `registerControllerPassHandlers`; it never rejects. */
+  leaveControllerPassForChannel?: (channelId: string) => Promise<void>;
 }
 
 /**
@@ -35,7 +37,10 @@ export async function detachActivitiesForVoiceChannel(
   channelId: string,
   origin: string,
 ): Promise<void> {
-  if (!channelId || typeof socket.leaveActivitiesForChannel !== 'function') return;
+  if (!channelId) return;
+  // Control of a shared game never outlives the voice room that authorized it.
+  await socket.leaveControllerPassForChannel?.(channelId);
+  if (typeof socket.leaveActivitiesForChannel !== 'function') return;
   try {
     await socket.leaveActivitiesForChannel(channelId);
   } catch (err) {

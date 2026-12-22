@@ -74,6 +74,8 @@ export interface HandlerSocket {
    * run without the activities module (tests, bots).
    */
   leaveActivitiesForChannel?: (channelId: string) => Promise<void>;
+  /** Set by controller-pass.ts; ends this connection's control requests and grants on a voice departure. */
+  leaveControllerPassForChannel?: (channelId: string) => Promise<void>;
 }
 
 /**

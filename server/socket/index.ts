@@ -32,6 +32,7 @@ import { registerCanvasHandlers } from './handlers/canvas';
 import { registerDmReadHandlers } from './handlers/dm-read';
 import { registerDiscoverHandlers, pushMemberCount } from './handlers/discover';
 import { registerVoicePositionHandlers } from './handlers/voice-position'; // P8-06 spatial voice
+import { registerControllerPassHandlers } from './handlers/controller-pass'; // off unless CONTROLLER_PASS_ENABLED=true
 import { trackSocket, markOffline, getMembershipsCached, startPresenceReaper } from '../lib/presenceCache';
 import { bindVoiceEvictionClusterControl, registerLocalVoiceEvictor, registerLocalVoicePublishRevoker } from '../lib/liveMembership';
 import { evictLocalVoiceSessions, revokeLocalVoicePublishing } from './voiceEviction';
@@ -388,6 +389,7 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
     registerChannelE2EEHandlers(rateLimitedSocket, io, socketUser);   // Sprint 89
     registerVoiceHandlers(rateLimitedSocket, io, socketUser, { sfuReady: isSFUReady() });
     registerVoicePositionHandlers(rateLimitedSocket, io, socketUser);
+    registerControllerPassHandlers(rateLimitedSocket, io, socketUser);
     registerMusicHandlers(rateLimitedSocket, io, socketUser);
     registerDmHandlers(rateLimitedSocket, io, socketUser, socketUsers);
     registerGroupDmHandlers(rateLimitedSocket, io, socketUser, socketUsers);

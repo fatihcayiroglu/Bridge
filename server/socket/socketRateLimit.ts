@@ -76,6 +76,8 @@ export const SOCKET_RL: Record<string, { max: number; windowMs: number }> = {
   'voice:position': { max: _n('RL_SOCK_VOICE_POS_MAX', 300), windowMs: _n('RL_SOCK_VOICE_POS_WIN', 60_000) },
   // P8-06 team radio: sent on team change and push-to-radio press/release only.
   'voice:radio':   { max: _n('RL_SOCK_VOICE_RADIO_MAX', 120), windowMs: _n('RL_SOCK_VOICE_RADIO_WIN', 60_000) },
+  // Controller Pass: every request opens a consent prompt on someone else's screen.
+  'controlpass:request': { max: _n('RL_SOCK_CONTROL_REQ_MAX', 6), windowMs: _n('RL_SOCK_CONTROL_REQ_WIN', 60_000) },
   // Draw Together: the page sends at most 10 cursor and 10 stroke updates per second. In the shared bucket a few
   // seconds of drawing dropped the user's chat, `draw:stroke-end` and leave events.
   'draw:cursor':   { max: _n('RL_SOCK_DRAW_CURSOR_MAX', 900), windowMs: _n('RL_SOCK_DRAW_CURSOR_WIN', 60_000) },
