@@ -3,8 +3,9 @@
 //! A line-by-line port of `client/staging/bridge-core/activities/games/kit.ts`.
 //! Operation order deliberately mirrors the TypeScript so results agree with
 //! the golden vectors to within floating-point library differences.
-//! `hypot` is V8's own algorithm ([`js_hypot`]), so lengths are bit-identical;
-//! `sin`/`cos`/`atan2` may still differ by an ulp between V8 and Rust's libm.
+//! `hypot` is V8's own algorithm ([`js_hypot`]) and `sin`/`cos`/`atan2` are the fdlibm
+//! routines V8 uses ([`js_sin`], [`js_cos`], [`js_atan2`]), so results are bit-identical;
+//! the platform libm differs from V8 in the last bit for a few percent of inputs.
 
 /// `Math.hypot(a, b)` exactly as V8 computes it (`src/builtins/math.tq`): scale by the
 /// larger magnitude, sum the squares with Kahan compensation, `sqrt(sum) * max`.
@@ -352,5 +353,325 @@ pub fn js_sign(v: f64) -> f64 {
         -1.0
     } else {
         v
+    }
+}
+
+// ---- fdlibm trigonometry, as V8 computes `Math.sin`, `Math.cos`, `Math.atan2` ----
+// Ported from fdlibm 5.3 (k_sin.c, k_cos.c, e_rem_pio2.c, s_atan.c, e_atan2.c) as
+// V8 carries it in src/base/ieee754.cc. Checked bit for bit against Node on 200k
+// random inputs each (vectors/trig.json keeps a seeded subset).
+
+fn hi_word(x: f64) -> u32 {
+    (x.to_bits() >> 32) as u32
+}
+
+fn kernel_sin(x: f64, y: f64, has_tail: bool) -> f64 {
+    const S1: f64 = -0.16666666666666632;
+    const S2: f64 = 0.00833333333332249;
+    const S3: f64 = -0.0001984126982985795;
+    const S4: f64 = 2.7557313707070068e-06;
+    const S5: f64 = -2.5050760253406863e-08;
+    const S6: f64 = 1.58969099521155e-10;
+    if hi_word(x) & 0x7fff_ffff < 0x3e40_0000 {
+        return x; // |x| < 2^-27
+    }
+    let z = x * x;
+    let v = z * x;
+    let r = S2 + z * (S3 + z * (S4 + z * (S5 + z * S6)));
+    if has_tail {
+        x - ((z * (0.5 * y - v * r) - y) - v * S1)
+    } else {
+        x + v * (S1 + z * r)
+    }
+}
+
+fn kernel_cos(x: f64, y: f64) -> f64 {
+    const C1: f64 = 0.0416666666666666;
+    const C2: f64 = -0.001388888888887411;
+    const C3: f64 = 2.480158728947673e-05;
+    const C4: f64 = -2.7557314351390663e-07;
+    const C5: f64 = 2.087572321298175e-09;
+    const C6: f64 = -1.1359647557788195e-11;
+    let ix = hi_word(x) & 0x7fff_ffff;
+    if ix < 0x3e40_0000 {
+        return 1.0; // |x| < 2^-27
+    }
+    let z = x * x;
+    let r = z * (C1 + z * (C2 + z * (C3 + z * (C4 + z * (C5 + z * C6)))));
+    if ix < 0x3fd3_3333 {
+        return 1.0 - (0.5 * z - (z * r - x * y)); // |x| < 0.3
+    }
+    let qx = if ix > 0x3fe9_0000 {
+        0.28125
+    } else {
+        f64::from_bits(u64::from(ix - 0x0020_0000) << 32) // x/4, high word only
+    };
+    let hz = 0.5 * z - qx;
+    let a = 1.0 - qx;
+    a - (hz - (z * r - x * y))
+}
+
+/// High words of n·π/2 for n = 1..32: where cancellation needs a second step.
+const NPIO2_HW: [u32; 32] = [
+    0x3ff9_21fb,
+    0x4009_21fb,
+    0x4012_d97c,
+    0x4019_21fb,
+    0x401f_6a7a,
+    0x4022_d97c,
+    0x4025_fdbb,
+    0x4029_21fb,
+    0x402c_463a,
+    0x402f_6a7a,
+    0x4031_475c,
+    0x4032_d97c,
+    0x4034_6b9c,
+    0x4035_fdbb,
+    0x4037_8fdb,
+    0x4039_21fb,
+    0x403a_b41b,
+    0x403c_463a,
+    0x403d_d85a,
+    0x403f_6a7a,
+    0x4040_7e4c,
+    0x4041_475c,
+    0x4042_106c,
+    0x4042_d97c,
+    0x4043_a28c,
+    0x4044_6b9c,
+    0x4045_34ac,
+    0x4045_fdbb,
+    0x4046_c6cb,
+    0x4047_8fdb,
+    0x4048_58eb,
+    0x4049_21fb,
+];
+
+/// Reduces x to y0 + y1 in [-π/4, π/4] and returns the quadrant, for
+/// |x| ≤ 2^19·π/2; `None` beyond that (fdlibm's large-argument path is not ported).
+fn rem_pio2(x: f64) -> Option<(i32, f64, f64)> {
+    const INV_PIO2: f64 = std::f64::consts::FRAC_2_PI;
+    const PIO2_1: f64 = 1.5707963267341256;
+    const PIO2_1T: f64 = 6.077100506506192e-11;
+    const PIO2_2: f64 = 6.077100506303966e-11;
+    const PIO2_2T: f64 = 2.0222662487959506e-21;
+    const PIO2_3: f64 = 2.0222662487111665e-21;
+    const PIO2_3T: f64 = 8.4784276603689e-32;
+    let negative = x.is_sign_negative();
+    let ix = hi_word(x) & 0x7fff_ffff;
+    if ix < 0x4002_d97c {
+        // |x| < 3π/4: n = ±1 with a two- or three-part π/2.
+        let (z, n) = if negative {
+            (x + PIO2_1, -1)
+        } else {
+            (x - PIO2_1, 1)
+        };
+        let sign = if negative { -1.0 } else { 1.0 };
+        let (z, tail) = if ix == 0x3ff9_21fb {
+            (z - sign * PIO2_2, PIO2_2T)
+        } else {
+            (z, PIO2_1T)
+        };
+        let y0 = z - sign * tail;
+        return Some((n, y0, (z - y0) - sign * tail));
+    }
+    if ix > 0x4139_21fb {
+        return None;
+    }
+    let t = x.abs();
+    // fdlibm truncates t·(2/π) + 1/2 to an int: t is at most 2^19·π/2 here.
+    let n = (t * INV_PIO2 + 0.5).trunc();
+    let mut r = t - n * PIO2_1;
+    let mut w = n * PIO2_1T;
+    let quadrant = n as i32;
+    let y0 = if quadrant < 32 && ix != NPIO2_HW[(quadrant - 1) as usize] {
+        r - w
+    } else {
+        let exponent = |v: f64| ((hi_word(v) >> 20) & 0x7ff) as i32;
+        let j = (ix >> 20) as i32;
+        let mut y = r - w;
+        if j - exponent(y) > 16 {
+            let t = r;
+            w = n * PIO2_2;
+            r = t - w;
+            w = n * PIO2_2T - ((t - r) - w);
+            y = r - w;
+            if j - exponent(y) > 49 {
+                let t = r;
+                w = n * PIO2_3;
+                r = t - w;
+                w = n * PIO2_3T - ((t - r) - w);
+                y = r - w;
+            }
+        }
+        y
+    };
+    let y1 = (r - y0) - w;
+    Some(if negative {
+        (-quadrant, -y0, -y1)
+    } else {
+        (quadrant, y0, y1)
+    })
+}
+
+/// `Math.sin` exactly as V8 computes it, for |x| ≤ 2^19·π/2 (about 823 550); every
+/// game input is far below that. Beyond it this falls back to the platform `sin`.
+pub fn js_sin(x: f64) -> f64 {
+    if !x.is_finite() {
+        return f64::NAN; // sin/cos of ±Infinity and NaN
+    }
+    if hi_word(x) & 0x7fff_ffff <= 0x3fe9_21fb {
+        return kernel_sin(x, 0.0, false);
+    }
+    match rem_pio2(x) {
+        None => x.sin(),
+        Some((n, a, b)) => match n & 3 {
+            0 => kernel_sin(a, b, true),
+            1 => kernel_cos(a, b),
+            2 => -kernel_sin(a, b, true),
+            _ => -kernel_cos(a, b),
+        },
+    }
+}
+
+/// `Math.cos` exactly as V8 computes it; same range as [`js_sin`].
+pub fn js_cos(x: f64) -> f64 {
+    if !x.is_finite() {
+        return f64::NAN; // sin/cos of ±Infinity and NaN
+    }
+    if hi_word(x) & 0x7fff_ffff <= 0x3fe9_21fb {
+        return kernel_cos(x, 0.0);
+    }
+    match rem_pio2(x) {
+        None => x.cos(),
+        Some((n, a, b)) => match n & 3 {
+            0 => kernel_cos(a, b),
+            1 => -kernel_sin(a, b, true),
+            2 => -kernel_cos(a, b),
+            _ => kernel_sin(a, b, true),
+        },
+    }
+}
+
+const ATAN_HI: [f64; 4] = [
+    0.4636476090008061, // atan(1/2)
+    std::f64::consts::FRAC_PI_4,
+    0.982793723247329, // atan(3/2)
+    std::f64::consts::FRAC_PI_2,
+];
+const ATAN_LO: [f64; 4] = [
+    2.2698777452961687e-17,
+    3.061616997868383e-17,
+    1.3903311031230998e-17,
+    6.123233995736766e-17,
+];
+const AT: [f64; 11] = [
+    0.3333333333333293,
+    -0.19999999999876483,
+    0.14285714272503466,
+    -0.11111110405462356,
+    0.09090887133436507,
+    -0.0769187620504483,
+    0.06661073137387531,
+    -0.058335701337905735,
+    0.049768779946159324,
+    -0.036531572744216916,
+    0.016285820115365782,
+];
+
+/// `Math.atan` exactly as V8 computes it.
+pub fn js_atan(x: f64) -> f64 {
+    let ix = hi_word(x) & 0x7fff_ffff;
+    if ix >= 0x4410_0000 {
+        // |x| ≥ 2^66, or NaN
+        if x.is_nan() {
+            return x + x;
+        }
+        let v = ATAN_HI[3] + ATAN_LO[3];
+        return if x.is_sign_negative() { -v } else { v };
+    }
+    let (id, t) = if ix < 0x3fdc_0000 {
+        if ix < 0x3e40_0000 {
+            return x; // |x| < 2^-27
+        }
+        (None, x)
+    } else {
+        let a = x.abs();
+        if ix < 0x3ff3_0000 {
+            if ix < 0x3fe6_0000 {
+                (Some(0), (2.0 * a - 1.0) / (2.0 + a))
+            } else {
+                (Some(1), (a - 1.0) / (a + 1.0))
+            }
+        } else if ix < 0x4003_8000 {
+            (Some(2), (a - 1.5) / (1.0 + 1.5 * a))
+        } else {
+            (Some(3), -1.0 / a)
+        }
+    };
+    let z = t * t;
+    let w = z * z;
+    let s1 = z * (AT[0] + w * (AT[2] + w * (AT[4] + w * (AT[6] + w * (AT[8] + w * AT[10])))));
+    let s2 = w * (AT[1] + w * (AT[3] + w * (AT[5] + w * (AT[7] + w * AT[9]))));
+    match id {
+        None => t - t * (s1 + s2),
+        Some(i) => {
+            let z = ATAN_HI[i] - ((t * (s1 + s2) - ATAN_LO[i]) - t);
+            if x.is_sign_negative() { -z } else { z }
+        }
+    }
+}
+
+/// `Math.atan2(y, x)` exactly as V8 computes it, signed zeros and infinities included.
+pub fn js_atan2(y: f64, x: f64) -> f64 {
+    use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
+    const PI_LO: f64 = 1.2246467991473532e-16;
+    if x.is_nan() || y.is_nan() {
+        return x + y;
+    }
+    if x == 1.0 {
+        return js_atan(y);
+    }
+    let m = u8::from(y.is_sign_negative()) | (u8::from(x.is_sign_negative()) << 1);
+    if y == 0.0 {
+        return match m {
+            0 | 1 => y,
+            2 => PI,
+            _ => -PI,
+        };
+    }
+    if x == 0.0 {
+        return if y < 0.0 { -FRAC_PI_2 } else { FRAC_PI_2 };
+    }
+    if x.is_infinite() {
+        return match (y.is_infinite(), m) {
+            (true, 0) => FRAC_PI_4,
+            (true, 1) => -FRAC_PI_4,
+            (true, 2) => 3.0 * FRAC_PI_4,
+            (true, _) => -3.0 * FRAC_PI_4,
+            (false, 0) => 0.0,
+            (false, 1) => -0.0,
+            (false, 2) => PI,
+            (false, _) => -PI,
+        };
+    }
+    if y.is_infinite() {
+        return if y < 0.0 { -FRAC_PI_2 } else { FRAC_PI_2 };
+    }
+    let ix = (hi_word(x) & 0x7fff_ffff) as i32;
+    let iy = (hi_word(y) & 0x7fff_ffff) as i32;
+    let k = (iy - ix) >> 20;
+    let (z, m) = if k > 60 {
+        (FRAC_PI_2 + 0.5 * PI_LO, m & 1) // |y/x| > 2^60
+    } else if x < 0.0 && k < -60 {
+        (0.0, m) // 0 > |y|/x > -2^-60
+    } else {
+        (js_atan((y / x).abs()), m)
+    };
+    match m {
+        0 => z,
+        1 => -z,
+        2 => PI - (z - PI_LO),
+        _ => (z - PI_LO) - PI,
     }
 }

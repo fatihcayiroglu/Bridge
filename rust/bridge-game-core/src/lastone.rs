@@ -1,6 +1,6 @@
 //! Last One Standing — port of `games/lastone.ts` (rules, physics, scene).
 
-use crate::kit::{Rng, Vec2, collide_circles, round4, steer};
+use crate::kit::{Rng, Vec2, collide_circles, js_atan2, js_cos, js_sin, round4, steer};
 use crate::protocol::Intent;
 use crate::scene::{Prim, Scene, avatar, color_for, cube};
 use std::f64::consts::PI;
@@ -81,7 +81,7 @@ impl LastOne {
                 let a = (i as f64 / count) * PI * 2.0;
                 Player {
                     id,
-                    pos: Vec2::new(a.cos() * radius, a.sin() * radius),
+                    pos: Vec2::new(js_cos(a) * radius, js_sin(a) * radius),
                     vel: Vec2::ZERO,
                     input: StickState::default(),
                     facing: a + PI,
@@ -157,7 +157,7 @@ impl LastOne {
                 let accel = if p.air > 0.0 { 10.0 } else { 35.0 };
                 steer(&mut p.vel, p.input.dir, RUN, accel, dt);
                 if p.input.dir.len() > 0.1 {
-                    p.facing = p.input.dir.z.atan2(p.input.dir.x);
+                    p.facing = js_atan2(p.input.dir.z, p.input.dir.x);
                 }
                 if p.input.jump && !p.jump_held && p.air <= 0.0 && p.jump_cd == 0.0 {
                     p.air = JUMP_TIME;
@@ -187,7 +187,7 @@ impl LastOne {
             p.pos.z += p.vel.z * dt;
             if p.air > 0.0 {
                 p.air -= dt;
-                p.y = (p.air.max(0.0) / JUMP_TIME * PI).sin() * 1.2;
+                p.y = js_sin(p.air.max(0.0) / JUMP_TIME * PI) * 1.2;
                 continue;
             }
             p.y = 0.0;

@@ -14,6 +14,7 @@ use bridge_game_core::kit::{
 };
 use bridge_game_core::lastone::LastOne;
 use bridge_game_core::parkour::{self, COURSE, Parkour};
+use bridge_game_core::pool::{self, Pool};
 use bridge_game_core::protocol::{Intent, IntentError, Target};
 use bridge_game_core::tower::{Block, land_block};
 use serde_json::Value;
@@ -1526,4 +1527,229 @@ fn js_sign_keeps_zero_unlike_signum() {
     assert_eq!(js_sign(0.0).to_bits(), 0.0_f64.to_bits());
     assert_eq!(js_sign(-0.0).to_bits(), (-0.0_f64).to_bits());
     assert!(js_sign(f64::NAN).is_nan());
+}
+
+#[test]
+fn pool_replays_typescript_shots_exactly() {
+    for run in load("pool.json").as_array().expect("array") {
+        let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
+        let ticks = run["ticks"].as_u64().expect("ticks");
+        let mut game = Pool::new(["p0", "p1"], &mut Rng::new(seed));
+        assert_eq!(
+            game.players,
+            ids(&run["players"]),
+            "seed {seed} shooting order"
+        );
+        let log = run["log"].as_array().expect("log");
+        let frames = run["frames"].as_array().expect("frames");
+        let (mut next_input, mut next_frame) = (0, 0);
+        'ticks: for t in 1..=ticks {
+            let mut left = false;
+            while next_input < log.len() && log[next_input][0].as_u64() == Some(t) {
+                let e = &log[next_input];
+                let id = e[1].as_str().expect("id");
+                let want = e[5].as_str();
+                let label = format!("seed {seed} tick {t} {id}");
+                match e[2].as_str().expect("kind") {
+                    "leave" => {
+                        game.remove(id);
+                        left = true;
+                    }
+                    "shot" => {
+                        let intent = Intent::shot(f(&e[3]), f(&e[4])).expect("shot");
+                        assert_eq!(game.apply(id, intent).err(), want, "{label} shot");
+                    }
+                    "place" => {
+                        let intent = pool::place_intent(f(&e[3]), f(&e[4])).expect("place");
+                        assert_eq!(game.apply(id, intent).err(), want, "{label} place");
+                    }
+                    other => panic!("{label}: unknown log kind {other}"),
+                }
+                next_input += 1;
+            }
+            if !left {
+                game.tick(0.05);
+            }
+            let frame = &frames[next_frame];
+            if frame["t"].as_u64() != Some(t) {
+                continue;
+            }
+            let label = format!("seed {seed} tick {t}");
+            let turn = usize::try_from(frame["turn"].as_u64().expect("turn")).expect("usize");
+            assert_eq!(game.turn, turn, "{label} turn");
+            assert_eq!(
+                game.moving,
+                frame["moving"].as_bool().expect("moving"),
+                "{label} moving"
+            );
+            assert_eq!(
+                game.ball_in_hand,
+                frame["ballInHand"].as_bool().expect("bih"),
+                "{label} ball in hand"
+            );
+            assert_eq!(
+                game.break_shot,
+                frame["breakShot"].as_bool().expect("break"),
+                "{label} break shot"
+            );
+            assert_eq!(
+                game.done,
+                frame["done"].as_bool().expect("done"),
+                "{label} done"
+            );
+            assert_eq!(
+                game.winner.as_deref(),
+                frame["winner"].as_str(),
+                "{label} winner"
+            );
+            assert_eq!(
+                game.event,
+                frame["event"].as_str().expect("event"),
+                "{label} event"
+            );
+            for p in ["p0", "p1"] {
+                assert_eq!(
+                    game.group_of(p).map(pool::Group::as_str),
+                    frame["groups"][p].as_str(),
+                    "{label} group {p}"
+                );
+            }
+            let fc = frame["firstContact"]
+                .as_u64()
+                .map(|n| u8::try_from(n).expect("u8"));
+            assert_eq!(game.first_contact, fc, "{label} first contact");
+            assert_eq!(
+                game.rail_after_contact,
+                frame["railAfterContact"].as_bool().expect("rail"),
+                "{label} rail"
+            );
+            let potted: Vec<u8> = frame["potted"]
+                .as_array()
+                .expect("potted")
+                .iter()
+                .map(|n| u8::try_from(n.as_u64().expect("n")).expect("u8"))
+                .collect();
+            assert_eq!(game.potted_this_shot, potted, "{label} potted this shot");
+            for (b, want) in game
+                .balls
+                .iter()
+                .zip(frame["balls"].as_array().expect("balls"))
+            {
+                let who = format!("{label} ball {}", b.n);
+                assert_eq!(
+                    u64::from(b.n),
+                    want[0].as_u64().expect("n"),
+                    "{label} ball order"
+                );
+                assert_eq!(b.potted, want[5].as_u64() == Some(1), "{who} potted");
+                for (got, k, key) in [
+                    (b.pos.x, 1, "x"),
+                    (b.pos.z, 2, "z"),
+                    (b.vel.x, 3, "vx"),
+                    (b.vel.z, 4, "vz"),
+                ] {
+                    close(got, f(&want[k]), 1e-7, &format!("{who} {key}"));
+                }
+            }
+            let result = game.result();
+            for ((_, got), want) in result
+                .scores
+                .iter()
+                .zip(frame["scores"].as_array().expect("scores"))
+            {
+                close(*got, f(want), 0.0, &format!("{label} score"));
+            }
+            assert_eq!(
+                pool::scene(&game.view("p0")).hud,
+                ids(&frame["hud"]),
+                "{label} hud"
+            );
+            next_frame += 1;
+            if left || next_frame == frames.len() {
+                break 'ticks;
+            }
+        }
+        assert_eq!(next_frame, frames.len(), "seed {seed}: all frames compared");
+        assert_eq!(next_input, log.len(), "seed {seed}: every input replayed");
+
+        let result = game.result();
+        let want = &run["result"];
+        assert_eq!(
+            result.finished,
+            want["finished"].as_bool().expect("finished"),
+            "seed {seed} finished"
+        );
+        assert_eq!(result.winners, ids(&want["winners"]), "seed {seed} winners");
+        assert_eq!(result.reason, want["reason"].as_str(), "seed {seed} reason");
+        for (id, score) in &result.scores {
+            close(
+                *score,
+                f(&want["scores"][id.as_str()]),
+                0.0,
+                &format!("seed {seed} score {id}"),
+            );
+        }
+        let scene = pool::scene(&game.view("p0"));
+        let want_scene = &run["scene"];
+        assert_eq!(
+            scene.prims.len(),
+            usize::try_from(want_scene["prims"].as_u64().expect("prims")).expect("usize"),
+            "seed {seed} prims"
+        );
+        for (k, key) in ["x", "y", "z"].into_iter().enumerate() {
+            close(
+                scene.focus[k],
+                f(&want_scene["focus"][key]),
+                1e-9,
+                &format!("seed {seed} focus {key}"),
+            );
+        }
+        assert_eq!(scene.hud, ids(&want_scene["hud"]), "seed {seed} hud");
+    }
+}
+
+#[test]
+fn pool_rejects_off_table_placement_input() {
+    use bridge_game_core::protocol::IntentError;
+    assert_eq!(pool::place_intent(-0.1, 5.0), Err(IntentError::OutOfRange));
+    assert_eq!(pool::place_intent(5.0, 10.5), Err(IntentError::OutOfRange));
+    assert_eq!(
+        pool::place_intent(f64::NAN, 5.0),
+        Err(IntentError::NotFinite)
+    );
+    assert!(pool::place_intent(20.0, 0.0).is_ok());
+}
+
+#[test]
+fn trig_is_bit_identical_to_v8() {
+    use bridge_game_core::kit::{js_atan2, js_cos, js_sin};
+    let bits = |v: &Value| f64::from_bits(v.as_str().expect("bits").parse().expect("u64"));
+    let same =
+        |got: f64, want: f64| got.to_bits() == want.to_bits() || (got.is_nan() && want.is_nan());
+    let vectors = load("trig.json");
+    let sincos = vectors["sincos"].as_array().expect("sincos");
+    assert!(sincos.len() > 2000, "sin/cos vectors present");
+    for (k, case) in sincos.iter().enumerate() {
+        let (a, sin, cos) = (bits(&case[0]), bits(&case[1]), bits(&case[2]));
+        assert!(
+            same(js_sin(a), sin),
+            "case {k}: Math.sin({a:e}) = {sin:e}, rust {:e}",
+            js_sin(a)
+        );
+        assert!(
+            same(js_cos(a), cos),
+            "case {k}: Math.cos({a:e}) = {cos:e}, rust {:e}",
+            js_cos(a)
+        );
+    }
+    let atan2 = vectors["atan2"].as_array().expect("atan2");
+    assert!(atan2.len() > 1500, "atan2 vectors present");
+    for (k, case) in atan2.iter().enumerate() {
+        let (y, x, want) = (bits(&case[0]), bits(&case[1]), bits(&case[2]));
+        let got = js_atan2(y, x);
+        assert!(
+            same(got, want),
+            "case {k}: Math.atan2({y:e}, {x:e}) = {want:e}, rust {got:e}"
+        );
+    }
 }

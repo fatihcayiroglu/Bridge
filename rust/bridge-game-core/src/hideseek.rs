@@ -5,7 +5,10 @@
 //! player receives holds only the players they can actually see (teammates, or
 //! line of sight within view range), so hidden positions never leave the server.
 
-use crate::kit::{Box2, Rng, Vec2, js_round, line_of_sight, resolve_circle_box, round4, steer};
+use crate::kit::{
+    Box2, Rng, Vec2, js_atan2, js_cos, js_round, js_sin, line_of_sight, resolve_circle_box, round4,
+    steer,
+};
 use crate::protocol::Intent;
 use crate::scene::{Prim, Rgb, Scene, avatar, cube};
 
@@ -105,7 +108,7 @@ pub fn visible_to(viewer: &Player, other: &Player) -> bool {
 fn move_player(p: &mut Player, speed: f64, dt: f64) {
     steer(&mut p.vel, p.dir, speed, 40.0, dt);
     if p.dir.len() > 0.1 {
-        p.facing = p.dir.z.atan2(p.dir.x);
+        p.facing = js_atan2(p.dir.z, p.dir.x);
     }
     p.pos.x += p.vel.x * dt;
     p.pos.z += p.vel.z * dt;
@@ -126,7 +129,7 @@ impl HideSeek {
             .map(|(id, i)| Player {
                 id: id.clone(),
                 seeker: i == 0.0,
-                pos: Vec2::new(20.0 + i.cos() * 2.0, 23.0 + i.sin() * 2.0),
+                pos: Vec2::new(20.0 + js_cos(i) * 2.0, 23.0 + js_sin(i) * 2.0),
                 vel: Vec2::ZERO,
                 dir: Vec2::ZERO,
                 action: false,

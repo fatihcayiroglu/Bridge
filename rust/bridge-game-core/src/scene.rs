@@ -1,6 +1,8 @@
 //! Render-agnostic scene description (mirror of `games/scene.ts`).
 //! A native renderer (GPUI image, wgpu) and the WebGL renderer draw the same list.
 
+use crate::kit::{js_cos, js_sin};
+
 pub type Rgb = [f32; 3];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,9 +88,9 @@ pub fn avatar(x: f64, y: f64, z: f64, facing: f64, c: Rgb, dim: bool) -> [Prim; 
     let k = if dim { 0.45 } else { 1.0 };
     let col = [c[0] * k, c[1] * k, c[2] * k];
     let mut marker = cube(
-        x + facing.cos() * 0.35,
+        x + js_cos(facing) * 0.35,
         y + 1.4,
-        z + facing.sin() * 0.35,
+        z + js_sin(facing) * 0.35,
         0.18,
         0.12,
         0.18,

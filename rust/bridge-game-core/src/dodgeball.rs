@@ -6,7 +6,9 @@
 //! ball) catches a live ball instead, which puts the thrower out. Last team
 //! standing wins.
 
-use crate::kit::{Bounds, Rng, Vec2, contain_circle, js_to_fixed, round4, steer};
+use crate::kit::{
+    Bounds, Rng, Vec2, contain_circle, js_atan2, js_cos, js_sin, js_to_fixed, round4, steer,
+};
 use crate::protocol::Intent;
 use crate::scene::{Prim, Rgb, Scene, avatar, cube, sphere};
 use std::f64::consts::PI;
@@ -229,7 +231,7 @@ impl Dodgeball {
             let speed = if p.holding.is_some() { RUN * 0.85 } else { RUN };
             steer(&mut p.vel, p.dir, speed, 40.0, dt);
             if p.dir.len() > 0.1 {
-                p.facing = p.dir.z.atan2(p.dir.x);
+                p.facing = js_atan2(p.dir.z, p.dir.x);
             }
             p.pos.x += p.vel.x * dt;
             p.pos.z += p.vel.z * dt;
@@ -284,8 +286,8 @@ impl Dodgeball {
                     .find(|p| Some(p.id.as_str()) == holder)
                     .map(|h| {
                         Vec2::new(
-                            h.pos.x + h.facing.cos() * 0.6,
-                            h.pos.z + h.facing.sin() * 0.6,
+                            h.pos.x + js_cos(h.facing) * 0.6,
+                            h.pos.z + js_sin(h.facing) * 0.6,
                         )
                     });
                 if let Some(at) = carried {

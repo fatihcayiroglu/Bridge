@@ -18,6 +18,7 @@ import { dodgeballGame, dodgeScene } from '../dodgeball.ts';
 import { escapeGame, escapeScene, nearestInteractable, INTERACTABLES } from '../escape.ts';
 import { golfGame, golfScene, HOLES } from '../golf.ts';
 import { parkourGame, parkourScene, COURSE, platformOffset } from '../parkour.ts';
+import { poolGame, poolScene, TABLE } from '../pool.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, '../../../../../../rust/bridge-game-core/vectors');
@@ -380,6 +381,65 @@ function parkourRun(seed, n, ticks, lift = null) {
 }
 write('parkour.json', [parkourRun(3, 2, 5000), parkourRun(19, 5, 2000), parkourRun(44, 9, 5000, { t: 600, id: 'p3' })]);
 
+// 13. 8-Ball Pool, replayed from TypeScript's input log. When the balls are still, the shooter
+// (with ball in hand, after a placement attempt that may be illegal) aims at a live ball of its
+// group, or any ball on an open table, the eight once its group is cleared, with seeded noise in
+// angle and power. Seeded rejected inputs: the other player shooting (wrong_turn), shooting while
+// balls roll (ball_in_motion), placing without ball in hand. One round ends with a player leaving.
+function poolRun(seed, ticks, leaveAt = null) {
+  const s = poolGame.create(['p0', 'p1'], new Rng(seed));
+  const noise = new Rng((seed ^ 0x3c6ef372) >>> 0);
+  const q = v => Math.round(v * 1000) / 1000 + 0; // no -0: JSON cannot carry it
+  const groupOf = n => n === 0 ? 'cue' : n === 8 ? 'eight' : n < 8 ? 'solids' : 'stripes';
+  const log = [], frames = [];
+  const tryInput = (t, id, raw) => {
+    const input = poolGame.parseInput(raw);
+    if (!input) throw new Error(`generator made an invalid input ${JSON.stringify(raw)}`);
+    let err = null;
+    try { poolGame.apply(s, id, input); } catch (e) { err = e.message; }
+    log.push(raw.kind === 'shot' ? [t, id, 'shot', raw.angle, raw.power, err] : [t, id, 'place', raw.x, raw.z, err]);
+    return err;
+  };
+  const snap = t => {
+    const r = poolGame.result(s);
+    frames.push({ t, turn: s.turn, moving: s.moving, ballInHand: s.ballInHand, breakShot: s.breakShot, done: s.done,
+      winner: s.winner, event: s.event, groups: { ...s.groups }, firstContact: s.firstContact, railAfterContact: s.railAfterContact,
+      potted: [...s.pottedThisShot],
+      balls: s.balls.map(b => [b.n, b.pos.x, b.pos.z, b.vel.x, b.vel.z, b.potted ? 1 : 0]),
+      scores: s.players.map(p => r.scores[p]), hud: poolScene(poolGame.view(s, 'p0')).hud });
+  };
+  for (let t = 1; t <= ticks && !s.done; t++) {
+    if (leaveAt !== null && t === leaveAt) { poolGame.remove(s, 'p1'); log.push([t, 'p1', 'leave', 0, 0, null]); snap(t); break; }
+    const me = s.players[s.turn], other = s.players[1 - s.turn];
+    if (s.moving) {
+      if (noise.next() < 0.01) tryInput(t, me, { kind: 'shot', angle: q(noise.range(-3, 3)), power: 0.5 });
+    } else {
+      if (noise.next() < 0.1) tryInput(t, other, { kind: 'shot', angle: 0.25, power: 0.5 });
+      if (!s.ballInHand && noise.next() < 0.05) tryInput(t, me, { kind: 'place', x: 5, z: 5 });
+      if (s.ballInHand) {
+        for (let k = 0; k < 6; k++) {
+          const raw = { kind: 'place', x: q(noise.range(0, TABLE.w)), z: q(noise.range(0, TABLE.d)) };
+          if (tryInput(t, me, raw) === null) break;
+        }
+      }
+      const cue = s.balls[0], mine = s.groups[me];
+      const left = mine ? s.balls.filter(b => !b.potted && groupOf(b.n) === mine) : [];
+      const targets = s.balls.filter(b => !b.potted && b.n !== 0 && (mine ? (left.length ? groupOf(b.n) === mine : b.n === 8) : b.n !== 8));
+      const aim = targets.length ? targets[noise.int(targets.length)] : s.balls.find(b => b.n === 8);
+      const angle = q(Math.atan2(aim.pos.z - cue.pos.z, aim.pos.x - cue.pos.x) + noise.range(-0.08, 0.08));
+      const power = s.breakShot ? 1 : q(noise.range(0.25, 1));
+      if (tryInput(t, me, { kind: 'shot', angle, power }) !== null) throw new Error('policy shot rejected');
+    }
+    const wasMoving = s.moving;
+    poolGame.tick(s, 0.05);
+    if ((wasMoving && !s.moving) || t % 200 === 0 || s.done) snap(t);
+  }
+  const scene = poolScene(poolGame.view(s, 'p0'));
+  return { seed, ticks, leaveAt, players: [...s.players], log, frames, result: poolGame.result(s),
+    scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+write('pool.json', [poolRun(1, 40000), poolRun(8, 40000), poolRun(21, 40000), poolRun(34, 40000, 300)]);
+
 // 8. Math.hypot itself, bit for bit (as integer bit patterns, so JSON cannot round them).
 const bits = v => { const b = new DataView(new ArrayBuffer(8)); b.setFloat64(0, v); return b.getBigUint64(0).toString(); };
 const hy = new Rng(77);
@@ -387,4 +447,25 @@ const hypotPairs = [[0, 0], [-0, 0], [3, 4], [1e-310, 1e-310], [1e300, 1e300], [
 for (let i = 0; i < 2000; i++) hypotPairs.push([hy.range(-40, 40), hy.range(-40, 40)]);
 for (let i = 0; i < 200; i++) hypotPairs.push([hy.range(-1, 1) * 1e-6, hy.range(-1, 1)]);
 write('hypot.json', hypotPairs.map(([a, b]) => [bits(a), bits(b), bits(Math.hypot(a, b))]));
+
+// 14. Math.sin / Math.cos / Math.atan2 bits. V8 uses fdlibm; the platform libm differs in
+// the last bit for a few percent of inputs, which chaotic games (pool) amplify. Seeded angles
+// across the game range and a wider one, near multiples of pi/2 (reduction edge cases), and
+// atan2 pairs at several scales plus every signed-zero / infinity combination.
+const trigRng = new Rng(0x7419);
+const angles = [0, -0, 1e-9, -1e-9, Math.PI / 6, Math.PI / 4, Math.PI / 2, Math.PI, 3 * Math.PI / 4, 2 * Math.PI, 100 * Math.PI, 2 ** 19 * Math.PI / 2 - 1];
+for (let i = 0; i < 1500; i++) angles.push(trigRng.range(-4 * Math.PI, 4 * Math.PI));
+for (let i = 0; i < 300; i++) angles.push(trigRng.range(-5e5, 5e5));
+for (let k = 1; k <= 64; k++) { const base = k * Math.PI / 2; angles.push(base, -base, base + 1e-12, base - 1e-12); }
+const trigPairs = [];
+const special = [0, -0, 1, -1, 2.5, -0.3, 1e-310, 1e300, Infinity, -Infinity];
+for (const y of special) for (const x of special) trigPairs.push([y, x]);
+for (let i = 0; i < 1500; i++) {
+  const scale = [1, 40, 1e-3, 1e-20, 1e20][i % 5];
+  trigPairs.push([trigRng.range(-1, 1) * scale, trigRng.range(-1, 1) * [1, 40, 1e-3, 1e20, 1e-20][(i * 3) % 5]]);
+}
+write('trig.json', {
+  sincos: angles.map(a => [bits(a), bits(Math.sin(a)), bits(Math.cos(a))]),
+  atan2: trigPairs.map(([y, x]) => [bits(y), bits(x), bits(Math.atan2(y, x))]),
+});
 process.stdout.write(`vectors written to ${out}\n`);

@@ -4,7 +4,7 @@
 //! zones and cup capture. Turn-based: the server simulates every shot; clients
 //! only send an aim angle and power.
 
-use crate::kit::{Box2, Rng, Vec2, reflect, resolve_circle_box, round4};
+use crate::kit::{Box2, Rng, Vec2, js_cos, js_sin, reflect, resolve_circle_box, round4};
 use crate::protocol::Intent;
 use crate::scene::{Prim, Rgb, Scene, color_for, cube, cylinder, sphere};
 
@@ -283,7 +283,7 @@ impl Golf {
         let hole = self.hole;
         let b = self.ball_mut(player).ok_or("not_in_round")?;
         let speed = power * MAX_SPEED;
-        b.vel = Vec2::new(angle.cos() * speed, angle.sin() * speed);
+        b.vel = Vec2::new(js_cos(angle) * speed, js_sin(angle) * speed);
         b.strokes[hole] += 1;
         self.moving = Some(player.to_owned());
         self.event = format!("{player} shot");

@@ -6,7 +6,9 @@
 //! exit unlocks. Wrong codes lock the keypad for everyone for a few seconds, and
 //! every interaction is range-checked against the player's server position.
 
-use crate::kit::{Box2, Rng, Vec2, js_round, js_to_fixed, resolve_circle_box, round4, steer};
+use crate::kit::{
+    Box2, Rng, Vec2, js_atan2, js_round, js_to_fixed, resolve_circle_box, round4, steer,
+};
 use crate::protocol::{Intent, Target};
 use crate::scene::{Prim, Rgb, Scene, avatar, color_for, cube, cylinder};
 use std::collections::BTreeSet;
@@ -268,7 +270,7 @@ impl Escape {
         for p in &mut self.players {
             steer(&mut p.vel, p.dir, RUN, 30.0, dt);
             if p.dir.len() > 0.1 {
-                p.facing = p.dir.z.atan2(p.dir.x);
+                p.facing = js_atan2(p.dir.z, p.dir.x);
             }
             p.pos.x += p.vel.x * dt;
             p.pos.z += p.vel.z * dt;

@@ -3,7 +3,9 @@
 //! Two balanced teams, player and ball physics, dribbling by contact, kicks with
 //! a cooldown and a reach check, goals, kickoff resets and a match clock.
 
-use crate::kit::{Bounds, Rng, Vec2, collide_circles, contain_circle, js_to_fixed, round4, steer};
+use crate::kit::{
+    Bounds, Rng, Vec2, collide_circles, contain_circle, js_atan2, js_to_fixed, round4, steer,
+};
 use crate::protocol::Intent;
 use crate::scene::{Prim, Rgb, Scene, avatar, cube, sphere};
 use std::f64::consts::PI;
@@ -199,7 +201,7 @@ impl Football {
             p.cooldown = (p.cooldown - dt).max(0.0);
             steer(&mut p.vel, p.dir, RUN, ACCEL, dt);
             if p.dir.len() > 0.1 {
-                p.facing = p.dir.z.atan2(p.dir.x);
+                p.facing = js_atan2(p.dir.z, p.dir.x);
             }
             p.pos.x += p.vel.x * dt;
             p.pos.z += p.vel.z * dt;

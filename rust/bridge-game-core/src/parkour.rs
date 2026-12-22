@@ -4,7 +4,9 @@
 //! runner, checkpoints, fall respawns and a podium. The server integrates every
 //! runner; clients send only stick and jump.
 
-use crate::kit::{Rng, Vec2, collide_circles, js_sign, js_to_fixed, round4, steer};
+use crate::kit::{
+    Rng, Vec2, collide_circles, js_atan2, js_sign, js_sin, js_to_fixed, round4, steer,
+};
 use crate::protocol::Intent;
 use crate::scene::{Prim, Rgb, Scene, avatar, color_for, cube};
 use std::f64::consts::PI;
@@ -96,7 +98,7 @@ pub fn platform_offset(p: &Platform, t: f64) -> Vec2 {
     let Some(m) = p.motion else {
         return Vec2::ZERO;
     };
-    let o = ((t / m.period) * PI * 2.0).sin() * m.amp;
+    let o = js_sin((t / m.period) * PI * 2.0) * m.amp;
     match m.axis {
         Axis::X => Vec2::new(o, 0.0),
         Axis::Z => Vec2::new(0.0, o),
@@ -156,7 +158,7 @@ pub fn step_runner(r: &mut Runner, t: f64, dt: f64) {
     let accel = if r.ground.is_some() { ACCEL } else { AIR_ACCEL };
     steer(&mut r.vel, r.dir, RUN_SPEED, accel, dt);
     if r.dir.len() > 0.1 {
-        r.facing = r.dir.z.atan2(r.dir.x);
+        r.facing = js_atan2(r.dir.z, r.dir.x);
     }
     if r.jump && !r.jump_held && r.ground.is_some() {
         r.vy = JUMP_V;
