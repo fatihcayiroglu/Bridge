@@ -13,6 +13,7 @@ use bridge_game_core::kit::{
     resolve_circle_box, segment_hits_box,
 };
 use bridge_game_core::lastone::LastOne;
+use bridge_game_core::parkour::{self, COURSE, Parkour};
 use bridge_game_core::protocol::{Intent, IntentError, Target};
 use bridge_game_core::tower::{Block, land_block};
 use serde_json::Value;
@@ -1372,4 +1373,157 @@ fn golf_turns_survive_a_player_leaving() {
     game.remove(&order[2]);
     assert!(game.done, "nobody left");
     assert!(game.result().winners.is_empty());
+}
+
+#[test]
+fn parkour_replays_typescript_inputs_exactly() {
+    let opt_usize = |v: &Value| v.as_u64().map(|n| usize::try_from(n).expect("usize"));
+    for run in load("parkour.json").as_array().expect("array") {
+        let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
+        let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
+        let ticks = run["ticks"].as_u64().expect("ticks");
+        let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let mut game = Parkour::new(&refs, &mut Rng::new(seed));
+        let log = run["log"].as_array().expect("log");
+        let frames = run["frames"].as_array().expect("frames");
+        let (mut next_input, mut next_frame) = (0, 0);
+        for t in 1..=ticks {
+            while next_input < log.len() && log[next_input][0].as_u64() == Some(t) {
+                let entry = &log[next_input];
+                let id = entry[1].as_str().expect("id");
+                if entry[2].as_str() == Some("lift") {
+                    // The same state change the generator made: onto the finish platform.
+                    let fin = COURSE.len() - 1;
+                    let p = COURSE[fin];
+                    let r = game
+                        .runners
+                        .iter_mut()
+                        .find(|r| r.id == id)
+                        .expect("runner");
+                    r.pos = Vec2::new(p.x + p.w / 2.0, p.z + p.d / 2.0);
+                    r.y = p.top;
+                    r.vy = 0.0;
+                    r.vel = Vec2::ZERO;
+                    r.ground = Some(fin);
+                } else {
+                    let jump = entry[4].as_u64() == Some(1);
+                    let stick =
+                        Intent::stick(f(&entry[2]), f(&entry[3]), jump, false).expect("stick");
+                    game.apply(id, stick).expect("move");
+                }
+                next_input += 1;
+            }
+            game.tick(0.05);
+            let frame = &frames[next_frame];
+            if frame["t"].as_u64() != Some(t) {
+                continue;
+            }
+            let label = format!("seed {seed} tick {t}");
+            close(game.time, f(&frame["time"]), 1e-9, &format!("{label} time"));
+            assert_eq!(
+                game.done,
+                frame["done"].as_bool().expect("done"),
+                "{label} done"
+            );
+            assert_eq!(game.podium, ids(&frame["podium"]), "{label} podium");
+            assert_eq!(
+                game.first_finish,
+                frame["firstFinish"].as_f64(),
+                "{label} first finish"
+            );
+            for (r, want) in game
+                .runners
+                .iter()
+                .zip(frame["runners"].as_array().expect("runners"))
+            {
+                let who = format!("{label} {}", r.id);
+                assert_eq!(r.id, want["id"].as_str().expect("id"), "{label} order");
+                assert_eq!(r.ground, opt_usize(&want["ground"]), "{who} ground");
+                assert_eq!(
+                    Some(r.checkpoint),
+                    opt_usize(&want["checkpoint"]),
+                    "{who} checkpoint"
+                );
+                assert_eq!(r.finished, want["finished"].as_f64(), "{who} finished");
+                assert_eq!(
+                    u64::from(r.falls),
+                    want["falls"].as_u64().expect("falls"),
+                    "{who} falls"
+                );
+                assert_eq!(
+                    r.jump_held,
+                    want["jumpHeld"].as_bool().expect("held"),
+                    "{who} jump held"
+                );
+                for (got, key) in [
+                    (r.pos.x, "x"),
+                    (r.pos.z, "z"),
+                    (r.y, "y"),
+                    (r.vy, "vy"),
+                    (r.vel.x, "vx"),
+                    (r.vel.z, "vz"),
+                    (r.facing, "f"),
+                ] {
+                    close(got, f(&want[key]), 1e-7, &format!("{who} {key}"));
+                }
+            }
+            assert_eq!(game.ranking(), ids(&frame["ranking"]), "{label} ranking");
+            assert_eq!(
+                parkour::scene(&game.view("p0")).hud,
+                ids(&frame["hud"]),
+                "{label} hud"
+            );
+            next_frame += 1;
+            if next_frame == frames.len() {
+                break;
+            }
+        }
+        assert_eq!(next_frame, frames.len(), "seed {seed}: all frames compared");
+        assert_eq!(next_input, log.len(), "seed {seed}: every input replayed");
+
+        let result = game.result();
+        let want = &run["result"];
+        assert_eq!(
+            result.finished,
+            want["finished"].as_bool().expect("finished"),
+            "seed {seed} finished"
+        );
+        assert_eq!(result.winners, ids(&want["winners"]), "seed {seed} winners");
+        assert_eq!(result.reason, want["reason"].as_str(), "seed {seed} reason");
+        for (id, score) in &result.scores {
+            close(
+                *score,
+                f(&want["scores"][id.as_str()]),
+                0.0,
+                &format!("seed {seed} score {id}"),
+            );
+        }
+        let scene = parkour::scene(&game.view("p0"));
+        let want_scene = &run["scene"];
+        assert_eq!(
+            scene.prims.len(),
+            usize::try_from(want_scene["prims"].as_u64().expect("prims")).expect("usize"),
+            "seed {seed} prims"
+        );
+        for (k, key) in ["x", "y", "z"].into_iter().enumerate() {
+            close(
+                scene.focus[k],
+                f(&want_scene["focus"][key]),
+                1e-9,
+                &format!("seed {seed} focus {key}"),
+            );
+        }
+        assert_eq!(scene.hud, ids(&want_scene["hud"]), "seed {seed} hud");
+    }
+}
+
+#[test]
+fn js_sign_keeps_zero_unlike_signum() {
+    use bridge_game_core::kit::js_sign;
+    assert_eq!(js_sign(3.5), 1.0);
+    assert_eq!(js_sign(-0.1), -1.0);
+    assert_eq!(js_sign(0.0).to_bits(), 0.0_f64.to_bits());
+    assert_eq!(js_sign(-0.0).to_bits(), (-0.0_f64).to_bits());
+    assert!(js_sign(f64::NAN).is_nan());
 }

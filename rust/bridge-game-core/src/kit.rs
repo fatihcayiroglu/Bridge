@@ -343,3 +343,14 @@ pub fn reflect(vel: &mut Vec2, n: Vec2, restitution: f64) {
     vel.x -= (1.0 + restitution) * vn * n.x;
     vel.z -= (1.0 + restitution) * vn * n.z;
 }
+
+/// JavaScript `Math.sign`: unlike `f64::signum`, zero keeps its (signed) zero and NaN stays NaN.
+pub fn js_sign(v: f64) -> f64 {
+    if v > 0.0 {
+        1.0
+    } else if v < 0.0 {
+        -1.0
+    } else {
+        v
+    }
+}

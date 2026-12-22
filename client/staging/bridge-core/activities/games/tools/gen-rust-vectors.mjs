@@ -17,6 +17,7 @@ import { footballGame, footballScene } from '../football.ts';
 import { dodgeballGame, dodgeScene } from '../dodgeball.ts';
 import { escapeGame, escapeScene, nearestInteractable, INTERACTABLES } from '../escape.ts';
 import { golfGame, golfScene, HOLES } from '../golf.ts';
+import { parkourGame, parkourScene, COURSE, platformOffset } from '../parkour.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, '../../../../../../rust/bridge-game-core/vectors');
@@ -216,7 +217,7 @@ function escapeRun(seed, n, ticks, solve = true) {
   const players = Array.from({ length: n }, (_, i) => `p${i}`);
   const s = escapeGame.create(players, new Rng(seed));
   const wander = new Rng((seed ^ 0x7f4a7c15) >>> 0);
-  const q = v => Math.round(v * 1000) / 1000;
+  const q = v => Math.round(v * 1000) / 1000 + 0; // no -0: JSON cannot carry it
   const log = [], frames = [], last = {};
   const close = (p, at, r) => Math.hypot(p.pos.x - at.x, p.pos.z - at.z) <= r;
   const steerTo = (p, x, z) => {
@@ -327,6 +328,57 @@ function golfRun(seed, n, ticks, leave = null) {
   return { seed, n, ticks, log, frames, result: golfGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
 }
 write('golf.json', [golfRun(2, 2, 30000), golfRun(13, 4, 30000), golfRun(27, 3, 30000, { t: 1500, id: 'p2' })]);
+
+// 12. Parkour Party, replayed from TypeScript's input log. Each runner heads for the centre
+// of the platform after the one it last stood on and presses jump every 10th tick while
+// grounded; a seeded 10% of ticks are random. Falls, respawns, checkpoints, moving platforms
+// all happen; aim is coarse (quarter steps) to keep the log short. Nobody this simple reaches
+// the finish, so one round puts a runner on the finish platform (a logged state change that
+// Rust applies too) to cover the podium, the grace period and the ranking.
+function parkourRun(seed, n, ticks, lift = null) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = parkourGame.create(players, new Rng(seed));
+  const noise = new Rng((seed ^ 0x6a09e667) >>> 0);
+  // `+ 0` turns -0 into 0: JSON cannot carry -0, and its sign reaches atan2 (facing).
+  const q = v => Math.round(v * 4) / 4 + 0;
+  const log = [], frames = [], last = {}, reached = {};
+  for (let t = 1; t <= ticks; t++) {
+    if (lift && t === lift.t) {
+      const r = s.runners.find(x => x.id === lift.id), fin = COURSE.length - 1, p = COURSE[fin];
+      r.pos = { x: p.x + p.w / 2, z: p.z + p.d / 2 }; r.y = p.top; r.vy = 0; r.vel = { x: 0, z: 0 }; r.ground = fin;
+      log.push([t, lift.id, 'lift']);
+    }
+    for (const id of players) {
+      const r = s.runners.find(x => x.id === id);
+      if (!r) continue;
+      if (r.ground !== null) reached[id] = Math.max(reached[id] ?? 0, r.ground);
+      const next = COURSE[Math.min((reached[id] ?? 0) + 1, COURSE.length - 1)];
+      const o = platformOffset(next, s.time);
+      const dx = next.x + o.x + next.w / 2 - r.pos.x, dz = next.z + o.z + next.d / 2 - r.pos.z;
+      const m = Math.max(Math.abs(dx), Math.abs(dz), 1e-9);
+      let x = q(dx / m), z = q(dz / m), jump = r.ground !== null && t % 10 === 0;
+      if (noise.next() < 0.1) { x = q(noise.range(-1, 1)); z = q(noise.range(-1, 1)); jump = noise.next() < 0.5; }
+      const key = `${x},${z},${jump}`;
+      if (last[id] !== key) {
+        parkourGame.apply(s, id, parkourGame.parseInput({ kind: 'stick', x, z, jump, action: false }));
+        log.push([t, id, x, z, jump ? 1 : 0]);
+        last[id] = key;
+      }
+    }
+    parkourGame.tick(s, 0.05);
+    const finished = parkourGame.result(s).finished;
+    if (t % 80 === 0 || finished) {
+      frames.push({ t, time: s.time, done: s.done, podium: [...s.podium], firstFinish: s.firstFinish,
+        runners: s.runners.map(r => ({ id: r.id, x: r.pos.x, z: r.pos.z, y: r.y, vy: r.vy, vx: r.vel.x, vz: r.vel.z, ground: r.ground,
+          checkpoint: r.checkpoint, f: r.facing, finished: r.finished, falls: r.falls, jumpHeld: r.jumpHeld })),
+        ranking: Object.keys(parkourGame.result(s).scores), hud: parkourScene(parkourGame.view(s, 'p0')).hud });
+    }
+    if (finished) break;
+  }
+  const scene = parkourScene(parkourGame.view(s, 'p0'));
+  return { seed, n, ticks, log, frames, result: parkourGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+write('parkour.json', [parkourRun(3, 2, 5000), parkourRun(19, 5, 2000), parkourRun(44, 9, 5000, { t: 600, id: 'p3' })]);
 
 // 8. Math.hypot itself, bit for bit (as integer bit patterns, so JSON cannot round them).
 const bits = v => { const b = new DataView(new ArrayBuffer(8)); b.setFloat64(0, v); return b.getBigUint64(0).toString(); };
