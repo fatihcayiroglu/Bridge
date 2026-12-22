@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Windows Credential Manager generic credentials persisted LOCAL_MACHINE (never roaming), and the owner-only named-pipe security descriptor; the only crate in rust/ allowed to use unsafe, confined to two documented FFI modules"
+description = "Windows Credential Manager generic credentials persisted LOCAL_MACHINE (never roaming), and the owner-only named-pipe security descriptor; unsafe is confined to two documented FFI modules (bridge-game-input is the only other crate in rust/ with any)"
 
 [dependencies]
 zeroize = "1"

@@ -6,11 +6,18 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
-# No runtime dependencies: the core must compile for native, wasm32 and the
-# server unchanged. serde_json is only used to read TypeScript golden vectors.
+# No runtime dependencies by default: the core must compile for native, wasm32 and the
+# server unchanged. `wire` reads the views a game server sends. serde_json is only used
+# to read TypeScript golden vectors.
+[features]
+wire = ["dep:serde"]
+
 [dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
 
 [dev-dependencies]
+# The tests read the wire format too.
+bridge-game-core = { path = ".", features = ["wire"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [lints]

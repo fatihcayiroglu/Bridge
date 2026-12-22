@@ -1,0 +1,16 @@
+[package]
+name = "bridge-gpu3d"
+version = "0.1.0"
+description = "wgpu renderer for the bridge-game-core scene contract (same meshes, camera and shading as bridge-soft3d)"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bridge-game-core = { path = "../../../rust/bridge-game-core" }
+bridge-soft3d = { path = "../soft3d" }
+# Native backends only: Vulkan (Linux/Windows/Android), Metal (macOS), DX12 (Windows), GLES (EGL/WGL fallback).
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "metal", "dx12", "gles"] }
+
+[lints]
+workspace = true

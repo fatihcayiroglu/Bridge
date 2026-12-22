@@ -40,8 +40,9 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::chess_ui;
 use crate::search::Hit;
-use crate::state::{Delivery, Row};
+use crate::state::{Delivery, Row, SignIn};
 use crate::ui::{BoundsMap, ClientView};
+use crate::{control_ui, forms, world_ui};
 use i18n::{Locale, Msg};
 
 pub use crate::chess_ui::Control as ChessControl;
@@ -65,6 +66,14 @@ pub const CHESS_STATUS: NodeId = NodeId(16);
 pub const CHESS_BOARD: NodeId = NodeId(17);
 pub const DRAW_ACTIVITY_STATUS: NodeId = NodeId(18);
 pub const DRAW_ACTIVITY_BOARD: NodeId = NodeId(19);
+/// Controller Pass: what is going on, and the pad that captures keyboard and mouse.
+pub const CONTROL_STATUS: NodeId = NodeId(9_000_000);
+pub const CONTROL_PAD: NodeId = NodeId(9_000_001);
+const CONTROL_PASS_BASE: u64 = 9_000_010;
+/// The 3D world: where this person is, and the picture that takes the walking keys.
+pub const WORLD_STATUS: NodeId = NodeId(9_000_100);
+pub const WORLD_WALK: NodeId = NodeId(9_000_101);
+const WORLD_BASE: u64 = 9_000_110;
 pub const WATCH_PANEL_STATUS: NodeId = NodeId(20);
 pub const THREAD_LIST: NodeId = NodeId(21);
 pub const SEARCH_PANEL: NodeId = NodeId(22);
@@ -113,6 +122,14 @@ pub fn chess_control_id(control: ChessControl) -> NodeId {
     NodeId(CHESS_CONTROL_BASE + control as u64)
 }
 
+pub fn control_pass_id(slot: usize) -> NodeId {
+    NodeId(CONTROL_PASS_BASE + slot as u64)
+}
+
+pub fn world_id(slot: usize) -> NodeId {
+    NodeId(WORLD_BASE + slot as u64)
+}
+
 pub fn activity_control_id(index: usize) -> NodeId {
     NodeId(ACTIVITY_CONTROL_BASE + index as u64)
 }
@@ -136,7 +153,7 @@ pub fn track(id: u64, map: &BoundsMap) -> impl IntoElement {
     .size_full()
 }
 
-fn rect(b: &Bounds<Pixels>) -> Rect {
+pub(crate) fn rect(b: &Bounds<Pixels>) -> Rect {
     Rect {
         x0: f32::from(b.left()) as f64,
         y0: f32::from(b.top()) as f64,
@@ -146,6 +163,13 @@ fn rect(b: &Bounds<Pixels>) -> Rect {
 }
 
 pub enum Intent {
+    Form(forms::Intent),
+    FocusControl(usize),
+    ActivateControl(usize),
+    FocusControlPad,
+    FocusWorld(usize),
+    ActivateWorld(usize),
+    FocusWorldWalk,
     FocusComposer,
     FocusChannels,
     FocusMessages,
@@ -183,6 +207,12 @@ pub fn interpret(req: &ActionRequest, v: &ClientView) -> Intent {
         Some(ActionData::Value(s)) => Some(s.to_string()),
         _ => None,
     };
+    if let Some(intent) = forms::interpret(&v.state, req.target_node, req.action, value()) {
+        return Intent::Form(intent);
+    }
+    if v.state.sign_in != SignIn::SignedIn {
+        return Intent::None; // Nothing else is on screen.
+    }
     match req.action {
         action @ (Action::Click | Action::Focus)
             if v.state.confirm_action.is_some()
@@ -248,6 +278,42 @@ pub fn interpret(req: &ActionRequest, v: &ClientView) -> Intent {
                 Intent::FocusChessControl(control)
             } else {
                 Intent::ActivateChessControl(control)
+            }
+        }
+        Action::Focus | Action::Click
+            if req.target_node == CONTROL_PAD && v.state.control.controlling().is_some() =>
+        {
+            Intent::FocusControlPad
+        }
+        action @ (Action::Click | Action::Focus)
+            if (CONTROL_PASS_BASE..CONTROL_PASS_BASE + control_ui::SLOTS as u64).contains(&n) =>
+        {
+            let slot = (n - CONTROL_PASS_BASE) as usize;
+            let offered = control_ui::items(i18n::locale(), &v.state);
+            if !offered.iter().any(|i| i.slot == slot) {
+                Intent::None
+            } else if action == Action::Focus {
+                Intent::FocusControl(slot)
+            } else {
+                Intent::ActivateControl(slot)
+            }
+        }
+        Action::Focus | Action::Click
+            if req.target_node == WORLD_WALK && v.state.world.is_some() =>
+        {
+            Intent::FocusWorldWalk
+        }
+        action @ (Action::Click | Action::Focus)
+            if (WORLD_BASE..WORLD_BASE + world_ui::SLOTS as u64).contains(&n) =>
+        {
+            let slot = (n - WORLD_BASE) as usize;
+            let offered = world_ui::items(i18n::locale(), &v.state);
+            if !offered.iter().any(|i| i.slot == slot) {
+                Intent::None
+            } else if action == Action::Focus {
+                Intent::FocusWorld(slot)
+            } else {
+                Intent::ActivateWorld(slot)
             }
         }
         Action::Focus
@@ -447,7 +513,28 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
     root.set_label(title);
     root.set_language(l.tag());
     root.set_transform(Affine::scale(window.scale_factor() as f64));
+    let mut tree = TreeInfo::new(ROOT);
+    tree.toolkit_name = Some("GPUI (Bridge development client)".into());
+    tree.toolkit_version = Some("0.2.2".into());
+    let form = forms::current(l, s);
+    let form_focus = form.as_ref().and_then(|f| v.form_focused(f, window, cx));
+    if let Some(form) = &form {
+        nodes = v.form_nodes(form, l, cx);
+    }
+    if s.sign_in != SignIn::SignedIn {
+        root.set_children(vec![forms::FORM]);
+        nodes.push((ROOT, root));
+        return TreeUpdate {
+            nodes,
+            tree: Some(tree),
+            tree_id: TreeId::ROOT,
+            focus: form_focus.unwrap_or(ROOT),
+        };
+    }
     let mut root_children = vec![SERVERS, CHANNELS, VOICE_CHANNELS, MESSAGES, COMPOSER];
+    if form.is_some() {
+        root_children.push(forms::FORM);
+    }
     if s.voice.is_some() {
         root_children.push(VOICE_STATUS);
         root_children.push(VOICE_LEAVE);
@@ -474,6 +561,22 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         root_children.push(CHESS_BOARD);
     }
     root_children.extend(chess_controls.iter().copied().map(chess_control_id));
+    let control_items = control_ui::items(l, s);
+    if !s.control.is_empty() {
+        root_children.push(CONTROL_STATUS);
+    }
+    if s.control.controlling().is_some() {
+        root_children.push(CONTROL_PAD);
+    }
+    root_children.extend(control_items.iter().map(|i| control_pass_id(i.slot)));
+    let world_items = world_ui::items(l, s);
+    if s.world_shown() {
+        root_children.push(WORLD_STATUS);
+    }
+    if s.world.is_some() {
+        root_children.push(WORLD_WALK);
+    }
+    root_children.extend(world_items.iter().map(|i| world_id(i.slot)));
     let activity_buttons: Vec<_> = crate::draw_ui::ActivityButton::ALL
         .into_iter()
         .filter(|button| button.visible(s))
@@ -744,6 +847,88 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         }
     }
 
+    if !s.control.is_empty() {
+        let mut node = Node::new(Role::Status);
+        // Someone wants to act, or acts, on this computer.
+        node.set_live(Live::Assertive);
+        let mut parts = vec![tx(Msg::ControlTitle).to_string()];
+        parts.extend(control_ui::lines(l, &s.control));
+        node.set_label(parts.join(" · "));
+        if let Some(r) = b(CONTROL_STATUS.0) {
+            node.set_bounds(r)
+        }
+        nodes.push((CONTROL_STATUS, node));
+    }
+    if s.control.controlling().is_some() {
+        let mut pad = Node::new(Role::Button);
+        pad.set_label(control_ui::pad_label(
+            l,
+            v.control_pad_focus.is_focused(window),
+        ));
+        pad.add_action(Action::Focus);
+        pad.add_action(Action::Click);
+        if let Some(r) = b(CONTROL_PAD.0) {
+            pad.set_bounds(r)
+        }
+        nodes.push((CONTROL_PAD, pad));
+    }
+    for item in &control_items {
+        let id = control_pass_id(item.slot);
+        let mut button = Node::new(Role::Button);
+        button.set_label(item.label.clone());
+        if matches!(
+            item.act,
+            control_ui::Act::ChooseGame(_) | control_ui::Act::ChooseMinutes(_)
+        ) {
+            button.set_selected(item.tone == control_ui::Tone::Chosen);
+        }
+        button.add_action(Action::Click);
+        button.add_action(Action::Focus);
+        if let Some(r) = b(id.0) {
+            button.set_bounds(r)
+        }
+        nodes.push((id, button));
+    }
+    if s.world_shown() {
+        let mut node = Node::new(Role::Status);
+        node.set_live(Live::Polite);
+        let mut parts = vec![tx(Msg::WorldTitle).to_string()];
+        parts.extend(world_ui::lines(l, s));
+        node.set_label(parts.join(" · "));
+        if let Some(r) = b(WORLD_STATUS.0) {
+            node.set_bounds(r)
+        }
+        nodes.push((WORLD_STATUS, node));
+    }
+    if s.world.is_some() {
+        let mut walk = Node::new(Role::Button);
+        let focused = v.world_walk_focus.is_focused(window);
+        walk.set_label(world_ui::walk_label(l, s, focused));
+        let hud = world_ui::hud(l, s);
+        if !hud.is_empty() {
+            walk.set_description(hud.join(" · "));
+        }
+        walk.add_action(Action::Focus);
+        walk.add_action(Action::Click);
+        if let Some(r) = b(WORLD_WALK.0) {
+            walk.set_bounds(r)
+        }
+        nodes.push((WORLD_WALK, walk));
+    }
+    for item in &world_items {
+        let id = world_id(item.slot);
+        let mut button = Node::new(Role::Button);
+        button.set_label(item.label.clone());
+        if matches!(item.act, world_ui::Act::Select(_) | world_ui::Act::Edit) {
+            button.set_selected(item.tone == control_ui::Tone::Chosen);
+        }
+        button.add_action(Action::Click);
+        button.add_action(Action::Focus);
+        if let Some(r) = b(id.0) {
+            button.set_bounds(r)
+        }
+        nodes.push((id, button));
+    }
     if chess.is_some() || chess_notice.is_some() {
         let mut parts = vec![tx(Msg::ChessActivity).to_string()];
         if let Some(chess) = chess {
@@ -1070,7 +1255,9 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
     }
     nodes.push((ANNOUNCE, announce));
 
-    let focus = if s.confirm_action.is_some() && v.moderation_confirm_focus.is_focused(window) {
+    let focus = if let Some(id) = form_focus {
+        id
+    } else if s.confirm_action.is_some() && v.moderation_confirm_focus.is_focused(window) {
         MODERATION_CONFIRM
     } else if s.confirm_action.is_some() && v.moderation_cancel_focus.is_focused(window) {
         MODERATION_CANCEL
@@ -1089,15 +1276,26 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         && chess.is_some_and(|chess| chess.game.is_some())
     {
         chess_square_id(v.chess_cursor)
+    } else if v.control_pad_focus.is_focused(window) && s.control.controlling().is_some() {
+        CONTROL_PAD
+    } else if let Some(item) = control_items
+        .iter()
+        .find(|i| v.control_focus[i.slot].is_focused(window))
+    {
+        control_pass_id(item.slot)
+    } else if v.world_walk_focus.is_focused(window) && s.world.is_some() {
+        WORLD_WALK
+    } else if let Some(item) = world_items
+        .iter()
+        .find(|i| v.world_focus[i.slot].is_focused(window))
+    {
+        world_id(item.slot)
     } else {
         chess_controls
             .into_iter()
             .find(|control| v.chess_control_focus[*control as usize].is_focused(window))
             .map_or(ROOT, chess_control_id)
     };
-    let mut tree = TreeInfo::new(ROOT);
-    tree.toolkit_name = Some("GPUI (Bridge development client)".into());
-    tree.toolkit_version = Some("0.2.2".into());
     TreeUpdate {
         nodes,
         tree: Some(tree),

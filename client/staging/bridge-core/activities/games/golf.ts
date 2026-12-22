@@ -3,7 +3,7 @@
  * wall/obstacle rebounds, a slope zone and cup capture. Turn-based; the server
  * simulates every shot. Clients only send an aim angle and power.
  */
-import { type Box, type Vec2, clamp, exactKeys, finiteIn, len, dist, reflect, resolveCircleBox, round4, Rng } from './kit.ts';
+import { at, type Box, type Vec2, clamp, exactKeys, finiteIn, len, dist, reflect, resolveCircleBox, round4, Rng } from './kit.ts';
 import type { GameModule, GameResult } from './match.ts';
 import { type Prim, type Scene, ball, box, colorFor, cyl } from './scene.ts';
 
@@ -47,14 +47,14 @@ function nextTurn(s: GolfState): void {
   if (waiting.length === 0) {
     if (s.hole + 1 >= HOLES.length) { s.done = true; return; }
     s.hole++;
-    const tee = HOLES[s.hole].tee;
+    const tee = at(HOLES, s.hole).tee;
     for (const b of s.balls.values()) { b.pos = { ...tee }; b.vel = { x: 0, z: 0 }; b.holed = false; b.strokes.push(0); }
-    s.turn = 0; s.lastEvent = `hole ${s.hole + 1}: ${HOLES[s.hole].name}`;
+    s.turn = 0; s.lastEvent = `hole ${s.hole + 1}: ${at(HOLES, s.hole).name}`;
     return;
   }
   for (let i = 1; i <= s.order.length; i++) {
     const idx = (s.turn + i) % s.order.length;
-    if (!s.balls.get(s.order[idx])!.holed) { s.turn = idx; return; }
+    if (!s.balls.get(at(s.order, idx))!.holed) { s.turn = idx; return; }
   }
 }
 
@@ -86,8 +86,8 @@ export const golfGame: GameModule<GolfState, GolfInput> = {
   id: 'mini-golf', title: 'Mini Golf 3D', minPlayers: 2, maxPlayers: 8, realtime: true, maxInputsPerSecond: 4,
   create(players: readonly string[], rng: Rng): GolfState {
     const order = rng.shuffle([...players]);
-    const balls = new Map(players.map(id => [id, { id, pos: { ...HOLES[0].tee }, vel: { x: 0, z: 0 }, holed: false, strokes: [0] } as Ball]));
-    return { hole: 0, order, turn: 0, balls, moving: null, done: false, lastEvent: `hole 1: ${HOLES[0].name}` };
+    const balls = new Map(players.map(id => [id, { id, pos: { ...at(HOLES, 0).tee }, vel: { x: 0, z: 0 }, holed: false, strokes: [0] } as Ball]));
+    return { hole: 0, order, turn: 0, balls, moving: null, done: false, lastEvent: `hole 1: ${at(HOLES, 0).name}` };
   },
   parseInput(raw: unknown): GolfInput | null {
     if (!exactKeys(raw, ['kind', 'angle', 'power']) || raw.kind !== 'shot'
@@ -101,17 +101,17 @@ export const golfGame: GameModule<GolfState, GolfInput> = {
     const b = s.balls.get(player)!;
     const speed = input.power * MAX_SPEED;
     b.vel = { x: Math.cos(input.angle) * speed, z: Math.sin(input.angle) * speed };
-    b.strokes[s.hole]++;
+    b.strokes[s.hole] = at(b.strokes, s.hole) + 1;
     s.moving = player; s.lastEvent = `${player} shot`;
   },
   tick(s, dt): void {
     if (!s.moving) return;
     const b = s.balls.get(s.moving);
     if (!b) { s.moving = null; nextTurn(s); return; }
-    if (simulateBall(b, HOLES[s.hole], dt)) return;
+    if (simulateBall(b, at(HOLES, s.hole), dt)) return;
     s.moving = null;
-    if (b.holed) s.lastEvent = `${b.id} holed out in ${b.strokes[s.hole]}`;
-    else if (b.strokes[s.hole] >= STROKE_LIMIT) { b.holed = true; b.strokes[s.hole] = STROKE_LIMIT + 1; s.lastEvent = `${b.id} reached the stroke limit`; }
+    if (b.holed) s.lastEvent = `${b.id} holed out in ${at(b.strokes, s.hole)}`;
+    else if (at(b.strokes, s.hole) >= STROKE_LIMIT) { b.holed = true; b.strokes[s.hole] = STROKE_LIMIT + 1; s.lastEvent = `${b.id} reached the stroke limit`; }
     nextTurn(s);
   },
   remove(s, player): void {
@@ -123,7 +123,7 @@ export const golfGame: GameModule<GolfState, GolfInput> = {
     if (idx < s.turn) s.turn--;
     if (s.turn >= s.order.length) s.turn = 0;
     if (s.order.length === 0) { s.done = true; return; }
-    if (wasTurn && s.balls.get(s.order[s.turn])?.holed) nextTurn(s);
+    if (wasTurn && s.balls.get(at(s.order, s.turn))?.holed) nextTurn(s);
   },
   result(s): GameResult {
     const scores = totals(s);
@@ -133,9 +133,9 @@ export const golfGame: GameModule<GolfState, GolfInput> = {
   },
   view(s, viewer) {
     return {
-      hole: s.hole, holeName: HOLES[s.hole].name, par: HOLES[s.hole].par, turn: current(s), moving: s.moving, event: s.lastEvent,
+      hole: s.hole, holeName: at(HOLES, s.hole).name, par: at(HOLES, s.hole).par, turn: current(s), moving: s.moving, event: s.lastEvent,
       order: [...s.order], totals: totals(s), viewer,
-      balls: s.order.map(id => { const b = s.balls.get(id)!; return { id, x: round4(b.pos.x), z: round4(b.pos.z), holed: b.holed, strokes: b.strokes[s.hole] }; }),
+      balls: s.order.map(id => { const b = s.balls.get(id)!; return { id, x: round4(b.pos.x), z: round4(b.pos.z), holed: b.holed, strokes: at(b.strokes, s.hole) }; }),
     };
   },
 };
@@ -146,7 +146,7 @@ export type GolfView = {
 };
 
 export function golfScene(v: GolfView): Scene {
-  const hole = HOLES[clamp(v.hole, 0, HOLES.length - 1)];
+  const hole = at(HOLES, clamp(v.hole, 0, HOLES.length - 1));
   const prims: Prim[] = [box(hole.w / 2, -0.1, hole.d / 2, hole.w, 0.2, hole.d, [0.22, 0.62, 0.3])];
   for (const sl of hole.slopes) prims.push(box(sl.x + sl.w / 2, 0.01, sl.z + sl.d / 2, sl.w, 0.04, sl.d, [0.3, 0.7, 0.36]));
   const rail: [number, number, number] = [0.55, 0.36, 0.2];

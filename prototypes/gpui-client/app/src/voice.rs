@@ -22,6 +22,7 @@ use tokio::sync::{mpsc, watch};
 
 use crate::{
     backend::TalkControl,
+    control::Room,
     media::{self, CaptureAction, CaptureStatus, CaptureTarget},
     state::{AudioLevels, NetEvent, VoicePhase, VoiceUi},
     video::{VideoSessionSink, VideoTiles},
@@ -100,6 +101,8 @@ pub(crate) trait VoiceDriver: Send + Sync {
     }
     fn stats(&self, session: &Self::Session) -> VoiceStats;
     fn set_talk_admission(&self, _attempt: Option<u64>) {}
+    /// Who is here and whether this client shares its screen; `None` once the room is left.
+    fn set_room(&self, _room: Option<Room>) {}
     /// Live meters while connected (`None`: the driver has no devices).
     fn levels(&self) -> Option<AudioLevels> {
         None
@@ -120,6 +123,7 @@ pub(crate) struct NativeVoice {
     pub talk_control: TalkControl,
     pub devices: Arc<Mutex<DeviceChoice>>,
     pub video_tiles: VideoTiles,
+    pub room: watch::Sender<Option<Room>>,
 }
 
 pub(crate) struct NativeSession {
@@ -182,6 +186,14 @@ impl VoiceDriver for NativeVoice {
 
     fn set_talk_admission(&self, attempt: Option<u64>) {
         self.talk_control.set_admission(attempt);
+    }
+
+    fn set_room(&self, room: Option<Room>) {
+        self.room.send_if_modified(|current| {
+            let changed = *current != room;
+            *current = room;
+            changed
+        });
     }
 
     fn levels(&self) -> Option<AudioLevels> {
@@ -276,6 +288,19 @@ impl VoiceDriver for NativeVoice {
 
     fn stats(&self, session: &Self::Session) -> VoiceStats {
         session.voice.stats()
+    }
+}
+
+pub(crate) fn room_of(request: &JoinVoice, generation: u32, stats: &VoiceStats) -> Room {
+    Room {
+        attempt: request.attempt,
+        generation,
+        channel_id: request.channel_id.clone(),
+        sharing: stats
+            .video_producers
+            .contains_key(VideoKind::Screen.producer_key()),
+        people: stats.people.clone().into_iter().collect(),
+        screens: stats.remote_screens.values().cloned().collect(),
     }
 }
 
@@ -376,14 +401,18 @@ pub(crate) async fn run_voice<D: VoiceDriver>(
             match result {
                 Ok(session) => {
                     if still_current {
+                        let stats = driver.stats(&session);
+                        let room = room_of(request, current.generation, &stats);
                         publish_connected(
                             &ui,
                             &control,
                             request,
                             current.generation,
-                            driver.stats(&session),
+                            stats,
                             || driver.set_talk_admission(Some(request.attempt)),
                         );
+                        // After "connected", or the view would drop what follows from it.
+                        driver.set_room(Some(room));
                         poll_session(
                             &driver,
                             &session,
@@ -397,6 +426,8 @@ pub(crate) async fn run_voice<D: VoiceDriver>(
                         .await;
                     }
                     driver.set_talk_admission(None);
+                    // First of all: control of this computer ends with the room.
+                    driver.set_room(None);
                     let next = control.borrow().clone();
                     let generation = (next.online && next.generation == current.generation)
                         .then_some(current.generation);
@@ -485,6 +516,8 @@ async fn poll_session<D: VoiceDriver>(
             }
             result = async { capture.as_mut().expect("pending capture action").done.as_mut().await }, if capture.is_some() => {
                 capture = None;
+                // Control must end with the share, not at the next tick.
+                driver.set_room(Some(room_of(request, generation, &driver.stats(session))));
                 if let Err(error) = result {
                     let _ = ui.send(NetEvent::CaptureError { attempt: request.attempt, error });
                 }
@@ -502,7 +535,9 @@ async fn poll_session<D: VoiceDriver>(
                     camera: stats.video_producers.contains_key("video"),
                     screen: stats.video_producers.contains_key("screen"),
                 };
+                let room = room_of(request, generation, &stats);
                 publish_connected(ui, control, request, generation, stats, || {});
+                driver.set_room(Some(room));
                 let _ = ui.send(NetEvent::CaptureStatus { attempt: request.attempt, status });
                 if let Some(levels) = driver.levels() {
                     let _ = ui.send(NetEvent::AudioLevels(levels));
@@ -549,6 +584,9 @@ mod tests {
     struct ControlledVoice {
         calls: mpsc::UnboundedSender<Call>,
         honour_cancellation: bool,
+        room: watch::Sender<Option<Room>>,
+        /// The share as the session's statistics report it.
+        sharing: Arc<Mutex<bool>>,
     }
 
     impl VoiceDriver for ControlledVoice {
@@ -636,10 +674,16 @@ mod tests {
         }
 
         fn stats(&self, session: &Self::Session) -> VoiceStats {
+            let screen = (*self.sharing.lock().unwrap()).then(|| ("screen".into(), "p1".into()));
             VoiceStats {
                 sent_frames: *session,
+                video_producers: screen.into_iter().collect(),
                 ..VoiceStats::default()
             }
+        }
+
+        fn set_room(&self, room: Option<Room>) {
+            self.room.send_replace(room);
         }
     }
 
@@ -649,6 +693,9 @@ mod tests {
         state: mpsc::UnboundedReceiver<NetEvent>,
         runner: tokio::task::JoinHandle<()>,
         signals: mpsc::Sender<ProducerEvent>,
+        room: watch::Receiver<Option<Room>>,
+        #[cfg(target_os = "linux")]
+        sharing: Arc<Mutex<bool>>,
         #[cfg(target_os = "linux")]
         captures: mpsc::UnboundedSender<CaptureCommand>,
         #[cfg(not(target_os = "linux"))]
@@ -670,9 +717,13 @@ mod tests {
             let (ui, state) = mpsc::unbounded_channel();
             let (signals, received) = mpsc::channel(8);
             let (captures, commands) = mpsc::unbounded_channel();
+            let (room_sender, room) = watch::channel(None);
+            let sharing = Arc::new(Mutex::new(false));
             let driver = ControlledVoice {
                 calls: test,
                 honour_cancellation,
+                room: room_sender,
+                sharing: sharing.clone(),
             };
             let runner = tokio::spawn(run_voice(driver, latest, received, commands, ui));
             Self {
@@ -681,6 +732,9 @@ mod tests {
                 state,
                 runner,
                 signals,
+                room,
+                #[cfg(target_os = "linux")]
+                sharing,
                 #[cfg(target_os = "linux")]
                 captures,
                 #[cfg(not(target_os = "linux"))]
@@ -782,6 +836,52 @@ mod tests {
                 })
                 .unwrap();
         }
+    }
+
+    #[tokio::test]
+    async fn the_room_is_gone_for_controller_pass_before_the_session_is_released() {
+        let mut scenario = Scenario::new();
+        scenario.request(1);
+        scenario.connected(1, 1).await;
+        scenario.settle().await;
+        let room = scenario.room.borrow().clone().expect("in a room");
+        assert_eq!((room.attempt, room.generation), (1, 1));
+        assert_eq!(room.channel_id, "channel-1");
+        scenario.control.send_modify(|c| c.requested = None);
+        // Leaving has only begun: the media connections are still open.
+        let released = scenario.release(1, Some(1)).await;
+        assert_eq!(*scenario.room.borrow(), None);
+        released.send(()).unwrap();
+        scenario.stop();
+        scenario.runner.await.unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn the_end_of_a_share_reaches_controller_pass_before_the_next_tick() {
+        let mut scenario = Scenario::new();
+        *scenario.sharing.lock().unwrap() = true;
+        scenario.request(1);
+        scenario.connected(1, 1).await;
+        scenario.settle().await;
+        // The first tick is immediate; the next one is half a second away.
+        scenario.status(1).await;
+        scenario.settle().await;
+        assert!(scenario.room.borrow().as_ref().unwrap().sharing);
+        *scenario.sharing.lock().unwrap() = false;
+        let start = tokio::time::Instant::now();
+        scenario.capture(CaptureAction::Stop(VideoKind::Screen));
+        let Call::StopCapture(VideoKind::Screen) = scenario.next_call().await else {
+            panic!("expected the share to stop");
+        };
+        let mut room = scenario.room.clone();
+        room.wait_for(|r| r.as_ref().is_some_and(|r| !r.sharing))
+            .await
+            .unwrap();
+        assert!(start.elapsed() < Duration::from_millis(200));
+        scenario.stop();
+        scenario.release(1, Some(1)).await.send(()).unwrap();
+        scenario.runner.await.unwrap();
     }
 
     #[cfg(target_os = "linux")]

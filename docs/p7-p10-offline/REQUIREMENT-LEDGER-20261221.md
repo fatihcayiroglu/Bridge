@@ -20,9 +20,9 @@ the register named in the row, not this file.
 | Social-world portals → games | `VERIFIED` (lab) | `tests/world-map.test.mjs`; social client allowlist |
 | 16-user shared room / match | `VERIFIED` on one host, loopback | `arcade-http.test.mjs` (16 seats, one match); social room core caps at 16 |
 | Four districts preserved | `VERIFIED` | existing world-map tests unchanged and passing |
-| Avatar customization and animation | `NOT_STARTED` (colour per seat and stride only) | — |
-| Proper Bridge authorization replacing loopback invitations | `NOT_STARTED` | needs server session + channel ACL adapter |
-| Moderation / abuse prevention inside matches (report, kick, mute) | `NOT_STARTED` | host-only start/restart exists; no report/kick |
+| Avatar customization and animation | `VERIFIED` (lab) in the native client's social world; the web games still have a colour per seat | `rust/bridge-game-core/src/avatar.rs`; `prototypes/gpui-client/app/tests/live_world.rs` |
+| Proper Bridge authorization replacing loopback invitations | `VERIFIED` (lab) for the social world and the matches behind its portals; the web arcade still uses invitations | `server/socket/handlers/social-world.ts`, `server/lib/social-world/game-host.ts`; `server/tests/social-world.test.ts` |
+| Moderation / abuse prevention (report, kick, mute) | `VERIFIED` (lab): report, removal and local hiding in the social world; removal also ends the seat in a match | same; audit log `WORLD_REPORT`, `WORLD_REMOVE` |
 | Accessibility | `IN_PROGRESS` | labelled controls, focus rings, `aria-live` HUD; no screen-reader or colour-contrast audit |
 | Mobile controls on a physical device | `BLOCKED` | needs a device; on-screen pad exists |
 | Production enablement | `BLOCKED` | owner acceptance; flag stays `false` |
@@ -33,14 +33,19 @@ the register named in the row, not this file.
 |---|---|
 | Keep TypeScript/WebGL working; separate rules / physics / rendering / networking / UI | `VERIFIED`: rules in `games/*.ts`, scene contract in `scene.ts`, renderer in `online/arcade/renderer.mjs`, transport in `routes.mjs` |
 | Platform-independent game state and protocol contracts | `IN_PROGRESS` (next batch) |
-| Shared Rust game-core, wgpu/Rapier evaluation, GPUI 3D prototype, WASM sharing | `IN_PROGRESS`: `rust/bridge-game-core` (Last One Standing full, Tower and Kart partial, parity 7/7) and `prototypes/gpui-arcade` exist; seven games, wgpu and WASM not started. See [GPUI-ROADMAP-AUDIT-20261222.md](GPUI-ROADMAP-AUDIT-20261222.md) |
+| Shared Rust game-core, wgpu/Rapier evaluation, GPUI 3D prototype, WASM sharing | `IN_PROGRESS`: `rust/bridge-game-core` has all ten games with TypeScript parity (28/28 replay tests plus catalog and dispatch tests); `prototypes/gpui-arcade` plays all ten natively; wgpu renderer `bridge-gpu3d` matches the CPU reference (≤0.124% edge pixels) and runs twice as fast on lavapipe, but no hardware GPU has been measured; Rapier evaluated and not adopted (would break bit-parity with the TypeScript server); WASM not started. See [GPUI-ROADMAP-AUDIT-20261222.md](GPUI-ROADMAP-AUDIT-20261222.md) |
 
 ## Controller Pass (§7)
 
 | Requirement | Status |
 |---|---|
 | Existing staged session core (`client/staging/bridge-core/controller-pass/`) | `VERIFIED` (contract only, TypeScript): 18/18 on 2026-12-22; audited in [GPUI-ROADMAP-AUDIT-20261222.md](GPUI-ROADMAP-AUDIT-20261222.md) |
-| Native input adapter, DataChannel transport, physical-device acceptance | `BLOCKED` until audited; physical devices required |
+| Rust permission and session state machine (`rust/bridge-controller-pass`) | `VERIFIED` (trace parity with the TypeScript core, 273 scenarios) on 2026-12-22 |
+| Authenticated server signaling (`server/socket/handlers/controller-pass.ts`) | `IN_PROGRESS`: default off; unit-tested, plus one ad hoc two-node Redis run with a minimal server; used by the native client |
+| End-to-end encrypted input through the media server (`rust/bridge-controller-pass/src/e2e.rs`, `server/socket/handlers/controller-pass-input.ts`, `bridge-voice/src/control.rs`) | `IN_PROGRESS`: delivery, revocation, expiry and leaving verified against a real Bridge server and mediasoup 3.34.0 on loopback; not in CI |
+| Native input adapter (`rust/bridge-game-input`) | `IN_PROGRESS`: verified with real test windows on Windows and X11; Wayland and macOS refused; no real game yet |
+| Host and controller screens (`prototypes/gpui-client/app/src/control/`) | `IN_PROGRESS`: tested with linked clients, GPUI and one live run into a real X11 window; not yet used by two people in a real game |
+| Physical-device acceptance | `BLOCKED`: physical devices required |
 
 ## P7 (§3), P8 (§4), P9 (§8), P10 (§9)
 

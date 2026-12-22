@@ -2,9 +2,12 @@
 pub mod a11y;
 pub mod backend;
 mod chess_ui;
+pub mod control;
+pub mod control_ui;
 pub mod desktop;
 pub mod drafts;
 pub mod draw_ui;
+pub mod forms;
 pub mod i18n;
 #[cfg(feature = "key-log")]
 pub mod keylog;
@@ -19,6 +22,8 @@ pub mod ui;
 pub mod upload_sessions;
 pub mod video;
 mod voice;
+pub mod world;
+pub mod world_ui;
 
 /// Whether this build contains the key-delivery diagnostic at all (false unless built with
 /// `--features key-log`). Checked by tests/keylog_config.rs.

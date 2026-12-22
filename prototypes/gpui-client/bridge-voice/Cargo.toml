@@ -7,6 +7,8 @@ description = "Native voice for Bridge: mediasoup signalling over bridge-net's s
 
 [dependencies]
 bridge-net = { path = "../../../rust/bridge-net" }
+# Controller Pass: permission gate and end-to-end encryption of the input this crate transports.
+bridge-controller-pass = { path = "../../../rust/bridge-controller-pass" }
 # webrtc-rs 0.17.x: last release of the classic API (same as prototypes/gpui-spikes/media-join).
 webrtc = "0.17.3"
 tokio = { workspace = true }
@@ -84,6 +86,11 @@ rand = "0.9"
 [[test]]
 name = "live_voice"
 path = "tests/live_voice.rs"
+test = false
+
+[[test]]
+name = "live_control"
+path = "tests/live_control.rs"
 test = false
 
 [[test]]

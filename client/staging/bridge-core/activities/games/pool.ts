@@ -4,7 +4,7 @@
  * The server simulates every shot; clients send only aim, power and, when they
  * have ball-in-hand, a proposed cue-ball position that the server validates.
  */
-import { type Vec2, collideCircles, dist, exactKeys, finiteIn, len, round4, Rng } from './kit.ts';
+import { at, type Vec2, collideCircles, dist, exactKeys, finiteIn, len, round4, Rng } from './kit.ts';
 import type { GameModule, GameResult } from './match.ts';
 import { type Prim, type Rgb, type Scene, ball, box, cyl } from './scene.ts';
 
@@ -41,20 +41,20 @@ export function rack(rng: Rng): PoolBall[] {
   let o = 0;
   for (let i = 0; i < 15; i++) {
     if (i === 4) order.push(8);
-    else order.push(others[o++]);
+    else order.push(at(others, o++));
   }
   // Ensure the back corners (slots 10 and 14) hold one of each group.
-  const a = order[10], b = order[14];
+  const a = at(order, 10), b = at(order, 14);
   if (groupOf(a) === groupOf(b)) {
     const swapIdx = order.findIndex((n, i) => i !== 10 && i !== 14 && n !== 8 && groupOf(n) !== groupOf(a));
-    [order[14], order[swapIdx]] = [order[swapIdx], order[14]];
+    [order[14], order[swapIdx]] = [at(order, swapIdx), at(order, 14)];
   }
-  order.forEach((n, i) => balls.push({ n, pos: { ...slots[i] }, vel: { x: 0, z: 0 }, potted: false }));
+  order.forEach((n, i) => balls.push({ n, pos: { ...at(slots, i) }, vel: { x: 0, z: 0 }, potted: false }));
   return balls;
 }
 
-function shooter(s: PoolState): string { return s.players[s.turn]; }
-function opponent(s: PoolState): string { return s.players[1 - s.turn]; }
+function shooter(s: PoolState): string { return at(s.players, s.turn); }
+function opponent(s: PoolState): string { return at(s.players, 1 - s.turn); }
 function remaining(s: PoolState, g: Group): number { return s.balls.filter(b => !b.potted && groupOf(b.n) === g).length; }
 
 function step(s: PoolState, dt: number): boolean {
@@ -69,7 +69,7 @@ function step(s: PoolState, dt: number): boolean {
       b.pos.x += b.vel.x * h; b.pos.z += b.vel.z * h;
     }
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
-      const a = live[i], c = live[j];
+      const a = at(live, i), c = at(live, j);
       if (a.potted || c.potted) continue;
       if (collideCircles(a.pos, a.vel, c.pos, c.vel, TABLE.r, TABLE.r, 0.96)) {
         if (s.firstContact === null && (a.n === 0 || c.n === 0)) s.firstContact = a.n === 0 ? c.n : a.n;
@@ -96,7 +96,7 @@ function step(s: PoolState, dt: number): boolean {
 /** Applies the rules once every ball has stopped. Exported for unit tests. */
 export function resolveShot(s: PoolState): void {
   const me = shooter(s);
-  const mine = s.groups[me];
+  const mine = s.groups[me] ?? null;
   const potted = s.pottedThisShot;
   const cuePotted = potted.includes(0);
   const eightPotted = potted.includes(8);
@@ -122,11 +122,11 @@ export function resolveShot(s: PoolState): void {
   }
   const objectPots = potted.filter(n => n !== 0 && n !== 8);
   if (!mine && !foul && objectPots.length > 0 && !s.breakShot) {
-    const g = groupOf(objectPots[0]) as Group;
+    const g = groupOf(at(objectPots, 0)) as Group;
     s.groups[me] = g; s.groups[opponent(s)] = g === 'solids' ? 'stripes' : 'solids';
   }
   const ownPotted = objectPots.some(n => s.groups[me] ? groupOf(n) === s.groups[me] : true);
-  if (cuePotted) { const cue = s.balls[0]; cue.potted = false; cue.pos = { ...HEAD }; cue.vel = { x: 0, z: 0 }; }
+  if (cuePotted) { const cue = at(s.balls, 0); cue.potted = false; cue.pos = { ...HEAD }; cue.vel = { x: 0, z: 0 }; }
   if (foul) {
     // After the swap the shooter is the opponent of the player who fouled: they have ball in hand.
     s.turn = 1 - s.turn; s.ballInHand = true; s.event = `foul by ${me}: ${shooter(s)} has ball in hand`;
@@ -158,7 +158,7 @@ export const poolGame: GameModule<PoolState, PoolInput> = {
     if (s.done) throw new Error('round_finished');
     if (s.moving) throw new Error('ball_in_motion');
     if (shooter(s) !== player) throw new Error('wrong_turn');
-    const cue = s.balls[0];
+    const cue = at(s.balls, 0);
     if (input.kind === 'place') {
       if (!s.ballInHand) throw new Error('no_ball_in_hand');
       const p = { x: input.x, z: input.z };
@@ -195,7 +195,7 @@ export const poolGame: GameModule<PoolState, PoolInput> = {
 export interface PoolView { players: string[]; shooter: string; groups: Record<string, Group | null>; ballInHand: boolean; moving: boolean; event: string; viewer: string; balls: { n: number; x: number; z: number }[] }
 
 const BALL_COLORS: Rgb[] = [[0.98, 0.95, 0.85], [0.95, 0.8, 0.1], [0.1, 0.3, 0.85], [0.85, 0.15, 0.1], [0.4, 0.15, 0.6], [0.95, 0.45, 0.1], [0.1, 0.55, 0.25], [0.5, 0.1, 0.1], [0.05, 0.05, 0.05]];
-export function poolBallColor(n: number): Rgb { return n <= 8 ? BALL_COLORS[n] : BALL_COLORS[n - 8]; }
+export function poolBallColor(n: number): Rgb { return n <= 8 ? at(BALL_COLORS, n) : at(BALL_COLORS, n - 8); }
 
 export function poolScene(v: PoolView): Scene {
   const prims: Prim[] = [box(10, -0.6, 5, 20, 1, 10, [0.1, 0.45, 0.28]),

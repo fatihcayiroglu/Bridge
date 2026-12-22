@@ -35,7 +35,9 @@ use crate::{
     a11y,
     backend::TalkControl,
     chess_ui::{self, Control as ChessControl},
+    control_ui,
     drafts::{DraftOpener, Drafts},
+    forms,
     i18n::{self, Msg, isolate},
     messaging::{
         ComposerTarget, ConvKey,
@@ -251,6 +253,12 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("enter", SearchSelect, Some(CTX_SEARCH)),
         KeyBinding::new("escape", SearchClose, Some(CTX_SEARCH)),
     ]);
+    // Escape is a key of the game there; Tab leaves.
+    cx.bind_keys([KeyBinding::new(
+        "escape",
+        gpui::NoAction {},
+        Some(control_ui::CTX_PAD),
+    )]);
     // Single-letter shortcuts only where focus is on a list. Bound on the root context they also
     // matched while a text field (composer, moderation, search query, ...) was focused, and GPUI
     // turned those letters into actions instead of text: "mesaj" was typed as "ej".
@@ -327,6 +335,19 @@ pub struct ClientView {
     pub messages_focus: FocusHandle,
     pub thread_focus: FocusHandle,
     pub(crate) chess_board_focus: FocusHandle,
+    /// Controller Pass: its buttons by slot, and the pad that captures keyboard and mouse.
+    pub(crate) control_focus: [FocusHandle; control_ui::SLOTS],
+    pub(crate) form_focus: [FocusHandle; forms::Button::ALL.len()],
+    pub control_pad_focus: FocusHandle,
+    /// The 3D world: its buttons by slot, and the picture that takes the walking keys.
+    pub(crate) world_focus: [FocusHandle; crate::world_ui::SLOTS],
+    pub world_walk_focus: FocusHandle,
+    pub(crate) world_view: crate::world_ui::WorldView,
+    /// Last pointer position on the pad, in whole pixels.
+    pub(crate) pad_pointer: Option<(i64, i64)>,
+    pub(crate) pad_shift: bool,
+    /// Digit keys held on the pad.
+    pub(crate) pad_digits: Vec<String>,
     pub(crate) chess_cursor: usize,
     pub(crate) draw_canvas_focus: FocusHandle,
     pub(crate) draw_activity_focus: FocusHandle,
@@ -441,7 +462,7 @@ impl ClientView {
         let step_up_password = cx.new(|cx| {
             // Masked: never drawn, copied, cut or put on PRIMARY in clear.
             let mut f = TextField::masked(cx);
-            f.placeholder = "Şifre".into();
+            f.placeholder = i18n::t(Msg::StepUpPassword).into();
             f.model.max_chars = Some(128);
             f.defer_submit_clear = true;
             f
@@ -456,16 +477,16 @@ impl ClientView {
                 f
             }
         };
-        let sign_in_user = cx.new(single_line("Kullanıcı adı", 64));
+        let sign_in_user = cx.new(single_line(i18n::t(Msg::SignInUser), 64));
         let sign_in_password = cx.new(|cx| {
             let mut f = TextField::masked(cx);
-            f.placeholder = "Şifre".into();
+            f.placeholder = i18n::t(Msg::SignInPassword).into();
             f.model.max_chars = Some(128);
             f.defer_submit_clear = true;
             f
         });
         // TOTP or backup code; the server accepts at most 128 characters.
-        let sign_in_code = cx.new(single_line("Doğrulama kodu", 128));
+        let sign_in_code = cx.new(single_line(i18n::t(Msg::TwoFactorCode), 128));
         cx.subscribe_in(
             &sign_in_user,
             window,
@@ -489,12 +510,8 @@ impl ClientView {
         })
         .detach();
         cx.subscribe(&step_up_password, |this, _, ev: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Submitted(text) = ev {
-                let cmds = this.state.submit_step_up(text);
-                this.step_up_password
-                    .update(cx, |f, cx| f.clear_submitted_text(cx));
-                this.dispatch(cmds, cx);
-                cx.notify();
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_step_up(cx);
             }
         })
         .detach();
@@ -556,9 +573,26 @@ impl ClientView {
             if !window.is_window_active() {
                 let commands = view.state.talk_key(false);
                 view.dispatch(commands, cx);
+                view.leave_pad(cx);
+                view.stop_walking();
+                // The click that brings the window back must not go to the game.
+                if view.control_pad_focus.is_focused(window) {
+                    window.blur();
+                }
             }
         })
         .detach();
+        let control_pad_focus = cx.focus_handle().tab_index(6).tab_stop(true);
+        cx.on_blur(&control_pad_focus, window, |view, _, cx| view.leave_pad(cx))
+            .detach();
+        let world_walk_focus = cx.focus_handle().tab_index(6).tab_stop(true);
+        cx.on_app_quit(|view, _| {
+            view.stop_drawing();
+            async {}
+        })
+        .detach();
+        cx.on_blur(&world_walk_focus, window, |view, _, _| view.stop_walking())
+            .detach();
         Self {
             watch_words_text_field,
             automod_rule_type,
@@ -589,6 +623,15 @@ impl ClientView {
             channels_focus: cx.focus_handle().tab_index(1).tab_stop(true),
             messages_focus: cx.focus_handle().tab_index(2).tab_stop(true),
             chess_board_focus: cx.focus_handle().tab_index(5).tab_stop(true),
+            form_focus: std::array::from_fn(|_| cx.focus_handle().tab_index(0).tab_stop(true)),
+            control_focus: std::array::from_fn(|_| cx.focus_handle().tab_index(6).tab_stop(true)),
+            control_pad_focus,
+            world_focus: std::array::from_fn(|_| cx.focus_handle().tab_index(6).tab_stop(true)),
+            world_walk_focus,
+            world_view: Default::default(),
+            pad_pointer: None,
+            pad_shift: false,
+            pad_digits: Vec::new(),
             draw_canvas_focus: cx.focus_handle().tab_index(6).tab_stop(true),
             draw_activity_focus: cx.focus_handle().tab_index(20).tab_stop(true),
             watch_panel_focus: cx.focus_handle().tab_index(21).tab_stop(true),
@@ -4360,92 +4403,18 @@ impl ClientView {
         // Step-up authorization prompt (shown whenever the server refused a protected
         // export with 403 STEP_UP_REQUIRED). The password lives only in the transient
         // text field and command; it is cleared after submit/cancel.
-        if let Some(prompt) = &moderation.step_up_prompt {
-            let busy = prompt.busy;
-            let mut prompt_box = div()
-                .id("step-up-prompt")
-                .px_3()
-                .py_2()
-                .border_t_1()
-                .border_color(rgb(0x1f2023))
-                .bg(rgb(0x3a2f1a))
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(rgb(0xf0b232))
-                        .child(format!(
-                            "Bu işlem için şifrenle kimliğini doğrula ({}).",
-                            prompt.action
-                        )),
-                )
-                .child(self.step_up_password.clone())
-                .child(
-                    div()
-                        .flex()
-                        .gap_2()
-                        .child(
-                            div()
-                                .id("step-up-submit-btn")
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
-                                .text_size(px(11.))
-                                .when(!busy, |d| d.cursor_pointer())
-                                .when(busy, |d| d.opacity(0.6))
-                                .child(if busy {
-                                    "Doğrulanıyor…"
-                                } else {
-                                    "Doğrula"
-                                })
-                                .when(!busy, |d| {
-                                    d.on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(|v, _, _, cx| {
-                                            let pw = v.step_up_password.read(cx).text().to_string();
-                                            let cmds = v.state.submit_step_up(&pw);
-                                            v.step_up_password
-                                                .update(cx, |f, cx| f.clear_submitted_text(cx));
-                                            v.dispatch(cmds, cx);
-                                            cx.notify();
-                                        }),
-                                    )
-                                }),
-                        )
-                        .child(
-                            div()
-                                .id("step-up-cancel-btn")
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .text_size(px(11.))
-                                .cursor_pointer()
-                                .child("Vazgeç")
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(|v, _, _, cx| {
-                                        v.state.cancel_step_up();
-                                        v.step_up_password
-                                            .update(cx, |f, cx| f.clear_submitted_text(cx));
-                                        cx.notify();
-                                    }),
-                                ),
-                        ),
-                );
-            if let Some(err) = &prompt.error {
-                prompt_box = prompt_box.child(
-                    div()
-                        .text_size(px(11.))
-                        .text_color(rgb(0xf87171))
-                        .child(format!("✗ Doğrulama başarısız: {}", err)),
-                );
-            }
-            panel = panel.child(prompt_box);
+        if moderation.step_up_prompt.is_some()
+            && let Some(form) = forms::current(locale, &self.state)
+        {
+            panel = panel.child(
+                div()
+                    .px_3()
+                    .py_2()
+                    .border_t_1()
+                    .border_color(rgb(0x1f2023))
+                    .bg(rgb(0x3a2f1a))
+                    .child(self.form_view(&form, cx)),
+            );
         }
         Some(panel.into_any_element())
     }
@@ -5134,8 +5103,11 @@ impl ClientView {
                 self.save_draft(cx);
                 self.invalidate_outbox();
                 let hidden_in_tray = self.state.hidden_in_tray;
+                let world_look = self.state.world_look;
                 self.state = AppState::default();
                 self.state.hidden_in_tray = hidden_in_tray;
+                // Kept per computer, in the avatar file.
+                self.state.world_look = world_look;
                 self.composer.update(cx, |field, cx| {
                     field.model.reset("");
                     cx.notify();
@@ -5221,6 +5193,7 @@ impl ClientView {
             self.restore_draft(cx);
         }
         self.dispatch(cmds, cx);
+        self.sync_world(cx);
         if became_online {
             self.start_outbox_replay(cx);
         }
@@ -5810,11 +5783,18 @@ impl ClientView {
                 | a11y::Intent::FocusDrawActivity
                 | a11y::Intent::FocusWatchPanel
                 | a11y::Intent::FocusActivityButton(_)
+                | a11y::Intent::FocusControl(_)
+                | a11y::Intent::FocusControlPad
+                | a11y::Intent::FocusWorld(_)
+                | a11y::Intent::FocusWorldWalk
+                | a11y::Intent::FocusModerationConfirm(_)
+                | a11y::Intent::Form(forms::Intent::FocusField(_) | forms::Intent::FocusButton(_))
         ) && !window.is_window_active()
         {
             window.activate_window();
         }
         match intent {
+            a11y::Intent::Form(intent) => self.form_intent(intent, window, cx),
             a11y::Intent::FocusComposer => window.focus(&self.composer.read(cx).focus_handle(cx)),
             a11y::Intent::FocusChannels => window.focus(&self.channels_focus),
             a11y::Intent::FocusMessages => window.focus(&self.messages_focus),
@@ -5872,6 +5852,12 @@ impl ClientView {
             a11y::Intent::ActivateChessControl(control) => {
                 self.activate_chess_control(control, window, cx)
             }
+            a11y::Intent::FocusControl(slot) => window.focus(&self.control_focus[slot]),
+            a11y::Intent::FocusControlPad => window.focus(&self.control_pad_focus),
+            a11y::Intent::ActivateControl(slot) => self.activate_control(slot, cx),
+            a11y::Intent::FocusWorld(slot) => window.focus(&self.world_focus[slot]),
+            a11y::Intent::FocusWorldWalk => window.focus(&self.world_walk_focus),
+            a11y::Intent::ActivateWorld(slot) => self.activate_world(slot, cx),
             a11y::Intent::FocusDrawActivity => window.focus(&self.draw_activity_focus),
             a11y::Intent::FocusWatchPanel => window.focus(&self.watch_panel_focus),
             a11y::Intent::FocusActivityButton(button) => match button {
@@ -6249,107 +6235,40 @@ impl ClientView {
     /// Shown until the account is signed in: the username/password form, the code step, or
     /// a "signing in" line while the backend works.
     fn sign_in_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let button = |id: &'static str, label: &'static str| {
-            div()
-                .id(id)
-                .px_3()
-                .py_1()
-                .border_1()
-                .border_color(rgb(0x404249))
-                .bg(rgb(0x404249))
-                .cursor_pointer()
-                .child(label)
-        };
-        let error_line = |err: &Option<String>| {
-            err.as_ref().map(|e| {
-                div()
-                    .text_size(px(12.))
-                    .text_color(rgb(0xf87171))
-                    .child(format!("✗ {e}"))
-            })
-        };
-        let mut form = div()
-            .w(px(360.))
-            .p_4()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .bg(rgb(0x2b2d31))
-            .rounded(px(8.))
-            .child(div().text_size(px(20.)).child("Bridge'e giriş yap"));
-        // The rest of the window is not shown, so the form owns the keyboard: whenever none of
-        // its fields has focus (first show, after a re-render, after the code step), take it.
-        let focus = |window: &mut Window, field: &Entity<TextField>, cx: &mut Context<Self>| {
-            window.focus(&field.read(cx).focus_handle(cx));
-        };
-        match self.state.sign_in.clone() {
-            SignIn::Credentials { error } => {
-                let user_focused = self
-                    .sign_in_user
-                    .read(cx)
-                    .focus_handle(cx)
-                    .is_focused(window);
-                let password_focused = self
-                    .sign_in_password
-                    .read(cx)
-                    .focus_handle(cx)
-                    .is_focused(window);
-                if !user_focused && !password_focused {
-                    focus(window, &self.sign_in_user, cx);
-                }
-                form = form
-                    .child(self.sign_in_user.clone())
-                    .child(self.sign_in_password.clone())
-                    .children(error_line(&error))
-                    .child(button("sign-in-submit-btn", "Giriş yap").on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|v, _, _, cx| v.submit_sign_in(cx)),
-                    ));
-            }
-            SignIn::TwoFactor { error } => {
-                if !self
-                    .sign_in_code
-                    .read(cx)
-                    .focus_handle(cx)
-                    .is_focused(window)
-                {
-                    focus(window, &self.sign_in_code, cx);
-                }
-                form = form
-                    .child(
-                        div()
-                            .text_size(px(13.))
-                            .child("Kimlik doğrulama uygulamandaki kodu ya da bir yedek kodu gir."),
-                    )
-                    .child(self.sign_in_code.clone())
-                    .children(error_line(&error))
-                    .child(
-                        div()
-                            .flex()
-                            .gap_2()
-                            .child(button("two-factor-submit-btn", "Doğrula").on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|v, _, _, cx| v.submit_two_factor(cx)),
-                            ))
-                            .child(button("two-factor-cancel-btn", "Geri").on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|v, _, _, cx| v.cancel_two_factor(cx)),
-                            )),
-                    );
-            }
-            SignIn::Pending | SignIn::SignedIn => {
-                form = form.child(div().text_size(px(13.)).child("Giriş yapılıyor…"));
-            }
+        let form = forms::current(i18n::locale(), &self.state);
+        // The rest of the window is not shown, so the form owns the keyboard: whenever nothing
+        // in it has focus (first show, after a re-render, after the code step), take it.
+        if let Some(form) = &form
+            && let Some(first) = form.fields.first()
+            && self.form_focused(form, window, cx).is_none()
+        {
+            self.form_intent(forms::Intent::FocusField(*first), window, cx);
         }
+        let this = cx.entity();
         div()
             .id("sign-in-view")
+            .key_context(CTX_ROOT)
             .size_full()
             .flex()
             .items_center()
             .justify_center()
             .bg(rgb(0x1e1f22))
             .text_color(rgb(0xdbdee1))
-            .child(form)
+            .on_action(cx.listener(|_, _: &FocusNext, w, _| w.focus_next()))
+            .on_action(cx.listener(|_, _: &FocusPrev, w, _| w.focus_prev()))
+            .child(
+                div()
+                    .w(px(360.))
+                    .p_4()
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .bg(rgb(0x2b2d31))
+                    .rounded(px(8.))
+                    .child(div().text_size(px(20.)).child("Bridge"))
+                    .children(form.map(|f| self.form_view(&f, cx))),
+            )
+            .child(publish_tree(this))
             .into_any_element()
     }
 
@@ -6373,6 +6292,28 @@ impl ClientView {
             } else {
                 window.focus(&self.composer.read(cx).focus_handle(cx));
             }
+        }
+        let offered: Vec<usize> = control_ui::items(i18n::locale(), &self.state)
+            .iter()
+            .map(|i| i.slot)
+            .collect();
+        let control_gone = (self.control_pad_focus.is_focused(window)
+            && self.state.control.controlling().is_none())
+            || self
+                .control_focus
+                .iter()
+                .enumerate()
+                .any(|(slot, focus)| focus.is_focused(window) && !offered.contains(&slot));
+        let offered: Vec<usize> = crate::world_ui::items(i18n::locale(), &self.state)
+            .iter()
+            .map(|i| i.slot)
+            .collect();
+        let mut world_buttons = self.world_focus.iter().enumerate();
+        let world_gone = (self.world_walk_focus.is_focused(window) && self.state.world.is_none())
+            || world_buttons
+                .any(|(slot, focus)| focus.is_focused(window) && !offered.contains(&slot));
+        if control_gone || world_gone {
+            window.focus(&self.composer.read(cx).focus_handle(cx));
         }
         let channels_focused = self.channels_focus.is_focused(window);
         let messages_focused = self.messages_focus.is_focused(window);
@@ -7285,6 +7226,8 @@ impl ClientView {
                     .when(self.state.is_panel_open(Panel::Search), |d| {
                         d.children(self.search_panel(window, cx))
                     })
+                    .children(self.control_panel(window, cx))
+                    .children(self.world_panel(window, cx))
                     .children(voice_status)
                     .children(self.media_controls(cx))
                     .children(self.video_grid.clone())
@@ -7301,25 +7244,24 @@ impl ClientView {
             )
             .children(thread_pane)
             // Publish the accessibility tree after every tracked bound of this frame is known.
-            .child(
-                canvas(
-                    |_, _, _| {},
-                    move |_, _, window, cx| {
-                        let (tree, key) = {
-                            let v = this.read(cx);
-                            let t = a11y::build_tree(v, window, cx);
-                            let key = format!("{t:?}");
-                            (t, key)
-                        };
-                        if this.read(cx).last_a11y.as_deref() != Some(key.as_str()) {
-                            window.set_accessibility_tree(tree);
-                            this.update(cx, |v, _| v.last_a11y = Some(key));
-                        }
-                    },
-                )
-                .size_0(),
-            )
+            .child(publish_tree(this))
     }
+}
+
+/// Hands the accessibility tree to the platform when it changed.
+fn publish_tree(view: Entity<ClientView>) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |_, _, window, cx| {
+            let tree = a11y::build_tree(view.read(cx), window, cx);
+            let key = format!("{tree:?}");
+            if view.read(cx).last_a11y.as_deref() != Some(key.as_str()) {
+                window.set_accessibility_tree(tree);
+                view.update(cx, |v, _| v.last_a11y = Some(key));
+            }
+        },
+    )
+    .size_0()
 }
 
 impl Render for ClientView {

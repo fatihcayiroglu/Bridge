@@ -1,0 +1,21 @@
+[package]
+name = "bridge-controller-pass"
+version = "0.1.0"
+description = "Controller Pass host session: the permission and input gate, ported from controller-pass/session.ts with trace parity"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# End-to-end encryption of relayed input (src/e2e.rs). aes-gcm, base64, sha2 and zeroize as in bridge-core.
+aes-gcm = { version = "0.10.3", features = ["zeroize"] }
+base64 = "0.22.1"
+hkdf = "0.12.4"
+sha2 = "0.10"
+x25519-dalek = { version = "2.0.1", features = ["getrandom", "zeroize"] }
+zeroize = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints]
+workspace = true

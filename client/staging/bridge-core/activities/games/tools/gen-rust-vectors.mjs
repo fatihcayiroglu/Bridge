@@ -19,7 +19,9 @@ import { escapeGame, escapeScene, nearestInteractable, INTERACTABLES } from '../
 import { golfGame, golfScene, HOLES } from '../golf.ts';
 import { parkourGame, parkourScene, COURSE, platformOffset } from '../parkour.ts';
 import { poolGame, poolScene, TABLE } from '../pool.ts';
-import { GAME_MODULES, CONTROLS } from '../index.ts';
+import { GAME_MODULES, CONTROLS, SCENES } from '../index.ts';
+import { WORLD_DISTRICTS, WORLD_PORTALS, isWalkableWorldSegment, nearbyWorldPortal, visibleWorldDistricts, worldDistrictAt } from '../../world-map.ts';
+import { SocialRoomRenderer } from '../../online/social/renderer.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, '../../../../../../rust/bridge-game-core/vectors');
@@ -569,4 +571,55 @@ write('trig.json', {
   sincos: angles.map(a => [bits(a), bits(Math.sin(a)), bits(Math.cos(a))]),
   atan2: trigPairs.map(([y, x]) => [bits(y), bits(x), bits(Math.atan2(y, x))]),
 });
+// What the server sends for each game, and what the web client draws from it.
+{
+  const views = [];
+  for (const m of GAME_MODULES) {
+    const players = ['p0', 'p1', 'p2'].slice(0, m.maxPlayers);
+    const s = m.create(players, new Rng(77));
+    const inputs = [{ kind: 'stick', x: 0.6, z: -0.4, jump: true, action: true }, { kind: 'shot', angle: 0.4, power: 0.6 }, { kind: 'drop' }];
+    for (let t = 1; t <= 420; t++) {
+      if (t % 20 === 1) {
+        for (const p of players) for (const raw of inputs) {
+          const input = m.parseInput(raw);
+          if (input) try { m.apply(s, p, input); } catch { /* not this player's turn */ }
+        }
+      }
+      if (m.result(s).finished) break;
+      m.tick(s, 0.05);
+      if (![10, 60, 420].includes(t)) continue;
+      for (const viewer of ['p0', 'spectator']) {
+        const view = JSON.parse(JSON.stringify(m.view(s, viewer)));
+        const { prims, focus, zoom, hud } = SCENES[m.id](view);
+        views.push({ game: m.id, view, focus, zoom, hud, prims: prims.map(p => [p.s, ...p.p, ...p.d, ...p.c, p.r ?? 0]) });
+      }
+    }
+  }
+  writeFileSync(join(out, 'views.json'), `[\n${views.map(v => JSON.stringify(v)).join(',\n')}\n]\n`);
+}
 process.stdout.write(`vectors written to ${out}\n`);
+
+// Social world: geography, collisions, and the scenery exactly as the web renderer draws it.
+{
+  const w = new Rng(4242);
+  const point = () => ({ x: w.range(-18, 50), z: w.range(-18, 50) });
+  const segments = Array.from({ length: 1200 }, (_, i) => {
+    const from = point();
+    // Mostly walking steps, some long sweeps, some along one axis.
+    const reach = i % 4 === 0 ? 20 : 1.5;
+    const to = { x: from.x + (i % 7 === 0 ? 0 : w.range(-reach, reach)), z: from.z + (i % 11 === 0 ? 0 : w.range(-reach, reach)) };
+    return [from.x, from.z, to.x, to.z, isWalkableWorldSegment(from, to)];
+  });
+  const places = Array.from({ length: 400 }, (_, i) => {
+    const p = i < 25 ? { x: [-16, 0, 16, 48, 49][i % 5], z: [-16, 0, 16, 48, -17][Math.floor(i / 5)] } : point();
+    const radius = w.range(0, 40);
+    return { ...p, radius, district: worldDistrictAt(p)?.id ?? null, visible: visibleWorldDistricts(p, radius).map(d => d.id),
+      portal: WORLD_PORTALS.find(t => nearbyWorldPortal(p, t.id))?.id ?? null };
+  });
+  const scenery = [[0, 0], [16, 16], [44, -14], [-14, 46], [47, 47]].flatMap(([x, z]) => WORLD_DISTRICTS.map(d => {
+    const boxes = [];
+    SocialRoomRenderer.prototype.renderDistrict.call({ draw: (...box) => boxes.push(box.flat()) }, d, x, z);
+    return { x, z, district: d.id, boxes };
+  }));
+  write('world.json', { segments, places, portals: WORLD_PORTALS.map(p => [p.gameId, p.position.x, p.position.z, p.activationRadius]), scenery });
+}

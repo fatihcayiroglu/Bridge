@@ -55,6 +55,36 @@ pub struct LastOne {
     pub event: String,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
+pub struct ViewPlayer {
+    pub id: String,
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub f: f64,
+    pub out: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
+pub struct View {
+    pub viewer: String,
+    pub time: f64,
+    pub event: String,
+    /// Below zero: gone; above: cracking.
+    pub tiles: Vec<f64>,
+    pub players: Vec<ViewPlayer>,
+}
+
 pub fn tile_at(p: Vec2) -> Option<usize> {
     #[allow(clippy::cast_precision_loss)]
     let half = (GRID_N as f64 * GRID_SIZE) / 2.0;
@@ -272,67 +302,90 @@ impl LastOne {
         })
     }
 
-    /// Same scene as `lastOneScene` in TypeScript (viewer-centred camera).
-    pub fn scene(&self, viewer: &str) -> Scene {
-        let mut prims: Vec<Prim> = vec![cube(0.0, -14.0, 0.0, 80.0, 0.5, 80.0, [0.15, 0.2, 0.4])];
+    /// Last One Standing hides nothing: every viewer gets the whole field.
+    pub fn view(&self, viewer: &str) -> View {
+        View {
+            viewer: viewer.to_owned(),
+            time: round4(self.time),
+            event: self.event.clone(),
+            tiles: self
+                .tiles
+                .iter()
+                .map(|t| match t {
+                    t if *t < 0.0 => -1.0,
+                    t if *t > 0.0 => 1.0,
+                    _ => 0.0,
+                })
+                .collect(),
+            players: self
+                .players
+                .iter()
+                .map(|p| ViewPlayer {
+                    id: p.id.clone(),
+                    x: round4(p.pos.x),
+                    y: round4(p.y),
+                    z: round4(p.pos.z),
+                    f: round4(p.facing),
+                    out: p.out_at.is_some(),
+                })
+                .collect(),
+        }
+    }
+}
+
+/// Same scene as `lastOneScene` in TypeScript (viewer-centred camera).
+pub fn scene(v: &View) -> Scene {
+    let mut prims: Vec<Prim> = vec![cube(0.0, -14.0, 0.0, 80.0, 0.5, 80.0, [0.15, 0.2, 0.4])];
+    #[allow(clippy::cast_precision_loss)]
+    let half = (GRID_N as f64 * GRID_SIZE) / 2.0;
+    for (k, t) in v.tiles.iter().enumerate() {
+        if *t < 0.0 {
+            continue;
+        }
         #[allow(clippy::cast_precision_loss)]
-        let half = (GRID_N as f64 * GRID_SIZE) / 2.0;
-        for (k, t) in self.tiles.iter().enumerate() {
-            if *t < 0.0 {
-                continue;
-            }
-            #[allow(clippy::cast_precision_loss)]
-            let (i, j) = ((k % GRID_N) as f64, (k / GRID_N) as f64);
-            let c = if *t > 0.0 {
-                [0.85, 0.45, 0.2]
-            } else {
-                [0.85, 0.85, 0.9]
-            };
-            prims.push(cube(
-                -half + (i + 0.5) * GRID_SIZE,
-                -0.25,
-                -half + (j + 0.5) * GRID_SIZE,
-                GRID_SIZE - 0.08,
-                0.5,
-                GRID_SIZE - 0.08,
-                c,
-            ));
+        let (i, j) = ((k % GRID_N) as f64, (k / GRID_N) as f64);
+        let c = if *t > 0.0 {
+            [0.85, 0.45, 0.2]
+        } else {
+            [0.85, 0.85, 0.9]
+        };
+        prims.push(cube(
+            -half + (i + 0.5) * GRID_SIZE,
+            -0.25,
+            -half + (j + 0.5) * GRID_SIZE,
+            GRID_SIZE - 0.08,
+            0.5,
+            GRID_SIZE - 0.08,
+            c,
+        ));
+    }
+    let mut ids: Vec<&str> = v.players.iter().map(|p| p.id.as_str()).collect();
+    ids.sort_unstable();
+    let mut focus = [0.0, 0.0, 0.0];
+    for p in &v.players {
+        let idx = ids.iter().position(|id| *id == p.id).unwrap_or(0);
+        prims.extend(avatar(p.x, p.y, p.z, p.f, color_for(idx), p.out));
+        if p.id == v.viewer && !p.out {
+            focus = [p.x * 0.5, 0.0, p.z * 0.5];
         }
-        let mut ids: Vec<&str> = self.players.iter().map(|p| p.id.as_str()).collect();
-        ids.sort_unstable();
-        let mut focus = [0.0, 0.0, 0.0];
-        for p in &self.players {
-            let idx = ids.iter().position(|id| *id == p.id).unwrap_or(0);
-            prims.extend(avatar(
-                p.pos.x,
-                p.y,
-                p.pos.z,
-                p.facing,
-                color_for(idx),
-                p.out_at.is_some(),
-            ));
-            if p.id == viewer && p.out_at.is_none() {
-                focus = [p.pos.x * 0.5, 0.0, p.pos.z * 0.5];
-            }
-        }
-        let standing = self.alive_count();
-        let me = self.players.iter().find(|p| p.id == viewer);
-        // The view rounds the clock first; `toFixed(0)` rounds ties away from zero.
-        let left = (TIME_LIMIT - round4(self.time)).max(0.0);
-        let hud = vec![
-            format!("{standing} standing · {} s", js_to_fixed(left, 0)),
-            match me {
-                Some(p) if p.out_at.is_some() => "You fell — spectating".to_owned(),
-                Some(_) => "Space: jump · action: shove".to_owned(),
-                None => "Spectating".to_owned(),
-            },
-            self.event.clone(),
-        ];
-        Scene {
-            prims,
-            focus,
-            zoom: 20.0,
-            hud,
-        }
+    }
+    let standing = v.players.iter().filter(|p| !p.out).count();
+    let me = v.players.iter().find(|p| p.id == v.viewer);
+    // The view rounds the clock first; `toFixed(0)` rounds ties away from zero.
+    let left = (TIME_LIMIT - v.time).max(0.0);
+    let hud = vec![
+        format!("{standing} standing · {} s", js_to_fixed(left, 0)),
+        match me {
+            Some(p) if p.out => "You fell — spectating".to_owned(),
+            Some(_) => "Space: jump · action: shove".to_owned(),
+            None => "Spectating".to_owned(),
+        },
+        v.event.clone(),
+    ];
+    Scene {
+        prims,
+        focus,
+        zoom: 20.0,
+        hud,
     }
 }

@@ -9,7 +9,7 @@
  * cooldown, so brute force cannot beat the clock. All interactions are range-
  * checked on the server against the player's authoritative position.
  */
-import { type Box, type Vec2, dist, exactKeys, parseStick, resolveCircleBox, round4, steer, type StickInput, Rng } from './kit.ts';
+import { at, type Box, type Vec2, dist, exactKeys, parseStick, resolveCircleBox, round4, steer, type StickInput, Rng } from './kit.ts';
 import type { GameModule, GameResult } from './match.ts';
 import { type Prim, type Scene, avatar, box, colorFor, cyl } from './scene.ts';
 
@@ -48,7 +48,7 @@ function walls(s: EscapeState): Box[] {
 export function clueText(s: EscapeState, clue: string): string {
   if (clue.startsWith('note-')) {
     const i = Number(clue.slice(5)) - 1;
-    return `Note ${['I', 'II', 'III'][i]}: position ${['I', 'II', 'III'][i]} of the keypad code is ${s.code[i]}`;
+    return `Note ${at(['I', 'II', 'III'], i)}: position ${at(['I', 'II', 'III'], i)} of the keypad code is ${s.code.charAt(i)}`;
   }
   if (clue === 'painting') return `Painting: levers ${s.pattern.map(b => (b ? 'UP' : 'down')).join(' · ')}`;
   return '';
@@ -78,7 +78,7 @@ export const escapeGame: GameModule<EscapeState, EscapeInput> = {
     if (!p) throw new Error('not_in_round');
     if (input.kind === 'stick') { p.input = input; return; }
     if (s.done) throw new Error('round_finished');
-    if (dist(p.pos, INTERACTABLES[input.target]) > REACH) throw new Error('too_far');
+    if (dist(p.pos, at(INTERACTABLES, input.target)) > REACH) throw new Error('too_far');
     if (input.target.startsWith('note-') || input.target === 'painting') { p.clues.add(input.target); return; }
     if (input.target === 'keypad') {
       if (s.innerOpen) return;
@@ -141,10 +141,10 @@ export function escapeScene(v: EscapeView): Scene {
   if (!v.innerOpen) prims.push(box(15, 1.25, 6, 0.4, 2.5, 2, [0.5, 0.3, 0.15]));
   if (!v.exitOpen) prims.push(box(30.5, 1.25, 6, 0.4, 2.5, 2, [0.35, 0.2, 0.1]));
   else prims.push(box(33, -0.05, 6, 4, 0.1, 4, [0.95, 0.9, 0.5]));
-  for (const id of ['note-1', 'note-2', 'note-3']) { const p = INTERACTABLES[id]; prims.push(cyl(p.x, 0.5, p.z, 0.6, 1, [0.6, 0.6, 0.65]), box(p.x, 1.05, p.z, 0.5, 0.05, 0.35, [0.98, 0.96, 0.85])); }
+  for (const id of ['note-1', 'note-2', 'note-3']) { const p = at(INTERACTABLES, id); prims.push(cyl(p.x, 0.5, p.z, 0.6, 1, [0.6, 0.6, 0.65]), box(p.x, 1.05, p.z, 0.5, 0.05, 0.35, [0.98, 0.96, 0.85])); }
   prims.push(box(7, 1.8, 0.15, 3, 2, 0.1, [0.2, 0.35, 0.6]), box(13.6, 1.3, 4.2, 0.15, 0.6, 0.5, [0.15, 0.15, 0.15]));
-  v.levers.forEach((up, i) => { const p = INTERACTABLES[`lever-${i + 1}`]; prims.push(box(p.x, 0.5, p.z, 0.6, 1, 0.4, [0.3, 0.3, 0.3]), box(p.x, up ? 1.3 : 0.9, p.z, 0.12, 0.6, 0.12, up ? [0.3, 0.85, 0.4] : [0.85, 0.3, 0.3])); });
-  PLATES.forEach((pl, i) => prims.push(cyl(pl.x, 0.03, pl.z, 1.6, 0.06, v.plates[i] ? [0.3, 0.9, 0.4] : [0.7, 0.7, 0.2])));
+  v.levers.forEach((up, i) => { const p = at(INTERACTABLES, `lever-${i + 1}`); prims.push(box(p.x, 0.5, p.z, 0.6, 1, 0.4, [0.3, 0.3, 0.3]), box(p.x, up ? 1.3 : 0.9, p.z, 0.12, 0.6, 0.12, up ? [0.3, 0.85, 0.4] : [0.85, 0.3, 0.3])); });
+  PLATES.forEach((pl, i) => prims.push(cyl(pl.x, 0.03, pl.z, 1.6, 0.06, at(v.plates, i) ? [0.3, 0.9, 0.4] : [0.7, 0.7, 0.2])));
   let focus = { x: 7, y: 0, z: 6 };
   const ids = v.players.map(p => p.id).sort();
   for (const p of v.players) { prims.push(...avatar(p.x, 0, p.z, p.f, colorFor(ids.indexOf(p.id)))); if (p.id === v.viewer) focus = { x: p.x, y: 0, z: p.z }; }

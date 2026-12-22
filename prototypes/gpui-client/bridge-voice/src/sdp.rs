@@ -97,6 +97,18 @@ fn fingerprint(transport: &Value) -> Result<String> {
     ))
 }
 
+/// Remote description of a data-only transport (Controller Pass): an answer with `setup` "passive"
+/// or an offer with "actpass". 5000 is mediasoup's fixed SCTP port.
+pub fn data_section(transport: &Value, mid: &str, setup: &str) -> Result<String> {
+    Ok(format!(
+        "v=0\r\no=mediasoup 1 1 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\na=ice-lite\r\na=group:BUNDLE {mid}\r\n{}\
+m=application 7 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 127.0.0.1\r\n{}a=setup:{setup}\r\na=mid:{mid}\r\n\
+a=sctp-port:5000\r\na=max-message-size:1024\r\n",
+        fingerprint(transport)?,
+        transport_block(transport)?
+    ))
+}
+
 /// Remote answer for the send transport (one Opus m-section).
 pub fn send_answer(transport: &Value, mid: &str) -> Result<String> {
     send_answer_sections(transport, &[SendSection::audio(mid)])

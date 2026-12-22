@@ -20,7 +20,7 @@ export function worldDistrictAt(position) {
     if (!isWorldPosition(position))
         return null;
     const right = position.x >= 16, lower = position.z >= 16;
-    return WORLD_DISTRICTS[lower ? (right ? 3 : 2) : (right ? 1 : 0)];
+    return WORLD_DISTRICTS[lower ? (right ? 3 : 2) : (right ? 1 : 0)] ?? null;
 }
 /** For bounded client-side geometry rendering. Does not grant access to an area. */
 export function visibleWorldDistricts(position, radius) {

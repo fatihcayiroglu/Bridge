@@ -3,7 +3,7 @@
  * platforms that carry the runner, checkpoints, fall respawns and a podium.
  * The server integrates every runner; clients send only stick + jump.
  */
-import { parseStick, round4, steer, collideCircles } from './kit.mjs';
+import { at, parseStick, round4, steer, collideCircles } from './kit.mjs';
 import { avatar, box, colorFor } from './scene.mjs';
 export const COURSE = Object.freeze([
     { x: -4, z: -4, w: 8, d: 8, top: 0, checkpoint: true },
@@ -41,7 +41,7 @@ function onPlatform(pos, p, t, pad = 0) {
     return pos.x >= p.x + o.x - pad && pos.x <= p.x + p.w + o.x + pad && pos.z >= p.z + o.z - pad && pos.z <= p.z + p.d + o.z + pad;
 }
 function spawn(r, idx, t) {
-    const p = COURSE[idx];
+    const p = at(COURSE, idx);
     const o = platformOffset(p, t);
     r.pos = { x: p.x + o.x + p.w / 2, z: p.z + o.z + p.d / 2 };
     r.y = p.top;
@@ -54,7 +54,7 @@ export function stepRunner(r, t, dt) {
         return;
     // Moving platforms carry a grounded runner.
     if (r.ground !== null) {
-        const p = COURSE[r.ground];
+        const p = at(COURSE, r.ground);
         const before = platformOffset(p, t - dt), after = platformOffset(p, t);
         r.pos.x += after.x - before.x;
         r.pos.z += after.z - before.z;
@@ -72,21 +72,21 @@ export function stepRunner(r, t, dt) {
     const prevY = r.y;
     r.vy -= GRAVITY * dt;
     r.y += r.vy * dt;
-    if (r.ground !== null && !onPlatform(r.pos, COURSE[r.ground], t, R * 0.5))
+    if (r.ground !== null && !onPlatform(r.pos, at(COURSE, r.ground), t, R * 0.5))
         r.ground = null;
     if (r.ground !== null) {
-        r.y = COURSE[r.ground].top;
+        r.y = at(COURSE, r.ground).top;
         r.vy = 0;
     }
     else if (r.vy <= 0) {
         // Land on the highest platform whose top was crossed this step.
         let best = null;
         COURSE.forEach((p, i) => {
-            if (onPlatform(r.pos, p, t, R * 0.5) && prevY >= p.top - 0.05 && r.y <= p.top && (best === null || p.top > COURSE[best].top))
+            if (onPlatform(r.pos, p, t, R * 0.5) && prevY >= p.top - 0.05 && r.y <= p.top && (best === null || p.top > at(COURSE, best).top))
                 best = i;
         });
         if (best !== null) {
-            const p = COURSE[best];
+            const p = at(COURSE, best);
             r.y = p.top;
             r.vy = 0;
             r.ground = best;
@@ -139,12 +139,12 @@ export const parkourGame = {
             stepRunner(r, s.time, dt);
         for (let i = 0; i < s.runners.length; i++)
             for (let j = i + 1; j < s.runners.length; j++) {
-                const a = s.runners[i], b = s.runners[j];
+                const a = at(s.runners, i), b = at(s.runners, j);
                 if (Math.abs(a.y - b.y) < 1 && a.finished === null && b.finished === null)
                     collideCircles(a.pos, a.vel, b.pos, b.vel, R, R, 0.2);
             }
         for (const r of s.runners) {
-            if (r.finished === null && r.ground !== null && COURSE[r.ground].finish) {
+            if (r.finished === null && r.ground !== null && at(COURSE, r.ground).finish) {
                 r.finished = round4(s.time);
                 s.podium.push(r.id);
                 s.firstFinish ??= s.time;

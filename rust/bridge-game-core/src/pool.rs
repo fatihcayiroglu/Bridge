@@ -32,6 +32,11 @@ const RAIL_RESTITUTION: f64 = 0.8;
 const BALL_RESTITUTION: f64 = 0.96;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub enum Group {
     Solids,
     Stripes,
@@ -162,6 +167,11 @@ pub struct Pool {
 pub use crate::protocol::Outcome;
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct ViewBall {
     pub n: u8,
     pub x: f64,
@@ -169,9 +179,15 @@ pub struct ViewBall {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct View {
     pub players: Vec<String>,
     pub shooter: String,
+    #[cfg_attr(feature = "wire", serde(deserialize_with = "crate::games::entries"))]
     pub groups: Vec<(String, Option<Group>)>,
     pub ball_in_hand: bool,
     pub moving: bool,
@@ -535,6 +551,24 @@ const STRIPE: Rgb = [0.98, 0.95, 0.88];
 pub fn ball_color(n: u8) -> Rgb {
     let i = usize::from(if n <= 8 { n } else { n - 8 });
     BALL_COLORS[i.min(BALL_COLORS.len() - 1)]
+}
+
+/// Where the viewer may put the cue ball: the head spot, or the nearest free place in front of the
+/// racked balls. `None` without ball in hand.
+pub fn free_spot(v: &View) -> Option<Vec2> {
+    if !v.ball_in_hand || v.moving || v.shooter != v.viewer {
+        return None;
+    }
+    let free = |at: &Vec2| {
+        let mut others = v.balls.iter().filter(|b| b.n != 0);
+        others.all(|b| Vec2::new(b.x, b.z).dist(*at) >= BALL_R * 2.1)
+    };
+    let steps = (0..8).flat_map(|i| [f64::from(i), -f64::from(i)]);
+    let column = |x: f64| steps.clone().map(move |i| Vec2::new(x, HEAD.z + i * 0.6));
+    [HEAD.x, 3.0, 7.0, 12.0, 17.0]
+        .into_iter()
+        .flat_map(column)
+        .find(free)
 }
 
 /// Same scene as `poolScene` in TypeScript.

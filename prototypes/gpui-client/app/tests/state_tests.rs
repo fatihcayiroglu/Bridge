@@ -3761,3 +3761,20 @@ fn secrets_never_appear_in_debug_output() {
     assert!(!code.contains("987654"), "{code}");
     assert_eq!(Secret::new("x").expose(), "x");
 }
+
+/// The backend reports the failure and then asks for the form again.
+#[test]
+fn a_failed_sign_in_stays_explained_when_the_form_is_asked_for_again() {
+    let mut s = AppState::default();
+    s.apply(NetEvent::SignInNeeded);
+    assert!(s.submit_sign_in("ben", "yanlış").is_some());
+    s.apply(NetEvent::LoginFailed("wrong password".into()));
+    s.apply(NetEvent::SignInNeeded);
+    let error = Some("wrong password".to_string());
+    assert_eq!(s.sign_in, SignIn::Credentials { error });
+    // The next attempt starts clean.
+    assert!(s.submit_sign_in("ben", "doğru").is_some());
+    assert_eq!(s.sign_in, SignIn::Pending);
+    s.apply(NetEvent::SignInNeeded);
+    assert_eq!(s.sign_in, SignIn::Credentials { error: None });
+}

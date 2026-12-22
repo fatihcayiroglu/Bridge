@@ -5,7 +5,7 @@
  * the centre of mass of everything above a block must lie over that block.
  * A miss or a collapse costs a life; the last player with lives wins.
  */
-import { exactKeys, round4 } from './kit.mjs';
+import { at, exactKeys, round4 } from './kit.mjs';
 import { box, colorFor, cyl } from './scene.mjs';
 const BLOCK_H = 0.8;
 const BASE_W = 4;
@@ -22,7 +22,7 @@ export function craneX(s) {
 }
 /** Returns 'miss' if the block does not rest on the top, 'collapse' if the stack topples, else 'ok'. */
 export function landBlock(stack, block) {
-    const top = stack[stack.length - 1];
+    const top = at(stack, stack.length - 1);
     const overlap = Math.min(top.x + top.w / 2, block.x + block.w / 2) - Math.max(top.x - top.w / 2, block.x - block.w / 2);
     if (overlap <= 0.05)
         return 'miss';
@@ -31,23 +31,23 @@ export function landBlock(stack, block) {
     for (let k = all.length - 1; k >= 1; k--) {
         let mass = 0, moment = 0;
         for (let i = k; i < all.length; i++) {
-            const m = all[i].w;
+            const m = at(all, i).w;
             mass += m;
-            moment += m * all[i].x;
+            moment += m * at(all, i).x;
         }
         const com = moment / mass;
-        const support = all[k - 1];
+        const support = at(all, k - 1);
         if (com < support.x - support.w / 2 || com > support.x + support.w / 2)
             return 'collapse';
     }
     return 'ok';
 }
-function alive(s) { return s.order.filter(p => s.lives[p] > 0); }
+function alive(s) { return s.order.filter(p => at(s.lives, p) > 0); }
 function advanceTurn(s) {
     const n = s.order.length;
     for (let i = 1; i <= n; i++) {
         const idx = (s.turn + i) % n;
-        if (s.lives[s.order[idx]] > 0) {
+        if (at(s.lives, at(s.order, idx)) > 0) {
             s.turn = idx;
             break;
         }
@@ -83,7 +83,7 @@ export const towerGame = {
             s.turnTime += dt;
             // Stalling is not allowed: the crane releases automatically.
             if (s.turnTime >= TURN_SECONDS)
-                drop(s, s.order[s.turn]);
+                drop(s, at(s.order, s.turn));
             return;
         }
         const f = s.falling;
@@ -97,14 +97,14 @@ export const towerGame = {
         s.falling = null;
         if (outcome === 'ok') {
             s.stack.push(block);
-            s.placed[f.owner]++;
+            s.placed[f.owner] = at(s.placed, f.owner) + 1;
             s.event = `${f.owner} placed block ${s.stack.length - 1}`;
         }
         else {
-            s.lives[f.owner]--;
+            s.lives[f.owner] = at(s.lives, f.owner) - 1;
             s.event = outcome === 'miss' ? `${f.owner} missed the tower` : `${f.owner} toppled the tower!`;
             if (outcome === 'collapse')
-                s.stack = [s.stack[0]];
+                s.stack = [at(s.stack, 0)];
         }
         if (alive(s).length <= 1 || s.stack.length - 1 >= WIN_HEIGHT) {
             s.done = true;
@@ -127,11 +127,11 @@ export const towerGame = {
             return { finished: false, winners: [], scores };
         const survivors = alive(s);
         const pool = survivors.length > 0 ? survivors : s.order;
-        const best = Math.max(...pool.map(p => s.placed[p]));
+        const best = Math.max(...pool.map(p => at(s.placed, p)));
         return { finished: true, winners: survivors.length === 1 ? survivors : pool.filter(p => s.placed[p] === best), scores, reason: 'last_builder' };
     },
     view(s, viewer) {
-        return { order: [...s.order], turn: s.order[s.turn], lives: { ...s.lives }, placed: { ...s.placed }, viewer, event: s.event,
+        return { order: [...s.order], turn: at(s.order, s.turn), lives: { ...s.lives }, placed: { ...s.placed }, viewer, event: s.event,
             crane: round4(craneX(s)), nextWidth: round4(s.nextWidth), timeLeft: round4(Math.max(0, TURN_SECONDS - s.turnTime)),
             stack: s.stack.map(b => ({ x: round4(b.x), w: round4(b.w), owner: b.owner })),
             falling: s.falling ? { x: round4(s.falling.x), y: round4(s.falling.y), w: round4(s.falling.w), owner: s.falling.owner } : null };
@@ -147,7 +147,7 @@ export function towerScene(v) {
         prims.push(box(v.falling.x, v.falling.y + BLOCK_H / 2, 0, v.falling.w, BLOCK_H, 2.4, colorFor(v.order.indexOf(v.falling.owner))));
     else
         prims.push(box(v.crane, craneY - 1, 0, v.nextWidth, BLOCK_H, 2.4, colorFor(v.order.indexOf(v.turn))));
-    const lives = v.order.map(p => `${p}${p === v.viewer ? ' (you)' : ''}: ${'♥'.repeat(Math.max(0, v.lives[p]))} ${v.placed[p]}`).join(' · ');
+    const lives = v.order.map(p => `${p}${p === v.viewer ? ' (you)' : ''}: ${'♥'.repeat(Math.max(0, at(v.lives, p)))} ${at(v.placed, p)}`).join(' · ');
     return { prims, focus: { x: 0, y: top * 0.8, z: 0 }, zoom: 16 + top * 0.3,
         hud: [`Height ${v.stack.length - 1} — ${v.turn === v.viewer ? `your drop (${v.timeLeft.toFixed(1)} s)` : `${v.turn} is dropping`}`, lives, v.event] };
 }

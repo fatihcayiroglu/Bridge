@@ -5,7 +5,7 @@
  * start countdown, three laps and a finishing order. Clients send only stick
  * input; position and lap state are computed on the server.
  */
-import { clamp, collideCircles, dist, len, parseStick, round4 } from './kit.mjs';
+import { at, clamp, collideCircles, dist, len, parseStick, round4 } from './kit.mjs';
 import { box, colorFor, cyl } from './scene.mjs';
 /** Centre line of the original "Harbour Loop" circuit. */
 export const TRACK = Object.freeze([
@@ -30,7 +30,7 @@ const TIME_LIMIT = 300;
 export function trackDistance(p) {
     let best = Infinity, seg = 0;
     for (let i = 0; i < TRACK.length; i++) {
-        const a = TRACK[i], b = TRACK[(i + 1) % TRACK.length];
+        const a = at(TRACK, i), b = at(TRACK, (i + 1) % TRACK.length);
         const ab = { x: b.x - a.x, z: b.z - a.z };
         const t = clamp(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / (ab.x * ab.x + ab.z * ab.z), 0, 1);
         const d = Math.hypot(p.x - (a.x + ab.x * t), p.z - (a.z + ab.z * t));
@@ -42,7 +42,7 @@ export function trackDistance(p) {
     return { d: best, seg };
 }
 function progress(k) {
-    const target = TRACK[k.next];
+    const target = at(TRACK, k.next);
     return k.lap * TRACK.length + k.next - dist(k.pos, target) / 1000;
 }
 export function stepKart(k, dt) {
@@ -68,7 +68,7 @@ export function stepKart(k, dt) {
     const td = trackDistance(k.pos);
     if (td.d > BARRIER) {
         // Push back toward the centre line and lose speed.
-        const a = TRACK[td.seg], b = TRACK[(td.seg + 1) % TRACK.length];
+        const a = at(TRACK, td.seg), b = at(TRACK, (td.seg + 1) % TRACK.length);
         const ab = { x: b.x - a.x, z: b.z - a.z };
         const t = clamp(((k.pos.x - a.x) * ab.x + (k.pos.z - a.z) * ab.z) / (ab.x * ab.x + ab.z * ab.z), 0, 1);
         const c = { x: a.x + ab.x * t, z: a.z + ab.z * t };
@@ -83,7 +83,7 @@ export function stepKart(k, dt) {
         k.vel.x *= 0.6;
         k.vel.z *= 0.6;
     }
-    if (k.finished === null && dist(k.pos, TRACK[k.next]) < CHECK_RADIUS) {
+    if (k.finished === null && dist(k.pos, at(TRACK, k.next)) < CHECK_RADIUS) {
         k.next = (k.next + 1) % TRACK.length;
         if (k.next === 1)
             k.lap++;
@@ -114,7 +114,7 @@ export const kartGame = {
                 stepKart(k, dt);
         for (let i = 0; i < s.karts.length; i++)
             for (let j = i + 1; j < s.karts.length; j++) {
-                const a = s.karts[i], b = s.karts[j];
+                const a = at(s.karts, i), b = at(s.karts, j);
                 collideCircles(a.pos, a.vel, b.pos, b.vel, KART_R, KART_R, 0.4);
             }
         for (const k of s.karts) {
@@ -143,7 +143,7 @@ export const kartGame = {
 export function kartScene(v) {
     const prims = [box(16, -0.2, 18, 90, 0.2, 70, [0.35, 0.6, 0.3])];
     for (let i = 0; i < TRACK.length; i++) {
-        const a = TRACK[i], b = TRACK[(i + 1) % TRACK.length];
+        const a = at(TRACK, i), b = at(TRACK, (i + 1) % TRACK.length);
         const l = Math.hypot(b.x - a.x, b.z - a.z);
         const ang = Math.atan2(b.z - a.z, b.x - a.x);
         prims.push(box((a.x + b.x) / 2, -0.05, (a.z + b.z) / 2, l + TRACK_HALF_WIDTH * 2, 0.1, TRACK_HALF_WIDTH * 2, [0.28, 0.28, 0.3], -ang));

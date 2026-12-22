@@ -6,27 +6,28 @@
 //! `c * (0.38 + 0.62 * max(n·l, 0))`. It adds near-plane clipping and a
 //! depth buffer. Output is tightly packed RGBA8.
 //!
-//! This is the integration path that works with unmodified GPUI 0.2.2
-//! (frames are shown as `RenderImage`s). A GPU path (wgpu or GPUI's blade
-//! renderer) is evaluated in `docs/p7-p10-offline/NATIVE-3D-EVALUATION.md`.
+//! It is the reference the GPU renderer (`bridge-gpu3d`, wgpu) is tested
+//! against, and the arcade's fallback when no GPU adapter exists. Both hand
+//! GPUI 0.2.2 finished frames as `RenderImage`s.
 
 use bridge_game_core::scene::{Prim, Scene, Shape};
 use std::f32::consts::PI;
 
-type V3 = [f32; 3];
+pub type V3 = [f32; 3];
 type V4 = [f32; 4];
 /// Column-major 4×4 matrix, like WebGL.
-type M4 = [f32; 16];
+pub type M4 = [f32; 16];
 
-const SKY: [u8; 4] = [158, 199, 235, 255];
+/// Background colour (the WebGL renderer's clear colour).
+pub const SKY: [u8; 4] = [158, 199, 235, 255];
 const NEAR: f32 = 0.1;
 const FAR: f32 = 400.0;
 
 /// One triangle vertex: position and normal in unit-mesh space.
 #[derive(Debug, Clone, Copy)]
-struct Vert {
-    p: V3,
-    n: V3,
+pub struct Vert {
+    pub p: V3,
+    pub n: V3,
 }
 
 #[derive(Debug, Clone)]
@@ -50,7 +51,8 @@ impl Meshes {
             cylinder: unit_cylinder(cylinder_segments),
         }
     }
-    fn get(&self, shape: Shape) -> &[Vert] {
+    /// The unit mesh for a shape, as a triangle list.
+    pub fn get(&self, shape: Shape) -> &[Vert] {
         match shape {
             Shape::Box => &self.cube,
             Shape::Ball => &self.sphere,
@@ -242,7 +244,8 @@ fn look_at(eye: V3, target: V3) -> M4 {
     ]
 }
 
-fn model(p: &Prim) -> M4 {
+/// `translate · rotateY · scale` for one primitive.
+pub fn model(p: &Prim) -> M4 {
     let (c, s) = ((p.r as f32).cos(), (p.r as f32).sin());
     let d = [p.d[0] as f32, p.d[1] as f32, p.d[2] as f32];
     [
@@ -271,6 +274,19 @@ fn xform(m: &M4, v: V3, w: f32) -> V4 {
         *out = m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r] * w;
     }
     o
+}
+
+/// The camera's view-projection for a scene: OpenGL clip space (z in -1..1).
+pub fn view_projection(scene: &Scene, camera: &Camera, aspect: f32) -> M4 {
+    let focus = [
+        scene.focus[0] as f32,
+        scene.focus[1] as f32,
+        scene.focus[2] as f32,
+    ];
+    mul(
+        &perspective(camera.fov, aspect),
+        &look_at(camera.eye(focus, scene.zoom as f32), focus),
+    )
 }
 
 /// Orbit camera, the same parameters as `ArcadeRenderer` (`yaw` starts at π/2).
@@ -345,16 +361,8 @@ impl Framebuffer {
             *px = SKY;
         }
         self.depth.fill(f32::INFINITY);
-        let focus = [
-            scene.focus[0] as f32,
-            scene.focus[1] as f32,
-            scene.focus[2] as f32,
-        ];
         let aspect = self.width as f32 / self.height.max(1) as f32;
-        let vp = mul(
-            &perspective(camera.fov, aspect),
-            &look_at(camera.eye(focus, scene.zoom as f32), focus),
-        );
+        let vp = view_projection(scene, camera, aspect);
         let light = normalize([0.4, 1.0, 0.3]);
         let mut stats = Stats {
             prims: scene.prims.len(),
@@ -497,7 +505,7 @@ fn clip_near(t: [V4; 3]) -> Vec<[V4; 3]> {
 mod tests {
     use super::*;
     use bridge_game_core::kit::Rng;
-    use bridge_game_core::lastone::LastOne;
+    use bridge_game_core::lastone::{self, LastOne};
     use bridge_game_core::scene::{cube, sphere};
 
     fn scene(prims: Vec<Prim>) -> Scene {
@@ -585,7 +593,11 @@ mod tests {
     fn last_one_standing_frame_renders_board_and_players() {
         let game = LastOne::new(&["a", "b", "c", "d"], &mut Rng::new(5));
         let mut fb = Framebuffer::new(320, 200);
-        let stats = fb.render(&game.scene("a"), &Camera::default(), &Meshes::default());
+        let stats = fb.render(
+            &lastone::scene(&game.view("a")),
+            &Camera::default(),
+            &Meshes::default(),
+        );
         assert_eq!(stats.prims, 1 + 100 + 4 * 3);
         assert!(
             stats.fragments > 320 * 200 / 4,

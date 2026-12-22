@@ -12,11 +12,13 @@ use bridge_game_core::kit::{
     Bounds, Box2, Rng, Vec2, collide_circles, contain_circle, js_hypot, js_round, js_to_fixed,
     resolve_circle_box, segment_hits_box,
 };
-use bridge_game_core::lastone::LastOne;
+use bridge_game_core::lastone::{self, LastOne};
 use bridge_game_core::parkour::{self, COURSE, Parkour};
 use bridge_game_core::pool::{self, Pool};
 use bridge_game_core::protocol::{Intent, IntentError, Target};
+use bridge_game_core::scene::Shape;
 use bridge_game_core::tower::{self, Block, Placed, Tower, land_block};
+use bridge_game_core::world::{self, District};
 use serde_json::Value;
 
 const EPS: f64 = 1e-9;
@@ -235,7 +237,11 @@ fn last_one_standing_simulation_matches() {
                     frame["event"].as_str().expect("event"),
                     "{label} event"
                 );
-                assert_eq!(game.scene("p0").hud, strings(&frame["hud"]), "{label} hud");
+                assert_eq!(
+                    lastone::scene(&game.view("p0")).hud,
+                    strings(&frame["hud"]),
+                    "{label} hud"
+                );
                 next_frame += 1;
                 if next_frame == frames.len() {
                     break;
@@ -289,7 +295,7 @@ fn intents_reject_out_of_range_and_non_finite() {
 #[test]
 fn scene_contract_draws_board_and_avatars() {
     let game = LastOne::new(&["a", "b"], &mut Rng::new(3));
-    let scene = game.scene("a");
+    let scene = lastone::scene(&game.view("a"));
     // backdrop + 100 tiles + 3 prims per avatar
     assert_eq!(scene.prims.len(), 1 + 100 + 2 * 3);
     // Same three lines as lastOneScene: count and clock, controls, latest event.
@@ -2226,4 +2232,133 @@ fn dispatch_builds_the_same_state_as_the_module() {
         panic!("tower")
     };
     assert_eq!(via.order, Tower::new(&refs, Rng::new(4)).order);
+}
+
+#[test]
+fn the_social_world_matches() {
+    let data = load("world.json");
+    let list = |v: &Value| v.as_array().expect("array").clone();
+    let segments = list(&data["segments"]);
+    let mut open = 0;
+    for s in &segments {
+        let (from, to) = (Vec2::new(f(&s[0]), f(&s[1])), Vec2::new(f(&s[2]), f(&s[3])));
+        let want = s[4].as_bool().expect("walkable");
+        assert_eq!(world::walkable(from, to), want, "{s}");
+        open += usize::from(want);
+    }
+    assert!(
+        (200..segments.len() - 200).contains(&open),
+        "one-sided cases: {open}"
+    );
+    for p in list(&data["places"]) {
+        let at = v2(&p);
+        assert_eq!(
+            District::at(at).map(District::id),
+            p["district"].as_str(),
+            "{p}"
+        );
+        let visible = District::visible(at, f(&p["radius"]));
+        let visible: Vec<_> = visible.into_iter().map(District::id).collect();
+        assert_eq!(serde_json::json!(visible), p["visible"], "{p}");
+        // A position outside the world is near nothing.
+        let portal = world::portal_near(at).filter(|_| world::in_world(at));
+        assert_eq!(portal.map(|t| t.game), p["portal"].as_str(), "{p}");
+    }
+    let portals = list(&data["portals"]);
+    assert_eq!(portals.len(), world::PORTALS.len());
+    for (want, got) in portals.iter().zip(world::PORTALS) {
+        let got = serde_json::json!([got.game, got.x, got.z, world::PORTAL_RADIUS]);
+        for i in 0..4 {
+            assert!(
+                want[i] == got[i] || f(&want[i]) == f(&got[i]),
+                "{want} {got}"
+            );
+        }
+    }
+    for s in list(&data["scenery"]) {
+        let district = District::ALL.into_iter().find(|d| d.id() == s["district"]);
+        let got = world::district_prims(district.expect("district"), v2(&s));
+        let want = list(&s["boxes"]);
+        assert_eq!(got.len(), want.len(), "{}", s["district"]);
+        for (g, w) in got.iter().zip(&want) {
+            let numbers = g.p.iter().chain(&g.d).copied();
+            for (i, n) in numbers.enumerate() {
+                close(n, f(&w[i]), EPS, "box");
+            }
+            for (i, c) in g.c.iter().enumerate() {
+                close(f64::from(*c), f(&w[6 + i]), 1e-6, "colour");
+            }
+        }
+    }
+}
+
+/// A native client draws a game from the server's JSON exactly as the web client does.
+#[test]
+fn views_from_the_wire_give_the_same_picture() {
+    use bridge_game_core::games::{CATALOG, View};
+    let cases = load("views.json");
+    let cases = cases.as_array().expect("array");
+    for case in cases {
+        let id = case["game"].as_str().expect("game");
+        let view = View::from_wire(id, &case["view"]).unwrap_or_else(|e| panic!("{id}: {e}"));
+        let scene = view.scene();
+        assert_eq!(scene.hud, strings(&case["hud"]), "{id}");
+        close(scene.zoom, f(&case["zoom"]), EPS, id);
+        for (got, axis) in scene.focus.iter().zip(["x", "y", "z"]) {
+            close(*got, f(&case["focus"][axis]), EPS, id);
+        }
+        let prims = case["prims"].as_array().expect("prims");
+        assert_eq!(scene.prims.len(), prims.len(), "{id}");
+        for (i, (got, want)) in scene.prims.iter().zip(prims).enumerate() {
+            let label = format!("{id} prim {i}");
+            let shape = match got.shape {
+                Shape::Box => "box",
+                Shape::Ball => "ball",
+                Shape::Cyl => "cyl",
+            };
+            assert_eq!(shape, want[0], "{label}");
+            let numbers = got.p.into_iter().chain(got.d);
+            for (k, n) in numbers.enumerate() {
+                close(n, f(&want[k + 1]), 1e-7, &label);
+            }
+            for (k, c) in got.c.into_iter().enumerate() {
+                close(f64::from(c), f(&want[k + 7]), 1e-6, &label);
+            }
+            close(got.r, f(&want[10]), 1e-7, &label);
+        }
+        let broken = serde_json::json!({ "viewer": 1 });
+        assert!(View::from_wire(id, &broken).is_err(), "{id}");
+    }
+    for info in &CATALOG {
+        assert!(cases.iter().any(|c| c["game"] == info.id), "{}", info.id);
+    }
+    assert!(View::from_wire("chess", &cases[0]["view"]).is_err());
+}
+
+#[test]
+fn a_free_place_for_the_cue_ball_is_legal() {
+    use bridge_game_core::pool::{View, ViewBall, free_spot, place_intent};
+    let ball = |n, x, z| ViewBall { n, x, z };
+    let mut view = View {
+        players: vec!["a".into(), "b".into()],
+        shooter: "a".into(),
+        groups: vec![],
+        ball_in_hand: true,
+        moving: false,
+        event: String::new(),
+        viewer: "a".into(),
+        balls: vec![ball(0, 5.0, 5.0)],
+    };
+    assert_eq!(free_spot(&view), Some(Vec2::new(5.0, 5.0)));
+    view.balls
+        .extend((1..8).map(|n| ball(n, 5.0, 1.0 + f64::from(n))));
+    let at = free_spot(&view).expect("a free place");
+    assert!(
+        view.balls[1..]
+            .iter()
+            .all(|b| Vec2::new(b.x, b.z).dist(at) > 0.54)
+    );
+    assert!(place_intent(at.x, at.z).is_ok());
+    view.viewer = "b".into();
+    assert_eq!(free_spot(&view), None);
 }

@@ -1,7 +1,7 @@
 //! Shell-independent client state: a reducer from network events and user intents to state
 //! changes plus backend commands. No GPUI here, so every rule is unit-testable.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use bridge_net::{ActivitySession, Channel, Message, MessagePage, Server, User};
@@ -9,6 +9,8 @@ use bridge_shell::deeplink::{self, DeepLink};
 use bridge_shell::global_hotkeys::{Event as HotkeyEvent, HotkeyAction};
 use bridge_voice::video::VideoKind;
 
+use crate::control::{ControlCommand, ControlUi};
+use crate::control_ui::ControlChoice;
 use crate::draw_ui::{ActivityStroke, DrawActivityUi, DrawParticipant, DrawUi, StrokePoint};
 use crate::i18n::{self, Locale, Msg};
 use crate::media::{CaptureAction, CaptureChoices, CaptureStatus, CaptureTarget};
@@ -16,6 +18,8 @@ use crate::messaging::{self, Inbox, RowMeta};
 use crate::moderation;
 use crate::notifications;
 use crate::search;
+use crate::world::{Outcome, WorldCommand, WorldEvent, WorldNotice, WorldUi};
+use bridge_game_core::avatar::Appearance;
 
 mod access;
 pub use access::AccessChange;
@@ -62,6 +66,13 @@ pub enum SignIn {
 /// Work for the backend (network). The UI never talks to the network directly.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
+    /// A decision or an input event for Controller Pass.
+    Control(ControlCommand),
+    /// Something this person does in the 3D world of `channel_id`.
+    World {
+        channel_id: String,
+        command: WorldCommand,
+    },
     /// Sign in with credentials typed into the app.
     SignIn {
         username: String,
@@ -650,9 +661,38 @@ pub enum ConnState {
     Offline,
 }
 
+/// Experimental features that are off on a server unless it announces them (`features:experimental`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Features {
+    pub controller_pass: bool,
+    pub social_world: bool,
+}
+
+impl Features {
+    pub fn from_json(payload: &serde_json::Value) -> Self {
+        let on = |key| payload.get(key).and_then(serde_json::Value::as_bool) == Some(true);
+        Self {
+            controller_pass: on("controllerPass"),
+            social_world: on("socialWorld"),
+        }
+    }
+}
+
 /// Network → UI.
 #[derive(Debug, Clone)]
 pub enum NetEvent {
+    /// Sent by the server after each connection.
+    Features(Features),
+    /// News from the 3D world of `channel_id`.
+    World {
+        channel_id: String,
+        event: WorldEvent,
+    },
+    /// Controller Pass as it is now in this voice attempt; `None` after the room was left.
+    Control {
+        attempt: Option<u64>,
+        ui: ControlUi,
+    },
     /// No usable credentials: show the sign-in form.
     SignInNeeded,
     /// The password was accepted and the account needs its second factor.
@@ -981,6 +1021,22 @@ pub struct AppState {
     pub audio_levels: AudioLevels,
     pub capture_targets: CaptureChoices,
     pub capture_status: CaptureStatus,
+    /// Controller Pass in this voice room, as the backend last published it.
+    pub control: ControlUi,
+    /// What this server announced; anything not announced is not offered.
+    pub features: Features,
+    /// The 3D world of this voice room while this person is in it.
+    pub world: Option<WorldUi>,
+    /// Asked to enter; the server has not answered yet.
+    pub world_joining: bool,
+    /// Why this person is not in the world.
+    pub world_notice: Option<WorldNotice>,
+    /// This person's own avatar.
+    pub world_look: Appearance,
+    /// People this person does not want to see in any world.
+    pub world_hidden: BTreeSet<String>,
+    /// The host's choices for the request on screen.
+    pub control_choice: ControlChoice,
     pub capture_error: Option<String>,
     /// Direct/group conversations, threads, attachments and edits (workstream G2).
     pub inbox: Inbox,
@@ -1145,6 +1201,88 @@ impl AppState {
         self.clear_chess_panel();
         self.clear_draw_activity_panel();
         self.clear_watch_panel();
+        self.control = ControlUi::default();
+        self.close_world(None);
+    }
+
+    fn close_world(&mut self, notice: Option<WorldNotice>) {
+        self.world = None;
+        self.world_joining = false;
+        self.world_notice = notice;
+    }
+
+    /// Entering the 3D world makes sense: the server has it, and this person is in a voice room.
+    pub fn world_offered(&self) -> bool {
+        self.features.social_world && self.voice_connected()
+    }
+
+    pub fn world_shown(&self) -> bool {
+        self.world_offered() || self.world.is_some() || self.world_notice.is_some()
+    }
+
+    /// `command` for the world of the voice room this person is in.
+    pub fn world_command(&self, command: WorldCommand) -> Vec<Command> {
+        let voice = self.voice.as_ref().filter(|_| self.voice_connected());
+        let command = voice.map(|voice| Command::World {
+            channel_id: voice.channel_id.clone(),
+            command,
+        });
+        command.into_iter().collect()
+    }
+
+    pub fn enter_world(&mut self) -> Vec<Command> {
+        if !self.world_offered() || self.world.is_some() || self.world_joining {
+            return vec![];
+        }
+        self.world_joining = true;
+        self.world_notice = None;
+        self.world_command(WorldCommand::Join(self.world_look))
+    }
+
+    pub fn leave_world(&mut self) -> Vec<Command> {
+        self.close_world(None);
+        self.world_command(WorldCommand::Leave)
+    }
+
+    fn apply_world(&mut self, channel_id: String, event: WorldEvent) {
+        let voice = self.voice.as_ref().filter(|_| self.voice_connected());
+        if voice.is_none_or(|voice| voice.channel_id != channel_id) {
+            return;
+        }
+        match event {
+            WorldEvent::State {
+                you,
+                revision,
+                can_remove,
+                avatars,
+            } => {
+                // An answer that comes after this person changed their mind.
+                if !self.world_joining {
+                    return;
+                }
+                let world = WorldUi::new(channel_id, you, revision, can_remove, avatars);
+                let notice = world.is_none().then_some(WorldNotice::Failed);
+                self.close_world(notice);
+                self.world = world;
+            }
+            WorldEvent::Refused { op, code, .. } if op == "join" => {
+                if self.world_joining {
+                    self.close_world(Some(match code.as_str() {
+                        "FULL" => WorldNotice::Full,
+                        "REMOVED" => WorldNotice::Removed,
+                        "FORBIDDEN" => WorldNotice::Forbidden,
+                        _ => WorldNotice::Failed,
+                    }));
+                }
+            }
+            event => {
+                if let Some(world) = &mut self.world
+                    && let Outcome::Out(notice) = world.apply(event)
+                {
+                    self.close_world(notice);
+                }
+            }
+        }
     }
 
     fn clear_draw_activity_panel(&mut self) {
@@ -2995,7 +3133,10 @@ impl AppState {
             NetEvent::Notifications(_) => vec![],
             NetEvent::Moderation(_) => vec![],
             NetEvent::SignInNeeded => {
-                self.sign_in = SignIn::Credentials { error: None };
+                // After a failure the form is there already, and says what went wrong.
+                if !matches!(self.sign_in, SignIn::Credentials { .. }) {
+                    self.sign_in = SignIn::Credentials { error: None };
+                }
                 vec![]
             }
             NetEvent::TwoFactorNeeded => {
@@ -3039,6 +3180,7 @@ impl AppState {
             NetEvent::Connection(c) => {
                 self.conn = Some(c);
                 if matches!(c, ConnState::Reconnecting | ConnState::Offline) {
+                    self.features = Features::default();
                     self.clear_talk_keys();
                     self.clear_voice_activity();
                     self.quarantine_channel_access();
@@ -3150,6 +3292,26 @@ impl AppState {
             }
             NetEvent::CaptureTargets(targets) => {
                 self.capture_targets = targets;
+                vec![]
+            }
+            NetEvent::Features(features) => {
+                self.features = features;
+                vec![]
+            }
+            NetEvent::World { channel_id, event } => {
+                self.apply_world(channel_id, event);
+                vec![]
+            }
+            NetEvent::Control { attempt, mut ui } => {
+                if !self.features.controller_pass {
+                    ui.can_ask.clear();
+                }
+                if attempt == Some(self.voice_attempt) && self.voice_connected() {
+                    self.control_choice.keep_for(&ui.host);
+                    self.control = ui;
+                } else {
+                    self.control = ControlUi::default();
+                }
                 vec![]
             }
             NetEvent::CaptureStatus { attempt, status } => {

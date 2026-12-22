@@ -24,7 +24,8 @@ function unquote(raw, quote) {
 function webTable(loc) {
   const src = readFileSync(resolve(repo, `client/js/core/i18n/${loc}.ts`), 'utf8');
   const table = new Map();
-  const re = /^\s*(["'])([A-Za-z0-9_.]+)\1\s*:\s*(["'])((?:\\.|(?!\3).)*)\3\s*,?\s*(?:\/\/.*)?$/gm;
+  // Some lines hold several entries.
+  const re = /(?<=^\s*|,\s*)(["'])([A-Za-z0-9_.]+)\1\s*:\s*(["'])((?:\\.|(?!\3).)*)\3(?=\s*(?:,|$|\/\/))/gm;
   for (const m of src.matchAll(re)) table.set(m[2], unquote(m[4], m[3]));
   return table;
 }
@@ -35,7 +36,8 @@ function catalog() {
   if (!declaration) throw new Error('Cannot read the Rust CATALOG declaration');
   const [, declaredCount, body] = declaration;
   const entries = [];
-  const re = /e\(Msg::(\w+),\s*(None|Some\("([^"]+)"\)),\s*\[([\s\S]*?)\]\),/g;
+  // rustfmt breaks entries over several lines and then adds trailing commas.
+  const re = /e\(\s*Msg::(\w+),\s*(None|Some\(\s*"([^"]+)",?\s*\)),\s*\[([\s\S]*?)\],?\s*\),/g;
   for (const m of body.matchAll(re)) {
     const texts = [...m[4].matchAll(/"((?:\\.|[^"\\])*)"/g)].map((s) => unquote(s[1], '"'));
     entries.push({ msg: m[1], web: m[3] ?? null, texts });

@@ -8,7 +8,11 @@
 //! other seats are local bots that play each game properly. Networking is out
 //! of scope here: this proves the rules → scene → native window path.
 //!
-//!   gpui-arcade [--game ID] [--players N] [--seed S] [--autoplay] [--exit-after SECS] [--dump out.png]
+//!   gpui-arcade [--game ID] [--players N] [--seed S] [--renderer auto|gpu|cpu]
+//!               [--autoplay] [--exit-after SECS] [--dump out.png]
+//!
+//! `--renderer gpu` draws with wgpu (`bridge-gpu3d`), `cpu` with `bridge-soft3d`;
+//! `auto` (the default) uses wgpu on any adapter and soft3d when there is none.
 //!
 //! Keys (all games): G next game, N new round, Q/R orbit the camera, Esc quits.
 //! Stick games: W/A/S/D or arrows move, Space jumps, E acts (shove, kick, throw,
@@ -26,6 +30,7 @@ use bridge_game_core::golf::HOLES;
 use bridge_game_core::kit::{Rng, Vec2, js_atan2};
 use bridge_game_core::pool;
 use bridge_game_core::protocol::{Intent, Target};
+use bridge_gpu3d::GpuRenderer;
 use bridge_soft3d::{Camera, Framebuffer, Meshes, Stats};
 use gpui::{
     App, Application, Bounds, Context, FocusHandle, ImageSource, KeyDownEvent, KeyUpEvent,
@@ -52,6 +57,77 @@ struct Args {
     autoplay: bool,
     exit_after: Option<f64>,
     dump: Option<String>,
+    renderer: Choice,
+}
+
+/// Which renderer `--renderer` asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Choice {
+    Auto,
+    Gpu,
+    Cpu,
+}
+
+/// The renderer in use: wgpu, or the CPU reference.
+enum Renderer {
+    Gpu(Box<GpuRenderer>),
+    Cpu(Framebuffer),
+}
+
+impl Renderer {
+    fn pick(choice: Choice, meshes: &Meshes) -> Result<Self, String> {
+        if choice == Choice::Cpu {
+            return Ok(Self::Cpu(Framebuffer::new(WIDTH, HEIGHT)));
+        }
+        match GpuRenderer::new(WIDTH, HEIGHT, meshes) {
+            // Measured in WSLg (Last One Standing, 16 players, 800×500): wgpu on
+            // lavapipe ran at 58.6 fps against soft3d's 29.5, so even a software
+            // adapter beats the CPU reference; soft3d is the no-adapter fallback.
+            Ok(gpu) => Ok(Self::Gpu(Box::new(gpu))),
+            Err(e) if choice == Choice::Auto => {
+                eprintln!("gpui-arcade: {e}; using the CPU renderer");
+                Ok(Self::Cpu(Framebuffer::new(WIDTH, HEIGHT)))
+            }
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    fn name(&self) -> String {
+        match self {
+            Self::Gpu(g) => format!("wgpu[{}]", g.adapter()),
+            Self::Cpu(_) => "soft3d[cpu]".to_owned(),
+        }
+    }
+
+    fn rgba(&self) -> &[u8] {
+        match self {
+            Self::Gpu(g) => &g.rgba,
+            Self::Cpu(fb) => &fb.rgba,
+        }
+    }
+
+    /// Draws a frame; a GPU failure (device lost, readback error) switches to
+    /// the CPU renderer for the rest of the run instead of ending it.
+    fn render(
+        &mut self,
+        scene: &bridge_game_core::scene::Scene,
+        camera: &Camera,
+        meshes: &Meshes,
+    ) -> Stats {
+        if let Self::Gpu(g) = self {
+            match g.render(scene, camera) {
+                Ok(stats) => return stats,
+                Err(e) => {
+                    eprintln!("gpui-arcade: {e}; switching to the CPU renderer");
+                    *self = Self::Cpu(Framebuffer::new(WIDTH, HEIGHT));
+                }
+            }
+        }
+        match self {
+            Self::Cpu(fb) => fb.render(scene, camera, meshes),
+            Self::Gpu(_) => Stats::default(),
+        }
+    }
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -76,6 +152,12 @@ fn parse_args() -> Result<Args, String> {
         autoplay: argv.iter().any(|a| a == "--autoplay"),
         exit_after: value("--exit-after").and_then(|v| v.parse().ok()),
         dump: value("--dump"),
+        renderer: match value("--renderer").as_deref() {
+            None | Some("auto") => Choice::Auto,
+            Some("gpu") => Choice::Gpu,
+            Some("cpu") => Choice::Cpu,
+            Some(other) => return Err(format!("--renderer {other:?}: use auto, gpu or cpu")),
+        },
     })
 }
 
@@ -103,7 +185,7 @@ struct Arcade {
     bot_rng: Rng,
     /// Simulated seconds in this round (bots pace themselves with it).
     clock: f64,
-    fb: Framebuffer,
+    renderer: Renderer,
     meshes: Meshes,
     camera: Camera,
     keys: HashSet<String>,
@@ -134,7 +216,7 @@ struct Arcade {
 }
 
 impl Arcade {
-    fn new(args: Args, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(args: Args, renderer: Renderer, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus);
         let info = args.game;
@@ -148,7 +230,7 @@ impl Arcade {
             clock: 0.0,
             game,
             ids,
-            fb: Framebuffer::new(WIDTH, HEIGHT),
+            renderer,
             meshes: Meshes::default(),
             camera: Camera::default(),
             keys: HashSet::new(),
@@ -443,7 +525,8 @@ impl Arcade {
         );
         let result = self.game.result();
         format!(
-            "gpui-arcade summary: game={} games_played={} you[{you}] you_accepted={} accepted={} you_travel={:.2} keys_seen={} frames={} seconds={secs:.1} fps={:.1} avg_render_ms={:.2} ticks={} rounds={} finished={} winners={} prims={} triangles={} fragments={}",
+            "gpui-arcade summary: renderer={} game={} games_played={} you[{you}] you_accepted={} accepted={} you_travel={:.2} keys_seen={} frames={} seconds={secs:.1} fps={:.1} avg_render_ms={:.2} ticks={} rounds={} finished={} winners={} prims={} triangles={} fragments={}",
+            self.renderer.name(),
             self.info.id,
             self.games_played.join(","),
             self.you_accepted,
@@ -470,7 +553,9 @@ impl Arcade {
         self.quitting = true;
         println!("{}", self.summary());
         if let Some(path) = &self.args.dump {
-            match RgbaImage::from_raw(WIDTH, HEIGHT, self.fb.rgba.clone()).map(|i| i.save(path)) {
+            match RgbaImage::from_raw(WIDTH, HEIGHT, self.renderer.rgba().to_vec())
+                .map(|i| i.save(path))
+            {
                 Some(Ok(())) => println!("gpui-arcade frame written to {path}"),
                 Some(Err(e)) => eprintln!("gpui-arcade: could not write {path}: {e}"),
                 None => eprintln!("gpui-arcade: frame buffer size mismatch"),
@@ -530,11 +615,11 @@ impl Render for Arcade {
         let viewer = if self.args.autoplay { "bot1" } else { HUMAN };
         let scene = self.game.scene(viewer);
         let t0 = Instant::now();
-        self.last_stats = self.fb.render(&scene, &self.camera, &self.meshes);
+        self.last_stats = self.renderer.render(&scene, &self.camera, &self.meshes);
         self.render_time += t0.elapsed();
         self.frames += 1;
         // GPUI textures are BGRA.
-        let mut bgra = self.fb.rgba.clone();
+        let mut bgra = self.renderer.rgba().to_vec();
         for px in bgra.as_chunks_mut::<4>().0 {
             px.swap(0, 2);
         }
@@ -635,6 +720,16 @@ fn main() {
         }
     };
     let fallback = args.exit_after;
+    // Chosen before the window opens, so a forced `--renderer gpu` without an
+    // adapter fails fast with a clear message.
+    let renderer = match Renderer::pick(args.renderer, &Meshes::default()) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("gpui-arcade: --renderer gpu: {e}");
+            std::process::exit(2);
+        }
+    };
+    let mut renderer = Some(renderer);
     Application::new().run(move |cx: &mut App| {
         let bounds = Bounds::centered(None, size(px(840.), px(720.)), cx);
         cx.open_window(
@@ -647,7 +742,12 @@ fn main() {
                 }),
                 ..Default::default()
             },
-            |window, cx| cx.new(|cx| Arcade::new(args.clone(), window, cx)),
+            |window, cx| {
+                let renderer = renderer
+                    .take()
+                    .unwrap_or_else(|| Renderer::Cpu(Framebuffer::new(WIDTH, HEIGHT)));
+                cx.new(|cx| Arcade::new(args.clone(), renderer, window, cx))
+            },
         )
         .expect("open window");
         cx.activate(true);

@@ -104,6 +104,7 @@ fn main() -> ExitCode {
                         view.set_video_grid(video_grid);
                         match data_dir {
                             Some(dir) => {
+                                view.set_avatar_file(dir.join("avatar.json"));
                                 view.set_draft_opener(
                                     bridge_gpui_client::drafts::Drafts::durable_opener(dir),
                                 );

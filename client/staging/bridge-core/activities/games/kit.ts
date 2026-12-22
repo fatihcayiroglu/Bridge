@@ -21,6 +21,15 @@ export function fromAngle(angle: number): Vec2 { return { x: Math.cos(angle), z:
 export function round4(v: number): number { return Math.round(v * 10_000) / 10_000; }
 export function r2(a: Vec2): Vec2 { return { x: round4(a.x), z: round4(a.z) }; }
 
+/** An element that has to be there. A missing one is a bug in the game, and stops here instead of spreading as NaN. */
+export function at<T>(list: readonly T[], index: number): T;
+export function at<T>(list: Readonly<Record<string, T>>, key: string): T;
+export function at<T>(list: Readonly<Record<string | number, T>>, key: string | number): T {
+  const value = list[key];
+  if (value === undefined) throw new RangeError(`missing_element:${key}`);
+  return value;
+}
+
 /** Mulberry32: tiny deterministic PRNG so tests and replays are reproducible. */
 export class Rng {
   private s: number;
@@ -35,7 +44,7 @@ export class Rng {
   int(maxExclusive: number): number { return Math.floor(this.next() * maxExclusive); }
   range(lo: number, hi: number): number { return lo + (hi - lo) * this.next(); }
   shuffle<T>(items: T[]): T[] {
-    for (let i = items.length - 1; i > 0; i--) { const j = this.int(i + 1); [items[i], items[j]] = [items[j], items[i]]; }
+    for (let i = items.length - 1; i > 0; i--) { const j = this.int(i + 1); [items[i], items[j]] = [at(items, j), at(items, i)]; }
     return items;
   }
 }

@@ -3,7 +3,7 @@
  * platforms that carry the runner, checkpoints, fall respawns and a podium.
  * The server integrates every runner; clients send only stick + jump.
  */
-import { type Vec2, parseStick, round4, steer, type StickInput, collideCircles, Rng } from './kit.ts';
+import { at, type Vec2, parseStick, round4, steer, type StickInput, collideCircles, Rng } from './kit.ts';
 import type { GameModule, GameResult } from './match.ts';
 import { type Prim, type Scene, avatar, box, colorFor } from './scene.ts';
 
@@ -50,7 +50,7 @@ function onPlatform(pos: Vec2, p: Platform, t: number, pad = 0): boolean {
   return pos.x >= p.x + o.x - pad && pos.x <= p.x + p.w + o.x + pad && pos.z >= p.z + o.z - pad && pos.z <= p.z + p.d + o.z + pad;
 }
 function spawn(r: Runner, idx: number, t: number): void {
-  const p = COURSE[idx];
+  const p = at(COURSE, idx);
   const o = platformOffset(p, t);
   r.pos = { x: p.x + o.x + p.w / 2, z: p.z + o.z + p.d / 2 }; r.y = p.top; r.vy = 0; r.vel = { x: 0, z: 0 }; r.ground = idx;
 }
@@ -59,7 +59,7 @@ export function stepRunner(r: Runner, t: number, dt: number): void {
   if (r.finished !== null) return;
   // Moving platforms carry a grounded runner.
   if (r.ground !== null) {
-    const p = COURSE[r.ground];
+    const p = at(COURSE, r.ground);
     const before = platformOffset(p, t - dt), after = platformOffset(p, t);
     r.pos.x += after.x - before.x; r.pos.z += after.z - before.z;
   }
@@ -70,16 +70,16 @@ export function stepRunner(r: Runner, t: number, dt: number): void {
   r.pos.x += r.vel.x * dt; r.pos.z += r.vel.z * dt;
   const prevY = r.y;
   r.vy -= GRAVITY * dt; r.y += r.vy * dt;
-  if (r.ground !== null && !onPlatform(r.pos, COURSE[r.ground], t, R * 0.5)) r.ground = null;
-  if (r.ground !== null) { r.y = COURSE[r.ground].top; r.vy = 0; }
+  if (r.ground !== null && !onPlatform(r.pos, at(COURSE, r.ground), t, R * 0.5)) r.ground = null;
+  if (r.ground !== null) { r.y = at(COURSE, r.ground).top; r.vy = 0; }
   else if (r.vy <= 0) {
     // Land on the highest platform whose top was crossed this step.
     let best: number | null = null;
     COURSE.forEach((p, i) => {
-      if (onPlatform(r.pos, p, t, R * 0.5) && prevY >= p.top - 0.05 && r.y <= p.top && (best === null || p.top > COURSE[best].top)) best = i;
+      if (onPlatform(r.pos, p, t, R * 0.5) && prevY >= p.top - 0.05 && r.y <= p.top && (best === null || p.top > at(COURSE, best).top)) best = i;
     });
     if (best !== null) {
-      const p = COURSE[best];
+      const p = at(COURSE, best);
       r.y = p.top; r.vy = 0; r.ground = best;
       if (p.checkpoint && best > r.checkpoint) r.checkpoint = best;
     }
@@ -116,11 +116,11 @@ export const parkourGame: GameModule<ParkourState, StickInput> = {
     s.time += dt;
     for (const r of s.runners) stepRunner(r, s.time, dt);
     for (let i = 0; i < s.runners.length; i++) for (let j = i + 1; j < s.runners.length; j++) {
-      const a = s.runners[i], b = s.runners[j];
+      const a = at(s.runners, i), b = at(s.runners, j);
       if (Math.abs(a.y - b.y) < 1 && a.finished === null && b.finished === null) collideCircles(a.pos, a.vel, b.pos, b.vel, R, R, 0.2);
     }
     for (const r of s.runners) {
-      if (r.finished === null && r.ground !== null && COURSE[r.ground].finish) { r.finished = round4(s.time); s.podium.push(r.id); s.firstFinish ??= s.time; }
+      if (r.finished === null && r.ground !== null && at(COURSE, r.ground).finish) { r.finished = round4(s.time); s.podium.push(r.id); s.firstFinish ??= s.time; }
     }
     if (s.runners.every(r => r.finished !== null) || (s.firstFinish !== null && s.time - s.firstFinish > FINISH_GRACE) || s.time > TIME_LIMIT) s.done = true;
   },

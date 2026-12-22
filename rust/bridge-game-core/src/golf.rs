@@ -122,6 +122,11 @@ pub struct Golf {
 pub use crate::protocol::Outcome;
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct ViewBall {
     pub id: String,
     pub x: f64,
@@ -131,12 +136,18 @@ pub struct ViewBall {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct View {
     pub hole: usize,
     pub turn: Option<String>,
     pub moving: Option<String>,
     pub event: String,
     pub order: Vec<String>,
+    #[cfg_attr(feature = "wire", serde(deserialize_with = "crate::games::entries"))]
     pub totals: Vec<(String, u32)>,
     pub viewer: String,
     /// In turn order.

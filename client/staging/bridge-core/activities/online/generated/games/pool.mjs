@@ -4,7 +4,7 @@
  * The server simulates every shot; clients send only aim, power and, when they
  * have ball-in-hand, a proposed cue-ball position that the server validates.
  */
-import { collideCircles, dist, exactKeys, finiteIn, len, round4 } from './kit.mjs';
+import { at, collideCircles, dist, exactKeys, finiteIn, len, round4 } from './kit.mjs';
 import { ball, box, cyl } from './scene.mjs';
 export const TABLE = Object.freeze({ w: 20, d: 10, r: 0.26, pocketR: 0.55 });
 const POCKETS = Object.freeze([
@@ -31,19 +31,19 @@ export function rack(rng) {
         if (i === 4)
             order.push(8);
         else
-            order.push(others[o++]);
+            order.push(at(others, o++));
     }
     // Ensure the back corners (slots 10 and 14) hold one of each group.
-    const a = order[10], b = order[14];
+    const a = at(order, 10), b = at(order, 14);
     if (groupOf(a) === groupOf(b)) {
         const swapIdx = order.findIndex((n, i) => i !== 10 && i !== 14 && n !== 8 && groupOf(n) !== groupOf(a));
-        [order[14], order[swapIdx]] = [order[swapIdx], order[14]];
+        [order[14], order[swapIdx]] = [at(order, swapIdx), at(order, 14)];
     }
-    order.forEach((n, i) => balls.push({ n, pos: { ...slots[i] }, vel: { x: 0, z: 0 }, potted: false }));
+    order.forEach((n, i) => balls.push({ n, pos: { ...at(slots, i) }, vel: { x: 0, z: 0 }, potted: false }));
     return balls;
 }
-function shooter(s) { return s.players[s.turn]; }
-function opponent(s) { return s.players[1 - s.turn]; }
+function shooter(s) { return at(s.players, s.turn); }
+function opponent(s) { return at(s.players, 1 - s.turn); }
 function remaining(s, g) { return s.balls.filter(b => !b.potted && groupOf(b.n) === g).length; }
 function step(s, dt) {
     const h = dt / SUBSTEPS;
@@ -64,7 +64,7 @@ function step(s, dt) {
         }
         for (let i = 0; i < live.length; i++)
             for (let j = i + 1; j < live.length; j++) {
-                const a = live[i], c = live[j];
+                const a = at(live, i), c = at(live, j);
                 if (a.potted || c.potted)
                     continue;
                 if (collideCircles(a.pos, a.vel, c.pos, c.vel, TABLE.r, TABLE.r, 0.96)) {
@@ -117,7 +117,7 @@ function step(s, dt) {
 /** Applies the rules once every ball has stopped. Exported for unit tests. */
 export function resolveShot(s) {
     const me = shooter(s);
-    const mine = s.groups[me];
+    const mine = s.groups[me] ?? null;
     const potted = s.pottedThisShot;
     const cuePotted = potted.includes(0);
     const eightPotted = potted.includes(8);
@@ -151,13 +151,13 @@ export function resolveShot(s) {
     }
     const objectPots = potted.filter(n => n !== 0 && n !== 8);
     if (!mine && !foul && objectPots.length > 0 && !s.breakShot) {
-        const g = groupOf(objectPots[0]);
+        const g = groupOf(at(objectPots, 0));
         s.groups[me] = g;
         s.groups[opponent(s)] = g === 'solids' ? 'stripes' : 'solids';
     }
     const ownPotted = objectPots.some(n => s.groups[me] ? groupOf(n) === s.groups[me] : true);
     if (cuePotted) {
-        const cue = s.balls[0];
+        const cue = at(s.balls, 0);
         cue.potted = false;
         cue.pos = { ...HEAD };
         cue.vel = { x: 0, z: 0 };
@@ -200,7 +200,7 @@ export const poolGame = {
             throw new Error('ball_in_motion');
         if (shooter(s) !== player)
             throw new Error('wrong_turn');
-        const cue = s.balls[0];
+        const cue = at(s.balls, 0);
         if (input.kind === 'place') {
             if (!s.ballInHand)
                 throw new Error('no_ball_in_hand');
@@ -245,7 +245,7 @@ export const poolGame = {
     },
 };
 const BALL_COLORS = [[0.98, 0.95, 0.85], [0.95, 0.8, 0.1], [0.1, 0.3, 0.85], [0.85, 0.15, 0.1], [0.4, 0.15, 0.6], [0.95, 0.45, 0.1], [0.1, 0.55, 0.25], [0.5, 0.1, 0.1], [0.05, 0.05, 0.05]];
-export function poolBallColor(n) { return n <= 8 ? BALL_COLORS[n] : BALL_COLORS[n - 8]; }
+export function poolBallColor(n) { return n <= 8 ? at(BALL_COLORS, n) : at(BALL_COLORS, n - 8); }
 export function poolScene(v) {
     const prims = [box(10, -0.6, 5, 20, 1, 10, [0.1, 0.45, 0.28]),
         box(10, -0.3, -0.5, 21.4, 0.6, 1, [0.4, 0.22, 0.1]), box(10, -0.3, 10.5, 21.4, 0.6, 1, [0.4, 0.22, 0.1]),

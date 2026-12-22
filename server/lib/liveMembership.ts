@@ -14,7 +14,7 @@ import { cleanupPeer, revokeStagePublishers, sfuPeers } from '../socket/handlers
 // server's channels until they happened to reconnect. The signal is
 // content-free, but it still reveals THAT a channel they can no longer see is
 // active — the same leak class this eviction exists to close.
-const CHANNEL_SCOPED_PREFIXES = new Set(['channel', 'voice', 'stage', 'canvas', 'draw', 'video-grid', 'watch', 'wt']);
+const CHANNEL_SCOPED_PREFIXES = new Set(['channel', 'voice', 'stage', 'canvas', 'draw', 'video-grid', 'watch', 'wt', 'world']);
 
 export function roomBelongsToServer(
   room: string,

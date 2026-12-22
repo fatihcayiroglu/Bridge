@@ -71,6 +71,11 @@ pub const WIN_HEIGHT: usize = 30;
 
 /// A block in the stack (or the base, whose owner is empty).
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct Placed {
     pub x: f64,
     pub w: f64,
@@ -118,6 +123,11 @@ pub struct Tower {
 pub use crate::protocol::Outcome;
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct ViewFalling {
     pub x: f64,
     pub y: f64,
@@ -126,6 +136,7 @@ pub struct ViewFalling {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize), serde(from = "WireView"))]
 pub struct View {
     pub order: Vec<String>,
     pub turn: String,
@@ -374,6 +385,47 @@ const GROUND: Rgb = [0.35, 0.4, 0.5];
 const BASE: Rgb = [0.4, 0.4, 0.45];
 const BEAM: Rgb = [0.95, 0.75, 0.1];
 const CABLE: Rgb = [0.2, 0.2, 0.2];
+
+/// A view as TypeScript sends it: lives and blocks by player.
+#[cfg(feature = "wire")]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WireView {
+    order: Vec<String>,
+    turn: String,
+    lives: std::collections::BTreeMap<String, i32>,
+    placed: std::collections::BTreeMap<String, u32>,
+    viewer: String,
+    event: String,
+    crane: f64,
+    next_width: f64,
+    time_left: f64,
+    stack: Vec<Placed>,
+    falling: Option<ViewFalling>,
+}
+
+#[cfg(feature = "wire")]
+impl From<WireView> for View {
+    fn from(v: WireView) -> Self {
+        let lives = v.order.iter();
+        let lives = lives.map(|p| v.lives.get(p).copied().unwrap_or(0).min(LIVES));
+        let placed = v.order.iter();
+        let placed = placed.map(|p| v.placed.get(p).copied().unwrap_or(0));
+        Self {
+            lives: lives.collect(),
+            placed: placed.collect(),
+            order: v.order,
+            turn: v.turn,
+            viewer: v.viewer,
+            event: v.event,
+            crane: v.crane,
+            next_width: v.next_width,
+            time_left: v.time_left,
+            stack: v.stack,
+            falling: v.falling,
+        }
+    }
+}
 
 /// Same scene as `towerScene` in TypeScript.
 pub fn scene(v: &View) -> Scene {

@@ -48,3 +48,10 @@ keyed() { # game, player count, then steps: "down:KEY:SECS", "tap:KEY" or "wait:
 keyed mini-kart-racing 4 wait::3.5 down:w:2.5 down:a:0.5 # the race starts after a 3 s countdown
 keyed mini-golf 2 down:d:0.4 down:w:0.4 $(printf 'tap:space %.0s' $(seq 14))
 keyed tower-chaos 2 $(printf 'tap:space %.0s' $(seq 16))
+
+# Renderer comparison: the same game and seed drawn by wgpu (bridge-gpu3d) and by soft3d,
+# plus `auto`, which uses wgpu whenever an adapter exists (lavapipe here) and soft3d otherwise.
+for r in gpu cpu auto; do
+  U $B/gpui-arcade --game last-one-standing --players 16 --seed 5 --autoplay --renderer $r --exit-after 6 --dump $B/renderer-$r.png > $B/renderer-$r.log 2>&1
+  echo "renderer $r exit=$?"; grep -h "summary\|gpui-arcade:" $B/renderer-$r.log | cut -c1-260
+done
