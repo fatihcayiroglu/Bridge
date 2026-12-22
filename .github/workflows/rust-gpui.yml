@@ -11,6 +11,7 @@ on:
   pull_request:
     paths:
       - 'rust/**'
+      - 'client/staging/bridge-core/activities/online/generated/games/**'
       - 'prototypes/gpui-client/**'
       - 'prototypes/gpui-arcade/gpu3d/**'
       - 'prototypes/gpui-arcade/soft3d/**'
@@ -22,6 +23,7 @@ on:
     branches: [main]
     paths:
       - 'rust/**'
+      - 'client/staging/bridge-core/activities/online/generated/games/**'
       - 'prototypes/gpui-client/**'
       - 'prototypes/gpui-arcade/gpu3d/**'
       - 'prototypes/gpui-arcade/soft3d/**'
@@ -137,6 +139,34 @@ jobs:
 
       - name: Test
         run: cargo test --locked ${{ matrix.scope }} --no-fail-fast
+
+  # The same game core for web clients: the module's pictures against the TypeScript ones, in V8.
+  game-core-wasm:
+    name: Game core (WebAssembly)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.20.0
+
+      - name: Install toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+          rustup default "$RUST_TOOLCHAIN"
+
+      - name: Build
+        run: cargo build --locked -p bridge-game-wasm --release --target wasm32-unknown-unknown
+
+      - name: Compare with TypeScript
+        env:
+          BRIDGE_GAME_WASM: target/wasm32-unknown-unknown/release/bridge_game_wasm.wasm
+        run: node --test bridge-game-wasm/web/scenes.test.mjs
 
   # Controller Pass input on a real Windows desktop: the test opens windows, injects with SendInput
   # and checks what each window received, which no Linux job can show.

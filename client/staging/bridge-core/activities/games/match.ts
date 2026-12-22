@@ -41,6 +41,9 @@ export interface GameModule<S, I> {
   view(state: S, viewer: string): unknown;
 }
 
+/** A game whose state and intents only it understands: the host passes them back unread. */
+export type AnyGameModule = GameModule<unknown, unknown>;
+
 export type MatchPhase = 'lobby' | 'playing' | 'finished';
 
 interface Seat {
@@ -297,7 +300,7 @@ export class Arcade {
   private readonly options: MatchOptions;
   private readonly maxMatches: number;
 
-  constructor(modules: readonly GameModule<any, any>[], now: () => number, seed: () => number, newId: () => string, options: MatchOptions = {}, maxMatches = 64) {
+  constructor(modules: readonly AnyGameModule[], now: () => number, seed: () => number, newId: () => string, options: MatchOptions = {}, maxMatches = 64) {
     for (const m of modules) {
       if (this.modules.has(m.id)) throw new TypeError('duplicate_game');
       if (m.minPlayers < 1 || m.maxPlayers < m.minPlayers || m.maxPlayers > 16) throw new TypeError('invalid_capacity');

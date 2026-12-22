@@ -112,6 +112,8 @@ const CONFIG_OWNERS = [
   { owner: 'Android harness (node:test)', prefix: 'e2e/android/', suffixes: ['.test.mjs'], topLevelOnly: true },
   // deepmerge-security.yml runs the installed-package check against the published tarball.
   { owner: 'deepmerge security (node:test)', prefix: 'scripts/', suffixes: ['deepmerge-installed.test.mjs'] },
+  // rust-gpui.yml, job game-core-wasm: builds the module, then runs exactly this file.
+  { owner: 'game core WASM (node:test)', exact: ['rust/bridge-game-wasm/web/scenes.test.mjs'] },
   // mobile-ios.yml compiles and executes this suite with real Apple frameworks.
   { owner: 'iOS Keychain (swiftc)', prefix: 'e2e/ios/', suffixes: ['key-vault.test.swift'] },
   // package.json:33 test:release-integrity; quality-gate.yml ve quality-gate.sh

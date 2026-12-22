@@ -222,10 +222,12 @@ export function registerSocialWorldHandlers(
     if (!joined.delete(channelId)) return;
     try {
       await mutate(channelId, world => drop(channelId, world, a => a.userId === me && a.socketId === socket.id, 'left'));
-      await socket.leave(room(channelId));
     } catch (err) {
       // Leaving voice must still complete; the lease removes the avatar.
       logger.warn({ event: 'socialworld.cleanup_failed', channelId, err }, '[socialworld] cleanup after departure failed');
+    } finally {
+      // Whatever happens to the record: who lost access must not go on hearing the world.
+      await socket.leave(room(channelId));
     }
   }
   onWorld('world:leave', leave);

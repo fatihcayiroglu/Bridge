@@ -288,6 +288,7 @@ const REVIEWED_SOCKET = new Map([
   ['handlers/stage-video-grid.ts sfu:leave', '_removePeerFromGrid(socket.id, …) removes only this socket'],
   ['handlers/stage-video-grid.ts disconnect', 'removes this socket from grids where room.peers.has(socket.id)'],
   ['handlers/stage.ts disconnect', 'removeUserFromRoom(channelId, user._id, socket.id) for this socket\'s own stage rooms'],
+  ['handlers/social-world.ts disconnect', 'gives up this socket\'s own game seat and leaves only the worlds in its joined set'],
   ['handlers/voice.ts voice:leave', 'leaves this socket\'s own live voice channel'],
   // Delegated: the handler passes the actor to a service that authorises.
   ['handlers/mediasoup/index.ts sfu:join', 'sfuJoinHandler(): authorizeMediaRoom(channelId, serverId) before the peer is admitted'],
@@ -302,12 +303,18 @@ export function socketInventory(files = routeFiles(socketDir).filter((f) => !/\.
   for (const file of files) {
     const src = stripComments(fs.readFileSync(file, 'utf8'));
     const rel = path.relative(socketDir, file).split(path.sep).join('/');
-    const re = /socket\.on\(\s*(['"`])([^'"`]+)\1/g;
+    // Events registered through a local wrapper (`onWorld('world:move', …)`) count too, with the gates of the wrapper.
+    const re = /(?:socket\.on|\b(on[A-Z]\w*))(?:<[^>()]*>)?\(\s*(['"`])([^'"`]+)\2/g;
+    const wrappers = new Map([...src.matchAll(/^([ \t]*)(?:export\s+)?(?:const|function)\s+(on[A-Z]\w*)\b/gm)].map((d) => {
+      const rest = src.slice(d.index);
+      const end = rest.search(new RegExp(`\\n${d[1]}\\}`));
+      return [d[2], end < 0 ? '' : rest.slice(0, end)];
+    }));
     const starts = [];
     let m;
-    while ((m = re.exec(src)) !== null) starts.push({ at: m.index, event: m[2] });
+    while ((m = re.exec(src)) !== null) starts.push({ at: m.index, event: m[3], gates: wrappers.get(m[1]) ?? '' });
     starts.forEach((s, i) => {
-      const body = src.slice(s.at, i + 1 < starts.length ? starts[i + 1].at : src.length);
+      const body = s.gates + src.slice(s.at, i + 1 < starts.length ? starts[i + 1].at : src.length);
       if (!/\b(channelId|serverId|sid|cid)\b/.test(body)) return;
       const helpers = [...body.matchAll(HELPER), ...body.matchAll(SOCKET_GATE)].map((h) => h[0].replace(/\($/, ''));
       const found = [...new Set([...CHECKS.filter(([, r]) => r.test(body)).map(([n]) => n), ...helpers])];

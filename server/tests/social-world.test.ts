@@ -175,6 +175,14 @@ describe('entering and leaving', () => {
     expect(await cache.getAuthoritative(`socialworld:room:${w.channelId}`)).toBeNull();
   });
 
+  it('who leaves voice stops hearing the world even when the record cannot be changed', async () => {
+    const w = world();
+    const alice = await w.enter('alice');
+    jest.spyOn(cache, 'withKeyLock').mockRejectedValueOnce(new Error('redis is down'));
+    await alice.leaveSocialWorldForChannel!(w.channelId);
+    expect(alice.rooms.has(`world:${w.channelId}`)).toBe(false);
+  });
+
   it('a second connection of the same person takes over; the first can no longer move', async () => {
     const w = world();
     const first = await w.enter('alice');

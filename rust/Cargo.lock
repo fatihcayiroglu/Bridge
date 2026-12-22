@@ -369,6 +369,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bridge-game-wasm"
+version = "0.1.0"
+dependencies = [
+ "bridge-game-core",
+ "serde_json",
+]
+
+[[package]]
 name = "bridge-net"
 version = "0.1.0"
 dependencies = [

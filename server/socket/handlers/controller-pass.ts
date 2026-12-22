@@ -118,7 +118,7 @@ export function registerControllerPassHandlers(socket: HandlerSocket, io: Contro
   }));
 
   /** The payload with its channel, only while this connection is in that voice room. */
-  function parse(raw: unknown): { channelId: string; body: Record<string, unknown> } | null {
+  function authorizeRoom(raw: unknown): { channelId: string; body: Record<string, unknown> } | null {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const body = raw as Record<string, unknown>;
     return id(body.channelId) && inRoom(body.channelId) ? { channelId: body.channelId, body } : null;
@@ -127,7 +127,7 @@ export function registerControllerPassHandlers(socket: HandlerSocket, io: Contro
 
   // Viewer → host: "may I control your game?" The host sees the authenticated viewer id.
   socket.on('controlpass:request', isolateSocketHandler(socket, 'controlpass:request', async (raw: unknown) => {
-    const at = parse(raw);
+    const at = authorizeRoom(raw);
     if (!at) return;
     const { channelId } = at;
     const { hostUserId, requestId, keyCommitment } = at.body;
@@ -156,7 +156,7 @@ export function registerControllerPassHandlers(socket: HandlerSocket, io: Contro
 
   // Host → viewer: the host's session issued this grant after an explicit approval.
   socket.on('controlpass:grant', isolateSocketHandler(socket, 'controlpass:grant', async (raw: unknown) => {
-    const at = parse(raw);
+    const at = authorizeRoom(raw);
     if (!at) return;
     const { channelId } = at;
     const { requestId, viewerSocketId, grantId, ttlMs, hostKey } = at.body;
@@ -188,7 +188,7 @@ export function registerControllerPassHandlers(socket: HandlerSocket, io: Contro
   // Viewer → host: the key it committed to, sent only after it has the host's. The host checks it against the
   // commitment and against the recorded expiry, which both ends mix into the session key.
   socket.on('controlpass:key', isolateSocketHandler(socket, 'controlpass:key', async (raw: unknown) => {
-    const at = parse(raw);
+    const at = authorizeRoom(raw);
     if (!at) return;
     const { grantId, viewerKey, clockMs } = at.body;
     if (!id(grantId) || !key32(viewerKey) || typeof clockMs !== 'number' || !Number.isSafeInteger(clockMs) || clockMs < 0) return;
@@ -197,7 +197,7 @@ export function registerControllerPassHandlers(socket: HandlerSocket, io: Contro
   }));
 
   socket.on('controlpass:reject', isolateSocketHandler(socket, 'controlpass:reject', async (raw: unknown) => {
-    const at = parse(raw);
+    const at = authorizeRoom(raw);
     if (!at) return;
     const { requestId, viewerSocketId } = at.body;
     if (!id(requestId) || !id(viewerSocketId)) return;
@@ -213,7 +213,7 @@ export function registerControllerPassHandlers(socket: HandlerSocket, io: Contro
   // The host ends control ('revoked'), or the controller hands it back ('released'). The grant id is required, so a
   // late message can never end a newer grant.
   socket.on('controlpass:end', isolateSocketHandler(socket, 'controlpass:end', async (raw: unknown) => {
-    const at = parse(raw);
+    const at = authorizeRoom(raw);
     if (!at || !id(at.body.grantId)) return;
     const { grantId } = at.body;
     closeInputFor(at.channelId, socket.id, grantId);
@@ -229,7 +229,7 @@ export function registerControllerPassHandlers(socket: HandlerSocket, io: Contro
 
   // Host → controller: paused or resumed. Display only; the host's gate enforces it.
   socket.on('controlpass:state', isolateSocketHandler(socket, 'controlpass:state', async (raw: unknown) => {
-    const at = parse(raw);
+    const at = authorizeRoom(raw);
     if (!at || typeof at.body.paused !== 'boolean') return;
     const grant = await mutate(at.channelId, record => record.grants.find(g => g.hostSocketId === socket.id));
     if (grant) io.to(grant.viewerSocketId).emit('controlpass:state', { channelId: at.channelId, grantId: grant.grantId, paused: at.body.paused });
@@ -250,7 +250,7 @@ export function registerControllerPassHandlers(socket: HandlerSocket, io: Contro
 
   // Either party → server: a data-only transport for this grant.
   socket.on('controlpass:input-open', isolateSocketHandler(socket, 'controlpass:input-open', async (raw: unknown) => {
-    const at = parse(raw);
+    const at = authorizeRoom(raw);
     if (!at || !id(at.body.grantId)) return;
     const { channelId } = at;
     const { grantId } = at.body;
@@ -267,7 +267,7 @@ export function registerControllerPassHandlers(socket: HandlerSocket, io: Contro
   }));
 
   socket.on('controlpass:input-connect', isolateSocketHandler(socket, 'controlpass:input-connect', async (raw: unknown) => {
-    const at = parse(raw);
+    const at = authorizeRoom(raw);
     const dtls = at?.body.dtlsParameters;
     if (!at || !id(at.body.grantId) || !dtls || typeof dtls !== 'object' || Array.isArray(dtls)) return;
     const { channelId } = at;
@@ -281,7 +281,7 @@ export function registerControllerPassHandlers(socket: HandlerSocket, io: Contro
 
   // Controller → server: its data channel. The host is subscribed as soon as its own transport exists.
   socket.on('controlpass:input-produce', isolateSocketHandler(socket, 'controlpass:input-produce', async (raw: unknown) => {
-    const at = parse(raw);
+    const at = authorizeRoom(raw);
     if (!at || !id(at.body.grantId)) return;
     const { channelId } = at;
     const { grantId } = at.body;

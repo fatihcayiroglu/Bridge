@@ -1,0 +1,23 @@
+[package]
+name = "bridge-game-wasm"
+version = "0.1.0"
+description = "bridge-game-core for web clients: turns a game server's view into the picture to draw"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bridge-game-core = { path = "../bridge-game-core", features = ["wire"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+# As the workspace, but `forbid` cannot make the one exception exporting a function needs:
+# `#[unsafe(no_mangle)]` in src/lib.rs. There is no unsafe block.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

@@ -2,7 +2,7 @@
  * Bridge Activities V2 — registry of all ten mini-games.
  * The server imports GAME_MODULES; the browser imports SCENES to draw a view.
  */
-import type { GameModule } from './match.ts';
+import type { AnyGameModule } from './match.ts';
 import type { Scene } from './scene.ts';
 import { golfGame, golfScene, type GolfView } from './golf.ts';
 import { poolGame, poolScene, type PoolView } from './pool.ts';
@@ -15,7 +15,7 @@ import { dodgeballGame, dodgeScene, type DodgeView } from './dodgeball.ts';
 import { escapeGame, escapeScene, nearestInteractable, type EscapeView } from './escape.ts';
 import { lastOneGame, lastOneScene, type LastOneView } from './lastone.ts';
 
-export const GAME_MODULES: readonly GameModule<any, any>[] = Object.freeze([
+export const GAME_MODULES: readonly AnyGameModule[] = Object.freeze([
   golfGame, poolGame, towerGame, kartGame, parkourGame, footballGame, hideSeekGame, dodgeballGame, escapeGame, lastOneGame,
 ]);
 
@@ -26,17 +26,17 @@ export const CONTROLS: Readonly<Record<string, ControlScheme>> = Object.freeze({
   'mini-football': 'stick', 'hide-and-seek': 'stick', 'dodgeball-arena': 'stick', 'escape-room': 'stick', 'last-one-standing': 'stick',
 });
 
-export const SCENES: Readonly<Record<string, (view: any) => Scene>> = Object.freeze({
-  'mini-golf': (v: GolfView) => golfScene(v),
-  'eight-ball-pool': (v: PoolView) => poolScene(v),
-  'tower-chaos': (v: TowerView) => towerScene(v),
-  'mini-kart-racing': (v: KartView) => kartScene(v),
-  'parkour-party': (v: ParkourView) => parkourScene(v),
-  'mini-football': (v: FootballView) => footballScene(v),
-  'hide-and-seek': (v: HideSeekView) => hideSeekScene(v),
-  'dodgeball-arena': (v: DodgeView) => dodgeScene(v),
-  'escape-room': (v: EscapeView) => escapeScene(v),
-  'last-one-standing': (v: LastOneView) => lastOneScene(v),
+export const SCENES: Readonly<Record<string, (view: unknown) => Scene>> = Object.freeze({
+  'mini-golf': v => golfScene(v as GolfView),
+  'eight-ball-pool': v => poolScene(v as PoolView),
+  'tower-chaos': v => towerScene(v as TowerView),
+  'mini-kart-racing': v => kartScene(v as KartView),
+  'parkour-party': v => parkourScene(v as ParkourView),
+  'mini-football': v => footballScene(v as FootballView),
+  'hide-and-seek': v => hideSeekScene(v as HideSeekView),
+  'dodgeball-arena': v => dodgeScene(v as DodgeView),
+  'escape-room': v => escapeScene(v as EscapeView),
+  'last-one-standing': v => lastOneScene(v as LastOneView),
 });
 
 export { nearestInteractable };

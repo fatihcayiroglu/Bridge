@@ -626,8 +626,28 @@ test('tenant-isolation inventory: every socket event reading a community/channel
   const open = rows.filter((r) => r.checks.length === 0 && !r.reviewed).map((r) => `${r.file} ${r.event}`);
   assert.deepEqual(open, []);
   assert.ok(rows.length >= 90, `only ${rows.length} socket events found`);
+  assert.ok(rows.some((r) => r.event === 'world:move' && r.checks.includes('socket.rooms.has')), 'events registered through a wrapper');
   // Commented-out code must not be inventoried: the historical client-relayed channel:deleted exists only in a comment.
   assert.ok(!rows.some((r) => r.event === 'channel:deleted'));
+});
+
+test('socket inventory negative control: an event behind a wrapper without a gate is reported', async () => {
+  const { socketInventory } = await import('./tenant-isolation-inventory.mjs');
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'socket-inv-'));
+  const file = path.join(dir, 'wrapped.ts');
+  fs.writeFileSync(file, [
+    '  const onOpen = (event: string, fn: (channelId: string) => void): void => {',
+    '    socket.on(event, ({ channelId }) => fn(channelId));',
+    '  };',
+    '  function onGated<T>(event: string, fn: (d: T) => void): void {',
+    '    socket.on(event, (d) => { if (socket.rooms.has(`voice:${d.channelId}`)) fn(d); });',
+    '  }',
+    "  onOpen('secret:read', (channelId) => read(channelId));",
+    "  onGated<{ channelId: string }>('safe:read', (d) => read(d.channelId));",
+  ].join('\n'));
+  try {
+    assert.deepEqual(socketInventory([file]).map((r) => [r.event, r.checks.length > 0]), [['secret:read', false], ['safe:read', true]]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('tenant-isolation inventory: every room a socket can join is evicted on membership revocation or not community-owned', async () => {
@@ -636,7 +656,7 @@ test('tenant-isolation inventory: every room a socket can join is evicted on mem
   assert.deepEqual(rows.filter((r) => r.status === 'OPEN' || r.status === 'UNRESOLVED').map((r) => `${r.file} ${r.arg}`), []);
   assert.ok(rows.length >= 20, `only ${rows.length} join sites found`);
   const evicted = evictedRoomPrefixes();
-  for (const p of ['server', 'thread', 'channel', 'voice', 'stage', 'canvas', 'draw', 'video-grid', 'watch', 'wt']) assert.ok(evicted.has(p), `${p} must be evicted`);
+  for (const p of ['server', 'thread', 'channel', 'voice', 'stage', 'canvas', 'draw', 'video-grid', 'watch', 'wt', 'world']) assert.ok(evicted.has(p), `${p} must be evicted`);
   // Helper-built, const-built and socketsJoin rooms are resolved, not skipped.
   assert.ok(rows.some((r) => r.file === 'socket/handlers/activities/draw-together.ts' && r.prefix === 'draw'));
   assert.ok(rows.some((r) => r.file === 'socket/handlers/canvas.ts' && r.prefix === 'canvas'));

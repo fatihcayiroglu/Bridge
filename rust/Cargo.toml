@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["bridge-controller-pass", "bridge-core", "bridge-core-sidecar", "bridge-game-core", "bridge-game-input", "bridge-net", "win-cred-local"]
+members = ["bridge-controller-pass", "bridge-core", "bridge-core-sidecar", "bridge-game-core", "bridge-game-input", "bridge-game-wasm", "bridge-net", "win-cred-local"]
 
 [workspace.package]
 edition = "2024"

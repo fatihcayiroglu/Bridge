@@ -205,7 +205,7 @@ Static evidence only: a listed check proves the code calls it, not that it is co
 
 ## Socket.IO events
 
-97 socket events read a community/channel id from the payload (commented-out code excluded): 77 show a recognised gate (named authoriser, room or session-peer test, self-only comparison), 20 were read by hand and carry a written reason (own-state cleanup or a call into an authorising service), **0 are open**.
+125 socket events read a community/channel id from the payload (commented-out code excluded): 104 show a recognised gate (named authoriser, room or session-peer test, self-only comparison), 21 were read by hand and carry a written reason (own-state cleanup or a call into an authorising service), **0 are open**.
 
 | File | Event | Gate found |
 |---|---|---|
@@ -220,7 +220,11 @@ Static evidence only: a listed check proves the code calls it, not that it is co
 | handlers/activities/chess-arbiter.ts | `chess:draw_offer` | stillInVoiceRoom |
 | handlers/activities/chess-arbiter.ts | `chess:draw_accept` | stillInVoiceRoom |
 | handlers/activities/draw-together.ts | `draw:join` | mayJoinCanvas, === user._id, !== user._id, socket.rooms.has, inCanvasRoom |
-| handlers/activities/draw-together.ts | `draw:leave` | inCanvasRoom, === user._id |
+| handlers/activities/draw-together.ts | `draw:leave` | inCanvasRoom |
+| handlers/activities/draw-together.ts | `draw:stroke` | inCanvasRoom |
+| handlers/activities/draw-together.ts | `draw:stroke-end` | inCanvasRoom |
+| handlers/activities/draw-together.ts | `draw:undo` | inCanvasRoom, === user._id |
+| handlers/activities/draw-together.ts | `draw:clear` | inCanvasRoom |
 | handlers/activities/draw-together.ts | `draw:tool` | inCanvasRoom |
 | handlers/activities/draw-together.ts | `draw:cursor` | inCanvasRoom |
 | handlers/activities/draw-together.ts | `disconnect` | reviewed: leaves only this socket's joinedCanvasChannels |
@@ -245,6 +249,17 @@ Static evidence only: a listed check proves the code calls it, not that it is co
 | handlers/channelE2EEHandlers.ts | `channel:e2ee:status` | canView* |
 | handlers/clips.ts | `clip:save` | resolvePermissions, hasPermission |
 | handlers/clips.ts | `clip:list` | userId === userId |
+| handlers/controller-pass.ts | `controlpass:request` | socket.rooms.has |
+| handlers/controller-pass.ts | `disconnect` | authorizeRoom, inRoom |
+| handlers/controller-pass.ts | `controlpass:request` | authorizeRoom, === user._id, inRoom |
+| handlers/controller-pass.ts | `controlpass:grant` | authorizeRoom, === user._id, inRoom |
+| handlers/controller-pass.ts | `controlpass:key` | authorizeRoom |
+| handlers/controller-pass.ts | `controlpass:reject` | authorizeRoom, === user._id |
+| handlers/controller-pass.ts | `controlpass:end` | authorizeRoom |
+| handlers/controller-pass.ts | `controlpass:state` | authorizeRoom |
+| handlers/controller-pass.ts | `controlpass:input-open` | authorizeRoom |
+| handlers/controller-pass.ts | `controlpass:input-connect` | authorizeRoom |
+| handlers/controller-pass.ts | `controlpass:input-produce` | authorizeRoom |
 | handlers/discover.ts | `discover:unsubscribe` | reviewed: socket.leave of the public discover room |
 | handlers/dm.ts | `dm:call:accept` | !== user._id |
 | handlers/infra.ts | `typing:start` | rawSocket.rooms.has |
@@ -277,6 +292,19 @@ Static evidence only: a listed check proves the code calls it, not that it is co
 | handlers/messages-send.ts | `file:send` | Members.findOne, hasPermission |
 | handlers/messages-thread.ts | `thread:join` | Members.findOne, resolvePermissions, hasPermission |
 | handlers/music.ts | `music:ended` | socket.rooms.has |
+| handlers/social-world.ts | `world:join` | hasPermission, socket.rooms.has, mayRemove |
+| handlers/social-world.ts | `world:move` | socket.rooms.has |
+| handlers/social-world.ts | `world:heartbeat` | socket.rooms.has |
+| handlers/social-world.ts | `world:appearance` | socket.rooms.has |
+| handlers/social-world.ts | `world:emote` | socket.rooms.has |
+| handlers/social-world.ts | `world:portal` | socket.rooms.has |
+| handlers/social-world.ts | `world:game-start` | socket.rooms.has |
+| handlers/social-world.ts | `world:game-input` | socket.rooms.has |
+| handlers/social-world.ts | `world:game-leave` | socket.rooms.has, socketId === socket.id |
+| handlers/social-world.ts | `world:leave` | socket.rooms.has |
+| handlers/social-world.ts | `disconnect` | reviewed: gives up this socket's own game seat and leaves only the worlds in its joined set |
+| handlers/social-world.ts | `world:remove` | socket.rooms.has, mayRemove, userId === userId |
+| handlers/social-world.ts | `world:report` | socket.rooms.has, userId === userId |
 | handlers/stage-video-grid.ts | `stage:video-join` | Peer.channelId !== channelId, isStageParticipant |
 | handlers/stage-video-grid.ts | `stage:video-leave` | reviewed: _removePeerFromGrid(socket.id, …) removes only this socket |
 | handlers/stage-video-grid.ts | `sfu:leave` | reviewed: _removePeerFromGrid(socket.id, …) removes only this socket |
@@ -337,7 +365,7 @@ Static evidence only: a listed check proves the code calls it, not that it is co
 
 ## Room joins and membership revocation
 
-24 places where a server socket joins a room. Each room prefix is either removed from the user's open sockets on kick/ban/leave (read from server/lib/liveMembership.ts: canvas, channel, draw, server, stage, thread, video-grid, voice, watch, wt), or is not owned by a community; 1 use a variable read by hand. **0 are open.** Static evidence: the eviction itself is exercised by the live-membership tests, not by this list.
+25 places where a server socket joins a room. Each room prefix is either removed from the user's open sockets on kick/ban/leave (read from server/lib/liveMembership.ts: canvas, channel, draw, server, stage, thread, video-grid, voice, watch, world, wt), or is not owned by a community; 1 use a variable read by hand. **0 are open.** Static evidence: the eviction itself is exercised by the live-membership tests, not by this list.
 
 | File | Room argument | Prefix | Status |
 |---|---|---|---|
@@ -357,6 +385,7 @@ Static evidence only: a listed check proves the code calls it, not that it is co
 | socket/handlers/members.ts | ``channel:${channelId}`` | channel | evicted |
 | socket/handlers/messages-thread.ts | ``server:${thread.serverId}`` | server | evicted |
 | socket/handlers/messages-thread.ts | ``thread:${threadId}`` | thread | evicted |
+| socket/handlers/social-world.ts | `room(channelId` | world | evicted |
 | socket/handlers/stage-video-grid.ts | ``video-grid:${channelId}`` | video-grid | evicted |
 | socket/handlers/stage.ts | ``stage:${channelId}`` | stage | evicted |
 | socket/handlers/voice.ts | ``voice:${channelId}`` | voice | evicted |
