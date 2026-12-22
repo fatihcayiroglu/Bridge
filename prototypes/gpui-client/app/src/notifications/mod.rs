@@ -182,7 +182,7 @@ impl crate::state::AppState {
     }
 
     /// Set the level of a channel of the selected server.
-    pub(crate) fn put_channel_pref(
+    pub fn put_channel_pref(
         &mut self,
         channel_id: &str,
         level: &str,
@@ -207,7 +207,7 @@ impl crate::state::AppState {
     }
 
     /// Set the server-wide notification level.
-    pub(crate) fn put_server_pref(
+    pub fn put_server_pref(
         &mut self,
         server_id: &str,
         level: &str,
@@ -229,7 +229,7 @@ impl crate::state::AppState {
 
     /// Replace the watch-word set for a server (≤10 literal words).
     /// Returns command with new generation; local prefs updated only on server confirmation.
-    pub(crate) fn put_watch_words(
+    pub fn put_watch_words(
         &mut self,
         server_id: &str,
         keywords: Vec<String>,
@@ -256,7 +256,7 @@ impl crate::state::AppState {
     }
 
     /// Delete the per-channel notification preference.
-    pub(crate) fn delete_channel_pref(&mut self, channel_id: &str) -> Vec<Command> {
+    pub fn delete_channel_pref(&mut self, channel_id: &str) -> Vec<Command> {
         let Some(server_id) = self.selected_server.clone() else {
             return vec![];
         };

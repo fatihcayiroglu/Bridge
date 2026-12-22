@@ -570,3 +570,233 @@ fn moderation(lab: &mut Lab, server: &str, member: &str, password: &str) {
         m.is_some_and(|m| m.audit_log.len() >= 3)
     });
 }
+
+/// What the panels do, asked of the server: an answer the client cannot read shows here only.
+#[test]
+fn the_panels_work_on_a_real_server() {
+    let base = env::var("BRIDGE_G6_URL").expect("disposable loopback lab URL");
+    assert!(base.starts_with("http://127.0.0.1:") || base.starts_with("http://localhost:"));
+    let unique = random_id("m2");
+    let names = ["m2a", "m2b"].map(|prefix| format!("{prefix}{}", &unique[3..13]));
+    let password = random_id("M2test!");
+    let (server, channel) = fixture(&base, &names, &password);
+    let second_invite = {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        runtime.block_on(async {
+            let api = Api::new(&base).unwrap();
+            let session = match api.login(&names[0], &password).await.unwrap() {
+                bridge_net::LoginOutcome::Authenticated(session) => session,
+                other => panic!("{other:?}"),
+            };
+            api.create_invite(&session.token, &server).await.unwrap()
+        })
+    };
+    let connect = |name: &String| Client::connect(&base, name, &password);
+    let mut lab = Lab(names.each_ref().map(connect));
+    lab.wait("both see the channel", |a, b| {
+        [a, b].iter().all(|c| c.state.channel(&channel).is_some())
+    });
+    let member = lab.0[1].me();
+    for c in &mut lab.0 {
+        if c.state.selected_server.as_ref() != Some(&server) {
+            c.act(|s| s.select_server(&server));
+        }
+    }
+
+    roles(&mut lab, &server, &member);
+    automod(&mut lab, &server);
+    preferences(&mut lab, &server, &channel);
+    exports(&mut lab, &server, &password);
+    community(&mut lab);
+    kick_and_come_back(&mut lab, &server, &member, &second_invite);
+    for client in lab.0 {
+        client.runtime.shutdown().expect("clean shutdown");
+    }
+}
+
+fn roles(lab: &mut Lab, server: &str, member: &str) {
+    lab.0[0].act(|s| s.create_role(server, "Denetçi", "#5865f2", 1));
+    let role = |c: &Client, name: &str| {
+        let m = c.state.moderation.as_ref()?;
+        let found = m.roles.iter().find(|r| r.name == name)?;
+        Some((found.id.clone(), found.color.clone()))
+    };
+    lab.wait("a role is created and listed", |a, _| {
+        role(a, "Denetçi").is_some()
+    });
+    let (id, _) = role(&lab.0[0], "Denetçi").unwrap();
+    assert!(!id.is_empty());
+    lab.0[0].act(|s| s.update_role(server, &id, Some("Yardımcı"), Some("#ff0000"), None));
+    lab.wait("and changed", |a, _| {
+        role(a, "Yardımcı") == Some((id.clone(), "#ff0000".into()))
+    });
+    for (action, give) in [("assign_role", true), ("remove_role", false)] {
+        lab.0[0].state.moderation.as_mut().unwrap().last_action = None;
+        lab.0[0].act(|s| match give {
+            true => s.assign_role(server, member, &id),
+            false => s.remove_role(server, member, &id),
+        });
+        lab.wait(action, |a, _| {
+            let m = a.state.moderation.as_ref().unwrap();
+            m.last_action.is_some() && m.last_action_error.is_none()
+        });
+    }
+    // The server decides, whatever a client sends.
+    lab.0[1].act(|s| s.create_role(server, "Sahte", "#000000", 8));
+    lab.wait("a member creates none", |_, b| {
+        let m = b.state.moderation.as_ref().unwrap();
+        m.roles_error.is_some() || m.last_action_error.is_some()
+    });
+    lab.0[0].act(|s| s.load_roles(server));
+    lab.0[0].act(|s| s.delete_role(server, &id));
+    lab.wait("a role is deleted", |a, _| {
+        role(a, "Yardımcı").is_none() && role(a, "Sahte").is_none()
+    });
+}
+
+fn automod(lab: &mut Lab, server: &str) {
+    let words = serde_json::json!({"words": ["yasakkelime"]});
+    lab.0[0].act(|s| s.create_automod_rule(server, "blocked_words", words.clone(), true));
+    let rule = |c: &Client| {
+        let m = c.state.moderation.as_ref()?;
+        let rule = m.automod_rules.first()?;
+        Some((rule.id.clone(), rule.enabled))
+    };
+    lab.wait("an AutoMod rule is created", |a, _| {
+        rule(a).is_some_and(|r| r.1)
+    });
+    let (id, _) = rule(&lab.0[0]).unwrap();
+    lab.0[1].act(|s| s.submit("bir yasakkelime var", now_ms()));
+    lab.wait("and stops a message", |a, b| {
+        let row = b.row("bir yasakkelime var");
+        row.is_some_and(|r| matches!(r.delivery, Delivery::Failed { .. }))
+            && a.gone("bir yasakkelime var")
+    });
+    lab.0[0].act(|s| s.update_automod_rule(server, &id, words, false));
+    lab.wait("a rule is turned off", |a, _| {
+        rule(a) == Some((id.clone(), false))
+    });
+    lab.0[1].act(|s| s.submit("artık yasakkelime serbest", now_ms()));
+    lab.wait("and stops nothing any more", |a, _| {
+        a.sent("artık yasakkelime serbest").is_some()
+    });
+    lab.0[0].act(|s| s.delete_automod_rule(server, &id));
+    lab.wait("a rule is deleted", |a, _| rule(a).is_none());
+}
+
+fn preferences(lab: &mut Lab, server: &str, channel: &str) {
+    lab.0[1].act(|s| s.load_notification_prefs(server));
+    let settled = |b: &Client| {
+        let n = b.state.notifications.as_ref();
+        n.is_some_and(|n| !n.prefs_loading && n.prefs_error.is_none() && n.prefs.is_some())
+    };
+    lab.wait("preferences are read", |_, b| settled(b));
+    let writes: [(&str, fn(&mut AppState, &str, &str) -> Vec<Command>); 4] = [
+        ("a server is muted", |s, server, _| {
+            s.put_server_pref(server, "mute", None)
+        }),
+        ("a channel is heard", |s, _, channel| {
+            s.put_channel_pref(channel, "all", None)
+        }),
+        ("watch words are kept", |s, server, _| {
+            s.put_watch_words(server, vec!["köprü".into(), "bridge".into()])
+                .0
+        }),
+        ("a channel follows the server again", |s, _, channel| {
+            s.delete_channel_pref(channel)
+        }),
+    ];
+    for (phase, write) in writes {
+        lab.0[1].act(|s| write(s, server, channel));
+        lab.wait(phase, |_, b| settled(b));
+    }
+    let prefs = lab.0[1].state.notifications.as_ref().unwrap();
+    let prefs = format!("{:?}", prefs.prefs.as_ref().unwrap());
+    assert!(
+        prefs.contains("köprü") && prefs.contains("bridge"),
+        "{prefs}"
+    );
+    assert!(prefs.contains("mute"), "{prefs}");
+}
+
+fn exports(lab: &mut Lab, server: &str, password: &str) {
+    lab.0[0].act(|s| s.load_portability());
+    lab.wait("the summary of an export is read", |a, _| {
+        let m = a.state.moderation.as_ref();
+        m.is_some_and(|m| m.portability.is_some() && m.portability_error.is_none())
+    });
+    lab.0[0].act(|s| s.download_portability());
+    lab.wait("an export asks for the password, or comes", |a, _| {
+        let m = a.state.moderation.as_ref().unwrap();
+        m.step_up_prompt.is_some() || m.portability_download.is_some()
+    });
+    if lab.0[0]
+        .state
+        .moderation
+        .as_ref()
+        .unwrap()
+        .step_up_prompt
+        .is_some()
+    {
+        lab.0[0].act(|s| s.submit_step_up(password));
+    }
+    lab.wait("a personal export is downloaded", |a, _| {
+        let m = a.state.moderation.as_ref().unwrap();
+        m.portability_download.is_some()
+    });
+    lab.0[0].act(|s| s.download_server_portability(server));
+    lab.wait("a server export asks, or comes", |a, _| {
+        let m = a.state.moderation.as_ref().unwrap();
+        m.step_up_prompt.is_some() || m.server_portability_download.is_some()
+    });
+    if lab.0[0]
+        .state
+        .moderation
+        .as_ref()
+        .unwrap()
+        .step_up_prompt
+        .is_some()
+    {
+        lab.0[0].act(|s| s.submit_step_up(password));
+    }
+    lab.wait("a server export is downloaded", |a, _| {
+        let m = a.state.moderation.as_ref().unwrap();
+        m.server_portability_download.is_some()
+    });
+    lab.0[0].act(|s| s.load_data_access_requests());
+    lab.wait("data requests are read", |a, _| {
+        a.state
+            .moderation
+            .as_ref()
+            .unwrap()
+            .data_access_error
+            .is_none()
+    });
+}
+
+fn community(lab: &mut Lab) {
+    lab.0[1].act(|s| s.load_community());
+    lab.wait("the community list is read", |_, b| {
+        let m = b.state.moderation.as_ref().unwrap();
+        !m.community_loading && m.community_error.is_none()
+    });
+}
+
+fn kick_and_come_back(lab: &mut Lab, server: &str, member: &str, invite: &str) {
+    let inside = |b: &Client| b.state.servers.iter().any(|s| s.id == *server);
+    lab.0[1].act(|s| s.kick_member(server, member, "kendini"));
+    lab.0[0].state.moderation.as_mut().unwrap().last_action = None;
+    lab.0[0].act(|s| s.kick_member(server, member, "deneme"));
+    lab.wait("a kicked member loses the server", |_, b| !inside(b));
+    let link = bridge_shell::deeplink::DeepLink::Invite {
+        code: invite.to_string(),
+    };
+    lab.0[1].act(|s| s.offer_deep_link(&link));
+    lab.wait("and comes back with an invite link", |_, b| {
+        inside(b)
+            && b.state.selected_server.as_deref() == Some(server)
+            && b.state.current_log().is_some_and(|l| l.loaded)
+    });
+    lab.0[1].act(|s| s.submit("geri geldim", now_ms()));
+    lab.wait("and writes again", |a, _| a.sent("geri geldim").is_some());
+}

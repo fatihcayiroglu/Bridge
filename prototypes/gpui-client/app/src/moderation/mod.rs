@@ -903,7 +903,7 @@ impl crate::state::AppState {
     }
 
     /// Load server roles.
-    pub(crate) fn load_roles(&mut self, server_id: &str) -> Vec<Command> {
+    pub fn load_roles(&mut self, server_id: &str) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             roles: vec![],
@@ -922,7 +922,7 @@ impl crate::state::AppState {
     }
 
     /// Load AutoMod rules for a server.
-    pub(crate) fn load_automod(&mut self, server_id: &str) -> Vec<Command> {
+    pub fn load_automod(&mut self, server_id: &str) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             automod_rules: vec![],
@@ -941,7 +941,7 @@ impl crate::state::AppState {
     }
 
     /// Load discoverable community servers.
-    pub(crate) fn load_community(&mut self) -> Vec<Command> {
+    pub fn load_community(&mut self) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             community_loading: true,
@@ -957,7 +957,7 @@ impl crate::state::AppState {
     }
 
     /// Load portability export summary.
-    pub(crate) fn load_portability(&mut self) -> Vec<Command> {
+    pub fn load_portability(&mut self) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             portability_error: None,
@@ -972,7 +972,7 @@ impl crate::state::AppState {
     }
 
     /// Download full personal data export (requires step-up auth).
-    pub(crate) fn download_portability(&mut self) -> Vec<Command> {
+    pub fn download_portability(&mut self) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             portability_download: None,
@@ -990,7 +990,7 @@ impl crate::state::AppState {
 
     /// Download server/community data export. Scoped to one server: data from a previous
     /// server is cleared and only the response for this server id/generation is accepted.
-    pub(crate) fn download_server_portability(&mut self, server_id: &str) -> Vec<Command> {
+    pub fn download_server_portability(&mut self, server_id: &str) -> Vec<Command> {
         if server_id.trim().is_empty() {
             if let Some(m) = self.moderation.as_mut() {
                 m.server_portability_download_error = Some("Sunucu kimliği boş olamaz.".into());
@@ -1047,7 +1047,7 @@ impl crate::state::AppState {
 
     /// Save downloaded personal export to Downloads folder. The pending data is kept in
     /// state when saving fails so the user can retry without downloading again.
-    pub(crate) fn save_portability_download(&mut self) -> Vec<Command> {
+    pub fn save_portability_download(&mut self) -> Vec<Command> {
         let Some(m) = self.moderation.as_mut() else {
             return vec![];
         };
@@ -1069,7 +1069,7 @@ impl crate::state::AppState {
     }
 
     /// Save downloaded server export to Downloads folder (data preserved on failure).
-    pub(crate) fn save_server_portability_download(&mut self) -> Vec<Command> {
+    pub fn save_server_portability_download(&mut self) -> Vec<Command> {
         let Some(m) = self.moderation.as_mut() else {
             return vec![];
         };
@@ -1091,7 +1091,7 @@ impl crate::state::AppState {
     }
 
     /// Join a discoverable community server (rejects already-joined/pending servers).
-    pub(crate) fn join_community_server(&mut self, server_id: &str) -> Vec<Command> {
+    pub fn join_community_server(&mut self, server_id: &str) -> Vec<Command> {
         if server_id.trim().is_empty() || self.servers.iter().any(|s| s.id == server_id) {
             return vec![];
         }
@@ -1159,7 +1159,7 @@ impl crate::state::AppState {
     }
 
     /// Create a role.
-    pub(crate) fn create_role(
+    pub fn create_role(
         &mut self,
         server_id: &str,
         name: &str,
@@ -1184,7 +1184,7 @@ impl crate::state::AppState {
     }
 
     /// Update a role with validation.
-    pub(crate) fn update_role(
+    pub fn update_role(
         &mut self,
         server_id: &str,
         role_id: &str,
@@ -1370,7 +1370,7 @@ impl crate::state::AppState {
     }
 
     /// Delete a role.
-    pub(crate) fn delete_role(&mut self, server_id: &str, role_id: &str) -> Vec<Command> {
+    pub fn delete_role(&mut self, server_id: &str, role_id: &str) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             current_generation: generation,
@@ -1387,12 +1387,7 @@ impl crate::state::AppState {
     }
 
     /// Assign a role to a member.
-    pub(crate) fn assign_role(
-        &mut self,
-        server_id: &str,
-        user_id: &str,
-        role_id: &str,
-    ) -> Vec<Command> {
+    pub fn assign_role(&mut self, server_id: &str, user_id: &str, role_id: &str) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             current_generation: generation,
@@ -1410,12 +1405,7 @@ impl crate::state::AppState {
     }
 
     /// Remove a role from a member.
-    pub(crate) fn remove_role(
-        &mut self,
-        server_id: &str,
-        user_id: &str,
-        role_id: &str,
-    ) -> Vec<Command> {
+    pub fn remove_role(&mut self, server_id: &str, user_id: &str, role_id: &str) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             current_generation: generation,
@@ -1433,7 +1423,7 @@ impl crate::state::AppState {
     }
 
     /// Create an AutoMod rule.
-    pub(crate) fn create_automod_rule(
+    pub fn create_automod_rule(
         &mut self,
         server_id: &str,
         rule_type: &str,
@@ -1458,7 +1448,7 @@ impl crate::state::AppState {
     }
 
     /// Update an AutoMod rule.
-    pub(crate) fn update_automod_rule(
+    pub fn update_automod_rule(
         &mut self,
         server_id: &str,
         rule_id: &str,
@@ -1483,7 +1473,7 @@ impl crate::state::AppState {
     }
 
     /// Delete an AutoMod rule.
-    pub(crate) fn delete_automod_rule(&mut self, server_id: &str, rule_id: &str) -> Vec<Command> {
+    pub fn delete_automod_rule(&mut self, server_id: &str, rule_id: &str) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             current_generation: generation,
@@ -1500,7 +1490,7 @@ impl crate::state::AppState {
     }
 
     /// Create a personal data access request.
-    pub(crate) fn create_data_access_request(&mut self, categories: Vec<String>) -> Vec<Command> {
+    pub fn create_data_access_request(&mut self, categories: Vec<String>) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             data_access_error: None,
@@ -1519,7 +1509,7 @@ impl crate::state::AppState {
     }
 
     /// Load data access requests.
-    pub(crate) fn load_data_access_requests(&mut self) -> Vec<Command> {
+    pub fn load_data_access_requests(&mut self) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             data_access_error: None,

@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::{
     ApiError, AutomodRule, BanEntry, Channel, DataAccessRequest, DataAccessRequests,
-    DiscoverResponse, MemberRole, Message, MessagePage, ModerationActionResult, ModerationAuditLog,
+    DiscoverServer, MemberRole, Message, MessagePage, ModerationActionResult, ModerationAuditLog,
     ModerationReportResolution, ModerationReports, PortabilityExport, Result, Role, RolePreview,
     Server, Session, USER_AGENT, User,
 };
@@ -74,6 +74,11 @@ pub enum LoginOutcome {
     TwoFactorRequired {
         temp_token: String,
     },
+}
+
+#[derive(serde::Deserialize)]
+struct MemberRoleIds {
+    roles: Vec<String>,
 }
 
 /// Is this error body a CSRF refusal? (Web `isCsrfFailure`: a 403 whose JSON `error` mentions
@@ -907,17 +912,13 @@ impl Api {
             crate::rest::url_encode(server_id),
             crate::rest::url_encode(role_id),
         );
-        self.mutate(
-            Method::PATCH,
-            &path,
-            token,
-            serde_json::json!({
-                "name": name,
-                "color": color,
-                "permissions": permissions,
-            }),
-        )
-        .await
+        // What stays as it is must be left out: the server refuses null.
+        let mut body = serde_json::Map::new();
+        body.extend(name.map(|v| ("name".to_string(), v.into())));
+        body.extend(color.map(|v| ("color".to_string(), v.into())));
+        body.extend(permissions.map(|v| ("permissions".to_string(), v.into())));
+        self.mutate(Method::PATCH, &path, token, Value::Object(body))
+            .await
     }
 
     /// `DELETE /servers/:serverId/roles/:role_id` — delete a role.
@@ -963,62 +964,48 @@ impl Api {
         self.get(&path, token).await
     }
 
-    /// `POST /servers/:serverId/members/:userId/roles/:roleId` — assign a role to a member.
+    /// `POST /servers/:serverId/members/:userId/roles` — give a member a role; their roles after.
     pub async fn assign_role(
         &self,
         token: &str,
         server_id: &str,
         user_id: &str,
         role_id: &str,
-    ) -> Result<bool> {
+    ) -> Result<Vec<String>> {
         let path = format!(
-            "/servers/{}/members/{}/roles/{}",
+            "/servers/{}/members/{}/roles",
             crate::rest::url_encode(server_id),
             crate::rest::url_encode(user_id),
-            crate::rest::url_encode(role_id),
         );
-        let v: serde_json::Value = self
-            .mutate(Method::POST, &path, token, serde_json::json!({}))
-            .await?;
-        Ok(v.get("assigned").and_then(|a| a.as_bool()).unwrap_or(false))
+        let body = serde_json::json!({ "roleId": role_id });
+        let answer: MemberRoleIds = self.mutate(Method::POST, &path, token, body).await?;
+        Ok(answer.roles)
     }
 
-    /// `DELETE /servers/:serverId/members/:userId/roles/:roleId` — remove a role from a member.
+    /// `DELETE /servers/:serverId/members/:userId/roles/:roleId` — take a role back; the roles
+    /// the member has after.
     pub async fn remove_role(
         &self,
         token: &str,
         server_id: &str,
         user_id: &str,
         role_id: &str,
-    ) -> Result<bool> {
+    ) -> Result<Vec<String>> {
         let path = format!(
             "/servers/{}/members/{}/roles/{}",
             crate::rest::url_encode(server_id),
             crate::rest::url_encode(user_id),
             crate::rest::url_encode(role_id),
         );
-        let v: serde_json::Value = self
+        let answer: MemberRoleIds = self
             .mutate(Method::DELETE, &path, token, serde_json::json!({}))
             .await?;
-        Ok(v.get("removed").and_then(|r| r.as_bool()).unwrap_or(false))
+        Ok(answer.roles)
     }
 
     /// `GET /api/discover` — discoverable community servers.
-    pub async fn discover(&self, token: &str) -> Result<DiscoverResponse> {
+    pub async fn discover(&self, token: &str) -> Result<Vec<DiscoverServer>> {
         self.get("/discover", token).await
-    }
-
-    /// `POST /servers/:serverId/members/:userId/kick` — kick a member.
-    pub async fn kick_member(&self, token: &str, server_id: &str, user_id: &str) -> Result<bool> {
-        let path = format!(
-            "/servers/{}/members/{}/kick",
-            crate::rest::url_encode(server_id),
-            crate::rest::url_encode(user_id),
-        );
-        let v: serde_json::Value = self
-            .mutate(Method::POST, &path, token, serde_json::json!({}))
-            .await?;
-        Ok(v.get("kicked").and_then(|k| k.as_bool()).unwrap_or(false))
     }
 
     /// `GET /api/account/data-requests` — personal data access requests.

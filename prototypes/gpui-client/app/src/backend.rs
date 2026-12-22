@@ -2686,10 +2686,10 @@ async fn moderation_exec(
             }
         },
         ModerationCmd::LoadCommunity { generation } => match api.discover(token).await {
-            Ok(discover) => {
+            Ok(servers) => {
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::Community {
-                        servers: discover.servers,
+                        servers,
                         generation,
                     },
                 ));
@@ -2915,20 +2915,11 @@ async fn moderation_exec(
             role_id,
             generation,
         } => match api.assign_role(token, &server_id, &user_id, &role_id).await {
-            Ok(true) => {
+            Ok(_) => {
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::MemberActioned {
                         action: "assign_role".into(),
                         user_id,
-                        generation,
-                    },
-                ));
-            }
-            Ok(false) => {
-                let _ = ev.send(crate::state::NetEvent::Moderation(
-                    moderation::Event::MemberActionFailed {
-                        action: "assign_role".into(),
-                        error: "Server rejected role assignment (hierarchy/permission)".into(),
                         generation,
                     },
                 ));
@@ -2949,20 +2940,11 @@ async fn moderation_exec(
             role_id,
             generation,
         } => match api.remove_role(token, &server_id, &user_id, &role_id).await {
-            Ok(true) => {
+            Ok(_) => {
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::MemberActioned {
                         action: "remove_role".into(),
                         user_id,
-                        generation,
-                    },
-                ));
-            }
-            Ok(false) => {
-                let _ = ev.send(crate::state::NetEvent::Moderation(
-                    moderation::Event::MemberActionFailed {
-                        action: "remove_role".into(),
-                        error: "Server rejected role removal (hierarchy/permission)".into(),
                         generation,
                     },
                 ));

@@ -10,7 +10,10 @@ server on one Linux machine (WSL), no physical devices.
 | `3379d8a2` | Native client reports messages; report queue readable; audit entry ids no longer lost | live run on a real server |
 | `be9b39c0` | Parallel builds of the online games wiped each other (Quality Gate 51162077360) | 4 runs in a row, 65 of 65 |
 | `c2584bc4` | grid 1.0.1 in the GPUI benchmark (GHSA-38c5-483c-4qqp); measured commit still named | `cargo check --locked` |
-| next | Buttons for keyboard and assistive technology; hard-coded texts translated; lost focus recovered; password prompt drawn whichever panel is open | 519 client tests |
+| `c89e3245` | Buttons for keyboard and assistive technology; hard-coded texts translated; lost focus recovered; password prompt drawn whichever panel is open | 519 client tests |
+| `ab6f7d7b` | The two source contracts follow the served route | release-integrity tests, 196 of 196 on a clean copy |
+| next | Roles, AutoMod and community panels could read no answer of a real server, giving a role went to a route that does not exist, changing one sent null; fixed | hermetic contract test, `the_panels_work_on_a_real_server` (roles, AutoMod stopping a message, preferences, watch words, both exports, kick, invite link) |
+| no change | Chess (draw, underpromotion, rematch), Draw Together and Watch Together with two and three native clients | `live_chess`, `live_draw_watch` on a real server |
 
 ## CI
 

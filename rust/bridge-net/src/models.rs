@@ -362,6 +362,7 @@ pub struct ModerationActionResult {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AutomodRule {
+    #[serde(rename = "_id")]
     pub id: String,
     pub server_id: String,
     #[serde(rename = "type")]
@@ -402,6 +403,7 @@ impl BanEntry {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Role {
+    #[serde(rename = "_id")]
     pub id: String,
     pub server_id: String,
     pub name: String,
@@ -416,17 +418,11 @@ pub struct Role {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MemberRole {
+    #[serde(rename = "_id")]
     pub id: String,
     pub name: String,
     pub color: String,
     pub position: i32,
-}
-
-/// Answer of GET /servers/:sid/automod — list of rules.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AutomodRules {
-    pub rules: Vec<AutomodRule>,
 }
 
 /// One channel permission override.
@@ -483,6 +479,7 @@ pub struct RolePreviewSummary {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DiscoverServer {
+    #[serde(rename = "_id")]
     pub id: String,
     pub name: String,
     pub icon: Option<String>,
@@ -493,14 +490,6 @@ pub struct DiscoverServer {
     pub category: Option<String>,
     pub member_count: u32,
     pub featured: bool,
-}
-
-/// Answer of GET /api/discover.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DiscoverResponse {
-    pub servers: Vec<DiscoverServer>,
-    pub total: u32,
 }
 
 /// Personal data access request.

@@ -36,6 +36,11 @@ fn ok(body: Value) -> Reply {
     (200, vec![], body.to_string())
 }
 
+fn stub_role() -> Value {
+    json!({"_id": "r1", "serverId": "s1", "name": "Denetçi", "color": "#5865f2",
+        "permissions": 1, "position": 1, "displayOnProfile": true, "createdAt": 1})
+}
+
 /// The stub server's routes: a small model of the Bridge endpoints the client calls.
 fn route(request: &Request) -> Reply {
     let path = request.target.split('?').next().unwrap();
@@ -132,6 +137,34 @@ fn route(request: &Request) -> Reply {
             _ => ok(json!({})),
         },
         ("POST", "/api/v1/servers/invites/inv-1/use") => (200, vec![], String::new()),
+        // As server/routes/{roles,automod,discover}.ts answer.
+        ("GET", "/api/v1/servers/s1/roles") => ok(json!([stub_role()])),
+        ("POST", "/api/v1/servers/s1/members/u2/roles") => match request.body["roleId"].as_str() {
+            Some(role) => ok(json!({ "roles": [role] })),
+            None => (400, vec![], "roleId required".to_string()),
+        },
+        ("DELETE", "/api/v1/servers/s1/members/u2/roles/r1") => ok(json!({"roles": []})),
+        ("PATCH", "/api/v1/servers/s1/roles/r1") => {
+            let body = request.body.as_object().unwrap();
+            match body.values().any(Value::is_null) {
+                true => (400, vec![], "Role name must be a string".to_string()),
+                false => ok(stub_role()),
+            }
+        }
+        ("GET", "/api/v1/servers/s1/members/u2/roles") => ok(json!([
+            {"_id": "r1", "name": "Denetçi", "color": "#5865f2", "position": 1},
+        ])),
+        ("GET", "/api/v1/servers/s1/automod") => ok(json!([{
+            "_id": "a1", "serverId": "s1", "type": "blocked_words", "enabled": true,
+            "config": {"action": "delete", "words": ["x"]}, "createdBy": "u1",
+            "createdAt": 1, "updatedAt": 2,
+        }])),
+        ("GET", "/api/v1/discover") => ok(json!([{
+            "_id": "s1", "name": "Sunucu", "icon": null, "iconUrl": null, "bannerUrl": null,
+            "description": "", "tags": [], "category": "gaming", "memberCount": 3,
+            "onlineCount": 1, "channelCount": 2, "createdAt": 1, "featured": false,
+            "featuredAt": null,
+        }])),
         _ => (404, vec![], format!("no route {path}")),
     }
 }
@@ -458,4 +491,30 @@ async fn two_factor_failures_say_whether_the_same_challenge_can_be_retried() {
     // An empty code is refused locally: nothing is sent and the challenge stays usable.
     let e = api.two_factor_check("tmp-1", "   ").await.unwrap_err();
     assert!(matches!(e, ApiError::TwoFactorCodeRejected(_)), "{e:?}");
+}
+
+/// The panels of roles, AutoMod and community servers could read none of these answers.
+#[tokio::test]
+async fn roles_automod_and_community_follow_the_routes_of_the_server() {
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let roles = api.list_roles("acc-1", "s1").await.unwrap();
+    assert_eq!((roles[0].id.as_str(), roles[0].permissions), ("r1", 1));
+    let given = api.assign_role("acc-1", "s1", "u2", "r1").await.unwrap();
+    assert_eq!(given, ["r1"]);
+    let left = api.remove_role("acc-1", "s1", "u2", "r1").await.unwrap();
+    assert!(left.is_empty());
+    let shown = api.member_roles("acc-1", "s1", "u2").await.unwrap();
+    assert_eq!(shown[0].id, "r1");
+
+    let name = Some("Yardımcı");
+    let update = api.update_role("acc-1", "s1", "r1", name, None, None);
+    assert_eq!(update.await.unwrap().id, "r1");
+    let sent = &requests_to(&log, "/api/v1/servers/s1/roles/r1")[0];
+    assert_eq!(sent.body, json!({"name": "Yardımcı"}));
+
+    let rules = api.automod_list_rules("acc-1", "s1").await.unwrap();
+    assert_eq!((rules[0].id.as_str(), rules[0].enabled), ("a1", true));
+    let servers = api.discover("acc-1").await.unwrap();
+    assert_eq!((servers[0].id.as_str(), servers[0].member_count), ("s1", 3));
 }
