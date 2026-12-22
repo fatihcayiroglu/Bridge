@@ -24,7 +24,8 @@ function unquote(raw, quote) {
 function webTable(loc) {
   const src = readFileSync(resolve(repo, `client/js/core/i18n/${loc}.ts`), 'utf8');
   const table = new Map();
-  const re = /^\s*(["'])([A-Za-z0-9_.]+)\1\s*:\s*(["'])((?:\\.|(?!\3).)*)\3\s*,?\s*(?:\/\/.*)?$/gm;
+  // Some lines hold several entries.
+  const re = /(?<=^\s*|,\s*)(["'])([A-Za-z0-9_.]+)\1\s*:\s*(["'])((?:\\.|(?!\3).)*)\3(?=\s*(?:,|$|\/\/))/gm;
   for (const m of src.matchAll(re)) table.set(m[2], unquote(m[4], m[3]));
   return table;
 }

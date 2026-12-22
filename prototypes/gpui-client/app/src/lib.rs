@@ -7,6 +7,7 @@ pub mod control_ui;
 pub mod desktop;
 pub mod drafts;
 pub mod draw_ui;
+pub mod forms;
 pub mod i18n;
 #[cfg(feature = "key-log")]
 pub mod keylog;

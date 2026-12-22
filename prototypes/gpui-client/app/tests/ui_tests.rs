@@ -1230,6 +1230,173 @@ fn sign_in_form_and_two_factor_step_drive_the_backend(cx: &mut TestAppContext) {
     });
 }
 
+mod forms {
+    use super::*;
+    use bridge_gpui_client::{
+        forms::{self, Button, Field},
+        moderation::{Cmd, StepUpPrompt},
+    };
+    use gpui::accessibility::accesskit::{
+        ActionData, ActionRequest, Node, NodeId, TreeId, TreeUpdate,
+    };
+
+    impl Harness<'_> {
+        fn tree(&mut self) -> TreeUpdate {
+            let view = self.view.clone();
+            self.cx
+                .update(|w, cx| a11y::build_tree(view.read(cx), w, cx))
+        }
+
+        fn form_node(&mut self, id: NodeId) -> Node {
+            let tree = self.tree();
+            let node = tree.nodes.into_iter().find(|(n, _)| *n == id);
+            node.unwrap_or_else(|| panic!("no node {id:?}")).1
+        }
+
+        /// As a screen reader or a password manager does it.
+        fn assist(&mut self, id: NodeId, action: Action, value: Option<&str>) -> bool {
+            let request = ActionRequest {
+                action,
+                target_tree: TreeId::ROOT,
+                target_node: id,
+                data: value.map(|v| ActionData::Value(v.into())),
+            };
+            let view = self.view.clone();
+            let done = self.cx.update(|window, cx| {
+                view.update(cx, |v, cx| match a11y::interpret(&request, v) {
+                    a11y::Intent::Form(intent) => {
+                        v.form_intent(intent, window, cx);
+                        true
+                    }
+                    a11y::Intent::None => false,
+                    _ => panic!("not a form's"),
+                })
+            });
+            self.cx.run_until_parked();
+            done
+        }
+    }
+
+    fn signed_out(cx: &mut TestAppContext) -> Harness<'_> {
+        cx.update(ui::bind_keys);
+        let (ui_link, peer) = link();
+        let commands = ui_link.commands.clone();
+        let (view, cx) =
+            cx.add_window_view(move |window, cx| ClientView::new(commands, window, cx));
+        let weak = view.downgrade();
+        cx.update(|_, cx| spawn_event_pump(weak, ui_link.events, cx));
+        cx.run_until_parked();
+        Harness { view, peer, cx }
+    }
+
+    #[gpui::test]
+    fn signing_in_works_through_the_accessibility_tree_alone(cx: &mut TestAppContext) {
+        let mut h = signed_out(cx);
+        assert_eq!(h.form_node(a11y::ROOT).children(), [forms::FORM]);
+        let waiting = h.tree();
+        assert_eq!(waiting.focus, a11y::ROOT);
+        h.feed(NetEvent::SignInNeeded);
+
+        assert_eq!(h.form_node(forms::FORM).label(), Some("Giriş Yap"));
+        assert_eq!(h.tree().focus, Field::User.id(), "ready to type");
+        assert_eq!(h.form_node(Field::User.id()).label(), Some("Kullanıcı Adı"));
+        for id in [Field::User.id(), Field::Password.id(), Button::SignIn.id()] {
+            assert!(h.form_node(id).bounds().is_some(), "{id:?} has a place");
+        }
+        // Nothing that is not on screen is offered or does anything.
+        let tree = h.tree();
+        assert!(!tree.nodes.iter().any(|(id, _)| *id == a11y::COMPOSER));
+        assert!(!h.assist(a11y::COMPOSER, Action::SetValue, Some("x")));
+        assert!(!h.assist(Button::Verify.id(), Action::Click, None));
+
+        assert!(h.assist(Field::User.id(), Action::SetValue, Some("ben")));
+        assert!(h.assist(Field::Password.id(), Action::SetValue, Some("gizli parola")));
+        assert_eq!(h.form_node(Field::User.id()).value(), Some("ben"));
+        let password = h.form_node(Field::Password.id());
+        assert_eq!(password.role(), Role::PasswordInput);
+        assert_eq!(password.value(), None);
+        assert!(!format!("{:?}", h.tree()).contains("gizli"));
+        assert!(h.assist(Button::SignIn.id(), Action::Click, None));
+        assert_eq!(
+            h.drain(),
+            [Command::SignIn {
+                username: "ben".into(),
+                password: Secret::new("gizli parola"),
+            }]
+        );
+
+        h.feed(NetEvent::TwoFactorNeeded);
+        assert_eq!(h.tree().focus, Field::Code.id());
+        assert_eq!(h.form_node(forms::ERROR).label(), None);
+        assert!(h.assist(Field::Code.id(), Action::SetValue, Some("123456")));
+        assert!(h.assist(Button::Verify.id(), Action::Click, None));
+        let code = Secret::new("123456");
+        assert_eq!(h.drain(), [Command::TwoFactorCode { code }]);
+        h.feed(NetEvent::TwoFactorRejected("Invalid 2FA code".into()));
+        let error = h.form_node(forms::ERROR);
+        assert_eq!(error.role(), Role::Alert);
+        assert!(error.label().is_some_and(|l| l.contains("Invalid 2FA")));
+    }
+
+    #[gpui::test]
+    fn the_sign_in_form_is_usable_with_the_keyboard(cx: &mut TestAppContext) {
+        let mut h = signed_out(cx);
+        h.feed(NetEvent::SignInNeeded);
+        let order = [Field::Password.id(), Button::SignIn.id(), Field::User.id()];
+        for id in order {
+            h.cx.simulate_keystrokes("tab");
+            assert_eq!(h.tree().focus, id);
+        }
+        h.cx.simulate_input("ben");
+        h.cx.simulate_keystrokes("tab");
+        h.cx.simulate_input("parola");
+        h.cx.simulate_keystrokes("tab enter");
+        h.cx.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("enter").unwrap(),
+        });
+        assert!(matches!(&h.drain()[..], [Command::SignIn { username, .. }] if username == "ben"));
+    }
+
+    #[gpui::test]
+    fn a_password_asked_again_is_part_of_the_tree(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        assert!(!h.assist(Button::StepUp.id(), Action::Click, None));
+        h.view.update(h.cx, |v, cx| {
+            let moderation = v.state.moderation.get_or_insert_default();
+            moderation.step_up_prompt = Some(StepUpPrompt {
+                action: "account.export".into(),
+                scope: "sensitive-export".into(),
+                busy: false,
+                error: None,
+                retry: None,
+            });
+            cx.notify();
+        });
+        h.cx.run_until_parked();
+        let root = h.form_node(a11y::ROOT);
+        assert!(
+            root.children().contains(&forms::FORM) && root.children().contains(&a11y::COMPOSER)
+        );
+        let field = Field::StepUpPassword.id();
+        assert_eq!(h.form_node(field).role(), Role::PasswordInput);
+        assert!(h.assist(field, Action::Focus, None));
+        assert_eq!(h.tree().focus, field);
+        assert!(h.assist(Button::StepUp.id(), Action::Click, None));
+        assert!(h.form_node(forms::ERROR).label().is_some(), "empty");
+        assert!(h.assist(field, Action::SetValue, Some("gizli parola")));
+        assert!(!format!("{:?}", h.tree()).contains("gizli"));
+        assert!(h.assist(Button::StepUp.id(), Action::Click, None));
+        assert!(matches!(
+            &h.drain()[..],
+            [Command::Moderation(Cmd::SubmitStepUp { password, .. })]
+                if password == "gizli parola"
+        ));
+        assert!(!h.assist(Button::StepUp.id(), Action::Click, None), "busy");
+        assert!(h.assist(Button::CancelStepUp.id(), Action::Click, None));
+        assert!(!h.form_node(a11y::ROOT).children().contains(&forms::FORM));
+    }
+}
+
 mod control {
     use super::*;
     use bridge_controller_pass::{GameInput, GameTarget, MouseButton as GameButton};
@@ -1924,6 +2091,9 @@ mod world {
         h.world(state(Phase::Playing, Some(&golf), None));
         assert!(!h.has("Oyunu başlat"));
         h.click("Oynamak için buraya tıkla");
+        let view = h.view.clone();
+        let tree = h.cx.update(|w, cx| a11y::build_tree(view.read(cx), w, cx));
+        assert_eq!(tree.focus, a11y::WORLD_WALK);
         let key = |h: &mut Harness, key: &str| {
             h.cx.simulate_event(gpui::KeyDownEvent {
                 keystroke: gpui::Keystroke::parse(key).unwrap(),

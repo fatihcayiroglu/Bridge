@@ -321,6 +321,17 @@ pub enum Msg {
     WorldCode,
     WorldErrGameFull,
     WorldErrGame,
+    SignIn,
+    SignInUser,
+    SignInPassword,
+    SignInPending,
+    TwoFactorHint,
+    TwoFactorCode,
+    TwoFactorVerify,
+    TwoFactorBack,
+    StepUpTitle,
+    StepUpPassword,
+    StepUpContinue,
 }
 
 pub struct Entry {
@@ -336,7 +347,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 307] = [
+pub static CATALOG: [Entry; 318] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -5205,6 +5216,182 @@ pub static CATALOG: [Entry; 307] = [
             "Impossible d'ouvrir la partie pour l'instant",
         ],
     ),
+    e(
+        Msg::SignIn,
+        Some("sign_in"),
+        [
+            "Giriş Yap",
+            "Sign In",
+            "Iniciar sesión",
+            "Войти",
+            "ログイン",
+            "로그인",
+            "登录",
+            "Entrar",
+            "Anmelden",
+            "Se connecter",
+        ],
+    ),
+    e(
+        Msg::SignInUser,
+        Some("username"),
+        [
+            "Kullanıcı Adı",
+            "Username",
+            "Nombre de usuario",
+            "Имя пользователя",
+            "ユーザー名",
+            "사용자 이름",
+            "用户名",
+            "Nome de utilizador",
+            "Benutzername",
+            "Nom d'utilisateur",
+        ],
+    ),
+    e(
+        Msg::SignInPassword,
+        Some("password"),
+        [
+            "Şifre",
+            "Password",
+            "Contraseña",
+            "Пароль",
+            "パスワード",
+            "비밀번호",
+            "密码",
+            "Palavra-passe",
+            "Passwort",
+            "Mot de passe",
+        ],
+    ),
+    e(
+        Msg::SignInPending,
+        Some("auth_signing_in"),
+        [
+            "Giriş yapılıyor…",
+            "Signing in…",
+            "Iniciando sesión…",
+            "Выполняется вход…",
+            "ログインしています…",
+            "로그인 중…",
+            "正在登录…",
+            "Entrando…",
+            "Anmeldung läuft…",
+            "Connexion en cours…",
+        ],
+    ),
+    e(
+        Msg::TwoFactorHint,
+        Some("auth_enter_2fa_or_backup"),
+        [
+            "Doğrulama uygulamanızdaki kodu veya yedek kodu girin.",
+            "Enter the code from your authenticator app or a backup code.",
+            "Introduce el código de tu aplicación de autenticación o un código de respaldo.",
+            "Введите код из приложения-аутентификатора или резервный код.",
+            "認証アプリのコードまたはバックアップコードを入力してください。",
+            "인증 앱의 코드 또는 백업 코드를 입력하세요.",
+            "请输入身份验证器应用中的代码或备用代码。",
+            "Introduza o código da aplicação de autenticação ou um código de recuperação.",
+            "Gib den Code aus deiner Authenticator-App oder einen Backup-Code ein.",
+            "Saisissez le code de votre application d’authentification ou un code de secours.",
+        ],
+    ),
+    e(
+        Msg::TwoFactorCode,
+        Some("twofactor_code_label"),
+        [
+            "İki adımlı doğrulama kodu",
+            "Two-factor code",
+            "Código de dos factores",
+            "Код двухфакторной аутентификации",
+            "2段階認証コード",
+            "2단계 인증 코드",
+            "两步验证码",
+            "Código de dois fatores",
+            "Zwei-Faktor-Code",
+            "Code à deux facteurs",
+        ],
+    ),
+    e(
+        Msg::TwoFactorVerify,
+        Some("auth_verify"),
+        [
+            "Doğrula",
+            "Verify",
+            "Verificar",
+            "Проверить",
+            "確認",
+            "확인",
+            "验证",
+            "Verificar",
+            "Bestätigen",
+            "Vérifier",
+        ],
+    ),
+    e(
+        Msg::TwoFactorBack,
+        Some("back"),
+        [
+            "Geri",
+            "Back",
+            "Atrás",
+            "Назад",
+            "戻る",
+            "뒤로",
+            "返回",
+            "Voltar",
+            "Zurück",
+            "Retour",
+        ],
+    ),
+    e(
+        Msg::StepUpTitle,
+        Some("stepup_title"),
+        [
+            "Siz olduğunuzu doğrulayın",
+            "Confirm it's you",
+            "Confirma que eres tú",
+            "Подтвердите, что это вы",
+            "本人確認",
+            "본인 확인",
+            "确认是你本人",
+            "Confirme que é você",
+            "Bestätigen Sie, dass Sie es sind",
+            "Confirmez que c’est bien vous",
+        ],
+    ),
+    e(
+        Msg::StepUpPassword,
+        Some("stepup_password_label"),
+        [
+            "Parolanız",
+            "Your password",
+            "Tu contraseña",
+            "Ваш пароль",
+            "パスワード",
+            "비밀번호",
+            "你的密码",
+            "Sua senha",
+            "Ihr Passwort",
+            "Votre mot de passe",
+        ],
+    ),
+    e(
+        Msg::StepUpContinue,
+        Some("stepup_confirm"),
+        [
+            "Devam et",
+            "Continue",
+            "Continuar",
+            "Продолжить",
+            "続行",
+            "계속",
+            "继续",
+            "Continuar",
+            "Weiter",
+            "Continuer",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -5231,7 +5418,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::WorldErrGame as usize + 1,
+            Msg::StepUpContinue as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

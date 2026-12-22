@@ -40,9 +40,9 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::chess_ui;
 use crate::search::Hit;
-use crate::state::{Delivery, Row};
+use crate::state::{Delivery, Row, SignIn};
 use crate::ui::{BoundsMap, ClientView};
-use crate::{control_ui, world_ui};
+use crate::{control_ui, forms, world_ui};
 use i18n::{Locale, Msg};
 
 pub use crate::chess_ui::Control as ChessControl;
@@ -153,7 +153,7 @@ pub fn track(id: u64, map: &BoundsMap) -> impl IntoElement {
     .size_full()
 }
 
-fn rect(b: &Bounds<Pixels>) -> Rect {
+pub(crate) fn rect(b: &Bounds<Pixels>) -> Rect {
     Rect {
         x0: f32::from(b.left()) as f64,
         y0: f32::from(b.top()) as f64,
@@ -163,6 +163,7 @@ fn rect(b: &Bounds<Pixels>) -> Rect {
 }
 
 pub enum Intent {
+    Form(forms::Intent),
     FocusControl(usize),
     ActivateControl(usize),
     FocusControlPad,
@@ -206,6 +207,12 @@ pub fn interpret(req: &ActionRequest, v: &ClientView) -> Intent {
         Some(ActionData::Value(s)) => Some(s.to_string()),
         _ => None,
     };
+    if let Some(intent) = forms::interpret(&v.state, req.target_node, req.action, value()) {
+        return Intent::Form(intent);
+    }
+    if v.state.sign_in != SignIn::SignedIn {
+        return Intent::None; // Nothing else is on screen.
+    }
     match req.action {
         action @ (Action::Click | Action::Focus)
             if v.state.confirm_action.is_some()
@@ -506,7 +513,28 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
     root.set_label(title);
     root.set_language(l.tag());
     root.set_transform(Affine::scale(window.scale_factor() as f64));
+    let mut tree = TreeInfo::new(ROOT);
+    tree.toolkit_name = Some("GPUI (Bridge development client)".into());
+    tree.toolkit_version = Some("0.2.2".into());
+    let form = forms::current(l, s);
+    let form_focus = form.as_ref().and_then(|f| v.form_focused(f, window, cx));
+    if let Some(form) = &form {
+        nodes = v.form_nodes(form, l, cx);
+    }
+    if s.sign_in != SignIn::SignedIn {
+        root.set_children(vec![forms::FORM]);
+        nodes.push((ROOT, root));
+        return TreeUpdate {
+            nodes,
+            tree: Some(tree),
+            tree_id: TreeId::ROOT,
+            focus: form_focus.unwrap_or(ROOT),
+        };
+    }
     let mut root_children = vec![SERVERS, CHANNELS, VOICE_CHANNELS, MESSAGES, COMPOSER];
+    if form.is_some() {
+        root_children.push(forms::FORM);
+    }
     if s.voice.is_some() {
         root_children.push(VOICE_STATUS);
         root_children.push(VOICE_LEAVE);
@@ -1227,7 +1255,9 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
     }
     nodes.push((ANNOUNCE, announce));
 
-    let focus = if s.confirm_action.is_some() && v.moderation_confirm_focus.is_focused(window) {
+    let focus = if let Some(id) = form_focus {
+        id
+    } else if s.confirm_action.is_some() && v.moderation_confirm_focus.is_focused(window) {
         MODERATION_CONFIRM
     } else if s.confirm_action.is_some() && v.moderation_cancel_focus.is_focused(window) {
         MODERATION_CANCEL
@@ -1253,15 +1283,19 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         .find(|i| v.control_focus[i.slot].is_focused(window))
     {
         control_pass_id(item.slot)
+    } else if v.world_walk_focus.is_focused(window) && s.world.is_some() {
+        WORLD_WALK
+    } else if let Some(item) = world_items
+        .iter()
+        .find(|i| v.world_focus[i.slot].is_focused(window))
+    {
+        world_id(item.slot)
     } else {
         chess_controls
             .into_iter()
             .find(|control| v.chess_control_focus[*control as usize].is_focused(window))
             .map_or(ROOT, chess_control_id)
     };
-    let mut tree = TreeInfo::new(ROOT);
-    tree.toolkit_name = Some("GPUI (Bridge development client)".into());
-    tree.toolkit_version = Some("0.2.2".into());
     TreeUpdate {
         nodes,
         tree: Some(tree),
