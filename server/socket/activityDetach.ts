@@ -25,6 +25,8 @@ export interface ActivityDetachSocket {
   leaveActivitiesForChannel?: (channelId: string) => Promise<void>;
   /** Set by `registerControllerPassHandlers`; it never rejects. */
   leaveControllerPassForChannel?: (channelId: string) => Promise<void>;
+  /** Set by `registerSocialWorldHandlers`; it never rejects. */
+  leaveSocialWorldForChannel?: (channelId: string) => Promise<void>;
 }
 
 /**
@@ -40,6 +42,7 @@ export async function detachActivitiesForVoiceChannel(
   if (!channelId) return;
   // Control of a shared game never outlives the voice room that authorized it.
   await socket.leaveControllerPassForChannel?.(channelId);
+  await socket.leaveSocialWorldForChannel?.(channelId);
   if (typeof socket.leaveActivitiesForChannel !== 'function') return;
   try {
     await socket.leaveActivitiesForChannel(channelId);

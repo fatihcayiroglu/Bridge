@@ -20,6 +20,8 @@ import { golfGame, golfScene, HOLES } from '../golf.ts';
 import { parkourGame, parkourScene, COURSE, platformOffset } from '../parkour.ts';
 import { poolGame, poolScene, TABLE } from '../pool.ts';
 import { GAME_MODULES, CONTROLS } from '../index.ts';
+import { WORLD_DISTRICTS, WORLD_PORTALS, isWalkableWorldSegment, nearbyWorldPortal, visibleWorldDistricts, worldDistrictAt } from '../../world-map.ts';
+import { SocialRoomRenderer } from '../../online/social/renderer.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, '../../../../../../rust/bridge-game-core/vectors');
@@ -570,3 +572,28 @@ write('trig.json', {
   atan2: trigPairs.map(([y, x]) => [bits(y), bits(x), bits(Math.atan2(y, x))]),
 });
 process.stdout.write(`vectors written to ${out}\n`);
+
+// Social world: geography, collisions, and the scenery exactly as the web renderer draws it.
+{
+  const w = new Rng(4242);
+  const point = () => ({ x: w.range(-18, 50), z: w.range(-18, 50) });
+  const segments = Array.from({ length: 1200 }, (_, i) => {
+    const from = point();
+    // Mostly walking steps, some long sweeps, some along one axis.
+    const reach = i % 4 === 0 ? 20 : 1.5;
+    const to = { x: from.x + (i % 7 === 0 ? 0 : w.range(-reach, reach)), z: from.z + (i % 11 === 0 ? 0 : w.range(-reach, reach)) };
+    return [from.x, from.z, to.x, to.z, isWalkableWorldSegment(from, to)];
+  });
+  const places = Array.from({ length: 400 }, (_, i) => {
+    const p = i < 25 ? { x: [-16, 0, 16, 48, 49][i % 5], z: [-16, 0, 16, 48, -17][Math.floor(i / 5)] } : point();
+    const radius = w.range(0, 40);
+    return { ...p, radius, district: worldDistrictAt(p)?.id ?? null, visible: visibleWorldDistricts(p, radius).map(d => d.id),
+      portal: WORLD_PORTALS.find(t => nearbyWorldPortal(p, t.id))?.id ?? null };
+  });
+  const scenery = [[0, 0], [16, 16], [44, -14], [-14, 46], [47, 47]].flatMap(([x, z]) => WORLD_DISTRICTS.map(d => {
+    const boxes = [];
+    SocialRoomRenderer.prototype.renderDistrict.call({ draw: (...box) => boxes.push(box.flat()) }, d, x, z);
+    return { x, z, district: d.id, boxes };
+  }));
+  write('world.json', { segments, places, portals: WORLD_PORTALS.map(p => [p.gameId, p.position.x, p.position.z, p.activationRadius]), scenery });
+}

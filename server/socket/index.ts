@@ -32,6 +32,8 @@ import { registerCanvasHandlers } from './handlers/canvas';
 import { registerDmReadHandlers } from './handlers/dm-read';
 import { registerDiscoverHandlers, pushMemberCount } from './handlers/discover';
 import { registerVoicePositionHandlers } from './handlers/voice-position'; // P8-06 spatial voice
+import { registerSocialWorldHandlers } from './handlers/social-world'; // off unless SOCIAL_WORLD_ENABLED=true
+import { announceExperimentalFeatures } from './experimentalFeatures';
 import { registerControllerPassHandlers } from './handlers/controller-pass'; // off unless CONTROLLER_PASS_ENABLED=true
 import { trackSocket, markOffline, getMembershipsCached, startPresenceReaper } from '../lib/presenceCache';
 import { bindVoiceEvictionClusterControl, registerLocalVoiceEvictor, registerLocalVoicePublishRevoker } from '../lib/liveMembership';
@@ -390,6 +392,7 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
     registerVoiceHandlers(rateLimitedSocket, io, socketUser, { sfuReady: isSFUReady() });
     registerVoicePositionHandlers(rateLimitedSocket, io, socketUser);
     registerControllerPassHandlers(rateLimitedSocket, io, socketUser);
+    registerSocialWorldHandlers(rateLimitedSocket, io, socketUser);
     registerMusicHandlers(rateLimitedSocket, io, socketUser);
     registerDmHandlers(rateLimitedSocket, io, socketUser, socketUsers);
     registerGroupDmHandlers(rateLimitedSocket, io, socketUser, socketUsers);
@@ -469,6 +472,7 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
     // Sinyal artik yalnizca soket GERCEKTEN hazir oldugunda yayilir:
     // kisisel odaya katilmis (yukarida) VE tum dinleyiciler kayitli.
     socket.emit('userAuthenticated', user._id);
+    announceExperimentalFeatures(socket);
 
     // Periodic token re-auth — JWT expire olsa bile açık kalan bağlantıları kapat
     const TOKEN_CHECK_INTERVAL = 5 * 60_000;

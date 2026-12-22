@@ -17,7 +17,8 @@
 //   · expiry: requests live 30 s, grants at most 5 min; leaving the voice room or disconnecting ends both.
 // When an SFU room lives on another node, clients signal that room over a socket to its node; Controller Pass events
 // belong on that same socket, the one that is in the voice room.
-// Off unless CONTROLLER_PASS_ENABLED=true: client transport, native input and physical-device acceptance are still open.
+// Off unless CONTROLLER_PASS_ENABLED=true. It stays off by default until physical-device acceptance and an independent
+// security review are both complete: docs/p7-p10-offline/CONTROLLER-PASS-LIMITATIONS.md.
 
 import type { HandlerSocket, HandlerServer } from '../handler-contracts';
 import { isolateSocketHandler } from '../handlerIsolation';

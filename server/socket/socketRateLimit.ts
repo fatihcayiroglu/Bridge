@@ -78,6 +78,10 @@ export const SOCKET_RL: Record<string, { max: number; windowMs: number }> = {
   'voice:radio':   { max: _n('RL_SOCK_VOICE_RADIO_MAX', 120), windowMs: _n('RL_SOCK_VOICE_RADIO_WIN', 60_000) },
   // Controller Pass: every request opens a consent prompt on someone else's screen.
   'controlpass:request': { max: _n('RL_SOCK_CONTROL_REQ_MAX', 6), windowMs: _n('RL_SOCK_CONTROL_REQ_WIN', 60_000) },
+  // Social world: a walking client sends about six steps per second, in its own bucket so that walking cannot starve
+  // chat. Reports are few and end up in front of a moderator.
+  'world:move':    { max: _n('RL_SOCK_WORLD_MOVE_MAX', 900), windowMs: _n('RL_SOCK_WORLD_MOVE_WIN', 60_000) },
+  'world:report':  { max: _n('RL_SOCK_WORLD_REPORT_MAX', 5), windowMs: _n('RL_SOCK_WORLD_REPORT_WIN', 10 * 60_000) },
   // Draw Together: the page sends at most 10 cursor and 10 stroke updates per second. In the shared bucket a few
   // seconds of drawing dropped the user's chat, `draw:stroke-end` and leave events.
   'draw:cursor':   { max: _n('RL_SOCK_DRAW_CURSOR_MAX', 900), windowMs: _n('RL_SOCK_DRAW_CURSOR_WIN', 60_000) },
@@ -89,7 +93,7 @@ export const SOCKET_RL: Record<string, { max: number; windowMs: number }> = {
 export const isSfuSignalingEvent = (event: string): boolean => event.startsWith('sfu:');
 
 /** Events limited only by their own bucket and not counted in the shared `*` bucket. */
-const OWN_BUCKET_EVENTS = new Set(['voice:position', 'voice:radio', 'draw:cursor', 'draw:stroke']);
+const OWN_BUCKET_EVENTS = new Set(['voice:position', 'voice:radio', 'draw:cursor', 'draw:stroke', 'world:move']);
 
 // ── Atomic Redis / in-memory sliding-window owner ───────────────────────────
 // Shared by the per-event socket gate and the P7 B1 abuse policy

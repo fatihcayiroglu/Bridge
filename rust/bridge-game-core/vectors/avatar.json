@@ -1,0 +1,4 @@
+{
+ "limits": { "skin": 8, "hair": 6, "hairColor": 8, "top": 16, "bottom": 16, "hat": 6 },
+ "emotes": ["none", "wave", "cheer", "dance", "sit"]
+}

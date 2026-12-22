@@ -17,6 +17,7 @@ use bridge_game_core::parkour::{self, COURSE, Parkour};
 use bridge_game_core::pool::{self, Pool};
 use bridge_game_core::protocol::{Intent, IntentError, Target};
 use bridge_game_core::tower::{self, Block, Placed, Tower, land_block};
+use bridge_game_core::world::{self, District};
 use serde_json::Value;
 
 const EPS: f64 = 1e-9;
@@ -2226,4 +2227,62 @@ fn dispatch_builds_the_same_state_as_the_module() {
         panic!("tower")
     };
     assert_eq!(via.order, Tower::new(&refs, Rng::new(4)).order);
+}
+
+#[test]
+fn the_social_world_matches() {
+    let data = load("world.json");
+    let list = |v: &Value| v.as_array().expect("array").clone();
+    let segments = list(&data["segments"]);
+    let mut open = 0;
+    for s in &segments {
+        let (from, to) = (Vec2::new(f(&s[0]), f(&s[1])), Vec2::new(f(&s[2]), f(&s[3])));
+        let want = s[4].as_bool().expect("walkable");
+        assert_eq!(world::walkable(from, to), want, "{s}");
+        open += usize::from(want);
+    }
+    assert!(
+        (200..segments.len() - 200).contains(&open),
+        "one-sided cases: {open}"
+    );
+    for p in list(&data["places"]) {
+        let at = v2(&p);
+        assert_eq!(
+            District::at(at).map(District::id),
+            p["district"].as_str(),
+            "{p}"
+        );
+        let visible = District::visible(at, f(&p["radius"]));
+        let visible: Vec<_> = visible.into_iter().map(District::id).collect();
+        assert_eq!(serde_json::json!(visible), p["visible"], "{p}");
+        // A position outside the world is near nothing.
+        let portal = world::portal_near(at).filter(|_| world::in_world(at));
+        assert_eq!(portal.map(|t| t.game), p["portal"].as_str(), "{p}");
+    }
+    let portals = list(&data["portals"]);
+    assert_eq!(portals.len(), world::PORTALS.len());
+    for (want, got) in portals.iter().zip(world::PORTALS) {
+        let got = serde_json::json!([got.game, got.x, got.z, world::PORTAL_RADIUS]);
+        for i in 0..4 {
+            assert!(
+                want[i] == got[i] || f(&want[i]) == f(&got[i]),
+                "{want} {got}"
+            );
+        }
+    }
+    for s in list(&data["scenery"]) {
+        let district = District::ALL.into_iter().find(|d| d.id() == s["district"]);
+        let got = world::district_prims(district.expect("district"), v2(&s));
+        let want = list(&s["boxes"]);
+        assert_eq!(got.len(), want.len(), "{}", s["district"]);
+        for (g, w) in got.iter().zip(&want) {
+            let numbers = g.p.iter().chain(&g.d).copied();
+            for (i, n) in numbers.enumerate() {
+                close(n, f(&w[i]), EPS, "box");
+            }
+            for (i, c) in g.c.iter().enumerate() {
+                close(f64::from(*c), f(&w[6 + i]), 1e-6, "colour");
+            }
+        }
+    }
 }
