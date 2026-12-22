@@ -43,7 +43,8 @@ the register named in the row, not this file.
 | Rust permission and session state machine (`rust/bridge-controller-pass`) | `VERIFIED` (trace parity with the TypeScript core, 273 scenarios) on 2026-12-22 |
 | Authenticated server signaling (`server/socket/handlers/controller-pass.ts`) | `IN_PROGRESS`: default off; unit-tested, plus one ad hoc two-node Redis run with a minimal server; no client yet |
 | End-to-end encrypted input through the media server (`rust/bridge-controller-pass/src/e2e.rs`, `server/socket/handlers/controller-pass-input.ts`, `bridge-voice/src/control.rs`) | `IN_PROGRESS`: delivery, revocation, expiry and leaving verified against a real Bridge server and mediasoup 3.34.0 on loopback; not in CI, no screens yet |
-| Native input adapter | `NOT_STARTED` |
+| Native input adapter (`rust/bridge-game-input`) | `IN_PROGRESS`: verified with real test windows on Windows and X11; Wayland and macOS refused; no real game yet |
+| Host and controller screens | `NOT_STARTED` |
 | Physical-device acceptance | `BLOCKED`: physical devices required |
 
 ## P7 (§3), P8 (§4), P9 (§8), P10 (§9)
