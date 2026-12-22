@@ -78,6 +78,31 @@ pub enum LoginOutcome {
 
 /// Is this error body a CSRF refusal? (Web `isCsrfFailure`: a 403 whose JSON `error` mentions
 /// csrf.) Only then is a token refresh + one retry warranted.
+/// Map a refused `/2fa/check` to whether the same challenge can take another code. The server
+/// answers 401 both for a wrong code and for a dead challenge; only its `error` text tells them
+/// apart (`server/routes/twoFactor.ts`).
+fn two_factor_error(status: u16, body: &str) -> ApiError {
+    let msg = serde_json::from_str::<Value>(body)
+        .ok()
+        .and_then(|v| v.get("error").and_then(Value::as_str).map(str::to_owned))
+        .unwrap_or_default();
+    let challenge_dead = status == 401 && msg.to_ascii_lowercase().contains("challenge");
+    if challenge_dead {
+        ApiError::TwoFactorChallengeExpired
+    } else if matches!(status, 400 | 401 | 429) {
+        ApiError::TwoFactorCodeRejected(if msg.is_empty() {
+            format!("http {status}")
+        } else {
+            msg
+        })
+    } else {
+        ApiError::Http {
+            status,
+            body: body.to_owned(),
+        }
+    }
+}
+
 pub(crate) fn is_csrf_failure_body(body: &str) -> bool {
     serde_json::from_str::<Value>(body)
         .ok()
@@ -392,6 +417,38 @@ impl Api {
         // Sign-in grants are scoped to this bearer token only.
         self.store_sign_in_grants(&session.token, &v);
         Ok(LoginOutcome::Authenticated(session))
+    }
+
+    /// Second sign-in step after [`LoginOutcome::TwoFactorRequired`]: `POST /api/v1/2fa/check`
+    /// with the opaque challenge and a TOTP or backup code. No bearer token exists yet, so the
+    /// server's CSRF check does not apply (as for `/login`). A rejected code keeps the challenge
+    /// usable ([`ApiError::TwoFactorCodeRejected`]); a dead challenge needs the password again
+    /// ([`ApiError::TwoFactorChallengeExpired`]).
+    pub async fn two_factor_check(&self, temp_token: &str, code: &str) -> Result<Session> {
+        let code = code.trim();
+        if code.is_empty() {
+            return Err(ApiError::TwoFactorCodeRejected("empty code".into()));
+        }
+        let sent = self
+            .send::<Value>(
+                Method::POST,
+                "/api/v1/2fa/check",
+                None,
+                None,
+                None,
+                Some(json!({ "tempToken": temp_token, "code": code })),
+            )
+            .await;
+        let v = match sent {
+            Ok((_, v)) => v,
+            Err(ApiError::Http { status, body }) => {
+                return Err(two_factor_error(status, &body));
+            }
+            Err(e) => return Err(e),
+        };
+        let session = Self::session_from(v.clone())?;
+        self.store_sign_in_grants(&session.token, &v);
+        Ok(session)
     }
 
     /// Dev/test fixture creation. Fails in deployments with CAPTCHA enabled (by design).

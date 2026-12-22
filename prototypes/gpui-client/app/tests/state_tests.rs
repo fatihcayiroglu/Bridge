@@ -1,7 +1,8 @@
 //! Reducer rules: navigation, history paging, optimistic send / ack / retry, reconnection refresh.
 use bridge_gpui_client::state::{
     AccessChange, AppState, CanvasEvent, ChessEvent, ChessPromotion, ChessState, Command,
-    ConnState, Delivery, DrawActivityEvent, NetEvent, VoicePhase, VoiceUi, WatchEvent,
+    ConnState, Delivery, DrawActivityEvent, NetEvent, Secret, SignIn, VoicePhase, VoiceUi,
+    WatchEvent,
 };
 use bridge_net::{Channel, Message, MessagePage, Server, User};
 use bridge_shell::deeplink::DeepLink;
@@ -3648,4 +3649,115 @@ fn watch_start_autojoins_and_foreign_session_is_ignored() {
         },
     ));
     assert!(fresh.watch.is_none());
+}
+
+// ── Sign-in (credentials in the app, two-factor second step) ────────────────
+
+#[test]
+fn sign_in_starts_pending_and_asks_for_credentials_only_when_the_backend_needs_them() {
+    let mut s = AppState::default();
+    assert_eq!(
+        s.sign_in,
+        SignIn::Pending,
+        "startup credentials may still sign in"
+    );
+    assert!(s.apply(NetEvent::SignInNeeded).is_empty());
+    assert_eq!(s.sign_in, SignIn::Credentials { error: None });
+    // Both fields are required; nothing is sent without them.
+    assert_eq!(s.submit_sign_in("ben", ""), None);
+    assert!(matches!(&s.sign_in, SignIn::Credentials { error: Some(_) }));
+    assert_eq!(s.submit_sign_in("  ", "parola"), None);
+    let cmd = s.submit_sign_in(" ben ", "parola 1").unwrap();
+    assert_eq!(
+        cmd,
+        Command::SignIn {
+            username: "ben".into(),
+            password: Secret::new("parola 1"),
+        },
+        "the username is trimmed, the password is sent exactly as typed"
+    );
+    assert_eq!(s.sign_in, SignIn::Pending);
+    // A second submit while one is in flight sends nothing.
+    assert_eq!(s.submit_sign_in("ben", "parola 1"), None);
+}
+
+#[test]
+fn a_failed_sign_in_returns_to_the_form_with_the_reason() {
+    let mut s = AppState::default();
+    s.apply(NetEvent::SignInNeeded);
+    s.submit_sign_in("ben", "yanlış").unwrap();
+    s.apply(NetEvent::LoginFailed(
+        "http 401: invalid credentials".into(),
+    ));
+    assert_eq!(
+        s.sign_in,
+        SignIn::Credentials {
+            error: Some("http 401: invalid credentials".into())
+        }
+    );
+    s.apply(NetEvent::LoggedIn { user: me() });
+    assert_eq!(s.sign_in, SignIn::SignedIn);
+}
+
+#[test]
+fn two_factor_step_retries_a_rejected_code_and_can_be_cancelled() {
+    let mut s = AppState::default();
+    s.apply(NetEvent::SignInNeeded);
+    s.submit_sign_in("ben", "parola").unwrap();
+    s.apply(NetEvent::TwoFactorNeeded);
+    assert_eq!(s.sign_in, SignIn::TwoFactor { error: None });
+    // A sign-in form submit is ignored in the code step.
+    assert_eq!(s.submit_sign_in("ben", "parola"), None);
+    assert_eq!(s.submit_two_factor("   "), None);
+    assert!(matches!(&s.sign_in, SignIn::TwoFactor { error: Some(_) }));
+    let cmd = s.submit_two_factor(" 123 456 ").unwrap();
+    assert_eq!(
+        cmd,
+        Command::TwoFactorCode {
+            code: Secret::new("123 456")
+        }
+    );
+    assert_eq!(s.sign_in, SignIn::Pending);
+    s.apply(NetEvent::TwoFactorRejected("Invalid 2FA code".into()));
+    assert_eq!(
+        s.sign_in,
+        SignIn::TwoFactor {
+            error: Some("Invalid 2FA code".into())
+        }
+    );
+    assert_eq!(s.cancel_two_factor(), Some(Command::CancelSignIn));
+    assert_eq!(s.sign_in, SignIn::Credentials { error: None });
+    assert_eq!(s.cancel_two_factor(), None, "only from the code step");
+    // A code cannot be submitted outside the code step.
+    assert_eq!(s.submit_two_factor("123456"), None);
+}
+
+#[test]
+fn an_expired_two_factor_challenge_goes_back_to_the_password() {
+    let mut s = AppState::default();
+    s.apply(NetEvent::TwoFactorNeeded);
+    s.submit_two_factor("123456").unwrap();
+    s.apply(NetEvent::LoginFailed(
+        "two-factor challenge expired; sign in again".into(),
+    ));
+    assert!(matches!(&s.sign_in, SignIn::Credentials { error: Some(e) } if e.contains("expired")));
+}
+
+#[test]
+fn secrets_never_appear_in_debug_output() {
+    let cmd = Command::SignIn {
+        username: "ben".into(),
+        password: Secret::new("çok-gizli-parola"),
+    };
+    let shown = format!("{cmd:?}");
+    assert!(shown.contains("ben"), "{shown}");
+    assert!(!shown.contains("çok-gizli-parola"), "{shown}");
+    let code = format!(
+        "{:?}",
+        Command::TwoFactorCode {
+            code: Secret::new("987654")
+        }
+    );
+    assert!(!code.contains("987654"), "{code}");
+    assert_eq!(Secret::new("x").expose(), "x");
 }

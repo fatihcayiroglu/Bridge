@@ -60,6 +60,29 @@ fn route(request: &Request) -> Reply {
                 json!({"token": "acc-1", "user": {"_id": "u1", "username": "ayse"}}).to_string(),
             ),
         },
+        // Like /login: no bearer token, so the server's CSRF check does not apply.
+        ("POST", "/api/v1/2fa/check") => {
+            let err = |status, msg: &str| (status, vec![], json!({ "error": msg }).to_string());
+            match (
+                request.body["tempToken"].as_str(),
+                request.body["code"].as_str(),
+            ) {
+                (Some("tmp-1"), Some("123456")) => (
+                    200,
+                    vec![(
+                        "Set-Cookie",
+                        "bridge_refresh=r1; Path=/api/refresh; HttpOnly".to_string(),
+                    )],
+                    json!({"ok": true, "token": "acc-2fa", "user": {"_id": "u7", "username": "iki"}})
+                        .to_string(),
+                ),
+                (Some("tmp-1"), Some("000000")) => err(401, "Invalid 2FA code"),
+                (Some("tmp-1"), Some("111111")) => err(401, "TOTP code was already used"),
+                (Some("tmp-1"), Some("222222")) => err(429, "Too many attempts"),
+                (Some("used"), _) => err(401, "Two-factor challenge already used or expired"),
+                _ => err(401, "Invalid or expired two-factor challenge"),
+            }
+        }
         ("POST", "/api/v1/register") => ok(json!({
             "token": "acc-r",
             "user": {"_id": "u9", "username": request.body["username"], "displayName": request.body["displayName"]},
@@ -382,4 +405,57 @@ fn the_network_runtime_runs_futures_for_non_tokio_shells() {
     assert!(id.starts_with("gpui-"));
     assert!(id[5..].bytes().all(|byte| byte.is_ascii_hexdigit()));
     assert_ne!(random_id("gpui"), id);
+}
+
+#[tokio::test]
+async fn two_factor_check_completes_the_sign_in_with_the_challenge_only() {
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let LoginOutcome::TwoFactorRequired { temp_token } = api.login("twofa", "p").await.unwrap()
+    else {
+        panic!("expected the two-factor step");
+    };
+    // Spaces around the code are trimmed (authenticator apps show "123 456"-style groups; the
+    // server strips inner whitespace itself).
+    let session = api
+        .two_factor_check(&temp_token, "  123456 ")
+        .await
+        .unwrap();
+    assert_eq!(
+        (session.token.as_str(), session.user.id.as_str()),
+        ("acc-2fa", "u7")
+    );
+    let check = &requests_to(&log, "/api/v1/2fa/check")[0];
+    assert_eq!(check.body, json!({"tempToken": "tmp-1", "code": "123456"}));
+    assert_eq!(
+        check.header("authorization"),
+        None,
+        "no bearer before sign-in"
+    );
+    assert_eq!(check.header("x-csrf-token"), None);
+    // The refresh cookie from the 2FA response is kept, as after a password-only login.
+    assert_eq!(api.refresh().await.unwrap(), "acc-2");
+}
+
+#[tokio::test]
+async fn two_factor_failures_say_whether_the_same_challenge_can_be_retried() {
+    let (base, _log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    for code in ["000000", "111111", "222222"] {
+        let e = api.two_factor_check("tmp-1", code).await.unwrap_err();
+        assert!(
+            matches!(&e, ApiError::TwoFactorCodeRejected(msg) if !msg.is_empty()),
+            "{code}: {e:?}"
+        );
+    }
+    for token in ["used", "expired"] {
+        let e = api.two_factor_check(token, "123456").await.unwrap_err();
+        assert!(
+            matches!(e, ApiError::TwoFactorChallengeExpired),
+            "{token}: {e:?}"
+        );
+    }
+    // An empty code is refused locally: nothing is sent and the challenge stays usable.
+    let e = api.two_factor_check("tmp-1", "   ").await.unwrap_err();
+    assert!(matches!(e, ApiError::TwoFactorCodeRejected(_)), "{e:?}");
 }

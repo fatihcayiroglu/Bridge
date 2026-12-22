@@ -73,6 +73,13 @@ pub enum ApiError {
     },
     #[error("two-factor authentication required")]
     TwoFactorRequired,
+    /// The second-factor code was not accepted (wrong, already used, malformed or rate limited);
+    /// the same challenge may be retried with another code.
+    #[error("two-factor code not accepted: {0}")]
+    TwoFactorCodeRejected(String),
+    /// The two-factor challenge is used, expired or unknown: sign in with the password again.
+    #[error("two-factor challenge expired; sign in again")]
+    TwoFactorChallengeExpired,
 }
 
 impl ApiError {
