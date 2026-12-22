@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS users (
     CHECK ("presenceVisibility" IN ('visible', 'hidden')),
   -- Migration 102: opt-in friend suggestions (off for everyone by default).
   "friendSuggestions" BOOLEAN NOT NULL DEFAULT FALSE,
+  -- Migration 107: the avatar of the social world; NULL until the first visit.
+  "worldAppearance" JSONB,
   bio TEXT NOT NULL DEFAULT '',
   website TEXT NOT NULL DEFAULT '',
   location TEXT NOT NULL DEFAULT '',

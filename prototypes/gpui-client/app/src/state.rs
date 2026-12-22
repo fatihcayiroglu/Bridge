@@ -1264,6 +1264,9 @@ impl AppState {
                 let notice = world.is_none().then_some(WorldNotice::Failed);
                 self.close_world(notice);
                 self.world = world;
+                if let Some(own) = self.world.as_ref().and_then(WorldUi::own) {
+                    self.world_look = own.look;
+                }
             }
             WorldEvent::Refused { op, code, .. } if op == "join" => {
                 if self.world_joining {

@@ -8,6 +8,7 @@
 //   · the server decides positions: speed, step length, order, world bounds and obstacles
 //     (lib/social-world/world-map.ts). A refused step is answered with the position that counts;
 //   · an avatar's look is a handful of small indexes (lib/social-world/avatar.ts): no uploads, no free text;
+//     The account keeps its look, so every device of a person shows the same avatar;
 //   · a silent client (crash, lost node) is dropped after LEASE_MS;
 //   · a portal opens one of the ten games, run by the server (lib/social-world/game-host.ts);
 //   · moderators can remove a member from the world for REMOVED_MS; members can report one another, which lands in
@@ -19,7 +20,7 @@
 
 import type { HandlerServer, HandlerSocket } from '../handler-contracts';
 import { isolateSocketHandler } from '../handlerIsolation';
-import { Auth, Channels } from '../../db/repositories';
+import { Auth, Channels, Users } from '../../db/repositories';
 import { cache } from '../../lib/redisAdapter';
 import logger from '../../lib/logger';
 import { PERMS, canActOn, hasAnyPermission, hasPermission, resolvePermissions } from '../../lib/permissions';
@@ -133,15 +134,36 @@ export function registerSocialWorldHandlers(
     const serverId = String(channel?.serverId ?? '');
     return serverId ? { serverId, perms: await resolvePermissions(me, serverId, channelId) } : null;
   };
+  const keepLook = async (look: Appearance): Promise<void> => {
+    try {
+      await Users.update(me, { worldAppearance: look });
+    } catch (err) {
+      logger.warn({ event: 'socialworld.look_unkept', err }, '[socialworld] the look was not kept in the account');
+    }
+  };
+  /** The account's own look; `chosen` when it has none yet, which is then kept. Never a reason not to enter. */
+  const accountLook = async (chosen: Appearance): Promise<Appearance> => {
+    try {
+      const kept = parseAppearance((await Users.findById(me))?.worldAppearance);
+      if (kept) return kept;
+    } catch (err) {
+      logger.warn({ event: 'socialworld.look_unread', err }, '[socialworld] the look of the account could not be read');
+      return chosen; // Not kept: it might replace the one that could not be read.
+    }
+    await keepLook(chosen);
+    return chosen;
+  };
   const mayRemove = (perms: number): boolean => hasAnyPermission(perms, PERMS.KICK_MEMBERS, PERMS.MOVE_MEMBERS);
 
   onWorld('world:join', async (channelId, payload) => {
-    const appearance = parseAppearance(payload.appearance);
-    if (!appearance) return refuse(channelId, 'join', 'INVALID');
+    const chosen = parseAppearance(payload.appearance);
+    if (!chosen) return refuse(channelId, 'join', 'INVALID');
     const access = await rights(channelId);
     if (!access || !hasPermission(access.perms, PERMS.VIEW_CHANNELS) || !hasPermission(access.perms, PERMS.CONNECT)) {
       return refuse(channelId, 'join', 'FORBIDDEN');
     }
+    // A client that does not know about kept looks is shown as it asks.
+    const appearance = payload.account === true ? await accountLook(chosen) : chosen;
     await mutate(channelId, async (world, now) => {
       prune(channelId, world, now);
       if (world.removed.some(r => r.userId === me)) return refuse(channelId, 'join', 'REMOVED');
@@ -190,10 +212,13 @@ export function registerSocialWorldHandlers(
   onWorld('world:appearance', async (channelId, payload) => {
     const appearance = parseAppearance(payload.appearance);
     if (!appearance) return refuse(channelId, 'appearance', 'INVALID');
+    let shown = false;
     await withMine(channelId, 'appearance', (world, mine) => {
       mine.appearance = appearance;
       showAvatar(channelId, world, mine);
+      shown = true;
     });
+    if (shown) await keepLook(appearance);
   });
 
   onWorld('world:emote', async (channelId, payload) => {

@@ -66,7 +66,11 @@ pub enum WorldCommand {
 impl WorldCommand {
     pub fn wire(&self, channel_id: &str) -> (&'static str, Value) {
         let (event, mut payload) = match self {
-            Self::Join(look) => ("world:join", json!({ "appearance": look_json(look) })),
+            // `account`: the look the account keeps counts, this one only when it keeps none.
+            Self::Join(look) => (
+                "world:join",
+                json!({ "appearance": look_json(look), "account": true }),
+            ),
             Self::Leave => ("world:leave", json!({})),
             Self::Heartbeat => ("world:heartbeat", json!({})),
             Self::Move { sequence, to } => (

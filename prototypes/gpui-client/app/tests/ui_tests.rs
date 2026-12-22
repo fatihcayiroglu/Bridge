@@ -2011,8 +2011,13 @@ mod world {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("avatar.json");
         let mut h = setup(cx);
-        h.view.update(h.cx, |v, _| v.set_avatar_file(file.clone()));
+        h.view.update(h.cx, |v, _| {
+            v.set_avatar_file(file.clone());
+            v.state.world_look = Appearance::random(5);
+        });
         h.enter(false);
+        let kept = h.view.read_with(h.cx, |v, _| v.state.world_look);
+        assert_eq!(kept, Appearance::default(), "the account's look counts");
         assert!(!h.has("Şapka: 1/6"));
         h.click("Avatarımı değiştir");
         h.click("Şapka: 1/6");

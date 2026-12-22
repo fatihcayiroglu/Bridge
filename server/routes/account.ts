@@ -75,6 +75,8 @@ const PROFILE_FIELDS = [
   'emailVerified', 'twoFactorEnabled', 'isAdmin', 'dmPrivacy', 'createdAt',
   // Migration 102: the user's own friend-suggestion choice (X-P10-B / X-P10-I portability).
   'friendSuggestions',
+  // Migration 107: the user's avatar in the social world.
+  'worldAppearance',
 ] as const;
 
 type PollRow = Record<string, unknown> & { _id: string; options?: unknown };

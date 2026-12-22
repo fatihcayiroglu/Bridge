@@ -73,6 +73,19 @@ fn two_native_clients_share_the_world() {
         other.is_some_and(|o| o.look == hat && o.emote == Emote::Dance)
     });
 
+    // Another device of the same account: it starts with some other look, and the account's one counts.
+    let leave = lab.clients[0].state.leave_world();
+    lab.clients[0].send(leave);
+    lab.wait("the owner has left the world", |c| c[1].other().is_none());
+    lab.clients[0].state.world_look = Appearance::random(5);
+    let enter = lab.clients[0].state.enter_world();
+    lab.clients[0].send(enter);
+    lab.wait("the account kept the look", |c| {
+        c[0].state.world.is_some()
+            && c[0].state.world_look == hat
+            && c[1].other().is_some_and(|o| o.look == hat)
+    });
+
     play_golf(&mut lab);
 
     let id = |c: &Client| c.other().unwrap().user_id.clone();
