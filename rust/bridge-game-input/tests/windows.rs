@@ -308,12 +308,13 @@ fn input_reaches_the_approved_window_only() {
     }
 
     // The host's Ctrl does not combine with a remote key.
+    // It is sent by key name, so it arrives without a scan code.
     person_key(VK_CONTROL, true);
-    assert_eq!(game.next(), "+key 01d");
+    assert_eq!(game.next(), "+key 000");
     let press = injector.inject(&target, &key("KeyR", true));
     assert_eq!(press, Ok(Some(Skip::HostModifier)));
     person_key(VK_CONTROL, false);
-    assert_eq!(game.next(), "-key 01d");
+    assert_eq!(game.next(), "-key 000");
     game.quiet();
     other.quiet();
 
