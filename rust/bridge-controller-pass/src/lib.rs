@@ -20,6 +20,8 @@
 //! signaling layer must authenticate the viewer: `AuthenticatedViewer` comes
 //! from the authenticated connection, never from a packet.
 
+pub mod e2e;
+
 use std::fmt;
 
 use serde::Serialize;
@@ -56,13 +58,19 @@ pub enum MouseButton {
     Middle,
 }
 
-/// One validated input event.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// One validated input event. `Debug` hides what was pressed, so a stray log line cannot leak it.
+#[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum GameInput {
     Key { code: String, pressed: bool },
     MouseButton { button: MouseButton, pressed: bool },
     MouseMove { dx: i64, dy: i64 },
+}
+
+impl fmt::Debug for GameInput {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("GameInput(redacted)")
+    }
 }
 
 /// Identity from the authenticated connection, not from the message body.

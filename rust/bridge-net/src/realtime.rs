@@ -63,6 +63,9 @@ const REFUSAL_EVENTS: &[&str] = &[
     "error:timeout",
 ];
 
+/// Events that refuse a `request()` by its `requestId`.
+const REQUEST_FAILURES: &[&str] = &["sfu:error", "controlpass:input-refused"];
+
 struct Waiter {
     ticket: Arc<()>,
     response: oneshot::Sender<Result<SendAck>>,
@@ -150,12 +153,12 @@ impl Shared {
         let mut map = self.requests.lock().unwrap();
         let matches = map
             .get(rid)
-            .is_some_and(|(expect, _)| expect == name || name == "sfu:error");
+            .is_some_and(|(expect, _)| expect == name || REQUEST_FAILURES.contains(&name));
         if !matches {
             return false;
         }
         let (_, tx) = map.remove(rid).unwrap();
-        let result = if name == "sfu:error" {
+        let result = if REQUEST_FAILURES.contains(&name) {
             Err(ApiError::Refused {
                 event: name.to_string(),
                 payload: v.clone(),

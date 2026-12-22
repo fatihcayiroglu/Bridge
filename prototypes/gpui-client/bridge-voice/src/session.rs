@@ -206,7 +206,7 @@ pub fn rtp_capabilities() -> Value {
     })
 }
 
-async fn new_pc() -> Result<Arc<RTCPeerConnection>> {
+pub(crate) async fn new_pc() -> Result<Arc<RTCPeerConnection>> {
     let mut m = MediaEngine::default();
     m.register_codec(
         RTCRtpCodecParameters {
@@ -248,7 +248,7 @@ async fn new_pc() -> Result<Arc<RTCPeerConnection>> {
     ))
 }
 
-async fn wait_connected(pc: &Arc<RTCPeerConnection>) -> Result<()> {
+pub(crate) async fn wait_connected(pc: &Arc<RTCPeerConnection>) -> Result<()> {
     let (tx, mut rx) = tokio::sync::watch::channel(pc.connection_state());
     pc.on_peer_connection_state_change(Box::new(move |s| {
         let _ = tx.send(s);
@@ -277,7 +277,10 @@ async fn wait_connected(pc: &Arc<RTCPeerConnection>) -> Result<()> {
     .map_err(|_| VoiceError::Timeout(format!("ICE/DTLS (state {:?})", pc.connection_state())))?
 }
 
-async fn local_sdp(pc: &Arc<RTCPeerConnection>, desc: RTCSessionDescription) -> Result<String> {
+pub(crate) async fn local_sdp(
+    pc: &Arc<RTCPeerConnection>,
+    desc: RTCSessionDescription,
+) -> Result<String> {
     let mut gather = pc.gathering_complete_promise().await;
     pc.set_local_description(desc).await?;
     let _ = tokio::time::timeout(T, gather.recv())

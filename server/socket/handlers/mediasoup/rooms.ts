@@ -242,12 +242,16 @@ export function cleanupRoom(channelId: string): void {
 
 // ── Transport factory ────────────────────────────────────────────────────────
 
-export async function createWebRtcTransport(router: MediasoupRouter): Promise<MediasoupTransport> {
+export async function createWebRtcTransport(
+  router: MediasoupRouter,
+  extra: Partial<import('./types').WebRtcTransportConfig> = {},
+): Promise<MediasoupTransport> {
   const opts: import('./types').WebRtcTransportConfig = {
     ...config.webRtcTransport,
     enableUdp: true,
     enableTcp: true,
     preferUdp: true,
+    ...extra,
   };
   const transport = await router.createWebRtcTransport(opts);
 

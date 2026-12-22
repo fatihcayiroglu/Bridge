@@ -48,7 +48,9 @@ same change as this audit.
 | Host-side permission state machine | `VERIFIED` (contract) | `client/staging/bridge-core/controller-pass/session.ts`; `tests/session.test.mjs` 18/18 on Node 26 (2026-12-22) | — |
 | Rust port for the native client | `VERIFIED` (trace parity) | `rust/bridge-controller-pass`: `tests/parity.rs` replays 273 TypeScript traces (the 18 contract cases, 5 edge cases, 250 fixed-seed fuzz mixes; 15,756 steps, 539 accepted packets) and matches every result, error message, status and input release; 5 of 5 seeded rule mutations caught; fmt, Clippy `-D warnings` and tests clean (2026-12-22) | decides only; the adapter must re-check the foreground process at injection |
 | Server signaling: authentication, consent, one grant per host | `IN_PROGRESS` | `server/socket/handlers/controller-pass.ts`, off unless `CONTROLLER_PASS_ENABLED=true`; `server/tests/controller-pass-signaling.test.ts` 25/25 with fake sockets and the in-memory store; 6 of 6 seeded rule mutations caught; one ad hoc live run of the handler on two server processes joined by Redis with real Socket.IO clients passed (cross-node request, concurrent grants, leave, viewer and host disconnect) (2026-12-22) | the live run used a minimal server, not Bridge's own login and voice join, and is not in CI; no client uses it |
-| DataChannel transport, native input adapter, host UI | `NOT_STARTED` | README items 2–5 | SFU viewers have no direct peer connection to the host, so the transport must cover that case |
+| End-to-end encrypted input session | `VERIFIED` (unit) | `rust/bridge-controller-pass/src/e2e.rs`: X25519 with a commitment, HKDF bound to channel, both users and sockets, request, grant and recorded expiry, AES-256-GCM, six-digit code both users must confirm; host gate, replay, rate, revoke and emergency stop on encrypted frames; `tests/e2e.rs` 15/15, 14 of 14 seeded mutations caught (2026-12-22) | Bridge has no verified identity keys, so a server that swaps keys is caught only if the two people compare the code; not externally reviewed |
+| Input transport through the media server (mediasoup 3.34.0) | `IN_PROGRESS` | `server/socket/handlers/controller-pass-input.ts` and `prototypes/gpui-client/bridge-voice/src/control.rs`: one data-only transport per party and grant, controller to host only, no direct-connection fallback. `tests/live_control.rs` against the real server (login, voice join, PostgreSQL, Redis, mediasoup worker): 100/100 encrypted events accepted in order (p50 2.4 ms, p95 3.0 ms), then no frame crossed after revoke, expiry or the host leaving; disabling each cutoff in the server makes it fail at that step. Server rules: `server/tests/controller-pass-input.test.ts` 24/24, 8 of 8 mutations caught (2026-12-22) | the live run is loopback on one machine, both clients in one process, and is not in CI; UDP only |
+| Native input adapter, host UI | `NOT_STARTED` | README items 2, 4, 5 | includes the screens that show and confirm the code, and an emergency-stop hotkey |
 | Physical-device acceptance | `BLOCKED` | needs devices | — |
 
 ## CI
@@ -64,4 +66,5 @@ same change as this audit.
 2. Rust ports of the remaining seven games, each behind golden-vector parity, then their native
    scenes in `gpui-arcade`.
 3. Controller Pass: ~~Rust port of the host state machine~~ done (trace parity); server signaling
-   done (default off), next the DataChannel transport.
+   done (default off); encrypted input through the media server done, next the native input adapter
+   and the host and controller screens.

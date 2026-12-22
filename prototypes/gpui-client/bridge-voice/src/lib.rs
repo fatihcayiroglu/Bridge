@@ -11,6 +11,7 @@
 //! cancellation / noise suppression, simulcast sending.
 
 pub mod audio;
+pub mod control;
 #[cfg(feature = "devices")]
 pub mod devices;
 /// Classifies real-time test failures as product failures or independently observed host pauses.

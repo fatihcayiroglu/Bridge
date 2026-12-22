@@ -153,6 +153,25 @@ export interface WebRtcTransportConfig {
   preferUdp:          boolean;
   initialAvailableOutgoingBitrate: number;
   maxIncomingBitrate?: number;
+  // Data channels (Controller Pass input transports only).
+  enableSctp?:         boolean;
+  numSctpStreams?:     { OS: number; MIS: number };
+  maxSctpMessageSize?: number;
+}
+
+export interface SctpStreamParameters {
+  streamId: number;
+  ordered?: boolean;
+}
+
+export interface MediasoupDataProducer {
+  id: string;
+}
+
+export interface MediasoupDataConsumer {
+  id:                    string;
+  label:                 string;
+  sctpStreamParameters?: SctpStreamParameters;
 }
 
 export interface SfuConfig {
@@ -198,6 +217,10 @@ export interface MediasoupTransport {
   iceParameters:  IceParameters;
   iceCandidates:  IceCandidate[];
   dtlsParameters: DtlsParameters;
+  /** Present when the transport was created with enableSctp. */
+  sctpParameters?: unknown;
+  produceData?(opts: { sctpStreamParameters: SctpStreamParameters; label?: string }): Promise<MediasoupDataProducer>;
+  consumeData?(opts: { dataProducerId: string; ordered?: boolean }): Promise<MediasoupDataConsumer>;
   connect(opts: { dtlsParameters: DtlsParameters }): Promise<void>;
   produce(opts: {
     kind:          'audio' | 'video';

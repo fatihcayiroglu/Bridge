@@ -12,6 +12,9 @@ import { SOCKET_RL } from '../socket/socketRateLimit';
 
 type Received = [event: string, payload: Record<string, unknown>];
 let channelSeq = 0;
+const COMMIT = 'c'.repeat(43);
+const HOST_KEY = 'h'.repeat(43);
+const VIEWER_KEY = 'v'.repeat(43);
 
 function makeSocket(id: string, userId: string, channelId: string, voice: string) {
   const handlers = new Map<string, (raw?: unknown) => unknown>();
@@ -48,9 +51,9 @@ function pair() {
   };
   const host = connect('sock-host', 'alice');
   const viewer = connect('sock-view', 'bob');
-  const ask = (requestId = 'req-1') => viewer.send('controlpass:request', { hostUserId: 'alice', requestId });
+  const ask = (requestId = 'req-1') => viewer.send('controlpass:request', { keyCommitment: COMMIT, hostUserId: 'alice', requestId });
   const grant = (over: Record<string, unknown> = {}) =>
-    host.send('controlpass:grant', { requestId: 'req-1', viewerSocketId: 'sock-view', grantId: 'grant-1', ttlMs: 60_000, ...over });
+    host.send('controlpass:grant', { requestId: 'req-1', viewerSocketId: 'sock-view', grantId: 'grant-1', ttlMs: 60_000, hostKey: HOST_KEY, ...over });
   return { channelId, connect, host, viewer, ask, grant };
 }
 
@@ -70,12 +73,15 @@ describe('controller pass signaling', () => {
   test('request, approval, pause and revoke reach exactly the other side, with authenticated identities', async () => {
     const { channelId, connect, host, viewer, grant } = pair();
     const bystander = connect('sock-joe', 'joe');
-    await viewer.send('controlpass:request', { hostUserId: 'alice', requestId: 'req-1', viewerUserId: 'spoofed', viewerSocketId: 'spoofed' });
-    expect(host.last()).toEqual(['controlpass:requested', { channelId, requestId: 'req-1', viewerUserId: 'bob', viewerSocketId: 'sock-view' }]);
+    await viewer.send('controlpass:request', { keyCommitment: COMMIT, hostUserId: 'alice', requestId: 'req-1', viewerUserId: 'spoofed', viewerSocketId: 'spoofed' });
+    expect(host.last()).toEqual(['controlpass:requested', { channelId, requestId: 'req-1', viewerUserId: 'bob', viewerSocketId: 'sock-view', hostSocketId: 'sock-host', keyCommitment: COMMIT }]);
     await grant({ hostUserId: 'spoofed' });
-    expect(host.last()).toEqual(['controlpass:recorded', { channelId, requestId: 'req-1', grantId: 'grant-1' }]);
+    expect(host.last()).toEqual(['controlpass:recorded', { channelId, requestId: 'req-1', grantId: 'grant-1', expiresAt: expect.any(Number) }]);
+    const { expiresAt } = host.last()![1];
     expect(viewer.last()).toEqual(['controlpass:granted',
-      { channelId, requestId: 'req-1', grantId: 'grant-1', hostUserId: 'alice', hostSocketId: 'sock-host', ttlMs: 60_000 }]);
+      { channelId, requestId: 'req-1', grantId: 'grant-1', hostUserId: 'alice', hostSocketId: 'sock-host', viewerSocketId: 'sock-view', ttlMs: 60_000, expiresAt, hostKey: HOST_KEY }]);
+    await viewer.send('controlpass:key', { grantId: 'grant-1', viewerKey: VIEWER_KEY, clockMs: 5 });
+    expect(host.last()).toEqual(['controlpass:key', { channelId, grantId: 'grant-1', viewerKey: VIEWER_KEY, clockMs: 5, expiresAt }]);
     await host.send('controlpass:state', { paused: true });
     expect(viewer.last()).toEqual(['controlpass:state', { channelId, grantId: 'grant-1', paused: true }]);
     await host.send('controlpass:end', { grantId: 'grant-1' });
@@ -88,9 +94,9 @@ describe('controller pass signaling', () => {
   test('connections outside the voice room can neither ask nor be granted control', async () => {
     const { connect, host, ask, grant } = pair();
     const outsider = connect('sock-out', 'mallory', 'another-channel');
-    await outsider.send('controlpass:request', { hostUserId: 'alice', requestId: 'req-x' });
+    await outsider.send('controlpass:request', { keyCommitment: COMMIT, hostUserId: 'alice', requestId: 'req-x' });
     // Not even a refusal: it would tell an outsider who is in the room.
-    await outsider.send('controlpass:request', { hostUserId: 'nobody', requestId: 'req-x' });
+    await outsider.send('controlpass:request', { keyCommitment: COMMIT, hostUserId: 'nobody', requestId: 'req-x' });
     expect(outsider.received).toEqual([]);
     expect(host.received).toEqual([]);
     await ask();
@@ -107,7 +113,7 @@ describe('controller pass signaling', () => {
     await ask();
     await grant({ requestId: 'req-other' });
     expect(host.last()?.[1]).toMatchObject({ code: 'NO_REQUEST' });
-    await other.send('controlpass:grant', { requestId: 'req-1', viewerSocketId: 'sock-view', grantId: 'g', ttlMs: 60_000 });
+    await other.send('controlpass:grant', { requestId: 'req-1', viewerSocketId: 'sock-view', grantId: 'g', ttlMs: 60_000, hostKey: HOST_KEY });
     expect(other.last()?.[1]).toMatchObject({ code: 'NO_REQUEST' });
     expect(viewer.received).toEqual([]);
   });
@@ -131,11 +137,11 @@ describe('controller pass signaling', () => {
     const { connect, host, viewer, ask, grant } = pair();
     const joe = connect('sock-joe', 'joe');
     await ask();
-    await joe.send('controlpass:request', { hostUserId: 'alice', requestId: 'req-2' });
+    await joe.send('controlpass:request', { keyCommitment: COMMIT, hostUserId: 'alice', requestId: 'req-2' });
     await Promise.all([grant(), grant({ requestId: 'req-2', viewerSocketId: 'sock-joe', grantId: 'grant-2' })]);
     expect([...viewer.events(), ...joe.events()].filter(e => e === 'controlpass:granted')).toHaveLength(1);
     expect(host.received.filter(([, p]) => p.code === 'ALREADY_GRANTED')).toHaveLength(1);
-    await joe.send('controlpass:request', { hostUserId: 'alice', requestId: 'req-3' });
+    await joe.send('controlpass:request', { keyCommitment: COMMIT, hostUserId: 'alice', requestId: 'req-3' });
     expect(joe.last()?.[1]).toMatchObject({ code: 'HOST_BUSY' });
   });
 
@@ -144,7 +150,7 @@ describe('controller pass signaling', () => {
     const carol = connect('sock-carol', 'carol');
     await ask();
     await grant();
-    await viewer.send('controlpass:request', { hostUserId: 'carol', requestId: 'req-2' });
+    await viewer.send('controlpass:request', { keyCommitment: COMMIT, hostUserId: 'carol', requestId: 'req-2' });
     expect(viewer.last()?.[1]).toMatchObject({ code: 'ALREADY_CONTROLLING' });
     expect(carol.received).toEqual([]);
   });
@@ -233,15 +239,34 @@ describe('controller pass signaling', () => {
 
   test('malformed payloads and self-requests are dropped or refused', async () => {
     const { host, viewer } = pair();
-    for (const body of [{ channelId: 7 }, { channelId: 'a b' }, { hostUserId: 'alice' }, { hostUserId: 'x y', requestId: 'r' }, { hostUserId: 'alice', requestId: {} }]) {
+    for (const body of [{ channelId: 7 }, { channelId: 'a b' }, { hostUserId: 'alice' }, { hostUserId: 'x y', requestId: 'r' }, { keyCommitment: COMMIT, hostUserId: 'alice', requestId: {} }]) {
       await viewer.send('controlpass:request', body);
     }
     expect(viewer.received).toEqual([]);
-    await viewer.send('controlpass:request', { hostUserId: 'bob', requestId: 'r' });
+    await viewer.send('controlpass:request', { keyCommitment: COMMIT, hostUserId: 'bob', requestId: 'r' });
     expect(viewer.last()?.[1]).toMatchObject({ code: 'SELF' });
-    await viewer.send('controlpass:request', { hostUserId: 'nobody', requestId: 'r' });
+    await viewer.send('controlpass:request', { keyCommitment: COMMIT, hostUserId: 'nobody', requestId: 'r' });
     expect(viewer.last()?.[1]).toMatchObject({ code: 'HOST_NOT_IN_ROOM' });
     expect(host.received).toEqual([]);
+  });
+
+  test('nothing proceeds without key material, and only the grant\'s viewer can send its key', async () => {
+    const { connect, host, viewer, ask, grant } = pair();
+    const joe = connect('sock-joe', 'joe');
+    for (const keyCommitment of [undefined, '', 'c'.repeat(42), 'c'.repeat(44), '='.repeat(43), 7]) {
+      await viewer.send('controlpass:request', { hostUserId: 'alice', requestId: 'req-1', keyCommitment });
+      expect(viewer.last()?.[1]).toMatchObject({ code: 'ENCRYPTION_REQUIRED' });
+    }
+    expect(host.received).toEqual([]);
+    await ask();
+    await grant({ hostKey: undefined });
+    expect(host.last()?.[1]).toMatchObject({ code: 'ENCRYPTION_REQUIRED' });
+    await grant();
+    const before = host.received.length;
+    await joe.send('controlpass:key', { grantId: 'grant-1', viewerKey: VIEWER_KEY, clockMs: 5 });
+    await viewer.send('controlpass:key', { grantId: 'grant-1', viewerKey: 'short', clockMs: 5 });
+    await viewer.send('controlpass:key', { grantId: 'grant-1', viewerKey: VIEWER_KEY, clockMs: -1 });
+    expect(host.received).toHaveLength(before);
   });
 
   test('consent prompts have their own small rate limit', () => {

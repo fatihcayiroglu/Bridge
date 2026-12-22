@@ -1013,6 +1013,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "bridge-controller-pass"
+version = "0.1.0"
+dependencies = [
+ "aes-gcm",
+ "base64 0.22.1",
+ "hkdf 0.12.4",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "x25519-dalek",
+ "zeroize",
+]
+
+[[package]]
 name = "bridge-core"
 version = "0.1.0"
 dependencies = [
@@ -1099,6 +1113,7 @@ dependencies = [
 name = "bridge-voice"
 version = "0.1.0"
 dependencies = [
+ "bridge-controller-pass",
  "bridge-net",
  "bytes",
  "cpal",
