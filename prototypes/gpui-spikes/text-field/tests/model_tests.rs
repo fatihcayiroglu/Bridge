@@ -1,6 +1,7 @@
 //! Pure editing-model tests (no GPUI): graphemes, Turkish, words, undo, IME, UTF-16.
 use bridge_text_field::model::{Motion, TextModel, utf8_to_utf16, utf16_to_utf8};
 use bridge_text_field::turkish::{CaseLocale, to_lower, to_upper};
+use std::ops::Range;
 
 fn typed(s: &str) -> TextModel {
     let mut m = TextModel::default();
@@ -197,7 +198,8 @@ fn ime_cancel_restores_reversed_selection_and_preserves_redo() {
 fn empty_ime_notifications_without_preedit_leave_text_selection_and_history() {
     let mut m = TextModel::new("ab");
     m.commit(None, "c");
-    m.select_range(2..0);
+    // Reversed on purpose (a backwards selection).
+    m.select_range(Range { start: 2, end: 0 });
     m.replace_and_mark(Some(0..3), "", None);
     m.commit(None, "");
     assert_eq!(m.text(), "abc");
@@ -214,7 +216,12 @@ fn empty_ime_notifications_without_preedit_leave_text_selection_and_history() {
 #[test]
 fn preedit_clamps_replacement_and_relative_selection_to_valid_string_ranges() {
     let mut m = TextModel::new("ş😀ı");
-    m.replace_and_mark(Some(999..1), "👩‍🔬", Some(999..1));
+    // Reversed and out of bounds on purpose: an IME can send either.
+    m.replace_and_mark(
+        Some(Range { start: 999, end: 1 }),
+        "👩‍🔬",
+        Some(Range { start: 999, end: 1 }),
+    );
     assert_eq!(m.text(), "👩‍🔬");
     assert_eq!(m.marked(), Some(0..m.text().len()));
     assert_eq!(m.selected_text(), "👩‍🔬");

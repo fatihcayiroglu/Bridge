@@ -230,7 +230,7 @@ impl TextModel {
         // at end of text: select the last segment
         self.text
             .split_word_bound_indices()
-            .last()
+            .next_back()
             .map(|(i, s)| i..i + s.len())
             .unwrap_or(0..0)
     }
@@ -489,8 +489,7 @@ impl TextModel {
         let cluster = &self.text[g..c];
         let mut chars = cluster.chars();
         let first = chars.next();
-        let has_rtl_or_indic_marks =
-            first.is_some_and(|f| matches!(f as u32, 0x0590..=0x08FF | 0x0900..=0x0DFF));
+        let has_rtl_or_indic_marks = first.is_some_and(|f| matches!(f as u32, 0x0590..=0x0DFF));
         if has_rtl_or_indic_marks && cluster.chars().count() > 1 {
             let last = cluster.char_indices().last().unwrap().0;
             g + last

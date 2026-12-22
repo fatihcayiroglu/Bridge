@@ -1,9 +1,11 @@
 name: Rust / GPUI
 
 # Formatting, compilation, Clippy (warnings are errors) and tests for the Rust code that ships:
-# the shared core workspace (rust/) and the native GPUI desktop client (prototypes/gpui-client,
-# which builds the vendored GPUI from prototypes/gpui-spikes/vendor). Every gate runs against the
-# committed lockfiles (--locked), so a dependency change has to arrive through a reviewed lockfile.
+# the shared core workspace (rust/), the native GPUI desktop client (prototypes/gpui-client,
+# which builds the vendored GPUI from prototypes/gpui-spikes/vendor) and the client's text field
+# (prototypes/gpui-spikes/text-field: a path dependency, so the client job builds it but does not
+# run its tests). Every gate runs against the committed lockfiles (--locked), so a dependency
+# change has to arrive through a reviewed lockfile.
 
 on:
   pull_request:
@@ -11,6 +13,8 @@ on:
       - 'rust/**'
       - 'prototypes/gpui-client/**'
       - 'prototypes/gpui-spikes/vendor/**'
+      - 'prototypes/gpui-spikes/text-field/**'
+      - 'prototypes/gpui-spikes/Cargo.lock'
       - '.github/workflows/rust-gpui.yml'
   push:
     branches: [main]
@@ -18,6 +22,8 @@ on:
       - 'rust/**'
       - 'prototypes/gpui-client/**'
       - 'prototypes/gpui-spikes/vendor/**'
+      - 'prototypes/gpui-spikes/text-field/**'
+      - 'prototypes/gpui-spikes/Cargo.lock'
       - '.github/workflows/rust-gpui.yml'
   workflow_dispatch:
 
@@ -47,8 +53,19 @@ jobs:
         include:
           - name: Rust core (rust/)
             dir: rust
+            scope: --workspace
+            fmt: --all
           - name: GPUI client (prototypes/gpui-client)
             dir: prototypes/gpui-client
+            scope: --workspace
+            fmt: --all
+            native: true
+          # Only the text field: the rest of gpui-spikes are feasibility spikes, not shipped.
+          - name: GPUI text field (prototypes/gpui-spikes/text-field)
+            dir: prototypes/gpui-spikes
+            scope: -p bridge-text-field
+            fmt: -p bridge-text-field
+            native: true
     defaults:
       run:
         working-directory: ${{ matrix.dir }}
@@ -62,7 +79,7 @@ jobs:
           rustc --version && cargo --version && cargo clippy --version
 
       - name: Install native build dependencies
-        if: matrix.dir == 'prototypes/gpui-client'
+        if: matrix.native
         working-directory: .
         run: |
           sudo apt-get update -qq
@@ -85,13 +102,13 @@ jobs:
           restore-keys: rust-${{ matrix.dir }}-${{ env.RUST_TOOLCHAIN }}-
 
       - name: Format
-        run: cargo fmt --all -- --check
+        run: cargo fmt ${{ matrix.fmt }} -- --check
 
       - name: Compile (all targets)
-        run: cargo check --locked --workspace --all-targets
+        run: cargo check --locked ${{ matrix.scope }} --all-targets
 
       - name: Clippy
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+        run: cargo clippy --locked ${{ matrix.scope }} --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test --locked --workspace --no-fail-fast
+        run: cargo test --locked ${{ matrix.scope }} --no-fail-fast
