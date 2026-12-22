@@ -21,9 +21,58 @@ mod access;
 pub use access::AccessChange;
 use access::AccessState;
 
+/// A password or second-factor code on its way to the backend. `Debug` never shows it, so a
+/// logged or failed-assertion `Command` cannot leak it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Secret(String);
+
+impl Secret {
+    pub fn new(value: impl Into<String>) -> Self {
+        Self(value.into())
+    }
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Secret(<redacted>)")
+    }
+}
+
+/// Where sign-in stands. The backend signs in by itself when it was started with credentials
+/// (`--user/--password` or the environment); otherwise, or when that fails, the app asks.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum SignIn {
+    /// The backend is signing in (startup credentials or the last submit).
+    #[default]
+    Pending,
+    /// Ask for username and password; `error` explains the last failure.
+    Credentials {
+        error: Option<String>,
+    },
+    /// The password was accepted; ask for the TOTP or backup code.
+    TwoFactor {
+        error: Option<String>,
+    },
+    SignedIn,
+}
+
 /// Work for the backend (network). The UI never talks to the network directly.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
+    /// Sign in with credentials typed into the app.
+    SignIn {
+        username: String,
+        password: Secret,
+    },
+    /// Second sign-in step: a TOTP or backup code for the pending challenge.
+    TwoFactorCode {
+        code: Secret,
+    },
+    /// Abandon the pending two-factor challenge and ask for the password again.
+    CancelSignIn,
     LoadServers {
         query: u64,
     },
@@ -604,6 +653,12 @@ pub enum ConnState {
 /// Network → UI.
 #[derive(Debug, Clone)]
 pub enum NetEvent {
+    /// No usable credentials: show the sign-in form.
+    SignInNeeded,
+    /// The password was accepted and the account needs its second factor.
+    TwoFactorNeeded,
+    /// The code was not accepted; the same challenge takes another code.
+    TwoFactorRejected(String),
     LoggedIn {
         user: User,
     },
@@ -880,6 +935,7 @@ pub struct AppState {
     pub(crate) hidden_in_tray: bool,
     pub(crate) refresh_history_on_restore: bool,
     pub me: Option<User>,
+    pub sign_in: SignIn,
     pub conn: Option<ConnState>,
     pub servers: Vec<Server>,
     pub channels: BTreeMap<String, Vec<Channel>>,
@@ -2793,6 +2849,53 @@ impl AppState {
         format!("gpui-{}-{}", now_ms as u64, self.next_local)
     }
 
+    /// Submit the sign-in form. Both fields are required; the username is trimmed, the password
+    /// is sent exactly as typed. Nothing is sent unless the form is showing.
+    pub fn submit_sign_in(&mut self, username: &str, password: &str) -> Option<Command> {
+        if !matches!(self.sign_in, SignIn::Credentials { .. }) {
+            return None;
+        }
+        let username = username.trim();
+        if username.is_empty() || password.is_empty() {
+            self.sign_in = SignIn::Credentials {
+                error: Some("Kullanıcı adı ve şifre gerekli.".into()),
+            };
+            return None;
+        }
+        self.sign_in = SignIn::Pending;
+        Some(Command::SignIn {
+            username: username.to_owned(),
+            password: Secret::new(password),
+        })
+    }
+
+    /// Submit the second-factor code (trimmed). Only in the code step.
+    pub fn submit_two_factor(&mut self, code: &str) -> Option<Command> {
+        if !matches!(self.sign_in, SignIn::TwoFactor { .. }) {
+            return None;
+        }
+        let code = code.trim();
+        if code.is_empty() {
+            self.sign_in = SignIn::TwoFactor {
+                error: Some("Doğrulama kodu gerekli.".into()),
+            };
+            return None;
+        }
+        self.sign_in = SignIn::Pending;
+        Some(Command::TwoFactorCode {
+            code: Secret::new(code),
+        })
+    }
+
+    /// Leave the code step for the password form.
+    pub fn cancel_two_factor(&mut self) -> Option<Command> {
+        if !matches!(self.sign_in, SignIn::TwoFactor { .. }) {
+            return None;
+        }
+        self.sign_in = SignIn::Credentials { error: None };
+        Some(Command::CancelSignIn)
+    }
+
     /// Apply a network event. Returns follow-up commands.
     pub fn apply(&mut self, ev: NetEvent) -> Vec<Command> {
         let prev_server = self.selected_server.clone();
@@ -2891,7 +2994,20 @@ impl AppState {
             NetEvent::Search(_) => vec![],
             NetEvent::Notifications(_) => vec![],
             NetEvent::Moderation(_) => vec![],
+            NetEvent::SignInNeeded => {
+                self.sign_in = SignIn::Credentials { error: None };
+                vec![]
+            }
+            NetEvent::TwoFactorNeeded => {
+                self.sign_in = SignIn::TwoFactor { error: None };
+                vec![]
+            }
+            NetEvent::TwoFactorRejected(e) => {
+                self.sign_in = SignIn::TwoFactor { error: Some(e) };
+                vec![]
+            }
             NetEvent::LoggedIn { user } => {
+                self.sign_in = SignIn::SignedIn;
                 // Account/endpoint switch: drop any canvas state from the previous account.
                 self.draw = None;
                 self.clear_draw_activity_panel();
@@ -2901,6 +3017,9 @@ impl AppState {
             }
             NetEvent::LoginFailed(e) => {
                 self.pending_deep_link = None;
+                self.sign_in = SignIn::Credentials {
+                    error: Some(e.clone()),
+                };
                 self.last_error = Some(e);
                 vec![]
             }

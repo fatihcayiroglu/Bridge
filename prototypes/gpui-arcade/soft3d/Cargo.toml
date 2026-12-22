@@ -1,0 +1,13 @@
+[package]
+name = "bridge-soft3d"
+version = "0.1.0"
+description = "Dependency-free CPU rasterizer for the bridge-game-core scene contract (reference renderer)"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bridge-game-core = { path = "../../../rust/bridge-game-core" }
+
+[lints]
+workspace = true

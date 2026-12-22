@@ -3,6 +3,7 @@
 //! UI with a scripted fake instead (see tests/).
 
 use std::{
+    collections::VecDeque,
     io,
     sync::{Arc, Mutex},
     time::Duration,
@@ -28,7 +29,7 @@ use crate::{
     search::{self, Cmd as SearchCmd},
     state::{
         AccessChange, AudioDevices, CanvasEvent, ChessEvent, ChessPromotion, ChessState, Command,
-        ConnState, DeviceChoice, NetEvent, VoicePrefs,
+        ConnState, DeviceChoice, NetEvent, Secret, VoicePrefs,
     },
     video::VideoTiles,
     voice::{self, CaptureCommand, JoinVoice, NativeVoice, ProducerEvent, VoiceControl, run_voice},
@@ -537,6 +538,114 @@ pub fn start_network(
     ))
 }
 
+/// Sign in before anything else. Startup credentials (flags or environment) are tried first;
+/// without them, or after any failure, the UI is asked ([`NetEvent::SignInNeeded`]) and the
+/// form's [`Command::SignIn`] is awaited. An account with two-factor authentication gets
+/// [`NetEvent::TwoFactorNeeded`]; a rejected code keeps the challenge
+/// ([`NetEvent::TwoFactorRejected`]), an expired one or [`Command::CancelSignIn`] goes back to
+/// the password. Other commands that arrive meanwhile are kept in `replay`, in order. `None`
+/// means shut down.
+async fn authenticate(
+    api: &Api,
+    creds: Credentials,
+    peer: &mut BackendPeer,
+    shutdown: &mut oneshot::Receiver<()>,
+    replay: &mut VecDeque<Command>,
+    send: &impl Fn(NetEvent),
+) -> Option<bridge_net::Session> {
+    enum Next {
+        Credentials(String, Secret),
+        Code(Secret),
+        Cancel,
+    }
+    // The next command that matters for sign-in; everything else is kept for later.
+    async fn next(
+        peer: &mut BackendPeer,
+        shutdown: &mut oneshot::Receiver<()>,
+        replay: &mut VecDeque<Command>,
+    ) -> Option<Next> {
+        loop {
+            let cmd = tokio::select! {
+                biased;
+                _ = &mut *shutdown => return None,
+                cmd = peer.commands.recv() => cmd?,
+            };
+            match cmd {
+                Command::Shutdown => return None,
+                Command::SignIn { username, password } => {
+                    return Some(Next::Credentials(username, password));
+                }
+                Command::TwoFactorCode { code } => return Some(Next::Code(code)),
+                Command::CancelSignIn => return Some(Next::Cancel),
+                other => replay.push_back(other),
+            }
+        }
+    }
+
+    let mut startup = (!creds.username.is_empty() && !creds.password.is_empty())
+        .then(|| (creds.username, Secret::new(creds.password)));
+    loop {
+        let (username, password) = match startup.take() {
+            Some(c) => c,
+            None => {
+                send(NetEvent::SignInNeeded);
+                loop {
+                    match next(peer, shutdown, replay).await? {
+                        Next::Credentials(u, p) => break (u, p),
+                        // No challenge is pending: ignore.
+                        Next::Code(_) | Next::Cancel => {}
+                    }
+                }
+            }
+        };
+        send(NetEvent::Connection(ConnState::Connecting));
+        let login = tokio::select! {
+            biased;
+            _ = &mut *shutdown => return None,
+            login = api.login(&username, password.expose()) => login,
+        };
+        drop(password);
+        let temp_token = match login {
+            Ok(LoginOutcome::Authenticated(session)) => return Some(session),
+            Ok(LoginOutcome::TwoFactorRequired { temp_token }) => temp_token,
+            Err(e) => {
+                send(NetEvent::LoginFailed(e.to_string()));
+                continue;
+            }
+        };
+        send(NetEvent::TwoFactorNeeded);
+        loop {
+            let code = match next(peer, shutdown, replay).await? {
+                Next::Code(code) => code,
+                Next::Cancel => break,
+                // The form is not showing in the code step: ignore.
+                Next::Credentials(..) => continue,
+            };
+            let checked = tokio::select! {
+                biased;
+                _ = &mut *shutdown => return None,
+                checked = api.two_factor_check(&temp_token, code.expose()) => checked,
+            };
+            match checked {
+                Ok(session) => return Some(session),
+                Err(ApiError::TwoFactorCodeRejected(reason)) => {
+                    send(NetEvent::TwoFactorRejected(reason));
+                }
+                Err(e) => {
+                    // Expired challenge, transport failure, ...: start over with the password.
+                    send(NetEvent::LoginFailed(e.to_string()));
+                    break;
+                }
+            }
+        }
+        // Back to the form (LoginFailed already showed it, or the user cancelled).
+        startup = None;
+        if peer.events.is_closed() {
+            return None;
+        }
+    }
+}
+
 async fn run(
     creds: Credentials,
     mut peer: BackendPeer,
@@ -548,7 +657,7 @@ async fn run(
     let send = |e: NetEvent| {
         let _ = ev.send(e);
     };
-    send(NetEvent::Connection(ConnState::Connecting));
+    // `authenticate` reports Connecting right before each sign-in attempt.
     let api = match Api::new(&creds.base_url) {
         Ok(a) => a,
         Err(e) => {
@@ -556,30 +665,19 @@ async fn run(
             return Ok(());
         }
     };
-    let login = tokio::select! {
-        biased;
-        _ = &mut shutdown => return Ok(()),
-        login = api.login(&creds.username, &creds.password) => login,
-    };
-    let session = match login {
-        Ok(LoginOutcome::Authenticated(s)) => s,
-        Ok(LoginOutcome::TwoFactorRequired { .. }) => {
-            send(NetEvent::LoginFailed(
-                ApiError::TwoFactorRequired.to_string(),
-            ));
-            return Ok(());
-        }
-        Err(e) => {
-            send(NetEvent::LoginFailed(e.to_string()));
-            return Ok(());
-        }
+    let base_url = creds.base_url.clone();
+    let mut replay = VecDeque::new();
+    let Some(session) =
+        authenticate(&api, creds, &mut peer, &mut shutdown, &mut replay, &send).await
+    else {
+        return Ok(());
     };
     let token = session.token.clone();
     send(NetEvent::LoggedIn { user: session.user });
     let connected = tokio::select! {
         biased;
         _ = &mut shutdown => return Ok(()),
-        connected = Realtime::connect(&creds.base_url, &token, T) => connected,
+        connected = Realtime::connect(&base_url, &token, T) => connected,
     };
     let (rt, mut rt_events) = match connected {
         Ok(x) => x,
@@ -883,18 +981,24 @@ async fn run(
 
     let mut sends = JoinSet::new();
     loop {
-        let cmd = tokio::select! {
-            biased;
-            _ = &mut shutdown => break,
-            _ = sends.join_next(), if !sends.is_empty() => continue,
-            cmd = peer.commands.recv() => match cmd {
-                Some(cmd) => cmd,
-                None => break,
+        // Commands the UI sent before sign-in finished run first, in order.
+        let cmd = match replay.pop_front() {
+            Some(cmd) => cmd,
+            None => tokio::select! {
+                biased;
+                _ = &mut shutdown => break,
+                _ = sends.join_next(), if !sends.is_empty() => continue,
+                cmd = peer.commands.recv() => match cmd {
+                    Some(cmd) => cmd,
+                    None => break,
+                },
             },
         };
         let (api, rt, token, ev) = (api.clone(), rt.clone(), token.clone(), ev.clone());
         match cmd {
             Command::Shutdown => break,
+            // Already signed in: a late form or code submit has nothing to do.
+            Command::SignIn { .. } | Command::TwoFactorCode { .. } | Command::CancelSignIn => {}
             Command::JoinVoice {
                 attempt,
                 server_id,
@@ -1589,6 +1693,9 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             | Command::Notifications(_)
             | Command::Moderation(_)
             | Command::Shutdown
+            | Command::SignIn { .. }
+            | Command::TwoFactorCode { .. }
+            | Command::CancelSignIn
             | Command::JoinVoice { .. }
             | Command::LeaveVoice
             | Command::LoadVoiceActivity { .. }

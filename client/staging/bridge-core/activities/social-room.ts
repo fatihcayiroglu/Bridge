@@ -167,8 +167,9 @@ export class SocialRoom {
     }
     const portal=nearbyWorldPortal(avatar.position,portalId);
     if (!portal) throw new Error('portal_too_far');
-    if (portal.stage !== 'lab' || portal.gameId !== 'mini-golf') throw new Error('portal_unavailable');
-    return {gameId:portal.gameId,launchPath:'/'};
+    if (portal.stage !== 'lab') throw new Error('portal_unavailable');
+    // Mini Golf keeps its original two-player lab; the arcade hosts every game.
+    return {gameId:portal.gameId,launchPath:portal.gameId === 'mini-golf' ? '/' : `/arcade/#game=${portal.gameId}`};
   }
 
   leave(authenticatedUserId: string): SocialRoomSnapshot {

@@ -23,8 +23,8 @@ test('3D social room is not mistakenly the eleventh game', () => {
   assert.equal(SOCIAL_ROOM.id, 'social-room');
   assert.equal(getMiniGame('social-room'), undefined);
 });
-test('only Mini Golf has staged core; no activity-v2 feature is production-enabled', () => {
-  assert.deepEqual(MINI_GAMES.filter(g => g.stage === 'staged-core').map(g => g.id), ['mini-golf']);
+test('all ten games are lab-playable; no activity-v2 feature is production-enabled', () => {
+  assert.equal(MINI_GAMES.filter(g => g.stage === 'lab-playable').length, 10);
   assert.equal(ACTIVITIES_V2_PRODUCTION_ENABLED, false);
   assert.equal(getMiniGame('mini-golf')?.title, 'Mini Golf 3D');
   assert.equal(getMiniGame('unknown'), undefined);

@@ -101,10 +101,10 @@ test('snapshot world metadata and coordinates cannot mutate server-authoritative
 import { WORLD_OBSTACLES, WORLD_PORTALS, AVATAR_COLLISION_RADIUS, isWalkableWorldSegment, nearbyWorldPortal } from '../world-map.ts';
 import { MINI_GAMES } from '../catalog.ts';
 
-test('all ten catalogued games have unique fixed-world portals, only Mini Golf has an offline lab',()=>{
+test('all ten catalogued games have unique fixed-world portals, every game portal leads to a loopback lab',()=>{
   assert.equal(WORLD_PORTALS.length,10);
   assert.deepEqual(new Set(WORLD_PORTALS.map(p=>p.gameId)),new Set(MINI_GAMES.map(p=>p.id)));
-  assert.deepEqual(WORLD_PORTALS.filter(p=>p.stage==='lab').map(p=>p.id),['mini-golf']);
+  assert.equal(WORLD_PORTALS.filter(p=>p.stage==='lab').length,10);
   for(const p of WORLD_PORTALS){
     assert.equal(p.title,MINI_GAMES.find(g=>g.id===p.id)?.title);
     assert.equal(worldDistrictAt(p.position)?.id,'arcade');
@@ -142,7 +142,8 @@ test('portal checks use current authoritative location, not arbitrary claimed ga
   assert.deepEqual(room.activatePortal('alice','mini-golf'),{gameId:'mini-golf',launchPath:'/'});
   assert.throws(()=>room.activatePortal('alice','mini-football'),/portal_too_far/);
   for(let x=-11;x<=-6;x++){now+=1000;room.move('alice',++seq,{x,z:23});}
-  assert.throws(()=>room.activatePortal('alice','eight-ball-pool'),/portal_unavailable/);
+  // The nine arcade games are now executable labs: the server answers with an exact local arcade path.
+  assert.deepEqual(room.activatePortal('alice','eight-ball-pool'),{gameId:'eight-ball-pool',launchPath:'/arcade/#game=eight-ball-pool'});
   room.leave('alice');
   assert.throws(()=>room.activatePortal('alice','mini-golf'),/not_a_member/);
 });

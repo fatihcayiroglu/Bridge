@@ -44,7 +44,7 @@ use crate::{
     },
     outbox::ChannelOutbox,
     search::Hit,
-    state::{AppState, ChannelLog, Command, ConnState, Delivery, NetEvent, Panel},
+    state::{AppState, ChannelLog, Command, ConnState, Delivery, NetEvent, Panel, SignIn},
     video::VideoGrid,
 };
 
@@ -309,6 +309,10 @@ pub struct ClientView {
     pub automod_enabled_text_field: Entity<TextField>,
     /// Step-up password field (single line; cleared after each submit/cancel).
     pub step_up_password: Entity<TextField>,
+    /// Sign-in form: username, masked password, and the second-factor code.
+    pub sign_in_user: Entity<TextField>,
+    pub sign_in_password: Entity<TextField>,
+    pub sign_in_code: Entity<TextField>,
     pub(crate) moderation_confirm_focus: FocusHandle,
     pub(crate) moderation_cancel_focus: FocusHandle,
     pub list_state: ListState,
@@ -442,6 +446,48 @@ impl ClientView {
             f.defer_submit_clear = true;
             f
         });
+        let single_line = |placeholder: &'static str, max: usize| {
+            move |cx: &mut Context<TextField>| {
+                let mut f = TextField::new(cx);
+                f.placeholder = placeholder.into();
+                f.multiline = false;
+                f.model.max_chars = Some(max);
+                f.defer_submit_clear = true;
+                f
+            }
+        };
+        let sign_in_user = cx.new(single_line("Kullanıcı adı", 64));
+        let sign_in_password = cx.new(|cx| {
+            let mut f = TextField::masked(cx);
+            f.placeholder = "Şifre".into();
+            f.model.max_chars = Some(128);
+            f.defer_submit_clear = true;
+            f
+        });
+        // TOTP or backup code; the server accepts at most 128 characters.
+        let sign_in_code = cx.new(single_line("Doğrulama kodu", 128));
+        cx.subscribe_in(
+            &sign_in_user,
+            window,
+            |this, _, ev: &TextFieldEvent, window, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    window.focus(&this.sign_in_password.read(cx).focus_handle(cx));
+                }
+            },
+        )
+        .detach();
+        cx.subscribe(&sign_in_password, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_sign_in(cx);
+            }
+        })
+        .detach();
+        cx.subscribe(&sign_in_code, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_two_factor(cx);
+            }
+        })
+        .detach();
         cx.subscribe(&step_up_password, |this, _, ev: &TextFieldEvent, cx| {
             if let TextFieldEvent::Submitted(text) = ev {
                 let cmds = this.state.submit_step_up(text);
@@ -522,6 +568,9 @@ impl ClientView {
             automod_config_text_field,
             automod_enabled_text_field,
             step_up_password,
+            sign_in_user,
+            sign_in_password,
+            sign_in_code,
             state: AppState::default(),
             commands,
             talk_control: None,
@@ -6163,8 +6212,148 @@ impl Focusable for ClientView {
     }
 }
 
-impl Render for ClientView {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl ClientView {
+    /// Send the sign-in form. The password field is cleared whatever happens, so the secret
+    /// stays in the UI only while it is being typed.
+    pub fn submit_sign_in(&mut self, cx: &mut Context<Self>) {
+        let user = self.sign_in_user.read(cx).text().to_string();
+        let password = self.sign_in_password.read(cx).text().to_string();
+        self.sign_in_password
+            .update(cx, |f, cx| f.clear_submitted_text(cx));
+        if let Some(cmd) = self.state.submit_sign_in(&user, &password) {
+            self.dispatch(vec![cmd], cx);
+        }
+        cx.notify();
+    }
+
+    /// Send the second-factor code; the field is cleared either way.
+    pub fn submit_two_factor(&mut self, cx: &mut Context<Self>) {
+        let code = self.sign_in_code.read(cx).text().to_string();
+        self.sign_in_code
+            .update(cx, |f, cx| f.clear_submitted_text(cx));
+        if let Some(cmd) = self.state.submit_two_factor(&code) {
+            self.dispatch(vec![cmd], cx);
+        }
+        cx.notify();
+    }
+
+    pub fn cancel_two_factor(&mut self, cx: &mut Context<Self>) {
+        self.sign_in_code
+            .update(cx, |f, cx| f.clear_submitted_text(cx));
+        if let Some(cmd) = self.state.cancel_two_factor() {
+            self.dispatch(vec![cmd], cx);
+        }
+        cx.notify();
+    }
+
+    /// Shown until the account is signed in: the username/password form, the code step, or
+    /// a "signing in" line while the backend works.
+    fn sign_in_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let button = |id: &'static str, label: &'static str| {
+            div()
+                .id(id)
+                .px_3()
+                .py_1()
+                .border_1()
+                .border_color(rgb(0x404249))
+                .bg(rgb(0x404249))
+                .cursor_pointer()
+                .child(label)
+        };
+        let error_line = |err: &Option<String>| {
+            err.as_ref().map(|e| {
+                div()
+                    .text_size(px(12.))
+                    .text_color(rgb(0xf87171))
+                    .child(format!("✗ {e}"))
+            })
+        };
+        let mut form = div()
+            .w(px(360.))
+            .p_4()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .bg(rgb(0x2b2d31))
+            .rounded(px(8.))
+            .child(div().text_size(px(20.)).child("Bridge'e giriş yap"));
+        // The rest of the window is not shown, so the form owns the keyboard: whenever none of
+        // its fields has focus (first show, after a re-render, after the code step), take it.
+        let focus = |window: &mut Window, field: &Entity<TextField>, cx: &mut Context<Self>| {
+            window.focus(&field.read(cx).focus_handle(cx));
+        };
+        match self.state.sign_in.clone() {
+            SignIn::Credentials { error } => {
+                let user_focused = self
+                    .sign_in_user
+                    .read(cx)
+                    .focus_handle(cx)
+                    .is_focused(window);
+                let password_focused = self
+                    .sign_in_password
+                    .read(cx)
+                    .focus_handle(cx)
+                    .is_focused(window);
+                if !user_focused && !password_focused {
+                    focus(window, &self.sign_in_user, cx);
+                }
+                form = form
+                    .child(self.sign_in_user.clone())
+                    .child(self.sign_in_password.clone())
+                    .children(error_line(&error))
+                    .child(button("sign-in-submit-btn", "Giriş yap").on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|v, _, _, cx| v.submit_sign_in(cx)),
+                    ));
+            }
+            SignIn::TwoFactor { error } => {
+                if !self
+                    .sign_in_code
+                    .read(cx)
+                    .focus_handle(cx)
+                    .is_focused(window)
+                {
+                    focus(window, &self.sign_in_code, cx);
+                }
+                form = form
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .child("Kimlik doğrulama uygulamandaki kodu ya da bir yedek kodu gir."),
+                    )
+                    .child(self.sign_in_code.clone())
+                    .children(error_line(&error))
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .child(button("two-factor-submit-btn", "Doğrula").on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|v, _, _, cx| v.submit_two_factor(cx)),
+                            ))
+                            .child(button("two-factor-cancel-btn", "Geri").on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|v, _, _, cx| v.cancel_two_factor(cx)),
+                            )),
+                    );
+            }
+            SignIn::Pending | SignIn::SignedIn => {
+                form = form.child(div().text_size(px(13.)).child("Giriş yapılıyor…"));
+            }
+        }
+        div()
+            .id("sign-in-view")
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(rgb(0x1e1f22))
+            .text_color(rgb(0xdbdee1))
+            .child(form)
+            .into_any_element()
+    }
+
+    fn main_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let this = cx.entity();
         let map = self.bounds.clone();
         let sel_server = self.state.selected_server.clone();
@@ -7130,5 +7319,14 @@ impl Render for ClientView {
                 )
                 .size_0(),
             )
+    }
+}
+
+impl Render for ClientView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.state.sign_in != SignIn::SignedIn {
+            return self.sign_in_view(window, cx);
+        }
+        self.main_view(window, cx).into_any_element()
     }
 }

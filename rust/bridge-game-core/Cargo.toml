@@ -1,0 +1,17 @@
+[package]
+name = "bridge-game-core"
+version = "0.1.0"
+description = "Platform-independent Activities V2 game rules, physics and scene contracts shared by native (GPUI) and web (WASM) clients"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No runtime dependencies: the core must compile for native, wasm32 and the
+# server unchanged. serde_json is only used to read TypeScript golden vectors.
+[dependencies]
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints]
+workspace = true

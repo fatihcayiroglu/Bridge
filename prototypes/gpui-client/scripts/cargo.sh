@@ -10,7 +10,8 @@ main() {
   export RUSTUP_HOME=/root/bridge-desktop-bench/rustup CARGO_HOME=/root/bridge-desktop-bench/cargo
   export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-/mnt/d/bridge-build/gpui/target-client}
   export PATH="$CARGO_HOME/bin:/root/gpui-spikes/node/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-  REPO=/mnt/c/Users/fatih/EVREN-Bridge-Dev/20261118-002730
+  # The checkout this script lives in (prototypes/gpui-client/scripts/ -> repo root); BRIDGE_REPO overrides.
+  REPO=${BRIDGE_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}
   SRC=/root/gpui-client-src
   # One GPUI cargo run at a time across all sessions (2026-12-10, parallel GPUI workstreams): the shared mirror
   # below is rewritten with rsync --delete, and each build needs several GB of RAM on this host. flock queues

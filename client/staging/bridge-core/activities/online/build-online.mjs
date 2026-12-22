@@ -3,7 +3,7 @@
  * the same WebGL renderer already used by Bridge's hot-seat demonstration.
  * The generated artifacts are committed to staging for run-without-tsc demos.
  */
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,5 +36,18 @@ try {
   writeFileSync(join(generated,'world-map.mjs'),worldCore);
   writeFileSync(join(generated,'party-access.mjs'),partyCore);
   writeFileSync(join(generated,'renderer.mjs'),"import { STARTER_COURSE } from './core.mjs';\n"+renderer+"\nexport { WebGLCourse };\n");
-  process.stdout.write('Generated MiniGolfRound and shared WebGLCourse modules from source.\n');
+  // Ten-game arcade: rules, physics and scene builders from games/*.ts, shared
+  // by the server (authority) and the browser (rendering only).
+  const gamesOut=join(tmp,'games-out');
+  const gamesRun=runTsc(['--strict','--skipLibCheck','--target','ES2022','--module','ES2022','--lib','ES2022',
+    '--allowImportingTsExtensions','--rewriteRelativeImportExtensions','--outDir',gamesOut,join(root,'games','index.ts')]);
+  if(gamesRun.status!==0)throw new Error(`Games TypeScript compilation failed: ${gamesRun.error?.message ?? gamesRun.stderr}\n${gamesRun.stdout}`);
+  const gamesDir=join(generated,'games');
+  rmSync(gamesDir,{recursive:true,force:true});
+  mkdirSync(gamesDir,{recursive:true});
+  for(const name of readdirSync(gamesOut).filter(f=>f.endsWith('.js')).sort()){
+    const code=readFileSync(join(gamesOut,name),'utf8').replace(/from ['"]\.\/([a-z0-9-]+)\.js['"]/g,"from './$1.mjs'");
+    writeFileSync(join(gamesDir,name.replace(/\.js$/,'.mjs')),code);
+  }
+  process.stdout.write('Generated MiniGolfRound, shared WebGLCourse and ten-game arcade modules from source.\n');
 } finally {rmSync(tmp,{recursive:true,force:true});}

@@ -1,0 +1,92 @@
+[
+ {
+  "id": "mini-golf",
+  "title": "Mini Golf 3D",
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "maxInputsPerSecond": 4,
+  "realtime": true,
+  "control": "aim"
+ },
+ {
+  "id": "eight-ball-pool",
+  "title": "8-Ball Pool 3D",
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "maxInputsPerSecond": 4,
+  "realtime": true,
+  "control": "aim"
+ },
+ {
+  "id": "tower-chaos",
+  "title": "Tower Chaos 3D",
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "maxInputsPerSecond": 4,
+  "realtime": true,
+  "control": "drop"
+ },
+ {
+  "id": "mini-kart-racing",
+  "title": "Mini Kart Racing",
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "maxInputsPerSecond": 30,
+  "realtime": true,
+  "control": "stick"
+ },
+ {
+  "id": "parkour-party",
+  "title": "Parkour Party",
+  "minPlayers": 2,
+  "maxPlayers": 12,
+  "maxInputsPerSecond": 30,
+  "realtime": true,
+  "control": "stick"
+ },
+ {
+  "id": "mini-football",
+  "title": "Mini Football",
+  "minPlayers": 2,
+  "maxPlayers": 10,
+  "maxInputsPerSecond": 30,
+  "realtime": true,
+  "control": "stick"
+ },
+ {
+  "id": "hide-and-seek",
+  "title": "Hide & Seek 3D",
+  "minPlayers": 3,
+  "maxPlayers": 12,
+  "maxInputsPerSecond": 30,
+  "realtime": true,
+  "control": "stick"
+ },
+ {
+  "id": "dodgeball-arena",
+  "title": "Dodgeball Arena",
+  "minPlayers": 2,
+  "maxPlayers": 12,
+  "maxInputsPerSecond": 30,
+  "realtime": true,
+  "control": "stick"
+ },
+ {
+  "id": "escape-room",
+  "title": "Escape Room 3D",
+  "minPlayers": 2,
+  "maxPlayers": 6,
+  "maxInputsPerSecond": 30,
+  "realtime": true,
+  "control": "stick"
+ },
+ {
+  "id": "last-one-standing",
+  "title": "Last One Standing",
+  "minPlayers": 2,
+  "maxPlayers": 16,
+  "maxInputsPerSecond": 30,
+  "realtime": true,
+  "control": "stick"
+ }
+]

@@ -1,0 +1,27 @@
+# Native Activities V2 prototype: bridge-game-core rules + a CPU 3D rasterizer
+# shown inside a GPUI 0.2.2 window. Development prototype only; build inside
+# WSL with scripts/cargo.sh (see README.md).
+[workspace]
+resolver = "3"
+members = ["soft3d", "app"]
+
+[workspace.package]
+edition = "2024"
+license = "UNLICENSED"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[patch.crates-io]
+# The same vendored GPUI 0.2.2 (+ Bridge patches) used by prototypes/gpui-spikes and gpui-client.
+gpui = { path = "../gpui-spikes/vendor/gpui" }
+xattr = { path = "../gpui-spikes/vendor/xattr" }

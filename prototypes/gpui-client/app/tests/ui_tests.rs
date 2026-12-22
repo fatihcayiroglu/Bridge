@@ -17,7 +17,7 @@ use bridge_gpui_client::{
     backend::{BackendPeer, link},
     drafts::{DraftOpener, Drafts},
     spawn_event_pump,
-    state::{Command, ConnState, Delivery, NetEvent, Panel},
+    state::{Command, ConnState, Delivery, NetEvent, Panel, Secret, SignIn},
     ui::{self, ClientView},
 };
 use gpui::{
@@ -1156,4 +1156,76 @@ fn chess_board_routes_keyboard_moves_and_exposes_the_current_seat_to_accesskit(
         "a",
         "ending the focused game restores keyboard input to the composer"
     );
+}
+
+#[gpui::test]
+fn sign_in_form_and_two_factor_step_drive_the_backend(cx: &mut TestAppContext) {
+    cx.update(ui::bind_keys);
+    let (ui_link, peer) = link();
+    let commands = ui_link.commands.clone();
+    let (view, cx) = cx.add_window_view(move |window, cx| ClientView::new(commands, window, cx));
+    let weak = view.downgrade();
+    cx.update(|_, cx| spawn_event_pump(weak, ui_link.events, cx));
+    cx.run_until_parked();
+    let mut h = Harness { view, peer, cx };
+    h.feed(NetEvent::SignInNeeded);
+
+    // The username field takes the keyboard; Enter moves to the (masked) password field.
+    h.cx.simulate_input("ben");
+    h.cx.simulate_keystrokes("enter");
+    h.cx.simulate_input("gizli parola");
+    h.view.read_with(h.cx, |v, cx| {
+        let pw = v.sign_in_password.read(cx);
+        assert!(pw.is_masked());
+        assert!(!pw.display_text().contains("gizli"), "drawn masked");
+        assert_eq!(v.composer.read(cx).text(), "", "the composer got nothing");
+    });
+    h.cx.simulate_keystrokes("enter");
+    assert_eq!(
+        h.drain(),
+        vec![Command::SignIn {
+            username: "ben".into(),
+            password: Secret::new("gizli parola"),
+        }]
+    );
+    h.view.read_with(h.cx, |v, cx| {
+        assert_eq!(v.sign_in_password.read(cx).text(), "", "cleared once sent");
+        assert_eq!(v.sign_in_user.read(cx).text(), "ben");
+        assert_eq!(v.state.sign_in, SignIn::Pending);
+    });
+
+    // Second factor: a rejected code keeps the step; the next code goes to the same challenge.
+    h.feed(NetEvent::TwoFactorNeeded);
+    h.cx.simulate_input("123456");
+    h.cx.simulate_keystrokes("enter");
+    assert_eq!(
+        h.drain(),
+        vec![Command::TwoFactorCode {
+            code: Secret::new("123456")
+        }]
+    );
+    h.feed(NetEvent::TwoFactorRejected("Invalid 2FA code".into()));
+    h.cx.simulate_input("654321");
+    h.cx.simulate_keystrokes("enter");
+    assert_eq!(
+        h.drain(),
+        vec![Command::TwoFactorCode {
+            code: Secret::new("654321")
+        }]
+    );
+
+    // Signed in: the main window takes over and loads the servers.
+    let me: User =
+        serde_json::from_value(json!({"_id": "u1", "username": "ben", "displayName": "Ben"}))
+            .unwrap();
+    h.feed(NetEvent::LoggedIn { user: me });
+    let cmds = h.drain();
+    assert!(
+        matches!(cmds.as_slice(), [Command::LoadServers { .. }]),
+        "{cmds:?}"
+    );
+    h.view.read_with(h.cx, |v, cx| {
+        assert_eq!(v.state.sign_in, SignIn::SignedIn);
+        assert_eq!(v.sign_in_code.read(cx).text(), "");
+    });
 }

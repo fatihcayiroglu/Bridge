@@ -1,0 +1,572 @@
+#!/usr/bin/env node
+/**
+ * Generates golden vectors from the TypeScript game sources (the current
+ * source of truth) for rust/bridge-game-core parity tests. Deterministic: run
+ * twice, get identical files. Usage (repo root):
+ *   node --experimental-strip-types client/staging/bridge-core/activities/games/tools/gen-rust-vectors.mjs
+ */
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Rng, resolveCircleBox, collideCircles, segmentHitsBox } from '../kit.ts';
+import { landBlock, towerGame, towerScene, craneX } from '../tower.ts';
+import { trackDistance, kartGame, kartScene, TRACK } from '../kart.ts';
+import { lastOneGame, lastOneScene } from '../lastone.ts';
+import { hideSeekGame, hideSeekScene } from '../hideseek.ts';
+import { footballGame, footballScene } from '../football.ts';
+import { dodgeballGame, dodgeScene } from '../dodgeball.ts';
+import { escapeGame, escapeScene, nearestInteractable, INTERACTABLES } from '../escape.ts';
+import { golfGame, golfScene, HOLES } from '../golf.ts';
+import { parkourGame, parkourScene, COURSE, platformOffset } from '../parkour.ts';
+import { poolGame, poolScene, TABLE } from '../pool.ts';
+import { GAME_MODULES, CONTROLS } from '../index.ts';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const out = resolve(here, '../../../../../../rust/bridge-game-core/vectors');
+mkdirSync(out, { recursive: true });
+const write = (name, data) => writeFileSync(join(out, name), JSON.stringify(data, null, 1) + '\n');
+
+// 1. RNG streams.
+write('rng.json', [1, 42, 0xdeadbeef, 0].map(seed => { const r = new Rng(seed); return { seed, values: Array.from({ length: 32 }, () => r.next()) }; }));
+
+// 2. Collision primitives over a seeded sweep of cases.
+const g = new Rng(2024);
+const circleBox = [], circles = [], segments = [];
+for (let i = 0; i < 200; i++) {
+  const box = { x: g.range(-3, 3), z: g.range(-3, 3), w: g.range(0.2, 4), d: g.range(0.2, 4) };
+  const pos = { x: g.range(-5, 5), z: g.range(-5, 5) }; const r = g.range(0.1, 1.5);
+  const p2 = { ...pos }; const n = resolveCircleBox(p2, r, box);
+  circleBox.push({ box, pos, r, out: p2, normal: n });
+  const pa = { x: g.range(-1, 1), z: g.range(-1, 1) }, pb = { x: g.range(-1, 1), z: g.range(-1, 1) };
+  const va = { x: g.range(-5, 5), z: g.range(-5, 5) }, vb = { x: g.range(-5, 5), z: g.range(-5, 5) };
+  const ra = g.range(0.2, 1), rb = g.range(0.2, 1), e = g.range(0, 1), ma = g.range(0.5, 6), mb = g.range(0.5, 6);
+  const io = { pa: { ...pa }, va: { ...va }, pb: { ...pb }, vb: { ...vb } };
+  const hit = collideCircles(io.pa, io.va, io.pb, io.vb, ra, rb, e, ma, mb);
+  circles.push({ pa, va, pb, vb, ra, rb, e, ma, mb, hit, out: io });
+  const a = { x: g.range(-5, 5), z: g.range(-5, 5) }, b = { x: g.range(-5, 5), z: g.range(-5, 5) };
+  segments.push({ a, b, box, hit: segmentHitsBox(a, b, box) });
+}
+write('collision.json', { circleBox, circles, segments });
+
+// 3. Tower stability.
+const towers = [];
+for (let i = 0; i < 300; i++) {
+  const n = 1 + g.int(6);
+  const stack = [{ x: 0, w: 4, owner: '' }];
+  for (let k = 0; k < n; k++) stack.push({ x: stack[stack.length - 1].x + g.range(-1.2, 1.2), w: g.range(1.4, 3.2), owner: 'a' });
+  const block = { x: stack[stack.length - 1].x + g.range(-2.5, 2.5), w: g.range(1.4, 3.2), owner: 'b' };
+  towers.push({ stack, block, outcome: landBlock(stack, block) });
+}
+write('tower.json', towers);
+
+// 4. Kart track distance.
+write('kart-track.json', Array.from({ length: 300 }, () => { const p = { x: g.range(-25, 55), z: g.range(-15, 50) }; return { p, ...trackDistance(p) }; }));
+
+// 5. Full Last One Standing simulations with scripted, seeded inputs.
+function lastOneRun(seed, n, ticks) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = lastOneGame.create(players, new Rng(seed));
+  const inputs = new Rng((seed ^ 0x5bd1e995) >>> 0);
+  const frames = [];
+  for (let t = 1; t <= ticks; t++) {
+    for (const id of players) {
+      const raw = { kind: 'stick', x: Math.round(inputs.range(-1, 1) * 1000) / 1000, z: Math.round(inputs.range(-1, 1) * 1000) / 1000,
+        jump: inputs.next() < 0.05, action: inputs.next() < 0.05 };
+      const parsed = lastOneGame.parseInput(raw);
+      if (s.players.some(p => p.id === id)) lastOneGame.apply(s, id, parsed);
+    }
+    lastOneGame.tick(s, 0.05);
+    const finished = lastOneGame.result(s).finished;
+    if (t % 5 === 0 || finished) {
+      frames.push({ t, time: s.time, done: s.done, tiles: [...s.tiles],
+        players: s.players.map(p => ({ id: p.id, x: p.pos.x, z: p.pos.z, y: p.y, vx: p.vel.x, vz: p.vel.z, out: p.outAt })),
+        event: s.event, hud: lastOneScene(lastOneGame.view(s, 'p0')).hud });
+    }
+    if (finished) break;
+  }
+  return { seed, n, ticks, frames, result: lastOneGame.result(s) };
+}
+write('lastone.json', [lastOneRun(7, 4, 400), lastOneRun(99, 8, 400), lastOneRun(12345, 16, 300)]);
+
+// 6. Full Hide & Seek simulations. Hiders wander on a seeded stream; seekers chase the
+// nearest hider (squared distance, no hypot, so both languages pick the same target) and
+// hold action, so tagging, the end conditions and the anti-wallhack view are all exercised.
+function hideSeekRun(seed, n, ticks, chase = true) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = hideSeekGame.create(players, new Rng(seed));
+  const inputs = new Rng((seed ^ 0x2545f491) >>> 0);
+  const q = v => Math.round(v * 1000) / 1000;
+  const frames = [];
+  for (let t = 1; t <= ticks; t++) {
+    for (const id of players) {
+      const me = s.players.find(p => p.id === id);
+      let x = q(inputs.range(-1, 1)), z = q(inputs.range(-1, 1));
+      const action = inputs.next() < 0.5;
+      if (me.seeker && chase) {
+        let best = null, bd = Infinity;
+        for (const h of s.players) {
+          if (h.seeker) continue;
+          const dx = h.pos.x - me.pos.x, dz = h.pos.z - me.pos.z, d2 = dx * dx + dz * dz;
+          if (d2 < bd) { bd = d2; best = { dx, dz }; }
+        }
+        if (best) { const m = Math.max(Math.abs(best.dx), Math.abs(best.dz), 1e-9); x = q(best.dx / m); z = q(best.dz / m); }
+      }
+      hideSeekGame.apply(s, id, hideSeekGame.parseInput({ kind: 'stick', x, z, jump: false, action }));
+    }
+    hideSeekGame.tick(s, 0.05);
+    const finished = hideSeekGame.result(s).finished;
+    if (t % 20 === 0 || finished) {
+      const frame = { t, time: s.time, done: s.done, event: s.event,
+        players: s.players.map(p => ({ id: p.id, seeker: p.seeker, x: p.pos.x, z: p.pos.z, vx: p.vel.x, vz: p.vel.z,
+          f: p.facing, taggedAt: p.taggedAt, tags: p.tags })) };
+      if (t % 100 === 0 || finished) frame.visible = Object.fromEntries(players.map(v => [v, hideSeekGame.view(s, v).players.map(p => p.id)]));
+      frames.push(frame);
+    }
+    if (finished) break;
+  }
+  const view = hideSeekGame.view(s, 'p0');
+  const scene = hideSeekScene(view);
+  return { seed, n, ticks, chase, frames, result: hideSeekGame.result(s), view, scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+write('hideseek.json', [hideSeekRun(3, 3, 2800), hideSeekRun(77, 6, 2800), hideSeekRun(4242, 12, 2800), hideSeekRun(5, 4, 2800, false)]);
+// 7. Full Mini Football matches. Each player gets behind the ball (squared distances and
+// max-normalised directions only, so both languages make the same choice), kicks toward the
+// other goal when in reach, and on a seeded 20% of ticks moves at random instead.
+function footballRun(seed, n, ticks) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = footballGame.create(players, new Rng(seed));
+  const inputs = new Rng((seed ^ 0x68e31da4) >>> 0);
+  const q = v => Math.round(v * 1000) / 1000;
+  const toward = (dx, dz) => { const m = Math.max(Math.abs(dx), Math.abs(dz), 1e-9); return [q(dx / m), q(dz / m)]; };
+  const reach2 = (0.6 + 0.35 + 0.45) ** 2;
+  const frames = [];
+  for (let t = 1; t <= ticks; t++) {
+    for (const id of players) {
+      const me = s.players.find(p => p.id === id);
+      const attack = me.team === 0 ? 1 : -1;
+      const rx = q(inputs.range(-1, 1)), rz = q(inputs.range(-1, 1));
+      const wander = inputs.next() < 0.2;
+      const bx = s.ball.pos.x - me.pos.x, bz = s.ball.pos.z - me.pos.z;
+      let x, z, action = false;
+      if (wander) { x = rx; z = rz; }
+      else if (bx * bx + bz * bz <= reach2) { [x, z] = toward(attack * 16 - me.pos.x, -me.pos.z); action = true; }
+      else [x, z] = toward(bx - attack * 0.8, bz);
+      footballGame.apply(s, id, footballGame.parseInput({ kind: 'stick', x, z, jump: false, action }));
+    }
+    footballGame.tick(s, 0.05);
+    const finished = footballGame.result(s).finished;
+    if (t % 40 === 0 || finished) {
+      frames.push({ t, clock: s.clock, pause: s.pause, done: s.done, event: s.event, score: [...s.score], lastTouch: s.lastTouch,
+        ball: { x: s.ball.pos.x, z: s.ball.pos.z, vx: s.ball.vel.x, vz: s.ball.vel.z },
+        players: s.players.map(p => ({ id: p.id, team: p.team, x: p.pos.x, z: p.pos.z, vx: p.vel.x, vz: p.vel.z, f: p.facing, cooldown: p.cooldown, goals: p.goals })),
+        hud: footballScene(footballGame.view(s, 'p0')).hud });
+    }
+    if (finished) break;
+  }
+  const scene = footballScene(footballGame.view(s, 'p0'));
+  return { seed, n, ticks, frames, result: footballGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+write('football.json', [footballRun(11, 2, 5200), footballRun(23, 4, 5200), footballRun(31, 7, 5200), footballRun(8, 10, 5200)]);
+// 9. Full Dodgeball games. A player with a ball turns to the nearest standing opponent and
+// presses action every 25th tick (a press is an edge, so it throws); without one it walks to
+// the nearest free ball and presses every 4th tick (a pick-up in reach, a catch brace
+// otherwise). A seeded 40% of ticks are random moves. Squared distances only. A passive run
+// never presses, so it reaches the time limit.
+function dodgeRun(seed, n, ticks, passive = false) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = dodgeballGame.create(players, new Rng(seed));
+  const inputs = new Rng((seed ^ 0x1b873593) >>> 0);
+  const q = v => Math.round(v * 1000) / 1000;
+  const toward = (dx, dz) => { const m = Math.max(Math.abs(dx), Math.abs(dz), 1e-9); return [q(dx / m), q(dz / m)]; };
+  const nearest = (from, items) => { let best = null, bd = Infinity; for (const it of items) { const dx = it.x - from.x, dz = it.z - from.z, d2 = dx * dx + dz * dz; if (d2 < bd) { bd = d2; best = [dx, dz]; } } return best; };
+  const frames = [];
+  for (let t = 1; t <= ticks; t++) {
+    for (const id of players) {
+      const me = s.players.find(p => p.id === id);
+      const rx = q(inputs.range(-1, 1)), rz = q(inputs.range(-1, 1));
+      const wander = inputs.next() < 0.4;
+      let x = rx, z = rz, action = false;
+      if (!wander) {
+        const target = me.holding !== null
+          ? nearest(me.pos, s.players.filter(p => !p.out && p.team !== me.team).map(p => p.pos))
+          : nearest(me.pos, s.balls.filter(b => b.holder === null).map(b => b.pos));
+        if (target) [x, z] = toward(target[0], target[1]);
+        action = !passive && (me.holding !== null ? t % 25 === 0 : t % 4 === 0);
+      }
+      dodgeballGame.apply(s, id, dodgeballGame.parseInput({ kind: 'stick', x, z, jump: false, action }));
+    }
+    dodgeballGame.tick(s, 0.05);
+    const finished = dodgeballGame.result(s).finished;
+    if (t % (passive ? 100 : 5) === 0 || finished) {
+      frames.push({ t, time: s.time, done: s.done, event: s.event,
+        players: s.players.map(p => ({ id: p.id, team: p.team, x: p.pos.x, z: p.pos.z, vx: p.vel.x, vz: p.vel.z, f: p.facing,
+          out: p.out, holding: p.holding, actionHeld: p.actionHeld, hits: p.hits, catching: p.catching })),
+        balls: s.balls.map(b => ({ x: b.pos.x, z: b.pos.z, vx: b.vel.x, vz: b.vel.z, holder: b.holder, thrower: b.thrower, live: b.live, team: b.team })),
+        hud: dodgeScene(dodgeballGame.view(s, 'p0')).hud });
+    }
+    if (finished) break;
+  }
+  const scene = dodgeScene(dodgeballGame.view(s, 'p0'));
+  return { seed, n, ticks, passive, frames, result: dodgeballGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+write('dodgeball.json', [dodgeRun(5, 2, 3200), dodgeRun(17, 6, 3200), dodgeRun(29, 12, 3200), dodgeRun(41, 8, 3200), dodgeRun(53, 4, 3200, true)]);
+
+// 10. Escape Room. Solving it takes a plan, so this section records every input it applies
+// (sticks only when they change) and Rust replays the log: the vectors pin the game, not the
+// plan. p0 reads the notes and the painting and works the code and lever pattern out of its
+// own private clues; p1 tries the keypad with no code, a wrong code and again during the
+// cooldown, then both hold the pressure plates. Others wander and examine from afar.
+function escapeRun(seed, n, ticks, solve = true) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = escapeGame.create(players, new Rng(seed));
+  const wander = new Rng((seed ^ 0x7f4a7c15) >>> 0);
+  const q = v => Math.round(v * 1000) / 1000 + 0; // no -0: JSON cannot carry it
+  const log = [], frames = [], last = {};
+  const close = (p, at, r) => Math.hypot(p.pos.x - at.x, p.pos.z - at.z) <= r;
+  const steerTo = (p, x, z) => {
+    const here = p.pos.x < 15 ? 0 : 1, there = x < 15 ? 0 : 1;
+    let tx = x, tz = z;
+    if (here !== there) [tx, tz] = Math.abs(p.pos.z - 6) <= 0.5 ? [there === 1 ? 17.5 : 12.5, 6] : [here === 0 ? 13 : 17, 6];
+    else if (x > 30 && p.pos.x < 29.5 && Math.abs(p.pos.z - 6) > 0.5) [tx, tz] = [29, 6];
+    const dx = tx - p.pos.x, dz = tz - p.pos.z, m = Math.max(Math.abs(dx), Math.abs(dz));
+    return m < 0.15 ? [0, 0] : [q(dx / m), q(dz / m)];
+  };
+  const act = (t, p, target, code) => {
+    let error = null;
+    try { escapeGame.apply(s, p.id, escapeGame.parseInput({ kind: 'interact', target, code })); } catch (e) { error = e.message; }
+    log.push({ t, id: p.id, target, code, error });
+  };
+  const reading = ['note-1', 'note-2', 'note-3', 'painting'];
+  let tester = 0, wrong = s.code === '000' ? '111' : '000';
+  for (let t = 1; t <= ticks; t++) {
+    for (const id of players) {
+      const p = s.players.find(x => x.id === id);
+      let stick = [0, 0];
+      if (s.exitOpen && solve) stick = steerTo(p, 32, 6);
+      else if (id === 'p0' && solve) {
+        const view = escapeGame.view(s, id);
+        if (reading.length) {
+          const at = INTERACTABLES[reading[0]];
+          if (close(p, at, 1.5)) act(t, p, reading.shift(), null); else stick = steerTo(p, at.x, at.z);
+        } else if (!s.innerOpen) {
+          const at = INTERACTABLES.keypad;
+          const code = view.clues.filter(c => c.startsWith('Note')).map(c => c.at(-1)).join('');
+          if (close(p, at, 1.5)) { if (t % 10 === 0) act(t, p, 'keypad', code); } else stick = steerTo(p, at.x, at.z);
+        } else {
+          const want = view.clues.find(c => c.startsWith('Painting')).slice('Painting: levers '.length).split(' · ').map(w => w === 'UP');
+          const i = view.levers.findIndex((l, k) => l !== want[k]);
+          if (i >= 0) { const at = INTERACTABLES[`lever-${i + 1}`]; if (close(p, at, 1.5)) act(t, p, `lever-${i + 1}`, null); else stick = steerTo(p, at.x, at.z); }
+          else stick = steerTo(p, 28, 10);
+        }
+      } else if (id === 'p1' && solve) {
+        const at = INTERACTABLES.keypad;
+        if (tester < 3) {
+          if (close(p, at, 1.5)) { act(t, p, 'keypad', tester === 0 ? null : wrong); tester++; } else stick = steerTo(p, at.x, at.z);
+        } else if (s.innerOpen) stick = steerTo(p, 19, 10);
+      } else {
+        if (t % 20 === 1) last[`w${id}`] = [q(wander.range(-1, 1)), q(wander.range(-1, 1))];
+        stick = last[`w${id}`];
+        if (t % 200 === 0) act(t, p, 'painting', null);
+      }
+      if (!last[id] || last[id][0] !== stick[0] || last[id][1] !== stick[1]) {
+        escapeGame.apply(s, id, escapeGame.parseInput({ kind: 'stick', x: stick[0], z: stick[1], jump: false, action: false }));
+        log.push({ t, id, x: stick[0], z: stick[1] });
+        last[id] = stick;
+      }
+    }
+    escapeGame.tick(s, 0.05);
+    const finished = escapeGame.result(s).finished;
+    if (t % (solve ? 20 : 400) === 0 || finished) {
+      frames.push({ t, time: s.time, cooldown: s.cooldown, innerOpen: s.innerOpen, exitOpen: s.exitOpen, levers: [...s.levers],
+        attempts: s.attempts, escaped: s.escaped, done: s.done, event: s.event,
+        players: s.players.map(p => ({ id: p.id, x: p.pos.x, z: p.pos.z, vx: p.vel.x, vz: p.vel.z, f: p.facing })),
+        clues: Object.fromEntries(players.map(v => [v, escapeGame.view(s, v).clues])),
+        plates: escapeGame.view(s, 'p0').plates, hud: escapeScene(escapeGame.view(s, 'p0')).hud });
+    }
+    if (finished) break;
+  }
+  const scene = escapeScene(escapeGame.view(s, 'p0'));
+  return { seed, n, ticks, solve, code: s.code, pattern: s.pattern, log, frames, result: escapeGame.result(s),
+    scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+const near = new Rng(31337);
+write('escape.json', { runs: [escapeRun(1, 2, 9000), escapeRun(9, 4, 9000), escapeRun(21, 3, 12100, false)],
+  nearest: Array.from({ length: 300 }, () => { const x = near.range(-1, 31), z = near.range(-1, 13); return { x, z, id: nearestInteractable(x, z) }; }) });
+
+// 11. Mini Golf, replayed from TypeScript's input log. The player whose turn it is aims at
+// the cup with seeded noise (walls make some holes need several shots, and the stroke limit
+// is reached too); out-of-turn shots and shots while a ball rolls are tried and refused; in
+// one round a player leaves mid-game.
+function golfRun(seed, n, ticks, leave = null) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = golfGame.create(players, new Rng(seed));
+  const aim = new Rng((seed ^ 0x3c6ef372) >>> 0);
+  const r6 = v => Math.round(v * 1e6) / 1e6;
+  const log = [], frames = [];
+  const shoot = (t, id, angle, power) => {
+    let error = null;
+    try { golfGame.apply(s, id, golfGame.parseInput({ kind: 'shot', angle, power })); } catch (e) { error = e.message; }
+    log.push({ t, id, angle, power, error });
+  };
+  for (let t = 1; t <= ticks; t++) {
+    if (leave && t === leave.t) { golfGame.remove(s, leave.id); log.push({ t, remove: leave.id }); }
+    const turn = s.order[s.turn];
+    if (!s.done && !s.moving && turn && t % 3 === 0) {
+      const b = s.balls.get(turn), cup = HOLES[s.hole].cup;
+      const dx = cup.x - b.pos.x, dz = cup.z - b.pos.z;
+      shoot(t, turn, r6(Math.atan2(dz, dx) + aim.range(-0.3, 0.3)), r6(Math.min(1, Math.max(0.05, Math.hypot(dx, dz) / 22 + aim.range(-0.05, 0.1)))));
+    }
+    if (!s.done && t % 97 === 0) { const other = s.order.find(id => id !== s.order[s.turn]); if (other) shoot(t, other, 0.5, 0.5); }
+    if (!s.done && s.moving && t % 53 === 0) shoot(t, s.moving, 1, 0.3);
+    golfGame.tick(s, 0.05);
+    const finished = golfGame.result(s).finished;
+    if (t % 50 === 0 || finished) {
+      frames.push({ t, hole: s.hole, order: [...s.order], turn: s.turn, moving: s.moving, done: s.done, event: s.lastEvent,
+        balls: [...s.balls.values()].map(b => ({ id: b.id, x: b.pos.x, z: b.pos.z, vx: b.vel.x, vz: b.vel.z, holed: b.holed, strokes: [...b.strokes] })),
+        hud: golfScene(golfGame.view(s, 'p0')).hud, focus: golfScene(golfGame.view(s, 'p0')).focus });
+    }
+    if (finished) break;
+  }
+  const scene = golfScene(golfGame.view(s, 'p0'));
+  return { seed, n, ticks, log, frames, result: golfGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+write('golf.json', [golfRun(2, 2, 30000), golfRun(13, 4, 30000), golfRun(27, 3, 30000, { t: 1500, id: 'p2' })]);
+
+// 12. Parkour Party, replayed from TypeScript's input log. Each runner heads for the centre
+// of the platform after the one it last stood on and presses jump every 10th tick while
+// grounded; a seeded 10% of ticks are random. Falls, respawns, checkpoints, moving platforms
+// all happen; aim is coarse (quarter steps) to keep the log short. Nobody this simple reaches
+// the finish, so one round puts a runner on the finish platform (a logged state change that
+// Rust applies too) to cover the podium, the grace period and the ranking.
+function parkourRun(seed, n, ticks, lift = null) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = parkourGame.create(players, new Rng(seed));
+  const noise = new Rng((seed ^ 0x6a09e667) >>> 0);
+  // `+ 0` turns -0 into 0: JSON cannot carry -0, and its sign reaches atan2 (facing).
+  const q = v => Math.round(v * 4) / 4 + 0;
+  const log = [], frames = [], last = {}, reached = {};
+  for (let t = 1; t <= ticks; t++) {
+    if (lift && t === lift.t) {
+      const r = s.runners.find(x => x.id === lift.id), fin = COURSE.length - 1, p = COURSE[fin];
+      r.pos = { x: p.x + p.w / 2, z: p.z + p.d / 2 }; r.y = p.top; r.vy = 0; r.vel = { x: 0, z: 0 }; r.ground = fin;
+      log.push([t, lift.id, 'lift']);
+    }
+    for (const id of players) {
+      const r = s.runners.find(x => x.id === id);
+      if (!r) continue;
+      if (r.ground !== null) reached[id] = Math.max(reached[id] ?? 0, r.ground);
+      const next = COURSE[Math.min((reached[id] ?? 0) + 1, COURSE.length - 1)];
+      const o = platformOffset(next, s.time);
+      const dx = next.x + o.x + next.w / 2 - r.pos.x, dz = next.z + o.z + next.d / 2 - r.pos.z;
+      const m = Math.max(Math.abs(dx), Math.abs(dz), 1e-9);
+      let x = q(dx / m), z = q(dz / m), jump = r.ground !== null && t % 10 === 0;
+      if (noise.next() < 0.1) { x = q(noise.range(-1, 1)); z = q(noise.range(-1, 1)); jump = noise.next() < 0.5; }
+      const key = `${x},${z},${jump}`;
+      if (last[id] !== key) {
+        parkourGame.apply(s, id, parkourGame.parseInput({ kind: 'stick', x, z, jump, action: false }));
+        log.push([t, id, x, z, jump ? 1 : 0]);
+        last[id] = key;
+      }
+    }
+    parkourGame.tick(s, 0.05);
+    const finished = parkourGame.result(s).finished;
+    if (t % 80 === 0 || finished) {
+      frames.push({ t, time: s.time, done: s.done, podium: [...s.podium], firstFinish: s.firstFinish,
+        runners: s.runners.map(r => ({ id: r.id, x: r.pos.x, z: r.pos.z, y: r.y, vy: r.vy, vx: r.vel.x, vz: r.vel.z, ground: r.ground,
+          checkpoint: r.checkpoint, f: r.facing, finished: r.finished, falls: r.falls, jumpHeld: r.jumpHeld })),
+        ranking: Object.keys(parkourGame.result(s).scores), hud: parkourScene(parkourGame.view(s, 'p0')).hud });
+    }
+    if (finished) break;
+  }
+  const scene = parkourScene(parkourGame.view(s, 'p0'));
+  return { seed, n, ticks, log, frames, result: parkourGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+write('parkour.json', [parkourRun(3, 2, 5000), parkourRun(19, 5, 2000), parkourRun(44, 9, 5000, { t: 600, id: 'p3' })]);
+
+// 13. 8-Ball Pool, replayed from TypeScript's input log. When the balls are still, the shooter
+// (with ball in hand, after a placement attempt that may be illegal) aims at a live ball of its
+// group, or any ball on an open table, the eight once its group is cleared, with seeded noise in
+// angle and power. Seeded rejected inputs: the other player shooting (wrong_turn), shooting while
+// balls roll (ball_in_motion), placing without ball in hand. One round ends with a player leaving.
+function poolRun(seed, ticks, leaveAt = null) {
+  const s = poolGame.create(['p0', 'p1'], new Rng(seed));
+  const noise = new Rng((seed ^ 0x3c6ef372) >>> 0);
+  const q = v => Math.round(v * 1000) / 1000 + 0; // no -0: JSON cannot carry it
+  const groupOf = n => n === 0 ? 'cue' : n === 8 ? 'eight' : n < 8 ? 'solids' : 'stripes';
+  const log = [], frames = [];
+  const tryInput = (t, id, raw) => {
+    const input = poolGame.parseInput(raw);
+    if (!input) throw new Error(`generator made an invalid input ${JSON.stringify(raw)}`);
+    let err = null;
+    try { poolGame.apply(s, id, input); } catch (e) { err = e.message; }
+    log.push(raw.kind === 'shot' ? [t, id, 'shot', raw.angle, raw.power, err] : [t, id, 'place', raw.x, raw.z, err]);
+    return err;
+  };
+  const snap = t => {
+    const r = poolGame.result(s);
+    frames.push({ t, turn: s.turn, moving: s.moving, ballInHand: s.ballInHand, breakShot: s.breakShot, done: s.done,
+      winner: s.winner, event: s.event, groups: { ...s.groups }, firstContact: s.firstContact, railAfterContact: s.railAfterContact,
+      potted: [...s.pottedThisShot],
+      balls: s.balls.map(b => [b.n, b.pos.x, b.pos.z, b.vel.x, b.vel.z, b.potted ? 1 : 0]),
+      scores: s.players.map(p => r.scores[p]), hud: poolScene(poolGame.view(s, 'p0')).hud });
+  };
+  for (let t = 1; t <= ticks && !s.done; t++) {
+    if (leaveAt !== null && t === leaveAt) { poolGame.remove(s, 'p1'); log.push([t, 'p1', 'leave', 0, 0, null]); snap(t); break; }
+    const me = s.players[s.turn], other = s.players[1 - s.turn];
+    if (s.moving) {
+      if (noise.next() < 0.01) tryInput(t, me, { kind: 'shot', angle: q(noise.range(-3, 3)), power: 0.5 });
+    } else {
+      if (noise.next() < 0.1) tryInput(t, other, { kind: 'shot', angle: 0.25, power: 0.5 });
+      if (!s.ballInHand && noise.next() < 0.05) tryInput(t, me, { kind: 'place', x: 5, z: 5 });
+      if (s.ballInHand) {
+        for (let k = 0; k < 6; k++) {
+          const raw = { kind: 'place', x: q(noise.range(0, TABLE.w)), z: q(noise.range(0, TABLE.d)) };
+          if (tryInput(t, me, raw) === null) break;
+        }
+      }
+      const cue = s.balls[0], mine = s.groups[me];
+      const left = mine ? s.balls.filter(b => !b.potted && groupOf(b.n) === mine) : [];
+      const targets = s.balls.filter(b => !b.potted && b.n !== 0 && (mine ? (left.length ? groupOf(b.n) === mine : b.n === 8) : b.n !== 8));
+      const aim = targets.length ? targets[noise.int(targets.length)] : s.balls.find(b => b.n === 8);
+      const angle = q(Math.atan2(aim.pos.z - cue.pos.z, aim.pos.x - cue.pos.x) + noise.range(-0.08, 0.08));
+      const power = s.breakShot ? 1 : q(noise.range(0.25, 1));
+      if (tryInput(t, me, { kind: 'shot', angle, power }) !== null) throw new Error('policy shot rejected');
+    }
+    const wasMoving = s.moving;
+    poolGame.tick(s, 0.05);
+    if ((wasMoving && !s.moving) || t % 200 === 0 || s.done) snap(t);
+  }
+  const scene = poolScene(poolGame.view(s, 'p0'));
+  return { seed, ticks, leaveAt, players: [...s.players], log, frames, result: poolGame.result(s),
+    scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+write('pool.json', [poolRun(1, 40000), poolRun(8, 40000), poolRun(21, 40000), poolRun(34, 40000, 300)]);
+
+// 15. Tower Chaos, full game, replayed from TypeScript's input log. On its turn a player drops
+// once the crane is within a seeded tolerance of the top block (tight players build, sloppy ones
+// miss or topple); a seeded few stall into the 8 s auto-drop. Rejected drops are logged with
+// their codes (wrong_turn, block_in_motion). One round has a player leave mid-game.
+function towerRun(seed, n, ticks, leave = null, skills = [0.05, 0.25, 0.6, 1.2], tallAt = null) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = towerGame.create(players, new Rng(seed));
+  const noise = new Rng((seed ^ 0x510e527f) >>> 0);
+  const skill = Object.fromEntries(players.map((p, i) => [p, skills[i % skills.length]]));
+  const log = [], frames = [];
+  const tryDrop = (t, id) => {
+    let err = null;
+    try { towerGame.apply(s, id, towerGame.parseInput({ kind: 'drop' })); } catch (e) { err = e.message; }
+    log.push([t, id, 'drop', err]);
+  };
+  const snap = t => {
+    const f = s.falling;
+    frames.push({ t, time: s.time, turn: s.turn, turnTime: s.turnTime, nextWidth: s.nextWidth, event: s.event, done: s.done,
+      crane: craneX(s), falling: f ? [f.x, f.w, f.y, f.vy, f.owner] : null,
+      lives: s.order.map(p => s.lives[p]), placed: s.order.map(p => s.placed[p]),
+      stack: s.stack.map(b => [b.x, b.w, b.owner]), hud: towerScene(towerGame.view(s, 'p0')).hud,
+      ranking: Object.keys(towerGame.result(s).scores) });
+  };
+  let stall = null;
+  for (let t = 1; t <= ticks && !s.done; t++) {
+    if (leave && t === leave.t) { towerGame.remove(s, leave.id); log.push([t, leave.id, 'leave', null]); snap(t); }
+    // A 29-block centred tower (logged; Rust builds the same) so the next good drop wins by height.
+    if (tallAt !== null && t >= tallAt && !s.falling && s.stack.length < 30 && !log.some(l => l[2] === 'tall')) {
+      s.stack = [s.stack[0], ...Array.from({ length: 29 }, () => ({ x: 0, w: 2, owner: s.order[0] }))];
+      log.push([t, s.order[0], 'tall', null]);
+    }
+    const me = s.order[s.turn];
+    if (noise.next() < 0.02) tryDrop(t, s.order[(s.turn + 1) % s.order.length]);
+    if (s.falling && noise.next() < 0.05) tryDrop(t, me);
+    if (!s.falling && s.lives[me] > 0) {
+      if (s.turnTime === 0) stall = noise.next() < 0.1;
+      const top = s.stack[s.stack.length - 1];
+      if (!stall && s.turnTime > 0.3 && Math.abs(craneX(s) - top.x) < skill[me]) tryDrop(t, me);
+    }
+    const wasFalling = s.falling !== null;
+    towerGame.tick(s, 0.05);
+    if ((wasFalling && s.falling === null) || t % 40 === 0 || s.done) snap(t);
+  }
+  const scene = towerScene(towerGame.view(s, 'p0'));
+  return { seed, n, ticks, leave, order: [...s.order], log, frames, result: towerGame.result(s),
+    scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+write('tower-game.json', [towerRun(4, 2, 20000), towerRun(15, 4, 20000), towerRun(29, 8, 20000, { t: 700, id: 'p2' }), towerRun(52, 3, 20000), towerRun(77, 2, 20000, null, [0.5], 300)]);
+
+// 16. Mini Kart Racing, full race, replayed from TypeScript's input log. Each driver steers for
+// the checkpoint after its next one once close, throttles, brakes and drifts (action) into sharp
+// turns, with seeded noise; inputs are quantised to eighths and logged when they change. Rounds
+// cover the countdown, barrier hits, kart collisions, three laps and the finishing order, a
+// driver who idles so the 30 s grace ends the race, and a driver leaving mid-race.
+function kartRun(seed, n, ticks, opts = {}) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = kartGame.create(players, new Rng(seed));
+  const grid = s.karts.map(k => k.id);
+  const noise = new Rng((seed ^ 0x9b05688c) >>> 0);
+  const q = v => Math.round(Math.max(-1, Math.min(1, v)) * 8) / 8 + 0; // no -0: JSON cannot carry it
+  const log = [], frames = [], last = {};
+  const snap = t => {
+    const v = kartGame.view(s, 'p0');
+    frames.push({ t, time: s.time, done: s.done, finishOrder: [...s.finishOrder], firstFinish: s.firstFinish,
+      karts: s.karts.map(k => [k.id, k.pos.x, k.pos.z, k.vel.x, k.vel.z, k.heading, k.lap, k.next, k.finished]),
+      viewRanking: v.ranking, ranking: Object.keys(kartGame.result(s).scores), hud: kartScene(v).hud });
+  };
+  for (let t = 1; t <= ticks && !s.done; t++) {
+    if (opts.leave && t === opts.leave.t) { kartGame.remove(s, opts.leave.id); log.push([t, opts.leave.id, 'leave', 0, 0, 0]); }
+    for (const k of s.karts) {
+      if (k.id === opts.idle) continue;
+      const near = Math.hypot(TRACK[k.next].x - k.pos.x, TRACK[k.next].z - k.pos.z) < 9;
+      const target = TRACK[near ? (k.next + 1) % TRACK.length : k.next];
+      let diff = Math.atan2(target.z - k.pos.z, target.x - k.pos.x) - k.heading;
+      while (diff > Math.PI) diff -= 2 * Math.PI;
+      while (diff < -Math.PI) diff += 2 * Math.PI;
+      let x = q(diff * 1.5), z = Math.abs(diff) > 1.4 ? q(0.5) : -1, action = Math.abs(diff) > 0.7;
+      if (noise.next() < 0.08) { x = q(noise.range(-1, 1)); z = q(noise.range(-1, 0.3)); action = noise.next() < 0.3; }
+      const key = `${x},${z},${action}`;
+      if (last[k.id] !== key) {
+        kartGame.apply(s, k.id, kartGame.parseInput({ kind: 'stick', x, z, jump: false, action }));
+        log.push([t, k.id, 'stick', x, z, action ? 1 : 0]);
+        last[k.id] = key;
+      }
+    }
+    kartGame.tick(s, 0.05);
+    const finishedBefore = frames.length ? frames[frames.length - 1].finishOrder.length : 0;
+    if (t % 40 === 0 || s.done || s.finishOrder.length !== finishedBefore || (opts.leave && t === opts.leave.t)) snap(t);
+  }
+  const scene = kartScene(kartGame.view(s, 'p0'));
+  return { seed, n, ticks, opts, grid, log, frames, result: kartGame.result(s),
+    scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud, rot: scene.prims.slice(0, 24).map(p => p.r ?? 0) } };
+}
+write('kart-race.json', [kartRun(6, 2, 7000), kartRun(23, 5, 7000, { idle: 'p3' }), kartRun(41, 8, 7000, { leave: { t: 500, id: 'p5' } })]);
+
+// 17. The registry: every module's id, title, limits, input rate and control scheme, in order.
+write('catalog.json', GAME_MODULES.map(m => ({ id: m.id, title: m.title, minPlayers: m.minPlayers, maxPlayers: m.maxPlayers,
+  maxInputsPerSecond: m.maxInputsPerSecond, realtime: m.realtime, control: CONTROLS[m.id] })));
+
+// 8. Math.hypot itself, bit for bit (as integer bit patterns, so JSON cannot round them).
+const bits = v => { const b = new DataView(new ArrayBuffer(8)); b.setFloat64(0, v); return b.getBigUint64(0).toString(); };
+const hy = new Rng(77);
+const hypotPairs = [[0, 0], [-0, 0], [3, 4], [1e-310, 1e-310], [1e300, 1e300], [5e-324, 0], [1, 1e-17]];
+for (let i = 0; i < 2000; i++) hypotPairs.push([hy.range(-40, 40), hy.range(-40, 40)]);
+for (let i = 0; i < 200; i++) hypotPairs.push([hy.range(-1, 1) * 1e-6, hy.range(-1, 1)]);
+write('hypot.json', hypotPairs.map(([a, b]) => [bits(a), bits(b), bits(Math.hypot(a, b))]));
+
+// 14. Math.sin / Math.cos / Math.atan2 bits. V8 uses fdlibm; the platform libm differs in
+// the last bit for a few percent of inputs, which chaotic games (pool) amplify. Seeded angles
+// across the game range and a wider one, near multiples of pi/2 (reduction edge cases), and
+// atan2 pairs at several scales plus every signed-zero / infinity combination.
+const trigRng = new Rng(0x7419);
+const angles = [0, -0, 1e-9, -1e-9, Math.PI / 6, Math.PI / 4, Math.PI / 2, Math.PI, 3 * Math.PI / 4, 2 * Math.PI, 100 * Math.PI, 2 ** 19 * Math.PI / 2 - 1];
+for (let i = 0; i < 1500; i++) angles.push(trigRng.range(-4 * Math.PI, 4 * Math.PI));
+for (let i = 0; i < 300; i++) angles.push(trigRng.range(-5e5, 5e5));
+for (let k = 1; k <= 64; k++) { const base = k * Math.PI / 2; angles.push(base, -base, base + 1e-12, base - 1e-12); }
+const trigPairs = [];
+const special = [0, -0, 1, -1, 2.5, -0.3, 1e-310, 1e300, Infinity, -Infinity];
+for (const y of special) for (const x of special) trigPairs.push([y, x]);
+for (let i = 0; i < 1500; i++) {
+  const scale = [1, 40, 1e-3, 1e-20, 1e20][i % 5];
+  trigPairs.push([trigRng.range(-1, 1) * scale, trigRng.range(-1, 1) * [1, 40, 1e-3, 1e20, 1e-20][(i * 3) % 5]]);
+}
+write('trig.json', {
+  sincos: angles.map(a => [bits(a), bits(Math.sin(a)), bits(Math.cos(a))]),
+  atan2: trigPairs.map(([y, x]) => [bits(y), bits(x), bits(Math.atan2(y, x))]),
+});
+process.stdout.write(`vectors written to ${out}\n`);
