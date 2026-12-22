@@ -12,6 +12,9 @@ use bridge_game_core::{
 };
 use serde_json::{Value, json};
 
+use super::hud::hud_line;
+use crate::i18n::Locale;
+
 /// Time between two views.
 const VIEW_EVERY: f64 = 0.1;
 /// Not faster than the server steps, so that no key press falls between two steps.
@@ -418,12 +421,13 @@ impl GameUi {
     }
 
     /// The game's own lines, with names in place of ids.
-    pub fn hud(&self) -> Vec<String> {
+    pub fn hud(&self, l: Locale) -> Vec<String> {
         let Some(view) = &self.state.view else {
             return vec![];
         };
         let lines = view.scene().hud.into_iter().filter(|line| !line.is_empty());
-        lines.map(|line| self.state.with_names(&line)).collect()
+        let named = |ids: &str| self.state.with_names(ids);
+        lines.map(|line| hud_line(l, &line, &named)).collect()
     }
 }
 

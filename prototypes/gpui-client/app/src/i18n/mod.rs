@@ -13,7 +13,7 @@
 //!   [`base_direction`] implements the UAX #9 paragraph-level rules P2/P3, and [`isolate`] wraps user text
 //!   for display inside a localised template.
 
-mod catalog;
+pub(crate) mod catalog;
 
 use std::sync::atomic::{AtomicU8, Ordering};
 

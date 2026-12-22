@@ -282,7 +282,8 @@ fn names_replace_ids() {
     view.turn = Some("ab".into());
     view.event = "ab shot".into();
     ui.update(state("mini-golf", Some(View::Golf(view)), Phase::Playing));
-    assert_eq!(ui.hud()[1..], ["Turn: Barış", "Barış shot"]);
+    assert_eq!(ui.hud(Locale::En)[1..], ["Turn: Barış", "Barış shot"]);
+    assert_eq!(ui.hud(Locale::Tr)[1..], ["Sıra: Barış", "Barış vurdu"]);
     let football = playing("mini-football");
     let labels = football.labels();
     let [(name, _)] = &labels[..] else {

@@ -5,6 +5,7 @@
 //! Nothing here knows GPUI or a clock: [`WorldUi::tick`] gets the time and the keys.
 
 pub mod game;
+pub mod hud;
 pub(crate) mod render;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};

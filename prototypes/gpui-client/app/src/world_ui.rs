@@ -273,7 +273,7 @@ pub fn hud(l: Locale, state: &AppState) -> Vec<String> {
     let Some(game) = state.world.as_ref().and_then(|w| w.game.as_ref()) else {
         return vec![];
     };
-    let mut lines = game.hud();
+    let mut lines = game.hud(l);
     if !game.digits.is_empty() {
         let code: String = game.digits.iter().map(u8::to_string).collect();
         lines.push(i18n::textf(l, Msg::WorldCode, &[("code", &code)]));
