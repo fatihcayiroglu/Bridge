@@ -1,7 +1,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {spawnSync} from 'node:child_process';
+import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
+import {spawn,spawnSync} from 'node:child_process';
 import {request as httpRequest} from 'node:http';
 import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -133,4 +133,18 @@ test('TypeScript round and local 3D WebGL renderer are shared verbatim in networ
  const proc=spawnSync(process.execPath,[resolve(root,'build-online.mjs')],{encoding:'utf8'});
  assert.equal(proc.status,0,proc.stderr||proc.stdout);
  assert.deepEqual([readFileSync(resolve(root,'generated/core.mjs'),'utf8'),readFileSync(resolve(root,'generated/renderer.mjs'),'utf8')],before);
+});
+
+test('builds running at the same time all succeed and leave the same modules',{timeout:60000},async()=>{
+  const games=resolve(root,'generated/games');
+  const read=()=>readdirSync(games).filter(f=>f.endsWith('.mjs')).sort().map(f=>[f,readFileSync(resolve(games,f),'utf8')]);
+  const before=read();
+  writeFileSync(resolve(games,'zz-removed-game.mjs'),'export {};\n');
+  const build=()=>new Promise(done=>{
+    const child=spawn(process.execPath,[resolve(root,'build-online.mjs')],{stdio:['ignore','ignore','pipe']});
+    let err='';child.stderr.on('data',d=>{err+=d;});
+    child.on('close',code=>done({code,err}));
+  });
+  for(const {code,err} of await Promise.all([build(),build(),build()]))assert.equal(code,0,err);
+  assert.deepEqual(read(),before,'nothing half written, left over or kept from a removed game');
 });
