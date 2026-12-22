@@ -1,6 +1,7 @@
 # mediasoup 3.31.0 worker: acquisition and verification procedure
 
-- **Status:** BLOCKED. No 3.31.0 worker executable is available in this environment.
+- **Status:** SUPERSEDED (2026-12-22). The owner adopted mediasoup 3.34.0; see `docs/MEDIASOUP_334_ADOPTION.md`. This procedure is kept as history.
+- **Former status:** BLOCKED. No 3.31.0 worker executable is available in this environment.
 - **Why:** mediasoup's postinstall downloads the prebuilt from GitHub release assets, and the source build fetches meson subprojects from GitHub. Both are excluded.
 - **Use:** this procedure applies once the owner supplies a worker through an authorized route.
 - **No worker SHA-256 is known or assumed here.**

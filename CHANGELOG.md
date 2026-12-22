@@ -1,3 +1,14 @@
+## [Unreleased] — 2026-12-22 — mediasoup 3.34.0
+
+### Changed
+- **mediasoup 3.34.0** (exact pin) replaces 3.31.0. 3.31.0's worker download breaks under the
+  `tar` 8.1.3 security override, which silently disabled the SFU. 3.34.0 installs with `tar` 8.
+
+### Known issues
+- **MEDIA-11 stays open.** On the hosted media lab, 3.34.0 does not meet the MEDIA-11 recovery
+  gates (A→B resumed within 15 s in 2 of 10 cycles). Thresholds are unchanged. Evidence:
+  `docs/MEDIASOUP_334_ADOPTION.md`.
+
 ## [Unreleased] — 2026-10-01 — P6: interop, AI and reliability
 
 P6 works through the gaps P5 carried forward. Evidence and the defect log are in

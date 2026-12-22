@@ -89,10 +89,14 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             server/package-lock.json
-      - name: Install root and server dependencies
+            electron/package-lock.json
+      - name: Install root, server and electron dependencies
         run: |
           npm ci --no-audit --no-fund
           cd server && npm ci --no-audit --no-fund
+          # The @electron/universal plist-patch contract (test:release-integrity) runs
+          # against electron's installed tree; the Electron binary is not needed.
+          cd ../electron && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-audit --no-fund
       - name: Minimum-runtime release contracts
         run: |
           npm run test:release-integrity
