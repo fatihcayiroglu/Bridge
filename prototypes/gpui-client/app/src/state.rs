@@ -3133,7 +3133,10 @@ impl AppState {
             NetEvent::Notifications(_) => vec![],
             NetEvent::Moderation(_) => vec![],
             NetEvent::SignInNeeded => {
-                self.sign_in = SignIn::Credentials { error: None };
+                // After a failure the form is there already, and says what went wrong.
+                if !matches!(self.sign_in, SignIn::Credentials { .. }) {
+                    self.sign_in = SignIn::Credentials { error: None };
+                }
                 vec![]
             }
             NetEvent::TwoFactorNeeded => {
