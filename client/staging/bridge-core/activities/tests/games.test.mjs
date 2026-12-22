@@ -149,6 +149,8 @@ test('8-ball: legal rack; cue strike collides; scratch is a foul with ball in ha
   resolveShot(t);
   assert.equal(t.ballInHand, true);
   assert.notEqual(t.players[t.turn], before);
+  // The message names the player who now holds the ball, not the one who fouled.
+  assert.equal(t.event, `foul by ${before}: ${t.players[t.turn]} has ball in hand`);
   assert.throws(() => poolGame.apply(t, t.players[t.turn], { kind: 'place', x: 0.1, z: 0.1 }), /illegal_placement/);
   poolGame.apply(t, t.players[t.turn], { kind: 'place', x: 5, z: 8 });
   const u = poolGame.create(['a', 'b'], new Rng(3));

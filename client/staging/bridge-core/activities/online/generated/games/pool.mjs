@@ -163,9 +163,10 @@ export function resolveShot(s) {
         cue.vel = { x: 0, z: 0 };
     }
     if (foul) {
+        // After the swap the shooter is the opponent of the player who fouled: they have ball in hand.
         s.turn = 1 - s.turn;
         s.ballInHand = true;
-        s.event = `foul by ${me}: ${opponent(s)} has ball in hand`;
+        s.event = `foul by ${me}: ${shooter(s)} has ball in hand`;
     }
     else if (ownPotted) {
         s.event = `${me} continues`;
