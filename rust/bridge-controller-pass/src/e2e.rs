@@ -590,6 +590,12 @@ impl<H: Host> HostInput<H> {
         self.end_with(HostSession::close)
     }
 
+    /// Ends control on this machine's own account: the game lost the foreground, the stream ended or
+    /// injection failed. Unlike [`Self::emergency_stop`], later requests are possible.
+    pub fn end_control(&mut self) -> Result<(), E2eError> {
+        self.end_with(HostSession::end_grant)
+    }
+
     pub fn viewer_disconnected(&mut self, viewer_user_id: &str) -> Result<(), E2eError> {
         self.end_with(|s| s.on_controller_disconnected(viewer_user_id))
     }
