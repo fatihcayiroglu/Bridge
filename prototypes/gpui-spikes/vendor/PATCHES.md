@@ -14,6 +14,7 @@ folder is benchmark-frozen and was not modified). Upstream sources: crates.io `g
 | gpui 0.2.2 | `src/gpui.rs` | `pub mod accessibility` behind the feature | Spike 2 |
 | gpui 0.2.2 | `src/window.rs` | `Window.accessibility` field; adapter created right after the platform window opens; `window_focus_changed` in the active-status callback; `window_bounds_changed` in `bounds_changed` | Spike 2 |
 | gpui 0.2.2 | `src/platform.rs`, `src/window.rs`, `src/platform/windows/window.rs`, `src/platform/linux/x11/window.rs` | Bridge-local G5 patch for reversible Win32 tray hiding and reporting X11 restore-bound availability | Let the application preserve the normal frame and restore a hidden window through the tray |
+| gpui 0.2.2 | `Cargo.toml` | `taffy` pin `=0.9.0` → `=0.9.2` (2026-12-22) | `taffy 0.9.2` moves `grid` 0.18 → `^1.0`, letting the lockfiles take `grid 1.0.1` (GHSA-38c5-483c-4qqp, integer overflow in `Grid::expand_rows`; taffy itself never calls that function). 0.9.1/0.9.2 also carry upstream layout fixes (flex `align-self: stretch` with auto margins, block/grid child measurement, grid alignment), so rendered layout can differ slightly from 0.9.0. `desktop-bench/gpui-app` is benchmark-frozen and keeps `=0.9.0`. |
 
 The spike-2 accessibility changes compile with the `accesskit` feature.
 `GPUI_DISABLE_ACCESSKIT=1` disables the adapter at run time.
