@@ -98,7 +98,7 @@ const REST: usize = MINUTE + MINUTES.len();
 pub const SLOTS: usize = REST + 12;
 
 /// Name and the end of the id: names are chosen freely, so two people can have the same one.
-fn who(person: &Person) -> String {
+pub(crate) fn who(person: &Person) -> String {
     isolate(&format!("{} (#{})", person.name, person.tag()))
 }
 

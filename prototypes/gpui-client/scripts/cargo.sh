@@ -33,7 +33,8 @@ main() {
   X="--exclude target --exclude logs --exclude node_modules --exclude devserver/setup.log"
   rsync -a --delete $X "$REPO/prototypes/gpui-client/" "$SRC/prototypes/gpui-client/"
   rsync -a --delete $X --exclude kit --exclude media-join/harness/node_modules "$REPO/prototypes/gpui-spikes/" "$SRC/prototypes/gpui-spikes/"
-  for crate in bridge-controller-pass bridge-core bridge-game-input bridge-net win-cred-local; do  # every rust/ path crate the client depends on
+  rsync -a --delete $X "$REPO/prototypes/gpui-arcade/" "$SRC/prototypes/gpui-arcade/"
+  for crate in bridge-controller-pass bridge-core bridge-game-core bridge-game-input bridge-net win-cred-local; do  # every rust/ path crate the client depends on
     rsync -a --delete --exclude target "$REPO/rust/$crate/" "$SRC/rust/$crate/"
   done
   cp "$REPO/rust/Cargo.toml" "$SRC/rust/Cargo.toml"

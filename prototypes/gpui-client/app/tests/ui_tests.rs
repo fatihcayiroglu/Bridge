@@ -1236,7 +1236,7 @@ mod control {
     use bridge_gpui_client::{
         control::{ControlCommand, ControlUi, HostUi, Pass, Person, ViewerUi},
         control_ui,
-        state::{VoicePhase, VoiceUi},
+        state::{Features, VoicePhase, VoiceUi},
     };
     use gpui::{Modifiers, MouseButton, Pixels, Point, point, px};
 
@@ -1288,6 +1288,10 @@ mod control {
                     received_rtp: 0,
                 },
             });
+            self.feed(NetEvent::Features(Features {
+                controller_pass: true,
+                social_world: false,
+            }));
             self.feed(NetEvent::Control {
                 attempt: Some(attempt),
                 ui,
@@ -1304,7 +1308,10 @@ mod control {
             self.drain().into_iter().filter_map(control).collect()
         }
 
-        fn node(&mut self, find: impl Fn(&gpui::accessibility::accesskit::Node) -> bool) -> u64 {
+        pub(super) fn node(
+            &mut self,
+            find: impl Fn(&gpui::accessibility::accesskit::Node) -> bool,
+        ) -> u64 {
             let view = self.view.clone();
             let tree = self
                 .cx
@@ -1315,7 +1322,7 @@ mod control {
             id
         }
 
-        fn centre(&mut self, id: u64) -> Point<Pixels> {
+        pub(super) fn centre(&mut self, id: u64) -> Point<Pixels> {
             let view = self.view.clone();
             let tree = self
                 .cx
@@ -1328,7 +1335,7 @@ mod control {
             )
         }
 
-        fn click(&mut self, label: &str) {
+        pub(super) fn click(&mut self, label: &str) {
             let id = self.node(|n| n.role() == Role::Button && n.label() == Some(label));
             let at = self.centre(id);
             self.cx.simulate_click(at, Modifiers::default());
@@ -1565,5 +1572,312 @@ mod control {
             ask(&mut h, a11y::CONTROL_PAD.0),
             a11y::Intent::None
         ));
+    }
+}
+
+/// The 3D social world: offered only where the server has it, walked with the keyboard, and every
+/// action reachable without seeing the picture.
+mod world {
+    use super::*;
+    use bridge_game_core::{
+        avatar::{Appearance, Emote, Part},
+        kit::Vec2,
+    };
+    use bridge_gpui_client::{
+        control::{ControlUi, Person},
+        state::{Features, VoicePhase, VoiceUi},
+        world::{AvatarState, Reason, WorldCommand, WorldEvent},
+        world_ui,
+    };
+    use std::time::Duration;
+
+    fn avatar(id: &str, x: f64) -> AvatarState {
+        AvatarState {
+            user_id: id.into(),
+            name: "Ayşe".into(),
+            look: Appearance::default(),
+            emote: Emote::None,
+            at: Vec2::new(x, 0.0),
+            sequence: 0,
+        }
+    }
+
+    impl Harness<'_> {
+        fn voice_room(&mut self, features: Features) -> u64 {
+            self.cx.update(|window, _| window.activate_window());
+            let room: Channel = serde_json::from_value(
+                json!({"_id": "v1", "serverId": "s1", "name": "ses", "type": "voice"}),
+            )
+            .unwrap();
+            let join = self.view.update(self.cx, |v, _| {
+                v.state.channels.get_mut("s1").unwrap().push(room);
+                v.state.join_voice("v1")
+            });
+            let [Command::JoinVoice { attempt, .. }] = join[..] else {
+                panic!("{join:?}")
+            };
+            self.feed(NetEvent::Voice {
+                attempt,
+                status: VoiceUi {
+                    channel_id: "v1".into(),
+                    phase: VoicePhase::Connected,
+                    sent_frames: 0,
+                    peers: 1,
+                    received_rtp: 0,
+                },
+            });
+            self.feed(NetEvent::Features(features));
+            self.drain();
+            attempt
+        }
+
+        fn world(&mut self, event: WorldEvent) {
+            let channel_id = "v1".into();
+            self.feed(NetEvent::World { channel_id, event });
+        }
+
+        /// In the world with somebody else.
+        fn enter(&mut self, can_remove: bool) {
+            self.voice_room(WORLD);
+            self.click("3B dünyaya gir");
+            self.world(WorldEvent::State {
+                you: "me".into(),
+                revision: 1,
+                can_remove,
+                avatars: vec![avatar("me", -14.0), avatar("user-u2ab", 0.0)],
+            });
+            self.world_sent();
+        }
+
+        fn world_sent(&mut self) -> Vec<WorldCommand> {
+            let world = |c| match c {
+                Command::World {
+                    channel_id,
+                    command,
+                } => {
+                    assert_eq!(channel_id, "v1");
+                    Some(command)
+                }
+                _ => None,
+            };
+            self.drain().into_iter().filter_map(world).collect()
+        }
+
+        fn labels(&mut self) -> Vec<(u64, String)> {
+            let view = self.view.clone();
+            let tree = self
+                .cx
+                .update(|w, cx| a11y::build_tree(view.read(cx), w, cx));
+            let label = |(id, n): &(_, gpui::accessibility::accesskit::Node)| {
+                let id: &gpui::accessibility::accesskit::NodeId = id;
+                n.label().map(|l| (id.0, l.to_owned()))
+            };
+            tree.nodes.iter().filter_map(label).collect()
+        }
+
+        fn has(&mut self, label: &str) -> bool {
+            self.labels().iter().any(|(_, l)| l == label)
+        }
+
+        fn wait(&mut self, ms: u64) {
+            for _ in 0..ms / 33 {
+                self.cx.executor().advance_clock(Duration::from_millis(33));
+                self.cx.run_until_parked();
+            }
+        }
+    }
+
+    const WORLD: Features = Features {
+        controller_pass: false,
+        social_world: true,
+    };
+
+    #[gpui::test]
+    fn experimental_features_are_offered_only_when_the_server_announces_them(
+        cx: &mut TestAppContext,
+    ) {
+        let mut h = setup(cx);
+        let attempt = h.voice_room(Features::default());
+        assert!(!h.has("3B dünyaya gir"));
+        let can_ask = |h: &mut Harness| {
+            h.feed(NetEvent::Control {
+                attempt: Some(attempt),
+                ui: ControlUi {
+                    can_ask: vec![Person {
+                        id: "user-u2ab".into(),
+                        name: "Ayşe".into(),
+                    }],
+                    ..Default::default()
+                },
+            });
+            h.view.read_with(h.cx, |v, _| v.state.control.can_ask.len())
+        };
+        assert_eq!(can_ask(&mut h), 0, "Controller Pass is off by default");
+        h.feed(NetEvent::Features(Features {
+            controller_pass: true,
+            social_world: true,
+        }));
+        assert_eq!(can_ask(&mut h), 1);
+        assert!(h.has("3B dünyaya gir"));
+        h.feed(NetEvent::Connection(ConnState::Reconnecting));
+        assert!(!h.has("3B dünyaya gir"));
+        assert_eq!(
+            h.view.read_with(h.cx, |v, _| v.state.features),
+            Features::default()
+        );
+    }
+
+    #[gpui::test]
+    fn walking_uses_the_keys_only_while_the_picture_has_them(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        h.enter(false);
+        assert!(
+            h.has("3B dünya · Merkez Meydan · 2 kişi burada"),
+            "{:?}",
+            h.labels()
+        );
+        h.cx.simulate_keystrokes("d");
+        h.wait(400);
+        assert_eq!(h.world_sent(), [], "the picture is not focused");
+        h.click("Yürümek için buraya tıkla");
+        h.cx.simulate_event(gpui::KeyDownEvent {
+            keystroke: gpui::Keystroke::parse("d").unwrap(),
+            is_held: false,
+        });
+        h.wait(400);
+        let sent = h.world_sent();
+        let [WorldCommand::Move { sequence: 1, to }] = sent[..] else {
+            panic!("one step until it is answered: {sent:?}")
+        };
+        assert!(to.x > -14.0 && to.z == 0.0, "right is +x: {to:?}");
+        // Leaving the picture stops the walk even though the key was never released.
+        h.cx.simulate_keystrokes("tab");
+        let mut there = avatar("me", to.x);
+        there.sequence = 1;
+        h.world(WorldEvent::Avatar {
+            revision: 2,
+            avatar: there,
+        });
+        h.wait(400);
+        h.world_sent();
+        let place = |h: &mut Harness| {
+            h.view
+                .read_with(h.cx, |v, _| v.state.world.as_ref().unwrap().position())
+        };
+        let before = place(&mut h);
+        h.wait(400);
+        assert_eq!(place(&mut h), before);
+    }
+
+    #[gpui::test]
+    fn the_avatar_is_changed_sent_and_kept_for_the_next_run(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("avatar.json");
+        let mut h = setup(cx);
+        h.view.update(h.cx, |v, _| v.set_avatar_file(file.clone()));
+        h.enter(false);
+        assert!(!h.has("Şapka: 1/6"));
+        h.click("Avatarımı değiştir");
+        h.click("Şapka: 1/6");
+        assert!(h.has("Şapka: 2/6"));
+        let mut want = Appearance::default();
+        want.cycle(Part::Hat, true);
+        assert_eq!(h.world_sent(), [WorldCommand::Look(want)]);
+        let look = |h: &mut Harness| h.view.read_with(h.cx, |v, _| v.state.world_look);
+        h.view.update(h.cx, |v, _| {
+            v.state.world_look = Appearance::default();
+            v.set_avatar_file(file.clone());
+        });
+        assert_eq!(look(&mut h), want);
+        std::fs::write(&file, r#"{"hat": 200}"#).unwrap();
+        h.view.update(h.cx, |v, _| v.set_avatar_file(file));
+        assert_eq!(look(&mut h), want, "a broken file changes nothing");
+    }
+
+    #[gpui::test]
+    fn people_can_be_hidden_reported_and_removed_by_moderators(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        h.enter(true);
+        let bob = "\u{2068}Ayşe (#u2ab)\u{2069}";
+        assert!(!h.has("Bildir: taciz"));
+        h.click(bob);
+        h.click(&format!("{bob} adlı kişiyi gizle"));
+        assert_eq!(h.world_sent(), [], "hiding is local");
+        assert!(h.has(&format!("{bob} adlı kişiyi göster")));
+        h.click("Bildir: taciz");
+        h.click(&format!("{bob} adlı kişiyi dünyadan çıkar"));
+        let user_id = || "user-u2ab".to_owned();
+        assert_eq!(
+            h.world_sent(),
+            [
+                WorldCommand::Report {
+                    user_id: user_id(),
+                    reason: Reason::Harassment
+                },
+                WorldCommand::Remove { user_id: user_id() }
+            ]
+        );
+        h.world(WorldEvent::Left {
+            revision: 3,
+            user_id: user_id(),
+            reason: "removed".into(),
+        });
+        assert!(!h.has(bob) && !h.has("Bildir: taciz"));
+        // Hidden people stay hidden when either side comes back.
+        h.click("Dünyadan çık");
+        assert_eq!(h.world_sent(), [WorldCommand::Leave]);
+        let hidden = h
+            .view
+            .read_with(h.cx, |v, _| v.state.world_hidden.contains("user-u2ab"));
+        assert!(hidden);
+    }
+
+    #[gpui::test]
+    fn members_cannot_remove_and_removal_or_leaving_voice_closes_the_world(
+        cx: &mut TestAppContext,
+    ) {
+        let mut h = setup(cx);
+        h.enter(false);
+        let bob = "\u{2068}Ayşe (#u2ab)\u{2069}";
+        h.click(bob);
+        assert!(!h.has(&format!("{bob} adlı kişiyi dünyadan çıkar")));
+        let ids: Vec<u64> = h.labels().into_iter().map(|(id, _)| id).collect();
+        // A slot that is not offered does nothing, whoever asks.
+        for slot in 0..world_ui::SLOTS {
+            let id = a11y::world_id(slot);
+            let request = ActionRequest {
+                action: Action::Click,
+                target_tree: TreeId::ROOT,
+                target_node: id,
+                data: None,
+            };
+            let intent = h.view.read_with(h.cx, |v, _| a11y::interpret(&request, v));
+            let refused = matches!(intent, a11y::Intent::None);
+            assert_eq!(refused, !ids.contains(&id.0), "slot {slot}");
+        }
+        assert_eq!(h.world_sent(), []);
+        h.world(WorldEvent::Left {
+            revision: 3,
+            user_id: "me".into(),
+            reason: "removed".into(),
+        });
+        assert!(
+            h.labels()
+                .iter()
+                .any(|(_, l)| l.contains("Bir moderatör seni"))
+        );
+        assert!(h.has("3B dünyaya gir"));
+        h.click("3B dünyaya gir");
+        h.world(WorldEvent::Refused {
+            op: "join".into(),
+            code: "FULL".into(),
+            at: None,
+        });
+        assert!(h.labels().iter().any(|(_, l)| l.contains("Dünya dolu")));
+        h.view.update(h.cx, |v, cx| {
+            let commands = v.state.leave_voice();
+            v.dispatch(commands, cx);
+        });
+        assert!(!h.labels().iter().any(|(_, l)| l.contains("3B dünya")));
     }
 }

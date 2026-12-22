@@ -21,6 +21,8 @@ pub mod ui;
 pub mod upload_sessions;
 pub mod video;
 mod voice;
+pub mod world;
+pub mod world_ui;
 
 /// Whether this build contains the key-delivery diagnostic at all (false unless built with
 /// `--features key-log`). Checked by tests/keylog_config.rs.

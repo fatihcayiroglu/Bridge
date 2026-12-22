@@ -1,0 +1,309 @@
+use super::*;
+
+/// The server's movement rules (`server/socket/handlers/social-world.ts`), fed over a link with
+/// delay and jitter.
+struct Server {
+    at: Vec2,
+    sequence: u64,
+    moved_at: f64,
+    revision: u64,
+    refused: Vec<String>,
+}
+
+impl Server {
+    fn receive(&mut self, now: f64, sequence: u64, to: Vec2) -> WorldEvent {
+        let elapsed = now - self.moved_at;
+        let step = (to.x - self.at.x).hypot(to.z - self.at.z);
+        let code = if sequence <= self.sequence {
+            "REPLAYED"
+        } else if elapsed < 0.05 || step > 1.0 + 1e-9 || step > 4.0 * elapsed + 1e-9 {
+            "TOO_FAST"
+        } else if !world::walkable(self.at, to) {
+            "BLOCKED"
+        } else {
+            (self.at, self.sequence, self.moved_at) = (to, sequence, now);
+            self.revision += 1;
+            return WorldEvent::Avatar {
+                revision: self.revision,
+                avatar: person("me", to, sequence),
+            };
+        };
+        self.refused.push(code.into());
+        WorldEvent::Refused {
+            op: "move".into(),
+            code: code.into(),
+            at: Some(self.at),
+        }
+    }
+}
+
+fn person(id: &str, at: Vec2, sequence: u64) -> AvatarState {
+    AvatarState {
+        user_id: id.into(),
+        name: id.to_uppercase(),
+        look: Appearance::default(),
+        emote: Emote::None,
+        at,
+        sequence,
+    }
+}
+
+fn at(x: f64, z: f64) -> Vec2 {
+    Vec2::new(x, z)
+}
+
+fn world_with(others: &[&str], start: Vec2) -> WorldUi {
+    let mut avatars = vec![person("me", start, 0)];
+    avatars.extend(others.iter().map(|id| person(id, at(0.0, 0.0), 0)));
+    WorldUi::new("c1".into(), "me".into(), 1, false, avatars).unwrap()
+}
+
+/// Walks for `seconds` with a delay per direction from `delay`; returns the client and the server.
+fn walk(
+    start: Vec2,
+    seconds: f64,
+    mut keys: impl FnMut(f64) -> Vec2,
+    mut delay: impl FnMut() -> f64,
+) -> (WorldUi, Server) {
+    let mut ui = world_with(&[], start);
+    let mut server = Server {
+        at: start,
+        sequence: 0,
+        moved_at: 99.0,
+        revision: 1,
+        refused: vec![],
+    };
+    let mut up = VecDeque::<(f64, u64, Vec2)>::new();
+    let mut down = VecDeque::<(f64, WorldEvent)>::new();
+    let mut now = 100.0;
+    while now < 100.0 + seconds {
+        now += 1.0 / 60.0;
+        while up.front().is_some_and(|(t, ..)| *t <= now) {
+            let (_, sequence, to) = up.pop_front().unwrap();
+            down.push_back((now + delay(), server.receive(now, sequence, to)));
+        }
+        while down.front().is_some_and(|(t, _)| *t <= now) {
+            assert_eq!(ui.apply(down.pop_front().unwrap().1), Outcome::Stay);
+        }
+        if let Some(WorldCommand::Move { sequence, to }) = ui.tick(now, keys(now - 100.0)) {
+            up.push_back((now + delay(), sequence, to));
+        }
+    }
+    (ui, server)
+}
+
+#[test]
+fn walking_reaches_the_server_at_full_speed_and_is_never_refused() {
+    // Released after four seconds; the last second lets the rest arrive.
+    let keys = |t| if t < 4.0 { at(1.0, 0.0) } else { at(0.0, 0.0) };
+    let (ui, server) = walk(at(-14.0, 0.0), 5.0, keys, || 0.04);
+    assert!(server.refused.is_empty(), "{:?}", server.refused);
+    assert!((server.at.x - -2.0).abs() < 0.2, "{:?}", server.at);
+    assert_eq!(ui.position(), server.at, "both agree once it stands still");
+}
+
+#[test]
+fn walking_around_props_on_a_bad_connection_ends_where_the_server_says() {
+    let mut rng = bridge_game_core::kit::Rng::new(3);
+    let mut turns = bridge_game_core::kit::Rng::new(5);
+    let mut dir = at(0.0, 0.0);
+    let mut next = 0.0;
+    let keys = move |t: f64| {
+        if t > 50.0 {
+            return at(0.0, 0.0);
+        }
+        if t >= next {
+            next = t + 0.7;
+            dir = at(turns.next_f64() - 0.5, turns.next_f64() - 0.5);
+        }
+        dir
+    };
+    let (ui, server) = walk(at(0.0, 0.0), 53.0, keys, move || {
+        0.03 + rng.next_f64() * 0.12
+    });
+    assert_eq!(ui.position(), server.at);
+    assert!(server.sequence > 100);
+    // Early steps are walked again; a wrong path would be the client's mistake.
+    assert!(!server.refused.iter().any(|c| c != "TOO_FAST"));
+}
+
+#[test]
+fn a_blocked_step_puts_the_avatar_back() {
+    let mut ui = world_with(&[], at(-14.0, 0.0));
+    ui.tick(1.0, at(1.0, 0.0));
+    let mut sent = None;
+    for i in 1..20 {
+        sent = sent.or(ui.tick(1.0 + f64::from(i) / 60.0, at(1.0, 0.0)));
+    }
+    assert!(matches!(sent, Some(WorldCommand::Move { sequence: 1, .. })));
+    ui.apply(WorldEvent::Refused {
+        op: "move".into(),
+        code: "BLOCKED".into(),
+        at: Some(at(-14.0, 0.0)),
+    });
+    assert_eq!(ui.position(), at(-14.0, 0.0));
+}
+
+#[test]
+fn a_lost_answer_stops_the_avatar_only_for_a_while() {
+    let mut ui = world_with(&[], at(-14.0, 0.0));
+    let mut sent = 0;
+    for i in 0..60 * 5 {
+        sent += usize::from(ui.tick(1.0 + f64::from(i) / 60.0, at(1.0, 0.0)).is_some());
+        assert!(ui.position().x + 14.0 < MAX_AHEAD + 1.1);
+    }
+    assert_eq!(sent, 2);
+}
+
+#[test]
+fn a_late_update_does_not_bring_back_who_left_but_returning_works() {
+    let mut ui = world_with(&["bob"], at(4.0, 0.0));
+    let left = |revision| WorldEvent::Left {
+        revision,
+        user_id: "bob".into(),
+        reason: "left".into(),
+    };
+    let update = |revision| WorldEvent::Avatar {
+        revision,
+        avatar: person("bob", at(1.0, 1.0), 1),
+    };
+    ui.selected = Some("bob".into());
+    ui.apply(left(5));
+    assert_eq!((ui.count(), &ui.selected), (1, &None));
+    ui.apply(update(4));
+    assert_eq!(ui.count(), 1);
+    ui.apply(update(6));
+    assert_eq!(ui.count(), 2);
+    ui.apply(left(5));
+    assert_eq!(ui.count(), 2, "an old departure");
+    let old = person("bob", at(9.0, 9.0), 0);
+    ui.apply(WorldEvent::Avatar {
+        revision: 5,
+        avatar: old,
+    });
+    assert_eq!(ui.others().next().unwrap().at, at(1.0, 1.0));
+}
+
+#[test]
+fn being_out_of_the_world_says_why() {
+    let out = |event| world_with(&["bob"], at(4.0, 0.0)).apply(event);
+    let left = |reason: &str| WorldEvent::Left {
+        revision: 9,
+        user_id: "me".into(),
+        reason: reason.into(),
+    };
+    let refused = |op: &str, code: &str| WorldEvent::Refused {
+        op: op.into(),
+        code: code.into(),
+        at: None,
+    };
+    use WorldNotice as N;
+    assert_eq!(out(left("left")), Outcome::Out(None));
+    assert_eq!(out(left("removed")), Outcome::Out(Some(N::Removed)));
+    assert_eq!(out(left("replaced")), Outcome::Out(Some(N::Replaced)));
+    assert_eq!(out(left("timeout")), Outcome::Out(Some(N::Lost)));
+    for op in ["move", "heartbeat", "emote"] {
+        let lost = out(refused(op, "NOT_IN_WORLD"));
+        assert_eq!(lost, Outcome::Out(Some(N::Lost)));
+    }
+    // The other person left; this one did not.
+    assert_eq!(out(refused("report", "NOT_IN_WORLD")), Outcome::Stay);
+}
+
+#[test]
+fn others_walk_smoothly_and_hidden_people_are_not_drawn() {
+    let mut ui = world_with(&["bob"], at(4.0, 0.0));
+    ui.tick(1.0, at(0.0, 0.0));
+    ui.apply(WorldEvent::Avatar {
+        revision: 2,
+        avatar: person("bob", at(0.45, 0.0), 1),
+    });
+    let mut seen = vec![];
+    for i in 1..=12 {
+        ui.tick(1.0 + f64::from(i) / 60.0, at(0.0, 0.0));
+        seen.push(ui.labels(&BTreeSet::new())[0].1[0]);
+    }
+    assert!(seen.windows(2).all(|w| w[1] >= w[0] && w[1] - w[0] < 0.1));
+    assert_eq!(*seen.last().unwrap(), 0.45);
+    let hidden = BTreeSet::from(["bob".to_owned()]);
+    let drawn = |hidden| ui.scene(hidden).prims.len();
+    assert!(drawn(&hidden) < drawn(&BTreeSet::new()));
+    assert!(ui.labels(&hidden).is_empty());
+}
+
+#[test]
+fn a_wave_ends_by_itself_and_sitting_does_not() {
+    for (emote, lasts) in [(Emote::Wave, false), (Emote::Sit, true)] {
+        let mut ui = world_with(&["bob"], at(4.0, 0.0));
+        ui.tick(1.0, at(0.0, 0.0));
+        let standing = ui.scene(&BTreeSet::new());
+        let mut bob = person("bob", at(0.0, 0.0), 0);
+        bob.emote = emote;
+        ui.apply(WorldEvent::Avatar {
+            revision: 2,
+            avatar: bob,
+        });
+        ui.tick(1.1, at(0.0, 0.0));
+        assert_ne!(ui.scene(&BTreeSet::new()), standing);
+        ui.tick(1.1 + EMOTE_SECONDS + 0.1, at(0.0, 0.0));
+        assert_eq!(ui.scene(&BTreeSet::new()) != standing, lasts, "{emote:?}");
+    }
+}
+
+#[test]
+fn messages_are_read_strictly_and_written_as_the_server_expects() {
+    let look = Appearance::random(9);
+    assert_eq!(look_from_json(&look_json(&look)), Some(look));
+    let avatar = json!({ "userId": "bob", "name": "Bob", "appearance": look_json(&look),
+        "emote": "sit", "x": 1.5, "z": -2, "sequence": 3 });
+    let read = |event: &str, payload: Value| WorldEvent::from_json(event, &payload);
+    let payload = json!({ "channelId": "c1", "revision": 7, "avatar": avatar });
+    let (channel, event) = read("world:avatar", payload.clone()).unwrap();
+    assert_eq!(channel, "c1");
+    let WorldEvent::Avatar {
+        revision: 7,
+        avatar,
+    } = event
+    else {
+        panic!("{event:?}")
+    };
+    assert_eq!((avatar.emote, avatar.at), (Emote::Sit, at(1.5, -2.0)));
+    for (path, bad) in [
+        ("/avatar/x", json!(1000)),
+        ("/avatar/x", json!("1")),
+        ("/avatar/emote", json!("fly")),
+        ("/avatar/appearance/hat", json!(6)),
+        ("/avatar/appearance/hat", json!(256)),
+        ("/avatar/sequence", json!(-1)),
+        ("/revision", json!(null)),
+        ("/channelId", json!(null)),
+    ] {
+        let mut broken = payload.clone();
+        *broken.pointer_mut(path).unwrap() = bad;
+        assert_eq!(read("world:avatar", broken), None, "{path}");
+    }
+    let to = at(1.0, 2.0);
+    assert_eq!(
+        WorldCommand::Move { sequence: 4, to }.wire("c1"),
+        (
+            "world:move",
+            json!({ "channelId": "c1", "sequence": 4, "x": 1.0, "z": 2.0 })
+        )
+    );
+}
+
+#[test]
+fn a_person_who_stands_still_stays_and_costs_no_drawing() {
+    let mut ui = world_with(&["bob"], at(4.0, 0.0));
+    let mut beats = 0;
+    ui.tick(1.0, at(1.0, 0.0));
+    let scenes: Vec<_> = (1..=30 * 25)
+        .map(|i| {
+            let command = ui.tick(1.0 + f64::from(i) / 30.0, at(0.0, 0.0));
+            beats += usize::from(command == Some(WorldCommand::Heartbeat));
+            ui.scene(&BTreeSet::new())
+        })
+        .collect();
+    assert_eq!(beats, 2, "well within the server's 30 seconds");
+    assert!(scenes[60..].windows(2).all(|w| w[0] == w[1]));
+}

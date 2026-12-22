@@ -337,6 +337,10 @@ pub struct ClientView {
     /// Controller Pass: its buttons by slot, and the pad that captures keyboard and mouse.
     pub(crate) control_focus: [FocusHandle; control_ui::SLOTS],
     pub control_pad_focus: FocusHandle,
+    /// The 3D world: its buttons by slot, and the picture that takes the walking keys.
+    pub(crate) world_focus: [FocusHandle; crate::world_ui::SLOTS],
+    pub world_walk_focus: FocusHandle,
+    pub(crate) world_view: crate::world_ui::WorldView,
     /// Last pointer position on the pad, in whole pixels.
     pub(crate) pad_pointer: Option<(i64, i64)>,
     pub(crate) pad_shift: bool,
@@ -572,6 +576,7 @@ impl ClientView {
                 let commands = view.state.talk_key(false);
                 view.dispatch(commands, cx);
                 view.leave_pad(cx);
+                view.stop_walking();
                 // The click that brings the window back must not go to the game.
                 if view.control_pad_focus.is_focused(window) {
                     window.blur();
@@ -581,6 +586,14 @@ impl ClientView {
         .detach();
         let control_pad_focus = cx.focus_handle().tab_index(6).tab_stop(true);
         cx.on_blur(&control_pad_focus, window, |view, _, cx| view.leave_pad(cx))
+            .detach();
+        let world_walk_focus = cx.focus_handle().tab_index(6).tab_stop(true);
+        cx.on_app_quit(|view, _| {
+            view.stop_drawing();
+            async {}
+        })
+        .detach();
+        cx.on_blur(&world_walk_focus, window, |view, _, _| view.stop_walking())
             .detach();
         Self {
             watch_words_text_field,
@@ -614,6 +627,9 @@ impl ClientView {
             chess_board_focus: cx.focus_handle().tab_index(5).tab_stop(true),
             control_focus: std::array::from_fn(|_| cx.focus_handle().tab_index(6).tab_stop(true)),
             control_pad_focus,
+            world_focus: std::array::from_fn(|_| cx.focus_handle().tab_index(6).tab_stop(true)),
+            world_walk_focus,
+            world_view: Default::default(),
             pad_pointer: None,
             pad_shift: false,
             pad_digits: Vec::new(),
@@ -5162,8 +5178,11 @@ impl ClientView {
                 self.save_draft(cx);
                 self.invalidate_outbox();
                 let hidden_in_tray = self.state.hidden_in_tray;
+                let world_look = self.state.world_look;
                 self.state = AppState::default();
                 self.state.hidden_in_tray = hidden_in_tray;
+                // Kept per computer, in the avatar file.
+                self.state.world_look = world_look;
                 self.composer.update(cx, |field, cx| {
                     field.model.reset("");
                     cx.notify();
@@ -5249,6 +5268,7 @@ impl ClientView {
             self.restore_draft(cx);
         }
         self.dispatch(cmds, cx);
+        self.sync_world(cx);
         if became_online {
             self.start_outbox_replay(cx);
         }
@@ -5905,6 +5925,9 @@ impl ClientView {
             a11y::Intent::FocusControl(slot) => window.focus(&self.control_focus[slot]),
             a11y::Intent::FocusControlPad => window.focus(&self.control_pad_focus),
             a11y::Intent::ActivateControl(slot) => self.activate_control(slot, cx),
+            a11y::Intent::FocusWorld(slot) => window.focus(&self.world_focus[slot]),
+            a11y::Intent::FocusWorldWalk => window.focus(&self.world_walk_focus),
+            a11y::Intent::ActivateWorld(slot) => self.activate_world(slot, cx),
             a11y::Intent::FocusDrawActivity => window.focus(&self.draw_activity_focus),
             a11y::Intent::FocusWatchPanel => window.focus(&self.watch_panel_focus),
             a11y::Intent::FocusActivityButton(button) => match button {
@@ -6418,7 +6441,15 @@ impl ClientView {
                 .iter()
                 .enumerate()
                 .any(|(slot, focus)| focus.is_focused(window) && !offered.contains(&slot));
-        if control_gone {
+        let offered: Vec<usize> = crate::world_ui::items(i18n::locale(), &self.state)
+            .iter()
+            .map(|i| i.slot)
+            .collect();
+        let mut world_buttons = self.world_focus.iter().enumerate();
+        let world_gone = (self.world_walk_focus.is_focused(window) && self.state.world.is_none())
+            || world_buttons
+                .any(|(slot, focus)| focus.is_focused(window) && !offered.contains(&slot));
+        if control_gone || world_gone {
             window.focus(&self.composer.read(cx).focus_handle(cx));
         }
         let channels_focused = self.channels_focus.is_focused(window);
@@ -7333,6 +7364,7 @@ impl ClientView {
                         d.children(self.search_panel(window, cx))
                     })
                     .children(self.control_panel(window, cx))
+                    .children(self.world_panel(window, cx))
                     .children(voice_status)
                     .children(self.media_controls(cx))
                     .children(self.video_grid.clone())

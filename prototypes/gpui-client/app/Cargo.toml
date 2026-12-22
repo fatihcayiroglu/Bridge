@@ -26,6 +26,10 @@ bridge-voice = { path = "../bridge-voice" }
 # Controller Pass: the encrypted permission session, and injection into the approved game.
 bridge-controller-pass = { path = "../../../rust/bridge-controller-pass" }
 bridge-game-input = { path = "../../../rust/bridge-game-input" }
+# The 3D social world: rules and avatars, the GPU renderer and its CPU fallback.
+bridge-game-core = { path = "../../../rust/bridge-game-core" }
+bridge-gpu3d = { path = "../../gpui-arcade/gpu3d" }
+bridge-soft3d = { path = "../../gpui-arcade/soft3d" }
 bridge-shell = { path = "../shell" }
 bridge-text-field = { path = "../../gpui-spikes/text-field" }
 # Durable encrypted drafts: SQLite records + account keys in the OS credential store (no plaintext fallback).
@@ -63,4 +67,9 @@ test = false
 [[test]]
 name = "live_draw_watch"
 path = "tests/live_draw_watch.rs"
+test = false
+
+[[test]]
+name = "live_world"
+path = "tests/live_world.rs"
 test = false

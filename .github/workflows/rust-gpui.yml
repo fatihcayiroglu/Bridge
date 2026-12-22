@@ -12,6 +12,8 @@ on:
     paths:
       - 'rust/**'
       - 'prototypes/gpui-client/**'
+      - 'prototypes/gpui-arcade/gpu3d/**'
+      - 'prototypes/gpui-arcade/soft3d/**'
       - 'prototypes/gpui-spikes/vendor/**'
       - 'prototypes/gpui-spikes/text-field/**'
       - 'prototypes/gpui-spikes/Cargo.lock'
@@ -21,6 +23,8 @@ on:
     paths:
       - 'rust/**'
       - 'prototypes/gpui-client/**'
+      - 'prototypes/gpui-arcade/gpu3d/**'
+      - 'prototypes/gpui-arcade/soft3d/**'
       - 'prototypes/gpui-spikes/vendor/**'
       - 'prototypes/gpui-spikes/text-field/**'
       - 'prototypes/gpui-spikes/Cargo.lock'

@@ -33,10 +33,11 @@ use crate::{
     search::{self, Cmd as SearchCmd},
     state::{
         AccessChange, AudioDevices, CanvasEvent, ChessEvent, ChessPromotion, ChessState, Command,
-        ConnState, DeviceChoice, NetEvent, Secret, VoicePrefs,
+        ConnState, DeviceChoice, Features, NetEvent, Secret, VoicePrefs,
     },
     video::VideoTiles,
     voice::{self, CaptureCommand, JoinVoice, NativeVoice, ProducerEvent, VoiceControl, run_voice},
+    world::WorldEvent,
 };
 
 /// Enumerate OS audio devices (blocking; run off the async workers). Names only, no audio.
@@ -971,6 +972,12 @@ async fn run(
                             }
                             false
                         });
+                    } else if event == "features:experimental" {
+                        let _ = fwd.send(NetEvent::Features(Features::from_json(&payload)));
+                    } else if event.starts_with("world:") {
+                        if let Some((channel_id, event)) = WorldEvent::from_json(&event, &payload) {
+                            let _ = fwd.send(NetEvent::World { channel_id, event });
+                        }
                     } else if event.starts_with("controlpass:") {
                         let _ = control_events.send((event, payload));
                     } else if matches!(
@@ -1542,6 +1549,17 @@ async fn run(
             Command::Moderation(cmd) => {
                 sends.spawn(async move { moderation_exec(&api, &token, cmd, &ev).await });
             }
+            // In order: a step sent before another must arrive before it.
+            Command::World {
+                channel_id,
+                command,
+            } => {
+                if admitted_voice(&voice_control, &channel_id).is_none() {
+                    continue;
+                }
+                let (event, payload) = command.wire(&channel_id);
+                let _ = rt.emit(event, payload).await;
+            }
             Command::Control(command) => {
                 let _ = control_commands.send(command);
             }
@@ -1739,6 +1757,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             | Command::ListCaptureTargets
             | Command::Capture { .. }
             | Command::Control(_)
+            | Command::World { .. }
             | Command::ChessStart { .. }
             | Command::ChessJoin { .. }
             | Command::ChessMove { .. }
