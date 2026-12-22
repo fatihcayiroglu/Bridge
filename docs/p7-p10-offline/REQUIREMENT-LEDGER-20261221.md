@@ -41,7 +41,7 @@ the register named in the row, not this file.
 |---|---|
 | Existing staged session core (`client/staging/bridge-core/controller-pass/`) | `VERIFIED` (contract only, TypeScript): 18/18 on 2026-12-22; audited in [GPUI-ROADMAP-AUDIT-20261222.md](GPUI-ROADMAP-AUDIT-20261222.md) |
 | Rust permission and session state machine (`rust/bridge-controller-pass`) | `VERIFIED` (trace parity with the TypeScript core, 273 scenarios) on 2026-12-22 |
-| Authenticated server signaling (`server/socket/handlers/controller-pass.ts`) | `IN_PROGRESS`: unit-tested, default off; live sockets, Redis and multi-node not run |
+| Authenticated server signaling (`server/socket/handlers/controller-pass.ts`) | `IN_PROGRESS`: default off; unit-tested, plus one ad hoc two-node Redis run with a minimal server; no client yet |
 | Native input adapter, DataChannel transport, physical-device acceptance | `BLOCKED` until audited; physical devices required |
 
 ## P7 (§3), P8 (§4), P9 (§8), P10 (§9)
