@@ -3,7 +3,7 @@ import { errorHandler, notFoundHandler } from '../middleware/errorHandler';
 
 import { router as authRouter }             from '../routes/auth';
 import serversRouter                        from '../routes/servers';
-import messagesRouter                       from '../routes/messages';
+import messagesRouter, { messageItemRouter } from '../routes/messages';
 import uploadRouter                         from '../routes/upload';
 import { router as rolesRouter }            from '../routes/roles';
 import channelsRouter                       from '../routes/channels/index';
@@ -96,6 +96,7 @@ export function setupRoutes(app: Application): void {
   mountApi('', authRouter);
   mountApi('/servers', serversRouter);
   mountApi('/channels', messagesRouter);
+  mountApi('/messages', messageItemRouter);
   mountApi('/upload', uploadRouter);
   mountApi('/servers', rolesRouter);
   mountApi('/servers/:sid/emojis', customEmojiRouter);

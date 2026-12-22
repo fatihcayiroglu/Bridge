@@ -91,7 +91,7 @@ const stubRouterWithExport = () => {
 
 jest.mock('../routes/auth',              () => stubRouterWithExport());
 jest.mock('../routes/servers',           stubRouter);
-jest.mock('../routes/messages',          stubRouter);
+jest.mock('../routes/messages',          () => ({ ...stubRouterWithExport(), messageItemRouter: stubRouter() }));
 jest.mock('../routes/upload',            stubRouter);
 jest.mock('../routes/roles',             () => ({ ...stubRouterWithExport(), hasPermission: () => true, PERMS: {} }));
 jest.mock('../routes/channels',          stubRouter);
