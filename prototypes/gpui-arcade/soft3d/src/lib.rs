@@ -341,8 +341,8 @@ impl Framebuffer {
 
     /// Draws `scene` from `camera`; returns per-frame counters.
     pub fn render(&mut self, scene: &Scene, camera: &Camera, meshes: &Meshes) -> Stats {
-        for px in self.rgba.chunks_exact_mut(4) {
-            px.copy_from_slice(&SKY);
+        for px in self.rgba.as_chunks_mut::<4>().0 {
+            *px = SKY;
         }
         self.depth.fill(f32::INFINITY);
         let focus = [
@@ -364,7 +364,7 @@ impl Framebuffer {
             let m = model(prim);
             let mvp = mul(&vp, &m);
             let base = [prim.c[0], prim.c[1], prim.c[2]];
-            for tri in meshes.get(prim.shape).chunks_exact(3) {
+            for tri in meshes.get(prim.shape).as_chunks::<3>().0 {
                 // Flat shading from the mean model-space normal (mat3(m) * n, as the shader).
                 let n = normalize(tri.iter().fold([0.0; 3], |acc, v| {
                     let w = xform(&m, v.n, 0.0);

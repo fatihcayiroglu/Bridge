@@ -104,7 +104,7 @@ pub fn visible_to(viewer: &Player, other: &Player) -> bool {
 
 fn move_player(p: &mut Player, speed: f64, dt: f64) {
     steer(&mut p.vel, p.dir, speed, 40.0, dt);
-    if p.dir.x.hypot(p.dir.z) > 0.1 {
+    if p.dir.len() > 0.1 {
         p.facing = p.dir.z.atan2(p.dir.x);
     }
     p.pos.x += p.vel.x * dt;

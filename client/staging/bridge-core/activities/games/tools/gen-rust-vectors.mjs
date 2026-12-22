@@ -13,6 +13,7 @@ import { landBlock } from '../tower.ts';
 import { trackDistance } from '../kart.ts';
 import { lastOneGame } from '../lastone.ts';
 import { hideSeekGame, hideSeekScene } from '../hideseek.ts';
+import { footballGame, footballScene } from '../football.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, '../../../../../../rust/bridge-game-core/vectors');
@@ -121,4 +122,49 @@ function hideSeekRun(seed, n, ticks, chase = true) {
   return { seed, n, ticks, chase, frames, result: hideSeekGame.result(s), view, scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
 }
 write('hideseek.json', [hideSeekRun(3, 3, 2800), hideSeekRun(77, 6, 2800), hideSeekRun(4242, 12, 2800), hideSeekRun(5, 4, 2800, false)]);
+// 7. Full Mini Football matches. Each player gets behind the ball (squared distances and
+// max-normalised directions only, so both languages make the same choice), kicks toward the
+// other goal when in reach, and on a seeded 20% of ticks moves at random instead.
+function footballRun(seed, n, ticks) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = footballGame.create(players, new Rng(seed));
+  const inputs = new Rng((seed ^ 0x68e31da4) >>> 0);
+  const q = v => Math.round(v * 1000) / 1000;
+  const toward = (dx, dz) => { const m = Math.max(Math.abs(dx), Math.abs(dz), 1e-9); return [q(dx / m), q(dz / m)]; };
+  const reach2 = (0.6 + 0.35 + 0.45) ** 2;
+  const frames = [];
+  for (let t = 1; t <= ticks; t++) {
+    for (const id of players) {
+      const me = s.players.find(p => p.id === id);
+      const attack = me.team === 0 ? 1 : -1;
+      const rx = q(inputs.range(-1, 1)), rz = q(inputs.range(-1, 1));
+      const wander = inputs.next() < 0.2;
+      const bx = s.ball.pos.x - me.pos.x, bz = s.ball.pos.z - me.pos.z;
+      let x, z, action = false;
+      if (wander) { x = rx; z = rz; }
+      else if (bx * bx + bz * bz <= reach2) { [x, z] = toward(attack * 16 - me.pos.x, -me.pos.z); action = true; }
+      else [x, z] = toward(bx - attack * 0.8, bz);
+      footballGame.apply(s, id, footballGame.parseInput({ kind: 'stick', x, z, jump: false, action }));
+    }
+    footballGame.tick(s, 0.05);
+    const finished = footballGame.result(s).finished;
+    if (t % 40 === 0 || finished) {
+      frames.push({ t, clock: s.clock, pause: s.pause, done: s.done, event: s.event, score: [...s.score], lastTouch: s.lastTouch,
+        ball: { x: s.ball.pos.x, z: s.ball.pos.z, vx: s.ball.vel.x, vz: s.ball.vel.z },
+        players: s.players.map(p => ({ id: p.id, team: p.team, x: p.pos.x, z: p.pos.z, vx: p.vel.x, vz: p.vel.z, f: p.facing, cooldown: p.cooldown, goals: p.goals })),
+        hud: footballScene(footballGame.view(s, 'p0')).hud });
+    }
+    if (finished) break;
+  }
+  const scene = footballScene(footballGame.view(s, 'p0'));
+  return { seed, n, ticks, frames, result: footballGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+write('football.json', [footballRun(11, 2, 5200), footballRun(23, 4, 5200), footballRun(31, 7, 5200), footballRun(8, 10, 5200)]);
+// 8. Math.hypot itself, bit for bit (as integer bit patterns, so JSON cannot round them).
+const bits = v => { const b = new DataView(new ArrayBuffer(8)); b.setFloat64(0, v); return b.getBigUint64(0).toString(); };
+const hy = new Rng(77);
+const hypotPairs = [[0, 0], [-0, 0], [3, 4], [1e-310, 1e-310], [1e300, 1e300], [5e-324, 0], [1, 1e-17]];
+for (let i = 0; i < 2000; i++) hypotPairs.push([hy.range(-40, 40), hy.range(-40, 40)]);
+for (let i = 0; i < 200; i++) hypotPairs.push([hy.range(-1, 1) * 1e-6, hy.range(-1, 1)]);
+write('hypot.json', hypotPairs.map(([a, b]) => [bits(a), bits(b), bits(Math.hypot(a, b))]));
 process.stdout.write(`vectors written to ${out}\n`);

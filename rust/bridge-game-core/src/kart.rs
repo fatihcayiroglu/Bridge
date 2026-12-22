@@ -1,6 +1,6 @@
 //! Mini Kart Racing track geometry — port of `TRACK` / `trackDistance` in `games/kart.ts`.
 
-use crate::kit::Vec2;
+use crate::kit::{Vec2, js_hypot};
 
 pub const TRACK: [Vec2; 10] = [
     Vec2 { x: 0.0, z: 0.0 },
@@ -26,7 +26,7 @@ pub fn track_distance(p: Vec2) -> (f64, usize) {
         let ab = Vec2::new(b.x - a.x, b.z - a.z);
         let t = (((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / (ab.x * ab.x + ab.z * ab.z))
             .clamp(0.0, 1.0);
-        let d = (p.x - (a.x + ab.x * t)).hypot(p.z - (a.z + ab.z * t));
+        let d = js_hypot(p.x - (a.x + ab.x * t), p.z - (a.z + ab.z * t));
         if d < best {
             best = d;
             seg = i;

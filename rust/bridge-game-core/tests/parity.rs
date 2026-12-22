@@ -2,10 +2,12 @@
 //! Regenerate the vectors with
 //! `node --experimental-strip-types client/staging/bridge-core/activities/games/tools/gen-rust-vectors.mjs`.
 
+use bridge_game_core::football::{self, Football};
 use bridge_game_core::hideseek::{self, HideSeek};
 use bridge_game_core::kart::track_distance;
 use bridge_game_core::kit::{
-    Box2, Rng, Vec2, collide_circles, js_round, resolve_circle_box, segment_hits_box,
+    Bounds, Box2, Rng, Vec2, collide_circles, contain_circle, js_hypot, js_round, js_to_fixed,
+    resolve_circle_box, segment_hits_box,
 };
 use bridge_game_core::lastone::LastOne;
 use bridge_game_core::protocol::Intent;
@@ -502,4 +504,262 @@ fn js_round_matches_math_round_including_signed_zero() {
         );
     }
     assert!(js_round(f64::NAN).is_nan());
+}
+
+#[test]
+fn js_to_fixed_matches_to_fixed_including_ties() {
+    // (value, digits, (value).toFixed(digits)) from Node.
+    let cases: [(f64, u32, &str); 15] = [
+        (0.25, 1, "0.3"),
+        (0.75, 1, "0.8"),
+        (1.25, 1, "1.3"),
+        (-0.25, 1, "-0.3"),
+        (0.35, 1, "0.3"),
+        (1.05, 1, "1.1"),
+        (2.0, 1, "2.0"),
+        (0.0, 1, "0.0"),
+        (-0.0, 1, "0.0"),
+        (-0.04, 1, "-0.0"),
+        (0.125, 2, "0.13"),
+        (2.5, 0, "3"),
+        (3.5, 0, "4"),
+        (1.95, 1, "1.9"),
+        (0.05, 1, "0.1"),
+    ];
+    for (v, digits, want) in cases {
+        assert_eq!(js_to_fixed(v, digits), want, "({v}).toFixed({digits})");
+    }
+}
+
+#[test]
+fn contain_circle_reflects_only_the_outward_component() {
+    let b = Bounds {
+        min_x: -1.0,
+        min_z: -1.0,
+        max_x: 1.0,
+        max_z: 1.0,
+    };
+    let (mut p, mut v) = (Vec2::new(0.95, 0.0), Vec2::new(2.0, -1.0));
+    assert!(contain_circle(&mut p, &mut v, 0.1, b, 0.5));
+    assert_eq!((p.x, v.x, v.z), (0.9, -1.0, -1.0));
+    let (mut p, mut v) = (Vec2::new(0.0, 0.0), Vec2::new(2.0, 2.0));
+    assert!(
+        !contain_circle(&mut p, &mut v, 0.1, b, 0.5),
+        "inside: untouched"
+    );
+    assert_eq!(v, Vec2::new(2.0, 2.0));
+}
+
+#[test]
+fn football_full_matches_typescript() {
+    let q = |v: f64| js_round(v * 1000.0) / 1000.0;
+    let toward = |dx: f64, dz: f64| {
+        let m = dx.abs().max(dz.abs()).max(1e-9);
+        (q(dx / m), q(dz / m))
+    };
+    let reach2 = football::KICK_REACH * football::KICK_REACH;
+    for run in load("football.json").as_array().expect("array") {
+        let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
+        let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
+        let ticks = run["ticks"].as_u64().expect("ticks");
+        let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let mut game = Football::new(&refs, &mut Rng::new(seed));
+        let mut inputs = Rng::new(seed ^ 0x68e3_1da4);
+        let frames = run["frames"].as_array().expect("frames");
+        let mut next_frame = 0;
+        for t in 1..=ticks {
+            for id in &refs {
+                let me = game.players.iter().find(|p| p.id == *id).expect("player");
+                let attack = if me.team == 0 { 1.0 } else { -1.0 };
+                let (rx, rz) = (q(inputs.range(-1.0, 1.0)), q(inputs.range(-1.0, 1.0)));
+                let wander = inputs.next_f64() < 0.2;
+                let (bx, bz) = (game.ball.pos.x - me.pos.x, game.ball.pos.z - me.pos.z);
+                let ((x, z), action) = if wander {
+                    ((rx, rz), false)
+                } else if bx * bx + bz * bz <= reach2 {
+                    (toward(attack * 16.0 - me.pos.x, -me.pos.z), true)
+                } else {
+                    (toward(bx - attack * 0.8, bz), false)
+                };
+                game.apply(id, Intent::stick(x, z, false, action).expect("valid stick"))
+                    .expect("apply");
+            }
+            game.tick(0.05);
+            let frame = &frames[next_frame];
+            if frame["t"].as_u64() != Some(t) {
+                continue;
+            }
+            let label = format!("seed {seed} tick {t}");
+            close(
+                game.clock,
+                f(&frame["clock"]),
+                1e-9,
+                &format!("{label} clock"),
+            );
+            close(
+                game.pause,
+                f(&frame["pause"]),
+                1e-9,
+                &format!("{label} pause"),
+            );
+            assert_eq!(
+                game.done,
+                frame["done"].as_bool().expect("done"),
+                "{label} done"
+            );
+            assert_eq!(
+                game.event,
+                frame["event"].as_str().expect("event"),
+                "{label} event"
+            );
+            let score: Vec<u64> = frame["score"]
+                .as_array()
+                .expect("score")
+                .iter()
+                .map(|s| s.as_u64().expect("goals"))
+                .collect();
+            assert_eq!(game.score.map(u64::from).to_vec(), score, "{label} score");
+            assert_eq!(
+                game.last_touch.as_deref(),
+                frame["lastTouch"].as_str(),
+                "{label} last touch"
+            );
+            let ball = &frame["ball"];
+            for (got, key) in [
+                (game.ball.pos.x, "x"),
+                (game.ball.pos.z, "z"),
+                (game.ball.vel.x, "vx"),
+                (game.ball.vel.z, "vz"),
+            ] {
+                close(got, f(&ball[key]), 1e-7, &format!("{label} ball {key}"));
+            }
+            for (p, want) in game
+                .players
+                .iter()
+                .zip(frame["players"].as_array().expect("players"))
+            {
+                assert_eq!(p.id, want["id"].as_str().expect("id"), "{label} order");
+                assert_eq!(
+                    p.team as u64,
+                    want["team"].as_u64().expect("team"),
+                    "{label} {} team",
+                    p.id
+                );
+                assert_eq!(
+                    u64::from(p.goals),
+                    want["goals"].as_u64().expect("goals"),
+                    "{label} {} goals",
+                    p.id
+                );
+                for (got, key) in [
+                    (p.pos.x, "x"),
+                    (p.pos.z, "z"),
+                    (p.vel.x, "vx"),
+                    (p.vel.z, "vz"),
+                    (p.facing, "f"),
+                    (p.cooldown, "cooldown"),
+                ] {
+                    close(got, f(&want[key]), 1e-7, &format!("{label} {} {key}", p.id));
+                }
+            }
+            let hud = football::scene(&game.view("p0")).hud;
+            assert_eq!(hud, ids(&frame["hud"]), "{label} hud");
+            next_frame += 1;
+            if next_frame == frames.len() {
+                break;
+            }
+        }
+        assert_eq!(next_frame, frames.len(), "seed {seed}: all frames compared");
+
+        let result = game.result();
+        let want = &run["result"];
+        assert!(result.finished, "seed {seed} finished");
+        assert_eq!(result.winners, ids(&want["winners"]), "seed {seed} winners");
+        assert_eq!(result.reason, want["reason"].as_str(), "seed {seed} reason");
+        let want_scores = want["scores"].as_object().expect("scores");
+        assert_eq!(result.scores.len(), want_scores.len(), "seed {seed} scores");
+        for (id, score) in &result.scores {
+            close(
+                *score,
+                f(&want_scores[id.as_str()]),
+                0.0,
+                &format!("seed {seed} score {id}"),
+            );
+        }
+        let scene = football::scene(&game.view("p0"));
+        let want_scene = &run["scene"];
+        assert_eq!(
+            scene.prims.len(),
+            usize::try_from(want_scene["prims"].as_u64().expect("prims")).expect("usize"),
+            "seed {seed} prims"
+        );
+        close(scene.zoom, f(&want_scene["zoom"]), 0.0, "zoom");
+        for (k, key) in ["x", "y", "z"].into_iter().enumerate() {
+            close(
+                scene.focus[k],
+                f(&want_scene["focus"][key]),
+                1e-9,
+                &format!("seed {seed} focus {key}"),
+            );
+        }
+        assert_eq!(scene.hud, ids(&want_scene["hud"]), "seed {seed} hud");
+    }
+}
+
+#[test]
+fn football_ends_when_a_whole_team_leaves_and_the_other_wins() {
+    let mut game = Football::new(&["a", "b", "c"], &mut Rng::new(4));
+    let orange: Vec<String> = game
+        .players
+        .iter()
+        .filter(|p| p.team == 1)
+        .map(|p| p.id.clone())
+        .collect();
+    let blue: Vec<String> = game
+        .players
+        .iter()
+        .filter(|p| p.team == 0)
+        .map(|p| p.id.clone())
+        .collect();
+    assert_eq!(
+        (blue.len(), orange.len()),
+        (2, 1),
+        "balanced by shuffle order"
+    );
+    game.score = [0, 3];
+    game.remove(&orange[0]);
+    let result = game.result();
+    assert!(result.finished);
+    assert_eq!(
+        result.winners, blue,
+        "the team still there wins, whatever the score"
+    );
+    assert_eq!(result.reason, Some("goals"));
+    assert_eq!(
+        game.apply(
+            &orange[0],
+            Intent::stick(0.0, 0.0, false, false).expect("stick")
+        ),
+        Err("not_in_round")
+    );
+    assert_eq!(game.apply(&blue[0], Intent::Drop), Err("invalid_input"));
+}
+
+#[test]
+fn hypot_is_bit_identical_to_v8() {
+    let bits = |v: &Value| f64::from_bits(v.as_str().expect("bits").parse().expect("u64"));
+    for (k, case) in load("hypot.json")
+        .as_array()
+        .expect("array")
+        .iter()
+        .enumerate()
+    {
+        let (a, b, want) = (bits(&case[0]), bits(&case[1]), bits(&case[2]));
+        let got = js_hypot(a, b);
+        assert!(
+            got.to_bits() == want.to_bits(),
+            "case {k}: Math.hypot({a:e}, {b:e}) = {want:e}, rust {got:e}"
+        );
+    }
 }

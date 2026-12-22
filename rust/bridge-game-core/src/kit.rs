@@ -2,8 +2,36 @@
 //!
 //! A line-by-line port of `client/staging/bridge-core/activities/games/kit.ts`.
 //! Operation order deliberately mirrors the TypeScript so results agree with
-//! the golden vectors to within floating-point library differences
-//! (`hypot`/`sin`/`cos` may differ by an ulp between V8 and Rust's libm).
+//! the golden vectors to within floating-point library differences.
+//! `hypot` is V8's own algorithm ([`js_hypot`]), so lengths are bit-identical;
+//! `sin`/`cos`/`atan2` may still differ by an ulp between V8 and Rust's libm.
+
+/// `Math.hypot(a, b)` exactly as V8 computes it (`src/builtins/math.tq`): scale by the
+/// larger magnitude, sum the squares with Kahan compensation, `sqrt(sum) * max`.
+/// libm's `hypot` is correctly rounded and so differs in the last bit now and then,
+/// which repeated collisions amplify into visible drift.
+pub fn js_hypot(a: f64, b: f64) -> f64 {
+    let (a, b) = (a.abs(), b.abs());
+    if a.is_infinite() || b.is_infinite() {
+        return f64::INFINITY;
+    }
+    if a.is_nan() || b.is_nan() {
+        return f64::NAN;
+    }
+    let max = a.max(b);
+    if max == 0.0 {
+        return 0.0;
+    }
+    let (mut sum, mut compensation) = (0.0_f64, 0.0_f64);
+    for x in [a, b] {
+        let n = x / max;
+        let summand = n * n - compensation;
+        let preliminary = sum + summand;
+        compensation = (preliminary - sum) - summand;
+        sum = preliminary;
+    }
+    sum.sqrt() * max
+}
 
 /// A point or vector on the floor plane.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -18,13 +46,13 @@ impl Vec2 {
         Self { x, z }
     }
     pub fn len(self) -> f64 {
-        self.x.hypot(self.z)
+        js_hypot(self.x, self.z)
     }
     pub fn scale(self, s: f64) -> Vec2 {
         Vec2::new(self.x * s, self.z * s)
     }
     pub fn dist(self, o: Vec2) -> f64 {
-        (self.x - o.x).hypot(self.z - o.z)
+        js_hypot(self.x - o.x, self.z - o.z)
     }
     pub fn norm(self) -> Vec2 {
         let l = self.len();
@@ -243,4 +271,64 @@ pub fn steer(vel: &mut Vec2, wish: Vec2, max_speed: f64, accel: f64, dt: f64) {
     let step = delta.clamp_len(accel * dt);
     vel.x += step.x;
     vel.z += step.z;
+}
+
+/// An axis-aligned rectangle on the floor plane, by its edges.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Bounds {
+    pub min_x: f64,
+    pub min_z: f64,
+    pub max_x: f64,
+    pub max_z: f64,
+}
+
+/// `containCircle` from kit.ts: keeps a circle inside `b`, reflecting the velocity
+/// component that points out with `restitution`; true when it touched an edge.
+pub fn contain_circle(pos: &mut Vec2, vel: &mut Vec2, r: f64, b: Bounds, restitution: f64) -> bool {
+    let mut hit = false;
+    if pos.x < b.min_x + r {
+        pos.x = b.min_x + r;
+        if vel.x < 0.0 {
+            vel.x = -vel.x * restitution;
+        }
+        hit = true;
+    }
+    if pos.x > b.max_x - r {
+        pos.x = b.max_x - r;
+        if vel.x > 0.0 {
+            vel.x = -vel.x * restitution;
+        }
+        hit = true;
+    }
+    if pos.z < b.min_z + r {
+        pos.z = b.min_z + r;
+        if vel.z < 0.0 {
+            vel.z = -vel.z * restitution;
+        }
+        hit = true;
+    }
+    if pos.z > b.max_z - r {
+        pos.z = b.max_z - r;
+        if vel.z > 0.0 {
+            vel.z = -vel.z * restitution;
+        }
+        hit = true;
+    }
+    hit
+}
+
+/// JavaScript `Number.prototype.toFixed` for HUD text (`digits` <= 20, |v| < 1e21).
+/// The decimal value of a double is exact, so the formats differ only on an exact tie,
+/// which JavaScript rounds away from zero and Rust to even; and `-0` prints as `0`.
+/// A tie at `digits` places is exactly an odd multiple of 2^-(digits+1).
+pub fn js_to_fixed(v: f64, digits: u32) -> String {
+    let v = if v == 0.0 { 0.0 } else { v };
+    let scaled = v * f64::from(2u32.pow(digits + 1));
+    let tie = scaled.fract() == 0.0 && (scaled % 2.0).abs() == 1.0;
+    let v = match (tie, v > 0.0) {
+        (true, true) => v.next_up(),
+        (true, false) => v.next_down(),
+        (false, _) => v,
+    };
+    format!("{v:.prec$}", prec = digits as usize)
 }

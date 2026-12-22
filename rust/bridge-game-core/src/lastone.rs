@@ -156,7 +156,7 @@ impl LastOne {
                 p.shove_cd = (p.shove_cd - dt).max(0.0);
                 let accel = if p.air > 0.0 { 10.0 } else { 35.0 };
                 steer(&mut p.vel, p.input.dir, RUN, accel, dt);
-                if p.input.dir.x.hypot(p.input.dir.z) > 0.1 {
+                if p.input.dir.len() > 0.1 {
                     p.facing = p.input.dir.z.atan2(p.input.dir.x);
                 }
                 if p.input.jump && !p.jump_held && p.air <= 0.0 && p.jump_cd == 0.0 {

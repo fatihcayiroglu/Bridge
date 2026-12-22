@@ -37,7 +37,7 @@ same change as this audit.
 | Requirement | Status | Evidence | Gap |
 |---|---|---|---|
 | Ten mini-games, TypeScript, server-authoritative | `VERIFIED` (lab) | `client/staging/bridge-core/activities/games/*.ts`; ledger rows unchanged | — |
-| Shared Rust game core | `IN_PROGRESS` (ledger said `NOT_STARTED`: stale) | `rust/bridge-game-core`: kit, scene contract, protocol, Last One Standing (full), Hide & Seek (full: rules, anti-wallhack view, scene; 4 seeded runs covering both endings), Tower Chaos stability rule, Mini Kart track; parity vectors `vectors/*.json`, `tests/parity.rs` (10/10). `js_round` now matches `Math.round` exactly, including -0 | Dodgeball, Escape, Football, Golf, Parkour, Pool; Kart and Tower rules beyond the ported parts |
+| Shared Rust game core | `IN_PROGRESS` (ledger said `NOT_STARTED`: stale) | `rust/bridge-game-core`: kit, scene contract, protocol, Last One Standing (full), Hide & Seek (full: rules, anti-wallhack view, scene; 4 seeded runs covering both endings), Mini Football (full: physics, kicks, goals, kickoffs, clock, HUD; 4 matches to full time incl. a draw), Tower Chaos stability rule, Mini Kart track; parity vectors `vectors/*.json`, `tests/parity.rs` (15/15). `js_round`, `js_to_fixed` and `js_hypot` reproduce `Math.round`, `toFixed` and V8's `Math.hypot` bit for bit | Dodgeball, Escape, Golf, Parkour, Pool; Kart and Tower rules beyond the ported parts |
 | GPUI 3D prototype | `IMPLEMENTED_UNVERIFIED` | `prototypes/gpui-arcade` (Last One Standing, local bots, keyboard) | other games; networking (by design out of scope) |
 | WASM sharing of the Rust core with the web | `NOT_STARTED` | — | — |
 
