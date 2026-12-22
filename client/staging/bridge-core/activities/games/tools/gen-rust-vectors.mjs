@@ -16,6 +16,7 @@ import { hideSeekGame, hideSeekScene } from '../hideseek.ts';
 import { footballGame, footballScene } from '../football.ts';
 import { dodgeballGame, dodgeScene } from '../dodgeball.ts';
 import { escapeGame, escapeScene, nearestInteractable, INTERACTABLES } from '../escape.ts';
+import { golfGame, golfScene, HOLES } from '../golf.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, '../../../../../../rust/bridge-game-core/vectors');
@@ -287,6 +288,45 @@ function escapeRun(seed, n, ticks, solve = true) {
 const near = new Rng(31337);
 write('escape.json', { runs: [escapeRun(1, 2, 9000), escapeRun(9, 4, 9000), escapeRun(21, 3, 12100, false)],
   nearest: Array.from({ length: 300 }, () => { const x = near.range(-1, 31), z = near.range(-1, 13); return { x, z, id: nearestInteractable(x, z) }; }) });
+
+// 11. Mini Golf, replayed from TypeScript's input log. The player whose turn it is aims at
+// the cup with seeded noise (walls make some holes need several shots, and the stroke limit
+// is reached too); out-of-turn shots and shots while a ball rolls are tried and refused; in
+// one round a player leaves mid-game.
+function golfRun(seed, n, ticks, leave = null) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = golfGame.create(players, new Rng(seed));
+  const aim = new Rng((seed ^ 0x3c6ef372) >>> 0);
+  const r6 = v => Math.round(v * 1e6) / 1e6;
+  const log = [], frames = [];
+  const shoot = (t, id, angle, power) => {
+    let error = null;
+    try { golfGame.apply(s, id, golfGame.parseInput({ kind: 'shot', angle, power })); } catch (e) { error = e.message; }
+    log.push({ t, id, angle, power, error });
+  };
+  for (let t = 1; t <= ticks; t++) {
+    if (leave && t === leave.t) { golfGame.remove(s, leave.id); log.push({ t, remove: leave.id }); }
+    const turn = s.order[s.turn];
+    if (!s.done && !s.moving && turn && t % 3 === 0) {
+      const b = s.balls.get(turn), cup = HOLES[s.hole].cup;
+      const dx = cup.x - b.pos.x, dz = cup.z - b.pos.z;
+      shoot(t, turn, r6(Math.atan2(dz, dx) + aim.range(-0.3, 0.3)), r6(Math.min(1, Math.max(0.05, Math.hypot(dx, dz) / 22 + aim.range(-0.05, 0.1)))));
+    }
+    if (!s.done && t % 97 === 0) { const other = s.order.find(id => id !== s.order[s.turn]); if (other) shoot(t, other, 0.5, 0.5); }
+    if (!s.done && s.moving && t % 53 === 0) shoot(t, s.moving, 1, 0.3);
+    golfGame.tick(s, 0.05);
+    const finished = golfGame.result(s).finished;
+    if (t % 50 === 0 || finished) {
+      frames.push({ t, hole: s.hole, order: [...s.order], turn: s.turn, moving: s.moving, done: s.done, event: s.lastEvent,
+        balls: [...s.balls.values()].map(b => ({ id: b.id, x: b.pos.x, z: b.pos.z, vx: b.vel.x, vz: b.vel.z, holed: b.holed, strokes: [...b.strokes] })),
+        hud: golfScene(golfGame.view(s, 'p0')).hud, focus: golfScene(golfGame.view(s, 'p0')).focus });
+    }
+    if (finished) break;
+  }
+  const scene = golfScene(golfGame.view(s, 'p0'));
+  return { seed, n, ticks, log, frames, result: golfGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+write('golf.json', [golfRun(2, 2, 30000), golfRun(13, 4, 30000), golfRun(27, 3, 30000, { t: 1500, id: 'p2' })]);
 
 // 8. Math.hypot itself, bit for bit (as integer bit patterns, so JSON cannot round them).
 const bits = v => { const b = new DataView(new ArrayBuffer(8)); b.setFloat64(0, v); return b.getBigUint64(0).toString(); };

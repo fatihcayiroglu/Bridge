@@ -5,6 +5,7 @@
 use bridge_game_core::dodgeball::{self, Dodgeball};
 use bridge_game_core::escape::{self, Escape};
 use bridge_game_core::football::{self, Football};
+use bridge_game_core::golf::{self, Golf};
 use bridge_game_core::hideseek::{self, HideSeek};
 use bridge_game_core::kart::track_distance;
 use bridge_game_core::kit::{
@@ -1213,4 +1214,162 @@ fn interact_intents_are_validated_like_parse_input() {
             .is_ok()
     );
     assert_eq!(game.apply("a", Intent::Drop), Err("invalid_input"));
+}
+
+#[test]
+fn mini_golf_replays_typescript_inputs_exactly() {
+    for run in load("golf.json").as_array().expect("array") {
+        let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
+        let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
+        let ticks = run["ticks"].as_u64().expect("ticks");
+        let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let mut game = Golf::new(&refs, &mut Rng::new(seed));
+        let log = run["log"].as_array().expect("log");
+        let frames = run["frames"].as_array().expect("frames");
+        let (mut next_input, mut next_frame) = (0, 0);
+        for t in 1..=ticks {
+            while next_input < log.len() && log[next_input]["t"].as_u64() == Some(t) {
+                let entry = &log[next_input];
+                if let Some(gone) = entry["remove"].as_str() {
+                    game.remove(gone);
+                } else {
+                    let id = entry["id"].as_str().expect("id");
+                    let shot =
+                        Intent::shot(f(&entry["angle"]), f(&entry["power"])).expect("valid shot");
+                    assert_eq!(
+                        game.apply(id, shot).err(),
+                        entry["error"].as_str(),
+                        "seed {seed} tick {t}: {id} shot"
+                    );
+                }
+                next_input += 1;
+            }
+            game.tick(0.05);
+            let frame = &frames[next_frame];
+            if frame["t"].as_u64() != Some(t) {
+                continue;
+            }
+            let label = format!("seed {seed} tick {t}");
+            assert_eq!(
+                game.hole as u64,
+                frame["hole"].as_u64().expect("hole"),
+                "{label} hole"
+            );
+            assert_eq!(game.order, ids(&frame["order"]), "{label} order");
+            assert_eq!(
+                game.turn as u64,
+                frame["turn"].as_u64().expect("turn"),
+                "{label} turn"
+            );
+            assert_eq!(
+                game.moving.as_deref(),
+                frame["moving"].as_str(),
+                "{label} moving"
+            );
+            assert_eq!(
+                game.done,
+                frame["done"].as_bool().expect("done"),
+                "{label} done"
+            );
+            assert_eq!(
+                game.event,
+                frame["event"].as_str().expect("event"),
+                "{label} event"
+            );
+            let balls = frame["balls"].as_array().expect("balls");
+            assert_eq!(game.balls.len(), balls.len(), "{label} balls");
+            for (b, want) in game.balls.iter().zip(balls) {
+                assert_eq!(b.id, want["id"].as_str().expect("id"), "{label} ball order");
+                assert_eq!(
+                    b.holed,
+                    want["holed"].as_bool().expect("holed"),
+                    "{label} {} holed",
+                    b.id
+                );
+                let strokes: Vec<u64> = want["strokes"]
+                    .as_array()
+                    .expect("strokes")
+                    .iter()
+                    .map(|s| s.as_u64().expect("n"))
+                    .collect();
+                assert_eq!(
+                    b.strokes.iter().map(|&s| u64::from(s)).collect::<Vec<_>>(),
+                    strokes,
+                    "{label} {} strokes",
+                    b.id
+                );
+                for (got, key) in [
+                    (b.pos.x, "x"),
+                    (b.pos.z, "z"),
+                    (b.vel.x, "vx"),
+                    (b.vel.z, "vz"),
+                ] {
+                    close(got, f(&want[key]), 1e-7, &format!("{label} {} {key}", b.id));
+                }
+            }
+            let scene = golf::scene(&game.view("p0"));
+            assert_eq!(scene.hud, ids(&frame["hud"]), "{label} hud");
+            for (k, key) in ["x", "y", "z"].into_iter().enumerate() {
+                close(
+                    scene.focus[k],
+                    f(&frame["focus"][key]),
+                    1e-9,
+                    &format!("{label} focus {key}"),
+                );
+            }
+            next_frame += 1;
+            if next_frame == frames.len() {
+                break;
+            }
+        }
+        assert_eq!(next_frame, frames.len(), "seed {seed}: all frames compared");
+        assert_eq!(next_input, log.len(), "seed {seed}: every input replayed");
+
+        let result = game.result();
+        let want = &run["result"];
+        assert!(result.finished, "seed {seed} finished");
+        assert_eq!(result.winners, ids(&want["winners"]), "seed {seed} winners");
+        assert_eq!(result.reason, want["reason"].as_str(), "seed {seed} reason");
+        let want_scores = want["scores"].as_object().expect("scores");
+        assert_eq!(result.scores.len(), want_scores.len(), "seed {seed} scores");
+        for (id, score) in &result.scores {
+            close(
+                *score,
+                f(&want_scores[id.as_str()]),
+                0.0,
+                &format!("seed {seed} score {id}"),
+            );
+        }
+        let scene = golf::scene(&game.view("p0"));
+        let want_scene = &run["scene"];
+        assert_eq!(
+            scene.prims.len(),
+            usize::try_from(want_scene["prims"].as_u64().expect("prims")).expect("usize"),
+            "seed {seed} prims"
+        );
+        close(scene.zoom, f(&want_scene["zoom"]), 0.0, "zoom");
+        assert_eq!(scene.hud, ids(&want_scene["hud"]), "seed {seed} hud");
+    }
+}
+
+#[test]
+fn golf_turns_survive_a_player_leaving() {
+    let mut game = Golf::new(&["a", "b", "c"], &mut Rng::new(8));
+    let order = game.order.clone();
+    // The player on turn leaves: the turn passes to whoever now holds that slot.
+    game.remove(&order[0]);
+    assert_eq!(game.current(), Some(order[1].as_str()));
+    assert_eq!(
+        game.apply(&order[0], Intent::shot(0.0, 0.5).expect("shot")),
+        Err("wrong_turn")
+    );
+    // Removing someone who is not in the round changes nothing.
+    let before = game.clone();
+    game.remove("stranger");
+    assert_eq!(game, before);
+    game.remove(&order[1]);
+    game.remove(&order[2]);
+    assert!(game.done, "nobody left");
+    assert!(game.result().winners.is_empty());
 }

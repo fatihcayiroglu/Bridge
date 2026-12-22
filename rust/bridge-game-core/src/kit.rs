@@ -332,3 +332,14 @@ pub fn js_to_fixed(v: f64, digits: u32) -> String {
     };
     format!("{v:.prec$}", prec = digits as usize)
 }
+
+/// `reflect` from kit.ts: bounces `vel` off a surface with unit normal `n` when it moves
+/// into it, keeping `restitution` of the normal speed.
+pub fn reflect(vel: &mut Vec2, n: Vec2, restitution: f64) {
+    let vn = vel.x * n.x + vel.z * n.z;
+    if vn >= 0.0 {
+        return;
+    }
+    vel.x -= (1.0 + restitution) * vn * n.x;
+    vel.z -= (1.0 + restitution) * vn * n.z;
+}
