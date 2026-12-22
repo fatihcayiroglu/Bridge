@@ -34,15 +34,18 @@ pub enum Cmd {
     LoadPrefs { server_id: String, generation: u64 },
     /// `PUT /api/v1/notification-prefs` — per-channel level.
     PutChannelPref {
+        server_id: String,
         channel_id: String,
         level: String,
         mute_until: Option<u64>,
+        generation: u64,
     },
     /// `PUT /api/v1/notification-prefs/server` — server-wide level.
     PutServerPref {
         server_id: String,
         level: String,
         mute_until: Option<u64>,
+        generation: u64,
     },
     /// `PUT /api/v1/notification-prefs/keywords` — watch words (≤10 literal words).
     PutWatchWords {
@@ -51,7 +54,11 @@ pub enum Cmd {
         generation: u64,
     },
     /// `DELETE /api/v1/notification-prefs/:channelId`.
-    DeletePref { channel_id: String },
+    DeletePref {
+        server_id: String,
+        channel_id: String,
+        generation: u64,
+    },
 }
 
 /// Backend → state notifications events (wrapped in `state::NetEvent::Notifications`).
@@ -119,7 +126,7 @@ fn m(cmd: Cmd) -> Command {
 
 impl crate::state::AppState {
     /// Load the attention inbox for the given filter.
-    pub(crate) fn load_inbox(&mut self, filter: &str) -> Vec<Command> {
+    pub fn load_inbox(&mut self, filter: &str) -> Vec<Command> {
         let generation = next_generation();
         self.notifications = Some(Notifications {
             filter: Some(filter.to_string()),
@@ -134,17 +141,17 @@ impl crate::state::AppState {
     }
 
     /// Mark one inbox item read.
-    pub(crate) fn mark_inbox_read(&mut self, id: &str) -> Vec<Command> {
+    pub fn mark_inbox_read(&mut self, id: &str) -> Vec<Command> {
         vec![m(Cmd::MarkRead { id: id.to_string() })]
     }
 
     /// Mark all inbox items read.
-    pub(crate) fn mark_inbox_read_all(&mut self) -> Vec<Command> {
+    pub fn mark_inbox_read_all(&mut self) -> Vec<Command> {
         vec![m(Cmd::MarkReadAll)]
     }
 
     /// Load notification preferences for a server (403 for non-members).
-    pub(crate) fn load_notification_prefs(&mut self, server_id: &str) -> Vec<Command> {
+    pub fn load_notification_prefs(&mut self, server_id: &str) -> Vec<Command> {
         let generation = next_generation();
         self.notifications = Some(Notifications {
             prefs_loading: true,
@@ -160,7 +167,21 @@ impl crate::state::AppState {
         })]
     }
 
-    /// Set the per-channel notification level.
+    /// A write to the preferences is on its way: its outcome is the server's new preferences
+    /// or an error, never silence.
+    fn begin_prefs_write(&mut self, server_id: &str) -> u64 {
+        let generation = next_generation();
+        self.notifications = Some(Notifications {
+            prefs_loading: true,
+            prefs_error: None,
+            prefs_current_generation: generation,
+            prefs_server_id: Some(server_id.to_string()),
+            ..self.notifications.take().unwrap_or_default()
+        });
+        generation
+    }
+
+    /// Set the level of a channel of the selected server.
     pub(crate) fn put_channel_pref(
         &mut self,
         channel_id: &str,
@@ -173,7 +194,12 @@ impl crate::state::AppState {
             }
             return vec![];
         }
+        let Some(server_id) = self.selected_server.clone() else {
+            return vec![];
+        };
         vec![m(Cmd::PutChannelPref {
+            generation: self.begin_prefs_write(&server_id),
+            server_id,
             channel_id: channel_id.to_string(),
             level: level.to_string(),
             mute_until,
@@ -194,6 +220,7 @@ impl crate::state::AppState {
             return vec![];
         }
         vec![m(Cmd::PutServerPref {
+            generation: self.begin_prefs_write(server_id),
             server_id: server_id.to_string(),
             level: level.to_string(),
             mute_until,
@@ -217,14 +244,7 @@ impl crate::state::AppState {
             }
             return (vec![], 0);
         }
-        let generation = next_generation();
-        self.notifications = Some(Notifications {
-            prefs_loading: true,
-            prefs_error: None,
-            prefs_current_generation: generation,
-            prefs_server_id: Some(server_id.to_string()),
-            ..self.notifications.take().unwrap_or_default()
-        });
+        let generation = self.begin_prefs_write(server_id);
         (
             vec![m(Cmd::PutWatchWords {
                 server_id: server_id.to_string(),
@@ -237,7 +257,12 @@ impl crate::state::AppState {
 
     /// Delete the per-channel notification preference.
     pub(crate) fn delete_channel_pref(&mut self, channel_id: &str) -> Vec<Command> {
+        let Some(server_id) = self.selected_server.clone() else {
+            return vec![];
+        };
         vec![m(Cmd::DeletePref {
+            generation: self.begin_prefs_write(&server_id),
+            server_id,
             channel_id: channel_id.to_string(),
         })]
     }
@@ -426,6 +451,40 @@ mod tests {
         );
         let n = s.notifications.as_ref().unwrap();
         assert!(n.error.is_none());
+    }
+
+    /// Muting that did not work must not look as if it had.
+    #[test]
+    fn a_preference_write_ends_in_the_servers_answer_or_an_error() {
+        let mut s = AppState::default();
+        assert!(
+            s.put_channel_pref("c1", "mute", None).is_empty(),
+            "no server"
+        );
+        s.selected_server = Some("s1".into());
+        for write in [
+            AppState::delete_channel_pref as fn(&mut AppState, &str) -> Vec<Command>,
+            |s, c| s.put_channel_pref(c, "mute", None),
+            |s, _| s.put_server_pref("s1", "mute", None),
+        ] {
+            assert_eq!(write(&mut s, "c1").len(), 1);
+            let n = s.notifications.as_ref().unwrap();
+            assert!(n.prefs_loading);
+            let generation = n.prefs_current_generation;
+            s.apply_notifications(Event::PrefsFailed {
+                generation,
+                error: "no access".into(),
+            });
+            let n = s.notifications.as_ref().unwrap();
+            assert!(!n.prefs_loading);
+            assert_eq!(n.prefs_error.as_deref(), Some("no access"));
+            assert!(
+                s.inbox
+                    .notice
+                    .take()
+                    .is_some_and(|t| t.contains("no access"))
+            );
+        }
     }
 
     #[test]

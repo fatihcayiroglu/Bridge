@@ -336,8 +336,9 @@ pub struct ModerationUndoAssessment {
 #[serde(rename_all = "camelCase")]
 pub struct ModerationActionResult {
     pub ok: bool,
+    /// When a timeout ends, as an ISO 8601 date (`routes/moderation.ts`).
     #[serde(default)]
-    pub until: Option<f64>,
+    pub until: Option<String>,
 }
 
 /// AutoMod rule (wire type mirroring server/db entities).
@@ -359,10 +360,25 @@ pub struct AutomodRule {
 #[serde(rename_all = "camelCase")]
 pub struct BanEntry {
     pub user_id: String,
-    pub username: String,
-    pub reason: Option<String>,
+    /// Missing from older servers, and when the account no longer exists.
     #[serde(default)]
-    pub created_at: Option<f64>,
+    pub username: Option<String>,
+    #[serde(default)]
+    pub display_name: Option<String>,
+    #[serde(default, rename = "banReason")]
+    pub reason: Option<String>,
+}
+
+impl BanEntry {
+    /// What to call the banned person: the id when the server gave no name.
+    pub fn name(&self) -> &str {
+        let given = |n: &'_ Option<String>| n.as_deref().is_some_and(|n| !n.is_empty());
+        match (&self.display_name, &self.username) {
+            (Some(name), _) if given(&self.display_name) => name,
+            (_, Some(name)) if given(&self.username) => name,
+            _ => &self.user_id,
+        }
+    }
 }
 
 /// One server role.
@@ -599,5 +615,28 @@ mod tests {
         assert!(p.has_more);
         assert_eq!(p.older_cursor(), Some("older"));
         assert_eq!(p.messages[0].created_at, 5.0);
+    }
+
+    /// A ban is a membership row: `banReason`, and a name only when the server adds one.
+    #[test]
+    fn a_ban_list_row_is_read_with_or_without_a_name() {
+        let read = |s: &str| serde_json::from_str::<super::BanEntry>(s).unwrap();
+        let bare = read(r#"{"userId":"u1","serverId":"s","banned":true,"banReason":"spam"}"#);
+        assert_eq!((bare.name(), bare.reason.as_deref()), ("u1", Some("spam")));
+        let named = read(r#"{"userId":"u1","username":"ada","displayName":null}"#);
+        assert_eq!((named.name(), named.reason.as_deref()), ("ada", None));
+        let shown = read(r#"{"userId":"u1","username":"ada","displayName":"Ada"}"#);
+        assert_eq!(shown.name(), "Ada");
+    }
+
+    /// The timeout route answers with a date, not a number: reading it as one reported a
+    /// timeout that had worked as failed.
+    #[test]
+    fn a_timeout_answer_carries_a_date() {
+        let read = |s: &str| serde_json::from_str::<super::ModerationActionResult>(s).unwrap();
+        let r = read(r#"{"ok":true,"until":"2026-12-22T20:09:03.269Z"}"#);
+        assert_eq!(r.until.as_deref(), Some("2026-12-22T20:09:03.269Z"));
+        assert_eq!(read(r#"{"ok":true,"until":null}"#).until, None);
+        assert!(read(r#"{"ok":true}"#).ok);
     }
 }

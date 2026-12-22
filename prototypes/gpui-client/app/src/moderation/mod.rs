@@ -666,7 +666,7 @@ pub struct Moderation {
 
 impl crate::state::AppState {
     /// Load open reports for a server (permission-checked server-side; 403 → notice).
-    pub(crate) fn load_reports(&mut self, server_id: &str) -> Vec<Command> {
+    pub fn load_reports(&mut self, server_id: &str) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             reports_loading: true,
@@ -721,12 +721,7 @@ impl crate::state::AppState {
     }
 
     /// Load the audit log for a server.
-    pub(crate) fn load_audit_log(
-        &mut self,
-        server_id: &str,
-        limit: u32,
-        offset: u32,
-    ) -> Vec<Command> {
+    pub fn load_audit_log(&mut self, server_id: &str, limit: u32, offset: u32) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             audit_loading: true,
@@ -746,7 +741,7 @@ impl crate::state::AppState {
     }
 
     /// Apply timeout to a member (`duration_ms` 0 = remove).
-    pub(crate) fn timeout_member(
+    pub fn timeout_member(
         &mut self,
         server_id: &str,
         user_id: &str,
@@ -769,12 +764,7 @@ impl crate::state::AppState {
     }
 
     /// Kick a member.
-    pub(crate) fn kick_member(
-        &mut self,
-        server_id: &str,
-        user_id: &str,
-        reason: &str,
-    ) -> Vec<Command> {
+    pub fn kick_member(&mut self, server_id: &str, user_id: &str, reason: &str) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             current_generation: generation,
@@ -792,7 +782,7 @@ impl crate::state::AppState {
     }
 
     /// Load the ban list for a server.
-    pub(crate) fn load_bans(&mut self, server_id: &str) -> Vec<Command> {
+    pub fn load_bans(&mut self, server_id: &str) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             bans_loading: true,
@@ -810,12 +800,7 @@ impl crate::state::AppState {
     }
 
     /// Ban a member.
-    pub(crate) fn ban_member(
-        &mut self,
-        server_id: &str,
-        user_id: &str,
-        reason: &str,
-    ) -> Vec<Command> {
+    pub fn ban_member(&mut self, server_id: &str, user_id: &str, reason: &str) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             current_generation: generation,
@@ -833,7 +818,7 @@ impl crate::state::AppState {
     }
 
     /// Unban a member.
-    pub(crate) fn unban_member(&mut self, server_id: &str, user_id: &str) -> Vec<Command> {
+    pub fn unban_member(&mut self, server_id: &str, user_id: &str) -> Vec<Command> {
         let generation = next_generation();
         self.moderation = Some(Moderation {
             current_generation: generation,
@@ -1067,7 +1052,7 @@ impl crate::state::AppState {
 
     /// Submit the password for the active step-up prompt. The password is carried only by
     /// the transient command; reducer state never stores it.
-    pub(crate) fn submit_step_up(&mut self, password: &str) -> Vec<Command> {
+    pub fn submit_step_up(&mut self, password: &str) -> Vec<Command> {
         let Some(moderation) = self.moderation.as_mut() else {
             return vec![];
         };
@@ -1641,9 +1626,14 @@ impl crate::state::AppState {
             } => {
                 if let Some(m) = self.moderation.as_mut() {
                     m.last_action = Some((action.clone(), user_id.clone()));
+                    m.last_action_error = None;
                 }
                 self.inbox.notice = Some(format!("Üye işlemi ({action}): {user_id}"));
-                vec![]
+                // The list on screen is from before the change.
+                match self.selected_server.clone() {
+                    Some(server) if action == "ban" || action == "unban" => self.load_bans(&server),
+                    _ => vec![],
+                }
             }
             Event::MemberActionFailed {
                 action,
@@ -2231,6 +2221,24 @@ mod tests {
         assert_eq!(cmds.len(), 1);
         let m = s.moderation.as_ref().unwrap();
         assert_eq!(m.last_action, Some(("rapor".into(), "r1".to_string())));
+    }
+
+    #[test]
+    fn a_ban_or_its_end_reads_the_list_again() {
+        let mut s = AppState::default();
+        s.selected_server = Some("s1".into());
+        let _ = s.load_bans("s1");
+        s.moderation.as_mut().unwrap().last_action_error = Some("old".into());
+        for (action, reads) in [("ban", 1), ("unban", 1), ("kick", 0), ("timeout", 0)] {
+            let generation = s.moderation.as_ref().unwrap().current_generation;
+            let commands = s.apply_moderation(Event::MemberActioned {
+                action: action.into(),
+                user_id: "u1".into(),
+                generation,
+            });
+            assert_eq!(commands.len(), reads, "{action}");
+        }
+        assert_eq!(s.moderation.unwrap().last_action_error, None);
     }
 
     #[test]

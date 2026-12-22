@@ -2304,59 +2304,67 @@ async fn notifications_exec(
             }
         },
         notifications::Cmd::PutChannelPref {
+            server_id,
             channel_id,
             level,
             mute_until,
+            generation,
         } => {
-            let _ = api
+            let done = api
                 .put_channel_pref(token, &channel_id, &level, mute_until)
                 .await;
+            prefs_written(api, token, &server_id, generation, done.map(drop), ev).await;
         }
         notifications::Cmd::PutServerPref {
             server_id,
             level,
             mute_until,
+            generation,
         } => {
-            let _ = api
+            let done = api
                 .put_server_pref(token, &server_id, &level, mute_until)
                 .await;
+            prefs_written(api, token, &server_id, generation, done.map(drop), ev).await;
         }
         notifications::Cmd::PutWatchWords {
             server_id,
             keywords,
             generation,
-        } => match api.put_watch_words(token, &server_id, &keywords).await {
-            Ok(_) => {
-                // Fetch full prefs from server to preserve all settings
-                match api.notification_prefs(token, &server_id).await {
-                    Ok(prefs) => {
-                        let _ = ev.send(crate::state::NetEvent::Notifications(
-                            notifications::Event::Prefs { generation, prefs },
-                        ));
-                    }
-                    Err(e) => {
-                        let _ = ev.send(crate::state::NetEvent::Notifications(
-                            notifications::Event::PrefsFailed {
-                                generation,
-                                error: e.to_string(),
-                            },
-                        ));
-                    }
-                }
-            }
-            Err(e) => {
-                let _ = ev.send(crate::state::NetEvent::Notifications(
-                    notifications::Event::PrefsFailed {
-                        generation,
-                        error: e.to_string(),
-                    },
-                ));
-            }
-        },
-        notifications::Cmd::DeletePref { channel_id } => {
-            let _ = api.delete_pref(token, &channel_id).await;
+        } => {
+            let done = api.put_watch_words(token, &server_id, &keywords).await;
+            prefs_written(api, token, &server_id, generation, done.map(drop), ev).await;
+        }
+        notifications::Cmd::DeletePref {
+            server_id,
+            channel_id,
+            generation,
+        } => {
+            let done = api.delete_pref(token, &channel_id).await;
+            prefs_written(api, token, &server_id, generation, done.map(drop), ev).await;
         }
     }
+}
+
+/// After a write the server's preferences are read again: they, or the error, are what is shown.
+async fn prefs_written(
+    api: &Api,
+    token: &str,
+    server_id: &str,
+    generation: u64,
+    written: Result<(), ApiError>,
+    ev: &mpsc::UnboundedSender<NetEvent>,
+) {
+    let prefs = match written {
+        Ok(()) => api.notification_prefs(token, server_id).await,
+        Err(e) => Err(e),
+    };
+    let _ = ev.send(NetEvent::Notifications(match prefs {
+        Ok(prefs) => notifications::Event::Prefs { generation, prefs },
+        Err(e) => notifications::Event::PrefsFailed {
+            generation,
+            error: e.to_string(),
+        },
+    }));
 }
 
 /// Map a `403 STEP_UP_REQUIRED` API error to the corresponding moderation event.

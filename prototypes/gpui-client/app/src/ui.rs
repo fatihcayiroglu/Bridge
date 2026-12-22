@@ -2965,7 +2965,7 @@ impl ClientView {
                             .text_color(rgb(0x949ba4))
                             .child(format!(
                                 "{} · {}",
-                                ban.username,
+                                ban.name(),
                                 ban.reason.as_deref().unwrap_or("")
                             ))
                             .into_any_element()
