@@ -20,10 +20,13 @@
 'use strict';
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'podcast-shape-test-secretxxxxxxx';
-process.env.RECORDINGS_DIR = '/tmp/bridge-podcast-shape-tests';
 process.env.INSTANCE_ID = 'node-A';
 
+import os from 'os';
+import path from 'path';
 import fs from 'fs';
+
+process.env.RECORDINGS_DIR = path.join(os.tmpdir(), 'bridge-podcast-shape-tests');
 
 const mockResolvePermissions = jest.fn();
 const mockLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
@@ -37,11 +40,14 @@ jest.mock('../middleware/auth', () => ({
     return next();
   },
   verifyToken: (token: string) => (token ? { id: token } : null),
+  verifyAccessToken: async (token: string) => (token ? { id: token } : null),
 }));
 jest.mock('../lib/permissions', () => ({
-  PERMS: { MANAGE_CHANNELS: 1, MANAGE_SERVER: 2 },
+  PERMS: { MANAGE_CHANNELS: 1, MANAGE_SERVER: 2, VIEW_CHANNELS: 4 },
   hasPermission: (p: number, b: number) => (p & b) !== 0,
   resolvePermissions: (...args: unknown[]) => mockResolvePermissions(...args),
+  // Public-feed visibility (2026-11-25): these scenarios are public channels (@everyone may VIEW).
+  resolveRolePermissionResolution: async () => ({ permissions: 4 }),
 }));
 jest.mock('../lib/uploadReferenceSafety', () => ({ hasLiveUploadReference: jest.fn(async () => false) }));
 jest.mock('../lib/ssrfGuard', () => ({ assertUrlIsPublic: jest.fn(async () => undefined) }));

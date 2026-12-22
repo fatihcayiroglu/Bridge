@@ -140,6 +140,7 @@ import { BridgeRegistry }            from './core/bridge-registry.ts';
 import './core/empty-server-start-svelte.ts';
 
 import { createLogger } from './core/logger.ts';
+import { sweepErasedLocalAccounts } from './core/local-first/account-erasure.ts';
 // Faz 12 sonrası — I18N GERÇEKTEN BAĞLANDI.
 // `index.html` 11 düğümde `data-i18n` taşıyor ve 10 dil için tam çeviri
 // tabloları mevcuttu, ama bu nitelikleri okuyan tek satır bile yoktu: dil
@@ -159,6 +160,14 @@ import { bindWebPushToSession } from './core/notifications/web-push-client.ts'; 
 // import { initSuperReactions } from './core/super-reactions/index.ts';
 // import { initClips }         from './core/clips/index.ts';
 // import { initStickers }      from './core/stickers/index.ts';
+// Round 8 — Activities KONAK BAĞLANDI. Yukarıdaki ölü `initActivities`
+// import'u hiç var olmayan bir modüle işaret ediyordu; gerçek entegrasyon
+// ayrı shim ile gelir: chess + draw-together. watch-together'ın Round 9
+// sunucu senkron arka ucu hazırdır; istemci montajı YouTube CSP frame-src
+// istisnası sahibin kararına dek kasıtlı olarak kapalıdır (ayrıntı
+// ActivityHostPanel başlığında). Sunucu yarısı: createApp.ts /activities
+// rotası + CSP frame-src.
+import './core/activity-host-svelte.ts';
 // Faz 12 sonrası temizlik — Spotify/müzik istemcisi KALDIRILDI.
 // `spotify-widget-svelte.ts` her sayfa yüklemesinde 52 satırlık boş bir
 // kabuğu mount ediyordu; onu görünür kılacak hiçbir çağıran yoktu
@@ -239,6 +248,8 @@ import './core/notification-prefs-svelte.ts';
 import './core/unread-svelte.ts';
 import './core/dm-call-svelte.ts';
 import './core/slow-mode-svelte.ts';
+// P8-07 — sesli mesaj kaydı + bekleyen gönderim kuyruğu.
+import './core/voice-message-svelte.ts';
 import { initPermalinkRouter } from './core/permalink/permalink-router.ts';
 initPermalinkRouter();
 // Faz 12 sonrası — KEŞFET BAĞLANDI.
@@ -308,6 +319,9 @@ export const bootReady: Promise<void> = errorBoundary.wrap(async () => {
   // önce uygulanır ki kullanıcı yanlış dilde bir kare görmesin.
   initI18nDom();
   BridgeState.initState();
+  // P7: finish any local-first erasure of a deleted account that a crash or
+  // reload interrupted, and drop records a late write landed after it.
+  void sweepErasedLocalAccounts();
   // Sprint 82: Yeni özellikler
   // Faz 12 — DÜRÜSTLÜK DÜZELTMESİ: burada `initA11yWcagAA()` çağrılıyor ve
   // yorumu "WCAG 2.1 AA — skip-link, landmark, reduced-motion" vaat ediyordu.

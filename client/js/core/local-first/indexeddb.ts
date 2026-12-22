@@ -1,17 +1,22 @@
 // P7 A1 — browser/PWA physical adapter for the encrypted local-first store.
 //
 // IndexedDB stores only encrypted record envelopes and non-extractable CryptoKey
-// objects. It is NOT described as protection from same-origin XSS or an OS-level
-// attacker. Native Capacitor will use a SQLite + platform secure-key adapter.
+// objects where supported. Native iOS uses device-only Keychain/CryptoKit when
+// WKWebView cannot clone CryptoKeys. This does not protect against same-origin
+// XSS or an OS-level attacker, and is not an E2EE protocol.
 
 import { generateLocalFirstKey } from './crypto.ts';
+import { iosLocalFirstCipher } from './ios-crypto.ts';
+import { isLocalAccountErased } from './erased-accounts.ts';
 import {
   EncryptedLocalStore,
   MemoryKeyProvider,
   MemoryRecordBackend,
+  sameEncryptedRecord,
   type EncryptedLocalRecord,
   type LocalFirstKeyProvider,
   type LocalFirstRecordBackend,
+  type RecordMutationGuard,
 } from './store.ts';
 
 const RECORD_DB = 'bridge-local-first-records-v1';
@@ -94,14 +99,24 @@ export class IndexedDbKeyProvider implements LocalFirstKeyProvider {
     return this.dbPromise;
   }
 
+  /** Read-only: the account's persisted browser key, or null. Never creates one. */
+  async get(userId: string): Promise<CryptoKey | null> {
+    if (!userId) throw new Error('userId is required');
+    const db = await this.db();
+    const tx = db.transaction(KEY_STORE, 'readonly');
+    const existing = await requestResult(tx.objectStore(KEY_STORE).get(userId));
+    await transactionDone(tx);
+    return validStoredKey(existing, userId) ? existing.key : null;
+  }
+
   async getOrCreate(userId: string): Promise<CryptoKey> {
     if (!userId) throw new Error('userId is required');
+    // An erased account never gets a key again (see erased-accounts.ts).
+    if (isLocalAccountErased(userId)) throw new Error('Local data for this account was erased');
 
+    const existing = await this.get(userId);
+    if (existing) return existing;
     const db = await this.db();
-    const existingTx = db.transaction(KEY_STORE, 'readonly');
-    const existing = await requestResult(existingTx.objectStore(KEY_STORE).get(userId));
-    await transactionDone(existingTx);
-    if (validStoredKey(existing, userId)) return existing.key;
 
     // Generate before the read/write transaction. Awaiting WebCrypto inside an
     // otherwise idle IDB transaction can let browsers auto-close it.
@@ -115,6 +130,11 @@ export class IndexedDbKeyProvider implements LocalFirstKeyProvider {
     if (validStoredKey(winner, userId)) {
       await transactionDone(tx);
       return winner.key;
+    }
+    // The account may have been erased while the candidate was generated.
+    if (isLocalAccountErased(userId)) {
+      tx.abort();
+      throw new Error('Local data for this account was erased');
     }
 
     store.put({ userId, v: 1, key: candidate, createdAt: Date.now() } satisfies StoredKey);
@@ -153,18 +173,52 @@ export class IndexedDbRecordBackend implements LocalFirstRecordBackend {
     return (result as EncryptedLocalRecord | undefined) ?? null;
   }
 
-  async put(record: EncryptedLocalRecord): Promise<void> {
+  async put(record: EncryptedLocalRecord, isCurrent?: RecordMutationGuard): Promise<void> {
     const db = await this.db();
+    // Check after the asynchronous open, immediately before the read/write
+    // transaction. Logout or a newer grant must win over delayed encryption.
+    if (isCurrent && !isCurrent()) return;
     const tx = db.transaction(RECORD_STORE, 'readwrite');
     tx.objectStore(RECORD_STORE).put(record);
     await transactionDone(tx);
   }
 
-  async delete(id: string): Promise<void> {
+  async delete(id: string, isCurrent?: RecordMutationGuard): Promise<void> {
     const db = await this.db();
+    if (isCurrent && !isCurrent()) return;
     const tx = db.transaction(RECORD_STORE, 'readwrite');
     tx.objectStore(RECORD_STORE).delete(id);
     await transactionDone(tx);
+  }
+
+  async compareAndSwap(
+    id: string, expected: EncryptedLocalRecord | null, replacement: EncryptedLocalRecord | null,
+    isCurrent: RecordMutationGuard,
+  ): Promise<boolean> {
+    const db = await this.db();
+    if (!isCurrent()) return false;
+    const tx = db.transaction(RECORD_STORE, 'readwrite');
+    const committed = transactionDone(tx);
+    const store = tx.objectStore(RECORD_STORE);
+    const read = store.get(id);
+    let exchanged = false;
+    let requestError: unknown;
+    read.onsuccess = () => {
+      const current = (read.result as EncryptedLocalRecord | undefined) ?? null;
+      if (!isCurrent() || !sameEncryptedRecord(current, expected)) return;
+      // Keep the write in this event callback. WebKit can close an IDB
+      // transaction when control leaves the callback, even for a microtask.
+      try {
+        if (replacement) store.put(replacement);
+        else store.delete(id);
+        exchanged = true;
+      } catch (error) {
+        requestError = error;
+        tx.abort();
+      }
+    };
+    await committed.catch(error => { throw requestError ?? error; });
+    return exchanged;
   }
 
   async listByPrefix(prefix: string): Promise<EncryptedLocalRecord[]> {
@@ -220,6 +274,12 @@ export interface BrowserLocalFirstStore {
  * that reload persistence exists.
  */
 export async function createBrowserLocalFirstStore(userId: string): Promise<BrowserLocalFirstStore> {
+  // An erased account opens no durable storage and no key provider again: a
+  // delayed draft/outbox/history task gets a throwaway in-memory store.
+  if (isLocalAccountErased(userId)) {
+    const store = new EncryptedLocalStore(userId, new MemoryRecordBackend(), new MemoryKeyProvider());
+    return { store, durable: false, backend: 'memory', reason: 'Local data for this account was erased' };
+  }
   if (!idb()) {
     const store = new EncryptedLocalStore(userId, new MemoryRecordBackend(), new MemoryKeyProvider());
     return { store, durable: false, backend: 'memory', reason: 'IndexedDB unavailable' };
@@ -228,6 +288,30 @@ export async function createBrowserLocalFirstStore(userId: string): Promise<Brow
   const records = new IndexedDbRecordBackend();
   const keys = new IndexedDbKeyProvider();
   try {
+    const native = iosLocalFirstCipher(userId);
+    if (native) {
+      await records.listByPrefix('__p7_capability_probe__');
+      // iOS key policy: the device-only Keychain vault is the account key
+      // provider. The provider is a policy decision, never a side effect of
+      // what this WebView build can persist: once the app is signed with its
+      // Keychain group, WebKit can wrap and store a browser CryptoKey too, and
+      // the old "browser key unless DataCloneError" rule silently picked it.
+      // 1. An existing native key is always reopened.
+      if (await native.hasKey()) {
+        await native.ensureKey();
+        keys.close();
+        return { store: new EncryptedLocalStore(userId, records, null, native), durable: true, backend: 'indexeddb' };
+      }
+      // 2. An existing browser key keeps protecting the records it wrote
+      //    (read-only lookup; no browser key is ever created here).
+      if (await keys.get(userId)) {
+        return { store: new EncryptedLocalStore(userId, records, keys), durable: true, backend: 'indexeddb' };
+      }
+      // 3. A new account key is created in the Keychain.
+      await native.ensureKey();
+      keys.close();
+      return { store: new EncryptedLocalStore(userId, records, null, native), durable: true, backend: 'indexeddb' };
+    }
     // Force both databases open before reporting durability.
     await Promise.all([
       records.listByPrefix('__p7_capability_probe__'),
@@ -255,4 +339,31 @@ export async function createBrowserLocalFirstStore(userId: string): Promise<Brow
       reason,
     };
   }
+}
+
+/**
+ * The account's durable store ONLY if this device already holds its key.
+ *
+ * Never creates a key or falls back to memory: offline unlock
+ * (offline-session.ts) must fail closed on a device that never stored this
+ * account's data, instead of minting a fresh key that decrypts nothing.
+ */
+export async function openExistingBrowserLocalFirstStore(userId: string): Promise<EncryptedLocalStore | null> {
+  if (!userId || isLocalAccountErased(userId) || !idb()) return null;
+  const records = new IndexedDbRecordBackend();
+  const keys = new IndexedDbKeyProvider();
+  try {
+    const native = iosLocalFirstCipher(userId);
+    if (native && await native.hasKey()) {
+      await native.ensureKey();
+      keys.close();
+      return new EncryptedLocalStore(userId, records, null, native);
+    }
+    if (await keys.get(userId)) return new EncryptedLocalStore(userId, records, keys);
+  } catch {
+    // An unreadable key store is a missing proof, not a reason to guess.
+  }
+  records.close();
+  keys.close();
+  return null;
 }

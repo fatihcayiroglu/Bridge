@@ -718,6 +718,25 @@ records, timestamps and the remaining classes still need their records).
 | Unchanged | Authorization, upload size limits, the magic-byte check, the content scanner |
 | Evidence | `server/tests/image-metadata.test.ts` (real images, pixels identical); `server/tests/upload-webp-orientation.test.ts` (real encoder: a portrait photo is stored upright); `e2e/tests/image-metadata.spec.ts` (bytes served by a real server; negative control against a server without B3: the metadata tests fail) |
 
+### B3-2 — server logs (branch `claude/p7-b3-federation-log-minimization`)
+
+Second class. **B3 as a whole stays open**: telemetry/metrics, IP and device
+records in the database, timestamps and the remaining classes still need records.
+
+| | Record |
+|---|---|
+| What | The server's structured log lines (`lib/logger.ts`, pino JSON on stdout). Every line written inside a request or socket event also carries `requestId`, the actor's `userId` and `socketId` (`lib/requestContext.ts` mixin) |
+| Why required | Operating and securing the instance: errors, abuse and limit events, federation health |
+| Where stored | Not by Bridge: stdout, then whatever log pipeline the operator runs |
+| Who can access | The operator and anyone with access to their log store |
+| Retention / deletion / export | The operator's log retention. **Account erasure cannot reach it**, which is why what goes in must be minimal. Not part of the account export |
+| Inventory (static scan of all 640 `logger.*({…})` calls outside tests, 2026-10-24) | Field names checked for direct identifiers, contact data, content and second parties. Results below |
+| Shadow social graph — **fixed here** | Six ActivityPub inbox events wrote a graph edge at `info` on every delivery: `federation.follow.received` (local username + remote actor URL), `.follow.undo`, `.follow.accepted` / `.rejected` (local username + remote actor), `.like.received` / `.announce.received` (actor + object URL), `.dm.received` (note id + DM id). They now log the event and the remote **host** only, which an operator needs to spot a noisy instance (the same form as the existing `federation.delivery.blocked_by_acl`). The rows themselves are unchanged |
+| Kept, with reason | Client IP on abuse and limit events only (`ratelimit.auto_ban.applied`, `ws_limit_ip` / `ws_limit_unauth_ip`, `captcha.ip.locked`, `captcha.bot_filter.blocked`; warn): the ban or lock is keyed by that IP, so the log names what was acted on. Two `ws_connect_allow*` lines carry it at `debug`, below production's default `info`. The actor's own `userId` (pseudonymous id) on request lines: correlation, and not an edge on its own |
+| Kept, failure path only | `dm.access_policy.failed` (`otherUserId`), `push.dm.flush_failed` (`recipientId`), `dm_read.error` (`dmId`), `push.gdm.recipients_failed` (`groupId`) at warn or error: together with the actor's `userId` each names a conversation, but only when that operation fails, so they are not a systematic record. Kept for diagnosis; listed here so a change to info level is caught in review |
+| New-device sign-in — **decided and changed here** (owner, 2026-10-24) | `captcha.suspicious_login` logged the **username and raw IP at info** on every sign-in from a new device. It now logs `{ event, alert: 'emailed' \| 'no_address' }` only. **In the P7 closure candidate** the line is removed entirely, because #402 (already in the candidate) is stricter: a routine new-device sign-in writes nothing at INFO; the alert and known-device record are unchanged. The security record that event needs already exists, restricted and bounded: the per-account known-device key (hashed IP + browser, Redis, `SUSPICIOUS_DEVICE_TTL_SEC`, 30 days by default) and the alert e-mail to the account holder, the one person entitled to the IP and device. A failed alert still logs the account id at warn so the operator can follow up. `mailer.dev.sent` logs a recipient address only on the non-production transport (production refuses to start without SMTP) |
+| Evidence | `server/tests/p7-b3-suspicious-login-log.test.ts` (5): the line carries no username, display name, e-mail, account id or IP; the alert and the 30-day known-device record are unchanged; a known device logs nothing. The 2 identifier cases fail on the previous code. `server/tests/p7-b3-federation-log-minimization.test.ts` drives each of the six handlers down the path that logs (the DM case asserts the DM was stored) and checks **every** logged value for the local and remote usernames, ids, note URL and DM id. All 8 cases fail on the previous code and pass on this change. Federation and ActivityPub suites: 35 suites / 799 tests pass |
+
 ## B4. E2EE research and hardening
 
 P7 does not make unsupported cryptographic claims.
@@ -745,6 +764,40 @@ Moderators need usable controls alongside abuse prevention:
 - audit trail;
 - expiry/reversal for temporary controls;
 - permission-safe operation under multi-node deployment.
+
+### B5 raid control visibility candidate
+
+Server Settings → Moderation now reads `GET /api/servers/:sid/raid-protection`
+for a member with `MANAGE_SERVER` and shows the configured level, live response
+state and the server's actual threshold/window/duration. It sends level changes
+and manual reversal through the existing permission-checked, audited PATCH
+endpoint. The client hides changes when the status is absent or malformed; the
+server remains the authorization authority. The response explains that balanced
+mode holds young accounts from posting while strict mode also refuses joins.
+
+This closes the missing client entry point for existing raid controls only after
+the candidate merges and exact-head CI passes. B5 still needs #345 report
+evidence acceptance, audited bulk raid cleanup, rate-limit visibility beyond
+join raids, multi-node response/reversal evidence and final acceptance. The
+local UI test does not establish those remaining guarantees.
+
+### B5-1 — evidence-safe message reports (issue #336)
+
+One item only; **B5 as a whole stays open** (raid actions, lockdown visibility,
+audit, expiry/reversal and multi-node evidence still need reconciliation).
+Implemented on branch `claude/eloquent-bardeen-929yqs`; PASS only after exact-head CI and merge.
+
+| | Record |
+|---|---|
+| Problem (measured on `main`) | A report stored only `messageId`; the queue showed the message's current text. After the report, an author edit showed the new text, a delete showed `[Mesaj silindi]`, 11 edits pushed the original out of the 10-version history, and a ban with message removal or an admin purge hard-deleted the message and, through `ON DELETE CASCADE`, the report |
+| What is kept | Migration 085: at report time the stored text (≤ 4000 characters), author id and shown name, message type, `createdAt`/`editedAt`, attachment name and type. Never: attachment URL or bytes, encrypted payloads (an `e2ee` message is kept as empty text), reactions, embeds |
+| Report survives the message | The message foreign key is dropped; the report keeps the id. Channel and server deletion still remove their reports |
+| Who sees it | `MANAGE_MESSAGES` or `ADMIN` in the report's channel (unchanged). Not in the reporter's personal-data export (explicit column list) |
+| Retention | While open; then `MESSAGE_REPORT_EVIDENCE_RETENTION_DAYS` (default 90, 1–3650) after resolution or dismissal, cleared by an idempotent hourly job. A DB CHECK refuses a partially cleared snapshot. **Default pending owner decision** |
+| Erasure | Reported author's erasure: id → `deleted-user`, name cleared, text kept — the same policy as their messages. Reporter's erasure: their reports are deleted (unchanged). **Precedence pending owner decision** |
+| Rolling deployment and rollback | Older nodes can create reports without snapshots; complete capture starts only after they are drained. A database trigger anonymizes captured author identity even when an older node deletes the account. Reverting the app loses evidence capture and is not an evidence-safe steady state. The schema down script locks reports before its checks and refuses while evidence exists or a report points at a missing message. See [rollout contract](P7_MESSAGE_REPORT_EVIDENCE_ROLLOUT.md) |
+| Not covered | Only channel messages are reportable; thread replies, DMs, group DMs and voice messages have no report path. Reports filed before 085 have no snapshot (not backfilled — copying today's text would present a later edit as the reported content) |
+| Evidence | `server/tests/report-evidence.test.ts`, `report-evidence-flow.test.ts` (real routes; 8 of 10 fail against the pre-change routes), `jobs-reportEvidenceRetention.test.ts`, `pg-integration/report-evidence.pgtest.ts` (real PostgreSQL: schema, admin purge, erasure, CHECKs, scrub, export, rollback), `pg-integration/delete-cascade-fk-index.pgtest.ts`, `client/tests/moderation-tab.test.ts` (8 new; all fail against the previous component); rollback gate `--ordered` green with 085 `LOSSLESS_PASS` |
 
 ---
 

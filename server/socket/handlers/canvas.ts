@@ -125,7 +125,9 @@ async function loadStrokes(channelId: string): Promise<CanvasStroke[]> {
       throw err;
     }
   }
-  return getMemCanvas(channelId).strokes;
+  // Snapshot copy: callers (join/state-request) must observe the array as of
+  // load time, matching the Redis lRange result they would otherwise race.
+  return [...getMemCanvas(channelId).strokes];
 }
 
 async function appendStroke(channelId: string, stroke: CanvasStroke): Promise<void> {
@@ -316,22 +318,12 @@ function registerCanvasHandlers(
       return;
     }
 
-    let state: { strokes: CanvasStroke[]; meta: CanvasMeta };
-    try {
-      const [strokes, meta] = await Promise.all([loadStrokes(channelId), loadMeta(channelId)]);
-      state = { strokes, meta };
-    } catch (err) {
-      logger.error({ err: (err as Error).message, channelId, event: 'canvas.join.sync_error' },
-        '[canvas:join] state-sync hatası');
-      socket.emit('error', { event: 'canvas:join', message: 'Canvas durumu geçici olarak kullanılamıyor.' });
-      return;
-    }
     socket.join(room);
     joinedCanvasRooms.add(channelId);
     // Authorize again now that the socket is in the room. Revocations evict
     // the sockets they find in `canvas:<id>`; one that ran while the room was
-    // counted or the strokes were read found nothing (the same window as
-    // `voice:join`). Its write is visible to this read; a later one finds us.
+    // counted found nothing (the same window as `voice:join`). Its write is
+    // visible to this read; a later one finds us.
     const stillAllowed = await hasCanvasAccess(channelId);
     if (!joinedCanvasRooms.has(channelId)) return;   // left meanwhile; canvas:leave cleaned up
     if (!stillAllowed || !socket.rooms.has(room)) {
@@ -340,7 +332,23 @@ function registerCanvasHandlers(
       socket.emit('error', { event: 'canvas:join', message: 'Bu kanala erişim yetkiniz yok.' });
       return;
     }
-    socket.emit('canvas:state-sync', { channelId, strokes: state.strokes, clearedAt: state.meta.clearedAt });
+    // Load and emit the snapshot under the mutation lock, after final
+    // authorization (the draw:join contract): a stroke or clear committed
+    // while authorization was in flight is then included, never lost
+    // between a pre-join read and a later emission.
+    try {
+      await withCanvasMutationLock(channelId, async () => {
+        if (!joinedCanvasRooms.has(channelId) || !socket.rooms.has(room)) return;
+        const [strokes, meta] = await Promise.all([loadStrokes(channelId), loadMeta(channelId)]);
+        socket.emit('canvas:state-sync', { channelId, strokes, clearedAt: meta.clearedAt });
+      });
+    } catch (err) {
+      logger.error({ err: (err as Error).message, channelId, event: 'canvas.join.sync_error' },
+        '[canvas:join] state-sync hatası');
+      joinedCanvasRooms.delete(channelId);
+      socket.leave(room);
+      socket.emit('error', { event: 'canvas:join', message: 'Canvas durumu geçici olarak kullanılamıyor.' });
+    }
   }));
 
   // ── canvas:leave ─────────────────────────────────────────
@@ -412,8 +420,12 @@ function registerCanvasHandlers(
     const { channelId } = payload as { channelId: string };
     if (!(await hasCanvasAccess(channelId))) return;
     try {
-      const [strokes, meta] = await Promise.all([loadStrokes(channelId), loadMeta(channelId)]);
-      socket.emit('canvas:state-sync', { channelId, strokes, clearedAt: meta.clearedAt });
+      // Strokes and meta are one snapshot: read them under the mutation lock
+      // so a concurrent clear cannot pair old strokes with a new clearedAt.
+      await withCanvasMutationLock(channelId, async () => {
+        const [strokes, meta] = await Promise.all([loadStrokes(channelId), loadMeta(channelId)]);
+        socket.emit('canvas:state-sync', { channelId, strokes, clearedAt: meta.clearedAt });
+      });
     } catch (err) {
       logger.error({ err: (err as Error).message, channelId, event: 'canvas.state_request.error' },
         '[canvas:state-request] hata');

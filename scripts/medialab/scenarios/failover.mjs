@@ -76,6 +76,13 @@ export async function run({ lab, record, measure }) {
       if (!o.resumed) {
         const r = await manualRejoin(A, B, room);
         record('FO-01b', 'after non-owner death: manual rejoin restores two-way media', r.ok ? 'PASS' : 'FAIL', `${r.ms} ms`);
+      } else if (process.env.MEDIALAB_FORCE_MANUAL_REJOIN === '1') {
+        // Opt-in verification of the manual-rejoin path itself. No fault is injected into the
+        // product: the call already recovered (FO-01 PASS), the users then leave and rejoin.
+        // Reported under its own id so it can never be mistaken for the natural FO-01b path.
+        const r = await manualRejoin(A, B, room);
+        record('FO-01b-forced', 'after non-owner death (call already recovered): explicit leave + rejoin restores two-way media',
+          r.ok ? 'PASS' : 'FAIL', `${r.ms} ms; FO-01 had resumed, so the natural FO-01b path was not taken`);
       }
     }
     await teardown(lab);

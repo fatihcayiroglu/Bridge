@@ -129,10 +129,10 @@ function makeIo() {
   const emitted: EmittedLog = [];
   const io = {
     _emitted: emitted,
-    to(target) {
+    to(room: string) {
       return {
         emit(event, data) {
-          emitted.push({ event, data, _target: target });
+          emitted.push({ event, data, _target: room });
         },
       };
     },
@@ -423,8 +423,8 @@ describe('WebRTC sinyal iletimi', () => {
     const io  = makeIo();
     const ioEmitted: EmittedLog = [];
     // io.to(socketId).emit → hedefli iletim
-    io.to = (target) => ({
-      emit(event, data) { ioEmitted.push({ event, data, _target: target }); },
+    io.to = (room: string) => ({
+      emit(event, data) { ioEmitted.push({ event, data, _target: room }); },
     });
     io._emitted = ioEmitted;
 
@@ -458,7 +458,7 @@ describe('WebRTC sinyal iletimi', () => {
     const ctx = setup();
     await joinBoth(ctx);
     const { io, ioEmitted, s1 } = ctx;
-    await s1._trigger('webrtc:offer', { targetSocketId: 'sock-rtc-2', offer: { sdp: 'test' }, channelId: 'ch-rtc' });
+    await s1._trigger('webrtc:offer', { targetSocketId: 'sock-rtc-2', offer: { sdp: 'test' }, channelId: 'ch-off' });
 
     const fwd = requireEmitted(ioEmitted, 'webrtc:offer');
     expect(fwd).toBeDefined();
@@ -477,6 +477,30 @@ describe('WebRTC sinyal iletimi', () => {
     expect(fwd).toBeDefined();
     expect(dataOf(fwd).fromSocketId).toBe('sock-rtc-1');
     expect(recordOf(dataOf(fwd).answer, 'answer').sdp).toBe('answer-sdp');
+  });
+
+  it('V15: authenticated offer relays bounded camera/screen ids without arbitrary metadata', async () => {
+    const ctx = setup();
+    await joinBoth(ctx);
+    await ctx.s1._trigger('webrtc:offer', {
+      targetSocketId: 'sock-rtc-2', offer: { sdp: 'v=0', type: 'offer' }, channelId: 'ch-off',
+      mediaStreams: { cameraId: 'camera-uuid', screenId: 'screen-uuid', injected: 'ignore-me' },
+    });
+    const fwd = requireEmitted(ctx.ioEmitted, 'webrtc:offer');
+    expect(recordOf(dataOf(fwd).mediaStreams, 'mediaStreams')).toEqual({
+      cameraId: 'camera-uuid', screenId: 'screen-uuid',
+    });
+  });
+
+  it('V15: answer metadata is bounded and legacy answers remain compatible', async () => {
+    const ctx = setup();
+    await joinBoth(ctx);
+    await ctx.s1._trigger('webrtc:answer', {
+      targetSocketId: 'sock-rtc-2', answer: { type: 'answer', sdp: 'v=0' },
+      mediaStreams: { cameraId: 'c', screenId: 'x'.repeat(4096) },
+    });
+    const fwd = requireEmitted(ctx.ioEmitted, 'webrtc:answer');
+    expect(recordOf(dataOf(fwd).mediaStreams, 'mediaStreams')).toEqual({ cameraId: 'c' });
   });
 
   it('webrtc:ice-candidate hedef socket\'e iletilir', async () => {
@@ -546,8 +570,8 @@ describe('voice:e2e-key', () => {
   it('şifreli anahtar hedef kullanıcının socket\'ine iletilir', async () => {
     const io       = makeIo();
     const ioEmitted: EmittedLog = [];
-    io.to = (target) => ({
-      emit(event, data) { ioEmitted.push({ event, data, _target: target }); },
+    io.to = (room: string) => ({
+      emit(event, data) { ioEmitted.push({ event, data, _target: room }); },
     });
     io._emitted = ioEmitted;
 

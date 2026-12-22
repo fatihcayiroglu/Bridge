@@ -95,6 +95,13 @@ describe('apply-android-overlay.js', () => {
     fs.writeFileSync(path.join(root, 'android/app/capacitor.build.gradle'), 'generated\n');
     fs.mkdirSync(path.join(root, 'android/gradle/wrapper'), { recursive: true });
     fs.writeFileSync(path.join(root, 'android/gradle/wrapper/gradle-wrapper.properties'), 'distributionUrl=gradle-8.14.3-all.zip\n');
+    // The overlay reviews and redacts the Capacitor Android source it compiles (P7 log privacy).
+    const sdk = 'node_modules/@capacitor/android';
+    const src = `${sdk}/capacitor/src/main/java/com/getcapacitor`;
+    for (const rel of [`${sdk}/package.json`, `${src}/Bridge.java`, `${src}/MessageHandler.java`]) {
+      fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, rel), path.join(root, rel));
+    }
   };
   beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bridge-overlay-')); });
   afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));

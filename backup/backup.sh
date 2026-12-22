@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Dumps hold password hashes, refresh tokens and every message: owner-only files and directories,
+# whatever umask the container or host shell starts with (scripts/backup-tools.test.js).
+umask 077
 
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
 # Defaults are the backup container's (docker-compose.yml). A host install sets these

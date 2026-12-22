@@ -66,7 +66,7 @@ test.describe('Plugin runtime — bundled plugins', () => {
   test('word-filter acts on the real message:created hook: a blocked word is removed and the author warned; a clean message stays', async ({ request }) => {
     const socket = await openSocket(token);
     try {
-      await joinChannelConfirmed(socket, channelId, serverId, 6, 'alice');
+      await joinChannelConfirmed(socket, channelId, serverId, 'alice');
 
       // Negative control: a clean message is persisted and not deleted.
       await paceSends('alice');

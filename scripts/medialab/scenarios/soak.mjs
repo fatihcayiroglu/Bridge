@@ -10,6 +10,7 @@
 import { audibleSenders, rtp, toneContinuity } from '../lib/analysis.mjs';
 import { namespaceUsage } from '../lib/lab.mjs';
 import { sleep, waitAudible } from '../lib/util.mjs';
+import { createTimelineAccumulator } from '../lib/timeline-accumulator.mjs';
 
 const median = (v) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : null; };
 
@@ -28,6 +29,7 @@ export async function run({ lab, record, measure }) {
   const end = start + minutes * 60_000;
   const samples = [];
   const disruptions = [];
+  const timelineA = createTimelineAccumulator();
   let tick = 0;
   while (Date.now() < end) {
     tick++;
@@ -49,6 +51,10 @@ export async function run({ lab, record, measure }) {
     await sleep(Math.max(0, 30_000 - (Date.now() - t)));
     const probe = lab.serverProbe();
     const ss = await Promise.all(clients.map((c) => c.sample()));
+    // Release every page's 200 ms harness buffer before measuring app heap.
+    // Keep A's entries in the runner for the existing SOAK-02 continuity report.
+    const drained = await Promise.all(clients.map((c) => c.drainTimeline()));
+    timelineA.append(drained[0]);
     const heaps = await Promise.all(clients.map((c) => c.page.evaluate(() => (performance.memory ? performance.memory.usedJSHeapSize : null)).catch(() => null)));
     samples.push({
       t: Date.now() - start,
@@ -88,7 +94,8 @@ export async function run({ lab, record, measure }) {
   record('SOAK-01', `${minutes} min 3-party soak with churn: no unbounded growth (server RSS/fds/sockets, Redis keys, client PCs/tracks/heap)`, bounded ? 'PASS' : 'FAIL', JSON.stringify(growth));
 
   // Continuity of the one participant never disrupted on purpose: B's tone at A.
-  const tl = await A.timeline(start);
+  timelineA.append(await A.drainTimeline());
+  const tl = timelineA.since(start);
   const cont = toneContinuity(tl, 1, { from: start });
   record('SOAK-02', 'B→A audio continuity over the soak (gaps only around scheduled disruptions)', 'INFO', JSON.stringify({ audiblePct: cont.audiblePct, longestGapMs: cont.longestGapMs, gaps: cont.gaps.slice(0, 40) }));
   const endHeard = samples.at(-1)?.clients.map((c) => c.heard);

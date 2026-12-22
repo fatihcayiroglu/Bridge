@@ -28,6 +28,7 @@
 import { toast } from './utils.ts';
 import { t } from './i18n/index.ts';
 import { createLogger } from './logger.ts';
+import { isSessionChangeCancellation } from './session-cancellation.ts';
 
 const log = createLogger('ApiError');
 
@@ -80,6 +81,8 @@ export interface ApiErrorInfo {
   severity: ApiSeverity;
   /** Ağ katmanı hatası mı (offline, abort, DNS…). */
   network: boolean;
+  /** P7: apiFetch's own session-change cancellation (not a failure; nothing was shown). */
+  cancelled?: boolean;
 }
 
 // ── Durum kodu eşlemesi ──────────────────────────────────────────────────────
@@ -144,8 +147,14 @@ function isNetworkError(err: Error): boolean {
 
 // ── Sınıflandırma ────────────────────────────────────────────────────────────
 
+/** The service worker's answer to a failed fetch (client/sw.ts), not a server reply. */
+function isServiceWorkerOffline(response: Response): boolean {
+  return typeof response.headers?.get === 'function' && response.headers.get('X-Bridge-Offline') === '1';
+}
+
 function classify(input: unknown, fallbackKey: string): Omit<ApiErrorInfo, 'message'> {
   if (isResponseLike(input)) {
+    if (isServiceWorkerOffline(input)) return { status: 0, key: 'error_network', severity: 'error', network: true };
     const status = input.status;
     return { status, key: keyForStatus(status, fallbackKey), severity: severityForStatus(status), network: false };
   }
@@ -158,6 +167,11 @@ function classify(input: unknown, fallbackKey: string): Omit<ApiErrorInfo, 'mess
 
   // string / null / undefined / number / bozuk gövde → genel hata.
   return { status: 0, key: fallbackKey, severity: 'error', network: false };
+}
+
+/** True when the server was not reached: a failed fetch, or the service worker's offline answer. */
+export function isNetworkFailure(input: unknown): boolean {
+  return classify(unwrapApiError(input), 'error_generic').network;
 }
 
 /** Teknik ayrıntıyı loglar — kullanıcıya gösterilen metne hiçbir zaman karışmaz. */
@@ -188,6 +202,12 @@ function reportTechnical(input: unknown, info: Omit<ApiErrorInfo, 'message'>): v
  */
 export function handleApiError(input: unknown, opts: ApiErrorOptions = {}): ApiErrorInfo {
   const { customMessage, fallbackKey = 'error_generic', report = false, severity, silent = false } = opts;
+
+  // P7: apiFetch's own cross-account fence cancelled this request (auth session changed mid-flight).
+  // That is not a failure: no toast, no error report. A real server 409 is NOT marked and still shows.
+  if (isSessionChangeCancellation(input)) {
+    return { status: 409, key: 'cancelled', message: '', severity: 'info', network: false, cancelled: true };
+  }
 
   const base = classify(input, fallbackKey);
   const message = customMessage ?? textFor(base.key);

@@ -26,7 +26,9 @@ jest.mock('../db/loader', () => require('./helpers/mockDb').createMockDb());
 // onbellek, bir senaryonun sonucunu digerine tasiyip olculen seyi
 // belirsizlestirirdi. Bu yuzden burada onbellek her zaman ISKALAR.
 jest.mock('../lib/redisAdapter', () => ({
+  ...jest.requireActual('../lib/redisAdapter'),
   cache: {
+    ...jest.requireActual('../lib/redisAdapter').cache,
     get: jest.fn(async () => null),
     set: jest.fn(async () => undefined),
     del: jest.fn(async () => undefined),
@@ -37,6 +39,8 @@ import request from 'supertest';
 import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { authMiddleware } from '../middleware/auth';
+import { enforceApiCsrf } from '../middleware/csrf';
+import { generateCsrfToken } from '../lib/security';
 import discoverRouter from '../routes/discover';
 
 const db = require('../db/loader');
@@ -95,6 +99,60 @@ describe('free-text search spans name, description and tags', () => {
     const res = await request(app).get('/api/discover?q=oyun').set('Authorization', `Bearer ${token}`);
     // Ad, aciklama ve etiket ayni sorguyla taranir.
     expect(names(res.body)).toEqual(['Kitap Sohbeti', 'Muzik Odasi', 'Oyun Kulubu']);
+    expect(res.body).toEqual(expect.not.arrayContaining([
+      expect.objectContaining({ searchMatch: expect.anything() }),
+    ]));
+  });
+
+  it('explains public result matches without returning private or empty communities', async () => {
+    await seedServer('Gizli Oyun', { discoverable: 0 });
+    await seedServer('Boş Oyun', {}, 0);
+    const res = await request(app).post('/api/discover/search').send({ query: 'OYUN', sort: 'name' }).set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('private, no-store');
+    expect(res.body.map((row: { name: string; searchMatch: string }) => [row.name, row.searchMatch])).toEqual([
+      ['Kitap Sohbeti', 'description'], ['Muzik Odasi', 'tag'], ['Oyun Kulubu', 'name'],
+    ]);
+  });
+
+  it('matches the catalog before the legacy response limit', async () => {
+    await seedServer('En Büyük', { category: 'tech' }, 10);
+    await seedServer('Büyük Oyun', { category: 'tech' }, 8);
+    await seedServer('Küçük Oyun', { category: 'music' }, 2);
+    const res = await request(app).get('/api/discover?q=oyun&category=music&limit=1').set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(names(res.body)).toEqual(['Küçük Oyun']);
+    const search = await request(app).post('/api/discover/search').send({ query: 'oyun', category: 'music' }).set('Authorization', `Bearer ${token}`);
+    expect(search.status).toBe(200);
+    expect(names(search.body)).toEqual(['Küçük Oyun']);
+  });
+
+  it.each([
+    {}, { query: {} }, { query: '   ' }, { query: 'x'.repeat(121) },
+    { query: 'oyun', sort: 'relevance' }, { query: 'oyun', category: 'unknown' },
+  ])('rejects invalid search body %j', async (body) => {
+    const res = await request(app).post('/api/discover/search').send(body).set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: 'Invalid search parameters' });
+  });
+
+  it('requires a session and enforces CSRF when mounted behind the API middleware', async () => {
+    const anonymous = await request(app).post('/api/discover/search').send({ query: 'oyun' });
+    expect(anonymous.status).toBe(401);
+
+    const productionMount = express();
+    productionMount.use(express.json());
+    productionMount.use('/api', enforceApiCsrf);
+    productionMount.use('/api/v1/discover', discoverRouter);
+    const noCsrf = await request(productionMount).post('/api/v1/discover/search').send({ query: 'oyun' })
+      .set('Authorization', `Bearer ${token}`);
+    expect(noCsrf.status).toBe(403);
+    expect(noCsrf.body.error).toMatch(/csrf/i);
+
+    const accepted = await request(productionMount).post('/api/v1/discover/search').send({ query: 'oyun', sort: 'name' })
+      .set('Authorization', `Bearer ${token}`).set('X-CSRF-Token', await generateCsrfToken(userId));
+    expect(accepted.status).toBe(200);
+    expect(names(accepted.body)).toEqual(['Kitap Sohbeti', 'Muzik Odasi', 'Oyun Kulubu']);
   });
 
   it('matches on a tag substring', async () => {

@@ -103,11 +103,8 @@ jest.mock('../lib/sfuRegistry', () => ({
   NODE_HEARTBEAT_MS: 10_000,
   isLocalRoom:   jest.fn(async () => true),
   getRoomOwner:  jest.fn(async () => null),
-  // `claimRoom` ARTIK bir sonuç döndürür: `{ owned, owner }`. Eskiden
-  // `undefined` döndürüyordu; `getOrCreateRoom` atomik talebi beklemeye
-  // başlayınca (yarış düzeltmesi) bu stub sessizce "sahiplik kaybedildi"
-  // anlamına gelirdi ve TÜM SFU süiti düşerdi.
-  claimRoom:     jest.fn(async () => ({ owned: true, owner: 'test-node' })),
+  // Room release and refresh must carry the token returned by the claim.
+  claimRoom:     jest.fn(async (channelId: string) => ({ owned: true, owner: 'test-node', leaseToken: `lease:${channelId}` })),
   releaseRoom:   jest.fn(async () => {}),
   refreshRoom:   jest.fn(async () => true),
 }));
@@ -157,10 +154,11 @@ import {
 import {
   sfuRooms,
   sfuPeers,
+  cleanupPeer,
   _resetRoomsForTest,
 } from '../socket/handlers/mediasoup/rooms';
 
-import { registerSFUHandlers } from '../socket/handlers/mediasoup/index';
+import { registerSFUHandlers, SFU_DISCONNECT_GRACE_MS, _resetDisconnectGraceForTest } from '../socket/handlers/mediasoup/index';
 const repositories = require('../db/repositories');
 
 import type { RtpCapabilities, BridgeSocket, BridgeIO, BridgeUser, MediasoupModule, RtpParameters, DtlsParameters } from '../socket/handlers/mediasoup/types';
@@ -263,6 +261,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   _resetWorkersForTest();
   _resetRoomsForTest();
+  _resetDisconnectGraceForTest();
   mediasoupStub.createWorker.mockImplementation(async () => makeWorkerStub());
   _setMediasoupForTest(mediasoupStub as unknown as MediasoupModule);
   await initMediasoup();
@@ -323,7 +322,7 @@ describe('sfu:get-rtp-capabilities', () => {
 
     const ev = socket._getEmit('sfu:error');
     expect(ev).toBeDefined();
-    expect(require('../lib/sfuRegistry').releaseRoom).toHaveBeenCalledWith('ch-error');
+    expect(require('../lib/sfuRegistry').releaseRoom).toHaveBeenCalledWith('ch-error', 'lease:ch-error');
   });
 
   it('capability isteğinden sonra katılım gelmezse boş router ve lease temizlenir', async () => {
@@ -337,7 +336,7 @@ describe('sfu:get-rtp-capabilities', () => {
       jest.advanceTimersByTime(5_001);
 
       expect(sfuRooms.has('ch-caps-abandoned')).toBe(false);
-      expect(require('../lib/sfuRegistry').releaseRoom).toHaveBeenCalledWith('ch-caps-abandoned');
+      expect(require('../lib/sfuRegistry').releaseRoom).toHaveBeenCalledWith('ch-caps-abandoned', 'lease:ch-caps-abandoned');
     } finally {
       jest.useRealTimers();
     }
@@ -432,8 +431,12 @@ describe('sfu:join', () => {
   it('daha yeni join eski yavaş authorization sonucunu geçersiz kılar', async () => {
     const repositories = jest.requireMock('../db/repositories');
     let resolveSlow!: (value: unknown) => void;
+    let slowStarted = false;
     (repositories.Channels.findById as jest.Mock).mockImplementation((channelId: string) => {
-      if (channelId === 'ch-slow') {
+      // Only the slow join's first authorization read is held; later reads
+      // (the P7 D2 liveness check) answer at once, as a real store would.
+      if (channelId === 'ch-slow' && !slowStarted) {
+        slowStarted = true;
         return new Promise(resolve => { resolveSlow = resolve; });
       }
       return Promise.resolve({ _id: channelId, serverId: 'srv-1', type: 'voice' });
@@ -478,14 +481,16 @@ describe('sfu:join', () => {
     expect(sfuPeers.get('sock-rejoin')?.channelId).toBe('ch-rejoin2');
   });
 
-  it('oda başka node\'da ise sfu:redirect emit edilir', async () => {
+  it('mevcut yerel router sahipliği başka node\'a geçmişse sfu:redirect emit edilir', async () => {
     const sfuRegistry = jest.requireMock('../lib/sfuRegistry');
-    (sfuRegistry.isLocalRoom as jest.Mock).mockResolvedValueOnce(false);
-    (sfuRegistry.getRoomOwner as jest.Mock).mockResolvedValueOnce('node-remote');
-
     const socket = makeSocket('sock-redirect');
     const io     = makeIo();
     registerSFUHandlers(socket, io, makeUser());
+    await socket._fire('sfu:get-rtp-capabilities', { channelId: 'ch-remote' });
+    expect(sfuRooms.has('ch-remote')).toBe(true);
+
+    (sfuRegistry.isLocalRoom as jest.Mock).mockResolvedValueOnce(false);
+    (sfuRegistry.getRoomOwner as jest.Mock).mockResolvedValueOnce('node-remote');
 
     await socket._fire('sfu:join', {
       channelId:       'ch-remote',
@@ -496,6 +501,7 @@ describe('sfu:join', () => {
     const redirect = socket._getEmit('sfu:redirect');
     expect(redirect).toBeDefined();
     expect((redirect!.data as RedirectPayload).ownerNodeId).toBe('node-remote');
+    expect(socket._getEmit('sfu:joined')).toBeUndefined();
   });
 
   it('mevcut peer listesi yeni katılımcıya gönderilir', async () => {
@@ -937,6 +943,77 @@ describe('sfu:consume', () => {
     expect((ev!.data as ConsumerPayload).rtpParameters).toBeDefined();
   });
 
+  // P8-03 (X-P8-C): the receiver can only ask for a simulcast layer that exists. The server therefore
+  // reports, on every `sfu:consumed`, whether the consumer is simulcast and how many layers the producer
+  // published, so a preference can be clamped instead of silently ignored by mediasoup.
+  it('sfu:consumed simulcast bayrağını ve yayınlanan katman sayısını bildirir', async () => {
+    const { socket, producerId } = await setupConsumer('sock-consume-layers', 'ch-consume-layers');
+    const room = sfuRooms.get('ch-consume-layers')!;
+    const transport = (room.router as any)._transport;
+    transport._producer.rtpParameters = {
+      codecs: [{ mimeType: 'video/VP8', payloadType: 96, clockRate: 90000 }],
+      encodings: [{ rid: 'q' }, { rid: 'h' }, { rid: 'f' }],
+    };
+    transport._consumer.type = 'simulcast';
+
+    await socket._fire('sfu:consume', {
+      channelId: 'ch-consume-layers', producerId, rtpCapabilities: DEFAULT_RTP_CAPS,
+    });
+
+    const data = socket._getEmit('sfu:consumed')!.data as ConsumerPayload & {
+      simulcast?: boolean; spatialLayers?: number;
+    };
+    expect(data.simulcast).toBe(true);
+    expect(data.spatialLayers).toBe(3);
+  });
+
+  it('tek katmanlı ve ses akışlarında simulcast false ve spatialLayers 1 bildirilir', async () => {
+    const { socket, producerId } = await setupConsumer('sock-consume-simple', 'ch-consume-simple');
+    const room = sfuRooms.get('ch-consume-simple')!;
+    const transport = (room.router as any)._transport;
+    transport._producer.rtpParameters = { codecs: [{ mimeType: 'audio/opus', payloadType: 111, clockRate: 48000, channels: 2 }] };
+    transport._consumer.type = 'simple';
+
+    await socket._fire('sfu:consume', {
+      channelId: 'ch-consume-simple', producerId, rtpCapabilities: DEFAULT_RTP_CAPS,
+    });
+
+    const data = socket._getEmit('sfu:consumed')!.data as ConsumerPayload & {
+      simulcast?: boolean; spatialLayers?: number;
+    };
+    expect(data.simulcast).toBe(false);
+    expect(data.spatialLayers).toBe(1);
+  });
+
+  it('recover yanıtı da katman meta verisini taşır', async () => {
+    const { socket, producerId } = await setupConsumer('sock-consume-recover', 'ch-consume-recover');
+    const room = sfuRooms.get('ch-consume-recover')!;
+    const transport = (room.router as any)._transport;
+    transport._producer.rtpParameters = { codecs: [], encodings: [{ rid: 'q' }, { rid: 'f' }] };
+    transport._consumer.type = 'simulcast';
+
+    await socket._fire('sfu:consume', {
+      channelId: 'ch-consume-recover', producerId, rtpCapabilities: DEFAULT_RTP_CAPS,
+    });
+    const first = socket._getEmit('sfu:consumed')!.data as ConsumerPayload & {
+      simulcast?: boolean; spatialLayers?: number;
+    };
+    expect(first.spatialLayers).toBe(2);
+
+    // A repeated consume with `recover` returns the committed consumer, with the same layer facts.
+    await socket._fire('sfu:consume', {
+      channelId: 'ch-consume-recover', producerId, rtpCapabilities: DEFAULT_RTP_CAPS, recover: true,
+    });
+    const emits = socket._getAllEmits('sfu:consumed');
+    expect(emits).toHaveLength(2);
+    const recovered = emits.at(-1)!.data as ConsumerPayload & {
+      simulcast?: boolean; spatialLayers?: number;
+    };
+    expect(recovered.consumerId).toBe(first.consumerId);
+    expect(recovered.simulcast).toBe(true);
+    expect(recovered.spatialLayers).toBe(2);
+  });
+
   it('router canConsume false dönerse sfu:error emit eder', async () => {
     const { socket } = await setupConsumer('sock-cant-consume', 'ch-cant');
 
@@ -1297,6 +1374,307 @@ describe('disconnect', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
+// 14. MEDIA-11 — geçici sinyal kaybı oturumu yıkmaz (disconnect grace + resume)
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// ÖLÇÜLEN GERÇEK KUSUR (paired-10/3.31.0 yavaş çevrimler; lab-second çevrim 4):
+// 64 kbit/s sıkışma yalnızca Socket.IO kalp atışını öldürüyor — ICE/DTLS/SRTP
+// medya yolu sağlıklı kalıyor ve A→B yoklaması temizleme sonrası ~1 s'de B'ye
+// ulaşıyor (firstProbeAtB=1020ms). Ama sunucu disconnect'te peer'i ANINDA
+// yıkıyor (cleanupPeer), istemci de oturumu sıfırdan kuruyor; video ancak
+// 12-20 s'de dönüyor. Geçici nedenlerde ('ping timeout', 'transport close',
+// 'transport error') cleanup bir grace penceresine ertelenir; istemci pencere
+// içinde RESUME join ile dönerse sağ kalan peer yeni sokete re-key edilir ve
+// transport/producer/consumer state'i hiç yeniden başlamaz.
+describe('MEDIA-11 disconnect grace', () => {
+  it('ping timeout peer\'i hemen yıkmaz; grace penceresi sonunda temizler', async () => {
+    const socket = makeSocket('sock-grace-ping');
+    const io     = makeIo();
+    registerSFUHandlers(socket, io, makeUser());
+    await socket._fire('sfu:join', { channelId: 'ch-grace', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS });
+    expect(sfuPeers.has('sock-grace-ping')).toBe(true);
+
+    jest.useFakeTimers();
+    try {
+      await socket._fire('disconnect', 'ping timeout');
+      expect(sfuPeers.has('sock-grace-ping')).toBe(true);
+      expect(io._find('sfu:peer-left')).toBeUndefined();
+
+      await jest.advanceTimersByTimeAsync(SFU_DISCONNECT_GRACE_MS + 1);
+      expect(sfuPeers.has('sock-grace-ping')).toBe(false);
+      expect(io._find('sfu:peer-left')).toBeDefined();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it.each(['transport close', 'transport error'])('%s da geçici sayılır ve grace uygular', async (reason) => {
+    const socket = makeSocket(`sock-grace-${reason.replace(/\s+/g, '-')}`);
+    const io     = makeIo();
+    registerSFUHandlers(socket, io, makeUser());
+    await socket._fire('sfu:join', { channelId: 'ch-grace-reasons', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS });
+
+    jest.useFakeTimers();
+    try {
+      await socket._fire('disconnect', reason);
+      expect(sfuPeers.has(socket.id)).toBe(true);
+
+      await jest.advanceTimersByTimeAsync(SFU_DISCONNECT_GRACE_MS + 1);
+      expect(sfuPeers.has(socket.id)).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('istemci kaynaklı kopuş grace beklemeden anında temizlenir', async () => {
+    const socket = makeSocket('sock-grace-client');
+    const io     = makeIo();
+    registerSFUHandlers(socket, io, makeUser());
+    await socket._fire('sfu:join', { channelId: 'ch-grace-client', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS });
+
+    await socket._fire('disconnect', 'client namespace disconnect');
+
+    expect(sfuPeers.has('sock-grace-client')).toBe(false);
+  });
+
+  it('grace sürerken çağrılan cleanupPeer (tahliye yolu) peer\'i hemen kaldırır', async () => {
+    const socket = makeSocket('sock-grace-evict');
+    const io     = makeIo();
+    registerSFUHandlers(socket, io, makeUser());
+    await socket._fire('sfu:join', { channelId: 'ch-grace-evict', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS });
+
+    jest.useFakeTimers();
+    try {
+      await socket._fire('disconnect', 'ping timeout');
+      expect(sfuPeers.has('sock-grace-evict')).toBe(true);
+
+      // Tahliye (voice:evicted), oda değişimi ve sahiplik devri cleanupPeer'ı
+      // doğrudan çağırır; grace bunu geciktiremez.
+      await cleanupPeer('sock-grace-evict', io, 'ch-grace-evict', undefined);
+      expect(sfuPeers.has('sock-grace-evict')).toBe(false);
+
+      await jest.advanceTimersByTimeAsync(SFU_DISCONNECT_GRACE_MS + 1);
+      expect(sfuPeers.has('sock-grace-evict')).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+// A closed tab or a reload drops the socket as 'transport close', so the old peer
+// waits out the grace window. When the same person joins the same room again on a
+// fresh page (which cannot name the old socket), that disconnected peer is superseded.
+// Otherwise everyone hears and sees them twice for up to 15 s.
+describe("a fresh join supersedes the same user's disconnected peer", () => {
+  const join = { channelId: 'ch-reload', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS };
+
+  it("retires the same user's peer that is waiting out its grace window", async () => {
+    const io = makeIo();
+    const closedTab = makeSocket('sock-closed-tab');
+    registerSFUHandlers(closedTab, io, makeUser({ _id: 'user-reload' }));
+    await closedTab._fire('sfu:join', join);
+    await closedTab._fire('disconnect', 'transport close');
+    expect(sfuPeers.has('sock-closed-tab')).toBe(true);
+
+    const reloaded = makeSocket('sock-reloaded');
+    registerSFUHandlers(reloaded, io, makeUser({ _id: 'user-reload' }));
+    await reloaded._fire('sfu:join', join);
+
+    expect(sfuPeers.has('sock-closed-tab')).toBe(false);
+    expect([...sfuRooms.get('ch-reload')!.peers.keys()]).toEqual(['sock-reloaded']);
+    expect(io._find('sfu:peer-left')).toBeDefined();
+  });
+
+  it("keeps a live second device of the same user, another user's disconnected peer, and other rooms", async () => {
+    const io = makeIo();
+    const liveDevice = makeSocket('sock-live-device');
+    registerSFUHandlers(liveDevice, io, makeUser({ _id: 'user-two-devices' }));
+    await liveDevice._fire('sfu:join', join);
+    const otherUser = makeSocket('sock-other-user');
+    registerSFUHandlers(otherUser, io, makeUser({ _id: 'user-other' }));
+    await otherUser._fire('sfu:join', join);
+    await otherUser._fire('disconnect', 'transport close');
+    const elsewhere = makeSocket('sock-elsewhere');
+    registerSFUHandlers(elsewhere, io, makeUser({ _id: 'user-two-devices' }));
+    await elsewhere._fire('sfu:join', { ...join, channelId: 'ch-other-room' });
+    await elsewhere._fire('disconnect', 'transport close');
+
+    const second = makeSocket('sock-second-device');
+    registerSFUHandlers(second, io, makeUser({ _id: 'user-two-devices' }));
+    await second._fire('sfu:join', join);
+
+    expect(sfuPeers.has('sock-live-device')).toBe(true);
+    expect(sfuPeers.has('sock-other-user')).toBe(true);
+    expect(sfuPeers.has('sock-elsewhere')).toBe(true);
+  });
+
+  it('a resume of that peer after it was superseded is refused, so it cannot come back as a duplicate', async () => {
+    const io = makeIo();
+    const closedTab = makeSocket('sock-superseded');
+    registerSFUHandlers(closedTab, io, makeUser({ _id: 'user-reload-2' }));
+    await closedTab._fire('sfu:join', join);
+    const { resumeToken } = closedTab._getEmit('sfu:joined')!.data as { resumeToken: string };
+    await closedTab._fire('disconnect', 'ping timeout');
+    const reloaded = makeSocket('sock-new-page');
+    registerSFUHandlers(reloaded, io, makeUser({ _id: 'user-reload-2' }));
+    await reloaded._fire('sfu:join', join);
+
+    const late = makeSocket('sock-late-resume');
+    registerSFUHandlers(late, io, makeUser({ _id: 'user-reload-2' }));
+    await late._fire('sfu:join', { ...join, resume: true, replaces: 'sock-superseded', resumeToken });
+
+    expect(late._getEmit('sfu:error')!.data).toMatchObject({ code: 'RESUME_UNAVAILABLE' });
+    expect([...sfuRooms.get('ch-reload')!.peers.keys()]).toEqual(['sock-new-page']);
+  });
+});
+
+describe('MEDIA-11 resume join', () => {
+  it('redirects a resume on the app node to the existing room owner without allocating a router', async () => {
+    const socket = makeSocket('sock-resume-app-node');
+    const registry = jest.requireMock('../lib/sfuRegistry');
+    registry.isLocalRoom.mockResolvedValueOnce(false);
+    registry.getRoomOwner.mockResolvedValueOnce('room-owner');
+    registerSFUHandlers(socket, makeIo(), makeUser());
+
+    await socket._fire('sfu:join', {
+      channelId: 'ch-remote-resume', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS,
+      requestId: 'resume-request', replaces: 'prior-owner-socket', resume: true, resumeToken: 'prior-token',
+    });
+
+    expect(socket._getEmit('sfu:redirect')?.data).toMatchObject({
+      channelId: 'ch-remote-resume', requestId: 'resume-request', ownerNodeId: 'room-owner',
+    });
+    expect(sfuRooms.has('ch-remote-resume')).toBe(false);
+    expect(sfuPeers.has(socket.id)).toBe(false);
+    expect(socket._joined).toHaveLength(0);
+  });
+
+  it('accepts only one replacement when the same disconnected call reconnects concurrently', async () => {
+    const original = makeSocket('sock-resume-source');
+    const replacements = [makeSocket('sock-resume-first'), makeSocket('sock-resume-second')];
+    const io = makeIo();
+    for (const socket of [original, ...replacements]) registerSFUHandlers(socket, io, makeUser());
+    const join = { channelId: 'ch-resume-conflict', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS };
+    await original._fire('sfu:join', join);
+    const peer = sfuPeers.get(original.id);
+    const { resumeToken } = original._getEmit('sfu:joined')!.data as { resumeToken: string };
+    await original._fire('disconnect', 'transport close');
+
+    await Promise.all(replacements.map(socket => socket._fire('sfu:join', {
+      ...join, resume: true, replaces: original.id, resumeToken,
+    })));
+
+    const committed = replacements.filter(socket => socket._getEmit('sfu:joined'));
+    expect(committed).toHaveLength(1);
+    const refused = replacements.find(socket => socket !== committed[0])!;
+    expect(refused._getEmit('sfu:error')!.data).toMatchObject({ code: 'RESUME_UNAVAILABLE' });
+    expect(refused._activeRooms.has('voice:ch-resume-conflict')).toBe(false);
+    expect(sfuPeers.get(committed[0]!.id)).toBe(peer);
+    expect([...sfuRooms.get(join.channelId)!.peers.keys()]).toEqual([committed[0]!.id]);
+  });
+
+  it('grace içinde resume join peer\'i yeni sokete re-key eder ve medya state\'ini korur', async () => {
+    const oldSocket = makeSocket('sock-resume-old');
+    const io        = makeIo();
+    registerSFUHandlers(oldSocket, io, makeUser());
+    await oldSocket._fire('sfu:join', { channelId: 'ch-resume', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS });
+    const peer = sfuPeers.get('sock-resume-old');
+    expect(peer).toBeDefined();
+    const { resumeToken } = oldSocket._getEmit('sfu:joined')!.data as { resumeToken: string };
+    expect(resumeToken).toMatch(/^[A-Za-z0-9_-]{32}$/);
+
+    jest.useFakeTimers();
+    try {
+      await oldSocket._fire('disconnect', 'ping timeout');
+
+      const newSocket = makeSocket('sock-resume-new');
+      registerSFUHandlers(newSocket, io, makeUser());
+      await newSocket._fire('sfu:join', {
+        channelId: 'ch-resume', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS,
+        replaces: 'sock-resume-old', resume: true, resumeToken,
+      });
+
+      // AYNI peer nesnesi: transport/producer/consumer hiç yeniden kurulmadı.
+      expect(sfuPeers.get('sock-resume-new')).toBe(peer);
+      expect(sfuPeers.has('sock-resume-old')).toBe(false);
+      const joined = newSocket._getEmit('sfu:joined');
+      expect(joined).toBeDefined();
+      expect((joined!.data as { resumed?: boolean }).resumed).toBe(true);
+      expect((joined!.data as { resumeToken: string }).resumeToken).not.toBe(resumeToken);
+      // Odadaki diğer katılımcılar kimlik değişimini yeniden eşleme olarak alır.
+      expect(newSocket._getEmit('to:voice:ch-resume:sfu:peer-reattached')).toBeDefined();
+      // Grace iptal edildi: pencere geçse de oturum yaşamaya devam eder.
+      await jest.advanceTimersByTimeAsync(SFU_DISCONNECT_GRACE_MS + 1);
+      expect(sfuPeers.get('sock-resume-new')).toBe(peer);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('eski peer bulunamazsa resume RESUME_UNAVAILABLE ile reddedilir', async () => {
+    const socket = makeSocket('sock-resume-gone');
+    const io     = makeIo();
+    registerSFUHandlers(socket, io, makeUser());
+
+    await socket._fire('sfu:join', {
+      channelId: 'ch-resume-gone', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS,
+      replaces: 'sock-never-existed', resume: true,
+    });
+
+    const err = socket._getEmit('sfu:error');
+    expect(err).toBeDefined();
+    expect((err!.data as { code?: string }).code).toBe('RESUME_UNAVAILABLE');
+    // Reddedilen resume yeni bir peer bırakmaz; istemci tam yeniden kurulumla
+    // geri dönmelidir.
+    expect(sfuPeers.has('sock-resume-gone')).toBe(false);
+  });
+
+  it('başka bir kullanıcının oturumu resume edilemez', async () => {
+    const owner = makeSocket('sock-resume-owner');
+    const io    = makeIo();
+    registerSFUHandlers(owner, io, makeUser({ _id: 'user-owner' }));
+    await owner._fire('sfu:join', { channelId: 'ch-resume-user', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS });
+    const ownerPeer = sfuPeers.get('sock-resume-owner');
+    expect(ownerPeer).toBeDefined();
+    const { resumeToken } = owner._getEmit('sfu:joined')!.data as { resumeToken: string };
+
+    await owner._fire('disconnect', 'ping timeout');
+
+    const other = makeSocket('sock-resume-other');
+    registerSFUHandlers(other, io, makeUser({ _id: 'user-other', displayName: 'Diğer' }));
+    await other._fire('sfu:join', {
+      channelId: 'ch-resume-user', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS,
+      replaces: 'sock-resume-owner', resume: true, resumeToken,
+    });
+
+    expect((other._getEmit('sfu:error')!.data as { code?: string }).code).toBe('RESUME_UNAVAILABLE');
+    // Sahibin oturumu dokunulmadan kalır.
+    expect(sfuPeers.get('sock-resume-owner')).toBe(ownerPeer);
+  });
+
+  it('resume olmadan replaces hâlâ eski usul değiştirme temizliği yapar', async () => {
+    const stale = makeSocket('sock-replace-stale');
+    const io    = makeIo();
+    registerSFUHandlers(stale, io, makeUser());
+    await stale._fire('sfu:join', { channelId: 'ch-replace', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS });
+
+    const fresh = makeSocket('sock-replace-fresh');
+    registerSFUHandlers(fresh, io, makeUser());
+    await fresh._fire('sfu:join', {
+      channelId: 'ch-replace', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS,
+      replaces: 'sock-replace-stale',
+    });
+
+    // Klasik sözleşme: eski peer yok edilir, yeni bağımsız peer kurulur.
+    expect(sfuPeers.has('sock-replace-stale')).toBe(false);
+    expect(sfuPeers.has('sock-replace-fresh')).toBe(true);
+    expect(sfuPeers.get('sock-replace-fresh')).not.toBe(sfuPeers.get('sock-replace-stale'));
+    const joined = fresh._getEmit('sfu:joined');
+    expect((joined!.data as { resumed?: boolean }).resumed).toBeUndefined();
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
 // ÇOK-NODE SAHİPLİK YARIŞI — KAYBEDEN YÖNLENDİRİR, İKİNCİ ODA AÇMAZ
 // ═══════════════════════════════════════════════════════════════════════════
 // `isLocalRoom()` kontrolü ile oda oluşturma arasında BAŞKA bir node odayı
@@ -1310,7 +1688,7 @@ describe('sfu:join — oda başka node tarafından sahiplenilmişse', () => {
   const registry = require('../lib/sfuRegistry');
 
   afterEach(() => {
-    registry.claimRoom.mockImplementation(async () => ({ owned: true, owner: 'test-node' }));
+    registry.claimRoom.mockImplementation(async (channelId: string) => ({ owned: true, owner: 'test-node', leaseToken: `lease:${channelId}` }));
     registry.isLocalRoom.mockImplementation(async () => true);
   });
 
@@ -1336,7 +1714,7 @@ describe('sfu:join — oda başka node tarafından sahiplenilmişse', () => {
   });
 
   it('YANLIŞ POZİTİF KONTROLÜ: talep kazanılırsa normal katılım sürer', async () => {
-    registry.claimRoom.mockImplementation(async () => ({ owned: true, owner: 'test-node' }));
+    registry.claimRoom.mockImplementation(async (channelId: string) => ({ owned: true, owner: 'test-node', leaseToken: `lease:${channelId}` }));
 
     const socket = makeSocket('sock-claim-won');
     registerSFUHandlers(socket, makeIo(), makeUser());

@@ -36,12 +36,15 @@ import path from 'path';
 import { deflateSync } from 'zlib';
 import type { Page } from '@playwright/test';
 import { getTokens, createTestServer, createTestChannel } from '../helpers/bridge';
+import { startReactionEvidence } from '../helpers/reaction-stage-evidence';
+import { startMutationEvidence } from '../helpers/message-mutation-evidence';
 
 const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:3000';
 
 let token = '';
 let serverId = '';
 let channelName = '';
+let channelId = '';
 
 test.beforeAll(async ({ request }) => {
   token = getTokens().alice;
@@ -54,6 +57,7 @@ test.beforeAll(async ({ request }) => {
   channelName = `urun-${stamp}`;
   const ch = await createTestChannel(request, token, serverId, channelName, 'text');
   expect(ch?._id || ch?.id, 'Cross-browser: kanal fixture oluşturulamadı').toBeTruthy();
+  channelId = ch._id || ch.id;
 });
 
 /**
@@ -72,13 +76,14 @@ async function enterChannel(page: Page): Promise<void> {
   await page.locator('#msg-input').waitFor({ state: 'visible', timeout: 20_000 });
 }
 
-/** Composer'dan mesaj gönderir ve listede belirmesini bekler. */
-async function sendFromComposer(page: Page, body: string): Promise<void> {
+/** Send through the composer. Edit requires a server-confirmed message. */
+async function sendFromComposer(page: Page, body: string, delivery: 'visible' | 'sent' = 'visible'): Promise<void> {
   const composer = page.locator('#msg-input');
   await composer.click();
   await composer.fill(body);
   await composer.press('Enter');
-  await expect(page.locator('.msg', { hasText: body }).first()).toBeVisible({ timeout: 20_000 });
+  const selector = delivery === 'sent' ? '.msg[data-delivery-state="sent"]' : '.msg';
+  await expect(page.locator(selector, { hasText: body }).first()).toBeVisible({ timeout: 20_000 });
 }
 
 /**
@@ -89,7 +94,7 @@ async function sendFromComposer(page: Page, body: string): Promise<void> {
  * pointer olaylarının doğru çalıştığının fiilî sınamasıdır.
  */
 async function messageAction(page: Page, body: string, label: string): Promise<void> {
-  const msg = page.locator('.msg', { hasText: body }).first();
+  const msg = page.locator('.msg[data-delivery-state="sent"]', { hasText: body }).first();
   await msg.hover();
   const button = msg.locator(`.msg-actions button[aria-label="${label}"]`).first();
   await expect(button).toBeVisible({ timeout: 10_000 });
@@ -140,52 +145,73 @@ test.describe('çapraz tarayıcı — ürün yüzeyi', () => {
   });
 
   // ── Düzenleme ──────────────────────────────────────────────────────────
-  test('DÜZENLE composer’ı doldurur ve içerik güncellenir', async ({ page }) => {
-    await enterChannel(page);
+  test('DÜZENLE composer’ı doldurur ve içerik güncellenir', async ({ page, request }, info) => {
+    // Evidence only (intermittent WebKit failure, Quality Gate 40442636121):
+    // the assertions below are unchanged.
+    const attachEvidence = await startMutationEvidence(page, 'edit');
     const body = `xb-edit-${Date.now().toString(36)}`;
-    await sendFromComposer(page, body);
-    await pace(page);
-    await messageAction(page, body, 'Düzenle');
-
-    await expect(page.locator('[data-composer-mode="edit"]')).toBeVisible({ timeout: 10_000 });
-    // Düzenleme kipinde composer, mesajın MEVCUT içeriğini taşımalıdır.
-    await expect.poll(() => page.locator('#msg-input').inputValue(), { timeout: 5_000 }).toBe(body);
-
     const edited = `${body}-duzenli`;
-    await page.locator('#msg-input').fill(edited);
-    await page.locator('#msg-input').press('Enter');
+    try {
+      await enterChannel(page);
+      await sendFromComposer(page, body, 'sent');
+      await pace(page);
+      await messageAction(page, body, 'Düzenle');
 
-    const msg = page.locator('.msg', { hasText: edited }).first();
-    await expect(msg).toBeVisible({ timeout: 20_000 });
-    // Ürün düzenlenen mesajı GÖRÜNÜR biçimde işaretler.
-    await expect(msg.locator('.msg-edited').first()).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator('[data-composer-mode="edit"]')).toBeVisible({ timeout: 10_000 });
+      // Düzenleme kipinde composer, mesajın MEVCUT içeriğini taşımalıdır.
+      await expect.poll(() => page.locator('#msg-input').inputValue(), { timeout: 5_000 }).toBe(body);
+
+      await page.locator('#msg-input').fill(edited);
+      await page.locator('#msg-input').press('Enter');
+
+      const msg = page.locator('.msg', { hasText: edited }).first();
+      await expect(msg).toBeVisible({ timeout: 20_000 });
+      // Ürün düzenlenen mesajı GÖRÜNÜR biçimde işaretler.
+      await expect(msg.locator('.msg-edited').first()).toBeVisible({ timeout: 10_000 });
+    } finally {
+      await attachEvidence(info, request, token, channelId, body, edited);
+    }
   });
 
   // ── Tepki ──────────────────────────────────────────────────────────────
-  test('TEPKİ eklenir ve sayaç rozeti belirir', async ({ page }) => {
-    await enterChannel(page);
-    const body = `xb-react-${Date.now().toString(36)}`;
-    await sendFromComposer(page, body);
-    await pace(page);
-    await messageAction(page, body, 'Tepki ekle');
+  test('TEPKİ eklenir ve sayaç rozeti belirir', async ({ page, request }, info) => {
+    const attachEvidence = await startReactionEvidence(page);
+    let target: ReturnType<Page['locator']> | undefined;
+    try {
+      await enterChannel(page);
+      const body = `xb-react-${Date.now().toString(36)}`;
+      await sendFromComposer(page, body);
+      await pace(page);
+      await messageAction(page, body, 'Tepki ekle');
 
-    const msg = page.locator('.msg', { hasText: body }).first();
-    const row = msg.locator('.msg-emoji-row');
-    await expect(row).toBeVisible({ timeout: 10_000 });
-    await row.locator('button').first().click();
+      const msg = page.locator('.msg', { hasText: body }).first();
+      target = msg;
+      const row = msg.locator('.msg-emoji-row');
+      await expect(row).toBeVisible({ timeout: 10_000 });
+      await row.locator('button').first().click();
 
-    await expect(msg.locator('.msg-reactions .msg-reaction').first())
-      .toBeVisible({ timeout: 20_000 });
+      await expect(msg.locator('.msg-reactions .msg-reaction').first())
+        .toBeVisible({ timeout: 20_000 });
+    } finally {
+      await attachEvidence(info, request, token, channelId, target);
+    }
   });
 
   // ── Silme ──────────────────────────────────────────────────────────────
-  test('SİL mesajı listeden kaldırır', async ({ page }) => {
-    await enterChannel(page);
+  test('SİL mesajı listeden kaldırır', async ({ page, request }, info) => {
+    // Evidence only (intermittent WebKit failure, Quality Gate 40442636121):
+    // the assertion below is unchanged.
+    const attachEvidence = await startMutationEvidence(page, 'delete');
     const body = `xb-del-${Date.now().toString(36)}`;
-    await sendFromComposer(page, body);
-    await pace(page);
-    await messageAction(page, body, 'Sil');
-    await expect(page.locator('.msg', { hasText: body })).toHaveCount(0, { timeout: 20_000 });
+    try {
+      await enterChannel(page);
+      await sendFromComposer(page, body);
+      await pace(page);
+      await messageAction(page, body, 'Sil');
+      await expect(page.locator('.msg', { hasText: body })).toHaveCount(0, { timeout: 20_000 });
+    } finally {
+      await attachEvidence(info, request, token, channelId, body, null);
+    }
   });
 
   // ── Arama ──────────────────────────────────────────────────────────────

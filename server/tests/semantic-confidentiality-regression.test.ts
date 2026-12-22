@@ -2,7 +2,7 @@
 // The database is hermetic; live PostgreSQL/Redis proof is recorded separately.
 import request from 'supertest';
 import express from 'express';
-import { randomUUID } from 'crypto';
+import { createHmac, randomUUID } from 'crypto';
 import { createMockDb, makeUser } from './helpers/mockDb';
 
 jest.mock('../db/loader', () => require('./helpers/mockDb').createMockDb());
@@ -42,8 +42,16 @@ beforeEach(async () => {
   await db.channelOverrides.insert({ _id: randomUUID(), channelId, targetType: 'user', targetId: carol, allow: 0, deny: PERMS.READ_HISTORY });
 });
 
-function search(id: string) {
-  return request(app).post('/api/semantic/search').set('Authorization', `Bearer ${tokens.get(id)}`).send({ serverId, query: 'confidentialproject' });
+function search(id: string, query = 'confidentialproject') {
+  return request(app).post('/api/semantic/search').set('Authorization', `Bearer ${tokens.get(id)}`).send({ serverId, query });
+}
+
+function expectedCacheKey(id: string, query = 'confidentialproject'): string {
+  const digest = createHmac('sha256', process.env.JWT_SECRET!)
+    .update('bridge-semantic-search-v2\0')
+    .update(JSON.stringify([id, serverId, null, query, 7, 10, false]))
+    .digest('hex');
+  return `sem:${id}:v2:${digest}`;
 }
 function digest(id: string) {
   return request(app).get(`/api/semantic/digest/${serverId}`).set('Authorization', `Bearer ${tokens.get(id)}`);
@@ -198,8 +206,7 @@ it('does not preserve an AI explanation containing revoked content in cached sea
   const positive = await search(dave);
   expect(positive.status).toBe(200);
   expect(positive.body.matches[0].content).toBe(secret);
-  const key = `sem:${dave}:${serverId}::confidentialproject:7:10:noai`;
-  await cache.set(key, { ...positive.body, provider: 'synthetic-ai-cache-fixture', explanation: secret }, 180);
+  await cache.set(expectedCacheKey(dave), { ...positive.body, provider: 'synthetic-ai-cache-fixture', explanation: secret }, 180);
   await db.channelOverrides.insert({ _id: randomUUID(), channelId, targetType: 'user', targetId: dave, allow: 0, deny: PERMS.VIEW_CHANNELS });
   const revoked = await search(dave);
   expect(revoked.status).toBe(200);
@@ -212,7 +219,7 @@ it('replaces old quoted explanations after a message edit while keeping current 
   expect(positive.status).toBe(200);
   expect(positive.body.matches).toHaveLength(1);
   expect(positive.body.matches[0].content).toBe(secret);
-  const key = `sem:${dave}:${serverId}::confidentialproject:7:10:noai`;
+  const key = expectedCacheKey(dave);
   await cache.set(key, { ...positive.body, provider: 'synthetic-ai-cache-fixture', explanation: secret }, 180);
   expect(await cache.get(key)).toMatchObject({ explanation: secret });
 
@@ -232,4 +239,36 @@ it('replaces old quoted explanations after a message edit while keeping current 
   expect(fresh.body.matches).toHaveLength(1);
   expect(fresh.body.matches[0].content).toBe(currentContent);
   expect(JSON.stringify(fresh.body)).not.toContain(secret);
+});
+
+it('isolates full queries with the same first 50 characters', async () => {
+  const otherId = randomUUID();
+  await db.messages.insert({ _id: otherId, serverId, channelId, userId: dave, content: 'unrelatedtopic', type: 'normal', deletedAt: null, createdAt: Date.now() });
+  const prefix = 'z'.repeat(50);
+  const first = await search(dave, `${prefix} confidentialproject`);
+  expect(first.status).toBe(200);
+  expect(first.body.matches.map((message: { _id: string }) => message._id)).toEqual([messageId]);
+  const secondQuery = `${prefix} unrelatedtopic`;
+  const second = await search(dave, secondQuery);
+  expect(second.status).toBe(200);
+  expect(second.body.query).toBe(secondQuery);
+  expect(second.body.matches.map((message: { _id: string }) => message._id)).toEqual([otherId]);
+  const warm = await search(dave, `  ${secondQuery}  `);
+  expect(warm.body).toMatchObject({ query: secondQuery, cached: true, matches: [{ _id: otherId }] });
+});
+
+it('caches only match metadata under a versioned opaque key and keeps the current reply private', async () => {
+  const response = await search(dave);
+  expect(response.status).toBe(200);
+  expect(response.headers['cache-control']).toBe('private, no-store');
+  expect(response.body).toMatchObject({ query: 'confidentialproject', matches: [{ _id: messageId, content: secret }] });
+  expect(await cache.countKeys(`sem:${dave}:*`)).toBe(1);
+  const value = await cache.get(expectedCacheKey(dave));
+  expect(value).toMatchObject({ matches: [{ _id: messageId }] });
+  expect(value).not.toHaveProperty('query');
+  expect(value).not.toHaveProperty('explanation');
+  expect(JSON.stringify(value)).not.toContain(secret);
+  const warm = await search(dave);
+  expect(warm.headers['cache-control']).toBe('private, no-store');
+  expect(warm.body).toMatchObject({ cached: true, query: 'confidentialproject', matches: [{ _id: messageId, content: secret }] });
 });

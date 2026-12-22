@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { OutboxEntry } from '../js/core/outbox-store.ts';
 import {
   EncryptedOutboxRepository,
+  applyOutboxChanges,
   validLocalOutboxEntry,
   type LegacyOutboxSource,
 } from '../js/core/local-first/outbox.ts';
@@ -76,6 +77,19 @@ describe('P7 encrypted outbox repository', () => {
     ]);
   });
 
+  it('breaks timestamp ties by raw UTF-16 ackId order in snapshots and merged changes', async () => {
+    const { repository } = repo();
+    const tied = ['\uFF61', 'é', '😀', 'z', 'a', 'A', 'e\u0301'].map(ackId => entry(ackId, 'queued', 2));
+    const earlier = entry('earlier', 'sending', 1);
+    const expected = ['earlier', 'A', 'a', 'e\u0301', 'z', 'é', '😀', '\uFF61'];
+
+    const changes = new Map([[earlier.ackId, { kind: 'put' as const, entry: earlier }]]);
+    expect(applyOutboxChanges(tied, changes).map(value => value.ackId)).toEqual(expected);
+
+    await repository.write([...tied, earlier]);
+    expect((await repository.read()).map(value => value.ackId)).toEqual(expected);
+  });
+
   it('stores queue plaintext only inside the encrypted envelope', async () => {
     const { repository, backend } = repo();
     await repository.write([entry('secret-ack')]);
@@ -93,6 +107,41 @@ describe('P7 encrypted outbox repository', () => {
     await expect(repository.restoreAfterRestart()).resolves.toEqual([
       entry('same-id', 'queued'),
     ]);
+    await expect(repository.read()).resolves.toEqual([entry('same-id', 'queued')]);
+  });
+
+  // Another session writes after this one has loaded the stored record but before it acts on it.
+  function writeDuringNextLoad(backend: MemoryRecordBackend, write: () => Promise<unknown>) {
+    const get = backend.get.bind(backend);
+    return vi.spyOn(backend, 'get').mockImplementationOnce(async id => {
+      const snapshot = await get(id);
+      await write();
+      return snapshot;
+    });
+  }
+
+  it('read-only startup leaves a newer encrypted write from another session intact', async () => {
+    const { repository, backend } = repo();
+    const existing = entry('already-queued');
+    const concurrent = entry('another-session');
+    await repository.write([existing]);
+    const load = writeDuringNextLoad(backend, () => repository.write([existing, concurrent]));
+
+    await expect(repository.restoreAfterRestart()).resolves.toEqual([existing]);
+    expect(load).toHaveBeenCalled();
+    await expect(repository.read()).resolves.toEqual([existing, concurrent]);
+  });
+
+  it('startup that must rewrite retries on a competing write instead of overwriting it', async () => {
+    const { repository, backend } = repo();
+    const interrupted = entry('already-queued', 'sending');
+    const concurrent = entry('another-session');
+    await repository.write([interrupted]);
+    writeDuringNextLoad(backend, () => repository.write([interrupted, concurrent]));
+
+    const expected = [entry('already-queued'), concurrent];
+    await expect(repository.restoreAfterRestart()).resolves.toEqual(expected);
+    await expect(repository.read()).resolves.toEqual(expected);
   });
 
   it('patches delivery state without creating a second queue item', async () => {

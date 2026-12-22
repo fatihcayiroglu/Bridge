@@ -62,9 +62,11 @@ jest.mock('../lib/permissions', () => ({
     (perms & (1 << 30)) !== 0 || (perms & flag) !== 0,
 }));
 
+const mockEventReadMiddleware = jest.fn((_req: unknown, _res: unknown, next: () => void) => next());
 jest.mock('../middleware/rateLimit', () => ({
   limits: {
     api: (_req: unknown, _res: unknown, next: () => void) => next(),
+    serverEvents: () => mockEventReadMiddleware,
     write: () => (_req: unknown, _res: unknown, next: () => void) => next(),
   },
 }));
@@ -145,9 +147,10 @@ describe('listing only exposes channels the caller can actually see', () => {
       (channelId === 'ch-foreign' ? null : { _id: channelId, serverId: SID }));
     grant({ __server__: 0xffffffff, 'ch-visible': PERMS.VIEW_CHANNELS, 'ch-hidden': 0 });
 
-    const res = await list();
+    const res = await list().timeout({ response: 1_000 });
 
     expect(res.status).toBe(200);
+    expect(mockEventReadMiddleware).toHaveBeenCalledTimes(1);
     expect(mockServerEvents.findByServer).toHaveBeenCalledWith(
       SID, USER, 'upcoming', 20, 0, ['ch-visible']);
   });

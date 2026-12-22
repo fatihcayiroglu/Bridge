@@ -2,6 +2,7 @@
 // Sprint 98 — stats route pool.query() çağrıları repository katmanına taşındı.
 
 import { pool } from '../postgres/pool';
+import { DAY_MS, previousUtcWeek, publishDailyParticipation } from '../../lib/privacySafeAnalytics';
 
 export interface ServerStatsRow {
   memberCount:    number;
@@ -49,6 +50,25 @@ export interface RetentionRow {
 }
 
 class StatsRepository {
+  async getCommunityParticipation(serverId: string, now = Date.now()) {
+    const { start, end } = previousUtcWeek(now);
+    const { rows } = await pool.query<{ day: string; people: string }>(
+      `SELECT (m."createdAt" / $4::bigint) * $4::bigint AS day, COUNT(DISTINCT m."userId") AS people
+         FROM messages m
+         JOIN channels c ON c._id = m."channelId" AND c."serverId" = m."serverId"
+         JOIN servers s ON s._id = m."serverId" AND s.discoverable = TRUE
+         JOIN members n ON n."userId" = m."userId" AND n."serverId" = m."serverId" AND n.banned = FALSE
+        WHERE m."serverId" = $1 AND m."createdAt" >= $2 AND m."createdAt" < $3
+          AND m.type = 'normal' AND c.type = 'text' AND c."modOnly" = FALSE AND c.nsfw = 0
+          AND c."expiresAt" IS NULL
+          AND NOT EXISTS (SELECT 1 FROM channel_permissions p WHERE p."channelId" = c._id)
+          AND NOT EXISTS (SELECT 1 FROM channel_overrides o WHERE o."channelId" = c._id)
+        GROUP BY day`,
+      [serverId, start, end, DAY_MS],
+    );
+    return publishDailyParticipation(start, new Map(rows.map(row => [Number(row.day), Number(row.people)])));
+  }
+
   async getServerStats(serverId: string): Promise<{
     memberCount: number;
     channelCount: number;

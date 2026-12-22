@@ -20,6 +20,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import MessageInputPanel from '../js/core/MessageInputPanel.svelte';
 import { BridgeRegistry, type AnyFn } from '../js/core/bridge-registry.ts';
 import { resetOutboxMemory } from '../js/core/outbox-store.ts';
+import * as outboxRuntime from '../js/core/local-first/outbox-runtime.ts';
 import {
   readLocalFirstOutbox as readOutbox,
   resetLocalFirstOutboxRuntimeForTests,
@@ -78,6 +79,12 @@ function mountComposer(): void {
   flushSync();
 }
 
+function unmountComposer(): void {
+  if (instance) unmount(instance);
+  instance = null;
+  host.remove();
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
@@ -91,9 +98,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (instance) unmount(instance);
-  instance = null;
-  host.remove();
+  unmountComposer();
   for (const name of [
     'getMe', 'getCurrentChannel', 'getCurrentServer', 'getSocketConnected',
     'appendMessage', 'updateMessage', 'socket', 'startEditMessage', 'setReplyTarget',
@@ -213,6 +218,41 @@ describe('disconnect while a message is in flight', () => {
       flushSync();
       expect(messageEmits()).toHaveLength(1);
     });
+  });
+
+  it('prevents a destroyed composer from replaying after its same-account replacement sends', async () => {
+    await outboxRuntime.hydrateLocalFirstOutbox(USER_ID);
+    unmountComposer();
+
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    const hydrate = outboxRuntime.hydrateLocalFirstOutbox;
+    const spy = vi.spyOn(outboxRuntime, 'hydrateLocalFirstOutbox').mockImplementationOnce(async userId => {
+      const entries = await hydrate(userId);
+      await hold;
+      return entries;
+    });
+
+    try {
+      mountComposer();
+      expect(spy).toHaveBeenCalledWith(USER_ID);
+      const obsoleteHydration = spy.mock.results[0]!.value;
+      unmountComposer();
+
+      mountComposer();
+      await hydrate(USER_ID);
+      typeAndSend('replacement message');
+      expect(messageEmits()).toHaveLength(1);
+      const ackId = messageEmits()[0]!.payload.ackId;
+
+      release();
+      await obsoleteHydration;
+      flushSync();
+      expect(messageEmits().map(({ payload }) => payload.ackId)).toEqual([ackId]);
+      expect(readOutbox(USER_ID)).toMatchObject([{ ackId, state: 'sending', attempts: 1 }]);
+    } finally {
+      release();
+    }
   });
 
   it('never replays an entry the user has already been told failed', () => {

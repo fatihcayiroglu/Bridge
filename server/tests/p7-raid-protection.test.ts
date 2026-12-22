@@ -37,6 +37,7 @@ jest.mock('../lib/redisAdapter', () => ({
 }));
 jest.mock('../lib/logger', () => ({ __esModule: true, default: mockLogger }));
 
+import { registerLiveAccessRecheck } from '../lib/liveAccessRecheck';
 import {
   RAID_POLICIES,
   applyRaidJoinHold,
@@ -135,6 +136,8 @@ describe('P7 B1 bounded join-raid policy', () => {
     }
 
     mockSlidingWindowCount.mockResolvedValueOnce(policy.maxUniqueAccounts + 1);
+    const recheck = jest.fn(async () => 0);
+    registerLiveAccessRecheck(recheck);
     mockHoldCohort.mockResolvedValueOnce(30);
     const crossing = await checkServerJoinRaid({
       serverId: 'server-balanced',
@@ -154,6 +157,8 @@ describe('P7 B1 bounded join-raid policy', () => {
       hold: { until: 60_000 + policy.lockdownMs, youngAccountMs: policy.youngAccountMs },
     });
     expect(mockServerUpdate).toHaveBeenCalledWith('server-balanced', { raidLockdownUntil: 60_000 + policy.lockdownMs });
+    registerLiveAccessRecheck(null);
+    expect(recheck).toHaveBeenCalledWith('server-balanced', {});
     // Retroactive: the cohort that triggered the surge is held too.
     expect(mockHoldCohort).toHaveBeenCalledWith('server-balanced', {
       joinedSince: 60_000 - policy.windowMs,
@@ -207,6 +212,8 @@ describe('P7 B1 bounded join-raid policy', () => {
     const now = 100_000_000;
     mockMemberFindOne.mockResolvedValue({ timeoutUntil: null });
 
+    const recheck = jest.fn(async () => 0);
+    registerLiveAccessRecheck(recheck);
     mockUserFindById.mockResolvedValueOnce({ createdAt: now - 60_000 });          // 1 minute old
     await expect(applyRaidJoinHold('s', 'young', { ...hold, until: now + 600_000 }, now)).resolves.toBe(true);
     expect(mockMemberSetTimeout).toHaveBeenCalledWith('s', 'young', now + 600_000);
@@ -222,6 +229,8 @@ describe('P7 B1 bounded join-raid policy', () => {
     await expect(applyRaidJoinHold('s', 'any', null, now)).resolves.toBe(false);   // no raid mode right now
     await expect(applyRaidJoinHold('s', 'any', { ...hold, until: now - 1 }, now)).resolves.toBe(false);
     expect(mockMemberSetTimeout).not.toHaveBeenCalled();
+    registerLiveAccessRecheck(null);
+    expect(recheck.mock.calls).toEqual([['s', { userId: 'young' }]]);
   });
 
   it('a join counted below the threshold but inserted after raid mode began is still held', async () => {

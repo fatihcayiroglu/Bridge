@@ -4,6 +4,7 @@ process.env.NODE_ENV = 'test';
 
 import { v4 as uuidv4 } from 'uuid';
 import { requireDoc } from './helpers/mockDb';
+import type { ScheduledDraft } from '../db/repositories/ScheduledMessageRepository';
 
 let mockDbInstance: any;
 let mockCreateFailure: Error | null = null;
@@ -51,6 +52,17 @@ jest.mock('../db/repositories', () => {
         { $set: { sent: true, sentAt, claimOwner: null, claimUntil: null, lastError: null } },
       );
       return true;
+    },
+    completeDispatch: async (id: string, claimOwner: string, scope: { userId: string; serverId: string; channelId: string }, draft: ScheduledDraft | null) => {
+      const row = await mockDbInstance.scheduledMsgs.findOne({ _id: id, claimOwner, sent: false, cancelledAt: null });
+      if (!row || row.claimUntil <= Date.now()) return null;
+      const previous = await Messages.findByScheduledId(id);
+      const message = previous ?? await Messages.create({
+        ...draft, scheduledId: id, channelId: scope.channelId, serverId: scope.serverId, userId: scope.userId,
+        type: 'normal', contentFormat: 1, createdAt: Date.now(), reactions: {},
+      });
+      await ScheduledMessages.finalizeSent(id, claimOwner, Date.now());
+      return message;
     },
     releaseClaim: async (id: string, claimOwner: string, error: string, retryAt: number) => {
       const row = await mockDbInstance.scheduledMsgs.findOne({ _id: id, claimOwner, sent: false });
@@ -284,6 +296,41 @@ describe('scheduled message dispatcher', () => {
     expect(row.lastError).toContain('db unavailable');
   });
 
+  it('marks a PostgreSQL BX001 channel expiry denial terminal on the first attempt', async () => {
+    jest.useFakeTimers();
+    const scheduled = await seedScheduledMsg();
+    mockCreateFailure = Object.assign(new Error('channel_unavailable'), { code: 'BX001' });
+    startScheduledJob(null);
+    await tick();
+
+    const row = await requireDoc(mockDbInstance.scheduledMsgs, { _id: scheduled._id });
+    expect(row.sent).toBe(false);
+    expect(row.dispatchAttempts).toBe(1);
+    expect(row.failedAt).toBeGreaterThan(0);
+    expect(row.failureReason).toBe('channel_unavailable');
+    expect(row.lastError).toBe('channel_unavailable');
+    expect(row.claimUntil).toBeNull();
+    expect(await mockDbInstance.messages.find({ scheduledId: scheduled._id })).toHaveLength(0);
+
+    await tick();
+    expect((await requireDoc(mockDbInstance.scheduledMsgs, { _id: scheduled._id })).dispatchAttempts).toBe(1);
+  });
+
+  it('does not treat an unrelated SQLSTATE as a terminal channel denial', async () => {
+    jest.useFakeTimers();
+    const scheduled = await seedScheduledMsg();
+    mockCreateFailure = Object.assign(new Error('temporary database error'), { code: '40001' });
+    const before = Date.now();
+    startScheduledJob(null);
+    await tick();
+
+    const row = await requireDoc(mockDbInstance.scheduledMsgs, { _id: scheduled._id });
+    expect(row.sent).toBe(false);
+    expect(row.failedAt).toBeUndefined();
+    expect(row.claimUntil).toBeGreaterThan(before);
+    expect(row.lastError).toContain('temporary database error');
+  });
+
   it('corrupt dispatchAttempts fails closed instead of creating a NaN endless retry lease', async () => {
     jest.useFakeTimers();
     const scheduled = await seedScheduledMsg({ dispatchAttempts: 'corrupt' });
@@ -406,33 +453,30 @@ describe('scheduled message dispatcher — what changed since scheduling', () =>
     ]);
   });
 
-  it('a lease taken over by another worker before finalising: this worker publishes nothing and leaves one copy for the new owner', async () => {
+  it('a lease taken over before the atomic write leaves no message or broadcast from the stale worker', async () => {
     jest.useFakeTimers();
     const scheduled = await seedScheduledMsg();
     const emit = jest.fn();
     const io = { to: jest.fn().mockReturnValue({ emit }) };
-    const create = repos.Messages.create;
-    repos.Messages.create = async (doc: Record<string, unknown>) => {
-      const saved = await mockDbInstance.messages.insert(doc);
-      // Our lease expired while the insert ran; another worker claimed the row.
+    const completeDispatch = repos.ScheduledMessages.completeDispatch;
+    repos.ScheduledMessages.completeDispatch = async (...args: Parameters<typeof completeDispatch>) => {
       await mockDbInstance.scheduledMsgs.update({ _id: scheduled._id }, { $set: { claimOwner: 'other-worker' } });
-      return saved;
+      return completeDispatch(...args);
     };
-    const error = jest.spyOn(logger, 'error');
+    const warn = jest.spyOn(logger, 'warn');
     try {
       startScheduledJob(io as never);
       await tick();
     } finally {
-      repos.Messages.create = create;
+      repos.ScheduledMessages.completeDispatch = completeDispatch;
     }
     expect(emit).not.toHaveBeenCalled();
     const row = await requireDoc(mockDbInstance.scheduledMsgs, { _id: scheduled._id });
     expect(row).toMatchObject({ sent: false, claimOwner: 'other-worker' });
-    // Exactly one copy exists; the new owner's crash recovery reuses it.
-    expect(await mockDbInstance.messages.find({ scheduledId: scheduled._id })).toHaveLength(1);
-    expect(error).toHaveBeenCalledWith(
-      expect.objectContaining({ event: 'scheduled_msg_dispatch_fail', id: scheduled._id }),
-      'scheduled_claim_lost_before_finalize',
+    expect(await mockDbInstance.messages.find({ scheduledId: scheduled._id })).toHaveLength(0);
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'scheduled_msg_dispatch_stale', id: scheduled._id }),
+      'Scheduled message claim no longer permits a write',
     );
   });
 

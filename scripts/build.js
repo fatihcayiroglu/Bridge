@@ -105,7 +105,37 @@ async function buildCSS() {
   console.log('✅ CSS' + (PROD ? ' (minified)' : ''));
 }
 
+// ── X-P8-J: code a browser build never runs, removed from mediasoup-client ─────
+// mediasoup-client is CommonJS, so esbuild cannot tree-shake it. Its index and Device statically require:
+//   · handlers/ReactNative106 — selected ONLY when navigator.product === 'ReactNative' (never in Bridge's browser,
+//     Electron or Capacitor WebView clients);
+//   · handlers/FakeHandler and test/fakeParameters (+ fake-mediastreamtrack) — test doubles, exported for tests.
+// Measured 2026-11-25: 43.5 KB of the 228 KB mediasoup chunk. Bridge imports only `Device` (mediasoup-client-loader).
+// The stand-ins throw a clear error if ever reached, so a wrong assumption fails loudly instead of misbehaving.
+const MEDIASOUP_UNUSED_STUBS = {
+  './handlers/ReactNative106': "exports.ReactNative106 = { createFactory() { throw new Error('mediasoup-client ReactNative106 handler is not part of the Bridge web build'); } };",
+  './handlers/FakeHandler': "exports.FakeHandler = class FakeHandler { constructor() { throw new Error('mediasoup-client FakeHandler is test-only and not part of the Bridge web build'); } };",
+  './test/fakeParameters': 'module.exports = {};',
+};
+const mediasoupUnusedPlugin = {
+  name: 'bridge-mediasoup-unused',
+  setup(build) {
+    build.onResolve({ filter: /^\.\/(handlers\/(ReactNative106|FakeHandler)|test\/fakeParameters)$/ }, (args) => (
+      /[\\/]node_modules[\\/]mediasoup-client[\\/]lib$/.test(args.resolveDir)
+        ? { path: args.path, namespace: 'bridge-mediasoup-unused' }
+        : undefined
+    ));
+    build.onLoad({ filter: /.*/, namespace: 'bridge-mediasoup-unused' }, (args) => ({
+      contents: MEDIASOUP_UNUSED_STUBS[args.path], loader: 'js',
+    }));
+  },
+};
+
 // ── Ana JS build (ESM splitting) ──────────────────────────────────────────────
+
+// X-P8-J: locale chunks share ONE key list instead of repeating 2,605 keys ten times (scripts/i18n-compact.js).
+const { i18nCompactPlugin } = require('./i18n-compact.js');
+const i18nCompact = i18nCompactPlugin(path.join(__dirname, '../client/js/core/i18n'));
 
 /**
  * FAZ H1 — ESKI HASH'LI CIKTILARIN TEMIZLENMESI.
@@ -203,9 +233,11 @@ async function buildJS() {
     // COZUM: CSP GEVSETILMEZ ('unsafe-inline' EKLENMEZ). Stiller derleme
     // zamaninda toplanip 'self' kaynagindan servis edilen normal bir CSS
     // dosyasi olarak baglanir; boylece katı politika oldugu gibi kalir.
-    plugins: esbuildSvelte
-      ? [esbuildSvelte({ compilerOptions: { css: 'external', runes: true } })]
-      : [],
+    plugins: [
+      mediasoupUnusedPlugin,
+      i18nCompact,
+      ...(esbuildSvelte ? [esbuildSvelte({ compilerOptions: { css: 'external', runes: true } })] : []),
+    ],
   });
 
   // Build sonrası entry doğrulama: doğrulanacak isimleri gerçek build girdilerinden
@@ -255,6 +287,39 @@ async function buildServiceWorker(buildVersion) {
     },
   });
   console.log('✅ Service Worker' + (PROD ? ' (minified)' : ''));
+}
+
+// ── P8-07 on-device transcription worker ─────────────────────────────────────
+// A separate module worker, NOT part of the app graph: nothing in app.js imports it, so the ~0.5 MB model
+// library never reaches users who have not opted in, and the bundle budget of the app stays as it was.
+// Fixed name (dist/js/transcription-worker.js) because the app builds the URL itself.
+// Transformers.js asks for `onnxruntime-web/webgpu` and `onnxruntime-common`; both are pinned to the vendored
+// WebAssembly-only ONNX Runtime bundle (no WebGPU, no jsDelivr, no extra glue file).
+async function buildTranscriptionWorker() {
+  const entryFile = path.join(SRC, 'workers', 'transcription-worker.ts');
+  if (!exists(entryFile)) return;
+  const ortBundle = path.join(SRC, 'vendor', 'onnxruntime-web', 'ort.wasm.bundle.min.mjs');
+  await esbuild.build({
+    entryPoints: [entryFile],
+    outfile:     path.join(DIST, 'js', 'transcription-worker.js'),
+    bundle:      true,
+    format:      'esm',
+    platform:    'browser',
+    target:      ['es2020', 'chrome90', 'firefox90', 'safari14.1'],
+    minify:      PROD,
+    sourcemap:   false,
+    charset:     'utf8',
+    logLevel:    'warning',
+    legalComments: 'none',
+    alias: {
+      'onnxruntime-web/webgpu': ortBundle,
+      'onnxruntime-common':     ortBundle,
+    },
+    banner: {
+      js: '/* Bridge transcription worker. Includes @huggingface/transformers 4.3.2 (Apache-2.0) and onnxruntime-web 1.31.0-dev.20260914-8d85527a0 (MIT); licences in client/vendor. */',
+    },
+  });
+  console.log('✅ Transcription worker');
 }
 
 // ── index.html güncelle (type="module") ──────────────────────────────────────
@@ -442,6 +507,7 @@ async function main() {
     );
     console.log(`📋 asset-manifest.json yazıldı (${manifestEntries.length} JS dosyası)`);
     await buildServiceWorker(buildVersion);
+    await buildTranscriptionWorker();
     patchHTML(jsResult.metafile?.outputs, buildVersion);
   }
 

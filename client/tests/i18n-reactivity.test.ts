@@ -28,6 +28,8 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 // Gerçek i18n sahibi — sahte tablo YOK, ürünün kendi tabloları kullanılır.
 import { setLocale, locale, t as rawT } from '../js/core/i18n/index.ts';
 import { t as reactiveT, localeTick } from '../js/core/i18n/reactive.svelte.ts';
+import Probe from './fixtures/LocaleProbe.svelte';
+import RawProbe from './fixtures/LocaleProbeRaw.svelte';
 
 describe('i18n — ham t() davranışı (temel gerçek)', () => {
   beforeEach(async () => {
@@ -85,7 +87,6 @@ describe('canlı dil değişimi — MONTE EDİLMİŞ bileşen', () => {
   it('dil değişince EKRANDAKİ metin gerçekten değişir', async () => {
     // ASIL SORU BUDUR. Kullanıcı ayarlardan İngilizce'yi seçtiğinde, zaten
     // ekranda olan bileşenlerin metni değişmelidir — sayfa yenilenmeden.
-    const { default: Probe } = await import('./fixtures/LocaleProbe.svelte');
     render(Probe);
 
     const trText = rawT('sign_in', 'Giriş yap');
@@ -104,7 +105,6 @@ describe('canlı dil değişimi — MONTE EDİLMİŞ bileşen', () => {
     // metinleri ham `t()`ye taşımanın kullanıcı için hiçbir şey
     // değiştirmeyeceği kanıtlanmış olur — göçün neden reaktif sarmalayıcı
     // üzerinden yapılması gerektiğinin nedeni budur.
-    const { default: RawProbe } = await import('./fixtures/LocaleProbeRaw.svelte');
     render(RawProbe);
 
     const trText = rawT('sign_in', 'Giriş yap');

@@ -28,6 +28,9 @@ const federation = {
   findWhitelist: jest.fn(async (): Promise<unknown[]> => []),
   releaseDeliveryClaim: jest.fn<Promise<unknown>, [id: string, claimOwner: string, doc: Record<string, unknown>]>(async () => undefined),
   upsertDeliveryEntry: jest.fn(async () => undefined),
+  deadLetterDelivery: jest.fn(async () => true),
+  renewDeliveryClaim: jest.fn(async () => true),
+  pruneDeliveryDeadLetters: jest.fn(async () => 0),
   findApFollows: jest.fn(async () => [] as unknown),
 };
 const users = { getApPrivateKey: jest.fn(async () => null) };
@@ -90,10 +93,9 @@ describe('FED-06: the retry schedule outlives an ordinary outage', () => {
     federation.claimPendingDeliveries.mockResolvedValue([entry('https://remote.test/inbox', DEFAULT_RETRY_DELAYS_MS.length - 1)]);
     await workerTick!();
 
-    expect(federation.removeDeliveryEntry).toHaveBeenCalledWith('q1', expect.any(String));
+    expect(federation.deadLetterDelivery).toHaveBeenCalledWith('q1', expect.any(String), 'attempts_exhausted', DEFAULT_RETRY_DELAYS_MS.length);
     const [fields] = error.mock.calls.find(([f]) => f?.event === 'federation.delivery.max_retries')!;
-    expect(fields).toMatchObject({ inboxHost: 'remote.test', activityType: 'Create', activityId: 'act-1' });
-    expect(JSON.stringify(fields)).not.toContain('content');
+    expect(fields).toEqual({ id: 'q1', event: 'federation.delivery.max_retries', reason: 'attempts_exhausted', attempts: DEFAULT_RETRY_DELAYS_MS.length });
   });
 
   it.each([

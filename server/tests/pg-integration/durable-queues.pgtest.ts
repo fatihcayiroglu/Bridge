@@ -34,6 +34,9 @@
 // iki eşzamanlı işçinin AYNI işi almadığını KANITLAYAMAZ.
 
 import crypto from 'crypto';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 
 const RUN = process.env.PG_TEST_URL ? describe : describe.skip;
 
@@ -42,6 +45,7 @@ const db = require('../../db/loader').default;
 import ScheduledMessages from '../../db/repositories/ScheduledMessageRepository';
 import OutgoingWebhooks from '../../db/repositories/OutgoingWebhookRepository';
 import FederationRepo from '../../db/repositories/FederationRepository';
+import { startFederationDeliveryWorker, stopFederationDeliveryWorker } from '../../routes/federation/delivery';
 
 const uid = (): string => crypto.randomUUID();
 const now = (): number => Date.now();
@@ -97,6 +101,47 @@ afterAll(async () => {
 
 // ════════════════════════════════════════════════════════════════════════════
 RUN('gerçek PostgreSQL — zamanlanmış mesaj dayanıklılığı', () => {
+  const draft = () => ({ _id: uid(), username: 'quser', displayName: 'Q User', content: 'fenced scheduled message' });
+
+  it('an expired worker cannot insert after the schedule was cancelled', async () => {
+    const id = await seedScheduled();
+    const [claim] = (await ScheduledMessages.claimDueBefore(now(), 'cancel-stale')).filter(row => row._id === id);
+    await q('UPDATE scheduled_msgs SET "claimUntil" = $2 WHERE _id = $1', [id, now() - 1]);
+    expect(await ScheduledMessages.completeDispatch(id, claim.claimOwner, claim, draft())).toBeNull();
+    expect(await ScheduledMessages.cancelPending(id, claim.userId)).toBe('cancelled');
+    expect(await ScheduledMessages.completeDispatch(id, claim.claimOwner, claim, draft())).toBeNull();
+    expect((await q('SELECT _id FROM messages WHERE "scheduledId" = $1', [id])).rows).toEqual([]);
+  });
+
+  it('a reclaimed schedule commits only the new owner\'s message and finish together', async () => {
+    const id = await seedScheduled();
+    const [oldClaim] = (await ScheduledMessages.claimDueBefore(now(), 'old-dispatch')).filter(row => row._id === id);
+    await q('UPDATE scheduled_msgs SET "claimUntil" = $2 WHERE _id = $1', [id, now() - 1]);
+    const [claim] = (await ScheduledMessages.claimDueBefore(now(), 'new-dispatch')).filter(row => row._id === id);
+    const expected = draft();
+    const [stale, winner] = await Promise.all([
+      ScheduledMessages.completeDispatch(id, oldClaim.claimOwner, oldClaim, draft()),
+      ScheduledMessages.completeDispatch(id, claim.claimOwner, claim, expected),
+    ]);
+    expect(stale).toBeNull();
+    expect(winner).toMatchObject(expected);
+    cleanup.push({ table: 'messages', column: '_id', value: expected._id });
+    expect((await q('SELECT _id FROM messages WHERE "scheduledId" = $1', [id])).rows).toEqual([{ _id: expected._id }]);
+    expect((await q('SELECT sent, "claimOwner" FROM scheduled_msgs WHERE _id = $1', [id])).rows).toEqual([{ sent: true, claimOwner: null }]);
+  });
+
+  it('rolls back the finish if the channel message cannot be inserted', async () => {
+    const id = await seedScheduled();
+    const [claim] = (await ScheduledMessages.claimDueBefore(now(), 'rollback-dispatch')).filter(row => row._id === id);
+    const invalid = { ...draft(), displayName: undefined };
+    await expect(ScheduledMessages.completeDispatch(id, claim.claimOwner, claim, invalid)).rejects.toMatchObject({ code: '23502' });
+    expect((await q('SELECT sent, "claimOwner" FROM scheduled_msgs WHERE _id = $1', [id])).rows)
+      .toEqual([{ sent: false, claimOwner: claim.claimOwner }]);
+    const expected = draft();
+    expect(await ScheduledMessages.completeDispatch(id, claim.claimOwner, claim, expected)).toMatchObject(expected);
+    cleanup.push({ table: 'messages', column: '_id', value: expected._id });
+  });
+
   it('EŞZAMANLI iki dağıtıcıdan YALNIZ BİRİ işi talep eder', async () => {
     // ── EN ÖNEMLİ İDDİA ────────────────────────────────────────────────────
     // Kaybedilen bir kilit burada MESAJIN İKİ KEZ GÖNDERİLMESİ demektir —
@@ -375,5 +420,107 @@ RUN('gerçek PostgreSQL — federasyon teslimat dayanıklılığı', () => {
     await FederationRepo.removeDeliveryEntry(id, 'fed-A');    // sahip
     check = await q('SELECT 1 FROM ap_delivery_queue WHERE _id = $1', [id]);
     expect(check.rows).toHaveLength(0);
+  });
+
+  it('uses database time for inline and parked leases, even with a skewed worker clock', async () => {
+    const id = uid();
+    cleanup.push({ table: 'ap_delivery_queue', column: '_id', value: id });
+    const createdAt = now() - 3_600_000;
+    await FederationRepo.upsertDeliveryEntry(id, { payload: { type: 'Create' }, attempts: 0, nextAt: createdAt, createdAt }, {
+      owner: 'inline-a', until: createdAt + 120_000,
+    });
+    expect((await FederationRepo.claimPendingDeliveries(now() + 3_600_000, 'skewed-b')).some(r => r._id === id)).toBe(false);
+    expect(await FederationRepo.renewDeliveryClaim(id, 'skewed-b', 120_000)).toBe(false);
+    expect(await FederationRepo.renewDeliveryClaim(id, 'inline-a', 120_000)).toBe(true);
+
+    await q('UPDATE ap_delivery_queue SET "claimUntil" = $2 WHERE _id = $1', [id, now() - 1_000]);
+    expect(await FederationRepo.renewDeliveryClaim(id, 'inline-a', 120_000)).toBe(false);
+    const claimed = await FederationRepo.claimPendingDeliveries(now() + 3_600_000, 'fresh-b');
+    const next = claimed.find(r => r._id === id);
+    expect(next).toMatchObject({ claimOwner: 'fresh-b' });
+    expect(Number(next?.claimUntil)).toBeLessThan(now() + 130_000);
+    expect(await FederationRepo.renewDeliveryClaim(id, 'inline-a', 120_000)).toBe(false);
+  });
+
+  it('dead-letters only under a live claim and stores no copy of the delivery or target', async () => {
+    const id = await seedDelivery();
+    cleanup.push({ table: 'ap_delivery_dead_letters', column: '_id', value: id });
+    await FederationRepo.claimPendingDeliveries(now(), 'old-worker');
+    await q('UPDATE ap_delivery_queue SET "claimUntil" = $2 WHERE _id = $1', [id, now() - 1_000]);
+    expect(await FederationRepo.deadLetterDelivery(id, 'old-worker', 'poison_message', null)).toBe(false);
+    await FederationRepo.claimPendingDeliveries(now(), 'new-worker');
+    expect(await FederationRepo.deadLetterDelivery(id, 'old-worker', 'poison_message', null)).toBe(false);
+    expect(await FederationRepo.deadLetterDelivery(id, 'new-worker', 'poison_message', null)).toBe(true);
+    expect(await FederationRepo.deadLetterDelivery(id, 'new-worker', 'poison_message', null)).toBe(false);
+    expect((await q('SELECT _id FROM ap_delivery_queue WHERE _id = $1', [id])).rows).toEqual([]);
+    const { rows } = await q('SELECT * FROM ap_delivery_dead_letters WHERE _id = $1', [id]);
+    expect(rows).toEqual([{ _id: id, reason: 'poison_message', attempts: null, failedAt: expect.anything() }]);
+    expect(Number(rows[0].failedAt)).toBeGreaterThan(0);
+  });
+
+  it('preserves the payload and claim if the terminal record insert fails', async () => {
+    const id = await seedDelivery();
+    cleanup.push({ table: 'ap_delivery_dead_letters', column: '_id', value: id });
+    await FederationRepo.claimPendingDeliveries(now(), 'worker');
+    await expect(FederationRepo.deadLetterDelivery(id, 'worker', 'invalid-fixture' as never, 2)).rejects.toMatchObject({ code: '23514' });
+    const { rows } = await q('SELECT payload, "claimOwner" FROM ap_delivery_queue WHERE _id = $1', [id]);
+    expect(rows).toEqual([{ payload: { type: 'Create', target: 'https://remote.invalid/inbox' }, claimOwner: 'worker' }]);
+    expect((await q('SELECT _id FROM ap_delivery_dead_letters WHERE _id = $1', [id])).rows).toEqual([]);
+  });
+
+  it('prunes expired terminal metadata while keeping recent entries', async () => {
+    const [old, recent] = [uid(), uid()];
+    for (const id of [old, recent]) cleanup.push({ table: 'ap_delivery_dead_letters', column: '_id', value: id });
+    const day = 86_400_000;
+    await q(`INSERT INTO ap_delivery_dead_letters (_id, reason, "failedAt") VALUES
+      ($1, 'invalid_state', $3), ($2, 'attempts_exhausted', $4)`, [old, recent, now() - 8 * day, now() - 6 * day]);
+    expect(await FederationRepo.pruneDeliveryDeadLetters()).toBeGreaterThanOrEqual(1);
+    const { rows } = await q('SELECT _id FROM ap_delivery_dead_letters WHERE _id IN ($1, $2)', [old, recent]);
+    expect(rows).toEqual([{ _id: recent }]);
+  });
+
+  it('the startup worker delivers to a local peer and records a real HTTP 410 once', async () => {
+    const id = uid();
+    cleanup.push({ table: 'ap_delivery_queue', column: '_id', value: id });
+    cleanup.push({ table: 'ap_delivery_dead_letters', column: '_id', value: id });
+    const requests: Array<{ method?: string; url?: string }> = [];
+    const peer = createServer((req, res) => {
+      requests.push({ method: req.method, url: req.url });
+      req.resume();
+      res.writeHead(410).end();
+    });
+    const allowlist = process.env.SSRF_ALLOWLIST;
+    try {
+      const listening = once(peer, 'listening');
+      peer.listen(0, '127.0.0.1');
+      await listening;
+      process.env.SSRF_ALLOWLIST = '127.0.0.1';
+      const { port } = peer.address() as AddressInfo;
+      const createdAt = now() - 1_000;
+      await FederationRepo.upsertDeliveryEntry(id, {
+        payload: { inboxUrl: `http://127.0.0.1:${port}/inbox`, activity: { type: 'Create', id: 'fixture' }, fromUser: null },
+        attempts: 0, nextAt: createdAt, createdAt,
+      });
+      startFederationDeliveryWorker();
+      let count = 0;
+      const deadline = Date.now() + 5_000;
+      while (Date.now() < deadline) {
+        const { rows } = await q('SELECT reason, attempts FROM ap_delivery_dead_letters WHERE _id = $1', [id]);
+        count = rows.length;
+        if (count > 0) {
+          expect(rows).toEqual([{ reason: 'permanent_failure', attempts: 1 }]);
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      expect(count).toBe(1);
+      expect(requests).toEqual([{ method: 'POST', url: '/inbox' }]);
+      expect((await q('SELECT _id FROM ap_delivery_queue WHERE _id = $1', [id])).rows).toEqual([]);
+    } finally {
+      stopFederationDeliveryWorker();
+      if (allowlist === undefined) delete process.env.SSRF_ALLOWLIST;
+      else process.env.SSRF_ALLOWLIST = allowlist;
+      if (peer.listening) await new Promise<void>((resolve, reject) => peer.close(error => error ? reject(error) : resolve()));
+    }
   });
 });

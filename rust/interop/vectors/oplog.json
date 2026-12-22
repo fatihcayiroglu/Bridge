@@ -1,0 +1,5891 @@
+{
+ "userId": "user-1",
+ "normalize": [
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "send-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Operation kind is invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": [
+     "edit-message"
+    ],
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Operation kind is invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "done",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Operation state is invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "applied",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "applied",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": "10",
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": " 0x0A ",
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": null,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 0,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": true,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 1,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": [
+     10
+    ],
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": [
+     1,
+     2
+    ],
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Operation timestamps/attempts are invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": "",
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 0,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": "1e1",
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": "10px",
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Operation timestamps/attempts are invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": -1,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Operation timestamps/attempts are invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 9,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Operation timestamps/attempts are invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": "Infinity",
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Operation timestamps/attempts are invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 1.5
+   },
+   "error": {
+    "name": "Error",
+    "message": "Operation timestamps/attempts are invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": "3"
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 3
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": null
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 9007199254740992
+   },
+   "error": {
+    "name": "Error",
+    "message": "Operation timestamps/attempts are invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": -1
+   },
+   "error": {
+    "name": "Error",
+    "message": "Operation timestamps/attempts are invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "  spaced  ",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "spaced",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": 12345,
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "12345",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": 1e+21,
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "1e+21",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "opId is required"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "﻿bom﻿",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "bom",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "nel",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "nel",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "opId is too large"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "opId is too large"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": null,
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "opId is required"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": [
+     1,
+     null,
+     "a"
+    ],
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "1,,a",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": {},
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "[object Object]",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "other",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Operation account mismatch"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": " user-1 ",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "   ",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "channelId is required"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": false,
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "false",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0,
+    "lastError": ""
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0,
+    "lastError": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0,
+    "lastError": 7
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0,
+    "lastError": "7"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0,
+    "lastError": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0,
+    "lastError": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0,
+    "lastError": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé😀"
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0,
+    "lastError": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé�"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0,
+    "lastError": {
+     "a": 1
+    }
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0,
+    "lastError": "[object Object]"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0,
+    "supersededBy": "next"
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0,
+    "supersededBy": "next"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0,
+    "supersededBy": ""
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0,
+    "supersededBy": " "
+   },
+   "error": {
+    "name": "Error",
+    "message": "supersededBy is required"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "fixed",
+     "baseVersion": 5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0,
+    "supersededBy": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "error": {
+    "name": "Error",
+    "message": "supersededBy is too large"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": null,
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Operation payload is invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": [],
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Operation payload is invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": "x",
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Operation payload is invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "  ",
+     "baseVersion": 1
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Edit payload is invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": 5,
+     "baseVersion": "7"
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "5",
+     "baseVersion": 7
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "baseVersion": 1
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Edit payload is invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "ok",
+     "baseVersion": 1.5
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Edit payload is invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "ok",
+     "baseVersion": null
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "ok",
+     "baseVersion": 0
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "ok"
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Edit payload is invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "ok",
+     "baseVersion": 1,
+     "extra": true
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "ok",
+     "baseVersion": 1
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {},
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {},
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {
+     "reason": null
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {
+     "reason": "null"
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {
+     "reason": "  spam  "
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {
+     "reason": "spam"
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {
+     "reason": "   "
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {},
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {
+     "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Delete reason is too large"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {
+     "reason": 42
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {
+     "reason": "42"
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "queued",
+    "payload": {
+     "emoji": "👍",
+     "desired": true
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "queued",
+    "payload": {
+     "emoji": "👍",
+     "desired": true
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "queued",
+    "payload": {
+     "emoji": " 👍 ",
+     "desired": false
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "queued",
+    "payload": {
+     "emoji": "👍",
+     "desired": false
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "queued",
+    "payload": {
+     "emoji": "👍",
+     "desired": "true"
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Reaction payload is invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "queued",
+    "payload": {
+     "emoji": "",
+     "desired": true
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Reaction payload is invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "queued",
+    "payload": {
+     "emoji": "👨‍👩‍👧",
+     "desired": true
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "queued",
+    "payload": {
+     "emoji": "👨‍👩‍👧",
+     "desired": true
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "queued",
+    "payload": {
+     "emoji": "👨‍👩‍👧‍👦",
+     "desired": true
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Reaction payload is invalid"
+   }
+  },
+  {
+   "raw": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "queued",
+    "payload": {
+     "emoji": 7,
+     "desired": true
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   },
+   "result": {
+    "v": 1,
+    "opId": "probe",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "queued",
+    "payload": {
+     "emoji": "7",
+     "desired": true
+    },
+    "createdAt": 10,
+    "updatedAt": 20,
+    "attempts": 0
+   }
+  }
+ ],
+ "scenario": [
+  {
+   "op": "listAll",
+   "result": [],
+   "records": []
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "r1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "payload": {
+     "emoji": "👍",
+     "desired": true
+    }
+   },
+   "now": 1000,
+   "result": {
+    "v": 1,
+    "opId": "r1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "queued",
+    "payload": {
+     "emoji": "👍",
+     "desired": true
+    },
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAB",
+      "ct": "bvTJ3n7FHDxhXhhdzpwYhSS9MHYRwTH2OmQh4wRFADtIu1bTBA7nVDixrWQArWMRFDQwo9/CPzPfZ3oALPz/Kj5TCMszZb+to8VQk3ob6oy1xq5+GzCta7eYuQUWcEp6OJbVX37h1LRzhwX9X8gjVTN7ciMbNYxe7MkgqaR+IwxuiAmqpoJW7StVQwzjwJQftoIErdo5DvADG3MVjy1kosgxjXIn1s24Vt3PQyzFPuaTr5OVkqdkddRSEc5wRxpbEvdyaG5LwJjIIOHtUBwNd+JpTHt4dper"
+     },
+     "updatedAt": 1000
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "r2",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "payload": {
+     "emoji": "👍",
+     "desired": false
+    }
+   },
+   "now": 1100,
+   "result": {
+    "v": 1,
+    "opId": "r2",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "queued",
+    "payload": {
+     "emoji": "👍",
+     "desired": false
+    },
+    "createdAt": 1100,
+    "updatedAt": 1100,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAD",
+      "ct": "dgZ4kWxHnfjc4t4biT9c8zih3X8yUWM9aF0FUMdhFzOfA1shkBTLraSGXbm7qbHS/8en6dET7hA/zlTBSdXy7hcw2bzs32dj2oWRNd7eJtuQA+V87oeFnAF2nvqZvVemBHtYvZwTTgjTGTg0ayP3lJ7qty8rvvJHtg7b26u3UdPNQk4gLZ00ZPfE8sY6YmbRSH+p7R17elJSuCzGH/pbou/7FzYjLfMoTXsPwkc4wnxK/jJdbPA4Ihb9SkoQuuj9vEYEBYeKNPe7Kn0roewkCF0jkBAJL6j9hQ=="
+     },
+     "updatedAt": 1100
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "r3",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "payload": {
+     "emoji": "🎉",
+     "desired": true
+    }
+   },
+   "now": 1100,
+   "result": {
+    "v": 1,
+    "opId": "r3",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "queued",
+    "payload": {
+     "emoji": "🎉",
+     "desired": true
+    },
+    "createdAt": 1100,
+    "updatedAt": 1100,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAD",
+      "ct": "dgZ4kWxHnfjc4t4biT9c8zih3X8yUWM9aF0FUMdhFzOfA1shkBTLraSGXbm7qbHS/8en6dET7hA/zlTBSdXy7hcw2bzs32dj2oWRNd7eJtuQA+V87oeFnAF2nvqZvVemBHtYvZwTTgjTGTg0ayP3lJ7qty8rvvJHtg7b26u3UdPNQk4gLZ00ZPfE8sY6YmbRSH+p7R17elJSuCzGH/pbou/7FzYjLfMoTXsPwkc4wnxK/jJdbPA4Ihb9SkoQuuj9vEYEBYeKNPe7Kn0roewkCF0jkBAJL6j9hQ=="
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    }
+   ]
+  },
+  {
+   "op": "transition",
+   "opId": "r2",
+   "state": "sending",
+   "patch": {
+    "incrementAttempts": true
+   },
+   "now": 1200,
+   "result": {
+    "v": 1,
+    "opId": "r2",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "sending",
+    "payload": {
+     "emoji": "👍",
+     "desired": false
+    },
+    "createdAt": 1100,
+    "updatedAt": 1200,
+    "attempts": 1
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8HIgCVZ813kCkmC9QECFEfYbtPGCTKKd/BpzBt7i8DiNiyM0CKWhfPsRVlbbRow7KlDR4inM7qAmLDK0DkMzHXg2GA/QaJKTe098YZplGn9+Xiv8Y72fJDCOK5iZsjuUzIRT3XtHcrR/t/g1MV3x5FUbByJxXweRiY7sB2DeilA+22s3AYj0S7laMp4cEkUnawBOtlK3EMdh6RC38dBzILExEV3wb8++KWnjgNsUSsrMTZlOfsHYowEjg1o0mzmcSFZkIgVjkdKKw631q6IB0KRcQ="
+     },
+     "updatedAt": 1200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "r4",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "payload": {
+     "emoji": "👍",
+     "desired": true
+    }
+   },
+   "now": 1300,
+   "result": {
+    "v": 1,
+    "opId": "r4",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "queued",
+    "payload": {
+     "emoji": "👍",
+     "desired": true
+    },
+    "createdAt": 1300,
+    "updatedAt": 1300,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8HIgCVZ813kCkmC9QECFEfYbtPGCTKKd/BpzBt7i8DiNiyM0CKWhfPsRVlbbRow7KlDR4inM7qAmLDK0DkMzHXg2GA/QaJKTe098YZplGn9+Xiv8Y72fJDCOK5iZsjuUzIRT3XtHcrR/t/g1MV3x5FUbByJxXweRiY7sB2DeilA+22s3AYj0S7laMp4cEkUnawBOtlK3EMdh6RC38dBzILExEV3wb8++KWnjgNsUSsrMTZlOfsHYowEjg1o0mzmcSFZkIgVjkdKKw631q6IB0KRcQ="
+     },
+     "updatedAt": 1200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeN8hAwy4qgDn2+mOW3uzseSdQCcL1IHUoOrc0YXylXdaHbCuG4V7QtYaO2vO9dijfrtCsplC0B4iwMhKAna8NYyg+MR4oAyy7OOkQzSUW/mqZNz6PBJ8O1GgDRdrNreyLCLXvmsvWUvNUA5dE24Yv5cjkeesWT9+ylHjq9WA91r9S/RaxD3F2TMKDmp/sJZibejgrWrn94VCjL5Srz9+d7ZpEeebz/V+76mYFG8SzB5WTyZ/B8NaKJa9nkmweRRqqOG0ctuwIIRF59BvBWsHf6S"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "e1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "payload": {
+     "content": "v1",
+     "baseVersion": 3
+    },
+    "createdAt": 900
+   },
+   "now": 1400,
+   "result": {
+    "v": 1,
+    "opId": "e1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": "v1",
+     "baseVersion": 3
+    },
+    "createdAt": 900,
+    "updatedAt": 1400,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAH",
+      "ct": "m09lPS0mctirL6ZLEW6TAUoi7KQeFkCUjI6n27QqzPi+miKZVPm5TcY99LUtS7Vk1JPRrhS31mAjfgw6qql2L3EfpRkSNfGiFLuaQQ+StSeXPTbhIiXjv5mhIIxskBR3iUe+xFbeRpqbvokvbyC6z2yY7ONILN+GPrNP/Bqji4v4+shPUxYINvLCCXmITm+dWVuisWfTeRE0cMDiKOLF11KBWe0kIjJjBAbm/ZFXmbZZest5I75RiwzFe30H9y555jjseiLYAyeOWxmB/4MxuuVbssWM8w=="
+     },
+     "updatedAt": 1400
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8HIgCVZ813kCkmC9QECFEfYbtPGCTKKd/BpzBt7i8DiNiyM0CKWhfPsRVlbbRow7KlDR4inM7qAmLDK0DkMzHXg2GA/QaJKTe098YZplGn9+Xiv8Y72fJDCOK5iZsjuUzIRT3XtHcrR/t/g1MV3x5FUbByJxXweRiY7sB2DeilA+22s3AYj0S7laMp4cEkUnawBOtlK3EMdh6RC38dBzILExEV3wb8++KWnjgNsUSsrMTZlOfsHYowEjg1o0mzmcSFZkIgVjkdKKw631q6IB0KRcQ="
+     },
+     "updatedAt": 1200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeN8hAwy4qgDn2+mOW3uzseSdQCcL1IHUoOrc0YXylXdaHbCuG4V7QtYaO2vO9dijfrtCsplC0B4iwMhKAna8NYyg+MR4oAyy7OOkQzSUW/mqZNz6PBJ8O1GgDRdrNreyLCLXvmsvWUvNUA5dE24Yv5cjkeesWT9+ylHjq9WA91r9S/RaxD3F2TMKDmp/sJZibejgrWrn94VCjL5Srz9+d7ZpEeebz/V+76mYFG8SzB5WTyZ/B8NaKJa9nkmweRRqqOG0ctuwIIRF59BvBWsHf6S"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "e2",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "payload": {
+     "content": " v2 ",
+     "baseVersion": "3"
+    }
+   },
+   "now": 1500,
+   "result": {
+    "v": 1,
+    "opId": "e2",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": " v2 ",
+     "baseVersion": 3
+    },
+    "createdAt": 1500,
+    "updatedAt": 1500,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAJ",
+      "ct": "TbDPBATz8q3v5IGAk9ifxVikMw5dwTdcSW1xoHq0P/s1y0HNRgG54n7srPk9ePCS2C5scni5+1Br5J15qMJQEuHaWWOn6ZknxQjxqGGuDx6QQ0rZHaA8ADP74r9gI5RqNEIrMMHBh3Pdt6q8hoWvw5CPRmaTO4DIatA8bbiYzb0bH3icTvHT7vI2eQGcRpuWtp/viXnK08vK95ie0jTeps/vGqunDA5bLfaUhvGnWHRak594Uf6wfhY6bUMOomW+y6yDKFAbpKq1o0hMDuQdG3qGF6BuctwvSQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8HIgCVZ813kCkmC9QECFEfYbtPGCTKKd/BpzBt7i8DiNiyM0CKWhfPsRVlbbRow7KlDR4inM7qAmLDK0DkMzHXg2GA/QaJKTe098YZplGn9+Xiv8Y72fJDCOK5iZsjuUzIRT3XtHcrR/t/g1MV3x5FUbByJxXweRiY7sB2DeilA+22s3AYj0S7laMp4cEkUnawBOtlK3EMdh6RC38dBzILExEV3wb8++KWnjgNsUSsrMTZlOfsHYowEjg1o0mzmcSFZkIgVjkdKKw631q6IB0KRcQ="
+     },
+     "updatedAt": 1200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeN8hAwy4qgDn2+mOW3uzseSdQCcL1IHUoOrc0YXylXdaHbCuG4V7QtYaO2vO9dijfrtCsplC0B4iwMhKAna8NYyg+MR4oAyy7OOkQzSUW/mqZNz6PBJ8O1GgDRdrNreyLCLXvmsvWUvNUA5dE24Yv5cjkeesWT9+ylHjq9WA91r9S/RaxD3F2TMKDmp/sJZibejgrWrn94VCjL5Srz9+d7ZpEeebz/V+76mYFG8SzB5WTyZ/B8NaKJa9nkmweRRqqOG0ctuwIIRF59BvBWsHf6S"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "e2",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "payload": {
+     "content": " v2 ",
+     "baseVersion": 3
+    }
+   },
+   "now": 1600,
+   "result": {
+    "v": 1,
+    "opId": "e2",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "queued",
+    "payload": {
+     "content": " v2 ",
+     "baseVersion": 3
+    },
+    "createdAt": 1500,
+    "updatedAt": 1500,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAJ",
+      "ct": "TbDPBATz8q3v5IGAk9ifxVikMw5dwTdcSW1xoHq0P/s1y0HNRgG54n7srPk9ePCS2C5scni5+1Br5J15qMJQEuHaWWOn6ZknxQjxqGGuDx6QQ0rZHaA8ADP74r9gI5RqNEIrMMHBh3Pdt6q8hoWvw5CPRmaTO4DIatA8bbiYzb0bH3icTvHT7vI2eQGcRpuWtp/viXnK08vK95ie0jTeps/vGqunDA5bLfaUhvGnWHRak594Uf6wfhY6bUMOomW+y6yDKFAbpKq1o0hMDuQdG3qGF6BuctwvSQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8HIgCVZ813kCkmC9QECFEfYbtPGCTKKd/BpzBt7i8DiNiyM0CKWhfPsRVlbbRow7KlDR4inM7qAmLDK0DkMzHXg2GA/QaJKTe098YZplGn9+Xiv8Y72fJDCOK5iZsjuUzIRT3XtHcrR/t/g1MV3x5FUbByJxXweRiY7sB2DeilA+22s3AYj0S7laMp4cEkUnawBOtlK3EMdh6RC38dBzILExEV3wb8++KWnjgNsUSsrMTZlOfsHYowEjg1o0mzmcSFZkIgVjkdKKw631q6IB0KRcQ="
+     },
+     "updatedAt": 1200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeN8hAwy4qgDn2+mOW3uzseSdQCcL1IHUoOrc0YXylXdaHbCuG4V7QtYaO2vO9dijfrtCsplC0B4iwMhKAna8NYyg+MR4oAyy7OOkQzSUW/mqZNz6PBJ8O1GgDRdrNreyLCLXvmsvWUvNUA5dE24Yv5cjkeesWT9+ylHjq9WA91r9S/RaxD3F2TMKDmp/sJZibejgrWrn94VCjL5Srz9+d7ZpEeebz/V+76mYFG8SzB5WTyZ/B8NaKJa9nkmweRRqqOG0ctuwIIRF59BvBWsHf6S"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "e2",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "payload": {
+     "content": "other",
+     "baseVersion": 3
+    }
+   },
+   "now": 1600,
+   "error": {
+    "name": "Error",
+    "message": "Operation id collision"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAJ",
+      "ct": "TbDPBATz8q3v5IGAk9ifxVikMw5dwTdcSW1xoHq0P/s1y0HNRgG54n7srPk9ePCS2C5scni5+1Br5J15qMJQEuHaWWOn6ZknxQjxqGGuDx6QQ0rZHaA8ADP74r9gI5RqNEIrMMHBh3Pdt6q8hoWvw5CPRmaTO4DIatA8bbiYzb0bH3icTvHT7vI2eQGcRpuWtp/viXnK08vK95ie0jTeps/vGqunDA5bLfaUhvGnWHRak594Uf6wfhY6bUMOomW+y6yDKFAbpKq1o0hMDuQdG3qGF6BuctwvSQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8HIgCVZ813kCkmC9QECFEfYbtPGCTKKd/BpzBt7i8DiNiyM0CKWhfPsRVlbbRow7KlDR4inM7qAmLDK0DkMzHXg2GA/QaJKTe098YZplGn9+Xiv8Y72fJDCOK5iZsjuUzIRT3XtHcrR/t/g1MV3x5FUbByJxXweRiY7sB2DeilA+22s3AYj0S7laMp4cEkUnawBOtlK3EMdh6RC38dBzILExEV3wb8++KWnjgNsUSsrMTZlOfsHYowEjg1o0mzmcSFZkIgVjkdKKw631q6IB0KRcQ="
+     },
+     "updatedAt": 1200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeN8hAwy4qgDn2+mOW3uzseSdQCcL1IHUoOrc0YXylXdaHbCuG4V7QtYaO2vO9dijfrtCsplC0B4iwMhKAna8NYyg+MR4oAyy7OOkQzSUW/mqZNz6PBJ8O1GgDRdrNreyLCLXvmsvWUvNUA5dE24Yv5cjkeesWT9+ylHjq9WA91r9S/RaxD3F2TMKDmp/sJZibejgrWrn94VCjL5Srz9+d7ZpEeebz/V+76mYFG8SzB5WTyZ/B8NaKJa9nkmweRRqqOG0ctuwIIRF59BvBWsHf6S"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "  d1  ",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m2",
+    "kind": "delete-message",
+    "payload": {
+     "reason": " gone "
+    }
+   },
+   "now": 1700,
+   "result": {
+    "v": 1,
+    "opId": "d1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m2",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {
+     "reason": "gone"
+    },
+    "createdAt": 1700,
+    "updatedAt": 1700,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAJ",
+      "ct": "TbDPBATz8q3v5IGAk9ifxVikMw5dwTdcSW1xoHq0P/s1y0HNRgG54n7srPk9ePCS2C5scni5+1Br5J15qMJQEuHaWWOn6ZknxQjxqGGuDx6QQ0rZHaA8ADP74r9gI5RqNEIrMMHBh3Pdt6q8hoWvw5CPRmaTO4DIatA8bbiYzb0bH3icTvHT7vI2eQGcRpuWtp/viXnK08vK95ie0jTeps/vGqunDA5bLfaUhvGnWHRak594Uf6wfhY6bUMOomW+y6yDKFAbpKq1o0hMDuQdG3qGF6BuctwvSQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8HIgCVZ813kCkmC9QECFEfYbtPGCTKKd/BpzBt7i8DiNiyM0CKWhfPsRVlbbRow7KlDR4inM7qAmLDK0DkMzHXg2GA/QaJKTe098YZplGn9+Xiv8Y72fJDCOK5iZsjuUzIRT3XtHcrR/t/g1MV3x5FUbByJxXweRiY7sB2DeilA+22s3AYj0S7laMp4cEkUnawBOtlK3EMdh6RC38dBzILExEV3wb8++KWnjgNsUSsrMTZlOfsHYowEjg1o0mzmcSFZkIgVjkdKKw631q6IB0KRcQ="
+     },
+     "updatedAt": 1200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeN8hAwy4qgDn2+mOW3uzseSdQCcL1IHUoOrc0YXylXdaHbCuG4V7QtYaO2vO9dijfrtCsplC0B4iwMhKAna8NYyg+MR4oAyy7OOkQzSUW/mqZNz6PBJ8O1GgDRdrNreyLCLXvmsvWUvNUA5dE24Yv5cjkeesWT9+ylHjq9WA91r9S/RaxD3F2TMKDmp/sJZibejgrWrn94VCjL5Srz9+d7ZpEeebz/V+76mYFG8SzB5WTyZ/B8NaKJa9nkmweRRqqOG0ctuwIIRF59BvBWsHf6S"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "bad",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "payload": {
+     "content": "",
+     "baseVersion": 1
+    }
+   },
+   "now": 1700,
+   "error": {
+    "name": "Error",
+    "message": "Edit payload is invalid"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAJ",
+      "ct": "TbDPBATz8q3v5IGAk9ifxVikMw5dwTdcSW1xoHq0P/s1y0HNRgG54n7srPk9ePCS2C5scni5+1Br5J15qMJQEuHaWWOn6ZknxQjxqGGuDx6QQ0rZHaA8ADP74r9gI5RqNEIrMMHBh3Pdt6q8hoWvw5CPRmaTO4DIatA8bbiYzb0bH3icTvHT7vI2eQGcRpuWtp/viXnK08vK95ie0jTeps/vGqunDA5bLfaUhvGnWHRak594Uf6wfhY6bUMOomW+y6yDKFAbpKq1o0hMDuQdG3qGF6BuctwvSQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8HIgCVZ813kCkmC9QECFEfYbtPGCTKKd/BpzBt7i8DiNiyM0CKWhfPsRVlbbRow7KlDR4inM7qAmLDK0DkMzHXg2GA/QaJKTe098YZplGn9+Xiv8Y72fJDCOK5iZsjuUzIRT3XtHcrR/t/g1MV3x5FUbByJxXweRiY7sB2DeilA+22s3AYj0S7laMp4cEkUnawBOtlK3EMdh6RC38dBzILExEV3wb8++KWnjgNsUSsrMTZlOfsHYowEjg1o0mzmcSFZkIgVjkdKKw631q6IB0KRcQ="
+     },
+     "updatedAt": 1200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeN8hAwy4qgDn2+mOW3uzseSdQCcL1IHUoOrc0YXylXdaHbCuG4V7QtYaO2vO9dijfrtCsplC0B4iwMhKAna8NYyg+MR4oAyy7OOkQzSUW/mqZNz6PBJ8O1GgDRdrNreyLCLXvmsvWUvNUA5dE24Yv5cjkeesWT9+ylHjq9WA91r9S/RaxD3F2TMKDmp/sJZibejgrWrn94VCjL5Srz9+d7ZpEeebz/V+76mYFG8SzB5WTyZ/B8NaKJa9nkmweRRqqOG0ctuwIIRF59BvBWsHf6S"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "future",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "delete-message",
+    "payload": {},
+    "createdAt": 5000
+   },
+   "now": 1700,
+   "error": {
+    "name": "Error",
+    "message": "Operation timestamps/attempts are invalid"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAJ",
+      "ct": "TbDPBATz8q3v5IGAk9ifxVikMw5dwTdcSW1xoHq0P/s1y0HNRgG54n7srPk9ePCS2C5scni5+1Br5J15qMJQEuHaWWOn6ZknxQjxqGGuDx6QQ0rZHaA8ADP74r9gI5RqNEIrMMHBh3Pdt6q8hoWvw5CPRmaTO4DIatA8bbiYzb0bH3icTvHT7vI2eQGcRpuWtp/viXnK08vK95ie0jTeps/vGqunDA5bLfaUhvGnWHRak594Uf6wfhY6bUMOomW+y6yDKFAbpKq1o0hMDuQdG3qGF6BuctwvSQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8HIgCVZ813kCkmC9QECFEfYbtPGCTKKd/BpzBt7i8DiNiyM0CKWhfPsRVlbbRow7KlDR4inM7qAmLDK0DkMzHXg2GA/QaJKTe098YZplGn9+Xiv8Y72fJDCOK5iZsjuUzIRT3XtHcrR/t/g1MV3x5FUbByJxXweRiY7sB2DeilA+22s3AYj0S7laMp4cEkUnawBOtlK3EMdh6RC38dBzILExEV3wb8++KWnjgNsUSsrMTZlOfsHYowEjg1o0mzmcSFZkIgVjkdKKw631q6IB0KRcQ="
+     },
+     "updatedAt": 1200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeN8hAwy4qgDn2+mOW3uzseSdQCcL1IHUoOrc0YXylXdaHbCuG4V7QtYaO2vO9dijfrtCsplC0B4iwMhKAna8NYyg+MR4oAyy7OOkQzSUW/mqZNz6PBJ8O1GgDRdrNreyLCLXvmsvWUvNUA5dE24Yv5cjkeesWT9+ylHjq9WA91r9S/RaxD3F2TMKDmp/sJZibejgrWrn94VCjL5Srz9+d7ZpEeebz/V+76mYFG8SzB5WTyZ/B8NaKJa9nkmweRRqqOG0ctuwIIRF59BvBWsHf6S"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "x",
+    "userId": "mallory",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "delete-message",
+    "payload": {}
+   },
+   "now": 1700,
+   "error": {
+    "name": "Error",
+    "message": "Operation account mismatch"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAJ",
+      "ct": "TbDPBATz8q3v5IGAk9ifxVikMw5dwTdcSW1xoHq0P/s1y0HNRgG54n7srPk9ePCS2C5scni5+1Br5J15qMJQEuHaWWOn6ZknxQjxqGGuDx6QQ0rZHaA8ADP74r9gI5RqNEIrMMHBh3Pdt6q8hoWvw5CPRmaTO4DIatA8bbiYzb0bH3icTvHT7vI2eQGcRpuWtp/viXnK08vK95ie0jTeps/vGqunDA5bLfaUhvGnWHRak594Uf6wfhY6bUMOomW+y6yDKFAbpKq1o0hMDuQdG3qGF6BuctwvSQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8HIgCVZ813kCkmC9QECFEfYbtPGCTKKd/BpzBt7i8DiNiyM0CKWhfPsRVlbbRow7KlDR4inM7qAmLDK0DkMzHXg2GA/QaJKTe098YZplGn9+Xiv8Y72fJDCOK5iZsjuUzIRT3XtHcrR/t/g1MV3x5FUbByJxXweRiY7sB2DeilA+22s3AYj0S7laMp4cEkUnawBOtlK3EMdh6RC38dBzILExEV3wb8++KWnjgNsUSsrMTZlOfsHYowEjg1o0mzmcSFZkIgVjkdKKw631q6IB0KRcQ="
+     },
+     "updatedAt": 1200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeN8hAwy4qgDn2+mOW3uzseSdQCcL1IHUoOrc0YXylXdaHbCuG4V7QtYaO2vO9dijfrtCsplC0B4iwMhKAna8NYyg+MR4oAyy7OOkQzSUW/mqZNz6PBJ8O1GgDRdrNreyLCLXvmsvWUvNUA5dE24Yv5cjkeesWT9+ylHjq9WA91r9S/RaxD3F2TMKDmp/sJZibejgrWrn94VCjL5Srz9+d7ZpEeebz/V+76mYFG8SzB5WTyZ/B8NaKJa9nkmweRRqqOG0ctuwIIRF59BvBWsHf6S"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "transition",
+   "opId": "r2",
+   "state": "rejected",
+   "patch": {
+    "lastError": "forbidden"
+   },
+   "now": 1800,
+   "result": {
+    "v": 1,
+    "opId": "r2",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "rejected",
+    "payload": {
+     "emoji": "👍",
+     "desired": false
+    },
+    "createdAt": 1100,
+    "updatedAt": 1800,
+    "attempts": 1,
+    "lastError": "forbidden"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAJ",
+      "ct": "TbDPBATz8q3v5IGAk9ifxVikMw5dwTdcSW1xoHq0P/s1y0HNRgG54n7srPk9ePCS2C5scni5+1Br5J15qMJQEuHaWWOn6ZknxQjxqGGuDx6QQ0rZHaA8ADP74r9gI5RqNEIrMMHBh3Pdt6q8hoWvw5CPRmaTO4DIatA8bbiYzb0bH3icTvHT7vI2eQGcRpuWtp/viXnK08vK95ie0jTeps/vGqunDA5bLfaUhvGnWHRak594Uf6wfhY6bUMOomW+y6yDKFAbpKq1o0hMDuQdG3qGF6BuctwvSQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMHRxgBkgSNry3kGIKVHmVvdrq1lFScCjb0TRaeo7CoILjze8fmwzfl/9BlX7GopUkYdWCdspSfQi+PmvhDLmGlL2SaQf1R7daRAwUUWcDTdqOfvRJBUVatUCFKotXs50a3tir3Ets9mM8c9ulH+mp4yS6RnVygDLf+E32AVtPKp6egV5qU0wSJkAjTqKsy44InJj0E6lWqzFlzWMu6JAog4+JOfj2SRh5kuDpj8vOdXJBqlL5cs8+kTYh781AQ7lo6mHHZX0lL/3traKjWIqAEMf7lEmvwbpUeGWSCu4g1ax4zVFJYsxF3LvXn"
+     },
+     "updatedAt": 1800
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeN8hAwy4qgDn2+mOW3uzseSdQCcL1IHUoOrc0YXylXdaHbCuG4V7QtYaO2vO9dijfrtCsplC0B4iwMhKAna8NYyg+MR4oAyy7OOkQzSUW/mqZNz6PBJ8O1GgDRdrNreyLCLXvmsvWUvNUA5dE24Yv5cjkeesWT9+ylHjq9WA91r9S/RaxD3F2TMKDmp/sJZibejgrWrn94VCjL5Srz9+d7ZpEeebz/V+76mYFG8SzB5WTyZ/B8NaKJa9nkmweRRqqOG0ctuwIIRF59BvBWsHf6S"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "transition",
+   "opId": "r2",
+   "state": "queued",
+   "patch": {},
+   "now": 1900,
+   "error": {
+    "name": "Error",
+    "message": "Invalid operation transition: rejected -> queued"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAJ",
+      "ct": "TbDPBATz8q3v5IGAk9ifxVikMw5dwTdcSW1xoHq0P/s1y0HNRgG54n7srPk9ePCS2C5scni5+1Br5J15qMJQEuHaWWOn6ZknxQjxqGGuDx6QQ0rZHaA8ADP74r9gI5RqNEIrMMHBh3Pdt6q8hoWvw5CPRmaTO4DIatA8bbiYzb0bH3icTvHT7vI2eQGcRpuWtp/viXnK08vK95ie0jTeps/vGqunDA5bLfaUhvGnWHRak594Uf6wfhY6bUMOomW+y6yDKFAbpKq1o0hMDuQdG3qGF6BuctwvSQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMHRxgBkgSNry3kGIKVHmVvdrq1lFScCjb0TRaeo7CoILjze8fmwzfl/9BlX7GopUkYdWCdspSfQi+PmvhDLmGlL2SaQf1R7daRAwUUWcDTdqOfvRJBUVatUCFKotXs50a3tir3Ets9mM8c9ulH+mp4yS6RnVygDLf+E32AVtPKp6egV5qU0wSJkAjTqKsy44InJj0E6lWqzFlzWMu6JAog4+JOfj2SRh5kuDpj8vOdXJBqlL5cs8+kTYh781AQ7lo6mHHZX0lL/3traKjWIqAEMf7lEmvwbpUeGWSCu4g1ax4zVFJYsxF3LvXn"
+     },
+     "updatedAt": 1800
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeN8hAwy4qgDn2+mOW3uzseSdQCcL1IHUoOrc0YXylXdaHbCuG4V7QtYaO2vO9dijfrtCsplC0B4iwMhKAna8NYyg+MR4oAyy7OOkQzSUW/mqZNz6PBJ8O1GgDRdrNreyLCLXvmsvWUvNUA5dE24Yv5cjkeesWT9+ylHjq9WA91r9S/RaxD3F2TMKDmp/sJZibejgrWrn94VCjL5Srz9+d7ZpEeebz/V+76mYFG8SzB5WTyZ/B8NaKJa9nkmweRRqqOG0ctuwIIRF59BvBWsHf6S"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "transition",
+   "opId": "r4",
+   "state": "applied",
+   "patch": {
+    "lastError": "ignored?"
+   },
+   "now": 1000,
+   "result": {
+    "v": 1,
+    "opId": "r4",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "applied",
+    "payload": {
+     "emoji": "👍",
+     "desired": true
+    },
+    "createdAt": 1300,
+    "updatedAt": 1300,
+    "attempts": 0,
+    "lastError": "ignored?"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAJ",
+      "ct": "TbDPBATz8q3v5IGAk9ifxVikMw5dwTdcSW1xoHq0P/s1y0HNRgG54n7srPk9ePCS2C5scni5+1Br5J15qMJQEuHaWWOn6ZknxQjxqGGuDx6QQ0rZHaA8ADP74r9gI5RqNEIrMMHBh3Pdt6q8hoWvw5CPRmaTO4DIatA8bbiYzb0bH3icTvHT7vI2eQGcRpuWtp/viXnK08vK95ie0jTeps/vGqunDA5bLfaUhvGnWHRak594Uf6wfhY6bUMOomW+y6yDKFAbpKq1o0hMDuQdG3qGF6BuctwvSQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMHRxgBkgSNry3kGIKVHmVvdrq1lFScCjb0TRaeo7CoILjze8fmwzfl/9BlX7GopUkYdWCdspSfQi+PmvhDLmGlL2SaQf1R7daRAwUUWcDTdqOfvRJBUVatUCFKotXs50a3tir3Ets9mM8c9ulH+mp4yS6RnVygDLf+E32AVtPKp6egV5qU0wSJkAjTqKsy44InJj0E6lWqzFlzWMu6JAog4+JOfj2SRh5kuDpj8vOdXJBqlL5cs8+kTYh781AQ7lo6mHHZX0lL/3traKjWIqAEMf7lEmvwbpUeGWSCu4g1ax4zVFJYsxF3LvXn"
+     },
+     "updatedAt": 1800
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAM",
+      "ct": "UCsNFuHycvKbxMzXynHtoarrxx1+x1zjMfADAf8wlMhq+Ib27QWuV2VP/o+GCwSS74NjgsbRGf8viCMr6qls36TDYYNIAX50RuWqFeGzx2fJSiCx45Oyk3LEcvrzammAYbxNqno4+2n5S1YpBLP6IEbEtXvOpeALrb2DumDk14hlEIFrIVn2c+ivDzxf0rLEN1mc2408NvVEUlg+b8hMMfwOxbJt7Sf1ylFuUKqDJfbFG/3/a94w8iPyhjWVNKK1e57dh70HX9V/ba1bRAyNCnDNeTSmi7E9s+dc5a0NxabFbbn4FJROVdl8BQvtdPAH"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "transition",
+   "opId": "e2",
+   "state": "sending",
+   "patch": {
+    "lastError": "net"
+   },
+   "now": 2000,
+   "result": {
+    "v": 1,
+    "opId": "e2",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "sending",
+    "payload": {
+     "content": " v2 ",
+     "baseVersion": 3
+    },
+    "createdAt": 1500,
+    "updatedAt": 2000,
+    "attempts": 0,
+    "lastError": "net"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAN",
+      "ct": "ZMLOjTT+HtopWnT8Gc6ZirZYkD2o4UMC32Y0zsyWZuyr/+FvYG792pECH++RciHPQK6fUYpWcgbe0ciToA0WchGIDo7aFKDd6fwMkyoah/HH4Taa0kpZp4/6VpkWkUr2Uo6uz4wdHIp1i1iH+pEp13WsG8P8TT6hYxTFFnHw29Qax4xX+roRdZ1eiNIXazfBWJM49OchWO7WUq13b47qirH5JZKPuqH3+okbfcQloxgplQvqFgYKyNaaS4XoBWlqIL5Rm71oM85gWB6D2mtvyUdeLVXF0AiW8dx21RAos/LmlFu6uDuRXlJg7i8="
+     },
+     "updatedAt": 2000
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMHRxgBkgSNry3kGIKVHmVvdrq1lFScCjb0TRaeo7CoILjze8fmwzfl/9BlX7GopUkYdWCdspSfQi+PmvhDLmGlL2SaQf1R7daRAwUUWcDTdqOfvRJBUVatUCFKotXs50a3tir3Ets9mM8c9ulH+mp4yS6RnVygDLf+E32AVtPKp6egV5qU0wSJkAjTqKsy44InJj0E6lWqzFlzWMu6JAog4+JOfj2SRh5kuDpj8vOdXJBqlL5cs8+kTYh781AQ7lo6mHHZX0lL/3traKjWIqAEMf7lEmvwbpUeGWSCu4g1ax4zVFJYsxF3LvXn"
+     },
+     "updatedAt": 1800
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAM",
+      "ct": "UCsNFuHycvKbxMzXynHtoarrxx1+x1zjMfADAf8wlMhq+Ib27QWuV2VP/o+GCwSS74NjgsbRGf8viCMr6qls36TDYYNIAX50RuWqFeGzx2fJSiCx45Oyk3LEcvrzammAYbxNqno4+2n5S1YpBLP6IEbEtXvOpeALrb2DumDk14hlEIFrIVn2c+ivDzxf0rLEN1mc2408NvVEUlg+b8hMMfwOxbJt7Sf1ylFuUKqDJfbFG/3/a94w8iPyhjWVNKK1e57dh70HX9V/ba1bRAyNCnDNeTSmi7E9s+dc5a0NxabFbbn4FJROVdl8BQvtdPAH"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "transition",
+   "opId": "e2",
+   "state": "applied",
+   "patch": {},
+   "now": 2100,
+   "result": {
+    "v": 1,
+    "opId": "e2",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "edit-message",
+    "state": "applied",
+    "payload": {
+     "content": " v2 ",
+     "baseVersion": 3
+    },
+    "createdAt": 1500,
+    "updatedAt": 2100,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAO",
+      "ct": "jK15+y+nVu9DmJxrZR9AGIK3p/y93qbUIjFm7RZEfTNTPYqPOXpoABj4UztTr/S+DMMzxmVIF+WQi549Lxp5xRMf3NSB1JnllVLlQLdHgL8ttbEWyjhGIHmrhA1RisXC7wktxQl9dewz33dxcaWnSQJjkJPZ/6ECbuaXGaUVylQ2o2VVIS6MRAFv9H+U7VPxdYuxIs3NnN3JW3FdsLyOasPfXhxXUTIn/pj1a8Fr+8dKSOHkVZEgM6i0Y5RGKi8FYgCn+y9s6cNeqTnQmwA9V2aY2iiGld1lyHM="
+     },
+     "updatedAt": 2100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMHRxgBkgSNry3kGIKVHmVvdrq1lFScCjb0TRaeo7CoILjze8fmwzfl/9BlX7GopUkYdWCdspSfQi+PmvhDLmGlL2SaQf1R7daRAwUUWcDTdqOfvRJBUVatUCFKotXs50a3tir3Ets9mM8c9ulH+mp4yS6RnVygDLf+E32AVtPKp6egV5qU0wSJkAjTqKsy44InJj0E6lWqzFlzWMu6JAog4+JOfj2SRh5kuDpj8vOdXJBqlL5cs8+kTYh781AQ7lo6mHHZX0lL/3traKjWIqAEMf7lEmvwbpUeGWSCu4g1ax4zVFJYsxF3LvXn"
+     },
+     "updatedAt": 1800
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAM",
+      "ct": "UCsNFuHycvKbxMzXynHtoarrxx1+x1zjMfADAf8wlMhq+Ib27QWuV2VP/o+GCwSS74NjgsbRGf8viCMr6qls36TDYYNIAX50RuWqFeGzx2fJSiCx45Oyk3LEcvrzammAYbxNqno4+2n5S1YpBLP6IEbEtXvOpeALrb2DumDk14hlEIFrIVn2c+ivDzxf0rLEN1mc2408NvVEUlg+b8hMMfwOxbJt7Sf1ylFuUKqDJfbFG/3/a94w8iPyhjWVNKK1e57dh70HX9V/ba1bRAyNCnDNeTSmi7E9s+dc5a0NxabFbbn4FJROVdl8BQvtdPAH"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "transition",
+   "opId": "nope",
+   "state": "applied",
+   "patch": {},
+   "now": 2100,
+   "error": {
+    "name": "Error",
+    "message": "Operation not found"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAO",
+      "ct": "jK15+y+nVu9DmJxrZR9AGIK3p/y93qbUIjFm7RZEfTNTPYqPOXpoABj4UztTr/S+DMMzxmVIF+WQi549Lxp5xRMf3NSB1JnllVLlQLdHgL8ttbEWyjhGIHmrhA1RisXC7wktxQl9dewz33dxcaWnSQJjkJPZ/6ECbuaXGaUVylQ2o2VVIS6MRAFv9H+U7VPxdYuxIs3NnN3JW3FdsLyOasPfXhxXUTIn/pj1a8Fr+8dKSOHkVZEgM6i0Y5RGKi8FYgCn+y9s6cNeqTnQmwA9V2aY2iiGld1lyHM="
+     },
+     "updatedAt": 2100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMHRxgBkgSNry3kGIKVHmVvdrq1lFScCjb0TRaeo7CoILjze8fmwzfl/9BlX7GopUkYdWCdspSfQi+PmvhDLmGlL2SaQf1R7daRAwUUWcDTdqOfvRJBUVatUCFKotXs50a3tir3Ets9mM8c9ulH+mp4yS6RnVygDLf+E32AVtPKp6egV5qU0wSJkAjTqKsy44InJj0E6lWqzFlzWMu6JAog4+JOfj2SRh5kuDpj8vOdXJBqlL5cs8+kTYh781AQ7lo6mHHZX0lL/3traKjWIqAEMf7lEmvwbpUeGWSCu4g1ax4zVFJYsxF3LvXn"
+     },
+     "updatedAt": 1800
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/ovV7eDbRsz+DaqTY0oJ0VxOpj5k6CWn9AOfetQFlwHZYUVd1jsGAKtgoYgkIdaJA1M0N3nkvQxugU1pc2aiJE/8njb+AZbnlVo7xNLhhuptnonsbtxL337RJ3Ph9kMBCAWJPytTGWT3x2rqLqULKB4o7ehHlxKHLztu61y5qH2Cya1tXTKu2wKHmd+rGfkGW6o0t6EF2zczpjKR0/Rmz4M6JRCG0b5TrWjo04abciZrl5gTSRHUUteiVIw94yTEBKRYWQ8YnQpsTCwZVSW1Pe"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAM",
+      "ct": "UCsNFuHycvKbxMzXynHtoarrxx1+x1zjMfADAf8wlMhq+Ib27QWuV2VP/o+GCwSS74NjgsbRGf8viCMr6qls36TDYYNIAX50RuWqFeGzx2fJSiCx45Oyk3LEcvrzammAYbxNqno4+2n5S1YpBLP6IEbEtXvOpeALrb2DumDk14hlEIFrIVn2c+ivDzxf0rLEN1mc2408NvVEUlg+b8hMMfwOxbJt7Sf1ylFuUKqDJfbFG/3/a94w8iPyhjWVNKK1e57dh70HX9V/ba1bRAyNCnDNeTSmi7E9s+dc5a0NxabFbbn4FJROVdl8BQvtdPAH"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "transition",
+   "opId": "r3",
+   "state": "superseded",
+   "patch": {
+    "supersededBy": "manual"
+   },
+   "now": 2200,
+   "result": {
+    "v": 1,
+    "opId": "r3",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "m1",
+    "kind": "reaction-state",
+    "state": "superseded",
+    "payload": {
+     "emoji": "🎉",
+     "desired": true
+    },
+    "createdAt": 1100,
+    "updatedAt": 2200,
+    "attempts": 0,
+    "supersededBy": "manual"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAO",
+      "ct": "jK15+y+nVu9DmJxrZR9AGIK3p/y93qbUIjFm7RZEfTNTPYqPOXpoABj4UztTr/S+DMMzxmVIF+WQi549Lxp5xRMf3NSB1JnllVLlQLdHgL8ttbEWyjhGIHmrhA1RisXC7wktxQl9dewz33dxcaWnSQJjkJPZ/6ECbuaXGaUVylQ2o2VVIS6MRAFv9H+U7VPxdYuxIs3NnN3JW3FdsLyOasPfXhxXUTIn/pj1a8Fr+8dKSOHkVZEgM6i0Y5RGKi8FYgCn+y9s6cNeqTnQmwA9V2aY2iiGld1lyHM="
+     },
+     "updatedAt": 2100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMHRxgBkgSNry3kGIKVHmVvdrq1lFScCjb0TRaeo7CoILjze8fmwzfl/9BlX7GopUkYdWCdspSfQi+PmvhDLmGlL2SaQf1R7daRAwUUWcDTdqOfvRJBUVatUCFKotXs50a3tir3Ets9mM8c9ulH+mp4yS6RnVygDLf+E32AVtPKp6egV5qU0wSJkAjTqKsy44InJj0E6lWqzFlzWMu6JAog4+JOfj2SRh5kuDpj8vOdXJBqlL5cs8+kTYh781AQ7lo6mHHZX0lL/3traKjWIqAEMf7lEmvwbpUeGWSCu4g1ax4zVFJYsxF3LvXn"
+     },
+     "updatedAt": 1800
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAM",
+      "ct": "UCsNFuHycvKbxMzXynHtoarrxx1+x1zjMfADAf8wlMhq+Ib27QWuV2VP/o+GCwSS74NjgsbRGf8viCMr6qls36TDYYNIAX50RuWqFeGzx2fJSiCx45Oyk3LEcvrzammAYbxNqno4+2n5S1YpBLP6IEbEtXvOpeALrb2DumDk14hlEIFrIVn2c+ivDzxf0rLEN1mc2408NvVEUlg+b8hMMfwOxbJt7Sf1ylFuUKqDJfbFG/3/a94w8iPyhjWVNKK1e57dh70HX9V/ba1bRAyNCnDNeTSmi7E9s+dc5a0NxabFbbn4FJROVdl8BQvtdPAH"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "listActive",
+   "result": [
+    {
+     "v": 1,
+     "opId": "d1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "m2",
+     "kind": "delete-message",
+     "state": "queued",
+     "payload": {
+      "reason": "gone"
+     },
+     "createdAt": 1700,
+     "updatedAt": 1700,
+     "attempts": 0
+    }
+   ],
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAO",
+      "ct": "jK15+y+nVu9DmJxrZR9AGIK3p/y93qbUIjFm7RZEfTNTPYqPOXpoABj4UztTr/S+DMMzxmVIF+WQi549Lxp5xRMf3NSB1JnllVLlQLdHgL8ttbEWyjhGIHmrhA1RisXC7wktxQl9dewz33dxcaWnSQJjkJPZ/6ECbuaXGaUVylQ2o2VVIS6MRAFv9H+U7VPxdYuxIs3NnN3JW3FdsLyOasPfXhxXUTIn/pj1a8Fr+8dKSOHkVZEgM6i0Y5RGKi8FYgCn+y9s6cNeqTnQmwA9V2aY2iiGld1lyHM="
+     },
+     "updatedAt": 2100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMHRxgBkgSNry3kGIKVHmVvdrq1lFScCjb0TRaeo7CoILjze8fmwzfl/9BlX7GopUkYdWCdspSfQi+PmvhDLmGlL2SaQf1R7daRAwUUWcDTdqOfvRJBUVatUCFKotXs50a3tir3Ets9mM8c9ulH+mp4yS6RnVygDLf+E32AVtPKp6egV5qU0wSJkAjTqKsy44InJj0E6lWqzFlzWMu6JAog4+JOfj2SRh5kuDpj8vOdXJBqlL5cs8+kTYh781AQ7lo6mHHZX0lL/3traKjWIqAEMf7lEmvwbpUeGWSCu4g1ax4zVFJYsxF3LvXn"
+     },
+     "updatedAt": 1800
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAM",
+      "ct": "UCsNFuHycvKbxMzXynHtoarrxx1+x1zjMfADAf8wlMhq+Ib27QWuV2VP/o+GCwSS74NjgsbRGf8viCMr6qls36TDYYNIAX50RuWqFeGzx2fJSiCx45Oyk3LEcvrzammAYbxNqno4+2n5S1YpBLP6IEbEtXvOpeALrb2DumDk14hlEIFrIVn2c+ivDzxf0rLEN1mc2408NvVEUlg+b8hMMfwOxbJt7Sf1ylFuUKqDJfbFG/3/a94w8iPyhjWVNKK1e57dh70HX9V/ba1bRAyNCnDNeTSmi7E9s+dc5a0NxabFbbn4FJROVdl8BQvtdPAH"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "removeTerminal",
+   "opId": "d1",
+   "error": {
+    "name": "Error",
+    "message": "Active operation cannot be discarded"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAO",
+      "ct": "jK15+y+nVu9DmJxrZR9AGIK3p/y93qbUIjFm7RZEfTNTPYqPOXpoABj4UztTr/S+DMMzxmVIF+WQi549Lxp5xRMf3NSB1JnllVLlQLdHgL8ttbEWyjhGIHmrhA1RisXC7wktxQl9dewz33dxcaWnSQJjkJPZ/6ECbuaXGaUVylQ2o2VVIS6MRAFv9H+U7VPxdYuxIs3NnN3JW3FdsLyOasPfXhxXUTIn/pj1a8Fr+8dKSOHkVZEgM6i0Y5RGKi8FYgCn+y9s6cNeqTnQmwA9V2aY2iiGld1lyHM="
+     },
+     "updatedAt": 2100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPWfXV1VXvJ/rc1GfKb2mrdxxlwAFOuKOGWDsjtCkNLjHiljFX+Kv6AQCVyKIKskFGQruRFZCoTyLFkOeDRNdRLEkHyWGxfpaNdjz5600F/KpFbWddkPoPSs2/pet5kONzld2J883bUMH5JTIKH7PynFfPoSYKnnay+oweueoxAXc+ZoNgYWUc1ODRb9JWrWuleLOXHVA8VaZCEir7eMGkyM7eldVBkQBjlQIt65vbGDpbcg9g1AYCvDdQruy22+wkZzyTED136chS0YFLoultSMhuhEH/k/SYiiA7NqdUB/V9/0GG0aq3r"
+     },
+     "updatedAt": 1100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMHRxgBkgSNry3kGIKVHmVvdrq1lFScCjb0TRaeo7CoILjze8fmwzfl/9BlX7GopUkYdWCdspSfQi+PmvhDLmGlL2SaQf1R7daRAwUUWcDTdqOfvRJBUVatUCFKotXs50a3tir3Ets9mM8c9ulH+mp4yS6RnVygDLf+E32AVtPKp6egV5qU0wSJkAjTqKsy44InJj0E6lWqzFlzWMu6JAog4+JOfj2SRh5kuDpj8vOdXJBqlL5cs8+kTYh781AQ7lo6mHHZX0lL/3traKjWIqAEMf7lEmvwbpUeGWSCu4g1ax4zVFJYsxF3LvXn"
+     },
+     "updatedAt": 1800
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAM",
+      "ct": "UCsNFuHycvKbxMzXynHtoarrxx1+x1zjMfADAf8wlMhq+Ib27QWuV2VP/o+GCwSS74NjgsbRGf8viCMr6qls36TDYYNIAX50RuWqFeGzx2fJSiCx45Oyk3LEcvrzammAYbxNqno4+2n5S1YpBLP6IEbEtXvOpeALrb2DumDk14hlEIFrIVn2c+ivDzxf0rLEN1mc2408NvVEUlg+b8hMMfwOxbJt7Sf1ylFuUKqDJfbFG/3/a94w8iPyhjWVNKK1e57dh70HX9V/ba1bRAyNCnDNeTSmi7E9s+dc5a0NxabFbbn4FJROVdl8BQvtdPAH"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "removeTerminal",
+   "opId": "r1",
+   "result": null,
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAO",
+      "ct": "jK15+y+nVu9DmJxrZR9AGIK3p/y93qbUIjFm7RZEfTNTPYqPOXpoABj4UztTr/S+DMMzxmVIF+WQi549Lxp5xRMf3NSB1JnllVLlQLdHgL8ttbEWyjhGIHmrhA1RisXC7wktxQl9dewz33dxcaWnSQJjkJPZ/6ECbuaXGaUVylQ2o2VVIS6MRAFv9H+U7VPxdYuxIs3NnN3JW3FdsLyOasPfXhxXUTIn/pj1a8Fr+8dKSOHkVZEgM6i0Y5RGKi8FYgCn+y9s6cNeqTnQmwA9V2aY2iiGld1lyHM="
+     },
+     "updatedAt": 2100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMHRxgBkgSNry3kGIKVHmVvdrq1lFScCjb0TRaeo7CoILjze8fmwzfl/9BlX7GopUkYdWCdspSfQi+PmvhDLmGlL2SaQf1R7daRAwUUWcDTdqOfvRJBUVatUCFKotXs50a3tir3Ets9mM8c9ulH+mp4yS6RnVygDLf+E32AVtPKp6egV5qU0wSJkAjTqKsy44InJj0E6lWqzFlzWMu6JAog4+JOfj2SRh5kuDpj8vOdXJBqlL5cs8+kTYh781AQ7lo6mHHZX0lL/3traKjWIqAEMf7lEmvwbpUeGWSCu4g1ax4zVFJYsxF3LvXn"
+     },
+     "updatedAt": 1800
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAM",
+      "ct": "UCsNFuHycvKbxMzXynHtoarrxx1+x1zjMfADAf8wlMhq+Ib27QWuV2VP/o+GCwSS74NjgsbRGf8viCMr6qls36TDYYNIAX50RuWqFeGzx2fJSiCx45Oyk3LEcvrzammAYbxNqno4+2n5S1YpBLP6IEbEtXvOpeALrb2DumDk14hlEIFrIVn2c+ivDzxf0rLEN1mc2408NvVEUlg+b8hMMfwOxbJt7Sf1ylFuUKqDJfbFG/3/a94w8iPyhjWVNKK1e57dh70HX9V/ba1bRAyNCnDNeTSmi7E9s+dc5a0NxabFbbn4FJROVdl8BQvtdPAH"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "removeTerminal",
+   "opId": "missing",
+   "result": null,
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ocdT/JrgI3OF4YmVZ2SYDs3yVsqHnUShDXle2kC2h+hdI+/5dIQMdHWjbG/gIKdzivpYLCRYMlLKQOVSpX0X/KZvMgChWw05nc3++LoNl/00BYG2N/qdn1s8xwmx5Np78lj/PvKzXhfzkbcwfu51FdkutdC/o+3mC98LN32VTNSh18IDDiIH7jArxn5WFxDp3GaE+67fC96iHl7aFCaZzcrbZwirVbuT8IEZx4no/DUUfQzZyQXL3Egp9kcQM0vX/ookw3U3TPOPRRMJsiFRwkC55JCh0PL9pNmJcUbQ0O89vxyfROQ=="
+     },
+     "updatedAt": 1500
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAO",
+      "ct": "jK15+y+nVu9DmJxrZR9AGIK3p/y93qbUIjFm7RZEfTNTPYqPOXpoABj4UztTr/S+DMMzxmVIF+WQi549Lxp5xRMf3NSB1JnllVLlQLdHgL8ttbEWyjhGIHmrhA1RisXC7wktxQl9dewz33dxcaWnSQJjkJPZ/6ECbuaXGaUVylQ2o2VVIS6MRAFv9H+U7VPxdYuxIs3NnN3JW3FdsLyOasPfXhxXUTIn/pj1a8Fr+8dKSOHkVZEgM6i0Y5RGKi8FYgCn+y9s6cNeqTnQmwA9V2aY2iiGld1lyHM="
+     },
+     "updatedAt": 2100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMHRxgBkgSNry3kGIKVHmVvdrq1lFScCjb0TRaeo7CoILjze8fmwzfl/9BlX7GopUkYdWCdspSfQi+PmvhDLmGlL2SaQf1R7daRAwUUWcDTdqOfvRJBUVatUCFKotXs50a3tir3Ets9mM8c9ulH+mp4yS6RnVygDLf+E32AVtPKp6egV5qU0wSJkAjTqKsy44InJj0E6lWqzFlzWMu6JAog4+JOfj2SRh5kuDpj8vOdXJBqlL5cs8+kTYh781AQ7lo6mHHZX0lL/3traKjWIqAEMf7lEmvwbpUeGWSCu4g1ax4zVFJYsxF3LvXn"
+     },
+     "updatedAt": 1800
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r4",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r4",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAM",
+      "ct": "UCsNFuHycvKbxMzXynHtoarrxx1+x1zjMfADAf8wlMhq+Ib27QWuV2VP/o+GCwSS74NjgsbRGf8viCMr6qls36TDYYNIAX50RuWqFeGzx2fJSiCx45Oyk3LEcvrzammAYbxNqno4+2n5S1YpBLP6IEbEtXvOpeALrb2DumDk14hlEIFrIVn2c+ivDzxf0rLEN1mc2408NvVEUlg+b8hMMfwOxbJt7Sf1ylFuUKqDJfbFG/3/a94w8iPyhjWVNKK1e57dh70HX9V/ba1bRAyNCnDNeTSmi7E9s+dc5a0NxabFbbn4FJROVdl8BQvtdPAH"
+     },
+     "updatedAt": 1300
+    }
+   ]
+  },
+  {
+   "op": "compact",
+   "now": 604801800,
+   "result": [
+    {
+     "v": 1,
+     "opId": "r2",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "m1",
+     "kind": "reaction-state",
+     "state": "rejected",
+     "payload": {
+      "emoji": "👍",
+      "desired": false
+     },
+     "createdAt": 1100,
+     "updatedAt": 1800,
+     "attempts": 1,
+     "lastError": "forbidden"
+    },
+    {
+     "v": 1,
+     "opId": "r3",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "m1",
+     "kind": "reaction-state",
+     "state": "superseded",
+     "payload": {
+      "emoji": "🎉",
+      "desired": true
+     },
+     "createdAt": 1100,
+     "updatedAt": 2200,
+     "attempts": 0,
+     "supersededBy": "manual"
+    },
+    {
+     "v": 1,
+     "opId": "e2",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "m1",
+     "kind": "edit-message",
+     "state": "applied",
+     "payload": {
+      "content": " v2 ",
+      "baseVersion": 3
+     },
+     "createdAt": 1500,
+     "updatedAt": 2100,
+     "attempts": 0
+    },
+    {
+     "v": 1,
+     "opId": "d1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "m2",
+     "kind": "delete-message",
+     "state": "queued",
+     "payload": {
+      "reason": "gone"
+     },
+     "createdAt": 1700,
+     "updatedAt": 1700,
+     "attempts": 0
+    }
+   ],
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "e2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAO",
+      "ct": "jK15+y+nVu9DmJxrZR9AGIK3p/y93qbUIjFm7RZEfTNTPYqPOXpoABj4UztTr/S+DMMzxmVIF+WQi549Lxp5xRMf3NSB1JnllVLlQLdHgL8ttbEWyjhGIHmrhA1RisXC7wktxQl9dewz33dxcaWnSQJjkJPZ/6ECbuaXGaUVylQ2o2VVIS6MRAFv9H+U7VPxdYuxIs3NnN3JW3FdsLyOasPfXhxXUTIn/pj1a8Fr+8dKSOHkVZEgM6i0Y5RGKi8FYgCn+y9s6cNeqTnQmwA9V2aY2iiGld1lyHM="
+     },
+     "updatedAt": 2100
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r2",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r2",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMHRxgBkgSNry3kGIKVHmVvdrq1lFScCjb0TRaeo7CoILjze8fmwzfl/9BlX7GopUkYdWCdspSfQi+PmvhDLmGlL2SaQf1R7daRAwUUWcDTdqOfvRJBUVatUCFKotXs50a3tir3Ets9mM8c9ulH+mp4yS6RnVygDLf+E32AVtPKp6egV5qU0wSJkAjTqKsy44InJj0E6lWqzFlzWMu6JAog4+JOfj2SRh5kuDpj8vOdXJBqlL5cs8+kTYh781AQ7lo6mHHZX0lL/3traKjWIqAEMf7lEmvwbpUeGWSCu4g1ax4zVFJYsxF3LvXn"
+     },
+     "updatedAt": 1800
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    }
+   ]
+  },
+  {
+   "op": "compact",
+   "now": 604802101,
+   "result": [
+    {
+     "v": 1,
+     "opId": "r3",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "m1",
+     "kind": "reaction-state",
+     "state": "superseded",
+     "payload": {
+      "emoji": "🎉",
+      "desired": true
+     },
+     "createdAt": 1100,
+     "updatedAt": 2200,
+     "attempts": 0,
+     "supersededBy": "manual"
+    },
+    {
+     "v": 1,
+     "opId": "d1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "m2",
+     "kind": "delete-message",
+     "state": "queued",
+     "payload": {
+      "reason": "gone"
+     },
+     "createdAt": 1700,
+     "updatedAt": 1700,
+     "attempts": 0
+    }
+   ],
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    }
+   ]
+  },
+  {
+   "op": "get",
+   "opId": "  e1 ",
+   "result": null,
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "｡",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "tie-0",
+    "kind": "delete-message",
+    "payload": {}
+   },
+   "now": 604802101,
+   "result": {
+    "v": 1,
+    "opId": "｡",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "tie-0",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {},
+    "createdAt": 604802101,
+    "updatedAt": 604802101,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:%EF%BD%A1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "｡",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAQ",
+      "ct": "fWbeZ7Y+KEemg3L2ZtSCkYCakZzmc+elWNj5w6kLTuKZhN1xkNGUiX2i5W7wOgvv4aoztoAUhKit/DzFP3zAwqdpE6u5QmiCSpkhPZQid7Euv3QR6chpxiukwXpU0i2cBPqoSNXtNzHURTs/LZ5pyGNs9mC8b16dhGOybsWBw1xiPyvrihagB5wFRpJCmdNRF542bH72scFNwlB6loZVDdKSxYPpNzjKbz0t7RDiJfZHiPFQLOrZfrxe68hg//Dkir4J57ANaR8E"
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "😀",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "tie-1",
+    "kind": "delete-message",
+    "payload": {}
+   },
+   "now": 604802101,
+   "result": {
+    "v": 1,
+    "opId": "😀",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "tie-1",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {},
+    "createdAt": 604802101,
+    "updatedAt": 604802101,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:%EF%BD%A1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "｡",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAQ",
+      "ct": "fWbeZ7Y+KEemg3L2ZtSCkYCakZzmc+elWNj5w6kLTuKZhN1xkNGUiX2i5W7wOgvv4aoztoAUhKit/DzFP3zAwqdpE6u5QmiCSpkhPZQid7Euv3QR6chpxiukwXpU0i2cBPqoSNXtNzHURTs/LZ5pyGNs9mC8b16dhGOybsWBw1xiPyvrihagB5wFRpJCmdNRF542bH72scFNwlB6loZVDdKSxYPpNzjKbz0t7RDiJfZHiPFQLOrZfrxe68hg//Dkir4J57ANaR8E"
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:%F0%9F%98%80",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "😀",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAR",
+      "ct": "xkFX4DAyONkORyUP409lb1c/BPjFZYPQoCnOSSwzPuxWLZ7yHH8g+6ZkDP7baCumjI6lcnRKMi4iGa/y247EQXspXvje1pLSWn6SO2aM33pwruRjWZ9BifAr1ZeQoiwV+33TWaWAa7WxwOCzXtAvcXzSfT0rU+fIoKSkWSKSIyarlNz37Ukrx7/rUawWJ870XURDqV+3C8EoUbmPxXX0sLs6Q3TzxFDmegeCzHumumea66IfCHGtLvDdmEJ2LdEseqavDeSPEzZQ6w=="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "é",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "tie-2",
+    "kind": "delete-message",
+    "payload": {}
+   },
+   "now": 604802101,
+   "result": {
+    "v": 1,
+    "opId": "é",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "tie-2",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {},
+    "createdAt": 604802101,
+    "updatedAt": 604802101,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:%C3%A9",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "é",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAS",
+      "ct": "lojasWJxZMXuWBNL6NMOiX6GtcCJyWN5ZU9EMVL8dBflej9lfT7Z9c+tkTH6ywH+xTFYzGX57dJBn8Utp3LJqxHyyaKLg30rJFQRePwJwldMvyPbPxzvOLBSgEqJRHeiBDqtSoOr+De9qUWm7iVTCeVyj2AF52dr0IaTg2WZo746GceKs3mhDCb6NGpnTCeLABuL2Nj/ZpPuN4Z6PkEhoICoft2qQMIjOUk4Bq6wOBEsxjgAY7a/I5Bp5bdu73LQ4rQUkH8SKiM="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:%EF%BD%A1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "｡",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAQ",
+      "ct": "fWbeZ7Y+KEemg3L2ZtSCkYCakZzmc+elWNj5w6kLTuKZhN1xkNGUiX2i5W7wOgvv4aoztoAUhKit/DzFP3zAwqdpE6u5QmiCSpkhPZQid7Euv3QR6chpxiukwXpU0i2cBPqoSNXtNzHURTs/LZ5pyGNs9mC8b16dhGOybsWBw1xiPyvrihagB5wFRpJCmdNRF542bH72scFNwlB6loZVDdKSxYPpNzjKbz0t7RDiJfZHiPFQLOrZfrxe68hg//Dkir4J57ANaR8E"
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:%F0%9F%98%80",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "😀",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAR",
+      "ct": "xkFX4DAyONkORyUP409lb1c/BPjFZYPQoCnOSSwzPuxWLZ7yHH8g+6ZkDP7baCumjI6lcnRKMi4iGa/y247EQXspXvje1pLSWn6SO2aM33pwruRjWZ9BifAr1ZeQoiwV+33TWaWAa7WxwOCzXtAvcXzSfT0rU+fIoKSkWSKSIyarlNz37Ukrx7/rUawWJ870XURDqV+3C8EoUbmPxXX0sLs6Q3TzxFDmegeCzHumumea66IfCHGtLvDdmEJ2LdEseqavDeSPEzZQ6w=="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "z",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "tie-3",
+    "kind": "delete-message",
+    "payload": {}
+   },
+   "now": 604802101,
+   "result": {
+    "v": 1,
+    "opId": "z",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "tie-3",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {},
+    "createdAt": 604802101,
+    "updatedAt": 604802101,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:%C3%A9",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "é",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAS",
+      "ct": "lojasWJxZMXuWBNL6NMOiX6GtcCJyWN5ZU9EMVL8dBflej9lfT7Z9c+tkTH6ywH+xTFYzGX57dJBn8Utp3LJqxHyyaKLg30rJFQRePwJwldMvyPbPxzvOLBSgEqJRHeiBDqtSoOr+De9qUWm7iVTCeVyj2AF52dr0IaTg2WZo746GceKs3mhDCb6NGpnTCeLABuL2Nj/ZpPuN4Z6PkEhoICoft2qQMIjOUk4Bq6wOBEsxjgAY7a/I5Bp5bdu73LQ4rQUkH8SKiM="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:%EF%BD%A1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "｡",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAQ",
+      "ct": "fWbeZ7Y+KEemg3L2ZtSCkYCakZzmc+elWNj5w6kLTuKZhN1xkNGUiX2i5W7wOgvv4aoztoAUhKit/DzFP3zAwqdpE6u5QmiCSpkhPZQid7Euv3QR6chpxiukwXpU0i2cBPqoSNXtNzHURTs/LZ5pyGNs9mC8b16dhGOybsWBw1xiPyvrihagB5wFRpJCmdNRF542bH72scFNwlB6loZVDdKSxYPpNzjKbz0t7RDiJfZHiPFQLOrZfrxe68hg//Dkir4J57ANaR8E"
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:%F0%9F%98%80",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "😀",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAR",
+      "ct": "xkFX4DAyONkORyUP409lb1c/BPjFZYPQoCnOSSwzPuxWLZ7yHH8g+6ZkDP7baCumjI6lcnRKMi4iGa/y247EQXspXvje1pLSWn6SO2aM33pwruRjWZ9BifAr1ZeQoiwV+33TWaWAa7WxwOCzXtAvcXzSfT0rU+fIoKSkWSKSIyarlNz37Ukrx7/rUawWJ870XURDqV+3C8EoUbmPxXX0sLs6Q3TzxFDmegeCzHumumea66IfCHGtLvDdmEJ2LdEseqavDeSPEzZQ6w=="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:z",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "z",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAT",
+      "ct": "q9+YBwTM78hkl/9/KCQskyo4HiT5yJM2I7uOECBWYVWo6/1wTbjjLId4MPVvHFMw+GnP7emONvk6TCYKkhQSxO0B9pyhPscF9UelyrAy5cPBZNxSitITG7L9vDDFTwBC5IbFbFA7L6wojLBEdg+5W3UWIGQ+iU1602HLacH/srvbsB5REddF3Sh4W/FSheyFC8S9hsWlzN6h2PI4KKLTR5hKn9rFR2X8zHvdSgb6pcROL/Mce1r9kBiUf2n0ZrTlGLavQnA54Q=="
+     },
+     "updatedAt": 604802101
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "é",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "tie-4",
+    "kind": "delete-message",
+    "payload": {}
+   },
+   "now": 604802101,
+   "result": {
+    "v": 1,
+    "opId": "é",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "tie-4",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {},
+    "createdAt": 604802101,
+    "updatedAt": 604802101,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:%C3%A9",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "é",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAS",
+      "ct": "lojasWJxZMXuWBNL6NMOiX6GtcCJyWN5ZU9EMVL8dBflej9lfT7Z9c+tkTH6ywH+xTFYzGX57dJBn8Utp3LJqxHyyaKLg30rJFQRePwJwldMvyPbPxzvOLBSgEqJRHeiBDqtSoOr+De9qUWm7iVTCeVyj2AF52dr0IaTg2WZo746GceKs3mhDCb6NGpnTCeLABuL2Nj/ZpPuN4Z6PkEhoICoft2qQMIjOUk4Bq6wOBEsxjgAY7a/I5Bp5bdu73LQ4rQUkH8SKiM="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:%EF%BD%A1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "｡",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAQ",
+      "ct": "fWbeZ7Y+KEemg3L2ZtSCkYCakZzmc+elWNj5w6kLTuKZhN1xkNGUiX2i5W7wOgvv4aoztoAUhKit/DzFP3zAwqdpE6u5QmiCSpkhPZQid7Euv3QR6chpxiukwXpU0i2cBPqoSNXtNzHURTs/LZ5pyGNs9mC8b16dhGOybsWBw1xiPyvrihagB5wFRpJCmdNRF542bH72scFNwlB6loZVDdKSxYPpNzjKbz0t7RDiJfZHiPFQLOrZfrxe68hg//Dkir4J57ANaR8E"
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:%F0%9F%98%80",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "😀",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAR",
+      "ct": "xkFX4DAyONkORyUP409lb1c/BPjFZYPQoCnOSSwzPuxWLZ7yHH8g+6ZkDP7baCumjI6lcnRKMi4iGa/y247EQXspXvje1pLSWn6SO2aM33pwruRjWZ9BifAr1ZeQoiwV+33TWaWAa7WxwOCzXtAvcXzSfT0rU+fIoKSkWSKSIyarlNz37Ukrx7/rUawWJ870XURDqV+3C8EoUbmPxXX0sLs6Q3TzxFDmegeCzHumumea66IfCHGtLvDdmEJ2LdEseqavDeSPEzZQ6w=="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e%CC%81",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "é",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAU",
+      "ct": "ilnYFDFRgHw11y0zmNQ0Wh3MeA83KnvoWcH16Y0k3DEimHWr4IvxDZGbqo66Dt1tiSmQEZpDnNdOzyt0VlZ3//X8TPH1tdz5ls2tjTlZyOw+yCzgpCvxufubl4fq9lQ+Kac5MmcBZJEz5BP4ti/b/7+y9sdYKJm7cmEWoPUBLKpKOcepSqBsAFlj9QzM+mkO6dcw2MINyzXSBGoDgE6dkHZ5D6Ba184RrDlosv06xn5HP9JX+dAtWF3l2muNuDEv2FS8ourTnE77"
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:z",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "z",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAT",
+      "ct": "q9+YBwTM78hkl/9/KCQskyo4HiT5yJM2I7uOECBWYVWo6/1wTbjjLId4MPVvHFMw+GnP7emONvk6TCYKkhQSxO0B9pyhPscF9UelyrAy5cPBZNxSitITG7L9vDDFTwBC5IbFbFA7L6wojLBEdg+5W3UWIGQ+iU1602HLacH/srvbsB5REddF3Sh4W/FSheyFC8S9hsWlzN6h2PI4KKLTR5hKn9rFR2X8zHvdSgb6pcROL/Mce1r9kBiUf2n0ZrTlGLavQnA54Q=="
+     },
+     "updatedAt": 604802101
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "a",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "tie-5",
+    "kind": "delete-message",
+    "payload": {}
+   },
+   "now": 604802101,
+   "result": {
+    "v": 1,
+    "opId": "a",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "tie-5",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {},
+    "createdAt": 604802101,
+    "updatedAt": 604802101,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:%C3%A9",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "é",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAS",
+      "ct": "lojasWJxZMXuWBNL6NMOiX6GtcCJyWN5ZU9EMVL8dBflej9lfT7Z9c+tkTH6ywH+xTFYzGX57dJBn8Utp3LJqxHyyaKLg30rJFQRePwJwldMvyPbPxzvOLBSgEqJRHeiBDqtSoOr+De9qUWm7iVTCeVyj2AF52dr0IaTg2WZo746GceKs3mhDCb6NGpnTCeLABuL2Nj/ZpPuN4Z6PkEhoICoft2qQMIjOUk4Bq6wOBEsxjgAY7a/I5Bp5bdu73LQ4rQUkH8SKiM="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:%EF%BD%A1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "｡",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAQ",
+      "ct": "fWbeZ7Y+KEemg3L2ZtSCkYCakZzmc+elWNj5w6kLTuKZhN1xkNGUiX2i5W7wOgvv4aoztoAUhKit/DzFP3zAwqdpE6u5QmiCSpkhPZQid7Euv3QR6chpxiukwXpU0i2cBPqoSNXtNzHURTs/LZ5pyGNs9mC8b16dhGOybsWBw1xiPyvrihagB5wFRpJCmdNRF542bH72scFNwlB6loZVDdKSxYPpNzjKbz0t7RDiJfZHiPFQLOrZfrxe68hg//Dkir4J57ANaR8E"
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:%F0%9F%98%80",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "😀",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAR",
+      "ct": "xkFX4DAyONkORyUP409lb1c/BPjFZYPQoCnOSSwzPuxWLZ7yHH8g+6ZkDP7baCumjI6lcnRKMi4iGa/y247EQXspXvje1pLSWn6SO2aM33pwruRjWZ9BifAr1ZeQoiwV+33TWaWAa7WxwOCzXtAvcXzSfT0rU+fIoKSkWSKSIyarlNz37Ukrx7/rUawWJ870XURDqV+3C8EoUbmPxXX0sLs6Q3TzxFDmegeCzHumumea66IfCHGtLvDdmEJ2LdEseqavDeSPEzZQ6w=="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:a",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "a",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAV",
+      "ct": "NjyI8b2VbhWDIZwSkCbe5+Kg17eUOI8L4L1IN67oVmoqTfQ2VnG5vTQSloEsDHawPaCXiw7yvXVbFGW7x4UL2zjOVX31I7oEJyGgWDkWxwd/hPNFvZ2rlE5LdErq82xQ9f3J+k2nIw/aydysPmVK/VWOfwgIc9pFf/yrb8fcITd2UmGDpYibDNMkkvgT0gEydngbCBLFAXxMJeqhYSGOxjNLgN5e7FRNqzXoaNxORjYK3WIGZDbXVpgHbsNQcFao9AuY0167Pg=="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e%CC%81",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "é",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAU",
+      "ct": "ilnYFDFRgHw11y0zmNQ0Wh3MeA83KnvoWcH16Y0k3DEimHWr4IvxDZGbqo66Dt1tiSmQEZpDnNdOzyt0VlZ3//X8TPH1tdz5ls2tjTlZyOw+yCzgpCvxufubl4fq9lQ+Kac5MmcBZJEz5BP4ti/b/7+y9sdYKJm7cmEWoPUBLKpKOcepSqBsAFlj9QzM+mkO6dcw2MINyzXSBGoDgE6dkHZ5D6Ba184RrDlosv06xn5HP9JX+dAtWF3l2muNuDEv2FS8ourTnE77"
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:z",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "z",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAT",
+      "ct": "q9+YBwTM78hkl/9/KCQskyo4HiT5yJM2I7uOECBWYVWo6/1wTbjjLId4MPVvHFMw+GnP7emONvk6TCYKkhQSxO0B9pyhPscF9UelyrAy5cPBZNxSitITG7L9vDDFTwBC5IbFbFA7L6wojLBEdg+5W3UWIGQ+iU1602HLacH/srvbsB5REddF3Sh4W/FSheyFC8S9hsWlzN6h2PI4KKLTR5hKn9rFR2X8zHvdSgb6pcROL/Mce1r9kBiUf2n0ZrTlGLavQnA54Q=="
+     },
+     "updatedAt": 604802101
+    }
+   ]
+  },
+  {
+   "op": "enqueue",
+   "input": {
+    "opId": "A",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "tie-6",
+    "kind": "delete-message",
+    "payload": {}
+   },
+   "now": 604802101,
+   "result": {
+    "v": 1,
+    "opId": "A",
+    "userId": "user-1",
+    "channelId": "c1",
+    "targetId": "tie-6",
+    "kind": "delete-message",
+    "state": "queued",
+    "payload": {},
+    "createdAt": 604802101,
+    "updatedAt": 604802101,
+    "attempts": 0
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:%C3%A9",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "é",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAS",
+      "ct": "lojasWJxZMXuWBNL6NMOiX6GtcCJyWN5ZU9EMVL8dBflej9lfT7Z9c+tkTH6ywH+xTFYzGX57dJBn8Utp3LJqxHyyaKLg30rJFQRePwJwldMvyPbPxzvOLBSgEqJRHeiBDqtSoOr+De9qUWm7iVTCeVyj2AF52dr0IaTg2WZo746GceKs3mhDCb6NGpnTCeLABuL2Nj/ZpPuN4Z6PkEhoICoft2qQMIjOUk4Bq6wOBEsxjgAY7a/I5Bp5bdu73LQ4rQUkH8SKiM="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:%EF%BD%A1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "｡",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAQ",
+      "ct": "fWbeZ7Y+KEemg3L2ZtSCkYCakZzmc+elWNj5w6kLTuKZhN1xkNGUiX2i5W7wOgvv4aoztoAUhKit/DzFP3zAwqdpE6u5QmiCSpkhPZQid7Euv3QR6chpxiukwXpU0i2cBPqoSNXtNzHURTs/LZ5pyGNs9mC8b16dhGOybsWBw1xiPyvrihagB5wFRpJCmdNRF542bH72scFNwlB6loZVDdKSxYPpNzjKbz0t7RDiJfZHiPFQLOrZfrxe68hg//Dkir4J57ANaR8E"
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:%F0%9F%98%80",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "😀",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAR",
+      "ct": "xkFX4DAyONkORyUP409lb1c/BPjFZYPQoCnOSSwzPuxWLZ7yHH8g+6ZkDP7baCumjI6lcnRKMi4iGa/y247EQXspXvje1pLSWn6SO2aM33pwruRjWZ9BifAr1ZeQoiwV+33TWaWAa7WxwOCzXtAvcXzSfT0rU+fIoKSkWSKSIyarlNz37Ukrx7/rUawWJ870XURDqV+3C8EoUbmPxXX0sLs6Q3TzxFDmegeCzHumumea66IfCHGtLvDdmEJ2LdEseqavDeSPEzZQ6w=="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:A",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "A",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAW",
+      "ct": "eq7FNOW/K87LV99VJjszj4v6CZJ6oY9y6tEkiSmk8kAy0MssDUNvdMzlHeNVt79CWqdnlobOt5B1F1J/ohauq655gKGYOrZqu0o4tKQKVp8rSgpC8pDMH9zVZzMmGQNgeiBQq0HFcUOqR+5dPanniivKrp/25BrF9BmzJa53V23RnYjNIkUg3jtiNgvTzy8lSu5SH3if/ofKRvuSG64OuNrolTQNDdongFHPqj5Kdr6YO0Fi/rq13q6P7I9slq3z3qGbccWiqQ=="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:a",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "a",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAV",
+      "ct": "NjyI8b2VbhWDIZwSkCbe5+Kg17eUOI8L4L1IN67oVmoqTfQ2VnG5vTQSloEsDHawPaCXiw7yvXVbFGW7x4UL2zjOVX31I7oEJyGgWDkWxwd/hPNFvZ2rlE5LdErq82xQ9f3J+k2nIw/aydysPmVK/VWOfwgIc9pFf/yrb8fcITd2UmGDpYibDNMkkvgT0gEydngbCBLFAXxMJeqhYSGOxjNLgN5e7FRNqzXoaNxORjYK3WIGZDbXVpgHbsNQcFao9AuY0167Pg=="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e%CC%81",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "é",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAU",
+      "ct": "ilnYFDFRgHw11y0zmNQ0Wh3MeA83KnvoWcH16Y0k3DEimHWr4IvxDZGbqo66Dt1tiSmQEZpDnNdOzyt0VlZ3//X8TPH1tdz5ls2tjTlZyOw+yCzgpCvxufubl4fq9lQ+Kac5MmcBZJEz5BP4ti/b/7+y9sdYKJm7cmEWoPUBLKpKOcepSqBsAFlj9QzM+mkO6dcw2MINyzXSBGoDgE6dkHZ5D6Ba184RrDlosv06xn5HP9JX+dAtWF3l2muNuDEv2FS8ourTnE77"
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:z",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "z",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAT",
+      "ct": "q9+YBwTM78hkl/9/KCQskyo4HiT5yJM2I7uOECBWYVWo6/1wTbjjLId4MPVvHFMw+GnP7emONvk6TCYKkhQSxO0B9pyhPscF9UelyrAy5cPBZNxSitITG7L9vDDFTwBC5IbFbFA7L6wojLBEdg+5W3UWIGQ+iU1602HLacH/srvbsB5REddF3Sh4W/FSheyFC8S9hsWlzN6h2PI4KKLTR5hKn9rFR2X8zHvdSgb6pcROL/Mce1r9kBiUf2n0ZrTlGLavQnA54Q=="
+     },
+     "updatedAt": 604802101
+    }
+   ]
+  },
+  {
+   "op": "listAll",
+   "result": [
+    {
+     "v": 1,
+     "opId": "r3",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "m1",
+     "kind": "reaction-state",
+     "state": "superseded",
+     "payload": {
+      "emoji": "🎉",
+      "desired": true
+     },
+     "createdAt": 1100,
+     "updatedAt": 2200,
+     "attempts": 0,
+     "supersededBy": "manual"
+    },
+    {
+     "v": 1,
+     "opId": "d1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "m2",
+     "kind": "delete-message",
+     "state": "queued",
+     "payload": {
+      "reason": "gone"
+     },
+     "createdAt": 1700,
+     "updatedAt": 1700,
+     "attempts": 0
+    },
+    {
+     "v": 1,
+     "opId": "A",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "tie-6",
+     "kind": "delete-message",
+     "state": "queued",
+     "payload": {},
+     "createdAt": 604802101,
+     "updatedAt": 604802101,
+     "attempts": 0
+    },
+    {
+     "v": 1,
+     "opId": "a",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "tie-5",
+     "kind": "delete-message",
+     "state": "queued",
+     "payload": {},
+     "createdAt": 604802101,
+     "updatedAt": 604802101,
+     "attempts": 0
+    },
+    {
+     "v": 1,
+     "opId": "é",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "tie-4",
+     "kind": "delete-message",
+     "state": "queued",
+     "payload": {},
+     "createdAt": 604802101,
+     "updatedAt": 604802101,
+     "attempts": 0
+    },
+    {
+     "v": 1,
+     "opId": "z",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "tie-3",
+     "kind": "delete-message",
+     "state": "queued",
+     "payload": {},
+     "createdAt": 604802101,
+     "updatedAt": 604802101,
+     "attempts": 0
+    },
+    {
+     "v": 1,
+     "opId": "é",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "tie-2",
+     "kind": "delete-message",
+     "state": "queued",
+     "payload": {},
+     "createdAt": 604802101,
+     "updatedAt": 604802101,
+     "attempts": 0
+    },
+    {
+     "v": 1,
+     "opId": "😀",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "tie-1",
+     "kind": "delete-message",
+     "state": "queued",
+     "payload": {},
+     "createdAt": 604802101,
+     "updatedAt": 604802101,
+     "attempts": 0
+    },
+    {
+     "v": 1,
+     "opId": "｡",
+     "userId": "user-1",
+     "channelId": "c1",
+     "targetId": "tie-0",
+     "kind": "delete-message",
+     "state": "queued",
+     "payload": {},
+     "createdAt": 604802101,
+     "updatedAt": 604802101,
+     "attempts": 0
+    }
+   ],
+   "records": [
+    {
+     "id": "u:user-1|n:oplog|r:%C3%A9",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "é",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAS",
+      "ct": "lojasWJxZMXuWBNL6NMOiX6GtcCJyWN5ZU9EMVL8dBflej9lfT7Z9c+tkTH6ywH+xTFYzGX57dJBn8Utp3LJqxHyyaKLg30rJFQRePwJwldMvyPbPxzvOLBSgEqJRHeiBDqtSoOr+De9qUWm7iVTCeVyj2AF52dr0IaTg2WZo746GceKs3mhDCb6NGpnTCeLABuL2Nj/ZpPuN4Z6PkEhoICoft2qQMIjOUk4Bq6wOBEsxjgAY7a/I5Bp5bdu73LQ4rQUkH8SKiM="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:%EF%BD%A1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "｡",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAQ",
+      "ct": "fWbeZ7Y+KEemg3L2ZtSCkYCakZzmc+elWNj5w6kLTuKZhN1xkNGUiX2i5W7wOgvv4aoztoAUhKit/DzFP3zAwqdpE6u5QmiCSpkhPZQid7Euv3QR6chpxiukwXpU0i2cBPqoSNXtNzHURTs/LZ5pyGNs9mC8b16dhGOybsWBw1xiPyvrihagB5wFRpJCmdNRF542bH72scFNwlB6loZVDdKSxYPpNzjKbz0t7RDiJfZHiPFQLOrZfrxe68hg//Dkir4J57ANaR8E"
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:%F0%9F%98%80",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "😀",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAR",
+      "ct": "xkFX4DAyONkORyUP409lb1c/BPjFZYPQoCnOSSwzPuxWLZ7yHH8g+6ZkDP7baCumjI6lcnRKMi4iGa/y247EQXspXvje1pLSWn6SO2aM33pwruRjWZ9BifAr1ZeQoiwV+33TWaWAa7WxwOCzXtAvcXzSfT0rU+fIoKSkWSKSIyarlNz37Ukrx7/rUawWJ870XURDqV+3C8EoUbmPxXX0sLs6Q3TzxFDmegeCzHumumea66IfCHGtLvDdmEJ2LdEseqavDeSPEzZQ6w=="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:A",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "A",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAW",
+      "ct": "eq7FNOW/K87LV99VJjszj4v6CZJ6oY9y6tEkiSmk8kAy0MssDUNvdMzlHeNVt79CWqdnlobOt5B1F1J/ohauq655gKGYOrZqu0o4tKQKVp8rSgpC8pDMH9zVZzMmGQNgeiBQq0HFcUOqR+5dPanniivKrp/25BrF9BmzJa53V23RnYjNIkUg3jtiNgvTzy8lSu5SH3if/ofKRvuSG64OuNrolTQNDdongFHPqj5Kdr6YO0Fi/rq13q6P7I9slq3z3qGbccWiqQ=="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:a",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "a",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAV",
+      "ct": "NjyI8b2VbhWDIZwSkCbe5+Kg17eUOI8L4L1IN67oVmoqTfQ2VnG5vTQSloEsDHawPaCXiw7yvXVbFGW7x4UL2zjOVX31I7oEJyGgWDkWxwd/hPNFvZ2rlE5LdErq82xQ9f3J+k2nIw/aydysPmVK/VWOfwgIc9pFf/yrb8fcITd2UmGDpYibDNMkkvgT0gEydngbCBLFAXxMJeqhYSGOxjNLgN5e7FRNqzXoaNxORjYK3WIGZDbXVpgHbsNQcFao9AuY0167Pg=="
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:d1",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "d1",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC0qOP5LD+g21vDny/qbYJ/DFGI4YYYfazK0Rm9OEIj6GERelRevlPYfCiUreWX5afbXaKO4Qo6Fy5zrosI8x/gBAyECvu0sBl3DXD4niJtx11M+LJ1LZIE2UFRnBXFMQXDb7JS77FJdlh3wzAb1IgxwOHiYoslKxOQYeK3MrZfrWm88+Dhf5ofAJcg0ABJ0gqVsG87nPK4huzHG0NlYkKYtu3fNfBVtmfixGCMqOSVlSiGHpOqTXy8B3AaaMhwtuyACA=="
+     },
+     "updatedAt": 1700
+    },
+    {
+     "id": "u:user-1|n:oplog|r:e%CC%81",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "é",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAU",
+      "ct": "ilnYFDFRgHw11y0zmNQ0Wh3MeA83KnvoWcH16Y0k3DEimHWr4IvxDZGbqo66Dt1tiSmQEZpDnNdOzyt0VlZ3//X8TPH1tdz5ls2tjTlZyOw+yCzgpCvxufubl4fq9lQ+Kac5MmcBZJEz5BP4ti/b/7+y9sdYKJm7cmEWoPUBLKpKOcepSqBsAFlj9QzM+mkO6dcw2MINyzXSBGoDgE6dkHZ5D6Ba184RrDlosv06xn5HP9JX+dAtWF3l2muNuDEv2FS8ourTnE77"
+     },
+     "updatedAt": 604802101
+    },
+    {
+     "id": "u:user-1|n:oplog|r:r3",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "r3",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAP",
+      "ct": "RHbqi3TDufD5lBfbWH1993XMHrH6bRvzxOVNZqc0uG2+sf64hTjtSmR1XgTIf97eHeTLYQ7a0EsfZGrWYp6mpmYSrUUX/w3lJ8AR4JANl85SWCBBu2aOUrYPjazZq24DozR9Ap4c3wr2i9DARBqHCfqm4r1JSw9M8AvMgRywjhbJcK/YzA60z/1HFZ+Sfzkbn0V5Mom6V/R5J6WwdMN6PQo9itxT+wJEY4FVQpNFUeaGFN+7Do2mbh9PANam9Xd/KuqwwNgU3djNt8nF3qIsdvM0/vnbwOFpksG7f8Dan/02u5FxYNNaRx9hfLu/3Qu7bzg37w=="
+     },
+     "updatedAt": 2200
+    },
+    {
+     "id": "u:user-1|n:oplog|r:z",
+     "userId": "user-1",
+     "namespace": "oplog",
+     "recordId": "z",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAT",
+      "ct": "q9+YBwTM78hkl/9/KCQskyo4HiT5yJM2I7uOECBWYVWo6/1wTbjjLId4MPVvHFMw+GnP7emONvk6TCYKkhQSxO0B9pyhPscF9UelyrAy5cPBZNxSitITG7L9vDDFTwBC5IbFbFA7L6wojLBEdg+5W3UWIGQ+iU1602HLacH/srvbsB5REddF3Sh4W/FSheyFC8S9hsWlzN6h2PI4KKLTR5hKn9rFR2X8zHvdSgb6pcROL/Mce1r9kBiUf2n0ZrTlGLavQnA54Q=="
+     },
+     "updatedAt": 604802101
+    }
+   ]
+  }
+ ]
+}

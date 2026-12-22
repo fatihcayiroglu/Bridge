@@ -78,7 +78,7 @@ export function validateChunkMetadata(
   const nameRaw = oneHeader(headers['x-file-name']);
   const typeRaw = oneHeader(headers['x-file-type']);
 
-  if (!uploadId || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(uploadId)) {
+  if (!uploadId || !CHUNK_UPLOAD_ID.test(uploadId)) {
     return { ok: false, status: 400, error: 'Invalid x-upload-id' };
   }
   const chunkIndex = parseCanonicalNonNegativeInt(indexRaw);
@@ -108,6 +108,60 @@ export function validateChunkMetadata(
       fileType: typeRaw,
     },
   };
+}
+
+/** A client-chosen upload id: 1–64 characters, no separators that could alias a path or a key. */
+export const CHUNK_UPLOAD_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+
+/**
+ * X-P8-G resume safety: the verified SHA-256 of each committed chunk is kept next to it (`digest_000123`) so a
+ * resuming client can prove the server's chunks came from ITS file before skipping them. Written once (`wx`): a
+ * committed chunk never changes, so neither does its digest.
+ */
+export function chunkDigestFileName(chunkIndex: number): string {
+  return `digest_${String(chunkIndex).padStart(6, '0')}`;
+}
+
+export function recordChunkDigest(sessionDir: string, chunkIndex: number, digest: string): void {
+  if (!/^[a-f0-9]{64}$/.test(digest)) throw new TypeError('invalid chunk digest');
+  try {
+    fs.writeFileSync(path.join(sessionDir, chunkDigestFileName(chunkIndex)), digest, { flag: 'wx', encoding: 'utf8' });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  }
+}
+
+/** Recorded digests of committed chunks (index -> hex); chunks committed without a digest are absent. */
+export function committedChunkDigests(sessionDir: string, indices: readonly number[]): Record<number, string> {
+  const out: Record<number, string> = {};
+  for (const index of indices) {
+    try {
+      const value = fs.readFileSync(path.join(sessionDir, chunkDigestFileName(index)), 'utf8');
+      if (/^[a-f0-9]{64}$/.test(value)) out[index] = value;
+    } catch { /* no digest recorded for this chunk */ }
+  }
+  return out;
+}
+
+/** Indices of the committed chunks in a session directory (`chunk_000123`), sorted, below `totalChunks`. */
+export function committedChunkIndices(sessionDir: string, totalChunks: number): number[] {
+  const out: number[] = [];
+  for (const name of fs.readdirSync(sessionDir)) {
+    const m = /^chunk_(\d{6})$/.exec(name);
+    if (m && Number(m[1]) < totalChunks) out.push(Number(m[1]));
+  }
+  return out.sort((a, b) => a - b);
+}
+
+/**
+ * X-P8-G — optional end-to-end chunk integrity. `x-chunk-sha256` is the lowercase hex SHA-256 of the chunk body
+ * as the client read it from the file. Absent → `null` (older clients keep working); present but not exactly one
+ * 64-character lowercase hex value → `'invalid'` (refused, never ignored: a client that asked for a check must get it).
+ */
+export function parseChunkDigest(value: string | string[] | undefined): string | null | 'invalid' {
+  if (value === undefined) return null;
+  const one = oneHeader(value);
+  return one !== null && /^[a-f0-9]{64}$/.test(one) ? one : 'invalid';
 }
 
 /** A user-scoped opaque key prevents cross-account uploadId collisions. */
@@ -166,15 +220,20 @@ export async function mergeChunkFiles(
   sessionDir: string,
   totalChunks: number,
   finalPath: string,
-): Promise<void> {
+  verifyDigest = false,
+): Promise<string | null> {
+  const hash = verifyDigest ? crypto.createHash('sha256') : null;
   try {
     for (let index = 0; index < totalChunks; index++) {
       const sourcePath = path.join(sessionDir, chunkFileName(index));
+      const source = fs.createReadStream(sourcePath);
+      if (hash) source.on('data', bytes => { hash.update(bytes); });
       await pipeline(
-        fs.createReadStream(sourcePath),
+        source,
         fs.createWriteStream(finalPath, { flags: index === 0 ? 'w' : 'a' }),
       );
     }
+    return hash?.digest('hex') ?? null;
   } catch (error) {
     try { fs.rmSync(finalPath, { force: true }); } catch { /* caller cleanup remains a fallback */ }
     throw error;

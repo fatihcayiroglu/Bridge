@@ -52,6 +52,12 @@ jobs:
       - name: Install Electron deps
         run: cd electron && npm ci
 
+      - name: Verify Electron main and renderer boundaries
+        run: npm --prefix electron test -- --runInBand
+
+      - name: Prepare Rust sidecar toolchain
+        run: rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc
+
       - name: Disable Windows signing for unsigned build
         shell: bash
         run: |

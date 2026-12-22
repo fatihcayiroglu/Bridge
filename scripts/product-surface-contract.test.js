@@ -13,6 +13,15 @@ function read(rel) {
   return fs.readFileSync(path.join(ROOT, rel), 'utf8');
 }
 
+function rtcMethodBody(text, name) {
+  const ts = require('typescript');
+  const source = ts.createSourceFile('webrtc.ts', text, ts.ScriptTarget.Latest, true);
+  const rtc = source.statements.find(node => ts.isClassDeclaration(node) && node.name?.text === 'BridgeRTC');
+  const method = rtc?.members.find(node => ts.isMethodDeclaration(node) && node.name.getText(source) === name);
+  assert.ok(method?.body, `BridgeRTC.${name} must be implemented`);
+  return scanner.stripComments(method.body.getText(source));
+}
+
 function reachableHits(pattern) {
   const hits = [];
   for (const file of scanner.reachableSet()) {
@@ -647,6 +656,10 @@ test('message reports are durable, permission-scoped, duplicate-safe and idempot
   const messages = read('server/routes/messages.ts');
   const moderation = read('server/routes/moderation.ts');
   const renderer = read('client/js/core/MessageRenderer.svelte');
+  const reportDialog = read('client/js/core/ReportDialog.svelte');
+  const threadPanel = read('client/js/core/ThreadPanel.svelte');
+  const threads = read('server/routes/threads.ts');
+  const reportRequest = read('server/lib/reportRequest.ts');
   const modUi = read('client/js/core/server-settings/tabs/ModerationTab.svelte');
 
   assert.match(migration, /CREATE TABLE IF NOT EXISTS message_reports/);
@@ -659,15 +672,32 @@ test('message reports are durable, permission-scoped, duplicate-safe and idempot
   assert.match(messages, /PERMS\.READ_HISTORY/);
   assert.match(messages, /Message not available/);
   assert.match(messages, /MessageReports\.create/);
+  // P7 B5 (093): thread replies use the same reasons, bound, 404 and store.
+  assert.match(threads, /router\.post\('\/:threadId\/messages\/:messageId\/report'/);
+  assert.match(threads, /PERMS\.READ_HISTORY/);
+  assert.match(threads, /Message not available/);
+  assert.match(threads, /MessageReports\.create\(\{[\s\S]{0,80}threadId/);
+  for (const route of [messages, threads]) assert.match(route, /parseReportRequest\(req\.body\)/);
+  assert.match(reportRequest, /REPORT_DETAIL_MAX = 500/);
 
   assert.match(moderation, /router\.get\('\/reports'/);
-  assert.match(moderation, /resolveEffectivePermissions\(_u\.id, serverId, channelId\)/);
+  // P7 D2 x B5 (migrations 088/090): a live channel's permissions decide (VIEW_CHANNELS
+  // + MANAGE_MESSAGES there, or ADMIN); a gone channel's reports need ADMIN unless 090
+  // recorded the channel as 'open', on both routes, so a deleted private channel never
+  // widens who reads it.
+  assert.match(moderation, /resolveEffectivePermissions\(userId, serverId, live \? channelId : null\)/);
+  assert.match(moderation, /const visible = live \|\| reportChannelVisibility\(report\) === 'open';/);
+  assert.match(moderation, /return visible && hasPermission\(perms, PERMS\.VIEW_CHANNELS\) && hasPermission\(perms, PERMS\.MANAGE_MESSAGES\)/);
+  assert.equal((moderation.match(/await canModerateReport\(_u\.id, serverId, channelId, channel\.live, (row|report)\)/g) ?? []).length, 2);
   assert.match(moderation, /PERMS\.MANAGE_MESSAGES/);
   assert.match(moderation, /router\.put\('\/reports\/:reportId'/);
   assert.match(moderation, /result\.kind === 'updated'/);
 
   assert.match(renderer, /Mesajı raporla/);
-  assert.match(renderer, /maxlength="500"/);
+  // One report form (P7 B5): channel messages and thread replies share it, and its
+  // note limit matches the server's REPORT_DETAIL_MAX.
+  assert.match(reportDialog, /maxlength="500"/);
+  for (const surface of [renderer, threadPanel]) assert.match(surface, /<ReportDialog /);
   assert.match(modUi, /t\(['"]moderation_message_reports['"]/);
   assert.match(modUi, /t\(['"]pin_jump['"]/);
   assert.match(modUi, /resolveReport\(report, 'dismissed'\)/);
@@ -866,7 +896,8 @@ test('all production message mutations invalidate every cached first-page varian
   assert.match(cacheOwner, /channelMessagesCachePrefix/);
   assert.match(cacheOwner, /cache\.invalidatePattern\(channelMessagesCachePrefix\(channelId\)\)/);
 
-  assert.match(send, /await invalidateChannelMessages\(String\(channelId\)\)/);
+  assert.match(send, /published = await publishPersistedMessage\(io, publicMsg\)/,
+    'Normal sends must use the shared cache-invalidating, expiry-guarded publisher');
 
   // Phase 15 moved every persisted-message fan-out onto one publisher. The
   // guarantee is unchanged — a bridge-forwarded message must not leave a stale
@@ -877,7 +908,7 @@ test('all production message mutations invalidate every cached first-page varian
     'bridge-forwarded messages must go through the canonical persisted-message publisher');
   assert.match(
     activity,
-    /export async function publishPersistedMessage[\s\S]*?await invalidateChannelMessages\(channelId\);\s*\n\s*broadcastPersistedMessage\(io, message\);/,
+    /export async function publishPersistedMessage[\s\S]*?await invalidateChannelMessages\(channelId\);\s*\n\s*return broadcastPersistedMessage\(io, message\);/,
     'the canonical publisher must invalidate the channel cache BEFORE broadcasting, '
     + 'or a client that refetches on the broadcast can be served the stale page');
 
@@ -912,10 +943,16 @@ test('all production message mutations invalidate every cached first-page varian
 test('attachment UX keeps honest upload state, explicit retry and an accessible protected-media image viewer', () => {
   const composer = read('client/js/core/MessageInputPanel.svelte');
   const renderer = read('client/js/core/MessageRenderer.svelte');
+  const upload = read('client/js/core/uploads/attachment-upload.ts');
 
-  assert.match(composer, /fetch[^\n]*upload|apiFetch\(`\$\{apiBase\(\)\}\/api\/upload`/);
-  assert.match(composer, /ILerleme|ILERLEME|İLERLEME|YUKLEME ilerlemesini|Yükleniyor/i,
-    'fetch upload must remain indeterminate instead of fabricating a percentage');
+  assert.match(composer, /await uploadAttachment\(\{[\s\S]*?signal: uploadAbort\.signal/,
+    'the composer must use the cancellable attachment path');
+  const singleUpload = upload.match(/if \(!usesChunks\(o\.file\.size\)\) \{[\s\S]*?(?=\n  const r = await uploadInChunks)/)?.[0] ?? '';
+  assert.match(singleUpload, /o\.apiFetch\(`\$\{o\.apiBase\}\/api\/upload`, \{ method: 'POST'/);
+  assert.doesNotMatch(singleUpload, /onPercent/, 'a single fetch cannot report upload progress');
+  assert.match(upload, /onProgress: \(p\) => o\.onPercent\?\.\([^\n]*p\.sentBytes \/ p\.totalBytes/);
+  assert.match(composer, /\{#if uploading && uploadPercent !== null\}\s*<progress[^>]*value=\{uploadPercent\}/,
+    'the composer only displays a percentage after receiving real progress');
   assert.match(composer, /function retryAttachment\(\)/);
   assert.match(composer, /class="attach-retry"/);
   assert.match(composer, /attachError && attachment && !uploading/,
@@ -1396,7 +1433,8 @@ test('live P2P voice tolerates transient disconnects and owns every recovery tim
     'voice leave/socket teardown must not leak peer recovery timers');
   assert.match(rtc, /startAdaptiveBitrate\(pc: RTCPeerConnection\): void \{[\s\S]{0,220}this\.stopAdaptiveBitrate\(pc\)/,
     'ICE recovery must not accumulate duplicate adaptive-bitrate intervals');
-  assert.match(rtc, /private _removePeer[\s\S]{0,240}this\.stopAdaptiveBitrate\(pc\)/,
+  const removal = rtcMethodBody(rtc, '_removePeer');
+  assert.match(removal, /const pc = this\.peers\.get\(socketId\)[\s\S]*this\.stopAdaptiveBitrate\(pc\)[\s\S]*\bpc\.close\(\)/,
     'peer removal must own ABR cleanup');
 });
 
@@ -2113,9 +2151,12 @@ test('P3 screen-share system audio is opt-in, separately owned and never claimed
 
   assert.match(p2p, /startScreenShare\(quality: ScreenQuality = '1080p60', includeAudio = false\)/,
     'P2P system audio must remain explicit opt-in');
-  assert.match(p2p, /_screenAudioTrack = this\.screenStream\.getAudioTracks\(\)\[0\] \?\? null/,
+  const screenStart = rtcMethodBody(p2p, 'startScreenShare');
+  assert.match(screenStart, /captured = await navigator\.mediaDevices\.getDisplayMedia\(/);
+  assert.match(screenStart, /this\.screenStream = captured[\s\S]*this\._screenAudioTrack = includeAudio \? \(captured\.getAudioTracks\(\)\[0\] \?\? null\) : null/,
     'P2P must own the actually captured display audio track');
-  assert.match(p2p, /_attachScreenAudioTo\(pc\)/,
+  assert.match(screenStart, /this\.screenAudioActive = Boolean\(this\._screenAudioTrack\)/);
+  assert.match(screenStart, /this\._attachScreenAudioTo\(pc\)/,
     'P2P screen audio must be a separate peer track instead of replacing the microphone');
 
   assert.match(sfu, /screenAudioActive\s*= false/,
@@ -2936,6 +2977,11 @@ test('CI runs the real S3 storage-boundary suite instead of silently skipping it
   // public bucket için anonim GetObject politikası.
   const workflow = read('.github/workflows/quality-gate.yml');
   assert.match(workflow, /s3:\n\s+image: rustfs\/rustfs:/);
+  // Both S3 service references are pinned by an immutable digest (verified 2026-11-04 against Docker Hub):
+  // a re-pushed tag must not silently change the service this evidence runs against.
+  assert.match(workflow, /s3:\n\s+image: rustfs\/rustfs:[\w.-]+@sha256:[0-9a-f]{64}\n/);
+  assert.match(workflow, /IMAGE=rustfs\/rustfs:[\w.-]+@sha256:[0-9a-f]{64}\n/);
+  assert.doesNotMatch(workflow, /rustfs\/rustfs:[\w.-]+\n/, 'no tag-only rustfs reference may remain');
   assert.match(workflow, /MINIO_TEST_ENDPOINT: http:\/\/127\.0\.0\.1:9000/);
   // Yanlış-pozitif kontrolünün ön koşulu: genel bucket gerçekten anonim
   // okunabilir olmalı, yoksa "her şey 403" olur ve test hiçbir şey kanıtlamaz.

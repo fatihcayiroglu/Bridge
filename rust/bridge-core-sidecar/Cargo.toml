@@ -1,0 +1,30 @@
+[package]
+name = "bridge-core-sidecar"
+version = "0.1.0"
+description = "Out-of-process transport for bridge-core (Unix socket or Windows named pipe, capability token, BRIDGE-IPC/2)"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bridge-core = { path = "../bridge-core", features = ["sqlite", "os-keystore"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+zeroize = "1"
+
+[target.'cfg(windows)'.dependencies]
+# Named pipes driven from blocking threads; already in Cargo.lock (bridge-net).
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "io-util"] }
+# Owner-only pipe DACL (the isolated unsafe crate).
+win-cred-local = { path = "../win-cred-local", features = ["pipe"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+# Dedicated native keystore gate. No optional pass or ignored test in offline runs.
+[[test]]
+name = "launch_os"
+path = "tests/launch_os.rs"
+test = false
+
+[lints]
+workspace = true

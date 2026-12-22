@@ -39,8 +39,8 @@ interface EmitOnly { emit(event: string, payload: unknown): void }
  * cozulur, boylece yeniden baglanma sonrasi eskimis referans kalmaz.
  */
 function canonicalSocket(): EmitOnly | null {
-  const rtc = BridgeRegistry.get<unknown>('rtc') as { socket?: EmitOnly } | null;
-  const socket = rtc?.socket;
+  const rtc = BridgeRegistry.get<unknown>('rtc') as { mediaSocket?: EmitOnly; socket?: EmitOnly } | null;
+  const socket = rtc?.mediaSocket ?? rtc?.socket;
   return socket && typeof socket.emit === 'function' ? socket : null;
 }
 let _handle: VadHandle | null = null;
@@ -48,8 +48,10 @@ let _channelId: string | null = null;
 
 /** Yerel konusma durumunu sunucuya bildirir. Oda sunucuda dogrulanir. */
 function publish(speaking: boolean): void {
+  if (!_channelId) return;
+  document.dispatchEvent(new CustomEvent('bridge:voice-local-speaking', { detail: speaking }));
   const socket = canonicalSocket();
-  if (!socket || !_channelId) return;
+  if (!socket) return;
   try {
     socket.emit('voice:activity', { channelId: _channelId, speaking });
   } catch (err) {

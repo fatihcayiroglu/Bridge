@@ -1,5 +1,36 @@
 "use strict";
 (() => {
+  // mobile/capacitor-log-redaction.ts
+  var NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+  var CALLBACK = /^[A-Za-z0-9_.-]{1,32}$/;
+  var CODE = /^[A-Za-z0-9_.-]{1,64}$/;
+  var field = (v, re, fallback) => typeof v === "string" && re.test(v) ? v : typeof v === "number" && Number.isFinite(v) && re === CALLBACK ? String(v) : fallback;
+  function describeCapacitorEcho(kind, msg) {
+    const m = msg && typeof msg === "object" ? msg : {};
+    const head = `[cap] ${kind} ${field(m.pluginId, NAME, "?")}.${field(m.methodName, NAME, "?")} (#${field(m.callbackId, CALLBACK, "?")})`;
+    if (kind === "native") return head;
+    if (m.success === false) {
+      const err = m.error && typeof m.error === "object" ? m.error : {};
+      return `${head} failed code=${field(err.code, CODE, "none")}`;
+    }
+    return `${head} ok`;
+  }
+  function installRedactedCapacitorEcho(cap, out = console) {
+    if (!cap || typeof cap !== "object") return false;
+    const c = cap;
+    if (c.__bridgeRedactedEcho) return true;
+    c.logToNative = (call) => {
+      out.debug(describeCapacitorEcho("native", call));
+    };
+    c.logFromNative = (result) => {
+      const line = describeCapacitorEcho("result", result);
+      if (result && typeof result === "object" && result.success === false) out.warn(line);
+      else out.debug(line);
+    };
+    Object.defineProperty(c, "__bridgeRedactedEcho", { value: true });
+    return true;
+  }
+
   // mobile/capacitor-bridge.ts
   var NATIVE_PUSH_CHANNEL_ID = "bridge_default";
   if (typeof Capacitor === "undefined") {
@@ -99,6 +130,7 @@
       document.body.prepend(el);
       return el;
     };
+    installRedactedCapacitorEcho(Capacitor);
     const {
       PushNotifications,
       LocalNotifications,

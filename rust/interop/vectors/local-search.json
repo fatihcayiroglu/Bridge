@@ -1,0 +1,1940 @@
+{
+ "snapshots": [
+  {
+   "v": 1,
+   "channelId": "ch-1",
+   "savedAt": 100,
+   "tombstones": [],
+   "messages": [
+    {
+     "_id": "legacy",
+     "channelId": "ch-1",
+     "content": "A &lt; B &amp;lt; &#x1F600; &#931; &NBSP; &unknown; &#0; &#55296; &#x110000; &#not;",
+     "contentFormat": 0,
+     "createdAt": 1
+    },
+    {
+     "_id": "raw",
+     "channelId": "ch-1",
+     "content": "C &lt; D",
+     "contentFormat": 1,
+     "createdAt": 2
+    },
+    {
+     "_id": "scattered",
+     "channelId": "ch-1",
+     "content": "release pending notes",
+     "username": "alex",
+     "createdAt": 9,
+     "fileUrl": "/note.txt",
+     "fileType": "text/plain"
+    },
+    {
+     "_id": "phrase-b",
+     "channelId": "ch-1",
+     "channelName": "#General",
+     "userId": "u-alice",
+     "displayName": "Alice",
+     "content": "RELEASE NOTES HTTPS://example.test",
+     "createdAt": 5,
+     "fileUrl": "/photo.PNG?alt=1",
+     "fileType": "application/octet-stream",
+     "serverId": "s1",
+     "threadId": "t1"
+    },
+    {
+     "_id": "phrase-a",
+     "channelId": "ch-1",
+     "channelName": "general",
+     "displayName": "",
+     "username": "Alice Alt",
+     "content": "release notes",
+     "createdAt": "5",
+     "fileUrl": "/upload?attachment=.SVG#x"
+    },
+    {
+     "_id": "phrase-new",
+     "channelId": "ch-1",
+     "channelName": "other",
+     "userId": 42,
+     "content": "release notes",
+     "createdAt": 7,
+     "fileUrl": "/media/asset",
+     "fileType": "IMAGE/AVIF"
+    },
+    {
+     "_id": "unicode",
+     "channelId": "ch-1",
+     "content": "ΟΣ İstanbul Emoji 😀",
+     "contentFormat": 1,
+     "createdAt": 10.5
+    },
+    {
+     "_id": "empty",
+     "channelId": "ch-1",
+     "content": "",
+     "contentFormat": 1,
+     "ciphertext": "secret payload"
+    },
+    {
+     "_id": "non-text",
+     "channelId": "ch-1",
+     "content": {
+      "text": "secret payload"
+     },
+     "contentFormat": 1
+    },
+    {
+     "_id": "no-link",
+     "channelId": "ch-1",
+     "content": "release notes https://< https://　https://'"
+    },
+    {
+     "_id": "string-format",
+     "channelId": "ch-1",
+     "content": "String format &gt;",
+     "contentFormat": "1",
+     "displayName": false,
+     "username": 12,
+     "createdAt": "not-number"
+    }
+   ]
+  },
+  {
+   "v": 1,
+   "channelId": "ch-2",
+   "savedAt": 99,
+   "tombstones": [],
+   "messages": [
+    {
+     "_id": "legacy",
+     "channelId": "ch-2",
+     "content": "release notes release notes",
+     "createdAt": 12,
+     "fileUrl": "/upload.png.txt"
+    },
+    {
+     "_id": "sparse",
+     "content": "quiet hello",
+     "userId": 42,
+     "createdAt": [
+      8
+     ]
+    }
+   ]
+  }
+ ],
+ "searchCases": [
+  {
+   "label": "empty-query",
+   "query": "",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "blank-query",
+   "query": "﻿ 　",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "short-query",
+   "query": " q ",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "ranking",
+   "query": "release notes",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "legacy",
+      "source": "channel",
+      "content": "release notes release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 12,
+      "score": 140,
+      "channelId": "ch-2"
+     },
+     {
+      "id": "phrase-new",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "42",
+      "createdAt": 7,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "other"
+     },
+     {
+      "id": "phrase-a",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice Alt",
+      "authorId": "",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "general"
+     },
+     {
+      "id": "phrase-b",
+      "source": "channel",
+      "content": "RELEASE NOTES HTTPS://example.test",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice",
+      "authorId": "u-alice",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "#General",
+      "serverId": "s1",
+      "threadId": "t1"
+     },
+     {
+      "id": "no-link",
+      "source": "channel",
+      "content": "release notes https://< https://　https://'",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 0,
+      "score": 120,
+      "channelId": "ch-1"
+     },
+     {
+      "id": "scattered",
+      "source": "channel",
+      "content": "release pending notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "alex",
+      "authorId": "",
+      "createdAt": 9,
+      "score": 20,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "spaced-terms",
+   "query": "release　notes",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "legacy",
+      "source": "channel",
+      "content": "release notes release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 12,
+      "score": 40,
+      "channelId": "ch-2"
+     },
+     {
+      "id": "scattered",
+      "source": "channel",
+      "content": "release pending notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "alex",
+      "authorId": "",
+      "createdAt": 9,
+      "score": 20,
+      "channelId": "ch-1"
+     },
+     {
+      "id": "phrase-new",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "42",
+      "createdAt": 7,
+      "score": 20,
+      "channelId": "ch-1",
+      "channelName": "other"
+     },
+     {
+      "id": "phrase-a",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice Alt",
+      "authorId": "",
+      "createdAt": 5,
+      "score": 20,
+      "channelId": "ch-1",
+      "channelName": "general"
+     },
+     {
+      "id": "phrase-b",
+      "source": "channel",
+      "content": "RELEASE NOTES HTTPS://example.test",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice",
+      "authorId": "u-alice",
+      "createdAt": 5,
+      "score": 20,
+      "channelId": "ch-1",
+      "channelName": "#General",
+      "serverId": "s1",
+      "threadId": "t1"
+     },
+     {
+      "id": "no-link",
+      "source": "channel",
+      "content": "release notes https://< https://　https://'",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 0,
+      "score": 20,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "repeated-term",
+   "query": "notes notes",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "legacy",
+      "source": "channel",
+      "content": "release notes release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 12,
+      "score": 40,
+      "channelId": "ch-2"
+     },
+     {
+      "id": "scattered",
+      "source": "channel",
+      "content": "release pending notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "alex",
+      "authorId": "",
+      "createdAt": 9,
+      "score": 20,
+      "channelId": "ch-1"
+     },
+     {
+      "id": "phrase-new",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "42",
+      "createdAt": 7,
+      "score": 20,
+      "channelId": "ch-1",
+      "channelName": "other"
+     },
+     {
+      "id": "phrase-a",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice Alt",
+      "authorId": "",
+      "createdAt": 5,
+      "score": 20,
+      "channelId": "ch-1",
+      "channelName": "general"
+     },
+     {
+      "id": "phrase-b",
+      "source": "channel",
+      "content": "RELEASE NOTES HTTPS://example.test",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice",
+      "authorId": "u-alice",
+      "createdAt": 5,
+      "score": 20,
+      "channelId": "ch-1",
+      "channelName": "#General",
+      "serverId": "s1",
+      "threadId": "t1"
+     },
+     {
+      "id": "no-link",
+      "source": "channel",
+      "content": "release notes https://< https://　https://'",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 0,
+      "score": 20,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "no-fallback-to-ciphertext",
+   "query": "secret payload",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "missing-term",
+   "query": "release absent",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "legacy-decoded",
+   "query": "a < b",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "legacy",
+      "source": "channel",
+      "content": "A < B &lt; 😀 Σ   &unknown; &#0; &#55296; &#x110000; &#not;",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 1,
+      "score": 130,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "decode-once",
+   "query": "&lt;",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "raw",
+      "source": "channel",
+      "content": "C &lt; D",
+      "contentFormat": 1,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 2,
+      "score": 110,
+      "channelId": "ch-1"
+     },
+     {
+      "id": "legacy",
+      "source": "channel",
+      "content": "A < B &lt; 😀 Σ   &unknown; &#0; &#55296; &#x110000; &#not;",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 1,
+      "score": 110,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "raw-no-decoding",
+   "query": "c < d",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "unsupported-entities",
+   "query": "&#55296;",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "legacy",
+      "source": "channel",
+      "content": "A < B &lt; 😀 Σ   &unknown; &#0; &#55296; &#x110000; &#not;",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 1,
+      "score": 110,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "unicode-surrogate-pair-query",
+   "query": "😀",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "unicode",
+      "source": "channel",
+      "content": "ΟΣ İstanbul Emoji 😀",
+      "contentFormat": 1,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 10.5,
+      "score": 110,
+      "channelId": "ch-1"
+     },
+     {
+      "id": "legacy",
+      "source": "channel",
+      "content": "A < B &lt; 😀 Σ   &unknown; &#0; &#55296; &#x110000; &#not;",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 1,
+      "score": 110,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "unicode-root-lowercase",
+   "query": "İSTANBUL",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "unicode",
+      "source": "channel",
+      "content": "ΟΣ İstanbul Emoji 😀",
+      "contentFormat": 1,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 10.5,
+      "score": 110,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "unicode-final-sigma",
+   "query": "ΟΣ",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "unicode",
+      "source": "channel",
+      "content": "ΟΣ İstanbul Emoji 😀",
+      "contentFormat": 1,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 10.5,
+      "score": 110,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "text-format-string",
+   "query": "format >",
+   "options": {},
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "string-format",
+      "source": "channel",
+      "content": "String format >",
+      "contentFormat": 1,
+      "highlight": "",
+      "authorName": "12",
+      "authorId": "",
+      "createdAt": 0,
+      "score": 120,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "channel",
+   "query": "release notes",
+   "options": {
+    "filters": {
+     "channelId": "ch-1"
+    }
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "phrase-new",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "42",
+      "createdAt": 7,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "other"
+     },
+     {
+      "id": "phrase-a",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice Alt",
+      "authorId": "",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "general"
+     },
+     {
+      "id": "phrase-b",
+      "source": "channel",
+      "content": "RELEASE NOTES HTTPS://example.test",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice",
+      "authorId": "u-alice",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "#General",
+      "serverId": "s1",
+      "threadId": "t1"
+     },
+     {
+      "id": "no-link",
+      "source": "channel",
+      "content": "release notes https://< https://　https://'",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 0,
+      "score": 120,
+      "channelId": "ch-1"
+     },
+     {
+      "id": "scattered",
+      "source": "channel",
+      "content": "release pending notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "alex",
+      "authorId": "",
+      "createdAt": 9,
+      "score": 20,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "channel-miss",
+   "query": "release",
+   "options": {
+    "filters": {
+     "channelId": "missing"
+    }
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "author",
+   "query": "release notes",
+   "options": {
+    "filters": {
+     "from": "  ALI "
+    }
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "phrase-a",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice Alt",
+      "authorId": "",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "general"
+     },
+     {
+      "id": "phrase-b",
+      "source": "channel",
+      "content": "RELEASE NOTES HTTPS://example.test",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice",
+      "authorId": "u-alice",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "#General",
+      "serverId": "s1",
+      "threadId": "t1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "sparse-author",
+   "query": "hello",
+   "options": {
+    "filters": {
+     "from": "42"
+    }
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "sparse",
+      "source": "channel",
+      "content": "quiet hello",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "42",
+      "createdAt": 8,
+      "score": 110
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "blank-author",
+   "query": "release",
+   "options": {
+    "filters": {
+     "from": "　"
+    }
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "channel-name",
+   "query": "release notes",
+   "options": {
+    "filters": {
+     "in": "#gEn"
+    }
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "phrase-a",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice Alt",
+      "authorId": "",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "general"
+     },
+     {
+      "id": "phrase-b",
+      "source": "channel",
+      "content": "RELEASE NOTES HTTPS://example.test",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice",
+      "authorId": "u-alice",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "#General",
+      "serverId": "s1",
+      "threadId": "t1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "no-name-fallback",
+   "query": "release",
+   "options": {
+    "filters": {
+     "in": "nothing"
+    }
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "hash-only-name",
+   "query": "release",
+   "options": {
+    "filters": {
+     "in": "#"
+    }
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "file",
+   "query": "release notes",
+   "options": {
+    "filters": {
+     "has": "file"
+    }
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "legacy",
+      "source": "channel",
+      "content": "release notes release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 12,
+      "score": 140,
+      "channelId": "ch-2"
+     },
+     {
+      "id": "phrase-new",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "42",
+      "createdAt": 7,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "other"
+     },
+     {
+      "id": "phrase-a",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice Alt",
+      "authorId": "",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "general"
+     },
+     {
+      "id": "phrase-b",
+      "source": "channel",
+      "content": "RELEASE NOTES HTTPS://example.test",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice",
+      "authorId": "u-alice",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "#General",
+      "serverId": "s1",
+      "threadId": "t1"
+     },
+     {
+      "id": "scattered",
+      "source": "channel",
+      "content": "release pending notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "alex",
+      "authorId": "",
+      "createdAt": 9,
+      "score": 20,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "image",
+   "query": "release notes",
+   "options": {
+    "filters": {
+     "has": " IMAGE "
+    }
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "phrase-new",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "42",
+      "createdAt": 7,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "other"
+     },
+     {
+      "id": "phrase-a",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice Alt",
+      "authorId": "",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "general"
+     },
+     {
+      "id": "phrase-b",
+      "source": "channel",
+      "content": "RELEASE NOTES HTTPS://example.test",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice",
+      "authorId": "u-alice",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "#General",
+      "serverId": "s1",
+      "threadId": "t1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "link",
+   "query": "release notes",
+   "options": {
+    "filters": {
+     "has": "link"
+    }
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "phrase-b",
+      "source": "channel",
+      "content": "RELEASE NOTES HTTPS://example.test",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice",
+      "authorId": "u-alice",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "#General",
+      "serverId": "s1",
+      "threadId": "t1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "unknown-attachment",
+   "query": "release notes",
+   "options": {
+    "filters": {
+     "has": "nope"
+    }
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "date-inclusion",
+   "query": "release notes",
+   "options": {
+    "filters": {
+     "after": "1970-01-01T00:00:00.005Z",
+     "before": "1970-01-01T00:00:00.007Z"
+    }
+   },
+   "dateBounds": {
+    "after": 5,
+    "before": 7
+   },
+   "expected": {
+    "hits": [
+     {
+      "id": "phrase-new",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "42",
+      "createdAt": 7,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "other"
+     },
+     {
+      "id": "phrase-a",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice Alt",
+      "authorId": "",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "general"
+     },
+     {
+      "id": "phrase-b",
+      "source": "channel",
+      "content": "RELEASE NOTES HTTPS://example.test",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice",
+      "authorId": "u-alice",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "#General",
+      "serverId": "s1",
+      "threadId": "t1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "invalid-after",
+   "query": "release notes",
+   "options": {
+    "filters": {
+     "after": "NaN date"
+    }
+   },
+   "dateBounds": {
+    "after": null
+   },
+   "expected": {
+    "hits": [],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "invalid-before",
+   "query": "release notes",
+   "options": {
+    "filters": {
+     "before": "NaN date"
+    }
+   },
+   "dateBounds": {
+    "before": null
+   },
+   "expected": {
+    "hits": [],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "empty-dates",
+   "query": "release notes",
+   "options": {
+    "filters": {
+     "after": "",
+     "before": ""
+    }
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "legacy",
+      "source": "channel",
+      "content": "release notes release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 12,
+      "score": 140,
+      "channelId": "ch-2"
+     },
+     {
+      "id": "phrase-new",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "42",
+      "createdAt": 7,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "other"
+     },
+     {
+      "id": "phrase-a",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice Alt",
+      "authorId": "",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "general"
+     },
+     {
+      "id": "phrase-b",
+      "source": "channel",
+      "content": "RELEASE NOTES HTTPS://example.test",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice",
+      "authorId": "u-alice",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "#General",
+      "serverId": "s1",
+      "threadId": "t1"
+     },
+     {
+      "id": "no-link",
+      "source": "channel",
+      "content": "release notes https://< https://　https://'",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 0,
+      "score": 120,
+      "channelId": "ch-1"
+     },
+     {
+      "id": "scattered",
+      "source": "channel",
+      "content": "release pending notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "alex",
+      "authorId": "",
+      "createdAt": 9,
+      "score": 20,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "first-page",
+   "query": "release notes",
+   "options": {
+    "limit": 2
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "legacy",
+      "source": "channel",
+      "content": "release notes release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 12,
+      "score": 140,
+      "channelId": "ch-2"
+     },
+     {
+      "id": "phrase-new",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "42",
+      "createdAt": 7,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "other"
+     }
+    ],
+    "hasMore": true
+   }
+  },
+  {
+   "label": "fractional-page",
+   "query": "release notes",
+   "options": {
+    "limit": 2.8,
+    "offset": 2.2
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "phrase-a",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice Alt",
+      "authorId": "",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "general"
+     },
+     {
+      "id": "phrase-b",
+      "source": "channel",
+      "content": "RELEASE NOTES HTTPS://example.test",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice",
+      "authorId": "u-alice",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "#General",
+      "serverId": "s1",
+      "threadId": "t1"
+     }
+    ],
+    "hasMore": true
+   }
+  },
+  {
+   "label": "low-bounds",
+   "query": "release notes",
+   "options": {
+    "limit": -1,
+    "offset": -10
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "legacy",
+      "source": "channel",
+      "content": "release notes release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 12,
+      "score": 140,
+      "channelId": "ch-2"
+     }
+    ],
+    "hasMore": true
+   }
+  },
+  {
+   "label": "tiny-positive",
+   "query": "release notes",
+   "options": {
+    "limit": 0.2
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "legacy",
+      "source": "channel",
+      "content": "release notes release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 12,
+      "score": 140,
+      "channelId": "ch-2"
+     }
+    ],
+    "hasMore": true
+   }
+  },
+  {
+   "label": "default",
+   "query": "release notes",
+   "options": {
+    "limit": 0,
+    "offset": null
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "legacy",
+      "source": "channel",
+      "content": "release notes release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 12,
+      "score": 140,
+      "channelId": "ch-2"
+     },
+     {
+      "id": "phrase-new",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "42",
+      "createdAt": 7,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "other"
+     },
+     {
+      "id": "phrase-a",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice Alt",
+      "authorId": "",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "general"
+     },
+     {
+      "id": "phrase-b",
+      "source": "channel",
+      "content": "RELEASE NOTES HTTPS://example.test",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice",
+      "authorId": "u-alice",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "#General",
+      "serverId": "s1",
+      "threadId": "t1"
+     },
+     {
+      "id": "no-link",
+      "source": "channel",
+      "content": "release notes https://< https://　https://'",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 0,
+      "score": 120,
+      "channelId": "ch-1"
+     },
+     {
+      "id": "scattered",
+      "source": "channel",
+      "content": "release pending notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "alex",
+      "authorId": "",
+      "createdAt": 9,
+      "score": 20,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "upper-bounds",
+   "query": "release notes",
+   "options": {
+    "limit": 999,
+    "offset": 1
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "phrase-new",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "42",
+      "createdAt": 7,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "other"
+     },
+     {
+      "id": "phrase-a",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice Alt",
+      "authorId": "",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "general"
+     },
+     {
+      "id": "phrase-b",
+      "source": "channel",
+      "content": "RELEASE NOTES HTTPS://example.test",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice",
+      "authorId": "u-alice",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "#General",
+      "serverId": "s1",
+      "threadId": "t1"
+     },
+     {
+      "id": "no-link",
+      "source": "channel",
+      "content": "release notes https://< https://　https://'",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 0,
+      "score": 120,
+      "channelId": "ch-1"
+     },
+     {
+      "id": "scattered",
+      "source": "channel",
+      "content": "release pending notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "alex",
+      "authorId": "",
+      "createdAt": 9,
+      "score": 20,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "past-end",
+   "query": "release notes",
+   "options": {
+    "offset": 1e+100
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [],
+    "hasMore": false
+   }
+  },
+  {
+   "label": "nonfinite",
+   "query": "release notes",
+   "options": {
+    "limit": null,
+    "offset": null
+   },
+   "dateBounds": {},
+   "expected": {
+    "hits": [
+     {
+      "id": "legacy",
+      "source": "channel",
+      "content": "release notes release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 12,
+      "score": 140,
+      "channelId": "ch-2"
+     },
+     {
+      "id": "phrase-new",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "42",
+      "createdAt": 7,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "other"
+     },
+     {
+      "id": "phrase-a",
+      "source": "channel",
+      "content": "release notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice Alt",
+      "authorId": "",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "general"
+     },
+     {
+      "id": "phrase-b",
+      "source": "channel",
+      "content": "RELEASE NOTES HTTPS://example.test",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "Alice",
+      "authorId": "u-alice",
+      "createdAt": 5,
+      "score": 120,
+      "channelId": "ch-1",
+      "channelName": "#General",
+      "serverId": "s1",
+      "threadId": "t1"
+     },
+     {
+      "id": "no-link",
+      "source": "channel",
+      "content": "release notes https://< https://　https://'",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "",
+      "authorId": "",
+      "createdAt": 0,
+      "score": 120,
+      "channelId": "ch-1"
+     },
+     {
+      "id": "scattered",
+      "source": "channel",
+      "content": "release pending notes",
+      "contentFormat": 0,
+      "highlight": "",
+      "authorName": "alex",
+      "authorId": "",
+      "createdAt": 9,
+      "score": 20,
+      "channelId": "ch-1"
+     }
+    ],
+    "hasMore": false
+   }
+  }
+ ],
+ "contextCases": [
+  {
+   "channelId": "ch-1",
+   "id": "phrase-a",
+   "radius": 2,
+   "expected": [
+    {
+     "_id": "scattered",
+     "userId": "",
+     "displayName": "alex",
+     "content": "release pending notes",
+     "contentFormat": 0,
+     "createdAt": 9,
+     "isAnchor": false
+    },
+    {
+     "_id": "phrase-b",
+     "userId": "u-alice",
+     "displayName": "Alice",
+     "content": "RELEASE NOTES HTTPS://example.test",
+     "contentFormat": 0,
+     "createdAt": 5,
+     "isAnchor": false
+    },
+    {
+     "_id": "phrase-a",
+     "userId": "",
+     "displayName": "Alice Alt",
+     "content": "release notes",
+     "contentFormat": 0,
+     "createdAt": 5,
+     "isAnchor": true
+    },
+    {
+     "_id": "phrase-new",
+     "userId": "42",
+     "displayName": null,
+     "content": "release notes",
+     "contentFormat": 0,
+     "createdAt": 7,
+     "isAnchor": false
+    },
+    {
+     "_id": "unicode",
+     "userId": "",
+     "displayName": null,
+     "content": "ΟΣ İstanbul Emoji 😀",
+     "contentFormat": 1,
+     "createdAt": 10.5,
+     "isAnchor": false
+    }
+   ]
+  },
+  {
+   "channelId": "ch-1",
+   "id": "phrase-a",
+   "radius": -1,
+   "expected": [
+    {
+     "_id": "phrase-a",
+     "userId": "",
+     "displayName": "Alice Alt",
+     "content": "release notes",
+     "contentFormat": 0,
+     "createdAt": 5,
+     "isAnchor": true
+    }
+   ]
+  },
+  {
+   "channelId": "ch-1",
+   "id": "phrase-a",
+   "radius": 1.9,
+   "expected": [
+    {
+     "_id": "phrase-b",
+     "userId": "u-alice",
+     "displayName": "Alice",
+     "content": "RELEASE NOTES HTTPS://example.test",
+     "contentFormat": 0,
+     "createdAt": 5,
+     "isAnchor": false
+    },
+    {
+     "_id": "phrase-a",
+     "userId": "",
+     "displayName": "Alice Alt",
+     "content": "release notes",
+     "contentFormat": 0,
+     "createdAt": 5,
+     "isAnchor": true
+    },
+    {
+     "_id": "phrase-new",
+     "userId": "42",
+     "displayName": null,
+     "content": "release notes",
+     "contentFormat": 0,
+     "createdAt": 7,
+     "isAnchor": false
+    }
+   ]
+  },
+  {
+   "channelId": "ch-1",
+   "id": "legacy",
+   "radius": 99,
+   "expected": [
+    {
+     "_id": "legacy",
+     "userId": "",
+     "displayName": null,
+     "content": "A < B &lt; 😀 Σ   &unknown; &#0; &#55296; &#x110000; &#not;",
+     "contentFormat": 0,
+     "createdAt": 1,
+     "isAnchor": true
+    },
+    {
+     "_id": "raw",
+     "userId": "",
+     "displayName": null,
+     "content": "C &lt; D",
+     "contentFormat": 1,
+     "createdAt": 2,
+     "isAnchor": false
+    },
+    {
+     "_id": "scattered",
+     "userId": "",
+     "displayName": "alex",
+     "content": "release pending notes",
+     "contentFormat": 0,
+     "createdAt": 9,
+     "isAnchor": false
+    },
+    {
+     "_id": "phrase-b",
+     "userId": "u-alice",
+     "displayName": "Alice",
+     "content": "RELEASE NOTES HTTPS://example.test",
+     "contentFormat": 0,
+     "createdAt": 5,
+     "isAnchor": false
+    },
+    {
+     "_id": "phrase-a",
+     "userId": "",
+     "displayName": "Alice Alt",
+     "content": "release notes",
+     "contentFormat": 0,
+     "createdAt": 5,
+     "isAnchor": false
+    },
+    {
+     "_id": "phrase-new",
+     "userId": "42",
+     "displayName": null,
+     "content": "release notes",
+     "contentFormat": 0,
+     "createdAt": 7,
+     "isAnchor": false
+    }
+   ]
+  },
+  {
+   "channelId": "ch-1",
+   "id": "string-format",
+   "radius": 99,
+   "expected": [
+    {
+     "_id": "phrase-new",
+     "userId": "42",
+     "displayName": null,
+     "content": "release notes",
+     "contentFormat": 0,
+     "createdAt": 7,
+     "isAnchor": false
+    },
+    {
+     "_id": "unicode",
+     "userId": "",
+     "displayName": null,
+     "content": "ΟΣ İstanbul Emoji 😀",
+     "contentFormat": 1,
+     "createdAt": 10.5,
+     "isAnchor": false
+    },
+    {
+     "_id": "empty",
+     "userId": "",
+     "displayName": null,
+     "content": "",
+     "contentFormat": 1,
+     "createdAt": 0,
+     "isAnchor": false
+    },
+    {
+     "_id": "non-text",
+     "userId": "",
+     "displayName": null,
+     "content": "",
+     "contentFormat": 1,
+     "createdAt": 0,
+     "isAnchor": false
+    },
+    {
+     "_id": "no-link",
+     "userId": "",
+     "displayName": null,
+     "content": "release notes https://< https://　https://'",
+     "contentFormat": 0,
+     "createdAt": 0,
+     "isAnchor": false
+    },
+    {
+     "_id": "string-format",
+     "userId": "",
+     "displayName": "12",
+     "content": "String format >",
+     "contentFormat": 1,
+     "createdAt": 0,
+     "isAnchor": true
+    }
+   ]
+  },
+  {
+   "channelId": "ch-2",
+   "id": "legacy",
+   "radius": 2,
+   "expected": [
+    {
+     "_id": "legacy",
+     "userId": "",
+     "displayName": null,
+     "content": "release notes release notes",
+     "contentFormat": 0,
+     "createdAt": 12,
+     "isAnchor": true
+    },
+    {
+     "_id": "sparse",
+     "userId": "42",
+     "displayName": null,
+     "content": "quiet hello",
+     "contentFormat": 0,
+     "createdAt": 8,
+     "isAnchor": false
+    }
+   ]
+  },
+  {
+   "channelId": "ch-2",
+   "id": "phrase-a",
+   "radius": 2,
+   "expected": []
+  },
+  {
+   "channelId": "unknown",
+   "id": "legacy",
+   "radius": 2,
+   "expected": []
+  },
+  {
+   "channelId": " ch-1 ",
+   "id": "legacy",
+   "radius": 2,
+   "expected": []
+  },
+  {
+   "channelId": "ch-1",
+   "id": "phrase-a",
+   "radius": null,
+   "expected": [
+    {
+     "_id": "phrase-a",
+     "userId": "",
+     "displayName": "Alice Alt",
+     "content": "release notes",
+     "contentFormat": 0,
+     "createdAt": 5,
+     "isAnchor": true
+    }
+   ]
+  }
+ ]
+}

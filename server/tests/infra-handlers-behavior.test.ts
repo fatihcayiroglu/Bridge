@@ -309,6 +309,29 @@ describe('registerInfraHandlers', () => {
     expect(mockInvalidateMemberships).toHaveBeenCalledWith('u1');
   });
 
+  test('server:left also leaves thread rooms, which permission eviction finds through the server room', async () => {
+    const h = setupInfra();
+    h.socket.rooms.add('server:s1');
+    h.socket.rooms.add('thread:t1');
+    mockPushMemberCount.mockResolvedValueOnce(undefined);
+    await h.handlers.get('server:left')!({ serverId: 's1' });
+    expect(h.socket.rooms.has('thread:t1')).toBe(false);
+  });
+
+  test('server:left recomputes the member count only for a server room the socket was really in', async () => {
+    const h = setupInfra();
+    const fn = h.handlers.get('server:left')!;
+    mockPushMemberCount.mockClear();
+    await fn({ serverId: 'not-mine' });
+    expect(mockPushMemberCount).not.toHaveBeenCalled();
+    h.socket.rooms.add('server:s1');
+    mockPushMemberCount.mockResolvedValueOnce(undefined);
+    await fn({ serverId: 's1' });
+    expect(mockPushMemberCount).toHaveBeenCalledTimes(1);
+    expect(mockPushMemberCount.mock.calls[0][1]).toBe('s1');
+    expect(h.socket.rooms.has('server:s1')).toBe(false);
+  });
+
   test('soundboard requires voice room, channel relation, VIEW+CONNECT and server-owned sound', async () => {
     const h = setupInfra();
     const fn = h.handlers.get('soundboard:play')!;
@@ -434,6 +457,26 @@ describe('registerInfraHandlers', () => {
 });
 
 describe('handleDisconnect deeper branches', () => {
+  test('releases authoritative socket presence even if voice cleanup fails', async () => {
+    const h = setupInfra();
+    h.leaveVoice.mockRejectedValueOnce(new Error('voice Redis unavailable'));
+    mockReleaseSocket.mockResolvedValueOnce(0);
+
+    await expect(handleDisconnect(h.socket, h.safeUser, {
+      socketUsers: h.socketUsers, typingTimers: h.typingTimers, _socketRateStore: h.rateStore,
+      leaveVoice: h.leaveVoice, voiceActivity: h.voiceActivity,
+      tokenCheckTimer: null, tokenExpiryTimer: null, io: h.io,
+    })).resolves.toBeUndefined();
+
+    expect(h.voiceActivity.has('sock1')).toBe(false);
+    expect(mockReleaseSocket).toHaveBeenCalledWith('u1', 'sock1');
+    expect(mockUsersUpdate).toHaveBeenCalledWith('u1', { status: 'offline' });
+    expect(mockLogger.warn).toHaveBeenCalledWith(
+      { event: 'socket.disconnect.voice_cleanup_failed' },
+      expect.stringContaining('continuing with presence release'),
+    );
+  });
+
   test('cleans rooms/timers/rate/voice and broadcasts offline when last socket disappears', async () => {
     const h = setupInfra();
     h.socket.rooms.add('server:s1');

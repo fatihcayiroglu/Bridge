@@ -1,9 +1,12 @@
 import type { Server as SocketIOServer, Socket } from 'socket.io';
 import { Channels, Members, Threads } from '../db/repositories';
 import { PERMS, canViewChannel, hasPermission, resolvePermissions } from './permissions';
+import { registerLiveAccessRecheck } from './liveAccessRecheck';
 import { isMemberTimedOut } from './memberTimeout';
 import { newRequestId, runWithRequestContext } from './requestContext';
 import logger from './logger';
+import { logRoutineMediaInfo } from './routineMediaLog';
+import { cleanupPeer, revokeStagePublishers, sfuPeers } from '../socket/handlers/mediasoup/rooms';
 
 // `watch` was ADDED in Final21 Phase 16. Phase 15 introduced `watch:<channelId>`
 // rooms for unread activity and did NOT add them here: a member who was kicked
@@ -11,7 +14,7 @@ import logger from './logger';
 // server's channels until they happened to reconnect. The signal is
 // content-free, but it still reveals THAT a channel they can no longer see is
 // active — the same leak class this eviction exists to close.
-const CHANNEL_SCOPED_PREFIXES = new Set(['channel', 'voice', 'stage', 'canvas', 'draw', 'video-grid', 'watch']);
+const CHANNEL_SCOPED_PREFIXES = new Set(['channel', 'voice', 'stage', 'canvas', 'draw', 'video-grid', 'watch', 'wt']);
 
 export function roomBelongsToServer(
   room: string,
@@ -56,6 +59,8 @@ export type LocalVoicePublishRevoker = (
 
 const VOICE_EVICT_EVENT = 'membership:voice-evict';
 const VOICE_PUBLISH_REVOKE_EVENT = 'membership:voice-publish-revoke';
+const DETACHED_VOICE_POLICY_EVENT = 'membership:detached-voice-policy';
+const MEMBER_EVICT_EVENT = 'membership:member-evict';
 const MAX_EVICT_CHANNELS = 5_000;
 let localVoiceEvictor: LocalVoiceEvictor | null = null;
 let localVoicePublishRevoker: LocalVoicePublishRevoker | null = null;
@@ -75,6 +80,9 @@ export function registerLocalVoicePublishRevoker(revoker: LocalVoicePublishRevok
 export function bindVoiceEvictionClusterControl(io: SocketIOServer): void {
   if (clusterBound.has(io)) return;
   clusterBound.add(io);
+  registerLiveAccessRecheck((serverId, { userId, deletedChannelIds }) => deletedChannelIds?.length === 0
+    ? Promise.resolve(0)
+    : evictSocketsWithoutChannelAccess(io, serverId, deletedChannelIds, { channelGone: !!deletedChannelIds, userId }));
   io.on(VOICE_EVICT_EVENT as never, ((payload: unknown) => {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
     const { userId, channelIds } = payload as { userId?: unknown; channelIds?: unknown };
@@ -83,6 +91,17 @@ export function bindVoiceEvictionClusterControl(io: SocketIOServer): void {
     if (!channelIds.every(id => typeof id === 'string' && id.length > 0 && id.length <= 128)) return;
     void runLocalVoiceEviction(io, userId, channelIds as string[]);
   }) as never);
+  io.on(MEMBER_EVICT_EVENT as never, ((payload: unknown) => {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
+    const { userId, serverId } = payload as { userId?: unknown; serverId?: unknown };
+    if (typeof userId !== 'string' || !userId || userId.length > 128) return;
+    if (typeof serverId !== 'string' || !serverId || serverId.length > 128) return;
+    void localSockets(io, `user:${userId}`)
+      .then(sockets => evictMemberSockets(io, sockets, userId, serverId))
+      .catch(err => {
+        logger.error({ err, userId, event: 'socket.member_evict.failed' }, 'Member eviction failed on this node.');
+      });
+  }) as never);
   io.on(VOICE_PUBLISH_REVOKE_EVENT as never, ((payload: unknown) => {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
     const { userId, channelId } = payload as { userId?: unknown; channelId?: unknown };
@@ -90,6 +109,40 @@ export function bindVoiceEvictionClusterControl(io: SocketIOServer): void {
     if (typeof channelId !== 'string' || !channelId || channelId.length > 128) return;
     void runLocalVoicePublishRevoke(io, userId, channelId);
   }) as never);
+  io.on(DETACHED_VOICE_POLICY_EVENT as never, ((payload: unknown) => {
+    if (!payload || typeof payload !== 'object') return;
+    const { serverId, channelIds, channelGone, recheckSockets } = payload as Record<string, unknown>;
+    const validId = (id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= 128;
+    if (!validId(serverId) || !Array.isArray(channelIds) || channelIds.length > MAX_EVICT_CHANNELS || !channelIds.every(validId)) return;
+    const affected = new Set(channelIds);
+    void revalidateDetachedVoicePeers(io, serverId, affected, channelGone === true).catch(err => {
+      logger.error({ err, event: 'socket.detached_voice_policy.failed' }, 'Detached voice eviction failed on this node.');
+    });
+    if (recheckSockets === true) {
+      void localSockets(io, accessRooms(serverId, affected))
+        .then(sockets => evictWithoutAccess(io, sockets, serverId, affected, channelGone === true))
+        .catch(err => {
+          logger.error({ err, event: 'socket.channel_access_recheck.failed' }, 'Channel access recheck failed on this node.');
+        });
+    }
+  }) as never);
+}
+
+/** Sockets connected to this node only. Needs no answer from any other node. */
+async function localSockets(io: SocketIOServer, rooms: string | string[]): Promise<Socket[]> {
+  return await io.in(rooms).local.fetchSockets() as unknown as Socket[];
+}
+
+/**
+ * Every room that can hold a socket with access to these channels. `server:<id>` alone is not
+ * enough: a member who joined through Discover, whose membership load failed at connect, or who
+ * sent `server:left` is in voice and channel rooms without it. Thread rooms are covered by
+ * `thread:join` (joins the server room) and `server:left` (leaves thread rooms).
+ */
+function accessRooms(serverId: string, channelIds: ReadonlySet<string>): string[] {
+  const rooms = [`server:${serverId}`];
+  for (const id of channelIds) for (const prefix of CHANNEL_SCOPED_PREFIXES) rooms.push(`${prefix}:${id}`);
+  return rooms;
 }
 
 async function runLocalVoicePublishRevoke(io: SocketIOServer, userId: string, channelId: string): Promise<void> {
@@ -136,6 +189,25 @@ async function liveVoiceAccess(userId: string, serverId: string, channelId: stri
   return hasPermission(perms, PERMS.SPEAK) ? 'full' : 'listen';
 }
 
+async function revalidateDetachedVoicePeers(
+  io: SocketIOServer, serverId: string, channelIds: ReadonlySet<string>, channelGone: boolean,
+): Promise<void> {
+  for (const [socketId, peer] of sfuPeers) {
+    if (peer.serverId !== serverId || !channelIds.has(peer.channelId) || io.sockets?.sockets?.has(socketId)) continue;
+    const viewable = !channelGone && await canViewChannel(peer.userId, serverId, peer.channelId);
+    const access = viewable ? await liveVoiceAccess(peer.userId, serverId, peer.channelId) : 'none';
+    // A resume or other revocation may have moved or already removed this peer.
+    if (sfuPeers.get(socketId) !== peer) {
+      if (access === 'none' && [...sfuPeers.values()].includes(peer)) {
+        await runLocalVoiceEviction(io, peer.userId, [peer.channelId]);
+      }
+      continue;
+    }
+    if (access === 'none') await cleanupPeer(socketId, io, peer.channelId, serverId);
+    else if (access === 'listen') revokeStagePublishers(peer.channelId, peer.userId);
+  }
+}
+
 async function runLocalVoiceEviction(io: SocketIOServer, userId: string, channelIds: readonly string[]): Promise<void> {
   if (!localVoiceEvictor) return;
   try {
@@ -178,13 +250,34 @@ export async function evictUserFromServerRooms(
 ): Promise<number> {
   if (!io || !userId || !serverId) return 0;
 
+  let sockets: Socket[];
+  try {
+    sockets = await io.in(`user:${userId}`).fetchSockets() as unknown as Socket[];
+  } catch (err) {
+    // One node that stops answering makes the cluster-wide lookup fail. The revocation must still
+    // reach every node that works, so each evicts its own sockets; the failure is still reported.
+    if (process.env.REDIS_URL && typeof io.serverSideEmit === 'function') {
+      try {
+        io.serverSideEmit(MEMBER_EVICT_EVENT, { userId, serverId });
+      } catch (broadcastErr) {
+        logger.error({ err: broadcastErr, userId, event: 'socket.member_evict.broadcast_failed' }, 'Member eviction could not reach other nodes.');
+      }
+    }
+    await evictMemberSockets(io, await localSockets(io, `user:${userId}`), userId, serverId);
+    throw err;
+  }
+  return evictMemberSockets(io, sockets, userId, serverId);
+}
+
+async function evictMemberSockets(
+  io: SocketIOServer, sockets: readonly Socket[], userId: string, serverId: string,
+): Promise<number> {
   const channelIds = new Set(await Channels.findIdsByServer(serverId));
-  const sockets = await io.in(`user:${userId}`).fetchSockets();
 
   // Do not query every channel's thread list on a large server. Only resolve
   // thread rooms the target user's live sockets are actually subscribed to.
   const candidateThreadIds = new Set<string>();
-  for (const socket of sockets as unknown as Array<Socket>) {
+  for (const socket of sockets) {
     for (const room of socket.rooms) {
       if (room.startsWith('thread:')) candidateThreadIds.add(room.slice('thread:'.length));
     }
@@ -200,7 +293,7 @@ export async function evictUserFromServerRooms(
   await evictVoiceEverywhere(io, userId, Array.from(channelIds));
 
   let leaves = 0;
-  for (const socket of sockets as unknown as Array<Socket>) {
+  for (const socket of sockets) {
     for (const room of Array.from(socket.rooms)) {
       if (!roomBelongsToServer(room, serverId, channelIds, threadIds)) continue;
       await socket.leave(room);
@@ -264,21 +357,58 @@ function socketUserId(socket: Socket): string {
 export async function evictSocketsWithoutChannelAccess(
   io: SocketIOServer | null | undefined,
   serverId: string,
-  channelId?: string | null,
+  channelId?: string | readonly string[] | null,
+  opts: { channelGone?: boolean; userId?: string } = {},
 ): Promise<number> {
   if (!io || !serverId) return 0;
 
-  const affected = channelId
-    ? new Set([String(channelId)])
-    : new Set((await Channels.findIdsByServer(serverId)).map(String));
+  const affected = new Set((channelId
+    ? ([] as string[]).concat(channelId)
+    : await Channels.findIdsByServer(serverId)).map(String));
   if (!affected.size) return 0;
 
-  const sockets = await io.in(`server:${serverId}`).fetchSockets();
+  const channelGone = opts.channelGone === true;
+  await revalidateDetachedVoicePeers(io, serverId, affected, channelGone);
+  broadcastAccessPolicy(io, serverId, affected, { channelGone });
+
+  const rooms = opts.userId ? [`user:${opts.userId}`] : accessRooms(serverId, affected);
+  let sockets: Socket[];
+  try {
+    sockets = await io.in(rooms).fetchSockets() as unknown as Socket[];
+  } catch (err) {
+    // See evictUserFromServerRooms: let every node that works recheck its own sockets.
+    broadcastAccessPolicy(io, serverId, affected, { channelGone, recheckSockets: true });
+    await evictWithoutAccess(io, await localSockets(io, rooms), serverId, affected, channelGone);
+    throw err;
+  }
+  return evictWithoutAccess(io, sockets, serverId, affected, channelGone);
+}
+
+function broadcastAccessPolicy(
+  io: SocketIOServer, serverId: string, affected: ReadonlySet<string>,
+  flags: { channelGone: boolean; recheckSockets?: true },
+): void {
+  if (!process.env.REDIS_URL || typeof io.serverSideEmit !== 'function') return;
+  const channelIds = [...affected];
+  for (let offset = 0; offset < channelIds.length; offset += MAX_EVICT_CHANNELS) {
+    try {
+      io.serverSideEmit(DETACHED_VOICE_POLICY_EVENT, {
+        serverId, channelIds: channelIds.slice(offset, offset + MAX_EVICT_CHANNELS), ...flags,
+      });
+    } catch (err) {
+      logger.error({ err, event: 'socket.detached_voice_policy.broadcast_failed' }, 'Detached voice policy could not reach other nodes.');
+    }
+  }
+}
+
+async function evictWithoutAccess(
+  io: SocketIOServer, sockets: readonly Socket[], serverId: string, affected: ReadonlySet<string>, channelGone: boolean,
+): Promise<number> {
   let leaves = 0;
   const voiceEvicted = new Set<string>();
   const publishRevoked = new Set<string>();
 
-  for (const socket of sockets as unknown as Array<Socket>) {
+  for (const socket of sockets) {
     const userId = socketUserId(socket);
     if (!userId) continue;
 
@@ -313,7 +443,9 @@ export async function evictSocketsWithoutChannelAccess(
     // One request scope per socket so repeated permission resolution is memoized.
     await runWithRequestContext({ requestId: newRequestId(), userId, socketId: socket.id, memo: new Map() }, async () => {
       for (const [cid, rooms] of roomsByChannel) {
-        if (await canViewChannel(userId, serverId, cid)) {
+        // P7 D2: an expired channel's row can outlive the claim while its graph
+        // drains, so permissions still resolve; `channelGone` evicts everyone.
+        if (!channelGone && await canViewChannel(userId, serverId, cid)) {
           if (!rooms.includes(`voice:${cid}`)) continue;
           const access = await liveVoiceAccess(userId, serverId, cid);
           const key = `${userId}:${cid}`;
@@ -322,20 +454,23 @@ export async function evictSocketsWithoutChannelAccess(
               voiceEvicted.add(key);
               await evictVoiceEverywhere(io, userId, [cid]);
             }
-            await socket.leave(`voice:${cid}`);
-            leaves += 1;
+            // The activity rooms require voice. Normally the voice leave path empties them, but it
+            // can fail on its own (roster lock, Redis), so they are left here too.
+            for (const room of [`voice:${cid}`, `draw:${cid}`, `wt:${cid}`]) {
+              if (!rooms.includes(room)) continue;
+              await socket.leave(room);
+              leaves += 1;
+            }
             const voiceSocket = socket as Socket & { currentVoiceChannel?: string; currentVoiceServer?: string };
             if (voiceSocket.currentVoiceChannel === cid) {
               voiceSocket.currentVoiceChannel = undefined;
               voiceSocket.currentVoiceServer = undefined;
             }
-            logger.info({ userId, serverId, channelId: cid, event: 'socket.voice_access_evicted' },
-              'Voice connect permission revoked; live voice session evicted.');
+            logRoutineMediaInfo({ event: 'socket.voice_access_evicted' });
           } else if (access === 'listen' && !publishRevoked.has(key)) {
             publishRevoked.add(key);
             await revokeVoicePublishingEverywhere(io, userId, cid);
-            logger.info({ userId, serverId, channelId: cid, event: 'socket.voice_publish_revoked' },
-              'Voice speak permission revoked; live producers closed.');
+            logRoutineMediaInfo({ event: 'socket.voice_publish_revoked' });
           }
           continue;
         }
@@ -356,10 +491,7 @@ export async function evictSocketsWithoutChannelAccess(
           mutable.currentVoiceServer = undefined;
         }
         socket.emit('channel:access-revoked', { serverId, channelId: cid });
-        logger.info(
-          { userId, serverId, channelId: cid, rooms: rooms.length, event: 'socket.channel_access_evicted' },
-          'Channel access revoked; live rooms evicted.',
-        );
+        logRoutineMediaInfo({ rooms: rooms.length, event: 'socket.channel_access_evicted' });
       }
     });
   }
@@ -371,9 +503,10 @@ export async function evictSocketsWithoutChannelAccessBestEffort(
   io: SocketIOServer | null | undefined,
   serverId: string,
   channelId?: string | null,
+  opts: { channelGone?: boolean } = {},
 ): Promise<void> {
   try {
-    await evictSocketsWithoutChannelAccess(io, serverId, channelId);
+    await evictSocketsWithoutChannelAccess(io, serverId, channelId, opts);
   } catch (err) {
     logger.error(
       { err, serverId, channelId, event: 'socket.channel_access_evict.failed' },

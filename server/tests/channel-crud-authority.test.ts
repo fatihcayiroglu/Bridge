@@ -17,8 +17,12 @@ jest.mock('../routes/roles',()=>({getMemberPerms,hasPermission:(p:number,b:numbe
 jest.mock('../lib/permissions',()=>({resolvePermissions,viewableChannelIds}));
 jest.mock('../lib/authSafe',()=>({safeCastAuthed:(req:any)=>req}));
 jest.mock('../lib/redisAdapter',()=>({cache}));
+// This suite isolates CRUD authorization and repository contracts; the real grant
+// boundary is exercised by channel-expiry-route and p7-step-up-route-matrix.
+jest.mock('../lib/stepUp',()=>({enforceStepUp:jest.fn().mockResolvedValue(true)}));
 jest.mock('uuid',()=>({v4:()=> 'channel-id'}));
 import router from '../routes/servers/channels';
+import { registerLiveAccessRecheck } from '../lib/liveAccessRecheck';
 
 const app=express();app.use(express.json());app.use('/api/servers/:sid/channels',router);
 
@@ -132,9 +136,13 @@ describe('channel CRUD canonical authority and validation',()=>{
     expect(Channels.deleteGraphAtomic).not.toHaveBeenCalled();
   });
   it('DELETE delegates durability/last-channel concurrency to the canonical repository owner',async()=>{
+    const recheck = jest.fn(async () => 0);
+    registerLiveAccessRecheck(recheck);
     Channels.deleteGraphAtomic.mockResolvedValueOnce('last_channel');expect((await request(app).delete('/api/servers/s/channels/c')).status).toBe(400);
     Channels.deleteGraphAtomic.mockResolvedValueOnce('not_found');expect((await request(app).delete('/api/servers/s/channels/c')).status).toBe(404);
     Channels.deleteGraphAtomic.mockResolvedValueOnce('deleted');const r=await request(app).delete('/api/servers/s/channels/c');expect(r.status).toBe(200);expect(r.body).toEqual({deleted:true});expect(Channels.deleteGraphAtomic).toHaveBeenLastCalledWith('c','s');
+    registerLiveAccessRecheck(null);
+    expect(recheck.mock.calls).toEqual([['s',{deletedChannelIds:['c']}]]);
   });
   it('DELETE returns sanitized 500 on transaction failure',async()=>{Channels.deleteGraphAtomic.mockRejectedValueOnce(new Error('db secret'));const r=await request(app).delete('/api/servers/s/channels/c');expect(r.status).toBe(500);expect(r.body).toEqual({error:'Internal server error'});});
 });

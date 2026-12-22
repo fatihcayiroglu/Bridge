@@ -46,6 +46,38 @@ describe('live membership revocation', () => {
     expect(roomBelongsToServer('gdm:g1', 's1', channels, threads)).toBe(false);
   });
 
+  it('classifies the Watch Together control room as server-owned', () => {
+    // `wt:<channelId>` is the Watch Together room (watch-together.ts). It is
+    // channel-scoped exactly like `watch:`/`draw:`/`canvas:`, so a kick/ban must
+    // be able to evict it even when the activity-detach path failed or the voice
+    // evictor is not registered on this node. Before this it was the one
+    // channel-scoped prefix missing from CHANNEL_SCOPED_PREFIXES.
+    const channels = new Set(['c1']);
+    const threads = new Set(['t1']);
+    expect(roomBelongsToServer('wt:c1', 's1', channels, threads)).toBe(true);
+    expect(roomBelongsToServer('wt:baska-sunucunun-kanali', 's1', channels, threads)).toBe(false);
+  });
+
+  it('evicts a live Watch Together room on kick/ban', async () => {
+    // Reproduces the fail-safe hole: when `detachActivitiesForVoiceChannel`
+    // swallows a failure, the socket stays in `wt:<channelId>`; the central
+    // membership eviction is the independent guarantee that it still leaves.
+    const leaves: string[] = [];
+    const socket = {
+      rooms: new Set(['socket-1', 'user:u1', 'server:s1', 'voice:c1', 'wt:c1']),
+      currentVoiceChannel: 'c1',
+      currentVoiceServer: 's1',
+      leave: jest.fn(async (room: string) => { socket.rooms.delete(room); leaves.push(room); }),
+      emit: jest.fn(),
+    };
+    const io = { in: jest.fn(() => ({ fetchSockets: async () => [socket] })) } as never;
+
+    await evictUserFromServerRooms(io, 'u1', 's1');
+
+    expect(leaves).toContain('wt:c1');
+    expect(socket.rooms.has('wt:c1')).toBe(false);
+  });
+
   it('evicts all target-user server rooms without touching DM/GDM/user rooms', async () => {
     const leaves: string[] = [];
     const emits: Array<[string, unknown]> = [];

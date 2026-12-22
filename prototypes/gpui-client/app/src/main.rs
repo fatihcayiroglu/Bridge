@@ -1,0 +1,345 @@
+//! bridge-gpui — GPUI development client against a real Bridge server.
+//!
+//!   bridge-gpui --url http://127.0.0.1:3901 --user NAME --password PASS [--exit-after SECS] [--dump FILE]
+//!               [--data-dir DIR]
+//! Drafts are kept encrypted in DIR/drafts.sqlite (default: the platform data directory) with the
+//! account key in the OS credential store; without a usable keystore the session keeps no drafts.
+//! Env fallbacks: BRIDGE_URL, BRIDGE_USER, BRIDGE_PASSWORD (a password field with masking is a
+//! known gap of the prototype, so credentials come from the command line or environment).
+
+use std::{cell::RefCell, path::Path, process::ExitCode, rc::Rc, time::Duration};
+
+use bridge_gpui_client::{backend, desktop, spawn_event_pump, state::Command, ui, video};
+use bridge_shell::global_hotkeys;
+use bridge_shell::shortcuts::Platform;
+use bridge_shell::single_instance::{self, Instance};
+use gpui::{App, Application, TitlebarOptions, WindowOptions, prelude::*};
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().collect();
+    let arg = |n: &str, env: &str| {
+        args.iter()
+            .position(|a| a == n)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+            .or_else(|| std::env::var(env).ok())
+    };
+    // A `bridge://` link in this launch: routed below if we become the primary, otherwise it
+    // is the ONLY argument forwarded to the running instance (login flags and profile data
+    // stay in the process that received them, never on the single-instance socket).
+    let initial_link =
+        bridge_shell::deeplink::from_argv(&args).and_then(bridge_shell::deeplink::parse);
+    let forwarded: Vec<String> = initial_link
+        .iter()
+        .map(bridge_shell::deeplink::DeepLink::to_url)
+        .collect();
+    let profile = arg("--data-dir", "BRIDGE_DATA_DIR").map(std::path::PathBuf::from);
+    let primary = match acquire_instance(profile.as_deref(), &forwarded) {
+        Ok(Instance::Primary(primary)) => Rc::new(primary),
+        Ok(Instance::Secondary { delivered: true }) => return ExitCode::SUCCESS,
+        Ok(Instance::Secondary { delivered: false }) => {
+            eprintln!("The running Bridge window could not be reached.");
+            return ExitCode::FAILURE;
+        }
+        Err(error) => {
+            eprintln!("Could not acquire the Bridge desktop instance: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let activation = primary.clone();
+    let creds = backend::Credentials {
+        base_url: arg("--url", "BRIDGE_URL").unwrap_or_else(|| "http://127.0.0.1:3901".into()),
+        username: arg("--user", "BRIDGE_USER").unwrap_or_default(),
+        password: arg("--password", "BRIDGE_PASSWORD").unwrap_or_default(),
+    };
+    let exit_after: Option<u64> =
+        arg("--exit-after", "BRIDGE_EXIT_AFTER").and_then(|s| s.parse().ok());
+    let dump = arg("--dump", "BRIDGE_DUMP");
+    let data_dir = profile.or_else(default_data_dir);
+    // Remembered main-window placement (`window-state.json` in the profile/data directory).
+    let desktop = desktop::Desktop::load(data_dir.as_deref());
+    // Opt-in system-wide hotkeys (`global-hotkeys.json`); off unless the user enables them.
+    let hotkey_plan = match &data_dir {
+        Some(dir) => global_hotkeys::plan_from_file(
+            &dir.join(global_hotkeys::FILE_NAME),
+            Platform::current(),
+        ),
+        None => Err(global_hotkeys::StartError::Unsupported),
+    };
+    let base_url = creds.base_url.clone();
+    let (video_tiles, video_wake) = video::VideoTiles::new();
+    let (link, runtime) =
+        backend::start_network(creds, video_tiles.clone()).expect("network runtime");
+    let backend::BackendLink { commands, events } = link;
+    let talk_control = runtime.talk_control();
+
+    Application::new().run(move |cx: &mut App| {
+        ui::bind_keys(cx);
+        // Key-delivery diagnostic: compiled only with `--features key-log`, then opt-in with
+        // BRIDGE_KEY_LOG=1; logs key names/actions/targets, never typed content (src/keylog.rs).
+        #[cfg(feature = "key-log")]
+        bridge_gpui_client::keylog::install(cx);
+        let desktop = Rc::new(RefCell::new(desktop));
+        let placement = desktop.borrow().placement(cx);
+        let display_id = desktop::display_for(cx, &placement);
+        let cmd = commands.clone();
+        let window = cx
+            .open_window(
+                WindowOptions {
+                    window_bounds: Some(desktop::window_bounds_for(&placement)),
+                    display_id,
+                    titlebar: Some(TitlebarOptions {
+                        title: Some("Bridge (GPUI geliştirme istemcisi)".into()),
+                        ..Default::default()
+                    }),
+                    app_id: Some("bridge-gpui-client".into()),
+                    ..Default::default()
+                },
+                move |window, cx| {
+                    let video_grid =
+                        cx.new(|cx| video::VideoGrid::new(video_tiles, video_wake, cx));
+                    cx.new(|cx| {
+                        let mut view = ui::ClientView::new(cmd, window, cx);
+                        view.set_talk_control(talk_control);
+                        view.set_video_grid(video_grid);
+                        match data_dir {
+                            Some(dir) => {
+                                view.set_draft_opener(
+                                    bridge_gpui_client::drafts::Drafts::durable_opener(dir),
+                                );
+                                // Durable encrypted channel sends (G8): queue
+                                // before dispatch, replay after restart with the
+                                // same ackIds, scoped to this backend.
+                                view.enable_channel_outbox(&base_url, cx);
+                            }
+                            None => {
+                                eprintln!("no data directory; this session keeps no durable drafts")
+                            }
+                        }
+                        view
+                    })
+                },
+            )
+            .unwrap();
+        let view = window
+            .update(cx, |_, _, cx| cx.entity().downgrade())
+            .unwrap();
+        spawn_event_pump(view.clone(), events, cx);
+        // A link this launch was started with (cold start): route it now; the reducer fetches
+        // whatever is not loaded yet and finishes when the listings arrive.
+        if let Some(link) = initial_link.as_ref() {
+            let _ = window.update(cx, |view, _, cx| {
+                let cmds = view.state.offer_deep_link(link);
+                view.dispatch(cmds, cx);
+            });
+        }
+        // Register only after the window exists: a refused registration must never take the app
+        // down, it just leaves the in-window shortcuts in charge.
+        let hotkeys = Rc::new(RefCell::new(match &hotkey_plan {
+            Ok(plan) => match global_hotkeys::ActiveHotkeys::start(plan) {
+                Ok(active) => Some(active),
+                Err(error) => {
+                    eprintln!("global hotkeys unavailable: {error:?}");
+                    None
+                }
+            },
+            Err(error) => {
+                if !matches!(
+                    error,
+                    global_hotkeys::StartError::Plan(global_hotkeys::PlanError::Disabled)
+                ) {
+                    eprintln!("global hotkeys not configured: {error:?}");
+                }
+                None
+            }
+        }));
+        let tray = Rc::new(RefCell::new(desktop::DesktopTray::start()));
+        let close_tray = tray.clone();
+        let close_desktop = desktop.clone();
+        let close_view = view.clone();
+        window
+            .update(cx, move |_, window, cx| {
+                window.on_window_should_close(cx, move |window, cx| {
+                    save_placement(&close_desktop, window, cx);
+                    if close_tray.borrow_mut().hide(window) {
+                        let _ = close_view.update(cx, |view, cx| {
+                            // The window can no longer see a held push-to-talk key: release it before
+                            // going to the tray, then mark the conversation view hidden.
+                            let release = view.state.release_talk();
+                            view.dispatch(release, cx);
+                            let commands = view.state.set_hidden_in_tray(true);
+                            view.dispatch(commands, cx);
+                        });
+                        return false;
+                    }
+                    cx.defer(|cx| cx.quit());
+                    true
+                });
+            })
+            .unwrap();
+        let loop_desktop = desktop.clone();
+        let loop_tray = tray.clone();
+        let loop_hotkeys = hotkeys.clone();
+        cx.spawn(async move |cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(250))
+                    .await;
+                let mut activate = false;
+                let mut links = Vec::new();
+                for launch in activation.incoming.try_iter().take(32) {
+                    // Any forwarded launch means "show the window"; a forwarded link also routes.
+                    activate = true;
+                    for arg in &launch.args {
+                        if let Some(link) = bridge_shell::deeplink::parse(arg) {
+                            links.push(link);
+                        }
+                    }
+                }
+                let updated = window.update(cx, |view, window, cx| {
+                    if let Some(active) = loop_hotkeys.borrow_mut().as_mut() {
+                        for event in active.poll() {
+                            let commands = view.state.apply_global_hotkey(event);
+                            view.dispatch(commands, cx);
+                        }
+                    }
+                    if !loop_tray.borrow().is_hidden() {
+                        save_placement(&loop_desktop, window, cx);
+                    }
+                    let action = loop_tray
+                        .borrow_mut()
+                        .poll(view.state.unread_messages(), activate);
+                    match action {
+                        desktop::TrayAction::None => {}
+                        desktop::TrayAction::Restore => {
+                            cx.activate(true);
+                            loop_tray.borrow_mut().restore(window);
+                            // Restoring must not resume a talk that was held when the window hid.
+                            let release = view.state.release_talk();
+                            view.dispatch(release, cx);
+                            let commands = view.state.set_hidden_in_tray(false);
+                            view.dispatch(commands, cx);
+                        }
+                        desktop::TrayAction::Quit => {
+                            loop_tray.borrow_mut().shutdown();
+                            cx.quit();
+                        }
+                    }
+                    // After any restore: route forwarded links (server/channel/invite). A link
+                    // that arrives while the backend is still connecting stays pending.
+                    for link in &links {
+                        let cmds = view.state.offer_deep_link(link);
+                        view.dispatch(cmds, cx);
+                    }
+                });
+                if updated.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        cx.activate(true);
+        let commands = commands.clone();
+        let quit_view = view.clone();
+        cx.on_app_quit(move |cx| {
+            if !tray.borrow().is_hidden() {
+                let _ = window.update(cx, |_, window, cx| save_placement(&desktop, window, cx));
+            }
+            // Quitting with push-to-talk held must not leave the backend transmitting.
+            let _ = quit_view.update(cx, |view, cx| {
+                let release = view.state.release_talk();
+                view.dispatch(release, cx);
+            });
+            tray.borrow_mut().shutdown();
+            let _ = commands.send(Command::Shutdown);
+            async {}
+        })
+        .detach();
+        if let Some(secs) = exit_after {
+            cx.spawn(async move |cx| {
+                cx.background_executor()
+                    .timer(Duration::from_secs(secs))
+                    .await;
+                let _ = cx.update(|cx| {
+                    if let (Some(path), Ok(state)) =
+                        (&dump, view.read_with(cx, |v, _| debug_state(v)))
+                    {
+                        let _ = std::fs::write(path, state);
+                    }
+                    cx.quit();
+                });
+            })
+            .detach();
+        }
+    });
+    let shutdown = runtime.shutdown();
+    drop(primary);
+    match shutdown {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("Bridge network shutdown failed: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn save_placement(desktop: &RefCell<desktop::Desktop>, window: &gpui::Window, app: &App) {
+    if let Err(error) = desktop.borrow_mut().record_window(window, app) {
+        eprintln!("could not save the window placement: {error}");
+    }
+}
+
+fn acquire_instance(profile: Option<&Path>, forwarded: &[String]) -> std::io::Result<Instance> {
+    let directory = match profile {
+        Some(profile) => {
+            std::fs::create_dir_all(profile)?;
+            profile.canonicalize()?.join("instance")
+        }
+        None => single_instance::default_dir()
+            .ok_or_else(|| std::io::Error::other("desktop runtime directory unavailable"))?
+            .join("gpui"),
+    };
+    // Forward only a validated `bridge://` link (see the caller). Command-line login flags and
+    // profile data stay in the process that received them.
+    single_instance::acquire(&directory, "bridge-gpui", forwarded)
+}
+
+/// `$XDG_DATA_HOME/bridge-gpui` (or `~/.local/share/bridge-gpui`); `%LOCALAPPDATA%\bridge-gpui`.
+fn default_data_dir() -> Option<std::path::PathBuf> {
+    let base = if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from)
+    } else {
+        std::env::var_os("XDG_DATA_HOME")
+            .filter(|d| !d.is_empty())
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".local/share"))
+            })
+    };
+    base.map(|b| b.join("bridge-gpui"))
+}
+
+fn debug_state(v: &ui::ClientView) -> String {
+    let s = &v.state;
+    let rows: Vec<String> = s
+        .current_log()
+        .map(|l| {
+            l.rows
+                .iter()
+                .map(|r| format!("{}: {} [{:?}]", r.author, r.content, r.delivery))
+                .collect()
+        })
+        .unwrap_or_default();
+    format!(
+        "me={:?}\nconn={:?}\nservers={:?}\nselected_server={:?}\nselected_channel={:?}\nrows={}\n{}\nerror={:?}\ncommands={}\n",
+        s.me.as_ref().map(|u| &u.username),
+        s.conn,
+        s.servers.iter().map(|x| &x.name).collect::<Vec<_>>(),
+        s.selected_server,
+        s.selected_channel,
+        rows.len(),
+        rows.join("\n"),
+        s.last_error,
+        v.commands_sent
+    )
+}

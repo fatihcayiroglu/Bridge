@@ -10,6 +10,7 @@
 
 import { rates, toneContinuity, rtp } from '../lib/analysis.mjs';
 import { sleep, waitAudible, waitUntil } from '../lib/util.mjs';
+import { consoleExcerpt, formatExcerpt } from '../lib/join-diagnostics.mjs';
 
 const both = [0, 1];
 
@@ -105,8 +106,9 @@ export async function run({ lab, record, measure }) {
   const verdicts = table.map((r) => `${r.profile}: ${usable(r) ? 'audio usable' : 'audio DEGRADED'} (A→B audible ${r.downlink_AtoB.toneAudiblePct}% conceal ${r.downlink_AtoB.concealedPct}%, B→A audible ${r.uplink_BtoA.toneAudiblePct}% conceal ${r.uplink_BtoA.concealedPct}%, video ${r.downlink_AtoB.videoRes}@${r.downlink_AtoB.videoKbps}kbps)`);
   if (table.length) record('IMP-01', 'impairment matrix executed (per-profile measurements recorded)', 'INFO', verdicts.join(' | '));
   const mustBeUsable = ['baseline', 'latency-low-20ms', 'latency-moderate-75ms', 'jitter-low-30±5ms', 'loss-1%', 'loss-3%', 'bw-comfortable-2000k'];
-  const bad = table.filter((r) => mustBeUsable.includes(r.profile) && !usable(r)).map((r) => r.profile);
-  if (table.length) record('IMP-02', 'mild profiles keep audio usable (≥95 % audible, ≤5 % concealment both ways)', bad.length ? 'FAIL' : 'PASS', bad.length ? `degraded: ${bad.join(', ')}` : mustBeUsable.join(', '));
+  const measuredMild = table.filter((r) => mustBeUsable.includes(r.profile));
+  const bad = measuredMild.filter((r) => !usable(r)).map((r) => r.profile);
+  if (measuredMild.length) record('IMP-02', 'mild profiles keep audio usable (≥95 % audible, ≤5 % concealment both ways)', bad.length ? 'FAIL' : 'PASS', bad.length ? `degraded: ${bad.join(', ')}` : measuredMild.map((r) => r.profile).join(', '));
   const lowBw = table.find((r) => r.profile === 'bw-severe-150k');
   if (table.length) record('IMP-03', 'severe bandwidth (150 kbit/s): video yields, audio stays audible', lowBw && lowBw.downlink_AtoB.toneAudiblePct >= 90 ? 'PASS' : 'FAIL',
     lowBw ? `A→B audible ${lowBw.downlink_AtoB.toneAudiblePct}% conceal ${lowBw.downlink_AtoB.concealedPct}% video ${lowBw.downlink_AtoB.videoRes} ${lowBw.downlink_AtoB.videoKbps} kbps` : 'missing');
@@ -166,7 +168,9 @@ export async function run({ lab, record, measure }) {
     const recovered = back.ok && backA.ok;
     const cont = toneContinuity(tl, 0, { from: start - 1000 });
     record(`IMP-INT-${seconds}s`, `${seconds} s interruption: media resumes without user action`, recovered ? 'PASS' : 'FAIL',
-      `${recovered ? `A→B audible ${back.ms} ms after link restored (B→A ${backA.ms} ms later)` : 'NOT recovered within 60 s'}; longest gap ${cont.longestGapMs} ms; UI ${JSON.stringify(ui)}; ICE/conn events ${events.join(', ')}`);
+      `${recovered ? `A→B audible ${back.ms} ms after link restored (B→A ${backA.ms} ms later)` : 'NOT recovered within 60 s'}; longest gap ${cont.longestGapMs} ms; UI ${JSON.stringify(ui)}; ICE/conn events ${events.join(', ')}` +
+      // Diagnostics only (criterion unchanged): what each client logged once the link was restored.
+      (recovered ? '' : `; ${formatExcerpt('B console since restore', consoleExcerpt(B.console, end))}; ${formatExcerpt('A console since restore', consoleExcerpt(A.console, end))}`));
     measure(`interruption.${seconds}s`, { recovered, resumeAfterRestoreMs: back.ok ? back.ms : null, bResumeAtA: backA.ok ? backA.ms : null, uiInVoice: ui.inVoice, pcs: rtp(await B.sample()).pcs }, 'ms');
     if (!recovered) {
       // Rejoin so the next step starts from a working call.

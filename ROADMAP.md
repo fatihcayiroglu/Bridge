@@ -78,6 +78,20 @@
 
 ---
 
+## Masaüstü: Rust + GPUI geçişi (sahip kararı, 2026-12-10)
+
+Karar: [ADR-0015](docs/ADR-0015-rust-gpui-desktop-target.md). Rust + GPUI birincil masaüstü hedefidir; Electron, GPUI istemcisi tüm zorunlu kabul ölçütlerini karşılayana kadar geçici uyumluluk ve geri dönüş istemcisidir. Web, mobil ve sunucu mimarileri değişmez; 20261209b adayı korunur.
+
+| İş akışı | Kapsam | Durum |
+|---|---|---|
+| Windows işleme darboğazı ve GPU hızlandırma | GPUI Windows/Linux/macOS işleyicileri, kare zamanlaması, sanal listeler | Başladı 2026-12-10 |
+| Mesajlaşma eşitliği | DM ve grup sohbetleri, tepkiler, ileti dizileri, ekler | Başladı 2026-12-10 |
+| Medya | Görüntülü arama ve ekran paylaşımı, çok kullanıcılı medya, ağ kurtarma | Başladı 2026-12-10 |
+| Erişilebilirlik | NVDA (UIA), Orca (AT-SPI), VoiceOver; i18n | Başladı 2026-12-10 |
+| Kalan eşitlik | Kimlik ve hesap, roller ve izinler, Draw Together, Chess, Watch Together, bildirimler, arama, moderasyon, federasyon, şifreli yerel depolama, çevrimdışı ve CRDT eşitleme, pencere yönetimi, sistem tepsisi, kısayollar, otomatik güncelleme ve güvenli kurulum | Planlandı |
+
+Electron ancak şunlardan sonra kaldırılır: tam özellik eşitliği; PRODUCT, NATIVE, RUST, AUDIO ve MEDIA-11 kabulü; gerçek uçtan uca medya; NVDA/Orca/VoiceOver doğrulaması; fiziksel GPU kıyaslamaları; imzalı kurulum ve güncelleme.
+
 ## Orta Vadeli Hedefler
 
 ### Altyapı

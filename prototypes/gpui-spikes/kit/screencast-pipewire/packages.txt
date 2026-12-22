@@ -1,0 +1,10 @@
+pipewire-bin
+wireplumber
+xdg-desktop-portal
+xdg-desktop-portal-gnome
+gstreamer1.0-pipewire
+gstreamer1.0-tools
+gstreamer1.0-plugins-base
+gstreamer1.0-plugins-good
+libpipewire-0.3-0
+python3

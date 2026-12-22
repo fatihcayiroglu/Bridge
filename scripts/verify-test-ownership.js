@@ -95,10 +95,30 @@ const RUNNERS = [
 // koşucusunda da Jest/Vitest benzeri bir salt-listeleme kipi yoktur. Bunları
 // çalıştırmak yerine KENDİ yapılandırma/komut kaynakları okunur ve belirtilir.
 // Yapılandırma değişirse bu liste de değişmelidir — o yüzden kaynak yazılıdır.
+const packageScripts = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).scripts;
+function nodeTestFiles(scriptName) {
+  const script = packageScripts[scriptName] || '';
+  return [...script.matchAll(/"([^"]+)"|([^\s"]+)/g)]
+    .map(([, quoted, bare]) => quoted ?? bare)
+    .filter(arg => /\.test\.(js|mjs|cjs)$/.test(arg))
+    .flatMap(pattern => fs.globSync(pattern, { cwd: ROOT }))
+    .map(file => file.replace(/\\/g, '/'));
+}
+
 const CONFIG_OWNERS = [
+  // mobile-ios.yml and quality-gate.yml execute this exact standalone Node suite.
+  { owner: 'iOS harness (node:test)', prefix: 'e2e/ios/', suffixes: ['webdriver-http.test.js', 'live-channel-evidence.test.mjs', 'native-open-confirmation.test.mjs', 'appium-startup-evidence.test.mjs', 'startup-page-evidence.test.mjs', 'bridge-result-log-privacy.test.mjs'] },
+  // mobile-android.yml:73  node --test e2e/android/*.test.mjs (top level only).
+  { owner: 'Android harness (node:test)', prefix: 'e2e/android/', suffixes: ['.test.mjs'], topLevelOnly: true },
+  // deepmerge-security.yml runs the installed-package check against the published tarball.
+  { owner: 'deepmerge security (node:test)', prefix: 'scripts/', suffixes: ['deepmerge-installed.test.mjs'] },
+  // mobile-ios.yml compiles and executes this suite with real Apple frameworks.
+  { owner: 'iOS Keychain (swiftc)', prefix: 'e2e/ios/', suffixes: ['key-vault.test.swift'] },
   // package.json:33 test:release-integrity; quality-gate.yml ve quality-gate.sh
   // bu komutu ayrıca doğrudan çağırır.
-  { owner: 'release integrity (node:test)', prefix: 'scripts/', suffixes: ['release-integrity.test.js', 'product-surface-contract.test.js', 'final23-adversarial-contract.test.js', 'backup-tools.test.js', 'require-no-skipped-tests.test.js', 'provision-portable-source-key.test.js', 'portable-trust-registry.test.js', 'check-svelte-boundary.test.js'] },
+  // Derived from the script itself (exact paths), so the list cannot drift from what runs.
+  { owner: 'release integrity (node:test)', exact: nodeTestFiles('test:release-integrity') },
+  { owner: 'recovered suites (node:test)', exact: nodeTestFiles('test:recovered') },
   // e2e/playwright.config.ts:18  testDir: './tests'
   // e2e/playwright.config.ts:23  testIgnore: ['**/tests-legacy/**']
   { owner: 'e2e (playwright)', prefix: 'e2e/tests/',      suffixes: ['.spec.ts', '.test.ts'] },
@@ -117,7 +137,8 @@ const CONFIG_OWNERS = [
 const KNOWN_UNOWNED = {};
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage', 'build', '_archived_legacy']);
-const TEST_SUFFIXES = ['.test.ts', '.test.tsx', '.test.js', '.spec.ts', '.spec.js', '.pgtest.ts'];
+// .mjs/.cjs were missing until 2026-11-07: 18 committed node:test files were invisible to this gate.
+const TEST_SUFFIXES = ['.test.ts', '.test.tsx', '.test.js', '.test.mjs', '.test.cjs', '.spec.ts', '.spec.js', '.spec.mjs', '.pgtest.ts', '.test.swift'];
 
 function walk(dir, out = []) {
   let entries;
@@ -169,7 +190,9 @@ const onDisk = walk(ROOT).map(p => path.relative(ROOT, p).replace(/\\/g, '/'));
 // Koşucuya sorulamayan projeler için yapılandırmadan türetilmiş sahiplik.
 for (const rel of onDisk) {
   if (claimed.has(norm(path.join(ROOT, rel)))) continue;
-  const c = CONFIG_OWNERS.find(o => rel.startsWith(o.prefix) && o.suffixes.some(x => rel.endsWith(x)));
+  const c = CONFIG_OWNERS.find(o => o.exact
+    ? o.exact.includes(rel)
+    : rel.startsWith(o.prefix) && o.suffixes.some(x => rel.endsWith(x)) && (!o.topLevelOnly || !rel.slice(o.prefix.length).includes('/')));
   if (c) {
     claimed.set(norm(path.join(ROOT, rel)), c.owner);
     runnerCounts[c.owner] = (runnerCounts[c.owner] || 0) + 1;
@@ -179,6 +202,23 @@ for (const rel of onDisk) {
 const unclaimed = onDisk.filter(rel => !claimed.has(norm(path.join(ROOT, rel))));
 const knownDebt = unclaimed.filter(rel => rel in KNOWN_UNOWNED);
 const orphans   = unclaimed.filter(rel => !(rel in KNOWN_UNOWNED));
+
+// --owner <file...>: the runner that claims each named test file (repository-relative paths).
+// Exit 1 if any named file is not a test file on disk or no runner claims it. Used to map a
+// change's tests to the runner that actually executes them.
+const ownerAt = process.argv.indexOf('--owner');
+if (ownerAt !== -1) {
+  const asked = process.argv.slice(ownerAt + 1).filter((a) => !a.startsWith('--'));
+  if (!asked.length) { console.error('usage: verify-test-ownership.js --owner <test file> [...]'); process.exit(2); }
+  let bad = false;
+  for (const rel of asked.map((a) => a.replace(/\\/g, '/'))) {
+    const runner = onDisk.includes(rel) ? claimed.get(norm(path.join(ROOT, rel))) : undefined;
+    if (!onDisk.includes(rel)) { console.log(`${rel}\tNOT-A-TEST-FILE-ON-DISK`); bad = true; }
+    else if (!runner) { console.log(`${rel}\tUNOWNED`); bad = true; }
+    else console.log(`${rel}\t${runner}`);
+  }
+  process.exit(bad ? 1 : 0);
+}
 
 if (process.argv.includes('--json')) {
   console.log(JSON.stringify({ onDisk: onDisk.length, claimed: claimed.size, runnerCounts, orphans, unavailable }, null, 2));

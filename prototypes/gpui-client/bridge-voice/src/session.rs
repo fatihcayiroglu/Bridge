@@ -1,0 +1,1440 @@
+use std::{
+    collections::HashMap,
+    future::{Future, pending},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, Instant},
+};
+
+use bridge_net::{ApiError, Realtime};
+use bytes::Bytes;
+use serde_json::{Value, json};
+use tokio::time::Instant as JoinInstant;
+use webrtc::{
+    api::{
+        APIBuilder,
+        interceptor_registry::register_default_interceptors,
+        media_engine::{MIME_TYPE_OPUS, MIME_TYPE_VP8, MediaEngine},
+        setting_engine::SettingEngine,
+    },
+    ice::network_type::NetworkType,
+    interceptor::registry::Registry,
+    media::Sample,
+    peer_connection::{
+        RTCPeerConnection, configuration::RTCConfiguration,
+        peer_connection_state::RTCPeerConnectionState,
+        sdp::session_description::RTCSessionDescription,
+    },
+    rtp_transceiver::{
+        RTCPFeedback, RTCRtpTransceiverInit,
+        rtp_codec::{
+            RTCRtpCodecCapability, RTCRtpCodecParameters, RTCRtpHeaderExtensionCapability,
+            RTPCodecType,
+        },
+        rtp_transceiver_direction::RTCRtpTransceiverDirection,
+    },
+    track::track_local::{TrackLocal, track_local_static_sample::TrackLocalStaticSample},
+};
+
+#[cfg(vp8_codec)]
+use crate::video::rtc::{receive_video, spawn_rtcp_reader, spawn_video_sender};
+use crate::{
+    Result, VoiceError,
+    audio::{AudioSink, AudioSource, FRAME},
+    sdp::{self, ConsumerDesc, OPUS_FMTP, OPUS_PT, VP8_PT},
+    video::{VideoKind, VideoSink, VideoSource},
+};
+
+/// Producer id → kind for consumers of video producers (filled before consuming).
+pub(crate) type VideoKinds = Arc<Mutex<HashMap<String, VideoKind>>>;
+
+const T: Duration = Duration::from_secs(15);
+const JOIN_LIMIT: Duration = Duration::from_secs(45);
+const GENERATION_CHECK_INTERVAL: Duration = Duration::from_millis(25);
+const SIGNAL_CLEANUP_LIMIT: Duration = Duration::from_secs(2);
+const LOCAL_CLEANUP_LIMIT: Duration = Duration::from_secs(6);
+const AUDIO_QUEUE_FRAMES: usize = 4;
+
+/// Media-level counters (no audio content).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct VoiceStats {
+    pub producer_id: String,
+    pub sent_frames: u64,
+    /// producerId → RTP packets received for that producer's consumer.
+    pub received_rtp: HashMap<String, u64>,
+    pub consumers: usize,
+    pub send_state: String,
+    pub recv_state: String,
+    /// Our video producers: server producer key (`video` / `screen`) → producer id.
+    pub video_producers: HashMap<String, String>,
+    /// Per producer key: encoded frames written to the track, keyframes among them, frames the
+    /// encoder thread dropped because the writer was behind.
+    pub video_frames_sent: HashMap<String, u64>,
+    pub video_keyframes_sent: HashMap<String, u64>,
+    pub video_frames_dropped: HashMap<String, u64>,
+    /// Per remote producer id: decoded pictures, keyframes, last decoded size, decode errors, PLIs.
+    pub video_frames_decoded: HashMap<String, u64>,
+    pub video_keyframes_received: HashMap<String, u64>,
+    pub video_last_size: HashMap<String, (u32, u32)>,
+    pub video_decode_errors: HashMap<String, u64>,
+    pub video_plis_sent: HashMap<String, u64>,
+    /// Producer keys whose capture source ended (e.g. the user stopped the share in the OS).
+    pub video_sources_ended: Vec<String>,
+    pub video_errors: Vec<String>,
+}
+
+/// The send PeerConnection's negotiated sections (audio first, video transceivers appended).
+struct SendSide {
+    #[cfg(vp8_codec)]
+    transport: Value,
+    #[cfg(vp8_codec)]
+    sections: Vec<SendSection>,
+    /// One transceiver per video kind, created on first use and reused after stop/start.
+    video: HashMap<VideoKind, VideoTx>,
+}
+
+struct VideoTx {
+    #[cfg(vp8_codec)]
+    sender: Arc<webrtc::rtp_transceiver::rtp_sender::RTCRtpSender>,
+    #[cfg(vp8_codec)]
+    track: Arc<TrackLocalStaticSample>,
+    #[cfg(vp8_codec)]
+    mid: String,
+    #[cfg(vp8_codec)]
+    local: sdp::LocalSection,
+    running: Option<VideoTransmission>,
+}
+
+struct VideoTransmission {
+    stop: Arc<AtomicBool>,
+    rtcp: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for VideoTransmission {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        self.rtcp.abort();
+    }
+}
+
+#[derive(Default)]
+struct VideoRecv {
+    sink: Option<Arc<dyn VideoSink>>,
+    /// Video producers seen before a sink was attached (existing peers at join, or announced).
+    pending: Vec<(String, VideoKind)>,
+}
+
+struct Recv {
+    transport: Value,
+    pc: Option<Arc<RTCPeerConnection>>,
+    consumers: Vec<ConsumerDesc>,
+    connected: bool,
+    version: u32,
+}
+
+pub struct VoiceSession {
+    rt: Arc<Realtime>,
+    signaling_generation: u32,
+    channel_id: String,
+    caps: Value,
+    send_pc: Arc<RTCPeerConnection>,
+    send: tokio::sync::Mutex<SendSide>,
+    recv: tokio::sync::Mutex<Recv>,
+    ssrc_to_producer: Arc<Mutex<HashMap<u32, String>>>,
+    video_kinds: VideoKinds,
+    video_recv: Arc<Mutex<VideoRecv>>,
+    sink: Arc<dyn AudioSink>,
+    stats: Arc<Mutex<VoiceStats>>,
+    stop: Arc<AtomicBool>,
+}
+
+struct JoiningVoice {
+    attempted_membership: bool,
+    last_settling: Option<ApiError>,
+    send_pc: Option<Arc<RTCPeerConnection>>,
+    session: Option<Arc<VoiceSession>>,
+}
+
+fn opus_capability() -> RTCRtpCodecCapability {
+    RTCRtpCodecCapability {
+        mime_type: MIME_TYPE_OPUS.to_owned(),
+        clock_rate: 48000,
+        channels: 2,
+        sdp_fmtp_line: OPUS_FMTP.to_owned(),
+        rtcp_feedback: vec![],
+    }
+}
+
+fn vp8_capability() -> RTCRtpCodecCapability {
+    RTCRtpCodecCapability {
+        mime_type: MIME_TYPE_VP8.to_owned(),
+        clock_rate: 90000,
+        channels: 0,
+        sdp_fmtp_line: String::new(),
+        rtcp_feedback: sdp::VIDEO_RTCP_FB
+            .iter()
+            .map(|(typ, parameter)| RTCPFeedback {
+                typ: typ.to_string(),
+                parameter: parameter.to_string(),
+            })
+            .collect(),
+    }
+}
+
+fn vp8_rtcp_feedback() -> Value {
+    Value::Array(
+        sdp::VIDEO_RTCP_FB
+            .iter()
+            .map(|(typ, parameter)| json!({ "type": typ, "parameter": parameter }))
+            .collect(),
+    )
+}
+
+/// What this client can receive (sent with sfu:join / sfu:consume): Opus and VP8. VP8 is the
+/// router's first video codec and what the web client sends by default; the SFU never transcodes.
+pub fn rtp_capabilities() -> Value {
+    json!({
+        "codecs": [
+            { "kind": "audio", "mimeType": "audio/opus", "preferredPayloadType": OPUS_PT, "clockRate": 48000,
+              "channels": 2, "parameters": { "minptime": 10, "useinbandfec": 1 }, "rtcpFeedback": [] },
+            { "kind": "video", "mimeType": "video/VP8", "preferredPayloadType": VP8_PT, "clockRate": 90000,
+              "parameters": {}, "rtcpFeedback": vp8_rtcp_feedback() }
+        ],
+        "headerExtensions": []
+    })
+}
+
+async fn new_pc() -> Result<Arc<RTCPeerConnection>> {
+    let mut m = MediaEngine::default();
+    m.register_codec(
+        RTCRtpCodecParameters {
+            capability: opus_capability(),
+            payload_type: OPUS_PT,
+            ..Default::default()
+        },
+        RTPCodecType::Audio,
+    )?;
+    m.register_codec(
+        RTCRtpCodecParameters {
+            capability: vp8_capability(),
+            payload_type: VP8_PT,
+            ..Default::default()
+        },
+        RTPCodecType::Video,
+    )?;
+    // The server's encoding normalisation drops the SSRC of a single-encoding video producer
+    // (encodings.ts), so mediasoup routes our video by the sdes:mid header extension, as it
+    // does for the browser's screen share.
+    m.register_header_extension(
+        RTCRtpHeaderExtensionCapability {
+            uri: sdp::MID_EXT_URI.to_owned(),
+        },
+        RTPCodecType::Video,
+        None,
+    )?;
+    let registry = register_default_interceptors(Registry::new(), &mut m)?;
+    let mut s = SettingEngine::default();
+    s.set_include_loopback_candidate(true);
+    s.set_network_types(vec![NetworkType::Udp4]);
+    let api = APIBuilder::new()
+        .with_media_engine(m)
+        .with_interceptor_registry(registry)
+        .with_setting_engine(s)
+        .build();
+    Ok(Arc::new(
+        api.new_peer_connection(RTCConfiguration::default()).await?,
+    ))
+}
+
+async fn wait_connected(pc: &Arc<RTCPeerConnection>) -> Result<()> {
+    let (tx, mut rx) = tokio::sync::watch::channel(pc.connection_state());
+    pc.on_peer_connection_state_change(Box::new(move |s| {
+        let _ = tx.send(s);
+        Box::pin(async {})
+    }));
+    if pc.connection_state() == RTCPeerConnectionState::Connected {
+        return Ok(());
+    }
+    tokio::time::timeout(T, async {
+        loop {
+            match *rx.borrow() {
+                RTCPeerConnectionState::Connected => return Ok(()),
+                RTCPeerConnectionState::Failed | RTCPeerConnectionState::Closed => {
+                    return Err(VoiceError::WebRtc(
+                        "peer connection ended during setup".into(),
+                    ));
+                }
+                _ => {}
+            }
+            if rx.changed().await.is_err() {
+                return Err(VoiceError::WebRtc("state channel closed".into()));
+            }
+        }
+    })
+    .await
+    .map_err(|_| VoiceError::Timeout(format!("ICE/DTLS (state {:?})", pc.connection_state())))?
+}
+
+async fn local_sdp(pc: &Arc<RTCPeerConnection>, desc: RTCSessionDescription) -> Result<String> {
+    let mut gather = pc.gathering_complete_promise().await;
+    pc.set_local_description(desc).await?;
+    let _ = tokio::time::timeout(T, gather.recv())
+        .await
+        .map_err(|_| VoiceError::Timeout("local ICE candidates".into()))?;
+    Ok(pc
+        .local_description()
+        .await
+        .ok_or_else(|| VoiceError::Protocol("no local description".into()))?
+        .sdp)
+}
+
+impl VoiceSession {
+    /// Join on a socket with no other active voice session. The caller must await
+    /// the result before reusing the socket for a different room.
+    pub async fn join(
+        rt: Arc<Realtime>,
+        channel_id: &str,
+        server_id: Option<&str>,
+        source: Box<dyn AudioSource>,
+        sink: Arc<dyn AudioSink>,
+    ) -> Result<Arc<Self>> {
+        let generation = rt.generation();
+        Self::join_for_generation(rt, generation, channel_id, server_id, source, sink).await
+    }
+
+    pub async fn join_for_generation(
+        rt: Arc<Realtime>,
+        generation: u32,
+        channel_id: &str,
+        server_id: Option<&str>,
+        source: Box<dyn AudioSource>,
+        sink: Arc<dyn AudioSink>,
+    ) -> Result<Arc<Self>> {
+        Self::join_for_generation_until(
+            rt,
+            generation,
+            channel_id,
+            server_id,
+            source,
+            sink,
+            pending(),
+        )
+        .await
+    }
+
+    /// Cancel setup cooperatively, so any attempted membership can be rolled back before this
+    /// socket is used again. The caller must await the result and cleanup.
+    pub async fn join_for_generation_until(
+        rt: Arc<Realtime>,
+        generation: u32,
+        channel_id: &str,
+        server_id: Option<&str>,
+        source: Box<dyn AudioSource>,
+        sink: Arc<dyn AudioSink>,
+        cancelled: impl Future<Output = ()> + Send,
+    ) -> Result<Arc<Self>> {
+        check_generation(&rt, generation)?;
+        let deadline = JoinInstant::now() + JOIN_LIMIT;
+        let mut joining = JoiningVoice {
+            attempted_membership: false,
+            last_settling: None,
+            send_pc: None,
+            session: None,
+        };
+        let result = guarded_setup(
+            deadline,
+            || rt.generation() == generation,
+            cancelled,
+            Self::connect_room(
+                &rt,
+                generation,
+                channel_id,
+                server_id,
+                sink,
+                &mut joining,
+                deadline,
+            ),
+        )
+        .await
+        .unwrap_or_else(|| Err(join_deadline_error(joining.last_settling.take())));
+        match result {
+            Ok((session, track)) if rt.generation() == generation => {
+                spawn_sender(source, track, session.stats.clone(), session.stop.clone());
+                Ok(session)
+            }
+            result => {
+                if joining.attempted_membership {
+                    leave_signaling(&rt, generation, channel_id).await;
+                }
+                if let Some(session) = joining.session {
+                    session.close_local().await;
+                } else if let Some(pc) = joining.send_pc {
+                    let _ = tokio::time::timeout(LOCAL_CLEANUP_LIMIT, pc.close()).await;
+                }
+                match result {
+                    Err(error) => Err(error),
+                    Ok(_) => Err(stale_setup()),
+                }
+            }
+        }
+    }
+
+    async fn connect_room(
+        rt: &Arc<Realtime>,
+        generation: u32,
+        channel_id: &str,
+        server_id: Option<&str>,
+        sink: Arc<dyn AudioSink>,
+        pending: &mut JoiningVoice,
+        deadline: JoinInstant,
+    ) -> Result<(Arc<Self>, Arc<TrackLocalStaticSample>)> {
+        let request = |event: &'static str, payload, response: &'static str, budget| async move {
+            if rt.generation() != generation {
+                return Err(ApiError::Socket(
+                    "signaling changed during voice setup".into(),
+                ));
+            }
+            rt.request(event, payload, response, budget).await
+        };
+        request_room(deadline, &mut pending.last_settling, |budget| {
+            request(
+                "sfu:get-rtp-capabilities",
+                json!({ "channelId": channel_id }),
+                "sfu:rtp-capabilities",
+                budget,
+            )
+        })
+        .await?;
+        check_generation(rt, generation)?;
+        let caps = rtp_capabilities();
+        // Membership may have committed even if the join response never arrives.
+        pending.attempted_membership = true;
+        let joined = request_room(deadline, &mut pending.last_settling, |budget| {
+            request(
+                "sfu:join",
+                json!({ "channelId": channel_id, "serverId": server_id, "rtpCapabilities": caps }),
+                "sfu:joined",
+                budget,
+            )
+        })
+        .await?;
+        check_generation(rt, generation)?;
+
+        // ── send transport + producer ──
+        let st = rt
+            .request(
+                "sfu:create-transport",
+                json!({ "channelId": channel_id, "direction": "send" }),
+                "sfu:transport-created",
+                T,
+            )
+            .await?;
+        let send_pc = new_pc().await?;
+        pending.send_pc = Some(send_pc.clone());
+        let track = Arc::new(TrackLocalStaticSample::new(
+            opus_capability(),
+            "mic".into(),
+            "bridge-gpui".into(),
+        ));
+        send_pc
+            .add_transceiver_from_track(
+                track.clone() as Arc<dyn TrackLocal + Send + Sync>,
+                Some(RTCRtpTransceiverInit {
+                    direction: RTCRtpTransceiverDirection::Sendonly,
+                    send_encodings: vec![],
+                }),
+            )
+            .await?;
+        let offer = send_pc.create_offer(None).await?;
+        let local = local_sdp(&send_pc, offer).await?;
+        let mid = sdp::sdp_attr(&local, "a=mid:").unwrap_or("0").to_string();
+        let ssrc: u32 = local
+            .lines()
+            .find_map(|l| {
+                l.strip_prefix("a=ssrc:")
+                    .and_then(|r| r.split_whitespace().next())
+                    .and_then(|s| s.parse().ok())
+            })
+            .ok_or_else(|| VoiceError::Protocol("no ssrc in local offer".into()))?;
+        let cname = local
+            .lines()
+            .find_map(|l| {
+                l.strip_prefix("a=ssrc:")
+                    .and_then(|r| r.split_once(" cname:"))
+                    .map(|(_, c)| c.trim().to_string())
+            })
+            .unwrap_or_else(|| "bridge-gpui".into());
+        rt.request(
+            "sfu:connect-transport",
+            json!({ "channelId": channel_id, "direction": "send", "dtlsParameters": sdp::local_dtls_parameters(&local)? }),
+            "sfu:transport-connected",
+            T,
+        )
+        .await?;
+        send_pc
+            .set_remote_description(RTCSessionDescription::answer(sdp::send_answer(&st, &mid)?)?)
+            .await?;
+        wait_connected(&send_pc).await?;
+        check_generation(rt, generation)?;
+        let produced = rt
+            .request(
+                "sfu:produce",
+                json!({ "channelId": channel_id, "kind": "audio", "appData": {},
+                    "rtpParameters": { "mid": mid,
+                        "codecs": [{ "mimeType": "audio/opus", "payloadType": OPUS_PT, "clockRate": 48000, "channels": 2,
+                                     "parameters": { "minptime": 10, "useinbandfec": 1 }, "rtcpFeedback": [] }],
+                        "headerExtensions": [], "encodings": [{ "ssrc": ssrc }], "rtcp": { "cname": cname, "reducedSize": true } } }),
+                "sfu:produced",
+                T,
+            )
+            .await?;
+        let producer_id = produced["producerId"]
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .ok_or_else(|| VoiceError::Protocol("missing producer ID".into()))?
+            .to_owned();
+
+        let stats = Arc::new(Mutex::new(VoiceStats {
+            producer_id: producer_id.clone(),
+            send_state: "connected".into(),
+            ..Default::default()
+        }));
+        let stop = Arc::new(AtomicBool::new(false));
+        let rt_ = rt
+            .request(
+                "sfu:create-transport",
+                json!({ "channelId": channel_id, "direction": "recv" }),
+                "sfu:transport-created",
+                T,
+            )
+            .await?;
+        let session = Arc::new(Self {
+            rt: rt.clone(),
+            signaling_generation: generation,
+            channel_id: channel_id.to_string(),
+            caps,
+            send_pc,
+            send: tokio::sync::Mutex::new(SendSide {
+                #[cfg(vp8_codec)]
+                transport: st,
+                #[cfg(vp8_codec)]
+                sections: vec![SendSection::audio(&mid)],
+                video: HashMap::new(),
+            }),
+            recv: tokio::sync::Mutex::new(Recv {
+                transport: rt_,
+                pc: None,
+                consumers: vec![],
+                connected: false,
+                version: 1,
+            }),
+            ssrc_to_producer: Arc::new(Mutex::new(HashMap::new())),
+            video_kinds: Arc::new(Mutex::new(HashMap::new())),
+            video_recv: Arc::new(Mutex::new(VideoRecv::default())),
+            sink,
+            stats,
+            stop,
+        });
+        pending.session = Some(session.clone());
+        for peer in joined["existingPeers"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+        {
+            for p in peer["producers"].as_array().cloned().unwrap_or_default() {
+                let Some(pid) = p["producerId"].as_str() else {
+                    continue;
+                };
+                match p["kind"].as_str() {
+                    Some("audio" | "screen-audio") => session.consume(pid).await?,
+                    // Video is consumed once the app attaches a sink (attach_video).
+                    Some(key) => {
+                        if let Some(kind) = VideoKind::from_producer_key(key) {
+                            session
+                                .video_recv
+                                .lock()
+                                .unwrap()
+                                .pending
+                                .push((pid.to_string(), kind));
+                        }
+                    }
+                    None => {}
+                }
+            }
+        }
+        Ok((session, track))
+    }
+
+    /// Feed socket events the backend receives (`sfu:new-producer`, `sfu:producer-closed`).
+    pub async fn handle_event(&self, event: &str, payload: &Value) -> Result<()> {
+        if self.stop.load(Ordering::Acquire) || self.rt.generation() != self.signaling_generation {
+            return Ok(());
+        }
+        if payload["channelId"]
+            .as_str()
+            .is_some_and(|id| id != self.channel_id)
+        {
+            return Ok(());
+        }
+        if event == "sfu:new-producer"
+            && let Some(pid) = payload["producerId"].as_str()
+        {
+            let own = {
+                let s = self.stats.lock().unwrap();
+                pid == s.producer_id || s.video_producers.values().any(|p| p == pid)
+            };
+            if own {
+                return Ok(());
+            }
+            match payload["kind"].as_str() {
+                Some("audio" | "screen-audio") => return self.consume(pid).await,
+                Some(key) => {
+                    if let Some(kind) = VideoKind::from_producer_key(key) {
+                        let attached = {
+                            let mut v = self.video_recv.lock().unwrap();
+                            if v.sink.is_none() {
+                                v.pending.push((pid.to_string(), kind));
+                            }
+                            v.sink.is_some()
+                        };
+                        if attached {
+                            return self.consume_video(pid, kind).await;
+                        }
+                    }
+                }
+                None => {}
+            }
+        }
+        if event == "sfu:producer-closed"
+            && let Some(pid) = payload["producerId"].as_str()
+        {
+            let sink = {
+                let mut v = self.video_recv.lock().unwrap();
+                v.pending.retain(|(p, _)| p != pid);
+                v.sink.clone()
+            };
+            if self.video_kinds.lock().unwrap().remove(pid).is_some()
+                && let Some(sink) = sink
+            {
+                sink.on_video_ended(pid);
+            }
+            return self.producer_closed(pid).await;
+        }
+        Ok(())
+    }
+
+    /// The server closed our consumer of `producer_id` (its producer left). Disable the m-section
+    /// so the receiver, its RTP reader and its decoder thread stop.
+    async fn producer_closed(&self, producer_id: &str) -> Result<()> {
+        let mut recv = self.recv.lock().await;
+        if self.stop.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        let Some(c) = recv
+            .consumers
+            .iter_mut()
+            .find(|c| c.producer_id == producer_id && !c.closed)
+        else {
+            return Ok(());
+        };
+        c.closed = true;
+        let ssrc = c.ssrc as u32;
+        self.ssrc_to_producer.lock().unwrap().remove(&ssrc);
+        recv.version += 1;
+        if let Some(pc) = recv.pc.clone() {
+            let offer = sdp::recv_offer(&recv.transport, &recv.consumers, recv.version)?;
+            pc.set_remote_description(RTCSessionDescription::offer(offer)?)
+                .await?;
+            let answer = pc.create_answer(None).await?;
+            pc.set_local_description(answer).await?;
+        }
+        self.stats.lock().unwrap().consumers = active(&recv.consumers);
+        Ok(())
+    }
+
+    async fn consume(&self, producer_id: &str) -> Result<()> {
+        let mut recv = self.recv.lock().await;
+        if self.stop.load(Ordering::Acquire)
+            || recv.consumers.iter().any(|c| c.producer_id == producer_id)
+        {
+            return Ok(());
+        }
+        let consumed = self
+            .rt
+            .request(
+                "sfu:consume",
+                json!({ "channelId": self.channel_id, "producerId": producer_id, "rtpCapabilities": self.caps }),
+                "sfu:consumed",
+                T,
+            )
+            .await?;
+        if self.stop.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        let desc = ConsumerDesc::from_consumed(&consumed, recv.consumers.len())?;
+        self.ssrc_to_producer
+            .lock()
+            .unwrap()
+            .insert(desc.ssrc as u32, desc.producer_id.clone());
+        recv.consumers.push(desc);
+        recv.version += 1;
+        let pc = match &recv.pc {
+            Some(pc) => pc.clone(),
+            None => {
+                let pc = new_pc().await?;
+                self.install_track_handler(&pc);
+                recv.pc = Some(pc.clone());
+                pc
+            }
+        };
+        let offer = sdp::recv_offer(&recv.transport, &recv.consumers, recv.version)?;
+        pc.set_remote_description(RTCSessionDescription::offer(offer)?)
+            .await?;
+        let answer = pc.create_answer(None).await?;
+        let local = local_sdp(&pc, answer).await?;
+        if !recv.connected {
+            self.rt
+                .request(
+                    "sfu:connect-transport",
+                    json!({ "channelId": self.channel_id, "direction": "recv", "dtlsParameters": sdp::local_dtls_parameters(&local)? }),
+                    "sfu:transport-connected",
+                    T,
+                )
+                .await?;
+            wait_connected(&pc).await?;
+            recv.connected = true;
+            self.stats.lock().unwrap().recv_state = "connected".into();
+        }
+        // Like the server, resume-consumer has no acknowledgement.
+        self.rt
+            .emit(
+                "sfu:resume-consumer",
+                json!({ "producerId": producer_id, "requestId": bridge_net::random_id("resume") }),
+            )
+            .await?;
+        self.stats.lock().unwrap().consumers = active(&recv.consumers);
+        Ok(())
+    }
+
+    /// Start receiving remote video into `sink`: consumes every camera/screen producer already in
+    /// the room and every one announced later.
+    pub async fn attach_video(&self, sink: Arc<dyn VideoSink>) -> Result<()> {
+        let pending = {
+            let mut v = self.video_recv.lock().unwrap();
+            v.sink = Some(sink);
+            std::mem::take(&mut v.pending)
+        };
+        for (pid, kind) in pending {
+            self.consume_video(&pid, kind).await?;
+        }
+        Ok(())
+    }
+
+    async fn consume_video(&self, producer_id: &str, kind: VideoKind) -> Result<()> {
+        self.video_kinds
+            .lock()
+            .unwrap()
+            .insert(producer_id.to_string(), kind);
+        self.consume(producer_id).await
+    }
+
+    /// Publish a camera or screen share from `source` on the send transport. Returns the server's
+    /// producer id. The first start of each kind adds a VP8 transceiver (renegotiated locally:
+    /// mediasoup's side is a synthesised answer, DTLS/ICE stay up); later starts reuse it.
+    pub async fn start_video(
+        &self,
+        kind: VideoKind,
+        source: Box<dyn VideoSource>,
+    ) -> Result<String> {
+        self.start_video_until(kind, source, || false)
+            .await?
+            .ok_or_else(|| VoiceError::Protocol("video publication cancelled".into()))
+    }
+
+    /// Finish any in-flight signaling before returning from a cancelled publication.
+    pub async fn start_video_until(
+        &self,
+        kind: VideoKind,
+        source: Box<dyn VideoSource>,
+        cancelled: impl Fn() -> bool + Send,
+    ) -> Result<Option<String>> {
+        if cancelled() {
+            return Ok(None);
+        }
+        #[cfg(not(vp8_codec))]
+        {
+            let _ = (kind, source);
+            Err(VoiceError::Video(
+                "VP8 codec is not built on this platform yet".into(),
+            ))
+        }
+        #[cfg(vp8_codec)]
+        self.publish_video(kind, source, cancelled).await
+    }
+
+    #[cfg(vp8_codec)]
+    async fn publish_video(
+        &self,
+        kind: VideoKind,
+        source: Box<dyn VideoSource>,
+        cancelled: impl Fn() -> bool + Send,
+    ) -> Result<Option<String>> {
+        if self.stop.load(Ordering::Acquire) {
+            return Err(VoiceError::Protocol("voice session closed".into()));
+        }
+        let mut send = self.send.lock().await;
+        if cancelled() {
+            return Ok(None);
+        }
+        if send.video.get(&kind).is_some_and(|v| v.running.is_some()) {
+            return Err(VoiceError::Protocol(format!(
+                "{} already published",
+                kind.producer_key()
+            )));
+        }
+        if !send.video.contains_key(&kind) {
+            let track = Arc::new(TrackLocalStaticSample::new(
+                vp8_capability(),
+                kind.producer_key().into(),
+                "bridge-gpui".into(),
+            ));
+            let transceiver = self
+                .send_pc
+                .add_transceiver_from_track(
+                    track.clone() as Arc<dyn TrackLocal + Send + Sync>,
+                    Some(RTCRtpTransceiverInit {
+                        direction: RTCRtpTransceiverDirection::Sendonly,
+                        send_encodings: vec![],
+                    }),
+                )
+                .await?;
+            let offer = self.send_pc.create_offer(None).await?;
+            self.send_pc.set_local_description(offer).await?;
+            let local = self
+                .send_pc
+                .local_description()
+                .await
+                .ok_or_else(|| VoiceError::Protocol("no local description".into()))?
+                .sdp;
+            let mid = sdp::last_mid(&local)
+                .ok_or_else(|| VoiceError::Protocol("no mid for video".into()))?;
+            let info = sdp::local_section(&local, &mid)?;
+            send.sections.push(SendSection {
+                mid: mid.clone(),
+                video: Some((VP8_PT, info.mid_ext)),
+            });
+            let answer = sdp::send_answer_sections(&send.transport, &send.sections)?;
+            self.send_pc
+                .set_remote_description(RTCSessionDescription::answer(answer)?)
+                .await?;
+            send.video.insert(
+                kind,
+                VideoTx {
+                    sender: transceiver.sender().await,
+                    track,
+                    mid,
+                    local: info,
+                    running: None,
+                },
+            );
+        }
+        let tx = send.video.get_mut(&kind).expect("transceiver");
+        let Some(mid_ext) = tx.local.mid_ext else {
+            return Err(VoiceError::Protocol(
+                "video section negotiated without sdes:mid".into(),
+            ));
+        };
+        let mut app_data = json!({});
+        if kind == VideoKind::Screen {
+            app_data["screen"] = json!(true);
+        }
+        if cancelled() {
+            return Ok(None);
+        }
+        let produced = self
+            .rt
+            .request(
+                "sfu:produce",
+                json!({ "channelId": self.channel_id, "kind": "video", "appData": app_data,
+                    "rtpParameters": { "mid": tx.mid,
+                        "codecs": [{ "mimeType": "video/VP8", "payloadType": VP8_PT, "clockRate": 90000,
+                                     "parameters": {}, "rtcpFeedback": vp8_rtcp_feedback() }],
+                        "headerExtensions": [{ "uri": sdp::MID_EXT_URI, "id": mid_ext, "encrypt": false, "parameters": {} }],
+                        // One VP8 stream. A scalability mode keeps the server from replacing this
+                        // encoding with its 3-layer rid simulcast defaults (encodings.ts), which a
+                        // single unlabelled stream could never match.
+                        "encodings": [{ "ssrc": tx.local.ssrc, "scalabilityMode": "L1T1" }],
+                        "rtcp": { "cname": tx.local.cname, "reducedSize": true } } }),
+                "sfu:produced",
+                T,
+            )
+            .await;
+        if cancelled() {
+            self.close_video_producer(kind).await?;
+            return Ok(None);
+        }
+        let produced = produced?;
+        let producer_id = produced["producerId"]
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .ok_or_else(|| VoiceError::Protocol("missing video producer ID".into()))?
+            .to_owned();
+        let stop = Arc::new(AtomicBool::new(false));
+        {
+            let mut stats = self.stats.lock().unwrap();
+            stats
+                .video_sources_ended
+                .retain(|key| key != kind.producer_key());
+            stats
+                .video_producers
+                .insert(kind.producer_key().into(), producer_id.clone());
+        }
+        // Either the session or this producer stopping ends the sender.
+        let session_stop = self.stop.clone();
+        {
+            let stop = stop.clone();
+            tokio::spawn(async move {
+                while !stop.load(Ordering::Relaxed) && !session_stop.load(Ordering::Relaxed) {
+                    tokio::time::sleep(GENERATION_CHECK_INTERVAL).await;
+                }
+                stop.store(true, Ordering::Release);
+            });
+        }
+        let force_keyframe = Arc::new(AtomicBool::new(true));
+        let rtcp = spawn_rtcp_reader(tx.sender.clone(), force_keyframe.clone(), stop.clone());
+        tx.running = Some(VideoTransmission {
+            stop: stop.clone(),
+            rtcp,
+        });
+        spawn_video_sender(
+            kind,
+            producer_id.clone(),
+            source,
+            tx.track.clone(),
+            force_keyframe,
+            self.stats.clone(),
+            stop,
+        );
+        Ok(Some(producer_id))
+    }
+
+    /// Stop publishing `kind`: the encoder stops and the server closes the producer (receivers get
+    /// `sfu:producer-closed`). The transceiver stays for a later restart.
+    pub async fn stop_video(&self, kind: VideoKind) -> Result<()> {
+        let mut send = self.send.lock().await;
+        let Some(running) = send.video.get_mut(&kind).and_then(|v| v.running.take()) else {
+            return Ok(());
+        };
+        drop(running);
+        self.stats
+            .lock()
+            .unwrap()
+            .video_producers
+            .remove(kind.producer_key());
+        self.close_video_producer(kind).await
+    }
+
+    async fn close_video_producer(&self, kind: VideoKind) -> Result<()> {
+        if self.rt.generation() != self.signaling_generation {
+            return Ok(());
+        }
+        // Like the web client, close-producer has no acknowledgement.
+        self.rt
+            .emit("sfu:close-producer", json!({ "kind": kind.producer_key() }))
+            .await?;
+        Ok(())
+    }
+
+    fn install_track_handler(&self, pc: &Arc<RTCPeerConnection>) {
+        let (map, stats, sink, stop) = (
+            self.ssrc_to_producer.clone(),
+            self.stats.clone(),
+            self.sink.clone(),
+            self.stop.clone(),
+        );
+        let (kinds, video_recv) = (self.video_kinds.clone(), self.video_recv.clone());
+        let weak_pc = Arc::downgrade(pc);
+        pc.on_track(Box::new(move |track, _, _| {
+            let (map, stats, sink, stop) = (map.clone(), stats.clone(), sink.clone(), stop.clone());
+            let (kinds, video_recv, weak_pc) = (kinds.clone(), video_recv.clone(), weak_pc.clone());
+            // webrtc-rs holds the callback mutex until the returned future finishes.
+            // Read each track in its own task so the microphone cannot block video or other peers.
+            tokio::spawn(async move {
+                let producer = map
+                    .lock()
+                    .unwrap()
+                    .get(&track.ssrc())
+                    .cloned()
+                    .unwrap_or_else(|| format!("ssrc-{}", track.ssrc()));
+                if track.kind() == RTPCodecType::Video {
+                    let kind = kinds.lock().unwrap().get(&producer).copied();
+                    let video_sink = video_recv.lock().unwrap().sink.clone();
+                    #[cfg(vp8_codec)]
+                    if let (Some(kind), Some(video_sink)) = (kind, video_sink) {
+                        receive_video(track, producer, kind, weak_pc, video_sink, stats, stop)
+                            .await;
+                    }
+                    #[cfg(not(vp8_codec))]
+                    let _ = (kind, video_sink, weak_pc);
+                    return;
+                }
+                // Decode on a plain thread: the Opus decoder is not used across await points.
+                let (tx, rx) = std::sync::mpsc::sync_channel::<Bytes>(AUDIO_QUEUE_FRAMES);
+                let (p2, sink2) = (producer.clone(), sink.clone());
+                std::thread::spawn(move || {
+                    let Ok(mut dec) = opus::Decoder::new(48_000, opus::Channels::Mono) else {
+                        return;
+                    };
+                    let mut pcm = vec![0i16; 5760];
+                    while let Ok(payload) = rx.recv() {
+                        if let Ok(n) = dec.decode(&payload, &mut pcm, false) {
+                            sink2.on_frame(&p2, &pcm[..n]);
+                        }
+                    }
+                });
+                while !stop.load(Ordering::Relaxed) {
+                    match track.read_rtp().await {
+                        Ok((pkt, _)) => {
+                            *stats
+                                .lock()
+                                .unwrap()
+                                .received_rtp
+                                .entry(producer.clone())
+                                .or_default() += 1;
+                            if matches!(
+                                tx.try_send(pkt.payload),
+                                Err(std::sync::mpsc::TrySendError::Disconnected(_))
+                            ) {
+                                break;
+                            }
+                        }
+                        Err(_) => break,
+                    }
+                }
+            });
+            Box::pin(async {})
+        }));
+    }
+
+    pub fn stats(&self) -> VoiceStats {
+        self.stats.lock().unwrap().clone()
+    }
+
+    pub fn channel_id(&self) -> &str {
+        &self.channel_id
+    }
+
+    /// True once both transports are released: the send PeerConnection is closed and the receive
+    /// PeerConnection has been dropped after closing.
+    pub async fn media_closed(&self) -> bool {
+        self.send_pc.connection_state() == RTCPeerConnectionState::Closed
+            && self.recv.lock().await.pc.is_none()
+    }
+
+    /// Leave the room and release every media resource.
+    pub async fn leave(&self) {
+        if !self.stop.swap(true, Ordering::AcqRel) {
+            leave_signaling(&self.rt, self.signaling_generation, &self.channel_id).await;
+            self.close_transports().await;
+        }
+    }
+
+    /// Release old local resources without sending leave on a replacement socket.
+    pub async fn close_local(&self) {
+        if !self.stop.swap(true, Ordering::AcqRel) {
+            self.close_transports().await;
+        }
+    }
+
+    async fn close_transports(&self) {
+        let receive = async {
+            let pc = self.recv.lock().await.pc.take();
+            if let Some(pc) = pc {
+                let _ = pc.close().await;
+            }
+        };
+        let _ = tokio::time::timeout(LOCAL_CLEANUP_LIMIT, async {
+            let _ = tokio::join!(self.send_pc.close(), receive);
+        })
+        .await;
+    }
+}
+
+impl Drop for VoiceSession {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+    }
+}
+
+fn active(consumers: &[ConsumerDesc]) -> usize {
+    consumers.iter().filter(|c| !c.closed).count()
+}
+
+fn stale_setup() -> VoiceError {
+    VoiceError::Protocol("signaling changed during voice setup".into())
+}
+
+fn check_generation(rt: &Realtime, expected: u32) -> Result<()> {
+    if expected == 0 || rt.generation() != expected {
+        return Err(stale_setup());
+    }
+    Ok(())
+}
+
+async fn guarded_setup<T>(
+    deadline: JoinInstant,
+    is_current: impl Fn() -> bool,
+    cancelled: impl Future<Output = ()>,
+    setup: impl Future<Output = Result<T>>,
+) -> Option<Result<T>> {
+    let generation_changed = async {
+        while is_current() {
+            tokio::time::sleep(GENERATION_CHECK_INTERVAL).await;
+        }
+    };
+    tokio::select! {
+        biased;
+        _ = cancelled => Some(Err(VoiceError::Protocol("voice setup cancelled".into()))),
+        _ = generation_changed => Some(Err(stale_setup())),
+        result = tokio::time::timeout_at(deadline, setup) => match result {
+            Ok(_) if !is_current() => Some(Err(stale_setup())),
+            Ok(Ok(_)) if JoinInstant::now() >= deadline => None,
+            result => result.ok(),
+        },
+    }
+}
+
+/// The registry protects a new epoch for two heartbeats plus two seconds (22 seconds
+/// by default). Only its explicit pre-admission refusal is retryable. Malformed hints
+/// are reported as refusals rather than causing retry storms or speculative admission.
+fn settling_delay(error: &ApiError) -> Option<Duration> {
+    let ApiError::Refused { event, payload } = error else {
+        return None;
+    };
+    if event != "sfu:error" || payload["code"].as_str() != Some("SETTLING") {
+        return None;
+    }
+    // The server advertises 1,000 ms. Keep the existing safety bounds and accept only
+    // an in-range integer; a malformed or out-of-range value never triggers a retry.
+    let delay = payload["retryAfterMs"].as_u64()?;
+    (100..=2_000)
+        .contains(&delay)
+        .then(|| Duration::from_millis(delay))
+}
+
+fn join_deadline_error(last_settling: Option<ApiError>) -> VoiceError {
+    last_settling.map_or_else(
+        || VoiceError::Timeout("voice setup".into()),
+        VoiceError::from,
+    )
+}
+
+async fn request_room<F>(
+    deadline: JoinInstant,
+    last_settling: &mut Option<ApiError>,
+    mut request: impl FnMut(Duration) -> F,
+) -> Result<Value>
+where
+    F: Future<Output = bridge_net::Result<Value>>,
+{
+    loop {
+        let remaining = deadline.saturating_duration_since(JoinInstant::now());
+        if remaining.is_zero() {
+            return Err(join_deadline_error(last_settling.take()));
+        }
+        let result = tokio::time::timeout_at(deadline, request(T.min(remaining))).await;
+        match result {
+            Ok(Ok(reply)) if JoinInstant::now() < deadline => {
+                *last_settling = None;
+                return Ok(reply);
+            }
+            Ok(Err(error)) => {
+                let Some(delay) = settling_delay(&error) else {
+                    if matches!(error, ApiError::Timeout(_)) && JoinInstant::now() >= deadline {
+                        return Err(join_deadline_error(last_settling.take()));
+                    }
+                    *last_settling = None;
+                    return Err(error.into());
+                };
+                *last_settling = Some(error);
+                let retry_at = JoinInstant::now() + delay;
+                if retry_at >= deadline {
+                    return Err(join_deadline_error(last_settling.take()));
+                }
+                tokio::time::sleep_until(retry_at).await;
+            }
+            _ => return Err(join_deadline_error(last_settling.take())),
+        }
+    }
+}
+
+async fn leave_signaling(rt: &Realtime, generation: u32, channel_id: &str) {
+    if rt.generation() == generation {
+        let _ = tokio::time::timeout(
+            SIGNAL_CLEANUP_LIMIT,
+            rt.emit("sfu:leave", json!({ "channelId": channel_id })),
+        )
+        .await;
+    }
+}
+
+/// Real-time Opus sender: a plain thread paces 20 ms frames, a tokio task writes them.
+fn spawn_sender(
+    mut source: Box<dyn AudioSource>,
+    track: Arc<TrackLocalStaticSample>,
+    stats: Arc<Mutex<VoiceStats>>,
+    stop: Arc<AtomicBool>,
+) {
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<Bytes>(AUDIO_QUEUE_FRAMES);
+    let stop2 = stop.clone();
+    std::thread::spawn(move || {
+        let Ok(mut enc) = opus::Encoder::new(48_000, opus::Channels::Mono, opus::Application::Voip)
+        else {
+            return;
+        };
+        let mut pcm = [0i16; FRAME];
+        let mut out = vec![0u8; 1500];
+        let mut next = Instant::now();
+        while !stop2.load(Ordering::Relaxed) {
+            source.next_frame(&mut pcm);
+            if let Ok(n) = enc.encode(&pcm, &mut out)
+                && matches!(
+                    tx.try_send(Bytes::copy_from_slice(&out[..n])),
+                    Err(tokio::sync::mpsc::error::TrySendError::Closed(_))
+                )
+            {
+                return;
+            }
+            next += Duration::from_millis(20);
+            if let Some(d) = next.checked_duration_since(Instant::now()) {
+                std::thread::sleep(d);
+            }
+        }
+    });
+    tokio::spawn(async move {
+        while let Some(p) = rx.recv().await {
+            if stop.load(Ordering::Relaxed) {
+                break;
+            }
+            if track
+                .write_sample(&Sample {
+                    data: p,
+                    duration: Duration::from_millis(20),
+                    ..Default::default()
+                })
+                .await
+                .is_ok()
+            {
+                stats.lock().unwrap().sent_frames += 1;
+            }
+        }
+    });
+}
+
+#[cfg(test)]
+mod settling_tests {
+    use super::*;
+    use std::{cell::Cell, future::ready};
+
+    fn refusal(code: &str, hint: Option<Value>) -> ApiError {
+        let mut payload = json!({ "code": code });
+        if let Some(hint) = hint {
+            payload["retryAfterMs"] = hint;
+        }
+        ApiError::Refused {
+            event: "sfu:error".into(),
+            payload,
+        }
+    }
+
+    fn settling() -> ApiError {
+        refusal("SETTLING", Some(json!(1_000)))
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn real_default_registry_interval_recovers_inside_join_budget() {
+        let start = JoinInstant::now();
+        let calls = Cell::new(0);
+        let mut latest = None;
+        let reply = request_room(start + JOIN_LIMIT, &mut latest, |_| {
+            let attempt = calls.get() + 1;
+            calls.set(attempt);
+            ready(if attempt <= 22 {
+                Err(settling())
+            } else {
+                Ok(json!("ready"))
+            })
+        })
+        .await
+        .unwrap();
+
+        assert_eq!(start.elapsed(), Duration::from_secs(22));
+        assert_eq!(calls.get(), 23);
+        assert_eq!(reply, json!("ready"));
+        assert!(latest.is_none());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn capabilities_and_join_share_one_absolute_deadline() {
+        let start = JoinInstant::now();
+        let deadline = start + Duration::from_millis(1_500);
+        let mut latest = None;
+        let first = Cell::new(true);
+        request_room(deadline, &mut latest, |_| {
+            ready(if first.replace(false) {
+                Err(settling())
+            } else {
+                Ok(Value::Null)
+            })
+        })
+        .await
+        .unwrap();
+
+        let attempts = Cell::new(0);
+        let error = request_room(deadline, &mut latest, |budget| {
+            attempts.set(attempts.get() + 1);
+            assert_eq!(budget, Duration::from_millis(500));
+            ready(Err(settling()))
+        })
+        .await
+        .unwrap_err();
+
+        assert_eq!(attempts.get(), 1);
+        assert_eq!(start.elapsed(), Duration::from_secs(1));
+        assert!(
+            matches!(error, VoiceError::Api(ApiError::Refused { payload, .. })
+            if payload["code"] == "SETTLING")
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn stalled_request_is_bounded_and_preserves_the_latest_refusal() {
+        let start = JoinInstant::now();
+        let deadline = start + Duration::from_secs(2);
+        let first = &Cell::new(true);
+        let mut latest = None;
+        let result = guarded_setup(
+            deadline,
+            || true,
+            pending(),
+            request_room(deadline, &mut latest, |_| async move {
+                if first.replace(false) {
+                    Err(settling())
+                } else {
+                    pending::<bridge_net::Result<Value>>().await
+                }
+            }),
+        )
+        .await
+        .unwrap_or_else(|| Err(join_deadline_error(latest.take())));
+
+        assert_eq!(start.elapsed(), Duration::from_secs(2));
+        assert!(
+            matches!(result, Err(VoiceError::Api(ApiError::Refused { payload, .. }))
+            if payload["code"] == "SETTLING")
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn permanent_refusals_and_malformed_hints_are_never_retried() {
+        let start = JoinInstant::now();
+        let malformed = [
+            None,
+            Some(json!(null)),
+            Some(json!("1000")),
+            Some(json!(-1)),
+            Some(json!(0)),
+            Some(json!(1.5)),
+            Some(json!(99)),
+            Some(json!(2001)),
+        ];
+        let refusals = malformed
+            .into_iter()
+            .map(|hint| refusal("SETTLING", hint))
+            .chain([
+                refusal("FORBIDDEN", Some(json!(1000))),
+                refusal("NOT_FOUND", Some(json!(1000))),
+                refusal("REGISTRY_UNAVAILABLE", Some(json!(1000))),
+                ApiError::Refused {
+                    event: "error:message".into(),
+                    payload: json!({"code": "SETTLING", "retryAfterMs": 1000}),
+                },
+            ]);
+        for error in refusals {
+            let message = error.to_string();
+            let mut error = Some(error);
+            let mut latest = None;
+            let result = request_room(start + JOIN_LIMIT, &mut latest, |_| {
+                ready(Err(error.take().expect("terminal refusal retried")))
+            })
+            .await
+            .unwrap_err();
+            assert_eq!(result.to_string(), message);
+            assert!(latest.is_none());
+        }
+        assert_eq!(start.elapsed(), Duration::ZERO);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn cancellation_interrupts_backoff_before_the_next_request() {
+        let start = JoinInstant::now();
+        let calls = Cell::new(0);
+        let mut latest = None;
+        let result = guarded_setup(
+            start + JOIN_LIMIT,
+            || true,
+            tokio::time::sleep(Duration::from_millis(10)),
+            request_room(start + JOIN_LIMIT, &mut latest, |_| {
+                calls.set(calls.get() + 1);
+                ready(Err(settling()))
+            }),
+        )
+        .await
+        .unwrap();
+
+        assert!(
+            matches!(result, Err(VoiceError::Protocol(reason)) if reason == "voice setup cancelled")
+        );
+        assert_eq!(start.elapsed(), Duration::from_millis(10));
+        assert_eq!(calls.get(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn stale_generation_drops_a_stalled_request() {
+        struct InFlight<'a>(&'a Cell<bool>);
+        impl Drop for InFlight<'_> {
+            fn drop(&mut self) {
+                self.0.set(false);
+            }
+        }
+
+        let start = JoinInstant::now();
+        let current = Cell::new(true);
+        let in_flight = &Cell::new(false);
+        let mut latest = None;
+        let setup = guarded_setup(
+            start + JOIN_LIMIT,
+            || current.get(),
+            pending(),
+            request_room(start + JOIN_LIMIT, &mut latest, |_| async move {
+                in_flight.set(true);
+                let _request = InFlight(in_flight);
+                pending::<bridge_net::Result<Value>>().await
+            }),
+        );
+        let replace = async {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+            assert!(in_flight.get());
+            current.set(false);
+        };
+        let (result, ()) = tokio::join!(setup, replace);
+
+        assert!(
+            matches!(result, Some(Err(VoiceError::Protocol(reason))) if reason.contains("signaling changed"))
+        );
+        assert!(!in_flight.get());
+        assert!(start.elapsed() <= GENERATION_CHECK_INTERVAL);
+    }
+}

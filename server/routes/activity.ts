@@ -73,12 +73,21 @@
 import express from 'express';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 const router       = express.Router();
-import { Users, Members } from '../db/repositories';
+import { Users, Members, Social } from '../db/repositories';
 import { authMiddleware} from '../middleware/auth';
 import { cache } from '../lib/redisAdapter';
 import { getIo } from '../socket';
 import { normalizePresenceVisibility } from '../lib/userUtils';
 import { limits } from '../middleware/rateLimit';
+import logger from '../lib/logger';
+import { relationOf } from '../lib/gameActivity';
+import { relationSources } from './gameActivity';
+
+const policyUnavailable = (res: express.Response, err: unknown) => {
+  logger.warn({ err, event: 'activity.policy_unavailable' }, 'Activity visibility could not be checked');
+  return res.status(503).set('Retry-After', '5').json({ error: 'Activity temporarily unavailable' });
+};
+
 const ACTIVITY_TYPES = {
   PLAYING:   'playing',   // 🎮 Oyun oynuyor
   LISTENING: 'listening', // 🎵 Müzik dinliyor
@@ -183,6 +192,12 @@ router.get('/:userId', authMiddleware, async (req, res) => {
   if (castAuthed(req).user.id !== userId && normalizePresenceVisibility(user.presenceVisibility) === 'hidden') {
     return res.json({ activity: null });
   }
+  // Same audience as game activity: self, friends and people who share a community. A block hides it either way,
+  // and the answer equals "no activity", so it does not reveal the block.
+  try {
+    const relation = await relationOf(castAuthed(req).user.id, userId, relationSources);
+    if (relation === 'blocked' || relation === 'stranger') return res.json({ activity: null });
+  } catch (err) { return policyUnavailable(res, err); }
 
   // Cache'den dene
   const cached = await cache.get(`activity:${userId}`);
@@ -216,10 +231,15 @@ router.get('/server/:serverId', authMiddleware, async (req, res) => {
   const members = await Members.findByServer(serverId);
   const userIds = members.map(m => m.userId);
   const users   = await Users.findByIds(userIds);
+  let blocked: Set<string>;
+  try {
+    const blocks = await Social.findBlocksInvolvingUser(_u.id);
+    blocked = new Set(blocks.map(b => (b.blockerId === _u.id ? b.blockedId : b.blockerId)));
+  } catch (err) { return policyUnavailable(res, err); }
 
   const cutoff = Date.now() - 4 * 60 * 60 * 1000; // 4 saat
   const active = users
-    .filter(u => normalizePresenceVisibility(u.presenceVisibility) === 'visible' && u.activity && typeof u.activityUpdatedAt === 'number' && u.activityUpdatedAt > cutoff)
+    .filter(u => !blocked.has(u._id) && normalizePresenceVisibility(u.presenceVisibility) === 'visible' && u.activity && typeof u.activityUpdatedAt === 'number' && u.activityUpdatedAt > cutoff)
     .map(u => ({
       userId:      u._id,
       displayName: u.displayName || u.username,

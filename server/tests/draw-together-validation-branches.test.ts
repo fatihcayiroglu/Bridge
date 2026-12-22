@@ -512,7 +512,8 @@ describe('bağlantı kopması ve host devri', () => {
     await socket.trigger('disconnect');
 
     expect(drawSessions.has(CH)).toBe(false);
-    expect(ioEmissions).toHaveLength(0);
+    // Oturumun bittiği odaya duyurulur; başka bir yayın üretilmez.
+    expect(ioEmissions.map(e => e.event)).toEqual(['draw:ended']);
   });
 
   it('HOST ayrılınca sahiplik DEVREDİLİR', async () => {
@@ -550,5 +551,44 @@ describe('bağlantı kopması ve host devri', () => {
     await socket.trigger('disconnect');
 
     expect(ioEmissions).toHaveLength(0);
+  });
+});
+
+describe('what a client can make the server store', () => {
+  const END = { channelId: CH, strokeId: 'stroke-1' };
+  beforeEach(() => {
+    drawSessions.clear();
+    findChannel.mockResolvedValue({ _id: CH, serverId: 'srv-1' });
+    canViewChannel.mockResolvedValue(true);
+  });
+
+  it('limits text for every tool, not only the text tool', async () => {
+    const socket = await joinedSocket();
+    await socket.trigger('draw:stroke', stroke({ text: 'x'.repeat(201) }));
+    expect(socket.self.map(e => e.event)).toEqual(['draw:error']);
+    expect(drawSessions.get(CH)!.activeStrokes.size).toBe(0);
+  });
+
+  it('keeps only coordinates from points, on every path that stores or broadcasts them', async () => {
+    const socket = await joinedSocket();
+    const fat = (x: number) => ({ x, y: 2, junk: 'x'.repeat(1000) });
+    await socket.trigger('draw:stroke', stroke({ points: [fat(1)] }));
+    await socket.trigger('draw:stroke', { channelId: CH, strokeId: 'stroke-1', pointOffset: 1, points: [fat(2)] });
+    await socket.trigger('draw:stroke-end', { ...END, points: [fat(1), fat(2)] });
+    expect(drawSessions.get(CH)!.strokes[0]!.points).toEqual([{ x: 1, y: 2 }, { x: 2, y: 2 }]);
+    expect(socket.broadcast).toHaveLength(3);
+    expect(JSON.stringify(socket.broadcast)).not.toContain('junk');
+  });
+
+  it('drops the oldest strokes above 50,000 stored points', async () => {
+    const socket = await joinedSocket();
+    const points = Array.from({ length: 500 }, (_, x) => ({ x, y: 0 }));
+    for (let i = 0; i < 101; i++) {
+      await socket.trigger('draw:stroke', stroke({ id: `s${i}`, points }));
+      await socket.trigger('draw:stroke-end', { channelId: CH, strokeId: `s${i}` });
+    }
+    const { strokes } = drawSessions.get(CH)!;
+    expect(strokes).toHaveLength(100);
+    expect(strokes[0]!.id).toBe('s1');
   });
 });

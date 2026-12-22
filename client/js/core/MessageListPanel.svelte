@@ -315,23 +315,31 @@
   // Her dugmeyi odaklanabilir yapmak yanlis cozumdu: 50 mesaj ≈ 300 tab
   // duragi. Kanonik ARIA deseni uygulanir — gunlugun TAMAMI TEK bir tab
   // duragidir, mesajlar arasinda ok tuslariyla gezilir.
-  let activeId = $state<string | null>(null);
+  let activeMessageKey = $state<string | null>(null);
+
+  function messageKey(message: MessageData): string {
+    return message._key ?? message._id;
+  }
 
   /** Odaklanabilir mesaj: kullanicinin sectigi, yoksa SON mesaj. */
-  const rovingId = $derived(
-    activeId && grouped.some(g => String(g.message._id) === activeId)
-      ? activeId
-      : (grouped.length ? String(grouped[grouped.length - 1].message._id) : null),
+  const rovingMessageKey = $derived(
+    activeMessageKey && grouped.some(g => messageKey(g.message) === activeMessageKey)
+      ? activeMessageKey
+      : (grouped.length ? messageKey(grouped[grouped.length - 1].message) : null),
   );
 
   function focusMessageAt(index: number): void {
     const clamped = Math.max(0, Math.min(index, grouped.length - 1));
     const target = grouped[clamped];
     if (!target) return;
-    activeId = String(target.message._id);
+    const key = messageKey(target.message);
+    activeMessageKey = key;
     // Svelte durumu isledikten SONRA odagi tasi.
     queueMicrotask(() => {
-      const el = document.querySelector<HTMLElement>(`.msg[data-id="${CSS.escape(activeId!)}"]`);
+      if (activeMessageKey !== key) return;
+      const message = grouped.find(g => messageKey(g.message) === key)?.message;
+      if (!message) return;
+      const el = scroller?.querySelector<HTMLElement>(`.msg[data-id="${CSS.escape(message._id)}"]`);
       el?.focus();
       el?.scrollIntoView({ block: 'nearest' });
     });
@@ -343,8 +351,9 @@
     const active = document.activeElement as HTMLElement | null;
     if (!active?.classList.contains('msg')) return;
 
-    const current = grouped.findIndex(g => String(g.message._id) === activeId);
-    const at = current >= 0 ? current : grouped.length - 1;
+    // Reconciliation can change a focused article's ID without a new focus event.
+    const at = grouped.findIndex(g => String(g.message._id) === active.dataset.id);
+    if (at < 0) return;
 
     switch (e.key) {
       case 'ArrowUp':   e.preventDefault(); focusMessageAt(at - 1); break;
@@ -419,7 +428,7 @@
       <div class="msg-note">{t('mlp_scroll_up', 'Daha eski mesajlar için yukarı kaydır')}</div>
     {/if}
 
-    {#each grouped as { message, compact } (message._key ?? message._id)}
+    {#each grouped as { message, compact } (messageKey(message))}
       {#if firstUnreadMessageId === message._id}
         <div class="first-unread-divider" role="separator" aria-label={t("unread_first")} data-first-unread={message._id}>
           <span>{t('markup_yeni_mesajlar_552eaca', "Yeni mesajlar")}</span>
@@ -429,8 +438,8 @@
         {message}
         {compact}
         {currentUserId}
-        tabIndex={String(message._id) === rovingId ? 0 : -1}
-        onFocusMessage={(id) => { activeId = id; }}
+        tabIndex={messageKey(message) === rovingMessageKey ? 0 : -1}
+        onFocusMessage={() => { activeMessageKey = messageKey(message); }}
         replySource={message.replyTo?._id ? (byId.get(message.replyTo._id) ?? null) : null}
         onJumpToReply={jumpToMessage}
         onRetry={(ackId) => BridgeRegistry.call('retrySend', ackId)}

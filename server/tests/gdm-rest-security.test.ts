@@ -28,6 +28,7 @@ const db  = require('../db/loader');
 const jwt = require('jsonwebtoken');
 import { authMiddleware } from '../middleware/auth';
 import gdmRouter from '../routes/groupDm';
+import { GroupDms, Social } from '../db/repositories';
 import { requireDoc } from './helpers/mockDb';
 
 function buildApp() {
@@ -348,6 +349,61 @@ describe('C4.1 — GÜVENLİK: yabancı mesaj kimliği imleç olarak sızıntı 
       .set('Authorization', `Bearer ${strangerTok}`);
 
     expectDenied(res.status);
+  });
+});
+
+// A block is an unconditional safety boundary (lib/dmAccessPolicy.ts), but a group DM was a way
+// around it: the blocked person could put the other one in a new group and message them there.
+describe('a block also stops one side pulling the other into a group DM', () => {
+  let createAtomic: jest.SpyInstance;
+
+  beforeEach(() => {
+    createAtomic = jest.spyOn(GroupDms, 'createAtomic').mockImplementation(
+      async (input) => input.group as unknown as Awaited<ReturnType<typeof GroupDms.createAtomic>>);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const create = (memberIds: string[]) => request(app).post('/api/gdm')
+    .set('Authorization', `Bearer ${memberTok}`).send({ name: 'G', memberIds });
+  const add = (userId: string) => request(app).post(`/api/gdm/${gid}/members`)
+    .set('Authorization', `Bearer ${memberTok}`).send({ userId });
+  const block = (blockerId: string, blockedId: string) =>
+    db.blocks.insert({ _id: uuidv4(), blockerId, blockedId, createdAt: 1 });
+
+  for (const direction of ['the target blocked the actor', 'the actor blocked the target']) {
+    const apply = () => (direction.startsWith('the target') ? block(strangerId, memberId) : block(memberId, strangerId));
+
+    it(`create is refused exactly like an unknown user when ${direction}`, async () => {
+      await apply();
+      const res = await create([strangerId]);
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ error: `Kullanıcı bulunamadı: ${strangerId}` });
+      expect(createAtomic).not.toHaveBeenCalled();
+    });
+
+    it(`add is refused exactly like an unknown user when ${direction}`, async () => {
+      await apply();
+      const res = await add(strangerId);
+      const unknown = await add(uuidv4());
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual(unknown.body);
+      expect(await db.groupDmMembers.find({ groupId: gid })).toHaveLength(1);
+      expect(await db.groupDmMessages.find({ groupId: gid })).toHaveLength(1);
+    });
+  }
+
+  it('an unavailable block store refuses both paths without writing', async () => {
+    jest.spyOn(Social, 'findBlock').mockRejectedValue(new Error('blocks store unavailable'));
+    expect((await create([strangerId])).status).toBe(503);
+    expect((await add(strangerId)).status).toBe(503);
+    expect(createAtomic).not.toHaveBeenCalled();
+    expect(await db.groupDmMembers.find({ groupId: gid })).toHaveLength(1);
+  });
+
+  it('a block involving someone else changes nothing', async () => {
+    await block(strangerId, uuidv4());
+    expect((await create([strangerId])).status).toBe(201);
+    expect((await add(strangerId)).status).toBe(200);
   });
 });
 

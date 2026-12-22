@@ -18,6 +18,7 @@ import { joinDiscoverableServer } from '../lib/serverMembership';
 import { limits } from '../middleware/rateLimit';
 import { isUserOnline } from '../lib/presenceCache';
 import { cache } from '../lib/redisAdapter';
+import { rankDiscoveryCandidates } from '../lib/discoveryRanking';
 const MEMBER_COUNT_TTL  = 120; // saniye — üye sayısı cache
 const FEATURED_TTL      = 300; // saniye — öne çıkan liste cache
 const DISCOVER_DEFAULT_LIMIT = 50;
@@ -137,6 +138,29 @@ async function serializeServer(s: ServerRow) {
   };
 }
 
+/** Relevance ordering is off unless an operator sets BRIDGE_DISCOVERY_RELEVANCE=1. */
+function discoveryRelevanceEnabled(): boolean {
+  return process.env.BRIDGE_DISCOVERY_RELEVANCE === '1';
+}
+
+type SearchMatch = 'name' | 'description' | 'tag';
+
+function searchMatch(server: ServerRow, query: string): SearchMatch | undefined {
+  if (server.name.toLowerCase().includes(query)) return 'name';
+  if ((server.description || '').toLowerCase().includes(query)) return 'description';
+  if (normalizeTags(server.tags).some((tag) => tag.toLowerCase().includes(query))) return 'tag';
+  return undefined;
+}
+
+interface DiscoverQuery {
+  text: string;
+  tag?: string;
+  sort: unknown;
+  category?: string;
+  limit: number;
+  explain?: boolean;
+}
+
 // ── GET /api/discover — ana liste ─────────────────────────────────────────────
 /**
  * @openapi
@@ -163,39 +187,81 @@ async function serializeServer(s: ServerRow) {
  */
 router.get('/', authMiddleware, async (req: Request, res: Response) => {
   const { q, tag, sort = 'members', category, limit } = req.query;
+  const result = await listDiscoverable({
+    text: queryString(q), tag: queryString(tag), sort, category: queryString(category), limit: requestedLimit(limit),
+  });
+  res.json(result);
+});
 
+/**
+ * @openapi
+ * /discover/search:
+ *   post:
+ *     tags: [Discover]
+ *     summary: Search listed communities by name, description or tags
+ *     description: The query travels in the body. Results are capped at 1000 and identify the first matching field.
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [query]
+ *             properties:
+ *               query: { type: string, minLength: 1, maxLength: 120 }
+ *               category: { type: string, enum: [gaming, music, art, tech, education, community, anime, science, social, other] }
+ *               sort: { type: string, enum: [members, name, newest], default: members }
+ *     responses:
+ *       200: { description: 'Server records with a searchMatch field (name, description, or tag)' }
+ *       400: { description: Invalid search parameters }
+ *       401: { description: Authentication required }
+ *       403: { description: CSRF check failed }
+ *       429: { description: Search rate limit reached }
+ */
+router.post('/search', authMiddleware, limits.search(), async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  const { query, sort = 'members', category } = (req.body ?? {}) as Record<string, unknown>;
+  if (typeof query !== 'string' || query.length > 120 || !query.trim()
+    || (sort !== 'members' && sort !== 'name' && sort !== 'newest')
+    || (category !== undefined && !DISCOVER_CATEGORIES.includes(category as DiscoverCategory))) {
+    res.status(400).json({ error: 'Invalid search parameters' });
+    return;
+  }
+  const result = await listDiscoverable({
+    text: query, sort, category: category as DiscoverCategory | undefined, limit: DISCOVER_MAX_LIMIT, explain: true,
+  });
+  res.json(result);
+});
+
+async function listDiscoverable({ text, tag = '', sort, category = '', limit, explain }: DiscoverQuery) {
   let servers = await Servers.find({ discoverable: 1 }) as ServerRow[];
-  const counts = await Promise.all(servers.map((s: ServerRow) => getMemberCountCached(s._id)));
-  servers.forEach((s: ServerRow, i: number) => { s._memberCount = counts[i]; });
-  // Gizli/private sunucular hiçbir koşulda fallback olarak keşfe düşmez.
-  // Boş discoverable test/ghost kayıtlarını da listeleme.
-  servers = servers.filter((s: ServerRow) => (s._memberCount ?? 0) > 0);
-
-  const qText = queryString(q);
-  const tagText = queryString(tag);
-  const categoryText = queryString(category);
-
-  if (qText.trim()) {
-    const lq = qText.trim().toLowerCase();
-    servers = servers.filter((s: ServerRow) =>
-      s.name.toLowerCase().includes(lq) ||
-      (s.description || '').toLowerCase().includes(lq) ||
-      normalizeTags(s.tags).some((t: string) => t.toLowerCase().includes(lq))
-    );
+  const query = text.trim().toLowerCase();
+  const matches = new Map<string, SearchMatch>();
+  if (query) {
+    servers = servers.filter((server) => {
+      const match = searchMatch(server, query);
+      if (!match) return false;
+      if (explain) matches.set(server._id, match);
+      return true;
+    });
   }
 
-  if (tagText.trim()) {
-    const lt = tagText.trim().toLowerCase();
+  if (tag.trim()) {
+    const lt = tag.trim().toLowerCase();
     servers = servers.filter((s: ServerRow) =>
       normalizeTags(s.tags).some((t: string) => t.toLowerCase() === lt)
     );
   }
 
-  const rawCategory = categoryText.trim().toLowerCase();
+  const rawCategory = category.trim().toLowerCase();
   if (rawCategory && (rawCategory === 'edu' || DISCOVER_CATEGORIES.includes(rawCategory as DiscoverCategory))) {
     const wanted = normalizeDiscoverCategory(rawCategory);
     servers = servers.filter((s: ServerRow) => normalizeDiscoverCategory(s.category) === wanted);
   }
+
+  const counts = await Promise.all(servers.map((server) => getMemberCountCached(server._id)));
+  servers.forEach((server, index) => { server._memberCount = counts[index]; });
+  servers = servers.filter((server) => (server._memberCount ?? 0) > 0);
 
   if      (sort === 'members') servers.sort((a: ServerRow, b: ServerRow) => (b._memberCount || 0) - (a._memberCount || 0));
   else if (sort === 'newest')  servers.sort((a: ServerRow, b: ServerRow) => b.createdAt - a.createdAt);
@@ -205,10 +271,36 @@ router.get('/', authMiddleware, async (req: Request, res: Response) => {
     servers.forEach((s: ServerRow, i: number) => { s._onlinePre = online[i]; });
     servers.sort((a: ServerRow, b: ServerRow) => (b._onlinePre || 0) - (a._onlinePre || 0));
   }
+  else if (sort === 'relevance' && discoveryRelevanceEnabled()) {
+    // Opt-in, explainable ordering (lib/discoveryRanking.ts). OFF unless
+    // BRIDGE_DISCOVERY_RELEVANCE=1; with the flag off `sort=relevance` is an
+    // unknown sort value and behaves exactly as before (no re-ordering).
+    // No viewer data is used: only the query the viewer typed.
+    const online = await Promise.all(servers.map((s: ServerRow) => getOnlineCountFromPresence(s._id)));
+    const ranking = rankDiscoveryCandidates(servers.map((s: ServerRow, i: number) => ({
+      id: s._id,
+      name: s.name,
+      description: s.description || '',
+      tags: normalizeTags(s.tags),
+      // The list was loaded with `discoverable: 1`; re-checked so a ranking bug cannot list a private server.
+      listed: Boolean(s.discoverable),
+      // No moderation hold exists in the schema yet; when one does, it belongs here.
+      safetyHold: false,
+      memberCount: s._memberCount || 0,
+      onlineCount: online[i] || 0,
+    })), { query: text });
+    const position = new Map(ranking.ranked.map((entry, index) => [entry.id, index]));
+    servers = servers
+      .filter((s: ServerRow) => position.has(s._id))
+      .sort((a: ServerRow, b: ServerRow) => (position.get(a._id) ?? 0) - (position.get(b._id) ?? 0));
+  }
 
-  const result = await Promise.all(servers.slice(0, requestedLimit(limit)).map(serializeServer));
-  res.json(result);
-});
+  return Promise.all(servers.slice(0, limit).map(async (server) => {
+    const result = await serializeServer(server);
+    const match = matches.get(server._id);
+    return match ? { ...result, searchMatch: match } : result;
+  }));
+}
 
 // ── POST /api/discover/:serverId/join ────────────────────────────────────────
 router.post('/:serverId/join', authMiddleware, limits.write(), async (req: Request, res: Response) => {

@@ -123,6 +123,76 @@ describe('draw-together runtime boundaries and cleanup', () => {
     expect(socket.emitted.filter(event => event.event === 'draw:error')).toHaveLength(2);
   });
 
+  it('keeps repeated coordinates in indexed updates and bounds the stored path', async () => {
+    const channelId = 'draw-channel';
+    const socket = socketHarness('draw-indexed-stroke', [channelId]);
+    await join(socket, ioHarness(), channelId);
+    const points = Array.from({ length: 499 }, (_, x) => ({ x, y: 2 }));
+    await socket.fire('draw:stroke', { channelId, ...validStroke, points });
+    const repeated = points[498]!;
+    const update = { channelId, strokeId: validStroke.id, pointOffset: 498, points: [repeated, repeated] };
+    await socket.fire('draw:stroke', update);
+    await socket.fire('draw:stroke', update);
+    await socket.fire('draw:stroke', { ...update, pointOffset: 500 });
+
+    const active = drawSessions.get(channelId)?.activeStrokes.get(socket.id);
+    expect(active?.points).toEqual([...points, repeated]);
+    const frames = socket.emitted.filter(event => event.event === 'draw:stroke');
+    expect(frames).toHaveLength(2);
+    expect(frames[1]?.data).toMatchObject({ points: update.points, pointOffset: 498 });
+  });
+
+  it('bounds the stalled queue and drains a full stroke in socket order', async () => {
+    const channelId = 'draw-channel';
+    const socket = socketHarness('draw-stroke-order', [channelId]);
+    const io = ioHarness();
+    await join(socket, io, channelId);
+    let releaseLock!: () => void;
+    const stalled = new Promise<void>(resolve => { releaseLock = resolve; });
+    const withLock = drawStore.withLock.bind(drawStore);
+    const lock = jest.spyOn(drawStore, 'withLock').mockImplementationOnce(async (id, work) => {
+      await stalled;
+      return withLock(id, work);
+    });
+    const points = Array.from({ length: 500 }, (_, x) => ({ x, y: 2 }));
+
+    try {
+      const frames = [
+        socket.fire('draw:stroke', { channelId, ...validStroke, points: points.slice(0, 1) }),
+        ...points.slice(1).map((_, index) => {
+          const end = index + 2;
+          const pointOffset = Math.max(0, end - 5);
+          return socket.fire('draw:stroke', {
+            channelId, strokeId: validStroke.id, pointOffset, points: points.slice(pointOffset, end),
+          });
+        }),
+        socket.fire('draw:stroke-end', { channelId, strokeId: validStroke.id }),
+        socket.fire('draw:undo', { channelId }),
+        socket.fire('draw:undo', { channelId }),
+      ];
+      await new Promise<void>(resolve => { setImmediate(resolve); });
+      const overloadNotices = socket.emitted.filter(entry => entry.event === 'draw:error');
+      releaseLock();
+      await Promise.all(frames);
+
+      expect(overloadNotices).toHaveLength(1);
+      const session = drawSessions.get(channelId);
+      expect(session?.activeStrokes.size).toBe(0);
+      expect(session?.strokes[0]).toMatchObject({ id: validStroke.id, complete: true, points });
+      const events = socket.emitted.filter(entry => entry.room).map(entry => entry.event);
+      expect(events.filter(event => event === 'draw:stroke')).toHaveLength(points.length);
+      expect(events.at(-1)).toBe('draw:stroke-end');
+      expect(findEmitted(io.emitted, 'draw:undo')).toBeUndefined();
+
+      await socket.fire('draw:undo', { channelId });
+      expect(session?.strokes).toHaveLength(0);
+      expect(findEmitted(io.emitted, 'draw:undo')).toBeDefined();
+    } finally {
+      releaseLock();
+      lock.mockRestore();
+    }
+  });
+
   it('host disconnect drops its active stroke, transfers authority, and last disconnect retires the session', async () => {
     const io = ioHarness();
     const host = socketHarness('draw-host-disconnect', ['draw-channel']);

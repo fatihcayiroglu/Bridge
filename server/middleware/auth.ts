@@ -526,6 +526,24 @@ async function _getTokenVersion(userId: string): Promise<number | null> {
   return version;
 }
 
+/**
+ * Optional authentication for routes without `authMiddleware` (public feeds that reveal more to members).
+ * Accepts exactly what `authMiddleware` accepts: a correctly signed ACCESS token whose version is current.
+ * `verifyToken` alone checks only the signature, so it also accepted the media token (scoped to /uploads)
+ * and revoked tokens (tests/podcast-draft-token-scope.test.ts). Returns null instead of responding.
+ */
+export async function verifyAccessToken(token: string | null | undefined): Promise<JwtPayload | null> {
+  const decoded = verifyToken(token);
+  if (!decoded || (decoded as { purpose?: string }).purpose === 'media') return null;
+  try {
+    const currentVersion = await _getTokenVersion(decoded.id);
+    if (currentVersion === null || (decoded.v ?? 0) !== currentVersion) return null;
+  } catch {
+    return null;
+  }
+  return decoded;
+}
+
 export async function authMiddleware(
   req: AuthRequest,
   res: Response,

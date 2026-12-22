@@ -12,6 +12,7 @@ const db      = require('../db/loader');
 const jwt     = require('jsonwebtoken');
 import { authMiddleware } from '../middleware/auth';
 import discoverRouter from '../routes/discover';
+import * as membership from '../lib/serverMembership';
 
 function buildApp() {
   const app = express();
@@ -96,6 +97,42 @@ describe('Discover Routes', () => {
   });
 
   describe('POST /api/discover/:sid/join', () => {
+    it.each([
+      [{ status: 'raid_lockdown', retryAfterMs: 0, lockdownUntil: 5_000, raidLevel: 'strict' },
+        429, '1', { error: 'RAID_LOCKDOWN', retryAfterMs: 1, lockdownUntil: 5_000, level: 'strict' }],
+      [{ status: 'raid_lockdown', raidLevel: 'balanced' },
+        429, '1', { error: 'RAID_LOCKDOWN', retryAfterMs: 1_000, lockdownUntil: null, level: 'balanced' }],
+      [{ status: 'raid_authority_unavailable', retryAfterMs: 2_001 },
+        503, '3', { error: 'RAID_PROTECTION_UNAVAILABLE', retryAfterMs: 2_001 }],
+      [{ status: 'raid_authority_unavailable' },
+        503, '1', { error: 'RAID_PROTECTION_UNAVAILABLE', retryAfterMs: 1_000 }],
+    ] as const)('honors the canonical membership refusal %# without joining', async (result, status, retryAfter, body) => {
+      const target = (await db.servers.find({ discoverable: 1 }))[0];
+      expect(target?._id).toBeTruthy();
+      const join = jest.spyOn(membership, 'joinDiscoverableServer').mockResolvedValue(result);
+      try {
+        const res = await request(app).post(`/api/discover/${target._id}/join`).set('Authorization', `Bearer ${token}`);
+        expect(res.status).toBe(status);
+        expect(res.headers['retry-after']).toBe(retryAfter);
+        expect(res.body).toEqual(body);
+        expect(join).toHaveBeenCalledTimes(1);
+        expect(join).toHaveBeenCalledWith(expect.objectContaining({ id: userId }), target._id);
+        expect(await db.members.find({ userId, serverId: target._id })).toHaveLength(0);
+      } finally {
+        join.mockRestore();
+      }
+    });
+
+    it('answers an existing public membership with a conflict without adding a second member row', async () => {
+      const target = (await db.servers.find({ discoverable: 1 }))[0];
+      expect(target?._id).toBeTruthy();
+      await db.members.insert({ userId, serverId: target._id, roles: [], joinedAt: Date.now() });
+      const res = await request(app).post(`/api/discover/${target._id}/join`).set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ error: 'Already a member' });
+      expect(await db.members.find({ userId, serverId: target._id })).toHaveLength(1);
+    });
+
     it('allows user to join a discoverable server', async () => {
       // Get a discoverable server id
       const servers = await db.servers.find({ discoverable: 1 });

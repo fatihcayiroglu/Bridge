@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; connect-src ipc: http://ipc.localhost">
+<title>Bridge bench</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1f22; color: #dbdee1; font: 14px "Segoe UI", sans-serif; }
+  #list { height: 100%; overflow-y: auto; position: relative; }
+  #space { position: relative; }
+  .row { position: absolute; left: 0; right: 0; height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 16px; white-space: nowrap; overflow: hidden; }
+  .avatar { width: 36px; height: 36px; border-radius: 18px; flex: none; }
+  .head b { margin-right: 8px; }
+  .head span { color: #949ba4; font-size: 12px; }
+  .chip { margin-left: 8px; padding: 2px 8px; border-radius: 4px; background: #2b2d31; font-size: 12px; }
+</style>
+<div id="list"><div id="space"></div></div>
+<script src="messages.js"></script>
+<script src="app.js"></script>

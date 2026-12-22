@@ -1,0 +1,6 @@
+[
+  { "name": "chat-electron-amd", "app": "electron", "env": { "BENCH_MODE": "chat", "GALLIUM_DRIVER": "d3d12", "MESA_D3D12_DEFAULT_ADAPTER_NAME": "AMD" } },
+  { "name": "chat-tauri-amd", "app": "tauri", "env": { "BENCH_MODE": "chat", "GALLIUM_DRIVER": "d3d12", "MESA_D3D12_DEFAULT_ADAPTER_NAME": "AMD" } },
+  { "name": "chat-electron-sw", "app": "electron", "env": { "BENCH_MODE": "chat" }, "args": ["--disable-gpu"] },
+  { "name": "chat-gpui-sw", "app": "gpui-chat", "env": { "VK_ICD_FILENAMES": "/usr/share/vulkan/icd.d/lvp_icd.json" } }
+]

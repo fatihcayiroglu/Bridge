@@ -1,0 +1,41 @@
+[package]
+name = "bridge-core"
+version = "0.1.0"
+description = "Shell-independent Bridge application services and encrypted local-first repositories"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+# Durable record backend on SQLite, using the same schema/statements as
+# client/staging/bridge-core/offline/sqlite-record-backend.ts.
+sqlite = ["dep:rusqlite"]
+# Account keys in the OS credential store (Secret Service / Windows Credential
+# Manager + DPAPI). See src/keystore.rs; there is no plaintext fallback.
+os-keystore = ["dep:keyring", "dep:win-cred-local"]
+
+[dependencies]
+aes-gcm = { version = "0.10.3", features = ["zeroize"] }
+base64 = "0.22.1"
+icu_collator = "2"
+indexmap = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.10"
+rusqlite = { version = "0.37", features = ["bundled"], optional = true }
+zeroize = "1"
+# Windows Credential Manager with LOCAL_MACHINE persistence (the only unsafe code in rust/).
+# Built on every platform so its validation and error mapping are tested on Linux too.
+win-cred-local = { path = "../win-cred-local", optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", optional = true, default-features = false, features = ["async-secret-service", "async-io", "crypto-rust"] }
+
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
+tempfile = "3"
+
+[lints]
+workspace = true

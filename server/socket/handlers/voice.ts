@@ -13,11 +13,34 @@ import { Channels, Members } from '../../db/repositories';
 import { resolvePermissions, hasPermission, PERMS } from '../../lib/permissions';
 import { isolateSocketHandler } from '../handlerIsolation';
 import { envSafeInt } from '../../lib/envNumbers';
+import { channelLiveForMedia, channelMediaLiveWindow } from '../../lib/channelContentAvailability';
+import { armMediaExpiryEviction } from '../mediaExpiryEviction';
+import { detachActivitiesForVoiceChannel } from '../activityDetach';
+import { isMemberTimedOut } from '../../lib/memberTimeout';
 
 
 const VOICE_ROOM_TTL_S = 4 * 60 * 60; // 4 saat — aktif ses kanalı
 // Sprint 121 FIX 20: Ses kanalı katılımcı limiti — env ile yapılandırılabilir
 const MAX_VOICE_PEERS = envSafeInt('MAX_VOICE_PEERS', 25, { min: 1, max: 10_000 });
+// P7 D2: how long an admitted peer's channel liveness may be reused before the
+// next relay re-reads PostgreSQL (bounds the database load of ICE bursts). The
+// reuse never extends past the channel's authoritative expiresAt: see
+// liveVoiceChannel.
+const VOICE_LIVE_RECHECK_MS = 2_000;
+
+/** Relayed metadata is advisory and bound to the already-authorized voice peer.
+ * Never forward arbitrary client objects or giant stream identifiers. */
+function boundedMediaStreams(value: unknown): { cameraId?: string; screenId?: string } | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  const bounded = (id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= 128;
+  const result = {
+    ...(bounded(raw.cameraId) ? { cameraId: raw.cameraId } : {}),
+    ...(bounded(raw.screenId) ? { screenId: raw.screenId } : {}),
+  };
+  return Object.keys(result).length ? result : undefined;
+}
+
 
 // In-memory fallback (Redis yoksa / test ortamında)
 const _fallback = new Map<string, VoicePeer[]>();
@@ -59,7 +82,7 @@ async function _mutateRoom<T>(channelId: string, fn: (peers: VoicePeer[]) => Pro
 // ── Public API ─────────────────────────────────────────────────
 
 async function leaveVoice(
-  socket: { id: string; userId?: string; currentVoiceChannel?: string | null; currentVoiceServer?: string | null; leave(room: string): void; to(room: string): { emit(ev: string, data: unknown): void } },
+  socket: { id: string; userId?: string; currentVoiceChannel?: string | null; currentVoiceServer?: string | null; leave(room: string): void; to(room: string): { emit(ev: string, data: unknown): void }; leaveActivitiesForChannel?: (channelId: string) => Promise<void> },
   channelId: string,
   serverId:  string | undefined,
   io:        { to(room: string | string[]): { emit(ev: string, data: unknown): void } } | undefined
@@ -73,6 +96,13 @@ async function leaveVoice(
   socket.leave(`voice:${channelId}`);
   socket.to(`voice:${channelId}`).emit('voice:peer-left', { socketId: socket.id, userId: socket.userId });
   if (serverId && io) io.to([`voice:${channelId}`, `channel:${channelId}`]).emit('voice:room-update', { channelId, peers: updated });
+
+  // Activities are a voice-room feature: their authorization is derived from
+  // `voice:<channelId>` socket room membership (`_authorizeActivityChannel`).
+  // Every P2P voice departure goes through this function — explicit leave, a
+  // switch to another channel, an eviction and disconnect — so this is the one
+  // place that keeps the activity participation from outliving the voice room.
+  await detachActivitiesForVoiceChannel(socket, channelId, 'voice.leave');
 
   socket.currentVoiceChannel = null;
   socket.currentVoiceServer  = null;
@@ -130,7 +160,16 @@ async function mayJoinVoice(userId: string, channelId: string, claimedServerId: 
   if (!channel) return false;
   // Istemcinin bildirdigi serverId, kanalin GERCEK sunucusu olmalidir.
   if (String(channel.serverId) !== String(claimedServerId)) return false;
-  if (!await Members.findOne(userId, String(channel.serverId)).catch(() => null)) return false;
+  // P7 D2: an expired or tombstoned channel admits nobody, whatever the
+  // permissions say. Read from PostgreSQL (row, tombstone, database clock).
+  if (!await channelLiveForMedia(channelId, String(channel.serverId))) return false;
+  const membership = await Members.findOne(userId, String(channel.serverId)).catch(() => null);
+  // Timeout (moderation mute) is a channel-media ban on BOTH transports. The
+  // SFU authority (`handlers/mediasoup/authority.ts`) already refuses a timed-out
+  // member and the timeout route evicts them from `voice:`; without this check
+  // the eviction was undone by one `voice:join` on the P2P path. A malformed
+  // persisted value throws (fail closed) rather than silently disabling it.
+  if (!membership || isMemberTimedOut((membership as { timeoutUntil?: unknown }).timeoutUntil)) return false;
   const perms = await resolvePermissions(userId, String(channel.serverId), channelId).catch(() => 0);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS)) return false;
   return hasPermission(perms, PERMS.CONNECT);
@@ -158,8 +197,42 @@ function activeVoiceChannel(socket: { currentVoiceChannel?: string | null; rooms
   return socket.rooms?.has(`voice:${channelId}`) ? channelId : null;
 }
 
-async function signalAllowed(socket: { id: string; currentVoiceChannel?: string; rooms?: Set<string> }, targetSocketId: unknown): Promise<string | null> {
-  const room = activeVoiceChannel(socket);
+/**
+ * P7 D2: the socket's voice room, only while its channel is still live.
+ * Admission alone is not enough: a peer admitted before the channel expired
+ * keeps its room until an eviction reaches it. A relay from such a peer is
+ * refused here and the peer leaves the room, so it can negotiate nothing
+ * further. A positive answer is reused for at most VOICE_LIVE_RECHECK_MS and
+ * never past the channel's authoritative expiry: the reuse deadline is the
+ * local monotonic time at which the read was SENT plus (expiresAt - database
+ * now), so it can only end early. The expiry API's one-hour minimum lifetime
+ * means no expiry can be moved inside that window, and a tombstone only
+ * follows expiresAt. A refusal is never cached.
+ */
+let liveVoiceCheck: { channelId: string; until: number } | null = null;
+async function liveVoiceChannel(): Promise<string | null> {
+  const channelId = activeVoiceChannel(socket);
+  if (!channelId) return null;
+  if (liveVoiceCheck?.channelId === channelId && liveVoiceCheck.until > performance.now()) return channelId;
+  const serverId = socket.currentVoiceServer ?? '';
+  // A group-DM call (SFU room with no server) has no channel lifecycle; the
+  // SFU authorizes it by group membership on every operation.
+  if (!serverId) return channelId;
+  const sentAt = performance.now();
+  const window = await channelMediaLiveWindow(channelId, serverId);
+  if (window.live) {
+    const reuse = Math.min(VOICE_LIVE_RECHECK_MS, window.remainingMs ?? VOICE_LIVE_RECHECK_MS);
+    liveVoiceCheck = { channelId, until: sentAt + reuse };
+    return channelId;
+  }
+  liveVoiceCheck = null;
+  // Idempotent; a join in flight re-validates its own room before admitting.
+  await leaveVoice(socket, channelId, serverId, io);
+  return null;
+}
+
+async function signalAllowed(targetSocketId: unknown): Promise<{ target: string; room: string } | null> {
+  const room = await liveVoiceChannel();
   if (!room || typeof targetSocketId !== 'string' || !targetSocketId) return null;
   // Oda uyeligi ALAN GERCEGIDIR: Socket.IO ic yapilarini ( io.sockets.sockets )
   // yoklamak yerine, sesin kendi peer listesi kullanilir. Hem daha saglam hem
@@ -167,8 +240,10 @@ async function signalAllowed(socket: { id: string; currentVoiceChannel?: string;
   const peers = await _loadRoom(room).catch(() => [] as VoicePeer[]);
   const senderIn = peers.some(p => p.socketId === socket.id);
   const targetIn = peers.some(p => p.socketId === targetSocketId);
-  if (!senderIn || !targetIn) return null;
-  return targetSocketId;
+  if (!senderIn || !targetIn || activeVoiceChannel(socket) !== room) return null;
+  // The authoritative room can change during the asynchronous roster read.
+  // Tag only the room that was checked, never the socket's later room.
+  return { target: targetSocketId, room };
 }
 
   socket.on('voice:join', isolateSocketHandler(socket, 'voice:join', (payload: { channelId: string; serverId: string; requestId?: string }) => {
@@ -189,6 +264,20 @@ async function signalAllowed(socket: { id: string; currentVoiceChannel?: string;
       const previousChannel = socket.currentVoiceChannel;
       const previousServer = socket.currentVoiceServer ?? undefined;
       if (previousChannel && previousChannel !== channelId) {
+        // ── Kapasite retti canlı bir aramayı düşürmemeli ─────────────────────
+        // ÖLÇÜLEN KUSUR: sıra "önce eski odadan ayrıl, sonra hedefte kapasite
+        // denetle" idi. Hedef doluysa kullanıcı `voice:full` alıyordu ama artık
+        // HİÇBİR odada değildi: süren bir aramadan sessizce düşüyordu.
+        // Yetkisiz hedef zaten yukarıda reddediliyor; burada yalnız ÖN OKUMA
+        // yapılır. Kesin karar aşağıdaki kilitli mutasyonda verilir; yarış
+        // durumunda kullanıcı yine reddedilir, ama mevcut odası korunur.
+        const destination = await _loadRoom(channelId).catch(() => null);
+        if (destination && !destination.some(p => p.socketId === socket.id) && destination.length >= MAX_VOICE_PEERS) {
+          socket.emit('voice:full', { channelId, max: MAX_VOICE_PEERS, requestId });
+          socket.emit('voice:join-rejected', { channelId, requestId, code: 'FULL', max: MAX_VOICE_PEERS });
+          return;
+        }
+        if (generation !== voiceJoinGeneration) return;
         await leaveVoice(socket, previousChannel, previousServer, io);
         if (generation !== voiceJoinGeneration) return;
       }
@@ -246,6 +335,10 @@ async function signalAllowed(socket: { id: string; currentVoiceChannel?: string;
         return;
       }
 
+      // Live media ends at the channel's expiry instant (mediaExpiryEviction.ts).
+      await armMediaExpiryEviction(io, channelId, serverId);
+      if (generation !== voiceJoinGeneration) return;   // a leave or a newer join owns the cleanup
+
       // Publish authoritative admission BEFORE asking this client to create
       // offers. Previously `voice:existing-peers` was emitted while
       // `currentVoiceChannel` was still null, so the first offers could be
@@ -293,28 +386,30 @@ async function signalAllowed(socket: { id: string; currentVoiceChannel?: string;
     return leaveVoice(socket, channelId, socket.currentVoiceServer ?? undefined, io);
   }));
 
-  socket.on('webrtc:offer', isolateSocketHandler(socket, 'webrtc:offer', (payload: { targetSocketId: string; offer: unknown; channelId: string }) => {
+  socket.on('webrtc:offer', isolateSocketHandler(socket, 'webrtc:offer', (payload: { targetSocketId: string; offer: unknown; channelId?: string; mediaStreams?: unknown }) => {
     if (!validateSocketPayload(payload, socketSchemas.webrtcSignal).valid) return;
     return (async () => {
-      const t = await signalAllowed(socket as never, payload.targetSocketId);
-      if (!t) return;
-      io.to(t).emit('webrtc:offer', { fromSocketId: socket.id, offer: payload.offer, channelId: socket.currentVoiceChannel });
+      const allowed = await signalAllowed(payload.targetSocketId);
+      if (!allowed || (payload.channelId !== undefined && payload.channelId !== allowed.room)) return;
+      io.to(allowed.target).emit('webrtc:offer', { fromSocketId: socket.id, offer: payload.offer, channelId: allowed.room,
+        mediaStreams: boundedMediaStreams(payload.mediaStreams) });
     })();
   }));
-  socket.on('webrtc:answer', isolateSocketHandler(socket, 'webrtc:answer', (payload: { targetSocketId: string; answer: unknown }) => {
+  socket.on('webrtc:answer', isolateSocketHandler(socket, 'webrtc:answer', (payload: { targetSocketId: string; answer: unknown; channelId?: string; mediaStreams?: unknown }) => {
     if (!validateSocketPayload(payload, socketSchemas.webrtcSignal).valid) return;
     return (async () => {
-      const t = await signalAllowed(socket as never, payload.targetSocketId);
-      if (!t) return;
-      io.to(t).emit('webrtc:answer', { fromSocketId: socket.id, answer: payload.answer });
+      const allowed = await signalAllowed(payload.targetSocketId);
+      if (!allowed || (payload.channelId !== undefined && payload.channelId !== allowed.room)) return;
+      io.to(allowed.target).emit('webrtc:answer', { fromSocketId: socket.id, answer: payload.answer, channelId: allowed.room,
+        mediaStreams: boundedMediaStreams(payload.mediaStreams) });
     })();
   }));
-  socket.on('webrtc:ice-candidate', isolateSocketHandler(socket, 'webrtc:ice-candidate', (payload: { targetSocketId: string; candidate: unknown }) => {
+  socket.on('webrtc:ice-candidate', isolateSocketHandler(socket, 'webrtc:ice-candidate', (payload: { targetSocketId: string; candidate: unknown; channelId?: string }) => {
     if (!validateSocketPayload(payload, socketSchemas.webrtcSignal).valid) return;
     return (async () => {
-      const t = await signalAllowed(socket as never, payload.targetSocketId);
-      if (!t) return;
-      io.to(t).emit('webrtc:ice-candidate', { fromSocketId: socket.id, candidate: payload.candidate });
+      const allowed = await signalAllowed(payload.targetSocketId);
+      if (!allowed || (payload.channelId !== undefined && payload.channelId !== allowed.room)) return;
+      io.to(allowed.target).emit('webrtc:ice-candidate', { fromSocketId: socket.id, candidate: payload.candidate, channelId: allowed.room });
     })();
   }));
 
@@ -324,16 +419,23 @@ async function signalAllowed(socket: { id: string; currentVoiceChannel?: string;
     // FAZ G6 — oda payload'dan ALINMAZ: kullanici yalniz GERCEKTEN icinde
     // oldugu odaya durum yayabilir. Aksi halde hic katilmadigi bir odaya
     // sahte mute/screenshare durumu enjekte edilebilirdi.
-    const channelId = activeVoiceChannel(socket);
-    if (!channelId) return;
-    socket.to(`voice:${channelId}`).emit('voice:peer-state', { socketId: socket.id, userId: user._id, muted, deafened, screensharing, video });
+    return (async () => {
+      const channelId = await liveVoiceChannel();
+      // A state update belongs to the room in which it was produced, not
+      // whichever room the sender occupies after an async liveness check.
+      if (!channelId || payload.channelId !== channelId || activeVoiceChannel(socket) !== channelId) return;
+      socket.to(`voice:${channelId}`).emit('voice:peer-state', { channelId, socketId: socket.id, userId: user._id, muted, deafened, screensharing, video });
+    })();
   }));
 
   socket.on('voice:activity', isolateSocketHandler(socket, 'voice:activity', (payload: { channelId: string; speaking: boolean }) => {
     if (!validateSocketPayload(payload, socketSchemas.voiceActivity).valid) return;
-    const room = activeVoiceChannel(socket);
-    if (!room) return;   // FAZ G6 — yalniz gercek odaya konusma sinyali
-    socket.to(`voice:${room}`).emit('voice:activity', { socketId: socket.id, userId: user._id, speaking: payload.speaking });
+    return (async () => {
+      const room = await liveVoiceChannel();
+      // Do not broadcast delayed VAD events captured in a prior voice room.
+      if (!room || payload.channelId !== room || activeVoiceChannel(socket) !== room) return;
+      socket.to(`voice:${room}`).emit('voice:activity', { channelId: room, socketId: socket.id, userId: user._id, speaking: payload.speaking });
+    })();
   }));
 
   // ── Voice E2E key exchange ─────────────────────────────────
@@ -343,7 +445,7 @@ async function signalAllowed(socket: { id: string; currentVoiceChannel?: string;
     return (async () => {
       // FAZ G6 — GONDEREN de odada olmalidir; aksi halde disaridan anahtar
       // enjekte edilebilirdi.
-      if (activeVoiceChannel(socket) !== channelId) return;
+      if (await liveVoiceChannel() !== channelId) return;
       const room   = await _loadRoom(channelId);
       if (!room.some(p => p.socketId === socket.id)) return;
       const target = room.find(p => p.userId === targetUserId);

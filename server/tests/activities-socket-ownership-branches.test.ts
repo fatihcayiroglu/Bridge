@@ -45,7 +45,7 @@ jest.mock('../lib/logger', () => ({
   default: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
 jest.mock('../socket/handlers/activities/draw-together', () => ({ registerDrawTogetherHandlers: jest.fn() }));
-jest.mock('../socket/handlers/activities/chess-arbiter', () => ({ registerChessHandlers: jest.fn() }));
+jest.mock('../socket/handlers/activities/chess-arbiter', () => ({ registerChessHandlers: jest.fn(), endChessSession: jest.fn().mockResolvedValue(undefined) }));
 
 import { registerActivityHandlers, getActivitySession } from '../socket/handlers/activities';
 import { activityStore, type ActivitySession } from '../socket/handlers/activity-store';
@@ -453,8 +453,20 @@ describe('join races', () => {
 
     await guest._trigger('activity:join', { channelId: ch, sessionId });
 
-    expect(errorsOf(guest)[0]!.data).toEqual({ message: 'Bu aktiviteye erişim izniniz yok.' });
+    // X-P9-I (2026-11-25): a caller without access gets the same answer as for a missing session, so the existence
+    // of a session in that channel is not revealed (previously: 'Bu aktiviteye erişim izniniz yok.').
+    expect(errorsOf(guest)[0]!.data).toEqual({ message: 'Aktivite oturumu bulunamadı.' });
     expect([...getActivitySession(ch)!.participants]).toEqual(['host']);
+  });
+
+  it('without access, an existing and a missing session are indistinguishable', async () => {
+    const { ch, sessionId } = await existingSession();
+    mockHasPerm.mockReturnValue(false);
+    const a = makeSocket(); wire('guest-a', { socket: a });
+    const b = makeSocket(); wire('guest-b', { socket: b });
+    await a._trigger('activity:join', { channelId: ch, sessionId });
+    await b._trigger('activity:join', { channelId: ch, sessionId: 'no-such-session' });
+    expect(errorsOf(a)[0]!.data).toEqual(errorsOf(b)[0]!.data);
   });
 });
 

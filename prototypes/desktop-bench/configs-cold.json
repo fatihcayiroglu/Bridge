@@ -1,0 +1,8 @@
+[
+  { "name": "electron-amd", "app": "electron", "env": { "GALLIUM_DRIVER": "d3d12", "MESA_D3D12_DEFAULT_ADAPTER_NAME": "AMD" } },
+  { "name": "tauri-amd", "app": "tauri", "env": { "GALLIUM_DRIVER": "d3d12", "MESA_D3D12_DEFAULT_ADAPTER_NAME": "AMD" } },
+  { "name": "slint-amd", "app": "slint", "env": { "GALLIUM_DRIVER": "d3d12", "MESA_D3D12_DEFAULT_ADAPTER_NAME": "AMD", "SLINT_BACKEND": "winit-femtovg" } },
+  { "name": "iced-sw", "app": "iced", "env": { "ICED_BACKEND": "tiny-skia" } },
+  { "name": "gpui-sw", "app": "gpui", "env": { "VK_ICD_FILENAMES": "/usr/share/vulkan/icd.d/lvp_icd.json" } },
+  { "name": "electron-sw", "app": "electron", "args": ["--disable-gpu"] }
+]

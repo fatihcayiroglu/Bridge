@@ -93,6 +93,32 @@ RUN('gerçek Redis — SFU oda sahipliği atomiktir', () => {
     return id;
   }
 
+  // A freshly isolated registry module has a new BOOT_NONCE. Clear old
+  // per-test node leases so unrelated tests do not accidentally reuse a live
+  // identity from an earlier isolated module. Never clear another live node's
+  // key from production code: this is test-only setup on REDIS_TEST_URL.
+  beforeEach(async () => {
+    await raw.del(['bridge:sfu:node:node-A', 'bridge:sfu:node:node-B']);
+  });
+
+  it('GERÇEK Redis: iki ayrı süreç aynı INSTANCE_ID ile çalışırsa ikincisi bloke edilir', async () => {
+    const ch = channel('duplicate-node-boot');
+    const first = loadNode('node-A');
+    const competing = loadNode('node-A');
+    const owned = await first.claimRoom(ch);
+    expect(owned.owned).toBe(true);
+    const before = await raw.get(KEY_PREFIX + ch);
+    const bootBefore = await raw.get('bridge:sfu:node:node-A');
+    expect(bootBefore).toBeTruthy();
+
+    await expect(competing.claimRoom(ch)).rejects.toThrow(/SFU_NODE_ID_CONFLICT/);
+    await expect(competing.claimRoom(channel('duplicate-new-room'))).rejects.toThrow(/SFU_NODE_ID_CONFLICT/);
+    await expect(competing.refreshRoom(ch, owned.leaseToken!)).rejects.toThrow(/SFU_NODE_ID_CONFLICT/);
+    expect(await raw.get(KEY_PREFIX + ch)).toBe(before);
+    expect(await raw.get('bridge:sfu:node:node-A')).toBe(bootBefore);
+    expect(await first.refreshRoom(ch, owned.leaseToken!)).toBe(true);
+  });
+
   it('EŞZAMANLI iki node talebinden YALNIZ BİRİ sahiplik kazanır', async () => {
     const ch = channel('race');
     const nodeA = loadNode('node-A');
@@ -110,7 +136,7 @@ RUN('gerçek Redis — SFU oda sahipliği atomiktir', () => {
     expect(loser.owner).toBe(winner);
 
     // Redis'teki KANONİK kayıt kazananı göstermeli.
-    expect(await raw.get(KEY_PREFIX + ch)).toBe(winner);
+    expect(JSON.parse((await raw.get(KEY_PREFIX + ch))!).n).toBe(winner);
   });
 
   it('SAHİP OLMAYAN node tekrar talep etse de sahipliği ÇALAMAZ', async () => {
@@ -124,7 +150,7 @@ RUN('gerçek Redis — SFU oda sahipliği atomiktir', () => {
     const second = await nodeB.claimRoom(ch);
     expect(second.owned).toBe(false);
     expect(second.owner).toBe('node-A');
-    expect(await raw.get(KEY_PREFIX + ch)).toBe('node-A');
+    expect(JSON.parse((await raw.get(KEY_PREFIX + ch))!).n).toBe('node-A');
   });
 
   it('SAHİP node yeniden talep ederse kirayı tazeler ve sahipliği KORUR', async () => {
@@ -147,14 +173,15 @@ RUN('gerçek Redis — SFU oda sahipliği atomiktir', () => {
     const nodeA = loadNode('node-A');
     const nodeB = loadNode('node-B');
 
-    expect((await nodeA.claimRoom(ch)).owned).toBe(true);
+    const aClaim=await nodeA.claimRoom(ch);
+    expect(aClaim.owned).toBe(true);
     expect((await nodeB.claimRoom(ch)).owned).toBe(false);
 
-    await nodeA.releaseRoom(ch);
+    await nodeA.releaseRoom(ch,aClaim.leaseToken!);
 
     const afterRelease = await nodeB.claimRoom(ch);
     expect(afterRelease.owned).toBe(true);
-    expect(await raw.get(KEY_PREFIX + ch)).toBe('node-B');
+    expect(JSON.parse((await raw.get(KEY_PREFIX + ch))!).n).toBe('node-B');
   });
 
   it('SAHİP OLMAYAN node releaseRoom çağırsa da kaydı SİLEMEZ', async () => {
@@ -163,9 +190,50 @@ RUN('gerçek Redis — SFU oda sahipliği atomiktir', () => {
     const nodeB = loadNode('node-B');
 
     expect((await nodeA.claimRoom(ch)).owned).toBe(true);
-    await nodeB.releaseRoom(ch);
+    await nodeB.releaseRoom(ch, 'not-owned');
 
-    expect(await raw.get(KEY_PREFIX + ch)).toBe('node-A');
+    expect(JSON.parse((await raw.get(KEY_PREFIX + ch))!).n).toBe('node-A');
+  });
+
+  it('aynı node üzerinde iki oda nesli: geciken eski release ve refresh yeni nesli silemez', async () => {
+    const ch = channel('generation-fencing');
+    const node = loadNode('node-A');
+    const first = await node.claimRoom(ch);
+    expect(first.owned).toBe(true);
+    const second = await node.claimRoom(ch);
+    expect(second.owned).toBe(true);
+    expect(first.leaseToken).not.toBe(second.leaseToken);
+
+    // Release from the first room may arrive *after* the next room's claim.
+    await node.releaseRoom(ch, first.leaseToken!);
+    expect(await raw.get(KEY_PREFIX + ch)).toBe(second.leaseToken);
+    expect(await node.refreshRoom(ch, first.leaseToken!)).toBe(false);
+    expect(await node.refreshRoom(ch, second.leaseToken!)).toBe(true);
+    expect(await raw.get(KEY_PREFIX + ch)).toBe(second.leaseToken);
+    await node.releaseRoom(ch, second.leaseToken!);
+    expect(await raw.get(KEY_PREFIX + ch)).toBeNull();
+  });
+
+  it('gerçek Redis: kapanmış oda neslinin geç refresh çağrısı silinmiş kaydı geri getiremez', async () => {
+    const ch = channel('post-release-refresh-fence');
+    const node = loadNode('node-A');
+    const first = await node.claimRoom(ch);
+    expect(first.owned).toBe(true);
+
+    await node.releaseRoom(ch, first.leaseToken!);
+    expect(await raw.get(KEY_PREFIX + ch)).toBeNull();
+    expect(await node.refreshRoom(ch, first.leaseToken!)).toBe(false);
+    expect(await raw.get(KEY_PREFIX + ch)).toBeNull();
+
+    // A fresh generation on the same node must still be able to claim and
+    // refresh; the released-token fence cannot permanently block this room.
+    const next = await node.claimRoom(ch);
+    expect(next.owned).toBe(true);
+    expect(next.leaseToken).not.toBe(first.leaseToken);
+    expect(await node.refreshRoom(ch, next.leaseToken!)).toBe(true);
+    expect(await raw.get(KEY_PREFIX + ch)).toBe(next.leaseToken);
+    await node.releaseRoom(ch, next.leaseToken!);
+    expect(await raw.get(KEY_PREFIX + ch)).toBeNull();
   });
 
   it('isLocalRoom sahibi olmayan node için FALSE döner', async () => {
@@ -204,8 +272,8 @@ RUN('gerçek Redis — SFU oda sahipliği atomiktir', () => {
       // fresh connection can observe/renew the original lease.
       await new Promise(resolve => setTimeout(resolve, 800));
       const recovered = await nodeA.claimRoom(ch);
-      expect(recovered).toEqual({ owned: true, owner: 'node-outage-recovery' });
-      expect(await raw.get(KEY_PREFIX + ch)).toBe('node-outage-recovery');
+      expect(recovered).toMatchObject({ owned: true, owner: 'node-outage-recovery' });
+      expect(JSON.parse((await raw.get(KEY_PREFIX + ch))!).n).toBe('node-outage-recovery');
       expect(await raw.ttl(KEY_PREFIX + ch)).toBeGreaterThan(0);
       console.log('[redis-outage-proof]', JSON.stringify({ failureMs, recovered: true, ttl: await raw.ttl(KEY_PREFIX + ch) }));
     } finally {
@@ -229,14 +297,15 @@ RUN('gerçek Redis — SFU oda sahipliği atomiktir', () => {
     await raw.del('bridge:sfu:node:node-A');
     const [x, y] = await Promise.all([nodeB.claimRoom(ch), nodeB.claimRoom(ch)]);
     expect(x.owned && y.owned).toBe(true);
-    expect(await raw.get(KEY_PREFIX + ch)).toBe('node-B');
+    expect(JSON.parse((await raw.get(KEY_PREFIX + ch))!).n).toBe('node-B');
   });
 
   it('Redis boş başladıktan sonra: yeni talep yerleşme süresince reddedilir, canlı sahip odasını geri yazar, ikinci router AÇILMAZ', async () => {
     const ch = channel('dataloss');
     const nodeA = loadNode('node-A');
     const nodeB = loadNode('node-B');
-    expect((await nodeA.claimRoom(ch)).owned).toBe(true);
+    const aClaim=await nodeA.claimRoom(ch);
+    expect(aClaim.owned).toBe(true);
 
     // Veri kaybı: oda kaydı ve kayıt dönemi yok.
     await raw.del([KEY_PREFIX + ch, EPOCH_KEY]);
@@ -244,14 +313,14 @@ RUN('gerçek Redis — SFU oda sahipliği atomiktir', () => {
     expect(await raw.exists(KEY_PREFIX + ch)).toBe(0);
 
     // Canlı sahip bir kalp atışında odasını geri yazar.
-    await expect(nodeA.refreshRoom(ch)).resolves.toBe(true);
-    expect(await raw.get(KEY_PREFIX + ch)).toBe('node-A');
+    await expect(nodeA.refreshRoom(ch,aClaim.leaseToken!)).resolves.toBe(true);
+    expect(JSON.parse((await raw.get(KEY_PREFIX + ch))!).n).toBe('node-A');
 
     // Yerleşme bittikten sonra B yönlendirilir; sahiplik A'da kalır. A canlıdır:
     // üründeki gibi her NODE_HEARTBEAT_MS'de kalp atışı yapar.
     const deadline = Date.now() + nodeB.REGISTRY_SETTLE_MS + 200;
     while (Date.now() < deadline) {
-      await expect(nodeA.refreshRoom(ch)).resolves.toBe(true);
+      await expect(nodeA.refreshRoom(ch,aClaim.leaseToken!)).resolves.toBe(true);
       await new Promise(r => setTimeout(r, nodeA.NODE_HEARTBEAT_MS));
     }
     expect(await nodeB.claimRoom(ch)).toEqual({ owned: false, owner: 'node-A' });
@@ -274,11 +343,12 @@ RUN('gerçek Redis — SFU oda sahipliği atomiktir', () => {
     const ch = channel('lost');
     const nodeA = loadNode('node-A');
     const nodeB = loadNode('node-B');
-    expect((await nodeA.claimRoom(ch)).owned).toBe(true);
+    const aClaim=await nodeA.claimRoom(ch);
+    expect(aClaim.owned).toBe(true);
     await raw.del('bridge:sfu:node:node-A');          // A duraksadı, kira doldu
     expect((await nodeB.claimRoom(ch)).owned).toBe(true);
-    await expect(nodeA.refreshRoom(ch)).resolves.toBe(false);
-    expect(await raw.get(KEY_PREFIX + ch)).toBe('node-B');
+    await expect(nodeA.refreshRoom(ch,aClaim.leaseToken!)).resolves.toBe(false);
+    expect(JSON.parse((await raw.get(KEY_PREFIX + ch))!).n).toBe('node-B');
   });
 });
 

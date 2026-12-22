@@ -8,6 +8,7 @@ import { Social, Users } from '../db/repositories';
 import { authMiddleware} from '../middleware/auth';
 import { sanitizeUser } from '../lib/userUtils';
 import { limits } from '../middleware/rateLimit';
+import { FriendSuggestions, MAX_SUGGESTIONS } from '../db/repositories/FriendSuggestionRepository';
 
 type BlockEdge = { blockerId?: unknown; blockedId?: unknown };
 
@@ -399,6 +400,96 @@ router.delete('/:friendId', authMiddleware, async (req, res) => {
 
   await Social.removeFriendship(String(friendship._id));
   res.json({ ok: true });
+});
+
+// ── P10-02 / X-P10-B: opt-in friend suggestions (migration 102) ─────────────
+// Reciprocal opt-in, at least one mutual friend, blocks/friends/pending excluded, counts only (never who the
+// mutual friends are). See db/repositories/FriendSuggestionRepository.ts. Failures are 503, never "empty".
+
+/**
+ * @openapi
+ * /friends/suggestions/settings:
+ *   get:
+ *     summary: Whether this account takes part in friend suggestions (off by default)
+ *     tags: [Friends]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: "{ enabled: boolean }" }
+ *       503: { description: Unavailable }
+ *   put:
+ *     summary: Turn friend suggestions on or off for this account (reciprocal)
+ *     tags: [Friends]
+ *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema: { type: object, required: [enabled], properties: { enabled: { type: boolean } } }
+ *     responses:
+ *       200: { description: "{ enabled: boolean }" }
+ *       400: { description: enabled must be a boolean }
+ *       503: { description: Unavailable }
+ */
+router.get('/suggestions/settings', authMiddleware, async (req, res) => {
+  const _u = castAuthed(req).user;
+  try {
+    const enabled = await FriendSuggestions.getOptIn(_u.id);
+    if (enabled === null) return res.status(404).json({ error: 'User not found' });
+    return res.json({ enabled });
+  } catch {
+    return res.status(503).json({ error: 'Friend suggestions unavailable' });
+  }
+});
+
+router.put('/suggestions/settings', authMiddleware, limits.friends(), async (req, res) => {
+  const _u = castAuthed(req).user;
+  const enabled = (req.body as { enabled?: unknown } | undefined)?.enabled;
+  if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled must be a boolean' });
+  try {
+    if (!(await FriendSuggestions.setOptIn(_u.id, enabled))) return res.status(404).json({ error: 'User not found' });
+    return res.json({ enabled });
+  } catch {
+    return res.status(503).json({ error: 'Friend suggestions unavailable' });
+  }
+});
+
+/**
+ * @openapi
+ * /friends/suggestions:
+ *   get:
+ *     summary: People you may know (only when opted in; mutual-friend based; counts only)
+ *     tags: [Friends]
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 20 } }
+ *     responses:
+ *       200: { description: "{ enabled, suggestions: [{ user, mutualFriends, sharedCommunities }] }" }
+ *       400: { description: Invalid limit }
+ *       503: { description: Unavailable }
+ */
+router.get('/suggestions', authMiddleware, async (req, res) => {
+  const _u = castAuthed(req).user;
+  const rawLimit = req.query.limit;
+  const limit = rawLimit === undefined ? 10 : Number(rawLimit);
+  if (typeof rawLimit !== 'undefined' && (typeof rawLimit !== 'string' || !/^\d{1,2}$/.test(rawLimit))) {
+    return res.status(400).json({ error: 'limit must be 1..' + MAX_SUGGESTIONS });
+  }
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_SUGGESTIONS) {
+    return res.status(400).json({ error: 'limit must be 1..' + MAX_SUGGESTIONS });
+  }
+  try {
+    const enabled = await FriendSuggestions.getOptIn(_u.id);
+    if (!enabled) return res.json({ enabled: false, suggestions: [] });
+    const rows = await FriendSuggestions.suggestionsFor(_u.id, limit);
+    const users = rows.length ? await Users.findByIds(rows.map(r => r.userId)) : [];
+    const byId = new Map(users.map(u => [String((u as { _id?: unknown })._id), u]));
+    const suggestions = rows
+      .filter(r => byId.has(r.userId))
+      .map(r => ({ user: sanitizeUser(byId.get(r.userId)!), mutualFriends: r.mutualFriends, sharedCommunities: r.sharedCommunities }));
+    return res.json({ enabled: true, suggestions });
+  } catch {
+    return res.status(503).json({ error: 'Friend suggestions unavailable' });
+  }
 });
 
 export default router;

@@ -39,6 +39,7 @@ jest.mock('../routes/roles', () => ({
 
 jest.mock('../middleware/rateLimit', () => ({
   limits: {
+    ...jest.requireActual<typeof import('../middleware/rateLimit')>('../middleware/rateLimit').limits,
     servers:  () => (_req: unknown, _res: unknown, next: () => void) => next(),
     channels: () => (_req: unknown, _res: unknown, next: () => void) => next(),
     invite:   () => (_req: unknown, _res: unknown, next: () => void) => next(),

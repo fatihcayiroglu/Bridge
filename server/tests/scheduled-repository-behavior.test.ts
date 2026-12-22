@@ -14,6 +14,7 @@ const db: any = { scheduledMsgs, _pool: undefined };
 let uuid = 0;
 
 jest.mock('../db/loader', () => ({ __esModule:true, default:db }));
+jest.mock('../db/postgres/pool', () => ({ pool: { connect: () => db._pool.connect() } }));
 jest.mock('uuid', () => ({ v4: jest.fn(() => `sched-${++uuid}`) }));
 
 import Scheduled from '../db/repositories/ScheduledMessageRepository';
@@ -115,6 +116,64 @@ describe('ScheduledMessageRepository production branches',()=>{
     expect(client.release).toHaveBeenCalled();
   });
 
+  describe('PostgreSQL dispatch completion inherits the schedule transaction', () => {
+    const scope = { userId: 'original-sender', serverId: 'community', channelId: 'target-channel' };
+    const draft = { _id: 'scheduled-message', content: 'queued draft', username: 'writer', displayName: 'Writer', avatarColor: '#123456' };
+    const persisted = { ...scope, ...draft, scheduledId: 'schedule' };
+    const sentAt = 12_345;
+    const empty = { rows: [], rowCount: 0 };
+
+    function transaction(...answers: Array<{ rows: Record<string, unknown>[]; rowCount: number }>) {
+      const query = jest.fn().mockResolvedValue(empty);
+      for (const answer of answers) query.mockResolvedValueOnce(answer);
+      const client = { query, release: jest.fn() };
+      db._pool = { connect: jest.fn(async () => client) };
+      return client;
+    }
+
+    it('a lost, stale or canceled claim cannot write to messages', async () => {
+      const client = transaction(empty, empty);
+      await expect(Scheduled.completeDispatch('schedule', 'worker', scope, draft, sentAt)).resolves.toBeNull();
+      expect(client.query.mock.calls).toEqual([
+        ['BEGIN'],
+        [expect.stringMatching(/UPDATE scheduled_msgs[\s\S]*"claimOwner" = \$2[\s\S]*"cancelledAt" IS NULL[\s\S]*"failedAt" IS NULL[\s\S]*"claimUntil" > EXTRACT[\s\S]*"userId" = \$4 AND "serverId" = \$5 AND "channelId" = \$6/),
+          ['schedule', 'worker', sentAt, scope.userId, scope.serverId, scope.channelId]],
+        ['COMMIT'],
+      ]);
+      expect(client.release).toHaveBeenCalledWith(undefined);
+    });
+
+    it('the current lease inserts once on the same client and reads the winner on replay', async () => {
+      const accepted = { rows: [], rowCount: 1 };
+      const saved = { rows: [persisted], rowCount: 1 };
+      const initial = transaction(empty, accepted, empty, saved);
+      await expect(Scheduled.completeDispatch('schedule', 'worker', scope, draft, sentAt)).resolves.toEqual(persisted);
+      expect(initial.query).toHaveBeenNthCalledWith(3,
+        expect.stringMatching(/SELECT \* FROM "messages" WHERE .*"scheduledId".*"userId".*"serverId".*"channelId"/),
+        ['schedule', scope.userId, scope.serverId, scope.channelId]);
+      expect(initial.query).toHaveBeenNthCalledWith(4,
+        expect.stringMatching(/^INSERT INTO "messages" .*RETURNING \*$/),
+        expect.arrayContaining([draft._id, draft.content, 'schedule', scope.userId, scope.serverId, scope.channelId, sentAt]));
+      expect(initial.query).toHaveBeenLastCalledWith('COMMIT');
+
+      const replay = transaction(empty, accepted, saved);
+      await expect(Scheduled.completeDispatch('schedule', 'worker', scope, null, sentAt)).resolves.toEqual(persisted);
+      expect(replay.query.mock.calls).toHaveLength(4);
+      expect(replay.query).toHaveBeenLastCalledWith('COMMIT');
+    });
+
+    it.each([
+      ['stale identity', { ...persisted, scheduledId: 'unrelated-schedule' }, /identity conflict/],
+      ['missing replay row', null, /delivered scheduled message is missing/],
+    ] as const)('rolls back on %s without leaving a marked-sent schedule', async (_case, previous, message) => {
+      const client = transaction(empty, { rows: [], rowCount: 1 }, { rows: previous ? [previous] : [], rowCount: previous ? 1 : 0 });
+      await expect(Scheduled.completeDispatch('schedule', 'worker', scope, null, sentAt)).rejects.toThrow(message);
+      expect(client.query).toHaveBeenLastCalledWith('ROLLBACK');
+      expect(client.query.mock.calls).toHaveLength(4);
+      expect(client.release).toHaveBeenCalledWith(undefined);
+    });
+  });
+
   it.each([
     ['finalizeSent','finalizeSent',['id','owner',123], true],
     ['releaseClaim','releaseClaim',['id','owner','x'.repeat(1200),999], true],
@@ -133,6 +192,17 @@ describe('ScheduledMessageRepository production branches',()=>{
     await expect(Scheduled.releaseClaim('id','owner','err',-1)).rejects.toThrow(/Invalid/);
     await expect(Scheduled.markFailed('id','owner','err',1.5)).rejects.toThrow(/Invalid/);
     await expect(Scheduled.cancelPending('id','user',-1)).rejects.toThrow(/Invalid/);
+    expect(scheduledMsgs.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses invalid scheduled identities, lease overflow, and non-text terminal details', async () => {
+    await expect(Scheduled.finalizeSent(4 as unknown as string, 'w', 5)).rejects.toThrow('Invalid scheduled-message id');
+    await expect(Scheduled.finalizeSent(' w ', 'w', 5)).rejects.toThrow('Invalid scheduled-message id');
+    await expect(Scheduled.finalizeSent('', 'w', 5)).rejects.toThrow('Invalid scheduled-message id');
+    await expect(Scheduled.finalizeSent('x'.repeat(257), 'w', 5)).rejects.toThrow('Invalid scheduled-message id');
+    await expect(Scheduled.claimDueBefore(Number.MAX_SAFE_INTEGER, 'w')).rejects.toThrow('Invalid scheduled-message lease deadline');
+    await expect(Scheduled.releaseClaim('id', 'w', null as unknown as string, 5)).rejects.toThrow('Invalid scheduled-message error');
+    await expect(Scheduled.markFailed('id', 'w', null as unknown as string, 5)).rejects.toThrow('Invalid scheduled-message failure reason');
     expect(scheduledMsgs.update).not.toHaveBeenCalled();
   });
 

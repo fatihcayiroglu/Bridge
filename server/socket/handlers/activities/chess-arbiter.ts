@@ -19,6 +19,7 @@ import { chessStore } from './chess-store';
 import { canViewChannel } from '../../../lib/permissions';
 import { Channels } from '../../../db/repositories';
 import { isolateSocketHandler } from '../../handlerIsolation';
+import { activityStore } from '../activity-store';
 
 
 // ── Types ─────────────────────────────────────────────────────
@@ -323,6 +324,8 @@ function toAN(r: number, c: number): string {
 
 // ── Yeni oyun ─────────────────────────────────────────────────
 
+const PROMOTIONS: readonly unknown[] = ['Q', 'R', 'B', 'N'];
+
 export function newGame(whiteUserId: string | null, blackUserId: string | null): GameState {
   return {
     board:       initialBoard(),
@@ -366,59 +369,145 @@ async function mayJoinChannelGame(socket: HandlerSocket, userId: string, channel
   return canViewChannel(userId, String(channel.serverId), channelId).catch(() => false);
 }
 
-  socket.on('chess:join', isolateSocketHandler(socket, 'chess:join', async (payload: { channelId: string }) => {
-    const { channelId } = payload ?? {};
+/**
+ * Mutasyon kapisi (senkron, ucretsiz): soket hala `voice:<channelId>` odasinda mi?
+ *
+ * ── KAPATILAN GERCEK KUSUR ─────────────────────────────────────────────────
+ * `chess:join` ses odasi uyeligi + kanal gorunurlugu istiyordu, ama
+ * `chess:move` / `chess:resign` / `chess:draw_offer` / `chess:draw_accept`
+ * yalniz KOLTUK sahipligine bakiyordu. Ses odasindan ayrilan, atilan (kick)
+ * veya yasaklanan (ban) oyuncu `voice:<ch>` odasindan cikarilir — ama oyun
+ * 4 saat TTL ile Redis'te durur ve koltugu hala onundur. Sonuc: yetkisi
+ * ELINDEN ALINMIS kullanici 4 saat boyunca hamle yapabiliyor, oyunu teslim
+ * edebiliyor ve beraberlik kabul edebiliyordu. Ayni kusur sinifi: katilma
+ * kapisi denetliyor, kardes mutasyon yollari denetlemiyor.
+ *
+ * Neden DB okumasi yok: `voice:<ch>` uyeligi SUNUCUYA AIT durumdur (yalniz
+ * yetkili P2P/SFU katilimindan sonra kurulur, tahliye/atma/ban ile kaldirilir)
+ * ve aktivite yetkisinin de dayanagidir (`_authorizeActivityChannel`).
+ * Oyun kaydi ise zaten her mutasyonda oturum kiligi altinda okunur; burada
+ * ayni kaydi bellekte tutup aktivite ile birlikte tek bir scope karari
+ * veririz (ayrilik/cleanup yarisi boyunca eski tahtaya yazmayı engellemek icin).
+ */
+function stillInVoiceRoom(socket: HandlerSocket, channelId: string): boolean {
+  return Boolean(channelId) && typeof channelId === 'string' && socket.rooms.has(`voice:${channelId}`);
+}
+
+interface ChessRequest {
+  channelId: string;
+  sessionId?: string;
+}
+
+type ChessScope = Partial<ChessRequest>;
+
+/** Called under the game lock, after initial authorization. */
+async function currentChessScope(
+  socket: HandlerSocket,
+  channelId: string,
+  sessionId: string | undefined,
+  game: GameState | null,
+): Promise<ChessScope | null> {
+  if (!stillInVoiceRoom(socket, channelId)) return null;
+  const activity = await activityStore.get(channelId);
+  if (!stillInVoiceRoom(socket, channelId)) return null;
+  const current = activity?.activityId === 'chess' ? activity.sessionId : undefined;
+  if (sessionId !== undefined && sessionId !== current) return null;
+  if (current) return { channelId, sessionId: current };
+  // Fail closed for unscoped requests once the channel has an activity or a
+  // session-bound game. `endChessSession` normally deletes the game, but a move
+  // can already be inside the lock when cleanup starts; accepting an unscoped
+  // move here would let it mutate the replacement activity's board. Legacy
+  // unscoped clients stay usable only on a genuinely empty channel (no
+  // activity, no game, or an unbound legacy game).
+  if (activity || game?.activitySessionId) return null;
+  return {};
+}
+
+async function loadScopedGame(socket: HandlerSocket, channelId: string, sessionId?: string) {
+  if (!stillInVoiceRoom(socket, channelId)) return null;
+  const game = await chessStore.get(channelId);
+  const scope = await currentChessScope(socket, channelId, sessionId, game);
+  if (!scope) return null;
+  if (!stillInVoiceRoom(socket, channelId) || (game && game.activitySessionId !== scope.sessionId)) return null;
+  return { game, scope };
+}
+
+  socket.on('chess:join', isolateSocketHandler(socket, 'chess:join', async (payload: ChessRequest) => {
+    const { channelId, sessionId } = payload ?? {};
     if (!channelId) return;
     // YETKI HER SEYDEN ONCE: oyun olusturmadan, koltuk kapmadan ve
     // durum sizdirmadan once dogrulanir.
     if (!await mayJoinChannelGame(socket, userId, channelId)) return;
 
     await chessStore.withLock(channelId, async () => {
+      if (!stillInVoiceRoom(socket, channelId)) return;
       let game = await chessStore.get(channelId);
+      const scope = await currentChessScope(socket, channelId, sessionId, game);
+      if (!scope) return;
+      if (!stillInVoiceRoom(socket, channelId)) return;
+      if (game?.activitySessionId && game.activitySessionId !== scope.sessionId) return;
       if (!game) {
         game = newGame(userId, null);
+        if (scope.sessionId) game.activitySessionId = scope.sessionId;
         await chessStore.set(channelId, game);
-        socket.emit('chess:joined', { color: 'w', state: _publicState(game) });
+        socket.emit('chess:joined', { ...scope, color: 'w', state: _publicState(game) });
         logger.info({ event: 'chess.created', channelId, userId }, 'Chess game created');
         return;
       }
 
+      const bindExisting = scope.sessionId && !game.activitySessionId;
+      if (bindExisting) game.activitySessionId = scope.sessionId;
       if (!game.blackUserId && game.whiteUserId !== userId) {
         game.blackUserId = userId;
         await chessStore.set(channelId, game);
-        io.to(`channel:${channelId}`).emit('chess:started', { state: _publicState(game) });
+        io.to([`channel:${channelId}`, `voice:${channelId}`]).emit('chess:started', { ...scope, state: _publicState(game) });
         logger.info({ event: 'chess.started', channelId }, 'Chess game started');
         return;
       }
 
       // Reconnect / spectator state after the authoritative seat mutation.
+      if (bindExisting) await chessStore.set(channelId, game);
       const color = game.whiteUserId === userId ? 'w' : game.blackUserId === userId ? 'b' : null;
-      socket.emit('chess:state', { color, state: _publicState(game) });
+      socket.emit('chess:state', { ...scope, color, state: _publicState(game) });
     });
   }));
 
   // chess:move — hamle doğrula ve uygula
-  socket.on('chess:move', isolateSocketHandler(socket, 'chess:move', async (payload: {
-    channelId:  string;
+  socket.on('chess:move', isolateSocketHandler(socket, 'chess:move', async (payload: ChessRequest & {
     from:       string;   // algebraic: "e2"
     to:         string;   // algebraic: "e4"
     promoteTo?: PromotionPiece;
   }) => {
     try {
-      const { channelId, from, to, promoteTo } = payload ?? {};
+      const { channelId, sessionId, from, to, promoteTo } = payload ?? {};
       if (!channelId || !from || !to) return;
+      // Ses odasindan cikarilan bir koltuk sahibi oyunu mutasyona ugratamaz.
+      if (!stillInVoiceRoom(socket, channelId)) return;
 
       await chessStore.withLock(channelId, async () => {
-      const game = await chessStore.get(channelId);
+      const loaded = await loadScopedGame(socket, channelId, sessionId);
+      if (!loaded) return;
+      const { game, scope } = loaded;
+      const invalid = (reason: string) => socket.emit('chess:invalid', { ...scope, reason });
       if (!game || game.gameOver) {
-        socket.emit('chess:invalid', { reason: 'Oyun mevcut değil veya bitti.' });
+        invalid('Oyun mevcut değil veya bitti.');
         return;
       }
 
-      // Yalnızca sırası gelen oyuncu hamle yapabilir
+      // Yalnızca sırası gelen oyuncu hamle yapabilir. BOŞ KOLTUK KİMSENİNDİR: önceden koltuk boşken denetim
+      // atlanıyordu ve odadaki herkes (misafir dahil, beyazın kendisi de) o rengin taşlarını oynatabiliyordu.
       const expectedUser = game.turn === 'w' ? game.whiteUserId : game.blackUserId;
-      if (expectedUser && expectedUser !== userId) {
-        socket.emit('chess:invalid', { reason: 'Sıra sende değil.' });
+      if (!game.blackUserId || !game.whiteUserId) {
+        invalid('Rakip bekleniyor.');
+        return;
+      }
+      if (expectedUser !== userId) {
+        invalid('Sıra sende değil.');
+        return;
+      }
+      // Terfi yalnız Q/R/B/N: önceden her değer tahtaya yazılıyordu (ikinci şah, geçersiz taş).
+      if (promoteTo !== undefined && !PROMOTIONS.includes(promoteTo)) {
+        invalid('Geçersiz terfi taşı.');
         return;
       }
 
@@ -430,14 +519,14 @@ async function mayJoinChannelGame(socket: HandlerSocket, userId: string, channel
       const toR   = 8 - parseInt(to[1] ?? '0');
 
       if ([fromC, fromR, toC, toR].some(v => v < 0 || v > 7)) {
-        socket.emit('chess:invalid', { reason: 'Geçersiz kare.' });
+        invalid('Geçersiz kare.');
         return;
       }
 
       // Yasal hamle mi?
       const legal = getLegalMoves(game, fromR, fromC);
       if (!legal.some(([lr, lc]) => lr === toR && lc === toC)) {
-        socket.emit('chess:invalid', { reason: 'Yasadışı hamle.' });
+        invalid('Yasadışı hamle.');
         return;
       }
 
@@ -459,6 +548,7 @@ async function mayJoinChannelGame(socket: HandlerSocket, userId: string, channel
         notation:  toAN(fromR, fromC) + toAN(toR, toC) + (result.promotion ? (result.promotion[1] ?? '').toLowerCase() : ''),
       };
       game.moveHistory.push(moveRec);
+      game.drawOfferedBy = null; // a move declines and withdraws any pending draw offer
 
       // Sırayı değiştir
       const prevTurn = game.turn;
@@ -486,13 +576,15 @@ async function mayJoinChannelGame(socket: HandlerSocket, userId: string, channel
       }
 
       // Tüm oyunculara yayınla
-      io.to(`channel:${channelId}`).emit('chess:move_applied', {
+      io.to([`channel:${channelId}`, `voice:${channelId}`]).emit('chess:move_applied', {
+        ...scope,
         move:  moveRec,
         state: _publicState(game),
       });
 
       if (game.gameOver) {
-        io.to(`channel:${channelId}`).emit('chess:game_over', {
+        io.to([`channel:${channelId}`, `voice:${channelId}`]).emit('chess:game_over', {
+          ...scope,
           result: game.result,
           reason: game.result === 'draw' ? (game.halfmove >= 100 ? '50 hamle' : 'Pat') : 'Şah mat',
           state:  _publicState(game),
@@ -503,7 +595,12 @@ async function mayJoinChannelGame(socket: HandlerSocket, userId: string, channel
 
     } catch (err) {
       logger.error({ event: 'chess.move.error', err }, 'chess:move handler error');
-      socket.emit('chess:invalid', { reason: 'Sunucu hatası.' });
+      const { channelId, sessionId } = payload ?? {};
+      if (typeof sessionId === 'string' && stillInVoiceRoom(socket, channelId)) {
+        socket.emit('chess:invalid', { channelId, sessionId, reason: 'Sunucu hatası.' });
+      } else if (sessionId === undefined) {
+        socket.emit('chess:invalid', { reason: 'Sunucu hatası.' });
+      }
     }
   }));
 
@@ -529,18 +626,22 @@ function isPlayer(game: { whiteUserId?: string | null; blackUserId?: string | nu
 }
 
   // chess:resign — teslim ol
-  socket.on('chess:resign', isolateSocketHandler(socket, 'chess:resign', async (payload: { channelId: string }) => {
-    const { channelId } = payload ?? {};
+  socket.on('chess:resign', isolateSocketHandler(socket, 'chess:resign', async (payload: ChessRequest) => {
+    const { channelId, sessionId } = payload ?? {};
     if (!channelId) return;
+    if (!stillInVoiceRoom(socket, channelId)) return;
     await chessStore.withLock(channelId, async () => {
-      const game = await chessStore.get(channelId);
+      const loaded = await loadScopedGame(socket, channelId, sessionId);
+      if (!loaded) return;
+      const { game, scope } = loaded;
       if (!game || game.gameOver) return;
       if (!isPlayer(game, userId)) return;      // yalnizca oyuncular teslim olabilir
 
       await chessStore.del(channelId);
       const resignColor = game.whiteUserId === userId ? 'w' : 'b';
       game.result = resignColor === 'w' ? 'b' : 'w';
-      io.to(`channel:${channelId}`).emit('chess:game_over', {
+      io.to([`channel:${channelId}`, `voice:${channelId}`]).emit('chess:game_over', {
+        ...scope,
         result: game.result,
         reason: `${resignColor === 'w' ? 'Beyaz' : 'Siyah'} teslim oldu.`,
         state:  _publicState({ ...game, gameOver: true }),
@@ -549,25 +650,38 @@ function isPlayer(game: { whiteUserId?: string | null; blackUserId?: string | nu
   }));
 
   // chess:draw_offer / chess:draw_accept — beraberlik teklifi
-  socket.on('chess:draw_offer', isolateSocketHandler(socket, 'chess:draw_offer', async (payload: { channelId: string }) => {
-    const { channelId } = payload ?? {};
+  socket.on('chess:draw_offer', isolateSocketHandler(socket, 'chess:draw_offer', async (payload: ChessRequest) => {
+    const { channelId, sessionId } = payload ?? {};
     if (!channelId) return;
-    const game = await chessStore.get(channelId);
-    if (!game || game.gameOver) return;
-    if (!isPlayer(game, userId)) return;      // sahte teklif yayinlanamaz
-    io.to(`channel:${channelId}`).emit('chess:draw_offered', { by: userId });
+    if (!stillInVoiceRoom(socket, channelId)) return;
+    await chessStore.withLock(channelId, async () => {
+      const loaded = await loadScopedGame(socket, channelId, sessionId);
+      if (!loaded) return;
+      const { game, scope } = loaded;
+      if (!game || game.gameOver) return;
+      if (!isPlayer(game, userId)) return;      // sahte teklif yayinlanamaz
+      game.drawOfferedBy = userId;
+      await chessStore.set(channelId, game);
+      io.to([`channel:${channelId}`, `voice:${channelId}`]).emit('chess:draw_offered', { ...scope, by: userId });
+    });
   }));
 
-  socket.on('chess:draw_accept', isolateSocketHandler(socket, 'chess:draw_accept', async (payload: { channelId: string }) => {
-    const { channelId } = payload ?? {};
+  socket.on('chess:draw_accept', isolateSocketHandler(socket, 'chess:draw_accept', async (payload: ChessRequest) => {
+    const { channelId, sessionId } = payload ?? {};
     if (!channelId) return;
+    if (!stillInVoiceRoom(socket, channelId)) return;
     await chessStore.withLock(channelId, async () => {
-      const game = await chessStore.get(channelId);
+      const loaded = await loadScopedGame(socket, channelId, sessionId);
+      if (!loaded) return;
+      const { game, scope } = loaded;
       if (!game || game.gameOver) return;
       if (!isPlayer(game, userId)) return;      // yalnizca oyuncular kabul edebilir
+      // Yalniz RAKIBIN bekleyen teklifi kabul edilir: onceden teklif olmadan da tek basina beraberlik yapilabiliyordu.
+      if (!game.drawOfferedBy || game.drawOfferedBy === userId) return;
 
       await chessStore.del(channelId);
-      io.to(`channel:${channelId}`).emit('chess:game_over', {
+      io.to([`channel:${channelId}`, `voice:${channelId}`]).emit('chess:game_over', {
+        ...scope,
         result: 'draw',
         reason: 'Anlaşmalı beraberlik.',
         state:  _publicState({ ...game, gameOver: true, result: 'draw' }),
@@ -590,12 +704,27 @@ function _publicState(g: GameState) {
     inCheck:     g.gameOver ? false : isInCheck(g.board, g.turn),
     whiteUserId: g.whiteUserId,
     blackUserId: g.blackUserId,
+    ...(g.activitySessionId ? { drawOfferedBy: g.drawOfferedBy ?? null } : {}),
   };
 }
 
 // ── Test / admin exports ──────────────────────────────────────
 
 export async function getChessGame(channelId: string) { return chessStore.get(channelId); }
+
+/** Activity lifecycle owner calls this when the activity in a channel ends:
+ * a channel-scoped chess game must not outlive the activity that created it. */
+export async function endChessSession(channelId: string): Promise<void> {
+  await chessStore.withLock(channelId, async () => {
+    const game = await chessStore.get(channelId);
+    if (game?.activitySessionId) {
+      const active = await activityStore.get(channelId);
+      if (active?.activityId === 'chess' && active.sessionId === game.activitySessionId) return;
+    }
+    await chessStore.del(channelId);
+  });
+}
+
 export function _clearAllGames_TEST_ONLY()            { chessStore._clearMemGames_TEST_ONLY(); }
 
 // İçsel fonksiyonlar — test dosyalarından erişim için

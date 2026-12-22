@@ -25,6 +25,32 @@
   let loading   = $state(false);
   let error     = $state('');
 
+  // ── P7 oturum sınırı ─────────────────────────────────────────
+  // The dashboard is a privileged overlay mounted outside the app shell. It is
+  // NOT torn down by a route change, so logout/account replacement must retire
+  // it explicitly: stop in-flight work, drop every fetched row (the previous
+  // account's e-mail addresses/logs/IP bans are PII), and close the overlay
+  // before the login form or the next account is shown.
+  class AdminSessionEnded extends Error {}
+  let _sessionEpoch = 0;
+  let _sessionLive  = true;
+
+  function _expired(epoch: number): boolean {
+    return !_sessionLive || epoch !== _sessionEpoch;
+  }
+
+  /**
+   * Every privileged request goes through here: a response that arrives after
+   * the session changed is discarded instead of being published in the next
+   * account's panel / toasted as if it belonged to the new account.
+   */
+  async function adminFetch(epoch: number, url: string, init?: RequestInit): Promise<Response> {
+    if (_expired(epoch)) throw new AdminSessionEnded();
+    const response = await apiFetch(url, init);
+    if (_expired(epoch)) throw new AdminSessionEnded();
+    return response;
+  }
+
   // Stats
   interface StatsData {
     totals: { totalUsers: number; totalServers: number; totalMessages: number; totalDMs: number;
@@ -112,73 +138,106 @@
 
   // ── Data loaders ──────────────────────────────────────────────
   async function loadTab(tab: Tab) {
+    if (!_sessionLive) return;
+    const epoch = _sessionEpoch;
     activeTab = tab;
     loading = true;
     error = '';
     try {
-      if (tab === 'stats')           await fetchStats();
-      if (tab === 'users')           await fetchUsers();
-      if (tab === 'servers')         await fetchServers();
-      if (tab === 'ip-bans')         await fetchBans();
-      if (tab === 'logs')            await fetchLogs();
-      if (tab === 'reaction-roles')  await fetchReactionRoles();
-      if (tab === 'marketplace')     await fetchBots();
+      if (tab === 'stats')           await fetchStats(epoch);
+      if (tab === 'users')           await fetchUsers(userQuery, userPage, epoch);
+      if (tab === 'servers')         await fetchServers(epoch);
+      if (tab === 'ip-bans')         await fetchBans(epoch);
+      if (tab === 'logs')            await fetchLogs(epoch);
+      if (tab === 'reaction-roles')  await fetchReactionRoles(epoch);
+      if (tab === 'marketplace')     await fetchBots(botQuery, epoch);
     } catch (e) {
+      if (_expired(epoch) || e instanceof AdminSessionEnded) return;
       error = safeApiErrorMessage(e, t("ui_admin_verileri_yuklenemedi", "Admin verileri yüklenemedi."), { report: true });
     } finally {
-      loading = false;
+      if (!_expired(epoch)) loading = false;
     }
   }
 
-  async function fetchStats() {
-    const r = await apiFetch(`${API}/api/admin/stats`);
+  async function fetchStats(epoch = _sessionEpoch) {
+    if (_expired(epoch)) return;
+    const r = await adminFetch(epoch, `${API}/api/admin/stats`);
     if (!r.ok) throw new ApiResponseError(r);
-    stats = await r.json();
+    const data = await r.json();
+    if (_expired(epoch)) return;
+    stats = data;
   }
 
-  async function fetchUsers(q = userQuery, page = userPage) {
+  async function fetchUsers(q = userQuery, page = userPage, epoch = _sessionEpoch) {
+    if (_expired(epoch)) return;
     userQuery = q;
     userPage = page;
     const params = new URLSearchParams({ q, page: String(page), limit: '30' });
-    const r = await apiFetch(`${API}/api/admin/users?${params}`);
+    const r = await adminFetch(epoch, `${API}/api/admin/users?${params}`);
     if (!r.ok) throw new ApiResponseError(r);
     const data = await r.json();
+    if (_expired(epoch)) return;
     users     = data.users;
     userTotal = data.total;
     userPages = data.pages || 1;
   }
 
-  async function fetchServers() {
-    const r = await apiFetch(`${API}/api/admin/servers`);
+  async function fetchServers(epoch = _sessionEpoch) {
+    if (_expired(epoch)) return;
+    const r = await adminFetch(epoch, `${API}/api/admin/servers`);
     if (!r.ok) throw new ApiResponseError(r);
-    servers = await r.json();
+    const data = await r.json();
+    if (_expired(epoch)) return;
+    servers = data;
   }
 
-  async function fetchBans() {
-    const r = await apiFetch(`${API}/api/admin/ip-bans`);
+  async function fetchBans(epoch = _sessionEpoch) {
+    if (_expired(epoch)) return;
+    const r = await adminFetch(epoch, `${API}/api/admin/ip-bans`);
     if (!r.ok) throw new ApiResponseError(r);
-    bans = await r.json();
+    const data = await r.json();
+    if (_expired(epoch)) return;
+    bans = data;
   }
 
-  async function fetchLogs() {
+  async function fetchLogs(epoch = _sessionEpoch) {
+    if (_expired(epoch)) return;
     const params = logLevel ? `?level=${logLevel}` : '';
-    const r = await apiFetch(`${API}/api/admin/logs${params}`);
+    const r = await adminFetch(epoch, `${API}/api/admin/logs${params}`);
     if (!r.ok) throw new ApiResponseError(r);
-    logs = await r.json();
+    const data = await r.json();
+    if (_expired(epoch)) return;
+    logs = data;
   }
 
-  async function fetchReactionRoles() {
-    const r = await apiFetch(`${API}/api/admin/reaction-roles`);
-    if (!r.ok) throw new ApiResponseError(r);
-    reactionRules = await r.json();
+  /**
+   * Log controls are DOM events, not session epochs. Passing `fetchLogs`
+   * directly handed the Event to the `epoch` parameter, so `_expired(event)`
+   * was always true and level changes / refresh did nothing at all.
+   */
+  function reloadLogs(): void {
+    const epoch = _sessionEpoch;
+    trackAsyncAdminLoad(fetchLogs(epoch), epoch);
   }
 
-  async function fetchBots(q = botQuery) {
+  async function fetchReactionRoles(epoch = _sessionEpoch) {
+    if (_expired(epoch)) return;
+    const r = await adminFetch(epoch, `${API}/api/admin/reaction-roles`);
+    if (!r.ok) throw new ApiResponseError(r);
+    const data = await r.json();
+    if (_expired(epoch)) return;
+    reactionRules = data;
+  }
+
+  async function fetchBots(q = botQuery, epoch = _sessionEpoch) {
+    if (_expired(epoch)) return;
     botQuery = q;
     const params = q ? `?q=${encodeURIComponent(q)}` : '';
-    const r = await apiFetch(`${API}/api/admin/marketplace${params}`);
+    const r = await adminFetch(epoch, `${API}/api/admin/marketplace${params}`);
     if (!r.ok) throw new ApiResponseError(r);
-    bots = await r.json();
+    const data = await r.json();
+    if (_expired(epoch)) return;
+    bots = data;
   }
 
   // ── AĞ REDDİ SESSİZ KALMAZ ────────────────────────────────────
@@ -193,27 +252,32 @@
   // `handled` her mutasyonu sarar: HTTP hatası zaten her işleyicinin kendi
   // dalında bildiriliyor; buradaki catch yalnızca TAŞIMA katmanı çöktüğünde
   // devreye girer ve kullanıcıya güvenli, çevrilmiş bir mesaj gösterir.
-  async function handled(fallback: string, run: () => Promise<void>): Promise<void> {
+  async function handled(fallback: string, run: () => Promise<void>, epoch = _sessionEpoch): Promise<void> {
+    if (_expired(epoch)) return;
     try {
       await run();
     } catch (cause) {
+      // A retired session does not get a toast in the next account's window.
+      if (_expired(epoch) || cause instanceof AdminSessionEnded) return;
       toast(safeApiErrorMessage(cause, fallback, { report: true }), 'error');
     }
   }
 
   // ── User actions ──────────────────────────────────────────────
   async function toggleAdmin(userId: string, makeAdmin: boolean) {
+    const epoch = _sessionEpoch;
     await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      const r = await apiFetch(`${API}/api/admin/users/${userId}`, {
+      const r = await adminFetch(epoch, `${API}/api/admin/users/${userId}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isAdmin: makeAdmin }),
       });
-      if (r.ok) { toast(makeAdmin ? t('adm_admin_given') : t('adm_admin_granted', 'Admin yetkisi alındı'), 'success'); await fetchUsers(); }
+      if (r.ok) { toast(makeAdmin ? t('adm_admin_given') : t('adm_admin_granted', 'Admin yetkisi alındı'), 'success'); await fetchUsers(userQuery, userPage, epoch); }
       else toast(t('adm_op_failed', 'İşlem başarısız'), 'error');
-    });
+    }, epoch);
   }
 
   async function deleteUser(userId: string, username: string) {
+    const epoch = _sessionEpoch;
     await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
       if (!await confirmProductAction({
         title: t("adm_delete_user", "Kullanıcıyı sil"),
@@ -221,21 +285,24 @@
         confirmLabel: t("ui_kalici_olarak_sil", "Kalıcı olarak sil"),
         tone: 'danger',
       })) return;
-      const r = await apiFetch(`${API}/api/admin/users/${userId}`, { method: 'DELETE' });
-      if (r.ok) { toast(t('admin_user_deleted', '@{username} silindi', { username }), 'success'); await fetchUsers(); return; }
+      if (_expired(epoch)) return;
+      const r = await adminFetch(epoch, `${API}/api/admin/users/${userId}`, { method: 'DELETE' });
+      if (r.ok) { toast(t('admin_user_deleted', '@{username} silindi', { username }), 'success'); await fetchUsers(userQuery, userPage, epoch); return; }
       // Final21 Faz 19: sunucu kanonik politikayı uygular; başka üyeleri olan sunucunun/grup
       // sohbetinin sahibi SİLİNMEZ (409). Yönetici nedenini görmeli, genel bir hata değil.
       if (r.status === 409) {
         const body = await r.json().catch(() => ({})) as { blockers?: unknown[] };
+        if (_expired(epoch)) return;
         toast(t('admin_user_delete_blocked', undefined, { user: username, count: Array.isArray(body.blockers) ? body.blockers.length : 1 }), 'error');
         return;
       }
       toast(t('common_delete_failed'), 'error');
-    });
+    }, epoch);
   }
 
   // ── Server actions ────────────────────────────────────────────
   async function deleteServer(sid: string, name: string) {
+    const epoch = _sessionEpoch;
     await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
       if (!await confirmProductAction({
         title: t("ui_sunucuyu_sil", "Sunucuyu sil"),
@@ -243,63 +310,69 @@
         confirmLabel: t("ui_kalici_olarak_sil", "Kalıcı olarak sil"),
         tone: 'danger',
       })) return;
-      const r = await apiFetch(`${API}/api/admin/servers/${sid}`, { method: 'DELETE' });
-      if (r.ok) { toast(t('admin_item_deleted', '"{name}" silindi', { name }), 'success'); await fetchServers(); }
+      if (_expired(epoch)) return;
+      const r = await adminFetch(epoch, `${API}/api/admin/servers/${sid}`, { method: 'DELETE' });
+      if (r.ok) { toast(t('admin_item_deleted', '"{name}" silindi', { name }), 'success'); await fetchServers(epoch); }
       else toast(t('common_delete_failed'), 'error');
-    });
+    }, epoch);
   }
 
   // ── IP ban actions ────────────────────────────────────────────
   async function addIpBan() {
+    const epoch = _sessionEpoch;
     await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
       if (!banIp.trim()) return toast('IP adresi zorunlu', 'error');
       const durationMs = banDuration === '' ? null : Number(banDuration);
       if (durationMs !== null && (!Number.isSafeInteger(durationMs) || durationMs <= 0)) {
         return toast(t('adm_invalid_ban_duration', 'Invalid ban duration'), 'error');
       }
-      const r = await apiFetch(`${API}/api/admin/ip-bans`, {
+      const r = await adminFetch(epoch, `${API}/api/admin/ip-bans`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ip: banIp.trim(), reason: banReason.trim() || 'Admin ban', durationMs }),
       });
       if (!r.ok) return toast(safeApiErrorMessage(r, t("ui_yasak_eklenemedi", "Yasak eklenemedi."), { report: true }), 'error');
       toast(t('adm_ip_banned', '{ip} yasaklandı 🚫', { ip: banIp }), 'success');
       banIp = ''; banReason = ''; banDuration = '';
-      await fetchBans();
-    });
+      await fetchBans(epoch);
+    }, epoch);
   }
 
   async function removeIpBan(ip: string) {
+    const epoch = _sessionEpoch;
     await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
       if (!await confirmProductAction({
         title: t("ui_ip_yasagini_kaldir", "IP yasağını kaldır"),
         message: t('adm_ip_unban_q', '{ip} adresinin yasağı kaldırılsın mı?', { ip }),
         confirmLabel: t("mod_unban", "Yasağı kaldır"),
       })) return;
-      const r = await apiFetch(`${API}/api/admin/ip-bans/${encodeURIComponent(ip)}`, { method: 'DELETE' });
-      if (r.ok) { toast(t('adm_ip_unbanned', '{ip} yasağı kaldırıldı ✅', { ip }), 'success'); await fetchBans(); }
+      if (_expired(epoch)) return;
+      const r = await adminFetch(epoch, `${API}/api/admin/ip-bans/${encodeURIComponent(ip)}`, { method: 'DELETE' });
+      if (r.ok) { toast(t('adm_ip_unbanned', '{ip} yasağı kaldırıldı ✅', { ip }), 'success'); await fetchBans(epoch); }
       else toast(t('dsc_remove_failed', 'Kaldırılamadı'), 'error');
-    });
+    }, epoch);
   }
 
   // ── Broadcast ─────────────────────────────────────────────────
   async function sendBroadcast() {
+    const epoch = _sessionEpoch;
     await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
       if (!broadcastMsg.trim()) return toast(t('adm_msg_empty', 'Mesaj boş olamaz'), 'error');
-      const r = await apiFetch(`${API}/api/admin/broadcast`, {
+      const r = await adminFetch(epoch, `${API}/api/admin/broadcast`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: broadcastMsg.trim() }),
       });
       if (r.ok) { toast(t('adm_announced', '📢 Duyuru gönderildi'), 'success'); broadcastMsg = ''; }
       else toast(t('thr_send_failed', 'Gönderilemedi'), 'error');
-    });
+    }, epoch);
   }
 
   // ── Reaction roles ────────────────────────────────────────────
   async function addReactionRole() {
+    const epoch = _sessionEpoch;
     await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
       if (!rrServerId || !rrChannelId || !rrMessageId || !rrEmoji || !rrRoleId)
         return toast(t('adm_all_required', 'Tüm alanlar zorunlu'), 'error');
-      const r = await apiFetch(`${API}/api/admin/reaction-roles`, {
+      const r = await adminFetch(epoch, `${API}/api/admin/reaction-roles`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ serverId: rrServerId, channelId: rrChannelId,
                                messageId: rrMessageId, emoji: rrEmoji, roleId: rrRoleId }),
@@ -307,12 +380,13 @@
       if (r.ok) {
         toast(t("ui_reaction_rol_eklendi", "⚡ Reaction rol eklendi"), 'success');
         rrServerId = rrChannelId = rrMessageId = rrEmoji = rrRoleId = '';
-        await fetchReactionRoles();
+        await fetchReactionRoles(epoch);
       } else toast(t('common_add_failed'), 'error');
-    });
+    }, epoch);
   }
 
   async function deleteReactionRule(ruleId: string) {
+    const epoch = _sessionEpoch;
     await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
       if (!await confirmProductAction({
         title: t("ui_reaction_rol_kuralini_sil", "Reaction rol kuralını sil"),
@@ -320,25 +394,28 @@
         confirmLabel: t("adm_delete_rule", "Kuralı sil"),
         tone: 'danger',
       })) return;
-      const r = await apiFetch(`${API}/api/admin/reaction-roles/${ruleId}`, { method: 'DELETE' });
-      if (r.ok) { toast(t("ui_kural_silindi", "Kural silindi"), 'success'); await fetchReactionRoles(); }
+      if (_expired(epoch)) return;
+      const r = await adminFetch(epoch, `${API}/api/admin/reaction-roles/${ruleId}`, { method: 'DELETE' });
+      if (r.ok) { toast(t("ui_kural_silindi", "Kural silindi"), 'success'); await fetchReactionRoles(epoch); }
       else toast(t('common_delete_failed'), 'error');
-    });
+    }, epoch);
   }
 
   // ── Marketplace actions ───────────────────────────────────────
   async function toggleFeatured(botId: string, featured: boolean) {
+    const epoch = _sessionEpoch;
     await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      const r = await apiFetch(`${API}/api/admin/marketplace/${botId}`, {
+      const r = await adminFetch(epoch, `${API}/api/admin/marketplace/${botId}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isFeatured: featured }),
       });
-      if (r.ok) { toast(featured ? t('adm_featured_on', '⭐ Öne çıkarıldı') : t('adm_featured_off', 'Öne çıkarma kaldırıldı'), 'success'); await fetchBots(); }
+      if (r.ok) { toast(featured ? t('adm_featured_on', '⭐ Öne çıkarıldı') : t('adm_featured_off', 'Öne çıkarma kaldırıldı'), 'success'); await fetchBots(botQuery, epoch); }
       else toast(t('adm_update_failed', 'Güncellenemedi'), 'error');
-    });
+    }, epoch);
   }
 
   async function deleteBot(botId: string, name: string) {
+    const epoch = _sessionEpoch;
     await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
       if (!await confirmProductAction({
         title: t("ui_marketplace_botunu_sil", "Marketplace botunu sil"),
@@ -346,33 +423,36 @@
         confirmLabel: t("ui_botu_sil", "Botu sil"),
         tone: 'danger',
       })) return;
-      const r = await apiFetch(`${API}/api/admin/marketplace/${botId}`, { method: 'DELETE' });
-      if (r.ok) { toast(t('admin_item_deleted', '"{name}" silindi', { name }), 'success'); await fetchBots(); }
+      if (_expired(epoch)) return;
+      const r = await adminFetch(epoch, `${API}/api/admin/marketplace/${botId}`, { method: 'DELETE' });
+      if (r.ok) { toast(t('admin_item_deleted', '"{name}" silindi', { name }), 'success'); await fetchBots(botQuery, epoch); }
       else toast(t('common_delete_failed'), 'error');
-    });
+    }, epoch);
   }
 
   async function addBot() {
+    const epoch = _sessionEpoch;
     await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
       if (!newBotName.trim()) return toast(t('adm_bot_name_req', 'Bot adı zorunlu'), 'error');
-      const r = await apiFetch(`${API}/api/admin/marketplace`, {
+      const r = await adminFetch(epoch, `${API}/api/admin/marketplace`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: newBotName.trim(), description: newBotDesc.trim(), token: newBotToken.trim() }),
       });
       if (r.ok) {
         toast(t('admin_bot_added', 'Bot eklendi ✅'), 'success');
         newBotName = newBotDesc = newBotToken = '';
-        await fetchBots();
+        await fetchBots(botQuery, epoch);
       } else toast(t('admin_bot_add_failed'), 'error');
-    });
+    }, epoch);
   }
 
   async function refreshMarketplace() {
+    const epoch = _sessionEpoch;
     await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      const r = await apiFetch(`${API}/api/admin/marketplace/refresh`, { method: 'POST' });
-      if (r.ok) { toast(t('admin_marketplace_refreshed'), 'success'); await fetchBots(); }
+      const r = await adminFetch(epoch, `${API}/api/admin/marketplace/refresh`, { method: 'POST' });
+      if (r.ok) { toast(t('admin_marketplace_refreshed'), 'success'); await fetchBots(botQuery, epoch); }
       else toast(t('common_refresh_failed'), 'error');
-    });
+    }, epoch);
   }
 
   // ── Canvas chart ──────────────────────────────────────────────
@@ -423,24 +503,82 @@
   }
 
   // ── Debounce for search ───────────────────────────────────────
+  // Search and pagination requests are not routed through loadTab's try/catch.
+  // Observe their errors without reviving a retired administrator session.
+  function trackAsyncAdminLoad(work: Promise<void>, epoch: number): void {
+    void work.catch((cause: unknown) => {
+      if (_expired(epoch) || cause instanceof AdminSessionEnded) return;
+      error = safeApiErrorMessage(cause, t('ui_admin_verileri_yuklenemedi', 'Admin verileri yüklenemedi.'), { report: true });
+    });
+  }
+
   let userSearchTimer: ReturnType<typeof setTimeout> | null = null;
   function onUserSearch(q: string) {
+    if (!_sessionLive) return;
     userSearchDraft = q;
     if (userSearchTimer) clearTimeout(userSearchTimer);
-    userSearchTimer = setTimeout(() => fetchUsers(q, 1), 200);
+    const epoch = _sessionEpoch;
+    userSearchTimer = setTimeout(() => {
+      if (_expired(epoch)) return;
+      trackAsyncAdminLoad(fetchUsers(q, 1, epoch), epoch);
+    }, 200);
   }
 
   let botSearchTimer: ReturnType<typeof setTimeout> | null = null;
   function onBotSearch(q: string) {
+    if (!_sessionLive) return;
     botSearchDraft = q;
     if (botSearchTimer) clearTimeout(botSearchTimer);
-    botSearchTimer = setTimeout(() => fetchBots(q), 200);
+    const epoch = _sessionEpoch;
+    botSearchTimer = setTimeout(() => {
+      if (_expired(epoch)) return;
+      trackAsyncAdminLoad(fetchBots(q, epoch), epoch);
+    }, 200);
   }
 
-  onMount(() => loadTab('stats'));
+  // ── P7 oturum sınırı ─────────────────────────────────────────
+  function _clearTimers(): void {
+    if (userSearchTimer) { clearTimeout(userSearchTimer); userSearchTimer = null; }
+    if (botSearchTimer) { clearTimeout(botSearchTimer); botSearchTimer = null; }
+  }
+
+  /** Drop every fetched row so no previous account's data can be re-rendered. */
+  function _resetState(): void {
+    stats = null;
+    users = []; userTotal = 0; userPage = 1; userPages = 1; userQuery = ''; userSearchDraft = '';
+    servers = []; bans = []; banIp = ''; banReason = ''; banDuration = '';
+    logs = []; logLevel = ''; broadcastMsg = '';
+    reactionRules = []; rrServerId = rrChannelId = rrMessageId = rrEmoji = rrRoleId = '';
+    bots = []; botQuery = ''; botSearchDraft = ''; newBotName = ''; newBotDesc = ''; newBotToken = '';
+    loading = false; error = '';
+  }
+
+  function _onSessionChange(): void {
+    // `bridge:auth-transition` and `bridge:auth-logout` may both follow one
+    // change; retire this instance once.
+    if (!_sessionLive) return;
+    _sessionLive = false;
+    _sessionEpoch += 1;
+    _clearTimers();
+    _resetState();
+    // Closing is the lifecycle owner's job (admin-svelte.ts unmounts the Svelte
+    // instance before it removes the container). Clearing above is the belt for
+    // the window before that unmount runs, and for a host that keeps it mounted.
+    void BridgeRegistry.call('closeAdminDashboard');
+  }
+
+  onMount(() => {
+    document.addEventListener('bridge:auth-transition', _onSessionChange);
+    document.addEventListener('bridge:auth-logout', _onSessionChange);
+    void loadTab('stats');
+  });
+
   onDestroy(() => {
-    if (userSearchTimer) clearTimeout(userSearchTimer);
-    if (botSearchTimer) clearTimeout(botSearchTimer);
+    _sessionLive = false;
+    _sessionEpoch += 1;
+    _clearTimers();
+    document.removeEventListener('bridge:auth-transition', _onSessionChange);
+    document.removeEventListener('bridge:auth-logout', _onSessionChange);
   });
 </script>
 
@@ -589,11 +727,11 @@
         </div>
         <div class="pagination" aria-label="Sayfalama">
           {#if userPage > 1}
-            <button class="btn-page" onclick={() => fetchUsers(userQuery, userPage - 1)}>{t('adm_prev', '← Önceki')}</button>
+            <button class="btn-page" onclick={() => { const epoch = _sessionEpoch; trackAsyncAdminLoad(fetchUsers(userQuery, userPage - 1, epoch), epoch); }}>{t('adm_prev', '← Önceki')}</button>
           {/if}
           <span class="muted">{userPage} / {userPages}</span>
           {#if userPage < userPages}
-            <button class="btn-page" onclick={() => fetchUsers(userQuery, userPage + 1)}>{t('markup_sonraki_acceaf9', "Sonraki →")}</button>
+            <button class="btn-page" onclick={() => { const epoch = _sessionEpoch; trackAsyncAdminLoad(fetchUsers(userQuery, userPage + 1, epoch), epoch); }}>{t('markup_sonraki_acceaf9', "Sonraki →")}</button>
           {/if}
         </div>
 
@@ -693,14 +831,14 @@
         <h2 class="section-title">{t('markup_loglar_e75839f', "📋 Loglar")}</h2>
         <div style="display:flex;gap:12px;margin-bottom:18px;align-items:center">
           <select class="field-input" style="max-width:180px" bind:value={logLevel}
-            onchange={fetchLogs}>
+            onchange={reloadLogs}>
             <option value="">{t('adm_all_levels', 'Tüm Seviyeler')}</option>
             <option value="error">Error</option>
             <option value="warn">Warn</option>
             <option value="info">Info</option>
             <option value="debug">Debug</option>
           </select>
-          <button class="btn-page" onclick={fetchLogs}>{t('markup_yenile_3e186b7', "🔄 Yenile")}</button>
+          <button class="btn-page" onclick={reloadLogs}>{t('markup_yenile_3e186b7', "🔄 Yenile")}</button>
         </div>
         {#if logs.length}
           <div class="table-wrap">

@@ -8,6 +8,7 @@
   import { createLogger } from './logger.js';
   import { getAPI } from './globals.js';
   import { apiFetch } from './api-fetch.js';
+  import { isSessionChangeCancellation } from './session-cancellation.ts';
 
   const log = createLogger('MemberListPanel');
 
@@ -155,7 +156,15 @@
     loadError = '';
 
     try {
-      const response = await apiFetch(`${getAPI()}/api/servers/${encodeURIComponent(serverId)}/members`);
+      const url = `${getAPI()}/api/servers/${encodeURIComponent(serverId)}/members`;
+      let response = await apiFetch(url);
+      // P7: a session (re)start mid-request makes apiFetch return its own cancellation instead of the
+      // stale response (cross-account fence). For the panel that is "ask again under the current session",
+      // not a failure — measured on 143/143 lab page loads. Exactly ONE re-request; a server 409 is not
+      // marked and is handled as an error below.
+      if (isSessionChangeCancellation(response) && seq === requestSeq) {
+        response = await apiFetch(url);
+      }
       if (!response.ok) {
         log.warn('Üye listesi isteği başarısız', { status: response.status, serverId });
         throw new Error('member-list-load-failed');
@@ -190,10 +199,31 @@
     if (serverId) void loadMembers(serverId);
   }
 
+  function clearSessionMembers(): void {
+    // apiFetch fences responses up to their return. A body can still finish
+    // parsing later, and already-rendered members also belong to that session.
+    requestSeq += 1;
+    currentServerId = null;
+    members = [];
+    isLoading = false;
+    loadError = '';
+  }
+
+  function onSessionRenewed(): void {
+    const serverId = currentServerId;
+    clearSessionMembers();
+    // Session restore can complete after the initial list request. Re-request
+    // under the new session; the old request sequence can no longer retry or commit.
+    if (serverId) void loadMembers(serverId);
+  }
+
   onMount(() => {
     document.addEventListener('bridge:load-members', onLoadMembers);
     document.addEventListener('bridge:socket-ready', syncSocketBinding);
     document.addEventListener('bridge:socket-reconnected', syncSocketBinding);
+    document.addEventListener('bridge:auth-transition', clearSessionMembers, { capture: true });
+    document.addEventListener('bridge:auth-logout', clearSessionMembers, { capture: true });
+    document.addEventListener('bridge:auth-success', onSessionRenewed, { capture: true });
     syncSocketBinding();
     BridgeRegistry.register('loadMembers', (serverId?: string) => void loadMembers(serverId ?? currentServerId ?? ''));
     // Liste henüz boşken de kayıt vardır; böylece tüketiciler ağ zamanlamasına
@@ -215,6 +245,9 @@
     document.removeEventListener('bridge:load-members', onLoadMembers);
     document.removeEventListener('bridge:socket-ready', syncSocketBinding);
     document.removeEventListener('bridge:socket-reconnected', syncSocketBinding);
+    document.removeEventListener('bridge:auth-transition', clearSessionMembers, true);
+    document.removeEventListener('bridge:auth-logout', clearSessionMembers, true);
+    document.removeEventListener('bridge:auth-success', onSessionRenewed, true);
     boundSocket?.off('user:status', onPresenceUpdate);
     boundSocket = null;
     BridgeRegistry.unregister('loadMembers');

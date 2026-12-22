@@ -2,8 +2,24 @@
 // Socket.IO sunucusunu kurar. Handler/SFU/Redis hazırlığı dinleme başlamadan
 // önce setupSocketInfra tarafından tamamlanır.
 
-import { Server as HttpServer } from 'http';
+import { IncomingMessage, Server as HttpServer } from 'http';
 import { Server as SocketIOServer } from 'socket.io';
+import { isNodeDraining } from '../lib/nodeDraining';
+
+/**
+ * P9 (2026-12-09): a draining node refuses NEW Engine.IO sessions (HTTP 403, "Forbidden"), so a
+ * client that reaches it during the readiness drain reconnects through the load balancer to a
+ * ready node instead of joining a node that is about to close it. Engine.IO calls this only for
+ * handshakes (requests without a session id); sessions that already exist keep polling and
+ * upgrading until the shutdown closes them.
+ */
+export function refuseHandshakesWhileDraining(
+  _req: IncomingMessage,
+  callback: (err: string | null | undefined, success: boolean) => void,
+): void {
+  if (isNodeDraining()) callback('node draining', false);
+  else callback(null, true);
+}
 
 export function createSocketServer(
   httpServer: HttpServer,
@@ -13,6 +29,7 @@ export function createSocketServer(
     cors:              { origin: allowedOrigins, methods: ['GET', 'POST'] },
     transports:        ['websocket', 'polling'],
     maxHttpBufferSize: 1e6,
+    allowRequest:      refuseHandshakesWhileDraining,
   });
 
   return io;

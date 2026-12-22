@@ -1,0 +1,12 @@
+/* P8-05 voice overlay: transparent page, one pill per participant. */
+html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+body { font: 13px/1.2 system-ui, "Segoe UI", sans-serif; color: #fff; }
+#roster { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; align-items: center; gap: 6px; width: fit-content; max-width: 224px; height: 24px; margin-bottom: 3px; padding: 0 8px; border-radius: 12px; background: rgba(12, 14, 26, .72); }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 2px solid #8a90a6; }
+.speaking .dot { border-color: #3ddc84; background: #3ddc84; }
+.speaking { box-shadow: inset 0 0 0 1px #3ddc84; }
+.muted .name { opacity: .6; }
+.self .name { font-weight: 600; }
+.name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mark { flex: none; font-size: 11px; }

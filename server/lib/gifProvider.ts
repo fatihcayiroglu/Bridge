@@ -31,7 +31,7 @@
 //   istemciye enjekte edilemez.
 // · HTML/markup ASLA tasinmaz — yalnizca URL ve olcu alanlari.
 
-import { fetchT } from './fetch';
+import { guardedFetch } from './outboundBreaker';
 import logger from './logger';
 
 /** Normalize edilmis, saglayicidan bagimsiz GIF kaydi. */
@@ -137,7 +137,8 @@ class TenorProvider implements GifProvider {
   isConfigured(): boolean { return Boolean(process.env.TENOR_API_KEY); }
 
   private async call(url: string): Promise<GifItem[]> {
-    const res = await fetchT(url, { timeoutMs: UPSTREAM_TIMEOUT_MS });
+    // Identical to fetchT unless BRIDGE_OUTBOUND_BREAKER=1 (lib/outboundBreaker.ts).
+    const res = await guardedFetch('gif-tenor', url, { timeoutMs: UPSTREAM_TIMEOUT_MS });
     // YUKARI AKIS HATASI sonuc gibi gecemez.
     if (!res.ok) {
       logger.warn({ event: 'gif.upstream_error', provider: this.name, status: res.status },

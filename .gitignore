@@ -34,6 +34,8 @@ uploads/
 tmp/
 temp/
 server/uploads/
+# P8-07: fetched by scripts/fetch-transcription-assets.mjs (pinned, hash-checked), never committed
+server/transcription-assets/
 server/tmp/
 
 # IDE
@@ -65,3 +67,12 @@ e2e/test-results/
 electron/release/
 /android/
 /ios/
+
+# Bridge client upload source files
+!/client/js/core/uploads/
+/client/js/core/uploads/*
+!/client/js/core/uploads/*.ts
+
+# Vendored temp compatibility package (source, not runtime data)
+!/vendor/temp/
+!/vendor/temp/**

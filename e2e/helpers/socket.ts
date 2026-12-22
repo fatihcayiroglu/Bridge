@@ -100,13 +100,15 @@ export async function joinChannelConfirmed(
   socket: Socket,
   channelId: string,
   serverId: string,
+  // P7 (2026-12-09): required. Join probes are real messages and count toward the sender's anti-spam
+  // budget (5 in 4 s, then a 30 s mute); 21 of 25 calls passed no key, so their probes were unpaced.
+  // The key is the socket's user, shared across workers with that user's other sends.
+  paceKey: string,
   attempts = 6,
-  paceKey?: string,
 ): Promise<void> {
   for (let i = 0; i < attempts; i++) {
     socket.emit('channel:join', channelId);
-    // Join probes are real messages: pace each one with the sender's key.
-    if (paceKey) await paceSends(paceKey);
+    await paceSends(paceKey);
     const probe = `__e2e_join_probe__ ${Date.now()}-${i}`;
     const seen = await new Promise<boolean>((resolve) => {
       const timer = setTimeout(() => { socket.off('message:new', onNew); resolve(false); }, 1_500);

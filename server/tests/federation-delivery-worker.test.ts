@@ -11,20 +11,22 @@ const warn = jest.fn();
 const error = jest.fn(); // P5 FED-06: dead letters are logged at error level
 const info = jest.fn();
 const federation = {
-  claimPendingDeliveries: jest.fn(),
+  claimPendingDeliveries: jest.fn<Promise<Array<Record<string, unknown>>>, [number, string, number, number]>(),
   removeDeliveryEntry: jest.fn(async () => undefined),
   // P5 FED-05: outbound delivery consults the domain ACL; empty lists allow all.
   findBlacklist: jest.fn(async (): Promise<unknown[]> => []),
   findWhitelist: jest.fn(async (): Promise<unknown[]> => []),
   releaseDeliveryClaim: jest.fn(async () => undefined),
   upsertDeliveryEntry: jest.fn(async () => undefined),
+  deadLetterDelivery: jest.fn(async () => true),
+  renewDeliveryClaim: jest.fn(async () => true),
+  pruneDeliveryDeadLetters: jest.fn(async () => 0),
 };
 const users = { getApPrivateKey: jest.fn(async () => null) };
 
 jest.mock('../lib/fetch', () => ({ fetchT: (...args: unknown[]) => fetchT(...args) }));
 jest.mock('../lib/logger', () => ({ __esModule: true, default: { warn, info, error } }));
 jest.mock('../db/repositories', () => ({ Federation: federation, Users: users }));
-jest.mock('uuid', () => ({ v4: jest.fn(() => 'worker-uuid') }));
 
 // Exercise the startup error arm as part of the worker lifecycle. P5 SH-01b: the
 // worker starts explicitly (runtime.ts, after initSchema), not on import.
@@ -43,6 +45,7 @@ describe('federation durable retry worker', () => {
     info.mockClear();
     fetchT.mockReset();
     federation.removeDeliveryEntry.mockClear();
+    federation.deadLetterDelivery.mockClear();
     federation.releaseDeliveryClaim.mockClear();
     federation.upsertDeliveryEntry.mockClear();
   });
@@ -68,7 +71,7 @@ describe('federation durable retry worker', () => {
   ])('removes poison retry payload: %s', async (_label, payload) => {
     federation.claimPendingDeliveries.mockResolvedValueOnce([{ _id: 'poison', attempts: 0, payload }]);
     await jest.advanceTimersByTimeAsync(30_000);
-    expect(federation.removeDeliveryEntry).toHaveBeenCalledWith('poison', 'federation:' + process.pid + ':worker-uuid');
+    expect(federation.deadLetterDelivery).toHaveBeenCalledWith('poison', federation.claimPendingDeliveries.mock.lastCall?.[1], 'poison_message', null);
   });
 
   it('releases a claimed retry with incremented attempt/backoff after transient failure', async () => {
@@ -79,19 +82,19 @@ describe('federation durable retry worker', () => {
 
     expect(federation.releaseDeliveryClaim).toHaveBeenCalledWith(
       'retry-1',
-      'federation:' + process.pid + ':worker-uuid',
+      federation.claimPendingDeliveries.mock.lastCall?.[1],
       expect.objectContaining({ attempts: 2, payload: validPayload, nextAt: expect.any(Number) }),
     );
     expect(federation.removeDeliveryEntry).not.toHaveBeenCalledWith('retry-1', expect.anything());
   });
 
-  it('removes a delivery after the maximum retry attempt is exhausted', async () => {
+  it('dead-letters a delivery after the maximum retry attempt is exhausted', async () => {
     federation.claimPendingDeliveries.mockResolvedValueOnce([{ _id: 'retry-max', attempts: 2, payload: validPayload }]);
     fetchT.mockResolvedValueOnce({ ok: false, status: 503 });
 
     await jest.advanceTimersByTimeAsync(30_000);
 
-    expect(federation.removeDeliveryEntry).toHaveBeenCalledWith('retry-max', 'federation:' + process.pid + ':worker-uuid');
+    expect(federation.deadLetterDelivery).toHaveBeenCalledWith('retry-max', federation.claimPendingDeliveries.mock.lastCall?.[1], 'attempts_exhausted', 3);
     expect(error).toHaveBeenCalledWith(expect.objectContaining({ event: 'federation.delivery.max_retries' }), expect.any(String));
   });
 
@@ -101,7 +104,7 @@ describe('federation durable retry worker', () => {
 
     await jest.advanceTimersByTimeAsync(30_000);
 
-    expect(federation.removeDeliveryEntry).toHaveBeenCalledWith('retry-ok', 'federation:' + process.pid + ':worker-uuid');
+    expect(federation.removeDeliveryEntry).toHaveBeenCalledWith('retry-ok', federation.claimPendingDeliveries.mock.lastCall?.[1]);
     expect(federation.releaseDeliveryClaim).not.toHaveBeenCalled();
   });
 

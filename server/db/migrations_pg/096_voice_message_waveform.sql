@@ -1,0 +1,13 @@
+-- 096: voice message waveform (P8-07 / X-P8-E).
+--
+-- Adds one nullable TEXT column holding the waveform written by
+-- lib/voiceWaveform.ts encodeWaveform(): canonical base64 of 1..64 amplitude
+-- bytes (0..255). NULL means "no waveform recorded" (every row written before
+-- this migration, and any client that does not send one); readers must treat
+-- NULL as absent, never as silence.
+--
+-- Additive and metadata-only: ADD COLUMN with no default does not rewrite the
+-- table. schema.ts and the runtime ensure-list in migrations.ts carry the same
+-- statement, so an installation that booted on the schema first finds the column
+-- already present and this file is a no-op (IF NOT EXISTS).
+ALTER TABLE voice_messages ADD COLUMN IF NOT EXISTS waveform TEXT;

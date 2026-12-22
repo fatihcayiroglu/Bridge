@@ -33,7 +33,7 @@ export const CHUNK_NODE_ID = process.env.INSTANCE_ID || `node-${process.pid}`;
 export interface FinalizedChunkUpload {
   /** Exact manifest the upload was bound to; a replay must match it. */
   manifest: string;
-  result: { done: true; url: string; fileName: string; fileType: string; size: number };
+  result: { done: true; url: string; fileName: string; fileType: string; size: number; fileSha256?: string };
 }
 
 const finalizedKey = (sessionKey: string): string => `chunkdone:${sessionKey}`;

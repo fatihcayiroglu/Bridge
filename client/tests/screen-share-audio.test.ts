@@ -39,7 +39,9 @@ const stopBlock  = RTC.slice(RTC.indexOf('stopScreenShare(): void'), RTC.indexOf
 describe('gönderen — ses GERÇEKTEN iletilir', () => {
   it('yakalanan ses track\'i saklanır', () => {
     // Asıl kusur: track alınıyordu ama hiçbir yere bağlanmıyordu.
-    expect(startBlock).toMatch(/_screenAudioTrack = this\.screenStream\.getAudioTracks\(\)\[0\] \?\? null/);
+    // System audio is opt-in: stored only when the caller asked for it AND
+    // the browser supplied a real track.
+    expect(startBlock).toMatch(/_screenAudioTrack = includeAudio \? \(captured\.getAudioTracks\(\)\[0\] \?\? null\) : null/);
   });
 
   it('her akrana ses eklenir', () => {
@@ -76,14 +78,17 @@ describe('gönderen — ses GERÇEKTEN iletilir', () => {
 // ════════════════════════════════════════════════════════════════════════════
 describe('gönderen — temizlik', () => {
   it('durdurma ses yolunu söker', () => {
-    expect(stopBlock).toMatch(/this\._detachScreenAudio\(\)/);
+    // `false`: stop shares ONE renegotiation with the video removal.
+    expect(stopBlock).toMatch(/this\._detachScreenAudio\(false\)/);
   });
 
   it('ses SÖKÜMÜ akış null\'lanmadan ÖNCE olur', () => {
     // Ters sırada göndericiler sahipsiz kalır ve alıcıda asılı bir ses
     // akışı bırakırdı.
-    expect(stopBlock.indexOf('_detachScreenAudio()'))
-      .toBeLessThan(stopBlock.indexOf('this.screenStream  = null'));
+    // (A missing marker must fail, not pass vacuously via indexOf === -1.)
+    const detachAt = stopBlock.indexOf('_detachScreenAudio(false)');
+    expect(detachAt).toBeGreaterThan(-1);
+    expect(detachAt).toBeLessThan(stopBlock.indexOf('this.screenStream  = null'));
   });
 
   it('söküm göndericileri KALDIRIR ve haritayı boşaltır', () => {
@@ -97,7 +102,8 @@ describe('gönderen — temizlik', () => {
   it('TARAYICI arayüzünden ses durdurulursa durum güncellenir', () => {
     // Chrome'un kendi "paylaşımı durdur" kontrolü yalnızca ses track'ini de
     // bitirebilir; Bridge bunu kaçırırsa arayüz yalan söylerdi.
-    expect(startBlock).toMatch(/_screenAudioTrack\.onended = \(\) => this\._detachScreenAudio\(\)/);
+    expect(startBlock).toMatch(/audioTrack\.onended = \(\) =>/);
+    expect(startBlock).toMatch(/if \(this\._screenAudioTrack === audioTrack\) this\._detachScreenAudio\(\)/);
   });
 
   it('söküm video paylaşımını DURDURMAZ', () => {

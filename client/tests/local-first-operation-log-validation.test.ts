@@ -89,6 +89,24 @@ describe('P7 operation log input validation', () => {
     expect(applied.lastError).toBeUndefined();
   });
 
+  it('returns and persists a well-formed error when the 500th UTF-16 unit splits a pair', async () => {
+    const { log, store } = makeLog();
+    const prefix = 'e'.repeat(499);
+    const expected = `${prefix}\uFFFD`;
+    await log.enqueue(base(), 1);
+    await expect(log.transition('op-1', 'sending', { lastError: `${prefix}😀 rest` }, 2))
+      .resolves.toMatchObject({ lastError: expected });
+    await expect(store.getJson('oplog', 'op-1')).resolves.toMatchObject({ lastError: expected });
+  });
+
+  it('keeps a complete supplementary character at the 500-unit boundary', async () => {
+    const { log } = makeLog();
+    const full = `${'e'.repeat(498)}😀`;
+    await log.enqueue(base(), 1);
+    await expect(log.transition('op-1', 'sending', { lastError: `${full} rest` }, 2))
+      .resolves.toMatchObject({ lastError: full });
+  });
+
   it('removeTerminal discards only terminal rows and is a no-op for unknown ids', async () => {
     const { log } = makeLog();
     await expect(log.removeTerminal('missing')).resolves.toBeUndefined();
@@ -101,6 +119,14 @@ describe('P7 operation log input validation', () => {
 });
 
 describe('P7 operation log fails closed on corrupt persisted rows', () => {
+  it('repairs old errors with unpaired surrogates when loading or listing them', async () => {
+    const { log, store } = makeLog();
+    await store.putJson('oplog', 'stored', row({ lastError: 'old\uD800 error 😀\uDC00' }), 1);
+    const expected = { lastError: 'old\uFFFD error 😀\uFFFD' };
+    await expect(log.get('stored')).resolves.toMatchObject(expected);
+    await expect(log.listActive()).resolves.toMatchObject([expected]);
+  });
+
   it.each([
     ['an unknown state', { state: 'done' }, 'state is invalid'],
     ['updatedAt before createdAt', { createdAt: 10, updatedAt: 5 }, 'timestamps/attempts'],

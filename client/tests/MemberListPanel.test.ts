@@ -38,6 +38,7 @@ function response(data: unknown, ok = true): Response {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  apiFetch.mockReset();
   Object.keys(registry).forEach(key => delete registry[key]);
   document.body.innerHTML = `
     <aside id="member-list"><div id="member-list-content"></div></aside>
@@ -51,6 +52,81 @@ afterEach(() => {
 });
 
 describe('MemberListPanel — canonical production owner', () => {
+  it('updates only the matching member from realtime presence and ignores invalid or unknown users', async () => {
+    const callbacks = new Map<string, (data: unknown) => void>();
+    const socket = { on: vi.fn((name: string, fn: (data: unknown) => void) => { callbacks.set(name, fn); }), off: vi.fn() };
+    registry.socket = socket as unknown as (...args: unknown[]) => unknown;
+    apiFetch.mockResolvedValue(response([{ id: 'alice', displayName: 'Alice', status: 'online' }, { id: 'bob', displayName: 'Bob', status: 'online' }]));
+    const view = render(MemberListPanel);
+    document.dispatchEvent(new CustomEvent('bridge:load-members', { detail: { serverId: 'presence-server' } }));
+    await view.findByText('Alice');
+    const status = callbacks.get('user:status')!;
+    status(undefined); status({}); status({ userId: 'unknown', status: 'offline' });
+    expect(registry.getCurrentServerMembers()).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'alice', status: 'online' }), expect.objectContaining({ id: 'bob', status: 'online' })]));
+    status({ userId: 'alice', status: 'idle' }); status({ userId: 'bob', status: 'offline' });
+    await waitFor(() => expect(registry.getCurrentServerMembers()).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'alice', status: 'idle' }), expect.objectContaining({ id: 'bob', status: 'offline' })])));
+  });
+
+  it('moves the presence subscription to the replacement socket once and releases it on unmount', async () => {
+    const first = { on: vi.fn(), off: vi.fn() }; const second = { on: vi.fn(), off: vi.fn() };
+    registry.socket = first as unknown as (...args: unknown[]) => unknown;
+    const view = render(MemberListPanel);
+    expect(first.on).toHaveBeenCalledOnce();
+    registry.socket = second as unknown as (...args: unknown[]) => unknown;
+    document.dispatchEvent(new CustomEvent('bridge:socket-ready'));
+    document.dispatchEvent(new CustomEvent('bridge:socket-ready'));
+    expect(first.off).toHaveBeenCalledWith('user:status', expect.any(Function)); expect(second.on).toHaveBeenCalledOnce();
+    view.unmount(); expect(second.off).toHaveBeenCalledWith('user:status', expect.any(Function));
+  });
+
+  it('does not request a previous account server on auth success before any server is selected', () => {
+    render(MemberListPanel); document.dispatchEvent(new CustomEvent('bridge:auth-success'));
+    expect(apiFetch).not.toHaveBeenCalled(); expect(registry.getCurrentServerMembers()).toEqual([]);
+  });
+
+  it('clears already-rendered account data immediately on logout', async () => {
+    apiFetch.mockResolvedValue(response([{ id: 'private-old', displayName: 'Old account private member' }]));
+    const view = render(MemberListPanel);
+    document.dispatchEvent(new CustomEvent('bridge:load-members', { detail: { serverId: 'old-server' } }));
+    await view.findByText('Old account private member');
+    document.dispatchEvent(new CustomEvent('bridge:auth-logout'));
+    await waitFor(() => expect(view.queryByText('Old account private member')).not.toBeInTheDocument());
+    expect(registry.getCurrentServerMembers()).toEqual([]);
+  });
+
+  it('discards a response body parsed after an account transition and never retries the previous server', async () => {
+    let resolveBody!: (members: unknown[]) => void;
+    const body = new Promise<unknown[]>(resolve => { resolveBody = resolve; });
+    const json = vi.fn(() => body);
+    apiFetch.mockResolvedValueOnce({ ok: true, status: 200, json });
+    const view = render(MemberListPanel);
+    document.dispatchEvent(new CustomEvent('bridge:load-members', { detail: { serverId: 'old-server' } }));
+    await waitFor(() => expect(json).toHaveBeenCalledOnce());
+    document.dispatchEvent(new CustomEvent('bridge:auth-transition'));
+    resolveBody([{ id: 'private-old', displayName: 'Old account private member' }]);
+    await body;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(view.queryByText('Old account private member')).not.toBeInTheDocument();
+    expect(registry.getCurrentServerMembers()).toEqual([]);
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads the selected list under a renewed session and discards the earlier body', async () => {
+    let resolveBody!: (members: unknown[]) => void;
+    const body = new Promise<unknown[]>(resolve => { resolveBody = resolve; });
+    const json = vi.fn(() => body);
+    apiFetch.mockResolvedValueOnce({ ok: true, status: 200, json })
+      .mockResolvedValueOnce(response([{ id: 'new', displayName: 'Current account member' }]));
+    const view = render(MemberListPanel);
+    document.dispatchEvent(new CustomEvent('bridge:load-members', { detail: { serverId: 'server-1' } }));
+    await waitFor(() => expect(json).toHaveBeenCalledOnce());
+    document.dispatchEvent(new CustomEvent('bridge:auth-success'));
+    resolveBody([{ id: 'private-old', displayName: 'Old account private member' }]);
+    await view.findByText('Current account member');
+    expect(view.queryByText('Old account private member')).not.toBeInTheDocument();
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+  });
+
   it('loads the selected server and renders dense online/offline groups', async () => {
     apiFetch.mockResolvedValue(response([
       { _id: 'a', displayName: 'Maya Kim', status: 'online', avatarColor: '#8257e6', activity: 'Design systems' },
@@ -103,6 +179,49 @@ describe('MemberListPanel — canonical production owner', () => {
     expect(view.getByText('Members could not be loaded.')).toBeInTheDocument();
     await retry.click();
     await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(2));
+  });
+
+  // P7: measured on 143/143 lab page loads — startApp() (fresh login AND session restore) bumps the
+  // apiFetch auth generation, so a member-list request already in flight came back as the client's
+  // synthesized `409 AUTH_SESSION_CHANGED` and the panel showed "Members could not be loaded." for a
+  // perfectly valid, same-account session. A cancellation is re-requested ONCE under the current session.
+  async function cancelledResponse(): Promise<Response> {
+    const marker = await import('../js/core/session-cancellation.ts').catch(() => null);
+    expect(marker, 'core/session-cancellation.ts must exist').not.toBeNull();
+    const cancelled = { ok: false, status: 409, json: vi.fn(async () => ({ error: 'AUTH_SESSION_CHANGED' })) } as unknown as Response;
+    marker!.markSessionChangeCancellation(cancelled);
+    return cancelled;
+  }
+
+  it('P7: a member list cancelled by a session (re)start is re-requested and shown, not reported as failed', async () => {
+    apiFetch
+      .mockResolvedValueOnce(await cancelledResponse())
+      .mockResolvedValueOnce(response([{ _id: 'a', displayName: 'Maya Kim', status: 'online' }]));
+    const view = render(MemberListPanel);
+    document.dispatchEvent(new CustomEvent('bridge:load-members', { detail: { serverId: 'server-1' } }));
+
+    await waitFor(() => expect(view.getByText('Maya Kim')).toBeInTheDocument());
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+    expect(apiFetch).toHaveBeenNthCalledWith(2, 'http://bridge.test/api/servers/server-1/members');
+    expect(view.queryByText('Members could not be loaded.')).not.toBeInTheDocument();
+  });
+
+  it('P7: the re-request happens at most once; a second cancellation shows the normal retry state', async () => {
+    apiFetch.mockResolvedValueOnce(await cancelledResponse()).mockResolvedValueOnce(await cancelledResponse());
+    const view = render(MemberListPanel);
+    document.dispatchEvent(new CustomEvent('bridge:load-members', { detail: { serverId: 'server-1' } }));
+
+    expect(await view.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('P7: a REAL server 409 is not re-requested (only the client marker counts)', async () => {
+    apiFetch.mockResolvedValueOnce({ ok: false, status: 409, json: vi.fn(async () => ({ error: 'AUTH_SESSION_CHANGED' })) } as unknown as Response);
+    const view = render(MemberListPanel);
+    document.dispatchEvent(new CustomEvent('bridge:load-members', { detail: { serverId: 'server-1' } }));
+
+    expect(await view.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(apiFetch).toHaveBeenCalledTimes(1);
   });
 
   it('opens the canonical profile owner and falls back to DM when it is unavailable', async () => {

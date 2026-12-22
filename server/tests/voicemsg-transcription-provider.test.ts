@@ -171,7 +171,8 @@ describe('a successful transcript is persisted and broadcast', () => {
     const vm = recordOf(await db.voiceMessages.findOne({ _id: res.body.vmId }), 'vm');
     // Bos yanit bir transkript DEGILDIR; uydurulmaz.
     expect(vm.transcript ?? null).toBeNull();
-    expect(ioEmit).not.toHaveBeenCalled();
+    // The upload itself now publishes message:new; only the transcript event must be absent.
+    expect(ioEmit).not.toHaveBeenCalledWith('message:transcript', expect.anything());
   });
 });
 

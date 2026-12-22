@@ -66,6 +66,14 @@ export interface HandlerSocket {
   currentVoiceChannel?: string | null;
   currentVoiceServer?: string | null;
   currentStageChannel?: string;
+  /**
+   * Activities own this callback: the voice departure path (`leaveVoice`, the
+   * single chokepoint for explicit leave, channel switch, eviction and
+   * disconnect) calls it so an activity participation never outlives the voice
+   * room that authorized it. Optional because the composition root is free to
+   * run without the activities module (tests, bots).
+   */
+  leaveActivitiesForChannel?: (channelId: string) => Promise<void>;
 }
 
 /**
@@ -77,7 +85,7 @@ export interface HandlerSocket {
  * kullanılan yüzeyi kurmak zorunda kalır.
  */
 export interface HandlerServer {
-  to(room: string): EmitTarget;
+  to(room: string | string[]): EmitTarget;
   /**
    * Oda kapsamı — `dm.ts` bunu ÇALIŞMA ZAMANINDA yokluğa karşı denetliyor
    * (`typeof io.in === 'function'`), çünkü bazı test ikizleri kurmuyor.
@@ -99,6 +107,12 @@ export interface HandlerServer {
  */
 export interface RoomScope {
   fetchSockets(): Promise<Array<{ id: string }>>;
+  /**
+   * `socket.io`nun `io.in(room).socketsLeave(room)` yeteneği. Opsiyonel:
+   * yalnız oda tahliyesi yapan modüller (Round 9 watch temizliği) kullanır ve
+   * eski test ikizleri bu üyeyi kurmak zorunda kalmaz.
+   */
+  socketsLeave?(room: string): unknown;
 }
 
 /** Oda kapsamını KESİN olarak kullanan modüller için (ör. bağlantı limiti). */

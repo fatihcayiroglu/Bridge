@@ -6137,6 +6137,108 @@
         "operationId": "get_discover"
       }
     },
+    "/discover/search": {
+      "post": {
+        "tags": [
+          "Discover"
+        ],
+        "summary": "Search listed communities by name, description or tags",
+        "description": "The query travels in the body. Results are capped at 1000 and identify the first matching field.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "gaming",
+                      "music",
+                      "art",
+                      "tech",
+                      "education",
+                      "community",
+                      "anime",
+                      "science",
+                      "social",
+                      "other"
+                    ]
+                  },
+                  "sort": {
+                    "type": "string",
+                    "enum": [
+                      "members",
+                      "name",
+                      "newest"
+                    ],
+                    "default": "members"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Listed communities with the field that matched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 1000,
+                  "items": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/Server"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "searchMatch"
+                        ],
+                        "properties": {
+                          "searchMatch": {
+                            "type": "string",
+                            "enum": [
+                              "name",
+                              "description",
+                              "tag"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid search parameters"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "CSRF check failed"
+          },
+          "429": {
+            "description": "Search rate limit reached"
+          }
+        },
+        "operationId": "post_discover_search"
+      }
+    },
     "/discover/featured": {
       "get": {
         "tags": [
@@ -13618,6 +13720,12 @@
         "responses": {
           "200": {
             "description": "Channel deleted"
+          },
+          "400": {
+            "description": "Last channel of the server"
+          },
+          "409": {
+            "description": "LAST_PERMANENT_CHANNEL, the server's only permanent channel while an expiring one remains"
           }
         },
         "operationId": "delete_servers_sid_channels_cid"

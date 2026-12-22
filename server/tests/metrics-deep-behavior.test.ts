@@ -83,6 +83,16 @@ describe('metrics production behavior and anomaly state machine', () => {
     restoreEnv();
   });
 
+  it('records only the fixed channel send stages in seconds', () => {
+    const m = loadMetrics();
+    const sample = { admission: 12, deduplication: 3, moderation: 4, preparation: 5, write: 6, fanout: 7, ack: 8, total: 45 };
+    m.observeChannelSend({ ...sample, privateId: 100 });
+    expect(calls).toEqual(Object.entries(sample).map(([stage, ms]) => ({ kind: 'hist', labels: { stage }, value: ms / 1000 })));
+
+    loadMetrics({ enabled: false }).observeChannelSend(sample);
+    expect(calls).toEqual([]);
+  });
+
   it('disabled metrics are a true no-op across middleware, DB and counters', () => {
     const m = loadMetrics({ enabled: false });
     const next = jest.fn();

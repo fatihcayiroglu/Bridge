@@ -94,10 +94,31 @@ setInterval(() => {
 // single-node mode and Redis-backed clusters. Security state must never use a
 // process-local lock when REDIS_URL declares a shared authority.
 const _localMutationTails = new Map<string, Promise<void>>();
+
+/**
+ * Too many simultaneous security-checked requests for one key (e.g. one IP): the request is refused, as it would be
+ * by any other limit, with "retry shortly" semantics — 429 + Retry-After — instead of an internal error.
+ */
+export class SecurityStateBusyError extends Error {
+  readonly status = 429;
+  readonly expose = true;
+  readonly retryAfterSeconds = 1;
+  constructor() {
+    super('Too many simultaneous attempts. Please try again in a moment.');
+    this.name = 'SecurityStateBusyError';
+  }
+}
 async function _withSecurityMutationLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
   if (REDIS_CONFIGURED) {
     if (!isRedisAvailable()) throw new Error(`Redis CAPTCHA coordination unavailable: ${key}`);
-    return cache.withKeyLock(`captcha-security:${key}`, fn, { leaseSeconds: 5, waitMs: 2_000, retryMs: 10 });
+    try {
+      return await cache.withKeyLock(`captcha-security:${key}`, fn, { leaseSeconds: 5, waitMs: 2_000, retryMs: 10 });
+    } catch (err) {
+      // Only lock CONTENTION becomes "busy" (429, retry shortly); errors from fn and Redis outages pass unchanged.
+      // Identified by name (redisAdapter.MutationLockTimeoutError), so it also holds across module boundaries/mocks.
+      if ((err as { name?: unknown } | null)?.name === 'MutationLockTimeoutError') throw new SecurityStateBusyError();
+      throw err;
+    }
   }
   const previous = _localMutationTails.get(key) ?? Promise.resolve();
   let release!: () => void;
@@ -423,15 +444,20 @@ export async function checkSuspiciousLogin(
   let isNewDevice: boolean;
   try {
     isNewDevice = await cache.setIfAbsentAuthoritative(deviceKey, 1, CFG.knownDeviceTtlSec);
-  } catch (err) {
+  } catch {
     // Suspicious-login email is advisory. Cache uncertainty must not spam the
     // user on every login, so skip the alert and keep authentication unaffected.
-    logger.warn({ err, event: 'captcha.known_device_store_error' }, '[CAPTCHA] Known-device store unavailable');
+    // Exception objects can contain provider URLs, names or client addresses;
+    // log a fixed event code without serializing untrusted diagnostics.
+    logger.warn({ event: 'captcha.known_device_store_error' }, '[CAPTCHA] Known-device store unavailable');
     return;
   }
   if (!isNewDevice) return;
 
-  logger.info({ username: user.username, ip, event: 'captcha.suspicious_login' }, '[CAPTCHA] Şüpheli giriş');
+  // A routine new-device login is not an incident log. Keep its bounded,
+  // TTL-backed fingerprint only in the security store, and disclose IP/UA
+  // only to this account's direct notification email — never to INFO logs.
+  // Exceptional alert failures remain observable through a separate WARN.
 
   if (user.email) {
     try {
@@ -444,10 +470,10 @@ export async function checkSuspiciousLogin(
           time:      new Date().toLocaleString('tr-TR'),
         });
       }
-    } catch (err) {
+    } catch {
       // Advisory alert failure must not block authentication, but it must be
       // observable: silently dropping a security notification hides outages.
-      logger.warn({ err, userId: user._id, event: 'captcha.suspicious_login_alert_failed' },
+      logger.warn({ event: 'captcha.suspicious_login_alert_failed' },
         '[CAPTCHA] Suspicious-login alert could not be delivered');
     }
   }
@@ -480,6 +506,10 @@ function failClosedSecurityMiddleware(
   scope: string,
   error: unknown,
 ): Response {
+  if (error instanceof SecurityStateBusyError) {
+    res.setHeader('Retry-After', String(error.retryAfterSeconds));
+    return res.status(429).json({ error: error.message, retryAfter: error.retryAfterSeconds });
+  }
   logger.error(
     { err: error instanceof Error ? error.message : String(error), scope, event: 'captcha.security_middleware.failure' },
     '[CAPTCHA] Güvenlik middleware hatası; istek fail-closed reddedildi.',

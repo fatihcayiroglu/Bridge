@@ -1,0 +1,5 @@
+6bd403ebad0728ad1f98ccd1be4c01eb0538287e6978102ff2f45d033566ab5d *prototypes/gpui-client/bridge-api/src/lib.rs
+331f5280a03063df312b012d1232ddc2c3d143c504fef48184402a63a76300ae *prototypes/gpui-client/bridge-api/src/models.rs
+7c40fd38134e7a749dccb7ce84d50c6c0cef49ead16b7510b3d1f5ec8fdea406 *prototypes/gpui-client/bridge-api/src/realtime.rs
+35eeee31796efb9cd1bbe61c8b1ce9922044ef569debed382424379f099a9884 *prototypes/gpui-client/bridge-api/src/rest.rs
+7b7801ce329b6b76b0f78a276fb3509b7eb0c3583ce615f4db3184bdc48f5407 *prototypes/gpui-client/bridge-api/tests/live_server.rs

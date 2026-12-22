@@ -61,6 +61,7 @@ const ipcMain = {
 // ── webContents ───────────────────────────────────────────────────────────────
 class WebContents extends MockEmitter {
   url = '';
+  mainFrame = { url: '' };
   send = jest.fn();
   executeJavaScript = jest.fn().mockResolvedValue(undefined);
   getURL = jest.fn(() => this.url);
@@ -84,8 +85,8 @@ class BrowserWindow extends MockEmitter {
     BrowserWindow.instances.push(this);
   }
 
-  loadURL     = jest.fn(async (url: string) => { this.webContents.url = url; });
-  loadFile    = jest.fn(async (file: string) => { this.webContents.url = require('url').pathToFileURL(file).href; });
+  loadURL     = jest.fn(async (url: string) => { this.webContents.url = this.webContents.mainFrame.url = url; });
+  loadFile    = jest.fn(async (file: string) => { this.webContents.url = this.webContents.mainFrame.url = require('url').pathToFileURL(file).href; });
   show        = jest.fn(() => { this.visible = true; });
   hide        = jest.fn(() => { this.visible = false; });
   focus       = jest.fn();
@@ -97,6 +98,10 @@ class BrowserWindow extends MockEmitter {
   isDestroyed = jest.fn().mockReturnValue(false);
   close       = jest.fn(() => { this.emit('closed'); });
   setProgressBar  = jest.fn();
+  setIgnoreMouseEvents = jest.fn();
+  setAlwaysOnTop  = jest.fn();
+  showInactive    = jest.fn(() => { this.visible = true; });
+  destroy         = jest.fn(() => { this.isDestroyed.mockReturnValue(true); this.emit('closed'); });
 
   static getAllWindows = jest.fn(() => BrowserWindow.instances);
   static fromId       = jest.fn();
@@ -114,7 +119,12 @@ Notification.isSupported = jest.fn().mockReturnValue(true);
 // ── Tray ───────────────────────────────────────────────────────────────────────
 class Tray extends MockEmitter {
   static instances: Tray[] = [];
-  constructor(public image: unknown) { super(); Tray.instances.push(this); }
+  static creationError: Error | null = null;
+  constructor(public image: unknown) {
+    super();
+    if (Tray.creationError) throw Tray.creationError;
+    Tray.instances.push(this);
+  }
   setToolTip      = jest.fn();
   setContextMenu  = jest.fn();
   displayBalloon  = jest.fn();
@@ -166,10 +176,22 @@ const dialog = { showMessageBox: jest.fn().mockResolvedValue({ response: 0 }) };
 const net = { fetch: jest.fn() };
 
 // ── session ────────────────────────────────────────────────────────────────────
+const _partitionSession = {
+  setPermissionRequestHandler: jest.fn(),
+  setPermissionCheckHandler: jest.fn(),
+  webRequest: { onBeforeRequest: jest.fn() },
+};
 const session = {
+  fromPartition: jest.fn(() => _partitionSession),
   defaultSession: {
     setPermissionRequestHandler: jest.fn(),
-    webRequest: { onHeadersReceived: jest.fn() },
+    webRequest: {
+      onHeadersReceived: jest.fn(),
+      onSendHeaders: jest.fn(),
+      onCompleted: jest.fn(),
+      onBeforeRedirect: jest.fn(),
+      onErrorOccurred: jest.fn(),
+    },
   },
 };
 

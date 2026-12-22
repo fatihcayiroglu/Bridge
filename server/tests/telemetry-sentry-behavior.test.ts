@@ -92,7 +92,7 @@ describe('lib/telemetry lifecycle and optional dependency boundaries', () => {
     expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ err: expect.any(Error) }), expect.stringContaining('başlatma başarısız'));
   });
 
-  test('Sentry optional package absent is logged; present package receives release and redacts request secrets', () => {
+  test('Sentry optional package absent is logged; present package receives release and keeps only allow-listed request context', () => {
     let requireTelemetry = loadTelemetry({ SENTRY_DSN: 'https://public@example.invalid/1', OTEL_EXPORTER_OTLP_ENDPOINT: undefined });
     requireTelemetry();
     expect(logger.warn).toHaveBeenCalledWith({ sentry: false }, expect.stringContaining('@sentry/node'));
@@ -117,6 +117,8 @@ describe('lib/telemetry lifecycle and optional dependency boundaries', () => {
     const opts = init.mock.calls[0][0] as { beforeSend: (event: Record<string, unknown>) => Record<string, unknown> };
     const event = {
       request: {
+        method: 'POST',
+        url: 'https://bridge.example/api/login?next=%2Fsecret',
         cookies: { sid: 'secret' },
         headers: {
           Authorization: 'Bearer secret',
@@ -126,9 +128,12 @@ describe('lib/telemetry lifecycle and optional dependency boundaries', () => {
         },
       },
     };
-    expect(opts.beforeSend(event)).toBe(event);
-    expect(event.request).not.toHaveProperty('cookies');
-    expect(event.request.headers).toEqual({ accept: 'application/json' });
+    // B3 allow-list (stricter than the former deny-list): request context keeps
+    // only method and the URL without its query; no header survives, not even
+    // `accept`. tests/telemetry-privacy.test.ts covers the full leak matrix.
+    const out = opts.beforeSend(event);
+    expect(out.request).toEqual({ method: 'POST', url: 'https://bridge.example/api/login' });
+    expect(JSON.stringify(out)).not.toMatch(/secret/i);
     return telemetry.shutdownTelemetry().then(() => expect(flush).toHaveBeenCalledWith(2_000));
   });
 

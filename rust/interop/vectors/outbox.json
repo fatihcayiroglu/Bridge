@@ -1,0 +1,4423 @@
+{
+ "userId": "user-1",
+ "validation": [
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "other",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": 5,
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": 1,
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": null,
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "sending",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "failed",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "applied",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": [
+     "normal"
+    ],
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "NORMAL",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "gdm",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": [
+     "dm"
+    ],
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "thread",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": 5,
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": -1,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 0,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 1.5,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": "10",
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": null,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": -1
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 2.5
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": "1"
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "lastAttemptAt": 5
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "lastAttemptAt": null
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "lastAttemptAt": "5"
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "lastError": ""
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "lastError": 0
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "replyToId": "m1"
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "replyToId": null
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "replyPreview": {
+     "_id": "m1"
+    }
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "replyPreview": {
+     "_id": ""
+    }
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "replyPreview": null
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "replyPreview": []
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "replyPreview": {
+     "_id": "m1",
+     "displayName": 3
+    }
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "replyPreview": {
+     "_id": "m1",
+     "content": "c",
+     "displayName": "d"
+    }
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "file",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "fileUrl": "https://cdn/f",
+    "fileName": "f.txt",
+    "fileType": "text/plain"
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "file",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "fileUrl": "",
+    "fileName": "f.txt",
+    "fileType": "text/plain"
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "file",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "fileUrl": "https://cdn/f",
+    "fileName": 7,
+    "fileType": "text/plain"
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "file",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "fileUrl": "https://cdn/f",
+    "fileName": "f.txt",
+    "fileType": null
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": [
+     "file"
+    ],
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "sticker",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "stickerPackId": "p1",
+    "stickerId": "st1",
+    "stickerSnapshot": {
+     "id": "st1",
+     "packId": "p1",
+     "name": "Wave",
+     "url": "https://cdn/s.png",
+     "width": 160,
+     "height": 160
+    }
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "sticker",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "stickerPackId": "p1",
+    "stickerId": "",
+    "stickerSnapshot": {
+     "id": "st1",
+     "packId": "p1",
+     "name": "Wave",
+     "url": "https://cdn/s.png",
+     "width": 160,
+     "height": 160
+    }
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "sticker",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "stickerPackId": "p1",
+    "stickerId": "st1",
+    "stickerSnapshot": null
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "sticker",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "stickerPackId": "p1",
+    "stickerId": "st1",
+    "stickerSnapshot": {
+     "id": "st1",
+     "packId": "p1",
+     "name": "Wave",
+     "url": "https://cdn/s.png",
+     "width": "1",
+     "height": 160
+    }
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "sticker",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "stickerPackId": "p1",
+    "stickerId": "st1",
+    "stickerSnapshot": {
+     "id": "st1",
+     "packId": "p1",
+     "name": 1,
+     "url": "https://cdn/s.png",
+     "width": 160,
+     "height": 160
+    }
+   },
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued",
+    "attempts": 0,
+    "extra": {
+     "deep": [
+      1
+     ]
+    }
+   },
+   "userId": "user-1",
+   "valid": true
+  },
+  {
+   "entry": null,
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": [
+    {
+     "ackId": "k1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 10,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "userId": "user-1",
+   "valid": false
+  },
+  {
+   "entry": {
+    "ackId": "k1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 10,
+    "state": "queued"
+   },
+   "userId": "user-1",
+   "valid": false
+  }
+ ],
+ "apply": [
+  {
+   "entries": [
+    {
+     "ackId": "b",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "a",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "c",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 1,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "changes": [],
+   "result": [
+    {
+     "ackId": "c",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 1,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "a",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "b",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "queued",
+     "attempts": 0
+    }
+   ]
+  },
+  {
+   "entries": [
+    {
+     "ackId": "b",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "changes": [
+    [
+     "a",
+     {
+      "kind": "put",
+      "entry": {
+       "ackId": "a",
+       "userId": "user-1",
+       "channelId": "c1",
+       "serverId": "s1",
+       "draftKind": "channel",
+       "messageType": "normal",
+       "content": "hello",
+       "createdAt": 2,
+       "state": "queued",
+       "attempts": 0
+      }
+     }
+    ],
+    [
+     "b",
+     {
+      "kind": "patch",
+      "patch": {
+       "state": "sending",
+       "attempts": 1
+      }
+     }
+    ],
+    [
+     "zz",
+     {
+      "kind": "patch",
+      "patch": {
+       "state": "failed"
+      }
+     }
+    ]
+   ],
+   "result": [
+    {
+     "ackId": "a",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "b",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "sending",
+     "attempts": 1
+    }
+   ]
+  },
+  {
+   "entries": [
+    {
+     "ackId": "b",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "a_1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 3,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "changes": [
+    [
+     "b",
+     {
+      "kind": "remove"
+     }
+    ],
+    [
+     "a-1",
+     {
+      "kind": "put",
+      "entry": {
+       "ackId": "a-1",
+       "userId": "user-1",
+       "channelId": "c1",
+       "serverId": "s1",
+       "draftKind": "channel",
+       "messageType": "normal",
+       "content": "hello",
+       "createdAt": 3,
+       "state": "queued",
+       "attempts": 0
+      }
+     }
+    ],
+    [
+     "A-1",
+     {
+      "kind": "put",
+      "entry": {
+       "ackId": "A-1",
+       "userId": "user-1",
+       "channelId": "c1",
+       "serverId": "s1",
+       "draftKind": "channel",
+       "messageType": "normal",
+       "content": "hello",
+       "createdAt": 3,
+       "state": "queued",
+       "attempts": 0
+      }
+     }
+    ],
+    [
+     "a1",
+     {
+      "kind": "put",
+      "entry": {
+       "ackId": "a1",
+       "userId": "user-1",
+       "channelId": "c1",
+       "serverId": "s1",
+       "draftKind": "channel",
+       "messageType": "normal",
+       "content": "hello",
+       "createdAt": 3,
+       "state": "queued",
+       "attempts": 0
+      }
+     }
+    ]
+   ],
+   "result": [
+    {
+     "ackId": "A-1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 3,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "a-1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 3,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "a1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 3,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "a_1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 3,
+     "state": "queued",
+     "attempts": 0
+    }
+   ]
+  },
+  {
+   "entries": [
+    {
+     "ackId": "x",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 1,
+     "state": "queued",
+     "attempts": 0,
+     "lastError": "e"
+    }
+   ],
+   "changes": [
+    [
+     "x",
+     {
+      "kind": "patch",
+      "patch": {
+       "lastAttemptAt": 9,
+       "lastError": "boom"
+      }
+     }
+    ]
+   ],
+   "result": [
+    {
+     "ackId": "x",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 1,
+     "state": "queued",
+     "attempts": 0,
+     "lastError": "boom",
+     "lastAttemptAt": 9
+    }
+   ]
+  }
+ ],
+ "tieOrder": {
+  "entries": [
+   {
+    "ackId": "b",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "a",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "B",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "A",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "a-1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "a_1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "a1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "é",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "é",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "e",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "z",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "Z",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "10",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "9",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "k-10",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "k-9",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "0f8e",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "0F8E",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "ı",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "i",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "İ",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "ä",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "ab",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "a b",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "😀",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "｡",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "~",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "_",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 2,
+    "state": "queued",
+    "attempts": 0
+   },
+   {
+    "ackId": "earlier",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 1,
+    "state": "queued",
+    "attempts": 0
+   }
+  ],
+  "expected": [
+   "earlier",
+   "0F8E",
+   "0f8e",
+   "10",
+   "9",
+   "A",
+   "B",
+   "Z",
+   "_",
+   "a",
+   "a b",
+   "a-1",
+   "a1",
+   "a_1",
+   "ab",
+   "b",
+   "e",
+   "é",
+   "i",
+   "k-10",
+   "k-9",
+   "z",
+   "~",
+   "ä",
+   "é",
+   "İ",
+   "ı",
+   "😀",
+   "｡"
+  ]
+ },
+ "scenario": [
+  {
+   "op": "read",
+   "result": [],
+   "records": []
+  },
+  {
+   "op": "put",
+   "entry": {
+    "ackId": "b-1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 100,
+    "state": "queued",
+    "attempts": 0
+   },
+   "result": [
+    {
+     "ackId": "b-1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAB",
+      "ct": "bvTJ3n7FHDxrQCVLhcNJ1S/EZ3YF0T/NFyI5+0QdQnwWtBKCTV7NWHvl4XQfgXUeHzR/sJ6GfCnQcHEsPJehKmdAR9YzOvi0vM5G+CQbosunlPg7VjryeaWNhglaOEozbpTJWzK1k6kkzlL1Xpl8FiR/XzYEMcpG9NxtvqRwJUdgkEg1V2e+oXNVHUv4zIoWvYIS+8s+DuxbXHQmnm4q9pxA1XJuk5z8A9PXFC3UOueTr/DNkvwhMYEPTZhiEVQOAtp7CTqiD14C3q2epN3ScwLvsA=="
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "put",
+   "entry": {
+    "ackId": "a_1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "file",
+    "content": "hello",
+    "createdAt": 100,
+    "state": "queued",
+    "attempts": 0,
+    "fileUrl": "https://cdn/f",
+    "fileName": "f.txt",
+    "fileType": "text/plain",
+    "extraField": {
+     "nested": [
+      1,
+      "two"
+     ]
+    }
+   },
+   "result": [
+    {
+     "ackId": "a_1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "file",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0,
+     "fileUrl": "https://cdn/f",
+     "fileName": "f.txt",
+     "fileType": "text/plain",
+     "extraField": {
+      "nested": [
+       1,
+       "two"
+      ]
+     }
+    },
+    {
+     "ackId": "b-1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAC",
+      "ct": "slNYX4569vPcY0hjHiSYrrxMTvKPymTm6l9oGBCEaqbIAYy8QxNhgDvxwEXhBuiPSyU9O8Po00ufue9pdEFNyOh3dv3RapNSDUrkMzJf7eRP3Wg/nksgOINOZtsodoOb5W31fpIwf8OyKyVj5WDDNH0ONNmH6KfxWPTlB93+k+uwowOzPdgWj2oqRZ9YF0xyZ39K45ToFPhIGPSYQhxGK9nHja/bBXgyM6TkMAU9Bwm3CMhv9+biF8SSwcs/AYCvCskzuxW041gB13ycWV78OF7pcFPi8FkyZxv9W2GzkTpyED7d3KTfNqL+wIVEFy+9k184xgRX6eceFUQ3gzQrrX97/SzIt+htpo0x3ktG3idcJAjxvcJlAFi3U8/AGTK8Zew8iA4gEqm5eCd3zHEjOe6SxjUP8Gh4JW2rv5epMOCWF7Z5THLnhUuuxCdrVyN11hsS/7AE2roZ5nR9gGx3Dne0Wi9Yjs0221wvb1Pu7xcGC6A08GjAWX21owK6H4CgM/MhHo/8HfMYqTSdrnUv5IrY3pIQjwjR8kJCtvddlbaF8XsTtxbmVteRzrp5vhE6h0g89lQ9o8hAal3ezmsQDZcuqxa9AI3nX6d3wU+CXw2IdeYVyJZvW9TJuMupKemw1nbFRShb6Vo="
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "put",
+   "entry": {
+    "ackId": "a-1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "sticker",
+    "content": "hello",
+    "createdAt": 100,
+    "state": "queued",
+    "attempts": 0,
+    "stickerPackId": "p1",
+    "stickerId": "st1",
+    "stickerSnapshot": {
+     "id": "st1",
+     "packId": "p1",
+     "name": "Wave",
+     "url": "https://cdn/s.png",
+     "width": 160,
+     "height": 160
+    }
+   },
+   "result": [
+    {
+     "ackId": "a-1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "sticker",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0,
+     "stickerPackId": "p1",
+     "stickerId": "st1",
+     "stickerSnapshot": {
+      "id": "st1",
+      "packId": "p1",
+      "name": "Wave",
+      "url": "https://cdn/s.png",
+      "width": 160,
+      "height": 160
+     }
+    },
+    {
+     "ackId": "a_1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "file",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0,
+     "fileUrl": "https://cdn/f",
+     "fileName": "f.txt",
+     "fileType": "text/plain",
+     "extraField": {
+      "nested": [
+       1,
+       "two"
+      ]
+     }
+    },
+    {
+     "ackId": "b-1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAD",
+      "ct": "dgZ4kWxHnfjW/OMNwmANozDYin8mQW0GRRsdSIQ5VXTBDB9w2UThoefSEamkhafd9Mfo+pBXrQow2V/tWb6s7k4jlqHsgCB6xY6HXoDebpyCUbM5o43ajhNjofbV9VfvUnlEudBHCRWEUG88anKo14numjo0urRfrgaN16WzXsjNVE6z3WLNI7WStJlrY3HYQDKxp150e1JO4GvBLOsY7LuvZm4jZLZ4CS4B2hA503hL/jI+NPBjZ1OoFxZGqL6z6QdWAoDBbayjswz5rgKw8gpuV65QUYvjfmRBz+NIi/zVBJY4KM5F/GJl8JYHYUSWtfCdOBOEhejFi0wVinqwI1o3VH+A2yAdKqp/l6Iz3x1WrKBRWkjHuCsKnJfNf73EtaboZW/IT1yAvIhFqiwa4LNctVOTRzYcvFAN/OfWcb4GBm5++wgdOXpeIupFVjFLSnH4vmaAZpjQg5SijDuCBv+QfzXw8bY/63jd1ut0wsCZ1NxjxN4X65V2n4KfxfW2icqe+Z7fjHdCYXmT2f1YUe98+TY0YfpiphNb/SrmReZHy0Kin3SuozaW8LBEM7EyJSiWxT0CO/gx1bZm1jZSgP8XS0qYwIcbc72FIZ4tPk9DCjH7A7dI/m2XnQYY2mP5okdc0btBfCVcR6Sw6AC77+iKflUhhqG2oH/mOsah4NoezPdnCAm/eOj7mRwf6KgiKaA2fjMKIPbM71drk3OM2KgmHFcsp3jdNGkS8wcS3bMM4C5PGV8TurqkqhaG0SKmpBxT9H0IXUjBLVvQ/rqu7EcRqQfMzkJD1HBLFWBAv9K3a5FFduz8KpNCEqHMMdqZs3xVfLHKrzL12Gwb1S9upCU4Bj2f55Y0kE43GU/oKYKTKPpm4KxLZFSl/KlzYke1SDJwKAI9VW7XKpqq4EAjbw6WX3ALgKvbMGk4SsjEZtr3omvt+eP0FE1iPamkIUs1GCidmYZu/tVZgPR+Mkvxwawcj4YxWR8sNxF1TTDVOQJEq4UKqO98RpBLibyV/RzEDQ2ZV1n7EiED2NA058M8FTuxSR4hCVXH+4hVxDUxadBOu+VrgtjUE9agYOF79A=="
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "put",
+   "entry": {
+    "ackId": "A1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 50,
+    "state": "queued",
+    "attempts": 0,
+    "replyToId": "m0",
+    "replyPreview": {
+     "_id": "m0",
+     "displayName": "Ayşe",
+     "content": "ğüşiöç 😀"
+    }
+   },
+   "result": [
+    {
+     "ackId": "A1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 50,
+     "state": "queued",
+     "attempts": 0,
+     "replyToId": "m0",
+     "replyPreview": {
+      "_id": "m0",
+      "displayName": "Ayşe",
+      "content": "ğüşiöç 😀"
+     }
+    },
+    {
+     "ackId": "a-1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "sticker",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0,
+     "stickerPackId": "p1",
+     "stickerId": "st1",
+     "stickerSnapshot": {
+      "id": "st1",
+      "packId": "p1",
+      "name": "Wave",
+      "url": "https://cdn/s.png",
+      "width": 160,
+      "height": 160
+     }
+    },
+    {
+     "ackId": "a_1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "file",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0,
+     "fileUrl": "https://cdn/f",
+     "fileName": "f.txt",
+     "fileType": "text/plain",
+     "extraField": {
+      "nested": [
+       1,
+       "two"
+      ]
+     }
+    },
+    {
+     "ackId": "b-1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAE",
+      "ct": "YGq7I7PAdz/io2PIRus9n+mj/jYgsJMu6ax7/i3GCzYQYbXqHjJ3V81YTstqiykZrgRZ0AhQJIoxLW12yDiWh+MUl4RnI3JZ89XOKfgBPm8F4uQGJQQis9nCg82ryqWm+htiNVM7fkPZH4vyomDbCmlDrr7gE+yBtpqOjHVyYDfz76MrIHFgjiKCkNjFL/O6bneF7bGPlGzz5Wl8VwbyJnIALktkAzjqOawCCHgK4SqRxu4tP/l2Ovk93jTKWR1qZTBM3IVcE3Qa6jKKOpYzCqfD1ThTSwJBk+xOAMIkVBb2N9cCQpm50ov35p9mrBvE1eDoTl5XYqtQ7pzD9Ba/HXmKc3ElL5ZkRjCTVrjb9enuUVjfaJQwzi/Op16wHe4vsAV2+o9C78Xyvwls77FGP3uESxPEjhZoCLf5zw8ZqQlEauwQZeTwOpfuKuWvKK1563flESabEJlzhWCgXVpHIrueICCp0jvG6L8tbr3wWHSQlONSglps0/ReB41lKMRZBHAyCoh56BISdnRynTmoIGVaMjdliOnx+F2SSTlBgTmrCH64KKkCOOGRUEjLguOOOwUC+pcXpH1jPvtKRDFiGHoVKmVJJZ6PiJu1wmlApYc329DMdTksORIXyHofsYGDPb1zf+4Aolfl6fFIlc4vsT4KP7Zh2ThtvS3p8F6Hvg9RfauQjz3BxTR5DlEu9DPt9OeLlhXnmAcdqHNEd3ZYMQI8dX/QHd3s6J5jeqEz5wjONJuj9+Xu5spieR8TsyabkM8e11VOZqP40D6+kEZbDMGQ1ApWC9ZsdQfZVGKYtosVguB5a/dhwyWXsMRMie9fjc5ynvulw+zKgqosYyo8bwjFvrZyhW0cMe4IdBxC+Y+nMMiNx4mAWqufv0Gg+xLPq8xD2V/P2Vih06tje/0ItiQpaw7pfMlD832XhQvtlk6AyD32Ps06sJXFEu+iUpKgB2C5MiY2iZ7Ir1KXGVqg7i4rfGpb4avux/4110TtEJr96BUKbcQVGY5ASQW/YDKI7InnDqgZJZdS1G4dJF2TKvpYnEo21DWighVr1ol1ifig0jOf9EhSb1PEwe7YUWzyxsxIgcRl8+ejrPF5PW9TkKlPfRO3XFl2mzDxaAOtFeVahs5Q3EUeZoaVE2IssxwvjeYbGDDM1cK2FajM7Vcv0j2C/tCG+sXDBH00eyVo0xphTVISJixjoITC6tNgZQDzLVkjQKCSRdThVHsV2hPcwyvxDjo+NA/xJip1CUGNONpLcntNBSGoCz58ktua592XIhsUkSB65a8DFZos2J4G+Bb2rbCMza5xUcwxsdtv0ulhBNmWnJlK+GSjW/tooRgae6HcRbNRtWEALLfWzOttMazl502IZtRGsBt6ZjQ+wSS1SFbXgGK8y6Q9R5Y8Ee8gkpEakAghkujZp+ro6dsBjczgzgFRIMM9YrVMrg=="
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "patch",
+   "ackId": "a_1",
+   "patch": {
+    "state": "sending",
+    "attempts": 1,
+    "lastAttemptAt": 123
+   },
+   "result": {
+    "ackId": "a_1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "file",
+    "content": "hello",
+    "createdAt": 100,
+    "state": "sending",
+    "attempts": 1,
+    "fileUrl": "https://cdn/f",
+    "fileName": "f.txt",
+    "fileType": "text/plain",
+    "extraField": {
+     "nested": [
+      1,
+      "two"
+     ]
+    },
+    "lastAttemptAt": 123
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8NPD2DLJImwCFfXNQQGF8kTP1XAEeOeJaR/3IqsEQEwoP+KFaDYV7cqRskP/4lj6ihEzAjyr2sQ2nDalO1emHKj32tux6ReSHktp5SrU3r4uXIos191+oSH+usgtd89x2BCTTbqWNoDLxbm1ockkUDHeV7aBHxNF7Tr5U6iRJa+u2gs3wYkEGm0uspuNUgX3GwHYYzajlcJ0bWHEoIUW0YGANUhkH87uLVxn8IhETr+4Wf1/X6D8dmFDgov0SU1LfQOetTAfsjGcKcmtCQyPaPf3E+fHZ3RFrwF9cS8722F6E5oFBCRYzullLreMYQLBIAFiLRpNxmm+RjuBkcwxxux5iM1ZQkYPrOKEeFAC+y7XFCrB3eHrqqIACWS8d3x4BscPY3/IT2VGdyv32IwWCX4/QapCMRxLqNaeIAPip8kcxJeEjuFli10WD1oUuXodLln3Sln3997N+V5lZ/bXdQhL3/0V+OP0xX9Nq9/MhnV3LPmkm3vjsTfVYdLEnAlrfM1gReCGbhptOkFxsGQVQdm0nlrt9nLJfIw8w/QOY7DrBv7DnpbvyNq1uvXlvRo05XACnBycaMT3pYwOjnU7E9IQv5WdSXYLngT7Lix+MhnJzTc7YA/cTJgy+hDAWzgi/9SxvtikW2P4WHNEFezGbM4mu7oUQvskNVuw29EXZfUkUCGRVAxTrJxGMOUMP2Fq+pJubG13eCuTAoMx37G4KteLR5kduEowaTFjFgcSMocEtRH1ZLMKzucNKU+AapoV8/KaA0VfnoYBriioxy75bocRSl0D4J4wFOz+LE/Ca+Uj87/Ews9rQj0uT2joz2UVEB/vM5xhu12vYOej/b4amVkRTIGth4jCY+bWIrMPpEOScV8vSp1zX3UrW67Z5JrYEtBdBCtAkSeK2cK2Lrejkasjz3yQAS9ykyi5oDmlYd5zMyr8vPHAQxff1fj6kfPgSM3tatK+aUgcGLr/wGf2vYttymIw+wr2fTccZHoOrtQ8F+qNIprR7AuHx/c3HJMnEG+KJtoVbP+e1FC2EeUqkty6gYE60gVlLfvUdpuXh7pgQ/4cD3H1t4k4TRvQW77lTQIwBUtC2PZYuW3smAufyK9jMKUnsfpburpv9WFfZL1UKhEHNDOqpGWbwBc/Lj+J5oMCPxKa/WjFFTukLxCCTjCMiPcfvTYFbfQY6hzw7IGA9dPXWOVqUPWVQp4O9aje/stw/F/RAQhWcgirwuPlE3z51etkbwEMPI0slIjKhWkW8zXEmEEbhpAEqUptF6gvLQ40y3Tz5gWD2mQ3w/8rN5tG5sj4XnDiDjXPJEdaX39ZBScnh9/kqPoIVQ2CeJdsYAHCJzZzyBOzjRI4e6ADtOwv2Q+O19kVeKr3Uk8Rw8nGeN5yHb0MhTIOobNLvnOWoHV15uB/CDP3E+oIpVQZX3t2bEXz+eJJLVLUnBNfHsjvBdn70YA3idbQ=="
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "patch",
+   "ackId": "missing",
+   "patch": {
+    "state": "failed"
+   },
+   "result": null,
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8NPD2DLJImwCFfXNQQGF8kTP1XAEeOeJaR/3IqsEQEwoP+KFaDYV7cqRskP/4lj6ihEzAjyr2sQ2nDalO1emHKj32tux6ReSHktp5SrU3r4uXIos191+oSH+usgtd89x2BCTTbqWNoDLxbm1ockkUDHeV7aBHxNF7Tr5U6iRJa+u2gs3wYkEGm0uspuNUgX3GwHYYzajlcJ0bWHEoIUW0YGANUhkH87uLVxn8IhETr+4Wf1/X6D8dmFDgov0SU1LfQOetTAfsjGcKcmtCQyPaPf3E+fHZ3RFrwF9cS8722F6E5oFBCRYzullLreMYQLBIAFiLRpNxmm+RjuBkcwxxux5iM1ZQkYPrOKEeFAC+y7XFCrB3eHrqqIACWS8d3x4BscPY3/IT2VGdyv32IwWCX4/QapCMRxLqNaeIAPip8kcxJeEjuFli10WD1oUuXodLln3Sln3997N+V5lZ/bXdQhL3/0V+OP0xX9Nq9/MhnV3LPmkm3vjsTfVYdLEnAlrfM1gReCGbhptOkFxsGQVQdm0nlrt9nLJfIw8w/QOY7DrBv7DnpbvyNq1uvXlvRo05XACnBycaMT3pYwOjnU7E9IQv5WdSXYLngT7Lix+MhnJzTc7YA/cTJgy+hDAWzgi/9SxvtikW2P4WHNEFezGbM4mu7oUQvskNVuw29EXZfUkUCGRVAxTrJxGMOUMP2Fq+pJubG13eCuTAoMx37G4KteLR5kduEowaTFjFgcSMocEtRH1ZLMKzucNKU+AapoV8/KaA0VfnoYBriioxy75bocRSl0D4J4wFOz+LE/Ca+Uj87/Ews9rQj0uT2joz2UVEB/vM5xhu12vYOej/b4amVkRTIGth4jCY+bWIrMPpEOScV8vSp1zX3UrW67Z5JrYEtBdBCtAkSeK2cK2Lrejkasjz3yQAS9ykyi5oDmlYd5zMyr8vPHAQxff1fj6kfPgSM3tatK+aUgcGLr/wGf2vYttymIw+wr2fTccZHoOrtQ8F+qNIprR7AuHx/c3HJMnEG+KJtoVbP+e1FC2EeUqkty6gYE60gVlLfvUdpuXh7pgQ/4cD3H1t4k4TRvQW77lTQIwBUtC2PZYuW3smAufyK9jMKUnsfpburpv9WFfZL1UKhEHNDOqpGWbwBc/Lj+J5oMCPxKa/WjFFTukLxCCTjCMiPcfvTYFbfQY6hzw7IGA9dPXWOVqUPWVQp4O9aje/stw/F/RAQhWcgirwuPlE3z51etkbwEMPI0slIjKhWkW8zXEmEEbhpAEqUptF6gvLQ40y3Tz5gWD2mQ3w/8rN5tG5sj4XnDiDjXPJEdaX39ZBScnh9/kqPoIVQ2CeJdsYAHCJzZzyBOzjRI4e6ADtOwv2Q+O19kVeKr3Uk8Rw8nGeN5yHb0MhTIOobNLvnOWoHV15uB/CDP3E+oIpVQZX3t2bEXz+eJJLVLUnBNfHsjvBdn70YA3idbQ=="
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "patch",
+   "ackId": "b-1",
+   "patch": {
+    "attempts": -1
+   },
+   "error": {
+    "name": "Error",
+    "message": "Invalid local-first outbox patch"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8NPD2DLJImwCFfXNQQGF8kTP1XAEeOeJaR/3IqsEQEwoP+KFaDYV7cqRskP/4lj6ihEzAjyr2sQ2nDalO1emHKj32tux6ReSHktp5SrU3r4uXIos191+oSH+usgtd89x2BCTTbqWNoDLxbm1ockkUDHeV7aBHxNF7Tr5U6iRJa+u2gs3wYkEGm0uspuNUgX3GwHYYzajlcJ0bWHEoIUW0YGANUhkH87uLVxn8IhETr+4Wf1/X6D8dmFDgov0SU1LfQOetTAfsjGcKcmtCQyPaPf3E+fHZ3RFrwF9cS8722F6E5oFBCRYzullLreMYQLBIAFiLRpNxmm+RjuBkcwxxux5iM1ZQkYPrOKEeFAC+y7XFCrB3eHrqqIACWS8d3x4BscPY3/IT2VGdyv32IwWCX4/QapCMRxLqNaeIAPip8kcxJeEjuFli10WD1oUuXodLln3Sln3997N+V5lZ/bXdQhL3/0V+OP0xX9Nq9/MhnV3LPmkm3vjsTfVYdLEnAlrfM1gReCGbhptOkFxsGQVQdm0nlrt9nLJfIw8w/QOY7DrBv7DnpbvyNq1uvXlvRo05XACnBycaMT3pYwOjnU7E9IQv5WdSXYLngT7Lix+MhnJzTc7YA/cTJgy+hDAWzgi/9SxvtikW2P4WHNEFezGbM4mu7oUQvskNVuw29EXZfUkUCGRVAxTrJxGMOUMP2Fq+pJubG13eCuTAoMx37G4KteLR5kduEowaTFjFgcSMocEtRH1ZLMKzucNKU+AapoV8/KaA0VfnoYBriioxy75bocRSl0D4J4wFOz+LE/Ca+Uj87/Ews9rQj0uT2joz2UVEB/vM5xhu12vYOej/b4amVkRTIGth4jCY+bWIrMPpEOScV8vSp1zX3UrW67Z5JrYEtBdBCtAkSeK2cK2Lrejkasjz3yQAS9ykyi5oDmlYd5zMyr8vPHAQxff1fj6kfPgSM3tatK+aUgcGLr/wGf2vYttymIw+wr2fTccZHoOrtQ8F+qNIprR7AuHx/c3HJMnEG+KJtoVbP+e1FC2EeUqkty6gYE60gVlLfvUdpuXh7pgQ/4cD3H1t4k4TRvQW77lTQIwBUtC2PZYuW3smAufyK9jMKUnsfpburpv9WFfZL1UKhEHNDOqpGWbwBc/Lj+J5oMCPxKa/WjFFTukLxCCTjCMiPcfvTYFbfQY6hzw7IGA9dPXWOVqUPWVQp4O9aje/stw/F/RAQhWcgirwuPlE3z51etkbwEMPI0slIjKhWkW8zXEmEEbhpAEqUptF6gvLQ40y3Tz5gWD2mQ3w/8rN5tG5sj4XnDiDjXPJEdaX39ZBScnh9/kqPoIVQ2CeJdsYAHCJzZzyBOzjRI4e6ADtOwv2Q+O19kVeKr3Uk8Rw8nGeN5yHb0MhTIOobNLvnOWoHV15uB/CDP3E+oIpVQZX3t2bEXz+eJJLVLUnBNfHsjvBdn70YA3idbQ=="
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "put",
+   "entry": {
+    "ackId": "b-1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 100,
+    "state": "queued",
+    "attempts": 0
+   },
+   "result": [
+    {
+     "ackId": "A1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 50,
+     "state": "queued",
+     "attempts": 0,
+     "replyToId": "m0",
+     "replyPreview": {
+      "_id": "m0",
+      "displayName": "Ayşe",
+      "content": "ğüşiöç 😀"
+     }
+    },
+    {
+     "ackId": "a-1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "sticker",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0,
+     "stickerPackId": "p1",
+     "stickerId": "st1",
+     "stickerSnapshot": {
+      "id": "st1",
+      "packId": "p1",
+      "name": "Wave",
+      "url": "https://cdn/s.png",
+      "width": 160,
+      "height": 160
+     }
+    },
+    {
+     "ackId": "a_1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "file",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "sending",
+     "attempts": 1,
+     "fileUrl": "https://cdn/f",
+     "fileName": "f.txt",
+     "fileType": "text/plain",
+     "extraField": {
+      "nested": [
+       1,
+       "two"
+      ]
+     },
+     "lastAttemptAt": 123
+    },
+    {
+     "ackId": "b-1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAF",
+      "ct": "44O0QPmPuW8NPD2DLJImwCFfXNQQGF8kTP1XAEeOeJaR/3IqsEQEwoP+KFaDYV7cqRskP/4lj6ihEzAjyr2sQ2nDalO1emHKj32tux6ReSHktp5SrU3r4uXIos191+oSH+usgtd89x2BCTTbqWNoDLxbm1ockkUDHeV7aBHxNF7Tr5U6iRJa+u2gs3wYkEGm0uspuNUgX3GwHYYzajlcJ0bWHEoIUW0YGANUhkH87uLVxn8IhETr+4Wf1/X6D8dmFDgov0SU1LfQOetTAfsjGcKcmtCQyPaPf3E+fHZ3RFrwF9cS8722F6E5oFBCRYzullLreMYQLBIAFiLRpNxmm+RjuBkcwxxux5iM1ZQkYPrOKEeFAC+y7XFCrB3eHrqqIACWS8d3x4BscPY3/IT2VGdyv32IwWCX4/QapCMRxLqNaeIAPip8kcxJeEjuFli10WD1oUuXodLln3Sln3997N+V5lZ/bXdQhL3/0V+OP0xX9Nq9/MhnV3LPmkm3vjsTfVYdLEnAlrfM1gReCGbhptOkFxsGQVQdm0nlrt9nLJfIw8w/QOY7DrBv7DnpbvyNq1uvXlvRo05XACnBycaMT3pYwOjnU7E9IQv5WdSXYLngT7Lix+MhnJzTc7YA/cTJgy+hDAWzgi/9SxvtikW2P4WHNEFezGbM4mu7oUQvskNVuw29EXZfUkUCGRVAxTrJxGMOUMP2Fq+pJubG13eCuTAoMx37G4KteLR5kduEowaTFjFgcSMocEtRH1ZLMKzucNKU+AapoV8/KaA0VfnoYBriioxy75bocRSl0D4J4wFOz+LE/Ca+Uj87/Ews9rQj0uT2joz2UVEB/vM5xhu12vYOej/b4amVkRTIGth4jCY+bWIrMPpEOScV8vSp1zX3UrW67Z5JrYEtBdBCtAkSeK2cK2Lrejkasjz3yQAS9ykyi5oDmlYd5zMyr8vPHAQxff1fj6kfPgSM3tatK+aUgcGLr/wGf2vYttymIw+wr2fTccZHoOrtQ8F+qNIprR7AuHx/c3HJMnEG+KJtoVbP+e1FC2EeUqkty6gYE60gVlLfvUdpuXh7pgQ/4cD3H1t4k4TRvQW77lTQIwBUtC2PZYuW3smAufyK9jMKUnsfpburpv9WFfZL1UKhEHNDOqpGWbwBc/Lj+J5oMCPxKa/WjFFTukLxCCTjCMiPcfvTYFbfQY6hzw7IGA9dPXWOVqUPWVQp4O9aje/stw/F/RAQhWcgirwuPlE3z51etkbwEMPI0slIjKhWkW8zXEmEEbhpAEqUptF6gvLQ40y3Tz5gWD2mQ3w/8rN5tG5sj4XnDiDjXPJEdaX39ZBScnh9/kqPoIVQ2CeJdsYAHCJzZzyBOzjRI4e6ADtOwv2Q+O19kVeKr3Uk8Rw8nGeN5yHb0MhTIOobNLvnOWoHV15uB/CDP3E+oIpVQZX3t2bEXz+eJJLVLUnBNfHsjvBdn70YA3idbQ=="
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "restoreAfterRestart",
+   "result": [
+    {
+     "ackId": "A1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 50,
+     "state": "queued",
+     "attempts": 0,
+     "replyToId": "m0",
+     "replyPreview": {
+      "_id": "m0",
+      "displayName": "Ayşe",
+      "content": "ğüşiöç 😀"
+     }
+    },
+    {
+     "ackId": "a-1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "sticker",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0,
+     "stickerPackId": "p1",
+     "stickerId": "st1",
+     "stickerSnapshot": {
+      "id": "st1",
+      "packId": "p1",
+      "name": "Wave",
+      "url": "https://cdn/s.png",
+      "width": 160,
+      "height": 160
+     }
+    },
+    {
+     "ackId": "a_1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "file",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 1,
+     "fileUrl": "https://cdn/f",
+     "fileName": "f.txt",
+     "fileType": "text/plain",
+     "extraField": {
+      "nested": [
+       1,
+       "two"
+      ]
+     },
+     "lastAttemptAt": 123
+    },
+    {
+     "ackId": "b-1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeN2mjEkqfdSz2Hfbm363smpWEaENzFDA8r7KwRQlD7aIi2Oo3gc1kJLcOPuaZ0vweDpFORkXTM+ygghaRqLuYYvj/88pJgqm6Xe0FSZWnOqvJNZ9fsP/vUXlz1Ip5aBhuPSGeGsqjRicFUMdFGyIaBc2lPOuWj+s2xH1+LI6CmIoyHJLR3hEnrGbjex6cJJjb7qxJet2IVUX3qaTeqmvIjLrknNbyrE/67hKDKpHX4tB3zdox9WLPod6Wwi3r8/9ZdEbLF2kgJUupN0YYsiQf7tDMI4/6NHVc1E9mW/fj7wMVxTjzaRKwYDofPIc9hWZmynvGWkbLonPbZsmLKdVA0ayh437AemWKfP7Skrr6ZxY7GPZctLaUUw/CsUNdnDMgXsT+GeaQqRnCKqrJ8m++vsHue5FFh+5au6pxBY5Q9tXnmMia26vuxWOCTFbQbYQyIe/yKpLN7gWaPHFuSLYTQTChZZgceYGivE/fQqoY26Cdlfw3DsJ3utY+JopVRIc5eLpJucZdQj3OmHbFKYFYYuQ6xY5T/uRPQGBjxcEJJCgggLHLmFDQRLeEod63WWBO1R0GSYKAJvcLLSkLp+NVxj4UFhWrBV5QIJhCFrS0XufM6LCgt9xdXa3cDeIelobzFPBLVBDjagg1HMNk98S6vzs6pQZjSo1Uh987YoYJAOp56Lk963W5zAXM6mhEyzI0nlq8ag6E/wI5W802MEK+eSiYFsAWJi0qY9vuEYfq3XIZ/M1KCdXcnd7JSpi3BmMd1afttdfoVZc0S4w9XvlmmyoDYsWqeqqDzMxR2ZUh4MDnPgAVZqINOx3gfGjOxHHPEfKifz8sudrCp9zoW87GeP0CQNwMByd5VmER7MRAm6hXZrjws5xb67AOlEWiwddY+codmxyAE2xBbqe8+MDh4e/OsD/5drNyL0P6OK0la1ucdY7GzhtXjeUS7wtHmfuejBsCYZuE5pn3aMGUbQyegqNrRxOCRu/BoBCL/QMbKolNciF2zSPjSvhJOnR7UaOn2Nx1nsj53FljcdnrMcadz7lzFslX/RkrQCRiKI32IW6ug2KuwJ978m61ZYvzy4oKfnUDjrKbPxVeI9ltLkKwUoZ1e4lCOrFjvB4wwn6SIIe1IAM2JyqygtE/IqXepRMMBKh7bEc8Gg0AHKyUBWV9Rrh1+BkhGmJMb6FdffmPKI6poqT3DRzZ5f6ZZb/I2H8MKvmZIv5ee+iuAXhuKIwDYRVKG6+YFFxL95D6EDUBOj5obV+O9Aeju3EDhfPUibhFlytpVPJqEx8hxUA0sP/iR69ETfd5PJBeDZ/HQ76tL0UxkGKqD91gF1Hni13C3gbKz9aA2LUjbjMA0YEVDniItiYntUrTCv0CEifNA7m/6N+UV7XrR5z3mKFsVBIjUYEJDy7rTNo07CywqhJ3xkZZYJwWrOfKWduFhFW/PKOS9V2CtICfKmhcAk"
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "restoreAfterRestart",
+   "result": [
+    {
+     "ackId": "A1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 50,
+     "state": "queued",
+     "attempts": 0,
+     "replyToId": "m0",
+     "replyPreview": {
+      "_id": "m0",
+      "displayName": "Ayşe",
+      "content": "ğüşiöç 😀"
+     }
+    },
+    {
+     "ackId": "a-1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "sticker",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0,
+     "stickerPackId": "p1",
+     "stickerId": "st1",
+     "stickerSnapshot": {
+      "id": "st1",
+      "packId": "p1",
+      "name": "Wave",
+      "url": "https://cdn/s.png",
+      "width": 160,
+      "height": 160
+     }
+    },
+    {
+     "ackId": "a_1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "file",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 1,
+     "fileUrl": "https://cdn/f",
+     "fileName": "f.txt",
+     "fileType": "text/plain",
+     "extraField": {
+      "nested": [
+       1,
+       "two"
+      ]
+     },
+     "lastAttemptAt": 123
+    },
+    {
+     "ackId": "b-1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAG",
+      "ct": "9v33zDYraeN2mjEkqfdSz2Hfbm363smpWEaENzFDA8r7KwRQlD7aIi2Oo3gc1kJLcOPuaZ0vweDpFORkXTM+ygghaRqLuYYvj/88pJgqm6Xe0FSZWnOqvJNZ9fsP/vUXlz1Ip5aBhuPSGeGsqjRicFUMdFGyIaBc2lPOuWj+s2xH1+LI6CmIoyHJLR3hEnrGbjex6cJJjb7qxJet2IVUX3qaTeqmvIjLrknNbyrE/67hKDKpHX4tB3zdox9WLPod6Wwi3r8/9ZdEbLF2kgJUupN0YYsiQf7tDMI4/6NHVc1E9mW/fj7wMVxTjzaRKwYDofPIc9hWZmynvGWkbLonPbZsmLKdVA0ayh437AemWKfP7Skrr6ZxY7GPZctLaUUw/CsUNdnDMgXsT+GeaQqRnCKqrJ8m++vsHue5FFh+5au6pxBY5Q9tXnmMia26vuxWOCTFbQbYQyIe/yKpLN7gWaPHFuSLYTQTChZZgceYGivE/fQqoY26Cdlfw3DsJ3utY+JopVRIc5eLpJucZdQj3OmHbFKYFYYuQ6xY5T/uRPQGBjxcEJJCgggLHLmFDQRLeEod63WWBO1R0GSYKAJvcLLSkLp+NVxj4UFhWrBV5QIJhCFrS0XufM6LCgt9xdXa3cDeIelobzFPBLVBDjagg1HMNk98S6vzs6pQZjSo1Uh987YoYJAOp56Lk963W5zAXM6mhEyzI0nlq8ag6E/wI5W802MEK+eSiYFsAWJi0qY9vuEYfq3XIZ/M1KCdXcnd7JSpi3BmMd1afttdfoVZc0S4w9XvlmmyoDYsWqeqqDzMxR2ZUh4MDnPgAVZqINOx3gfGjOxHHPEfKifz8sudrCp9zoW87GeP0CQNwMByd5VmER7MRAm6hXZrjws5xb67AOlEWiwddY+codmxyAE2xBbqe8+MDh4e/OsD/5drNyL0P6OK0la1ucdY7GzhtXjeUS7wtHmfuejBsCYZuE5pn3aMGUbQyegqNrRxOCRu/BoBCL/QMbKolNciF2zSPjSvhJOnR7UaOn2Nx1nsj53FljcdnrMcadz7lzFslX/RkrQCRiKI32IW6ug2KuwJ978m61ZYvzy4oKfnUDjrKbPxVeI9ltLkKwUoZ1e4lCOrFjvB4wwn6SIIe1IAM2JyqygtE/IqXepRMMBKh7bEc8Gg0AHKyUBWV9Rrh1+BkhGmJMb6FdffmPKI6poqT3DRzZ5f6ZZb/I2H8MKvmZIv5ee+iuAXhuKIwDYRVKG6+YFFxL95D6EDUBOj5obV+O9Aeju3EDhfPUibhFlytpVPJqEx8hxUA0sP/iR69ETfd5PJBeDZ/HQ76tL0UxkGKqD91gF1Hni13C3gbKz9aA2LUjbjMA0YEVDniItiYntUrTCv0CEifNA7m/6N+UV7XrR5z3mKFsVBIjUYEJDy7rTNo07CywqhJ3xkZZYJwWrOfKWduFhFW/PKOS9V2CtICfKmhcAk"
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "patch",
+   "ackId": "A1",
+   "patch": {
+    "state": "failed",
+    "lastError": "timeout"
+   },
+   "result": {
+    "ackId": "A1",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 50,
+    "state": "failed",
+    "attempts": 0,
+    "replyToId": "m0",
+    "replyPreview": {
+     "_id": "m0",
+     "displayName": "Ayşe",
+     "content": "ğüşiöç 😀"
+    },
+    "lastError": "timeout"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAH",
+      "ct": "m09lPS0mctihMZtdWjHCRkFbu6QKBk6voci/w9dunbHuwmDeCpK+B51x76MkcPx3zJ2Q/F76mnonYCI7/Nowbnof5ApDfKG/GKe3BxeK8jDPazeuIyTxuIqPa84qwVo0nkr9kBrKX93C+YBoMHGryXCg+vJJLN/fcr9S/w+qx9P4o4VXFlFKYLKZWHS7R3GBEhju8C+FZUlzd/Pza6yVgz/XCKN8ZmdtHFHw+JlPmbY6IssiZv4E1lCTaStJom8r4C6+LGvx235fQCrI0fpZjoVWWH3MiCNKsIG0YHLmj/br7Gqo9WV0UAqRcW/P04lHt+TyIyavTRRhu66JceqYTPsm5OqBiIm4GgguHo/cZ9XrGVMCMwkx/rTd9kwbAFoiB8WBH55aRhyRJCSImqFCagSBardqgOawLPf+QZcJzhn0kwGIE88stP1IAqgQsEy0XMoi9yB3HK2r20S4wT0z6yE65UIFZys3Zrvys3kLBdOlUZfUTRnUz0Lu80CrtvCjGwbVXIL93IK4cl0O3TgjIM1sa91UORDjjgGD0ctbaoAVIaXATwwFz4GNj7EXvdvg8w30pIXsrqKqqROu7IlcpTJ6wpygAH6bju1cHKZbfIqWWBEeWjjqwjjNDhvWzOh55jGVGGyiOv2WQUfwb9nHYRlMGjrj9s5CVQFuqRmxbFadcklkEcBLPc80+HBsSr8XXm70uMw2v1jD5NhEx9AeIpz4BCvG61DzD6I0OYHSS+Ww7xm4oy9qpQXkSSKnBkGlGd3TmycNhhEwh2DM+ucZE0eoG7bze5ayhaJQfi5WlH3UNkXPswKCUWvGQvWtjYEm9aANMYimI+lR5Ovd/9VoETZn2pe1AUsUWgQBoRhfPc5X+xcWe6s0IofUGP6tNwCWQD6WkQa60kyyvBwLhpY/zPi2gkoOBDnAmSs4v5gr0t1zRdvqc3oa7tFYBVshoyJdmUMXuF3uch13AyhAV37U7NMjg40Wq+tPix4uMgBKhvj/myXopSjqfWyH51j6wlERHaoAfFihpCmsFXJGMSgwhr62tvKDL2VU0/pov1sS6cQc7ZmTKe9rtMzcyYNaw7qcUfBm5hUI6ZTUZIv1KzQprybd7TgetkFt1T8HncQCDQ59H1e07ZwEvmoTn3WQ4XZakfLajbOGwApB0zozXmSpp9y+iaEgcTvDoiU40+m3mbXu2TWb1wZpZFViWYU/qqjhWXHC6j6Lc7+Ud/0stxEvIPba1gGD34MjScNZH06O5Zo8FpcY1D9akHLDPdzN6xPaTjXp5UKPF9bVKwxr+6LbZ9mLoqMyFIqBPj2XYLUsBxb2rlJ3VsoDXF0sZLq86sfnRjLM47LfI5sOLI4HhZJ/7cqJcVr/LySpGWPkYB9ETs+US0dNTkRkPSEc9JEEatLTvrSIQu5j+LjQT+rLi+Js+K6owKQVtlmFelM1BBp3+PmcuDUuSspUkHKUqn77rA6L4URN4APB8bMd8kI37vp4tffdCAFDrg=="
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "remove",
+   "ackId": "b-1",
+   "result": null,
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ib+npbedZm+oBNWVNySg4njqNqsKjAGETBhXxzkamsEwE4OhUGkoOBWaaSbJFZcbmoLgKX2VK1bmQeEf4FhXiJYfhxjBOhFk/JX7xL4J3+F4vKy/Lr+kkwcJyliBvL8y1xiHPq7rSwLWSZN0D9cgGfAblYmzntjvU8cPXiTofNztt/srEhZ7x+EOhj46Py2woTp1m6+6FouXRgaalCeFrcaSPj2HMe+S/eAF013p4WgReACRkUz+hFApgjckrn4arrJFhxQ2UYrLGRddks30gz3p1c30rMhZzSxKnjws62KQCAr+zupdcfG44AYco0CK5PpqmfguK2VnkONeuGtWuYeAzACqcDh2K+BR2YO1exK9syfZjKSrd7ENW1XRotEiR/BvmOCDmmzJOVjGsOjFx+g8G3r5gHkyMkuVpbeKLq/Gqq3zYMBieWk4UQlelNT9Z1Fzi1r7+/Is+krgCNr3QZXBG6TJEVyacLN9u46OdIBzDD37hOKdGH0E30zrRp9L36dj0d8F5dlyAwEEf4GpcQU2nYSb0BvQ4EE04vz8sFHoWkyX7YayBlGzxNxWKn6fQ2sJ07jVNmvlCYW8X2HlnKWIPYMj0LZD8hIi72UebWL7ELFgxKeW5g3ZHpp7pqqhdYFYktpzRqm9YQBieVHC2F6qNy1spRj+7f6C2s54DI10+bGYSNHCDW1LmtONXH8APqO6xHnSMQJn9dua7VLEhi4hNk1KCUHhNaDhZr6/H0Lpahdo79MLBonZCePqYz00UQiLn04vx677BIvmyoGfj95c4ElIh9cBPad/TFi3+KaCcAeH/z7KnAKt3ozSDhBVxZci/q0mVUsOr41HGL/9bm2DDhLikYRUPCT7djb7aoUjTa5FPYDGodWU6hP54dYBhwtSoxrxCfDREdChyYOhSI7kQq9ITmOjZ3OUr39dDPQezCnansQ3i5FzDa3vVMwkA4+PSJDwyH/x5iBaJuE4EKqJYUmVs1xFvpAthS5ZUUXTWaV2Sqg4Y9hbTrSwH0Z7Z6q2LkZrhEGEaLYYtyDnr6uBCWSgucovWA4S+1UOGag5ZBduMfforKHlBP6+Fu/KY+0slB9636eOFmRRsw1MyD4eCTIGnaEWRMqcYiapLhvh/EbJ7q1Tg1V3V9TNwIUBsaF0UtQkas0H/l8sWuZb/YYPJHEcoISoQ+vfYrMWbzRvj0MBY2xjSrOjTDn4q0IEiQ88VHUtu1RvIrMGePtgvZS9ggPUaHdBXf+rdXtE="
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "remove",
+   "ackId": "never",
+   "result": null,
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ib+npbedZm+oBNWVNySg4njqNqsKjAGETBhXxzkamsEwE4OhUGkoOBWaaSbJFZcbmoLgKX2VK1bmQeEf4FhXiJYfhxjBOhFk/JX7xL4J3+F4vKy/Lr+kkwcJyliBvL8y1xiHPq7rSwLWSZN0D9cgGfAblYmzntjvU8cPXiTofNztt/srEhZ7x+EOhj46Py2woTp1m6+6FouXRgaalCeFrcaSPj2HMe+S/eAF013p4WgReACRkUz+hFApgjckrn4arrJFhxQ2UYrLGRddks30gz3p1c30rMhZzSxKnjws62KQCAr+zupdcfG44AYco0CK5PpqmfguK2VnkONeuGtWuYeAzACqcDh2K+BR2YO1exK9syfZjKSrd7ENW1XRotEiR/BvmOCDmmzJOVjGsOjFx+g8G3r5gHkyMkuVpbeKLq/Gqq3zYMBieWk4UQlelNT9Z1Fzi1r7+/Is+krgCNr3QZXBG6TJEVyacLN9u46OdIBzDD37hOKdGH0E30zrRp9L36dj0d8F5dlyAwEEf4GpcQU2nYSb0BvQ4EE04vz8sFHoWkyX7YayBlGzxNxWKn6fQ2sJ07jVNmvlCYW8X2HlnKWIPYMj0LZD8hIi72UebWL7ELFgxKeW5g3ZHpp7pqqhdYFYktpzRqm9YQBieVHC2F6qNy1spRj+7f6C2s54DI10+bGYSNHCDW1LmtONXH8APqO6xHnSMQJn9dua7VLEhi4hNk1KCUHhNaDhZr6/H0Lpahdo79MLBonZCePqYz00UQiLn04vx677BIvmyoGfj95c4ElIh9cBPad/TFi3+KaCcAeH/z7KnAKt3ozSDhBVxZci/q0mVUsOr41HGL/9bm2DDhLikYRUPCT7djb7aoUjTa5FPYDGodWU6hP54dYBhwtSoxrxCfDREdChyYOhSI7kQq9ITmOjZ3OUr39dDPQezCnansQ3i5FzDa3vVMwkA4+PSJDwyH/x5iBaJuE4EKqJYUmVs1xFvpAthS5ZUUXTWaV2Sqg4Y9hbTrSwH0Z7Z6q2LkZrhEGEaLYYtyDnr6uBCWSgucovWA4S+1UOGag5ZBduMfforKHlBP6+Fu/KY+0slB9636eOFmRRsw1MyD4eCTIGnaEWRMqcYiapLhvh/EbJ7q1Tg1V3V9TNwIUBsaF0UtQkas0H/l8sWuZb/YYPJHEcoISoQ+vfYrMWbzRvj0MBY2xjSrOjTDn4q0IEiQ88VHUtu1RvIrMGePtgvZS9ggPUaHdBXf+rdXtE="
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "put",
+   "entry": {
+    "ackId": "bad",
+    "userId": "user-1",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "createdAt": 1,
+    "state": "queued",
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Invalid local-first outbox entry"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ib+npbedZm+oBNWVNySg4njqNqsKjAGETBhXxzkamsEwE4OhUGkoOBWaaSbJFZcbmoLgKX2VK1bmQeEf4FhXiJYfhxjBOhFk/JX7xL4J3+F4vKy/Lr+kkwcJyliBvL8y1xiHPq7rSwLWSZN0D9cgGfAblYmzntjvU8cPXiTofNztt/srEhZ7x+EOhj46Py2woTp1m6+6FouXRgaalCeFrcaSPj2HMe+S/eAF013p4WgReACRkUz+hFApgjckrn4arrJFhxQ2UYrLGRddks30gz3p1c30rMhZzSxKnjws62KQCAr+zupdcfG44AYco0CK5PpqmfguK2VnkONeuGtWuYeAzACqcDh2K+BR2YO1exK9syfZjKSrd7ENW1XRotEiR/BvmOCDmmzJOVjGsOjFx+g8G3r5gHkyMkuVpbeKLq/Gqq3zYMBieWk4UQlelNT9Z1Fzi1r7+/Is+krgCNr3QZXBG6TJEVyacLN9u46OdIBzDD37hOKdGH0E30zrRp9L36dj0d8F5dlyAwEEf4GpcQU2nYSb0BvQ4EE04vz8sFHoWkyX7YayBlGzxNxWKn6fQ2sJ07jVNmvlCYW8X2HlnKWIPYMj0LZD8hIi72UebWL7ELFgxKeW5g3ZHpp7pqqhdYFYktpzRqm9YQBieVHC2F6qNy1spRj+7f6C2s54DI10+bGYSNHCDW1LmtONXH8APqO6xHnSMQJn9dua7VLEhi4hNk1KCUHhNaDhZr6/H0Lpahdo79MLBonZCePqYz00UQiLn04vx677BIvmyoGfj95c4ElIh9cBPad/TFi3+KaCcAeH/z7KnAKt3ozSDhBVxZci/q0mVUsOr41HGL/9bm2DDhLikYRUPCT7djb7aoUjTa5FPYDGodWU6hP54dYBhwtSoxrxCfDREdChyYOhSI7kQq9ITmOjZ3OUr39dDPQezCnansQ3i5FzDa3vVMwkA4+PSJDwyH/x5iBaJuE4EKqJYUmVs1xFvpAthS5ZUUXTWaV2Sqg4Y9hbTrSwH0Z7Z6q2LkZrhEGEaLYYtyDnr6uBCWSgucovWA4S+1UOGag5ZBduMfforKHlBP6+Fu/KY+0slB9636eOFmRRsw1MyD4eCTIGnaEWRMqcYiapLhvh/EbJ7q1Tg1V3V9TNwIUBsaF0UtQkas0H/l8sWuZb/YYPJHEcoISoQ+vfYrMWbzRvj0MBY2xjSrOjTDn4q0IEiQ88VHUtu1RvIrMGePtgvZS9ggPUaHdBXf+rdXtE="
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "put",
+   "entry": {
+    "ackId": "other-user",
+    "userId": "someone-else",
+    "channelId": "c1",
+    "serverId": "s1",
+    "draftKind": "channel",
+    "messageType": "normal",
+    "content": "hello",
+    "createdAt": 1,
+    "state": "queued",
+    "attempts": 0
+   },
+   "error": {
+    "name": "Error",
+    "message": "Invalid local-first outbox entry"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAI",
+      "ct": "GfIL0k1Pov3ib+npbedZm+oBNWVNySg4njqNqsKjAGETBhXxzkamsEwE4OhUGkoOBWaaSbJFZcbmoLgKX2VK1bmQeEf4FhXiJYfhxjBOhFk/JX7xL4J3+F4vKy/Lr+kkwcJyliBvL8y1xiHPq7rSwLWSZN0D9cgGfAblYmzntjvU8cPXiTofNztt/srEhZ7x+EOhj46Py2woTp1m6+6FouXRgaalCeFrcaSPj2HMe+S/eAF013p4WgReACRkUz+hFApgjckrn4arrJFhxQ2UYrLGRddks30gz3p1c30rMhZzSxKnjws62KQCAr+zupdcfG44AYco0CK5PpqmfguK2VnkONeuGtWuYeAzACqcDh2K+BR2YO1exK9syfZjKSrd7ENW1XRotEiR/BvmOCDmmzJOVjGsOjFx+g8G3r5gHkyMkuVpbeKLq/Gqq3zYMBieWk4UQlelNT9Z1Fzi1r7+/Is+krgCNr3QZXBG6TJEVyacLN9u46OdIBzDD37hOKdGH0E30zrRp9L36dj0d8F5dlyAwEEf4GpcQU2nYSb0BvQ4EE04vz8sFHoWkyX7YayBlGzxNxWKn6fQ2sJ07jVNmvlCYW8X2HlnKWIPYMj0LZD8hIi72UebWL7ELFgxKeW5g3ZHpp7pqqhdYFYktpzRqm9YQBieVHC2F6qNy1spRj+7f6C2s54DI10+bGYSNHCDW1LmtONXH8APqO6xHnSMQJn9dua7VLEhi4hNk1KCUHhNaDhZr6/H0Lpahdo79MLBonZCePqYz00UQiLn04vx677BIvmyoGfj95c4ElIh9cBPad/TFi3+KaCcAeH/z7KnAKt3ozSDhBVxZci/q0mVUsOr41HGL/9bm2DDhLikYRUPCT7djb7aoUjTa5FPYDGodWU6hP54dYBhwtSoxrxCfDREdChyYOhSI7kQq9ITmOjZ3OUr39dDPQezCnansQ3i5FzDa3vVMwkA4+PSJDwyH/x5iBaJuE4EKqJYUmVs1xFvpAthS5ZUUXTWaV2Sqg4Y9hbTrSwH0Z7Z6q2LkZrhEGEaLYYtyDnr6uBCWSgucovWA4S+1UOGag5ZBduMfforKHlBP6+Fu/KY+0slB9636eOFmRRsw1MyD4eCTIGnaEWRMqcYiapLhvh/EbJ7q1Tg1V3V9TNwIUBsaF0UtQkas0H/l8sWuZb/YYPJHEcoISoQ+vfYrMWbzRvj0MBY2xjSrOjTDn4q0IEiQ88VHUtu1RvIrMGePtgvZS9ggPUaHdBXf+rdXtE="
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "applyChanges",
+   "changes": [
+    [
+     "n1",
+     {
+      "kind": "put",
+      "entry": {
+       "ackId": "n1",
+       "userId": "user-1",
+       "channelId": "c1",
+       "serverId": "s1",
+       "draftKind": "channel",
+       "messageType": "normal",
+       "content": "hello",
+       "createdAt": 1.5,
+       "state": "queued",
+       "attempts": 0
+      }
+     }
+    ],
+    [
+     "A1",
+     {
+      "kind": "remove"
+     }
+    ],
+    [
+     "a-1",
+     {
+      "kind": "patch",
+      "patch": {
+       "state": "sending"
+      }
+     }
+    ]
+   ],
+   "result": [
+    {
+     "ackId": "n1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 1.5,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "a-1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "sticker",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "sending",
+     "attempts": 0,
+     "stickerPackId": "p1",
+     "stickerId": "st1",
+     "stickerSnapshot": {
+      "id": "st1",
+      "packId": "p1",
+      "name": "Wave",
+      "url": "https://cdn/s.png",
+      "width": 160,
+      "height": 160
+     }
+    },
+    {
+     "ackId": "a_1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "file",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 1,
+     "fileUrl": "https://cdn/f",
+     "fileName": "f.txt",
+     "fileType": "text/plain",
+     "extraField": {
+      "nested": [
+       1,
+       "two"
+      ]
+     },
+     "lastAttemptAt": 123
+    }
+   ],
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAJ",
+      "ct": "TbDPBATz8q3l+ryW2IfOglDdZA5J0TlnZCtpuDbwbrJlkwOKGGq+qCWgt+80Q7mBwCAtIDL0t0pv+rN4/rEWU+raGHD2oMk6yRTc7nm2SAnIFUuWHKEuByDVqf0mctopI09oZI3VnjSE8KP72dS+xYy3UHeSO4CRJtwhbq2RgeUbRjXSTKaduPwuOQiKT6Gc5sCkhWWNiIzSv/uJgmuO/J+neazxV0sLP/ya1fGySXBK1NcbRKj+Kk56KRwO+SG3grrRPUBS1/7qUCEXz2vbqO1ldMuYOUG/mAFBr6HlTu0jB6yKm0fap6JWjoNGpgHJbcXRVuU8Jh+PMPexTxv07P8z5emTuU+VmMSwITR73Ss0xtLkcYofiO3qEqS/VcL0jWzOgrIu/VXoGb2FoP6I1Ui2cMyQIdB2hVCBCHOygTnsAwTsfT178uaFfgn8ULJ5hdVZ4Ju2i95ODeRxoqW2YgG65uyAWFHWsgz096+khvpzAInWpZpwfZjtaWjhJUxtCfCD30Lj4vd1Qb84CU2pMw5SoEHxEaiRrNT/GuTpSDfU0jBnt/BZQuWlzx4ut6AQs9ktBrL7DnlSoawCOcWtF0lVvaTTUXkLh5aq5E3xxUGurJLpCyPMNpjIx4aa07nMdDY6AwyQUvsm7sOBxDeOBynW6QGCmMYfSYI3vGnSELEHkkkSx5t7eueR/bQqRAcX9dTZlaVCfB6E1OfDFC+G2Sluh27ucMiOTPQBvuPyVWLw6XhsV+jhw1Gdec++ahqXBLw0+Q67nD+0HsXqKu1oX2KXk+6rMAy7QzR5K8dXJMym6tfAgzYrRV8t5BuHbBYxuIZRR0vTgybLMjsGYvwyelc6OdMnzsThm3YJq6Hci5zQuz+H1Dl6UYuKUCG7TbXULpjjIXVs1nEjLmXmhqY5KecqvOob/7gZ0sakF6XIiYXKB3VzrLsJSVMdWk6O7ZmhzU+Do/Pe3SZYFZiKGwro/cIHzIFz3HwCjnTwLNdZmN1OARihKunmFeW9MFBYAZAyLwbAZwyqYv90OnzMfEKn85J/Dh19YPIz6osjeIK8hWwe534ZAjenBWgBk2VXGyQcKm6+Cc/Tiwl909ONg+t4NKIT"
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "write",
+   "entries": [
+    {
+     "ackId": "w2",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 7,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "w1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 7,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "result": [
+    {
+     "ackId": "w1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 7,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "w2",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 7,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC+tt7vZ2DxnVC6yC/+fYxEIReQ+dNcLOWaiVv6ZikkojpdYUJXhRrLZCbV/6/aqb3fQ4yPt3l8ViVz75tZuk/9CBCpTOOs9g8qSii/1z1p0lpm9rkzI4pVzkhEl1maf1aaKKpS+OAEM01CwywRl9YxlPWyfY8oelDcILf7IbxfvGn7/arnYZMRVt5m8gYOiU/H5B5jnL3/zq/ACkZQc0KYpauaYKkSszG6g2yIqPLa32yIrvYKZefsLlI5fqFerMoFbe61eQYjBIsxATvuzMco0TtZvrPlQXzS8XvtBcIahJXNcON/vBP4Bk/DtnIRCFkI0BASJpZKuxEuvrHNMuKH0fd7TVoVgZM4ccRb1biXrJTA+7t348xmmbvvRsRPAlf53fU6luaVvhCafBLu+xj/EQDIUcUYLqgFNamVu8Axnm4yAxHB0+hp66qckJzOGamMJRHVzL126ONswB+6McbwQY1mxwYsOUEkq8e9csv/q7x7wOFb"
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "write",
+   "entries": [
+    {
+     "ackId": "d",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 1,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "d",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "error": {
+    "name": "Error",
+    "message": "Duplicate local-first outbox ackId"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC+tt7vZ2DxnVC6yC/+fYxEIReQ+dNcLOWaiVv6ZikkojpdYUJXhRrLZCbV/6/aqb3fQ4yPt3l8ViVz75tZuk/9CBCpTOOs9g8qSii/1z1p0lpm9rkzI4pVzkhEl1maf1aaKKpS+OAEM01CwywRl9YxlPWyfY8oelDcILf7IbxfvGn7/arnYZMRVt5m8gYOiU/H5B5jnL3/zq/ACkZQc0KYpauaYKkSszG6g2yIqPLa32yIrvYKZefsLlI5fqFerMoFbe61eQYjBIsxATvuzMco0TtZvrPlQXzS8XvtBcIahJXNcON/vBP4Bk/DtnIRCFkI0BASJpZKuxEuvrHNMuKH0fd7TVoVgZM4ccRb1biXrJTA+7t348xmmbvvRsRPAlf53fU6luaVvhCafBLu+xj/EQDIUcUYLqgFNamVu8Axnm4yAxHB0+hp66qckJzOGamMJRHVzL126ONswB+6McbwQY1mxwYsOUEkq8e9csv/q7x7wOFb"
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "write",
+   "entries": [
+    {
+     "ackId": "f0",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 0,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 1,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f2",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f3",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 3,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f4",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 4,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f5",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 5,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f6",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 6,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f7",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 7,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f8",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 8,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f9",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 9,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f10",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 10,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f11",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 11,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f12",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 12,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f13",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 13,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f14",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 14,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f15",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 15,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f16",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 16,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f17",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 17,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f18",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 18,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f19",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 19,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f20",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 20,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f21",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 21,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f22",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 22,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f23",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 23,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f24",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 24,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f25",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 25,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f26",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 26,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f27",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 27,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f28",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 28,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f29",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 29,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f30",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 30,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f31",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 31,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f32",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 32,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f33",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 33,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f34",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 34,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f35",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 35,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f36",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 36,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f37",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 37,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f38",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 38,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f39",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 39,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f40",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 40,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f41",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 41,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f42",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 42,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f43",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 43,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f44",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 44,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f45",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 45,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f46",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 46,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f47",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 47,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f48",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 48,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f49",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 49,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f50",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 50,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f51",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 51,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f52",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 52,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f53",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 53,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f54",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 54,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f55",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 55,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f56",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 56,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f57",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 57,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f58",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 58,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f59",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 59,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f60",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 60,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f61",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 61,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f62",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 62,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f63",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 63,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f64",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 64,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f65",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 65,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f66",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 66,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f67",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 67,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f68",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 68,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f69",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 69,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f70",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 70,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f71",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 71,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f72",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 72,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f73",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 73,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f74",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 74,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f75",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 75,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f76",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 76,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f77",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 77,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f78",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 78,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f79",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 79,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f80",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 80,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f81",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 81,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f82",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 82,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f83",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 83,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f84",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 84,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f85",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 85,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f86",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 86,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f87",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 87,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f88",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 88,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f89",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 89,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f90",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 90,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f91",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 91,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f92",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 92,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f93",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 93,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f94",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 94,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f95",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 95,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f96",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 96,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f97",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 97,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f98",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 98,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f99",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 99,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "f100",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 100,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "error": {
+    "name": "Error",
+    "message": "Local-first outbox is full"
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAK",
+      "ct": "IKBfNzFn4YC+tt7vZ2DxnVC6yC/+fYxEIReQ+dNcLOWaiVv6ZikkojpdYUJXhRrLZCbV/6/aqb3fQ4yPt3l8ViVz75tZuk/9CBCpTOOs9g8qSii/1z1p0lpm9rkzI4pVzkhEl1maf1aaKKpS+OAEM01CwywRl9YxlPWyfY8oelDcILf7IbxfvGn7/arnYZMRVt5m8gYOiU/H5B5jnL3/zq/ACkZQc0KYpauaYKkSszG6g2yIqPLa32yIrvYKZefsLlI5fqFerMoFbe61eQYjBIsxATvuzMco0TtZvrPlQXzS8XvtBcIahJXNcON/vBP4Bk/DtnIRCFkI0BASJpZKuxEuvrHNMuKH0fd7TVoVgZM4ccRb1biXrJTA+7t348xmmbvvRsRPAlf53fU6luaVvhCafBLu+xj/EQDIUcUYLqgFNamVu8Axnm4yAxHB0+hp66qckJzOGamMJRHVzL126ONswB+6McbwQY1mxwYsOUEkq8e9csv/q7x7wOFb"
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "write",
+   "entries": [],
+   "result": [],
+   "records": []
+  },
+  {
+   "op": "migrate",
+   "legacy": [],
+   "result": {
+    "status": "nothing-to-migrate",
+    "entries": [],
+    "legacyAfter": []
+   },
+   "records": []
+  },
+  {
+   "op": "migrate",
+   "legacy": [
+    {
+     "ackId": "L2",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "L1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 1,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "result": {
+    "status": "migrated",
+    "entries": [
+     {
+      "ackId": "L1",
+      "userId": "user-1",
+      "channelId": "c1",
+      "serverId": "s1",
+      "draftKind": "channel",
+      "messageType": "normal",
+      "content": "hello",
+      "createdAt": 1,
+      "state": "queued",
+      "attempts": 0
+     },
+     {
+      "ackId": "L2",
+      "userId": "user-1",
+      "channelId": "c1",
+      "serverId": "s1",
+      "draftKind": "channel",
+      "messageType": "normal",
+      "content": "hello",
+      "createdAt": 2,
+      "state": "queued",
+      "attempts": 0
+     }
+    ],
+    "legacyAfter": []
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMNWSUX2Vvc/yWdT4KBDmtUW/ytjDrYW3+kFVTZ/duvauO/YNHv+H72594kDfvl6VMca06c5OfZAySP2+sSZzG4I3i3B+VJvcDBQl1fUtyfY6O1oBkHX078RyhfqZmzqRb+/iLxFc043YZq//hbtD87w2PZix+pQ/S2GTDUAEY7Qgi4WdCV2huPwEGV6eMx45oxJwFc6gzphRp0Sc6PNQog8KILK2TVV0ws+y9y4teEDt4ojrRc4sG+G5199WkAv0Ii5W/ZHwpN+FtrU6OGOrhTJPTlXTO2JtITU3gsJscFX43i/8xPw+vmamd4kt8TVAVGAjoloJ0gDkp4jenlX+/qXkgHaH0xdiRj1HQynIHG/MDDknJ+yR0R2rMaE/ygVmrC3vUzpCzDXdDA6/v6b1rQ8rMyDVbqDq/7W1IxiAS/i18WVrtZfDQxhpTHE8LHIZZ3+fQWLi6/EKhp7Rjx/xij27uns1U6ZidWzKUc6XAhIb868I/0"
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "migrate",
+   "legacy": [
+    {
+     "ackId": "L1",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 1,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "L2",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "result": {
+    "status": "already-encrypted",
+    "entries": [
+     {
+      "ackId": "L1",
+      "userId": "user-1",
+      "channelId": "c1",
+      "serverId": "s1",
+      "draftKind": "channel",
+      "messageType": "normal",
+      "content": "hello",
+      "createdAt": 1,
+      "state": "queued",
+      "attempts": 0
+     },
+     {
+      "ackId": "L2",
+      "userId": "user-1",
+      "channelId": "c1",
+      "serverId": "s1",
+      "draftKind": "channel",
+      "messageType": "normal",
+      "content": "hello",
+      "createdAt": 2,
+      "state": "queued",
+      "attempts": 0
+     }
+    ],
+    "legacyAfter": []
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMNWSUX2Vvc/yWdT4KBDmtUW/ytjDrYW3+kFVTZ/duvauO/YNHv+H72594kDfvl6VMca06c5OfZAySP2+sSZzG4I3i3B+VJvcDBQl1fUtyfY6O1oBkHX078RyhfqZmzqRb+/iLxFc043YZq//hbtD87w2PZix+pQ/S2GTDUAEY7Qgi4WdCV2huPwEGV6eMx45oxJwFc6gzphRp0Sc6PNQog8KILK2TVV0ws+y9y4teEDt4ojrRc4sG+G5199WkAv0Ii5W/ZHwpN+FtrU6OGOrhTJPTlXTO2JtITU3gsJscFX43i/8xPw+vmamd4kt8TVAVGAjoloJ0gDkp4jenlX+/qXkgHaH0xdiRj1HQynIHG/MDDknJ+yR0R2rMaE/ygVmrC3vUzpCzDXdDA6/v6b1rQ8rMyDVbqDq/7W1IxiAS/i18WVrtZfDQxhpTHE8LHIZZ3+fQWLi6/EKhp7Rjx/xij27uns1U6ZidWzKUc6XAhIb868I/0"
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "migrate",
+   "legacy": [
+    {
+     "ackId": "L3",
+     "userId": "user-1",
+     "channelId": "c1",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 3,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "result": {
+    "status": "conflict",
+    "entries": [
+     {
+      "ackId": "L1",
+      "userId": "user-1",
+      "channelId": "c1",
+      "serverId": "s1",
+      "draftKind": "channel",
+      "messageType": "normal",
+      "content": "hello",
+      "createdAt": 1,
+      "state": "queued",
+      "attempts": 0
+     },
+     {
+      "ackId": "L2",
+      "userId": "user-1",
+      "channelId": "c1",
+      "serverId": "s1",
+      "draftKind": "channel",
+      "messageType": "normal",
+      "content": "hello",
+      "createdAt": 2,
+      "state": "queued",
+      "attempts": 0
+     }
+    ],
+    "legacyAfter": [
+     {
+      "ackId": "L3",
+      "userId": "user-1",
+      "channelId": "c1",
+      "serverId": "s1",
+      "draftKind": "channel",
+      "messageType": "normal",
+      "content": "hello",
+      "createdAt": 3,
+      "state": "queued",
+      "attempts": 0
+     }
+    ]
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMNWSUX2Vvc/yWdT4KBDmtUW/ytjDrYW3+kFVTZ/duvauO/YNHv+H72594kDfvl6VMca06c5OfZAySP2+sSZzG4I3i3B+VJvcDBQl1fUtyfY6O1oBkHX078RyhfqZmzqRb+/iLxFc043YZq//hbtD87w2PZix+pQ/S2GTDUAEY7Qgi4WdCV2huPwEGV6eMx45oxJwFc6gzphRp0Sc6PNQog8KILK2TVV0ws+y9y4teEDt4ojrRc4sG+G5199WkAv0Ii5W/ZHwpN+FtrU6OGOrhTJPTlXTO2JtITU3gsJscFX43i/8xPw+vmamd4kt8TVAVGAjoloJ0gDkp4jenlX+/qXkgHaH0xdiRj1HQynIHG/MDDknJ+yR0R2rMaE/ygVmrC3vUzpCzDXdDA6/v6b1rQ8rMyDVbqDq/7W1IxiAS/i18WVrtZfDQxhpTHE8LHIZZ3+fQWLi6/EKhp7Rjx/xij27uns1U6ZidWzKUc6XAhIb868I/0"
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  },
+  {
+   "op": "migrate",
+   "legacy": [],
+   "result": {
+    "status": "already-encrypted",
+    "entries": [
+     {
+      "ackId": "L1",
+      "userId": "user-1",
+      "channelId": "c1",
+      "serverId": "s1",
+      "draftKind": "channel",
+      "messageType": "normal",
+      "content": "hello",
+      "createdAt": 1,
+      "state": "queued",
+      "attempts": 0
+     },
+     {
+      "ackId": "L2",
+      "userId": "user-1",
+      "channelId": "c1",
+      "serverId": "s1",
+      "draftKind": "channel",
+      "messageType": "normal",
+      "content": "hello",
+      "createdAt": 2,
+      "state": "queued",
+      "attempts": 0
+     }
+    ],
+    "legacyAfter": []
+   },
+   "records": [
+    {
+     "id": "u:user-1|n:outbox|r:queue",
+     "userId": "user-1",
+     "namespace": "outbox",
+     "recordId": "queue",
+     "v": 1,
+     "envelope": {
+      "v": 1,
+      "alg": "AES-GCM",
+      "iv": "AAAAAAAAAAAAAAAL",
+      "ct": "nzMpn6VpwsMNWSUX2Vvc/yWdT4KBDmtUW/ytjDrYW3+kFVTZ/duvauO/YNHv+H72594kDfvl6VMca06c5OfZAySP2+sSZzG4I3i3B+VJvcDBQl1fUtyfY6O1oBkHX078RyhfqZmzqRb+/iLxFc043YZq//hbtD87w2PZix+pQ/S2GTDUAEY7Qgi4WdCV2huPwEGV6eMx45oxJwFc6gzphRp0Sc6PNQog8KILK2TVV0ws+y9y4teEDt4ojrRc4sG+G5199WkAv0Ii5W/ZHwpN+FtrU6OGOrhTJPTlXTO2JtITU3gsJscFX43i/8xPw+vmamd4kt8TVAVGAjoloJ0gDkp4jenlX+/qXkgHaH0xdiRj1HQynIHG/MDDknJ+yR0R2rMaE/ygVmrC3vUzpCzDXdDA6/v6b1rQ8rMyDVbqDq/7W1IxiAS/i18WVrtZfDQxhpTHE8LHIZZ3+fQWLi6/EKhp7Rjx/xij27uns1U6ZidWzKUc6XAhIb868I/0"
+     },
+     "updatedAt": 1800000000000
+    }
+   ]
+  }
+ ]
+}

@@ -221,6 +221,7 @@
   {#if errorMsg}<p class="bridge-error" role="alert">{errorMsg}</p>{/if}
   {#if tab === 'add'}
     <form class="add-form" onsubmit={(event) => { event.preventDefault(); void addFriend(); }}><label for="friend-username">{t('fr_username', 'Kullanıcı adı')}</label><input id="friend-username" bind:value={username} autocomplete="off" placeholder={t('attr_kullanici_adi_aec235a', "kullanici_adi")}/><button class="btn btn-primary" type="submit" disabled={mutationInFlight}>{t('fr_send_request', 'İstek gönder')}</button></form>
+    {#await import('./FriendSuggestions.svelte') then mod}<mod.default onSent={() => void load()} />{/await}
   {:else if tab === 'pending'}
     {#if !pending.length}<p class="empty">{t('markup_bekleyen_istek_yok_582e22d', "Bekleyen istek yok.")}</p>{/if}
     {#each pending as request (request._id)}<article class="friend-row"><span class="avatar">{(request.sender?.displayName || request.sender?.username || '?').slice(0,2).toUpperCase()}</span><strong>{display(request.sender || { _id: request.userId })}</strong><span class="row-actions"><button type="button" disabled={mutationInFlight} onclick={() => requestAction(request._id,'accept')}>{t('markup_kabul_ee5fcda', "Kabul")}</button><button type="button" disabled={mutationInFlight} onclick={() => requestAction(request._id,'decline')}>{t('sw_decline')}</button></span></article>{/each}

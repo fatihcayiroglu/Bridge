@@ -1156,7 +1156,7 @@
   .gdm-panel {
     position: fixed;
     inset: 0;
-    z-index: 1200;
+    z-index: var(--z-dm-panel);
     display: flex;
     height: 100%;
     background: var(--bg-2);

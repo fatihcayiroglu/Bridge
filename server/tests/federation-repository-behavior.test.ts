@@ -173,6 +173,78 @@ describe('FederationRepository canonical storage and lease contracts', () => {
     expect(query.mock.calls[0][1]).toEqual(['q1', JSON.stringify(delivery.payload), 1, 2000, 1000]);
   });
 
+  it('allocates the inline lease using database time and rejects a nonfuture deadline before persistence', async () => {
+    const query = jest.fn().mockResolvedValue({ rowCount: 1 });
+    mockDb._pool = { query };
+    await expect(Federation.upsertDeliveryEntry('q1', delivery, { owner: 'inline', until: 1_000 }))
+      .rejects.toThrow('Invalid ActivityPub claim deadline');
+    await expect(Federation.upsertDeliveryEntry('q1', delivery, { owner: 'inline', until: 2_000.5 }))
+      .rejects.toThrow('Invalid ActivityPub claim deadline');
+    expect(query).not.toHaveBeenCalled();
+    await Federation.upsertDeliveryEntry('q1', delivery, { owner: 'inline', until: 61_000 });
+    expect(query).toHaveBeenCalledWith(expect.stringMatching(/INSERT INTO ap_delivery_queue[\s\S]*statement_timestamp\(\)/),
+      ['q1', JSON.stringify(delivery.payload), 1, 2_000, 1_000, 'inline', 60_000]);
+    delete mockDb._pool;
+    await Federation.upsertDeliveryEntry('q1', delivery, { owner: 'inline', until: 61_000 });
+    expect(mockDb.apDeliveryQueue.insert).toHaveBeenCalledWith({ ...delivery, _id: 'q1', claimOwner: 'inline', claimUntil: 61_000 });
+  });
+
+  it('rejects absent timestamps and non-object persisted payloads before reserving a delivery', async () => {
+    await expect(Federation.upsertDeliveryEntry('q1', { ...delivery, nextAt: null })).rejects.toThrow('queue document');
+    await expect(Federation.upsertDeliveryEntry('q1', { ...delivery, createdAt: null })).rejects.toThrow('queue document');
+    await expect(Federation.upsertDeliveryEntry('q1', { ...delivery, payload: 42 })).rejects.toThrow('queue document');
+    expect(mockDb.apDeliveryQueue.insert).not.toHaveBeenCalled();
+    expect(mockDb.apDeliveryQueue.update).not.toHaveBeenCalled();
+  });
+
+  it('production journal failure and implicit completion timestamps retain the original owner fence', async () => {
+    const query = jest.fn().mockResolvedValue({ rows: [{ _id: 'journal' }] });
+    mockDb._pool = { query };
+    await expect(Federation.completeInboundActivity('journal', 'worker', 1.5)).rejects.toThrow('Invalid ActivityPub processed timestamp');
+    await expect(Federation.completeInboundActivity('journal', 'worker', -1)).rejects.toThrow('Invalid ActivityPub processed timestamp');
+    await Federation.completeInboundActivity('journal', 'worker');
+    expect(query).toHaveBeenNthCalledWith(1, expect.stringMatching(/WHERE _id=\$1 AND "claimOwner"=\$2 AND processed=FALSE/),
+      ['journal', 'worker', expect.any(Number)]);
+    await Federation.failInboundActivity('journal', 'worker', 'x'.repeat(1400));
+    expect(query).toHaveBeenNthCalledWith(2, expect.stringMatching(/WHERE _id=\$1 AND "claimOwner"=\$2 AND processed=FALSE/),
+      ['journal', 'worker', 'x'.repeat(1000)]);
+    expect(mockDb.apActivities.update).not.toHaveBeenCalled();
+  });
+
+  it('production delivery renewal, release and removal cannot amend a successor lease', async () => {
+    const query = jest.fn().mockResolvedValue({ rowCount: 0 });
+    mockDb._pool = { query };
+    await expect(Federation.renewDeliveryClaim('q1', 'stale', 29_999)).rejects.toThrow('Invalid ActivityPub delivery lease duration');
+    await expect(Federation.renewDeliveryClaim('q1', 'stale', 600_001)).rejects.toThrow('Invalid ActivityPub delivery lease duration');
+    await expect(Federation.renewDeliveryClaim('q1', 'stale', 30_000)).resolves.toBe(false);
+    expect(query).toHaveBeenNthCalledWith(1, expect.stringMatching(/GREATEST\([\s\S]*"claimOwner" = \$2[\s\S]*"claimUntil" > EXTRACT/),
+      ['q1', 'stale', 30_000]);
+    await expect(Federation.releaseDeliveryClaim('q1', 'stale', delivery)).resolves.toEqual({ rowCount: 0 });
+    expect(query).toHaveBeenNthCalledWith(2, expect.stringMatching(/UPDATE ap_delivery_queue[\s\S]*"claimOwner" = \$2 AND "claimUntil" > EXTRACT/),
+      ['q1', 'stale', JSON.stringify(delivery.payload), 1, 2000]);
+    await expect(Federation.removeDeliveryEntry('q1', 'stale')).resolves.toEqual({ rowCount: 0 });
+    expect(query).toHaveBeenNthCalledWith(3, expect.stringMatching(/DELETE FROM ap_delivery_queue[\s\S]*"claimOwner" = \$2[\s\S]*"claimUntil" > EXTRACT/),
+      ['q1', 'stale']);
+    expect(mockDb.apDeliveryQueue.update).not.toHaveBeenCalled();
+    expect(mockDb.apDeliveryQueue.remove).not.toHaveBeenCalled();
+  });
+
+  it('dead letters keep only current-lease terminal metadata and pruning remains bounded', async () => {
+    await expect(Federation.deadLetterDelivery('q1', 'worker', 'attempts_exhausted', 7)).rejects.toThrow('PostgreSQL pool unavailable');
+    await expect(Federation.pruneDeliveryDeadLetters()).rejects.toThrow('PostgreSQL pool unavailable');
+    const query = jest.fn().mockResolvedValueOnce({ rowCount: 0 }).mockResolvedValueOnce({ rowCount: 1 })
+      .mockResolvedValueOnce({ rowCount: 2 }).mockResolvedValueOnce({ rowCount: null });
+    mockDb._pool = { query };
+    await expect(Federation.deadLetterDelivery('q1', 'stale', 'attempts_exhausted', 7)).resolves.toBe(false);
+    await expect(Federation.deadLetterDelivery('q1', 'worker', 'attempts_exhausted', 7)).resolves.toBe(true);
+    expect(query).toHaveBeenNthCalledWith(2,
+      expect.stringMatching(/DELETE FROM ap_delivery_queue[\s\S]+"claimOwner" = \$2[\s\S]+INSERT INTO ap_delivery_dead_letters \(_id, reason, attempts, "failedAt"\)/),
+      ['q1', 'worker', 'attempts_exhausted', 7, expect.any(Number)]);
+    await expect(Federation.pruneDeliveryDeadLetters()).resolves.toBe(2);
+    expect(query).toHaveBeenNthCalledWith(3, expect.stringMatching(/INTERVAL '7 days'[\s\S]*FOR UPDATE SKIP LOCKED LIMIT 1000/));
+    await expect(Federation.pruneDeliveryDeadLetters()).resolves.toBe(0);
+  });
+
   it('delivery claim bounds lease/limit and commits a PostgreSQL SKIP LOCKED transaction', async () => {
     // Imza URUN cagrisini yansitir: `query(sql, params)`.
     const client = { query: jest.fn(async (sql: string, _params?: readonly unknown[]) => sql.includes('WITH due') ? { rows: [{ _id: 'q1' }] } : { rows: [] }), release: jest.fn() };
@@ -180,7 +252,8 @@ describe('FederationRepository canonical storage and lease contracts', () => {
     const rows = await Federation.claimPendingDeliveries(1000, 'worker', 9999999, 1000);
     expect(rows).toEqual([{ _id: 'q1' }]);
     expect(client.query.mock.calls.map((c) => c[0])).toEqual(['BEGIN', expect.stringContaining('FOR UPDATE SKIP LOCKED'), 'COMMIT']);
-    expect(client.query.mock.calls[1][1]).toEqual([1000, 'worker', 601000, 100]);
+    expect(client.query.mock.calls[1][0]).toContain('statement_timestamp()');
+    expect(client.query.mock.calls[1][1]).toEqual([1000, 'worker', 600000, 100]);
     expect(client.release).toHaveBeenCalledTimes(1);
   });
 

@@ -1,0 +1,14 @@
+{
+  "_comment": "Standalone strict typecheck for isolated Activities v2 draft; does not change production compile scope.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "lib": ["ES2022"]
+  },
+  "include": ["staging/bridge-core/activities/**/*.ts"]
+}

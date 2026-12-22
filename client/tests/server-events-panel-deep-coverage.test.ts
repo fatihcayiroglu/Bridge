@@ -28,7 +28,7 @@ function response(body: unknown, status = 200): Response {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as Response;
 }
 
-const OWNED_KEYS = ['apiFetch', 'socket', 'currentServer', 'openServerEvents', 'closeServerEvents'];
+const OWNED_KEYS = ['apiFetch', 'socket', 'currentServer', 'openServerEvents', 'closeServerEvents', 'navigateToChannel', 'getAvailableServers'];
 const ADMINISTRATOR = 1 << 30;
 const MANAGE_SERVER = 1 << 3;
 const SRV = 'srv-1';
@@ -88,6 +88,66 @@ async function openPanel(): Promise<void> {
   await flush();
 }
 
+it('opens the linked channel of a discovered event through authorized community navigation', async () => {
+  const community = { _id: 'neighbor', name: 'Neighbor Community' };
+  const linkedEvent = eventRow({ server_id: community._id });
+  const navigate = vi.fn(async () => true);
+  BridgeRegistry.register('navigateToChannel', navigate);
+  BridgeRegistry.register('getAvailableServers', () => [community]);
+  apiFetch.mockImplementation(async (url: string) => {
+    if (url.includes('/me/permissions')) return response({ permissions });
+    if (url === '/api/servers/events/upcoming?limit=50') return response({ events: [linkedEvent] });
+    if (url === '/api/servers/neighbor/events/ev-1') return response({ event: linkedEvent });
+    return response({ events: [], total: 0 });
+  });
+
+  render(ServerEventsPanel);
+  await openPanel();
+  filterButtons().find(button => button.dataset.testid === 'event-filter-communities')!.click();
+  await waitFor(() => expect(cards()).toHaveLength(1));
+  cards()[0].querySelector<HTMLButtonElement>('[data-testid="event-open-channel"]')!.click();
+
+  await waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith('ch-1', undefined, community));
+  await waitFor(() => expect(panel()).toBeNull());
+});
+
+it.each([403, 404, 200])('keeps the panel open when the event channel is revoked or replaced (%i)', async (status) => {
+  const navigate = vi.fn(async () => true);
+  BridgeRegistry.register('navigateToChannel', navigate);
+  apiFetch.mockImplementation(async (url: string) => {
+    if (url === '/api/servers/srv-1/events/ev-1') return response({ event: eventRow({ channel_id: 'other' }) }, status);
+    if (url.includes('/me/permissions')) return response({ permissions });
+    return response({ events: [eventRow()], total: 1 });
+  });
+
+  render(ServerEventsPanel);
+  await openPanel();
+  cards()[0].querySelector<HTMLButtonElement>('[data-testid="event-open-channel"]')!.click();
+
+  await waitFor(() => expect(errorText()).not.toBe(''));
+  expect(navigate).not.toHaveBeenCalled();
+  expect(panel()).not.toBeNull();
+});
+
+it('labels events scheduled for a voice-channel activity and ignores unknown activities (migration 105)', async () => {
+  apiFetch = makeApi([
+    eventRow({ id: 'ev-chess', activity: 'chess' }),
+    eventRow({ id: 'ev-watch', activity: 'watch-together' }),
+    eventRow({ id: 'ev-draw', activity: 'draw-together' }),
+    eventRow({ id: 'ev-unknown', activity: 'trivia' }),
+    eventRow({ id: 'ev-plain' }),
+  ], 5);
+  BridgeRegistry.register('apiFetch', apiFetch as never);
+  render(ServerEventsPanel);
+  await openPanel();
+  await waitFor(() => expect(cards()).toHaveLength(5));
+  const badges = cards().map((card) => card.querySelector<HTMLElement>('[data-testid="event-activity"]'));
+  expect(badges.map((badge) => badge?.dataset.activity ?? null)).toEqual(['chess', 'watch-together', 'draw-together', null, null]);
+  const labels = badges.slice(0, 3).map((badge) => badge!.textContent!.trim());
+  expect(labels.every((label) => label.length > 0)).toBe(true);
+  expect(new Set(labels).size).toBe(3);
+});
+
 async function chooseProductDialog(action: 'confirm' | 'cancel'): Promise<void> {
   await flush();
   const button = document.querySelector<HTMLButtonElement>(`[data-product-dialog-action="${action}"]`);
@@ -102,6 +162,74 @@ beforeEach(() => {
   BridgeRegistry.register('apiFetch', apiFetch as never);
   BridgeRegistry.register('currentServer', (() => ({ _id: SRV, name: 'Bridge Sunucusu' })) as never);
   installSocket();
+});
+
+it('shows cross-community occurrences, keeps editing scoped and routes RSVP to the event community', async () => {
+  permissions = MANAGE_SERVER;
+  const next = '2027-01-31T18:00:00.000Z';
+  apiFetch.mockImplementation(async (url: string) => {
+    if (url.includes('/me/permissions')) return response({ permissions });
+    if (url === '/api/servers/events/upcoming?limit=50') return response({
+      events: [eventRow({ server_id: 'neighbor', server_name: 'Neighbor Community', next_occurrence_at: next })],
+      truncatedServers: true,
+    });
+    return response({ events: [], total: 0 });
+  });
+  render(ServerEventsPanel);
+  await openPanel();
+  const discoveryButton = filterButtons().find(button => button.dataset.testid === 'event-filter-communities');
+  expect(discoveryButton).toBeDefined();
+  discoveryButton!.click();
+  await waitFor(() => expect(cards()).toHaveLength(1));
+  expect(cards()[0].textContent).toContain('Neighbor Community');
+  expect(cards()[0].querySelector('time')?.dateTime).toBe(next);
+  expect(cards()[0].querySelector('.event-manage')).toBeNull();
+  expect(createToggle()).toBeNull();
+  expect(panel()?.querySelector('[data-testid="events-truncated"]')).not.toBeNull();
+  cards()[0].querySelector<HTMLButtonElement>('.rsvp-actions button')!.click();
+  await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/api/servers/neighbor/events/ev-1/rsvp', expect.objectContaining({ method: 'POST' })));
+});
+
+it('lets a manager invite a member and reports only the authoritative result', async () => {
+  permissions = MANAGE_SERVER;
+  apiFetch.mockImplementation(async (url: string) => {
+    if (url.includes('/me/permissions')) return response({ permissions });
+    if (url.endsWith('/invitations')) return response({ created: true }, 201);
+    return response({ events: [eventRow()], total: 1 });
+  });
+  render(ServerEventsPanel);
+  await openPanel();
+  document.querySelector<HTMLButtonElement>('.event-manage button[aria-expanded]')!.click();
+  await flush();
+  const form = document.querySelector<HTMLFormElement>('.event-invitation')!;
+  await fireEvent.input(form.querySelector('input')!, { target: { value: '  teammate  ' } });
+  await fireEvent.submit(form);
+  await waitFor(() => expect(form.querySelector('[role="status"]')?.textContent).toBe(t('event_invitation_sent')));
+  expect(apiFetch).toHaveBeenCalledWith('/api/servers/srv-1/events/ev-1/invitations', expect.objectContaining({
+    method: 'POST', body: JSON.stringify({ username: 'teammate' }),
+  }));
+});
+
+it.each(['accepted', 'declined'] as const)('commits the recipient choice %s through the event community', async (status) => {
+  let pending = true;
+  apiFetch.mockImplementation(async (url: string) => {
+    if (url.includes('/me/permissions')) return response({ permissions: 0 });
+    if (url.endsWith('/invitations/me')) { pending = false; return response({ ok: true, status }); }
+    if (url.includes('/events/upcoming')) return response({ events: [eventRow({
+      server_id: 'neighbor', my_invitation: pending ? 'pending' : status,
+    })] });
+    return response({ events: [], total: 0 });
+  });
+  render(ServerEventsPanel);
+  await openPanel();
+  filterButtons().find(button => button.dataset.testid === 'event-filter-communities')!.click();
+  const invitation = () => cards()[0]?.querySelector('[role="group"]');
+  await waitFor(() => expect(invitation()).toBeTruthy());
+  invitation()!.querySelectorAll<HTMLButtonElement>('button')[status === 'accepted' ? 0 : 1].click();
+  await waitFor(() => expect(invitation()).toBeFalsy());
+  expect(apiFetch).toHaveBeenCalledWith('/api/servers/neighbor/events/ev-1/invitations/me', expect.objectContaining({
+    method: 'PATCH', body: JSON.stringify({ status }),
+  }));
 });
 
 afterEach(() => {
@@ -717,7 +845,7 @@ describe('ServerEventsPanel — silme', () => {
 // ════════════════════════════════════════════════════════════════════════════
 describe('ServerEventsPanel — gerçek zamanlı ve temizlik', () => {
   it.each([
-    'server:event:created', 'server:event:updated', 'server:event:deleted', 'server:event:rsvp',
+    'server:event:created', 'server:event:updated', 'server:event:deleted', 'server:event:rsvp', 'server:event:invitation',
   ])('%s olayı listeyi tazeler', async (event) => {
     render(ServerEventsPanel);
     await openPanel();
@@ -767,7 +895,7 @@ describe('ServerEventsPanel — gerçek zamanlı ve temizlik', () => {
     document.dispatchEvent(new Event('bridge:socket-reconnected'));
     await flush();
 
-    expect(firstOff).toHaveBeenCalledTimes(4);
+    expect(firstOff).toHaveBeenCalledTimes(5);
   });
 
   it('Escape ve arka plan tıklaması kapatır, panelin içi kapatmaz', async () => {
@@ -811,7 +939,7 @@ describe('ServerEventsPanel — gerçek zamanlı ve temizlik', () => {
 
     expect(BridgeRegistry.has('openServerEvents')).toBe(false);
     expect(BridgeRegistry.has('closeServerEvents')).toBe(false);
-    expect(socketOff).toHaveBeenCalledTimes(4);
+    expect(socketOff).toHaveBeenCalledTimes(5);
   });
 
   it('soket sahibi YOKKEN de panel çalışır', async () => {
@@ -821,5 +949,211 @@ describe('ServerEventsPanel — gerçek zamanlı ve temizlik', () => {
 
     expect(panel()).not.toBeNull();
     expect(() => view.unmount()).not.toThrow();
+  });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// X-P10-C — "Add to calendar" downloads the authenticated .ics export
+describe('ServerEventsPanel — add to calendar', () => {
+  function withIcs(ics: () => Response | Promise<Response>) {
+    const base = makeApi();
+    apiFetch = vi.fn(async (url: string, init?: RequestInit) => (url.endsWith('/ics') ? ics() : base(url, init as never)));
+    BridgeRegistry.register('apiFetch', apiFetch as never);
+  }
+  const calendarButton = () => document.querySelector<HTMLButtonElement>('[data-testid="event-add-to-calendar"]');
+
+  it('fetches the event calendar through the authenticated API and hands it over as a local file', async () => {
+    withIcs(() => new Response('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n', { status: 200, headers: { 'Content-Type': 'text/calendar' } }));
+    const created: Blob[] = [];
+    const createSpy = vi.fn((b: Blob) => { created.push(b); return 'blob:ics-1'; });
+    const revokeSpy = vi.fn();
+    Object.assign(URL, { createObjectURL: createSpy, revokeObjectURL: revokeSpy });
+    const clicks: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { clicks.push(`${this.href}|${this.download}`); });
+    render(ServerEventsPanel);
+    await openPanel();
+    calendarButton()!.click();
+    await waitFor(() => expect(clicks).toEqual(['blob:ics-1|event.ics']));
+    expect(apiFetch).toHaveBeenCalledWith(`/api/servers/${SRV}/events/ev-1/ics`, { method: 'GET', cache: 'no-store' });
+    expect(created[0].type).toBe('text/calendar');
+    await waitFor(() => expect(revokeSpy).toHaveBeenCalledWith('blob:ics-1'));
+    expect(errorText()).toBe('');
+    expect(document.querySelector('a[download]')).toBeNull();
+  });
+
+  it('a refused or failed download says so', async () => {
+    withIcs(() => new Response('{}', { status: 404 }));
+    render(ServerEventsPanel);
+    await openPanel();
+    calendarButton()!.click();
+    await waitFor(() => expect(errorText()).toBe(t('event_calendar_failed', 'Takvim dosyası indirilemedi.')));
+    cleanup();
+    withIcs(() => { throw new TypeError('offline'); });
+    render(ServerEventsPanel);
+    await openPanel();
+    calendarButton()!.click();
+    await waitFor(() => expect(errorText()).toBe(t('event_calendar_failed', 'Takvim dosyası indirilemedi.')));
+  });
+
+  it('the button names the event for screen readers', async () => {
+    render(ServerEventsPanel);
+    await openPanel();
+    expect(calendarButton()!.getAttribute('aria-label')).toContain('Sürüm partisi');
+  });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// X-P10-C — recurring events in the panel (server migration 099)
+describe('ServerEventsPanel — recurrence', () => {
+  beforeEach(() => { permissions = ADMINISTRATOR; });
+  const input = async (sel: string, value: string) => {
+    const el = document.querySelector<HTMLInputElement | HTMLSelectElement>(sel)!;
+    if (el instanceof HTMLSelectElement) await fireEvent.change(el, { target: { value } });
+    else await fireEvent.input(el, { target: { value } });
+    await flush();
+  };
+  const bodyOf = (method: string) => {
+    const call = apiFetch.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === method)!;
+    return JSON.parse(String((call[1] as RequestInit).body)) as Record<string, unknown>;
+  };
+
+  it('a one-off event sends recurrence: null; a weekly series sends its rule with the count clamped to 2..52', async () => {
+    render(ServerEventsPanel);
+    await openPanel();
+    createToggle()!.click(); await flush();
+    const box = createBox()!;
+    const [titleInput, , , startInput] = [...box.querySelectorAll<HTMLInputElement>('input, textarea')];
+    await fireEvent.input(titleInput!, { target: { value: 'Tek sefer' } });
+    await fireEvent.input(startInput!, { target: { value: '2026-12-01T18:00' } });
+    expect(document.querySelector('[data-testid="event-repeat-count"]')).toBeNull();
+    apiFetch.mockClear();
+    document.querySelector<HTMLButtonElement>('.create-actions .primary')!.click(); await flush();
+    expect(bodyOf('POST').recurrence).toBeNull();
+
+    createToggle()!.click(); await flush();
+    const box2 = createBox()!;
+    const [t2, , , s2] = [...box2.querySelectorAll<HTMLInputElement>('input, textarea')];
+    await fireEvent.input(t2!, { target: { value: 'Haftalık' } });
+    await fireEvent.input(s2!, { target: { value: '2026-12-01T18:00' } });
+    await input('[data-testid="event-repeat-freq"]', 'weekly');
+    await input('[data-testid="event-repeat-count"]', '99');
+    apiFetch.mockClear();
+    document.querySelector<HTMLButtonElement>('.create-actions .primary')!.click(); await flush();
+    expect(bodyOf('POST').recurrence).toEqual({ freq: 'weekly', count: 52 });
+  });
+
+  it('a stored series is summarised on its card, prefilled when edited, and cleared with "does not repeat"', async () => {
+    apiFetch = makeApi([eventRow({ recurrence_freq: 'monthly', recurrence_count: 6 })]);
+    BridgeRegistry.register('apiFetch', apiFetch as never);
+    render(ServerEventsPanel);
+    await openPanel();
+    expect(document.querySelector('[data-testid="event-recurrence"]')!.textContent).toBe(t('event_repeat_summary_monthly', 'Her ay · {count} kez', { count: 6 }));
+    [...document.querySelectorAll<HTMLButtonElement>('.event-manage button')][0]!.click(); await flush();
+    expect(document.querySelector<HTMLSelectElement>('[data-testid="event-repeat-freq"]')!.value).toBe('monthly');
+    expect(document.querySelector<HTMLInputElement>('[data-testid="event-repeat-count"]')!.value).toBe('6');
+    await input('[data-testid="event-repeat-freq"]', '');
+    apiFetch.mockClear();
+    document.querySelector<HTMLButtonElement>('.create-actions .primary')!.click(); await flush();
+    expect(bodyOf('PATCH').recurrence).toBeNull();
+  });
+
+  it('an invalid stored rule is shown as a one-off', async () => {
+    apiFetch = makeApi([eventRow({ recurrence_freq: 'yearly', recurrence_count: 6 }), eventRow({ id: 'ev-2', recurrence_freq: 'daily', recurrence_count: 1 })], 2);
+    BridgeRegistry.register('apiFetch', apiFetch as never);
+    render(ServerEventsPanel);
+    await openPanel();
+    expect(document.querySelector('[data-testid="event-recurrence"]')).toBeNull();
+  });
+});
+
+describe('X-P10-C: cancelling and restoring a single occurrence (server migration 101)', () => {
+  const START = '2026-12-01T18:00:00.000Z';
+  const NEXT = '2026-12-15T18:00:00.000Z';
+  const weekly = (over: Record<string, unknown> = {}) => eventRow({
+    starts_at: START, ends_at: null, recurrence_freq: 'weekly', recurrence_count: 4, next_occurrence_at: NEXT, ...over,
+  });
+  const occurrenceCalls = () => apiFetch.mock.calls.filter(([url]) => String(url).endsWith('/occurrences'));
+  const bodyOfOccurrence = (i = 0) => JSON.parse(String((occurrenceCalls()[i]![1] as RequestInit).body));
+  function install(list: unknown[], occurrenceStatus = 200): void {
+    permissions = MANAGE_SERVER;
+    apiFetch = vi.fn(async (url: string) => {
+      if (url.includes('/me/permissions')) return response({ permissions });
+      if (String(url).endsWith('/occurrences')) return response({}, occurrenceStatus);
+      return response({ events: list, total: list.length });
+    });
+    BridgeRegistry.register('apiFetch', apiFetch as never);
+  }
+  const cancelButton = () => document.querySelector<HTMLButtonElement>('[data-testid="event-cancel-occurrence"]');
+
+  it('a manager cancels the shown next date after confirming; the list reloads', async () => {
+    install([weekly()]);
+    render(ServerEventsPanel);
+    await openPanel();
+    cancelButton()!.click();
+    await chooseProductDialog('cancel');
+    expect(occurrenceCalls()).toHaveLength(0);
+    cancelButton()!.click();
+    await chooseProductDialog('confirm');
+    await waitFor(() => expect(occurrenceCalls()).toHaveLength(1));
+    expect(occurrenceCalls()[0]![0]).toBe(`/api/servers/${SRV}/events/ev-1/occurrences`);
+    expect((occurrenceCalls()[0]![1] as RequestInit).method).toBe('PUT');
+    expect(bodyOfOccurrence()).toEqual({ at: NEXT, cancelled: true });
+    expect(errorText()).toBe('');
+  });
+
+  it('lists cancelled dates (same date arithmetic as the server, month-end clamp) and restores one without a dialog', async () => {
+    install([weekly({ recurrence_skips: [2, 1, 1, 9, -1] }), weekly({
+      id: 'ev-2', starts_at: '2027-01-31T10:00:00.000Z', recurrence_freq: 'monthly', recurrence_count: 3, recurrence_skips: [1], next_occurrence_at: '2027-01-31T10:00:00.000Z',
+    }), weekly({ id: 'ev-3', recurrence_freq: 'daily', recurrence_count: 3, recurrence_skips: [2] })]);
+    render(ServerEventsPanel);
+    await openPanel();
+    const lists = [...document.querySelectorAll('[data-testid="event-cancelled-dates"]')];
+    expect(lists.map((l) => [...l.querySelectorAll('time')].map((tm) => tm.dateTime))).toEqual([
+      ['2026-12-08T18:00:00.000Z', NEXT],
+      ['2027-02-28T10:00:00.000Z'],
+      ['2026-12-03T18:00:00.000Z'],
+    ]);
+    lists[0]!.querySelectorAll<HTMLButtonElement>('[data-testid="event-restore-occurrence"]')[1]!.click();
+    await waitFor(() => expect(occurrenceCalls()).toHaveLength(1));
+    expect(bodyOfOccurrence()).toEqual({ at: NEXT, cancelled: false });
+    expect(document.querySelector('[data-product-dialog-action="confirm"]')).toBeNull();
+  });
+
+  it('a refused change shows the conflict or the generic message and reloads', async () => {
+    install([weekly({ recurrence_skips: [1] })], 409);
+    render(ServerEventsPanel);
+    await openPanel();
+    document.querySelector<HTMLButtonElement>('[data-testid="event-restore-occurrence"]')!.click();
+    await waitFor(() => expect(errorText()).toBe(t('event_occurrence_conflict')));
+    const restore = () => document.querySelector<HTMLButtonElement>('[data-testid="event-restore-occurrence"]')!;
+    await waitFor(() => expect(restore().disabled).toBe(false)); // busy until the reload finished
+    install([weekly({ recurrence_skips: [1] })], 500);
+    document.querySelector<HTMLButtonElement>('[data-testid="event-restore-occurrence"]')!.click();
+    await waitFor(() => expect(errorText()).toBe(t('event_occurrence_failed')));
+    await waitFor(() => expect(restore().disabled).toBe(false));
+    apiFetch.mockImplementation(async (url: string) => {
+      if (String(url).endsWith('/occurrences')) throw new TypeError('offline');
+      if (url.includes('/me/permissions')) return response({ permissions });
+      return response({ events: [weekly({ recurrence_skips: [1] })], total: 1 });
+    });
+    document.querySelector<HTMLButtonElement>('[data-testid="event-restore-occurrence"]')!.click();
+    await waitFor(() => expect(errorText()).toBe(t('event_occurrence_failed')));
+  });
+
+  it('no controls for non-managers, one-off events, finished series or non-scheduled events', async () => {
+    install([weekly({ recurrence_skips: [1] })]);
+    permissions = 0;
+    render(ServerEventsPanel);
+    await openPanel();
+    expect(cancelButton()).toBeNull();
+    expect(document.querySelector('[data-testid="event-cancelled-dates"]')).not.toBeNull(); // members still see the dates
+    expect(document.querySelector('[data-testid="event-restore-occurrence"]')).toBeNull();
+    cleanup();
+
+    install([eventRow({ id: 'one-off' }), weekly({ id: 'over', next_occurrence_at: null }), weekly({ id: 'paused', status: 'cancelled', recurrence_skips: [1] })]);
+    render(ServerEventsPanel);
+    await openPanel();
+    expect(cancelButton()).toBeNull();
+    expect(document.querySelector('[data-testid="event-restore-occurrence"]')).toBeNull();
   });
 });

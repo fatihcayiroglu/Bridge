@@ -15,6 +15,18 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./vitest.setup.ts'],
+    // ── WINDOWS PARALELLİK SINIRI (Round 8, ölçümlü) ──────────────────────
+    // Bu konaktaki ölçüm (Round 7): varsayılan worker sayısı (16 mantıksal
+    // CPU / tek soket) altında 353 dosyalık süit İKİ ayrı koşumda FARKLI
+    // kümelerde 12 ve 9 test düşürdü — tamamı 5000ms test zaman aşımı ve
+    // dosya içi domino etkisiydi; izole/batch koşumda hepsi geçiyordu.
+    // `--maxWorkers=4` ile aynı süit 6002/6002, exit 0 (kümülatif transform
+    // 388s → 32s). Bu bir zaman aşımı artışı DEĞİL: test semantiği ve
+    // varsayılan 5000ms timeout DEĞİŞMEZ; yalnız bu sınıfta makinelerde
+    // jsdom+Svelte dönüşüm çekişmesi azaltılır. Anahtar YALNIZ win32'de
+    // vardır — Linux CI varsayılan paralelliğini aynen korur.
+    ...(process.platform === 'win32' ? { maxWorkers: 4 } : {}),
+
     // Include patterns relative to project root (client dir)
     // ── DIKKAT: `include` icinde NEGATIF DESEN KULLANMAYIN ──────────────────
     // Burada eskiden `'!js/**/__tests__.skip/**'` vardi. Vitest 4 (tinyglobby)

@@ -1,0 +1,44 @@
+//! Bridge GPUI development client (workstream D). Isolated prototype: Electron stays production.
+pub mod a11y;
+pub mod backend;
+mod chess_ui;
+pub mod desktop;
+pub mod drafts;
+pub mod draw_ui;
+pub mod i18n;
+#[cfg(feature = "key-log")]
+pub mod keylog;
+pub mod media;
+pub mod messaging;
+pub mod moderation;
+pub mod notifications;
+pub mod outbox;
+pub mod search;
+pub mod state;
+pub mod ui;
+pub mod upload_sessions;
+pub mod video;
+mod voice;
+
+/// Whether this build contains the key-delivery diagnostic at all (false unless built with
+/// `--features key-log`). Checked by tests/keylog_config.rs.
+pub const KEY_LOG_COMPILED: bool = cfg!(feature = "key-log");
+
+use gpui::{App, WeakEntity};
+use tokio::sync::mpsc::UnboundedReceiver;
+
+/// Pump backend events into the view on GPUI's foreground executor.
+pub fn spawn_event_pump(
+    view: WeakEntity<ui::ClientView>,
+    mut events: UnboundedReceiver<state::NetEvent>,
+    cx: &mut App,
+) {
+    cx.spawn(async move |cx| {
+        while let Some(ev) = events.recv().await {
+            if view.update(cx, |v, cx| v.on_net_event(ev, cx)).is_err() {
+                break;
+            }
+        }
+    })
+    .detach();
+}

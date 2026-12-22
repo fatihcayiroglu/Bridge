@@ -88,8 +88,13 @@ async function answerDialog(action: 'confirm' | 'cancel'): Promise<void> {
 const blockButton = (): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>('.mp-block');
 const friendButton = (): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>('.mp-friend');
 const notes = (): string[] => [...host.querySelectorAll('.mp-note')].map(node => node.textContent ?? '');
+// The popover reads the member's game activity with a batch lookup (POST, read-only: X-P8-D). It is not a
+// mutation; every other request with a method still is. lookupCalls() pins that the excluded call is exactly that read.
+const GAME_ACTIVITY_LOOKUP = `${location.origin}/api/v1/game-activity/lookup`;
 const mutations = (): string[] =>
-  apiFetch.mock.calls.filter(([, init]) => Boolean(init?.method)).map(([url, init]) => `${init!.method} ${url}`);
+  apiFetch.mock.calls.filter(([url, init]) => Boolean(init?.method) && url !== GAME_ACTIVITY_LOOKUP)
+    .map(([url, init]) => `${init!.method} ${url}`);
+const lookupCalls = () => apiFetch.mock.calls.filter(([url]) => url === GAME_ACTIVITY_LOOKUP);
 
 beforeEach(async () => {
   host = document.createElement('div');
@@ -188,6 +193,7 @@ describe('engelleme akışı', () => {
     await answerDialog('cancel');
 
     expect(mutations()).toEqual([]);
+    expect(lookupCalls().map(([, init]) => [init?.method, JSON.parse(String(init?.body))])).toEqual([['POST', { userIds: [TARGET] }]]);
     expect(blockButton()!.textContent).toContain(t('perm_deny_label'));
   });
 

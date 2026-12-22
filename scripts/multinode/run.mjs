@@ -13,6 +13,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Cluster } from './lib/cluster.mjs';
 import { RoutingProxy } from './lib/proxy.mjs';
 
@@ -26,7 +27,13 @@ const flag = (name) => args.includes(`--${name}`);
 const ALL = ['auth', 'realtime', 'stale', 'nodedeath', 'redis', 'postgres', 'jobs', 'sfu', 'uploads'];
 const selected = opt('scenarios', ALL.join(',')).split(',').map((s) => s.trim()).filter(Boolean);
 
-const cluster = new Cluster({ uploads: opt('uploads', 'per-node'), workDir: opt('work', undefined) });
+const observesSfu = selected.includes('sfu');
+const cluster = new Cluster({
+  uploads: opt('uploads', 'per-node'),
+  workDir: opt('work', undefined),
+  nodeEntry: observesSfu ? fileURLToPath(new URL('./lib/observe-sfu-entry.cjs', import.meta.url)) : undefined,
+});
+if (observesSfu) cluster.extraEnv.MN_SFU_TRACE_DIR = path.resolve(cluster.logs);
 const outDir = opt('out', path.join(cluster.workDir, 'report'));
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -85,6 +92,14 @@ try {
 } catch (err) {
   record('harness', 'harness:crash', 'harness failure', 'FAIL', err.stack || String(err));
 } finally {
+  // Teardown belongs to the test result, not merely its exit status. A clean
+  // scenario is NOT a green report when its owned services fail to stop.
+  if (!flag('keep')) {
+    try { await proxy?.stop(); }
+    catch { record('harness', 'harness:proxy-teardown', 'load balancer teardown', 'FAIL', 'proxy cleanup failed'); }
+    try { await cluster.down(); }
+    catch { record('harness', 'harness:teardown', 'cluster teardown', 'FAIL', 'cluster cleanup failed'); }
+  }
   const summary = results.reduce((acc, r) => ({ ...acc, [r.status]: (acc[r.status] || 0) + 1 }), {});
   const report = {
     generatedAt: new Date().toISOString(),
@@ -111,10 +126,6 @@ try {
   if (stale.length) {
     console.log(`\nknown-limitations.json lists checks that now PASS — remove them: ${stale.join(', ')}`);
     exitCode = 1;
-  }
-  if (!flag('keep')) {
-    await proxy?.stop().catch(() => undefined);
-    await cluster.down();
   }
   process.exit(exitCode);
 }

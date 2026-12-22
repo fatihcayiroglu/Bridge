@@ -29,7 +29,7 @@ is not evidence of success.
 |---|---|---|
 | Windows 11 x64 | `desktop-native-gates.yml` Windows job | Windows-native Jest, TypeScript compile, unsigned NSIS package, packaged `Bridge.exe` first-run Chromium renderer at local `static/connect.html` (on CI completion only) |
 | Linux x64 | `desktop-native-gates.yml` Linux job | Electron Jest/compile; unsigned AppImage and installed DEB; Chromium sandbox; real X11/Xvfb window and Weston **native Wayland** xdg-toplevel smoke |
-| macOS x64 / arm64 | `desktop-native-gates.yml` macOS job | Jest/compile; unsigned DMG/ZIP and architecture verification; packaged **x64** first-run renderer on macos-14 |
+| macOS x64 / arm64 | `desktop-native-gates.yml` macOS job | Jest/compile; unsigned DMG/ZIP and architecture verification; packaged **x64** first-run renderer on macos-15 |
 | Android | `mobile-android.yml` | Debug APK; Android emulator journeys (lifecycle, login, network, deep links, permission sheets, WebView). Emulator FAIL fails CI |
 | iOS | `mobile-ios.yml` | Simulator Debug .app build, native launch and stated WKWebView/deep-link checks (not full browser driving) |
 | Cross-platform core | `quality-gate.yml` | Security, strict TypeScript/Svelte, integration, web/E2E, Windows Electron contracts |

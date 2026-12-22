@@ -21,7 +21,7 @@ async function sendViaSocket(token: string, serverId: string, channelId: string,
     // The server anti-spam counter belongs to Alice, not to this spec. Reserve
     // BOTH sends under the same cross-worker 'alice' key used by other specs.
     await paceSends('alice');
-    await joinChannelConfirmed(socket, channelId, serverId);
+    await joinChannelConfirmed(socket, channelId, serverId, 'alice');
     await paceSends('alice');
     const ackId = `e2e-rest-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     const ack = waitForEvent<{ ackId: string; messageId: string }>(socket, 'message:ack', 15_000, (a) => a?.ackId === ackId);
@@ -41,7 +41,7 @@ async function sendExpectingOutcome(
   const socket = await openSocket(token);
   try {
     await paceSends('alice');
-    await joinChannelConfirmed(socket, channelId, serverId);
+    await joinChannelConfirmed(socket, channelId, serverId, 'alice');
     await paceSends('alice');
     const ackId = `e2e-reject-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     type Answer = { code?: string; ackId?: string; messageId?: string };

@@ -23,6 +23,7 @@
 //   Bu sayede büyük instance'larda bellek baskısı ortadan kalkar.
 
 import logger from '../lib/logger';
+import { runScheduledJob } from '../lib/leasedJob';
 import { getPrivateStorageAdapter, getPrivateStorageProvider } from '../lib/storageAdapter';
 import { Messages, Dms } from '../db/repositories';
 import db from '../db/loader';
@@ -264,6 +265,11 @@ export async function runCleanup(): Promise<void> {
   }
 }
 
+/** Timer entry: with BRIDGE_JOB_LEASES on, only the node holding the lease sweeps (P9-D). */
+export function runCleanupScheduled(): Promise<boolean> {
+  return runScheduledJob('job:cleanup-uploads', 10 * 60 * 1000, () => runCleanup());
+}
+
 let _cleanupInterval: ReturnType<typeof setInterval> | null = null;
 let _cleanupInitTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -272,13 +278,13 @@ export function startCleanupJob(): void {
   // İlk çalışma: sunucu başladıktan 5 dakika sonra
   _cleanupInitTimer = setTimeout(() => {
     _cleanupInitTimer = null;
-    runCleanup().catch((e: unknown) => logger.error({ err: e }, '[cleanup] Hata.'));
+    runCleanupScheduled().catch((e: unknown) => logger.error({ err: e }, '[cleanup] Hata.'));
   }, 5 * 60 * 1000);
   _cleanupInitTimer.unref?.();
 
   // Sonraki çalışmalar: her 24 saatte bir
   _cleanupInterval = setInterval(() => {
-    runCleanup().catch((e: unknown) => logger.error({ err: e }, '[cleanup] Hata.'));
+    runCleanupScheduled().catch((e: unknown) => logger.error({ err: e }, '[cleanup] Hata.'));
   }, CLEANUP_INTERVAL);
   _cleanupInterval.unref?.();
 }

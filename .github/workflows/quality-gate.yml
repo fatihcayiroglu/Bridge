@@ -1,8 +1,9 @@
 name: Bridge Quality Gate
 
 on:
+  # Stacked P7 PRs target feature branches; validate each pushed revision too.
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'p7/**']
   pull_request:
     branches: [main, develop, test-integrity/integrated-audit]
   workflow_dispatch:
@@ -38,6 +39,7 @@ jobs:
             server/package-lock.json
             electron/package-lock.json
             e2e/package-lock.json
+            e2e/ios/package-lock.json
       - name: Audit root/workspaces
         run: npm audit --audit-level=high
       - name: Audit server
@@ -46,6 +48,10 @@ jobs:
         run: cd electron && npm audit --audit-level=high
       - name: Audit E2E harness
         run: cd e2e && npm audit --audit-level=high
+      - name: Audit native iOS acceptance tooling
+        run: npm audit --prefix e2e/ios --audit-level=low
+      - name: Native WebDriver transport regression tests
+        run: node --test e2e/ios/webdriver-http.test.js
 
 
   # Native win32-only behavior must run on its actual supported OS.
@@ -83,10 +89,14 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             server/package-lock.json
-      - name: Install root and server dependencies
+            electron/package-lock.json
+      - name: Install root, server and electron dependencies
         run: |
           npm ci --no-audit --no-fund
           cd server && npm ci --no-audit --no-fund
+          # The @electron/universal plist-patch contract (test:release-integrity) runs
+          # against electron's installed tree; the Electron binary is not needed.
+          cd ../electron && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-audit --no-fund
       - name: Minimum-runtime release contracts
         run: |
           npm run test:release-integrity
@@ -235,7 +245,7 @@ jobs:
       # Gercek S3-uyumlu depo. Testin kaniti vendor'a degil gercek
       # public/private bucket davranisina baglidir.
       s3:
-        image: rustfs/rustfs:1.0.0-rc.6
+        image: rustfs/rustfs:1.0.0-rc.6@sha256:97171b3d72cd47dc81000f92ea84de25608bfc35a94c965501afaeb5d99f6035
         env:
           RUSTFS_ACCESS_KEY: bridgereview
           RUSTFS_SECRET_KEY: bridgereview123
@@ -273,6 +283,8 @@ jobs:
           npm ci --no-audit --no-fund
           cd server && npm ci --no-audit --no-fund
           cd ../electron && npm ci --no-audit --no-fund
+          # Media lab contracts load lab.mjs, which resolves @playwright/test from e2e/.
+          cd ../e2e && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund
       # ══════════════════════════════════════════════════════════════════
       # TAM SUNUCU PAKETI — 7 DOSYALIK ALT KUME YETERSIZDI
       # ══════════════════════════════════════════════════════════════════
@@ -331,6 +343,8 @@ jobs:
       # simdi baglanabilir: bugun yesil olan bir garantiyi korumak icin.
       - name: Run client tests (full suite, with coverage + 90% gate)
         run: npm run test:svelte:coverage
+      - name: Run recovered SFU, media, cluster and staging contracts
+        run: npm run test:recovered
       - name: Run release integrity tooling tests
         run: npm run test:release-integrity
       # ══════════════════════════════════════════════════════════════════
@@ -641,7 +655,7 @@ jobs:
     name: E2E full + media (nightly / test-integrity remediation)
     # Explicitly exercise the complete browser matrix on the cleanup PR itself.
     # Other PRs keep the normal nightly/manual schedule.
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && (github.head_ref == 'p7/test-integrity-cleanup' || github.head_ref == 'test-integrity/integrated-audit' || github.head_ref == 'test-integrity/minio-cursor-evidence' || github.head_ref == 'test-integrity/audit-integration-20261010' || github.head_ref == 'test-integrity/full-audit-final-candidate-20261010' || github.head_ref == 'test-integrity/full-audit-toast-20261010' || github.head_ref == 'test-integrity/consolidated-audit-20261010' || github.head_ref == 'p7/b3-metadata-minimization' || github.head_ref == 'test-integrity/css-asset-path-proof-20261011')) }}
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/p7/')) || (github.event_name == 'pull_request' && (github.head_ref == 'p7/test-integrity-cleanup' || github.head_ref == 'test-integrity/integrated-audit' || github.head_ref == 'test-integrity/minio-cursor-evidence' || github.head_ref == 'test-integrity/audit-integration-20261010' || github.head_ref == 'test-integrity/full-audit-final-candidate-20261010' || github.head_ref == 'test-integrity/full-audit-toast-20261010' || github.head_ref == 'test-integrity/consolidated-audit-20261010' || github.head_ref == 'p7/b3-metadata-minimization' || github.head_ref == 'test-integrity/css-asset-path-proof-20261011')) }}
     runs-on: ubuntu-latest
     needs: [tests]
     env:
@@ -717,7 +731,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          IMAGE=rustfs/rustfs:1.0.0-rc.6
+          # Tag kept for readability; the digest is what Docker resolves (index digest, verified 2026-11-04).
+          IMAGE=rustfs/rustfs:1.0.0-rc.6@sha256:97171b3d72cd47dc81000f92ea84de25608bfc35a94c965501afaeb5d99f6035
           docker pull "$IMAGE"
           docker image inspect --format='{{index .RepoDigests 0}}' "$IMAGE"
           docker run -d --name bridge-ci-s3 -p 9000:9000 \

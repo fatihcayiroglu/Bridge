@@ -17,6 +17,8 @@
 
 'use strict';
 
+import { installRedactedCapacitorEcho } from './capacitor-log-redaction';
+
 // ── Capacitor global tip tanımları ────────────────────────────────────────────
 
 interface CapacitorPlugin { [key: string]: unknown }
@@ -194,6 +196,11 @@ declare global {
 if (typeof Capacitor === 'undefined') {
   console.debug('[Bridge Mobile] Capacitor bulunamadı, native modül devre dışı.');
 } else {
+
+  // P7 log privacy: before any plugin call, stop Capacitor's Debug-build echo of call options
+  // and results (it reaches logcat on Android and the inspector on iOS). Names, ids, ok/failed
+  // and error codes are still logged. See capacitor-log-redaction.ts.
+  installRedactedCapacitorEcho(Capacitor);
 
   const {
     PushNotifications, LocalNotifications,

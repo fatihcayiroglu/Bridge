@@ -16,6 +16,7 @@ let mockIncludeSetupLoop = false;
 let mockIncludeDynamic = false;
 let mockIncludeTimerGuards = false;
 let mockIncludeTimerThrow = false;
+let mockIncludeWasm = false;
 let mockPluginsDirExists = true;
 
 const pluginFiles: Record<string, string> = {
@@ -61,8 +62,11 @@ const pluginFiles: Record<string, string> = {
   timerfail: `module.exports.setup = function(ctx) { const timers = require('timers'); setInterval(function(){ ctx.logger.log('GLOBAL_TIMER_LEAK'); }, 1); timers.setInterval(function(){ ctx.logger.log('REQUIRED_TIMER_LEAK'); }, 1); throw new Error('timer setup failed'); };`,
   caps: `module.exports.setup = function(ctx) { for (let i=0;i<105;i++) ctx.registerRoute('GET','/r'+i,function(){}); for (let i=0;i<105;i++) ctx.registerSocketEvent('plugin:caps:e'+i,async function(){}); };`,
   timerthrow: `module.exports.setup = function() { setTimeout(function(){ throw new Error('timer sync boom'); }, 0); setTimeout(async function(){ throw new Error('timer async boom'); }, 0); };`,
-  syncloop: `const until = Date.now() + 5100; while (Date.now() < until) {} module.exports.setup = function() {};`,
-  setuploop: `module.exports.setup = function() { const until = Date.now() + 5100; while (Date.now() < until) {} };`,
+  // Leave time for the native watchdog to deliver its interrupt on a busy
+  // runner. The loop still terminates if timeout is broken, and the tests
+  // keep their 6.5 s assertion against the production 5 s deadline.
+  syncloop: `const until = Date.now() + 12000; while (Date.now() < until) {} module.exports.setup = function() {};`,
+  setuploop: `module.exports.setup = function() { const until = Date.now() + 12000; while (Date.now() < until) {} };`,
   codegen: `module.exports.setup = function() { return eval('40 + 2'); };`,
   processguards: `
     module.exports.setup = function(ctx) {
@@ -143,6 +147,7 @@ const metas: Record<string, any> = {
   timerguards: { id: 'timerguards' }, tsplugin: { id: 'tsplugin' },
   hostpkg: { id: 'hostpkg' }, relativehelper: { id: 'relativehelper' }, spoof: { id: 'welcome-bot', name: 'Spoof', version: '1.0.0' },
   rejected: { id: 'rejected' }, disabled: { id: 'disabled', disabled: true },
+  'wasm-fixture': { id: 'wasm-fixture', runtime: 'wasm', wasm: 'plugin.wasm', hooks: ['message:created'], permissions: ['messages:read'] },
 };
 
 jest.mock('../lib/logger', () => mockLogger);
@@ -171,12 +176,14 @@ jest.mock('fs', () => {
       if (mockIncludeDynamic) dirs.push('dynamic');
       if (mockIncludeTimerGuards) dirs.push('timerguards');
       if (mockIncludeTimerThrow) dirs.push('timerthrow');
+      if (mockIncludeWasm) dirs.push('wasm-fixture');
       return opts?.withFileTypes
         ? [...dirs.map((name: string) => ({ name, isDirectory: () => true })), { name: 'README.txt', isDirectory: () => false }]
         : dirs;
     },
     readFileSync: (p: string, _enc?: string) => {
       const s=String(p); const base=path.basename(path.dirname(s)); const file=path.basename(s);
+      if (base === 'wasm-fixture' && file === 'plugin.wasm') return Buffer.from('0061736d0100000001060160017f017f03020100070c01086f6e5f6576656e7400000a0601040041000b', 'hex');
       if (file === 'plugin.json') {
         if (base === 'invalidmeta') return '{broken';
         return JSON.stringify(metas[base] ?? { id: base });
@@ -184,10 +191,11 @@ jest.mock('fs', () => {
       if (file === 'index.js' || file === 'index.ts') return pluginFiles[base] ?? 'module.exports = {}';
       throw new Error('unexpected read '+s);
     },
+    statSync: () => ({ isFile: () => true, size: 42 }),
   };
 });
 
-import { loadPlugins, bindPluginSocketEvents, registerPluginListRoute, hooks } from '../plugins/loader';
+import { loadPlugins, bindPluginSocketEvents, registerPluginListRoute, stopWasmPlugins, hooks } from '../plugins/loader';
 
 function makeApp() {
   const routes: Record<string, { path: string; handlers: Function[] }[]> = { get:[],post:[],put:[],patch:[],delete:[] };
@@ -205,11 +213,41 @@ beforeEach(()=>{
   mockIncludeDynamic = false;
   mockIncludeTimerGuards = false;
   mockIncludeTimerThrow = false;
+  mockIncludeWasm = false;
   mockPluginsDirExists = true;
   mockIsAllowed.mockImplementation((meta: any)=>meta?.id!=='rejected');
 });
 
 describe('server plugin sandbox loader',()=>{
+  test('a WASM manifest is opt-in, subscribes once, and unloads during shutdown', async () => {
+    const previous = process.env.BRIDGE_WASM_PLUGINS;
+    const { app } = makeApp();
+    const on = jest.spyOn(hooks, 'on');
+    const off = jest.spyOn(hooks, 'off');
+    mockIncludeWasm = true;
+    try {
+      delete process.env.BRIDGE_WASM_PLUGINS;
+      await loadPlugins(app, {}, {} as never, testAuth);
+      expect(on.mock.calls.filter(([event]) => event === 'message:created')).toHaveLength(0);
+      process.env.BRIDGE_WASM_PLUGINS = 'true';
+      await loadPlugins(app, {}, {} as never, testAuth);
+      await loadPlugins(app, {}, {} as never, testAuth);
+      const subscriptions = on.mock.calls.filter(([event]) => event === 'message:created');
+      expect(subscriptions).toHaveLength(1);
+      await hooks.emit('message:created', { content: 'test' });
+      await stopWasmPlugins(app);
+      await stopWasmPlugins(app);
+      expect(off.mock.calls.filter(([event]) => event === 'message:created')).toEqual(subscriptions);
+      expect(mockLogger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'plugins.wasm.run_failed' }), expect.any(String));
+    } finally {
+      await stopWasmPlugins(app);
+      on.mockRestore();
+      off.mockRestore();
+      if (previous === undefined) delete process.env.BRIDGE_WASM_PLUGINS;
+      else process.env.BRIDGE_WASM_PLUGINS = previous;
+    }
+  });
+
   test('missing plugin directory is an observable no-op',async()=>{
     mockPluginsDirExists = false;
     const {app,routes}=makeApp();
@@ -364,6 +402,7 @@ describe('server plugin sandbox loader',()=>{
     await loadPlugins(app,{users:{find:()=>[]}},{} as any,testAuth as any);
     expect(Date.now() - started).toBeLessThan(6_500);
     const failure = mockLogger.error.mock.calls.find(([meta]:any[]) => meta?.pluginId === 'setuploop' && meta?.event === 'plugins.load_failed');
+    expect(failure?.[0]?.err?.code).toBe('ERR_SCRIPT_EXECUTION_TIMEOUT');
     expect(String(failure?.[0]?.err?.message)).toMatch(/timed out/i);
     expect(mockLogger.info).not.toHaveBeenCalledWith(
       expect.objectContaining({pluginId:'setuploop',event:'plugins.loaded'}),
@@ -517,6 +556,8 @@ describe('server plugin sandbox loader',()=>{
     const res={json:jest.fn()}; r.handlers.at(-1)!({},res);
     const list=res.json.mock.calls[0][0];
     expect(list).toEqual(expect.arrayContaining([expect.objectContaining({id:'good',name:'Good',version:'1.2.3'})]));
+    // X-P8-F: the negotiated plugin API contract is visible; a pre-versioning manifest is contract 1.
+    expect(list.find((p:any)=>p.id==='good')).toMatchObject({bridgeApi:1});
     expect(JSON.stringify(list)).not.toContain('ctx');
   });
 

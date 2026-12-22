@@ -73,6 +73,14 @@ function currentSocket(): SocketLike | null {
   return BridgeRegistry.get<SocketLike>('socket') ?? null;
 }
 
+// getMe can briefly be unavailable while an ACK still belongs to a tracked
+// operation. A different account or an explicit close retires that caller.
+function sessionIsCurrent(userId: string, expectedGeneration: number): boolean {
+  if (expectedGeneration !== generation) return false;
+  const activeUserId = currentUserId();
+  return !activeUserId || activeUserId === userId;
+}
+
 function socketConnected(socket: SocketLike | null): boolean {
   if (!socket) return false;
   return BridgeRegistry.call<boolean>('getSocketConnected') ?? true;
@@ -130,13 +138,22 @@ function armAcknowledgementTimer(userId: string, operation: LocalOperation): voi
   const expectedGeneration = generation;
   const timer = setTimeout(() => {
     acknowledgementTimers.delete(operation.opId);
-    if (expectedGeneration !== generation) return;
+    if (!sessionIsCurrent(userId, expectedGeneration)) return;
 
-    void transitionLocalFirstOperation(userId, operation.opId, 'sending', {
+    // The confirmation channel is gone while the socket itself may stay up
+    // (e.g. a server event gate dropped the ACK). Re-queue the operation: a
+    // "sending" row permanently occupies its desired-state key in runReplay
+    // and blocks the same-key retry the timeout UI invites. Desired-state
+    // server semantics make the row replayable; a late ACK still resolves it
+    // from "queued". No replay is started here — user action, reconnect or
+    // app-activity replay triggers own the next attempt (no retry loop).
+    void transitionLocalFirstOperation(userId, operation.opId, 'queued', {
       lastError: 'ack-timeout',
     })
       .then(updated => {
+        if (!sessionIsCurrent(userId, expectedGeneration)) return;
         dispatchLifecycle('bridge:message-operation-timeout', updated);
+        dispatchLifecycle('bridge:message-operation-queued', updated);
       })
       .catch(error => log.warn('Mutation ACK timeout kaydedilemedi', error));
   }, MESSAGE_OPERATION_ACK_TIMEOUT_MS);
@@ -231,13 +248,14 @@ async function dispatchQueuedOperation(
 async function runReplay(recoverSending: boolean, expectedGeneration: number): Promise<void> {
   const userId = currentUserId();
   const socket = currentSocket();
-  if (!userId || !socketConnected(socket) || expectedGeneration !== generation) return;
+  if (!userId || !socketConnected(socket) || !sessionIsCurrent(userId, expectedGeneration)) return;
 
   let active = await listActiveLocalFirstOperations(userId);
-  if (expectedGeneration !== generation) return;
+  if (!sessionIsCurrent(userId, expectedGeneration)) return;
 
   if (recoverSending) {
     for (const operation of active) {
+      if (!sessionIsCurrent(userId, expectedGeneration)) return;
       if (operation.state !== 'sending') continue;
       clearAcknowledgementTimer(operation.opId);
       const queued = await transitionLocalFirstOperation(userId, operation.opId, 'queued', {
@@ -246,9 +264,11 @@ async function runReplay(recoverSending: boolean, expectedGeneration: number): P
         log.warn('Uçuşta mutation tekrar kuyruğa alınamadı', error);
         return null;
       });
+      if (!sessionIsCurrent(userId, expectedGeneration)) return;
       if (queued) dispatchLifecycle('bridge:message-operation-queued', queued);
     }
     active = await listActiveLocalFirstOperations(userId);
+    if (!sessionIsCurrent(userId, expectedGeneration)) return;
   }
 
   const busyKeys = new Set(
@@ -256,7 +276,7 @@ async function runReplay(recoverSending: boolean, expectedGeneration: number): P
   );
 
   for (const operation of active) {
-    if (expectedGeneration !== generation) return;
+    if (!sessionIsCurrent(userId, expectedGeneration)) return;
     if (operation.state !== 'queued') continue;
     const key = operationKey(operation);
     if (busyKeys.has(key)) continue;
@@ -276,9 +296,10 @@ async function runReplay(recoverSending: boolean, expectedGeneration: number): P
 export function replayMessageOperations(recoverSending = false): Promise<void> {
   if (replayPromise) return replayPromise;
   const expectedGeneration = generation;
-  replayPromise = runReplay(recoverSending, expectedGeneration)
-    .finally(() => { replayPromise = null; });
-  return replayPromise;
+  const operation = runReplay(recoverSending, expectedGeneration)
+    .finally(() => { if (replayPromise === operation) replayPromise = null; });
+  replayPromise = operation;
+  return operation;
 }
 
 async function queueOperation(
@@ -287,6 +308,7 @@ async function queueOperation(
 ): Promise<QueuedMessageOperation> {
   const userId = currentUserId();
   if (!userId) throw new Error('Operation userId is unavailable');
+  const expectedGeneration = generation;
 
   const opId = opIdInput ? required(opIdInput, 'opId') : newOperationId();
   await enqueueLocalFirstOperation({
@@ -294,12 +316,15 @@ async function queueOperation(
     opId,
     userId,
   });
+  if (!sessionIsCurrent(userId, expectedGeneration)) return { opId, dispatched: false };
   operationUsers.set(opId, userId);
 
   // A replay may already be walking an older snapshot. Run once, inspect our
   // row, then run again if necessary so a just-enqueued row is not stranded.
   await replayMessageOperations(false);
+  if (!sessionIsCurrent(userId, expectedGeneration)) return { opId, dispatched: false };
   let current = await getLocalFirstOperation(userId, opId);
+  if (!sessionIsCurrent(userId, expectedGeneration)) return { opId, dispatched: false };
   if (
     current?.state === 'queued'
     && current.attempts === 0
@@ -310,13 +335,15 @@ async function queueOperation(
     // emit was attempted and failed, do NOT immediately retry in the same call:
     // reconnect/backoff lifecycle owns the next attempt.
     await replayMessageOperations(false);
+    if (!sessionIsCurrent(userId, expectedGeneration)) return { opId, dispatched: false };
     current = await getLocalFirstOperation(userId, opId);
   }
 
   // "Dispatched" means emitted and awaiting its ACK: the ACK timer is armed
   // only after a successful emit. A row left in "sending" because a re-queue
   // write failed was NOT emitted, and must not be reported as if it had been.
-  return { opId, dispatched: current?.state === 'sending' && acknowledgementTimers.has(opId) };
+  return { opId, dispatched: sessionIsCurrent(userId, expectedGeneration)
+    && current?.state === 'sending' && acknowledgementTimers.has(opId) };
 }
 
 export async function queueEditMessageOperation(input: QueueEditInput): Promise<QueuedMessageOperation> {
@@ -365,16 +392,19 @@ export async function resolveMessageOperation(opIdInput: string): Promise<void> 
   if (!opId) return;
   const userId = operationUser(opId);
   if (!userId) return;
+  const expectedGeneration = generation;
+  if (!sessionIsCurrent(userId, expectedGeneration)) return;
 
   clearAcknowledgementTimer(opId);
   const current = await getLocalFirstOperation(userId, opId).catch(() => null);
+  if (!sessionIsCurrent(userId, expectedGeneration)) return;
   if (!current || current.state === 'applied' || current.state === 'rejected' || current.state === 'superseded') return;
 
   const applied = await transitionLocalFirstOperation(userId, opId, 'applied').catch(error => {
     log.warn('Mutation applied olarak kaydedilemedi', error);
     return null;
   });
-  if (!applied) return;
+  if (!applied || !sessionIsCurrent(userId, expectedGeneration)) return;
 
   dispatchLifecycle('bridge:message-operation-applied', applied);
   void compactLocalFirstOperations(userId).catch(() => undefined);
@@ -386,9 +416,12 @@ export async function rejectMessageOperation(opIdInput: string, code?: string): 
   if (!opId) return;
   const userId = operationUser(opId);
   if (!userId) return;
+  const expectedGeneration = generation;
+  if (!sessionIsCurrent(userId, expectedGeneration)) return;
 
   clearAcknowledgementTimer(opId);
   const current = await getLocalFirstOperation(userId, opId).catch(() => null);
+  if (!sessionIsCurrent(userId, expectedGeneration)) return;
   if (!current || current.state === 'applied' || current.state === 'rejected' || current.state === 'superseded') return;
 
   const rejected = await transitionLocalFirstOperation(userId, opId, 'rejected', {
@@ -397,7 +430,7 @@ export async function rejectMessageOperation(opIdInput: string, code?: string): 
     log.warn('Mutation rejected olarak kaydedilemedi', error);
     return null;
   });
-  if (!rejected) return;
+  if (!rejected || !sessionIsCurrent(userId, expectedGeneration)) return;
 
   dispatchLifecycle('bridge:message-operation-rejected', rejected, {
     code: String(code ?? 'MUTATION_REJECTED'),
@@ -410,9 +443,12 @@ export async function rejectMessageOperation(opIdInput: string, code?: string): 
 export async function handleMessageOperationSocketDisconnected(): Promise<void> {
   const userId = currentUserId() ?? (lastUserId || null);
   if (!userId) return;
+  const expectedGeneration = generation;
 
   const active = await listActiveLocalFirstOperations(userId).catch(() => []);
+  if (!sessionIsCurrent(userId, expectedGeneration)) return;
   for (const operation of active) {
+    if (!sessionIsCurrent(userId, expectedGeneration)) return;
     if (operation.state !== 'sending') continue;
     clearAcknowledgementTimer(operation.opId);
     const queued = await transitionLocalFirstOperation(userId, operation.opId, 'queued', {
@@ -421,6 +457,7 @@ export async function handleMessageOperationSocketDisconnected(): Promise<void> 
       log.warn('Disconnect mutation kuyruğuna yazılamadı', error);
       return null;
     });
+    if (!sessionIsCurrent(userId, expectedGeneration)) return;
     if (queued) dispatchLifecycle('bridge:message-operation-queued', queued);
   }
 }

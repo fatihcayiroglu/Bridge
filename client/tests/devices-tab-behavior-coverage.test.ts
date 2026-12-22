@@ -280,12 +280,18 @@ describe('DevicesTab production owner behavior', () => {
     expect(localStorage.getItem('bridge:device:echo')).toBe('false');
     expect(registryCall).toHaveBeenCalledWith('voice:applyDeviceSettings', {
       micDeviceId: 'mic-new',
+      speakerDeviceId: 'spk-new',
       noiseSuppression: false,
       echoCancellation: false,
       inputVolume: 135,
       outputVolume: 70,
     });
     expect(document.body.textContent).toContain('Kaydedildi');
+
+    await fireEvent.change(document.querySelector<HTMLSelectElement>('#speaker-select')!, { target: { value: '' } });
+    await fireEvent.click(saveButton);
+    expect(localStorage.getItem('bridge:device:speaker')).toBe('');
+    expect(registryCall).toHaveBeenLastCalledWith('voice:applyDeviceSettings', expect.objectContaining({ speakerDeviceId: '' }));
   });
 
   it('does not propagate when browser persistence fails and reports the storage error', async () => {

@@ -15,6 +15,10 @@ import logger from '../lib/logger';
 import { uploadDir } from '../lib/runtimePaths';
 import { sweepStaleChunkSessions } from '../lib/chunkUploadSafety';
 import { chunkQuotaConfig } from '../lib/chunkUploadQuota';
+import {
+  isObjectChunkStagingEnabled,
+  sweepObjectChunkStaging,
+} from '../lib/chunkStagingObjects';
 
 const SWEEP_INTERVAL_MS = 10 * 60_000;
 const FIRST_SWEEP_DELAY_MS = 60_000;
@@ -27,12 +31,53 @@ export function runChunkSessionSweep(nowMs = Date.now()): { removed: number; kep
   return result;
 }
 
+/**
+ * One sweep pass covering both storage authorities. The local result keeps
+ * the original synchronous contract/tests; object staging is additive and
+ * disabled unless the opt-in object backend is fully configured.
+ */
+export async function runChunkSessionSweeperWithObjectStaging(
+  nowMs = Date.now(),
+): Promise<{ removed: number; kept: number; objectRemovedSessions: number; objectRemovedObjects: number }> {
+  const result = runChunkSessionSweep(nowMs);
+  const objectResult = await sweepObjectChunkStagingSafely();
+  return {
+    ...result,
+    objectRemovedSessions: objectResult.objectRemovedSessions,
+    objectRemovedObjects: objectResult.objectRemovedObjects,
+  };
+}
+
+async function sweepObjectChunkStagingSafely(): Promise<{ objectRemovedSessions: number; objectRemovedObjects: number }> {
+  if (!isObjectChunkStagingEnabled()) return { objectRemovedSessions: 0, objectRemovedObjects: 0 };
+  try {
+    const objectResult = await sweepObjectChunkStaging();
+    if (objectResult.removedSessions > 0) {
+      logger.info({ event: 'upload.object_chunk_staging_swept', ...objectResult },
+        '[chunk-sweep] Expired object chunk staging removed.');
+    }
+    return {
+      objectRemovedSessions: objectResult.removedSessions,
+      objectRemovedObjects: objectResult.removedObjects,
+    };
+  } catch (error) {
+    // A transient object-store or Redis failure must not prevent the local
+    // sweep or the next interval from retrying.
+    logger.warn({ err: error, event: 'upload.object_chunk_staging_sweep_failed' },
+      '[chunk-sweep] Object chunk staging sweep failed; will retry.');
+    return { objectRemovedSessions: 0, objectRemovedObjects: 0 };
+  }
+}
+
 let _sweepTimer: ReturnType<typeof setInterval> | null = null;
 let _firstSweepTimer: ReturnType<typeof setTimeout> | null = null;
 
 function sweepSafely(): void {
   try {
     runChunkSessionSweep();
+    if (isObjectChunkStagingEnabled()) {
+      void sweepObjectChunkStagingSafely();
+    }
   } catch (err) {
     logger.error({ err, event: 'upload.chunk_sweep_failed' }, '[chunk-sweep] Sweep failed.');
   }

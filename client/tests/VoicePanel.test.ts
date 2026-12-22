@@ -3,6 +3,7 @@
 // ADR-0008 Faz 2 doğrulama
 
 import { describe, it, expect, beforeEach, afterEach, vi, beforeAll } from 'vitest';
+import { tick } from 'svelte';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/svelte';
 import VoicePanel from '../js/core/VoicePanel.svelte';
 import * as connectionQuality from '../js/core/voice-connection-quality.ts';
@@ -84,6 +85,56 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('VoicePanel — native overlay roster', () => {
+  it('publishes only the current connected roster after local consent and clears it on sign-out', async () => {
+    type OverlayState = { supported: boolean; enabled: boolean };
+    let consentChanged = (_state: OverlayState): void => {};
+    const update = vi.fn();
+    const unsubscribe = vi.fn();
+    vi.stubGlobal('bridgeOverlay', {
+      getState: vi.fn(async () => ({ supported: true, enabled: false })),
+      onState: vi.fn((listener: typeof consentChanged) => { consentChanged = listener; return unsubscribe; }),
+      update,
+    });
+    mockRegistry.getMe = () => ({ _id: 'private-self', displayName: 'Alice' });
+    const { unmount } = render(VoicePanel);
+    const renderPeer = mockRegistry['voicePanel:renderVoicePeer'] as (peer: unknown) => void;
+    const peerSpeaking = mockRegistry['voicePanel:updatePeerSpeaking'] as (socket: string, speaking: boolean) => void;
+    const peerState = mockRegistry['voicePanel:updatePeerState'] as (socket: string, state: unknown) => void;
+    renderPeer({ id: 'private-id', socketId: 'private-socket', displayName: 'Bob', avatarColor: '#fff' });
+    peerSpeaking('private-socket', true);
+    peerState('private-socket', { video: true });
+    await tick();
+    expect(update).not.toHaveBeenCalled();
+
+    consentChanged({ supported: true, enabled: true });
+    document.dispatchEvent(new CustomEvent('bridge:voice-local-speaking', { detail: true }));
+    await tick();
+    expect(update).toHaveBeenLastCalledWith({ participants: [
+      { name: 'Alice', speaking: true, muted: false, self: true },
+      { name: 'Bob', speaking: true, muted: false, self: false },
+    ] });
+
+    peerState('private-socket', { muted: true });
+    await tick();
+    expect(update.mock.lastCall?.[0].participants[1]).toEqual({ name: 'Bob', speaking: false, muted: true, self: false });
+    document.dispatchEvent(new CustomEvent('bridge:voice-reconnecting'));
+    await tick();
+    expect(update).toHaveBeenLastCalledWith({ participants: [] });
+    document.dispatchEvent(new CustomEvent('bridge:voice-reconnected'));
+    await tick();
+    expect(update.mock.lastCall?.[0].participants).toHaveLength(2);
+
+    document.dispatchEvent(new CustomEvent('bridge:auth-transition'));
+    peerSpeaking('private-socket', true);
+    await tick();
+    expect(update).toHaveBeenLastCalledWith({ participants: [] });
+    unmount();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+  });
 });
 
 // ── Testler ───────────────────────────────────────────────────────────────
@@ -135,6 +186,27 @@ describe('VoicePanel — render', () => {
 });
 
 describe('VoicePanel — toggleMute', () => {
+  it('keeps the panel and compact controls muted until microphone recovery actually succeeds', async () => {
+    mockRtc.muted = true;
+    mockRtc.setMuted.mockImplementation(() => {}); // capture/permission is still pending
+    const { container } = render(VoicePanel);
+    document.dispatchEvent(new CustomEvent('bridge:voice-joined'));
+    const changes: boolean[] = [];
+    const listener = (event: Event) => changes.push((event as CustomEvent).detail.muted);
+    document.addEventListener('bridge:voice-mute-changed', listener);
+    try {
+      const button = container.querySelector('#vc-mute') as HTMLElement;
+      await fireEvent.click(button);
+      expect(mockRtc.setMuted).toHaveBeenCalledWith(false);
+      expect(button.getAttribute('aria-pressed')).toBe('true');
+      expect(changes).not.toContain(false);
+      mockRtc.muted = false;
+      document.dispatchEvent(new CustomEvent('bridge:voice-local-state', { detail: { muted: false } }));
+      await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('false'));
+      expect(changes.at(-1)).toBe(false);
+    } finally { document.removeEventListener('bridge:voice-mute-changed', listener); }
+  });
+
   it('mute butonuna tıklayınca rtc.setMuted çağrılır', async () => {
     const { container } = render(VoicePanel);
     const btn = container.querySelector('#vc-mute') as HTMLElement;
@@ -1026,14 +1098,78 @@ describe('VoicePanel — deep SFU and remote-media ownership', () => {
     const shown = () => ((container.querySelector('#remote-screen-video') as HTMLVideoElement | null)?.srcObject as MediaStream | null)?.id ?? null;
     expect(shown()).toBe('sfu-screen');
 
-    // Camera first, share state next: the camera is no screen candidate.
+    // Share stopped: the old capture is DISCARDED (no frozen-frame resurrection).
     state('peer-a', { screensharing: false, video: true });
     await domTick();
     expect(container.querySelector('#remote-screen-video')).toBeNull();
+    // Camera first, share state next: neither the camera nor the stale screen
+    // may become the display view.
     attach('peer-a', camera, 'video');
     state('peer-a', { screensharing: true, video: true });
     await domTick();
-    expect(shown()).toBe('sfu-screen');
+    expect(container.querySelector('#remote-screen-video')).toBeNull();
+    // The NEW share arrives as a new screen consumer and is shown.
+    const screenAgain = deepStream('sfu-screen-again', { video: [{}] });
+    attach('peer-a', screenAgain, 'screen');
+    await domTick();
+    expect(shown()).toBe('sfu-screen-again');
+  });
+
+  it('V15: typed P2P camera cannot replace an active display or be promoted by screen state', async () => {
+    const { container } = render(VoicePanel);
+    await domTick();
+    const attach = mockRegistry['voicePanel:attachRemoteStream'] as Function;
+    const state = mockRegistry['voicePanel:updatePeerState'] as Function;
+    const screen = deepStream('p2p-screen-v15', { video: [{}] });
+    const camera = deepStream('p2p-camera-v15', { video: [{}] });
+    state('peer-identity', { screensharing: true, video: true });
+    attach('peer-identity', camera, 'video');
+    await domTick();
+    expect(container.querySelector('#remote-screen-video')).toBeNull();
+    attach('peer-identity', screen, 'screen');
+    await domTick();
+    expect((container.querySelector('#remote-screen-video') as HTMLVideoElement).srcObject).toBe(screen);
+    attach('peer-identity', camera, 'video');
+    await domTick();
+    expect((container.querySelector('#remote-screen-video') as HTMLVideoElement).srcObject).toBe(screen);
+  });
+
+  it('V15: typed P2P camera renders independently and survives display stop', async () => {
+    const { container } = render(VoicePanel);
+    await domTick();
+    const attach = mockRegistry['voicePanel:attachRemoteStream'] as Function;
+    const state = mockRegistry['voicePanel:updatePeerState'] as Function;
+    const camera = deepStream('remote-camera-tile', { video: [{}] });
+    const screen = deepStream('remote-screen-tile', { video: [{}] });
+    attach('peer-cam', camera, 'video');
+    await domTick();
+    const tile = container.querySelector('[data-tile-id="peer-cam-video"]');
+    expect(tile).toBeTruthy();
+    expect((tile?.querySelector('video') as HTMLVideoElement).srcObject).toBe(camera);
+    attach('peer-cam', screen, 'screen');
+    await domTick();
+    expect((container.querySelector('#remote-screen-video') as HTMLVideoElement).srcObject).toBe(screen);
+    state('peer-cam', {screensharing: false, video: true});
+    await domTick();
+    expect(container.querySelector('#remote-screen-video')).toBeNull();
+    expect((container.querySelector('[data-tile-id="peer-cam-video"] video') as HTMLVideoElement).srcObject).toBe(camera);
+  });
+
+  it('V15: screen-stop clears cached candidate so a later state cannot resurrect stale capture', async () => {
+    const { container } = render(VoicePanel);
+    await domTick();
+    const attach = mockRegistry['voicePanel:attachRemoteStream'] as Function;
+    const state = mockRegistry['voicePanel:updatePeerState'] as Function;
+    const screen = deepStream('old-screen-v15', { video: [{}] });
+    attach('peer-old-screen', screen, 'screen');
+    await domTick();
+    expect(container.querySelector('#remote-screen-video')).toBeTruthy();
+    state('peer-old-screen', { screensharing: false });
+    await domTick();
+    expect(container.querySelector('#remote-screen-video')).toBeNull();
+    state('peer-old-screen', { screensharing: true });
+    await domTick();
+    expect(container.querySelector('#remote-screen-video')).toBeNull();
   });
 
   it('promotes track-first screen state and does not let an unrelated peer clear the active sharer', async () => {
@@ -1199,21 +1335,38 @@ describe('VoicePanel — branch-complete production edge behavior', () => {
     expect(initials).toHaveBeenCalledWith('Local Person');
   });
 
-  it('rejects a stale empty soundboard identity at click time', async () => {
+  it.each([
+    { nextId: '', scenario: 'peer leaves' },
+    { nextId: 'user-after-refresh', scenario: 'socket entry is replaced' },
+  ])('rejects a stale soundboard click after the $scenario', async ({ nextId }) => {
     const setSuppressed = vi.fn();
     mockRegistry.setSoundboardUserSuppressed = setSuppressed;
     const { container } = render(VoicePanel);
     await domTick();
 
-    const peer = { id: 'user-before-refresh', socketId: 'socket-race', displayName: 'Race', avatarColor: '#123' };
-    (mockRegistry['voicePanel:renderVoicePeer'] as Function)(peer, false);
+    const add = mockRegistry['voicePanel:renderVoicePeer'] as Function;
+    const remove = mockRegistry['voicePanel:removeVoicePeer'] as Function;
+    const peer = { userId: 'user-before-refresh', socketId: 'socket-race', displayName: 'Race', avatarColor: '#123' };
+    add(peer, false);
     await domTick();
     const toggle = container.querySelector('.peer-soundboard-toggle') as HTMLButtonElement;
     expect(toggle).toBeTruthy();
 
-    peer.id = '';
-    await fireEvent.click(toggle);
+    remove(peer.socketId);
+    if (nextId) add({ ...peer, userId: nextId }, false);
+    expect(toggle.isConnected).toBe(true);
+    toggle.click();
     expect(setSuppressed).not.toHaveBeenCalled();
+
+    await domTick();
+    const refreshedToggle = container.querySelector<HTMLButtonElement>('.peer-soundboard-toggle');
+    if (nextId) {
+      expect(refreshedToggle).toBeTruthy();
+      refreshedToggle!.click();
+      expect(setSuppressed).toHaveBeenCalledExactlyOnceWith(nextId, true);
+    } else {
+      expect(refreshedToggle).toBeNull();
+    }
   });
 
   it('keeps public reply, pin, and local-video fallbacks safe when optional owners are absent', async () => {
@@ -1316,7 +1469,13 @@ describe('VoicePanel — branch-complete production edge behavior', () => {
     expect(container.querySelector('#screen-share-view')).toBeTruthy();
     expect((container.querySelector('#remote-screen-video') as HTMLVideoElement).srcObject).toStrictEqual(local);
 
+    // The stopped remote capture was discarded: a bare share-state packet must
+    // not resurrect it over the local share.
     state('remote-owner', { screensharing: true });
+    await domTick();
+    expect((container.querySelector('#remote-screen-video') as HTMLVideoElement).srcObject).toStrictEqual(local);
+    // The restarted remote share arrives as a fresh stream and takes the view.
+    attach('remote-owner', remote, 'screen');
     await domTick();
     expect((container.querySelector('#remote-screen-video') as HTMLVideoElement).srcObject).toStrictEqual(remote);
 

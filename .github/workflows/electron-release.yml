@@ -24,7 +24,7 @@ jobs:
           - os: windows-latest
             artifact: dist-win
             build_script: dist:win
-          - os: macos-14
+          - os: macos-15
             artifact: dist-mac
             build_script: dist:mac
           - os: ubuntu-latest
@@ -48,9 +48,20 @@ jobs:
       - name: Install Electron deps
         run: cd electron && npm ci
 
+      - name: Verify Electron main and renderer boundaries
+        run: npm --prefix electron test -- --runInBand
+
+      - name: Prepare Rust sidecar toolchain on Windows
+        if: matrix.os == 'windows-latest'
+        run: rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc
+
+      - name: Prepare Rust sidecar toolchain on Linux
+        if: matrix.os == 'ubuntu-latest'
+        run: rustup target add x86_64-unknown-linux-gnu
+
       # macOS code signing
       - name: Import macOS certificate
-        if: matrix.os == 'macos-14'
+        if: matrix.os == 'macos-15'
         uses: apple-actions/import-codesign-certs@v3
         with:
           p12-file-base64: ${{ secrets.MAC_CERTS_P12_BASE64 }}
@@ -87,6 +98,22 @@ jobs:
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
           # Linux
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_TOKEN }}
+
+      - name: Verify signed Windows sidecars
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $sidecars = @(Get-ChildItem -Path electron/release -Recurse -File -Filter bridge-core-sidecar.exe)
+          if ($sidecars.Count -ne 2) { throw 'Expected packaged x64 and ARM64 Bridge core sidecars' }
+          foreach ($sidecar in $sidecars) {
+            if ((Get-AuthenticodeSignature -LiteralPath $sidecar.FullName).Status -ne 'Valid') {
+              throw "Bridge core sidecar signature is invalid: $($sidecar.FullName)"
+            }
+          }
+
+      - name: Verify packaged Linux sidecar
+        if: matrix.os == 'ubuntu-latest'
+        run: test -x electron/release/linux-unpacked/resources/bridge-core/bridge-core-sidecar
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7

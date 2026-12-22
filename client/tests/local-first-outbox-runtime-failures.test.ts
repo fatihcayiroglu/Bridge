@@ -12,7 +12,7 @@ import {
   putOutboxEntry as putLegacyOutboxEntry,
   type OutboxEntry,
 } from '../js/core/outbox-store.ts';
-import { EncryptedOutboxRepository } from '../js/core/local-first/outbox.ts';
+import { EncryptedOutboxRepository, LOCAL_OUTBOX_MAX_ENTRIES } from '../js/core/local-first/outbox.ts';
 import { EncryptedLocalStore, MemoryKeyProvider, MemoryRecordBackend } from '../js/core/local-first/store.ts';
 
 const hoisted = vi.hoisted(() => ({
@@ -54,6 +54,52 @@ afterEach(() => {
 });
 
 describe('P7 outbox runtime failure handling', () => {
+  it('merges sends, updates and acknowledgements received during startup into the restored queue', async () => {
+    const repository = new EncryptedOutboxRepository('u1', shared);
+    await repository.write([entry('remove'), entry('keep', { state: 'sending' })]);
+
+    const hydration = runtime.hydrateLocalFirstOutbox('u1');
+    expect(runtime.putLocalFirstOutboxEntry(entry('new'))).toBe(true);
+    expect(runtime.patchLocalFirstOutboxEntry('u1', 'new', { attempts: 1 })).toMatchObject({ attempts: 1 });
+    runtime.removeLocalFirstOutboxEntry('u1', 'remove');
+
+    const expected = [entry('keep'), entry('new', { attempts: 1 })];
+    await expect(hydration).resolves.toEqual(expected);
+    await runtime.flushLocalFirstOutbox('u1');
+    await expect(repository.read()).resolves.toEqual(expected);
+  });
+
+  it('merges and persists an optimistic send after an initial storage-open failure', async () => {
+    const repository = new EncryptedOutboxRepository('u1', shared);
+    await repository.write([entry('existing')]);
+    const open = hoisted.factory!;
+    hoisted.factory = async () => { throw new Error('storage unavailable'); };
+    expect(runtime.putLocalFirstOutboxEntry(entry('new'))).toBe(true);
+    await runtime.flushLocalFirstOutbox('u1');
+
+    hoisted.factory = open;
+    const expected = [entry('existing'), entry('new')];
+    await expect(runtime.hydrateLocalFirstOutbox('u1')).resolves.toEqual(expected);
+    await expect(repository.read()).resolves.toEqual(expected);
+  });
+
+  it('preserves a full encrypted queue and reports temporary overflow until an acknowledgement frees capacity', async () => {
+    const repository = new EncryptedOutboxRepository('u1', shared);
+    const existing = await repository.write(Array.from({ length: LOCAL_OUTBOX_MAX_ENTRIES }, (_, i) => entry(`existing-${i}`)));
+
+    expect(runtime.putLocalFirstOutboxEntry(entry('new'))).toBe(true);
+    await runtime.flushLocalFirstOutbox('u1');
+    await expect(repository.read()).resolves.toEqual(existing);
+    expect(runtime.readLocalFirstOutbox('u1')).toHaveLength(LOCAL_OUTBOX_MAX_ENTRIES + 1);
+    await expect(runtime.localFirstOutboxStorageStatus('u1')).resolves.toMatchObject({ lastPersistenceError: 'Local-first outbox is full' });
+    expect(runtime.putLocalFirstOutboxEntry(entry('another'))).toBe(false);
+
+    runtime.removeLocalFirstOutboxEntry('u1', 'existing-0');
+    await runtime.flushLocalFirstOutbox('u1');
+    await expect(repository.read()).resolves.toEqual([...existing.slice(1), entry('new')]);
+    await expect(runtime.localFirstOutboxStorageStatus('u1')).resolves.not.toHaveProperty('lastPersistenceError');
+  });
+
   it('a legacy/encrypted conflict refuses hydration, keeps the plaintext and reports it', async () => {
     await new EncryptedOutboxRepository('u1', shared).write([entry('enc')]);
     putLegacyOutboxEntry(entry('legacy'));
@@ -83,7 +129,8 @@ describe('P7 outbox runtime failure handling', () => {
 
   it('a failed encrypted write is reported but the optimistic queue stays; the next good write clears the error', async () => {
     await runtime.hydrateLocalFirstOutbox('u1');
-    const put = vi.spyOn(shared, 'putJson').mockRejectedValueOnce(new Error('quota exceeded'));
+    // The queue is committed through the atomic update, so that is where a quota error surfaces.
+    const commit = vi.spyOn(shared, 'updateJson').mockRejectedValueOnce(new Error('quota exceeded'));
 
     expect(runtime.putLocalFirstOutboxEntry(entry('a'))).toBe(true);
     await runtime.flushLocalFirstOutbox('u1');
@@ -92,7 +139,7 @@ describe('P7 outbox runtime failure handling', () => {
 
     runtime.patchLocalFirstOutboxEntry('u1', 'a', { attempts: 1 });
     await runtime.flushLocalFirstOutbox('u1');
-    expect(put).toHaveBeenCalledTimes(2);
+    expect(commit).toHaveBeenCalledTimes(2);
     const status = await runtime.localFirstOutboxStorageStatus('u1');
     expect(status.lastPersistenceError).toBeUndefined();
     await expect(new EncryptedOutboxRepository('u1', shared).read()).resolves.toEqual([entry('a', { attempts: 1 })]);

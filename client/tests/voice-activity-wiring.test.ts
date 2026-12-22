@@ -109,6 +109,29 @@ describe('konusma yayini', () => {
     expect(yayinlar).toEqual([{ event: 'voice:activity', payload: { channelId: 'kanal-7', speaking: true } }]);
   });
 
+  it('publishes measured activity on the redirected SFU socket and to the local roster', () => {
+    const appEmit = vi.fn();
+    const mediaEmit = vi.fn();
+    const rtc = Object.assign(() => undefined, { socket: { emit: appEmit }, mediaSocket: { emit: mediaEmit } });
+    BridgeRegistry.unregister('rtc');
+    BridgeRegistry.register('rtc', rtc);
+    const local = vi.fn();
+    document.addEventListener('bridge:voice-local-speaking', local);
+    try {
+      baslat('voice-sfu');
+      sonVad().cb(true);
+      sonVad().cb(false);
+      expect(appEmit).not.toHaveBeenCalled();
+      expect(mediaEmit.mock.calls).toEqual([
+        ['voice:activity', { channelId: 'voice-sfu', speaking: true }],
+        ['voice:activity', { channelId: 'voice-sfu', speaking: false }],
+      ]);
+      expect(local.mock.calls.map(([event]) => (event as CustomEvent<boolean>).detail)).toEqual([true, false]);
+    } finally {
+      document.removeEventListener('bridge:voice-local-speaking', local);
+    }
+  });
+
   it('KANALA katilmadan yayin YAPILMAZ', () => {
     // Hicbir baslatma olmadan olcum geri cagrisi tetiklenemez; ama durdurma
     // sonrasi gelen gec bir geri cagri da yayin uretmemeli.

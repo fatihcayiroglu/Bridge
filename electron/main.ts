@@ -23,14 +23,19 @@ import {
 } from './updater';
 import path from 'path';
 import { pathToFileURL } from 'url';
+import { mkdirSync } from 'node:fs';
 import { getAppOrigin, isAllowedExternalUrl, isSameAppOrigin, setAppOrigin } from './navigationPolicy';
 import { nativeText, normalizeNativeLocale, type NativeTextKey } from './nativeLocale';
 import { ipcSenderUrl, isTrustedIpcSender } from './ipcSecurity';
 import { normalizeServerUrl, readDesktopSettings, writeDesktopSettings, type ServerUrlRejection } from './desktopSettings';
+import { createOverlayController } from './overlay';
+import { DesktopCoreSessions, desktopCoreAccountKey, desktopCoreOriginKey } from './bridge-core/desktopSessions';
+import { BridgeCoreSidecar } from './bridge-core/sidecar';
 
 let mainWindow: BrowserWindow | null = null;
 let connectWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
+let trayNotificationsEnabled = true;
 let isQuitting = false;
 let backgroundNoticeShown = false;
 
@@ -45,6 +50,55 @@ const APP_ROOT = path.basename(__dirname) === 'dist' ? path.join(__dirname, '..'
 const assetPath = (file: string): string => path.join(APP_ROOT, 'assets', file);
 const connectPagePath = (): string => path.join(APP_ROOT, 'static', 'connect.html');
 const settingsFile = (): string => path.join(app.getPath('userData'), 'desktop-settings.json');
+const desktopCoreSupported = (process.platform === 'linux' || process.platform === 'win32') &&
+  (process.arch === 'x64' || process.arch === 'arm64');
+
+const desktopCore = new DesktopCoreSessions({
+  async verify(origin, authorization, signal) {
+    const response = await net.fetch(`${origin}/api/me`, {
+      headers: { authorization, accept: 'application/json' },
+      redirect: 'error',
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(SERVER_PROBE_TIMEOUT_MS)]),
+    });
+    if (response.status !== 200 || !response.headers.get('content-type')?.includes('application/json')) return null;
+    const reader = response.body?.getReader();
+    if (!reader) return null;
+    const bytes: Buffer[] = [];
+    let length = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        length += value.byteLength;
+        if (length > 64 * 1024) return null;
+        bytes.push(Buffer.from(value));
+      }
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+    const profile: unknown = JSON.parse(Buffer.concat(bytes).toString('utf8'));
+    return profile && typeof profile === 'object' && '_id' in profile && typeof profile._id === 'string'
+      ? profile._id
+      : null;
+  },
+  create(account) {
+    const storage = path.join(app.getPath('userData'), 'bridge-core');
+    mkdirSync(storage, { recursive: true, mode: 0o700 });
+    const binaryDirectory = app.isPackaged
+      ? path.join(process.resourcesPath, 'bridge-core')
+      : path.join(APP_ROOT, '.bridge-native', `${process.platform}-${process.arch}`);
+    return new BridgeCoreSidecar({
+      binary: path.join(binaryDirectory, process.platform === 'win32' ? 'bridge-core-sidecar.exe' : 'bridge-core-sidecar'),
+      database: path.join(storage, `${desktopCoreOriginKey(account.origin)}.sqlite`),
+      accountId: desktopCoreAccountKey(account),
+    });
+  },
+  report(kind) {
+    console.warn(`[bridge-core] ${kind} could not be completed`);
+  },
+});
 
 function shellText(key: NativeTextKey, vars: Record<string, string | number> = {}): string {
   const locale = typeof app.getLocale === 'function' ? app.getLocale() : process.env.BRIDGE_LOCALE;
@@ -144,15 +198,32 @@ function createTray(): void {
   const icon = nativeImage.createFromPath(assetPath('tray.png'));
   tray = new Tray(icon.isEmpty?.() ? nativeImage.createFromPath(assetPath('icon.png')) : icon);
   tray.setToolTip('Bridge');
+  tray.on('click', () => revealMainWindow());
+  updateTrayMenu();
+}
 
+function initializeTray(): void {
+  try {
+    createTray();
+  } catch (error) {
+    if (process.platform !== 'linux') throw error;
+    const failedTray = tray;
+    tray = null;
+    failedTray?.destroy();
+    console.warn('[tray] Linux tray could not be initialized', error);
+  }
+}
+
+function updateTrayMenu(): void {
   const template: Electron.MenuItemConstructorOptions[] = [
     { label: shellText('openBridge'), click: () => revealMainWindow() },
     { type: 'separator' },
     {
       label: shellText('notifications'),
       type: 'checkbox',
-      checked: true,
+      checked: trayNotificationsEnabled,
       click: (item: Electron.MenuItem) => {
+        trayNotificationsEnabled = item.checked === true;
         mainWindow?.webContents.send('tray:notifications-toggle', item.checked);
       },
     },
@@ -177,12 +248,28 @@ function createTray(): void {
     { type: 'separator' },
     { label: shellText('changeServer'), click: () => openConnectWindow() },
   ];
+  const overlay = overlayController.getState();
+  if (overlay.supported && getAppOrigin()) {
+    template.push({
+      label: shellText('voiceOverlay'),
+      type: 'checkbox',
+      checked: overlay.enabled,
+      click: (item: Electron.MenuItem) => {
+        try {
+          overlayController.setEnabled(item.checked === true);
+        } catch (err) {
+          console.error('[overlay] Could not save preference:', err);
+          updateTrayMenu();
+        }
+      },
+    });
+  }
   if (process.platform === 'win32') {
     template.push({
       label: shellText('startWithWindows'),
       type: 'checkbox',
       checked: isStartWithWindowsEnabled(),
-      click: (item: Electron.MenuItem) => setStartWithWindows(item.checked),
+      click: (item: Electron.MenuItem) => setStartWithWindows(item.checked === true),
     });
   }
   template.push(
@@ -190,8 +277,7 @@ function createTray(): void {
     { label: shellText('quit'), click: () => { isQuitting = true; app.quit(); } },
   );
 
-  tray.setContextMenu(Menu.buildFromTemplate(template));
-  tray.on('click', () => revealMainWindow());
+  tray?.setContextMenu(Menu.buildFromTemplate(template));
 }
 
 // ─── NATIVE NOTIFICATIONS ─────────────────────────────────────
@@ -266,6 +352,7 @@ ipcMain.handle('desktop:connect', async (event, address: unknown) => {
   writeDesktopSettings(settingsFile(), { serverOrigin: normalized.origin });
   const changed = normalized.origin !== getAppOrigin();
   setAppOrigin(normalized.origin);
+  if (changed && overlayController.getState().supported) updateTrayMenu();
   if (!mainWindow) createMainWindow();
   else if (changed) loadAppOrigin();
   revealMainWindow();
@@ -300,20 +387,60 @@ function openConnectWindow(): void {
   connectWindow.setMenu(null);
   connectWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   connectWindow.webContents.on('will-navigate', (event) => event.preventDefault());
-  void connectWindow.loadFile(connectPagePath());
-  connectWindow.once('ready-to-show', () => connectWindow?.show());
+  const window = connectWindow;
+  let revealed = false;
+  const reveal = (): void => {
+    if (revealed || window.isDestroyed() || connectWindow !== window) return;
+    revealed = true;
+    window.show();
+  };
+  // A hidden Wayland page can finish loading without producing first paint.
+  // Either successful load or first paint may reveal this exact window once.
+  window.once('ready-to-show', reveal);
+  window.webContents.once('did-finish-load', reveal);
+  void window.loadFile(connectPagePath());
   connectWindow.on('closed', () => { connectWindow = null; });
 }
+
+// ─── VOICE OVERLAY (P8-05, OPT-IN, OUT-OF-PROCESS) ────────────
+const overlayController = createOverlayController({
+  experimental: process.env.BRIDGE_EXPERIMENTAL_VOICE_OVERLAY === '1',
+  platform: process.platform,
+  settingsFile: () => path.join(app.getPath('userData'), 'overlay-settings.json'),
+  getAppOrigin,
+  getMainWindow: () => mainWindow,
+  preloadPath: path.join(__dirname, 'overlayPreload.js'),
+  pagePath: path.join(APP_ROOT, 'static', 'overlay.html'),
+});
 
 // ─── MAIN WINDOW ──────────────────────────────────────────────
 function loadAppOrigin(): void {
   const origin = getAppOrigin();
   if (!mainWindow || !origin) return;
+  overlayController.clear();
+  desktopCore.retire();
   appPageLoaded = false;
   void mainWindow.loadURL(origin).catch((err: unknown) => console.error('[window] load failed:', err));
 }
 
 function installSessionPolicies(): void {
+  if (desktopCoreSupported) {
+    const requests = session.defaultSession.webRequest;
+    // The active main frame and configured origin are both required. The
+    // verifier uses Electron net directly and has no renderer frame.
+    requests.onSendHeaders(details => {
+      const origin = getAppOrigin();
+      const contents = mainWindow?.webContents;
+      if (!origin || !contents || details.webContents !== contents || !details.frame ||
+          details.frame !== contents.mainFrame || details.resourceType !== 'xhr' ||
+          !isSameAppOrigin(details.frame.url) || !isSameAppOrigin(details.url)) return;
+      desktopCore.observeTrustedRequest(origin, details);
+    });
+    requests.onCompleted(details => desktopCore.finishRequest(details));
+    requests.onBeforeRedirect(details => desktopCore.discardRequest(details.id));
+    requests.onErrorOccurred(details => desktopCore.discardRequest(details.id));
+  }
+
   // Electron must never weaken the server-owned nonce CSP. If the server
   // unexpectedly omits CSP on a document, install a strict fail-closed fallback
   // without unsafe-inline/eval. An existing policy is preserved byte-for-byte.
@@ -363,8 +490,13 @@ function createMainWindow(): void {
     show: false,
   });
 
-  const startInBackground = process.argv.includes(BACKGROUND_ARG);
+  overlayController.watchMainWindow(mainWindow);
+  const startInBackground = Boolean(tray) && process.argv.includes(BACKGROUND_ARG);
   mainWindow.once('ready-to-show', () => { if (!startInBackground) mainWindow?.show(); });
+  mainWindow.webContents.on('did-start-navigation', (details: { isMainFrame: boolean; isSameDocument: boolean }) => {
+    if (details.isMainFrame && !details.isSameDocument) desktopCore.retire();
+  });
+  mainWindow.webContents.on('render-process-gone', () => desktopCore.retire());
   mainWindow.webContents.on('did-finish-load', () => {
     appPageLoaded = isSameAppOrigin(mainWindow?.webContents.getURL() ?? '');
     if (appPageLoaded && pendingDeepLink) handleDeepLink(pendingDeepLink);
@@ -405,17 +537,17 @@ function createMainWindow(): void {
   });
 
   mainWindow.on('close', (e: Electron.Event) => {
-    if (!isQuitting && process.platform !== 'darwin') {
+    if (!isQuitting && tray && process.platform !== 'darwin') {
       e.preventDefault();
       mainWindow!.hide();
-      if (!backgroundNoticeShown) {
+      if (process.platform === 'win32' && !backgroundNoticeShown) {
         backgroundNoticeShown = true;
-        tray?.displayBalloon({ title: 'Bridge', content: shellText('backgroundRunning'), iconType: 'info' });
+        tray.displayBalloon({ title: 'Bridge', content: shellText('backgroundRunning'), iconType: 'info' });
       }
     }
   });
 
-  mainWindow.on('closed', () => { mainWindow = null; appPageLoaded = false; });
+  mainWindow.on('closed', () => { mainWindow = null; appPageLoaded = false; desktopCore.retire(); });
 
   const viewItems: Electron.MenuItemConstructorOptions[] = [
     { label: shellText('reload'), accelerator: 'CmdOrCtrl+R', click: () => mainWindow!.reload() },
@@ -466,11 +598,11 @@ app.whenReady().then(() => {
   console.log(`🌉 ${shellText('appStarting')}`);
 
   installSessionPolicies();
-  createTray();
 
   const { serverOrigin } = readDesktopSettings(settingsFile());
+  if (serverOrigin) setAppOrigin(serverOrigin);
+  initializeTray();
   if (serverOrigin) {
-    setAppOrigin(serverOrigin);
     createMainWindow();
   } else {
     openConnectWindow();
@@ -486,7 +618,16 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-app.on('before-quit', () => { isQuitting = true; });
+let coreQuitWaiting = false;
+let coreQuitDrained = false;
+app.on('before-quit', (event: Electron.Event) => {
+  isQuitting = true;
+  if (coreQuitDrained || !desktopCore.hasWork) return;
+  event.preventDefault();
+  if (coreQuitWaiting) return;
+  coreQuitWaiting = true;
+  void desktopCore.stop().finally(() => { coreQuitDrained = true; app.quit(); });
+});
 app.on('quit', () => {
   teardownBridgeAutoUpdater();
   tray?.destroy();

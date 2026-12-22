@@ -1,0 +1,10 @@
+{
+  "name": "bridge-sfu-harness",
+  "private": true,
+  "type": "module",
+  "description": "Signalling-compatible stand-in for server/socket/handlers/mediasoup (no auth/DB) using the real mediasoup worker",
+  "dependencies": {
+    "mediasoup": "3.31.0",
+    "socket.io": "4.8.3"
+  }
+}

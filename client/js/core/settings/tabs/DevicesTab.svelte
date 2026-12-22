@@ -6,6 +6,7 @@
   import { t } from '../../i18n/reactive.svelte.ts';
   import { createLogger } from '../../logger.ts';
   import { BridgeRegistry } from '../../bridge-registry.ts';
+  import { readSavedSpeakerDevice } from '../../voice-actions.ts';
   const log = createLogger('DevicesTab');
   import type { SettingsStore } from '../stores/settingsStore';
   let { store }: { store: SettingsStore } = $props();
@@ -19,7 +20,7 @@
 
   // Kayıtlı seçimler
   let selMicId:      string = $state(localStorage.getItem('bridge:device:mic')    ?? '');
-  let selSpeakerId:  string = $state(localStorage.getItem('bridge:device:speaker')  ?? '');
+  let selSpeakerId:  string = $state(readSavedSpeakerDevice() ?? '');
   let selCameraId:   string = $state(localStorage.getItem('bridge:device:camera')   ?? '');
 
   // Ses ayarları
@@ -137,6 +138,7 @@
       // medya laboratuvarı: kayıttan sonra yeni yakalama yok).
       BridgeRegistry.call('voice:applyDeviceSettings', {
         micDeviceId:    selMicId,
+        speakerDeviceId: selSpeakerId,
         noiseSuppression,
         echoCancellation,
         inputVolume,
@@ -160,6 +162,8 @@
   // ses yolu acmaz.
   import InputSensitivityControl from '../../voice/InputSensitivityControl.svelte';
   import PushToTalkControl from '../../voice/PushToTalkControl.svelte';
+  // P8-03: the receiver chooses the camera simulcast layer it downloads.
+  import ReceiveQualityControl from '../../voice/ReceiveQualityControl.svelte';
 
   onMount(() => { loadDevices(); });
 
@@ -216,6 +220,9 @@
 
     <!-- Bas-konuş: kanonik `VoicePTTController`a erişilebilir yüzey. -->
     <PushToTalkControl />
+
+    <!-- P8-03: alınan kamera katmanı — ses ve ekran paylaşımı etkilenmez. -->
+    <ReceiveQualityControl />
 
     <!-- ── Çıkış cihazı ─────────────────────────────────────────────────── -->
     <div class="field-group">

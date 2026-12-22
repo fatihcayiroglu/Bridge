@@ -64,6 +64,7 @@
     humanSize, localDateTimeValue, newAckId, safeMutationError, safeScheduledRow, uploadErrorText,
     type ScheduledMessageRow,
   } from './message-input-utils.ts';
+  import { uploadAttachment, type ResumePoint } from './uploads/attachment-upload.ts';
   const log = createLogger('MessageInputPanel');
 
   let { children }: { children?: Snippet } = $props();
@@ -267,6 +268,10 @@
   let attachmentContextKey = '';
   let uploading   = $state(false);
   let attachError = $state('');
+  // Large files upload in resumable chunks: honest percent, cancel, and a resume point for Retry.
+  let uploadPercent = $state<number | null>(null);
+  let uploadAbort: AbortController | null = null;
+  let uploadResume: { file: File; point: ResumePoint } | null = null;
   let attachmentLifecycleSeq = 0;
 
   // Sunucu boost katmanina gore 25-100MB kabul eder; varsayilan taban 25MB.
@@ -300,6 +305,7 @@
     if (fileInput) fileInput.value = '';   // ayni dosya tekrar secilebilsin
   }
   function clearAttachment(): void {
+    uploadAbort?.abort(); uploadAbort = null; uploadResume = null; uploadPercent = null;
     attachment = null; attachmentContextKey = ''; attachError = ''; saveAttachmentPending(false); syncComposerState();
   }
 
@@ -327,19 +333,27 @@
       const apiFetch = BridgeRegistry.get<(u: string, o?: RequestInit) => Promise<Response>>('apiFetch');
       if (!apiFetch) { attachError = t("ui_yukleme_istemcisi_hazir_degil", "Yükleme istemcisi hazır değil."); return false; }
 
-      const fd = new FormData();
-      fd.append('file', file);
-      // Content-Type BILEREK ayarlanmaz: multipart sinirini tarayici yazar.
-      const res = await apiFetch(`${apiBase()}/api/upload`, { method: 'POST', body: fd });
+      // Small files: the canonical single POST. Larger files: resumable chunks (uploads/attachment-upload.ts).
+      uploadAbort = new AbortController();
+      uploadPercent = null;
+      const resume = uploadResume && uploadResume.file === file ? uploadResume.point : null;
+      const outcome = await uploadAttachment({
+        file, apiFetch, apiBase: apiBase(), resume, signal: uploadAbort.signal,
+        onPercent: (p) => { if (lifecycleSeq === attachmentLifecycleSeq) uploadPercent = p; },
+      });
+      uploadAbort = null;
       if (lifecycleSeq !== attachmentLifecycleSeq) return false;
 
-      if (!res.ok) {
-        attachError = uploadErrorText(res.status);
+      if (!outcome.ok) {
+        uploadResume = outcome.resume ? { file, point: outcome.resume } : null;
+        if (outcome.reason === 'aborted') return false;                       // the user cancelled: no error to show
+        if (outcome.reason === 'bad_response') { attachError = t("ui_yukleme_yaniti_gecersiz", "Yükleme yanıtı geçersiz."); return false; }
+        // A status gets its specific wording; chunk failures without one are network/server trouble.
+        attachError = uploadErrorText(outcome.status ?? 0);
         return false;
       }
-      const data = await res.json() as { url?: string; fileName?: string; fileType?: string };
-      if (lifecycleSeq !== attachmentLifecycleSeq) return false;
-      if (!data?.url) { attachError = t("ui_yukleme_yaniti_gecersiz", "Yükleme yanıtı geçersiz."); return false; }
+      uploadResume = null;
+      const data = outcome.file;
 
       const serverId = channel.serverId
         ?? BridgeRegistry.call<{ _id?: string } | null>('getCurrentServer')?._id;
@@ -364,7 +378,8 @@
       }
       saveAttachmentPending(false);
       attachmentContextKey = '';
-      log.info(t('file_queued_named', 'Dosya güvenilir kuyruğa alındı: {name}', { name: (data.fileName ?? file.name).slice(0, 40) }));
+      // P7 log privacy: the file name is user content; log the event only.
+      log.info('Dosya güvenilir kuyruğa alındı');
       return true;
     } catch (err) {
       log.error('Dosya gönderilemedi', err);
@@ -373,6 +388,7 @@
     } finally {
       if (lifecycleSeq === attachmentLifecycleSeq) {
         uploading = false;
+        uploadPercent = null;
         syncComposerState();
       }
     }
@@ -1468,6 +1484,8 @@
 
   onDestroy(() => {
     attachmentLifecycleSeq += 1;
+    // A pending restore must not revive replay after a same-account remount.
+    outboxHydrationSeq += 1;
     // Bekleyen taslak yazması kaybolmadan diske indirilir.
     flushDraft();
     input?.removeEventListener('keydown', onKeyDown);
@@ -1559,13 +1577,16 @@
     <span class="context-copy">
       <small>{uploading ? t("sp_loading") : t('tip_attach')}</small>
       <strong>{attachment?.name ?? t('search_has_file')}</strong>
-      {#if attachment}<em>{humanSize(attachment.size)}</em>{/if}
+      {#if attachment}<em>{humanSize(attachment.size)}{#if uploading && uploadPercent !== null} · {uploadPercent}%{/if}</em>{/if}
+      {#if uploading && uploadPercent !== null}
+        <progress class="attach-progress" max="100" value={uploadPercent} aria-label={t('upload_progress_aria', 'Yükleme ilerlemesi')}></progress>
+      {/if}
     </span>
     {#if attachError}<span class="attach-error" role="alert">{attachError}</span>{/if}
     {#if attachError && attachment && !uploading}
       <button type="button" class="attach-retry" onclick={retryAttachment}>{t('retry')}</button>
     {/if}
-    <button type="button" onclick={clearAttachment} disabled={uploading} aria-label={t('mip_remove_attach', 'Eki kaldır')}>
+    <button type="button" onclick={clearAttachment} disabled={uploading && uploadPercent === null} aria-label={uploading ? t('upload_cancel_aria', 'Yüklemeyi iptal et') : t('mip_remove_attach', 'Eki kaldır')}>
       <svg aria-hidden="true" viewBox="0 0 20 20"><path d="m6 6 8 8M14 6l-8 8"/></svg>
     </button>
   </div>
@@ -1643,6 +1664,7 @@
   .composer-attach .context-mark { background: var(--green, #3ba55d); }
   .composer-attach .context-copy em { color: var(--text-3); font-style: normal; }
   .attach-error { min-width: 0; overflow: hidden; color: var(--danger); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .attach-progress { width: 100%; height: 4px; accent-color: var(--brand); }
   .attach-retry { min-height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--bg-3); color: var(--text-1); font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; white-space: nowrap; }
   .attach-retry:hover { background: var(--bg-4); }
   .composer-edit .context-mark { background: var(--yellow, #f0b132); }

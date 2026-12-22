@@ -8,7 +8,10 @@
 // On an upgrade it left queued deliveries to the next 30 s tick. runtime.ts now
 // starts the worker after the schema is ready.
 
-const federation = { claimPendingDeliveries: jest.fn(async () => [] as unknown[]) };
+const federation = {
+  claimPendingDeliveries: jest.fn(async () => [] as unknown[]),
+  pruneDeliveryDeadLetters: jest.fn(async () => 0),
+};
 jest.mock('../lib/fetch', () => ({ fetchT: jest.fn() }));
 jest.mock('../lib/logger', () => ({ __esModule: true, default: { warn: jest.fn(), info: jest.fn() } }));
 jest.mock('../db/repositories', () => ({ Federation: federation, Users: {} }));

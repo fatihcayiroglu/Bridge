@@ -46,7 +46,7 @@ export interface DisconnectOptions {
   _socketRateStore:Map<string, number[]>;
   leaveVoice:      (socket: HandlerSocket, channelId: string, serverId: string | undefined, io: HandlerServer) => Promise<void>;
   voiceActivity:   Map<string, number>;
-  tokenCheckTimer: ReturnType<typeof setInterval>;
+  tokenCheckTimer: ReturnType<typeof setInterval> | null;
   tokenExpiryTimer: ReturnType<typeof setTimeout> | null;
   io:              HandlerServer;
 }
@@ -239,10 +239,16 @@ function registerInfraHandlers(
   socket.on('server:left', isolateSocketHandler(socket, 'server:left', async (payload: { serverId: string }) => {
     if (!validateSocketPayload(payload, socketSchemas.serverIdPayload).valid) return;
     const { serverId } = payload;
+    // X-P9-I (2026-11-25): only a socket that was really in this server's room (joined via server:joined after a
+    // membership check) may trigger the member-count recompute and broadcast. Before, ANY authenticated user could
+    // make the server recompute and broadcast the count of ANY server id, as often as they liked.
+    const wasInRoom = rawSocket.rooms.has(`server:${serverId}`);
     rawSocket.leave(`server:${serverId}`);
+    // Permission eviction finds thread rooms through the server room (liveMembership.ts accessRooms).
+    for (const room of rawSocket.rooms) if (room.startsWith('thread:')) rawSocket.leave(room);
     await invalidateMemberships(user._id);
     // Keşif sayfasındaki üye sayısını güncelle
-    pushMemberCount(io, serverId).catch(() => {});
+    if (wasInRoom) pushMemberCount(io, serverId).catch(() => {});
   }));
 
   // ── KANAL/KATEGORI/ANKET YAYIN ROLELERI — KALDIRILDI ──────────────────────
@@ -350,7 +356,7 @@ async function handleDisconnect(
   { socketUsers, typingTimers, _socketRateStore, leaveVoice, voiceActivity, tokenCheckTimer, tokenExpiryTimer, io }: DisconnectOptions,
 ): Promise<void> {
   // 0. Token check timer'ı temizle
-  clearInterval(tokenCheckTimer);
+  if (tokenCheckTimer !== null) clearInterval(tokenCheckTimer);
   if (tokenExpiryTimer) clearTimeout(tokenExpiryTimer);
   socketUsers.delete(rawSocket.id);
 
@@ -371,7 +377,17 @@ async function handleDisconnect(
   }
 
   // 4. Ses kanalından çık
-  if (rawSocket.currentVoiceChannel) await leaveVoice(rawSocket, rawSocket.currentVoiceChannel, rawSocket.currentVoiceServer ?? undefined, io);
+  if (rawSocket.currentVoiceChannel) {
+    try {
+      await leaveVoice(rawSocket, rawSocket.currentVoiceChannel, rawSocket.currentVoiceServer ?? undefined, io);
+    } catch {
+      // Redis voice-room teardown can fail during an outage. A failed voice
+      // cleanup must not strand this socket's authoritative presence lease.
+      // Do not log raw room/user identifiers or backend error details here.
+      logger.warn({ event: 'socket.disconnect.voice_cleanup_failed' },
+        'Voice cleanup failed; continuing with presence release.');
+    }
+  }
   voiceActivity.delete(rawSocket.id);
 
   // 5. Multi-tab: başka bağlantı yoksa offline yap

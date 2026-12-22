@@ -53,6 +53,7 @@ jest.mock('../lib/redisAdapter', () => ({
 }));
 
 import { registerEditHandlers } from '../socket/handlers/messages-edit';
+import { registerLiveAccessRecheck } from '../lib/liveAccessRecheck';
 
 /**
  * `members.roles` PostgreSQL'de JSONB'dir; `pg` GERÇEK DİZİ döndürür. Bu dosya
@@ -315,9 +316,13 @@ describe('registerEditHandlers', () => {
       });
       const before = Date.now();
 
+      const recheck = jest.fn(async () => 0);
+      registerLiveAccessRecheck(recheck);
       await socket._trigger('message:edit', {
         messageId: msg._id, channelId: channel._id, content: 'timeoutme edited',
       });
+      registerLiveAccessRecheck(null);
+      expect(recheck).toHaveBeenCalledWith(server._id, { userId: owner._id });
 
       const member = await mockDb.members.findOne({ userId: owner._id, serverId: server._id });
       const updated = await mockDb.messages.findOne({ _id: msg._id });
@@ -514,9 +519,13 @@ describe('registerEditHandlers', () => {
       });
       await mockDb.messages.insert(msg);
 
+      const recheck = jest.fn(async () => 0);
+      registerLiveAccessRecheck(recheck);
       await socket._trigger('message:react', {
         messageId: 'msg-rr', channelId: channel._id, emoji: '🎭',
       });
+      registerLiveAccessRecheck(null);
+      expect(recheck).toHaveBeenCalledWith(server._id, { userId: owner._id });
 
       const member = await mockDb.members.findOne({ userId: owner._id, serverId: server._id });
       const roles = readRoles(member!.roles);
@@ -547,9 +556,13 @@ describe('registerEditHandlers', () => {
         new Map([['owner-session', { _id: owner._id }]]) as never,
       );
 
+      const recheck = jest.fn(async () => 0);
+      registerLiveAccessRecheck(recheck);
       await socket._trigger('message:react', {
         messageId: 'msg-remove', channelId: channel._id, emoji: '🎭',
       });
+      registerLiveAccessRecheck(null);
+      expect(recheck).toHaveBeenCalledWith(server._id, { userId: owner._id });
 
       const member = await mockDb.members.findOne({ userId: owner._id, serverId: server._id });
       expect(readRoles(member!.roles)).not.toContain('role-party');

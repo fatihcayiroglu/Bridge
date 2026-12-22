@@ -529,6 +529,15 @@ class NotificationRepository {
     return result.rows as Record<string, unknown>[];
   }
 
+  /** Mark ONE channel-attention row read by its notification id. Returns rows updated. */
+  async markAttentionReadById(userId: string, id: string) {
+    const r = await this.inboxStore().update(
+      { _id: id, userId, read: false, type: { $in: ['mention', 'reply', 'watch'] } },
+      { $set: { read: true } },
+    );
+    return r?.updated ?? 0;
+  }
+
   async markChannelAttentionRead(userId: string, channelId: string) {
     return this.inboxStore().update(
       { userId, channelId, read: false, type: { $in: ['mention', 'reply', 'watch'] } },

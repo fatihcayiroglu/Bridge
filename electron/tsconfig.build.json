@@ -13,6 +13,12 @@
     "desktopSettings.ts",
     "updatePolicy.ts",
     "connectPreload.ts",
+    "overlay.ts",
+    "overlayModel.ts",
+    "overlayPreload.ts",
+    "bridge-core/desktopSessions.ts",
+    "bridge-core/ipc.ts",
+    "bridge-core/sidecar.ts",
     "electron-stubs.d.ts"
   ],
   "exclude": [

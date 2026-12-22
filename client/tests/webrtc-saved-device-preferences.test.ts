@@ -107,6 +107,17 @@ describe('an absent preference is not a preference', () => {
     expect(rtc.selectedMicId).toBe('mic-canonical');
     expect(rtc.selectedSpeakerId).toBe('speaker-legacy');
   });
+
+  it('restores a saved output at construction and preserves explicit system default against a legacy value', async () => {
+    localStorage.setItem('bridge-speaker', 'legacy-headphones');
+    expect((await newRtc()).selectedSpeakerId).toBe('legacy-headphones');
+    localStorage.setItem('bridge:device:speaker', 'new-headphones');
+    expect((await newRtc()).selectedSpeakerId).toBe('new-headphones');
+    localStorage.setItem('bridge:device:speaker', '');
+    const rtc = await newRtc();
+    rtc.loadSavedDevices();
+    expect(rtc.selectedSpeakerId).toBeNull();
+  });
 });
 
 describe('audio processing flags fail safe', () => {

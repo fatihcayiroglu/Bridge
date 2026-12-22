@@ -210,8 +210,7 @@ describe('klavye erişimi — dolaşan tabindex (WCAG 2.1.1)', () => {
 
   it('günlük TEK tab durağıdır — mesaj başına altı durak DEĞİL', () => {
     // Her düğmeyi odaklanabilir yapmak 50 mesajda ~300 durak demekti.
-    expect(LIST).toMatch(/rovingId/);
-    expect(LIST).toMatch(/tabIndex=\{String\(message\._id\) === rovingId \? 0 : -1\}/);
+    expect(LIST).toMatch(/tabIndex=\{messageKey\(message\) === rovingMessageKey \? 0 : -1\}/);
   });
 
   it('ok tuşları mesajlar arasında gezinir', () => {

@@ -11,11 +11,14 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Cluster, sleep, waitFor } from '../../multinode/lib/cluster.mjs';
+import { readRoomLease } from '../../multinode/lib/sfu-lease.mjs';
 import { RoutingProxy } from '../../multinode/lib/proxy.mjs';
 import { register, mutate, request, rnd } from '../../multinode/lib/client.mjs';
 import { Net, SFU_IP, TURN_IP } from './net.mjs';
 import { Turn, TURN_PORT } from './turn.mjs';
 import { Client, chromiumVersion } from './browser.mjs';
+import { cleanupSteps } from './teardown-gate.mjs';
+import { cachedFixtures } from './fixture-cache.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const LB_PORT = 3100;
@@ -68,14 +71,7 @@ export class Lab {
   }
 
   fixtures(index) {
-    const dir = path.join(this.workDir, 'fixtures');
-    const wav = path.join(dir, `tone-${index}.wav`);
-    const y4m = path.join(dir, `video-${index}.y4m`);
-    if (!fs.existsSync(wav) || !fs.existsSync(y4m)) {
-      const r = spawnSync('python3', [path.join(HERE, '..', 'fixtures.py'), dir, String(index)], { encoding: 'utf8' });
-      if (r.status !== 0) throw new Error(`fixtures: ${r.stderr}`);
-    }
-    return { wav, y4m, toneHz: 440 + 220 * index };
+    return cachedFixtures(index);
   }
 
   async up() {
@@ -193,8 +189,7 @@ export class Lab {
   // ── server-side observation ──────────────────────────────────────────
   /** Which node owns the room according to the Redis registry. */
   roomOwner(channelId) {
-    const r = this.cluster.redisCli('GET', `bridge:sfu:room:${channelId}`);
-    return String(r || '').trim() || null;
+    return readRoomLease(this.cluster, channelId)?.node ?? null;
   }
 
   /** Process-level evidence per node: RSS, CPU ticks, worker sockets. */
@@ -230,15 +225,23 @@ export class Lab {
   }
 
   async down() {
-    for (const c of this.clients) await c.close();
+    // A failed browser or proxy close must not prevent TURN/netns cleanup.
+    // Every step has a deadline; any error is surfaced to the run verdict.
+    const clients = [...this.clients];
+    const cleanup = await cleanupSteps([
+      ...clients.map((c, i) => ({ name: `client:${i}`, run: () => c.close() })),
+      { name: 'proxy-connections', run: () => this.proxy?.server?.closeAllConnections?.() },
+      { name: 'proxy', run: () => this.proxy?.server ? this.proxy.stop() : undefined },
+      { name: 'cluster', run: () => this.cluster.down() },
+      { name: 'turn', run: () => this.turn.stop() },
+      { name: 'network', run: () => this.net.down({ final: true }) },
+    ]);
     this.clients = [];
-    // Keep-alive connections would hold server.close() open indefinitely.
-    this.proxy?.server?.closeAllConnections?.();
-    await Promise.race([this.proxy?.stop().catch(() => {}), sleep(5_000)]);
-    await this.cluster.down().catch(() => {});
-    this.turn.stop();
-    this.net.down();
+    if (!cleanup.ok) {
+      throw new Error(`lab teardown failed at: ${cleanup.failures.map((f) => `${f.step}(${f.reason})`).join(', ')}`);
+    }
   }
+
 }
 
 // ── /proc helpers ─────────────────────────────────────────────────────────

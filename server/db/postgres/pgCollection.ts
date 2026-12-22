@@ -80,6 +80,10 @@ const ALLOWED_COLUMNS = new Set([
   'x3dhIdentityKey', 'x3dhSignedPreKey', 'x3dhOneTimePreKeys', 'x3dhUpdatedAt',
   // ── Auth ──────────────────────────────────────────────────
   'userId', 'family', 'usedAt', 'tokenHash',
+  // Migration 103 metadata. Grant credentials are handled by GameSdkGrantRepository.
+  'gameId', 'scopes',
+  // Migration 106 (personal_data_requests). Written only by routes/personalDataRequests.ts with fixed SQL.
+  'categories', 'dueAt', 'closedAt', 'closedBy',
   // ── Sunucu / Kanal ────────────────────────────────────────
   // Sprint 122: 'nsfw' (kanal oluşturma) ve 'autoModAlert' (autoModeration job'ı)
   // kodda kullanılıyordu ama allow-list'te yoktu → runtime hata. migrations_pg/018.
@@ -109,7 +113,7 @@ const ALLOWED_COLUMNS = new Set([
   'banReason', 'actorName', 'targetName',
   // ── Mesaj / İçerik ────────────────────────────────────────
   // `contentFormat` (migration 074, Final21 Phase 16): 0 legacy sanitized text, 1 raw text.
-  'content', 'contentFormat', 'fileUrl', 'fileName', 'fileType', 'ackId', 'clientNonce', 'isEncrypted', 'e2eData', 'transcript', 'webhookId', 'isWebhook', 'flaggedMsgId',
+  'content', 'contentFormat', 'fileUrl', 'fileName', 'fileType', 'ackId', 'clientNonce', 'isEncrypted', 'e2eData', 'transcript', 'waveform', 'voiceDuration', 'voiceWaveform', 'webhookId', 'isWebhook', 'flaggedMsgId',
   'bridgedFrom', 'replyTo', 'editHistory', 'reactions', 'superReactions', 'roles', 'tags', 'sticker',
   'participants', 'options', 'keys', 'meta', 'activity', 'config', 'events',
   'questions', 'answers',
@@ -184,12 +188,12 @@ const ALLOWED_COLUMNS = new Set([
   // "Unknown column name" instead of running — the exact class of defect that
   // produced the v1.123 production 500s.
   'executableBotId',
-  'extra', 'featured', 'featuredAt', 'fetchedAt', 'followedAt', 'followedByUserId', 'fromUserId', 'groupId',
+  'extra', 'featured', 'featuredAt', 'fetchedAt', 'followedAt', 'followedByUserId', 'friendSuggestions', 'fromUserId', 'groupId',
   'id', 'inReplyTo', 'installs', 'ip', 'isBuiltin', 'isPublic', 'iv', 'lang',
   'lastFiredAt', 'lastStatus', 'lastUsedAt', 'line', 'longDescription', 'message', 'messageId', 'mfaLevel',
   'new', 'note', 'noteId', 'noteUrl', 'objectUrl', 'old', 'payload', 'points',
   'presenceStatus', 'presenceVisibility', 'privateKeyEnc', 'processed', 'processedAt', 'publicKey', 'publicKeyPem', 'published', 'publishedAt', 'rating', 'ratingCount',
-  'read', 'reason', 'refreshToken', 'reviewerId', 'rolled_back', 'rotatedAt', 'rulesChannelId', 'scope',
+  'read', 'reason', 'recurrence_count', 'recurrence_freq', 'recurrence_skips', 'refreshToken', 'reviewerId', 'rolled_back', 'rotatedAt', 'rulesChannelId', 'scope',
   'sensitive', 'server_id', 'source', 'visibility', 'sourceUrl', 'stack', 'starts_at', 'submittedBy', 'summary',
   'supportUrl', 'targetActorUrl', 'targetUserId', 'text', 'title', 'tool', 'transports', 'ts',
   'updated_at', 'user_agent', 'user_id', 'vanityUrl', 'verificationChannelId', 'verificationLevel', 'verificationRoleId', 'webhookUrl',
@@ -218,6 +222,13 @@ const ALLOWED_COLUMNS = new Set([
   // access. This identifier allowlist is NOT an authorization gate and does
   // not activate expiry APIs, cleanup, or tombstone reads on any route.
   'expiryVersion', 'expiredAt', 'recordedAt', 'cleanupState',
+  // P7 B5 migration 085: message_reports evidence snapshot (lib/reportEvidence.ts).
+  'evidenceCapturedAt', 'evidenceText', 'evidenceTextTruncated', 'evidenceAuthorId',
+  'evidenceAuthorName', 'evidenceMessageType', 'evidenceMessageCreatedAt',
+  'evidenceMessageEditedAt', 'evidenceFileName', 'evidenceFileType', 'evidenceScrubbedAt',
+  // P7 D2 x B5 migration 090: recorded visibility of a gone channel's reports
+  // (written by raw SQL in lib/reportChannelVisibility.ts; read with the row).
+  'channelVisibility',
 ]);
 
 /**

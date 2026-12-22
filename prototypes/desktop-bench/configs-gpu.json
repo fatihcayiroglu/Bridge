@@ -1,0 +1,13 @@
+[
+  { "name": "electron-nv", "app": "electron", "env": { "GALLIUM_DRIVER": "d3d12", "MESA_D3D12_DEFAULT_ADAPTER_NAME": "NVIDIA" } },
+  { "name": "tauri-nv", "app": "tauri", "env": { "GALLIUM_DRIVER": "d3d12", "MESA_D3D12_DEFAULT_ADAPTER_NAME": "NVIDIA" } },
+  { "name": "slint-nv", "app": "slint", "env": { "GALLIUM_DRIVER": "d3d12", "MESA_D3D12_DEFAULT_ADAPTER_NAME": "NVIDIA", "SLINT_BACKEND": "winit-femtovg" } },
+  { "name": "iced-nv", "app": "iced", "env": { "WGPU_BACKEND": "vulkan", "WGPU_ADAPTER_NAME": "NVIDIA", "VK_ICD_FILENAMES": "/opt/mesa-dzn/share/vulkan/icd.d/dzn_icd.x86_64.json" } },
+  { "name": "electron-amd", "app": "electron", "env": { "GALLIUM_DRIVER": "d3d12", "MESA_D3D12_DEFAULT_ADAPTER_NAME": "AMD" } },
+  { "name": "tauri-amd", "app": "tauri", "env": { "GALLIUM_DRIVER": "d3d12", "MESA_D3D12_DEFAULT_ADAPTER_NAME": "AMD" } },
+  { "name": "slint-amd", "app": "slint", "env": { "GALLIUM_DRIVER": "d3d12", "MESA_D3D12_DEFAULT_ADAPTER_NAME": "AMD", "SLINT_BACKEND": "winit-femtovg" } },
+  { "name": "iced-amd", "app": "iced", "env": { "WGPU_BACKEND": "vulkan", "WGPU_ADAPTER_NAME": "AMD", "VK_ICD_FILENAMES": "/opt/mesa-dzn/share/vulkan/icd.d/dzn_icd.x86_64.json" } },
+  { "name": "gpui-sw", "app": "gpui", "env": { "VK_ICD_FILENAMES": "/usr/share/vulkan/icd.d/lvp_icd.json" } },
+  { "name": "electron-sw", "app": "electron", "args": ["--disable-gpu"] },
+  { "name": "electron-nv-uncapped", "app": "electron", "env": { "GALLIUM_DRIVER": "d3d12", "MESA_D3D12_DEFAULT_ADAPTER_NAME": "NVIDIA" }, "args": ["--disable-frame-rate-limit"] }
+]

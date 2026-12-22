@@ -49,7 +49,7 @@ import {
 import { chessStore } from '../socket/handlers/activities/chess-store';
 import type { GameState } from '../socket/handlers/activities/chess-types';
 
-type Emitted = { target: string; event: string; payload: unknown };
+type Emitted = { target: string | string[]; event: string; payload: unknown };
 
 interface Harness {
   emit(event: string, payload?: unknown): Promise<void>;
@@ -72,7 +72,7 @@ function harness(userId: string): Harness {
     join: (room: string) => { rooms.add(room); },
   };
   const io = {
-    to: (room: string) => ({
+    to: (room: string | string[]) => ({
       emit: (event: string, payload: unknown) => { roomEmits.push({ target: room, event, payload }); },
     }),
   };
@@ -172,7 +172,11 @@ describe('koltuk atama ve izleyici durumu', () => {
 
     const black = joinable(harness(BLACK));
     await black.emit('chess:join', { channelId: CH });
-    expect(black.roomEmits[0]).toMatchObject({ target: `channel:${CH}`, event: 'chess:started' });
+    // Pinned SFU nodes: the seated panel socket lives in voice:<id>, so the
+    // broadcast must fan out to both the channel and voice rooms.
+    const started = black.roomEmits[0];
+    expect(started.event).toBe('chess:started');
+    expect(started.target).toEqual([`channel:${CH}`, `voice:${CH}`]);
 
     const game = await getChessGame(CH);
     expect(game).toMatchObject({ whiteUserId: WHITE, blackUserId: BLACK });
@@ -408,6 +412,71 @@ describe('teslim olma ve beraberlik', () => {
       payload: { result: 'draw', reason: 'Anlaşmalı beraberlik.' },
     });
     expect(await getChessGame(CH)).toBeFalsy();
+  });
+});
+
+describe('ses odasından ayrılan oyuncu oyunu mutasyona uğratamaz', () => {
+  // ÖLÇÜLEN KUSUR: `chess:join` ses odası üyeliği + kanal görünürlüğü istiyor,
+  // ama `chess:move`/`resign`/`draw_offer`/`draw_accept` yalnız KOLTUK
+  // sahipliğine bakıyordu. Ses odasından ayrılan, atılan veya yasaklanan
+  // oyuncu (voice odasından çıkarılır) 4 saatlik oyun TTL'i boyunca hamle
+  // yapmaya, teslim olmaya ve beraberlik kabul etmeye devam edebiliyordu —
+  // `chess:join`'in kapısını atlayan kardeş yol asimetrisi.
+  async function seatedPair(): Promise<{ white: Harness; black: Harness }> {
+    const white = joinable(harness(WHITE));
+    await white.emit('chess:join', { channelId: CH });
+    const black = joinable(harness(BLACK));
+    await black.emit('chess:join', { channelId: CH });
+    white.roomEmits.length = 0;
+    black.roomEmits.length = 0;
+    return { white, black };
+  }
+
+  /** Ses odası tahliyesi: revoke/evict yolu `voice:<ch>` üyeliğini kaldırır. */
+  function evictFromVoice(h: Harness): void {
+    h.rooms.delete(`voice:${CH}`);
+  }
+
+  it('ses odasından ayrılan oyuncunun hamlesi uygulanmaz', async () => {
+    const { white } = await seatedPair();
+    const before = await getChessGame(CH);
+    evictFromVoice(white);
+    white.socketEmits.length = 0;
+
+    await white.emit('chess:move', { channelId: CH, from: 'e2', to: 'e4' });
+
+    expect(white.roomEmits).toEqual([]);
+    const after = await getChessGame(CH);
+    expect(after?.turn).toBe(before?.turn);
+    expect(after?.moveHistory).toEqual(before?.moveHistory);
+  });
+
+  it('ses odasından ayrılan oyuncu teslim olamaz', async () => {
+    const { black } = await seatedPair();
+    evictFromVoice(black);
+
+    await black.emit('chess:resign', { channelId: CH });
+
+    expect(black.roomEmits).toEqual([]);
+    expect(await getChessGame(CH)).toBeTruthy();
+  });
+
+  it('ses odasından ayrılan oyuncu beraberlik teklif edemez ve kabul edemez', async () => {
+    const { white } = await seatedPair();
+    evictFromVoice(white);
+
+    await white.emit('chess:draw_offer', { channelId: CH });
+    await white.emit('chess:draw_accept', { channelId: CH });
+
+    expect(white.roomEmits).toEqual([]);
+    expect(await getChessGame(CH)).toBeTruthy();
+  });
+  it('ses odasında kalan oyuncu normal oynamaya devam eder', async () => {
+    const { white } = await seatedPair();
+
+    await white.emit('chess:move', { channelId: CH, from: 'e2', to: 'e4' });
+
+    expect(white.roomEmits[0]).toMatchObject({ event: 'chess:move_applied' });
   });
 });
 

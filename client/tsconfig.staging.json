@@ -1,0 +1,7 @@
+{
+  "_comment": "Typecheck for client/staging (modules not yet part of the production source tree). Not run by CI yet: npx tsc -p client/tsconfig.staging.json --noEmit",
+  "extends": "./tsconfig.strict.json",
+  "compilerOptions": { "noEmit": true },
+  "include": ["staging/**/*.ts"],
+  "exclude": ["node_modules"]
+}

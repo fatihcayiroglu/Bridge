@@ -171,7 +171,12 @@ describe('AdminPanel all-source behavior', () => {
   });
 
   it('users: renders real 2FA markup, searches, paginates, toggles admin and deletes with confirmation', async () => {
-    render(AdminPanel); await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/api/admin/stats'));
+    // `adminFetch` epoch sarmalayıcısı (AdminPanel.svelte:49) opsiyonel `init`
+    // parametresini her zaman pozisyonel iletir; stats çağrısı init vermez ve
+    // `apiFetch(url, undefined)` olur. `apiFetch(url, init = {})` imzasında bu,
+    // init verilmeden çağırmakla davranışsal olarak özdeştir (api-fetch.ts:335).
+    // Birebir tek argüman eşleşmesi bu yüzden sözleşme kaymasıydı, kusur değil.
+    render(AdminPanel); await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/api/admin/stats', undefined));
     await tab('Kullanıcılar');
     await waitFor(() => expect(document.body.textContent).toContain('@alice'));
     expect(document.body.textContent).not.toContain('<span class="muted">');

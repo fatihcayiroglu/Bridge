@@ -42,20 +42,52 @@ import type { Request, Response } from 'express';
  */
 const DRAIN_TIMEOUT_MS = 5_000;
 
+/** Optional bounds for a drain. */
+export interface DrainOptions {
+  /**
+   * Upper bound on discarded bytes. When exceeded the continuation runs and the
+   * request is destroyed, so a hostile client cannot make the server read
+   * unbounded data just to deliver a refusal. Omitted means "no byte bound" and
+   * preserves the previous behaviour for every existing caller.
+   */
+  maxBytes?: number;
+}
+
 /**
  * Discard the unread request body, then run a continuation exactly once.
  * Useful when pre-Multer authorization itself fails and the canonical Express
  * error handler still needs to own the response.
+ *
+ * The continuation runs on `end`, `error`, `aborted`, `close`, on exceeding
+ * `maxBytes`, or after `DRAIN_TIMEOUT_MS` — whichever happens first — so no
+ * timer or listener outlives the request.
  */
-export function afterDiscardingBody(req: Request, continuation: () => void): void {
+export function afterDiscardingBody(req: Request, continuation: () => void, options: DrainOptions = {}): void {
+  const { maxBytes } = options;
+  if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes <= 0)) {
+    throw new TypeError('Invalid drain byte bound');
+  }
   if (req.complete) { continuation(); return; }
 
   let continued = false;
+  let discarded = 0;
   const finish = (): void => {
     if (continued) return;
     continued = true;
     clearTimeout(timer);
+    req.off('data', onData);
     continuation();
+  };
+
+  const onData = (chunk: Buffer): void => {
+    if (continued) return;
+    discarded += chunk.length;
+    if (maxBytes !== undefined && discarded > maxBytes) {
+      // Answer now and stop reading: the body was already too large to deliver
+      // a refusal cheaply, and continuing would let it cost unbounded bandwidth.
+      finish();
+      req.destroy();
+    }
   };
 
   const timer = setTimeout(finish, DRAIN_TIMEOUT_MS);
@@ -63,6 +95,8 @@ export function afterDiscardingBody(req: Request, continuation: () => void): voi
   req.on('end', finish);
   req.on('error', finish);
   req.on('aborted', finish);
+  req.on('close', finish);
+  if (maxBytes !== undefined) req.on('data', onData);
   req.resume();
 }
 
@@ -76,14 +110,16 @@ export function afterDiscardingBody(req: Request, continuation: () => void): voi
  * @param res    Express yaniti.
  * @param status HTTP durum kodu.
  * @param body   JSON gövdesi.
+ * @param options İsteğe bağlı drain sınırı (bkz. `DrainOptions`).
  */
 export function respondDiscardingBody(
   req: Request,
   res: Response,
   status: number,
   body: unknown,
+  options: DrainOptions = {},
 ): void {
   afterDiscardingBody(req, () => {
     if (!res.headersSent) res.status(status).json(body);
-  });
+  }, options);
 }

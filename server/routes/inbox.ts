@@ -241,7 +241,11 @@ router.patch('/:id/read', authMiddleware, async (req, res) => {
   const { user } = castAuthed(req);
   const id = String(req.params.id ?? '').trim();
   if (!id) return res.status(400).json({ error: 'Invalid notification' });
-  await Notifications.markSavedReminderRead(user.id, id);
+  // Channel attention rows (mention/reply/watch) carry their own ids; saved
+  // reminders are the other kind this route serves. Mark whichever kind matches —
+  // previously channel items silently stayed unread despite the 200.
+  const marked = await Notifications.markAttentionReadById(user.id, id).catch(() => 0);
+  if (!marked) await Notifications.markSavedReminderRead(user.id, id);
   return res.json({ read: true });
 });
 

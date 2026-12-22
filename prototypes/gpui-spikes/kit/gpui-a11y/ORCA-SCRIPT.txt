@@ -1,0 +1,20 @@
+GPUI AccessKit spike — Orca listening test (spike 2)
+=====================================================
+Run: KIT_INTERACTIVE=1 KIT_RESULTS=... ./run.sh  (Orca starts, then "Bridge a11y spike" opens for 5 min).
+Write observations into $KIT_RESULTS/spikes/gpui-a11y/ORCA-NOTES.txt (expected vs heard).
+
+ #  Do                                   Expect Orca to say (Turkish voice may pronounce differently)
+ 1  Window opens (focus in composer)     "Bridge — #genel frame", then "Mesaj, edit/multi-line, ..."
+ 2  Type: merhaba                        each letter echoed (key echo) / word echo after space
+ 3  Type: ığüşöç                         letters spoken correctly (UTF-8 path through AT-SPI)
+ 4  Shift+Left x3                        "selected ..." with the selected letters
+ 5  Tab                                  "Gönder, push button"
+ 6  Space or Enter on the button         message sent; Orca announces new list item (live region
+                                         "polite"): "Sen: merhaba ığüşöç" — if silent, note it
+ 7  Shift+Tab                            back to "Mesaj, edit"
+ 8  Orca flat review / browse:           Orca+arrow keys reach heading "#genel", list "Mesajlar" with
+    (Insert/CapsLock + arrows)           4 items, each read as "Author: text"
+ 9  Orca "where am I" (Insert+Enter)     names the composer and its contents
+10  Mouse review: hover over a message   Orca reads it (checks node bounds / screen coordinates)
+Known spike limits: no per-character extents (caret bounds), no keyboard navigation inside the
+message list (items are not focusable), tree rebuilt from app state rather than GPUI elements.

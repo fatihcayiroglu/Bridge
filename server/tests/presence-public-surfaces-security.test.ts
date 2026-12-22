@@ -11,6 +11,7 @@ import { router as activity } from '../routes/activity';
 import users from '../routes/users';
 import { makeToken } from '../middleware/auth';
 import { cache } from '../lib/redisAdapter';
+import { Social } from '../db/repositories';
 import { sanitizeUser, sanitizeOwnUser } from '../lib/userUtils';
 
 const db = require('../db/loader') as ReturnType<typeof createMockDb>;
@@ -89,4 +90,38 @@ it('suppresses hidden activity in broadcast payloads while visible activity stil
   expect(mockEmit).toHaveBeenLastCalledWith('user:activity', { userId: alice._id, activity: null });
   const own = await read(`/api/activity/${alice._id}`, alice);
   expect(own.body.activity.name).toBe('Synthetic broadcast project');
+});
+
+describe('activity audience', () => {
+  beforeEach(async () => { await db.users.update({ _id: alice._id }, { $set: { presenceVisibility: 'visible' } }); });
+  afterEach(() => { jest.restoreAllMocks(); });
+  const block = (blockerId: string, blockedId: string) => db.blocks.insert({ _id: randomUUID(), blockerId, blockedId });
+
+  it.each([['the target blocked the viewer', true], ['the viewer blocked the target', false]])('hides cached activity and the roster row when %s', async (_name, byTarget) => {
+    await cache.set(`activity:${alice._id}`, privateActivity, 3600);
+    expect((await read(`/api/activity/${alice._id}`, bob)).body.activity).toMatchObject(privateActivity);
+    expect((await read(`/api/activity/server/${serverId}`, bob)).body.count).toBe(1);
+    await (byTarget ? block(alice._id, bob._id) : block(bob._id, alice._id));
+    expect((await read(`/api/activity/${alice._id}`, bob)).body).toEqual({ activity: null });
+    expect((await read(`/api/activity/server/${serverId}`, bob)).body).toEqual({ active: [], count: 0 });
+    expect((await read(`/api/activity/${alice._id}`, alice)).body.activity).toMatchObject(privateActivity);
+  });
+
+  it('hides activity from a stranger but not from an accepted friend', async () => {
+    const carol = makeUser({ _id: randomUUID(), username: 'carol' });
+    await db.users.insert(carol);
+    expect((await read(`/api/activity/${alice._id}`, carol)).body).toEqual({ activity: null });
+    jest.spyOn(Social, 'findFriendship').mockResolvedValue({ status: 'accepted' } as never);
+    expect((await read(`/api/activity/${alice._id}`, carol)).body.activity).toMatchObject(privateActivity);
+  });
+
+  it('answers 503 when the block store cannot be read', async () => {
+    jest.spyOn(Social, 'findBlock').mockRejectedValue(new Error('blocks store unavailable'));
+    jest.spyOn(Social, 'findBlocksInvolvingUser').mockRejectedValue(new Error('blocks store unavailable'));
+    for (const path of [`/api/activity/${alice._id}`, `/api/activity/server/${serverId}`]) {
+      const response = await read(path, bob);
+      expect(response.status).toBe(503);
+      expect(JSON.stringify(response.body)).not.toContain(privateActivity.name);
+    }
+  });
 });

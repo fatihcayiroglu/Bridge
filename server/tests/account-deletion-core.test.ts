@@ -11,7 +11,8 @@ jest.mock('../lib/uploadRelease', () => {
   return { ...actual, releaseUnreferencedUploads: jest.fn(async () => ({ removed: 1, alreadyAbsent: 0, stillReferenced: 0, failed: 0 })) };
 });
 
-import { eraseAccountData, ownershipBlockers, releaseAfterErasure, type Queryable } from '../lib/accountDeletion';
+import { ANONYMIZE_POLL_VOTES_SQL, eraseAccountData, ownershipBlockers, releaseAfterErasure, type Queryable } from '../lib/accountDeletion';
+import { TOMBSTONE_USER_ID } from '../lib/accountLifecycle';
 import { prepareAuthorErasure, snapshotAssignments } from '../lib/accountErasure';
 import { invalidateChannelMessages } from '../lib/messageCache';
 import { releaseUnreferencedUploads } from '../lib/uploadRelease';
@@ -25,6 +26,7 @@ function fakeDb(rules: Array<[RegExp, (params?: unknown[]) => Reply]>, schema: R
       calls.push({ sql, params });
       if (/information_schema\.tables/.test(sql)) return { rows: Object.keys(schema).map((table_name) => ({ table_name })) };
       if (/information_schema\.columns/.test(sql)) return { rows: (schema[String(params?.[0])] ?? []).map((column_name) => ({ column_name })) };
+      if (/SELECT _id FROM users WHERE _id = \$1 FOR UPDATE/.test(sql)) return { rows: [{ _id: params?.[0] }], rowCount: 1 };
       for (const [re, fn] of rules) {
         if (re.test(sql)) {
           const r = fn(params);
@@ -91,8 +93,11 @@ describe('eraseAccountData', () => {
     const { applied } = await eraseAccountData(db, transaction, 'u1', { purgeChannelMessages: true });
     expect(applied[0]).toEqual({ table: 'messages', disposition: 'PURGE_BY_ADMIN', rows: 3 });
     const purgeIdx = calls.findIndex((c) => /DELETE FROM messages WHERE "userId"/.test(c.sql));
+    const lockIdx = calls.findIndex((c) => /FOR UPDATE/.test(c.sql));
     const anonymizeIdx = calls.findIndex((c) => /UPDATE "messages"/.test(c.sql));
     expect(purgeIdx).toBeGreaterThanOrEqual(0);
+    expect(lockIdx).toBeGreaterThanOrEqual(0);
+    expect(lockIdx).toBeLessThan(purgeIdx);
     expect(anonymizeIdx).toBeGreaterThan(purgeIdx);     // nothing left to anonymize afterwards, but the policy still runs
     expect(calls.at(-1)?.sql).toBe('DELETE FROM users WHERE _id = $1');
   });
@@ -105,6 +110,62 @@ describe('eraseAccountData', () => {
     expect(calls.some((c) => /DELETE FROM "servers"/.test(c.sql))).toBe(false);
     expect(applied).toContainEqual({ table: 'bots', disposition: 'DELETE_SOLE_OWNED', rows: 0 });
     expect(applied).toContainEqual({ table: 'refresh_tokens', disposition: 'DELETE', rows: 0 });
+  });
+});
+
+describe('eraseAccountData: poll votes (P10, 2026-12-09)', () => {
+  it('anonymizes the person\'s votes inside polls.options before the account row goes', async () => {
+    const schema = { polls: ['_id', 'createdBy', 'options'], users: ['_id'] };
+    const { db, calls, transaction } = fakeDb([[/UPDATE polls SET options/, () => ({ rowCount: 2 })]], schema);
+    const { applied } = await eraseAccountData(db, transaction, 'u1');
+    const votes = calls.findIndex((c) => /UPDATE polls SET options/.test(c.sql));
+    expect(votes).toBeGreaterThan(calls.findIndex((c) => /FOR UPDATE/.test(c.sql)));
+    expect(votes).toBeLessThan(calls.findIndex((c) => c.sql === 'DELETE FROM users WHERE _id = $1'));
+    expect(calls[votes].params).toEqual(['u1', TOMBSTONE_USER_ID]);
+    expect(calls[votes].sql).toBe(ANONYMIZE_POLL_VOTES_SQL);
+    expect(applied).toContainEqual({ table: 'polls', disposition: 'ANONYMIZE_VOTES', rows: 2 });
+  });
+
+  it('skips the vote rewrite when polls or its options column is absent', async () => {
+    const schemas: Record<string, string[]>[] = [{ users: ['_id'] }, { polls: ['_id', 'createdBy'], users: ['_id'] }];
+    for (const schema of schemas) {
+      const { db, calls, transaction } = fakeDb([], schema);
+      const { applied } = await eraseAccountData(db, transaction, 'u1');
+      expect(calls.some((c) => /UPDATE polls SET options/.test(c.sql))).toBe(false);
+      expect(applied.some((a) => a.disposition === 'ANONYMIZE_VOTES')).toBe(false);
+    }
+  });
+});
+
+describe('eraseAccountData: client error reports and access requests (P10, 2026-12-10)', () => {
+  it('clears IP address, user agent and page URL in the same UPDATE that unlinks a client error report', async () => {
+    expect(snapshotAssignments('client_error_events', 'user_id', new Set(['user_id', 'ip', 'user_agent', 'url', 'stack']), 3))
+      .toEqual({ sql: ', "ip" = $3, "user_agent" = $4, "url" = $5', params: [null, null, null] });
+    // A partial (older) schema clears only the columns it has.
+    expect(snapshotAssignments('client_error_events', 'user_id', new Set(['user_id', 'ip']), 3))
+      .toEqual({ sql: ', "ip" = $3', params: [null] });
+    const schema = { client_error_events: ['_id', 'user_id', 'ip', 'user_agent', 'url'], users: ['_id'] };
+    const { db, calls, transaction } = fakeDb([[/UPDATE "client_error_events"/, () => ({ rowCount: 4 })]], schema);
+    const { applied } = await eraseAccountData(db, transaction, 'u1');
+    const update = calls.find((c) => /UPDATE "client_error_events"/.test(c.sql));
+    expect(update?.sql).toBe('UPDATE "client_error_events" SET "user_id" = $2, "ip" = $3, "user_agent" = $4, "url" = $5 WHERE "user_id" = $1');
+    expect(update?.params).toEqual(['u1', TOMBSTONE_USER_ID, null, null, null]);
+    expect(applied).toContainEqual({ table: 'client_error_events', disposition: 'ANONYMIZE', rows: 4 });
+  });
+
+  it('deletes the person\'s own access requests and unlinks requests they closed as an operator', async () => {
+    const schema = { personal_data_requests: ['_id', 'userId', 'closedBy'], users: ['_id'] };
+    const { db, calls, transaction } = fakeDb([
+      [/DELETE FROM "personal_data_requests"/, () => ({ rowCount: 1 })],
+      [/UPDATE "personal_data_requests"/, () => ({ rowCount: 2 })],
+    ], schema);
+    const { applied } = await eraseAccountData(db, transaction, 'op1');
+    expect(calls.find((c) => /DELETE FROM "personal_data_requests"/.test(c.sql))?.sql)
+      .toBe('DELETE FROM "personal_data_requests" WHERE "userId" = $1');
+    expect(calls.find((c) => /UPDATE "personal_data_requests"/.test(c.sql))?.sql)
+      .toBe('UPDATE "personal_data_requests" SET "closedBy" = $2 WHERE "closedBy" = $1');
+    expect(applied).toContainEqual({ table: 'personal_data_requests', disposition: 'DELETE', rows: 1 });
+    expect(applied).toContainEqual({ table: 'personal_data_requests', disposition: 'ANONYMIZE', rows: 2 });
   });
 });
 

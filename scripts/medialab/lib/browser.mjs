@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { joinTimeoutError } from './join-diagnostics.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../..');
@@ -127,7 +128,14 @@ export class Client {
     await this.page.evaluate(() => window.__mlStartWatch());
     const t0 = Date.now();
     await btn.click();
-    await this.page.locator('#vc-mute:not([disabled])').waitFor({ state: 'visible', timeout: 30_000 });
+    try {
+      await this.page.locator('#vc-mute:not([disabled])').waitFor({ state: 'visible', timeout: 30_000 });
+    } catch (cause) {
+      // Same criterion and timeout; the failure now carries the client's own evidence.
+      let ui; let uiError;
+      try { ui = await this.uiState(); } catch (e) { uiError = e; }
+      throw joinTimeoutError(cause, { label: `client ${this.index}`, clickedAt: t0, console: this.console, ui, uiError });
+    }
     this.joinedAt = t0;
     this.room = room;
     return t0;
@@ -168,6 +176,7 @@ export class Client {
 
   async sample() { return this.page.evaluate(() => window.__mlSample()); }
   async timeline(since = 0) { return this.page.evaluate((s) => window.__mlTimeline(s), since); }
+  async drainTimeline() { return this.page.evaluate(() => window.__mlDrainTimeline()); }
   async events(since = 0) { return this.page.evaluate((s) => window.__mlEvents(s), since); }
   async liveCaptures() { return this.page.evaluate(() => window.__mlLiveCaptures()); }
   async uiState() {

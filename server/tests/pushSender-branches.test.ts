@@ -72,6 +72,21 @@ describe('getUnreadCount — privacy/mute/failure branches', () => {
     expect(Messages.messagesFind).not.toHaveBeenCalled();
   });
 
+  it('keeps the unread DM badge and skips reading messages from entirely muted channels', async () => {
+    jest.spyOn(Dms, 'findConversationsByUser').mockResolvedValue([{ _id: 'dm' }] as never);
+    const dmMessages = jest.spyOn(Dms, 'findMessagesWhere')
+      .mockResolvedValue([{ dmId: 'dm', createdAt: 20 }] as never);
+    jest.spyOn(Members, 'findByUser').mockResolvedValue([{ serverId: 'guild' }] as never);
+    jest.spyOn(Channels, 'findWhere').mockResolvedValue([{ _id: 'muted' }] as never);
+    jest.spyOn(Notifications, 'prefsFind').mockResolvedValue([{ channelId: 'muted', level: 'mute' }] as never);
+    const channelMessages = jest.spyOn(Messages, 'messagesFind');
+
+    await expect(pushSender.getUnreadCount('u')).resolves.toBe(1);
+
+    expect(dmMessages).toHaveBeenCalledWith({ dmId: { $in: ['dm'] }, userId: { $ne: 'u' } });
+    expect(channelMessages).not.toHaveBeenCalled();
+  });
+
   it('channel/prefs/message failures are individually treated as no unread data', async () => {
     jest.spyOn(Dms, 'findConversationsByUser').mockResolvedValue([] as any);
     jest.spyOn(Members, 'findByUser').mockResolvedValue([{ serverId: 's' }] as any);
@@ -158,5 +173,37 @@ describe('sendPushToUser — dispatch routing and isolation', () => {
     const fcm=jest.spyOn(pushSender,'sendFCM').mockResolvedValue(undefined);
     await pushSender.sendPushToUser('u',{title:'T',body:'B'});
     expect(fcm).toHaveBeenCalledWith('legacy',expect.any(Object));
+  });
+
+  it('does not forward corrupt stored tokens or reuse a legacy copy of a reminder target', async () => {
+    baseRepoSpies();
+    jest.spyOn(Notifications, 'findPushSubscriptionsForUser').mockResolvedValue({ endpoint: 'stale-shape' } as never);
+    jest.spyOn(Notifications, 'findNativeTokensForUser').mockResolvedValue([
+      null, 'old-format', { token: 42 }, { token: '' }, { token: 'live', platform: 'android' },
+    ] as never);
+    jest.spyOn(Notifications, 'findFcmTokensForUser').mockResolvedValue([
+      { token: 'live' }, { token: 'legacy' },
+    ] as never);
+    const fcm = jest.spyOn(pushSender, 'sendFCM').mockResolvedValue(undefined);
+    const apns = jest.spyOn(pushSender, 'sendAPNs').mockResolvedValue(undefined);
+
+    await pushSender.sendPushToUser('u', { title: 'Bridge', body: 'Reminder' }, { retryWhenUndelivered: true });
+
+    expect(fcm.mock.calls.map(([token]) => token)).toEqual(['live', 'legacy']);
+    expect(apns).not.toHaveBeenCalled();
+  });
+
+  it('keeps the reminder claim after an ambiguous provider rejection despite another target lookup failure', async () => {
+    baseRepoSpies();
+    jest.spyOn(Notifications, 'findPushSubscriptionsForUser').mockRejectedValue(new Error('target store unavailable'));
+    jest.spyOn(Notifications, 'findNativeTokensForUser')
+      .mockResolvedValue([{ token: 'device', platform: 'android' }] as never);
+    jest.spyOn(Notifications, 'findFcmTokensForUser').mockResolvedValue(null as never);
+    const fcm = jest.spyOn(pushSender, 'sendFCM').mockRejectedValueOnce(new Error('connection closed'));
+
+    await expect(pushSender.sendPushToUser('u', { title: 'Bridge', body: 'Reminder' }, { retryWhenUndelivered: true }))
+      .resolves.toBeUndefined();
+    expect(fcm).toHaveBeenCalledTimes(1);
+    expect(fcm).toHaveBeenCalledWith('device', expect.objectContaining({ badge: 0 }), expect.any(Function));
   });
 });

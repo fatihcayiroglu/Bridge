@@ -1,0 +1,633 @@
+{
+ "cases": [
+  {
+   "serverId": "s1",
+   "live": [
+    "c-live"
+   ],
+   "snapshots": [
+    {
+     "channelId": "c-gone",
+     "messages": [
+      {
+       "serverId": ""
+      },
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "c-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "c-live",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "c-other-server",
+     "messages": [
+      {
+       "serverId": "s2"
+      }
+     ]
+    },
+    {
+     "channelId": "c-empty",
+     "messages": []
+    },
+    {
+     "channelId": "c-numeric",
+     "messages": [
+      {
+       "serverId": 5
+      }
+     ]
+    },
+    {
+     "channelId": "B-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "😀-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "｡-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    }
+   ],
+   "outbox": [
+    {
+     "ackId": "q1",
+     "userId": "user-1",
+     "channelId": "c-gone",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 1,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q2",
+     "userId": "user-1",
+     "channelId": "c-live",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q3",
+     "userId": "user-1",
+     "channelId": "c-gone",
+     "serverId": "s1",
+     "draftKind": "dm",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 3,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q4",
+     "userId": "user-1",
+     "channelId": "c-gone",
+     "serverId": "s2",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 4,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q5",
+     "userId": "user-1",
+     "channelId": "c-x",
+     "serverId": "s1",
+     "draftKind": [
+      "channel"
+     ],
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 5,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "drafts": [
+    "d2",
+    "d1",
+    "",
+    "c-live",
+    "d1",
+    "Z",
+    "a"
+   ],
+   "result": {
+    "history": [
+     "B-gone",
+     "c-gone",
+     "😀-gone",
+     "｡-gone"
+    ],
+    "outbox": [
+     "q1"
+    ],
+    "drafts": [
+     "Z",
+     "a",
+     "d1",
+     "d2"
+    ]
+   }
+  },
+  {
+   "serverId": "s1",
+   "live": [],
+   "snapshots": [
+    {
+     "channelId": "c-gone",
+     "messages": [
+      {
+       "serverId": ""
+      },
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "c-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "c-live",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "c-other-server",
+     "messages": [
+      {
+       "serverId": "s2"
+      }
+     ]
+    },
+    {
+     "channelId": "c-empty",
+     "messages": []
+    },
+    {
+     "channelId": "c-numeric",
+     "messages": [
+      {
+       "serverId": 5
+      }
+     ]
+    },
+    {
+     "channelId": "B-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "😀-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "｡-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    }
+   ],
+   "outbox": [
+    {
+     "ackId": "q1",
+     "userId": "user-1",
+     "channelId": "c-gone",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 1,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q2",
+     "userId": "user-1",
+     "channelId": "c-live",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q3",
+     "userId": "user-1",
+     "channelId": "c-gone",
+     "serverId": "s1",
+     "draftKind": "dm",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 3,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q4",
+     "userId": "user-1",
+     "channelId": "c-gone",
+     "serverId": "s2",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 4,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q5",
+     "userId": "user-1",
+     "channelId": "c-x",
+     "serverId": "s1",
+     "draftKind": [
+      "channel"
+     ],
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 5,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "drafts": [],
+   "result": {
+    "history": [
+     "B-gone",
+     "c-gone",
+     "c-live",
+     "😀-gone",
+     "｡-gone"
+    ],
+    "outbox": [
+     "q1",
+     "q2"
+    ],
+    "drafts": []
+   }
+  },
+  {
+   "serverId": "s2",
+   "live": [
+    "c-other-server"
+   ],
+   "snapshots": [
+    {
+     "channelId": "c-gone",
+     "messages": [
+      {
+       "serverId": ""
+      },
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "c-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "c-live",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "c-other-server",
+     "messages": [
+      {
+       "serverId": "s2"
+      }
+     ]
+    },
+    {
+     "channelId": "c-empty",
+     "messages": []
+    },
+    {
+     "channelId": "c-numeric",
+     "messages": [
+      {
+       "serverId": 5
+      }
+     ]
+    },
+    {
+     "channelId": "B-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "😀-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "｡-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    }
+   ],
+   "outbox": [
+    {
+     "ackId": "q1",
+     "userId": "user-1",
+     "channelId": "c-gone",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 1,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q2",
+     "userId": "user-1",
+     "channelId": "c-live",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q3",
+     "userId": "user-1",
+     "channelId": "c-gone",
+     "serverId": "s1",
+     "draftKind": "dm",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 3,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q4",
+     "userId": "user-1",
+     "channelId": "c-gone",
+     "serverId": "s2",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 4,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q5",
+     "userId": "user-1",
+     "channelId": "c-x",
+     "serverId": "s1",
+     "draftKind": [
+      "channel"
+     ],
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 5,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "drafts": [
+    "c-other-server"
+   ],
+   "result": {
+    "history": [],
+    "outbox": [
+     "q4"
+    ],
+    "drafts": []
+   }
+  },
+  {
+   "serverId": "",
+   "live": [
+    "c-live"
+   ],
+   "snapshots": [
+    {
+     "channelId": "c-gone",
+     "messages": [
+      {
+       "serverId": ""
+      },
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "c-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "c-live",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "c-other-server",
+     "messages": [
+      {
+       "serverId": "s2"
+      }
+     ]
+    },
+    {
+     "channelId": "c-empty",
+     "messages": []
+    },
+    {
+     "channelId": "c-numeric",
+     "messages": [
+      {
+       "serverId": 5
+      }
+     ]
+    },
+    {
+     "channelId": "B-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "😀-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    },
+    {
+     "channelId": "｡-gone",
+     "messages": [
+      {
+       "serverId": "s1"
+      }
+     ]
+    }
+   ],
+   "outbox": [
+    {
+     "ackId": "q1",
+     "userId": "user-1",
+     "channelId": "c-gone",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 1,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q2",
+     "userId": "user-1",
+     "channelId": "c-live",
+     "serverId": "s1",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 2,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q3",
+     "userId": "user-1",
+     "channelId": "c-gone",
+     "serverId": "s1",
+     "draftKind": "dm",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 3,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q4",
+     "userId": "user-1",
+     "channelId": "c-gone",
+     "serverId": "s2",
+     "draftKind": "channel",
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 4,
+     "state": "queued",
+     "attempts": 0
+    },
+    {
+     "ackId": "q5",
+     "userId": "user-1",
+     "channelId": "c-x",
+     "serverId": "s1",
+     "draftKind": [
+      "channel"
+     ],
+     "messageType": "normal",
+     "content": "hello",
+     "createdAt": 5,
+     "state": "queued",
+     "attempts": 0
+    }
+   ],
+   "drafts": [
+    "d1"
+   ],
+   "result": {
+    "history": [],
+    "outbox": [],
+    "drafts": []
+   }
+  }
+ ]
+}

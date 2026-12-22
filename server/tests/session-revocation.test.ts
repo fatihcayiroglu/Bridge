@@ -5,7 +5,7 @@ describe('live session socket revocation', () => {
     const a = { emit: jest.fn(), disconnect: jest.fn() };
     const b = { emit: jest.fn(), disconnect: jest.fn() };
     const fetchSockets = jest.fn(async () => [a, b]);
-    const io = { in: jest.fn(() => ({ fetchSockets })) };
+    const io = { in: jest.fn(() => ({ fetchSockets, emit: jest.fn(), disconnectSockets: jest.fn() })) };
 
     await expect(disconnectUserSockets(io, 'u1', 'password_changed')).resolves.toBe(2);
     expect(io.in).toHaveBeenCalledWith('user:u1');
@@ -21,7 +21,13 @@ describe('live session socket revocation', () => {
 
 
   it('fails closed when the socket adapter cannot enumerate live sessions', async () => {
-    const io = { in: jest.fn(() => ({ fetchSockets: jest.fn(async () => { throw new Error('adapter unavailable'); }) })) };
+    const emit = jest.fn();
+    const disconnectSockets = jest.fn();
+    const io = { in: jest.fn(() => ({ emit, disconnectSockets, fetchSockets: jest.fn(async () => { throw new Error('adapter unavailable'); }) })) };
     await expect(disconnectUserSockets(io, 'u1', 'password_changed')).rejects.toThrow('adapter unavailable');
+    // One unresponsive node must not keep the user's sockets open on the others.
+    expect(io.in.mock.calls).toEqual([['user:u1'], ['user:u1'], ['user:u1']]);
+    expect(emit).toHaveBeenCalledWith('auth:revoked', { reason: 'password_changed' });
+    expect(disconnectSockets).toHaveBeenCalledWith(true);
   });
 });

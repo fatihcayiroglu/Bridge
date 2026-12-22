@@ -2,38 +2,11 @@
 // Discord-style permission system
 
 import { Servers, Members, Roles, Channels, Auth, ChannelPermissions } from '../db/repositories';
-import { parsePermissionMask, parsePermissionPair, VALID_PERMISSION_BITS } from './permissionMaskInvariant';
+import { PERMS, parsePermissionMask, parsePermissionPair, VALID_PERMISSION_BITS } from './permissionMaskInvariant';
 import { memoizeInRequest } from './requestContext';
 
 // ── PERMISSION FLAGS ───────────────────────────────────────────
-export const PERMS = {
-  VIEW_CHANNELS:     1 << 0,
-  MANAGE_CHANNELS:   1 << 1,
-  MANAGE_ROLES:      1 << 2,
-  MANAGE_SERVER:     1 << 3,
-  KICK_MEMBERS:      1 << 4,
-  BAN_MEMBERS:       1 << 5,
-  MANAGE_NICKNAMES:  1 << 6,
-  MANAGE_MEMBERS:    1 << 6,
-  TIMEOUT_MEMBERS:   1 << 7,
-  SEND_MESSAGES:     1 << 8,
-  MANAGE_MESSAGES:   1 << 9,
-  EMBED_LINKS:       1 << 10,
-  ATTACH_FILES:      1 << 11,
-  ADD_REACTIONS:     1 << 12,
-  USE_SLASH:         1 << 13,
-  MENTION_EVERYONE:  1 << 14,
-  READ_HISTORY:      1 << 15,
-  CONNECT:           1 << 16,
-  SPEAK:             1 << 17,
-  MUTE_MEMBERS:      1 << 18,
-  DEAFEN_MEMBERS:    1 << 19,
-  MOVE_MEMBERS:      1 << 20,
-  USE_BOT_COMMANDS:  1 << 21,
-  ADMINISTRATOR:     1 << 30,
-  ADMIN:             1 << 30,
-  MANAGE_WEBHOOKS:   1 << 24,
-} as const;
+export { PERMS };
 
 export type PermFlag = typeof PERMS[keyof typeof PERMS];
 

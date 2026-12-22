@@ -88,6 +88,10 @@ export const LIFECYCLE: LifecycleRule[] = [
     why: 'Kullanıcının bota verdiği kendi puanı; toplam yeniden hesaplanır.' },
   { table: 'server_event_rsvp',     columns: ['user_id'],  disposition: 'DELETE',
     why: 'Katılım beyanı; kişisel. FK zaten CASCADE.' },
+  { table: 'game_sdk_grants',       columns: ['userId'],  disposition: 'DELETE',
+    why: 'Kullanıcının oyunlara verdiği erişim izinleri (yalnızca jeton özeti). FK zaten CASCADE (migration 103).' },
+  { table: 'server_event_invitations', columns: ['user_id'], disposition: 'DELETE',
+    why: 'Etkinlik davetinin alıcısı ve yanıtı (bekliyor/kabul/ret); kişisel. FK zaten CASCADE (migration 100).' },
   { table: 'channel_follows',       columns: ['followedByUserId'], disposition: 'DELETE',
     why: 'Kullanıcının kendi kanal takip tercihi; başkasını etkilemez.' },
   { table: 'server_boosts',         columns: ['userId'],   disposition: 'DELETE',
@@ -170,8 +174,21 @@ export const LIFECYCLE: LifecycleRule[] = [
   // olarak kalıyordu. Kural gerekçesine uygun olarak ikiye ayrıldı.
   { table: 'notifications',         columns: ['userId'], disposition: 'DELETE',
     why: 'Kişiye gelen bildirimler yalnızca onun okuması içindir; alıcı gidince anlamsız.' },
+  // P10 (2026-12-10, migration 106): a personal-data access request exists only for the person who made it; with the
+  // account gone nobody can receive the answer. The operator who closed someone else's request keeps no link to it.
+  { table: 'personal_data_requests', columns: ['userId'], disposition: 'DELETE',
+    why: 'Erişim talebi yalnızca talep eden içindir; hesap silinince yanıtlanacak kimse kalmaz.' },
+  { table: 'personal_data_requests', columns: ['closedBy'], disposition: 'ANONYMIZE',
+    why: 'Talebi kapatan operatörün kimliği koparılır; talep kaydı sahibine aittir.' },
   { table: 'notifications',         columns: ['actorId'], disposition: 'ANONYMIZE',
     why: 'Kişinin tetiklediği bildirim BAŞKASININ gelen kutusudur; satır kalır, kimlik bağı kopar.' },
+  // P7 B5 (#336, migration 085): a report ABOUT this person carries a snapshot of the
+  // reported message. The report belongs to the server's moderation, not to the
+  // author; the snapshot follows the message's own policy above — the text stays,
+  // the author id and the name shown on it are removed (accountErasure.ts).
+  { table: 'message_reports',       columns: ['evidenceAuthorId'], disposition: 'ANONYMIZE',
+    why: 'Şikâyet kanıtı sunucu moderasyonuna aittir; mesajla aynı politika: metin kalır, '
+       + 'yazar kimliği ve görünen adı kaldırılır.' },
 
   // ── Federasyon: uzak taraf zaten kopyaya sahip ────────────────────────
   { table: 'ap_activities',         columns: ['actorUserId', 'targetUserId'], disposition: 'ANONYMIZE',

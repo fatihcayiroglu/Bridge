@@ -15,6 +15,7 @@ import { limits } from '../middleware/rateLimit';
 
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 import { createLogger } from '../lib/logger';
+import { isDmBlocked } from '../lib/dmAccessPolicy';
 import { parseBoundedPositiveIntQuery, parseNonNegativeSafeIntQuery } from '../lib/queryNumbers';
 import { parsePersistedEpochMillis } from '../lib/persistedEpoch';
 const logger = createLogger('groupDm');
@@ -58,6 +59,12 @@ function forceJoinGroupRoom(io: IoLike | undefined, userId: string, groupId: str
 }
 
 const MAX_MEMBERS = 20;
+
+/** An unreadable block store never means "not blocked" (lib/dmAccessPolicy.ts). */
+function blockStateUnavailable(res: Response, err: unknown): void {
+  logger.warn({ err, event: 'gdm.block_state.unavailable' }, '[gdm] Block state unavailable');
+  res.status(503).json({ error: 'Group DM safety state unavailable' });
+}
 
 async function getGroupWithCheck(gid: string, userId: string) {
   const group  = await GroupDms.findById(gid);
@@ -168,6 +175,14 @@ router.post('/', authMiddleware, async (req: Request, res: Response) => {
   // PERF: Bulk fetch instead of N+1 validation loop
   const foundUsers = await Users.findByIds(uniqueIds);
   const foundIds = new Set(foundUsers.map(u => u._id));
+  // A blocked pair gets the unknown-user answer, so the route does not reveal who blocked whom.
+  try {
+    await Promise.all(uniqueIds.filter(uid => uid !== _u.id).map(async uid => {
+      if (await isDmBlocked(_u.id, uid)) foundIds.delete(uid);
+    }));
+  } catch (err) {
+    return blockStateUnavailable(res, err);
+  }
   const missingId = uniqueIds.find(uid => !foundIds.has(uid));
   if (missingId) return void res.status(404).json({ error: `Kullanıcı bulunamadı: ${missingId}` });
 
@@ -362,7 +377,10 @@ router.post('/:gid/members', authMiddleware, async (req: Request, res: Response)
     return void res.status(429).json({ error: `Maksimum ${MAX_MEMBERS} üye` });
 
   const newUser = await Users.findById(userId);
-  if (!newUser) return void res.status(404).json({ error: 'Kullanıcı bulunamadı' });
+  let blocked: boolean;
+  try { blocked = await isDmBlocked(_u.id, userId); }
+  catch (err) { return blockStateUnavailable(res, err); }
+  if (!newUser || blocked) return void res.status(404).json({ error: 'Kullanıcı bulunamadı' });
 
   await GroupDms.addMember(String(req.params.gid ?? ''), userId);
   const me = await Users.findById(_u.id);

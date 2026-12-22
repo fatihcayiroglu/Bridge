@@ -72,8 +72,8 @@ import { callAI, AI_ENABLED } from '../lib/aiProvider';
 import { serverAllowsAi } from '../lib/aiServerPolicy';
 import logger from '../lib/logger';
 import { generateEmbedding, vectorSearch, PGVECTOR_ENABLED, EMBEDDING_PROVIDER } from '../lib/pgvector';
-import { readableChannelIds } from '../lib/permissions';
-import { createHash } from 'crypto';
+import { liveReadableChannelIds, channelAvailabilityErrors } from '../lib/channelLiveReadSet';
+import { createHash, createHmac } from 'crypto';
 import { parsePositiveIntWithinBoundQuery, parsePositiveIntWithinBoundValue } from '../lib/queryNumbers';
 
 // ── KURAL TABANLI FALLBACK ──────────────────────────────────────
@@ -104,7 +104,7 @@ async function revalidateCachedSearch(userId: string, serverId: string, cached: 
   const ids = matches.map((m) => String(m._id));
   const live = await Messages.findWhere({ _id: { $in: ids }, serverId, deletedAt: null }) as Array<{ _id: unknown; channelId: unknown; content?: unknown }>;
   const byId = new Map(live.map((m) => [String(m._id), m]));
-  const viewable = await readableChannelIds(userId, serverId, live.map((m) => String(m.channelId)));
+  const viewable = await liveReadableChannelIds(userId, serverId, live.map((m) => String(m.channelId)));
   const kept = matches.flatMap((m) => {
     const row = byId.get(String(m._id));
     return row && viewable.has(String(row.channelId)) ? [{ ...m, content: row.content }] : [];
@@ -117,6 +117,7 @@ async function revalidateCachedSearch(userId: string, serverId: string, cached: 
 
 // ── POST /api/semantic/search — Doğal dil mesaj araması ─────────
 router.post('/search', authMiddleware, limits.ai(), async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
   const _u = castAuthed(req).user;
   const body = (req.body && typeof req.body === 'object' && !Array.isArray(req.body))
     ? req.body as Record<string, unknown>
@@ -141,33 +142,16 @@ router.post('/search', authMiddleware, limits.ai(), async (req, res) => {
   const member = await Members.findOne(_u.id, serverId);
   if (!member) return res.status(403).json({ error: 'Bu sunucuya üye değilsiniz' });
 
-  // ════════════════════════════════════════════════════════════════════════
-  // ONBELLEK ANAHTARI KULLANICIYA GORE AYRILIR — YETKI SIZINTISI KAPATILDI
-  // ════════════════════════════════════════════════════════════════════════
-  // ONCEKI ANAHTAR: `sem:<serverId>:<channelId>:<query>:<days>`
-  // Kullanici kimligi YOKTU. Asagidaki `viewableChannelIds` filtresi HER
-  // ISTEKTE dogru calisiyordu, ama onbellek onu TAMAMEN kisa devre yapiyordu:
-  //
-  //   1. Sahip (veya yetkili biri) bir sorgu calistirir
-  //      → sonuc, GIZLI kanal icerigiyle birlikte onbellege yazilir
-  //   2. Ayni sunucudaki SIRADAN bir uye AYNI sorguyu calistirir
-  //      → `cache.get` isabet eder ve YETKISIZ icerik dogrudan donulur
-  //
-  // DOGRUDAN OLCULDU (gercek API, ayni sunucu, ayni sorgu):
-  //   alice (sahip)  q=hidden → matches=1     (onbellege yazildi)
-  //   bob   (uye)    q=hidden → matches=1     ← SIZINTI
-  //   Sira tersine cevrildiginde (once bob) her ikisi de 0 donuyordu —
-  //   yani sonuc, SORAN KISIYE degil, SIRAYA bagliydi.
-  //
-  // Anahtara kullanici kimligi eklemek dogru olcektir: gorunurluk kullaniciya
-  // gore hesaplanir, dolayisiyla onbellek de kullaniciya gore ayrilmalidir.
-  // P6: a server with AI off is searched by keyword only — the query is not
-  // embedded and no message is handed to an AI. The flag is part of the cache
-  // key so turning AI off or on takes effect on the next request.
+  // Results are scoped to the caller and current AI policy. Use the full query
+  // without exposing plaintext in Redis keys or command diagnostics.
   const serverAi = await serverAllowsAi(serverId);
-  const cacheKey = `sem:${_u.id}:${serverId}:${channelId || ''}:${query.slice(0,50)}:${days}:${resultLimit}:${serverAi ? 'ai' : 'noai'}`;
-  const cached = await cache.get(cacheKey);
-  if (cached) return res.json({ ...(await revalidateCachedSearch(_u.id, serverId, cached)), cached: true });
+  const secret = process.env.JWT_SECRET;
+  const cacheKey = secret && `sem:${_u.id}:v2:${createHmac('sha256', secret)
+    .update('bridge-semantic-search-v2\0')
+    .update(JSON.stringify([_u.id, serverId, channelId, query, days, resultLimit, serverAi]))
+    .digest('hex')}`;
+  const cached = cacheKey ? await cache.get<object>(cacheKey) : null;
+  if (cached) return res.json({ ...(await revalidateCachedSearch(_u.id, serverId, cached)), query, cached: true });
 
   // Mesajları getir
   const since = Date.now() - (days * 24 * 60 * 60 * 1000);
@@ -187,7 +171,7 @@ router.post('/search', authMiddleware, limits.ai(), async (req, res) => {
   //
   // Faz D'de `search.ts` sertlestirilmisti; ayni VERIYE giden bu ikinci yol
   // denetimsiz kalmisti. Filtre, sonuc uretiminden ONCE uygulanir.
-  const viewable = await readableChannelIds(_u.id, String(serverId), messages.map(m => String(m.channelId)));
+  const viewable = await liveReadableChannelIds(_u.id, String(serverId), messages.map(m => String(m.channelId)));
   messages = messages.filter(m => viewable.has(String(m.channelId)));
 
   if (!messages.length) return res.json({
@@ -324,9 +308,14 @@ router.post('/search', authMiddleware, limits.ai(), async (req, res) => {
     provider = 'rules';
   }
 
-  const out = { ...results, query, provider, total: results.matches.length, days, limit: resultLimit, aiDisabled: !AI_ENABLED || !serverAi, ...(AI_ENABLED && !serverAi ? { aiDisabledForServer: true } : {}) };
-  await cache.set(cacheKey, out, 180); // 3dk cache
-  res.json(out);
+  const summary = { provider, total: results.matches.length, days, limit: resultLimit, aiDisabled: !AI_ENABLED || !serverAi, ...(AI_ENABLED && !serverAi ? { aiDisabledForServer: true } : {}) };
+  if (cacheKey) {
+    // Cache match metadata only. Content is loaded from current readable rows
+    // on a hit, and the provider explanation is never reused across requests.
+    const matches = results.matches.map(({ content: _content, ...metadata }) => metadata);
+    await cache.set(cacheKey, { ...summary, matches }, 180);
+  }
+  res.json({ ...results, ...summary, query });
 });
 
 // ── GET /api/semantic/digest/:serverId — Haftalık özet ─────────
@@ -354,7 +343,7 @@ router.get('/digest/:serverId', authMiddleware, async (req, res) => {
   // Digest her kanal icin en cok tepki alan mesajlarin ILK 100 KARAKTERINI
   // donduruyordu; filtre olmadan bu, gorunmeyen ozel kanallarin icerigini
   // "haftalik ozet" kilifinda sizdiriyordu.
-  const digestViewable = await readableChannelIds(
+  const digestViewable = await liveReadableChannelIds(
     _u.id, serverId, allChannels.map((c: { _id: string }) => String(c._id)),
   );
   const channels = allChannels.filter((c: { _id: string }) => digestViewable.has(String(c._id)));
@@ -469,7 +458,7 @@ router.get('/engagement/:serverId', authMiddleware, async (req, res) => {
   const scores = await Promise.all(periods.map(async ({ days, since }) => {
     // FAZ G — baglilik skoru gorunmeyen kanallardan ETKILENMEZ.
     const msgsRaw = await Messages.findWhere({ serverId, createdAt: { $gt: since }, deletedAt: null, type: { $ne: 'system' } });
-    const engViewable = await readableChannelIds(
+    const engViewable = await liveReadableChannelIds(
       _u.id, serverId, msgsRaw.map((m: { channelId: string }) => String(m.channelId)),
     );
     const msgs = msgsRaw.filter((m: { channelId: string }) => engViewable.has(String(m.channelId)));
@@ -490,7 +479,7 @@ router.get('/engagement/:serverId', authMiddleware, async (req, res) => {
 
   // En aktif saatler (son 7 gün)
   const recentMsgsRaw = await Messages.findWhere({ serverId, createdAt: { $gt: now - 7 * 86400000 }, deletedAt: null, type: { $ne: 'system' } });
-  const recentViewable = await readableChannelIds(
+  const recentViewable = await liveReadableChannelIds(
     _u.id, serverId, recentMsgsRaw.map((m: { channelId: string }) => String(m.channelId)),
   );
   const recentMsgs = recentMsgsRaw.filter((m: { channelId: string }) => recentViewable.has(String(m.channelId)));
@@ -510,6 +499,9 @@ router.get('/engagement/:serverId', authMiddleware, async (req, res) => {
     generatedAt: now,
   });
 });
+
+// P7 D2: expired channels are filtered out above; an unverifiable check is a 503.
+router.use(channelAvailabilityErrors);
 
 export default router;
 

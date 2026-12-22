@@ -25,7 +25,11 @@
   import { getAPI } from './globals.js';
   import { readToken } from './auth-compat.js';
   import { apiFetch } from './api-fetch.js';
-  import { navigationOwner, lastServer, rememberServer } from './navigation-selection.js';
+  import { isNetworkFailure } from './api-error.js';
+  import { readCachedServerList, saveCachedServerList } from './local-first/navigation-cache.js';
+  import {
+    navigationOwner, lastServer, rememberServer, navigationPreferencesReady, noteNavigationRestoration,
+  } from './navigation-selection.js';
   const log = createLogger('ServerSwitcher');
 
   let { children }: { children?: Snippet } = $props();
@@ -74,14 +78,23 @@
 
     try {
       // Faz 4: apiFetch → 401'de access token'ı yeniler ve isteği bir kez tekrarlar.
-      const response = await apiFetch(`${getAPI()}/api/servers`);
-
-      if (!response.ok) {
-        log.warn('Sunucu listesi isteği başarısız', { status: response.status });
-        throw new Error('server-list-load-failed');
+      const response: unknown = await apiFetch(`${getAPI()}/api/servers`).catch((error: unknown) => error);
+      let data: unknown;
+      let fromCache = false;
+      if (isOkResponse(response)) {
+        data = await response.json() as unknown;
+      } else {
+        // P7 offline reload / server unreachable: the last authorized rail,
+        // read-only (local-first/navigation-cache.ts). Anything else fails.
+        const cacheOwner = navigationOwner(BridgeRegistry.call('getMe'));
+        const cached = cacheOwner && isNetworkFailure(response) ? await readCachedServerList(cacheOwner) : null;
+        if (!cached) {
+          log.warn('Sunucu listesi isteği başarısız', { status: (response as { status?: unknown } | null)?.status });
+          throw new Error('server-list-load-failed');
+        }
+        data = cached;
+        fromCache = true;
       }
-
-      const data = await response.json() as unknown;
       // Token refresh can rotate the JWT for the SAME account; do not drop
       // a good response solely because its token string changed. A concurrent
       // logout/account switch still invalidates the old response.
@@ -89,12 +102,28 @@
           (requestedOwner === null || requestedOwner !== navigationOwner(BridgeRegistry.call('getMe')))) return;
       servers = Array.isArray(data) ? data as RailServer[] : [];
       log.info(`${servers.length} sunucu yüklendi`);
+      const cacheOwner = navigationOwner(BridgeRegistry.call('getMe'));
+      if (!fromCache && cacheOwner) {
+        void saveCachedServerList(cacheOwner, servers.map(railSnapshot))
+          .catch((error: unknown) => log.warn('Sunucu listesi yerel kopyası yazılamadı', error));
+      }
 
-      const owner = navigationOwner(BridgeRegistry.call('getMe'));
+      let owner = navigationOwner(BridgeRegistry.call('getMe'));
+      if (owner && restoredOwner !== owner && !explicitlySelected) {
+        // #490: the remembered server comes from the acknowledged native store
+        // on Android. The rail is already rendered; only the restore decision
+        // waits (bounded, never rejects, normally already done at boot).
+        await navigationPreferencesReady();
+        // A click, logout or account switch during the read wins.
+        if (readToken() !== token &&
+            (requestedOwner === null || requestedOwner !== navigationOwner(BridgeRegistry.call('getMe')))) return;
+        owner = navigationOwner(BridgeRegistry.call('getMe'));
+      }
       if (owner && restoredOwner !== owner && !explicitlySelected) {
         restoredOwner = owner;
         const remembered = lastServer(owner);
         const allowed = servers.find(s => s._id === remembered);
+        noteNavigationRestoration('server', allowed ? 'restored' : remembered ? 'refused' : 'none');
         if (allowed) {
           if (activeId !== allowed._id) selectServer(allowed, false);
           return;
@@ -121,6 +150,20 @@
     }
   }
 
+  function isOkResponse(value: unknown): value is Response {
+    return Boolean(value) && typeof value === 'object' && (value as { ok?: unknown }).ok === true
+      && typeof (value as { json?: unknown }).json === 'function';
+  }
+
+  /** Only what the rail renders goes into the encrypted local snapshot. */
+  function railSnapshot(server: RailServer): RailServer {
+    const out: RailServer = { _id: server._id };
+    if (typeof server.name === 'string') out.name = server.name;
+    if (typeof server.icon === 'string') out.icon = server.icon;
+    if (typeof server.iconUrl === 'string') out.iconUrl = server.iconUrl;
+    return out;
+  }
+
   // ── Sunucu seçimi ──────────────────────────────────────────────────────────
   function selectServer(server: RailServer, explicit = true): void {
     if (!server?._id) return;
@@ -142,7 +185,8 @@
     document.dispatchEvent(new CustomEvent('bridge:load-channels', { detail: { serverId: server._id } }));
     document.dispatchEvent(new CustomEvent('bridge:load-members',  { detail: { serverId: server._id } }));
 
-    log.info(`Sunucu seçildi: ${server.name?.trim() || server._id}`);
+    // P7 log privacy: an id prefix, never the user-chosen server name.
+    log.info(`Sunucu seçildi (${String(server._id).slice(0, 8)})`);
   }
 
   function iconStyle(server: RailServer): string {
@@ -211,8 +255,13 @@
   }
 
   // ── Boot ───────────────────────────────────────────────────────────────────
+  // #490: start the one native boot read now, in parallel with the server
+  // fetch, so restoring never adds a native round-trip to first render.
+  void navigationPreferencesReady();
   function onAuthSuccess(): void { void loadServers(); }
   document.addEventListener('bridge:auth-success', onAuthSuccess);
+  // P7 offline reload: a local-only session renders the cached rail.
+  document.addEventListener('bridge:auth-local', onAuthSuccess);
 
   // Faz 10.11 — KULLANICI İZOLASYONU (Faz 10.7 sahiplik kuralı).
   // Rail çıkışta unmount EDİLMEZ; bu yüzden kendi özel durumunu kendisi
@@ -241,6 +290,7 @@
 
   onDestroy(() => {
     document.removeEventListener('bridge:auth-success', onAuthSuccess);
+    document.removeEventListener('bridge:auth-local', onAuthSuccess);
     document.removeEventListener('bridge:auth-logout', onLogout);
     BridgeRegistry.unregister('loadServers');
     BridgeRegistry.unregister('getAvailableServers');

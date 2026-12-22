@@ -29,6 +29,8 @@ import { hooks } from '../plugins/loader';
 import { registerPluginActionHandlers } from '../plugins/actions';
 import { makePluginActionEnvelope, type PluginActionEvent } from '../plugins/capabilities';
 import { PERMS } from '../lib/permissions';
+import { getCachedPerms } from '../lib/permCache';
+import { registerLiveAccessRecheck } from '../lib/liveAccessRecheck';
 
 
 async function emitAs<T>(event: PluginActionEvent, permission: string, payload: T, pluginId = 'test-plugin') {
@@ -134,11 +136,19 @@ describe('registerPluginActionHandlers', () => {
 
   it('plugin:grantRole → üyeye aynı sunucudaki rolü ekler', async () => {
     await mockDb.roles.insert({ _id: 'role-welcome', serverId: server._id, name: 'Welcome', position: 1, permissions: 0 });
+    const recheck = jest.fn(async () => 0);
+    registerLiveAccessRecheck(recheck);
+    const cached = (perms: number) => getCachedPerms(user._id, server._id, async () => perms, channel._id);
+    await cached(7);
     await emitAs('plugin:grantRole', 'roles:assign', {
       userId:   user._id,
       serverId: server._id,
       roleId:   'role-welcome',
     });
+    registerLiveAccessRecheck(null);
+    // A channel can deny the new role: no stale cached permissions, and open sockets are rechecked.
+    expect(await cached(1)).toBe(1);
+    expect(recheck).toHaveBeenCalledWith(server._id, { userId: user._id });
 
     const member = await mockDb.members.findOne({ userId: user._id, serverId: server._id });
     const roles  = readRoles(member!.roles);

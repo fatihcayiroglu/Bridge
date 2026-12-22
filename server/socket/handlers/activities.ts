@@ -8,12 +8,11 @@ import logger from '../../lib/logger';
 import { validateSocketPayload, socketSchemas } from '../../middleware/validate';
 import { resolvePermissions, hasPermission, PERMS } from '../../lib/permissions';
 import { Channels } from '../../db/repositories';
-// Sprint 83: Draw Together aktivitesi
-import { registerDrawTogetherHandlers } from './activities/draw-together';
-// Sprint 85: Chess sunucu arbiter
-import { registerChessHandlers } from './activities/chess-arbiter';
 import { isolateSocketHandler } from '../handlerIsolation';
 import { activityStore, type ActivitySession } from './activity-store';
+import { detachWatchSocket, endWatchSession } from './activities/watch-together';
+import { detachDrawSocket, endDrawSession } from './activities/draw-together';
+import { endChessSession } from './activities/chess-arbiter';
 
 
 // ── State is owned by activity-store (Redis in clustered production). ─────────
@@ -65,6 +64,90 @@ function _participantSockets(session: ActivitySession): Map<string, string> {
   return session.participantSockets ?? (session.participantSockets = new Map());
 }
 
+/** Yardımcı oturum temizliği fail-safe: activity yaşam döngüsünü ASLA düşürmez. */
+async function _cleanupAux(
+  operation: () => Promise<unknown>,
+  event: string,
+  channelId: string,
+): Promise<void> {
+  try {
+    await operation();
+  } catch (err) {
+    logger.warn({ err, event, channelId }, '[activities] aux-session cleanup failed');
+  }
+}
+
+/** Hem watch hem draw hem chess oturumunu kapatır (activity:ended / yeni activity). */
+async function _endAuxSessions(channelId: string, io: HandlerServer, event: string, afterEnd = false): Promise<void> {
+  const steps: Array<[string, () => Promise<unknown>]> = [
+    ['watch', () => endWatchSession(channelId, { io })],
+    ['draw', () => endDrawSession(channelId, { io })],
+    ['chess', () => endChessSession(channelId)],
+  ];
+  for (const [name, end] of steps) {
+    // After an activity ended, another one may already run here (started through any node). Its
+    // start has cleaned up the old state, so a late cleanup would only wipe the new one.
+    if (afterEnd && await activityStore.get(channelId).catch(() => null)) return;
+    await _cleanupAux(end, `${event}.${name}_end_failed`, channelId);
+  }
+}
+
+/** Yalnız bu soketi hem watch hem draw oturumundan çıkarır. */
+async function _detachAuxSessions(
+  channelId: string,
+  socketId: string,
+  io: HandlerServer,
+  socket: HandlerSocket,
+  event: string,
+): Promise<void> {
+  await _cleanupAux(
+    () => detachWatchSocket(channelId, socketId, { io, socket }),
+    `${event}.watch_detach_failed`,
+    channelId,
+  );
+  await _cleanupAux(
+    () => detachDrawSocket(channelId, socketId, { io, socket }),
+    `${event}.draw_detach_failed`,
+    channelId,
+  );
+}
+
+// ── Yetim oturum tespiti ─────────────────────────────────────────────────────
+//
+// Aktivite oturumu Redis'te 6 saat TTL ile yaşar. Süreç çökerse, düğüm
+// öldürülürse ya da Redis bağlantısı koparsa `disconnect` hiç çalışmaz; geride
+// hiçbir canlı soketi olmayan bir oturum kalır ve `activity:start` o kanalı
+// saatlerce kilitler ("Bu kanalda zaten bir aktivite aktif."). Kural: oturum
+// ancak GERÇEKTEN canlı bir katılımcı soketi varsa aktiftir.
+//
+// Güvenli taraf: canlılık KANITLANAMIYORSA oturum aktif sayılır. Yanlış
+// devralma, süren bir oyunu ortasından keser; yanlış reddetme yalnız bekletir.
+
+/** `voice:<channelId>` içindeki soket kimlikleri; `null` = kanıtlanamadı. */
+async function _liveVoiceSocketIds(io: HandlerServer, channelId: string): Promise<Set<string> | null> {
+  if (typeof io.in !== 'function') return null;
+  try {
+    const sockets = await io.in(`voice:${channelId}`).fetchSockets();
+    return new Set(sockets.map(s => s.id));
+  } catch {
+    return null;
+  }
+}
+
+/** Oturum yetim mi? Yalnız soket sahipliği taşıyan ve TÜM soketleri ses
+ * odasından ayrılmış oturumlar devralınabilir. Eski (legacy) biçim ve
+ * kanıtlanamayan canlılık her zaman `false` döner. */
+async function _isOrphanSession(io: HandlerServer, channelId: string, session: ActivitySession): Promise<boolean> {
+  const sockets = session.participantSockets;
+  if (!sockets || sockets.size === 0) return false;
+  const live = await _liveVoiceSocketIds(io, channelId);
+  if (!live) return false;
+  for (const socketId of sockets.keys()) {
+    if (live.has(socketId)) return false;
+  }
+  return true;
+}
+
 /** Remove only this connection. Returns true when the user has no other
  * joined socket and was therefore removed from the public participant set. */
 function _removeParticipantSocket(session: ActivitySession, socketId: string, userId: string): boolean {
@@ -96,6 +179,59 @@ export function registerActivityHandlers(
     ? socket.id
     : `activity-socket:${uuidv4()}`;
 
+  // ── Ortak ayrılma yolu ──────────────────────────────────────────────────────
+  // `activity:leave` ve ses odasından ayrılma aynı kuralları uygulamak
+  // ZORUNDADIR; iki kopya zamanla ayrışır. Tek uygulama:
+  //   · bu soketi participantSockets'tan düşür,
+  //   · host gitti ya da kimse kalmadıysa oturumu bitir (watch/draw/chess dahil),
+  //   · aksi hâlde yalnız bu soketin yan oturum katılımını kaldır.
+  async function leaveJoinedChannel(channelId: string, source = 'activity.leave'): Promise<void> {
+    const outcome = await activityStore.withLock(channelId, async () => {
+      const session = await activityStore.get(channelId);
+      if (!session || !session.participants.has(userId)) return null;
+      _removeParticipantSocket(session, activitySocketId, userId);
+      if (session.participants.size === 0 || !session.participants.has(session.hostUserId)) {
+        await activityStore.del(channelId);
+        return { ended: true as const, sessionId: session.sessionId, participants: [] as string[] };
+      }
+      await activityStore.set(channelId, session);
+      return { ended: false as const, sessionId: session.sessionId, participants: [...session.participants] };
+    });
+    joinedActivityChannels.delete(channelId);
+    if (!outcome) return;
+    if (outcome.ended) {
+      // Activity bitti: kanalın watch ve draw oturumları da bitmeli (yetim kayıt yok).
+      await _endAuxSessions(channelId, io, `${source}.cleanup_failed`, true);
+      io.to([`channel:${channelId}`, `voice:${channelId}`]).emit('activity:ended', { channelId, sessionId: outcome.sessionId });
+      logger.info({ event: 'activity.ended', channelId, sessionId: outcome.sessionId }, 'Activity ended');
+    } else {
+      // Yalnız BU soketin watch/draw katılımı kalkar; diğer sekmeler korunur.
+      await _detachAuxSessions(channelId, activitySocketId, io, socket, source);
+      io.to([`channel:${channelId}`, `voice:${channelId}`]).emit('activity:participants_updated', { channelId, participants: outcome.participants });
+    }
+  }
+
+  // Ses ayrılmasının sahibi `voice:leave`/`leaveVoice` yoludur; oradan çağrılır.
+  // Kapsam bu soketin GERÇEKTEN katıldığı kanallarla sınırlıdır: istemcinin
+  // gönderdiği herhangi bir kanal kimliği başka bir oturumu etkileyemez.
+  socket.leaveActivitiesForChannel = async (channelId: string) => {
+    if (!channelId) return;
+    // draw:join / wt:join do not require activity:join, so these rooms are checked on
+    // their own. They are left first: access must end even if the store is unavailable.
+    const auxRooms = [`draw:${channelId}`, `wt:${channelId}`].filter(room => socket.rooms.has(room));
+    for (const room of auxRooms) socket.leave(room);
+    if (joinedActivityChannels.has(channelId)) await leaveJoinedChannel(channelId);
+    else if (auxRooms.length > 0) await _detachAuxSessions(channelId, activitySocketId, io, socket, 'activity.voice_leave');
+  };
+
+  /** A voice departure while a start/join was being stored found nothing to clean up
+   *  (the channel was not registered yet). Undo the stored participation here. */
+  async function leftVoiceMeanwhile(channelId: string): Promise<boolean> {
+    if (socket.rooms.has(`voice:${channelId}`)) return false;
+    await leaveJoinedChannel(channelId);
+    return true;
+  }
+
   // ── activity:start ──────────────────────────────────────────────────────────
   socket.on('activity:start', isolateSocketHandler(socket, 'activity:start', async (payload: { activityId: string; channelId: string; serverId: string }) => {
     if (!validateSocketPayload(payload, socketSchemas.activityStart).valid) return;
@@ -114,24 +250,42 @@ export function registerActivityHandlers(
       return;
     }
 
+    // Asked before the lock: with an unresponsive node the answer takes as long as the lock lease.
+    const observed = await activityStore.get(channelId);
+    const orphanId = observed && await _isOrphanSession(io, channelId, observed) ? observed.sessionId : null;
     const result = await activityStore.withLock(channelId, async () => {
-      if (await activityStore.get(channelId)) return null;
+      const existing = await activityStore.get(channelId);
+      if (existing && existing.sessionId !== orphanId) return null;
       const session: ActivitySession = {
         activityId, channelId, serverId: authority.serverId, hostUserId: userId,
         participants: new Set([userId]), participantSockets: new Map([[activitySocketId, userId]]),
         startedAt: Date.now(), sessionId: uuidv4(),
       };
       await activityStore.set(channelId, session);
-      return session;
+      return { session, recoveredFrom: existing?.sessionId };
     });
     if (!result) {
       socket.emit('activity:error', { message: 'Bu kanalda zaten bir aktivite aktif.' });
       return;
     }
+    const { session: startedSession, recoveredFrom } = result;
+    if (recoveredFrom) {
+      // Yetim oturum devralındı: sahibi/soketleri yok, ama bayat yan oturumlar
+      // (watch/draw/chess) hâlâ kanalda olabilir; aşağıdaki temizlik onları
+      // kapatır. Kanıt: tüm participant soketleri `voice:<channelId>` dışında.
+      logger.warn(
+        { event: 'activity.orphan_recovered', channelId, previousSessionId: recoveredFrom, sessionId: startedSession.sessionId },
+        'Orphan activity session recovered',
+      );
+    }
     joinedActivityChannels.add(channelId);
-    const serialized = _serializeSession(result);
-    io.to(`channel:${channelId}`).emit('activity:started', serialized);
-    logger.info({ event: 'activity.started', activityId, channelId, hostUserId: userId, sessionId: result.sessionId }, 'Activity started');
+    if (await leftVoiceMeanwhile(channelId)) return;
+    // Yeni activity, önceki oturumdan kalan bayat watch/draw durumunu devralmaz.
+    await _endAuxSessions(channelId, io, 'activity.start.cleanup_failed');
+    const serialized = _serializeSession(startedSession);
+    // A redirected SFU owner socket is in the voice room, while channel updates also reach the app socket.
+    io.to([`channel:${channelId}`, `voice:${channelId}`]).emit('activity:started', serialized);
+    logger.info({ event: 'activity.started', activityId, channelId, hostUserId: userId, sessionId: startedSession.sessionId }, 'Activity started');
   }));
 
   // ── activity:join ───────────────────────────────────────────────────────────
@@ -140,16 +294,20 @@ export function registerActivityHandlers(
     const { channelId, sessionId } = payload ?? {};
     if (!channelId || !sessionId) return;
 
-    // Read only enough canonical state to derive the server authority, then
-    // re-read under the mutation lock before changing participants.
-    const observed = await activityStore.get(channelId);
-    if (!observed || observed.sessionId !== sessionId) {
+    // X-P9-I (2026-11-25): authorise BEFORE reading the session. Reading first answered "not found" vs "no access"
+    // and so told a caller without access whether a session existed in that channel. Both now get the same answer.
+    // The server authority comes from the channel itself; the session must belong to that server.
+    const access = await _authorizeActivityChannel(socket, userId, channelId);
+    const observed = access ? await activityStore.get(channelId) : null;
+    if (!access || !observed || observed.sessionId !== sessionId || observed.serverId !== access.serverId) {
       socket.emit('activity:error', { message: 'Aktivite oturumu bulunamadı.' }); return;
     }
-    if (!await _authorizeActivityChannel(socket, userId, channelId, observed.serverId)) {
-      socket.emit('activity:error', { message: 'Bu aktiviteye erişim izniniz yok.' }); return;
-    }
-    const joined = await activityStore.withLock(channelId, async () => {
+    // A stale session id must not resurrect an orphan: `activity:start` takes
+    // over such a session, so joining it would re-created the same ghost
+    // participant list it is meant to replace. Same liveness rule, fail-closed.
+    // Asked before the lock, as in `activity:start`.
+    const orphan = await _isOrphanSession(io, channelId, observed);
+    const joined = orphan ? null : await activityStore.withLock(channelId, async () => {
       const session = await activityStore.get(channelId);
       if (!session || session.sessionId !== sessionId || session.serverId !== observed.serverId) return null;
       session.participants.add(userId);
@@ -159,7 +317,8 @@ export function registerActivityHandlers(
     });
     if (!joined) { socket.emit('activity:error', { message: 'Aktivite oturumu bulunamadı.' }); return; }
     joinedActivityChannels.add(channelId);
-    io.to(`channel:${channelId}`).emit('activity:participants_updated', { channelId, participants: [...joined.participants] });
+    if (await leftVoiceMeanwhile(channelId)) return;
+    io.to([`channel:${channelId}`, `voice:${channelId}`]).emit('activity:participants_updated', { channelId, participants: [...joined.participants] });
     socket.emit('activity:join_ok', _serializeSession(joined));
     logger.info({ event: 'activity.joined', channelId, userId, sessionId }, 'User joined activity');
   }));
@@ -169,71 +328,39 @@ export function registerActivityHandlers(
     if (!validateSocketPayload(payload, socketSchemas.activityChannelId).valid) return;
     const { channelId } = payload ?? {};
     if (!channelId) return;
-    const outcome = await activityStore.withLock(channelId, async () => {
-      const session = await activityStore.get(channelId);
-      if (!session || !session.participants.has(userId)) return null;
-      _removeParticipantSocket(session, activitySocketId, userId);
-      if (session.participants.size === 0 || !session.participants.has(session.hostUserId)) {
-        await activityStore.del(channelId);
-        return { ended: true as const, sessionId: session.sessionId, participants: [] as string[] };
-      }
-      await activityStore.set(channelId, session);
-      return { ended: false as const, sessionId: session.sessionId, participants: [...session.participants] };
-    });
-    joinedActivityChannels.delete(channelId);
-    if (!outcome) return;
-    if (outcome.ended) {
-      io.to(`channel:${channelId}`).emit('activity:ended', { channelId });
-      logger.info({ event: 'activity.ended', channelId, sessionId: outcome.sessionId }, 'Activity ended');
-    } else {
-      io.to(`channel:${channelId}`).emit('activity:participants_updated', { channelId, participants: outcome.participants });
-    }
+    await leaveJoinedChannel(channelId);
   }));
 
   // ── activity:list ───────────────────────────────────────────────────────────
-  socket.on('activity:list', isolateSocketHandler(socket, 'activity:list', async (payload: { channelId: string }) => {
-    if (!validateSocketPayload(payload, socketSchemas.activityChannelId).valid) return;
-    const { channelId } = payload ?? {};
+  socket.on('activity:list', isolateSocketHandler(socket, 'activity:list', async (payload: { channelId: string; requestId?: string }) => {
+    if (!validateSocketPayload(payload, socketSchemas.activityList).valid) return;
+    const { channelId, requestId } = payload ?? {};
     if (!channelId) return;
+    const reply = (session: ReturnType<typeof _serializeSession> | null) =>
+      socket.emit('activity:list_result', requestId ? { requestId, session } : session);
     const session = await activityStore.get(channelId);
-    if (!session) return socket.emit('activity:list_result', null);
+    if (!session) return reply(null);
+    // Advertise only sessions that still have a live participant socket. An
+    // orphan is recoverable through `activity:start`, but showing it as active
+    // would send clients back into a session whose host and participants are gone.
+    if (await _isOrphanSession(io, channelId, session)) return reply(null);
     const authority = await _authorizeActivityChannel(socket, userId, channelId, session.serverId);
-    socket.emit('activity:list_result', authority ? _serializeSession(session) : null);
+    reply(authority ? _serializeSession(session) : null);
   }));
 
-  // ── Sprint 83: Draw Together (aktivite bazlı gerçek zamanlı çizim) ─────────────
-  // User nesnesini activities.ts'deki user._id yerine string userId'den kur.
-  // displayName ve avatarColor socket bağlantısında henüz bilinmediğinden
-  // draw-together handler kendi içinde DB'den çeker (lazy fetch).
-  // ── Sprint 85: Chess arbiter ────────────────────────────────────────────────
-  registerChessHandlers(socket, io, userId);
-
-  // ── Sprint 83: Draw Together ─────────────────────────────────────────────────
-  registerDrawTogetherHandlers(socket, io, {
-    _id:          userId,
-    displayName:  (socket as unknown as { displayName?: string }).displayName ?? userId,
-    avatarColor:  (socket as unknown as { avatarColor?: string }).avatarColor  ?? '#2d9cdb',
-  });
+  // Alt aktivite handler'ları (chess / draw-together / watch-together) BURADA
+  // kaydedilmez. Tek sahipleri `socket/index.ts` bağlantı kurulumudur; orada
+  // kullanıcının gerçek displayName/avatarColor değerleri de geçirilir.
+  // Daha önce burada da kaydediliyorlardı: aynı sokete iki `socket.on`
+  // dinleyicisi bağlanıyor, join/mutasyonlar iki kez işleniyor ve yayınlar
+  // çoğalıyordu (Round 9 Watch Together ile birlikte fark edildi).
 
   // ── Disconnect temizliği ─────────────────────────────────────────────────────
   socket.on('disconnect', isolateSocketHandler(socket, 'disconnect', async () => {
     const channels = [...joinedActivityChannels];
     joinedActivityChannels.clear();
     for (const channelId of channels) {
-      const outcome = await activityStore.withLock(channelId, async () => {
-        const session = await activityStore.get(channelId);
-        if (!session || !session.participants.has(userId)) return null;
-        _removeParticipantSocket(session, activitySocketId, userId);
-        if (session.participants.size === 0 || !session.participants.has(session.hostUserId)) {
-          await activityStore.del(channelId);
-          return { ended: true as const, participants: [] as string[] };
-        }
-        await activityStore.set(channelId, session);
-        return { ended: false as const, participants: [...session.participants] };
-      });
-      if (!outcome) continue;
-      if (outcome.ended) io.to(`channel:${channelId}`).emit('activity:ended', { channelId });
-      else io.to(`channel:${channelId}`).emit('activity:participants_updated', { channelId, participants: outcome.participants });
+      await leaveJoinedChannel(channelId, 'activity.disconnect');
     }
   }));
 }

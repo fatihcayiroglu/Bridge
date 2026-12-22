@@ -3,8 +3,11 @@
 
 import { v4 as uuidv4 } from 'uuid';
 import db from '../loader';
-import type { ScheduledMessage } from './types/entities';
+import type { Message, ScheduledMessage } from './types/entities';
 import { postgresPoolOrTestFallback } from './postgresInvariant';
+import { PgCollection } from '../postgres/pgCollection';
+import { withTransaction } from '../postgres/transaction';
+import { RAW_TEXT_FORMAT } from '../../lib/storedText';
 import { parsePersistedEpochMillis } from '../../lib/persistedEpoch';
 import { parsePersistedNonNegativeInteger } from '../../lib/persistedInteger';
 
@@ -13,6 +16,9 @@ export type ScheduledClaim = ScheduledMessage & {
   claimUntil: number;
   dispatchAttempts: number;
 };
+
+type MessageScope = Pick<Message, 'userId' | 'serverId' | 'channelId'>;
+export type ScheduledDraft = Pick<Message, '_id' | 'username' | 'displayName' | 'avatarColor' | 'content'>;
 
 let testClaimSerial: Promise<void> = Promise.resolve();
 
@@ -161,6 +167,45 @@ class ScheduledMessageRepository {
       { $set: { sent: true, sentAt, claimOwner: null, claimUntil: null, lastError: null } },
     );
     return Number((result as { updated?: number } | null)?.updated ?? 0) > 0;
+  }
+
+  /** Atomically persist the message and finish the claim while the schedule row is locked. */
+  async completeDispatch(id: string, claimOwner: string, prepared: MessageScope, draft: ScheduledDraft | null, sentAt = Date.now()): Promise<Message | null> {
+    requireId(id, 'scheduled-message id');
+    requireClaimOwner(claimOwner);
+    requireSafeTimestamp(sentAt, 'scheduled-message sentAt');
+    const scope = { userId: prepared.userId, serverId: prepared.serverId, channelId: prepared.channelId };
+    const lookup = { scheduledId: id, ...scope };
+    const buildMessage = () => {
+      if (!draft) throw new Error('Previously delivered scheduled message is missing');
+      return {
+        ...draft, ...lookup, contentFormat: RAW_TEXT_FORMAT, type: 'normal', reactions: '{}', createdAt: sentAt,
+      } as const;
+    };
+    const rawPool = (db as unknown as { _pool?: import('pg').Pool })._pool;
+    const pg = postgresPoolOrTestFallback(rawPool?.connect ? rawPool : null, 'ScheduledMessageRepository completeDispatch');
+    if (pg) {
+      return withTransaction(async client => {
+        const claimed = await client.query(
+          `UPDATE scheduled_msgs SET sent = TRUE, "sentAt" = $3, "claimOwner" = NULL, "claimUntil" = NULL, "lastError" = NULL
+            WHERE _id = $1 AND "claimOwner" = $2 AND sent = FALSE AND "cancelledAt" IS NULL AND "failedAt" IS NULL
+              AND "claimUntil" > EXTRACT(EPOCH FROM clock_timestamp()) * 1000
+              AND "userId" = $4 AND "serverId" = $5 AND "channelId" = $6`,
+          [id, claimOwner, sentAt, scope.userId, scope.serverId, scope.channelId],
+        );
+        if (claimed.rowCount !== 1) return null;
+        const messages = new PgCollection<Message>({
+          connect: async () => ({ query: client.query.bind(client), release() {} }),
+        }, 'messages');
+        const message = await messages.findOne(lookup) ?? await messages.insert(buildMessage());
+        if (message.scheduledId !== id) throw new Error('Scheduled message identity conflict');
+        return message;
+      });
+    }
+    const claim = await db.scheduledMsgs.findOne({ _id: id, claimOwner, sent: false, cancelledAt: null, failedAt: null, ...scope });
+    if (!claim || (parsePersistedEpochMillis(claim.claimUntil) ?? 0) <= sentAt) return null;
+    const message = await db.messages.findOne(lookup) ?? await db.messages.insert(buildMessage());
+    return await this.finalizeSent(id, claimOwner, sentAt) ? message : null;
   }
 
   async releaseClaim(id: string, claimOwner: string, error: string, retryAt: number): Promise<boolean> {

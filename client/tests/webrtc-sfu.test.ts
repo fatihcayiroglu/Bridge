@@ -402,6 +402,16 @@ describe('loadSavedDevices()', () => {
     expect(rtc.selectedCameraId).toBeNull();
     expect(rtc.selectedSpeakerId).toBeNull();
   });
+
+  it('restores an explicit output at creation without letting a legacy choice override system default', async () => {
+    localStorage.setItem('bridge-speaker', 'old-speaker');
+    expect((await makeRTC()).rtc.selectedSpeakerId).toBe('old-speaker');
+    localStorage.setItem('bridge:device:speaker', '');
+    const { rtc } = await makeRTC();
+    expect(rtc.selectedSpeakerId).toBeNull();
+    rtc.loadSavedDevices();
+    expect(rtc.selectedSpeakerId).toBeNull();
+  });
 });
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -450,6 +460,7 @@ describe('setMuted()', () => {
     expect(socket.emitted.filter(e => e.event === 'voice:state-update')).toHaveLength(0);
 
     rtc.currentChannelId = 'ch-1';
+    rtc.localStream = makeStream([makeTrack('audio')]); // an unmuted in-call state requires a microphone
     rtc.setMuted(false);
     const state = socket.emitted.filter(e => e.event === 'voice:state-update');
     expect(state).toHaveLength(1);
@@ -956,6 +967,65 @@ describe('SFU media/device owner behavior', () => {
     await expect(rtc.startScreenShare()).resolves.toBe(false);
   });
 
+  it('P8-03: with codec negotiation on, produces with the shared SVC codec and falls back to the default on failure', async () => {
+    const { rtc } = await makeRTC({ sfu: true });
+    const VP9 = { kind: 'video', mimeType: 'video/VP9', clockRate: 90000 };
+    rtc.device = { rtpCapabilities: { codecs: [{ kind: 'video', mimeType: 'video/VP8' }, VP9] }, load: vi.fn() };
+    const encodingInfo = vi.fn(async () => ({ supported: true, smooth: true, powerEfficient: false }));
+    const hadCaps = Object.getOwnPropertyDescriptor(navigator, 'mediaCapabilities');
+    Object.defineProperty(navigator, 'mediaCapabilities', { configurable: true, value: { encodingInfo } });
+    localStorage.setItem('bridge:media:codec-negotiation', 'on');
+    try {
+      const screen = makeTrack('video'); const camera = makeTrack('video');
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {
+        getDisplayMedia: vi.fn(async () => makeStream([screen])), getUserMedia: vi.fn(async () => makeStream([camera])),
+      } });
+      const send = makeTransport('send-codec');
+      const screenProducer = makeProducer('screen-svc'); const videoProducer = makeProducer('video-default');
+      send.produce.mockImplementation(async (opts: any) => (opts.appData?.screen ? screenProducer : videoProducer));
+      rtc.localStream = makeStream([makeTrack('audio')]); rtc.currentChannelId = 'voice-codec'; rtc.sendTransport = send;
+
+      await expect(rtc.startScreenShare('1080p30', false)).resolves.toBe(true);
+      expect(send.produce).toHaveBeenLastCalledWith(expect.objectContaining({
+        appData: { screen: true }, codec: VP9, encodings: [{ maxBitrate: expect.any(Number), scalabilityMode: 'L1T3' }],
+      }));
+      expect(rtc.videoCodecPlans.screen).toBe('video/VP9:L1T3');
+
+      // Camera: software VP9 is not enough for spatial SVC, so the proven simulcast default is kept.
+      await expect(rtc.enableVideo(true)).resolves.toBe(true);
+      const cameraCall = send.produce.mock.calls.at(-1)![0];
+      expect(cameraCall.codec).toBeUndefined();
+      expect(cameraCall.encodings.every((e: RTCRtpEncodingParameters) => e.scalabilityMode === undefined)).toBe(true);
+      expect(rtc.videoCodecPlans.camera).toBe('video/AV1:not-shared,video/VP9:software-only');
+
+      // A producer that the browser refuses with the chosen codec is retried once with the default.
+      rtc.stopScreenShare();
+      send.produce.mockReset();
+      send.produce.mockRejectedValueOnce(new Error('unsupported codec')).mockResolvedValueOnce(screenProducer);
+      await expect(rtc.startScreenShare('1080p30', false)).resolves.toBe(true);
+      expect(send.produce).toHaveBeenCalledTimes(2);
+      expect(send.produce.mock.calls[1]![0].codec).toBeUndefined();
+      expect(rtc.videoCodecPlans.screen).toBe('video/VP9:L1T3:produce-failed:unsupported codec');
+      rtc.stopScreenShare();
+      send.produce.mockReset();
+      send.produce.mockRejectedValueOnce('plain refusal').mockResolvedValueOnce(screenProducer);
+      await expect(rtc.startScreenShare('1080p30', false)).resolves.toBe(true);
+      expect(rtc.videoCodecPlans.screen).toBe('video/VP9:L1T3:produce-failed:plain refusal');
+
+      // No shared candidate (and no device yet): default, with the reason recorded.
+      rtc.stopScreenShare();
+      rtc.device = null;
+      send.produce.mockReset(); send.produce.mockResolvedValue(screenProducer);
+      await expect(rtc.startScreenShare('1080p30', false)).resolves.toBe(true);
+      expect(send.produce.mock.calls[0]![0].codec).toBeUndefined();
+      expect(rtc.videoCodecPlans.screen).toBe('video/AV1:not-shared,video/VP9:not-shared');
+    } finally {
+      localStorage.removeItem('bridge:media:codec-negotiation');
+      if (hadCaps) Object.defineProperty(navigator, 'mediaCapabilities', hadCaps);
+      else delete (navigator as { mediaCapabilities?: unknown }).mediaCapabilities;
+    }
+  });
+
   it('switches active camera/speaker devices, contains sink failures, and preserves choices while idle', async () => {
     const { rtc } = await makeRTC({ sfu: true });
     const oldVideo = makeTrack('video'); const nextVideo = makeTrack('video');
@@ -974,6 +1044,13 @@ describe('SFU media/device owner behavior', () => {
     a.className = 'remote-audio'; a.setSinkId = ok; b.setSinkId = fail; document.body.append(a, b);
     await expect(rtc.setSpeakerDevice('speaker-next')).resolves.toBeUndefined();
     expect(ok).toHaveBeenCalledWith('speaker-next'); expect(fail).toHaveBeenCalledWith('speaker-next');
+    await expect(rtc.setSpeakerDevice('')).resolves.toBeUndefined();
+    expect(rtc.selectedSpeakerId).toBeNull();
+    expect(localStorage.getItem('bridge-speaker')).toBe('');
+    await vi.waitFor(() => {
+      expect(ok).toHaveBeenLastCalledWith('');
+      expect(fail).toHaveBeenLastCalledWith('');
+    });
 
     rtc.currentChannelId = null; rtc.localStream = null; rtc.videoOn = false;
     await rtc.setMicDevice('idle-mic'); await rtc.setCameraDevice('idle-camera');
@@ -1040,6 +1117,33 @@ describe('SFU and P2P socket event routing', () => {
     expect(remove).toHaveBeenCalledWith('peer-b');
     socket.dispatch('voice:peer-state', { socketId: 'peer-a', muted: true });
     expect(update).toHaveBeenCalledWith('peer-a', { muted: true });
+  });
+
+  it('relays speaking state only from the current media socket and voice channel', async () => {
+    vi.resetModules();
+    const { BridgeRTC } = await import('../js/webrtc-sfu');
+    const appSocket = makeInteractiveSocket();
+    const mediaSocket = makeInteractiveSocket();
+    const rtc = new BridgeRTC(appSocket as any) as any;
+    const speaking = vi.fn();
+    const registry = (await import('../js/core/bridge-registry')).BridgeRegistry;
+    vi.mocked(registry.get).mockImplementation(voicePanelOwners({ updatePeerSpeaking: speaking }));
+    rtc.currentChannelId = 'current-room';
+    rtc._sfuSocket = mediaSocket;
+    rtc._bindSocketEvents(mediaSocket);
+
+    await appSocket.dispatch('voice:activity', { socketId: 'old', speaking: true });
+    await mediaSocket.dispatch('voice:activity', null);
+    await mediaSocket.dispatch('voice:activity', { socketId: 'other', channelId: 'previous-room', speaking: true });
+    await mediaSocket.dispatch('voice:activity', { socketId: '', speaking: true });
+    await mediaSocket.dispatch('voice:activity', { socketId: 'bad', speaking: 'true' });
+    expect(speaking).not.toHaveBeenCalled();
+
+    await mediaSocket.dispatch('voice:activity', { socketId: 'peer', speaking: true });
+    await mediaSocket.dispatch('voice:activity', { socketId: 'peer', channelId: 'current-room', speaking: false });
+    rtc.currentChannelId = null;
+    await mediaSocket.dispatch('voice:activity', { socketId: 'peer', speaking: true });
+    expect(speaking.mock.calls).toEqual([['peer', true], ['peer', false]]);
   });
 
   it('executes the fallback offer/answer/ICE/track/terminal-peer state machine only outside SFU mode', async () => {
@@ -1406,6 +1510,7 @@ describe('SFU join and transport exceptional paths', () => {
 describe('SFU media ownership edge cases', () => {
   it('handles audio-less streams and closes a produced audio track on trackended', async () => {
     const { rtc, socket } = await makeRTC({ sfu: true });
+    rtc.currentChannelId = 'audio-owner-channel';
     const send = makeTransport('audio-owner');
     rtc.sendTransport = send;
     rtc.localStream = makeStream([makeTrack('video')]);
@@ -2496,6 +2601,42 @@ describe('SFU media session recovery', () => {
     expect(events.at(-1)).toEqual({ type: 'bridge:voice-left', detail: { reason: 'socket-disconnect' } });
   });
 
+  it('keeps the voice room intent during a connection authority outage on the app socket', async () => {
+    const { rtc, socket, events } = await inCall();
+    rtc._sfuJoin = vi.fn(async () => { rtc.sendTransport = makeTransport('send-after-authority'); });
+
+    await socket.dispatch('error', { code: 'CONNECTION_LIMIT_UNAVAILABLE' });
+    socket.connected = false;
+    await socket.dispatch('disconnect', 'io server disconnect');
+    expect(rtc.currentChannelId).toBe('voice-recover');
+    expect(rtc._sfuJoin).not.toHaveBeenCalled();
+
+    socket.connected = true;
+    await socket.dispatch('userAuthenticated');
+    await rtc._recovery;
+    expect(rtc._sfuJoin).toHaveBeenCalledOnce();
+    expect(events.at(-1)?.type).toBe('bridge:voice-reconnected');
+  });
+
+  it('recovers through the app socket during a connection authority outage on the dedicated owner', async () => {
+    const { rtc, socket } = await inCall();
+    const owner = makeInteractiveSocket();
+    owner.connected = true;
+    rtc._dedicatedSfuSocket = owner;
+    rtc._sfuSocket = owner;
+    rtc._bindSocketEvents(owner);
+    rtc._sfuJoin = vi.fn(async () => { rtc.sendTransport = makeTransport('send-after-owner-authority'); });
+
+    await owner.dispatch('error', { code: 'CONNECTION_LIMIT_UNAVAILABLE' });
+    owner.connected = false;
+    await owner.dispatch('disconnect', 'io server disconnect');
+    await rtc._recovery;
+
+    expect(rtc.currentChannelId).toBe('voice-recover');
+    expect(rtc._sfuSocket).toBe(socket);
+    expect(rtc._sfuJoin).toHaveBeenCalledOnce();
+  });
+
   it('an explicit leave during recovery stops it', async () => {
     const { rtc, socket } = await inCall();
     rtc._sfuJoin = vi.fn();
@@ -2676,7 +2817,436 @@ describe('engine-originated state reaches the voice UI', () => {
   });
 });
 
+// ════════════════════════════════════════════════════════════════════════════
+// P7 (MEDIA-11 LC-05): after the microphone ended, "unmuted" must mean "heard"
+// ════════════════════════════════════════════════════════════════════════════
+// Measured in the real media lab (LC-05): the device loss closes the audio producer and marks the
+// user muted. The code then let `setMuted(false)` flip the flag and broadcast `muted:false` while NO
+// producer existed and the only track had ended — the UI and every peer showed an unmuted speaker
+// nobody could hear; only leave/rejoin recovered. A device change after the loss only called
+// replaceTrack on the (closed) producer, so it did not publish either.
+describe('P7 — unmute after the microphone is gone re-acquires and republishes first', () => {
+  function stubMic(getUserMedia: ReturnType<typeof vi.fn>): () => void {
+    const previous = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+    return () => {
+      if (previous) Object.defineProperty(navigator, 'mediaDevices', previous);
+      else delete (navigator as any).mediaDevices;
+    };
+  }
+  async function lostMicCall() {
+    const { rtc, socket } = await makeRTC({ sfu: true });
+    rtc.currentChannelId = 'voice-mic-restore';
+    (rtc as any)._sfuSocket = socket;
+    const send = makeTransport('send-restore');
+    rtc.sendTransport = send;
+    const ended = makeTrack('audio'); (ended as any).readyState = 'ended';
+    rtc.localStream = makeStream([ended]);
+    rtc.producers.set('audio', makeProducer('audio-lost'));
+    const muted: boolean[] = [];
+    document.addEventListener('bridge:voice-local-state', (e) => muted.push((e as CustomEvent).detail.muted));
+    (rtc as any)._onMicrophoneLost();             // the device went away underneath the call
+    return { rtc, socket, send, ended, muted };
+  }
+
+  it('unmute re-captures the microphone and publishes it BEFORE reporting unmuted', async () => {
+    const { rtc, send, ended, muted } = await lostMicCall();
+    const fresh = makeTrack('audio'); (fresh as any).readyState = 'live';
+    const getUserMedia = vi.fn(async () => makeStream([fresh]));
+    const restore = stubMic(getUserMedia);
+    const republished = makeProducer('audio-restored');
+    send.produce.mockResolvedValue(republished);
+    try {
+      rtc.setMuted(false);
+      expect(rtc.muted).toBe(true);               // not "unmuted" while nothing is published
+      await vi.waitFor(() => expect(rtc.producers.get('audio')).toBe(republished));
+      expect(getUserMedia).toHaveBeenCalledWith(expect.objectContaining({ audio: expect.any(Object), video: false }));
+      expect(send.produce).toHaveBeenCalledWith(expect.objectContaining({ track: fresh }));
+      expect(rtc.localStream!.getAudioTracks()).toEqual([fresh]);
+      expect(ended.stop).toHaveBeenCalled();
+      expect(rtc.muted).toBe(false);
+      expect(muted).toEqual([true, false]);       // lost -> (re-published) -> unmuted; never "unmuted" first
+    } finally { restore(); }
+  });
+
+  it('when the microphone cannot be re-acquired the user stays muted and is told why', async () => {
+    const { rtc, send, muted } = await lostMicCall();
+    const restore = stubMic(vi.fn().mockRejectedValue(new DOMException('denied', 'NotAllowedError')));
+    uiToast.mockClear();
+    try {
+      rtc.setMuted(false);
+      await vi.waitFor(() => expect(uiToast).toHaveBeenCalledWith(expect.any(String), 'error'));
+      expect(rtc.muted).toBe(true);
+      expect(send.produce).not.toHaveBeenCalled();
+      expect(muted).not.toContain(false);         // never claimed to be heard
+    } finally { restore(); }
+  });
+
+  it('a device change after the loss publishes the new microphone (kept muted until unmute)', async () => {
+    const { rtc, send } = await lostMicCall();
+    const fresh = makeTrack('audio'); (fresh as any).readyState = 'live';
+    const restore = stubMic(vi.fn(async () => makeStream([fresh])));
+    const republished = makeProducer('audio-new-device');
+    const enabledAtPublish: boolean[] = [];
+    send.produce.mockImplementation(async ({ track }: { track: MediaStreamTrack }) => {
+      enabledAtPublish.push(track.enabled);
+      return republished;
+    });
+    try {
+      await rtc.setMicDevice('mic-2');
+      expect(send.produce).toHaveBeenCalledWith(expect.objectContaining({ track: fresh }));
+      expect(rtc.producers.get('audio')).toBe(republished);
+      expect(republished.pause).toHaveBeenCalled();  // still muted after the loss: published but paused
+      expect(enabledAtPublish).toEqual([false]);   // capture must already be silent when publication starts
+      rtc.setMuted(false);
+      expect(rtc.muted).toBe(false);
+      expect(republished.resume).toHaveBeenCalled();
+    } finally { restore(); }
+  });
+
+  it.each(['mute', 'deafen'])('a later %s remains authoritative while microphone permission is pending', async action => {
+    const { rtc, send, muted } = await lostMicCall();
+    const fresh = makeTrack('audio');
+    let resolveCapture!: (stream: ReturnType<typeof makeStream>) => void;
+    const capture = new Promise<ReturnType<typeof makeStream>>(resolve => { resolveCapture = resolve; });
+    const restore = stubMic(vi.fn(() => capture));
+    const producer = makeProducer('late-microphone');
+    send.produce.mockResolvedValue(producer);
+    try {
+      rtc.setMuted(false);
+      if (action === 'mute') rtc.setMuted(true); else rtc.setDeafened(true);
+      resolveCapture(makeStream([fresh]));
+      await rtc._micRestore;
+      expect(rtc.muted).toBe(true);
+      expect(fresh.enabled).toBe(false);
+      expect(muted).not.toContain(false);
+    } finally { restore(); }
+  });
+
+  it('rejects a capture that has already ended instead of reporting an unmuted speaker', async () => {
+    const { rtc, send, muted } = await lostMicCall();
+    const ended = makeTrack('audio');
+    Object.assign(ended, { readyState: 'ended' });
+    const restore = stubMic(vi.fn(async () => makeStream([ended])));
+    try {
+      rtc.setMuted(false);
+      await rtc._micRestore;
+      expect(rtc.muted).toBe(true);
+      expect(send.produce).not.toHaveBeenCalled();
+      expect(muted).not.toContain(false);
+    } finally { restore(); }
+  });
+
+  it('replaces the ended microphone producer even when the track-ended callback was missed', async () => {
+    const { rtc, socket } = await makeRTC({ sfu: true });
+    rtc.currentChannelId = 'missed-track-ended';
+    rtc._sfuSocket = socket;
+    const ended = makeTrack('audio'); Object.assign(ended, { readyState: 'ended' });
+    rtc.localStream = makeStream([ended]);
+    const staleProducer = makeProducer('stale-ended-mic');
+    rtc.producers.set('audio', staleProducer);
+    const send = makeTransport('recapture-after-missed-event');
+    rtc.sendTransport = send;
+    const fresh = makeTrack('audio');
+    const producer = makeProducer('new-live-microphone');
+    send.produce.mockResolvedValue(producer);
+    const restore = stubMic(vi.fn(async () => makeStream([fresh])));
+    try {
+      rtc.setMuted(false);
+      expect(rtc.muted).toBe(true);
+      await rtc._micRestore;
+      expect(staleProducer.close).toHaveBeenCalledOnce();
+      expect(send.produce).toHaveBeenCalledWith(expect.objectContaining({ track: fresh }));
+      expect(rtc.producers.get('audio')).toBe(producer);
+      expect(rtc.muted).toBe(false);
+    } finally { restore(); }
+  });
+
+  it('P2P fallback stays muted when a new microphone SDP offer fails, then retries it', async () => {
+    const { rtc, muted } = await lostMicCall();
+    rtc._sfuAvailable = false;
+    rtc.sendTransport = null;
+    const senders: Array<{ track: ReturnType<typeof makeTrack>; replaceTrack: ReturnType<typeof vi.fn> }> = [];
+    const pc = {
+      signalingState: 'stable', localDescription: null as RTCSessionDescriptionInit | null,
+      getSenders: () => senders,
+      addTrack(track: ReturnType<typeof makeTrack>) {
+        const sender = { track, replaceTrack: vi.fn() }; senders.push(sender); return sender;
+      },
+      createOffer: vi.fn().mockRejectedValueOnce(new Error('SDP failed')).mockResolvedValue({ type: 'offer', sdp: 'mic' }),
+      async setLocalDescription(offer: RTCSessionDescriptionInit) { this.localDescription = offer; },
+    };
+    rtc.peers.set('new-mic-peer', pc);
+    const fresh = makeTrack('audio');
+    const restore = stubMic(vi.fn(async () => makeStream([fresh])));
+    try {
+      rtc.setMuted(false); await rtc._micRestore;
+      expect(rtc.muted).toBe(true);
+      expect(fresh.enabled).toBe(false);
+      expect(muted).not.toContain(false);
+      rtc.setMuted(false); await rtc._micRestore;
+      expect(pc.createOffer).toHaveBeenCalledTimes(2);
+      expect(rtc.muted).toBe(false);
+      expect(senders).toHaveLength(1);
+    } finally { restore(); }
+  });
+
+  it.each([false, true])('P2P fallback preserves screen sound and restores the microphone (existing mic sender: %s)', async hasMicSender => {
+    const { rtc, ended, muted } = await lostMicCall();
+    rtc._sfuAvailable = false;
+    rtc.sendTransport = null;
+    const fresh = makeTrack('audio');
+    const screen = makeTrack('audio');
+    const screenSender = { track: screen, replaceTrack: vi.fn() };
+    const micSender = { track: ended, replaceTrack: vi.fn(async () => {}) };
+    const addTrack = vi.fn();
+    const pc = { getSenders: () => hasMicSender ? [screenSender, micSender] : [screenSender], addTrack };
+    rtc.peers.set('screen-peer', pc);
+    const renegotiate = vi.spyOn(rtc, '_p2pRenegotiate').mockResolvedValue(undefined);
+    const restore = stubMic(vi.fn(async () => makeStream([fresh])));
+    try {
+      rtc.setMuted(false);
+      await rtc._micRestore;
+      expect(rtc.muted).toBe(false);
+      expect(screenSender.replaceTrack).not.toHaveBeenCalled();
+      if (hasMicSender) {
+        expect(micSender.replaceTrack).toHaveBeenCalledWith(fresh);
+        expect(addTrack).not.toHaveBeenCalled();
+      } else {
+        expect(addTrack).toHaveBeenCalledWith(fresh, rtc.localStream);
+        expect(renegotiate).toHaveBeenCalledWith(pc, 'screen-peer', true);
+      }
+      expect(muted.at(-1)).toBe(false);
+    } finally { restore(); }
+  });
+});
+
+describe('P7 microphone restore cancellation and native event boundaries', () => {
+  function capture(getUserMedia: ReturnType<typeof vi.fn>) {
+    const previous = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+    return () => { if (previous) Object.defineProperty(navigator, 'mediaDevices', previous); else delete (navigator as any).mediaDevices; };
+  }
+  async function call() {
+    const { rtc, socket } = await makeRTC({ sfu: true });
+    rtc.currentChannelId = 'restore-boundary'; rtc._sfuSocket = socket; rtc.muted = true; rtc._microphoneLost = true;
+    const ended = makeTrack('audio'); Object.assign(ended, { readyState: 'ended' });
+    rtc.localStream = makeStream([ended]); rtc.sendTransport = makeTransport('restore-boundary-send');
+    return { rtc, socket, ended, send: rtc.sendTransport };
+  }
+  it('uses the selected physical microphone and the configured noise processor on recovery', async () => {
+    const { rtc } = await call(); rtc.selectedMicId = 'selected-physical-mic';
+    const raw = makeStream([makeTrack()]); const clean = makeStream([makeTrack()]);
+    const process = vi.fn(async () => clean);
+    vi.mocked(BridgeRegistry.get).mockImplementation(voicePanelOwners({}, { BridgeNS: { enabled: false, process } }));
+    const gum = vi.fn(async () => raw); const restore = capture(gum);
+    rtc.sendTransport.produce.mockResolvedValue(makeProducer('processed-mic'));
+    try {
+      rtc.setMuted(false); await rtc._micRestore;
+      expect(gum).toHaveBeenCalledWith(expect.objectContaining({ audio: expect.objectContaining({ deviceId: { exact: 'selected-physical-mic' }, echoCancellation: false, noiseSuppression: false }) }));
+      expect(process).toHaveBeenCalledWith(raw); expect(rtc.localStream.getAudioTracks()[0]).toBe(clean.getAudioTracks()[0]); expect(rtc.muted).toBe(false);
+    } finally { restore(); }
+  });
+  it.each(['empty processed stream', 'session replaced during processing'])('stops both raw and processed captures when %s prevents adoption', async reason => {
+    const { rtc } = await call(); const rawTrack = makeTrack(); const cleanTrack = makeTrack();
+    const raw = makeStream([rawTrack]); const clean = makeStream(reason.startsWith('empty') ? [] : [cleanTrack]);
+    const process = vi.fn(async () => { if (reason.startsWith('session')) rtc._sessionGeneration++; return clean; });
+    vi.mocked(BridgeRegistry.get).mockImplementation(voicePanelOwners({}, { BridgeNS: { enabled: true, process } }));
+    const restore = capture(vi.fn(async () => raw));
+    try {
+      rtc.setMuted(false); await rtc._micRestore;
+      expect(rawTrack.stop).toHaveBeenCalledOnce(); if (!reason.startsWith('empty')) expect(cleanTrack.stop).toHaveBeenCalledOnce();
+      expect(rtc.sendTransport.produce).not.toHaveBeenCalled(); expect(rtc.muted).toBe(true);
+    } finally { restore(); }
+  });
+  it('coalesces repeated unmute clicks into one capture request', async () => {
+    const { rtc } = await call(); let release!: (value: ReturnType<typeof makeStream>) => void;
+    const gum = vi.fn(() => new Promise(resolve => { release = resolve; })); const restore = capture(gum);
+    rtc.sendTransport.produce.mockResolvedValue(makeProducer('single-flight'));
+    try {
+      rtc.setMuted(false); const first = rtc._micRestore; rtc.setMuted(false);
+      expect(rtc._micRestore).toBe(first); expect(gum).toHaveBeenCalledOnce();
+      release(makeStream([makeTrack()])); await first; expect(rtc.muted).toBe(false);
+    } finally { restore(); }
+  });
+  it.each(['missing stream', 'left channel'])('does not acquire media after %s', async reason => {
+    const { rtc } = await call(); const gum = vi.fn(); const restore = capture(gum);
+    if (reason === 'missing stream') rtc.localStream = null; else rtc.currentChannelId = null;
+    try {
+      if (reason === 'missing stream') rtc.setMuted(false); else await rtc._restoreMicrophone();
+      await rtc._micRestore; expect(gum).not.toHaveBeenCalled(); expect(rtc.muted).toBe(true);
+    } finally { restore(); }
+  });
+  it('keeps a captured microphone disabled when its SFU send transport is unavailable', async () => {
+    const { rtc } = await call(); rtc.sendTransport = null; const track = makeTrack(); const restore = capture(vi.fn(async () => makeStream([track])));
+    try { rtc.setMuted(false); await rtc._micRestore; expect(rtc.muted).toBe(true); expect(track.enabled).toBe(false); } finally { restore(); }
+  });
+  it('reuses a live microphone and existing producer without opening the device again', async () => {
+    const { rtc } = await call(); const track = makeTrack(); rtc.localStream = makeStream([track]);
+    const producer = makeProducer('existing-live'); rtc.producers.set('audio', producer); const gum = vi.fn(); const restore = capture(gum);
+    try { rtc.setMuted(false); await rtc._micRestore; expect(gum).not.toHaveBeenCalled(); expect(producer.resume).toHaveBeenCalled(); expect(rtc.muted).toBe(false); } finally { restore(); }
+  });
+  it('cannot report unmuted when capture ends while native producer creation is pending', async () => {
+    const { rtc, send } = await call(); const track = makeTrack(); const restore = capture(vi.fn(async () => makeStream([track])));
+    send.produce.mockImplementation(async () => { Object.assign(track, { readyState: 'ended' }); return makeProducer('ended-during-publish'); });
+    try { rtc.setMuted(false); await rtc._micRestore; expect(rtc.muted).toBe(true); expect(track.enabled).toBe(false); } finally { restore(); }
+  });
+  it('does not clear a successor recovery promise when an older capture finishes', async () => {
+    const { rtc } = await call(); let release!: (value: ReturnType<typeof makeStream>) => void;
+    const track = makeTrack(); const restore = capture(vi.fn(() => new Promise(resolve => { release = resolve; })));
+    try {
+      rtc.setMuted(false); const old = rtc._micRestore; const successor = new Promise(() => {});
+      rtc._sessionGeneration++; rtc._micRestore = successor; release(makeStream([track])); await old;
+      expect(rtc._micRestore).toBe(successor); expect(track.stop).toHaveBeenCalledOnce(); expect(rtc.muted).toBe(true);
+    } finally { restore(); }
+  });
+  it('does not publish a stale permission error into the next session', async () => {
+    const { rtc } = await call(); let reject!: (error: Error) => void;
+    const restore = capture(vi.fn(() => new Promise((_resolve, fail) => { reject = fail; })));
+    try {
+      rtc.setMuted(false); const old = rtc._micRestore; rtc._sessionGeneration++; uiToast.mockClear();
+      reject(new Error('old permission denied')); await old; expect(uiToast).not.toHaveBeenCalled();
+    } finally { restore(); }
+  });
+  it('ignores old stream and removed-track ended events while watching the active microphone once', async () => {
+    const { rtc } = await call(); rtc._microphoneLost = false; rtc.muted = false;
+    const track = makeTrack(); const stream = makeStream([track]); rtc.localStream = stream;
+    const listeners = new Map<string, () => void>();
+    Object.assign(track, { addEventListener: vi.fn((name: string, fn: () => void) => { listeners.set(name, fn); }) });
+    rtc._watchMicrophoneTrack(stream, track); expect((track as any).addEventListener).toHaveBeenCalledWith('ended', expect.any(Function), { once: true });
+    rtc.localStream = makeStream([makeTrack()]); listeners.get('ended')!(); expect(rtc.muted).toBe(false);
+    rtc.localStream = stream; stream.removeTrack(track); listeners.get('ended')!(); expect(rtc.muted).toBe(false);
+    stream.addTrack(track); listeners.get('ended')!(); expect(rtc.muted).toBe(true);
+    const count = uiToast.mock.calls.length; listeners.get('ended')!(); expect(uiToast).toHaveBeenCalledTimes(count);
+    rtc.currentChannelId = null; rtc._microphoneLost = false; rtc._onMicrophoneLost(); expect(uiToast).toHaveBeenCalledTimes(count);
+  });
+  it('publishes device replacement only with a live track and preserves unmuted state', async () => {
+    const { rtc, send } = await call(); rtc.localStream = makeStream([]);
+    await expect(rtc._publishMicrophoneIfMissing(rtc._sessionGeneration)).rejects.toThrow('live audio track');
+    const track = makeTrack(); rtc.localStream = makeStream([track]); rtc.muted = false;
+    send.produce.mockResolvedValue(makeProducer('unmuted-device'));
+    await rtc._publishMicrophoneIfMissing(rtc._sessionGeneration);
+    expect(track.enabled).toBe(true); expect(rtc.producers.get('audio').pause).not.toHaveBeenCalled();
+  });
+});
+
 describe('recovery join names the session it replaces', () => {
+  async function interruptedCall(dedicated = false) {
+    const { BridgeRTC } = await import('../js/webrtc-sfu');
+    const appSocket = makeInteractiveSocket();
+    const socket = dedicated ? makeInteractiveSocket() : appSocket;
+    const rtc = new BridgeRTC(appSocket as any) as any;
+    if (dedicated) {
+      rtc._sfuSocket = rtc._dedicatedSfuSocket = socket;
+      rtc._bindSocketEvents(socket);
+    }
+    rtc.currentChannelId = 'voice-resume';
+    rtc.currentServerId = 'server-a';
+    rtc._sfuAvailable = true;
+    rtc.device = { rtpCapabilities: { codecs: [] } };
+    rtc._sfuSessionSocketId = 'before';
+    rtc._sfuResumeToken = 'resume-before';
+    const send = Object.assign(makeTransport('send'), { connectionState: 'connected' });
+    const recv = Object.assign(makeTransport('recv'), { connectionState: 'connected' });
+    const mic = makeProducer('mic');
+    rtc.sendTransport = send;
+    rtc.recvTransport = recv;
+    rtc.producers.set('audio', mic);
+    rtc._sfuJoin = vi.fn(async () => undefined);
+    socket.connected = false;
+    await socket.dispatch('disconnect', 'transport close');
+    socket.connected = true;
+    return { rtc, socket, send, recv, mic };
+  }
+
+  it.each([false, true])('waits for authenticated signaling and keeps media after a confirmed resume (dedicated=%s)', async (dedicated) => {
+    const { rtc, socket, send, recv, mic } = await interruptedCall(dedicated);
+    const retained = Object.assign(makeConsumer('kept'), { _socketId: 'peer-before' });
+    const removed = Object.assign(makeConsumer('gone'), { _socketId: 'peer-before' });
+    rtc.consumers.set('kept', retained);
+    rtc.consumers.set('gone', removed);
+    rtc._socketToUserId.set('peer-before', 'user-2');
+    rtc._consume = vi.fn(async () => null);
+    expect(socket.emitted).toEqual([]);
+    await socket.dispatch('userAuthenticated');
+    await vi.waitFor(() => expect(socket.emitted.find(e => e.event === 'sfu:join')).toBeDefined());
+    const join = socket.emitted.find(e => e.event === 'sfu:join')!.payload as { requestId: string };
+    expect(join).toEqual(expect.objectContaining({ resume: true, replaces: 'before', resumeToken: 'resume-before' }));
+    await socket.dispatch('sfu:joined', { requestId: join.requestId, resumed: true, resumeToken: 'resume-after', existingPeers: [
+      { socketId: 'peer-after', userId: 'user-2', producers: [
+        { producerId: 'kept', kind: 'audio' }, { producerId: 'added', kind: 'video' },
+      ] },
+    ] });
+    await rtc._recovery;
+    expect(rtc._sfuJoin).not.toHaveBeenCalled();
+    expect(rtc._sfuResumeToken).toBe('resume-after');
+    expect(rtc.sendTransport).toBe(send);
+    expect(rtc.recvTransport).toBe(recv);
+    expect(rtc.producers.get('audio')).toBe(mic);
+    expect(retained._socketId).toBe('peer-after');
+    expect(retained.close).not.toHaveBeenCalled();
+    expect(removed.close).toHaveBeenCalledOnce();
+    expect(rtc._consume.mock.calls).toEqual([['added', 'peer-after', 'video']]);
+  });
+
+  it('falls back to a fresh join if the server no longer holds the session', async () => {
+    const { rtc, socket, send, recv } = await interruptedCall();
+    await socket.dispatch('userAuthenticated');
+    await vi.waitFor(() => expect(socket.emitted.find(e => e.event === 'sfu:join')).toBeDefined());
+    const join = socket.emitted.find(e => e.event === 'sfu:join')!.payload as { requestId: string };
+    await socket.dispatch('sfu:error', { requestId: join.requestId, operation: 'join', code: 'RESUME_UNAVAILABLE' });
+    await rtc._recovery;
+    expect(send.close).toHaveBeenCalledOnce();
+    expect(recv.close).toHaveBeenCalledOnce();
+    expect(rtc._sfuJoin).toHaveBeenCalledOnce();
+  });
+
+  it('retries the same resume on the room owner after an app socket reconnects on a different node', async () => {
+    const { rtc, socket, send, recv } = await interruptedCall();
+    const owner = makeInteractiveSocket();
+    owner.id = 'new-owner-socket';
+    rtc._connectSfuOwner = vi.fn(async () => {
+      rtc._sfuSocket = rtc._dedicatedSfuSocket = owner;
+      rtc._bindSocketEvents(owner);
+      await owner.dispatch('userAuthenticated');
+    });
+
+    await socket.dispatch('userAuthenticated');
+    await vi.waitFor(() => expect(socket.emitted.find(e => e.event === 'sfu:join')).toBeDefined());
+    const first = socket.emitted.find(e => e.event === 'sfu:join')!.payload as { requestId: string };
+    await socket.dispatch('sfu:redirect', { channelId: 'voice-resume', requestId: first.requestId, ownerNodeId: 'room-owner' });
+
+    await vi.waitFor(() => expect(owner.emitted.find(e => e.event === 'sfu:join')).toBeDefined());
+    const second = owner.emitted.find(e => e.event === 'sfu:join')!.payload as { requestId: string };
+    expect(second).toMatchObject({ replaces: 'before', resume: true, resumeToken: 'resume-before' });
+    await owner.dispatch('sfu:joined', { requestId: second.requestId, resumed: true, resumeToken: 'resume-after', existingPeers: [] });
+    await rtc._recovery;
+    expect(rtc._connectSfuOwner).toHaveBeenCalledWith('room-owner');
+    expect(rtc._sfuJoin).not.toHaveBeenCalled();
+    expect(rtc.sendTransport).toBe(send);
+    expect(rtc.recvTransport).toBe(recv);
+  });
+
+  it('moves a reattached remote peer without closing its consumer or stopping its track', async () => {
+    const { BridgeRTC } = await import('../js/webrtc-sfu');
+    const socket = makeInteractiveSocket();
+    const rtc = new BridgeRTC(socket as any) as any;
+    rtc.currentChannelId = 'voice-resume';
+    rtc._sfuAvailable = true;
+    const consumer = Object.assign(makeConsumer('kept'), { _socketId: 'peer-before' });
+    const streams = { audio: makeStream([consumer.track]), video: makeStream([]) };
+    rtc.consumers.set('kept', consumer);
+    rtc.peerStreams.set('peer-before', streams);
+    rtc._socketToUserId.set('peer-before', 'user-2');
+    await socket.dispatch('sfu:peer-reattached', { previousSocketId: 'peer-before', socketId: 'peer-after', userId: 'user-2' });
+    expect(rtc.peerStreams.get('peer-after')).toBe(streams);
+    expect(rtc.peerStreams.has('peer-before')).toBe(false);
+    expect(rtc._socketToUserId.get('peer-after')).toBe('user-2');
+    expect(consumer._socketId).toBe('peer-after');
+    expect(consumer.close).not.toHaveBeenCalled();
+    expect(consumer.track.stop).not.toHaveBeenCalled();
+  });
+
   it('sends `replaces` with the socket that carried the lost session and records the new one', async () => {
     setMediasoupPresent(true); vi.resetModules();
     const { BridgeRTC } = await import('../js/webrtc-sfu');
@@ -2711,5 +3281,321 @@ describe('recovery join names the session it replaces', () => {
     rtc._createRecvTransport = vi.fn(async () => undefined);
     await rtc._sfuJoin('voice-first', 'server-a', rtc._sessionGeneration);
     expect(socket.emitted.find(e => e.event === 'sfu:join')?.payload).not.toHaveProperty('replaces');
+  });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// P8-03: per-receiver simulcast layer selection. The sender publishes up to
+// three camera layers; each receiver asks the SFU for the one it can afford.
+// ════════════════════════════════════════════════════════════════════════════
+describe('P8-03 per-receiver simulcast layer selection', () => {
+  function videoConsumer(id: string, opts: { simulcast?: boolean; spatialLayers?: number } = {}) {
+    const consumer = makeConsumer(id) as ReturnType<typeof makeConsumer> & {
+      _simulcast?: boolean; _spatialLayers?: number;
+    };
+    consumer.track = makeTrack('video');
+    if (opts.simulcast !== undefined) consumer._simulcast = opts.simulcast;
+    if (opts.spatialLayers !== undefined) consumer._spatialLayers = opts.spatialLayers;
+    return consumer;
+  }
+
+  const layerEvents = (socket: ReturnType<typeof makeInteractiveSocket>) =>
+    socket.emitted.filter(event => event.event === 'sfu:set-preferred-layer');
+
+  it('rejects malformed layer choices and unknown producers without sending anything', async () => {
+    const { rtc, socket } = await makeRTC({ sfu: true });
+    rtc.currentChannelId = 'voice-layers-invalid';
+    rtc.consumers.set('p', videoConsumer('p'));
+    socket.emitted.length = 0;
+
+    expect(rtc.setPreferredLayer('', 0, 0)).toBe(false);
+    expect(rtc.setPreferredLayer('x'.repeat(129), 0, 0)).toBe(false);
+    expect(rtc.setPreferredLayer('p', -1, 0)).toBe(false);
+    expect(rtc.setPreferredLayer('p', 3, 0)).toBe(false);
+    expect(rtc.setPreferredLayer('p', 0, 3)).toBe(false);
+    expect(rtc.setPreferredLayer('p', 0.5, 0)).toBe(false);
+    expect(rtc.setPreferredLayer('missing', 0, 0)).toBe(false);
+    expect(rtc.setReceiveQuality('ultra')).toBe(false);
+    expect(rtc.receiveQuality).toBe('high');
+    expect(socket.emitted).toEqual([]);
+  });
+
+  it('refuses a preference while no voice channel is active', async () => {
+    const { rtc, socket } = await makeRTC({ sfu: true });
+    rtc.consumers.set('p', videoConsumer('p'));
+    socket.emitted.length = 0;
+    expect(rtc.setPreferredLayer('p', 0, 0)).toBe(false);
+    expect(socket.emitted).toEqual([]);
+  });
+
+  it('applies low/medium/high to simulated camera feeds, clamps to published layers, and skips audio and simple consumers', async () => {
+    const { rtc, socket } = await makeRTC({ sfu: true });
+    rtc.currentChannelId = 'voice-quality';
+    rtc.consumers.set('cam-3', videoConsumer('cam-3', { simulcast: true, spatialLayers: 3 }));
+    rtc.consumers.set('cam-2', videoConsumer('cam-2', { simulcast: true, spatialLayers: 2 }));
+    rtc.consumers.set('cam-simple', videoConsumer('cam-simple', { simulcast: false, spatialLayers: 1 }));
+    rtc.consumers.set('mic', makeConsumer('mic'));
+    socket.emitted.length = 0;
+
+    expect(rtc.receiveQuality).toBe('high');
+    expect(rtc.setReceiveQuality('low')).toBe(true);
+    expect(rtc.receiveQuality).toBe('low');
+    expect(layerEvents(socket)).toEqual([
+      { event: 'sfu:set-preferred-layer', payload: { producerId: 'cam-3', spatialLayer: 0, temporalLayer: 0 } },
+      { event: 'sfu:set-preferred-layer', payload: { producerId: 'cam-2', spatialLayer: 0, temporalLayer: 0 } },
+    ]);
+
+    socket.emitted.length = 0;
+    expect(rtc.setReceiveQuality('medium')).toBe(true);
+    expect(layerEvents(socket).map(event => event.payload)).toEqual([
+      { producerId: 'cam-3', spatialLayer: 1, temporalLayer: 0 },
+      { producerId: 'cam-2', spatialLayer: 1, temporalLayer: 0 },
+    ]);
+
+    socket.emitted.length = 0;
+    expect(rtc.setReceiveQuality('high')).toBe(true);
+    // cam-2 only published two layers, so "high" is clamped to its top real layer.
+    expect(layerEvents(socket).map(event => event.payload)).toEqual([
+      { producerId: 'cam-3', spatialLayer: 2, temporalLayer: 0 },
+      { producerId: 'cam-2', spatialLayer: 1, temporalLayer: 0 },
+    ]);
+  });
+
+  it('restores a saved choice when RTC starts and applies it to camera only', async () => {
+    localStorage.setItem('bridgeReceiveQuality', 'low');
+    const { rtc } = await makeRTC({ sfu: true });
+    const socket = makeInteractiveSocket();
+    const camera = videoConsumer('consumer-cam', { simulcast: true, spatialLayers: 3 });
+    const screen = videoConsumer('consumer-screen', { simulcast: true, spatialLayers: 3 });
+    const mic = makeConsumer('consumer-mic');
+    const recv = makeTransport('recv-quality');
+    recv.consume.mockImplementation(async ({ producerId }: { producerId: string }) =>
+      producerId === 'p-cam' ? camera : producerId === 'p-screen' ? screen : mic);
+    socket.emit.mockImplementation((event: string, payload: any) => {
+      socket.emitted.push({ event, payload });
+      if (event === 'sfu:consume') {
+        const audio = payload.producerId === 'p-mic';
+        queueMicrotask(() => socket.dispatch('sfu:consumed', {
+          producerId: payload.producerId,
+          consumerId: `consumer-${payload.producerId.slice(2)}`,
+          kind: audio ? 'audio' : 'video',
+          rtpParameters: {},
+          simulcast: !audio,
+          spatialLayers: audio ? 1 : 3,
+        }));
+      }
+      return socket;
+    });
+    (rtc as any)._sfuSocket = socket;
+    rtc.recvTransport = recv;
+    rtc.device = { rtpCapabilities: { codecs: [] }, load: vi.fn() };
+    rtc.currentChannelId = 'voice-quality-late';
+    expect(rtc.receiveQuality).toBe('low');
+    socket.emitted.length = 0;
+
+    expect(await (rtc as any)._consume('p-cam', 'peer-q', 'video')).toBe(camera);
+    expect(await (rtc as any)._consume('p-mic', 'peer-q', 'audio')).toBe(mic);
+    expect(await (rtc as any)._consume('p-screen', 'peer-q', 'screen')).toBe(screen);
+
+    expect(layerEvents(socket)).toEqual([
+      { event: 'sfu:set-preferred-layer', payload: { producerId: 'p-cam', spatialLayer: 0, temporalLayer: 0 } },
+    ]);
+    expect((camera as any)._simulcast).toBe(true);
+    expect((camera as any)._spatialLayers).toBe(3);
+    expect((mic as any)._simulcast).toBe(false);
+    socket.emitted.length = 0;
+    expect(rtc.setReceiveQuality('high')).toBe(true);
+    expect(layerEvents(socket).map(event => event.payload)).toEqual([
+      { producerId: 'p-cam', spatialLayer: 2, temporalLayer: 0 },
+    ]);
+  });
+
+  it('falls back to the consumer type and the three-layer ceiling when the server omits layer metadata', async () => {
+    const { rtc } = await makeRTC({ sfu: true });
+    const socket = makeInteractiveSocket();
+    const camera = videoConsumer('consumer-legacy');
+    Object.assign(camera, { type: 'simulcast' });
+    const recv = makeTransport('recv-legacy');
+    recv.consume.mockResolvedValue(camera);
+    socket.emit.mockImplementation((event: string, payload: any) => {
+      socket.emitted.push({ event, payload });
+      if (event === 'sfu:consume') queueMicrotask(() => socket.dispatch('sfu:consumed', {
+        producerId: payload.producerId, consumerId: 'consumer-legacy', kind: 'video', rtpParameters: {},
+      }));
+      return socket;
+    });
+    (rtc as any)._sfuSocket = socket;
+    rtc.recvTransport = recv;
+    rtc.device = { rtpCapabilities: { codecs: [] }, load: vi.fn() };
+    rtc.currentChannelId = 'voice-quality-legacy';
+    expect(rtc.setReceiveQuality('medium')).toBe(true);
+    socket.emitted.length = 0;
+
+    await (rtc as any)._consume('p-legacy', 'peer-q', 'video');
+
+    expect((camera as any)._simulcast).toBe(true);
+    expect((camera as any)._spatialLayers).toBeUndefined();
+    expect(layerEvents(socket)).toEqual([
+      { event: 'sfu:set-preferred-layer', payload: { producerId: 'p-legacy', spatialLayer: 1, temporalLayer: 0 } },
+    ]);
+  });
+});
+
+// After a fresh start (or registry loss) the server refuses brand-new rooms for a short settle
+// window. That refusal is temporary: the client waits and retries within a bounded window
+// instead of ending the call. Every other refusal keeps its existing meaning.
+describe('SFU registry settle window', () => {
+  function settlingSocket(refusals: number, code = 'SETTLING', retryAfterMs: unknown = 1_000) {
+    const socket = makeInteractiveSocket();
+    let asked = 0;
+    socket.emit.mockImplementation((event: string, payload: unknown) => {
+      socket.emitted.push({ event, payload });
+      if (event === 'sfu:get-rtp-capabilities') {
+        asked += 1;
+        const { requestId } = payload as { requestId: string };
+        queueMicrotask(() => {
+          if (asked <= refusals) {
+            void socket.dispatch('sfu:error', { operation: 'capabilities', requestId, code, message: 'settling', retryAfterMs });
+          } else {
+            void socket.dispatch('sfu:rtp-capabilities', { requestId, rtpCapabilities: { codecs: [] } });
+          }
+        });
+      }
+      return socket;
+    });
+    return { socket, asked: () => asked };
+  }
+
+  async function joinUntilCapabilities(rtc: any, socket: ReturnType<typeof makeInteractiveSocket>) {
+    rtc._sfuSocket = socket;
+    // Stop right after capabilities: the rest of the join is covered elsewhere.
+    const loaded = new Error('capabilities reached');
+    vi.spyOn(rtc, '_waitForSfuJoin').mockRejectedValue(loaded);
+    return rtc._sfuJoin('voice-new', 'server-a').catch((e: unknown) => e);
+  }
+
+  it('waits and retries while the room is settling, then proceeds', async () => {
+    vi.useFakeTimers();
+    try {
+      const { rtc } = await makeRTC({ sfu: true });
+      const { socket, asked } = settlingSocket(3);
+      const result = joinUntilCapabilities(rtc, socket);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await result).toMatchObject({ message: 'capabilities reached' });
+      expect(asked()).toBe(4);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('gives up with the server reason once the settle wait is exhausted', async () => {
+    vi.useFakeTimers();
+    try {
+      const { rtc } = await makeRTC({ sfu: true });
+      const { socket, asked } = settlingSocket(Number.POSITIVE_INFINITY, 'SETTLING', 60_000);
+      const result = joinUntilCapabilities(rtc, socket);
+      await vi.advanceTimersByTimeAsync(120_000);
+      const error = await result as Error;
+      expect(error.name).toBe('SfuError:SETTLING');
+      // A huge server hint is clamped, so the client keeps asking in short steps.
+      expect(asked()).toBeGreaterThan(5);
+      expect(asked()).toBeLessThan(40);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('a leave during the wait stops the retries', async () => {
+    vi.useFakeTimers();
+    try {
+      const { rtc } = await makeRTC({ sfu: true });
+      const { socket, asked } = settlingSocket(Number.POSITIVE_INFINITY);
+      const generation = rtc._sessionGeneration;
+      rtc._sfuSocket = socket;
+      const result = rtc._sfuJoin('voice-new', 'server-a', generation).catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(100);
+      rtc._sessionGeneration += 1;
+      await vi.advanceTimersByTimeAsync(10_000);
+      await result;
+      expect(asked()).toBe(1);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('other temporary refusals are not retried as settling', async () => {
+    const { rtc } = await makeRTC({ sfu: true });
+    const { socket, asked } = settlingSocket(1, 'UNAVAILABLE');
+    const error = await joinUntilCapabilities(rtc, socket) as Error;
+    expect(error.name).toBe('SfuError:UNAVAILABLE');
+    expect(asked()).toBe(1);
+  });
+});
+
+// A single lost or failed consume used to leave that participant silent to this listener for the
+// rest of the call: the error was logged and the producer was never asked for again. Only a
+// timeout or the server's transient CONSUME_FAILED are retried, a bounded number of times;
+// refusals (FORBIDDEN, NOT_FOUND, INCOMPATIBLE, ...) are final.
+describe('SFU consume retry', () => {
+  async function consumeSetup(replies: Array<'silent' | 'ok' | string>) {
+    const { rtc } = await makeRTC({ sfu: true });
+    const socket = makeInteractiveSocket();
+    (rtc as any)._sfuSocket = socket;
+    rtc.currentChannelId = 'voice-retry';
+    rtc.device = { rtpCapabilities: {}, load: vi.fn() };
+    const recv = makeTransport('recv-retry');
+    const consumer = makeConsumer('consumer-audio');
+    recv.consume.mockResolvedValue(consumer);
+    rtc.recvTransport = recv;
+    let asked = 0;
+    socket.emit.mockImplementation((event: string, payload: any) => {
+      socket.emitted.push({ event, payload });
+      if (event !== 'sfu:consume') return socket;
+      const reply = replies[Math.min(asked, replies.length - 1)];
+      asked += 1;
+      if (reply === 'ok') {
+        queueMicrotask(() => socket.dispatch('sfu:consumed', { requestId: payload.requestId, producerId: payload.producerId, consumerId: 'consumer-audio', kind: 'audio', rtpParameters: {} }));
+      } else if (reply !== 'silent') {
+        queueMicrotask(() => socket.dispatch('sfu:error', { operation: 'consume', requestId: payload.requestId, code: reply, message: reply }));
+      }
+      return socket;
+    });
+    return { rtc, consumer, asked: () => asked };
+  }
+
+  it('a consume that times out once is asked again and the participant is heard', async () => {
+    vi.useFakeTimers();
+    try {
+      const { rtc, consumer, asked } = await consumeSetup(['silent', 'ok']);
+      const result = (rtc as any)._consume('producer-a', 'socket-a', 'audio');
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await result).toBe(consumer);
+      expect(asked()).toBe(2);
+      expect(rtc.consumers.get('producer-a')).toBe(consumer);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('a transient server failure is retried a bounded number of times', async () => {
+    vi.useFakeTimers();
+    try {
+      const { rtc, asked } = await consumeSetup(['CONSUME_FAILED']);
+      const result = (rtc as any)._consume('producer-b', 'socket-b', 'audio');
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await result).toBeNull();
+      expect(asked()).toBe(3);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each(['FORBIDDEN', 'NOT_FOUND', 'INCOMPATIBLE', 'SESSION_MISMATCH', 'ALREADY_EXISTS'])('%s is final', async (code) => {
+    const { rtc, asked } = await consumeSetup([code]);
+    await expect((rtc as any)._consume('producer-c', 'socket-c', 'audio')).resolves.toBeNull();
+    expect(asked()).toBe(1);
+  });
+
+  it('leaving during the wait stops the retry', async () => {
+    vi.useFakeTimers();
+    try {
+      const { rtc, asked } = await consumeSetup(['CONSUME_FAILED', 'ok']);
+      const result = (rtc as any)._consume('producer-d', 'socket-d', 'audio');
+      await vi.advanceTimersByTimeAsync(10);
+      rtc.recvTransport = null;
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await result).toBeNull();
+      expect(asked()).toBe(1);
+    } finally { vi.useRealTimers(); }
   });
 });

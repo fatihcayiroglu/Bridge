@@ -218,7 +218,12 @@ window.addEventListener('resize', () => { onResize(); updateVisualViewport(); },
 window.visualViewport?.addEventListener('resize', updateVisualViewport, { passive: true });
 window.visualViewport?.addEventListener('scroll', updateVisualViewport, { passive: true });
 updateVisualViewport();
-document.addEventListener('bridge:channel-selected', () => {
-  if (isNarrow()) closeMobilePanels();
+document.addEventListener('bridge:channel-selected', (event) => {
+  // `boot` marks the automatic restoration of the last channel at app start. It
+  // is not a navigation choice, so it must not undo a drawer the user opened
+  // while the app was still loading (the drawer used to snap shut ~12 ms after
+  // opening). Every user-driven or later selection still closes the drawers.
+  const boot = (event as CustomEvent<{ boot?: boolean } | undefined>).detail?.boot === true;
+  if (isNarrow() && !boot) closeMobilePanels();
   BridgeRegistry.call('setMobileNavPip', 'channels', false);
 });

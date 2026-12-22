@@ -329,7 +329,7 @@
 
     <!-- TEXT CHANNEL VIEW -->
     <div id="text-view" style="display:flex;flex-direction:column;flex:1;overflow:hidden">
-      <div class="messages-area" id="messages-area">
+      <div class="messages-area" id="messages-area" tabindex="0" role="region" aria-labelledby="ch-h-name">
         <div class="channel-welcome" id="ch-welcome">
           <div class="welcome-icon" aria-hidden="true">
             <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -366,6 +366,12 @@
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8.5 14.5a4.5 4.5 0 0 0 7 0"/></svg>
         </button>
         <textarea class="msg-input" id="msg-input" data-i18n-placeholder="composer_placeholder_empty" placeholder="Mesaj gönder" rows="1"></textarea>
+          <!-- P8-07 — SESLI MESAJ. Dinleyici ve gorunurluk voice-message-svelte.ts tarafindan yonetilir;
+               tarayici kaydi desteklemiyorsa ya da kanal uygun degilse gizli kalir. -->
+          <button type="button" class="msg-input-btn tooltip" id="btn-voice-message" hidden
+                  data-tip-i18n="vm_record" data-tip="Sesli mesaj kaydet" data-i18n-aria-label="vm_record" aria-label="Sesli mesaj kaydet">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          </button>
           <button type="button" class="msg-input-btn tooltip" id="btn-schedule-message"
                   data-tip-i18n="schedule_send_later" data-tip="Sonra gönder" data-i18n-aria-label="schedule_message" aria-label="Mesajı zamanla">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>

@@ -1,0 +1,18 @@
+{
+ "generatedBy": "rust/interop/gen-vectors.mjs",
+ "node": "v24.20.0",
+ "fixedNow": 1800000000000,
+ "sources": {
+  "crypto.ts": "adde90d488e91ec98631aef0d504f3c3db336c9812d19a656b31ebd0ec7f51fd",
+  "store.ts": "2a23870f373bee161629def31479606d1058eca155194bf25e840c966bab5fb8",
+  "outbox.ts": "de40001a8e9a80e1d0436edfc3af1d50b20dba4f957e20660e963a639437ce9a",
+  "operation-log.ts": "47a4b218bbd21fc39568558690dc91562c49d43dc4435f4a6a4b96941eda14d2",
+  "channel-reconcile.ts": "926875fccddc7489510c2c7d4bcb8d5b1b26fb5607f7d6e3d95a7e8cc84ec254",
+  "erased-accounts.ts": "6f917f0b9869091bafc2bcacc60df87cc37e98b36841339e229bf0fa3e02c1dc",
+  "json-snapshot.ts": "8f57e65b77ac69f43dc8fc0857518bda118142f12ea9ab6c3d0d3548f40aa5c1",
+  "drafts.ts": "96f8db92cabe66bd91136853356c69dd7389a753740ed40ea2efde2565f7e1ea",
+  "history.ts": "eec844a0fb96ee0da2ac9d371b7aee7a8637ccaa552493bf9f373504882010e9",
+  "local-search.ts": "e1c9c7dcded419202b45a5903a9b0c968a42bca01496ec3e40d905a4f8f17279",
+  "../messages/message-format.ts": "16767099ec28a70e7f522a93dee4d21200c7f02c24d3391e9f2d1724ebc1a46d"
+ }
+}

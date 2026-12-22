@@ -4,7 +4,7 @@ import express from 'express';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 import { parseBoundedPositiveIntQuery, parseNonNegativeSafeIntQuery } from '../lib/queryNumbers';
 const router       = express.Router();
-import { Threads, Members, Channels, Users, Messages } from '../db/repositories';
+import { Threads, Members, Channels, Users, Messages, MessageReports } from '../db/repositories';
 import { authMiddleware} from '../middleware/auth';
 import { hasPermission, PERMS, resolvePermissions } from './roles';
 import { limits } from '../middleware/rateLimit';
@@ -12,6 +12,10 @@ import { processNotifications } from '../lib/notifications';
 import { checkMessageContent, contentRefusalHttp, type MessageContentRefusal } from '../lib/messageContentPolicy';
 import logger from '../lib/logger';
 import { isMemberTimedOut, parseMemberTimeoutUntil } from '../lib/memberTimeout';
+import { channelContentAvailability } from '../lib/channelContentAvailability';
+import { captureReportEvidence } from '../lib/reportEvidence';
+import { parseReportRequest } from '../lib/reportRequest';
+import { invalidateChannelMessages } from '../lib/messageCache';
 
 // ── helpers ────────────────────────────────────────────────────
 async function memberCheck(userId: string, serverId: string) {
@@ -31,6 +35,17 @@ function sendContentRefusal(res: express.Response, refusal: MessageContentRefusa
 async function canReadThread(userId: string, thread: { serverId: string; channelId: string }): Promise<boolean> {
   const perms = await channelPermissions(userId, thread.serverId, thread.channelId);
   return hasPermission(perms, PERMS.VIEW_CHANNELS) && hasPermission(perms, PERMS.READ_HISTORY);
+}
+
+async function requireLiveChannelContent(channelId: string, serverId: string, res: express.Response): Promise<boolean> {
+  const availability = await channelContentAvailability(channelId, serverId);
+  if (availability === 'live') return true;
+  if (availability === 'unavailable') {
+    res.status(503).json({ error: 'Channel availability could not be verified' });
+  } else {
+    res.status(404).json({ error: 'Channel not found' });
+  }
+  return false;
 }
 
 // ── Forum: POST /api/threads — forum kanalında yeni ileti VEYA mesajdan thread
@@ -95,6 +110,7 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
 
     const perms = await channelPermissions(_u.id, channel.serverId, channelId);
     if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.SEND_MESSAGES)) return res.status(403).json({ error: 'No permission' });
+    if (!await requireLiveChannelContent(channelId, channel.serverId, res)) return;
 
     const user = await Users.findById(_u.id);
     if (!user) return res.status(401).json({ error: 'User not found' });
@@ -168,6 +184,7 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
       !hasPermission(parentPerms, PERMS.SEND_MESSAGES)) {
     return res.status(403).json({ error: 'No permission' });
   }
+  if (!await requireLiveChannelContent(parent.channelId, parent.serverId, res)) return;
 
   const threadName = (name?.trim() || parent.content?.slice(0, 50) || 'Thread').slice(0, 100);
   const result = await Threads.createForParentAtomic({
@@ -180,8 +197,15 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
     lastMessageAt:   Date.now(),
     messageCount:    0,
   });
+  // A pre-existing row is found by parent ID. Its persisted scope must still
+  // match the canonical parent before any stored thread content is returned.
+  if (result.thread.channelId !== parent.channelId || result.thread.serverId !== parent.serverId ||
+      result.thread.parentMessageId !== parent._id) {
+    return res.status(404).json({ error: 'Thread not found' });
+  }
   if (!result.created) return res.status(409).json({ error: 'Thread already exists', thread: result.thread });
 
+  await invalidateChannelMessages(parent.channelId);
   res.json(result.thread);
 });
 
@@ -212,6 +236,7 @@ router.get('/:threadId', authMiddleware, async (req, res) => {
   const member = await memberCheck(_u.id, thread.serverId);
   if (!member) return res.status(403).json({ error: 'Not a member' });
   if (!await canReadThread(_u.id, thread)) return res.status(403).json({ error: 'No permission' });
+  if (!await requireLiveChannelContent(thread.channelId, thread.serverId, res)) return;
   res.json(thread);
 });
 
@@ -249,6 +274,7 @@ router.get('/:threadId/messages', authMiddleware, async (req, res) => {
   const member = await memberCheck(_u.id, thread.serverId);
   if (!member) return res.status(403).json({ error: 'Not a member' });
   if (!await canReadThread(_u.id, thread)) return res.status(403).json({ error: 'No permission' });
+  if (!await requireLiveChannelContent(thread.channelId, thread.serverId, res)) return;
 
   const limit  = parseBoundedPositiveIntQuery(req.query.limit, 50, 100);
   const before = parseNonNegativeSafeIntQuery(req.query.before, Date.now() + 1);
@@ -258,6 +284,43 @@ router.get('/:threadId/messages', authMiddleware, async (req, res) => {
 
   const msgs = await Threads.findMessages(String(req.params.threadId ?? ''), { limit, before });
   res.json(msgs.reverse());
+});
+
+// POST /api/threads/:threadId/messages/:messageId/report — P7 B5: a thread reply
+// is reported like a channel message (POST /api/messages/:id/report): the same
+// reasons, the same 085 evidence snapshot, the same channel moderators. The
+// report row carries the thread (093).
+// One 404 covers every case the reporter must not tell apart: a missing reply,
+// a reply in another thread, and a thread or channel they cannot read. An
+// expired channel also gets it, before its worker claim (P7 D2: a report filed
+// then would copy expired content into a retained snapshot).
+router.post('/:threadId/messages/:messageId/report', authMiddleware, limits.moderation(), async (req, res) => {
+  const _u = castAuthed(req).user;
+  const threadId = String(req.params.threadId ?? '').trim();
+  const messageId = String(req.params.messageId ?? '').trim();
+  const body = parseReportRequest(req.body);
+  if (!threadId || !messageId || !body) return res.status(400).json({ error: 'Invalid report' });
+  const unavailable = () => res.status(404).json({ error: 'Message not available' });
+
+  const thread = await Threads.findById(threadId);
+  if (!thread) return unavailable();
+  const serverId = String(thread.serverId ?? '');
+  const channelId = String(thread.channelId ?? '');
+  const msg = await Threads.findMessageInThread(threadId, messageId);
+  if (!msg || String(msg.serverId ?? '') !== serverId || String(msg.channelId ?? '') !== channelId) return unavailable();
+  if (!await memberCheck(_u.id, serverId)) return unavailable();
+  if (!await canReadThread(_u.id, { serverId, channelId })) return unavailable();
+  const availability = await channelContentAvailability(channelId, serverId);
+  if (availability === 'unavailable') return res.status(503).json({ error: 'Channel availability could not be verified' });
+  if (availability !== 'live') return unavailable();
+  if (String(msg.userId ?? '') === _u.id) return res.status(400).json({ error: 'Cannot report your own message' });
+
+  const result = await MessageReports.create({
+    serverId, channelId, threadId, messageId,
+    reporterId: _u.id, reason: body.reason, detail: body.detail,
+    evidence: captureReportEvidence(msg),
+  });
+  return res.status(result.created ? 201 : 200).json({ reported: true, created: result.created, id: String(result.row._id) });
 });
 
 // POST /api/threads/:threadId/messages — send a message to a thread
@@ -313,6 +376,7 @@ router.post('/:threadId/messages', authMiddleware, limits.messages(), async (req
 
   const perms = await channelPermissions(_u.id, thread.serverId, thread.channelId);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.READ_HISTORY) || !hasPermission(perms, PERMS.SEND_MESSAGES)) return res.status(403).json({ error: 'No permission' });
+  if (!await requireLiveChannelContent(thread.channelId, thread.serverId, res)) return;
 
   const user = await Users.findById(_u.id);
   if (!user) return res.status(401).json({ error: 'User not found' });
@@ -356,6 +420,7 @@ router.post('/:threadId/messages', authMiddleware, limits.messages(), async (req
   if (!inserted.created) return res.status(200).json(msg);
 
   await Threads.recordReply(thread._id, thread.parentMessageId);
+  if (thread.parentMessageId) await invalidateChannelMessages(thread.channelId);
 
   // Persistence is complete; the server is the sole realtime authority.
   const threadIo = req.app.get('io');
@@ -441,6 +506,7 @@ router.get('/channel/:channelId', authMiddleware, async (req, res) => {
   const perms = await channelPermissions(_u.id, channel.serverId, String(req.params.channelId ?? ''));
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.READ_HISTORY))
     return res.status(403).json({ error: 'No permission' });
+  if (!await requireLiveChannelContent(channel._id, channel.serverId, res)) return;
 
   const sort = String(req.query.sort ?? 'latest');
   const tag = typeof req.query.tag === 'string' ? req.query.tag : '';
@@ -612,7 +678,10 @@ router.delete('/:threadId', authMiddleware, async (req, res) => {
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.MANAGE_MESSAGES)) return res.status(403).json({ error: 'No permission' });
 
   await Threads.deleteThread(String(req.params.threadId ?? ''));
-  await Messages.clearThreadFromParent(thread.parentMessageId);
+  if (thread.parentMessageId) {
+    await Messages.clearThreadFromParent(thread.parentMessageId);
+    await invalidateChannelMessages(thread.channelId);
+  }
   const io = req.app.get('io');
   if (io) io.to(`channel:${thread.channelId}`).emit('forum:thread:deleted', { threadId: thread._id, channelId: thread.channelId });
 

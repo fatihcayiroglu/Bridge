@@ -296,6 +296,89 @@ test.describe('ses — iki tarayıcı arasında GERÇEK medya', () => {
     }
   });
 
+  test('spatial proximity routes real remote audio and restores normal playback', async ({ browser }) => {
+    const tokens = getTokens();
+    const ctxA = await browser.newContext();
+    const ctxB = await browser.newContext();
+    try {
+      // Observe parameters on the browser's real audio graph without replacing its nodes or streams.
+      await ctxA.addInitScript(() => {
+        const observed = window as typeof window & { spatialMix?: { gain: GainNode; pan: StereoPannerNode } };
+        const connect = AudioNode.prototype.connect;
+        Object.defineProperty(AudioNode.prototype, 'connect', {
+          value: function (this: AudioNode, ...args: unknown[]) {
+            const [target] = args;
+            if (this instanceof GainNode && target instanceof StereoPannerNode) observed.spatialMix = { gain: this, pan: target };
+            return Reflect.apply(connect, this, args);
+          },
+        });
+      });
+      const a = await openApp(ctxA, tokens.media1);
+      const b = await openApp(ctxB, tokens.media2);
+      await selectServer(a, serverId);
+      await selectServer(b, serverId);
+      await joinVoiceChannel(a, voiceName);
+      const aToggle = a.getByTestId('spatial-voice-toggle');
+      await expect(aToggle).toBeVisible();
+      await joinVoiceChannel(b, voiceName);
+      const bToggle = b.getByTestId('spatial-voice-toggle');
+      const audio = a.locator('audio.remote-audio');
+      await expect.poll(async () => (await readAudioFlow(a)).packetsReceived).toBeGreaterThan(0);
+      await expect.poll(async () => (await readAudioFlow(b)).packetsReceived).toBeGreaterThan(0);
+      await expect(audio).toHaveJSProperty('muted', false);
+
+      await aToggle.click();
+      await bToggle.click();
+      await expect(a.getByTestId('spatial-voice-peer')).toHaveCount(1);
+      await expect(b.getByTestId('spatial-voice-peer')).toHaveCount(1);
+      await expect(audio).toHaveJSProperty('muted', true);
+      const move = async (page: Page, key: string, count: number) => {
+        for (let index = 0; index < count; index++) await page.getByTestId('spatial-voice-self').press(`Shift+${key}`);
+      };
+      for (const page of [a, b]) {
+        await move(page, 'ArrowLeft', 10);
+        await move(page, 'ArrowUp', 10);
+      }
+      await move(b, 'ArrowRight', 3); // 300 map units = 12 m to the right of A.
+      await expect(a.getByTestId('spatial-voice-peer')).toHaveAttribute('style', /left:\s*30%/);
+      const mix = () => a.evaluate(() => {
+        const graph = (window as typeof window & { spatialMix?: { gain: GainNode; pan: StereoPannerNode } }).spatialMix;
+        return graph ? { gain: graph.gain.gain.value, pan: graph.pan.pan.value } : null;
+      });
+      await expect.poll(async () => (await mix())?.pan).toBe(1);
+      await expect.poll(async () => (await mix())?.gain ?? -1).toBeGreaterThan(0);
+      await a.getByTestId('spatial-voice-range').selectOption('10');
+      await expect.poll(async () => (await mix())?.gain).toBe(0);
+      await a.getByTestId('spatial-voice-radio-team').selectOption('red');
+      await b.getByTestId('spatial-voice-radio-team').selectOption('red');
+      await b.getByTestId('spatial-voice-radio-ptt').focus();
+      await b.keyboard.down('Space');
+      try {
+        await expect.poll(async () => (await mix())?.gain ?? -1).toBeCloseTo(0.9);
+        await expect.poll(async () => (await mix())?.pan).toBe(0);
+      } finally {
+        await b.keyboard.up('Space');
+      }
+      await expect.poll(async () => (await mix())?.gain).toBe(0);
+      await a.getByTestId('spatial-voice-range').selectOption('20');
+      await expect.poll(async () => (await mix())?.gain ?? -1).toBeGreaterThan(0);
+
+      await aToggle.click();
+      await expect(audio).toHaveJSProperty('muted', false);
+      await aToggle.click();
+      await expect(a.getByTestId('spatial-voice-peer')).toHaveCount(1);
+      await b.locator('[aria-label="Ses kanalından ayrıl"]:visible').first().click();
+      await expect(a.getByTestId('spatial-voice-peer')).toHaveCount(0);
+      await expect(audio).toHaveCount(0);
+      await joinVoiceChannel(b, voiceName);
+      await expect(a.getByTestId('spatial-voice-peer')).toHaveCount(1);
+      await expect(audio).toHaveJSProperty('muted', true);
+    } finally {
+      await ctxA.close();
+      await ctxB.close();
+    }
+  });
+
   test('yankı gidermesi GERÇEKTEN uygulanıyor (canlı arama track\'i)', async ({ browser }) => {
     // Bu, tek kişilik vekil ölçüm DEĞİL: gerçek bir aramadaki canlı
     // mikrofon track'inden `getSettings()` okunur.

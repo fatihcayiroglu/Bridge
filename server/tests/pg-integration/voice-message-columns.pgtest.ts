@@ -44,4 +44,26 @@ RUN('gerçek PostgreSQL — sesli mesaj zorunlu sütunları', () => {
       url: '/uploads/b.webm', duration: 3, createdAt: Date.now(),
     })).rejects.toThrow(/displayName|not-null|null value/i);
   });
+
+  it('waveform (096) is a nullable TEXT column and round-trips through the repository', async () => {
+    const [col] = await q(
+      `SELECT data_type, is_nullable FROM information_schema.columns
+        WHERE table_name = 'voice_messages' AND column_name = 'waveform'`,
+    );
+    expect(col).toEqual({ data_type: 'text', is_nullable: 'YES' });
+    const waveform = Buffer.from([0, 12, 255]).toString('base64');
+    await VoiceMessages.insert({
+      _id: `${P}-wf`, channelId: `${P}-ch`, serverId: `${P}-srv`, userId: `${P}-u`,
+      displayName: 'Alice', url: '/uploads/w.webm', duration: 1, waveform, createdAt: Date.now(),
+    });
+    const [row] = await q(`SELECT waveform FROM voice_messages WHERE _id = $1`, [`${P}-wf`]);
+    expect(row).toEqual({ waveform });
+    // A row written without a waveform reads back NULL, not an empty or zero waveform.
+    await VoiceMessages.insert({
+      _id: `${P}-nowf`, channelId: `${P}-ch`, serverId: `${P}-srv`, userId: `${P}-u`,
+      displayName: 'Alice', url: '/uploads/n.webm', duration: 1, createdAt: Date.now(),
+    });
+    const [none] = await q(`SELECT waveform FROM voice_messages WHERE _id = $1`, [`${P}-nowf`]);
+    expect(none).toEqual({ waveform: null });
+  });
 });

@@ -34,12 +34,14 @@ const federation = {
   findWhitelist: jest.fn(async (): Promise<unknown[]> => []),
   releaseDeliveryClaim: jest.fn(async () => undefined),
   upsertDeliveryEntry: jest.fn(async () => undefined),
+  deadLetterDelivery: jest.fn(async () => true),
+  renewDeliveryClaim: jest.fn(async () => true),
   findApFollows: jest.fn(async (): Promise<Array<Record<string, unknown>>> => []),
 };
 const users = { getApPrivateKey: jest.fn(async (): Promise<string | null> => null) };
 
 jest.mock('../lib/fetch', () => ({ fetchT: (...args: unknown[]) => fetchT(...args) }));
-jest.mock('../lib/logger', () => ({ __esModule: true, default: { warn, info } }));
+jest.mock('../lib/logger', () => ({ __esModule: true, default: { warn, info, error: jest.fn() } }));
 jest.mock('../db/repositories', () => ({ Federation: federation, Users: users }));
 
 const delivery = require('../routes/federation/delivery');
@@ -233,7 +235,7 @@ describe('yanıt sınıflandırması', () => {
 
     await delivery.deliverApActivity('https://uzak.test/inbox', ACTIVITY, null);
 
-    expect(federation.removeDeliveryEntry).toHaveBeenCalledTimes(1);
+    expect(federation.deadLetterDelivery).toHaveBeenCalledWith(expect.any(String), expect.any(String), 'permanent_failure', 0);
     expect(federation.releaseDeliveryClaim).not.toHaveBeenCalled();
   });
 
@@ -243,8 +245,8 @@ describe('yanıt sınıflandırması', () => {
     await delivery.deliverApActivity('https://uzak.test/inbox', ACTIVITY, null);
 
     expect(federation.removeDeliveryEntry).not.toHaveBeenCalled();
-    // Ilk yazma + basarisizlik sonrasi yeniden yazma.
-    expect(federation.upsertDeliveryEntry.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(federation.upsertDeliveryEntry).toHaveBeenCalledTimes(1);
+    expect(federation.releaseDeliveryClaim).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.objectContaining({ attempts: 0 }));
   });
 
   it('ağ hatası da yeniden denemeye alınır', async () => {

@@ -83,7 +83,7 @@ export async function run({ lab, record, measure }) {
 
       // TURN server dies mid-call (allocations are lost with it).
       const tKill = Date.now();
-      lab.turn.stop('SIGKILL');
+      await lab.turn.stop('SIGKILL');
       const dead = await waitSilent(B, [0], both, 20_000);
       record('TURN-06', 'TURN killed mid-call: relayed media stops', dead.ok ? 'INFO' : 'FAIL', `silent after ${dead.ms} ms`);
       await sleep(3000);
@@ -143,7 +143,7 @@ export async function run({ lab, record, measure }) {
   // ── expired credentials (coturn clock 25 h ahead of the 24 h TTL) ────────
   await lab.restartNodes({ FORCE_TURN: 'true', TURN_SECRET: lab.turn.secret });
   await lab.settle();
-  lab.turn.stop('SIGKILL');
+  await lab.turn.stop('SIGKILL');
   await lab.turn.start({ faketime: '+25h' });
   lab.net.blockDirectSfu(true);
   {
@@ -153,7 +153,7 @@ export async function run({ lab, record, measure }) {
       `B heard A: ${ab.ok}; coturn ${JSON.stringify(lab.turn.logSummary())}`);
     await closeAll(lab);
   }
-  lab.turn.stop('SIGKILL');
+  await lab.turn.stop('SIGKILL');
   await lab.turn.start();
 
   // ── TURN unavailable at join, then recovers ─────────────────────────────
@@ -175,10 +175,10 @@ export async function run({ lab, record, measure }) {
   await lab.restartNodes({ FORCE_TURN: 'false' });
   await lab.settle();
   measure('coturn.final', lab.turn.logSummary(), 'log counts');
-  // Lab integrity: a TURN server that survives stop() shares the port with
-  // the next one and refuses some allocations (see lib/turn.mjs).
+  // Every awaited stop() verifies that the owned process group and TURN
+  // listeners have disappeared; a failed stop aborts this scenario.
   const events = lab.turn.history.slice(turnHistoryStart).map((h) => h.event);
-  const strays = events.filter((e) => /stray/.test(e));
-  record('TURN-LAB', 'lab integrity: every TURN stop (incl. the faketime instance) left no TURN server behind',
-    strays.length ? 'FAIL' : 'PASS', events.join(', '));
+  const stops = events.filter((e) => e.startsWith('stop:'));
+  record('TURN-LAB', 'every scheduled TURN restart verified the preceding process-group shutdown',
+    stops.length >= 3 ? 'PASS' : 'FAIL', `verified stops=${stops.length}; ${events.join(', ')}`);
 }

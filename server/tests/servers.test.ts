@@ -35,6 +35,7 @@ jest.mock('../routes/roles', () => ({
 
 jest.mock('../middleware/rateLimit', () => ({
   limits: {
+    ...jest.requireActual<typeof import('../middleware/rateLimit')>('../middleware/rateLimit').limits,
     servers:  () => (_req: unknown, _res: unknown, next: () => void) => next(),
     channels: () => (_req: unknown, _res: unknown, next: () => void) => next(),
     invite:   () => (_req: unknown, _res: unknown, next: () => void) => next(),
@@ -46,6 +47,7 @@ jest.mock('../middleware/rateLimit', () => ({
 
 import serversRouter from '../routes/servers';
 import { stepUpFor } from './helpers/stepUp';
+import { registerLiveAccessRecheck } from '../lib/liveAccessRecheck';
 
 function makeToken(userId: string, username = 'tester') {
   return jwt.sign({ id: userId, username, v: 0 }, 'test-jwt-secret-long-enough-32chars!!', { expiresIn: '1h' });
@@ -476,7 +478,8 @@ describe('Kanal yönetimi', () => {
     await db.channels.insert(makeChannel(server._id));
     const res = await request(app)
       .delete(`/api/servers/${server._id}/channels/${channel._id}`)
-      .set('Authorization', `Bearer ${ownerToken}`);
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .set(stepUpFor(ownerToken, 'destructive-admin'));
 
     expect(res.status).toBe(200);
     expect(res.body.deleted).toBe(true);
@@ -543,8 +546,12 @@ describe('DELETE /api/servers/:sid — sunucu sil', () => {
     await db.messages.insert({ _id:'keep-msg', serverId:otherServer._id, channelId:otherChannel._id, userId:ownerUser._id, content:'keep', createdAt:now });
     await db.automodRules.insert({ _id:'keep-rule', serverId:otherServer._id, type:'blocked_words', enabled:true, config:{}, createdBy:ownerUser._id, createdAt:now });
 
+    const recheck = jest.fn(async () => 0);
+    registerLiveAccessRecheck(recheck);
     const res = await request(app).delete(`/api/servers/${sid}`).set('Authorization', `Bearer ${ownerToken}`).set(stepUpFor(ownerToken, 'destructive-admin'));
+    registerLiveAccessRecheck(null);
     expect(res.status).toBe(200);
+    expect(recheck).toHaveBeenCalledWith(sid, { deletedChannelIds: expect.arrayContaining([cid]) });
 
     // Cift elemanli diziler, aciklama olmadan `(MockCollection | {...})[][]`
     // olarak cikarilir ve `.find` cagrilamaz hale gelir. Demet tipi gercek

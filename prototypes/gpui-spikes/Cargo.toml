@@ -1,0 +1,21 @@
+# GPUI capability spikes (feasibility only, not production code).
+# Build inside WSL BridgeP7-Acceptance-20261115 via scripts/cargo.sh; see README.md.
+[workspace]
+resolver = "2"
+members = ["text-field", "a11y", "media-join"]
+exclude = ["screencast"]
+
+[workspace.dependencies]
+gpui = "=0.2.2"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[patch.crates-io]
+# Copied from prototypes/desktop-bench/gpui-app/vendor (benchmark-frozen there):
+#  - xattr: libc::ENOATTR -> ENODATA build fix
+#  - gpui: xdg_wm_base v1 accepted (WSLg), plus the spike patches listed in vendor/PATCHES.md
+xattr = { path = "vendor/xattr" }
+gpui = { path = "vendor/gpui" }

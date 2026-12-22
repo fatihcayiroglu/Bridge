@@ -109,7 +109,8 @@ describe('ServerEventRepository PostgreSQL contract', () => {
     };
     await expect(ServerEvents.create(input)).resolves.toEqual(created);
     expect(query.mock.calls[0][0]).toContain("'scheduled'");
-    expect(query.mock.calls[0][1]).toEqual(['s1', 'u1', 'Event', null, null, null, created.starts_at, null, null]);
+    // migration 099: recurrence_freq/recurrence_count are null for a one-off event; migration 105: activity is null
+    expect(query.mock.calls[0][1]).toEqual(['s1', 'u1', 'Event', null, null, null, created.starts_at, null, null, null, null, null]);
   });
 
   it('updates only allowlisted fields, scopes by event+server, and handles empty/missing updates', async () => {
@@ -138,18 +139,31 @@ describe('ServerEventRepository PostgreSQL contract', () => {
     expect(query).toHaveBeenCalledWith(expect.stringContaining('WHERE id=$1 AND server_id=$2'), ['e1', 's1']);
   });
 
+  it('compares the validated channel and activity in the same scoped write, including null values', async () => {
+    query.mockResolvedValueOnce({ rows: [] });
+    const expected = { channelId: 'voice-1', activity: null };
+    await expect(ServerEvents.update('e1', 's1', { activity: 'chess' }, expected)).resolves.toBeNull();
+    const [sql, params] = query.mock.calls[0];
+    expect(sql).toContain('SET activity = $1, updated_at = NOW()');
+    expect(sql).toContain('WHERE id = $2 AND server_id = $3 AND channel_id IS NOT DISTINCT FROM $4 AND activity IS NOT DISTINCT FROM $5');
+    expect(params).toEqual(['chess', 'e1', 's1', 'voice-1', null]);
+  });
+
   it('scans reminder windows with and without cursor using bounded parameterized LIMIT', async () => {
     const start = new Date('2026-09-01T00:00:00Z');
     const end = new Date('2026-09-01T01:00:00Z');
     query.mockResolvedValueOnce({ rows: [row()] });
     await expect(ServerEvents.findScheduledInWindow(start, end, undefined, 100)).resolves.toHaveLength(1);
     expect(query.mock.calls[0][1]).toEqual([start.toISOString(), end.toISOString(), 100]);
-    expect(query.mock.calls[0][0]).not.toContain('AND id >');
+    expect(query.mock.calls[0][0]).not.toContain('AND e.id >');
+    // recurring series: any occurrence in the window counts, and the row carries that occurrence
+    expect(query.mock.calls[0][0]).toContain('generate_series(0, COALESCE(e.recurrence_count, 1) - 1)');
+    expect(query.mock.calls[0][0]).toContain('occ.at AS occurrence_at');
 
     query.mockResolvedValueOnce({ rows: [] });
     await ServerEvents.findScheduledInWindow(start, end, 'e1', 25);
     expect(query.mock.calls[1][1]).toEqual([start.toISOString(), end.toISOString(), 'e1', 25]);
-    expect(query.mock.calls[1][0]).toContain('AND id > $3');
+    expect(query.mock.calls[1][0]).toContain('AND e.id > $3');
     expect(query.mock.calls[1][0]).toContain('LIMIT $4');
   });
 
@@ -168,9 +182,52 @@ describe('ServerEventRepository PostgreSQL contract', () => {
   it('returns reminder attendees and propagates PostgreSQL failures', async () => {
     query.mockResolvedValueOnce({ rows: [{ user_id: 'u1' }, { user_id: 'u2' }] });
     await expect(ServerEvents.findAttendees('e1')).resolves.toEqual([{ user_id: 'u1' }, { user_id: 'u2' }]);
-    expect(query.mock.calls[0][1]).toEqual(['e1']);
+    expect(query.mock.calls[0][1]).toEqual(['e1', null, 100]);
 
     query.mockRejectedValueOnce(new Error('postgres down'));
     await expect(ServerEvents.findOne('e1', 's1')).rejects.toThrow('postgres down');
+  });
+});
+
+// X-P10-C recurrence (migration 099): stored on create/update; "upcoming"/"past" use the LAST occurrence.
+describe('ServerEvents recurrence wiring', () => {
+  test('create writes both recurrence columns (null for one-offs)', async () => {
+    query.mockResolvedValueOnce({ rows: [{ id: 'e1' }] });
+    await ServerEvents.create({ serverId: 's', creatorId: 'u', title: 't', description: null, location: null, channelId: null, startsAt: new Date(), endsAt: null, coverImage: null, recurrenceFreq: 'weekly', recurrenceCount: 4 });
+    expect(query.mock.calls[0][0]).toContain('recurrence_freq, recurrence_count, activity');
+    expect(query.mock.calls[0][1].slice(-3)).toEqual(['weekly', 4, null]);
+    query.mockResolvedValueOnce({ rows: [{ id: 'e2' }] });
+    await ServerEvents.create({ serverId: 's', creatorId: 'u', title: 't', description: null, location: null, channelId: null, startsAt: new Date(), endsAt: null, coverImage: null });
+    expect(query.mock.calls[1][1].slice(-3)).toEqual([null, null, null]);
+  });
+
+  test('create writes the scheduled activity as the last parameter (migration 105)', async () => {
+    query.mockResolvedValueOnce({ rows: [{ id: 'e3' }] });
+    await ServerEvents.create({ serverId: 's', creatorId: 'u', title: 't', description: null, location: null, channelId: 'v1', startsAt: new Date(), endsAt: null, coverImage: null, activity: 'chess' });
+    expect(query.mock.calls[0][0]).toContain('$12)');
+    expect(query.mock.calls[0][1]).toHaveLength(12);
+    expect(query.mock.calls[0][1].slice(-3)).toEqual([null, null, 'chess']);
+  });
+
+  test('update maps activity to its column, including null to clear it', async () => {
+    query.mockResolvedValueOnce({ rows: [{ id: 'e1' }] });
+    await ServerEvents.update('e1', 's', { activity: null });
+    expect(query.mock.calls[0][0]).toContain('activity = $1');
+    expect(query.mock.calls[0][1][0]).toBeNull();
+  });
+
+  test('update maps recurrenceFreq/recurrenceCount to their columns', async () => {
+    query.mockResolvedValueOnce({ rows: [{ id: 'e1' }] });
+    await ServerEvents.update('e1', 's', { recurrenceFreq: null, recurrenceCount: null });
+    expect(query.mock.calls[0][0]).toMatch(/recurrence_freq = \$1, recurrence_count = \$2/);
+  });
+
+  test('both list queries filter upcoming/past by the last occurrence of a series', async () => {
+    query.mockResolvedValueOnce({ rows: [{ count: '0' }] }).mockResolvedValueOnce({ rows: [] });
+    await ServerEvents.findByServer('s', 'u', 'upcoming', 10, 0, []);
+    for (const call of query.mock.calls) {
+      expect(call[0]).toContain("(e.starts_at AT TIME ZONE 'UTC') + (COALESCE(e.recurrence_count, 1) - 1)");
+      expect(call[0]).not.toMatch(/OR e\.starts_at >= \$3/);
+    }
   });
 });

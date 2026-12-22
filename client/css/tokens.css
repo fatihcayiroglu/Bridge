@@ -256,6 +256,10 @@
   --z-stage:       1000;
   --z-stage-modal: 1010;
 
+  /* An incoming or outgoing call sits above the open conversation. */
+  --z-dm-panel: 1200;
+  --z-dm-call:  1210;
+
   /* White remains readable on dark themes; Light overrides use ink colors. */
   --success-text: #dffbef;
   --warning-text: #fff2d1;

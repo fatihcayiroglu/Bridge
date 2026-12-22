@@ -1,0 +1,6 @@
+[
+  { "name": "long-electron-amd", "app": "electron", "env": { "GALLIUM_DRIVER": "d3d12", "MESA_D3D12_DEFAULT_ADAPTER_NAME": "AMD" } },
+  { "name": "long-slint-amd", "app": "slint", "env": { "GALLIUM_DRIVER": "d3d12", "MESA_D3D12_DEFAULT_ADAPTER_NAME": "AMD", "SLINT_BACKEND": "winit-femtovg" } },
+  { "name": "long-gpui-sw", "app": "gpui", "env": { "VK_ICD_FILENAMES": "/usr/share/vulkan/icd.d/lvp_icd.json" } },
+  { "name": "long-electron-sw", "app": "electron", "args": ["--disable-gpu"] }
+]

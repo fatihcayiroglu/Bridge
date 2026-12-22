@@ -31,4 +31,8 @@ export interface GameState {
   result:       string | null;            // 'w' | 'b' | 'draw'
   whiteUserId:  string | null;
   blackUserId:  string | null;
+  /** The activity that owns this game. Older persisted games bind on their next authorized join. */
+  activitySessionId?: string;
+  /** The player whose draw offer is pending; cleared by any move. */
+  drawOfferedBy?: string | null;
 }

@@ -149,7 +149,7 @@ describe('channel override audit and inheritance branches', () => {
     expect(emit).toHaveBeenCalledWith('permissions:updated', { serverId: SID, channelId: CID });
     // Cache invalidation alone left already-open sockets reading the channel; the route must
     // also sweep them out of the channel rooms.
-    expect(io.in).toHaveBeenCalledWith(`server:${SID}`);
+    expect(io.in).toHaveBeenCalledWith(expect.arrayContaining([`server:${SID}`, `channel:${CID}`]));
     expect(fetchSockets).toHaveBeenCalled();
   });
 

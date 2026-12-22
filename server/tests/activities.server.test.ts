@@ -74,6 +74,7 @@ jest.mock('../socket/handlers/activities/draw-together', () => ({
 }));
 jest.mock('../socket/handlers/activities/chess-arbiter', () => ({
   registerChessHandlers: jest.fn(),
+  endChessSession: jest.fn().mockResolvedValue(undefined),
 }));
 
 import { registerActivityHandlers } from '../socket/handlers/activities';
@@ -158,7 +159,7 @@ describe('activity:start', () => {
     expect(errors(socket)).toHaveLength(0);
     const ev = started(io)[0];
     expect(ev).toBeDefined();
-    expect(ev!.room).toBe(`channel:${ch}`);          // doğru odaya yayın
+    expect(ev!.room).toEqual([`channel:${ch}`, `voice:${ch}`]);
     const data = ev!.data as { activityId: string; hostUserId: string; participants: string[]; sessionId: string };
     expect(data.activityId).toBe('chess');
     expect(data.hostUserId).toBe(HOST);
@@ -267,7 +268,7 @@ describe('activity:join', () => {
 
     const upd = requireEmitted(joiner.io._emitted, 'activity:participants_updated');
     expect(upd).toBeDefined();
-    expect(upd!.room).toBe(`channel:${ch}`);
+    expect(upd!.room).toEqual([`channel:${ch}`, `voice:${ch}`]);
     expect((upd!.data as { participants: string[] }).participants).toEqual(expect.arrayContaining([HOST, OTHER]));
   });
 
@@ -301,7 +302,7 @@ describe('activity:leave', () => {
 
     const ended = requireEmitted(host.io._emitted, 'activity:ended');
     expect(ended).toBeDefined();
-    expect(ended!.room).toBe(`channel:${ch}`);
+    expect(ended!.room).toEqual([`channel:${ch}`, `voice:${ch}`]);
 
     await host.socket._trigger('activity:list', { channelId: ch });
     expect(host.socket._emitted.filter(e => e.ev === 'activity:list_result').at(-1)!.data).toBeNull();
@@ -417,6 +418,34 @@ describe('activity:list', () => {
     await socket._trigger('activity:list', { channelId: ch });
 
     expect(socket._emitted.filter(e => e.ev === 'activity:list_result').at(-1)!.data).toBeNull();
+  });
+
+  it('correlates activity discovery replies for the same voice room', async () => {
+    const ch = uniqueChannel();
+    const { socket, io } = wire(HOST);
+    await socket._trigger('activity:start', { activityId: 'chess', channelId: ch, serverId: 'srv-1' });
+
+    await socket._trigger('activity:list', { channelId: ch, requestId: 'lobby-1' });
+
+    expect(requireEmitted(socket._emitted, 'activity:list_result').data).toEqual({
+      requestId: 'lobby-1',
+      session: requireEmitted(io._emitted, 'activity:started').data,
+    });
+  });
+
+  it('returns the same correlated null for an empty room and an unauthorized active room', async () => {
+    const ch = uniqueChannel();
+    const { socket } = wire(HOST);
+    await socket._trigger('activity:list', { channelId: ch, requestId: 'empty' });
+    await socket._trigger('activity:start', { activityId: 'chess', channelId: ch, serverId: 'srv-1' });
+    mockHasPerm.mockReturnValue(false);
+
+    await socket._trigger('activity:list', { channelId: ch, requestId: 'denied' });
+
+    expect(socket._emitted.filter(e => e.ev === 'activity:list_result').map(e => e.data)).toEqual([
+      { requestId: 'empty', session: null },
+      { requestId: 'denied', session: null },
+    ]);
   });
 });
 

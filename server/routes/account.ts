@@ -38,6 +38,10 @@ import logger from '../lib/logger';
 import { disconnectLiveUserSessions } from '../lib/sessionRevocation';
 import bcrypt from 'bcryptjs';
 import { LIFECYCLE } from '../lib/accountLifecycle';
+import { getOwnActivity } from '../lib/gameActivity';
+import { ACCESS_REQUEST_NOTE } from '../lib/personalExportPolicy';
+import { readFilteredPersonalData } from '../lib/personalDataFilters';
+import personalDataRequestsRouter from './personalDataRequests';
 import { buildPortableIdentityExport, PortableIdentityValidationError, validatePortableIdentityV1, previewPortableIdentity, validatePortableImportExpectedFields, portableImportProposedFields } from '../lib/portableIdentity';
 import { evaluateStepUp, factorsOf, requiredLevel, requireStepUp } from '../lib/stepUp';
 import {
@@ -69,7 +73,28 @@ const PROFILE_FIELDS = [
   'presenceVisibility', 'bio', 'website', 'location', 'pronouns',
   'bannerColor', 'bannerUrl', 'statusText', 'statusEmoji', 'email',
   'emailVerified', 'twoFactorEnabled', 'isAdmin', 'dmPrivacy', 'createdAt',
+  // Migration 102: the user's own friend-suggestion choice (X-P10-B / X-P10-I portability).
+  'friendSuggestions',
 ] as const;
+
+type PollRow = Record<string, unknown> & { _id: string; options?: unknown };
+type PollOption = { id?: unknown; text?: unknown; votes?: unknown };
+const pollOptions = (row: PollRow): PollOption[] =>
+  (Array.isArray(row.options) ? row.options : []).filter((o): o is PollOption => !!o && typeof o === 'object');
+const voters = (o: PollOption): unknown[] => (Array.isArray(o.votes) ? o.votes : []);
+
+/** A poll the caller created, with vote counts instead of the voters' ids (other people's data). */
+export function exportOwnPoll(row: PollRow): Record<string, unknown> {
+  return { ...row, options: pollOptions(row).map(o => ({ id: o.id, text: o.text, voteCount: voters(o).length })) };
+}
+
+/** The caller's own vote in a poll: which options they chose, without anyone else's choices. */
+export function exportOwnPollVote(row: PollRow, userId: string): Record<string, unknown> {
+  return {
+    pollId: row._id, serverId: row.serverId ?? null, channelId: row.channelId ?? null, question: row.question ?? null,
+    optionIds: pollOptions(row).filter(o => voters(o).includes(userId)).map(o => o.id),
+  };
+}
 
 /** Yalnızca ÇAĞIRANIN kendi satırlarını çeken dışa aktarma kaynakları. */
 const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; columns?: string[] }> = [
@@ -87,7 +112,42 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   { key: 'boosts',             table: 'server_boosts',      column: 'userId' },
   { key: 'ownedServers',       table: 'servers',            column: 'ownerId' },
   { key: 'scheduledMessages',  table: 'scheduled_msgs',     column: 'userId' },
-  { key: 'messageReports',     table: 'message_reports',    column: 'reporterId' },
+  // X-P10-C: the user's own event answers and invitations (the events themselves belong to the community).
+  { key: 'eventRsvps',         table: 'server_event_rsvp',  column: 'user_id' },
+  // Game SDK grants without the token hash.
+  { key: 'gameGrants',         table: 'game_sdk_grants',    column: 'userId',
+    columns: ['_id', 'gameId', 'scopes', 'visibility', 'createdAt', 'expiresAt', 'lastUsedAt'] },
+  { key: 'eventInvitations',   table: 'server_event_invitations', column: 'user_id' },
+  // P10 (2026-12-09): the caller's own voice messages, group-DM memberships and the podcast episodes they
+  // published were missing. Polls are handled below: their options hold other people's votes.
+  { key: 'voiceMessages',      table: 'voice_messages',     column: 'userId' },
+  { key: 'groupDmMemberships', table: 'group_dm_members',   column: 'userId' },
+  { key: 'podcastEpisodes',    table: 'podcast_episodes',   column: 'createdBy' },
+  // P10 (2026-12-10): the person's own rows that had no export decision (lib/personalExportPolicy.ts lists what
+  // stays out and why). Tables that could gain a secret column are read through a fixed column list.
+  { key: 'linkedAccounts',     table: 'user_connections',   column: 'userId',
+    columns: ['_id', 'platform', 'handle', 'verified', 'createdAt'] },
+  { key: 'ownedGroupDms',      table: 'group_dm_conversations', column: 'ownerId',
+    columns: ['_id', 'name', 'ownerId', 'iconUrl', 'createdAt'] },
+  { key: 'threadsCreated',     table: 'threads',            column: 'createdBy' },
+  { key: 'eventsCreated',      table: 'server_events',      column: 'creator_id' },
+  { key: 'federatedFollowRequests', table: 'ap_outgoing_follows', column: 'fromUserId',
+    columns: ['_id', 'targetActorUrl', 'accepted', 'acceptedAt', 'createdAt'] },
+  { key: 'botRatings',         table: 'bot_ratings',        column: 'userId' },
+  { key: 'onboardingAnswers',  table: 'onboarding_completions', column: 'userId' },
+  { key: 'unreadCounts',       table: 'unread_counts',      column: 'userId' },
+  { key: 'soundboardStats',    table: 'soundboard_user_stats', column: 'userId' },
+  { key: 'channelFollowsCreated', table: 'channel_follows', column: 'followedByUserId' },
+  { key: 'canvasStrokes',      table: 'canvas_strokes',     column: 'userId' },
+  // The person's own access requests (migration 106), without the operator who closed them.
+  { key: 'personalDataRequests', table: 'personal_data_requests', column: 'userId',
+    columns: ['_id', 'categories', 'status', 'resolution', 'createdAt', 'dueAt', 'closedAt'] },
+  // P7 B5: an allowlist. A report's evidence snapshot (migration 085) is the
+  // REPORTED author's message and name — another person's data, shown only to
+  // the channel's moderators — so it is not part of the reporter's export.
+  { key: 'messageReports',     table: 'message_reports',    column: 'reporterId',
+    columns: ['_id', 'serverId', 'channelId', 'messageId', 'threadId', 'reporterId', 'reason', 'detail',
+              'status', 'createdAt', 'resolvedAt', 'resolvedBy', 'resolution'] },
 ];
 
 // GET /api/account/portable-export — P7 C1 (identity subset only).
@@ -241,9 +301,15 @@ router.get('/export', authMiddleware, limits.write(), requireStepUp('account.exp
       if (!present.has(src.table)) { data[src.key] = []; continue; }
       const cols = await tableColumns(p, src.table);
       if (!cols.has(src.column)) { data[src.key] = []; continue; }
-      // KAPSAM: her sorgu ÇAĞIRANIN kimliğiyle daraltılır.
+      // KAPSAM: her sorgu ÇAĞIRANIN kimliğiyle daraltılır. `columns` varsa yalnızca
+      // o sütunlar seçilir (sabit liste; kullanıcı girdisi değil).
+      const projection = src.columns
+        ? src.columns.filter(c => cols.has(c)).map(c => `"${c}"`).join(', ')
+        : '*';
+      // None of the listed columns exists on this schema: nothing safe to select (never fall back to '*').
+      if (!projection) { data[src.key] = []; continue; }
       const { rows } = await p.query(
-        `SELECT * FROM "${src.table}" WHERE "${src.column}" = $1 LIMIT 50000`, [_u.id],
+        `SELECT ${projection} FROM "${src.table}" WHERE "${src.column}" = $1 LIMIT 50000`, [_u.id],
       );
       data[src.key] = rows;
     }
@@ -260,6 +326,31 @@ router.get('/export', authMiddleware, limits.write(), requireStepUp('account.exp
       const { rows } = await p.query(
         `SELECT * FROM blocks WHERE "blockerId"=$1 LIMIT 50000`, [_u.id]);
       data.blocksCreated = rows;
+    }
+    // P10 (2026-12-09): polls. Each option lists every voter's id, so whole rows would disclose other people's
+    // votes: the caller's own polls are exported with counts, and the caller's own votes as option ids.
+    if (present.has('polls')) {
+      const { rows: created } = await p.query<PollRow>(
+        `SELECT * FROM polls WHERE "createdBy"=$1 LIMIT 50000`, [_u.id]);
+      data.pollsCreated = created.map(exportOwnPoll);
+      const { rows: voted } = await p.query<PollRow>(
+        `SELECT * FROM polls WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(options) o WHERE o->'votes' ? $1) LIMIT 50000`,
+        [_u.id]);
+      data.pollVotes = voted.map(row => exportOwnPollVote(row, _u.id));
+    }
+
+    // P10 (2026-12-10): client error reports, federation records and received notifications, privacy-filtered
+    // through explicit field allowlists (lib/personalDataFilters.ts). Withheld fields are named per record.
+    Object.assign(data, await readFilteredPersonalData(p, present, t => tableColumns(p, t), _u.id));
+
+    // X-P8-D / P10-04: the user's current game and listening activity (short-lived cache, 6 h TTL). The export
+    // does not fail if that cache is unavailable; it says so instead.
+    let activityNote: string | null = null;
+    try {
+      data.activity = { game: await getOwnActivity(_u.id, 'game'), listening: await getOwnActivity(_u.id, 'listening') };
+    } catch {
+      data.activity = null;
+      activityNote = 'Current game/listening activity could not be read (presence store unavailable); it expires within 6 hours.';
     }
 
     logger.info({ userId: _u.id, event: 'account.export.generated' }, 'Kişisel veri dışa aktarıldı.');
@@ -282,6 +373,8 @@ router.get('/export', authMiddleware, limits.write(), requireStepUp('account.exp
           'push subscription keys', 'webhook and bot secrets',
         ],
         scope: 'Only data belonging to the requesting user is included.',
+        withheld: ACCESS_REQUEST_NOTE,
+        ...(activityNote ? { activity: activityNote } : {}),
       },
     });
   } catch (err) {
@@ -408,8 +501,14 @@ router.delete('/', authMiddleware, limits.write(), async (req: Request, res: Res
   }
 });
 
+// P10 (2026-12-10): personal-data access requests for what the export withholds.
+router.use('/data-requests', personalDataRequestsRouter);
+
 export default router;
 
 // CommonJS compatibility for legacy Jest/supertest suites.
 module.exports = router;
 module.exports.default = router;
+// The assignment above replaces the exports object: re-attach the named export helpers (P10, 2026-12-09).
+module.exports.exportOwnPoll = exportOwnPoll;
+module.exports.exportOwnPollVote = exportOwnPollVote;
