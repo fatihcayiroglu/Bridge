@@ -1,0 +1,14 @@
+[package]
+name = "bridge-controller-pass"
+version = "0.1.0"
+description = "Controller Pass host session: the permission and input gate, ported from controller-pass/session.ts with trace parity"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints]
+workspace = true

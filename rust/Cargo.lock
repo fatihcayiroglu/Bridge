@@ -305,6 +305,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bridge-controller-pass"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "bridge-core"
 version = "0.1.0"
 dependencies = [
