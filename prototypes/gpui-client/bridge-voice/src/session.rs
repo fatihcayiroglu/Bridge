@@ -43,7 +43,7 @@ use crate::video::rtc::{receive_video, spawn_rtcp_reader, spawn_video_sender};
 use crate::{
     Result, VoiceError,
     audio::{AudioSink, AudioSource, FRAME},
-    sdp::{self, ConsumerDesc, OPUS_FMTP, OPUS_PT, VP8_PT},
+    sdp::{self, ConsumerDesc, OPUS_FMTP, OPUS_PT, SendSection, VP8_PT},
     video::{VideoKind, VideoSink, VideoSource},
 };
 
