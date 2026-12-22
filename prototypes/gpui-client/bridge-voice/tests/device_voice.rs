@@ -140,13 +140,14 @@ impl Probe {
             if *s == 0.0 {
                 start.get_or_insert(i);
             } else {
-                if let Some(s0) = start.take() {
-                    if audible_before && i - s0 >= min {
-                        runs.push(json!([
-                            at(s0),
-                            (i - s0) as u64 * 1_000_000 / self.rate as u64
-                        ]));
-                    }
+                if let Some(s0) = start.take()
+                    && audible_before
+                    && i - s0 >= min
+                {
+                    runs.push(json!([
+                        at(s0),
+                        (i - s0) as u64 * 1_000_000 / self.rate as u64
+                    ]));
                 }
                 audible_before = true;
             }

@@ -1499,8 +1499,8 @@ mod pulse {
             scratch.resize(n, 0.0); // only if the server asks for more than maxlength
         }
         playback_block(&mut scratch[..n], channels, |x| x, ring, controls);
-        for (out, s) in buf.chunks_exact_mut(4).zip(&scratch[..n]) {
-            out.copy_from_slice(&s.to_le_bytes());
+        for (out, s) in buf.as_chunks_mut::<4>().0.iter_mut().zip(&scratch[..n]) {
+            *out = s.to_le_bytes();
         }
         buf[n * 4..].fill(0);
         buf.len()
@@ -1528,8 +1528,10 @@ mod pulse {
         scratch.clear();
         scratch.extend(
             data[..n * 4]
-                .chunks_exact(4)
-                .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])),
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|b| f32::from_le_bytes(*b)),
         );
         capture_block(scratch, channels, |x| x, ring, controls);
     }
@@ -1987,8 +1989,10 @@ mod tests {
             buf.len()
         );
         let got: Vec<f32> = buf[..32]
-            .chunks_exact(4)
-            .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b))
             .collect();
         assert_eq!(got, [0.25, 0.25, -0.5, -0.5, 1.0, 1.0, 0.0, 0.0]);
         assert!(

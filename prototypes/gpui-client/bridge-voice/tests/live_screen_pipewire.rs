@@ -55,8 +55,11 @@ impl VideoSource for Tap {
     }
 }
 
+/// Frames seen so far, the latest frame and its kind.
+type LatestState = (u64, Option<I420Frame>, Option<VideoKind>);
+
 #[derive(Clone, Default)]
-struct Latest(Arc<Mutex<(u64, Option<I420Frame>, Option<VideoKind>)>>);
+struct Latest(Arc<Mutex<LatestState>>);
 
 impl VideoSink for Latest {
     fn on_video_frame(&self, _producer: &str, kind: VideoKind, frame: &I420Frame) {

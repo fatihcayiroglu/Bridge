@@ -1,0 +1,114 @@
+name: Rust / GPUI
+
+# Formatting, compilation, Clippy (warnings are errors) and tests for the Rust code that ships:
+# the shared core workspace (rust/), the native GPUI desktop client (prototypes/gpui-client,
+# which builds the vendored GPUI from prototypes/gpui-spikes/vendor) and the client's text field
+# (prototypes/gpui-spikes/text-field: a path dependency, so the client job builds it but does not
+# run its tests). Every gate runs against the committed lockfiles (--locked), so a dependency
+# change has to arrive through a reviewed lockfile.
+
+on:
+  pull_request:
+    paths:
+      - 'rust/**'
+      - 'prototypes/gpui-client/**'
+      - 'prototypes/gpui-spikes/vendor/**'
+      - 'prototypes/gpui-spikes/text-field/**'
+      - 'prototypes/gpui-spikes/Cargo.lock'
+      - '.github/workflows/rust-gpui.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rust/**'
+      - 'prototypes/gpui-client/**'
+      - 'prototypes/gpui-spikes/vendor/**'
+      - 'prototypes/gpui-spikes/text-field/**'
+      - 'prototypes/gpui-spikes/Cargo.lock'
+      - '.github/workflows/rust-gpui.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-gpui-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pinned so a new stable release cannot add Clippy lints to an unchanged commit. Raise it in its
+  # own PR, fixing whatever the new lints report.
+  RUST_TOOLCHAIN: 1.100.1
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUSTFLAGS: -D warnings
+
+jobs:
+  rust:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Rust core (rust/)
+            dir: rust
+            scope: --workspace
+            fmt: --all
+          - name: GPUI client (prototypes/gpui-client)
+            dir: prototypes/gpui-client
+            scope: --workspace
+            fmt: --all
+            native: true
+          # Only the text field: the rest of gpui-spikes are feasibility spikes, not shipped.
+          - name: GPUI text field (prototypes/gpui-spikes/text-field)
+            dir: prototypes/gpui-spikes
+            scope: -p bridge-text-field
+            fmt: -p bridge-text-field
+            native: true
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt,clippy
+          rustup default "$RUST_TOOLCHAIN"
+          rustc --version && cargo --version && cargo clippy --version
+
+      - name: Install native build dependencies
+        if: matrix.native
+        working-directory: .
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            clang libclang-dev cmake pkg-config \
+            libasound2-dev libdbus-1-dev libpipewire-0.3-dev libspa-0.2-dev \
+            libvpx-dev libopus-dev libssl-dev \
+            libfontconfig-dev libfreetype-dev \
+            libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libx11-xcb-dev libxcb1-dev libvulkan-dev
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ${{ matrix.dir }}/target
+          key: rust-${{ matrix.dir }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles(format('{0}/Cargo.lock', matrix.dir)) }}
+          restore-keys: rust-${{ matrix.dir }}-${{ env.RUST_TOOLCHAIN }}-
+
+      - name: Format
+        run: cargo fmt ${{ matrix.fmt }} -- --check
+
+      - name: Compile (all targets)
+        run: cargo check --locked ${{ matrix.scope }} --all-targets
+
+      - name: Clippy
+        run: cargo clippy --locked ${{ matrix.scope }} --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked ${{ matrix.scope }} --no-fail-fast
