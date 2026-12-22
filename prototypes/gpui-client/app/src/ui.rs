@@ -31,6 +31,7 @@ use gpui::{
 };
 use tokio::sync::mpsc::UnboundedSender;
 
+use crate::press::{self, Press, Presses, RowCursor};
 use crate::{
     a11y,
     backend::TalkControl,
@@ -167,6 +168,8 @@ actions!(
         ListHome,
         ListEnd,
         ListActivate,
+        RowLeft,
+        RowRight,
         ToggleMute,
         ToggleDeafen,
         TogglePushToTalk,
@@ -249,6 +252,12 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("pagedown", ListPageDown, Some(CTX_THREAD)),
         KeyBinding::new("home", ListHome, Some(CTX_THREAD)),
         KeyBinding::new("end", ListEnd, Some(CTX_THREAD)),
+        KeyBinding::new("left", RowLeft, Some(CTX_MESSAGES)),
+        KeyBinding::new("right", RowRight, Some(CTX_MESSAGES)),
+        KeyBinding::new("enter", ListActivate, Some(CTX_MESSAGES)),
+        KeyBinding::new("left", RowLeft, Some(CTX_THREAD)),
+        KeyBinding::new("right", RowRight, Some(CTX_THREAD)),
+        KeyBinding::new("enter", ListActivate, Some(CTX_THREAD)),
         KeyBinding::new("up", SearchUp, Some(CTX_SEARCH)),
         KeyBinding::new("down", SearchDown, Some(CTX_SEARCH)),
         KeyBinding::new("enter", SearchSelect, Some(CTX_SEARCH)),
@@ -337,6 +346,9 @@ pub struct ClientView {
     pub channels_focus: FocusHandle,
     pub messages_focus: FocusHandle,
     pub thread_focus: FocusHandle,
+    /// What can be pressed, and where the keyboard is in the message lists (see `press`).
+    pub(crate) presses: std::cell::RefCell<Presses>,
+    pub row_cursor: Option<RowCursor>,
     pub(crate) chess_board_focus: FocusHandle,
     /// Controller Pass: its buttons by slot, and the pad that captures keyboard and mouse.
     pub(crate) control_focus: [FocusHandle; control_ui::SLOTS],
@@ -390,7 +402,7 @@ impl ClientView {
     ) -> Self {
         let composer = cx.new(|cx| {
             let mut f = TextField::new(cx);
-            f.placeholder = "Mesaj gönder…".into();
+            f.placeholder = i18n::t(Msg::ComposerPlaceholder).into();
             f.model.max_chars = Some(4000);
             f.defer_submit_clear = true;
             f
@@ -592,6 +604,10 @@ impl ClientView {
             }
         })
         .detach();
+        // What had the keyboard is gone (a button, or a field of a panel that was closed), and
+        // no key would work until the mouse chose something: typing goes on in the composer.
+        cx.on_focus_lost(window, |v, window, cx| window.focus(&v.focus_handle(cx)))
+            .detach();
         let control_pad_focus = cx.focus_handle().tab_index(6).tab_stop(true);
         cx.on_blur(&control_pad_focus, window, |view, _, cx| view.leave_pad(cx))
             .detach();
@@ -648,6 +664,8 @@ impl ClientView {
             draw_activity_focus: cx.focus_handle().tab_index(20).tab_stop(true),
             watch_panel_focus: cx.focus_handle().tab_index(21).tab_stop(true),
             thread_focus: cx.focus_handle().tab_index(22).tab_stop(true),
+            presses: Default::default(),
+            row_cursor: None,
             search_focus: cx.focus_handle().tab_index(23).tab_stop(true),
             last_draw_cursor_ms: 0.0,
             chess_cursor: 56,
@@ -866,28 +884,27 @@ impl ClientView {
         button: crate::draw_ui::ActivityButton,
         cx: &Context<Self>,
     ) -> gpui::AnyElement {
-        div()
-            .id(("activity-control", button as usize))
-            .relative()
-            .px_2()
-            .py_1()
-            .border_1()
-            .border_color(rgb(0x404249))
-            .rounded(px(4.))
-            .bg(rgb(0x404249))
-            .child(i18n::text(i18n::locale(), button.label()))
-            .child(a11y::track(
-                a11y::activity_control_id(button as usize).0,
-                &self.bounds,
-            ))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |v, _, _, cx| {
+        {
+            let name = i18n::text(i18n::locale(), button.label());
+            self.press(
+                div()
+                    .px_2()
+                    .py_1()
+                    .border_1()
+                    .border_color(rgb(0x404249))
+                    .rounded(px(4.))
+                    .bg(rgb(0x404249))
+                    .child(name),
+                Press::new(format!("activity-control-{}", button as usize), name)
+                    .node(a11y::activity_control_id(button as usize).0),
+                cx,
+                move |v, _, cx| {
                     v.act(|s| button.activate(s), cx);
                     cx.notify();
-                }),
+                },
             )
-            .into_any_element()
+        }
+        .into_any_element()
     }
 
     /// Activity Draw Together panel (`draw:*` wire; the persistent channel
@@ -1090,33 +1107,34 @@ impl ClientView {
             let tool_name = tool.to_string();
             let label = tx(*msg);
             let active = *tool == active_tool.as_str();
-            toolbar = toolbar.child(
-                div()
-                    .id(("draw-activity-tool", i))
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(if active { rgb(0xf0b232) } else { rgb(0x404249) })
-                    .bg(rgb(0x404249))
-                    .child(label)
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |v, _, _, cx| {
-                            v.act(
-                                |s| {
-                                    let (color, size) = s
-                                        .draw_activity
-                                        .as_ref()
-                                        .map(|p| (p.active_color.clone(), p.active_size))
-                                        .unwrap_or_else(|| ("#1a1a2e".into(), 4));
-                                    s.draw_set_tool(&tool_name, &color, size)
-                                },
-                                cx,
-                            );
-                            cx.notify();
-                        }),
-                    ),
-            );
+            toolbar = toolbar.child({
+                let name = label;
+                self.press(
+                    div()
+                        .px_2()
+                        .py_1()
+                        .border_1()
+                        .border_color(if active { rgb(0xf0b232) } else { rgb(0x404249) })
+                        .bg(rgb(0x404249))
+                        .child(name.clone()),
+                    Press::new(format!("draw-activity-tool-{}", i), name.clone()),
+                    cx,
+                    move |v, _, cx| {
+                        v.act(
+                            |s| {
+                                let (color, size) = s
+                                    .draw_activity
+                                    .as_ref()
+                                    .map(|p| (p.active_color.clone(), p.active_size))
+                                    .unwrap_or_else(|| ("#1a1a2e".into(), 4));
+                                s.draw_set_tool(&tool_name, &color, size)
+                            },
+                            cx,
+                        );
+                        cx.notify();
+                    },
+                )
+            });
         }
         let mut swatch_row = div()
             .flex()
@@ -1128,27 +1146,30 @@ impl ClientView {
             let tool_now = active_tool.clone();
             let size_now = active_size;
             let value = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0xffffff);
-            swatch_row = swatch_row.child(
-                div()
-                    .id(("draw-activity-color", i))
-                    .w(px(18.))
-                    .h(px(18.))
-                    .border_1()
-                    .border_color(if *hex == active_color.as_str() {
-                        rgb(0xf0b232)
-                    } else {
-                        rgb(0x404249)
-                    })
-                    .bg(rgb(value))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |v, _, _, cx| {
-                            let tool = tool_now.clone();
-                            v.act(|s| s.draw_set_tool(&tool, &hex_owned, size_now), cx);
-                            cx.notify();
-                        }),
+            swatch_row = swatch_row.child({
+                self.press(
+                    div()
+                        .w(px(18.))
+                        .h(px(18.))
+                        .border_1()
+                        .border_color(if *hex == active_color.as_str() {
+                            rgb(0xf0b232)
+                        } else {
+                            rgb(0x404249)
+                        })
+                        .bg(rgb(value)),
+                    Press::new(
+                        format!("draw-activity-color-{}", i),
+                        format!("{} {hex}", tx(Msg::DrawColor)),
                     ),
-            );
+                    cx,
+                    move |v, _, cx| {
+                        let tool = tool_now.clone();
+                        v.act(|s| s.draw_set_tool(&tool, &hex_owned, size_now), cx);
+                        cx.notify();
+                    },
+                )
+            });
         }
         let sizes: [u8; 8] = [1, 2, 4, 6, 10, 16, 24, 40];
         let size_index = sizes.iter().position(|s| *s >= active_size).unwrap_or(2);
@@ -1403,60 +1424,69 @@ impl ClientView {
             .child(toolbar)
             .child(
                 swatch_row
-                    .child(
-                        div()
-                            .id("draw-activity-size-down")
-                            .px_2()
-                            .border_1()
-                            .border_color(rgb(0x404249))
-                            .child("−")
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |v, _, _, cx| {
-                                    let tool = tool_for_size_down.clone();
-                                    let color = color_for_size_down.clone();
-                                    v.act(|s| s.draw_set_tool(&tool, &color, smaller), cx);
-                                    cx.notify();
-                                }),
+                    .child({
+                        let name = "−";
+                        self.press(
+                            div()
+                                .px_2()
+                                .border_1()
+                                .border_color(rgb(0x404249))
+                                .child(name),
+                            Press::new(
+                                "draw-activity-size-down",
+                                format!("{} −", tx(Msg::DrawSizeLabel)),
                             ),
-                    )
+                            cx,
+                            move |v, _, cx| {
+                                let tool = tool_for_size_down.clone();
+                                let color = color_for_size_down.clone();
+                                v.act(|s| s.draw_set_tool(&tool, &color, smaller), cx);
+                                cx.notify();
+                            },
+                        )
+                    })
                     .child(div().text_size(px(12.)).child(format!(
                         "{} {}",
                         tx(Msg::DrawSizeLabel),
                         active_size
                     )))
-                    .child(
-                        div()
-                            .id("draw-activity-size-up")
-                            .px_2()
-                            .border_1()
-                            .border_color(rgb(0x404249))
-                            .child("+")
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |v, _, _, cx| {
-                                    let tool = tool_for_size_up.clone();
-                                    let color = color_for_size_up.clone();
-                                    v.act(|s| s.draw_set_tool(&tool, &color, larger), cx);
-                                    cx.notify();
-                                }),
+                    .child({
+                        let name = "+";
+                        self.press(
+                            div()
+                                .px_2()
+                                .border_1()
+                                .border_color(rgb(0x404249))
+                                .child(name),
+                            Press::new(
+                                "draw-activity-size-up",
+                                format!("{} +", tx(Msg::DrawSizeLabel)),
                             ),
-                    )
-                    .child(
-                        div()
-                            .id("draw-activity-opacity")
-                            .px_2()
-                            .border_1()
-                            .border_color(rgb(0x404249))
-                            .child(format!("{} {}%", tx(Msg::DrawOpacity), opacity_pct))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |v, _, _, cx| {
-                                    v.act(|s| s.draw_set_opacity(next_opacity), cx);
-                                    cx.notify();
-                                }),
-                            ),
-                    ),
+                            cx,
+                            move |v, _, cx| {
+                                let tool = tool_for_size_up.clone();
+                                let color = color_for_size_up.clone();
+                                v.act(|s| s.draw_set_tool(&tool, &color, larger), cx);
+                                cx.notify();
+                            },
+                        )
+                    })
+                    .child({
+                        let name = format!("{} {}%", tx(Msg::DrawOpacity), opacity_pct);
+                        self.press(
+                            div()
+                                .px_2()
+                                .border_1()
+                                .border_color(rgb(0x404249))
+                                .child(name.clone()),
+                            Press::new("draw-activity-opacity", name.clone()),
+                            cx,
+                            move |v, _, cx| {
+                                v.act(|s| s.draw_set_opacity(next_opacity), cx);
+                                cx.notify();
+                            },
+                        )
+                    }),
             )
             .child(
                 div()
@@ -1464,59 +1494,62 @@ impl ClientView {
                     .flex_wrap()
                     .gap_1()
                     .text_size(px(12.))
-                    .child(
-                        div()
-                            .id("draw-activity-undo")
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(rgb(0x404249))
-                            .bg(rgb(0x404249))
-                            .child(tx(Msg::DrawUndo))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|v, _, _, cx| {
-                                    v.act(|s| s.draw_undo(), cx);
-                                    cx.notify();
-                                }),
-                            ),
-                    )
-                    .when(is_host, |row| {
-                        row.child(
+                    .child({
+                        let name = tx(Msg::DrawUndo);
+                        self.press(
                             div()
-                                .id("draw-activity-clear")
                                 .px_2()
                                 .py_1()
                                 .border_1()
                                 .border_color(rgb(0x404249))
                                 .bg(rgb(0x404249))
-                                .child(tx(Msg::DrawClear))
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(|v, _, _, cx| {
-                                        v.act(|s| s.draw_clear(), cx);
-                                        cx.notify();
-                                    }),
-                                ),
+                                .child(name.clone()),
+                            Press::new("draw-activity-undo", name.clone()),
+                            cx,
+                            move |v, _, cx| {
+                                v.act(|s| s.draw_undo(), cx);
+                                cx.notify();
+                            },
                         )
                     })
-                    .child(
-                        div()
-                            .id("draw-activity-leave")
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(rgb(0x404249))
-                            .bg(rgb(0x404249))
-                            .child(tx(Msg::Leave))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|v, _, _, cx| {
-                                    v.act(|s| s.leave_draw_activity(), cx);
+                    .when(is_host, |row| {
+                        row.child({
+                            let name = tx(Msg::DrawClear);
+                            self.press(
+                                div()
+                                    .px_2()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(rgb(0x404249))
+                                    .bg(rgb(0x404249))
+                                    .child(name.clone()),
+                                Press::new("draw-activity-clear", name.clone()),
+                                cx,
+                                move |v, _, cx| {
+                                    v.act(|s| s.draw_clear(), cx);
                                     cx.notify();
-                                }),
-                            ),
-                    ),
+                                },
+                            )
+                        })
+                    })
+                    .child({
+                        let name = tx(Msg::Leave);
+                        self.press(
+                            div()
+                                .px_2()
+                                .py_1()
+                                .border_1()
+                                .border_color(rgb(0x404249))
+                                .bg(rgb(0x404249))
+                                .child(name.clone()),
+                            Press::new("draw-activity-leave", name.clone()),
+                            cx,
+                            move |v, _, cx| {
+                                v.act(|s| s.leave_draw_activity(), cx);
+                                cx.notify();
+                            },
+                        )
+                    }),
             )
             .child(canvas_wrap);
         if panel.active_tool == "text" {
@@ -1701,192 +1734,196 @@ impl ClientView {
                     .gap_1()
                     .text_size(px(12.))
                     .when(is_host, |row| {
-                        row.child(
+                        row.child({
+                            let name = tx(Msg::WatchLoad);
+                            self.press(
+                                div()
+                                    .px_2()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(rgb(0x404249))
+                                    .bg(rgb(0x404249))
+                                    .child(name.clone()),
+                                Press::new("watch-load-btn", name.clone()),
+                                cx,
+                                move |v, _, cx| {
+                                    v.act(
+                                        |s| {
+                                            let draft = s
+                                                .watch
+                                                .as_ref()
+                                                .map(|p| p.video_draft.clone())
+                                                .unwrap_or_default();
+                                            let cmds = s.watch_load(&draft);
+                                            if !cmds.is_empty()
+                                                && let Some(p) = s.watch.as_mut()
+                                            {
+                                                p.video_draft.clear();
+                                            }
+                                            cmds
+                                        },
+                                        cx,
+                                    );
+                                    cx.notify();
+                                },
+                            )
+                        })
+                        .child({
+                            let name = tx(Msg::WatchPlay);
+                            self.press(
+                                div()
+                                    .px_2()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(rgb(0x404249))
+                                    .bg(rgb(0x404249))
+                                    .child(name.clone()),
+                                Press::new("watch-play-btn", name.clone()),
+                                cx,
+                                move |v, _, cx| {
+                                    let now = now_ms() as u64;
+                                    v.act(
+                                        |s| {
+                                            let pos = s
+                                                .watch
+                                                .as_ref()
+                                                .map(|p| p.position_at(now))
+                                                .unwrap_or(0);
+                                            s.watch_play(pos)
+                                        },
+                                        cx,
+                                    );
+                                    cx.notify();
+                                },
+                            )
+                        })
+                        .child({
+                            let name = tx(Msg::WatchPause);
+                            self.press(
+                                div()
+                                    .px_2()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(rgb(0x404249))
+                                    .bg(rgb(0x404249))
+                                    .child(name.clone()),
+                                Press::new("watch-pause-btn", name.clone()),
+                                cx,
+                                move |v, _, cx| {
+                                    let now = now_ms() as u64;
+                                    v.act(
+                                        |s| {
+                                            let pos = s
+                                                .watch
+                                                .as_ref()
+                                                .map(|p| p.position_at(now))
+                                                .unwrap_or(0);
+                                            s.watch_pause(pos)
+                                        },
+                                        cx,
+                                    );
+                                    cx.notify();
+                                },
+                            )
+                        })
+                        .child({
+                            let name = tx(Msg::WatchSeekBack);
+                            self.press(
+                                div()
+                                    .px_2()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(rgb(0x404249))
+                                    .bg(rgb(0x404249))
+                                    .child(name.clone()),
+                                Press::new("watch-seek-back-btn", name.clone()),
+                                cx,
+                                move |v, _, cx| {
+                                    let now = now_ms() as u64;
+                                    v.act(
+                                        |s| {
+                                            let pos = s
+                                                .watch
+                                                .as_ref()
+                                                .map(|p| p.position_at(now).saturating_sub(10_000))
+                                                .unwrap_or(0);
+                                            s.watch_seek(pos)
+                                        },
+                                        cx,
+                                    );
+                                    cx.notify();
+                                },
+                            )
+                        })
+                        .child({
+                            let name = tx(Msg::WatchSeekForward);
+                            self.press(
+                                div()
+                                    .px_2()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(rgb(0x404249))
+                                    .bg(rgb(0x404249))
+                                    .child(name.clone()),
+                                Press::new("watch-seek-forward-btn", name.clone()),
+                                cx,
+                                move |v, _, cx| {
+                                    let now = now_ms() as u64;
+                                    v.act(
+                                        |s| {
+                                            let pos = s
+                                                .watch
+                                                .as_ref()
+                                                .map(|p| {
+                                                    (p.position_at(now) + 10_000)
+                                                        .min(crate::state::WATCH_MAX_POSITION_MS)
+                                                })
+                                                .unwrap_or(0);
+                                            s.watch_seek(pos)
+                                        },
+                                        cx,
+                                    );
+                                    cx.notify();
+                                },
+                            )
+                        })
+                    })
+                    .child({
+                        let name = i18n::t(Msg::SyncNow);
+                        self.press(
                             div()
-                                .id("watch-load-btn")
                                 .px_2()
                                 .py_1()
                                 .border_1()
                                 .border_color(rgb(0x404249))
                                 .bg(rgb(0x404249))
-                                .child(tx(Msg::WatchLoad))
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(|v, _, _, cx| {
-                                        v.act(
-                                            |s| {
-                                                let draft = s
-                                                    .watch
-                                                    .as_ref()
-                                                    .map(|p| p.video_draft.clone())
-                                                    .unwrap_or_default();
-                                                let cmds = s.watch_load(&draft);
-                                                if !cmds.is_empty()
-                                                    && let Some(p) = s.watch.as_mut()
-                                                {
-                                                    p.video_draft.clear();
-                                                }
-                                                cmds
-                                            },
-                                            cx,
-                                        );
-                                        cx.notify();
-                                    }),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .id("watch-play-btn")
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
-                                .child(tx(Msg::WatchPlay))
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(|v, _, _, cx| {
-                                        let now = now_ms() as u64;
-                                        v.act(
-                                            |s| {
-                                                let pos = s
-                                                    .watch
-                                                    .as_ref()
-                                                    .map(|p| p.position_at(now))
-                                                    .unwrap_or(0);
-                                                s.watch_play(pos)
-                                            },
-                                            cx,
-                                        );
-                                        cx.notify();
-                                    }),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .id("watch-pause-btn")
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
-                                .child(tx(Msg::WatchPause))
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(|v, _, _, cx| {
-                                        let now = now_ms() as u64;
-                                        v.act(
-                                            |s| {
-                                                let pos = s
-                                                    .watch
-                                                    .as_ref()
-                                                    .map(|p| p.position_at(now))
-                                                    .unwrap_or(0);
-                                                s.watch_pause(pos)
-                                            },
-                                            cx,
-                                        );
-                                        cx.notify();
-                                    }),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .id("watch-seek-back-btn")
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
-                                .child(tx(Msg::WatchSeekBack))
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(|v, _, _, cx| {
-                                        let now = now_ms() as u64;
-                                        v.act(
-                                            |s| {
-                                                let pos = s
-                                                    .watch
-                                                    .as_ref()
-                                                    .map(|p| {
-                                                        p.position_at(now).saturating_sub(10_000)
-                                                    })
-                                                    .unwrap_or(0);
-                                                s.watch_seek(pos)
-                                            },
-                                            cx,
-                                        );
-                                        cx.notify();
-                                    }),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .id("watch-seek-forward-btn")
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
-                                .child(tx(Msg::WatchSeekForward))
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(|v, _, _, cx| {
-                                        let now = now_ms() as u64;
-                                        v.act(
-                                            |s| {
-                                                let pos = s
-                                                    .watch
-                                                    .as_ref()
-                                                    .map(|p| {
-                                                        (p.position_at(now) + 10_000).min(
-                                                            crate::state::WATCH_MAX_POSITION_MS,
-                                                        )
-                                                    })
-                                                    .unwrap_or(0);
-                                                s.watch_seek(pos)
-                                            },
-                                            cx,
-                                        );
-                                        cx.notify();
-                                    }),
-                                ),
+                                .child(name),
+                            Press::new("watch-sync-btn", name),
+                            cx,
+                            move |v, _, cx| {
+                                v.act(|s| s.watch_sync_request(), cx);
+                                cx.notify();
+                            },
                         )
                     })
-                    .child(
-                        div()
-                            .id("watch-sync-btn")
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(rgb(0x404249))
-                            .bg(rgb(0x404249))
-                            .child("sync")
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|v, _, _, cx| {
-                                    v.act(|s| s.watch_sync_request(), cx);
-                                    cx.notify();
-                                }),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .id("watch-leave-btn")
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(rgb(0x404249))
-                            .bg(rgb(0x404249))
-                            .child(tx(Msg::Leave))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|v, _, _, cx| {
-                                    v.act(|s| s.leave_watch(), cx);
-                                    cx.notify();
-                                }),
-                            ),
-                    ),
+                    .child({
+                        let name = tx(Msg::Leave);
+                        self.press(
+                            div()
+                                .px_2()
+                                .py_1()
+                                .border_1()
+                                .border_color(rgb(0x404249))
+                                .bg(rgb(0x404249))
+                                .child(name.clone()),
+                            Press::new("watch-leave-btn", name.clone()),
+                            cx,
+                            move |v, _, cx| {
+                                v.act(|s| s.leave_watch(), cx);
+                                cx.notify();
+                            },
+                        )
+                    }),
             );
         if let Some(notice) = panel.notice.as_ref() {
             el = el.child(
@@ -2008,48 +2045,51 @@ impl ClientView {
                                 .map(|s| s.display_name.clone())
                                 .unwrap_or_default()
                         ),
-                        "reminder" => "Reminder".to_string(),
+                        "reminder" => i18n::t(Msg::ReminderItem).to_string(),
                         _ => item.kind.clone(),
                     };
                     let preview = item.preview.as_deref().unwrap_or("");
                     let item_id = item.id.clone();
-                    div()
-                        .id(("notification-item", ix))
-                        .px_2()
-                        .py_1()
-                        .border_b_1()
-                        .border_color(rgb(0x1f2023))
-                        .cursor_pointer()
-                        .text_size(px(12.))
-                        .child(format!("{label}: {preview}"))
-                        .child(a11y::track(a11y::search_hit_id(ix), &self.bounds))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |v, _, _, cx| {
+                    {
+                        let name = format!("{label}: {preview}");
+                        self.press(
+                            div()
+                                .px_2()
+                                .py_1()
+                                .border_b_1()
+                                .border_color(rgb(0x1f2023))
+                                .text_size(px(12.))
+                                .child(name.clone()),
+                            Press::new(format!("notification-item-{}", ix), name.clone()),
+                            cx,
+                            move |v, _, cx| {
                                 let cmds = v.state.mark_inbox_read(&item_id);
                                 v.dispatch(cmds, cx);
                                 cx.notify();
-                            }),
+                            },
                         )
+                    }
                 })
                 .collect();
             panel = panel.child(div().flex_1().children(items));
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_1()
-                    .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|v, _, _, cx| {
-                            let cmds = v.state.mark_inbox_read_all();
-                            v.dispatch(cmds, cx);
-                            cx.notify();
-                        }),
-                    )
-                    .child(tx(Msg::OpReadReceipt).to_string()),
-            );
+            panel = panel.child({
+                let name = tx(Msg::OpReadReceipt).to_string();
+                self.press(
+                    div()
+                        .px_3()
+                        .py_1()
+                        .text_size(px(12.))
+                        .text_color(rgb(0x949ba4))
+                        .child(name.clone()),
+                    Press::new("notifications-read-all", name.clone()),
+                    cx,
+                    move |v, _, cx| {
+                        let cmds = v.state.mark_inbox_read_all();
+                        v.dispatch(cmds, cx);
+                        cx.notify();
+                    },
+                )
+            });
         }
         Some(panel.into_any_element())
     }
@@ -2127,44 +2167,48 @@ impl ClientView {
             } else {
                 tx(Msg::UnmuteServer).to_string()
             });
-        let mute_btn = div()
-            .id("mute-server-btn")
-            .px_2()
-            .py_1()
-            .border_1()
-            .border_color(rgb(0x404249))
-            .bg(rgb(0x404249))
-            .text_size(px(11.))
-            .cursor_pointer()
-            .child(tx(Msg::MuteServer))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |v, _, _, cx| {
+        let mute_btn = {
+            let name = tx(Msg::MuteServer);
+            self.press(
+                div()
+                    .px_2()
+                    .py_1()
+                    .border_1()
+                    .border_color(rgb(0x404249))
+                    .bg(rgb(0x404249))
+                    .text_size(px(11.))
+                    .child(name.clone()),
+                Press::new("mute-server-btn", name.clone()),
+                cx,
+                move |v, _, cx| {
                     let server_id = v.state.selected_server.clone().unwrap_or_default();
                     let cmds = v.state.put_server_pref(&server_id, "mute", None);
                     v.dispatch(cmds, cx);
                     cx.notify();
-                }),
-            );
-        let unmute_btn = div()
-            .id("unmute-server-btn")
-            .px_2()
-            .py_1()
-            .border_1()
-            .border_color(rgb(0x404249))
-            .bg(rgb(0x404249))
-            .text_size(px(11.))
-            .cursor_pointer()
-            .child(tx(Msg::UnmuteServer))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |v, _, _, cx| {
+                },
+            )
+        };
+        let unmute_btn = {
+            let name = tx(Msg::UnmuteServer);
+            self.press(
+                div()
+                    .px_2()
+                    .py_1()
+                    .border_1()
+                    .border_color(rgb(0x404249))
+                    .bg(rgb(0x404249))
+                    .text_size(px(11.))
+                    .child(name.clone()),
+                Press::new("unmute-server-btn", name.clone()),
+                cx,
+                move |v, _, cx| {
                     let server_id = v.state.selected_server.clone().unwrap_or_default();
                     let cmds = v.state.put_server_pref(&server_id, "all", None);
                     v.dispatch(cmds, cx);
                     cx.notify();
-                }),
-            );
+                },
+            )
+        };
         let prefs_section = div()
             .px_3()
             .py_2()
@@ -2202,44 +2246,48 @@ impl ClientView {
                 } else {
                     tx(Msg::UnmuteChannel).to_string()
                 });
-        let channel_mute_btn = div()
-            .id("mute-channel-btn")
-            .px_2()
-            .py_1()
-            .border_1()
-            .border_color(rgb(0x404249))
-            .bg(rgb(0x404249))
-            .text_size(px(11.))
-            .cursor_pointer()
-            .child(tx(Msg::MuteChannel))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |v, _, _, cx| {
+        let channel_mute_btn = {
+            let name = tx(Msg::MuteChannel);
+            self.press(
+                div()
+                    .px_2()
+                    .py_1()
+                    .border_1()
+                    .border_color(rgb(0x404249))
+                    .bg(rgb(0x404249))
+                    .text_size(px(11.))
+                    .child(name.clone()),
+                Press::new("mute-channel-btn", name.clone()),
+                cx,
+                move |v, _, cx| {
                     let cid = v.state.selected_channel.clone().unwrap_or_default();
                     let cmds = v.state.put_channel_pref(&cid, "mute", None);
                     v.dispatch(cmds, cx);
                     cx.notify();
-                }),
-            );
-        let channel_unmute_btn = div()
-            .id("unmute-channel-btn")
-            .px_2()
-            .py_1()
-            .border_1()
-            .border_color(rgb(0x404249))
-            .bg(rgb(0x404249))
-            .text_size(px(11.))
-            .cursor_pointer()
-            .child(tx(Msg::UnmuteChannel))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |v, _, _, cx| {
+                },
+            )
+        };
+        let channel_unmute_btn = {
+            let name = tx(Msg::UnmuteChannel);
+            self.press(
+                div()
+                    .px_2()
+                    .py_1()
+                    .border_1()
+                    .border_color(rgb(0x404249))
+                    .bg(rgb(0x404249))
+                    .text_size(px(11.))
+                    .child(name.clone()),
+                Press::new("unmute-channel-btn", name.clone()),
+                cx,
+                move |v, _, cx| {
                     let cid = v.state.selected_channel.clone().unwrap_or_default();
                     let cmds = v.state.put_channel_pref(&cid, "all", None);
                     v.dispatch(cmds, cx);
                     cx.notify();
-                }),
-            );
+                },
+            )
+        };
         let channel_prefs_section = div()
             .px_3()
             .py_2()
@@ -2318,75 +2366,76 @@ impl ClientView {
                                     .text_size(px(11.))
                                     .child(self.watch_words_text_field.clone()),
                             )
-                            .child(
-                                div()
-                                    .px_1()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
-                                    .text_size(px(10.))
-                                    .cursor_pointer()
-                                    .child(tx(Msg::SaveRole))
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(move |v, _, _, cx| {
-                                            let server_id =
-                                                v.state.selected_server.clone().unwrap_or_default();
-                                            let new_word = v
-                                                .watch_words_text_field
-                                                .read(cx)
-                                                .text()
-                                                .trim()
-                                                .to_string();
-                                            let current_words = v
-                                                .state
-                                                .notifications
-                                                .as_ref()
-                                                .and_then(|n| n.prefs.as_ref())
-                                                .map(|p| p.watch_words.clone())
-                                                .unwrap_or_default();
-                                            if idx < current_words.len() && !new_word.is_empty() {
-                                                let mut words = current_words;
-                                                words[idx] = new_word;
-                                                // Deduplicate and limit to 10
-                                                words.sort();
-                                                words.dedup();
-                                                words.truncate(10);
-                                                // Do NOT clear editing state here - server response will handle it
-                                                let cmds =
-                                                    v.state.put_watch_words(&server_id, words).0;
-                                                v.dispatch(cmds, cx);
-                                            }
-                                            cx.notify();
-                                        }),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .px_1()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
-                                    .text_size(px(10.))
-                                    .cursor_pointer()
-                                    .text_color(rgb(0xf04747))
-                                    .child(tx(Msg::ModerationCancel))
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(move |v, _, _, cx| {
-                                            // Cancel: restore original word in input, clear editing state
-                                            v.watch_words_text_field
-                                                .update(cx, |f, cx| f.set_text(&original, cx));
-                                            if let Some(n) = v.state.notifications.as_mut() {
-                                                n.editing_watch_word_idx = None;
-                                                n.editing_watch_word_original = None;
-                                            }
-                                            cx.notify();
-                                        }),
-                                    ),
-                            )
+                            .child({
+                                let name = tx(Msg::SaveRole);
+                                self.press(
+                                    div()
+                                        .px_1()
+                                        .py_0p5()
+                                        .border_1()
+                                        .border_color(rgb(0x404249))
+                                        .bg(rgb(0x404249))
+                                        .text_size(px(10.))
+                                        .child(name.clone()),
+                                    Press::new(format!("watch-word-save-{idx}"), name.clone()),
+                                    cx,
+                                    move |v, _, cx| {
+                                        let server_id =
+                                            v.state.selected_server.clone().unwrap_or_default();
+                                        let new_word = v
+                                            .watch_words_text_field
+                                            .read(cx)
+                                            .text()
+                                            .trim()
+                                            .to_string();
+                                        let current_words = v
+                                            .state
+                                            .notifications
+                                            .as_ref()
+                                            .and_then(|n| n.prefs.as_ref())
+                                            .map(|p| p.watch_words.clone())
+                                            .unwrap_or_default();
+                                        if idx < current_words.len() && !new_word.is_empty() {
+                                            let mut words = current_words;
+                                            words[idx] = new_word;
+                                            // Deduplicate and limit to 10
+                                            words.sort();
+                                            words.dedup();
+                                            words.truncate(10);
+                                            // Do NOT clear editing state here - server response will handle it
+                                            let cmds = v.state.put_watch_words(&server_id, words).0;
+                                            v.dispatch(cmds, cx);
+                                        }
+                                        cx.notify();
+                                    },
+                                )
+                            })
+                            .child({
+                                let name = tx(Msg::ModerationCancel);
+                                self.press(
+                                    div()
+                                        .px_1()
+                                        .py_0p5()
+                                        .border_1()
+                                        .border_color(rgb(0x404249))
+                                        .bg(rgb(0x404249))
+                                        .text_size(px(10.))
+                                        .text_color(rgb(0xf04747))
+                                        .child(name.clone()),
+                                    Press::new(format!("watch-word-cancel-{idx}"), name.clone()),
+                                    cx,
+                                    move |v, _, cx| {
+                                        // Cancel: restore original word in input, clear editing state
+                                        v.watch_words_text_field
+                                            .update(cx, |f, cx| f.set_text(&original, cx));
+                                        if let Some(n) = v.state.notifications.as_mut() {
+                                            n.editing_watch_word_idx = None;
+                                            n.editing_watch_word_original = None;
+                                        }
+                                        cx.notify();
+                                    },
+                                )
+                            })
                     } else {
                         // Normal mode: show word with Edit/Remove buttons
                         div()
@@ -2399,84 +2448,92 @@ impl ClientView {
                             .flex()
                             .items_center()
                             .gap_1()
-                            .child(word)
-                            .child(
-                                div()
-                                    .px_1()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
-                                    .text_size(px(10.))
-                                    .cursor_pointer()
-                                    .child(tx(Msg::EditWatchWord))
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(move |v, _, _, cx| {
-                                            let current_words = v
-                                                .state
-                                                .notifications
-                                                .as_ref()
-                                                .and_then(|n| n.prefs.as_ref())
-                                                .map(|p| p.watch_words.clone())
-                                                .unwrap_or_default();
-                                            if idx < current_words.len() {
-                                                // Enter editing mode: pre-fill input, set editing state
-                                                v.watch_words_text_field.update(cx, |f, cx| {
-                                                    f.set_text(&current_words[idx], cx)
-                                                });
-                                                if let Some(n) = v.state.notifications.as_mut() {
-                                                    n.editing_watch_word_idx = Some(idx);
-                                                    n.editing_watch_word_original =
-                                                        Some(current_words[idx].clone());
-                                                }
-                                            }
-                                            cx.notify();
-                                        }),
+                            .child(word.clone())
+                            .child({
+                                let name = tx(Msg::EditWatchWord);
+                                self.press(
+                                    div()
+                                        .px_1()
+                                        .py_0p5()
+                                        .border_1()
+                                        .border_color(rgb(0x404249))
+                                        .bg(rgb(0x404249))
+                                        .text_size(px(10.))
+                                        .child(name.clone()),
+                                    Press::new(
+                                        format!("watch-word-edit-{idx}"),
+                                        format!("{}: {word}", tx(Msg::EditWatchWord)),
                                     ),
-                            )
-                            .child(
-                                div()
-                                    .px_1()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
-                                    .text_size(px(10.))
-                                    .cursor_pointer()
-                                    .text_color(rgb(0xf04747))
-                                    .child(tx(Msg::RemoveWatchWord))
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(move |v, _, _, cx| {
-                                            let server_id =
-                                                v.state.selected_server.clone().unwrap_or_default();
-                                            let current_words = v
-                                                .state
-                                                .notifications
-                                                .as_ref()
-                                                .and_then(|n| n.prefs.as_ref())
-                                                .map(|p| p.watch_words.clone())
-                                                .unwrap_or_default();
-                                            if idx < current_words.len() {
-                                                let mut words = current_words;
-                                                words.remove(idx);
-                                                let cmds =
-                                                    v.state.put_watch_words(&server_id, words).0;
-                                                v.dispatch(cmds, cx);
+                                    cx,
+                                    move |v, _, cx| {
+                                        let current_words = v
+                                            .state
+                                            .notifications
+                                            .as_ref()
+                                            .and_then(|n| n.prefs.as_ref())
+                                            .map(|p| p.watch_words.clone())
+                                            .unwrap_or_default();
+                                        if idx < current_words.len() {
+                                            // Enter editing mode: pre-fill input, set editing state
+                                            v.watch_words_text_field.update(cx, |f, cx| {
+                                                f.set_text(&current_words[idx], cx)
+                                            });
+                                            if let Some(n) = v.state.notifications.as_mut() {
+                                                n.editing_watch_word_idx = Some(idx);
+                                                n.editing_watch_word_original =
+                                                    Some(current_words[idx].clone());
                                             }
-                                            cx.notify();
-                                        }),
+                                        }
+                                        cx.notify();
+                                    },
+                                )
+                            })
+                            .child({
+                                let name = tx(Msg::RemoveWatchWord);
+                                self.press(
+                                    div()
+                                        .px_1()
+                                        .py_0p5()
+                                        .border_1()
+                                        .border_color(rgb(0x404249))
+                                        .bg(rgb(0x404249))
+                                        .text_size(px(10.))
+                                        .text_color(rgb(0xf04747))
+                                        .child(name.clone()),
+                                    Press::new(
+                                        format!("watch-word-remove-{idx}"),
+                                        format!("{}: {word}", tx(Msg::RemoveWatchWord)),
                                     ),
-                            )
+                                    cx,
+                                    move |v, _, cx| {
+                                        let server_id =
+                                            v.state.selected_server.clone().unwrap_or_default();
+                                        let current_words = v
+                                            .state
+                                            .notifications
+                                            .as_ref()
+                                            .and_then(|n| n.prefs.as_ref())
+                                            .map(|p| p.watch_words.clone())
+                                            .unwrap_or_default();
+                                        if idx < current_words.len() {
+                                            let mut words = current_words;
+                                            words.remove(idx);
+                                            let cmds = v.state.put_watch_words(&server_id, words).0;
+                                            v.dispatch(cmds, cx);
+                                        }
+                                        cx.notify();
+                                    },
+                                )
+                            })
                     }
                 })
                 .collect();
             panel = panel.child(div().flex().flex_wrap().gap_1().children(words_el));
             // Clear all button (disabled while editing)
             if editing_idx.is_none() {
-                panel = panel.child(
-                    div().px_3().py_1().child(
+                panel = panel.child(div().px_3().py_1().child({
+                    let name = tx(Msg::ClearWatchWords);
+                    self.press(
                         div()
                             .px_2()
                             .py_1()
@@ -2484,21 +2541,18 @@ impl ClientView {
                             .border_color(rgb(0x404249))
                             .bg(rgb(0x404249))
                             .text_size(px(11.))
-                            .cursor_pointer()
                             .text_color(rgb(0xf04747))
-                            .child(tx(Msg::ClearWatchWords))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |v, _, _, cx| {
-                                    let server_id =
-                                        v.state.selected_server.clone().unwrap_or_default();
-                                    let cmds = v.state.put_watch_words(&server_id, vec![]).0;
-                                    v.dispatch(cmds, cx);
-                                    cx.notify();
-                                }),
-                            ),
-                    ),
-                );
+                            .child(name.clone()),
+                        Press::new("watch-words-clear", name.clone()),
+                        cx,
+                        move |v, _, cx| {
+                            let server_id = v.state.selected_server.clone().unwrap_or_default();
+                            let cmds = v.state.put_watch_words(&server_id, vec![]).0;
+                            v.dispatch(cmds, cx);
+                            cx.notify();
+                        },
+                    )
+                }));
             }
         }
         // Watch words input (only for adding new words, not when editing)
@@ -2520,51 +2574,51 @@ impl ClientView {
                             .text_size(px(11.))
                             .child(self.watch_words_text_field.clone()),
                     )
-                    .child(
-                        div()
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(rgb(0x404249))
-                            .bg(rgb(0x404249))
-                            .text_size(px(11.))
-                            .cursor_pointer()
-                            .child("Add")
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |v, _, _, cx| {
-                                    let server_id =
-                                        v.state.selected_server.clone().unwrap_or_default();
-                                    let watch_words_text =
-                                        v.watch_words_text_field.read(cx).text().trim().to_string();
-                                    let new_words: Vec<String> = watch_words_text
-                                        .split_whitespace()
-                                        .map(|w| w.to_string())
-                                        .collect();
-                                    if !new_words.is_empty() {
-                                        let current_words = v
-                                            .state
-                                            .notifications
-                                            .as_ref()
-                                            .and_then(|n| n.prefs.as_ref())
-                                            .map(|p| p.watch_words.clone())
-                                            .unwrap_or_default();
-                                        let mut all_words = current_words;
-                                        all_words.extend(new_words);
-                                        // Deduplicate and limit to 10
-                                        all_words.sort();
-                                        all_words.dedup();
-                                        all_words.truncate(10);
-                                        let cmds = v.state.put_watch_words(&server_id, all_words).0;
-                                        v.dispatch(cmds, cx);
-                                        // Clear input after adding
-                                        v.watch_words_text_field
-                                            .update(cx, |f, cx| f.set_text("", cx));
-                                    }
-                                    cx.notify();
-                                }),
-                            ),
-                    ),
+                    .child({
+                        let name = i18n::t(Msg::Add);
+                        self.press(
+                            div()
+                                .px_2()
+                                .py_1()
+                                .border_1()
+                                .border_color(rgb(0x404249))
+                                .bg(rgb(0x404249))
+                                .text_size(px(11.))
+                                .child(name),
+                            Press::new("watch-words-add", name),
+                            cx,
+                            move |v, _, cx| {
+                                let server_id = v.state.selected_server.clone().unwrap_or_default();
+                                let watch_words_text =
+                                    v.watch_words_text_field.read(cx).text().trim().to_string();
+                                let new_words: Vec<String> = watch_words_text
+                                    .split_whitespace()
+                                    .map(|w| w.to_string())
+                                    .collect();
+                                if !new_words.is_empty() {
+                                    let current_words = v
+                                        .state
+                                        .notifications
+                                        .as_ref()
+                                        .and_then(|n| n.prefs.as_ref())
+                                        .map(|p| p.watch_words.clone())
+                                        .unwrap_or_default();
+                                    let mut all_words = current_words;
+                                    all_words.extend(new_words);
+                                    // Deduplicate and limit to 10
+                                    all_words.sort();
+                                    all_words.dedup();
+                                    all_words.truncate(10);
+                                    let cmds = v.state.put_watch_words(&server_id, all_words).0;
+                                    v.dispatch(cmds, cx);
+                                    // Clear input after adding
+                                    v.watch_words_text_field
+                                        .update(cx, |f, cx| f.set_text("", cx));
+                                }
+                                cx.notify();
+                            },
+                        )
+                    }),
             );
         }
         Some(panel.into_any_element())
@@ -2784,17 +2838,21 @@ impl ClientView {
                         .into_iter()
                         .enumerate()
                         .map(|(index, (action, msg))| {
-                            div()
-                                .id(("moderation-member-action", index))
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .cursor_pointer()
-                                .child(tx(msg))
-                                .on_click(cx.listener(move |v, _, _, cx| {
-                                    v.request_member_confirmation(action, cx)
-                                }))
+                            let name = tx(msg);
+                            self.press(
+                                div()
+                                    .px_2()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(rgb(0x404249))
+                                    .child(name.clone()),
+                                Press::new(
+                                    format!("moderation-member-action-{}", index),
+                                    name.clone(),
+                                ),
+                                cx,
+                                move |v, _, cx| v.request_member_confirmation(action, cx),
+                            )
                         }),
                     ),
                 ),
@@ -2847,38 +2905,41 @@ impl ClientView {
                 .iter()
                 .enumerate()
                 .map(|(ix, report)| {
-                    div()
-                        .id(("moderation-report", ix))
-                        .px_2()
-                        .py_1()
-                        .border_b_1()
-                        .border_color(rgb(0x1f2023))
-                        .cursor_pointer()
-                        .text_size(px(12.))
-                        .when(moderation.selected_report_idx == Some(ix), |d| {
-                            d.bg(rgb(0x404249))
-                        })
-                        .children(report.lines(locale).into_iter().enumerate().map(
-                            |(line, text)| {
-                                div()
-                                    .when(line != 1, |d| {
-                                        d.text_size(px(11.)).text_color(rgb(0x949ba4))
-                                    })
-                                    .child(text)
-                            },
-                        ))
-                        .child(a11y::track(a11y::search_hit_id(ix + 1000), &self.bounds))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |v, _, _, cx| {
+                    {
+                        self.press(
+                            div()
+                                .px_2()
+                                .py_1()
+                                .border_b_1()
+                                .border_color(rgb(0x1f2023))
+                                .text_size(px(12.))
+                                .when(moderation.selected_report_idx == Some(ix), |d| {
+                                    d.bg(rgb(0x404249))
+                                })
+                                .children(report.lines(locale).into_iter().enumerate().map(
+                                    |(line, text)| {
+                                        div()
+                                            .when(line != 1, |d| {
+                                                d.text_size(px(11.)).text_color(rgb(0x949ba4))
+                                            })
+                                            .child(text)
+                                    },
+                                )),
+                            Press::new(
+                                format!("moderation-report-{}", ix),
+                                report.lines(locale).join(", "),
+                            ),
+                            cx,
+                            move |v, _, cx| {
                                 // Selection alone never resolves a report.
                                 v.state.confirm_destructive_cancel();
                                 if let Some(m) = v.state.moderation.as_mut() {
                                     m.selected_report_idx = Some(ix);
                                 }
                                 cx.notify();
-                            }),
+                            },
                         )
+                    }
                 })
                 .collect();
             panel = panel.child(div().flex_1().children(rows));
@@ -2891,17 +2952,18 @@ impl ClientView {
                     .into_iter()
                     .enumerate()
                     .map(|(index, (action, msg))| {
-                        div()
-                            .id(("moderation-report-action", index))
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(rgb(0x404249))
-                            .cursor_pointer()
-                            .child(tx(msg))
-                            .on_click(cx.listener(move |v, _, _, cx| {
-                                v.request_report_confirmation(action, cx)
-                            }))
+                        let name = tx(msg);
+                        self.press(
+                            div()
+                                .px_2()
+                                .py_1()
+                                .border_1()
+                                .border_color(rgb(0x404249))
+                                .child(name.clone()),
+                            Press::new(format!("moderation-report-action-{}", index), name.clone()),
+                            cx,
+                            move |v, _, cx| v.request_report_confirmation(action, cx),
+                        )
                     }),
                 ),
             );
@@ -3054,27 +3116,27 @@ impl ClientView {
                             .text_color(rgb(0xdbdee1))
                             .child(format!("{}: {}", tx(Msg::ServerPref), server_id)),
                     )
-                    .child(
-                        div()
-                            .id("load-roles-btn")
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(rgb(0x404249))
-                            .bg(rgb(0x404249))
-                            .text_size(px(11.))
-                            .cursor_pointer()
-                            .child(tx(Msg::Loading))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |v, _, _, cx| {
-                                    let sid = v.state.selected_server.clone().unwrap_or_default();
-                                    let cmds = v.state.load_roles(&sid);
-                                    v.dispatch(cmds, cx);
-                                    cx.notify();
-                                }),
-                            ),
-                    ),
+                    .child({
+                        let name = tx(Msg::Loading);
+                        self.press(
+                            div()
+                                .px_2()
+                                .py_1()
+                                .border_1()
+                                .border_color(rgb(0x404249))
+                                .bg(rgb(0x404249))
+                                .text_size(px(11.))
+                                .child(name.clone()),
+                            Press::new("load-roles-btn", name.clone()),
+                            cx,
+                            move |v, _, cx| {
+                                let sid = v.state.selected_server.clone().unwrap_or_default();
+                                let cmds = v.state.load_roles(&sid);
+                                v.dispatch(cmds, cx);
+                                cx.notify();
+                            },
+                        )
+                    }),
             );
             // Role list
             if moderation.roles.is_empty() {
@@ -3084,7 +3146,7 @@ impl ClientView {
                         .py_2()
                         .text_size(px(12.))
                         .text_color(rgb(0x949ba4))
-                        .child("No roles found.".to_string()),
+                        .child(i18n::t(Msg::NoRolesFound)),
                 );
             } else {
                 let header_row = div()
@@ -3094,11 +3156,11 @@ impl ClientView {
                     .gap_2()
                     .text_size(px(11.))
                     .text_color(rgb(0x949ba4))
-                    .child("Name")
-                    .child("Color")
-                    .child("Position")
-                    .child("Permissions")
-                    .child("Actions");
+                    .child(i18n::t(Msg::ColumnName))
+                    .child(i18n::t(Msg::ColumnColor))
+                    .child(i18n::t(Msg::ColumnPosition))
+                    .child(i18n::t(Msg::Permissions))
+                    .child(i18n::t(Msg::ColumnActions));
                 panel = panel.child(header_row);
 
                 // Check if we're currently editing a role
@@ -3197,94 +3259,100 @@ impl ClientView {
                                         div()
                                             .flex()
                                             .gap_1()
-                                            .child(
-                                                div()
-                                                    .px_1()
-                                                    .py_0p5()
-                                                    .border_1()
-                                                    .border_color(rgb(0x404249))
-                                                    .bg(rgb(0x404249))
-                                                    .text_size(px(10.))
-                                                    .cursor_pointer()
-                                                    .child(tx(Msg::SaveRole))
-                                                    .on_mouse_down(
-                                                        MouseButton::Left,
-                                                        cx.listener(move |v, _, _, cx| {
-                                                            let sid = v
-                                                                .state
-                                                                .selected_server
-                                                                .clone()
-                                                                .unwrap_or_default();
-                                                            let name = v
-                                                                .role_name_text_field
-                                                                .read(cx)
-                                                                .text()
-                                                                .trim()
-                                                                .to_string();
-                                                            let color = v
-                                                                .role_color_text_field
-                                                                .read(cx)
-                                                                .text()
-                                                                .trim()
-                                                                .to_string();
-                                                            let perms_str = v
-                                                                .role_permissions_text_field
-                                                                .read(cx)
-                                                                .text()
-                                                                .trim()
-                                                                .to_string();
-                                                            let cmds = v.state.save_role_edit(
-                                                                &sid, &name, &color, &perms_str,
+                                            .child({
+                                                let name = tx(Msg::SaveRole);
+                                                self.press(
+                                                    div()
+                                                        .px_1()
+                                                        .py_0p5()
+                                                        .border_1()
+                                                        .border_color(rgb(0x404249))
+                                                        .bg(rgb(0x404249))
+                                                        .text_size(px(10.))
+                                                        .child(name.clone()),
+                                                    Press::new(
+                                                        format!("role-save-{server_ix}"),
+                                                        name.clone(),
+                                                    ),
+                                                    cx,
+                                                    move |v, _, cx| {
+                                                        let sid = v
+                                                            .state
+                                                            .selected_server
+                                                            .clone()
+                                                            .unwrap_or_default();
+                                                        let name = v
+                                                            .role_name_text_field
+                                                            .read(cx)
+                                                            .text()
+                                                            .trim()
+                                                            .to_string();
+                                                        let color = v
+                                                            .role_color_text_field
+                                                            .read(cx)
+                                                            .text()
+                                                            .trim()
+                                                            .to_string();
+                                                        let perms_str = v
+                                                            .role_permissions_text_field
+                                                            .read(cx)
+                                                            .text()
+                                                            .trim()
+                                                            .to_string();
+                                                        let cmds = v.state.save_role_edit(
+                                                            &sid, &name, &color, &perms_str,
+                                                        );
+                                                        v.dispatch(cmds, cx);
+                                                        cx.notify();
+                                                    },
+                                                )
+                                            })
+                                            .child({
+                                                let name = tx(Msg::ModerationCancel);
+                                                self.press(
+                                                    div()
+                                                        .px_1()
+                                                        .py_0p5()
+                                                        .border_1()
+                                                        .border_color(rgb(0x8b0000))
+                                                        .bg(rgb(0x8b0000))
+                                                        .text_size(px(10.))
+                                                        .text_color(rgb(0xf04747))
+                                                        .child(name.clone()),
+                                                    Press::new(
+                                                        format!("role-cancel-{server_ix}"),
+                                                        name.clone(),
+                                                    ),
+                                                    cx,
+                                                    move |v, _, cx| {
+                                                        // Restore original values in form fields
+                                                        if let Some(orig) = &editing_original {
+                                                            v.role_name_text_field
+                                                                .update(cx, |f, cx| {
+                                                                    f.set_text(&orig.name, cx)
+                                                                });
+                                                            v.role_color_text_field
+                                                                .update(cx, |f, cx| {
+                                                                    f.set_text(&orig.color, cx)
+                                                                });
+                                                            v.role_permissions_text_field.update(
+                                                                cx,
+                                                                |f, cx| {
+                                                                    f.set_text(
+                                                                        &orig
+                                                                            .permissions
+                                                                            .to_string(),
+                                                                        cx,
+                                                                    )
+                                                                },
                                                             );
-                                                            v.dispatch(cmds, cx);
-                                                            cx.notify();
-                                                        }),
-                                                    ),
-                                            )
-                                            .child(
-                                                div()
-                                                    .px_1()
-                                                    .py_0p5()
-                                                    .border_1()
-                                                    .border_color(rgb(0x8b0000))
-                                                    .bg(rgb(0x8b0000))
-                                                    .text_size(px(10.))
-                                                    .cursor_pointer()
-                                                    .text_color(rgb(0xf04747))
-                                                    .child(tx(Msg::ModerationCancel))
-                                                    .on_mouse_down(
-                                                        MouseButton::Left,
-                                                        cx.listener(move |v, _, _, cx| {
-                                                            // Restore original values in form fields
-                                                            if let Some(orig) = &editing_original {
-                                                                v.role_name_text_field.update(
-                                                                    cx,
-                                                                    |f, cx| {
-                                                                        f.set_text(&orig.name, cx)
-                                                                    },
-                                                                );
-                                                                v.role_color_text_field.update(
-                                                                    cx,
-                                                                    |f, cx| {
-                                                                        f.set_text(&orig.color, cx)
-                                                                    },
-                                                                );
-                                                                v.role_permissions_text_field
-                                                                    .update(cx, |f, cx| {
-                                                                        f.set_text(
-                                                                            &orig
-                                                                                .permissions
-                                                                                .to_string(),
-                                                                            cx,
-                                                                        )
-                                                                    });
-                                                            }
-                                                            let cmds = v.state.cancel_role_edit();
-                                                            v.dispatch(cmds, cx);
-                                                            cx.notify();
-                                                        }),
-                                                    ),
-                                            ),
+                                                        }
+                                                        let cmds = v.state.cancel_role_edit();
+                                                        v.dispatch(cmds, cx);
+                                                        cx.notify();
+                                                    },
+                                                )
+                                            }),
                                     )
                                     .into_any_element()
                             } else {
@@ -3319,107 +3387,130 @@ impl ClientView {
                                         div()
                                             .flex()
                                             .gap_1()
-                                            .child(
-                                                div()
-                                                    .id(("assign-role", server_ix))
-                                                    .px_1()
-                                                    .py_1()
-                                                    .cursor_pointer()
-                                                    .child(tx(Msg::ModerationAssignRole))
-                                                    .on_click(cx.listener(move |v, _, _, cx| {
+                                            .child({
+                                                let name = tx(Msg::ModerationAssignRole);
+                                                self.press(
+                                                    div().px_1().py_1().child(name.clone()),
+                                                    Press::new(
+                                                        format!("assign-role-{}", server_ix),
+                                                        format!(
+                                                            "{}: {role_name}",
+                                                            tx(Msg::ModerationAssignRole)
+                                                        ),
+                                                    ),
+                                                    cx,
+                                                    move |v, _, cx| {
                                                         v.request_role_confirmation(
                                                             "assign_role",
                                                             &assign_server_id,
                                                             &assign_role_id,
                                                             cx,
                                                         );
-                                                    })),
-                                            )
-                                            .child(
-                                                div()
-                                                    .id(("remove-role", server_ix))
-                                                    .px_1()
-                                                    .py_1()
-                                                    .cursor_pointer()
-                                                    .child(tx(Msg::ModerationRemoveRole))
-                                                    .on_click(cx.listener(move |v, _, _, cx| {
+                                                    },
+                                                )
+                                            })
+                                            .child({
+                                                let name = tx(Msg::ModerationRemoveRole);
+                                                self.press(
+                                                    div().px_1().py_1().child(name.clone()),
+                                                    Press::new(
+                                                        format!("remove-role-{}", server_ix),
+                                                        format!(
+                                                            "{}: {role_name}",
+                                                            tx(Msg::ModerationRemoveRole)
+                                                        ),
+                                                    ),
+                                                    cx,
+                                                    move |v, _, cx| {
                                                         v.request_role_confirmation(
                                                             "remove_role",
                                                             &remove_server_id,
                                                             &remove_role_id,
                                                             cx,
                                                         );
-                                                    })),
-                                            ),
+                                                    },
+                                                )
+                                            }),
                                     )
                                     .child(
                                         div()
                                             .flex()
                                             .gap_1()
-                                            .child(
-                                                div()
-                                                    .px_1()
-                                                    .py_0p5()
-                                                    .border_1()
-                                                    .border_color(rgb(0x404249))
-                                                    .bg(rgb(0x404249))
-                                                    .text_size(px(10.))
-                                                    .cursor_pointer()
-                                                    .child(tx(Msg::EditRole))
-                                                    .on_mouse_down(
-                                                        MouseButton::Left,
-                                                        cx.listener(move |v, _, _, cx| {
-                                                            let cmds =
-                                                                v.state.start_role_edit(server_ix);
-                                                            // Pre-fill form fields with current values
-                                                            v.role_name_text_field
-                                                                .update(cx, |f, cx| {
-                                                                    f.set_text(&role_name, cx)
-                                                                });
-                                                            v.role_color_text_field
-                                                                .update(cx, |f, cx| {
-                                                                    f.set_text(&role_color, cx)
-                                                                });
-                                                            v.role_permissions_text_field.update(
-                                                                cx,
-                                                                |f, cx| {
-                                                                    f.set_text(
-                                                                        &role_permissions
-                                                                            .to_string(),
-                                                                        cx,
-                                                                    )
-                                                                },
-                                                            );
-                                                            v.dispatch(cmds, cx);
-                                                            cx.notify();
-                                                        }),
+                                            .child({
+                                                let role_name = role_name.clone();
+                                                let name = tx(Msg::EditRole);
+                                                self.press(
+                                                    div()
+                                                        .px_1()
+                                                        .py_0p5()
+                                                        .border_1()
+                                                        .border_color(rgb(0x404249))
+                                                        .bg(rgb(0x404249))
+                                                        .text_size(px(10.))
+                                                        .child(name.clone()),
+                                                    Press::new(
+                                                        format!("role-edit-{server_ix}"),
+                                                        format!(
+                                                            "{}: {role_name}",
+                                                            tx(Msg::EditRole)
+                                                        ),
                                                     ),
-                                            )
-                                            .child(
-                                                div()
-                                                    .px_1()
-                                                    .py_0p5()
-                                                    .border_1()
-                                                    .border_color(rgb(0x8b0000))
-                                                    .bg(rgb(0x8b0000))
-                                                    .text_size(px(10.))
-                                                    .cursor_pointer()
-                                                    .child("Delete")
-                                                    .on_mouse_down(
-                                                        MouseButton::Left,
-                                                        cx.listener(move |v, _, _, cx| {
-                                                            let sid = delete_server_id.clone();
-                                                            let rid = delete_role_id.clone();
-                                                            v.state.confirm_destructive(
-                                                                "delete_role",
-                                                                &sid,
-                                                                &rid,
-                                                                "",
-                                                            );
-                                                            cx.notify();
-                                                        }),
+                                                    cx,
+                                                    move |v, _, cx| {
+                                                        let cmds =
+                                                            v.state.start_role_edit(server_ix);
+                                                        // Pre-fill form fields with current values
+                                                        v.role_name_text_field
+                                                            .update(cx, |f, cx| {
+                                                                f.set_text(&role_name, cx)
+                                                            });
+                                                        v.role_color_text_field
+                                                            .update(cx, |f, cx| {
+                                                                f.set_text(&role_color, cx)
+                                                            });
+                                                        v.role_permissions_text_field.update(
+                                                            cx,
+                                                            |f, cx| {
+                                                                f.set_text(
+                                                                    &role_permissions.to_string(),
+                                                                    cx,
+                                                                )
+                                                            },
+                                                        );
+                                                        v.dispatch(cmds, cx);
+                                                        cx.notify();
+                                                    },
+                                                )
+                                            })
+                                            .child({
+                                                let name = i18n::t(Msg::Delete);
+                                                self.press(
+                                                    div()
+                                                        .px_1()
+                                                        .py_0p5()
+                                                        .border_1()
+                                                        .border_color(rgb(0x8b0000))
+                                                        .bg(rgb(0x8b0000))
+                                                        .text_size(px(10.))
+                                                        .child(name),
+                                                    Press::new(
+                                                        format!("role-delete-{server_ix}"),
+                                                        format!("{}: {role_name}", tx(Msg::Delete)),
                                                     ),
-                                            ),
+                                                    cx,
+                                                    move |v, _, cx| {
+                                                        let sid = delete_server_id.clone();
+                                                        let rid = delete_role_id.clone();
+                                                        v.state.confirm_destructive(
+                                                            "delete_role",
+                                                            &sid,
+                                                            &rid,
+                                                            "",
+                                                        );
+                                                        cx.notify();
+                                                    },
+                                                )
+                                            }),
                                     )
                                     .into_any_element()
                             }
@@ -3482,56 +3573,57 @@ impl ClientView {
                                     .text_size(px(11.))
                                     .child(self.role_permissions_text_field.clone()),
                             )
-                            .child(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
-                                    .text_size(px(11.))
-                                    .cursor_pointer()
-                                    .child(tx(Msg::CreateRole))
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(move |v, _, _, cx| {
-                                            let sid =
-                                                v.state.selected_server.clone().unwrap_or_default();
-                                            let name = v
-                                                .role_name_text_field
-                                                .read(cx)
-                                                .text()
-                                                .trim()
-                                                .to_string();
-                                            let color = v
-                                                .role_color_text_field
-                                                .read(cx)
-                                                .text()
-                                                .trim()
-                                                .to_string();
-                                            let perms_str = v
-                                                .role_permissions_text_field
-                                                .read(cx)
-                                                .text()
-                                                .trim()
-                                                .to_string();
-                                            let permissions = perms_str.parse::<u64>().unwrap_or(0);
-                                            if !name.is_empty() && !color.is_empty() {
-                                                let cmds = v.state.create_role(
-                                                    &sid,
-                                                    &name,
-                                                    &color,
-                                                    permissions,
-                                                );
-                                                v.dispatch(cmds, cx);
-                                                // Clear name field after creating
-                                                v.role_name_text_field
-                                                    .update(cx, |f, cx| f.set_text("", cx));
-                                            }
-                                            cx.notify();
-                                        }),
-                                    ),
-                            ),
+                            .child({
+                                let name = tx(Msg::CreateRole);
+                                self.press(
+                                    div()
+                                        .px_2()
+                                        .py_1()
+                                        .border_1()
+                                        .border_color(rgb(0x404249))
+                                        .bg(rgb(0x404249))
+                                        .text_size(px(11.))
+                                        .child(name.clone()),
+                                    Press::new("role-create", name.clone()),
+                                    cx,
+                                    move |v, _, cx| {
+                                        let sid =
+                                            v.state.selected_server.clone().unwrap_or_default();
+                                        let name = v
+                                            .role_name_text_field
+                                            .read(cx)
+                                            .text()
+                                            .trim()
+                                            .to_string();
+                                        let color = v
+                                            .role_color_text_field
+                                            .read(cx)
+                                            .text()
+                                            .trim()
+                                            .to_string();
+                                        let perms_str = v
+                                            .role_permissions_text_field
+                                            .read(cx)
+                                            .text()
+                                            .trim()
+                                            .to_string();
+                                        let permissions = perms_str.parse::<u64>().unwrap_or(0);
+                                        if !name.is_empty() && !color.is_empty() {
+                                            let cmds = v.state.create_role(
+                                                &sid,
+                                                &name,
+                                                &color,
+                                                permissions,
+                                            );
+                                            v.dispatch(cmds, cx);
+                                            // Clear name field after creating
+                                            v.role_name_text_field
+                                                .update(cx, |f, cx| f.set_text("", cx));
+                                        }
+                                        cx.notify();
+                                    },
+                                )
+                            }),
                     ),
             );
         }
@@ -3589,27 +3681,27 @@ impl ClientView {
                             .text_color(rgb(0xdbdee1))
                             .child(format!("{}: {}", tx(Msg::ServerPref), server_id)),
                     )
-                    .child(
-                        div()
-                            .id("load-automod-btn")
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(rgb(0x404249))
-                            .bg(rgb(0x404249))
-                            .text_size(px(11.))
-                            .cursor_pointer()
-                            .child(tx(Msg::Loading))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |v, _, _, cx| {
-                                    let sid = v.state.selected_server.clone().unwrap_or_default();
-                                    let cmds = v.state.load_automod(&sid);
-                                    v.dispatch(cmds, cx);
-                                    cx.notify();
-                                }),
-                            ),
-                    ),
+                    .child({
+                        let name = tx(Msg::Loading);
+                        self.press(
+                            div()
+                                .px_2()
+                                .py_1()
+                                .border_1()
+                                .border_color(rgb(0x404249))
+                                .bg(rgb(0x404249))
+                                .text_size(px(11.))
+                                .child(name.clone()),
+                            Press::new("load-automod-btn", name.clone()),
+                            cx,
+                            move |v, _, cx| {
+                                let sid = v.state.selected_server.clone().unwrap_or_default();
+                                let cmds = v.state.load_automod(&sid);
+                                v.dispatch(cmds, cx);
+                                cx.notify();
+                            },
+                        )
+                    }),
             );
             // Rule list
             if moderation.automod_rules.is_empty() {
@@ -3619,7 +3711,7 @@ impl ClientView {
                         .py_2()
                         .text_size(px(12.))
                         .text_color(rgb(0x949ba4))
-                        .child("No AutoMod rules found.".to_string()),
+                        .child(i18n::t(Msg::NoAutoModRules)),
                 );
             } else {
                 let header_row = div()
@@ -3629,10 +3721,10 @@ impl ClientView {
                     .gap_2()
                     .text_size(px(11.))
                     .text_color(rgb(0x949ba4))
-                    .child("Type")
-                    .child("Enabled")
-                    .child("Config")
-                    .child("Actions");
+                    .child(i18n::t(Msg::ColumnType))
+                    .child(i18n::t(Msg::ColumnEnabled))
+                    .child(i18n::t(Msg::ColumnConfig))
+                    .child(i18n::t(Msg::ColumnActions));
                 panel = panel.child(header_row);
 
                 // Check if we're currently editing an AutoMod rule
@@ -3710,87 +3802,95 @@ impl ClientView {
                                     div()
                                         .flex()
                                         .gap_1()
-                                        .child(
-                                            div()
-                                                .px_1()
-                                                .py_0p5()
-                                                .border_1()
-                                                .border_color(rgb(0x404249))
-                                                .bg(rgb(0x404249))
-                                                .text_size(px(10.))
-                                                .cursor_pointer()
-                                                .child(tx(Msg::SaveRole))
-                                                .on_mouse_down(
-                                                    MouseButton::Left,
-                                                    cx.listener(move |v, _, _, cx| {
-                                                        let sid = v
-                                                            .state
-                                                            .selected_server
-                                                            .clone()
-                                                            .unwrap_or_default();
-                                                        let config_str = v
-                                                            .automod_config_text_field
-                                                            .read(cx)
-                                                            .text()
-                                                            .trim()
-                                                            .to_string();
-                                                        let enabled_str = v
-                                                            .automod_enabled_text_field
-                                                            .read(cx)
-                                                            .text()
-                                                            .trim()
-                                                            .to_string();
-                                                        let cmds = v.state.save_automod_edit(
-                                                            &sid,
-                                                            &config_str,
-                                                            &enabled_str,
+                                        .child({
+                                            let name = tx(Msg::SaveRole);
+                                            self.press(
+                                                div()
+                                                    .px_1()
+                                                    .py_0p5()
+                                                    .border_1()
+                                                    .border_color(rgb(0x404249))
+                                                    .bg(rgb(0x404249))
+                                                    .text_size(px(10.))
+                                                    .child(name.clone()),
+                                                Press::new(
+                                                    format!("automod-save-{server_ix}"),
+                                                    name.clone(),
+                                                ),
+                                                cx,
+                                                move |v, _, cx| {
+                                                    let sid = v
+                                                        .state
+                                                        .selected_server
+                                                        .clone()
+                                                        .unwrap_or_default();
+                                                    let config_str = v
+                                                        .automod_config_text_field
+                                                        .read(cx)
+                                                        .text()
+                                                        .trim()
+                                                        .to_string();
+                                                    let enabled_str = v
+                                                        .automod_enabled_text_field
+                                                        .read(cx)
+                                                        .text()
+                                                        .trim()
+                                                        .to_string();
+                                                    let cmds = v.state.save_automod_edit(
+                                                        &sid,
+                                                        &config_str,
+                                                        &enabled_str,
+                                                    );
+                                                    v.dispatch(cmds, cx);
+                                                    cx.notify();
+                                                },
+                                            )
+                                        })
+                                        .child({
+                                            let name = tx(Msg::ModerationCancel);
+                                            self.press(
+                                                div()
+                                                    .px_1()
+                                                    .py_0p5()
+                                                    .border_1()
+                                                    .border_color(rgb(0x8b0000))
+                                                    .bg(rgb(0x8b0000))
+                                                    .text_size(px(10.))
+                                                    .text_color(rgb(0xf04747))
+                                                    .child(name.clone()),
+                                                Press::new(
+                                                    format!("automod-cancel-{server_ix}"),
+                                                    name.clone(),
+                                                ),
+                                                cx,
+                                                move |v, _, cx| {
+                                                    // Restore original values in form fields
+                                                    if let Some(orig) = &editing_original {
+                                                        v.automod_config_text_field.update(
+                                                            cx,
+                                                            |f, cx| {
+                                                                f.set_text(
+                                                                    &orig.config.to_string(),
+                                                                    cx,
+                                                                )
+                                                            },
                                                         );
-                                                        v.dispatch(cmds, cx);
-                                                        cx.notify();
-                                                    }),
-                                                ),
-                                        )
-                                        .child(
-                                            div()
-                                                .px_1()
-                                                .py_0p5()
-                                                .border_1()
-                                                .border_color(rgb(0x8b0000))
-                                                .bg(rgb(0x8b0000))
-                                                .text_size(px(10.))
-                                                .cursor_pointer()
-                                                .text_color(rgb(0xf04747))
-                                                .child(tx(Msg::ModerationCancel))
-                                                .on_mouse_down(
-                                                    MouseButton::Left,
-                                                    cx.listener(move |v, _, _, cx| {
-                                                        // Restore original values in form fields
-                                                        if let Some(orig) = &editing_original {
-                                                            v.automod_config_text_field.update(
-                                                                cx,
-                                                                |f, cx| {
-                                                                    f.set_text(
-                                                                        &orig.config.to_string(),
-                                                                        cx,
-                                                                    )
-                                                                },
-                                                            );
-                                                            v.automod_enabled_text_field.update(
-                                                                cx,
-                                                                |f, cx| {
-                                                                    f.set_text(
-                                                                        &orig.enabled.to_string(),
-                                                                        cx,
-                                                                    )
-                                                                },
-                                                            );
-                                                        }
-                                                        let cmds = v.state.cancel_automod_edit();
-                                                        v.dispatch(cmds, cx);
-                                                        cx.notify();
-                                                    }),
-                                                ),
-                                        ),
+                                                        v.automod_enabled_text_field.update(
+                                                            cx,
+                                                            |f, cx| {
+                                                                f.set_text(
+                                                                    &orig.enabled.to_string(),
+                                                                    cx,
+                                                                )
+                                                            },
+                                                        );
+                                                    }
+                                                    let cmds = v.state.cancel_automod_edit();
+                                                    v.dispatch(cmds, cx);
+                                                    cx.notify();
+                                                },
+                                            )
+                                        }),
                                 )
                                 .into_any_element()
                         } else {
@@ -3810,7 +3910,11 @@ impl ClientView {
                                 .text_size(px(12.))
                                 .text_color(rgb(0xdbdee1))
                                 .child(rule_type.clone())
-                                .child(if enabled { "On" } else { "Off" })
+                                .child(if enabled {
+                                    i18n::t(Msg::StateOn)
+                                } else {
+                                    i18n::t(Msg::StateOff)
+                                })
                                 .child(
                                     div()
                                         .w(px(300.))
@@ -3822,94 +3926,109 @@ impl ClientView {
                                     div()
                                         .flex()
                                         .gap_1()
-                                        .child(
-                                            div()
-                                                .px_1()
-                                                .py_0p5()
-                                                .border_1()
-                                                .border_color(rgb(0x404249))
-                                                .bg(rgb(0x404249))
-                                                .text_size(px(10.))
-                                                .cursor_pointer()
-                                                .child(if enabled { "Disable" } else { "Enable" })
-                                                .on_mouse_down(
-                                                    MouseButton::Left,
-                                                    cx.listener(move |v, _, _, cx| {
-                                                        let sid = enable_server_id.clone();
-                                                        let rid = enable_rule_id.clone();
-                                                        let cmds = v.state.update_automod_rule(
-                                                            &sid,
-                                                            &rid,
-                                                            rule_config_for_toggle.clone(),
-                                                            !enabled,
-                                                        );
-                                                        v.dispatch(cmds, cx);
-                                                        cx.notify();
-                                                    }),
+                                        .child({
+                                            let name = if enabled {
+                                                i18n::t(Msg::Disable)
+                                            } else {
+                                                i18n::t(Msg::Enable)
+                                            };
+                                            self.press(
+                                                div()
+                                                    .px_1()
+                                                    .py_0p5()
+                                                    .border_1()
+                                                    .border_color(rgb(0x404249))
+                                                    .bg(rgb(0x404249))
+                                                    .text_size(px(10.))
+                                                    .child(name),
+                                                Press::new(
+                                                    format!("automod-toggle-{server_ix}"),
+                                                    name,
                                                 ),
-                                        )
-                                        .child(
-                                            div()
-                                                .px_1()
-                                                .py_0p5()
-                                                .border_1()
-                                                .border_color(rgb(0x404249))
-                                                .bg(rgb(0x404249))
-                                                .text_size(px(10.))
-                                                .cursor_pointer()
-                                                .child(tx(Msg::EditRole))
-                                                .on_mouse_down(
-                                                    MouseButton::Left,
-                                                    cx.listener(move |v, _, _, cx| {
-                                                        let cmds =
-                                                            v.state.start_automod_edit(server_ix);
-                                                        // Pre-fill form fields with current values
-                                                        v.automod_config_text_field.update(
-                                                            cx,
-                                                            |f, cx| {
-                                                                f.set_text(
-                                                                    &rule_config_for_edit
-                                                                        .to_string(),
-                                                                    cx,
-                                                                )
-                                                            },
-                                                        );
-                                                        v.automod_enabled_text_field.update(
-                                                            cx,
-                                                            |f, cx| {
-                                                                f.set_text(&enabled.to_string(), cx)
-                                                            },
-                                                        );
-                                                        v.dispatch(cmds, cx);
-                                                        cx.notify();
-                                                    }),
+                                                cx,
+                                                move |v, _, cx| {
+                                                    let sid = enable_server_id.clone();
+                                                    let rid = enable_rule_id.clone();
+                                                    let cmds = v.state.update_automod_rule(
+                                                        &sid,
+                                                        &rid,
+                                                        rule_config_for_toggle.clone(),
+                                                        !enabled,
+                                                    );
+                                                    v.dispatch(cmds, cx);
+                                                    cx.notify();
+                                                },
+                                            )
+                                        })
+                                        .child({
+                                            let name = tx(Msg::EditRole);
+                                            self.press(
+                                                div()
+                                                    .px_1()
+                                                    .py_0p5()
+                                                    .border_1()
+                                                    .border_color(rgb(0x404249))
+                                                    .bg(rgb(0x404249))
+                                                    .text_size(px(10.))
+                                                    .child(name.clone()),
+                                                Press::new(
+                                                    format!("automod-edit-{server_ix}"),
+                                                    format!("{}: {rule_type}", tx(Msg::EditRole)),
                                                 ),
-                                        )
-                                        .child(
-                                            div()
-                                                .px_1()
-                                                .py_0p5()
-                                                .border_1()
-                                                .border_color(rgb(0x8b0000))
-                                                .bg(rgb(0x8b0000))
-                                                .text_size(px(10.))
-                                                .cursor_pointer()
-                                                .child("Delete")
-                                                .on_mouse_down(
-                                                    MouseButton::Left,
-                                                    cx.listener(move |v, _, _, cx| {
-                                                        let sid = delete_server_id.clone();
-                                                        let rid = delete_rule_id.clone();
-                                                        v.state.confirm_destructive(
-                                                            "delete_automod",
-                                                            &sid,
-                                                            &rid,
-                                                            "",
-                                                        );
-                                                        cx.notify();
-                                                    }),
+                                                cx,
+                                                move |v, _, cx| {
+                                                    let cmds =
+                                                        v.state.start_automod_edit(server_ix);
+                                                    // Pre-fill form fields with current values
+                                                    v.automod_config_text_field.update(
+                                                        cx,
+                                                        |f, cx| {
+                                                            f.set_text(
+                                                                &rule_config_for_edit.to_string(),
+                                                                cx,
+                                                            )
+                                                        },
+                                                    );
+                                                    v.automod_enabled_text_field.update(
+                                                        cx,
+                                                        |f, cx| {
+                                                            f.set_text(&enabled.to_string(), cx)
+                                                        },
+                                                    );
+                                                    v.dispatch(cmds, cx);
+                                                    cx.notify();
+                                                },
+                                            )
+                                        })
+                                        .child({
+                                            let name = i18n::t(Msg::Delete);
+                                            self.press(
+                                                div()
+                                                    .px_1()
+                                                    .py_0p5()
+                                                    .border_1()
+                                                    .border_color(rgb(0x8b0000))
+                                                    .bg(rgb(0x8b0000))
+                                                    .text_size(px(10.))
+                                                    .child(name),
+                                                Press::new(
+                                                    format!("automod-delete-{server_ix}"),
+                                                    format!("{}: {rule_type}", tx(Msg::Delete)),
                                                 ),
-                                        ),
+                                                cx,
+                                                move |v, _, cx| {
+                                                    let sid = delete_server_id.clone();
+                                                    let rid = delete_rule_id.clone();
+                                                    v.state.confirm_destructive(
+                                                        "delete_automod",
+                                                        &sid,
+                                                        &rid,
+                                                        "",
+                                                    );
+                                                    cx.notify();
+                                                },
+                                            )
+                                        }),
                                 )
                                 .into_any_element()
                         }
@@ -3932,7 +4051,7 @@ impl ClientView {
                         div()
                             .font_weight(FontWeight::BOLD)
                             .text_size(px(12.))
-                            .child("Add AutoMod Rule"),
+                            .child(i18n::t(Msg::AddAutoModRule)),
                     )
                     .child(
                         div()
@@ -3949,38 +4068,35 @@ impl ClientView {
                                     .text_size(px(11.))
                                     .child(self.automod_rule_type.clone()),
                             )
-                            .child(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
-                                    .text_size(px(11.))
-                                    .cursor_pointer()
-                                    .child("Create")
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(move |v, _, _, cx| {
-                                            let sid =
-                                                v.state.selected_server.clone().unwrap_or_default();
-                                            let rule_type = v
-                                                .automod_rule_type
-                                                .read(cx)
-                                                .text()
-                                                .trim()
-                                                .to_string();
-                                            let cmds = v.state.create_automod_rule(
-                                                &sid,
-                                                &rule_type,
-                                                serde_json::json!({}),
-                                                true,
-                                            );
-                                            v.dispatch(cmds, cx);
-                                            cx.notify();
-                                        }),
-                                    ),
-                            ),
+                            .child({
+                                let name = i18n::t(Msg::Create);
+                                self.press(
+                                    div()
+                                        .px_2()
+                                        .py_1()
+                                        .border_1()
+                                        .border_color(rgb(0x404249))
+                                        .bg(rgb(0x404249))
+                                        .text_size(px(11.))
+                                        .child(name),
+                                    Press::new("automod-create", name),
+                                    cx,
+                                    move |v, _, cx| {
+                                        let sid =
+                                            v.state.selected_server.clone().unwrap_or_default();
+                                        let rule_type =
+                                            v.automod_rule_type.read(cx).text().trim().to_string();
+                                        let cmds = v.state.create_automod_rule(
+                                            &sid,
+                                            &rule_type,
+                                            serde_json::json!({}),
+                                            true,
+                                        );
+                                        v.dispatch(cmds, cx);
+                                        cx.notify();
+                                    },
+                                )
+                            }),
                     ),
             );
         }
@@ -4028,28 +4144,26 @@ impl ClientView {
                     )),
             );
         } else {
-            panel = panel.child(
-                div().px_3().py_2().flex().flex_col().gap_1().child(
+            panel = panel.child(div().px_3().py_2().flex().flex_col().gap_1().child({
+                let name = tx(Msg::Loading);
+                self.press(
                     div()
-                        .id("load-community-btn")
                         .px_2()
                         .py_1()
                         .border_1()
                         .border_color(rgb(0x404249))
                         .bg(rgb(0x404249))
                         .text_size(px(11.))
-                        .cursor_pointer()
-                        .child(tx(Msg::Loading))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |v, _, _, cx| {
-                                let cmds = v.state.load_community();
-                                v.dispatch(cmds, cx);
-                                cx.notify();
-                            }),
-                        ),
-                ),
-            );
+                        .child(name.clone()),
+                    Press::new("load-community-btn", name.clone()),
+                    cx,
+                    move |v, _, cx| {
+                        let cmds = v.state.load_community();
+                        v.dispatch(cmds, cx);
+                        cx.notify();
+                    },
+                )
+            }));
             if moderation.community_loading {
                 panel = panel.child(
                     div()
@@ -4068,7 +4182,7 @@ impl ClientView {
                         .py_2()
                         .text_size(px(12.))
                         .text_color(rgb(0x949ba4))
-                        .child("No discoverable servers.".to_string()),
+                        .child(i18n::t(Msg::NoCommunityServers)),
                 );
             } else if !moderation.community_servers.is_empty() {
                 let header_row = div()
@@ -4078,11 +4192,11 @@ impl ClientView {
                     .gap_2()
                     .text_size(px(11.))
                     .text_color(rgb(0x949ba4))
-                    .child("Server")
-                    .child("Category")
-                    .child("Members")
-                    .child("Featured")
-                    .child("Actions");
+                    .child(i18n::t(Msg::ColumnServer))
+                    .child(i18n::t(Msg::ColumnCategory))
+                    .child(i18n::t(Msg::ColumnMembers))
+                    .child(i18n::t(Msg::ColumnFeatured))
+                    .child(i18n::t(Msg::ColumnActions));
                 panel = panel.child(header_row);
                 let server_rows: Vec<_> = moderation
                     .community_servers
@@ -4099,11 +4213,11 @@ impl ClientView {
                             == Some(server.id.as_str());
                         let busy = moderation.community_join_pending.is_some();
                         let join_label = if joined {
-                            "Joined"
+                            i18n::t(Msg::Joined)
                         } else if pending {
-                            "Joining…"
+                            i18n::t(Msg::Joining)
                         } else {
-                            "Join"
+                            i18n::t(Msg::Join)
                         };
                         let join_enabled = !joined && !busy;
                         div()
@@ -4121,34 +4235,32 @@ impl ClientView {
                             .child(server.category.clone().unwrap_or_default())
                             .child(server.member_count.to_string())
                             .child(if server.featured { "★" } else { "" })
-                            .child(
-                                div().flex().gap_1().child(
-                                    div()
-                                        .id(("community-join-btn", ix))
-                                        .px_1()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
-                                        .text_size(px(10.))
-                                        .when(join_enabled, |d| d.cursor_pointer())
-                                        .when(!join_enabled, |d| d.opacity(0.6))
-                                        .child(join_label)
-                                        .when(join_enabled, |d| {
-                                            d.on_mouse_down(
-                                                MouseButton::Left,
-                                                cx.listener(move |v, _, _, cx| {
-                                                    let sid = server_id.clone();
-                                                    // Join a discoverable community server via the
-                                                    // authorized server-membership flow.
-                                                    let cmds = v.state.join_community_server(&sid);
-                                                    v.dispatch(cmds, cx);
-                                                    cx.notify();
-                                                }),
-                                            )
-                                        }),
-                                ),
-                            )
+                            .child(div().flex().gap_1().child({
+                                let look = div()
+                                    .px_1()
+                                    .py_0p5()
+                                    .bg(rgb(0x404249))
+                                    .text_size(px(10.))
+                                    .child(join_label);
+                                if join_enabled {
+                                    self.press(
+                                        look,
+                                        Press::new(
+                                            format!("community-join-{ix}"),
+                                            format!("{join_label}: {}", server.name),
+                                        ),
+                                        cx,
+                                        move |v, _, cx| {
+                                            // The server decides whether this account may join.
+                                            let cmds = v.state.join_community_server(&server_id);
+                                            v.dispatch(cmds, cx);
+                                        },
+                                    )
+                                    .into_any_element()
+                                } else {
+                                    look.opacity(0.6).into_any_element()
+                                }
+                            }))
                             .into_any_element()
                     })
                     .collect();
@@ -4199,28 +4311,26 @@ impl ClientView {
                     )),
             );
         } else {
-            panel = panel.child(
-                div().px_3().py_2().flex().flex_col().gap_1().child(
+            panel = panel.child(div().px_3().py_2().flex().flex_col().gap_1().child({
+                let name = tx(Msg::Loading);
+                self.press(
                     div()
-                        .id("load-portability-btn")
                         .px_2()
                         .py_1()
                         .border_1()
                         .border_color(rgb(0x404249))
                         .bg(rgb(0x404249))
                         .text_size(px(11.))
-                        .cursor_pointer()
-                        .child(tx(Msg::Loading))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |v, _, _, cx| {
-                                let cmds = v.state.load_portability();
-                                v.dispatch(cmds, cx);
-                                cx.notify();
-                            }),
-                        ),
-                ),
-            );
+                        .child(name.clone()),
+                    Press::new("load-portability-btn", name.clone()),
+                    cx,
+                    move |v, _, cx| {
+                        let cmds = v.state.load_portability();
+                        v.dispatch(cmds, cx);
+                        cx.notify();
+                    },
+                )
+            }));
             if let Some(export) = &moderation.portability {
                 let export_card = div()
                     .px_3()
@@ -4234,35 +4344,48 @@ impl ClientView {
                         div()
                             .font_weight(FontWeight::BOLD)
                             .text_size(px(12.))
-                            .child("Export Summary"),
+                            .child(i18n::t(Msg::ExportSummary)),
                     )
-                    .child(format!("Account: {}", export.username))
-                    .child(format!("Servers: {}", export.servers.len()))
-                    .child(format!("Channels: {}", export.channels.len()))
-                    .child(format!("Messages: {}", export.messages_count))
-                    .child(format!("Withheld: {}", export.withheld.len()))
-                    .child(
-                        div().flex().gap_2().mt_2().child(
+                    .child(i18n::tf(
+                        Msg::ExportAccount,
+                        &[("value", &export.username.to_string())],
+                    ))
+                    .child(i18n::tf(
+                        Msg::ExportServers,
+                        &[("value", &export.servers.len().to_string())],
+                    ))
+                    .child(i18n::tf(
+                        Msg::ExportChannels,
+                        &[("value", &export.channels.len().to_string())],
+                    ))
+                    .child(i18n::tf(
+                        Msg::ExportMessages,
+                        &[("value", &export.messages_count.to_string())],
+                    ))
+                    .child(i18n::tf(
+                        Msg::ExportWithheld,
+                        &[("value", &export.withheld.len().to_string())],
+                    ))
+                    .child(div().flex().gap_2().mt_2().child({
+                        let name = i18n::t(Msg::DownloadExport);
+                        self.press(
                             div()
-                                .id("download-portability-btn")
                                 .px_2()
                                 .py_1()
                                 .border_1()
                                 .border_color(rgb(0x404249))
                                 .bg(rgb(0x404249))
                                 .text_size(px(11.))
-                                .cursor_pointer()
-                                .child("Download Full Export")
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(move |v, _, _, cx| {
-                                        let cmds = v.state.download_portability();
-                                        v.dispatch(cmds, cx);
-                                        cx.notify();
-                                    }),
-                                ),
-                        ),
-                    );
+                                .child(name),
+                            Press::new("download-portability-btn", name),
+                            cx,
+                            move |v, _, cx| {
+                                let cmds = v.state.download_portability();
+                                v.dispatch(cmds, cx);
+                                cx.notify();
+                            },
+                        )
+                    }));
                 panel = panel.child(export_card);
             } else {
                 panel = panel.child(
@@ -4271,10 +4394,7 @@ impl ClientView {
                         .py_2()
                         .text_size(px(12.))
                         .text_color(rgb(0x949ba4))
-                        .child(
-                            "No export data. Click Load to retrieve portability summary."
-                                .to_string(),
-                        ),
+                        .child(i18n::t(Msg::NoExportData)),
                 );
             }
             // Show download status/errors
@@ -4292,31 +4412,33 @@ impl ClientView {
                             .items_center()
                             .child(div().text_size(px(11.)).text_color(rgb(0x4ade80)).child(
                                 format!(
-                                    "✓ Download complete: {} ({} bytes).",
-                                    filename,
-                                    data.len()
+                                    "✓ {}",
+                                    i18n::tf(
+                                        Msg::DownloadComplete,
+                                        &[("file", filename), ("bytes", &data.len().to_string())]
+                                    )
                                 ),
                             ))
-                            .child(
-                                div()
-                                    .id("save-portability-btn")
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
-                                    .text_size(px(11.))
-                                    .cursor_pointer()
-                                    .child("Save to Downloads")
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(move |v, _, _, cx| {
-                                            let cmds = v.state.save_portability_download();
-                                            v.dispatch(cmds, cx);
-                                            cx.notify();
-                                        }),
-                                    ),
-                            ),
+                            .child({
+                                let name = i18n::t(Msg::SaveToDownloads);
+                                self.press(
+                                    div()
+                                        .px_2()
+                                        .py_1()
+                                        .border_1()
+                                        .border_color(rgb(0x404249))
+                                        .bg(rgb(0x404249))
+                                        .text_size(px(11.))
+                                        .child(name),
+                                    Press::new("save-portability-btn", name),
+                                    cx,
+                                    move |v, _, cx| {
+                                        let cmds = v.state.save_portability_download();
+                                        v.dispatch(cmds, cx);
+                                        cx.notify();
+                                    },
+                                )
+                            }),
                     );
             }
             if let Some(error) = &moderation.portability_download_error {
@@ -4329,7 +4451,10 @@ impl ClientView {
                         .bg(rgb(0x3c1a1a))
                         .text_size(px(11.))
                         .text_color(rgb(0xf87171))
-                        .child(format!("✗ Download failed: {}", error)),
+                        .child(format!(
+                            "✗ {}",
+                            i18n::tf(Msg::DownloadFailed, &[("error", error)])
+                        )),
                 );
             }
             if let Some(saved_path) = &moderation.portability_download_saved {
@@ -4342,7 +4467,10 @@ impl ClientView {
                         .bg(rgb(0x1a3c1a))
                         .text_size(px(11.))
                         .text_color(rgb(0x4ade80))
-                        .child(format!("✓ Saved to: {}", saved_path)),
+                        .child(format!(
+                            "✓ {}",
+                            i18n::tf(Msg::SavedTo, &[("path", saved_path)])
+                        )),
                 );
             }
             // Server export download status
@@ -4360,31 +4488,34 @@ impl ClientView {
                             .items_center()
                             .child(div().text_size(px(11.)).text_color(rgb(0x4ade80)).child(
                                 format!(
-                                    "✓ Server export downloaded: {} ({} bytes).",
-                                    filename,
-                                    data.len()
+                                    "✓ {} · {}",
+                                    i18n::t(Msg::ServerExport),
+                                    i18n::tf(
+                                        Msg::DownloadComplete,
+                                        &[("file", filename), ("bytes", &data.len().to_string())]
+                                    )
                                 ),
                             ))
-                            .child(
-                                div()
-                                    .id("save-server-portability-btn")
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
-                                    .text_size(px(11.))
-                                    .cursor_pointer()
-                                    .child("Save to Downloads")
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(move |v, _, _, cx| {
-                                            let cmds = v.state.save_server_portability_download();
-                                            v.dispatch(cmds, cx);
-                                            cx.notify();
-                                        }),
-                                    ),
-                            ),
+                            .child({
+                                let name = i18n::t(Msg::SaveToDownloads);
+                                self.press(
+                                    div()
+                                        .px_2()
+                                        .py_1()
+                                        .border_1()
+                                        .border_color(rgb(0x404249))
+                                        .bg(rgb(0x404249))
+                                        .text_size(px(11.))
+                                        .child(name),
+                                    Press::new("save-server-portability-btn", name),
+                                    cx,
+                                    move |v, _, cx| {
+                                        let cmds = v.state.save_server_portability_download();
+                                        v.dispatch(cmds, cx);
+                                        cx.notify();
+                                    },
+                                )
+                            }),
                     );
             }
             if let Some(error) = &moderation.server_portability_download_error {
@@ -4397,7 +4528,11 @@ impl ClientView {
                         .bg(rgb(0x3c1a1a))
                         .text_size(px(11.))
                         .text_color(rgb(0xf87171))
-                        .child(format!("✗ Server export download failed: {}", error)),
+                        .child(format!(
+                            "✗ {} · {}",
+                            i18n::t(Msg::ServerExport),
+                            i18n::tf(Msg::DownloadFailed, &[("error", error)])
+                        )),
                 );
             }
             if let Some(saved_path) = &moderation.server_portability_download_saved {
@@ -4410,27 +4545,32 @@ impl ClientView {
                         .bg(rgb(0x1a3c1a))
                         .text_size(px(11.))
                         .text_color(rgb(0x4ade80))
-                        .child(format!("✓ Server export saved to: {}", saved_path)),
+                        .child(format!(
+                            "✓ {} · {}",
+                            i18n::t(Msg::ServerExport),
+                            i18n::tf(Msg::SavedTo, &[("path", saved_path)])
+                        )),
                 );
             }
         }
-        // Step-up authorization prompt (shown whenever the server refused a protected
-        // export with 403 STEP_UP_REQUIRED). The password lives only in the transient
-        // text field and command; it is cleared after submit/cancel.
-        if moderation.step_up_prompt.is_some()
-            && let Some(form) = forms::current(locale, &self.state)
-        {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .border_t_1()
-                    .border_color(rgb(0x1f2023))
-                    .bg(rgb(0x3a2f1a))
-                    .child(self.form_view(&form, cx)),
-            );
-        }
         Some(panel.into_any_element())
+    }
+
+    /// The password, asked again: the server refused a protected action with 403
+    /// STEP_UP_REQUIRED. Shown whichever panel is open. The password lives only in the transient
+    /// text field and command; it is cleared after submit/cancel.
+    fn step_up_panel(&self, cx: &Context<Self>) -> Option<impl IntoElement> {
+        self.state.moderation.as_ref()?.step_up_prompt.as_ref()?;
+        let form = forms::current(i18n::locale(), &self.state)?;
+        Some(
+            div()
+                .px_3()
+                .py_2()
+                .border_t_1()
+                .border_color(rgb(0x1f2023))
+                .bg(rgb(0x3a2f1a))
+                .child(self.form_view(&form, cx)),
+        )
     }
 
     /// Native message search panel (workstream G7): shown while a search is in
@@ -4455,23 +4595,23 @@ impl ClientView {
                     .text_color(rgb(0x949ba4))
                     .child(format!("– {}", isolate(&search.query))),
             )
-            .child(
-                div()
-                    .id("search-close")
-                    .px_1()
-                    .py_1()
-                    .rounded(px(4.))
-                    .when(focused, |d| d.bg(rgb(0x404249)))
-                    .child("✕")
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|v, _, _, cx| {
-                            v.state.clear_search();
-                            cx.notify();
-                        }),
-                    )
-                    .child(a11y::track(a11y::SEARCH_PANEL.0, &self.bounds)),
-            );
+            .child({
+                let name = "✕";
+                self.press(
+                    div()
+                        .px_1()
+                        .py_1()
+                        .rounded(px(4.))
+                        .when(focused, |d| d.bg(rgb(0x404249)))
+                        .child(name),
+                    Press::new("search-close", i18n::t(Msg::Close)).node(a11y::SEARCH_PANEL.0),
+                    cx,
+                    move |v, _, cx| {
+                        v.state.clear_search();
+                        cx.notify();
+                    },
+                )
+            });
         let mut panel = div()
             .id("search-panel")
             .key_context(CTX_SEARCH)
@@ -4555,21 +4695,23 @@ impl ClientView {
                 .enumerate()
                 .map(|(ix, (label, server_id, channel_id))| {
                     let selected = search.selected == ix;
-                    div()
-                        .id(("search-hit", ix))
-                        .key_context(CTX_SEARCH)
-                        .px_2()
-                        .py_1()
-                        .border_b_1()
-                        .border_color(rgb(0x1f2023))
-                        .when(selected, |d| d.bg(rgb(0x404249)).text_color(rgb(0xffffff)))
-                        .when(!selected, |d| d.cursor_pointer().text_color(rgb(0xdbdee1)))
-                        .text_size(px(12.))
-                        .child(label)
-                        .child(a11y::track(a11y::search_hit_id(ix), &self.bounds))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |v, _, _, cx| {
+                    {
+                        let name = label;
+                        self.press(
+                            div()
+                                .key_context(CTX_SEARCH)
+                                .px_2()
+                                .py_1()
+                                .border_b_1()
+                                .border_color(rgb(0x1f2023))
+                                .when(selected, |d| d.bg(rgb(0x404249)).text_color(rgb(0xffffff)))
+                                .when(!selected, |d| d.cursor_pointer().text_color(rgb(0xdbdee1)))
+                                .text_size(px(12.))
+                                .child(name.clone()),
+                            Press::new(format!("search-hit-{}", ix), name.clone())
+                                .node(a11y::search_hit_id(ix)),
+                            cx,
+                            move |v, _, cx| {
                                 let need_switch =
                                     server_id.as_deref() != v.state.selected_server.as_deref();
                                 if need_switch && let Some(sid) = server_id.as_deref() {
@@ -4581,28 +4723,31 @@ impl ClientView {
                                 }
                                 v.dispatch(cmds, cx);
                                 cx.notify();
-                            }),
+                            },
                         )
+                    }
                 })
                 .collect();
             panel = panel.child(div().flex_1().children(hit_els));
             if search.has_more {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_1()
-                        .text_size(px(12.))
-                        .text_color(rgb(0x949ba4))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|v, _, _, cx| {
-                                let cmds = v.state.load_older_search();
-                                v.dispatch(cmds, cx);
-                                cx.notify();
-                            }),
-                        )
-                        .child("… daha fazla"),
-                );
+                panel = panel.child({
+                    let name = i18n::t(Msg::MoreResults);
+                    self.press(
+                        div()
+                            .px_3()
+                            .py_1()
+                            .text_size(px(12.))
+                            .text_color(rgb(0x949ba4))
+                            .child(name),
+                        Press::new("search-more", name),
+                        cx,
+                        move |v, _, cx| {
+                            let cmds = v.state.load_older_search();
+                            v.dispatch(cmds, cx);
+                            cx.notify();
+                        },
+                    )
+                });
             }
         }
         Some(panel.into_any_element())
@@ -4716,11 +4861,10 @@ impl ClientView {
             .flex()
             .flex_col()
             .gap_1()
-            .child(div().font_weight(FontWeight::BOLD).child("Draw Together"))
-            .child(div().flex().gap_2().children(["Pen", "Eraser"].iter().enumerate().map(|(i, label)| {
+            .child(div().font_weight(FontWeight::BOLD).child(i18n::t(Msg::DrawTogetherActivity)))
+            .child(div().flex().gap_2().children([i18n::t(Msg::DrawToolPen), i18n::t(Msg::DrawToolEraser)].iter().enumerate().map(|(i, label)| {
                 let tool = if *label == "Eraser" { crate::draw_ui::Tool::Eraser } else { crate::draw_ui::Tool::Pen };
-                div().id(("tool", i)).px_2().py_1().border_1().border_color(rgb(0x1f2023)).child(*label)
-                    .on_mouse_down(MouseButton::Left, cx.listener(move |view, _, _, cx| {
+                { let name = *label; self.press(div().px_2().py_1().border_1().border_color(rgb(0x1f2023)).child(name), Press::new(format!("tool-{}", i), name), cx, move |view, _, cx| {
                         view.act(|s| {
                             if let Some(draw) = s.draw.as_mut() {
                                 draw.active_tool = tool;
@@ -4728,7 +4872,7 @@ impl ClientView {
                             vec![]
                         }, cx);
                         cx.notify();
-                    }))
+                    }) }
             })))
             .child(div().relative().track_focus(&self.draw_canvas_focus).child(canvas_el)
                 .on_key_down(cx.listener(|view, event: &gpui::KeyDownEvent, _window, cx| {
@@ -4845,10 +4989,9 @@ impl ClientView {
                     }, cx);
                     cx.notify();
                 })))
-            .child(div().text_size(px(12.)).text_color(rgb(0xdbdee1)).child(format!("Strokes: {}", draw.strokes.len())))
+            .child(div().text_size(px(12.)).text_color(rgb(0xdbdee1)).child(i18n::tf(Msg::DrawStrokes, &[("n", &draw.strokes.len().to_string())])))
             .child(div().flex().gap_2().child(
-                div().id("draw-undo").px_2().py_1().border_1().border_color(rgb(0x1f2023)).child("Undo")
-                    .on_mouse_down(MouseButton::Left, cx.listener(|view, _, _, cx| {
+                { let name = i18n::t(Msg::DrawUndo); self.press(div().px_2().py_1().border_1().border_color(rgb(0x1f2023)).child(name), Press::new("draw-undo", name), cx, move |view, _, cx| {
                         view.act(|s| {
                             let me = s.me.as_ref().map(|u| u.id.clone()).unwrap_or_default();
                             let (stroke_id, channel_id) = match s.draw.as_mut() {
@@ -4861,10 +5004,9 @@ impl ClientView {
                             }
                         }, cx);
                         cx.notify();
-                    }))
+                    }) }
             ).child(
-                div().id("draw-clear").px_2().py_1().border_1().border_color(rgb(0x1f2023)).child("Clear")
-                    .on_mouse_down(MouseButton::Left, cx.listener(|view, _, _, cx| {
+                { let name = i18n::t(Msg::DrawClear); self.press(div().px_2().py_1().border_1().border_color(rgb(0x1f2023)).child(name), Press::new("draw-clear", name), cx, move |view, _, cx| {
                         view.act(|s| {
                             if let Some(draw) = s.draw.as_mut() {
                                 draw.clear();
@@ -4876,7 +5018,7 @@ impl ClientView {
                             }
                         }, cx);
                         cx.notify();
-                    }))
+                    }) }
             ));
         Some(panel.into_any_element())
     }
@@ -4885,9 +5027,8 @@ impl ClientView {
         if self.state.voice.as_ref()?.phase != crate::state::VoicePhase::Connected {
             return None;
         }
-        let control = |id: SharedString, label: String| {
+        let control = |label: String| {
             div()
-                .id(id)
                 .px_2()
                 .py_1()
                 .rounded(px(4.))
@@ -4895,9 +5036,13 @@ impl ClientView {
                 .child(label)
         };
         let mut row = div().flex().flex_wrap().gap_1();
-        row = row.child(
-            control("media-pickers".into(), "Medya aygıtları".into()).on_click(cx.listener(
-                |view, _, _, cx| {
+        row = row.child({
+            let name = i18n::t(Msg::MediaDevices).to_string();
+            self.press(
+                control(name.clone()),
+                Press::new("media-pickers", name.clone()),
+                cx,
+                move |view, _, cx| {
                     view.media_picker = !view.media_picker;
                     if view.media_picker {
                         view.dispatch(
@@ -4907,19 +5052,25 @@ impl ClientView {
                     }
                     cx.notify();
                 },
-            )),
-        );
+            )
+        });
         for (kind, id, label) in [
-            (VideoKind::Camera, "stop-camera", "Kamerayı kapat"),
-            (VideoKind::Screen, "stop-screen", "Paylaşmayı durdur"),
+            (VideoKind::Camera, "stop-camera", Msg::CameraStop),
+            (VideoKind::Screen, "stop-screen", Msg::ShareStop),
         ] {
             if self.state.capture_status.active(kind) {
-                row = row.child(control(id.into(), label.into()).on_click(cx.listener(
-                    move |view, _, _, cx| {
-                        let commands = view.state.stop_capture(kind);
-                        view.dispatch(commands, cx);
-                    },
-                )));
+                row = row.child({
+                    let name = i18n::t(label).to_string();
+                    self.press(
+                        control(name.clone()),
+                        Press::new(id, name.clone()),
+                        cx,
+                        move |view, _, cx| {
+                            let commands = view.state.stop_capture(kind);
+                            view.dispatch(commands, cx);
+                        },
+                    )
+                });
             }
         }
         let mut panel = div().flex().flex_col().gap_1().px_1().child(row);
@@ -4933,31 +5084,35 @@ impl ClientView {
             .id("media-device-list")
             .max_h(px(170.))
             .overflow_y_scroll();
-        choices = choices.child(
-            control("reload-media-devices".into(), "Aygıtları yenile".into()).on_click(
-                cx.listener(|view, _, _, cx| {
+        choices = choices.child({
+            let name = i18n::t(Msg::ReloadDevices).to_string();
+            self.press(
+                control(name.clone()),
+                Press::new("reload-media-devices", name.clone()),
+                cx,
+                move |view, _, cx| {
                     view.dispatch(
                         vec![Command::ListAudioDevices, Command::ListCaptureTargets],
                         cx,
                     );
-                }),
-            ),
-        );
+                },
+            )
+        });
         for (label, input, devices, selected) in [
             (
-                "Mikrofon",
+                Msg::InputDevice,
                 true,
                 &self.state.audio_devices.inputs,
                 &self.state.voice_prefs.input_device,
             ),
             (
-                "Hoparlör",
+                Msg::OutputDevice,
                 false,
                 &self.state.audio_devices.outputs,
                 &self.state.voice_prefs.output_device,
             ),
         ] {
-            let mut options = vec![(None, "Varsayılan".to_string())];
+            let mut options = vec![(None, i18n::t(Msg::DefaultDevice).to_string())];
             options.extend(
                 devices
                     .iter()
@@ -4967,21 +5122,24 @@ impl ClientView {
                 .flex()
                 .flex_wrap()
                 .gap_1()
-                .child(format!("{label} · sonraki bağlantıda"));
+                .child(i18n::tf(Msg::FromNextJoin, &[("kind", i18n::t(label))]));
             for (index, (target, name)) in options.into_iter().enumerate() {
                 let name = if target == *selected {
                     format!("✓ {name}")
                 } else {
                     name
                 };
-                list = list.child(
-                    control(format!("audio-{input}-{index}").into(), name).on_click(cx.listener(
-                        move |view, _, _, cx| {
+                list = list.child({
+                    self.press(
+                        control(name.clone()),
+                        Press::new(format!("audio-{input}-{index}"), name.clone()),
+                        cx,
+                        move |view, _, cx| {
                             let commands = view.state.choose_audio_device(input, target.clone());
                             view.dispatch(commands, cx);
                         },
-                    )),
-                );
+                    )
+                });
             }
             choices = choices.child(list);
         }
@@ -4992,17 +5150,21 @@ impl ClientView {
                     continue;
                 }
                 let label = match target.kind() {
-                    VideoKind::Camera => format!("Kamerayı aç · {}", choice.name),
-                    VideoKind::Screen => format!("Paylaş · {}", choice.name),
+                    VideoKind::Camera => i18n::tf(Msg::CameraStart, &[("name", &choice.name)]),
+                    VideoKind::Screen => i18n::tf(Msg::ShareStart, &[("name", &choice.name)]),
                 };
-                choices = choices.child(
-                    control(format!("capture-target-{index}").into(), label).on_click(cx.listener(
-                        move |view, _, _, cx| {
+                choices = choices.child({
+                    let name = label;
+                    self.press(
+                        control(name.clone()),
+                        Press::new(format!("capture-target-{index}"), name.clone()),
+                        cx,
+                        move |view, _, cx| {
                             let commands = view.state.start_capture(target.clone());
                             view.dispatch(commands, cx);
                         },
-                    )),
-                );
+                    )
+                });
             }
             for error in &self.state.capture_targets.errors {
                 choices = choices.child(div().child(error.clone()));
@@ -5309,8 +5471,9 @@ impl ClientView {
 
     /// Refusal shown when the durable queue cannot take a send (full or
     /// storage unavailable). Content-free by design.
-    const OUTBOX_REFUSED: &str =
-        "Gönderim kuyruğu dolu veya depolama kullanılamıyor. Bekleyen mesajları yeniden deneyin.";
+    fn outbox_refused() -> String {
+        i18n::t(Msg::OutboxRefused).to_string()
+    }
 
     /// Persist new channel sends before they are dispatched (fail closed on a
     /// full queue or a storage failure). While offline the send is HELD: the
@@ -5336,7 +5499,7 @@ impl ClientView {
                 None if self.outbox_base.is_some() => {
                     // The outbox was requested but its store is unavailable:
                     // never send without durability.
-                    self.state.fail_send(ack_id, Self::OUTBOX_REFUSED);
+                    self.state.fail_send(ack_id, &Self::outbox_refused());
                     refused = true;
                 }
                 None => kept.push(cmd),
@@ -5365,7 +5528,7 @@ impl ClientView {
                     }
                     Err(error) => {
                         eprintln!("{error}");
-                        self.state.fail_send(ack_id, Self::OUTBOX_REFUSED);
+                        self.state.fail_send(ack_id, &Self::outbox_refused());
                         refused = true;
                     }
                 },
@@ -5394,7 +5557,7 @@ impl ClientView {
             };
             match &self.outbox {
                 None if self.outbox_base.is_some() => {
-                    self.state.fail_send(ack_id, Self::OUTBOX_REFUSED);
+                    self.state.fail_send(ack_id, &Self::outbox_refused());
                 }
                 None => kept.push(cmd),
                 Some(outbox) => {
@@ -5406,7 +5569,7 @@ impl ClientView {
                             .queue_send(server_id, channel_id, content, ack_id, now_ms())
                             .is_err()
                     {
-                        self.state.fail_send(ack_id, Self::OUTBOX_REFUSED);
+                        self.state.fail_send(ack_id, &Self::outbox_refused());
                         continue;
                     }
                     outbox.mark_queued(ack_id);
@@ -5688,7 +5851,10 @@ impl ClientView {
                             .attach_file_path(&name, path.clone(), size, now_ms());
                         v.dispatch(cmds, cx);
                     }
-                    None => v.state.inbox.notice = Some(format!("{name}: okunamadı")),
+                    None => {
+                        v.state.inbox.notice =
+                            Some(format!("{name}: {}", i18n::t(Msg::FileUnreadable)))
+                    }
                 }
                 cx.notify();
             })
@@ -5775,7 +5941,7 @@ impl ClientView {
         self.select_server(&next, cx);
     }
 
-    fn handle_a11y(
+    pub fn handle_a11y(
         &mut self,
         req: gpui::accessibility::accesskit::ActionRequest,
         window: &mut Window,
@@ -5802,6 +5968,8 @@ impl ClientView {
                 | a11y::Intent::FocusWorld(_)
                 | a11y::Intent::FocusWorldWalk
                 | a11y::Intent::FocusModerationConfirm(_)
+                | a11y::Intent::Press(press::Intent::Focus(_))
+                | a11y::Intent::FocusRow(..)
                 | a11y::Intent::Form(forms::Intent::FocusField(_) | forms::Intent::FocusButton(_))
         ) && !window.is_window_active()
         {
@@ -5809,6 +5977,10 @@ impl ClientView {
         }
         match intent {
             a11y::Intent::Form(intent) => self.form_intent(intent, window, cx),
+            a11y::Intent::Press(intent) => self.press_intent(intent, window, cx),
+            a11y::Intent::FocusRow(in_thread, at) => {
+                self.set_cursor(in_thread, at, None, window, cx)
+            }
             a11y::Intent::FocusComposer => window.focus(&self.composer.read(cx).focus_handle(cx)),
             a11y::Intent::FocusChannels => window.focus(&self.channels_focus),
             a11y::Intent::FocusMessages => window.focus(&self.messages_focus),
@@ -5956,6 +6128,65 @@ impl ClientView {
             .into_any_element()
     }
 
+    /// Open a panel, or close it when it is open.
+    pub fn toggle_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
+        self.state.toggle_panel(panel);
+        if self.state.is_panel_open(panel) {
+            let server = self.state.selected_server.clone().unwrap_or_default();
+            let cmds = match panel {
+                Panel::None | Panel::Search => vec![],
+                Panel::Notifications => self.state.load_inbox("all"),
+                Panel::NotificationPrefs => self.state.load_notification_prefs(&server),
+                Panel::Moderation => self.state.load_reports(&server),
+                Panel::Roles => self.state.load_roles(&server),
+                Panel::AutoMod => self.state.load_automod(&server),
+                Panel::Community => self.state.load_community(),
+                Panel::Portability => self.state.load_portability(),
+            };
+            self.dispatch(cmds, cx);
+        }
+        cx.notify();
+    }
+
+    /// The panels, each with a button. The letters they also have work in the lists.
+    fn panel_buttons(&self, cx: &Context<Self>) -> impl IntoElement {
+        let buttons = [
+            (Panel::Search, "🔎", Msg::SearchPanel),
+            (Panel::Notifications, "🔔", Msg::Notifications),
+            (Panel::NotificationPrefs, "🔕", Msg::NotificationSettings),
+            (Panel::Moderation, "🛡", Msg::Moderation),
+            (Panel::Roles, "🎭", Msg::Roles),
+            (Panel::AutoMod, "🤖", Msg::AutoMod),
+            (Panel::Community, "🌍", Msg::Community),
+            (Panel::Portability, "📦", Msg::Portability),
+        ];
+        div()
+            .flex()
+            .gap_1()
+            .text_size(px(12.))
+            .children(buttons.into_iter().map(|(panel, icon, label)| {
+                let open = self.state.is_panel_open(panel);
+                let look = div()
+                    .px_1()
+                    .rounded(px(4.))
+                    .bg(rgb(if open { 0x5865f2 } else { 0x2b2d31 }))
+                    .child(icon);
+                let press = Press::new(format!("panel-{panel:?}"), i18n::t(label));
+                self.press(look, press.on(open), cx, move |v, _, cx| {
+                    v.toggle_panel(panel, cx)
+                })
+                .tooltip(move |_, cx| cx.new(|_| Hint(i18n::t(label))).into())
+            }))
+    }
+
+    pub(crate) fn row_list(&self, in_thread: bool) -> &ListState {
+        if in_thread {
+            &self.thread_list.state
+        } else {
+            &self.list_state
+        }
+    }
+
     /// Scroll the virtualised channel list to the selected channel (keyboard stepping).
     fn reveal_selected_channel(&mut self) {
         let Some(sid) = self.state.selected_server.clone() else {
@@ -5985,10 +6216,14 @@ impl ClientView {
         };
         let (status, color) = match &row.delivery {
             Delivery::Sent => (None, rgb(0xdbdee1)),
-            Delivery::Sending { .. } => (Some("gönderiliyor…".to_string()), rgb(0x949ba4)),
-            Delivery::Failed { error, .. } => {
-                (Some(format!("gönderilemedi: {error}")), rgb(0xf23f43))
-            }
+            Delivery::Sending { .. } => (
+                Some(i18n::t(Msg::DeliverySending).to_string()),
+                rgb(0x949ba4),
+            ),
+            Delivery::Failed { error, .. } => (
+                Some(i18n::tf(Msg::DeliveryFailedWithError, &[("error", error)])),
+                rgb(0xf23f43),
+            ),
         };
         // Mentions: `<@id>` resolved to names, the signed-in user's highlighted.
         let me = self.state.me.as_ref();
@@ -6022,9 +6257,8 @@ impl ClientView {
         let in_group = matches!(self.state.inbox.selected, Some(ConvKey::Group(_)));
         let main = pane == Pane::Main;
         let my_id = me.map(|u| u.id.clone()).unwrap_or_default();
-        let button = |id: String, label: String| {
+        let button = |label: String| {
             div()
-                .id(SharedString::from(id))
                 .px_1()
                 .rounded(px(4.))
                 .bg(rgb(0x2b2d31))
@@ -6038,86 +6272,112 @@ impl ClientView {
                 for (emoji, users) in &meta.reactions {
                     let mine = users.contains(&my_id);
                     let (rid, e) = (row_id.clone(), emoji.clone());
-                    actions = actions.child(
-                        button(
-                            format!("react-{}-{emoji}", row.id),
-                            format!("{emoji} {}", users.len()),
+                    actions = actions.child({
+                        let name = format!("{emoji} {}", users.len());
+                        self.press(
+                            button(name.clone()).when(mine, |d| d.bg(rgb(0x3c4270))),
+                            Press::new(
+                                format!("react-{}-{emoji}", row.id),
+                                format!("{emoji} {}", users.len()),
+                            )
+                            .of_row(!main, &row.id)
+                            .on(mine),
+                            cx,
+                            move |v, _, cx| v.act(|s| s.toggle_reaction(&rid, &e, now_ms()), cx),
                         )
-                        .when(mine, |d| d.bg(rgb(0x3c4270)))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |v, _, _, cx| {
-                                v.act(|s| s.toggle_reaction(&rid, &e, now_ms()), cx)
-                            }),
-                        ),
-                    );
+                    });
                 }
                 for emoji in QUICK_REACTIONS
                     .iter()
                     .filter(|e| !meta.reactions.contains_key(**e))
                 {
                     let (rid, e) = (row_id.clone(), emoji.to_string());
-                    actions = actions.child(
-                        button(format!("quick-{}-{emoji}", row.id), format!("+{emoji}"))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |v, _, _, cx| {
-                                    v.act(|s| s.toggle_reaction(&rid, &e, now_ms()), cx)
-                                }),
-                            ),
-                    );
+                    actions = actions.child({
+                        let name = format!("+{emoji}");
+                        self.press(
+                            button(name.clone()),
+                            Press::new(
+                                format!("quick-{}-{emoji}", row.id),
+                                format!("{} {emoji}", i18n::t(Msg::AddReaction)),
+                            )
+                            .of_row(!main, &row.id),
+                            cx,
+                            move |v, _, cx| v.act(|s| s.toggle_reaction(&rid, &e, now_ms()), cx),
+                        )
+                    });
                 }
             }
             if main && !in_conv {
                 let rid = row_id.clone();
                 let label = if meta.thread_count > 0 {
-                    format!("💬 {} yanıt", meta.thread_count)
+                    format!(
+                        "💬 {}",
+                        i18n::tf(Msg::ReplyCount, &[("n", &meta.thread_count.to_string())])
+                    )
                 } else {
-                    "💬 yanıtla".into()
+                    format!("💬 {}", i18n::t(Msg::Reply))
                 };
-                actions = actions.child(button(format!("thread-{}", row.id), label).on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |v, _, _, cx| v.act(|s| s.open_thread(&rid), cx)),
-                ));
+                actions = actions.child({
+                    let name = label;
+                    self.press(
+                        button(name.clone()),
+                        Press::new(format!("thread-{}", row.id), name.clone())
+                            .of_row(!main, &row.id),
+                        cx,
+                        move |v, _, cx| v.act(|s| s.open_thread(&rid), cx),
+                    )
+                });
                 if self.state.is_own(&row.id) && (meta.kind == "normal" || meta.kind == "text") {
                     let rid = row_id.clone();
-                    actions = actions.child(
-                        button(format!("edit-{}", row.id), "düzenle".into()).on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |v, _, w, cx| v.begin_edit(&rid, w, cx)),
-                        ),
-                    );
+                    actions = actions.child({
+                        let name = i18n::t(Msg::Edit).to_string();
+                        self.press(
+                            button(name.clone()),
+                            Press::new(format!("edit-{}", row.id), name.clone())
+                                .of_row(!main, &row.id),
+                            cx,
+                            move |v, w, cx| v.begin_edit(&rid, w, cx),
+                        )
+                    });
                 }
                 if self.state.is_own(&row.id) || self.state.owns_selected_server() {
                     let rid = row_id.clone();
-                    actions = actions.child(
-                        button(format!("delete-{}", row.id), "sil".into())
-                            .text_color(rgb(0xf23f43))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |v, _, _, cx| {
-                                    v.act(|s| s.delete_row(&rid, now_ms()), cx)
-                                }),
-                            ),
-                    );
+                    actions = actions.child({
+                        let name = i18n::t(Msg::Delete).to_string();
+                        self.press(
+                            button(name.clone()).text_color(rgb(0xf23f43)),
+                            Press::new(format!("delete-{}", row.id), name.clone())
+                                .of_row(!main, &row.id),
+                            cx,
+                            move |v, _, cx| v.act(|s| s.delete_row(&rid, now_ms()), cx),
+                        )
+                    });
                 }
             }
         }
         if self.state.can_report(&row.id, !main) {
             let rid = row_id.clone();
             let label = i18n::t(Msg::ReportMessage).to_string();
-            actions = actions.child(button(format!("report-{}", row.id), label).on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |v, _, _, cx| v.begin_report(&rid, !main, cx)),
-            ));
+            actions = actions.child({
+                let name = label;
+                self.press(
+                    button(name.clone()),
+                    Press::new(format!("report-{}", row.id), name.clone()).of_row(!main, &row.id),
+                    cx,
+                    move |v, _, cx| v.begin_report(&rid, !main, cx),
+                )
+            });
         }
         if let Delivery::Failed { ack_id, .. } = &row.delivery {
             let ack = ack_id.clone();
             let conv_or_thread = in_conv || pane == Pane::Thread;
-            actions = actions.child(
-                button(format!("retry-{}", row.id), "tekrar dene".into()).on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |v, _, _, cx| {
+            actions = actions.child({
+                let name = i18n::t(Msg::Retry).to_string();
+                self.press(
+                    button(name.clone()),
+                    Press::new(format!("retry-{}", row.id), name.clone()).of_row(!main, &row.id),
+                    cx,
+                    move |v, _, cx| {
                         v.act(
                             |s| {
                                 if conv_or_thread {
@@ -6128,18 +6388,22 @@ impl ClientView {
                             },
                             cx,
                         )
-                    }),
-                ),
-            );
+                    },
+                )
+            });
             // Upload rows (in-memory or recovered) also get explicit terminal cancel.
             if self.state.pending_uploads.contains_key(ack_id) {
                 let cancel_ack = ack_id.clone();
-                actions = actions.child(
-                    button(format!("cancel-upload-{}", row.id), "iptal et".into()).on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |v, _, _, cx| v.cancel_upload(&cancel_ack, cx)),
-                    ),
-                );
+                actions = actions.child({
+                    let name = i18n::t(Msg::ModerationCancel).to_string();
+                    self.press(
+                        button(name.clone()),
+                        Press::new(format!("cancel-upload-{}", row.id), name.clone())
+                            .of_row(!main, &row.id),
+                        cx,
+                        move |v, _, cx| v.cancel_upload(&cancel_ack, cx),
+                    )
+                });
             }
         }
         // Attachment: inline image when loaded, else a file line; always downloadable.
@@ -6147,9 +6411,11 @@ impl ClientView {
             let rid = row_id.clone();
             let image = self.images.get(&a.url).cloned();
             let state_line = match self.state.inbox.attachments.get(&a.url) {
-                Some(crate::messaging::AttachmentState::Loading) => Some("yükleniyor…".to_string()),
+                Some(crate::messaging::AttachmentState::Loading) => {
+                    Some(i18n::t(Msg::Loading).to_string())
+                }
                 Some(crate::messaging::AttachmentState::Failed(e)) => {
-                    Some(format!("görüntülenemedi: {e}"))
+                    Some(i18n::tf(Msg::AttachmentPreviewFailed, &[("error", e)]))
                 }
                 _ => None,
             };
@@ -6164,21 +6430,25 @@ impl ClientView {
                         .gap_2()
                         .child(format!("📎 {}", a.file_name))
                         .children(state_line)
-                        .child(
-                            button(format!("save-{}", row.id), "indir".into()).on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |v, _, _, cx| {
-                                    v.act(|s| s.save_attachment(&rid), cx)
-                                }),
-                            ),
-                        ),
+                        .child({
+                            let name = i18n::t(Msg::Download).to_string();
+                            self.press(
+                                button(name.clone()),
+                                Press::new(format!("save-{}", row.id), name.clone())
+                                    .of_row(!main, &row.id),
+                                cx,
+                                move |v, _, cx| v.act(|s| s.save_attachment(&rid), cx),
+                            )
+                        }),
                 )
         });
         let edited = meta.is_some_and(|m| m.edited);
+        let here = self.on_row(!main, &row.id);
         div()
             .relative()
             .px_4()
             .py_1()
+            .when(here, |d| d.bg(rgb(0x3a3c43)))
             .flex()
             .flex_col()
             .child(
@@ -6196,7 +6466,7 @@ impl ClientView {
                             div()
                                 .text_size(px(11.))
                                 .text_color(rgb(0x949ba4))
-                                .child("(düzenlendi)"),
+                                .child(i18n::t(Msg::Edited).to_string()),
                         )
                     }),
             )
@@ -6353,13 +6623,13 @@ impl ClientView {
         };
         let in_conv = self.state.inbox.selected.is_some();
         let conn = match self.state.conn {
-            Some(ConnState::Online) => "çevrimiçi",
-            Some(ConnState::Connecting) | None => "bağlanıyor…",
-            Some(ConnState::Reconnecting) => "bağlantı koptu, yeniden bağlanıyor…",
-            Some(ConnState::Offline) => "çevrimdışı",
+            Some(ConnState::Online) => i18n::t(Msg::ConnOnline),
+            Some(ConnState::Connecting) | None => i18n::t(Msg::ConnConnecting),
+            Some(ConnState::Reconnecting) => i18n::t(Msg::ConnReconnecting),
+            Some(ConnState::Offline) => i18n::t(Msg::ConnOffline),
         };
         let status = match (&self.state.me, &self.state.last_error) {
-            (_, Some(e)) => format!("{conn} · hata: {e}"),
+            (_, Some(e)) => i18n::tf(Msg::StatusWithError, &[("status", conn), ("error", e)]),
             (Some(u), None) => format!("{conn} · {}", u.display_name),
             (None, None) => conn.to_string(),
         };
@@ -6367,19 +6637,20 @@ impl ClientView {
         let servers = self.state.servers.iter().enumerate().map(|(i, s)| {
             let id = s.id.clone();
             let selected = sel_server.as_deref() == Some(s.id.as_str());
-            div()
-                .id(SharedString::from(format!("server-{i}")))
-                .relative()
-                .px_2()
-                .py_1()
-                .rounded(px(4.))
-                .when(selected, |d| d.bg(rgb(0x404249)))
-                .child(s.name.clone())
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |v, _, _, cx| v.select_server(&id, cx)),
+            {
+                let name = s.name.clone();
+                self.press(
+                    div()
+                        .px_2()
+                        .py_1()
+                        .rounded(px(4.))
+                        .when(selected, |d| d.bg(rgb(0x404249)))
+                        .child(name.clone()),
+                    Press::new(format!("server-{i}"), name.clone()).node(a11y::server_id(i)),
+                    cx,
+                    move |v, _, cx| v.select_server(&id, cx),
                 )
-                .child(a11y::track(a11y::server_id(i), &map))
+            }
         });
         // Text channels render through the virtualised channel_list (see channel_row);
         // sync_list keeps its row count/fingerprints current.
@@ -6391,22 +6662,24 @@ impl ClientView {
         let voice_items = voice_channels.iter().enumerate().map(|(i, c)| {
             let id = c.id.clone();
             let active = voice_active.as_deref() == Some(c.id.as_str());
-            div()
-                .id(SharedString::from(format!("voice-channel-{i}")))
-                .relative()
-                .px_2()
-                .py_1()
-                .rounded(px(4.))
-                .when(active, |d| d.bg(rgb(0x404249)).text_color(rgb(0xffffff)))
-                .child(format!("🔊 {}", c.name))
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |v, _, _, cx| {
+            {
+                let name = format!("🔊 {}", c.name);
+                self.press(
+                    div()
+                        .px_2()
+                        .py_1()
+                        .rounded(px(4.))
+                        .when(active, |d| d.bg(rgb(0x404249)).text_color(rgb(0xffffff)))
+                        .child(name.clone()),
+                    Press::new(format!("voice-channel-{i}"), name.clone())
+                        .node(a11y::voice_channel_id(i)),
+                    cx,
+                    move |v, _, cx| {
                         let cmds = v.state.join_voice(&id);
                         v.dispatch(cmds, cx);
-                    }),
+                    },
                 )
-                .child(a11y::track(a11y::voice_channel_id(i), &map))
+            }
         });
         // Chess entry point next to the voice channel line: start when the room is idle,
         // join when someone already runs Chess. The server remains the permission authority.
@@ -6421,27 +6694,15 @@ impl ClientView {
             .collect::<Vec<_>>();
         // Voice status line with a leave control; media counters only, never audio.
         let voice_status = self.state.voice.as_ref().map(|v| {
-            let phase = match &v.phase {
-                crate::state::VoicePhase::Joining => "bağlanıyor…".to_string(),
-                crate::state::VoicePhase::Connected => {
-                    format!(
-                        "bağlı · gönderilen {} kare · {} katılımcı · {} RTP",
-                        v.sent_frames, v.peers, v.received_rtp
-                    )
-                }
-                crate::state::VoicePhase::Failed(e) => format!("başarısız: {e}"),
-            };
+            let phase = a11y::voice_phase(i18n::locale(), &self.state, v);
             let name = self
                 .state
                 .channel(&v.channel_id)
                 .map(|c| c.name.clone())
                 .unwrap_or_else(|| v.channel_id.clone());
             let p = &self.state.voice_prefs;
-            let l = self.state.audio_levels;
-            let toggle = |id: &'static str, label: String, on: bool| {
+            let toggle = |label: String, on: bool| {
                 div()
-                    .id(id)
-                    .relative()
                     .px_1()
                     .rounded(px(4.))
                     .bg(rgb(if on { 0xda373c } else { 0x404249 }))
@@ -6462,112 +6723,110 @@ impl ClientView {
                 .children(chess_button)
                 .children(activity_buttons)
                 .child(a11y::track(a11y::VOICE_STATUS.0, &map))
-                .child(format!(
-                    "🎤 {}% {} · 🔈 {}%",
-                    l.mic,
-                    if l.transmitting {
-                        "konuşuyor"
+                .child({
+                    let name = if p.muted {
+                        i18n::t(Msg::Unmute).to_string()
                     } else {
-                        "sessiz"
-                    },
-                    l.speaker
-                ))
-                .child(
-                    toggle(
-                        "voice-mute",
-                        if p.muted {
-                            "mikrofon kapalı".into()
-                        } else {
-                            "sustur".into()
-                        },
-                        p.muted,
-                    )
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|v, _, _, cx| {
+                        i18n::t(Msg::Mute).to_string()
+                    };
+                    self.press(
+                        toggle(name.clone(), p.muted),
+                        Press::new("voice-mute", name.clone())
+                            .on(p.muted)
+                            .node(a11y::VOICE_MUTE.0),
+                        cx,
+                        move |v, _, cx| {
                             let c = v.state.toggle_mute();
                             v.dispatch(c, cx);
-                        }),
-                    )
-                    .child(a11y::track(a11y::VOICE_MUTE.0, &map)),
-                )
-                .child(
-                    toggle(
-                        "voice-deafen",
-                        if p.deafened {
-                            "sağır".into()
-                        } else {
-                            "sağırlaştır".into()
                         },
-                        p.deafened,
                     )
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|v, _, _, cx| {
+                })
+                .child({
+                    let name = if p.deafened {
+                        i18n::t(Msg::Undeafen).to_string()
+                    } else {
+                        i18n::t(Msg::Deafen).to_string()
+                    };
+                    self.press(
+                        toggle(name.clone(), p.deafened),
+                        Press::new("voice-deafen", name.clone())
+                            .on(p.deafened)
+                            .node(a11y::VOICE_DEAFEN.0),
+                        cx,
+                        move |v, _, cx| {
                             let c = v.state.toggle_deafen();
                             v.dispatch(c, cx);
-                        }),
-                    )
-                    .child(a11y::track(a11y::VOICE_DEAFEN.0, &map)),
-                )
-                .child(
-                    toggle(
-                        "voice-ptt",
-                        if p.push_to_talk {
-                            "bas-konuş (F8)".into()
-                        } else {
-                            "açık mikrofon".into()
                         },
-                        p.push_to_talk,
                     )
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|v, _, _, cx| {
+                })
+                .child({
+                    let name = if p.push_to_talk {
+                        format!("{} (F8)", i18n::t(Msg::PushToTalk))
+                    } else {
+                        i18n::t(Msg::OpenMicrophone).to_string()
+                    };
+                    self.press(
+                        toggle(name.clone(), p.push_to_talk),
+                        Press::new("voice-ptt", name.clone())
+                            .on(p.push_to_talk)
+                            .node(a11y::VOICE_PTT.0),
+                        cx,
+                        move |v, _, cx| {
                             let c = v.state.toggle_push_to_talk();
                             v.dispatch(c, cx);
-                        }),
+                        },
                     )
-                    .child(a11y::track(a11y::VOICE_PTT.0, &map)),
-                )
-                .child(
-                    toggle("voice-input", format!("giriş: {input}"), false)
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|v, _, _, cx| {
-                                let c = v.state.cycle_input_device();
-                                v.dispatch(c, cx);
-                            }),
-                        )
-                        .child(a11y::track(a11y::VOICE_INPUT.0, &map)),
-                )
-                .child(
-                    toggle("voice-output", format!("çıkış: {output}"), false)
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|v, _, _, cx| {
-                                let c = v.state.cycle_output_device();
-                                v.dispatch(c, cx);
-                            }),
-                        )
-                        .child(a11y::track(a11y::VOICE_OUTPUT.0, &map)),
-                )
-                .child(
-                    div()
-                        .id("voice-leave")
-                        .relative()
-                        .px_1()
-                        .rounded(px(4.))
-                        .bg(rgb(0x404249))
-                        .child("ayrıl")
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|v, _, _, cx| {
-                                let cmds = v.state.leave_voice();
-                                v.dispatch(cmds, cx);
-                            }),
-                        )
-                        .child(a11y::track(a11y::VOICE_LEAVE.0, &map)),
-                )
+                })
+                .child({
+                    let name = i18n::tf(
+                        Msg::DeviceChoice,
+                        &[("kind", i18n::t(Msg::InputDevice)), ("device", &input)],
+                    );
+                    self.press(
+                        toggle(name.clone(), false),
+                        Press::new("voice-input", name.clone())
+                            .on(false)
+                            .node(a11y::VOICE_INPUT.0),
+                        cx,
+                        move |v, _, cx| {
+                            let c = v.state.cycle_input_device();
+                            v.dispatch(c, cx);
+                        },
+                    )
+                })
+                .child({
+                    let name = i18n::tf(
+                        Msg::DeviceChoice,
+                        &[("kind", i18n::t(Msg::OutputDevice)), ("device", &output)],
+                    );
+                    self.press(
+                        toggle(name.clone(), false),
+                        Press::new("voice-output", name.clone())
+                            .on(false)
+                            .node(a11y::VOICE_OUTPUT.0),
+                        cx,
+                        move |v, _, cx| {
+                            let c = v.state.cycle_output_device();
+                            v.dispatch(c, cx);
+                        },
+                    )
+                })
+                .child({
+                    let name = i18n::t(Msg::Leave).to_string();
+                    self.press(
+                        div()
+                            .px_1()
+                            .rounded(px(4.))
+                            .bg(rgb(0x404249))
+                            .child(name.clone()),
+                        Press::new("voice-leave", name.clone()).node(a11y::VOICE_LEAVE.0),
+                        cx,
+                        move |v, _, cx| {
+                            let cmds = v.state.leave_voice();
+                            v.dispatch(cmds, cx);
+                        },
+                    )
+                })
         });
 
         let render_list = {
@@ -6591,49 +6850,52 @@ impl ClientView {
                 ConvKey::Dm(_) => "@",
                 ConvKey::Group(_) => "👥",
             };
-            div()
-                .id(SharedString::from(format!("conv-{i}")))
-                .px_2()
-                .py_1()
-                .rounded(px(4.))
-                .flex()
-                .justify_between()
-                .when(selected, |d| d.bg(rgb(0x404249)).text_color(rgb(0xffffff)))
-                .when(c.unread > 0 && !selected, |d| {
-                    d.font_weight(FontWeight::BOLD).text_color(rgb(0xf2f3f5))
-                })
-                .child(format!("{icon} {}", c.title))
-                .when(c.unread > 0, |d| {
-                    d.child(
-                        div()
-                            .px_1()
-                            .rounded(px(8.))
-                            .bg(rgb(0xda373c))
-                            .text_color(rgb(0xffffff))
-                            .text_size(px(11.))
-                            .child(c.unread.to_string()),
-                    )
-                })
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |v, _, _, cx| v.select_conversation(key.clone(), cx)),
+            {
+                let name = format!("{icon} {}", c.title);
+                self.press(
+                    div()
+                        .px_2()
+                        .py_1()
+                        .rounded(px(4.))
+                        .flex()
+                        .justify_between()
+                        .when(selected, |d| d.bg(rgb(0x404249)).text_color(rgb(0xffffff)))
+                        .when(c.unread > 0 && !selected, |d| {
+                            d.font_weight(FontWeight::BOLD).text_color(rgb(0xf2f3f5))
+                        })
+                        .child(name.clone())
+                        .when(c.unread > 0, |d| {
+                            d.child(
+                                div()
+                                    .px_1()
+                                    .rounded(px(8.))
+                                    .bg(rgb(0xda373c))
+                                    .text_color(rgb(0xffffff))
+                                    .text_size(px(11.))
+                                    .child(c.unread.to_string()),
+                            )
+                        }),
+                    Press::new(format!("conv-{i}"), name.clone()),
+                    cx,
+                    move |v, _, cx| v.select_conversation(key.clone(), cx),
                 )
+            }
         });
         let mentions = self.state.inbox.mentions;
         let notice = self.state.inbox.notice.clone();
         // ── thread side pane ──
         let thread_pane = self.state.inbox.thread.as_ref().map(|p| {
             let title = match (&p.thread, &p.error) {
-                (_, Some(e)) => format!("İş parçacığı açılamadı: {e}"),
+                (_, Some(e)) => i18n::tf(Msg::ThreadOpenFailed, &[("error", e)]),
                 (Some(t), None) => format!(
                     "🧵 {}",
                     if t.name.is_empty() {
-                        "İş parçacığı"
+                        i18n::t(Msg::ThreadTitle)
                     } else {
                         t.name.as_str()
                     }
                 ),
-                (None, None) => "İş parçacığı açılıyor…".into(),
+                (None, None) => i18n::t(Msg::ThreadOpening).to_string(),
             };
             let target_thread = self.state.inbox.target == ComposerTarget::Thread;
             let thread_list = {
@@ -6657,10 +6919,15 @@ impl ClientView {
                         .justify_between()
                         .font_weight(FontWeight::BOLD)
                         .child(title)
-                        .child(div().id("thread-close").px_1().child("✕").on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|v, _, _, cx| v.act(|s| s.close_thread(), cx)),
-                        )),
+                        .child({
+                            let name = "✕";
+                            self.press(
+                                div().px_1().child(name),
+                                Press::new("thread-close", i18n::t(Msg::Close)),
+                                cx,
+                                move |v, _, cx| v.act(|s| s.close_thread(), cx),
+                            )
+                        }),
                 )
                 .child(
                     div()
@@ -6670,14 +6937,18 @@ impl ClientView {
                         .relative()
                         .flex_1()
                         .when(thread_focused, |d| d.border_1().border_color(rgb(0x5865f2)))
-                        .on_action(cx.listener(|v, _: &ListUp, _, cx| {
-                            v.thread_list.state.scroll_by(px(-40.));
-                            cx.notify();
+                        .on_action(cx.listener(|v, _: &ListUp, w, cx| {
+                            if v.move_cursor(true, -1, w, cx) {
+                                let cmds = v.state.load_older_thread();
+                                v.dispatch(cmds, cx);
+                            }
                         }))
-                        .on_action(cx.listener(|v, _: &ListDown, _, cx| {
-                            v.thread_list.state.scroll_by(px(40.));
-                            cx.notify();
+                        .on_action(cx.listener(|v, _: &ListDown, w, cx| {
+                            v.move_cursor(true, 1, w, cx);
                         }))
+                        .on_action(cx.listener(|v, _: &RowLeft, _, cx| v.move_button(-1, cx)))
+                        .on_action(cx.listener(|v, _: &RowRight, _, cx| v.move_button(1, cx)))
+                        .on_action(cx.listener(|v, _: &ListActivate, w, cx| v.enter_row(w, cx)))
                         .on_action(cx.listener(|v, _: &ListPageUp, _, cx| {
                             v.thread_list.state.scroll_by(px(-400.));
                             cx.notify();
@@ -6701,28 +6972,29 @@ impl ClientView {
                         .child(thread_list.size_full())
                         .child(a11y::track(a11y::THREAD_LIST.0, &self.bounds)),
                 )
-                .child(
-                    div()
-                        .id("thread-target")
-                        .mx_3()
-                        .mb_2()
-                        .px_2()
-                        .rounded(px(4.))
-                        .bg(rgb(if target_thread { 0x3c4270 } else { 0x2b2d31 }))
-                        .text_size(px(12.))
-                        .child(if target_thread {
-                            "yazı kutusu → iş parçacığı (değiştirmek için tıkla)"
-                        } else {
-                            "yazı kutusu → kanal (iş parçacığına yazmak için tıkla)"
-                        })
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |v, _, _, cx| {
-                                v.state.set_composer_target(!target_thread);
-                                cx.notify();
-                            }),
-                        ),
-                )
+                .child({
+                    let name = if target_thread {
+                        i18n::t(Msg::ComposerTargetThread)
+                    } else {
+                        i18n::t(Msg::ComposerTargetChannel)
+                    };
+                    self.press(
+                        div()
+                            .mx_3()
+                            .mb_2()
+                            .px_2()
+                            .rounded(px(4.))
+                            .bg(rgb(if target_thread { 0x3c4270 } else { 0x2b2d31 }))
+                            .text_size(px(12.))
+                            .child(name),
+                        Press::new("thread-target", name),
+                        cx,
+                        move |v, _, cx| {
+                            v.state.set_composer_target(!target_thread);
+                            cx.notify();
+                        },
+                    )
+                })
         });
         let editing = self.state.inbox.editing.is_some();
         let can_attach = !in_conv && sel_channel.is_some();
@@ -6903,76 +7175,27 @@ impl ClientView {
                 cx.notify();
             }))
             .on_action(cx.listener(|v, _: &ToggleNotifications, _, cx| {
-                v.state.toggle_panel(Panel::Notifications);
-                cx.notify();
-                if v.state.is_panel_open(Panel::Notifications) {
-                    let cmds = v.state.load_inbox("all");
-                    v.dispatch(cmds, cx);
-                }
-                cx.notify();
+                v.toggle_panel(Panel::Notifications, cx)
             }))
-            .on_action(cx.listener(|v, _: &ToggleModeration, _, cx| {
-                v.state.toggle_panel(Panel::Moderation);
-                cx.notify();
-                if v.state.is_panel_open(Panel::Moderation) {
-                    let server_id = v.state.selected_server.clone().unwrap_or_default();
-                    let cmds = v.state.load_reports(&server_id);
-                    v.dispatch(cmds, cx);
-                }
-                cx.notify();
-            }))
+            .on_action(
+                cx.listener(|v, _: &ToggleModeration, _, cx| v.toggle_panel(Panel::Moderation, cx)),
+            )
             .on_action(cx.listener(|v, _: &ToggleNotificationPrefs, _, cx| {
-                v.state.toggle_panel(Panel::NotificationPrefs);
-                cx.notify();
-                if v.state.is_panel_open(Panel::NotificationPrefs) {
-                    let server_id = v.state.selected_server.clone().unwrap_or_default();
-                    let cmds = v.state.load_notification_prefs(&server_id);
-                    v.dispatch(cmds, cx);
-                }
-                cx.notify();
+                v.toggle_panel(Panel::NotificationPrefs, cx)
             }))
-            .on_action(cx.listener(|v, _: &ToggleRoles, _, cx| {
-                v.state.toggle_panel(Panel::Roles);
-                cx.notify();
-                if v.state.is_panel_open(Panel::Roles) {
-                    let server_id = v.state.selected_server.clone().unwrap_or_default();
-                    let cmds = v.state.load_roles(&server_id);
-                    v.dispatch(cmds, cx);
-                }
-                cx.notify();
-            }))
-            .on_action(cx.listener(|v, _: &ToggleAutoMod, _, cx| {
-                v.state.toggle_panel(Panel::AutoMod);
-                cx.notify();
-                if v.state.is_panel_open(Panel::AutoMod) {
-                    let server_id = v.state.selected_server.clone().unwrap_or_default();
-                    let cmds = v.state.load_automod(&server_id);
-                    v.dispatch(cmds, cx);
-                }
-                cx.notify();
-            }))
-            .on_action(cx.listener(|v, _: &ToggleCommunity, _, cx| {
-                v.state.toggle_panel(Panel::Community);
-                cx.notify();
-                if v.state.is_panel_open(Panel::Community) {
-                    let cmds = v.state.load_community();
-                    v.dispatch(cmds, cx);
-                }
-                cx.notify();
-            }))
-            .on_action(cx.listener(|v, _: &TogglePortability, _, cx| {
-                v.state.toggle_panel(Panel::Portability);
-                cx.notify();
-                if v.state.is_panel_open(Panel::Portability) {
-                    let cmds = v.state.load_portability();
-                    v.dispatch(cmds, cx);
-                }
-                cx.notify();
-            }))
-            .on_action(cx.listener(|v, _: &ToggleSearch, _, cx| {
-                v.state.toggle_panel(Panel::Search);
-                cx.notify();
-            }))
+            .on_action(cx.listener(|v, _: &ToggleRoles, _, cx| v.toggle_panel(Panel::Roles, cx)))
+            .on_action(
+                cx.listener(|v, _: &ToggleAutoMod, _, cx| v.toggle_panel(Panel::AutoMod, cx)),
+            )
+            .on_action(
+                cx.listener(|v, _: &ToggleCommunity, _, cx| v.toggle_panel(Panel::Community, cx)),
+            )
+            .on_action(
+                cx.listener(|v, _: &TogglePortability, _, cx| {
+                    v.toggle_panel(Panel::Portability, cx)
+                }),
+            )
+            .on_action(cx.listener(|v, _: &ToggleSearch, _, cx| v.toggle_panel(Panel::Search, cx)))
             .on_action(cx.listener(|v, _: &CreateDataAccessRequest, _, cx| {
                 let cmds = v
                     .state
@@ -7021,7 +7244,7 @@ impl ClientView {
                             .px_3()
                             .py_2()
                             .font_weight(FontWeight::BOLD)
-                            .child("Sunucular")
+                            .child(i18n::t(Msg::ServersList))
                             .children(servers)
                             .child(a11y::track(a11y::SERVERS.0, &map)),
                     )
@@ -7048,7 +7271,11 @@ impl ClientView {
                             .on_action(cx.listener(|v, _: &ListActivate, w, cx| {
                                 w.focus(&v.composer.read(cx).focus_handle(cx))
                             }))
-                            .child(div().font_weight(FontWeight::BOLD).child("Kanallar"))
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::BOLD)
+                                    .child(i18n::t(Msg::ChannelsList)),
+                            )
                             .child(div().flex_1().child(channel_render.size_full()))
                             .child(a11y::track(a11y::CHANNELS.0, &map)),
                     )
@@ -7063,7 +7290,11 @@ impl ClientView {
                             .flex_col()
                             .gap_0p5()
                             .overflow_y_scroll()
-                            .child(div().font_weight(FontWeight::BOLD).child("Sesli Kanallar"))
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::BOLD)
+                                    .child(i18n::t(Msg::VoiceChannelsList)),
+                            )
                             .children(voice_items)
                             .child(a11y::track(a11y::VOICE_CHANNELS.0, &map)),
                     )
@@ -7082,25 +7313,26 @@ impl ClientView {
                                     .flex()
                                     .justify_between()
                                     .font_weight(FontWeight::BOLD)
-                                    .child("Mesajlar")
+                                    .child(i18n::t(Msg::ConversationsList))
                                     .when(mentions > 0, |d| {
-                                        d.child(
-                                            div()
-                                                .id("mentions-badge")
-                                                .px_1()
-                                                .rounded(px(8.))
-                                                .bg(rgb(0xf0b232))
-                                                .text_color(rgb(0x1f2023))
-                                                .text_size(px(11.))
-                                                .child(format!("@ {mentions}"))
-                                                .on_mouse_down(
-                                                    MouseButton::Left,
-                                                    cx.listener(|v, _, _, cx| {
-                                                        v.state.clear_mentions();
-                                                        cx.notify();
-                                                    }),
-                                                ),
-                                        )
+                                        d.child({
+                                            let name = format!("@ {mentions}");
+                                            self.press(
+                                                div()
+                                                    .px_1()
+                                                    .rounded(px(8.))
+                                                    .bg(rgb(0xf0b232))
+                                                    .text_color(rgb(0x1f2023))
+                                                    .text_size(px(11.))
+                                                    .child(name.clone()),
+                                                Press::new("mentions-badge", name.clone()),
+                                                cx,
+                                                move |v, _, cx| {
+                                                    v.state.clear_mentions();
+                                                    cx.notify();
+                                                },
+                                            )
+                                        })
                                     }),
                             )
                             .children(conv_items)
@@ -7108,7 +7340,7 @@ impl ClientView {
                                 div()
                                     .text_size(px(11.))
                                     .text_color(rgb(0x949ba4))
-                                    .child("/dm <id> · /grup <ad>: <id>, <id>"),
+                                    .child(i18n::t(Msg::DmGroupHint)),
                             ),
                     ),
             )
@@ -7126,7 +7358,12 @@ impl ClientView {
                             .border_b_1()
                             .border_color(rgb(0x1f2023))
                             .font_weight(FontWeight::BOLD)
-                            .child(channel_title),
+                            .flex()
+                            .flex_wrap()
+                            .justify_between()
+                            .gap_2()
+                            .child(channel_title)
+                            .child(self.panel_buttons(cx)),
                     )
                     .child(
                         div()
@@ -7138,14 +7375,18 @@ impl ClientView {
                             .when(messages_focused, |d| {
                                 d.border_1().border_color(rgb(0x5865f2))
                             })
-                            .on_action(cx.listener(|v, _: &ListUp, _, cx| {
-                                v.list_state.scroll_by(px(-40.));
-                                cx.notify();
+                            .on_action(cx.listener(|v, _: &ListUp, w, cx| {
+                                if v.move_cursor(false, -1, w, cx) {
+                                    let cmds = v.state.load_older();
+                                    v.dispatch(cmds, cx);
+                                }
                             }))
-                            .on_action(cx.listener(|v, _: &ListDown, _, cx| {
-                                v.list_state.scroll_by(px(40.));
-                                cx.notify();
+                            .on_action(cx.listener(|v, _: &ListDown, w, cx| {
+                                v.move_cursor(false, 1, w, cx);
                             }))
+                            .on_action(cx.listener(|v, _: &RowLeft, _, cx| v.move_button(-1, cx)))
+                            .on_action(cx.listener(|v, _: &RowRight, _, cx| v.move_button(1, cx)))
+                            .on_action(cx.listener(|v, _: &ListActivate, w, cx| v.enter_row(w, cx)))
                             .on_action(cx.listener(|v, _: &ListPageUp, _, cx| {
                                 v.list_state.scroll_by(px(-400.));
                                 cx.notify();
@@ -7170,38 +7411,40 @@ impl ClientView {
                             .child(a11y::track(a11y::MESSAGES.0, &map)),
                     )
                     .children(notice.map(|n| {
-                        div()
-                            .id("notice")
-                            .px_4()
-                            .text_size(px(12.))
-                            .text_color(rgb(0xf0b232))
-                            .child(n)
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|v, _, _, cx| {
-                                    v.state.inbox.notice = None;
-                                    cx.notify();
-                                }),
-                            )
-                    }))
-                    .when(editing, |d| {
-                        d.child(
+                        let name = n;
+                        self.press(
                             div()
-                                .id("edit-banner")
                                 .px_4()
                                 .text_size(px(12.))
-                                .text_color(rgb(0x949ba4))
-                                .child("Mesaj düzenleniyor: Enter kaydeder · iptal için tıkla")
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(|v, _, _, cx| {
-                                        if v.state.cancel_edit() {
-                                            v.composer.update(cx, |f, cx| f.set_text("", cx));
-                                        }
-                                        cx.notify();
-                                    }),
-                                ),
+                                .text_color(rgb(0xf0b232))
+                                .child(name.clone()),
+                            Press::new("notice", name.clone()),
+                            cx,
+                            move |v, _, cx| {
+                                v.state.inbox.notice = None;
+                                cx.notify();
+                            },
                         )
+                    }))
+                    .when(editing, |d| {
+                        d.child({
+                            let name = i18n::t(Msg::EditingBanner);
+                            self.press(
+                                div()
+                                    .px_4()
+                                    .text_size(px(12.))
+                                    .text_color(rgb(0x949ba4))
+                                    .child(name),
+                                Press::new("edit-banner", name),
+                                cx,
+                                move |v, _, cx| {
+                                    if v.state.cancel_edit() {
+                                        v.composer.update(cx, |f, cx| f.set_text("", cx));
+                                    }
+                                    cx.notify();
+                                },
+                            )
+                        })
                     })
                     .children(self.report_view(cx))
                     .child(
@@ -7209,10 +7452,15 @@ impl ClientView {
                             .flex()
                             .items_center()
                             .when(can_attach, |d| {
-                                d.child(div().id("attach").pl_4().child("📎").on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(|v, _, _, cx| v.pick_attachment(cx)),
-                                ))
+                                d.child({
+                                    let name = "📎";
+                                    self.press(
+                                        div().pl_4().child(name),
+                                        Press::new("attach", i18n::t(Msg::AttachFile)),
+                                        cx,
+                                        move |v, _, cx| v.pick_attachment(cx),
+                                    )
+                                })
                             })
                             .child(
                                 div()
@@ -7225,6 +7473,7 @@ impl ClientView {
                             ),
                     )
                     .children(self.moderation_confirm_panel(cx))
+                    .children(self.step_up_panel(cx))
                     .children(self.chess_panel(window, cx))
                     .children(self.draw_panel(window, cx))
                     .children(self.draw_activity_panel(window, cx))
@@ -7275,12 +7524,29 @@ impl ClientView {
     }
 }
 
+/// The name of a button that shows only a picture.
+struct Hint(&'static str);
+
+impl Render for Hint {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .px_2()
+            .py_1()
+            .rounded(px(4.))
+            .bg(rgb(0x111214))
+            .text_color(rgb(0xf2f3f5))
+            .text_size(px(12.))
+            .child(self.0)
+    }
+}
+
 /// Hands the accessibility tree to the platform when it changed.
 fn publish_tree(view: Entity<ClientView>) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |_, _, window, cx| {
             let tree = a11y::build_tree(view.read(cx), window, cx);
+            view.read(cx).end_presses();
             let key = format!("{tree:?}");
             if view.read(cx).last_a11y.as_deref() != Some(key.as_str()) {
                 window.set_accessibility_tree(tree);
@@ -7297,6 +7563,7 @@ impl Render for ClientView {
             return self.sign_in_view(window, cx);
         }
         self.keep_report_focus(window, cx);
+        self.begin_presses();
         self.main_view(window, cx).into_any_element()
     }
 }

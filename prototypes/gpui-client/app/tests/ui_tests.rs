@@ -260,12 +260,18 @@ fn keyboard_focus_cycle_and_channel_list_navigation(cx: &mut TestAppContext) {
     h.cx.simulate_keystrokes("escape");
     h.cx.update(|w, _| assert!(composer.is_focused(w), "Escape returns to the composer"));
     h.cx.simulate_keystrokes("shift-tab");
-    h.cx.update(|w, _| {
-        assert!(
-            messages.is_focused(w) || channels.is_focused(w),
-            "Shift+Tab leaves the composer backwards"
-        )
-    });
+    h.cx.update(|w, _| assert!(!composer.is_focused(w), "Shift+Tab leaves the composer"));
+    // Backwards the buttons come first, then the lists.
+    let mut back = 1;
+    while h.cx.update(|w, _| !messages.is_focused(w)) {
+        h.cx.simulate_keystrokes("shift-tab");
+        back += 1;
+        assert!(back < 40, "Shift+Tab never reaches the message list");
+    }
+    h.cx.simulate_keystrokes("shift-tab");
+    h.cx.update(|w, _| assert!(channels.is_focused(w)));
+    h.cx.simulate_keystrokes("shift-tab");
+    h.cx.update(|w, _| assert!(composer.is_focused(w)));
 }
 
 #[gpui::test]
@@ -2203,5 +2209,194 @@ mod world {
             reason: "left".into(),
         });
         assert!(h.has("Mini Golf 3D oyna") && h.has("Dans et"));
+    }
+}
+
+/// Whatever can be pressed works with the keyboard and through assistive technology too.
+mod presses {
+    use super::*;
+    use bridge_gpui_client::{
+        messaging::{Cmd as MsgCmd, Event as MsgEvent},
+        state::Panel,
+    };
+    use gpui::accessibility::accesskit::{Action, ActionRequest, Node, NodeId, TreeId};
+    use std::collections::BTreeSet;
+
+    impl Harness<'_> {
+        fn nodes(&mut self) -> (Vec<(NodeId, Node)>, NodeId) {
+            let view = self.view.clone();
+            let tree = self
+                .cx
+                .update(|w, cx| a11y::build_tree(view.read(cx), w, cx));
+            (tree.nodes, tree.focus)
+        }
+
+        fn focused(&mut self) -> String {
+            let (nodes, focus) = self.nodes();
+            let node = nodes.into_iter().find(|(id, _)| *id == focus);
+            node.and_then(|(_, n)| n.label().map(str::to_string))
+                .unwrap_or_default()
+        }
+
+        fn button(&mut self, label: &str) -> Option<NodeId> {
+            let (nodes, _) = self.nodes();
+            let found = nodes
+                .iter()
+                .find(|(_, n)| n.role() == Role::Button && n.label() == Some(label));
+            found.map(|(id, _)| *id)
+        }
+
+        fn ask(&mut self, id: NodeId, action: Action) {
+            let request = ActionRequest {
+                action,
+                target_tree: TreeId::ROOT,
+                target_node: id,
+                data: None,
+            };
+            let view = self.view.clone();
+            self.cx
+                .update(|window, cx| view.update(cx, |v, cx| v.handle_a11y(request, window, cx)));
+            self.cx.run_until_parked();
+        }
+
+        fn keys(&mut self, keys: &str) {
+            self.cx.simulate_keystrokes(keys);
+        }
+    }
+
+    fn with_messages(cx: &mut TestAppContext) -> Harness<'_> {
+        let mut h = setup(cx);
+        let mine: Message = serde_json::from_value(json!({"_id": "m2", "channelId": "c1",
+            "userId": "u1", "displayName": "Ben", "content": "benimki", "createdAt": 2.0,
+            "type": "text"}))
+        .unwrap();
+        h.feed(NetEvent::Message(msg("m1", "c1", 1.0, "merhaba")));
+        h.feed(NetEvent::Message(mine));
+        h.feed(NetEvent::Message(msg("m3", "c1", 3.0, "sonuncu")));
+        h.drain();
+        h.view.update_in(h.cx, |v, window, cx| {
+            window.focus(&v.messages_focus);
+            cx.notify();
+        });
+        h.cx.run_until_parked();
+        h
+    }
+
+    #[gpui::test]
+    fn the_buttons_of_a_message_work_from_the_keyboard(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        assert_eq!(h.focused(), "Mesajlar", "no message is chosen yet");
+        h.keys("up");
+        assert_eq!(h.focused(), "Ayşe: sonuncu", "the newest one first");
+        h.keys("enter");
+        assert_eq!(h.focused(), "Tepki ekle 👍");
+        h.keys("enter");
+        assert!(matches!(
+            &h.drain()[..],
+            [Command::Messaging(MsgCmd::React { emoji, .. })] if emoji == "👍"
+        ));
+        h.keys("down down");
+        assert_eq!(h.focused(), "Ayşe: sonuncu", "there is none after it");
+        h.keys("left");
+        assert_eq!(h.focused(), "Ayşe: sonuncu");
+        h.keys("up right right right right right right right right right");
+        assert_eq!(h.focused(), "Sil", "the last button stays chosen");
+        h.keys("left");
+        assert_eq!(h.focused(), "Düzenle");
+        h.keys("enter");
+        assert_eq!(h.composer_text(), "benimki");
+        assert_eq!(h.focused(), "Mesaj", "ready to type");
+        h.keys("escape");
+
+        // A report opens its form, and the message list can be gone back to.
+        let view = h.view.clone();
+        let list = view.read_with(h.cx, |v, _| v.messages_focus.clone());
+        h.cx.update(|window, _| window.focus(&list));
+        h.keys("up");
+        assert_eq!(h.focused(), "Ayşe: merhaba");
+        for _ in 0..10 {
+            h.keys("right");
+        }
+        assert_eq!(h.focused(), "Mesajı raporla");
+        h.keys("enter");
+        assert!(view.read_with(h.cx, |v, _| v.state.inbox.report.is_some()));
+    }
+
+    #[gpui::test]
+    fn a_button_that_is_gone_cannot_be_pressed(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        h.keys("up up");
+        assert_eq!(h.focused(), "Ben: benimki");
+        let delete = h.button("Sil").expect("my own message can be deleted");
+        h.ask(delete, Action::Focus);
+        assert_eq!(h.focused(), "Sil");
+        h.feed(NetEvent::Messaging(MsgEvent::Live(
+            bridge_net::MessagingEvent::Deleted { id: "m2".into() },
+        )));
+        h.drain();
+        // The request was on its way when the message went: no other message is deleted.
+        h.ask(delete, Action::Click);
+        assert_eq!(h.drain(), vec![]);
+        h.keys("enter");
+        assert_eq!(h.drain(), vec![], "nor from the keyboard");
+        h.keys("down");
+        assert_eq!(h.focused(), "Ayşe: sonuncu", "the one that took its place");
+    }
+
+    #[gpui::test]
+    fn tab_reaches_every_button_of_every_panel(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        for panel in [
+            Panel::Search,
+            Panel::Notifications,
+            Panel::NotificationPrefs,
+            Panel::Moderation,
+            Panel::Roles,
+            Panel::AutoMod,
+            Panel::Community,
+            Panel::Portability,
+        ] {
+            h.view.update(h.cx, |v, cx| v.toggle_panel(panel, cx));
+            h.cx.run_until_parked();
+            h.drain();
+            let (nodes, _) = h.nodes();
+            let ids: BTreeSet<u64> = nodes.iter().map(|(id, _)| id.0).collect();
+            assert_eq!(ids.len(), nodes.len(), "no two nodes share an id");
+            let root = nodes.iter().find(|(id, _)| *id == a11y::ROOT).unwrap();
+            let mut left: BTreeSet<(u64, String)> = nodes
+                .iter()
+                .filter(|(id, n)| n.role() == Role::Button && root.1.children().contains(id))
+                .map(|(id, n)| (id.0, n.label().unwrap_or_default().to_string()))
+                .collect();
+            assert!(left.len() >= 9, "{panel:?}: {left:?}");
+            assert!(left.iter().all(|(_, label)| !label.trim().is_empty()));
+            for _ in 0..60 {
+                h.keys("tab");
+                let (_, focus) = h.nodes();
+                left.retain(|(id, _)| *id != focus.0);
+            }
+            assert!(left.is_empty(), "{panel:?}, out of reach: {left:?}");
+        }
+    }
+
+    #[gpui::test]
+    fn the_keyboard_is_never_left_on_a_button_that_is_gone(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        h.view.update(h.cx, |v, cx| {
+            v.state.open_thread("m1");
+            cx.notify();
+        });
+        h.cx.run_until_parked();
+        let close = h.button("Kapat").expect("the thread can be closed");
+        h.ask(close, Action::Focus);
+        assert_eq!(h.focused(), "Kapat");
+        h.keys("enter");
+        h.cx.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("enter").unwrap(),
+        });
+        h.cx.run_until_parked();
+        let open = |v: &ClientView, _: &gpui::App| v.state.inbox.thread.is_some();
+        assert!(!h.view.read_with(h.cx, open));
+        assert_eq!(h.focused(), "Mesaj", "typing works again");
     }
 }

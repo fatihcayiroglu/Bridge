@@ -16,6 +16,7 @@ pub mod messaging;
 pub mod moderation;
 pub mod notifications;
 pub mod outbox;
+pub mod press;
 pub mod search;
 pub mod state;
 pub mod ui;
