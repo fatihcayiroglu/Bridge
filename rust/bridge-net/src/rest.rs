@@ -637,6 +637,37 @@ impl Api {
             .pop())
     }
 
+    /// `POST /messages/:id/report`, or `POST /threads/:tid/messages/:id/report` for a reply.
+    /// False when this user already has an open report about the message.
+    pub async fn report_message(
+        &self,
+        token: &str,
+        message_id: &str,
+        thread_id: Option<&str>,
+        reason: &str,
+        detail: &str,
+    ) -> Result<bool> {
+        #[derive(serde::Deserialize)]
+        struct Answer {
+            reported: bool,
+            created: bool,
+        }
+        let message = crate::rest::url_encode(message_id);
+        let path = match thread_id {
+            Some(id) => format!(
+                "/threads/{}/messages/{message}/report",
+                crate::rest::url_encode(id)
+            ),
+            None => format!("/messages/{message}/report"),
+        };
+        let body = serde_json::json!({ "reason": reason, "detail": detail });
+        let answer: Answer = self.mutate(Method::POST, &path, token, body).await?;
+        if !answer.reported {
+            return Err(ApiError::Decode(format!("{path}: not reported")));
+        }
+        Ok(answer.created)
+    }
+
     // ── G7 moderation contracts (mirror server/routes/moderation.ts) ──
     /// `GET /servers/:serverId/reports` — open message reports for a server.
     pub async fn moderation_reports(

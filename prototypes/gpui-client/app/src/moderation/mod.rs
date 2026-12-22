@@ -7,9 +7,12 @@
 
 use bridge_net::{
     AutomodRule, BanEntry, DataAccessRequest, DiscoverServer, ModerationAuditEntry,
-    ModerationAuditLog, ModerationReportResolution, ModerationReports, PortabilityExport, Role,
+    ModerationAuditLog, ModerationReportEvidence, ModerationReportResolution, ModerationReports,
+    PortabilityExport, Role,
 };
 
+use crate::i18n::{self, Locale, Msg};
+use crate::messaging::report::Reason;
 use crate::state::Command;
 
 static NEXT_MODERATION_GENERATION: std::sync::atomic::AtomicU64 =
@@ -579,8 +582,73 @@ pub struct ReportRow {
     pub detail: String,
     pub created_at: f64,
     pub author_name: String,
+    /// The message as it is now; empty when it is gone.
     pub message_preview: String,
     pub reporter_name: String,
+    pub in_thread: bool,
+    /// The message as it was when it was reported.
+    pub evidence: ModerationReportEvidence,
+    pub current_state: String,
+}
+
+impl ReportRow {
+    /// The lines of the queue. What is reviewed is the copy taken with the report, so that its
+    /// author cannot change it by editing or deleting the message (as `ModerationTab.svelte`).
+    pub fn lines(&self, l: Locale) -> Vec<String> {
+        let tx = |msg| i18n::text(l, msg).to_string();
+        let with = |msg, key, value: &str| i18n::textf(l, msg, &[(key, value)]);
+        let evidence = &self.evidence;
+        let captured = evidence.state == "captured";
+        let given = |s: &Option<String>| s.clone().filter(|s| !s.trim().is_empty());
+        let author = given(&evidence.author_name).filter(|_| captured);
+        let author = author.unwrap_or_else(|| self.author_name.clone());
+        let mut content = if captured {
+            if let Some(text) = given(&evidence.text) {
+                text.trim().to_string()
+            } else if evidence.message_type.as_deref() == Some("e2ee") {
+                tx(Msg::ReportEncrypted)
+            } else if let Some(name) = given(&evidence.file_name) {
+                with(Msg::ReportAttachment, "name", &name)
+            } else {
+                tx(Msg::ReportNoContent)
+            }
+        } else if evidence.state == "scrubbed" {
+            tx(Msg::ReportCleared)
+        } else if self.message_preview.is_empty() {
+            tx(Msg::ReportNoContent)
+        } else {
+            self.message_preview.clone()
+        };
+        if captured && evidence.truncated {
+            content = format!("{content} {}", tx(Msg::ReportTruncated));
+        }
+        let channel = match &self.channel_name {
+            _ if !self.channel_available => tx(Msg::ReportChannelGone),
+            Some(name) => format!("#{name}"),
+            None => format!("#{}", self.channel_id),
+        };
+        let mut head = format!("{} · {channel}", tx(Reason::of(&self.reason).label()));
+        if self.in_thread {
+            head = format!("{head} · {}", tx(Msg::ReportThreadReply));
+        }
+        let mut lines = vec![head, format!("{author}: {content}")];
+        let since = match self.current_state.as_str() {
+            "edited" => Some(Msg::ReportEditedSince),
+            "deleted" => Some(Msg::ReportDeletedSince),
+            "removed" => Some(Msg::ReportRemoved),
+            "unknown" => Some(Msg::ReportNoSnapshot),
+            _ => None,
+        };
+        lines.extend(since.map(tx));
+        if self.current_state == "edited" && !self.message_preview.is_empty() {
+            lines.push(with(Msg::ReportNow, "text", &self.message_preview));
+        }
+        if !self.detail.is_empty() {
+            lines.push(with(Msg::ReportNote, "detail", &self.detail));
+        }
+        lines.push(with(Msg::ReportedBy, "name", &self.reporter_name));
+        lines
+    }
 }
 
 /// Moderation state held by the reducer.
@@ -688,7 +756,7 @@ impl crate::state::AppState {
     }
 
     /// Resolve or dismiss a report. `resolution` is "resolved" or "dismissed".
-    pub(crate) fn resolve_report(
+    pub fn resolve_report(
         &mut self,
         _server_id: &str,
         report_id: &str,
@@ -1554,6 +1622,9 @@ impl crate::state::AppState {
                         author_name: r.message.display_name,
                         message_preview: r.message.preview,
                         reporter_name: r.reporter.display_name,
+                        in_thread: r.thread_id.is_some(),
+                        evidence: r.evidence,
+                        current_state: r.current_state,
                     })
                     .collect();
                 vec![]
@@ -2099,8 +2170,7 @@ mod tests {
     use crate::state::{AppState, Command};
     use bridge_net::{
         AutomodRule, DataAccessRequest, ModerationReport, ModerationReportChannel,
-        ModerationReportCurrentState, ModerationReportEvidence, ModerationReportMessage,
-        ModerationReportReporter, Role,
+        ModerationReportEvidence, ModerationReportMessage, ModerationReportReporter, Role,
     };
 
     #[test]
@@ -2172,7 +2242,7 @@ mod tests {
                 detail: "repeated spam".to_string(),
                 created_at: 7.0,
                 channel: ModerationReportChannel {
-                    _id: "c1".to_string(),
+                    id: "c1".to_string(),
                     name: Some("genel".to_string()),
                     available: true,
                 },
@@ -2183,10 +2253,14 @@ mod tests {
                 evidence: ModerationReportEvidence {
                     state: "captured".to_string(),
                     author_name: Some("Ayşe".to_string()),
+                    text: Some("as it was".to_string()),
+                    truncated: false,
+                    message_type: None,
+                    file_name: None,
                 },
-                current_state: ModerationReportCurrentState {},
+                current_state: "edited".to_string(),
                 reporter: ModerationReportReporter {
-                    _id: "u2".to_string(),
+                    id: "u2".to_string(),
                     display_name: "Bob".to_string(),
                 },
             }],
@@ -2201,6 +2275,39 @@ mod tests {
         assert_eq!(m.reports[0].reason, "spam");
         assert_eq!(m.reports[0].author_name, "Ayşe");
         assert_eq!(m.reports[0].reporter_name, "Bob");
+        // The moderator judges what was reported, not what it was changed into.
+        let lines = m.reports[0].lines(Locale::En);
+        assert_eq!(
+            lines,
+            [
+                "Spam · #genel",
+                "Ayşe: as it was",
+                "Edited after it was reported — showing what was reported.",
+                "Now: spam spam",
+                "Report note: repeated spam",
+                "Reported by: Bob",
+            ]
+        );
+        let mut row = m.reports[0].clone();
+        row.evidence.state = "scrubbed".into();
+        assert!(row.lines(Locale::En)[1].contains("retention"));
+        row.evidence.state = "captured".into();
+        row.evidence.text = Some(" ".into());
+        row.evidence.file_name = Some("a.png".into());
+        row.evidence.truncated = true;
+        assert_eq!(
+            row.lines(Locale::En)[1],
+            "Ayşe: Attachment: a.png (shortened)"
+        );
+        row.evidence.message_type = Some("e2ee".into());
+        assert!(row.lines(Locale::En)[1].contains("Encrypted"));
+        row.evidence.state = "not_captured".into();
+        row.message_preview.clear();
+        row.channel_available = false;
+        row.in_thread = true;
+        let lines = row.lines(Locale::En);
+        assert_eq!(lines[0], "Spam · Channel no longer exists · Thread reply");
+        assert_eq!(lines[1], "Ayşe: No message content");
     }
 
     #[test]

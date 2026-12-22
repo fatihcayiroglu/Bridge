@@ -984,6 +984,10 @@ impl AppState {
                 self.last_error = Some(format!("{what}: {error}"));
                 vec![]
             }
+            event @ (Event::Reported { .. } | Event::ReportFailed { .. }) => {
+                self.report_answered(event);
+                vec![]
+            }
             Event::ThreadOpened(t) => {
                 let Some(pane) = self.inbox.thread.as_mut().filter(|p| {
                     p.parent_message_id.as_str()

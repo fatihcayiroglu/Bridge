@@ -2180,6 +2180,31 @@ async fn messaging_exec(
                 error: err_text(&e),
             }),
         },
+        MsgCmd::Report {
+            message_id,
+            thread_id,
+            reason,
+            detail,
+        } => {
+            let thread = thread_id.as_deref();
+            let sent = api.report_message(token, &message_id, thread, reason.code(), &detail);
+            send(match sent.await {
+                Ok(created) => MsgEvent::Reported {
+                    message_id,
+                    created,
+                },
+                Err(e) => MsgEvent::ReportFailed {
+                    message_id,
+                    refused: matches!(
+                        e,
+                        ApiError::Http {
+                            status: 400 | 404,
+                            ..
+                        }
+                    ),
+                },
+            });
+        }
         MsgCmd::SaveAttachment { url, file_name } => match api.download(token, &url).await {
             Ok((_, bytes)) => {
                 let path = save_path(&downloads_dir(), &file_name);

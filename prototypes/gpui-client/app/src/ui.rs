@@ -43,6 +43,7 @@ use crate::{
         ComposerTarget, ConvKey,
         list_plan::{self, ListPlan, Rendered},
         mentions::{self, Segment},
+        report::DETAIL_MAX,
     },
     outbox::ChannelOutbox,
     search::Hit,
@@ -317,6 +318,8 @@ pub struct ClientView {
     pub automod_enabled_text_field: Entity<TextField>,
     /// Step-up password field (single line; cleared after each submit/cancel).
     pub step_up_password: Entity<TextField>,
+    pub report_detail: Entity<TextField>,
+    pub(crate) report_shown: bool,
     /// Sign-in form: username, masked password, and the second-factor code.
     pub sign_in_user: Entity<TextField>,
     pub sign_in_password: Entity<TextField>,
@@ -477,6 +480,7 @@ impl ClientView {
                 f
             }
         };
+        let report_detail = cx.new(single_line(i18n::t(Msg::ReportDetail), DETAIL_MAX));
         let sign_in_user = cx.new(single_line(i18n::t(Msg::SignInUser), 64));
         let sign_in_password = cx.new(|cx| {
             let mut f = TextField::masked(cx);
@@ -512,6 +516,12 @@ impl ClientView {
         cx.subscribe(&step_up_password, |this, _, ev: &TextFieldEvent, cx| {
             if let TextFieldEvent::Submitted(_) = ev {
                 this.submit_step_up(cx);
+            }
+        })
+        .detach();
+        cx.subscribe(&report_detail, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_report(cx);
             }
         })
         .detach();
@@ -602,6 +612,8 @@ impl ClientView {
             automod_config_text_field,
             automod_enabled_text_field,
             step_up_password,
+            report_detail,
+            report_shown: false,
             sign_in_user,
             sign_in_password,
             sign_in_code,
@@ -2846,13 +2858,15 @@ impl ClientView {
                         .when(moderation.selected_report_idx == Some(ix), |d| {
                             d.bg(rgb(0x404249))
                         })
-                        .child(format!("{} · {}", report.author_name, report.reason))
-                        .child(
-                            div()
-                                .text_size(px(11.))
-                                .text_color(rgb(0x949ba4))
-                                .child(report.message_preview.clone()),
-                        )
+                        .children(report.lines(locale).into_iter().enumerate().map(
+                            |(line, text)| {
+                                div()
+                                    .when(line != 1, |d| {
+                                        d.text_size(px(11.)).text_color(rgb(0x949ba4))
+                                    })
+                                    .child(text)
+                            },
+                        ))
                         .child(a11y::track(a11y::search_hit_id(ix + 1000), &self.bounds))
                         .on_mouse_down(
                             MouseButton::Left,
@@ -6089,6 +6103,14 @@ impl ClientView {
                 }
             }
         }
+        if self.state.can_report(&row.id, !main) {
+            let rid = row_id.clone();
+            let label = i18n::t(Msg::ReportMessage).to_string();
+            actions = actions.child(button(format!("report-{}", row.id), label).on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |v, _, _, cx| v.begin_report(&rid, !main, cx)),
+            ));
+        }
         if let Delivery::Failed { ack_id, .. } = &row.delivery {
             let ack = ack_id.clone();
             let conv_or_thread = in_conv || pane == Pane::Thread;
@@ -6715,7 +6737,11 @@ impl ClientView {
             .on_action(cx.listener(|_, _: &FocusNext, w, _| w.focus_next()))
             .on_action(cx.listener(|_, _: &FocusPrev, w, _| w.focus_prev()))
             .on_action(cx.listener(|v, _: &FocusComposer, w, cx| {
-                // Escape also abandons an edit in progress (the composer is emptied, nothing is sent).
+                // Escape also abandons a report, or an edit in progress (the composer is emptied,
+                // nothing is sent).
+                if v.state.cancel_report() {
+                    cx.notify();
+                }
                 if v.state.cancel_edit() {
                     v.composer.update(cx, |f, cx| f.set_text("", cx));
                     cx.notify();
@@ -7177,6 +7203,7 @@ impl ClientView {
                                 ),
                         )
                     })
+                    .children(self.report_view(cx))
                     .child(
                         div()
                             .flex()
@@ -7269,6 +7296,7 @@ impl Render for ClientView {
         if self.state.sign_in != SignIn::SignedIn {
             return self.sign_in_view(window, cx);
         }
+        self.keep_report_focus(window, cx);
         self.main_view(window, cx).into_any_element()
     }
 }

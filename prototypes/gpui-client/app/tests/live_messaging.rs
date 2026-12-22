@@ -10,7 +10,8 @@ use std::{
 
 use bridge_gpui_client::{
     backend::{BackendLink, Credentials, NetworkRuntime, start_network},
-    messaging::ConvKey,
+    i18n::Locale,
+    messaging::{ConvKey, report::Reason},
     search::Hit,
     state::{AppState, ChannelLog, Command, Delivery, Row},
     video::VideoTiles,
@@ -114,7 +115,10 @@ impl Lab {
                 for c in &self.0 {
                     let s = &c.state;
                     let errors = s.moderation.as_ref().map(|m| &m.last_action_error);
-                    eprintln!("{:?} {:?} {errors:?}", s.last_error, s.inbox.notice);
+                    eprintln!(
+                        "{:?} {:?} {errors:?} {:?}",
+                        s.last_error, s.inbox.notice, s.inbox.report
+                    );
                     eprintln!("  {:?}", s.current_log().map(|l| &l.rows));
                 }
                 panic!("timed out: {phase}");
@@ -191,6 +195,7 @@ fn two_native_clients_talk() {
     lab.0[0].act(|s| s.select_channel(&channel));
     lab.0[1].act(|s| s.select_channel(&channel));
     search_and_notifications(&mut lab, &server, &ids);
+    reports(&mut lab, &server);
     moderation(&mut lab, &server, &ids[1], &password);
     // Long enough for an unanswered request to give up: none may have been.
     let settled = Instant::now();
@@ -435,6 +440,74 @@ fn search_and_notifications(lab: &mut Lab, server: &str, ids: &[String; 2]) {
     lab.wait("and heard again", |_, b| !muted(b));
 }
 
+/// The owner reports what the member wrote, sees what was reported even though the member
+/// changed it, and handles the reports.
+fn reports(lab: &mut Lab, server: &str) {
+    lab.0[1].act(|s| s.submit("kötü söz", now_ms()));
+    lab.wait("something to report", |a, b| {
+        a.sent("kötü söz").is_some() && b.sent("kötü söz").is_some()
+    });
+    let id = lab.0[0].sent("kötü söz").unwrap();
+    assert!(!lab.0[1].state.begin_report(&id, false), "one's own");
+    let report = |lab: &mut Lab, id: &str, in_thread: bool, reason: Reason| {
+        lab.0[0].state.inbox.notice = None;
+        assert!(lab.0[0].state.begin_report(id, in_thread));
+        lab.0[0].state.choose_report_reason(reason);
+        lab.0[0].act(|s| s.submit_report("canlı deneme"));
+        lab.wait("a report is accepted", |a, _| {
+            a.state.inbox.report.is_none() && a.state.inbox.notice.is_some()
+        });
+        lab.0[0].state.inbox.notice.clone().unwrap()
+    };
+    let first = report(lab, &id, false, Reason::Harassment);
+    let again = report(lab, &id, false, Reason::Harassment);
+    assert_ne!(first, again, "the second says there was one already");
+
+    assert!(lab.0[1].state.begin_edit(&id).is_some());
+    lab.0[1].act(|s| s.submit("iyi söz", now_ms()));
+    lab.wait("the author changes it", |a, _| a.sent("iyi söz").is_some());
+    let parent = lab.0[0].sent("merhaba yine").unwrap();
+    lab.0[0].act(|s| s.open_thread(&parent));
+    let reply = |c: &Client| {
+        let rows = &c.thread()?.rows;
+        let reply = rows.iter().find(|r| r.content == "konuda yanıt")?;
+        c.state
+            .can_report(&reply.id, true)
+            .then(|| reply.id.clone())
+    };
+    lab.wait("the reply can be reported", |a, _| reply(a).is_some());
+    let reply = reply(&lab.0[0]).unwrap();
+    report(lab, &reply, true, Reason::Spam);
+    lab.0[0].act(AppState::close_thread);
+
+    lab.0[0].act(|s| s.load_reports(server));
+    lab.wait("both are in the queue", |a, _| {
+        let m = a.state.moderation.as_ref();
+        m.is_some_and(|m| m.reports.len() == 2)
+    });
+    let rows = lab.0[0].state.moderation.as_ref().unwrap().reports.clone();
+    let of = |id: &str| rows.iter().find(|r| r.message_id == id).unwrap();
+    assert!(of(&reply).in_thread);
+    let lines = of(&id).lines(Locale::En);
+    assert!(lines[0].starts_with("Harassment"), "{lines:?}");
+    assert_eq!(lines[1], "Member: kötü söz");
+    assert!(lines.contains(&"Now: iyi söz".to_string()), "{lines:?}");
+    assert!(lines.contains(&"Report note: canlı deneme".to_string()));
+
+    for (row, resolution) in rows.iter().zip(["resolved", "dismissed"]) {
+        lab.0[0].act(|s| s.resolve_report(server, &row.id, resolution));
+        lab.wait("a report is handled", |a, _| {
+            let m = a.state.moderation.as_ref().unwrap();
+            m.reports.iter().all(|r| r.id != row.id)
+        });
+    }
+    lab.0[0].act(|s| s.load_reports(server));
+    lab.wait("and stays so", |a, _| {
+        let m = a.state.moderation.as_ref().unwrap();
+        !m.reports_loading && m.reports_error.is_none() && m.reports.is_empty()
+    });
+}
+
 fn moderation(lab: &mut Lab, server: &str, member: &str, password: &str) {
     // What the owner may do and the member may not.
     lab.0[1].act(|s| s.load_bans(server));
@@ -447,6 +520,8 @@ fn moderation(lab: &mut Lab, server: &str, member: &str, password: &str) {
         let m = a.state.moderation.as_ref();
         m.is_some_and(|m| !m.reports_loading && m.reports_error.is_none())
     });
+    // The reports before left their own outcome.
+    lab.0[0].state.moderation.as_mut().unwrap().last_action = None;
     lab.0[0].act(|s| s.timeout_member(server, member, 60_000));
     lab.wait("a member is timed out", |a, _| {
         let m = a.state.moderation.as_ref();

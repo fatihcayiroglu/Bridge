@@ -1234,11 +1234,75 @@ mod forms {
     use super::*;
     use bridge_gpui_client::{
         forms::{self, Button, Field},
+        messaging::{Cmd as MsgCmd, Event as MsgEvent, report::Reason},
         moderation::{Cmd, StepUpPrompt},
     };
     use gpui::accessibility::accesskit::{
-        ActionData, ActionRequest, Node, NodeId, TreeId, TreeUpdate,
+        ActionData, ActionRequest, Node, NodeId, Toggled, TreeId, TreeUpdate,
     };
+
+    #[gpui::test]
+    fn a_message_is_reported_with_the_keyboard_or_a_screen_reader(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        h.feed(NetEvent::Message(msg("m1", "c1", 1.0, "kötü söz")));
+        h.drain();
+        let open = |h: &mut Harness| {
+            h.view.update(h.cx, |v, cx| {
+                assert!(v.state.begin_report("m1", false));
+                cx.notify();
+            });
+            h.cx.run_until_parked();
+        };
+        open(&mut h);
+        let first = Button::ReasonSpam.id();
+        assert_eq!(h.tree().focus, first, "ready to choose");
+        let node = h.form_node(first);
+        assert_eq!(node.role(), Role::RadioButton);
+        assert_eq!(node.toggled(), Some(Toggled::True));
+        assert!(node.bounds().is_some());
+        assert!(h.form_node(forms::FORM).label().unwrap().contains("Ayşe"));
+
+        h.cx.simulate_keystrokes("tab tab enter");
+        h.cx.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("enter").unwrap(),
+        });
+        let hate = h.form_node(Button::ReasonHate.id());
+        assert_eq!(hate.toggled(), Some(Toggled::True));
+        assert_eq!(h.form_node(first).toggled(), Some(Toggled::False));
+        let detail = Field::ReportDetail.id();
+        assert!(h.assist(detail, Action::SetValue, Some("üç kez")));
+        assert!(h.assist(Button::SendReport.id(), Action::Focus, None));
+        assert!(h.assist(Button::SendReport.id(), Action::Click, None));
+        assert!(matches!(
+            &h.drain()[..],
+            [Command::Messaging(MsgCmd::Report { message_id, reason: Reason::Hate, detail, .. })]
+                if message_id == "m1" && detail == "üç kez"
+        ));
+        // Nothing to press twice, and the keyboard is on what is left.
+        assert!(!h.assist(Button::SendReport.id(), Action::Click, None));
+        assert_eq!(h.tree().focus, Button::CancelReport.id());
+
+        let failed = MsgEvent::ReportFailed {
+            message_id: "m1".into(),
+            refused: false,
+        };
+        h.feed(NetEvent::Messaging(failed));
+        assert!(h.form_node(forms::ERROR).label().is_some());
+        assert_eq!(h.form_node(detail).value(), Some("üç kez"), "kept");
+        assert!(h.assist(Button::SendReport.id(), Action::Click, None));
+        let sent = MsgEvent::Reported {
+            message_id: "m1".into(),
+            created: true,
+        };
+        h.feed(NetEvent::Messaging(sent));
+        assert!(!h.form_node(a11y::ROOT).children().contains(&forms::FORM));
+        assert_eq!(h.tree().focus, a11y::COMPOSER, "typing works again");
+
+        open(&mut h);
+        h.cx.simulate_keystrokes("escape");
+        assert!(!h.form_node(a11y::ROOT).children().contains(&forms::FORM));
+        assert_eq!(h.tree().focus, a11y::COMPOSER);
+    }
 
     impl Harness<'_> {
         fn tree(&mut self) -> TreeUpdate {
