@@ -24,7 +24,7 @@ impl I420Frame {
     /// A black picture of the given (even) size.
     pub fn blank(width: u32, height: u32) -> Self {
         assert!(
-            width >= 2 && height >= 2 && width % 2 == 0 && height % 2 == 0,
+            width >= 2 && height >= 2 && width.is_multiple_of(2) && height.is_multiple_of(2),
             "I420 frames need even dimensions, got {width}x{height}"
         );
         let mut data = vec![128u8; Self::byte_len(width, height)];

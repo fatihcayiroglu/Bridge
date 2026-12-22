@@ -17,7 +17,7 @@ use bridge_gpui_client::{
     backend::{BackendPeer, link},
     drafts::{DraftOpener, Drafts},
     spawn_event_pump,
-    state::{Command, ConnState, Delivery, NetEvent},
+    state::{Command, ConnState, Delivery, NetEvent, Panel},
     ui::{self, ClientView},
 };
 use gpui::{
@@ -265,6 +265,27 @@ fn keyboard_focus_cycle_and_channel_list_navigation(cx: &mut TestAppContext) {
             messages.is_focused(w) || channels.is_focused(w),
             "Shift+Tab leaves the composer backwards"
         )
+    });
+}
+
+#[gpui::test]
+fn single_letter_shortcuts_never_eat_composer_text_but_still_work_in_lists(
+    cx: &mut TestAppContext,
+) {
+    let mut h = setup(cx);
+    // Every letter, including all 14 shortcut keys, plus Turkish characters, typed into the
+    // focused composer arrives as text; no shortcut fires.
+    let typed = "abcdefghijklmnopqrstuvwxyz ığüşöç ABC";
+    h.cx.simulate_input(typed);
+    assert_eq!(h.composer_text(), typed);
+    h.view.read_with(h.cx, |v, _| {
+        assert_ne!(v.state.active_panel, Some(Panel::Notifications))
+    });
+    // With focus on the channel list, "n" is still the notifications shortcut.
+    h.cx.simulate_keystrokes("tab");
+    h.cx.simulate_keystrokes("n");
+    h.view.read_with(h.cx, |v, _| {
+        assert_eq!(v.state.active_panel, Some(Panel::Notifications))
     });
 }
 

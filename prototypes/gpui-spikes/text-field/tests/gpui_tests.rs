@@ -8,6 +8,7 @@ use gpui::{
     ClipboardItem, Entity, EntityInputHandler, Focusable, TestAppContext, VisualTestContext,
 };
 use std::cell::RefCell;
+use std::ops::Range;
 use std::rc::Rc;
 
 fn setup(cx: &mut TestAppContext) -> (Entity<TextField>, &mut VisualTestContext) {
@@ -155,7 +156,9 @@ fn ime_empty_commit_restores_utf16_selection(cx: &mut TestAppContext) {
     cx.simulate_input("a😀ş");
     cx.simulate_keystrokes("left shift-left");
     field.update_in(cx, |f, window, cx| {
-        f.replace_and_mark_text_in_range(None, "かん", Some(2..0), window, cx);
+        // A reversed selection inside the preedit, as some IMEs report it.
+        let reversed = Range { start: 2, end: 0 };
+        f.replace_and_mark_text_in_range(None, "かん", Some(reversed), window, cx);
         let sel = f.selected_text_range(false, window, cx).unwrap();
         assert_eq!(sel.range, 1..3);
         assert!(sel.reversed);

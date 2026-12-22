@@ -75,3 +75,38 @@ windows-vp8 = []
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
 rand = "0.9"
+
+# Live acceptance tests: they need an isolated real Bridge server (BRIDGE_DEV_URL), real audio
+# devices or a PipeWire screen-cast portal, so `cargo test --workspace` does not run them (same as
+# the app crate's live_* targets). They still build under `cargo check/clippy --all-targets`, and
+# the acceptance scripts in scripts/ run them by name (`--test device_voice` and so on), which
+# `test = false` does not affect.
+[[test]]
+name = "live_voice"
+path = "tests/live_voice.rs"
+test = false
+
+[[test]]
+name = "live_video"
+path = "tests/live_video.rs"
+test = false
+
+[[test]]
+name = "live_video_windows_physical"
+path = "tests/live_video_windows_physical.rs"
+test = false
+
+[[test]]
+name = "live_screen_pipewire"
+path = "tests/live_screen_pipewire.rs"
+test = false
+
+[[test]]
+name = "device_voice"
+path = "tests/device_voice.rs"
+test = false
+
+[[test]]
+name = "playback_timing"
+path = "tests/playback_timing.rs"
+test = false

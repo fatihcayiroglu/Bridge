@@ -414,7 +414,7 @@ impl Announcer {
                 );
                 // Two identical announcements in a row would leave the node's name unchanged, and neither adapter
                 // would raise an event. Alternate a trailing ZERO WIDTH SPACE (speech engines skip it).
-                if self.serial % 2 == 0 {
+                if self.serial.is_multiple_of(2) {
                     text.push('\u{200B}');
                 }
                 self.text = Some(text);

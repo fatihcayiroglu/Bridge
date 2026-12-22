@@ -108,10 +108,10 @@ async fn party(base: &str, token: &str, channel: &str, server: &str, hz: f32) ->
     let s = session.clone();
     let pump = tokio::spawn(async move {
         while let Some(ev) = events.recv().await {
-            if let RealtimeEvent::Other { event, payload } = ev {
-                if let Err(e) = s.handle_event(&event, &payload).await {
-                    eprintln!("event {event}: {e}");
-                }
+            if let RealtimeEvent::Other { event, payload } = ev
+                && let Err(e) = s.handle_event(&event, &payload).await
+            {
+                eprintln!("event {event}: {e}");
             }
         }
     });

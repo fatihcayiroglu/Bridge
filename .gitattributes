@@ -1,0 +1,5 @@
+# Shell scripts must keep LF line endings in every checkout: they run under bash
+# (WSL, Linux CI, packaging) and tests embed them with include_str!.
+*.sh text eol=lf
+# Installer definitions the GPUI shell tests embed with include_str! and compare line by line.
+prototypes/gpui-client/shell/packaging/** text eol=lf
