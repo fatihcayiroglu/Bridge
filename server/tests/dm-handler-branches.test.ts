@@ -176,6 +176,8 @@ describe('DM handler — failure/privacy/rate branches', () => {
     jest.spyOn(Dms,'findConversation').mockResolvedValue({participants:[a._id,b._id]} as any);
     await s.trigger('dm:react',{messageId:'m',dmId:'d',emoji:'👍'});
     expect((upd.mock.calls[0][1] as any).reactions['👍']).toEqual([a._id]);
+    // The reaction's author is told directly: dm:join may not have taken effect yet.
+    expect(io.emitted.find((e:any)=>e.ev==='dm:reaction').target).toEqual(['dm:d',`user:${a._id}`]);
     await s.trigger('dm:react',{messageId:'m',dmId:'d',emoji:'👍'});
     expect((upd.mock.calls[1][1] as any).reactions['👍']).toBeUndefined();
   });

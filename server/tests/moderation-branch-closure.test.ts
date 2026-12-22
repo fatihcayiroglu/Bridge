@@ -30,7 +30,7 @@ const repos = {
     findAuditLogsWhere: jest.fn(),
     getAuditLog: jest.fn(),
   },
-  Users: { findById: jest.fn() },
+  Users: { findById: jest.fn(), findByIds: jest.fn() },
   Members: {
     findOne: jest.fn(),
     setTimeout: jest.fn(),
@@ -864,9 +864,11 @@ describe('ban listesi ve ban/unban', () => {
     expect((await request(app).get(`/api/servers/${SRV}/bans`).set('Authorization', auth())).status).toBe(403);
 
     memberPerms.mockResolvedValue(PERMS.BAN_MEMBERS);
-    repos.Members.getBans.mockResolvedValue([{ userId: TARGET }]);
+    // Rows carry an id only: the answer adds who it is, unless the account is gone.
+    repos.Members.getBans.mockResolvedValue([{ userId: TARGET }, { userId: 'u-silinmis' }]);
+    repos.Users.findByIds.mockResolvedValue([{ _id: TARGET, username: 'kurban', displayName: 'Kurban', email: 'gizli@example.test' }]);
     const res = await request(app).get(`/api/servers/${SRV}/bans`).set('Authorization', auth());
-    expect(res.body).toEqual([{ userId: TARGET }]);
+    expect(res.body).toEqual([{ userId: TARGET, username: 'kurban', displayName: 'Kurban' }, { userId: 'u-silinmis' }]);
   });
 
   const ban = (body: object) =>

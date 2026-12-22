@@ -507,7 +507,8 @@ function registerDmHandlers(socket: HandlerSocket, io: HandlerServer, user: { _i
     if (users.length === 0) delete reactions[emoji]; else reactions[emoji] = users;
 
     await Dms.updateMessage(messageId, { reactions });
-    io.to(`dm:${dmId}`).emit('dm:reaction', { messageId, dmId, reactions });
+    // Whoever reacted hears of it even when `dm:join` has not taken effect yet: this is their confirmation.
+    io.to([`dm:${dmId}`, `user:${user._id}`]).emit('dm:reaction', { messageId, dmId, reactions });
   }));
 }
 

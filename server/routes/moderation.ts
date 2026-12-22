@@ -792,7 +792,13 @@ router.get('/bans', authMiddleware, async (req, res) => {
     return res.status(403).json({ error: 'No permission' });
   }
   const bans = await Members.getBans(serverId);
-  res.json(bans);
+  // A membership row knows only the id; whoever reviews bans needs to see who it is.
+  const users = bans.length ? await Users.findByIds(bans.map(ban => String(ban.userId))) : [];
+  const names = new Map(users.map(user => [String(user._id), user]));
+  res.json(bans.map(ban => {
+    const user = names.get(String(ban.userId));
+    return user ? { ...ban, username: user.username, displayName: user.displayName ?? null } : ban;
+  }));
 });
 
 /**
