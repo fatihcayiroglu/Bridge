@@ -41,7 +41,12 @@ Targets live in `/mnt/d/bridge-build/gpui/target-client`; sources are mirrored t
 
 ## Known gaps
 
-- Password field masking: credentials come from `--user/--password` or `BRIDGE_USER/BRIDGE_PASSWORD`.
-- 2FA second step.
-- Drafts are encrypted but in memory; durable storage needs a keystore `KeyProvider` from workstream C.
-- Edits, deletes, reactions, attachments, DMs, voice and screen share are not wired yet. The voice and screen-share engines exist as spikes in `prototypes/gpui-spikes`.
+Audited against the code on 2026-12-22: see
+[`docs/p7-p10-offline/GPUI-ROADMAP-AUDIT-20261222.md`](../../docs/p7-p10-offline/GPUI-ROADMAP-AUDIT-20261222.md).
+DMs, group conversations, threads, reactions, edits, deletes, attachments, durable encrypted
+drafts, voice, camera and screen share are wired; most still need a live acceptance run.
+
+- Sign-in happens in the app (masked password, then the TOTP or backup code for accounts with
+  two-factor authentication); `--user/--password` or `BRIDGE_USER/BRIDGE_PASSWORD` still sign in
+  by themselves. Not yet run against a live server, and the form is not in the accessibility tree.
+- Native 3D is a separate prototype (`prototypes/gpui-arcade`), not part of this client yet.

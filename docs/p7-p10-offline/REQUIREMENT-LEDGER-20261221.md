@@ -33,13 +33,13 @@ the register named in the row, not this file.
 |---|---|
 | Keep TypeScript/WebGL working; separate rules / physics / rendering / networking / UI | `VERIFIED`: rules in `games/*.ts`, scene contract in `scene.ts`, renderer in `online/arcade/renderer.mjs`, transport in `routes.mjs` |
 | Platform-independent game state and protocol contracts | `IN_PROGRESS` (next batch) |
-| Shared Rust game-core, wgpu/Rapier evaluation, GPUI 3D prototype, WASM sharing | `NOT_STARTED` (next batch) |
+| Shared Rust game-core, wgpu/Rapier evaluation, GPUI 3D prototype, WASM sharing | `IN_PROGRESS`: `rust/bridge-game-core` (Last One Standing full, Tower and Kart partial, parity 7/7) and `prototypes/gpui-arcade` exist; seven games, wgpu and WASM not started. See [GPUI-ROADMAP-AUDIT-20261222.md](GPUI-ROADMAP-AUDIT-20261222.md) |
 
 ## Controller Pass (§7)
 
 | Requirement | Status |
 |---|---|
-| Existing staged session core (`client/staging/bridge-core/controller-pass/`) | `NOT_AUDITED` (its tests pass in the staging suite) |
+| Existing staged session core (`client/staging/bridge-core/controller-pass/`) | `VERIFIED` (contract only, TypeScript): 18/18 on 2026-12-22; audited in [GPUI-ROADMAP-AUDIT-20261222.md](GPUI-ROADMAP-AUDIT-20261222.md) |
 | Native input adapter, DataChannel transport, physical-device acceptance | `BLOCKED` until audited; physical devices required |
 
 ## P7 (§3), P8 (§4), P9 (§8), P10 (§9)
