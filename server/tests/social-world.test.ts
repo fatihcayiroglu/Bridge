@@ -405,7 +405,7 @@ describe('games behind the portals', () => {
     const { channelId, enter, players: [alice, bob] } = await table(GOLF, 'alice', 'bob');
     await alice!.send('game-start');
     if (how === 'leaving the world') await alice!.send('leave');
-    if (how === 'leaving voice') await detachActivitiesForVoiceChannel(alice as never, channelId);
+    if (how === 'leaving voice') await detachActivitiesForVoiceChannel(alice as never, channelId, 'test');
     if (how === 'leaving the game') await alice!.send('game-leave');
     if (how === 'removal by a moderator') await (await enter('mod')).send('remove', { userId: 'alice' });
     run(100);
