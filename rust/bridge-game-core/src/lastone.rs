@@ -1,7 +1,9 @@
 //! Last One Standing — port of `games/lastone.ts` (rules, physics, scene).
 
-use crate::kit::{Rng, Vec2, collide_circles, js_atan2, js_cos, js_sin, round4, steer};
-use crate::protocol::Intent;
+use crate::kit::{
+    Rng, Vec2, collide_circles, js_atan2, js_cos, js_round, js_sin, js_to_fixed, round4, steer,
+};
+use crate::protocol::{Intent, Outcome};
 use crate::scene::{Prim, Scene, avatar, color_for, cube};
 use std::f64::consts::PI;
 
@@ -49,6 +51,8 @@ pub struct LastOne {
     pub players: Vec<Player>,
     pub time: f64,
     pub done: bool,
+    /// The latest notable thing that happened (a shove, a fall), shown in the HUD.
+    pub event: String,
 }
 
 pub fn tile_at(p: Vec2) -> Option<usize> {
@@ -101,6 +105,7 @@ impl LastOne {
             players,
             time: 0.0,
             done: false,
+            event: "keep moving!".to_owned(),
         }
     }
 
@@ -172,6 +177,7 @@ impl LastOne {
             }
             if shove {
                 let origin = self.players[k].pos;
+                let shover = self.players[k].id.clone();
                 for (o_idx, o) in self.players.iter_mut().enumerate() {
                     if o_idx == k || o.out_at.is_some() || o.pos.dist(origin) > SHOVE_RANGE {
                         continue;
@@ -179,6 +185,7 @@ impl LastOne {
                     let n = (o.pos - origin).norm();
                     o.vel.x += n.x * SHOVE_SPEED;
                     o.vel.z += n.z * SHOVE_SPEED;
+                    self.event = format!("{shover} shoved {}", o.id);
                 }
             }
             let time = self.time;
@@ -200,6 +207,7 @@ impl LastOne {
                 _ => {
                     p.out_at = Some(round4(time));
                     p.vy = 0.0;
+                    self.event = format!("{} fell!", p.id);
                 }
             }
         }
@@ -223,6 +231,33 @@ impl LastOne {
                     1.0,
                 );
             }
+        }
+    }
+
+    /// A player left the round.
+    pub fn remove(&mut self, player: &str) {
+        self.players.retain(|p| p.id != player);
+        if self.alive_count() <= 1 {
+            self.done = true;
+        }
+    }
+
+    /// Same as `lastOneGame.result`: seconds survived (rounded) per player, and
+    /// everyone still standing wins once the round is over.
+    pub fn result(&self) -> Outcome {
+        let scores = self
+            .players
+            .iter()
+            .map(|p| (p.id.clone(), js_round(p.out_at.unwrap_or(self.time))))
+            .collect();
+        let winners = self
+            .winners()
+            .map(|w| w.into_iter().map(str::to_owned).collect());
+        Outcome {
+            finished: self.done,
+            winners: winners.unwrap_or_default(),
+            scores,
+            reason: self.done.then_some("survival"),
         }
     }
 
@@ -282,16 +317,16 @@ impl LastOne {
         }
         let standing = self.alive_count();
         let me = self.players.iter().find(|p| p.id == viewer);
+        // The view rounds the clock first; `toFixed(0)` rounds ties away from zero.
+        let left = (TIME_LIMIT - round4(self.time)).max(0.0);
         let hud = vec![
-            format!(
-                "{standing} standing · {:.0} s",
-                (TIME_LIMIT - self.time).max(0.0)
-            ),
+            format!("{standing} standing · {} s", js_to_fixed(left, 0)),
             match me {
                 Some(p) if p.out_at.is_some() => "You fell — spectating".to_owned(),
                 Some(_) => "Space: jump · action: shove".to_owned(),
                 None => "Spectating".to_owned(),
             },
+            self.event.clone(),
         ];
         Scene {
             prims,

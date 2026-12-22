@@ -139,6 +139,17 @@ impl Intent {
     }
 }
 
+/// A game's result, the same shape as `GameResult` in `match.ts`: whether it
+/// finished, the winners, each player's score (in the order the game ranks or
+/// lists them) and, once finished, the reason it ended.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Outcome {
+    pub finished: bool,
+    pub winners: Vec<String>,
+    pub scores: Vec<(String, f64)>,
+    pub reason: Option<&'static str>,
+}
+
 /// Server-side rejection codes shared by every transport (HTTP status in brackets).
 pub const REJECTIONS: &[(&str, u16)] = &[
     ("not_a_member", 403),

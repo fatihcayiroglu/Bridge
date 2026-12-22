@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { Rng, resolveCircleBox, collideCircles, segmentHitsBox } from '../kit.ts';
 import { landBlock, towerGame, towerScene, craneX } from '../tower.ts';
 import { trackDistance, kartGame, kartScene, TRACK } from '../kart.ts';
-import { lastOneGame } from '../lastone.ts';
+import { lastOneGame, lastOneScene } from '../lastone.ts';
 import { hideSeekGame, hideSeekScene } from '../hideseek.ts';
 import { footballGame, footballScene } from '../football.ts';
 import { dodgeballGame, dodgeScene } from '../dodgeball.ts';
@@ -19,6 +19,7 @@ import { escapeGame, escapeScene, nearestInteractable, INTERACTABLES } from '../
 import { golfGame, golfScene, HOLES } from '../golf.ts';
 import { parkourGame, parkourScene, COURSE, platformOffset } from '../parkour.ts';
 import { poolGame, poolScene, TABLE } from '../pool.ts';
+import { GAME_MODULES, CONTROLS } from '../index.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, '../../../../../../rust/bridge-game-core/vectors');
@@ -78,7 +79,8 @@ function lastOneRun(seed, n, ticks) {
     const finished = lastOneGame.result(s).finished;
     if (t % 5 === 0 || finished) {
       frames.push({ t, time: s.time, done: s.done, tiles: [...s.tiles],
-        players: s.players.map(p => ({ id: p.id, x: p.pos.x, z: p.pos.z, y: p.y, vx: p.vel.x, vz: p.vel.z, out: p.outAt })) });
+        players: s.players.map(p => ({ id: p.id, x: p.pos.x, z: p.pos.z, y: p.y, vx: p.vel.x, vz: p.vel.z, out: p.outAt })),
+        event: s.event, hud: lastOneScene(lastOneGame.view(s, 'p0')).hud });
     }
     if (finished) break;
   }
@@ -534,6 +536,10 @@ function kartRun(seed, n, ticks, opts = {}) {
     scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud, rot: scene.prims.slice(0, 24).map(p => p.r ?? 0) } };
 }
 write('kart-race.json', [kartRun(6, 2, 7000), kartRun(23, 5, 7000, { idle: 'p3' }), kartRun(41, 8, 7000, { leave: { t: 500, id: 'p5' } })]);
+
+// 17. The registry: every module's id, title, limits, input rate and control scheme, in order.
+write('catalog.json', GAME_MODULES.map(m => ({ id: m.id, title: m.title, minPlayers: m.minPlayers, maxPlayers: m.maxPlayers,
+  maxInputsPerSecond: m.maxInputsPerSecond, realtime: m.realtime, control: CONTROLS[m.id] })));
 
 // 8. Math.hypot itself, bit for bit (as integer bit patterns, so JSON cannot round them).
 const bits = v => { const b = new DataView(new ArrayBuffer(8)); b.setFloat64(0, v); return b.getBigUint64(0).toString(); };

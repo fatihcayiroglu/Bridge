@@ -119,13 +119,7 @@ pub struct Golf {
 }
 
 /// Same shape as `GameResult` in `match.ts`; scores in the players' join order.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Outcome {
-    pub finished: bool,
-    pub winners: Vec<String>,
-    pub scores: Vec<(String, f64)>,
-    pub reason: Option<&'static str>,
-}
+pub use crate::protocol::Outcome;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ViewBall {

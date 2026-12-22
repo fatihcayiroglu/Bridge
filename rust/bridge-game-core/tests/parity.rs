@@ -230,6 +230,12 @@ fn last_one_standing_simulation_matches() {
                         p.id
                     );
                 }
+                assert_eq!(
+                    game.event,
+                    frame["event"].as_str().expect("event"),
+                    "{label} event"
+                );
+                assert_eq!(game.scene("p0").hud, strings(&frame["hud"]), "{label} hud");
                 next_frame += 1;
                 if next_frame == frames.len() {
                     break;
@@ -245,6 +251,21 @@ fn last_one_standing_simulation_matches() {
             .map(|w| w.as_str().expect("id"))
             .collect();
         assert_eq!(winners, want, "seed {seed} winners");
+        let result = game.result();
+        assert!(result.finished, "seed {seed} finished");
+        assert_eq!(
+            result.reason,
+            run["result"]["reason"].as_str(),
+            "seed {seed} reason"
+        );
+        for (id, score) in &result.scores {
+            close(
+                *score,
+                f(&run["result"]["scores"][id.as_str()]),
+                0.0,
+                &format!("seed {seed} score {id}"),
+            );
+        }
     }
 }
 
@@ -271,8 +292,15 @@ fn scene_contract_draws_board_and_avatars() {
     let scene = game.scene("a");
     // backdrop + 100 tiles + 3 prims per avatar
     assert_eq!(scene.prims.len(), 1 + 100 + 2 * 3);
-    assert_eq!(scene.hud.len(), 2);
-    assert!(scene.hud[0].starts_with("2 standing"));
+    // Same three lines as lastOneScene: count and clock, controls, latest event.
+    assert_eq!(scene.hud.len(), 3);
+    assert_eq!(scene.hud[0], "2 standing · 180 s");
+    assert_eq!(scene.hud[2], "keep moving!");
+}
+
+/// String array; a free function so tests that bind a local `ids` can still use it.
+fn strings(v: &Value) -> Vec<&str> {
+    ids(v)
 }
 
 fn ids(v: &Value) -> Vec<&str> {
@@ -2080,4 +2108,122 @@ fn kart_race_replays_typescript_inputs_exactly() {
         }
         assert_eq!(scene.hud, ids(&want_scene["hud"]), "seed {seed} hud");
     }
+}
+
+#[test]
+fn catalog_matches_the_typescript_registry() {
+    use bridge_game_core::games::{CATALOG, Control};
+    let want = load("catalog.json");
+    let want = want.as_array().expect("array");
+    assert_eq!(CATALOG.len(), want.len(), "ten games");
+    for (g, w) in CATALOG.iter().zip(want) {
+        assert_eq!(g.id, w["id"].as_str().expect("id"));
+        assert_eq!(
+            g.title,
+            w["title"].as_str().expect("title"),
+            "{} title",
+            g.id
+        );
+        assert_eq!(
+            Some(g.min_players as u64),
+            w["minPlayers"].as_u64(),
+            "{} min",
+            g.id
+        );
+        assert_eq!(
+            Some(g.max_players as u64),
+            w["maxPlayers"].as_u64(),
+            "{} max",
+            g.id
+        );
+        assert_eq!(
+            Some(u64::from(g.max_inputs_per_second)),
+            w["maxInputsPerSecond"].as_u64(),
+            "{} rate",
+            g.id
+        );
+        assert_eq!(w["realtime"].as_bool(), Some(true), "{} realtime", g.id);
+        let control = match g.control {
+            Control::Stick => "stick",
+            Control::Aim => "aim",
+            Control::Drop => "drop",
+        };
+        assert_eq!(
+            control,
+            w["control"].as_str().expect("control"),
+            "{} control",
+            g.id
+        );
+    }
+}
+
+#[test]
+fn every_game_runs_through_the_shared_dispatch() {
+    use bridge_game_core::games::{CATALOG, Game, lookup};
+    for info in &CATALOG {
+        for n in [info.min_players, info.max_players] {
+            let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+            let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+            let mut game = Game::new(info.id, &refs, 11).expect("start");
+            assert_eq!(game.info().id, info.id);
+            for _ in 0..200 {
+                for id in &refs {
+                    // Rejections (wrong turn, ball in motion) are part of normal play.
+                    game.apply(id, Intent::stick(0.5, -1.0, false, false).expect("stick"))
+                        .ok();
+                }
+                game.tick(0.05);
+            }
+            let scene = game.scene("p0");
+            assert!(!scene.prims.is_empty(), "{} draws something", info.id);
+            assert_eq!(scene.hud.len(), 3, "{} has a three-line HUD", info.id);
+            let result = game.result();
+            assert!(
+                result
+                    .scores
+                    .iter()
+                    .all(|(id, _)| refs.contains(&id.as_str())),
+                "{} scores name players in the match",
+                info.id
+            );
+        }
+        let too_few: Vec<&str> = vec!["p0"; info.min_players - 1];
+        assert_eq!(
+            Game::new(info.id, &too_few, 1).err(),
+            Some("bad_player_count"),
+            "{} min",
+            info.id
+        );
+        let names: Vec<String> = (0..=info.max_players).map(|i| format!("p{i}")).collect();
+        let too_many: Vec<&str> = names.iter().map(String::as_str).collect();
+        assert_eq!(
+            Game::new(info.id, &too_many, 1).err(),
+            Some("bad_player_count"),
+            "{} max",
+            info.id
+        );
+        assert!(lookup(info.id).is_some());
+    }
+    assert_eq!(
+        Game::new("chess", &["a", "b"], 1).err(),
+        Some("unknown_game")
+    );
+}
+
+#[test]
+fn dispatch_builds_the_same_state_as_the_module() {
+    use bridge_game_core::games::Game;
+    let refs = ["p0", "p1", "p2"];
+    let Ok(Game::Parkour(via)) = Game::new("parkour-party", &refs, 19) else {
+        panic!("parkour")
+    };
+    assert_eq!(via, Parkour::new(&refs, &mut Rng::new(19)));
+    let Ok(Game::Pool(via)) = Game::new("eight-ball-pool", &refs[..2], 8) else {
+        panic!("pool")
+    };
+    assert_eq!(via, Pool::new(["p0", "p1"], &mut Rng::new(8)));
+    let Ok(Game::Tower(via)) = Game::new("tower-chaos", &refs, 4) else {
+        panic!("tower")
+    };
+    assert_eq!(via.order, Tower::new(&refs, Rng::new(4)).order);
 }
