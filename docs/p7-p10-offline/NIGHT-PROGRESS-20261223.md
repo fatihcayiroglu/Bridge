@@ -17,7 +17,8 @@ server on one Linux machine (WSL), no physical devices.
 | `b410166d` | All ten games played by three native clients on a real server (`live_games.rs`, Mini Golf in `live_world.rs`); a refused sign-in is shown in words; the first connection after signing in is tried again | 521 client tests; `live_games` 3/3 in 85 s (lab, one Linux machine, 2026-12-23) |
 | `323dcfd9` | The avatar belongs to the account (migration 107): another device shows the same one; in the personal export | 47 server suites (1 of them needs `docs/`, runs in CI); live: a second entry with another look got the kept one |
 | `acdbbf28` | Controller Pass across three processes with a hostile server in between; GPUI's accessibility layer gets its macOS adapter (it did not compile there) | `bridge-game-input` 38 tests, the X11 ones 7 times in a row; macOS: CI |
-| next | Score, clock, turn and events of all ten games in ten languages (78 patterns; names are filled in last) | client 524 passed; every line in the recorded TypeScript matches is recognised |
+| `50cdaa11` | Score, clock, turn and events of all ten games in ten languages (78 patterns; names are filled in last) | client 524 passed; every line in the recorded TypeScript matches is recognised |
+| next | After a lost connection the client goes back into the world and to its seat in the running match by itself; macOS has no capture targets, so that list is left out there | client 525 passed; live: `a_lost_connection_comes_back_to_the_running_match` cuts the TCP connections of one of three clients; `live_games` 4/4, `live_world` 1/1 |
 | no change | Chess (draw, underpromotion, rematch), Draw Together and Watch Together with two and three native clients | `live_chess`, `live_draw_watch` on a real server |
 
 ## CI

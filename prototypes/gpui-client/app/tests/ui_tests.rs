@@ -1874,8 +1874,8 @@ mod world {
         }
 
         /// In the world with somebody else.
-        fn enter(&mut self, can_remove: bool) {
-            self.voice_room(WORLD);
+        fn enter(&mut self, can_remove: bool) -> u64 {
+            let attempt = self.voice_room(WORLD);
             self.click("3B dünyaya gir");
             self.world(WorldEvent::State {
                 you: "me".into(),
@@ -1884,6 +1884,7 @@ mod world {
                 avatars: vec![avatar("me", -14.0), avatar("user-u2ab", 0.0)],
             });
             self.world_sent();
+            attempt
         }
 
         fn world_sent(&mut self) -> Vec<WorldCommand> {
@@ -2034,6 +2035,87 @@ mod world {
         std::fs::write(&file, r#"{"hat": 200}"#).unwrap();
         h.view.update(h.cx, |v, _| v.set_avatar_file(file));
         assert_eq!(look(&mut h), want, "a broken file changes nothing");
+    }
+
+    #[gpui::test]
+    fn a_lost_connection_returns_to_the_world_and_its_match_but_never_against_the_persons_will(
+        cx: &mut TestAppContext,
+    ) {
+        use bridge_gpui_client::world::game::{GameState, Phase};
+        let mut h = setup(cx);
+        let attempt = h.enter(false);
+        let game = || {
+            WorldEvent::Game(Box::new(GameState {
+                info: bridge_game_core::games::lookup("mini-golf").unwrap(),
+                phase: Phase::Lobby,
+                round: 1,
+                host: None,
+                you: "me".into(),
+                players: vec![],
+                view: None,
+                result: None,
+            }))
+        };
+        let here = || WorldEvent::State {
+            you: "me".into(),
+            revision: 9,
+            can_remove: false,
+            avatars: vec![avatar("me", 0.0)],
+        };
+        let voice = |phase| NetEvent::Voice {
+            attempt,
+            status: VoiceUi {
+                channel_id: "v1".into(),
+                phase,
+                sent_frames: 0,
+                peers: 1,
+                received_rtp: 0,
+            },
+        };
+        let lose = |h: &mut Harness| {
+            h.feed(NetEvent::Connection(ConnState::Reconnecting));
+            h.feed(voice(VoicePhase::Joining));
+            h.feed(NetEvent::Connection(ConnState::Online));
+            assert!(h.view.read_with(h.cx, |v, _| v.state.world.is_none()));
+            assert_eq!(h.world_sent(), []);
+        };
+        let joined = |h: &mut Harness| matches!(h.world_sent()[..], [WorldCommand::Join(_)]);
+
+        // Both have to be there again, in either order.
+        h.world(game());
+        lose(&mut h);
+        h.feed(voice(VoicePhase::Connected));
+        assert_eq!(h.world_sent(), []);
+        h.feed(NetEvent::Features(WORLD));
+        assert!(joined(&mut h));
+        h.world(here());
+        assert_eq!(h.world_sent(), [WorldCommand::Portal("mini-golf")]);
+        // The round is over without them: no error about a portal they never walked to.
+        h.world(WorldEvent::Refused {
+            op: "portal".into(),
+            code: "TOO_FAR".into(),
+            at: None,
+        });
+        assert!(h.view.read_with(h.cx, |v, _| {
+            v.state.world.as_ref().is_some_and(|w| w.notice.is_none())
+        }));
+
+        // Without a match, only the world.
+        lose(&mut h);
+        h.feed(NetEvent::Features(WORLD));
+        assert_eq!(h.world_sent(), []);
+        h.feed(voice(VoicePhase::Connected));
+        assert!(joined(&mut h));
+        h.world(here());
+        assert_eq!(h.world_sent(), []);
+
+        // Who left by choice stays out, also when they left while the connection was gone.
+        lose(&mut h);
+        h.view.update(h.cx, |v, _| v.state.leave_world());
+        h.feed(NetEvent::Features(WORLD));
+        h.feed(voice(VoicePhase::Connected));
+        assert_eq!(h.world_sent(), []);
+        assert!(h.has("3B dünyaya gir"));
     }
 
     #[gpui::test]

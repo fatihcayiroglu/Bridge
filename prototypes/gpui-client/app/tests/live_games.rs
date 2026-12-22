@@ -1,6 +1,7 @@
 //! The games behind the portals, played by three native clients on a REAL Bridge server: everybody walks to a portal,
 //! sits down, and plays through the same keys the window has until the server says the round is over. Mini Golf is
-//! in `live_world.rs`. Run explicitly like that one; the three tests are three rooms and run side by side.
+//! in `live_world.rs`. Run explicitly like that one, with
+//! `--test-threads=3`: every test is a room of three, and the audio fixture has room for nine clients.
 //!
 //! The players below only know what their own client was sent, so a rule or a view that does not reach the client
 //! fails here.
@@ -8,6 +9,9 @@
 use std::{
     collections::BTreeMap,
     f64::consts::{PI, TAU},
+    net::{Shutdown, TcpListener, TcpStream},
+    sync::{Arc, Mutex},
+    thread,
     time::{Duration, Instant},
 };
 
@@ -22,13 +26,17 @@ use bridge_game_core::{
     protocol::Target,
     world::PORTALS,
 };
-use bridge_gpui_client::world::{
-    WorldCommand,
-    game::{GameUi, Phase, Press},
+use bridge_gpui_client::{
+    i18n::Locale,
+    state::ConnState,
+    world::{
+        WorldCommand,
+        game::{GameUi, Phase, Press},
+    },
 };
 
 mod world_lab;
-use world_lab::{Client, Lab, towards, voice_room};
+use world_lab::{Client, Lab, direct, towards, voice_room};
 
 /// What a player does now: the direction held, and at most one press.
 type Move = (Vec2, Option<Press>);
@@ -104,7 +112,7 @@ fn play(
             "{id} is not over: {:?}",
             lab.clients[..players]
                 .iter()
-                .map(|c| game(c).map(GameUi::hud))
+                .map(|c| game(c).map(|g| g.hud(Locale::En)))
                 .collect::<Vec<_>>()
         );
         for (i, client) in lab.clients[..players].iter_mut().enumerate() {
@@ -169,7 +177,12 @@ impl Keys {
 }
 
 fn world() -> Lab<3> {
-    let mut lab: Lab<3> = voice_room();
+    let mut lab = voice_room(direct);
+    enter(&mut lab);
+    lab
+}
+
+fn enter(lab: &mut Lab<3>) {
     for (client, seed) in lab.clients.iter_mut().zip(1..) {
         client.state.world_look = Appearance::random(seed);
         let enter = client.state.enter_world();
@@ -179,7 +192,6 @@ fn world() -> Lab<3> {
         let all = |c: &Client| c.other().is_some() && c.state.world.as_ref().unwrap().count() == 3;
         c.iter().all(all)
     });
-    lab
 }
 
 fn close(lab: Lab<3>) {
@@ -657,6 +669,95 @@ fn balls_and_blocks() {
             c.iter().all(hit)
         },
     );
+    leave(&mut lab);
+    close(lab);
+}
+
+/// The cable between one client and the server.
+#[derive(Clone, Default)]
+struct Cable(Arc<Mutex<(bool, Vec<TcpStream>)>>);
+
+impl Cable {
+    /// An address that leads to `server` for as long as the cable is in.
+    fn to(&self, server: &str) -> String {
+        let server = server.strip_prefix("http://").unwrap().to_owned();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let cable = self.clone();
+        thread::spawn(move || {
+            for near in listener.incoming().map_while(Result::ok) {
+                let far = TcpStream::connect(&server).unwrap();
+                let mut line = cable.0.lock().unwrap();
+                if line.0 {
+                    continue; // Pulled out: both ends are dropped.
+                }
+                for (from, to) in [(&near, &far), (&far, &near)] {
+                    let (mut from, mut to) = (from.try_clone().unwrap(), to.try_clone().unwrap());
+                    line.1.push(from.try_clone().unwrap());
+                    thread::spawn(move || {
+                        let _ = std::io::copy(&mut from, &mut to);
+                        let _ = to.shutdown(Shutdown::Both);
+                    });
+                }
+            }
+        });
+        address
+    }
+
+    fn pull(&self) {
+        let mut line = self.0.lock().unwrap();
+        line.0 = true;
+        for stream in line.1.drain(..) {
+            let _ = stream.shutdown(Shutdown::Both);
+        }
+    }
+
+    fn plug_in(&self) {
+        self.0.lock().unwrap().0 = false;
+    }
+}
+
+/// The connection of one player breaks in the middle of a match. Without anybody pressing a button
+/// they are back in the world and on their own seat of the same round, and can play on.
+#[test]
+fn a_lost_connection_comes_back_to_the_running_match() {
+    let cable = Cable::default();
+    let mut lab: Lab<3> = voice_room(|i, server| match i {
+        0 => cable.to(server),
+        _ => direct(i, server),
+    });
+    enter(&mut lab);
+    let running = |_: &[Client]| true;
+    play(&mut lab, "mini-football", 2, 60, |_, _| REST, running);
+    let round = game(&lab.clients[0]).unwrap().state.round;
+    let me = game(&lab.clients[0]).unwrap().state.you.clone();
+    let seat = |c: &Client, me: &str| {
+        let players = &game(c)?.state.players;
+        players.iter().find(|p| p.id == me).map(|p| p.connected)
+    };
+    let place = |c: &Client, me: &str| match view(c) {
+        Some(View::Football(v)) => v.players.iter().find(|p| p.id == me).map(|p| at(p.x, p.z)),
+        _ => None,
+    };
+
+    cable.pull();
+    lab.wait("the client notices that it is alone", |c| {
+        c[0].state.conn != Some(ConnState::Online) && c[0].state.world.is_none()
+    });
+    lab.wait("the other one keeps playing, and the seat waits", |c| {
+        c[0].state.world.is_none() && game(&c[1]).is_some() && seat(&c[1], &me).is_some()
+    });
+    cable.plug_in();
+    lab.wait_for("back at the same match without a button", 30, |c| {
+        let same = |g: &GameUi| g.state.phase == Phase::Playing && g.state.round == round;
+        game(&c[0]).is_some_and(same) && seat(&c[1], &me) == Some(true)
+    });
+
+    let before = place(&lab.clients[1], &me).unwrap();
+    lab.clients[0].walking = at(0.0, if before.z > 0.0 { -1.0 } else { 1.0 });
+    lab.wait("the other one sees them play on", |c| {
+        place(&c[1], &me).is_some_and(|p| p.dist(before) > 1.0)
+    });
     leave(&mut lab);
     close(lab);
 }

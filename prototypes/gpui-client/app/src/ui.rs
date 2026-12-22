@@ -5144,6 +5144,8 @@ impl ClientView {
             choices = choices.child(list);
         }
         if bridge_voice::video::VIDEO_CODEC_BUILT {
+            // Elsewhere there is nothing to capture with yet: a target cannot exist.
+            #[cfg(any(windows, target_os = "linux"))]
             for (index, choice) in self.state.capture_targets.choices.iter().enumerate() {
                 let target = choice.target.clone();
                 if self.state.capture_status.active(target.kind()) {

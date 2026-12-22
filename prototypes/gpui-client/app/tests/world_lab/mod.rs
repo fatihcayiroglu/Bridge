@@ -88,6 +88,11 @@ impl Client {
     }
 }
 
+/// No detour: straight to the server.
+pub fn direct(_: usize, base: &str) -> String {
+    base.to_owned()
+}
+
 /// Where to walk now: along the lane at x = -8, which nothing stands in, then to the door.
 pub fn towards(from: Vec2, door: Vec2) -> Vec2 {
     let to = if (from.z - door.z).abs() > 1.0 {
@@ -125,10 +130,12 @@ impl<const N: usize> Lab<N> {
         while !ready(&self.clients) {
             assert!(
                 Instant::now() < deadline,
-                "timed out: {phase}; connections {:?}",
-                self.clients
-                    .each_ref()
-                    .map(|c| (&c.state.conn, &c.state.last_error))
+                "timed out: {phase}; connections and voice {:?}",
+                self.clients.each_ref().map(|c| (
+                    &c.state.conn,
+                    &c.state.last_error,
+                    &c.state.voice
+                ))
             );
             self.step();
         }
@@ -161,8 +168,9 @@ pub fn fixture(base: &str, names: &[String], password: &str) -> String {
     })
 }
 
-/// `N` people in one voice channel of a fresh server, the first of them its owner.
-pub fn voice_room<const N: usize>() -> Lab<N> {
+/// `N` people in one voice channel of a fresh server, the first of them its owner. `address` may
+/// put something between a client and the server.
+pub fn voice_room<const N: usize>(address: impl Fn(usize, &str) -> String) -> Lab<N> {
     let base = env::var("BRIDGE_G6_URL").expect("disposable loopback lab URL");
     assert!(base.starts_with("http://127.0.0.1:") || base.starts_with("http://localhost:"));
     assert_eq!(env::var("BRIDGE_AUDIO_FIXTURE").as_deref(), Ok("1"));
@@ -171,8 +179,8 @@ pub fn voice_room<const N: usize>() -> Lab<N> {
     let password = random_id("W3test!");
     let voice = fixture(&base, &names, &password);
     // One after the other: the server refuses too many sign-ins at one moment.
-    let clients = names.each_ref().map(|name| {
-        let mut client = Client::connect(&base, name, &password);
+    let clients = std::array::from_fn(|i| {
+        let mut client = Client::connect(&address(i, &base), &names[i], &password);
         let deadline = Instant::now() + Duration::from_secs(20);
         while client.state.conn != Some(ConnState::Online) {
             assert!(

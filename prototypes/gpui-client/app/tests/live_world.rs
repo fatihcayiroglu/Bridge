@@ -17,11 +17,11 @@ use bridge_gpui_client::world::{
 };
 
 mod world_lab;
-use world_lab::{Client, Lab, towards, voice_room};
+use world_lab::{Client, Lab, direct, towards, voice_room};
 
 #[test]
 fn two_native_clients_share_the_world() {
-    let mut lab: Lab<2> = voice_room();
+    let mut lab: Lab<2> = voice_room(direct);
     let looks = [3, 4].map(Appearance::random);
     for (client, look) in lab.clients.iter_mut().zip(looks) {
         client.state.world_look = look;

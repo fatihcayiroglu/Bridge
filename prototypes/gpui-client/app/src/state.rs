@@ -661,6 +661,13 @@ pub enum ConnState {
     Offline,
 }
 
+/// The world, and the match in it, that a lost connection ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct WorldReturn {
+    channel_id: String,
+    game: Option<&'static str>,
+}
+
 /// Experimental features that are off on a server unless it announces them (`features:experimental`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Features {
@@ -1031,6 +1038,8 @@ pub struct AppState {
     pub world_joining: bool,
     /// Why this person is not in the world.
     pub world_notice: Option<WorldNotice>,
+    /// Where a lost connection took this person from; they go back as soon as they can.
+    world_return: Option<WorldReturn>,
     /// This person's own avatar.
     pub world_look: Appearance,
     /// People this person does not want to see in any world.
@@ -1129,6 +1138,7 @@ impl AppState {
             return vec![];
         }
         self.voice_attempt += 1;
+        self.world_return = None;
         self.clear_talk_keys();
         self.clear_voice_activity();
         self.capture_status = CaptureStatus::default();
@@ -1149,6 +1159,7 @@ impl AppState {
 
     pub fn leave_voice(&mut self) -> Vec<Command> {
         if self.voice.take().is_some() {
+            self.world_return = None;
             self.clear_talk_keys();
             self.clear_voice_activity();
             self.audio_levels = AudioLevels::default();
@@ -1239,15 +1250,28 @@ impl AppState {
         self.world_command(WorldCommand::Join(self.world_look))
     }
 
+    /// Back into the world, and to the match there, after a lost connection. Voice and the
+    /// server's announcement both have to be there again, in whichever order.
+    fn return_to_world(&mut self) -> Vec<Command> {
+        let voice = self.voice.as_ref().map(|v| v.channel_id.as_str());
+        let back = self.world_return.as_ref();
+        if back.is_some_and(|back| Some(back.channel_id.as_str()) == voice) {
+            self.enter_world()
+        } else {
+            vec![]
+        }
+    }
+
     pub fn leave_world(&mut self) -> Vec<Command> {
+        self.world_return = None;
         self.close_world(None);
         self.world_command(WorldCommand::Leave)
     }
 
-    fn apply_world(&mut self, channel_id: String, event: WorldEvent) {
+    fn apply_world(&mut self, channel_id: String, event: WorldEvent) -> Vec<Command> {
         let voice = self.voice.as_ref().filter(|_| self.voice_connected());
         if voice.is_none_or(|voice| voice.channel_id != channel_id) {
-            return;
+            return vec![];
         }
         match event {
             WorldEvent::State {
@@ -1258,7 +1282,7 @@ impl AppState {
             } => {
                 // An answer that comes after this person changed their mind.
                 if !self.world_joining {
-                    return;
+                    return vec![];
                 }
                 let world = WorldUi::new(channel_id, you, revision, can_remove, avatars);
                 let notice = world.is_none().then_some(WorldNotice::Failed);
@@ -1267,9 +1291,16 @@ impl AppState {
                 if let Some(own) = self.world.as_ref().and_then(WorldUi::own) {
                     self.world_look = own.look;
                 }
+                // The seat in a match waits a while for its player.
+                self.world_return = self.world_return.take().filter(|_| self.world.is_some());
+                match self.world_return.as_ref().and_then(|back| back.game) {
+                    Some(game) => return self.world_command(WorldCommand::Portal(game)),
+                    None => self.world_return = None,
+                }
             }
             WorldEvent::Refused { op, code, .. } if op == "join" => {
                 if self.world_joining {
+                    self.world_return = None;
                     self.close_world(Some(match code.as_str() {
                         "FULL" => WorldNotice::Full,
                         "REMOVED" => WorldNotice::Removed,
@@ -1278,7 +1309,14 @@ impl AppState {
                     }));
                 }
             }
+            // The match went on without this person or is over: they are in the world, and that is all.
+            WorldEvent::Refused { op, .. } if op == "portal" && self.world_return.is_some() => {
+                self.world_return = None;
+            }
             event => {
+                if matches!(event, WorldEvent::Game(_)) {
+                    self.world_return = None;
+                }
                 if let Some(world) = &mut self.world
                     && let Outcome::Out(notice) = world.apply(event)
                 {
@@ -1286,6 +1324,7 @@ impl AppState {
                 }
             }
         }
+        vec![]
     }
 
     fn clear_draw_activity_panel(&mut self) {
@@ -3184,6 +3223,12 @@ impl AppState {
                 self.conn = Some(c);
                 if matches!(c, ConnState::Reconnecting | ConnState::Offline) {
                     self.features = Features::default();
+                    if let (Some(world), Some(voice)) = (&self.world, &self.voice) {
+                        self.world_return = Some(WorldReturn {
+                            channel_id: voice.channel_id.clone(),
+                            game: world.game.as_ref().map(|game| game.state.info.id),
+                        });
+                    }
                     self.clear_talk_keys();
                     self.clear_voice_activity();
                     self.quarantine_channel_access();
@@ -3299,12 +3344,9 @@ impl AppState {
             }
             NetEvent::Features(features) => {
                 self.features = features;
-                vec![]
+                self.return_to_world()
             }
-            NetEvent::World { channel_id, event } => {
-                self.apply_world(channel_id, event);
-                vec![]
-            }
+            NetEvent::World { channel_id, event } => self.apply_world(channel_id, event),
             NetEvent::Control { attempt, mut ui } => {
                 if !self.features.controller_pass {
                     ui.can_ask.clear();
@@ -3353,7 +3395,9 @@ impl AppState {
                     }
                     self.voice = Some(status);
                     if connected {
-                        return self.load_voice_activity();
+                        let mut commands = self.load_voice_activity();
+                        commands.extend(self.return_to_world());
+                        return commands;
                     }
                 }
                 vec![]
