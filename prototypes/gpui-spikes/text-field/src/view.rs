@@ -15,6 +15,7 @@ use gpui::{
     prelude::*, px, relative, rgb, rgba, size,
 };
 
+use crate::mask::{self, MASK_CHAR};
 use crate::model::{EditKind, Motion, TextModel, utf16_to_utf8};
 use crate::turkish::{self, CaseLocale};
 
@@ -130,6 +131,9 @@ pub struct FieldLayout {
     pub lines: Vec<(usize, WrappedLine, Pixels)>,
     pub bounds: Bounds<Pixels>,
     pub line_height: Pixels,
+    /// For a masked field: the model's character boundaries (see [`mask`]); `lines` then hold
+    /// display offsets into the mask characters. Never the secret itself.
+    pub mask_bounds: Option<Vec<usize>>,
 }
 
 impl FieldLayout {
@@ -142,6 +146,10 @@ impl FieldLayout {
 
     /// Window coordinates of the caret position for `offset`.
     pub fn position_for_offset(&self, offset: usize) -> Option<Point<Pixels>> {
+        let offset = match &self.mask_bounds {
+            Some(b) => mask::display_from(b, offset),
+            None => offset,
+        };
         let (start, line, y) = self.line_for_offset(offset)?;
         let p = line.position_for_index(offset - start, self.line_height)?;
         Some(point(
@@ -164,7 +172,11 @@ impl FieldLayout {
                 {
                     Ok(ix) | Err(ix) => ix,
                 };
-                return start + ix.min(line.len());
+                let display = start + ix.min(line.len());
+                return match &self.mask_bounds {
+                    Some(b) => mask::model_from(b, display),
+                    None => display,
+                };
             }
         }
         text_len
@@ -185,6 +197,8 @@ pub struct TextField {
     /// Every platform input-handler call, for the manual IME script and tests.
     pub ime_log: Vec<String>,
     log_to_stderr: bool,
+    /// Password mode: see [`TextField::masked`].
+    masked: bool,
 }
 
 impl EventEmitter<TextFieldEvent> for TextField {}
@@ -209,6 +223,33 @@ impl TextField {
             goal_x: None,
             ime_log: Vec::new(),
             log_to_stderr: std::env::var_os("BRIDGE_TEXT_LOG").is_some(),
+            masked: false,
+        }
+    }
+
+    /// A single-line password field. `text()` still returns the secret (to submit it), but the
+    /// field draws one [`MASK_CHAR`] per character, refuses copy and cut, never publishes the
+    /// PRIMARY selection, gives the platform input handler mask characters instead of the text,
+    /// and treats the value as one word (word motions and double-click reveal no structure).
+    pub fn masked(cx: &mut Context<Self>) -> Self {
+        Self {
+            placeholder: SharedString::default(),
+            multiline: false,
+            masked: true,
+            ..Self::new(cx)
+        }
+    }
+
+    pub fn is_masked(&self) -> bool {
+        self.masked
+    }
+
+    /// What the field draws for its value: the text, or its mask in password mode.
+    pub fn display_text(&self) -> Cow<'_, str> {
+        if self.masked {
+            Cow::Owned(mask::masked(self.model.text()))
+        } else {
+            Cow::Borrowed(self.model.text())
         }
     }
 
@@ -318,7 +359,7 @@ impl TextField {
     #[allow(unused_variables)]
     fn publish_primary(&self, cx: &mut Context<Self>) {
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-        if !self.model.selection().is_empty() {
+        if !self.masked && !self.model.selection().is_empty() {
             cx.write_to_primary(ClipboardItem::new_string(
                 self.model.selected_text().to_string(),
             ));
@@ -326,6 +367,11 @@ impl TextField {
     }
 
     fn motion(&mut self, motion: Motion, extend: bool, cx: &mut Context<Self>) {
+        let motion = match motion {
+            Motion::WordLeft if self.masked => Motion::LineStart,
+            Motion::WordRight if self.masked => Motion::LineEnd,
+            m => m,
+        };
         if !matches!(motion, Motion::Up | Motion::Down) {
             self.goal_x = None;
         }
@@ -366,11 +412,26 @@ impl TextField {
         self.changed(cx);
     }
     fn delete_word_left(&mut self, _: &DeleteWordLeft, _: &mut Window, cx: &mut Context<Self>) {
-        self.model.delete_word_left();
+        if self.masked {
+            // One word: delete to the start (or the selection).
+            if self.model.selection().is_empty() {
+                self.model.select_to(0);
+            }
+            self.model.backspace();
+        } else {
+            self.model.delete_word_left();
+        }
         self.changed(cx);
     }
     fn delete_word_right(&mut self, _: &DeleteWordRight, _: &mut Window, cx: &mut Context<Self>) {
-        self.model.delete_word_right();
+        if self.masked {
+            if self.model.selection().is_empty() {
+                self.model.select_to(self.model.text().len());
+            }
+            self.model.delete_forward();
+        } else {
+            self.model.delete_word_right();
+        }
         self.changed(cx);
     }
     fn left(&mut self, _: &Left, _: &mut Window, cx: &mut Context<Self>) {
@@ -438,14 +499,14 @@ impl TextField {
         self.selection_changed(cx);
     }
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.model.selection().is_empty() {
+        if !self.masked && !self.model.selection().is_empty() {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.model.selected_text().to_string(),
             ));
         }
     }
     fn cut(&mut self, _: &Cut, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.model.selection().is_empty() {
+        if !self.masked && !self.model.selection().is_empty() {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.model.selected_text().to_string(),
             ));
@@ -512,6 +573,7 @@ impl TextField {
         let o = self.offset_at(ev.position);
         self.goal_x = None;
         match ev.click_count {
+            2 if self.masked => self.model.select_range(self.model.line_range_at(o)),
             2 => self.model.select_range(self.model.word_range_at(o)),
             n if n >= 3 => self.model.select_range(self.model.line_range_at(o)),
             _ => {
@@ -561,7 +623,12 @@ impl EntityInputHandler for TextField {
     ) -> Option<String> {
         let r = self.model.range_from_utf16(&range_utf16);
         let r = r.start.min(r.end)..r.end.max(r.start);
-        actual_range.replace(self.model.range_to_utf16(&r));
+        let r16 = self.model.range_to_utf16(&r);
+        actual_range.replace(r16.clone());
+        if self.masked {
+            // Same UTF-16 length, so the IME's offsets stay valid; never the secret.
+            return Some(MASK_CHAR.to_string().repeat(r16.len()));
+        }
         Some(self.model.text()[r].to_string())
     }
 
@@ -669,6 +736,7 @@ struct Prepaint {
     selections: Vec<PaintQuad>,
     caret: Option<PaintQuad>,
     line_height: Pixels,
+    mask_bounds: Option<Vec<usize>>,
 }
 
 impl IntoElement for TextFieldElement {
@@ -685,7 +753,7 @@ fn runs_for(field: &TextField, window: &Window) -> (SharedString, Vec<TextRun>) 
         (field.placeholder.clone(), hsla(0., 0., 0.5, 0.6))
     } else {
         (
-            SharedString::from(field.model.text().to_string()),
+            SharedString::from(field.display_text().into_owned()),
             style.color,
         )
     };
@@ -697,7 +765,8 @@ fn runs_for(field: &TextField, window: &Window) -> (SharedString, Vec<TextRun>) 
         underline: None,
         strikethrough: None,
     };
-    let runs = match field.model.marked().filter(|_| !empty) {
+    // Marked (preedit) offsets are model offsets; a masked field draws no preedit underline.
+    let runs = match field.model.marked().filter(|_| !empty && !field.masked) {
         Some(m) => vec![
             TextRun {
                 len: m.start,
@@ -800,10 +869,12 @@ impl Element for TextFieldElement {
             start += len + 1;
             y += h;
         }
+        let mask_bounds = field.masked.then(|| mask::boundaries(field.model.text()));
         let layout = FieldLayout {
             lines: lines.clone(),
             bounds,
             line_height: lh,
+            mask_bounds: mask_bounds.clone(),
         };
         let model = &field.model;
         let (caret_off, sel) = if empty {
@@ -850,6 +921,7 @@ impl Element for TextFieldElement {
             selections,
             caret,
             line_height: lh,
+            mask_bounds,
         }
     }
 
@@ -893,6 +965,7 @@ impl Element for TextFieldElement {
             lines: std::mem::take(&mut prepaint.lines),
             bounds,
             line_height: lh,
+            mask_bounds: prepaint.mask_bounds.take(),
         };
         self.field.update(cx, |f, _| f.layout = Some(layout));
     }

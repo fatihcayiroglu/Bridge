@@ -435,9 +435,9 @@ impl ClientView {
             f
         });
         let step_up_password = cx.new(|cx| {
-            let mut f = TextField::new(cx);
+            // Masked: never drawn, copied, cut or put on PRIMARY in clear.
+            let mut f = TextField::masked(cx);
             f.placeholder = "Şifre".into();
-            f.multiline = false;
             f.model.max_chars = Some(128);
             f.defer_submit_clear = true;
             f
