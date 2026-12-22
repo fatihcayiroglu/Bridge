@@ -1157,6 +1157,21 @@ impl MixState {
     }
 }
 
+/// Tells the system that the calling thread has a clock to keep. macOS otherwise groups its wake-ups
+/// with those of other threads: a sleep of 1 ms took 9 ms there, and the mixer fell behind the device
+/// (CI, macOS 15, 2026-12-23). Other systems wake a sleeping thread on time by default.
+fn keep_time() {
+    #[cfg(target_os = "macos")]
+    {
+        let class = libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE;
+        // SAFETY: changes only the scheduling class of the calling thread; there are no pointers.
+        let refused = unsafe { libc::pthread_set_qos_class_self_np(class, 0) };
+        if refused != 0 {
+            eprintln!("voice mixer: no interactive scheduling class ({refused})");
+        }
+    }
+}
+
 fn mix_loop(
     queues: Arc<Mutex<MixerQueues>>,
     stop: Arc<AtomicBool>,
@@ -1165,6 +1180,7 @@ fn mix_loop(
     controls: Arc<VoiceControls>,
     policy: RingPolicy,
 ) {
+    keep_time();
     let mut state = MixState::new(device_rate);
     let mut next = Instant::now();
     while !stop.load(Ordering::Relaxed) {
@@ -2082,6 +2098,7 @@ mod tests {
         let stop = Arc::new(AtomicBool::new(false));
         let (s2, st2) = (sink.clone(), stop.clone());
         let feeder = std::thread::spawn(move || {
+            keep_time();
             let mut tone = ToneSource::new(660.0, 12_000.0);
             let mut frame = [0i16; FRAME];
             let mut next = Instant::now();
@@ -2094,6 +2111,8 @@ mod tests {
                 }
             }
         });
+        // This thread stands for the device, which reads on time on every system.
+        keep_time();
         std::thread::sleep(Duration::from_millis(40));
         let pull = Duration::from_micros(10_667);
         let (mut out, mut underrun_after_warmup) = (vec![0f32; 8_192], 0u64);

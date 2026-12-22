@@ -41,6 +41,10 @@ dbus = "0.9.12"
 # prototypes/gpui-spikes/screencast. Links the system libpipewire-0.3.
 pipewire = "0.8.0"
 
+# The scheduling class of the mixer thread (devices::keep_time).
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = { version = "0.2", optional = true }
+
 # Windows camera (Media Foundation) and screen (Windows Graphics Capture) sources (video::windows).
 # Same `windows` 0.61 the vendored GPUI already locks; only features are added.
 [target.'cfg(target_os = "windows")'.dependencies.windows]

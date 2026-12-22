@@ -792,7 +792,7 @@ fn kick_and_come_back(lab: &mut Lab, server: &str, member: &str, invite: &str) {
     lab.0[0].act(|s| s.load_audit_log(server, 50, 0));
     lab.wait("the kick is in the audit log, with its reason", |a, _| {
         let log = &a.state.moderation.as_ref().unwrap().audit_log;
-        let kick = log.iter().find(|e| e.action == "kick");
+        let kick = log.iter().find(|e| e.action.as_deref() == Some("kick"));
         kick.is_some_and(|e| format!("{e:?}").contains("deneme"))
     });
     let link = bridge_shell::deeplink::DeepLink::Invite {

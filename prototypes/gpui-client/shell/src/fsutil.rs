@@ -28,6 +28,11 @@ pub fn create_new_private(path: &Path) -> io::Result<File> {
     options.open(path)
 }
 
+/// Flush a file that was just copied. Windows refuses this for a file opened only for reading.
+pub fn sync_file(path: &Path) -> io::Result<()> {
+    OpenOptions::new().write(true).open(path)?.sync_all()
+}
+
 /// Write `bytes` to `path` atomically: a new temporary sibling, fsync, rename over `path`, then
 /// fsync the directory (Unix). A crash leaves either the old or the new contents, never a mix.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {

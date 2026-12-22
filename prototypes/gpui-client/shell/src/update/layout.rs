@@ -219,7 +219,7 @@ impl InstallRoot {
             fs::create_dir_all(&dir)?;
             let part = fsutil::temp_sibling(&dir.join(exe), "installing")?;
             let copied = fs::copy(versions.join(name).join(exe), &part)
-                .and_then(|_| fs::File::open(&part)?.sync_all())
+                .and_then(|_| fsutil::sync_file(&part))
                 .and_then(|()| fs::rename(&part, dir.join(exe)));
             if copied.is_err() {
                 let _ = fs::remove_file(&part);
@@ -283,7 +283,7 @@ impl InstallRoot {
             if fs::rename(&staged.path, &exe).is_err() {
                 // Different file systems: copy, then sync.
                 fs::copy(&staged.path, &exe)?;
-                fs::File::open(&exe)?.sync_all()?;
+                fsutil::sync_file(&exe)?;
                 fs::remove_file(&staged.path)?;
             }
             #[cfg(unix)]
