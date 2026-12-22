@@ -6636,6 +6636,22 @@ impl ClientView {
             (None, None) => conn.to_string(),
         };
 
+        let update = self.state.update_ready.clone().map(|version| {
+            let name = i18n::tf(Msg::UpdateRestart, &[("version", &version)]);
+            self.press(
+                div()
+                    .px_2()
+                    .rounded(px(4.))
+                    .bg(rgb(0x248046))
+                    .child(name.clone()),
+                Press::new("update-restart", name),
+                cx,
+                |v, _, cx| {
+                    v.state.restart_wanted = true;
+                    cx.quit();
+                },
+            )
+        });
         let servers = self.state.servers.iter().enumerate().map(|(i, s)| {
             let id = s.id.clone();
             let selected = sel_server.as_deref() == Some(s.id.as_str());
@@ -7517,6 +7533,7 @@ impl ClientView {
                             .text_size(px(12.))
                             .text_color(rgb(0x949ba4))
                             .child(status)
+                            .children(update)
                             .child(a11y::track(a11y::STATUS.0, &map)),
                     ),
             )

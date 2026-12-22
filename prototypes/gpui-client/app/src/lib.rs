@@ -20,6 +20,7 @@ pub mod press;
 pub mod search;
 pub mod state;
 pub mod ui;
+pub mod updates;
 pub mod upload_sessions;
 pub mod video;
 mod voice;

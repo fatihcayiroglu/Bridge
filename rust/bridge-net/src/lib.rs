@@ -26,6 +26,7 @@ pub mod g7;
 pub mod messaging;
 pub mod models;
 pub mod realtime;
+pub mod release;
 pub mod rest;
 
 pub use g7::{

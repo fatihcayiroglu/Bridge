@@ -2119,6 +2119,21 @@ mod world {
     }
 
     #[gpui::test]
+    fn a_waiting_update_is_one_button_away_and_asks_for_a_restart(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        let name = "Bridge 1.2.0 hazır: yeniden başlat";
+        assert!(!h.has(name));
+        h.view.update(h.cx, |v, cx| {
+            v.state.update_ready = Some("1.2.0".into());
+            cx.notify();
+        });
+        h.cx.run_until_parked();
+        assert!(h.has(name));
+        h.click(name);
+        assert!(h.view.read_with(h.cx, |v, _| v.state.restart_wanted));
+    }
+
+    #[gpui::test]
     fn people_can_be_hidden_reported_and_removed_by_moderators(cx: &mut TestAppContext) {
         let mut h = setup(cx);
         h.enter(true);

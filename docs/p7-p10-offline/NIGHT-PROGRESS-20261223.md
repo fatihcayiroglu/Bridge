@@ -18,7 +18,8 @@ server on one Linux machine (WSL), no physical devices.
 | `323dcfd9` | The avatar belongs to the account (migration 107): another device shows the same one; in the personal export | 47 server suites (1 of them needs `docs/`, runs in CI); live: a second entry with another look got the kept one |
 | `acdbbf28` | Controller Pass across three processes with a hostile server in between; GPUI's accessibility layer gets its macOS adapter (it did not compile there) | `bridge-game-input` 38 tests, the X11 ones 7 times in a row; macOS: CI |
 | `50cdaa11` | Score, clock, turn and events of all ten games in ten languages (78 patterns; names are filled in last) | client 524 passed; every line in the recorded TypeScript matches is recognised |
-| next | After a lost connection the client goes back into the world and to its seat in the running match by itself; macOS has no capture targets, so that list is left out there | client 525 passed; live: `a_lost_connection_comes_back_to_the_running_match` cuts the TCP connections of one of three clients; `live_games` 4/4, `live_world` 1/1 |
+| `04314ba2` | After a lost connection the client goes back into the world and to its seat in the running match by itself; macOS has no capture targets, so that list is left out there | client 525 passed; live: `a_lost_connection_comes_back_to_the_running_match` cuts the TCP connections of one of three clients; `live_games` 4/4, `live_world` 1/1 |
+| next | Updates are wired into the client (they never were: a new version would have been rolled back after two starts); installers can repair, upgrade and uninstall; Bridge.app brings its first version; drafts and the outbox keep their keys in the macOS Keychain (macOS had no store and did not compile) | client 538 passed, `update_flow` 4/4, real app on trial under Xvfb became current; Windows and macOS: CI |
 | no change | Chess (draw, underpromotion, rematch), Draw Together and Watch Together with two and three native clients | `live_chess`, `live_draw_watch` on a real server |
 
 ## CI
@@ -30,3 +31,5 @@ server on one Linux machine (WSL), no physical devices.
 | Rust / GPUI 51173959778 | `ab6f7d7b` | success |
 | Quality Gate 51173953240 | `ab6f7d7b` | success |
 | Rust / GPUI 51177730688 | `e358c5f3` | failed: formatting of two test lines (mine); macOS: a deprecated alias in vendored `xattr`; Windows: compiled and Clippy clean for the first time, 44 tests stopped at a panic of the vendored test window. All fixed in the next commit |
+| Rust / GPUI 51185540099 | `b410166d` | Windows client green for the first time; macOS failed (compile errors behind `cfg`) |
+| Rust / GPUI 51192154980 | `04314ba2` | all green except macOS: one compile error left, no key store there |

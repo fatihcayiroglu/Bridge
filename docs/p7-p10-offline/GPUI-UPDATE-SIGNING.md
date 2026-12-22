@@ -136,15 +136,33 @@ Add the printed `public_key` to `PRODUCTION_PUBLIC_KEYS` in `shell/src/update/ma
 
 | OS | Definition | Layout | OS signing (owner) |
 |---|---|---|---|
-| Windows | `shell/packaging/windows/bridge.wxs` (WiX v4, per-user MSI) | `%LOCALAPPDATA%\Programs\Bridge\bridge-launcher.exe`, `versions\<v>\bridge-gpui.exe`. HKCU `bridge:` points at the launcher. The custom action runs `--bridge-shell-init` | Authenticode (OV or EV) on both executables and on the `.msi`. SmartScreen reputation follows the certificate. |
-| macOS | `shell/packaging/macos/Info.plist` (`CFBundleURLTypes` = `bridge`) | `Bridge.app` runs the launcher. Versions live in `~/Library/Application Support/Bridge/versions/`, so the signed bundle is never modified | Developer ID Application on the bundle **and on each version binary**. Notarization and stapling. Hardened runtime with microphone and camera entitlements. |
-| Linux | `shell/packaging/linux/install-user.sh` | `$XDG_DATA_HOME/bridge/…`, desktop entry + `xdg-mime` for `x-scheme-handler/bridge` | The release archive is distributed with a detached signature by the same Ed25519 key, or a distribution-package signature. |
+| Windows | `shell/packaging/windows/bridge.wxs` (WiX 5, per-user MSI) | `%LOCALAPPDATA%\Programs\Bridge\bridge-launcher.exe`, `versions\<v>\bridge-gpui.exe`. HKCU `bridge:` points at the launcher. Custom actions run `--bridge-shell-init` and, on uninstall, `--bridge-shell-remove` | Authenticode (OV or EV) on both executables and on the `.msi`. SmartScreen reputation follows the certificate. |
+| macOS | `shell/packaging/macos/bundle.sh`, `Info.plist` (`CFBundleURLTypes` = `bridge`) | `Bridge.app` runs the launcher. Versions live in `~/Library/Application Support/Bridge/versions/`, so the signed bundle is never modified | Developer ID Application on the bundle **and on each version binary**. Notarization and stapling. Hardened runtime with microphone and camera entitlements. |
+| Linux | `shell/packaging/linux/install-user.sh`, `uninstall-user.sh` | `$XDG_DATA_HOME/bridge/…`, desktop entry + `xdg-mime` for `x-scheme-handler/bridge` | The release archive is distributed with a detached signature by the same Ed25519 key, or a distribution-package signature. |
 
 The launcher checks only the state file and the version layout. The hash checks happen when an
 update is staged and installed (§2.9–2.10), and the OS enforces code signing on Windows and macOS.
 
-## 6. What is not done yet (tracked in `WORKSTREAM-G5.md`)
+## 6. How the app uses it
 
-- The HTTP fetch of `manifest.json` and `.sig` and the streaming download into `stage::Download`. The shell takes any `Read`; the app owns networking. This is wired when the shell is integrated into `app/src/main.rs`.
-- Persisting and checking `update-floor.json` in the app's update loop. The API exists (`Floor::load`/`save`).
-- Real installers built and run on each OS, and the OS-signing steps (§5). These need owner certificates.
+- `shell/src/update/check.rs` is one look at the feed: manifest and signature, `verify`, the floor
+  (`update-floor.json`), the hash-checked download, `install_staged`. `bridge-net`'s `ReleaseFeed`
+  fetches: HTTPS only, also after a redirect; no cookies, no account.
+- `app/src/updates.rs` runs it a minute after the start and then at the usual interval, on its own
+  thread. The feed address is set when a release is built (`BRIDGE_UPDATE_MANIFEST_URL`, the full
+  `https://…/manifest.json`; the signature is at the same address plus `.sig`). Without it, or
+  without a trusted key, nothing is requested. **Both are missing today, so updates are off.**
+- A version that waits is offered as a button; it starts with the next launch otherwise. The
+  launcher waits for the running app to end before it starts the new one.
+- The app reports itself healthy when its window has been up for five seconds or was closed in the
+  normal way. Two starts without that, and the launcher goes back to the version before.
+- Installers record the version through `--bridge-shell-init` (also as a repair or upgrade; an older
+  one is refused). `--bridge-shell-remove` clears what the app added: the MSI runs it on uninstall
+  (refused while such a version runs), `uninstall-user.sh` on Linux. `Bridge.app` carries its first
+  version and installs it in Application Support when it is opened. The person's data stays.
+
+Tested: `shell/tests/update_flow.rs` (real launcher, processes and, on Linux and macOS, installers;
+a key made for the run), `packaging/windows/test-msi.ps1` (CI only), the CI job *Installers*.
+
+Not done: a release signed with the production key, OS signatures and notarization (§5, owner), and
+a download from a real release host.

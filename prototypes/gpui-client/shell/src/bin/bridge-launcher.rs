@@ -2,9 +2,12 @@
 //! `install-state.json` (trial boots and rollback, see `bridge_shell::update::layout`) and starts
 //! it with the same arguments, so `bridge://` links and `--background` pass through.
 
+// No console window next to Bridge.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 use std::process::{Command, ExitCode};
 
-use bridge_shell::update::layout::{ENV_TRIAL, ENV_VERSION, InstallRoot};
+use bridge_shell::update::layout::{AFTER_EXIT, ENV_LAUNCHER, ENV_TRIAL, ENV_VERSION, InstallRoot};
 
 /// Windows and Linux: the launcher's own directory. macOS: the launcher is inside the signed
 /// Bridge.app, which updates must never modify, so versions live in Application Support.
@@ -18,32 +21,59 @@ fn install_root() -> Option<std::path::PathBuf> {
         .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf))
 }
 
+/// `Bridge.app/Contents/Resources/versions`, next to the launcher's `Contents/MacOS`.
+fn bundled_versions() -> Option<std::path::PathBuf> {
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
+    let exe = std::env::current_exe().ok()?;
+    let versions = exe.parent()?.parent()?.join("Resources/versions");
+    versions.is_dir().then_some(versions)
+}
+
 fn main() -> ExitCode {
     let Some(root) = install_root() else {
         eprintln!("bridge-launcher: cannot locate the install root");
         return ExitCode::FAILURE;
     };
-    // Installer hook: `bridge-launcher --bridge-shell-init <version> <exe-name>` records the
-    // freshly installed version (refuses if an install state already exists).
+    let root = InstallRoot::new(root);
+    // Installer hooks: `--bridge-shell-init <version> <exe-name>` records the version that was just
+    // put in place, `--bridge-shell-remove` clears what the app added to it since.
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.first().map(String::as_str) == Some("--bridge-shell-init") {
-        return match (args.get(1), args.get(2), args.len()) {
-            (Some(version), Some(exe), 3) => {
-                match InstallRoot::new(root).initialize(version, exe) {
-                    Ok(()) => ExitCode::SUCCESS,
-                    Err(e) => {
-                        eprintln!("bridge-launcher: {e}");
-                        ExitCode::FAILURE
-                    }
-                }
-            }
-            _ => {
-                eprintln!("usage: bridge-launcher --bridge-shell-init <version> <exe-name>");
-                ExitCode::from(2)
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let hook = match args[..] {
+        ["--bridge-shell-init", version, exe] => Some(root.set_installed(version, exe)),
+        ["--bridge-shell-remove"] => Some(root.remove()),
+        ["--bridge-shell-init", ..] => {
+            eprintln!("usage: bridge-launcher --bridge-shell-init <version> <exe-name>");
+            return ExitCode::from(2);
+        }
+        _ => None,
+    };
+    if let Some(done) = hook {
+        return match done {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("bridge-launcher: {e}");
+                ExitCode::FAILURE
             }
         };
     }
-    let choice = match InstallRoot::new(root).launch_choice() {
+    // A disk image has no installer to run: the bundle carries the version it was made with.
+    if let Some(versions) = bundled_versions()
+        && let Err(e) = root.adopt(&versions, "bridge-gpui")
+    {
+        eprintln!("bridge-launcher: the version in the bundle could not be installed: {e}");
+    }
+    let mut passed: Vec<_> = std::env::args_os().skip(1).collect();
+    // Restart after an update: the running Bridge must be gone before the next one starts, or the
+    // new one would only wake the old one up.
+    let after_exit = passed.first().is_some_and(|a| a == AFTER_EXIT);
+    if after_exit {
+        passed.remove(0);
+        let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
+    }
+    let choice = match root.launch_choice() {
         Ok(choice) => choice,
         Err(e) => {
             eprintln!("bridge-launcher: {e}");
@@ -57,9 +87,13 @@ fn main() -> ExitCode {
         );
     }
     let mut command = Command::new(&choice.exe);
-    command
-        .args(std::env::args_os().skip(1))
-        .env(ENV_VERSION, &choice.version);
+    command.args(passed).env(ENV_VERSION, &choice.version);
+    if let Ok(launcher) = std::env::current_exe() {
+        command.env(ENV_LAUNCHER, launcher);
+    }
+    if after_exit {
+        command.stdin(std::process::Stdio::null());
+    }
     if choice.trial {
         command.env(ENV_TRIAL, "1");
     } else {

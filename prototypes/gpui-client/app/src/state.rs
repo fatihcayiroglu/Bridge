@@ -997,6 +997,10 @@ pub struct AppState {
     pub channel_unread: BTreeMap<String, u32>,
     pub logs: HashMap<String, ChannelLog>,
     pub last_error: Option<String>,
+    /// An installed version of Bridge that starts with the next launch.
+    pub update_ready: Option<String>,
+    /// This person asked for that launch now.
+    pub restart_wanted: bool,
     pub voice: Option<VoiceUi>,
     voice_attempt: u64,
     local_talk_held: bool,

@@ -30,6 +30,11 @@ pub const MAX_TRIAL_BOOTS: u32 = 2;
 /// Environment variables the launcher sets for the app it starts.
 pub const ENV_VERSION: &str = "BRIDGE_SHELL_VERSION";
 pub const ENV_TRIAL: &str = "BRIDGE_SHELL_TRIAL";
+/// Where the launcher itself is: on macOS that is not in the install root.
+pub const ENV_LAUNCHER: &str = "BRIDGE_SHELL_LAUNCHER";
+/// First argument of the launcher: wait until standard input closes, which happens when the
+/// process that holds the other end has ended, and start the app then.
+pub const AFTER_EXIT: &str = "--bridge-shell-after-exit";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -143,6 +148,109 @@ impl InstallRoot {
             current: Some(version.into()),
             ..InstallState::default()
         })
+    }
+
+    /// What an installer records after it has put `versions/<version>/<exe>` in place: the first
+    /// version, the same one again (a repair), or a newer one than the app has updated itself to.
+    /// An older one is refused; so the history and the versions that failed here are kept.
+    pub fn set_installed(&self, version: &str, exe: &str) -> io::Result<()> {
+        let mut state = match self.load() {
+            Ok(state) => state,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                return self.initialize(version, exe);
+            }
+            Err(e) => return Err(e),
+        };
+        if !is_safe_file_name(exe) || !self.version_dir(version)?.join(exe).is_file() {
+            return Err(invalid("the version to record is not installed"));
+        }
+        let new = Version::parse(version).map_err(|e| invalid(e.to_string()))?;
+        let older = |other: &str| Version::parse(other).is_ok_and(|other| other < new);
+        let current = state.current.take();
+        if current
+            .as_deref()
+            .is_some_and(|c| c != version && !older(c))
+        {
+            return Err(invalid("a newer version is already installed"));
+        }
+        state.exe = exe.into();
+        // An installer may have taken the version before this one away.
+        let there = |v: &String| {
+            v != version
+                && self
+                    .version_dir(v)
+                    .is_ok_and(|dir| dir.join(&state.exe).is_file())
+        };
+        state.previous = current.or(state.previous.take()).filter(there);
+        state.pending = state
+            .pending
+            .filter(|p| p.version != version && !older(&p.version));
+        // Installed by hand: it gets another chance.
+        state.bad.retain(|bad| bad != version);
+        state.current = Some(version.into());
+        self.save(&state)
+    }
+
+    /// Takes over the version an application bundle carries (`<versions>/<version>/<exe>`), if it
+    /// is newer than what is installed here. The bundle itself is never changed.
+    pub fn adopt(&self, versions: &Path, exe: &str) -> io::Result<()> {
+        let state = match self.load() {
+            Ok(state) => Some(state),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e),
+        };
+        for entry in fs::read_dir(versions)? {
+            let name = entry?.file_name();
+            let Some((name, new)) = name
+                .to_str()
+                .and_then(|name| Some((name, Version::parse(name).ok()?)))
+            else {
+                continue;
+            };
+            let known = state.as_ref().is_some_and(|state| {
+                let current = state.current.as_deref().map(Version::parse);
+                state.bad.iter().any(|bad| bad == name)
+                    || current.is_some_and(|c| c.is_ok_and(|c| c >= new))
+            });
+            if known {
+                continue;
+            }
+            let dir = self.version_dir(name)?;
+            fs::create_dir_all(&dir)?;
+            let part = fsutil::temp_sibling(&dir.join(exe), "installing")?;
+            let copied = fs::copy(versions.join(name).join(exe), &part)
+                .and_then(|_| fs::File::open(&part)?.sync_all())
+                .and_then(|()| fs::rename(&part, dir.join(exe)));
+            if copied.is_err() {
+                let _ = fs::remove_file(&part);
+                return copied;
+            }
+            return self.set_installed(name, exe);
+        }
+        Ok(())
+    }
+
+    /// What an uninstaller cannot know about: the versions and records the app itself added. The
+    /// accounts and messages of the people using it are elsewhere and stay.
+    pub fn remove(&self) -> io::Result<()> {
+        let versions = self.root.join(VERSIONS_DIR);
+        if versions.exists() {
+            // Refused as a whole while a version is running (Windows), instead of half done.
+            let gone = fsutil::temp_sibling(&versions, "removing")?;
+            fs::rename(&versions, &gone)?;
+            fs::remove_dir_all(&gone)?;
+        }
+        let staging = self.root.join(super::check::STAGING_DIR);
+        if staging.exists() {
+            fs::remove_dir_all(staging)?;
+        }
+        for file in [super::check::FLOOR_FILE, STATE_FILE] {
+            match fs::remove_file(self.root.join(file)) {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+                _ => {}
+            }
+        }
+        Ok(())
     }
 
     /// Install a staged artifact as the pending version.
@@ -403,6 +511,78 @@ mod tests {
         assert_eq!(found.root(), root.root());
         assert_eq!(version, "1.0.0");
         assert!(InstallRoot::of_running_exe(Path::new("/tmp/target/debug/bridge-gpui")).is_none());
+    }
+
+    fn place(root: &InstallRoot, version: &str) {
+        let dir = root.root().join(VERSIONS_DIR).join(version);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("bridge-gpui"), version).unwrap();
+    }
+
+    #[test]
+    fn an_installer_repairs_and_upgrades_but_never_goes_back() {
+        let (dir, root) = setup();
+        root.set_installed("1.0.0", "bridge-gpui").unwrap();
+        assert_eq!(root.load().unwrap().current.as_deref(), Some("1.0.0"));
+        // An update waits and another one failed when the installer of a third one comes.
+        root.install_staged(&staged(&dir.path().join("s"), "1.1.0", b"x"))
+            .unwrap();
+        while root.launch_choice().unwrap().trial {}
+        root.install_staged(&staged(&dir.path().join("s"), "1.2.0", b"y"))
+            .unwrap();
+        assert!(root.set_installed("1.3.0", "bridge-gpui").is_err());
+        place(&root, "1.3.0");
+        root.set_installed("1.3.0", "bridge-gpui").unwrap();
+        let state = root.load().unwrap();
+        assert_eq!(state.current.as_deref(), Some("1.3.0"));
+        assert_eq!(state.previous.as_deref(), Some("1.0.0"));
+        assert_eq!((state.pending.clone(), state.bad.len()), (None, 1));
+        place(&root, "1.0.5");
+        assert!(root.set_installed("1.0.5", "bridge-gpui").is_err());
+        assert_eq!(root.load().unwrap(), state);
+        // The version before is gone with its installer: nothing to go back to.
+        place(&root, "1.4.0");
+        fs::remove_dir_all(root.root().join("versions/1.3.0")).unwrap();
+        root.set_installed("1.4.0", "bridge-gpui").unwrap();
+        assert_eq!(root.load().unwrap().previous, None);
+    }
+
+    #[test]
+    fn a_bundle_brings_its_version_unless_a_newer_one_is_there_or_it_failed() {
+        let dir = tempfile::tempdir().unwrap();
+        let bundle = InstallRoot::new(dir.path().join("Bridge.app"));
+        place(&bundle, "1.0.0");
+        let versions = bundle.root().join(VERSIONS_DIR);
+        let root = InstallRoot::new(dir.path().join("Application Support/Bridge"));
+        root.adopt(&versions, "bridge-gpui").unwrap();
+        let choice = root.launch_choice().unwrap();
+        assert_eq!((choice.version.as_str(), choice.trial), ("1.0.0", false));
+        assert_eq!(fs::read(choice.exe).unwrap(), b"1.0.0");
+
+        root.install_staged(&staged(&dir.path().join("s"), "1.2.0", b"x"))
+            .unwrap();
+        root.launch_choice().unwrap();
+        root.mark_healthy("1.2.0").unwrap();
+        root.adopt(&versions, "bridge-gpui").unwrap();
+        assert_eq!(root.launch_choice().unwrap().version, "1.2.0");
+        root.rollback().unwrap();
+        fs::remove_dir_all(&versions).unwrap();
+        place(&bundle, "1.2.0");
+        root.adopt(&versions, "bridge-gpui").unwrap();
+        assert_eq!(root.launch_choice().unwrap().version, "1.0.0");
+    }
+
+    #[test]
+    fn removing_leaves_only_what_the_installer_knows() {
+        let (dir, root) = setup();
+        fs::write(root.root().join("bridge-launcher"), b"l").unwrap();
+        root.install_staged(&staged(&dir.path().join("s"), "1.1.0", b"x"))
+            .unwrap();
+        root.remove().unwrap();
+        let left = fs::read_dir(root.root()).unwrap();
+        let left: Vec<_> = left.map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(left, ["bridge-launcher"]);
+        root.remove().unwrap();
     }
 
     #[test]

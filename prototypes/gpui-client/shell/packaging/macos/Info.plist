@@ -4,7 +4,7 @@
   Bridge.app/Contents/Info.plist. CFBundleExecutable is the stable launcher; versions live in
   ~/Library/Application Support/Bridge/versions/<version>/ (each a Developer ID-signed and
   notarized Mach-O; owner action, see docs/p7-p10-offline/GPUI-UPDATE-SIGNING.md), so updating
-  never modifies the signed bundle. @VERSION@ is replaced by the release script.
+  never modifies the signed bundle. @VERSION@ is replaced by bundle.sh.
 -->
 <plist version="1.0">
 <dict>
@@ -16,6 +16,8 @@
   <string>Bridge</string>
   <key>CFBundleExecutable</key>
   <string>bridge-launcher</string>
+  <key>CFBundleIconFile</key>
+  <string>Bridge</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>

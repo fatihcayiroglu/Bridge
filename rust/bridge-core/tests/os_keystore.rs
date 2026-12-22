@@ -1,7 +1,7 @@
 //! The real OS keystore binding. Where a Secret Service (or the Windows
 //! Credential Manager) is reachable, keys round-trip through it; where it is
 //! not, the provider must fail closed with `Backend` and write nothing.
-#![cfg(all(feature = "os-keystore", any(target_os = "linux", windows)))]
+#![cfg(all(feature = "os-keystore", any(target_os = "linux", target_os = "macos", windows)))]
 
 use std::sync::Arc;
 

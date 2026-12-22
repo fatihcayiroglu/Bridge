@@ -201,6 +201,60 @@ jobs:
       - name: Injection into real windows
         run: cargo test --locked -p bridge-game-input --test windows -- --nocapture
 
+  # The installers, the launcher and the update path on each system, up to a rollback. The packages
+  # are unsigned and hold a stand-in for the app, so this job does not wait for the client to build.
+  installers:
+    name: Installers (${{ matrix.system }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Linux
+            os: ubuntu-24.04
+          - system: Windows
+            os: windows-2025
+          - system: macOS
+            os: macos-15
+    defaults:
+      run:
+        shell: bash
+        working-directory: prototypes/gpui-client
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+
+      - name: Install, update, roll back, uninstall
+        run: cargo test --locked -p bridge-shell --test update_flow
+
+      # WiX 5 is the last major version without a maintenance fee.
+      - name: MSI package
+        if: matrix.system == 'Windows'
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          $app = cargo test --locked -p bridge-shell --test update_flow --no-run --message-format json |
+            ConvertFrom-Json | Where-Object { $_.executable -and $_.target.name -eq 'update_flow' }
+          & shell/packaging/windows/test-msi.ps1 -Launcher target/debug/bridge-launcher.exe -App $app.executable
+
+      # In a keychain made for this run: a key written by one process is read by the next.
+      - name: Keychain
+        if: matrix.system == 'macOS'
+        working-directory: rust
+        run: |
+          security create-keychain -p '' "$RUNNER_TEMP/bridge.keychain-db"
+          security default-keychain -s "$RUNNER_TEMP/bridge.keychain-db"
+          security unlock-keychain -p '' "$RUNNER_TEMP/bridge.keychain-db"
+          mkdir "$RUNNER_TEMP/keystore"
+          export BRIDGE_OS_KEYSTORE_FIXTURE_DIR=$RUNNER_TEMP/keystore
+          export BRIDGE_OS_KEYSTORE_FIXTURE_ACCOUNT=bridge-core-fixture-ci-$GITHUB_RUN_ID
+          cargo test --locked -p bridge-core --features sqlite,os-keystore --test os_keystore -- --nocapture
+
   # The client on the other two systems it is for. The Linux job says nothing about the code behind
   # cfg(windows) and cfg(target_os = "macos"). No window, device or signature is involved.
   gpui-client-native:

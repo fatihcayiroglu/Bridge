@@ -542,6 +542,7 @@ pub enum Msg {
     HudTowerPlaced,
     HudTowerMissed,
     HudTowerToppled,
+    UpdateRestart,
 }
 
 pub struct Entry {
@@ -557,7 +558,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 528] = [
+pub static CATALOG: [Entry; 529] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -8926,6 +8927,22 @@ pub static CATALOG: [Entry; 528] = [
             "{who} a renversé la tour !",
         ],
     ),
+    e(
+        Msg::UpdateRestart,
+        None,
+        [
+            "Bridge {version} hazır: yeniden başlat",
+            "Bridge {version} is ready: restart",
+            "Bridge {version} está listo: reiniciar",
+            "Bridge {version} готов: перезапустить",
+            "Bridge {version} の準備完了: 再起動",
+            "Bridge {version} 준비됨: 다시 시작",
+            "Bridge {version} 已就绪：重新启动",
+            "Bridge {version} está pronto: reiniciar",
+            "Bridge {version} ist bereit: neu starten",
+            "Bridge {version} est prêt : redémarrer",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -8952,7 +8969,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::HudTowerToppled as usize + 1,
+            Msg::UpdateRestart as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );
