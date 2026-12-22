@@ -140,7 +140,10 @@ impl KeyProvider for KeystoreKeyProvider {
 }
 
 /// The platform credential stores (`os-keystore` feature).
-#[cfg(all(feature = "os-keystore", any(target_os = "linux", target_os = "macos", windows)))]
+#[cfg(all(
+    feature = "os-keystore",
+    any(target_os = "linux", target_os = "macos", windows)
+))]
 pub mod os {
     use super::*;
 

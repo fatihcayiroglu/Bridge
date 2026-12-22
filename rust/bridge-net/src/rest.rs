@@ -751,14 +751,20 @@ impl Api {
         token: &str,
         server_id: &str,
         user_id: &str,
+        reason: &str,
     ) -> Result<ModerationActionResult> {
         let path = format!(
             "/servers/{}/members/{}/kick",
             crate::rest::url_encode(server_id),
             crate::rest::url_encode(user_id),
         );
-        self.mutate(Method::POST, &path, token, serde_json::json!({}))
-            .await
+        self.mutate(
+            Method::POST,
+            &path,
+            token,
+            serde_json::json!({ "reason": reason }),
+        )
+        .await
     }
 
     /// `GET /servers/:serverId/bans` — ban list.

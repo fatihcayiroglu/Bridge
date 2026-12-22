@@ -122,6 +122,22 @@ function auditProduction(): { findings: Finding[]; routes: number } {
   return { findings, routes: counter.routes };
 }
 
+const KNOWN_PAIRS: string[] = [
+  // The polls router is mounted at /channels for its other routes; polls are served under /polls.
+  'delete /channels/:pid <- /channels/:id',
+  // The lifecycle-aware reader is mounted first on purpose (routes/federation/lifecycle.ts).
+  'get /federation/users/:username/notes/:noteId <- /federation/users/:username/notes/:noteId',
+  // The search router is mounted at /servers for its other routes; search is served under /search.
+  'get /servers <- /servers',
+  // The threads router at its second address, which exists for the shorter form of the first.
+  'get /threads/channel/:threadId <- /threads/channel/:channelId',
+  'patch /channels/:pid <- /channels/:id',
+  // Hands the request on unless it came in under /webhooks (routes/bots.ts).
+  'post /bots/marketplace <- /bots/:webhookId',
+  // Both do the same (lib/memberKick.ts).
+  'post /servers/:serverId/members/:userId/kick <- /servers/:sid/members/:uid/kick',
+];
+
 describe('üretim bileşimi — rota parametre sözleşmesi', () => {
   it('denetim gerçekten üretim rotalarını geziyor (boş geçmez)', () => {
     // Gezinti kırılırsa "bulgu yok" anlamsızdır: rota sayısı ölçülür.
@@ -130,6 +146,40 @@ describe('üretim bileşimi — rota parametre sözleşmesi', () => {
 
   it('HİÇBİR handler yolunda bulunmayan bir parametreyi okumuyor', () => {
     expect(auditProduction().findings).toEqual([]);
+  });
+
+  // Express answers with the first route that matches. A second one for the same request looks
+  // alive in the test of its own router and never runs in production: that is how kicks stayed out
+  // of the audit log. A new pair has to be removed, or explained here.
+  it('no route is hidden by an earlier one, except the known pairs', () => {
+    const all: Array<[method: string, path: string]> = [];
+    const collect = (router: RouterLike, prefix: string): void => {
+      for (const layer of router.stack ?? []) {
+        if (layer.route) {
+          for (const method of Object.keys(layer.route.methods)) {
+            all.push([method, join(prefix, layer.route.path)]);
+          }
+        } else if (layer.handle && Array.isArray(layer.handle.stack)) {
+          collect(layer.handle as unknown as RouterLike, join(prefix, layer.__mountPath));
+        }
+      }
+    };
+    for (const m of mounts) {
+      const r = m.router as RouterLike | undefined;
+      if (r && Array.isArray(r.stack) && m.path.startsWith('/api/v1')) collect(r, m.path);
+    }
+    const parts = (path: string): string[] => path.split('/').map(s => (s.startsWith(':') ? ':' : s));
+    const covers = (first: string, later: string): boolean => {
+      const a = parts(first);
+      const b = parts(later);
+      return a.length === b.length && a.every((s, i) => s === ':' || s === b[i]);
+    };
+    const hidden = new Set<string>();
+    all.forEach(([method, path], at) => {
+      const by = all.slice(0, at).find(([m, p]) => m === method && covers(p, path));
+      if (by) hidden.add(`${method} ${path} <- ${by[1]}`.replaceAll('/api/v1', ''));
+    });
+    expect([...hidden].sort()).toEqual(KNOWN_PAIRS);
   });
 
   it('sunucu üye profili belgelenen `/api/servers/:serverId` yoluna bağlı (Faz 19)', () => {

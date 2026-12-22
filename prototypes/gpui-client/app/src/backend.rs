@@ -2598,9 +2598,12 @@ async fn moderation_exec(
         ModerationCmd::KickMember {
             server_id,
             user_id,
-            reason: _,
+            reason,
             generation,
-        } => match api.moderation_kick(token, &server_id, &user_id).await {
+        } => match api
+            .moderation_kick(token, &server_id, &user_id, &reason)
+            .await
+        {
             Ok(_) => {
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::MemberActioned {

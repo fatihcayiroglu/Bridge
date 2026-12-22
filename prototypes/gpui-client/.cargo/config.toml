@@ -1,0 +1,4 @@
+# The tests of the client expect Turkish texts, whatever the language of the computer. A value that is
+# set already wins.
+[env]
+BRIDGE_LOCALE = "tr"

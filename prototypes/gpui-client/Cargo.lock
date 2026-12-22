@@ -1134,6 +1134,7 @@ dependencies = [
  "image",
  "rusqlite",
  "serde_json",
+ "sys-locale",
  "tempfile",
  "tokio",
  "unicode-segmentation",

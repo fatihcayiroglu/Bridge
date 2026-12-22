@@ -22,7 +22,7 @@ function Assert-That([bool] $Condition, [string] $What) {
 
 function Build-Package([string] $Version) {
     $msi = Join-Path $work "Bridge-$Version.msi"
-    wix build (Join-Path $PSScriptRoot 'bridge.wxs') -d "Version=$Version" -d "SourceDir=$source" -o $msi
+    wix build (Join-Path $PSScriptRoot 'bridge.wxs') -d "Version=$Version" -d "SourceDir=$source" -o $msi | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "wix build $Version failed" }
     $msi
 }
