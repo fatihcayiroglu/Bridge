@@ -7,9 +7,10 @@
 //! so the migration is incremental and verifiable rather than a rewrite.
 //!
 //! Ported so far: kit (math, RNG, collisions), scene contract, protocol
-//! intents, Last One Standing (full game), Tower Chaos stability rule and
-//! Mini Kart track geometry. See `docs/p7-p10-offline/GAME-CORE-MIGRATION.md`.
+//! intents, Last One Standing and Hide & Seek (full games), Tower Chaos
+//! stability rule and Mini Kart track geometry. Status per game: `docs/p7-p10-offline/GPUI-ROADMAP-AUDIT-20261222.md`.
 
+pub mod hideseek;
 pub mod kart;
 pub mod kit;
 pub mod lastone;

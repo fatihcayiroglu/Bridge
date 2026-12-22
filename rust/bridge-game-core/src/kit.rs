@@ -47,9 +47,20 @@ impl std::ops::Sub for Vec2 {
     }
 }
 
-/// JavaScript `Math.round` (half rounds toward +∞), used for `round4`.
+/// JavaScript `Math.round`: halves round toward +∞, and a value in [-0.5, 0) rounds to -0
+/// (the sign reaches `atan2`, so it matters). `v - v.floor()` is exact, unlike `v + 0.5`,
+/// which rounds 0.49999999999999994 up to 1.
 pub fn js_round(v: f64) -> f64 {
-    (v + 0.5).floor()
+    if !v.is_finite() {
+        return v;
+    }
+    let down = v.floor();
+    let r = if v - down >= 0.5 { down + 1.0 } else { down };
+    if r == 0.0 && v.is_sign_negative() {
+        -0.0
+    } else {
+        r
+    }
 }
 
 /// `round4` from kit.ts: 4 decimal places.

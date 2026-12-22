@@ -2,6 +2,7 @@
 //! Regenerate the vectors with
 //! `node --experimental-strip-types client/staging/bridge-core/activities/games/tools/gen-rust-vectors.mjs`.
 
+use bridge_game_core::hideseek::{self, HideSeek};
 use bridge_game_core::kart::track_distance;
 use bridge_game_core::kit::{
     Box2, Rng, Vec2, collide_circles, js_round, resolve_circle_box, segment_hits_box,
@@ -265,4 +266,240 @@ fn scene_contract_draws_board_and_avatars() {
     assert_eq!(scene.prims.len(), 1 + 100 + 2 * 3);
     assert_eq!(scene.hud.len(), 2);
     assert!(scene.hud[0].starts_with("2 standing"));
+}
+
+fn ids(v: &Value) -> Vec<&str> {
+    v.as_array()
+        .expect("array")
+        .iter()
+        .map(|x| x.as_str().expect("id"))
+        .collect()
+}
+
+#[test]
+fn hide_and_seek_full_matches_typescript() {
+    let q = |v: f64| js_round(v * 1000.0) / 1000.0;
+    for run in load("hideseek.json").as_array().expect("array") {
+        let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
+        let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
+        let ticks = run["ticks"].as_u64().expect("ticks");
+        let chase = run["chase"].as_bool().expect("chase");
+        let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let mut game = HideSeek::new(&refs, &mut Rng::new(seed));
+        let mut inputs = Rng::new(seed ^ 0x2545_f491);
+        let frames = run["frames"].as_array().expect("frames");
+        let mut next_frame = 0;
+        for t in 1..=ticks {
+            for id in &refs {
+                let me = game.players.iter().find(|p| p.id == *id).expect("player");
+                let (mut x, mut z) = (q(inputs.range(-1.0, 1.0)), q(inputs.range(-1.0, 1.0)));
+                let action = inputs.next_f64() < 0.5;
+                if me.seeker && chase {
+                    let mut best: Option<(f64, f64)> = None;
+                    let mut bd = f64::INFINITY;
+                    for h in game.players.iter().filter(|h| !h.seeker) {
+                        let (dx, dz) = (h.pos.x - me.pos.x, h.pos.z - me.pos.z);
+                        let d2 = dx * dx + dz * dz;
+                        if d2 < bd {
+                            bd = d2;
+                            best = Some((dx, dz));
+                        }
+                    }
+                    if let Some((dx, dz)) = best {
+                        let m = dx.abs().max(dz.abs()).max(1e-9);
+                        (x, z) = (q(dx / m), q(dz / m));
+                    }
+                }
+                game.apply(id, Intent::stick(x, z, false, action).expect("valid stick"))
+                    .expect("apply");
+            }
+            game.tick(0.05);
+            let frame = &frames[next_frame];
+            if frame["t"].as_u64() != Some(t) {
+                continue;
+            }
+            let label = format!("seed {seed} tick {t}");
+            close(game.time, f(&frame["time"]), 1e-12, &label);
+            assert_eq!(
+                game.done,
+                frame["done"].as_bool().expect("done"),
+                "{label} done"
+            );
+            assert_eq!(
+                game.event,
+                frame["event"].as_str().expect("event"),
+                "{label} event"
+            );
+            let want_players = frame["players"].as_array().expect("players");
+            assert_eq!(game.players.len(), want_players.len(), "{label} players");
+            for (p, want) in game.players.iter().zip(want_players) {
+                assert_eq!(p.id, want["id"].as_str().expect("id"), "{label} order");
+                assert_eq!(
+                    p.seeker,
+                    want["seeker"].as_bool().expect("seeker"),
+                    "{label} {} seeker",
+                    p.id
+                );
+                for (got, key) in [
+                    (p.pos.x, "x"),
+                    (p.pos.z, "z"),
+                    (p.vel.x, "vx"),
+                    (p.vel.z, "vz"),
+                    (p.facing, "f"),
+                ] {
+                    close(got, f(&want[key]), 1e-7, &format!("{label} {} {key}", p.id));
+                }
+                assert_eq!(
+                    p.tagged_at,
+                    want["taggedAt"].as_f64(),
+                    "{label} {} tagged at",
+                    p.id
+                );
+                assert_eq!(
+                    u64::from(p.tags),
+                    want["tags"].as_u64().expect("tags"),
+                    "{label} {} tags",
+                    p.id
+                );
+            }
+            if let Some(visible) = frame.get("visible") {
+                for viewer in &refs {
+                    let got: Vec<String> = game
+                        .view(viewer)
+                        .players
+                        .into_iter()
+                        .map(|p| p.id)
+                        .collect();
+                    assert_eq!(got, ids(&visible[*viewer]), "{label} what {viewer} sees");
+                }
+            }
+            next_frame += 1;
+            if next_frame == frames.len() {
+                break;
+            }
+        }
+        assert_eq!(next_frame, frames.len(), "seed {seed}: all frames compared");
+
+        let result = game.result();
+        let want = &run["result"];
+        assert!(result.finished, "seed {seed} finished");
+        assert_eq!(result.winners, ids(&want["winners"]), "seed {seed} winners");
+        assert_eq!(result.reason, want["reason"].as_str(), "seed {seed} reason");
+        let want_scores = want["scores"].as_object().expect("scores");
+        assert_eq!(result.scores.len(), want_scores.len(), "seed {seed} scores");
+        for (id, score) in &result.scores {
+            close(
+                *score,
+                f(&want_scores[id.as_str()]),
+                0.0,
+                &format!("seed {seed} score {id}"),
+            );
+        }
+
+        let view = game.view("p0");
+        assert_eq!(
+            view.hiders_left,
+            usize::try_from(run["view"]["hidersLeft"].as_u64().expect("left")).expect("usize")
+        );
+        let scene = hideseek::scene(&view);
+        let want_scene = &run["scene"];
+        assert_eq!(
+            scene.prims.len(),
+            usize::try_from(want_scene["prims"].as_u64().expect("prims")).expect("usize"),
+            "seed {seed} prims"
+        );
+        close(scene.zoom, f(&want_scene["zoom"]), 0.0, "zoom");
+        for (k, key) in ["x", "y", "z"].into_iter().enumerate() {
+            close(
+                scene.focus[k],
+                f(&want_scene["focus"][key]),
+                1e-9,
+                &format!("seed {seed} focus {key}"),
+            );
+        }
+        assert_eq!(scene.hud, ids(&want_scene["hud"]), "seed {seed} hud");
+    }
+}
+
+#[test]
+fn hide_and_seek_never_sends_hidden_players() {
+    let mut game = HideSeek::new(&["a", "b", "c"], &mut Rng::new(9));
+    let seeker = game.first_seeker.clone();
+    let hider = game
+        .players
+        .iter()
+        .find(|p| !p.seeker)
+        .expect("hider")
+        .id
+        .clone();
+    // Put the hider behind the centre hedge (16..24, z 19..20) from the seeker.
+    for p in &mut game.players {
+        p.pos = if p.id == seeker {
+            Vec2::new(20.0, 16.0)
+        } else {
+            Vec2::new(20.0, 23.0)
+        };
+    }
+    let seen: Vec<String> = game
+        .view(&seeker)
+        .players
+        .into_iter()
+        .map(|p| p.id)
+        .collect();
+    assert!(!seen.contains(&hider), "hedge blocks the view: {seen:?}");
+    assert!(
+        game.view("spectator").players.is_empty(),
+        "a spectator sees nobody"
+    );
+    let teammates: Vec<String> = game
+        .view(&hider)
+        .players
+        .into_iter()
+        .map(|p| p.id)
+        .collect();
+    assert_eq!(
+        teammates.len(),
+        2,
+        "hiders always see each other: {teammates:?}"
+    );
+    // In the open and within range the seeker sees the hider.
+    for p in &mut game.players {
+        if p.id == hider {
+            p.pos = Vec2::new(20.0, 12.0);
+        }
+    }
+    assert!(game.view(&seeker).players.iter().any(|p| p.id == hider));
+}
+
+#[test]
+fn js_round_matches_math_round_including_signed_zero() {
+    // (input, Math.round(input)) from Node; -0.0 means JavaScript returned -0.
+    let cases: [(f64, f64); 15] = [
+        (-0.4, -0.0),
+        (-0.5, -0.0),
+        (-0.6, -1.0),
+        (-0.0, -0.0),
+        (0.0, 0.0),
+        (0.5, 1.0),
+        (1.5, 2.0),
+        (2.5, 3.0),
+        (-1.5, -1.0),
+        (-2.5, -2.0),
+        (0.499_999_999_999_999_94, 0.0),
+        (-0.499_999_999_999_999_94, -0.0),
+        (4_503_599_627_370_497.0, 4_503_599_627_370_497.0),
+        (-4_503_599_627_370_497.0, -4_503_599_627_370_497.0),
+        (1e300, 1e300),
+    ];
+    for (v, want) in cases {
+        let got = js_round(v);
+        assert!(
+            got.to_bits() == want.to_bits(),
+            "Math.round({v:e}): rust {got:e} (negative: {}) vs js {want:e} (negative: {})",
+            got.is_sign_negative(),
+            want.is_sign_negative()
+        );
+    }
+    assert!(js_round(f64::NAN).is_nan());
 }

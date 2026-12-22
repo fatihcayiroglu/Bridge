@@ -12,6 +12,7 @@ import { Rng, resolveCircleBox, collideCircles, segmentHitsBox } from '../kit.ts
 import { landBlock } from '../tower.ts';
 import { trackDistance } from '../kart.ts';
 import { lastOneGame } from '../lastone.ts';
+import { hideSeekGame, hideSeekScene } from '../hideseek.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, '../../../../../../rust/bridge-game-core/vectors');
@@ -78,4 +79,46 @@ function lastOneRun(seed, n, ticks) {
   return { seed, n, ticks, frames, result: lastOneGame.result(s) };
 }
 write('lastone.json', [lastOneRun(7, 4, 400), lastOneRun(99, 8, 400), lastOneRun(12345, 16, 300)]);
+
+// 6. Full Hide & Seek simulations. Hiders wander on a seeded stream; seekers chase the
+// nearest hider (squared distance, no hypot, so both languages pick the same target) and
+// hold action, so tagging, the end conditions and the anti-wallhack view are all exercised.
+function hideSeekRun(seed, n, ticks, chase = true) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = hideSeekGame.create(players, new Rng(seed));
+  const inputs = new Rng((seed ^ 0x2545f491) >>> 0);
+  const q = v => Math.round(v * 1000) / 1000;
+  const frames = [];
+  for (let t = 1; t <= ticks; t++) {
+    for (const id of players) {
+      const me = s.players.find(p => p.id === id);
+      let x = q(inputs.range(-1, 1)), z = q(inputs.range(-1, 1));
+      const action = inputs.next() < 0.5;
+      if (me.seeker && chase) {
+        let best = null, bd = Infinity;
+        for (const h of s.players) {
+          if (h.seeker) continue;
+          const dx = h.pos.x - me.pos.x, dz = h.pos.z - me.pos.z, d2 = dx * dx + dz * dz;
+          if (d2 < bd) { bd = d2; best = { dx, dz }; }
+        }
+        if (best) { const m = Math.max(Math.abs(best.dx), Math.abs(best.dz), 1e-9); x = q(best.dx / m); z = q(best.dz / m); }
+      }
+      hideSeekGame.apply(s, id, hideSeekGame.parseInput({ kind: 'stick', x, z, jump: false, action }));
+    }
+    hideSeekGame.tick(s, 0.05);
+    const finished = hideSeekGame.result(s).finished;
+    if (t % 20 === 0 || finished) {
+      const frame = { t, time: s.time, done: s.done, event: s.event,
+        players: s.players.map(p => ({ id: p.id, seeker: p.seeker, x: p.pos.x, z: p.pos.z, vx: p.vel.x, vz: p.vel.z,
+          f: p.facing, taggedAt: p.taggedAt, tags: p.tags })) };
+      if (t % 100 === 0 || finished) frame.visible = Object.fromEntries(players.map(v => [v, hideSeekGame.view(s, v).players.map(p => p.id)]));
+      frames.push(frame);
+    }
+    if (finished) break;
+  }
+  const view = hideSeekGame.view(s, 'p0');
+  const scene = hideSeekScene(view);
+  return { seed, n, ticks, chase, frames, result: hideSeekGame.result(s), view, scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+write('hideseek.json', [hideSeekRun(3, 3, 2800), hideSeekRun(77, 6, 2800), hideSeekRun(4242, 12, 2800), hideSeekRun(5, 4, 2800, false)]);
 process.stdout.write(`vectors written to ${out}\n`);
