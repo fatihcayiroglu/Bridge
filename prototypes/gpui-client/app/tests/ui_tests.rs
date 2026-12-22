@@ -1880,4 +1880,94 @@ mod world {
         });
         assert!(!h.labels().iter().any(|(_, l)| l.contains("3B dünya")));
     }
+    #[gpui::test]
+    fn a_portal_opens_a_game_that_takes_the_keys(cx: &mut TestAppContext) {
+        use bridge_game_core::{games::View, golf, kit::Rng, protocol::Intent};
+        use bridge_gpui_client::world::game::{GameResult, GameState, Phase, Player};
+        let mut h = setup(cx);
+        h.enter(false);
+        assert!(!h.has("Mini Golf 3D oyna"), "not at the portal");
+        let mut there = avatar("me", 0.0);
+        there.at = Vec2::new(-12.0, 23.0);
+        h.world(WorldEvent::Avatar {
+            revision: 2,
+            avatar: there,
+        });
+        h.click("Mini Golf 3D oyna");
+        assert_eq!(h.world_sent(), [WorldCommand::Portal("mini-golf")]);
+
+        let player = |id: &str, name: &str| Player {
+            id: id.into(),
+            name: name.into(),
+            connected: true,
+        };
+        let mut golf = golf::Golf::new(&["me", "bob"], &mut Rng::new(1));
+        golf.order = vec!["me".into(), "bob".into()];
+        let state = |phase, golf: Option<&golf::Golf>, result| {
+            WorldEvent::Game(Box::new(GameState {
+                info: bridge_game_core::games::lookup("mini-golf").unwrap(),
+                phase,
+                round: 1,
+                host: Some("me".into()),
+                you: "me".into(),
+                players: vec![player("me", "Ben"), player("bob", "Barış")],
+                view: golf.map(|g| View::Golf(g.view("me"))),
+                result,
+            }))
+        };
+        h.world(state(Phase::Lobby, None, None));
+        assert!(!h.has("Dans et"), "emotes are not seen here");
+        assert!(!h.has("Vur"));
+        h.click("Oyunu başlat");
+        assert_eq!(h.world_sent(), [WorldCommand::GameStart]);
+
+        h.world(state(Phase::Playing, Some(&golf), None));
+        assert!(!h.has("Oyunu başlat"));
+        h.click("Oynamak için buraya tıkla");
+        let key = |h: &mut Harness, key: &str| {
+            h.cx.simulate_event(gpui::KeyDownEvent {
+                keystroke: gpui::Keystroke::parse(key).unwrap(),
+                is_held: false,
+            });
+        };
+        key(&mut h, "d");
+        h.wait(400);
+        key(&mut h, "space");
+        h.wait(100);
+        let sent = h.world_sent();
+        let [
+            WorldCommand::GameInput {
+                sequence: 1,
+                intent: Intent::Shot { angle, .. },
+            },
+        ] = sent[..]
+        else {
+            panic!("the avatar does not walk meanwhile: {sent:?}")
+        };
+        assert!(angle > 0.2, "aimed to the right: {angle}");
+        h.click("Vur");
+        h.wait(100);
+        assert_eq!(h.world_sent().len(), 1, "the button does the same");
+
+        golf.order.reverse();
+        h.world(state(Phase::Playing, Some(&golf), None));
+        assert!(!h.has("Vur"), "Barış's turn");
+        let result = GameResult {
+            winners: vec!["bob".into()],
+        };
+        h.world(state(Phase::Finished, Some(&golf), Some(result)));
+        assert!(
+            h.labels().iter().any(|(_, l)| l.contains("Kazanan: Barış")),
+            "{:?}",
+            h.labels()
+        );
+        assert!(h.has("Yeniden oyna"));
+        h.click("Oyundan çık");
+        assert_eq!(h.world_sent(), [WorldCommand::GameLeave]);
+        h.world(WorldEvent::GameClosed {
+            game: "mini-golf".into(),
+            reason: "left".into(),
+        });
+        assert!(h.has("Mini Golf 3D oyna") && h.has("Dans et"));
+    }
 }

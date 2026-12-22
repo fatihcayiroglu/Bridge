@@ -4,16 +4,20 @@
 //! of the answers so that walking feels immediate, and walks the others smoothly between updates.
 //! Nothing here knows GPUI or a clock: [`WorldUi::tick`] gets the time and the keys.
 
+pub mod game;
 pub(crate) mod render;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use bridge_game_core::{
     avatar::{Appearance, Emote, Part, Pose},
+    games,
     kit::Vec2,
+    protocol::Intent,
     scene::Scene,
     world::{self, District},
 };
+use game::{GameState, GameUi, Held, Phase};
 use serde_json::{Value, json};
 
 /// Walking speed; the server accepts up to 4 m/s, and the rest absorbs network jitter.
@@ -49,6 +53,14 @@ pub enum WorldCommand {
         user_id: String,
         reason: Reason,
     },
+    /// Enters the game behind a portal, or comes back to it.
+    Portal(&'static str),
+    GameStart,
+    GameInput {
+        sequence: u64,
+        intent: Intent,
+    },
+    GameLeave,
 }
 
 impl WorldCommand {
@@ -68,6 +80,13 @@ impl WorldCommand {
                 "world:report",
                 json!({ "userId": user_id, "reason": reason.key() }),
             ),
+            Self::Portal(game) => ("world:portal", json!({ "game": game })),
+            Self::GameStart => ("world:game-start", json!({})),
+            Self::GameInput { sequence, intent } => (
+                "world:game-input",
+                json!({ "sequence": sequence, "input": game::intent_json(intent) }),
+            ),
+            Self::GameLeave => ("world:game-leave", json!({})),
         };
         payload["channelId"] = channel_id.into();
         (event, payload)
@@ -153,6 +172,9 @@ pub enum WorldNotice {
     Failed,
     Reported,
     ReportFailed,
+    /// The game has started, or every seat is taken.
+    GameFull,
+    GameFailed,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -179,6 +201,11 @@ pub enum WorldEvent {
         at: Option<Vec2>,
     },
     Reported,
+    Game(Box<GameState>),
+    GameClosed {
+        game: String,
+        reason: String,
+    },
 }
 
 impl WorldEvent {
@@ -219,6 +246,11 @@ impl WorldEvent {
                 }
             }
             "world:reported" => Self::Reported,
+            "world:game" => Self::Game(Box::new(GameState::from_json(payload)?)),
+            "world:game-closed" => Self::GameClosed {
+                game: text("game")?,
+                reason: text("reason")?,
+            },
             _ => return None,
         };
         Some((text("channelId")?, parsed))
@@ -296,6 +328,8 @@ pub struct WorldUi {
     pub selected: Option<String>,
     pub editing: bool,
     pub notice: Option<WorldNotice>,
+    /// The game this person sits at; their avatar waits at the portal meanwhile.
+    pub game: Option<GameUi>,
     now: f64,
     /// Where the server last said, or will say, this person is.
     base: Vec2,
@@ -342,6 +376,7 @@ impl WorldUi {
             selected: None,
             editing: false,
             notice: None,
+            game: None,
             now: 0.0,
             trail: VecDeque::new(),
             pending: None,
@@ -411,6 +446,20 @@ impl WorldUi {
             }
             WorldEvent::Refused { op, code, at } => return self.refused(&op, &code, at),
             WorldEvent::Reported => self.notice = Some(WorldNotice::Reported),
+            WorldEvent::Game(state) => match &mut self.game {
+                Some(game) if game.state.info == state.info => game.update(*state),
+                _ => {
+                    self.notice = None;
+                    self.trail.clear();
+                    self.game = Some(GameUi::new(*state, self.now));
+                }
+            },
+            WorldEvent::GameClosed { game, reason } => {
+                if self.game.as_ref().is_some_and(|g| g.state.info.id == game) {
+                    self.game = None;
+                    self.notice = (reason == "error").then_some(WorldNotice::GameFailed);
+                }
+            }
         }
         Outcome::Stay
     }
@@ -459,12 +508,49 @@ impl WorldUi {
                 }
             }
             "report" => self.notice = Some(WorldNotice::ReportFailed),
+            "portal" => {
+                self.notice = Some(match code {
+                    "MATCH_FULL" | "MATCH_IN_PROGRESS" => WorldNotice::GameFull,
+                    _ => WorldNotice::GameFailed,
+                });
+            }
+            // Usually a turn that was just over; the next view shows what counts.
+            "game-start" | "game-input" | "game-leave" => {
+                if code == "NOT_IN_GAME" {
+                    self.game = None;
+                } else if let Some(game) = &mut self.game {
+                    game.refused();
+                }
+            }
             _ => self.notice = Some(WorldNotice::Failed),
         }
         Outcome::Stay
     }
 
-    /// Advances to `now` (seconds on a steady clock) with the direction keys held.
+    /// The game whose portal this person stands at, as far as the server knows.
+    pub fn portal(&self) -> Option<&'static games::Info> {
+        let near = world::portal_near(self.own()?.at)?;
+        games::lookup(near.game).filter(|_| self.game.is_none())
+    }
+
+    pub fn playing(&self) -> bool {
+        let game = self.game.as_ref();
+        game.is_some_and(|g| g.state.phase == Phase::Playing)
+    }
+
+    /// Advances to `now` (seconds on a steady clock) with these keys held: they walk in the world,
+    /// or play the game this person sits at.
+    pub fn step(&mut self, now: f64, held: Held) -> Option<WorldCommand> {
+        let Some(game) = &mut self.game else {
+            return self.tick(now, held.dir);
+        };
+        let input = game.tick(now, held);
+        let input = input.map(|(sequence, intent)| WorldCommand::GameInput { sequence, intent });
+        // One message at a time; the world's own only tells that this client is still there.
+        input.or_else(|| self.tick(now, Vec2::new(0.0, 0.0)))
+    }
+
+    /// Advances the world itself with the direction keys held.
     pub fn tick(&mut self, now: f64, dir: Vec2) -> Option<WorldCommand> {
         if self.now == 0.0 {
             (self.last_send, self.heard) = (now, now);
@@ -535,6 +621,9 @@ impl WorldUi {
     }
 
     pub fn scene(&self, hidden: &BTreeSet<String>) -> Scene {
+        if let Some(game) = &self.game {
+            return game.scene();
+        }
         let people: Vec<_> = self
             .people
             .iter()
@@ -546,6 +635,9 @@ impl WorldUi {
 
     /// Names and where their owners' heads are, for the labels over the picture.
     pub fn labels(&self, hidden: &BTreeSet<String>) -> Vec<(String, [f64; 3])> {
+        if let Some(game) = &self.game {
+            return game.labels();
+        }
         let shown = self.people.iter();
         let shown = shown.filter(|(id, _)| **id != self.me && !hidden.contains(*id));
         shown

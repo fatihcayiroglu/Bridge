@@ -875,7 +875,11 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
     if s.world.is_some() {
         let mut walk = Node::new(Role::Button);
         let focused = v.world_walk_focus.is_focused(window);
-        walk.set_label(world_ui::walk_label(l, focused));
+        walk.set_label(world_ui::walk_label(l, s, focused));
+        let hud = world_ui::hud(l, s);
+        if !hud.is_empty() {
+            walk.set_description(hud.join(" · "));
+        }
         walk.add_action(Action::Focus);
         walk.add_action(Action::Click);
         if let Some(r) = b(WORLD_WALK.0) {

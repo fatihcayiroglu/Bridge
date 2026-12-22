@@ -1067,6 +1067,9 @@ dependencies = [
 [[package]]
 name = "bridge-game-core"
 version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "bridge-game-input"

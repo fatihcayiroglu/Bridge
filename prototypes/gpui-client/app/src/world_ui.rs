@@ -8,6 +8,7 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use bridge_game_core::{
     avatar::{Appearance, Emote, Part},
+    games::Control,
     kit::Vec2,
     world::District,
 };
@@ -24,7 +25,9 @@ use crate::{
     state::AppState,
     ui::ClientView,
     world::{
-        AvatarState, Reason, WorldCommand, WorldNotice, look_from_json, look_json,
+        AvatarState, Reason, WorldCommand, WorldNotice,
+        game::{GameUi, Held, Phase, Press},
+        look_from_json, look_json,
         render::{Frame, HEIGHT, Renderer, WIDTH},
     },
 };
@@ -32,6 +35,7 @@ use crate::{
 /// Key context of the picture: letters walk instead of triggering shortcuts.
 pub const CTX_WORLD: &str = "World";
 const LEAVE_KEY: &str = "Tab";
+const PLACE_KEY: &str = "P";
 const FRAME_EVERY: Duration = Duration::from_millis(33);
 
 #[derive(Debug, Clone, PartialEq)]
@@ -44,6 +48,8 @@ pub enum Act {
     Select(String),
     /// Hides or shows this person, on this computer only.
     Hide(String),
+    /// The same as its key on the picture of a game.
+    Press(Press),
 }
 
 /// One button. `slot` names its focus handle and accessibility node.
@@ -63,8 +69,9 @@ const PERSON: usize = PART + Part::ALL.len();
 /// A world holds 16 people, this one included.
 const MAX_OTHERS: usize = 15;
 const ABOUT: usize = PERSON + MAX_OTHERS;
+const GAME: usize = ABOUT + 2 + Reason::ALL.len();
 /// Focus handles needed.
-pub const SLOTS: usize = ABOUT + 2 + Reason::ALL.len();
+pub const SLOTS: usize = GAME + 5;
 
 fn whose(avatar: &AvatarState) -> String {
     who(&Person {
@@ -92,6 +99,35 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
     };
     add(DOOR, tx(Msg::WorldLeave), Act::Leave, Tone::Plain);
 
+    if let Some(game) = &world.game {
+        if game.can_shoot() {
+            let shoot = Act::Press(Press::Main);
+            add(GAME, tx(Msg::WorldShoot), shoot, Tone::Plain);
+        }
+        if game.can_drop() {
+            let drop = Act::Press(Press::Main);
+            add(GAME + 1, tx(Msg::WorldDrop), drop, Tone::Plain);
+        }
+        if game.can_place() {
+            let label = i18n::textf(l, Msg::WorldPlace, &[("key", PLACE_KEY)]);
+            add(GAME + 2, label, Act::Press(Press::Place), Tone::Plain);
+        }
+        if game.can_start() {
+            let label = match game.state.phase {
+                Phase::Finished => Msg::WorldGameAgain,
+                _ => Msg::WorldGameStart,
+            };
+            let start = Act::Send(WorldCommand::GameStart);
+            add(GAME + 3, tx(label), start, Tone::Plain);
+        }
+        let leave = Act::Send(WorldCommand::GameLeave);
+        add(GAME + 4, tx(Msg::WorldGameLeave), leave, Tone::Plain);
+    } else if let Some(info) = world.portal() {
+        let label = i18n::textf(l, Msg::WorldPlay, &[("game", info.title)]);
+        let play = Act::Send(WorldCommand::Portal(info.id));
+        add(GAME, label, play, Tone::Plain);
+    }
+
     let sitting = world.own().is_some_and(|me| me.emote == Emote::Sit);
     let sit = if sitting {
         (Msg::WorldStand, Emote::None)
@@ -104,12 +140,16 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
         (Msg::WorldDance, Emote::Dance),
         sit,
     ];
-    for (i, (msg, emote)) in emotes.into_iter().enumerate() {
+    // At a game nobody sees them.
+    let emotes = emotes.into_iter().filter(|_| world.game.is_none());
+    for (i, (msg, emote)) in emotes.enumerate() {
         let act = Act::Send(WorldCommand::Emote(emote));
         add(EMOTE + i, tx(msg), act, Tone::Plain);
     }
 
-    if world.editing {
+    if world.game.is_some() {
+        // The avatar is not in the picture now.
+    } else if world.editing {
         add(EDIT, tx(Msg::WorldLookDone), Act::Edit, Tone::Chosen);
         for (i, part) in Part::ALL.into_iter().enumerate() {
             let msg = match part {
@@ -170,7 +210,9 @@ pub fn items(l: Locale, state: &AppState) -> Vec<Item> {
 pub fn lines(l: Locale, state: &AppState) -> Vec<String> {
     let tx = |msg| i18n::text(l, msg).to_owned();
     let mut lines = Vec::new();
-    if let Some(world) = &state.world {
+    if let Some(game) = state.world.as_ref().and_then(|w| w.game.as_ref()) {
+        lines.extend(game_lines(l, game));
+    } else if let Some(world) = &state.world {
         lines.push(tx(match world.district() {
             District::Plaza => Msg::WorldPlaza,
             District::Park => Msg::WorldPark,
@@ -193,26 +235,74 @@ pub fn lines(l: Locale, state: &AppState) -> Vec<String> {
             WorldNotice::Failed => Msg::WorldErrFailed,
             WorldNotice::Reported => Msg::WorldReported,
             WorldNotice::ReportFailed => Msg::WorldErrReport,
+            WorldNotice::GameFull => Msg::WorldErrGameFull,
+            WorldNotice::GameFailed => Msg::WorldErrGame,
         }));
     }
     lines
 }
 
-pub fn walk_label(l: Locale, focused: bool) -> String {
-    if focused {
-        i18n::textf(l, Msg::WorldWalkActive, &[("key", LEAVE_KEY)])
-    } else {
-        i18n::text(l, Msg::WorldWalkStart).into()
+/// What changes rarely: which game, who starts it, who won.
+fn game_lines(l: Locale, game: &GameUi) -> Vec<String> {
+    let (state, info) = (&game.state, game.state.info);
+    let mut lines = vec![info.title.to_owned()];
+    if state.phase == Phase::Playing {
+        return lines;
     }
+    if let Some(result) = &state.result {
+        let names: Vec<&str> = result.winners.iter().map(|id| state.name(id)).collect();
+        lines.push(if names.is_empty() {
+            i18n::text(l, Msg::WorldGameOver).into()
+        } else {
+            i18n::textf(l, Msg::WorldGameWinner, &[("names", &names.join(", "))])
+        });
+    }
+    let [n, min, max] = [state.players.len(), info.min_players, info.max_players];
+    let [n, min, max] = [n, min, max].map(|v| v.to_string());
+    let seats = [("n", n.as_str()), ("min", &min), ("max", &max)];
+    lines.push(i18n::textf(l, Msg::WorldGameSeats, &seats));
+    if let Some(host) = state.host.as_ref().filter(|_| !game.is_host()) {
+        let name = [("name", state.name(host))];
+        lines.push(i18n::textf(l, Msg::WorldGameHost, &name));
+    }
+    lines
 }
 
-/// Direction keys, by what they do.
+/// The running game's own lines: score, clock, turn. They change all the time.
+pub fn hud(l: Locale, state: &AppState) -> Vec<String> {
+    let Some(game) = state.world.as_ref().and_then(|w| w.game.as_ref()) else {
+        return vec![];
+    };
+    let mut lines = game.hud();
+    if !game.digits.is_empty() {
+        let code: String = game.digits.iter().map(u8::to_string).collect();
+        lines.push(i18n::textf(l, Msg::WorldCode, &[("code", &code)]));
+    }
+    lines
+}
+
+pub fn walk_label(l: Locale, state: &AppState, focused: bool) -> String {
+    let game = state.world.as_ref().and_then(|w| w.game.as_ref());
+    let keys = match game.map(|g| g.state.info.control) {
+        None if focused => Msg::WorldWalkActive,
+        None => return i18n::text(l, Msg::WorldWalkStart).into(),
+        Some(_) if !focused => return i18n::text(l, Msg::WorldPlayStart).into(),
+        Some(Control::Stick) => Msg::WorldKeysStick,
+        Some(Control::Aim) => Msg::WorldKeysAim,
+        Some(Control::Drop) => Msg::WorldKeysDrop,
+    };
+    i18n::textf(l, keys, &[("key", LEAVE_KEY)])
+}
+
+/// Keys that do something for as long as they are held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Way {
     Up,
     Down,
     Left,
     Right,
+    Jump,
+    Action,
 }
 
 fn way(key: &str) -> Option<Way> {
@@ -221,7 +311,19 @@ fn way(key: &str) -> Option<Way> {
         "s" | "down" => Way::Down,
         "a" | "left" => Way::Left,
         "d" | "right" => Way::Right,
+        "space" => Way::Jump,
+        "e" => Way::Action,
         _ => return None,
+    })
+}
+
+/// What one press of a key does in a game.
+fn press(key: &str) -> Option<Press> {
+    Some(match key.to_lowercase().as_str() {
+        "space" => Press::Main,
+        "e" => Press::Action,
+        "p" => Press::Place,
+        digit => Press::Digit(digit.parse().ok().filter(|d| *d < 10)?),
     })
 }
 
@@ -242,13 +344,15 @@ pub struct WorldView {
 }
 
 impl WorldView {
-    fn direction(&self) -> Vec2 {
-        let held = |w| f64::from(u8::from(self.keys.iter().any(|k| way(k) == Some(w))));
-        // The camera looks towards -z.
-        Vec2::new(
-            held(Way::Right) - held(Way::Left),
-            held(Way::Down) - held(Way::Up),
-        )
+    fn held(&self) -> Held {
+        let held = |w| self.keys.iter().any(|k| way(k) == Some(w));
+        let axis = |plus, minus| f64::from(u8::from(held(plus))) - f64::from(u8::from(held(minus)));
+        Held {
+            // The camera looks towards -z.
+            dir: Vec2::new(axis(Way::Right, Way::Left), axis(Way::Down, Way::Up)),
+            jump: held(Way::Jump),
+            action: held(Way::Action),
+        }
     }
 }
 
@@ -281,6 +385,12 @@ impl ClientView {
             Act::Enter => self.state.enter_world(),
             Act::Leave => self.state.leave_world(),
             Act::Send(command) => self.state.world_command(command),
+            Act::Press(press) => {
+                if let Some(game) = self.state.world.as_mut().and_then(|w| w.game.as_mut()) {
+                    game.press(press);
+                }
+                vec![]
+            }
             Act::Change(part) => {
                 self.state.world_look.cycle(part, true);
                 let look = self.state.world_look;
@@ -349,12 +459,12 @@ impl ClientView {
     }
 
     fn world_frame(&mut self, now: f64, cx: &mut Context<Self>) {
-        let direction = self.world_view.direction();
+        let held = self.world_view.held();
         let Some(world) = &mut self.state.world else {
             return;
         };
         let before = world.district();
-        let step = world.tick(now, direction);
+        let step = world.step(now, held);
         let mut changed = world.district() != before;
         let view = &mut self.world_view;
         if let Some(renderer) = &mut view.renderer {
@@ -472,12 +582,19 @@ impl ClientView {
                 window.focus(&v.world_walk_focus);
                 cx.notify();
             }))
-            .on_key_down(cx.listener(|v, e: &KeyDownEvent, _, _| {
+            .on_key_down(cx.listener(|v, e: &KeyDownEvent, _, cx| {
                 let (key, m) = (&e.keystroke.key, &e.keystroke.modifiers);
                 let shortcut = m.control || m.alt || m.platform;
                 let keys = &mut v.world_view.keys;
                 if !shortcut && way(key).is_some() && !keys.contains(key) {
                     keys.push(key.clone());
+                }
+                let game = v.state.world.as_mut().and_then(|w| w.game.as_mut());
+                if let Some(game) = game.filter(|_| !shortcut && !e.is_held)
+                    && let Some(press) = press(key)
+                {
+                    game.press(press);
+                    cx.notify();
                 }
             }))
             .on_key_up(cx.listener(|v, e: &KeyUpEvent, _, _| {
@@ -530,14 +647,20 @@ impl ClientView {
             let focused = self.world_walk_focus.is_focused(window);
             panel = panel
                 .child(self.world_picture(window, cx))
-                .child(div().text_size(px(12.)).child(walk_label(l, focused)));
+                .children(hud(l, &self.state))
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .child(walk_label(l, &self.state, focused)),
+                )
+                .child(row(GAME..SLOTS));
         }
         Some(
             panel
                 .child(row(DOOR..PART))
                 .child(row(PART..PERSON))
                 .child(row(PERSON..ABOUT))
-                .child(row(ABOUT..SLOTS))
+                .child(row(ABOUT..GAME))
                 .into_any_element(),
         )
     }

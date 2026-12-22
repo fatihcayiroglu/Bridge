@@ -27,7 +27,7 @@ bridge-voice = { path = "../bridge-voice" }
 bridge-controller-pass = { path = "../../../rust/bridge-controller-pass" }
 bridge-game-input = { path = "../../../rust/bridge-game-input" }
 # The 3D social world: rules and avatars, the GPU renderer and its CPU fallback.
-bridge-game-core = { path = "../../../rust/bridge-game-core" }
+bridge-game-core = { path = "../../../rust/bridge-game-core", features = ["wire"] }
 bridge-gpu3d = { path = "../../gpui-arcade/gpu3d" }
 bridge-soft3d = { path = "../../gpui-arcade/soft3d" }
 bridge-shell = { path = "../shell" }

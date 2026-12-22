@@ -1,5 +1,5 @@
 //! The 3D social world between two native clients and a REAL Bridge server and SFU: login, voice
-//! admission, entry, walking, avatars, reports and removal, all through the client's own backend.
+//! admission, entry, walking, avatars, a game behind a portal, reports and removal, all through the client's own backend.
 //! Run explicitly with `BRIDGE_G6_URL` pointing to a disposable loopback lab started with
 //! `SOCIAL_WORLD_ENABLED=true`, inside `scripts/audio-fixture.sh` (no physical media inputs).
 
@@ -10,13 +10,18 @@ use std::{
 
 use bridge_game_core::{
     avatar::{Appearance, Emote},
+    games::View,
     kit::Vec2,
+    world::PORTALS,
 };
 use bridge_gpui_client::{
     backend::{BackendLink, Credentials, NetworkRuntime, start_network},
     state::{AppState, Command, VoicePhase},
     video::VideoTiles,
-    world::{Reason, WorldCommand, WorldNotice},
+    world::{
+        Reason, WorldCommand, WorldNotice,
+        game::{Held, Phase, Press},
+    },
 };
 use bridge_net::{Api, random_id};
 
@@ -71,7 +76,14 @@ impl Client {
         }
         let walking = self.walking;
         if let Some(world) = &mut self.state.world
-            && let Some(command) = world.tick(now, walking)
+            && let Some(command) = world.step(
+                now,
+                Held {
+                    dir: walking,
+                    jump: false,
+                    action: false,
+                },
+            )
         {
             self.act(command);
         }
@@ -83,6 +95,20 @@ impl Client {
 
     fn other(&self) -> Option<&bridge_gpui_client::world::AvatarState> {
         self.state.world.as_ref()?.others().next()
+    }
+}
+
+/// Where to walk now: down the lane at x = -8, which nothing stands in, then to the door.
+fn towards(from: Vec2, door: Vec2) -> Vec2 {
+    let to = if from.z < door.z - 1.0 && from.z < 20.0 {
+        Vec2::new(-8.0, door.z)
+    } else {
+        door
+    };
+    let axis = |d: f64| if d.abs() < 0.6 { 0.0 } else { d.signum() };
+    match axis(to.x - from.x) {
+        0.0 => Vec2::new(0.0, axis(to.z - from.z)),
+        x => Vec2::new(x, 0.0),
     }
 }
 
@@ -216,6 +242,8 @@ fn two_native_clients_share_the_world() {
         other.is_some_and(|o| o.look == hat && o.emote == Emote::Dance)
     });
 
+    play_golf(&mut lab);
+
     let id = |c: &Client| c.other().unwrap().user_id.clone();
     let owner = id(&lab.clients[1]);
     let member = id(&lab.clients[0]);
@@ -248,4 +276,83 @@ fn two_native_clients_share_the_world() {
     for client in lab.clients {
         client.runtime.shutdown().expect("clean shutdown");
     }
+}
+
+/// Both walk to the golf portal and play with keys; the server decides turns and where balls go.
+fn play_golf(lab: &mut Lab) {
+    let portal = PORTALS.iter().find(|p| p.game == "mini-golf").unwrap();
+    let door = Vec2::new(portal.x, portal.z);
+    let deadline = Instant::now() + Duration::from_secs(40);
+    let at_portal = |c: &Client| {
+        let world = c.state.world.as_ref();
+        world.and_then(|w| w.portal()).map(|info| info.id) == Some("mini-golf")
+    };
+    while !lab.clients.iter().all(at_portal) {
+        let places = lab.clients.each_ref().map(Client::place);
+        assert!(Instant::now() < deadline, "on the way: {places:?}");
+        for (client, at) in lab.clients.iter_mut().zip(places) {
+            client.walking = towards(at.unwrap(), door);
+        }
+        lab.step();
+    }
+    println!("WORLD_PHASE_PASS both walked to the portal");
+    let game = |c: &Client| c.state.world.as_ref().and_then(|w| w.game.clone());
+    for client in &mut lab.clients {
+        client.walking = Vec2::new(0.0, 0.0);
+        client.act(WorldCommand::Portal("mini-golf"));
+    }
+    lab.wait("both sit at the same match", |c| {
+        let seats = |c: &Client| game(c).map(|g| g.state.players.len());
+        c.iter().all(|c| seats(c) == Some(2))
+    });
+    let host = usize::from(!game(&lab.clients[0]).unwrap().is_host());
+    lab.clients[host].act(WorldCommand::GameStart);
+    lab.wait("the round starts for both", |c| {
+        let running = |c: &Client| game(c).is_some_and(|g| g.state.phase == Phase::Playing);
+        c.iter().all(running)
+    });
+    let ball = |c: &Client, id: &str| match game(c)?.state.view? {
+        View::Golf(v) => {
+            let ball = v.balls.iter().find(|b| b.id == id)?.clone();
+            Some((ball.x, ball.z, ball.strokes))
+        }
+        _ => None,
+    };
+    let mut shots = [0, 0];
+    for _ in 0..2 {
+        lab.wait("somebody can shoot", |c| {
+            c.iter().any(|c| game(c).is_some_and(|g| g.can_shoot()))
+        });
+        let can = |c: &Client| game(c).is_some_and(|g| g.can_shoot());
+        let who = lab.clients.iter().position(can).unwrap();
+        assert!(!can(&lab.clients[1 - who]), "one turn at a time");
+        let id = game(&lab.clients[who]).unwrap().state.you;
+        let before = ball(&lab.clients[1 - who], &id).unwrap();
+        let world = lab.clients[who].state.world.as_mut().unwrap();
+        world.game.as_mut().unwrap().press(Press::Main);
+        shots[who] += 1;
+        lab.wait("the other one sees the ball roll", |c| {
+            let now = ball(&c[1 - who], &id).unwrap();
+            now.2 == before.2 + 1 && (now.0 - before.0).hypot(now.1 - before.1) > 0.5
+        });
+        lab.wait("it comes to rest where both see it", |c| {
+            let at = |i: usize| ball(&c[i], &id);
+            let resting = c.iter().any(|c| game(c).is_some_and(|g| g.can_shoot()));
+            resting && at(0) == at(1)
+        });
+    }
+    println!("shots per client: {shots:?}");
+    lab.clients[1].act(WorldCommand::GameLeave);
+    lab.wait("leaving gives the other one the match", |c| {
+        let other = game(&c[0]);
+        let won = other.is_some_and(|g| {
+            let winners = g.state.result.as_ref().map(|r| r.winners.clone());
+            winners == Some(vec![g.state.you.clone()])
+        });
+        won && game(&c[1]).is_none()
+    });
+    lab.clients[0].act(WorldCommand::GameLeave);
+    lab.wait("both are back in the world", |c| {
+        c.iter().all(|c| game(c).is_none() && c.other().is_some())
+    });
 }

@@ -505,7 +505,7 @@ fn clip_near(t: [V4; 3]) -> Vec<[V4; 3]> {
 mod tests {
     use super::*;
     use bridge_game_core::kit::Rng;
-    use bridge_game_core::lastone::LastOne;
+    use bridge_game_core::lastone::{self, LastOne};
     use bridge_game_core::scene::{cube, sphere};
 
     fn scene(prims: Vec<Prim>) -> Scene {
@@ -593,7 +593,11 @@ mod tests {
     fn last_one_standing_frame_renders_board_and_players() {
         let game = LastOne::new(&["a", "b", "c", "d"], &mut Rng::new(5));
         let mut fb = Framebuffer::new(320, 200);
-        let stats = fb.render(&game.scene("a"), &Camera::default(), &Meshes::default());
+        let stats = fb.render(
+            &lastone::scene(&game.view("a")),
+            &Camera::default(),
+            &Meshes::default(),
+        );
         assert_eq!(stats.prims, 1 + 100 + 4 * 3);
         assert!(
             stats.fragments > 320 * 200 / 4,

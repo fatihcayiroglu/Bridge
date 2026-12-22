@@ -21,8 +21,8 @@ the register named in the row, not this file.
 | 16-user shared room / match | `VERIFIED` on one host, loopback | `arcade-http.test.mjs` (16 seats, one match); social room core caps at 16 |
 | Four districts preserved | `VERIFIED` | existing world-map tests unchanged and passing |
 | Avatar customization and animation | `VERIFIED` (lab) in the native client's social world; the web games still have a colour per seat | `rust/bridge-game-core/src/avatar.rs`; `prototypes/gpui-client/app/tests/live_world.rs` |
-| Proper Bridge authorization replacing loopback invitations | `IN_PROGRESS`: done for the social world, not for game matches | `server/socket/handlers/social-world.ts`; `server/tests/social-world.test.ts` |
-| Moderation / abuse prevention (report, kick, mute) | `IN_PROGRESS`: report, removal and local hiding in the social world; not inside matches | same; audit log `WORLD_REPORT`, `WORLD_REMOVE` |
+| Proper Bridge authorization replacing loopback invitations | `VERIFIED` (lab) for the social world and the matches behind its portals; the web arcade still uses invitations | `server/socket/handlers/social-world.ts`, `server/lib/social-world/game-host.ts`; `server/tests/social-world.test.ts` |
+| Moderation / abuse prevention (report, kick, mute) | `VERIFIED` (lab): report, removal and local hiding in the social world; removal also ends the seat in a match | same; audit log `WORLD_REPORT`, `WORLD_REMOVE` |
 | Accessibility | `IN_PROGRESS` | labelled controls, focus rings, `aria-live` HUD; no screen-reader or colour-contrast audit |
 | Mobile controls on a physical device | `BLOCKED` | needs a device; on-screen pad exists |
 | Production enablement | `BLOCKED` | owner acceptance; flag stays `false` |

@@ -168,6 +168,52 @@ impl View {
         }
     }
 
+    /// Where the players' heads are, in the games where players walk or drive.
+    pub fn heads(&self) -> Vec<(&str, [f64; 3])> {
+        let head = |id, x, y, z| (id, [x, y, z]);
+        match self {
+            View::Golf(_) | View::Pool(_) | View::Tower(_) => vec![],
+            View::Kart(v) => {
+                let karts = v.karts.iter();
+                karts.map(|p| head(p.id.as_str(), p.x, 2.0, p.z)).collect()
+            }
+            View::Parkour(v) => {
+                let runners = v.runners.iter();
+                let heads = runners.map(|p| head(p.id.as_str(), p.x, p.y + 2.1, p.z));
+                heads.collect()
+            }
+            View::Football(v) => {
+                let players = v.players.iter();
+                players
+                    .map(|p| head(p.id.as_str(), p.x, 2.1, p.z))
+                    .collect()
+            }
+            View::HideSeek(v) => {
+                let players = v.players.iter();
+                players
+                    .map(|p| head(p.id.as_str(), p.x, 2.1, p.z))
+                    .collect()
+            }
+            View::Dodgeball(v) => {
+                let players = v.players.iter().filter(|p| !p.out);
+                players
+                    .map(|p| head(p.id.as_str(), p.x, 2.1, p.z))
+                    .collect()
+            }
+            View::Escape(v) => {
+                let players = v.players.iter();
+                players
+                    .map(|p| head(p.id.as_str(), p.x, 2.1, p.z))
+                    .collect()
+            }
+            View::LastOne(v) => {
+                let players = v.players.iter().filter(|p| !p.out);
+                let heads = players.map(|p| head(p.id.as_str(), p.x, p.y + 2.1, p.z));
+                heads.collect()
+            }
+        }
+    }
+
     /// Where the viewer may put the cue ball, with ball in hand.
     pub fn place_at(&self) -> Option<Vec2> {
         match self {
