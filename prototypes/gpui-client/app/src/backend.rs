@@ -1587,7 +1587,7 @@ async fn run(
                 {
                     let _ = ev.send(NetEvent::CaptureError {
                         attempt,
-                        error: "Medya denetimi meşgul".into(),
+                        error: crate::i18n::t(crate::i18n::Msg::MediaBusy).into(),
                     });
                 }
             }
@@ -1869,11 +1869,11 @@ async fn messaging_exec(
     match cmd {
         MsgCmd::LoadInbox => match tokio::try_join!(api.dm_list(token), api.gdm_list(token)) {
             Ok((dms, groups)) => send(MsgEvent::Inbox { dms, groups }),
-            Err(e) => fail("sohbetler", &e),
+            Err(e) => fail(crate::i18n::t(crate::i18n::Msg::OpConversations), &e),
         },
         MsgCmd::OpenDm { user_id } => match api.dm_open(token, &user_id).await {
             Ok(c) => send(MsgEvent::DmOpened(c)),
-            Err(e) => fail("DM", &e),
+            Err(e) => fail(crate::i18n::t(crate::i18n::Msg::OpDm), &e),
         },
         MsgCmd::CreateGroup { name, member_ids } => {
             match api.gdm_create(token, &name, &member_ids).await {
@@ -1881,7 +1881,7 @@ async fn messaging_exec(
                     let _ = rt.gdm_join(&g.id).await;
                     send(MsgEvent::GroupCreated(g));
                 }
-                Err(e) => fail("grup", &e),
+                Err(e) => fail(crate::i18n::t(crate::i18n::Msg::OpGroup), &e),
             }
         }
         MsgCmd::JoinConv(key) => {
@@ -1890,7 +1890,7 @@ async fn messaging_exec(
                 messaging::ConvKey::Group(id) => rt.gdm_join(id).await,
             };
             if let Err(e) = r {
-                fail("sohbet odası", &e);
+                fail(crate::i18n::t(crate::i18n::Msg::OpChatRoom), &e);
             }
         }
         MsgCmd::LoadConv { key, before } => {
@@ -1911,7 +1911,7 @@ async fn messaging_exec(
                     messages,
                     older,
                 }),
-                Err(e) => fail("geçmiş", &e),
+                Err(e) => fail(crate::i18n::t(crate::i18n::Msg::OpHistory), &e),
             }
         }
         MsgCmd::MarkConvRead(key) => {
@@ -1920,7 +1920,7 @@ async fn messaging_exec(
                 messaging::ConvKey::Group(id) => rt.gdm_read(id).await,
             };
             if let Err(e) = r {
-                fail("okundu", &e);
+                fail(crate::i18n::t(crate::i18n::Msg::OpReadReceipt), &e);
             }
         }
         MsgCmd::SendConv {
@@ -1940,7 +1940,7 @@ async fn messaging_exec(
                     }
                     (messaging::ConvKey::Dm(_), None) => Err(ApiError::Refused {
                         event: "dm:send".into(),
-                        payload: serde_json::json!({ "message": "alıcı bilinmiyor" }),
+                        payload: serde_json::json!({ "message": crate::i18n::t(crate::i18n::Msg::RecipientUnknown) }),
                     }),
                 };
                 match r {
@@ -1991,7 +1991,7 @@ async fn messaging_exec(
                     .map(|_| ()),
             };
             if let Err(e) = r {
-                fail("tepki", &e);
+                fail(crate::i18n::t(crate::i18n::Msg::OpReaction), &e);
             }
         }
         MsgCmd::Edit {
@@ -2012,7 +2012,7 @@ async fn messaging_exec(
                 )
                 .await
             {
-                fail("düzenleme", &e);
+                fail(crate::i18n::t(crate::i18n::Msg::OpEdit), &e);
             }
         }
         MsgCmd::Delete {
@@ -2024,7 +2024,7 @@ async fn messaging_exec(
                 .delete_message(&channel_id, &message_id, &nonce, MUTATION_T)
                 .await
             {
-                fail("silme", &e);
+                fail(crate::i18n::t(crate::i18n::Msg::OpDelete), &e);
             }
         }
         MsgCmd::OpenThread { parent_message_id } => {
@@ -2054,7 +2054,7 @@ async fn messaging_exec(
                     messages,
                     older: false,
                 }),
-                Err(e) => fail("iş parçacığı", &e),
+                Err(e) => fail(crate::i18n::t(crate::i18n::Msg::OpThread), &e),
             }
         }
         MsgCmd::LoadThread { thread_id, before } => {
@@ -2068,7 +2068,7 @@ async fn messaging_exec(
                     messages,
                     older,
                 }),
-                Err(e) => fail("iş parçacığı", &e),
+                Err(e) => fail(crate::i18n::t(crate::i18n::Msg::OpThread), &e),
             }
         }
         MsgCmd::LeaveThread { thread_id } => {
@@ -2126,7 +2126,10 @@ async fn messaging_exec(
                 Err(e) => {
                     let _ = ev.send(NetEvent::SendFailed {
                         ack_id,
-                        error: format!("yükleme: {}", err_text(&e)),
+                        error: crate::i18n::tf(
+                            crate::i18n::Msg::UploadFailed,
+                            &[("error", &err_text(&e))],
+                        ),
                     });
                     return;
                 }
@@ -2217,11 +2220,17 @@ async fn messaging_exec(
                     Ok(Ok(())) => send(MsgEvent::Saved {
                         path: path.display().to_string(),
                     }),
-                    Ok(Err(e)) => fail("indirme", &ApiError::Transport(e.to_string())),
-                    Err(e) => fail("indirme", &ApiError::Transport(e.to_string())),
+                    Ok(Err(e)) => fail(
+                        crate::i18n::t(crate::i18n::Msg::OpDownload),
+                        &ApiError::Transport(e.to_string()),
+                    ),
+                    Err(e) => fail(
+                        crate::i18n::t(crate::i18n::Msg::OpDownload),
+                        &ApiError::Transport(e.to_string()),
+                    ),
                 }
             }
-            Err(e) => fail("indirme", &e),
+            Err(e) => fail(crate::i18n::t(crate::i18n::Msg::OpDownload), &e),
         },
         MsgCmd::MarkChannelRead {
             channel_id,
@@ -3090,7 +3099,7 @@ async fn moderation_exec(
                     let _ = ev.send(crate::state::NetEvent::Moderation(
                         moderation::Event::CommunityJoinFailed {
                             server_id,
-                            error: "sunucu katılımı onaylanmadı".into(),
+                            error: crate::i18n::t(crate::i18n::Msg::JoinNotConfirmed).into(),
                             generation,
                         },
                     ));

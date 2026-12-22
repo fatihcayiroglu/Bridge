@@ -2967,7 +2967,7 @@ impl AppState {
         id.as_ref()
             .and_then(|id| list.iter().find(|d| &d.id == id))
             .map(|d| d.name.clone())
-            .unwrap_or_else(|| "varsayılan".into())
+            .unwrap_or_else(|| crate::i18n::t(crate::i18n::Msg::DefaultDevice).into())
     }
 
     /// The log the message list shows: the open conversation, else the selected channel.
@@ -2996,7 +2996,7 @@ impl AppState {
         let username = username.trim();
         if username.is_empty() || password.is_empty() {
             self.sign_in = SignIn::Credentials {
-                error: Some("Kullanıcı adı ve şifre gerekli.".into()),
+                error: Some(crate::i18n::t(crate::i18n::Msg::SignInMissing).into()),
             };
             return None;
         }
@@ -3015,7 +3015,7 @@ impl AppState {
         let code = code.trim();
         if code.is_empty() {
             self.sign_in = SignIn::TwoFactor {
-                error: Some("Doğrulama kodu gerekli.".into()),
+                error: Some(crate::i18n::t(crate::i18n::Msg::CodeMissing).into()),
             };
             return None;
         }
@@ -3519,7 +3519,7 @@ impl AppState {
         };
         let code = std::mem::take(code);
         request.stage = DeepLinkStage::RedeemingInvite;
-        self.inbox.notice = Some("Davet kodu kullanılıyor…".into());
+        self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::InviteUsing).into());
         vec![Command::UseInvite {
             generation: request.generation,
             code,
@@ -3553,10 +3553,13 @@ impl AppState {
         }
         match result {
             Ok(id) => {
-                self.inbox.notice = Some("Sunucuya katıldınız.".into());
+                self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::ServerJoined).into());
                 self.load_link_servers(generation, DeepLink::Server { id })
             }
-            Err(error) => self.fail_deep_link(format!("Davet katılımı başarısız: {error}")),
+            Err(error) => self.fail_deep_link(crate::i18n::tf(
+                crate::i18n::Msg::InviteFailed,
+                &[("error", &error)],
+            )),
         }
     }
 
@@ -3584,7 +3587,9 @@ impl AppState {
                 commands.extend(self.refresh_stale_listings());
                 commands
             }
-            Err(_) => self.fail_deep_link("Sunucu listesi alınamadı.".into()),
+            Err(_) => {
+                self.fail_deep_link(crate::i18n::t(crate::i18n::Msg::ServerListFailed).into())
+            }
         }
     }
 
@@ -3594,7 +3599,7 @@ impl AppState {
                 if self.servers.iter().any(|server| server.id == id) {
                     self.select_server(&id)
                 } else {
-                    self.fail_deep_link("Bu sunucu artık kullanılamıyor.".into())
+                    self.fail_deep_link(crate::i18n::t(crate::i18n::Msg::ServerGone).into())
                 }
             }
             DeepLink::Channel { id } => {
@@ -3648,9 +3653,9 @@ impl AppState {
     ) -> Vec<Command> {
         let Some(server_id) = remaining.pop_front() else {
             let message = if incomplete {
-                "Kanal doğrulanamadı."
+                crate::i18n::t(crate::i18n::Msg::ChannelUnverified)
             } else {
-                "Bu kanal artık kullanılamıyor."
+                crate::i18n::t(crate::i18n::Msg::ChannelGone)
             };
             return self.fail_deep_link(message.into());
         };
@@ -3806,7 +3811,8 @@ impl AppState {
         // `/ara <query>` — native message search (workstream G7) on the selected server.
         if let Some(rest) = text.strip_prefix("/ara ") {
             let Some(sid) = self.selected_server.clone() else {
-                self.inbox.notice = Some("Bir sunucu seçin önce.".into());
+                self.inbox.notice =
+                    Some(crate::i18n::t(crate::i18n::Msg::ChooseServerFirst).into());
                 return vec![];
             };
             return self.start_search(&sid, rest);
@@ -3815,12 +3821,13 @@ impl AppState {
         // Replaces the watch-word set with the given word(s), space-separated.
         if let Some(rest) = text.strip_prefix("/izle ") {
             let Some(sid) = self.selected_server.clone() else {
-                self.inbox.notice = Some("Bir sunucu seçin önce.".into());
+                self.inbox.notice =
+                    Some(crate::i18n::t(crate::i18n::Msg::ChooseServerFirst).into());
                 return vec![];
             };
             let words: Vec<String> = rest.split_whitespace().map(|w| w.to_string()).collect();
             if words.is_empty() {
-                self.inbox.notice = Some("Kelime girin: /izle <kelime> [kelime]…".into());
+                self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::WatchUsage).into());
                 return vec![];
             }
             return self.put_watch_words(&sid, words).0;
@@ -3828,11 +3835,13 @@ impl AppState {
         // `/sessiz` — toggle channel mute on the selected channel (workstream G7).
         if text.trim() == "/sessiz" {
             if self.selected_server.is_none() {
-                self.inbox.notice = Some("Bir sunucu seçin önce.".into());
+                self.inbox.notice =
+                    Some(crate::i18n::t(crate::i18n::Msg::ChooseServerFirst).into());
                 return vec![];
             };
             let Some(cid) = self.selected_channel.clone() else {
-                self.inbox.notice = Some("Bir kanal seçin önce.".into());
+                self.inbox.notice =
+                    Some(crate::i18n::t(crate::i18n::Msg::ChooseChannelFirst).into());
                 return vec![];
             };
             let current = self
@@ -3888,9 +3897,9 @@ impl AppState {
             // Revalidate at retry time (permissions/account may have changed since the
             // session was queued or recovered): a resume is a new send in effect.
             if self.me.is_none() || !self.channel_is_accessible(&up.channel_id) {
-                self.inbox.notice = Some(format!(
-                    "{}: kanal erişimi yok, yükleme sürdürülemiyor",
-                    up.file_name
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::UploadNoAccess,
+                    &[("file", &up.file_name)],
                 ));
                 return vec![];
             }

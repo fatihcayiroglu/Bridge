@@ -155,8 +155,9 @@ impl VoiceDriver for NativeVoice {
         let (mic, speaker) = tokio::task::spawn_blocking(move || {
             let mic = MicSource::open(choice.input.as_deref(), controls.clone())
                 .map_err(|e| format!("mikrofon: {e}"))?;
-            let speaker = SpeakerSink::open(choice.output.as_deref(), controls)
-                .map_err(|e| format!("hoparlör: {e}"))?;
+            let speaker = SpeakerSink::open(choice.output.as_deref(), controls).map_err(|e| {
+                crate::i18n::labeled(crate::i18n::Msg::OutputDevice, &e.to_string())
+            })?;
             Ok::<_, String>((mic, speaker))
         })
         .await
@@ -379,7 +380,7 @@ pub(crate) async fn run_voice<D: VoiceDriver>(
             publish(
                 &ui,
                 request,
-                VoicePhase::Failed("Ses kanalı erişimi kaldırıldı".into()),
+                VoicePhase::Failed(crate::i18n::t(crate::i18n::Msg::VoiceAccessRemoved).into()),
                 VoiceStats::default(),
             );
         } else if !current.online {
@@ -501,7 +502,7 @@ async fn poll_session<D: VoiceDriver>(
                     CaptureAction::Start(_) => {
                         let _ = ui.send(NetEvent::CaptureError {
                             attempt: request.attempt,
-                            error: "Bir paylaşım isteği zaten açık".into(),
+                            error: crate::i18n::t(crate::i18n::Msg::ShareAlreadyOpen).into(),
                         });
                     }
                     CaptureAction::Stop(kind) => {
@@ -1152,7 +1153,7 @@ mod tests {
         scenario.cancelling(1).await.send(()).unwrap();
         assert_eq!(
             scenario.status(1).await.phase,
-            VoicePhase::Failed("Ses kanalı erişimi kaldırıldı".into()),
+            VoicePhase::Failed(crate::i18n::t(crate::i18n::Msg::VoiceAccessRemoved).into()),
         );
         scenario.settle().await;
         assert!(

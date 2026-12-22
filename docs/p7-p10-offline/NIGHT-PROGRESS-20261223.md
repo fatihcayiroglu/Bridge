@@ -12,7 +12,8 @@ server on one Linux machine (WSL), no physical devices.
 | `c2584bc4` | grid 1.0.1 in the GPUI benchmark (GHSA-38c5-483c-4qqp); measured commit still named | `cargo check --locked` |
 | `c89e3245` | Buttons for keyboard and assistive technology; hard-coded texts translated; lost focus recovered; password prompt drawn whichever panel is open | 519 client tests |
 | `ab6f7d7b` | The two source contracts follow the served route | release-integrity tests, 196 of 196 on a clean copy |
-| next | Roles, AutoMod and community panels could read no answer of a real server, giving a role went to a route that does not exist, changing one sent null; fixed | hermetic contract test, `the_panels_work_on_a_real_server` (roles, AutoMod stopping a message, preferences, watch words, both exports, kick, invite link) |
+| `f354c6f8` | Roles, AutoMod and community panels could read no answer of a real server, giving a role went to a route that does not exist, changing one sent null; fixed | hermetic contract test, `the_panels_work_on_a_real_server` (roles, AutoMod stopping a message, preferences, watch words, both exports, kick, invite link) |
+| next | About 100 notices and errors of the client in ten languages; Windows and macOS jobs for the client in CI | 519 client tests; first CI run pending |
 | no change | Chess (draw, underpromotion, rematch), Draw Together and Watch Together with two and three native clients | `live_chess`, `live_draw_watch` on a real server |
 
 ## CI
@@ -21,3 +22,5 @@ server on one Linux machine (WSL), no physical devices.
 | --- | --- | --- |
 | Rust / GPUI 51168088870 | `be9b39c0` | success |
 | Quality Gate 51168081006 | `be9b39c0` | Node 22.19 job failed: two source-text contracts still named the old router of `010fe857`; contracts now check the served route |
+| Rust / GPUI 51173959778 | `ab6f7d7b` | success |
+| Quality Gate 51173953240 | `ab6f7d7b` | running |

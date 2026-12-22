@@ -175,6 +175,11 @@ pub fn tf(msg: Msg, args: &[(&str, &str)]) -> String {
     fill(t(msg), args)
 }
 
+/// "What: why": an error under the name of what it happened to.
+pub fn labeled(label: Msg, error: &str) -> String {
+    tf(Msg::LabeledError, &[("label", t(label)), ("error", error)])
+}
+
 /// [`text`] then [`fill`] (explicit locale; used by tests and by callers that render several locales).
 pub fn textf(l: Locale, msg: Msg, args: &[(&str, &str)]) -> String {
     fill(text(l, msg), args)

@@ -105,17 +105,17 @@ impl crate::state::AppState {
         let trimmed = query.trim();
         if trimmed.len() < MIN_QUERY_LEN {
             self.clear_search();
-            self.inbox.notice = Some("En az iki harfle ara.".into());
+            self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::SearchTooShort).into());
             return vec![];
         }
         let Some(server) = self.servers.iter().find(|s| s.id == server_id) else {
             self.clear_search();
-            self.inbox.notice = Some("Bu sunucuda arama yapamazsınız.".into());
+            self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::SearchForbidden).into());
             return vec![];
         };
         if server.id != self.selected_server.as_deref().unwrap_or("") {
             self.clear_search();
-            self.inbox.notice = Some("Önce o sunucuyu seçin.".into());
+            self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::ChooseServerFirst).into());
             return vec![];
         }
         let generation = next_generation();

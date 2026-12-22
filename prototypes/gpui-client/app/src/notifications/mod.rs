@@ -240,7 +240,7 @@ impl crate::state::AppState {
         deduped.dedup();
         if deduped.len() > 10 {
             if let Some(n) = self.notifications.as_mut() {
-                n.error = Some("En fazla 10 benzersiz kelime girebilirsiniz.".into());
+                n.error = Some(crate::i18n::t(crate::i18n::Msg::WatchTooMany).into());
             }
             return (vec![], 0);
         }

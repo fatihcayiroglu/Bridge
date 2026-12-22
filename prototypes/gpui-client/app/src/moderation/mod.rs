@@ -155,7 +155,7 @@ fn save_pending_export(
         ExportSlot::Server => m.server_portability_download.as_ref(),
     };
     let Some((data, filename)) = pending else {
-        let msg = "İndirilecek veri yok.".to_string();
+        let msg = crate::i18n::t(crate::i18n::Msg::NothingToSave).to_string();
         match slot {
             ExportSlot::Personal => m.portability_download_error = Some(msg.clone()),
             ExportSlot::Server => m.server_portability_download_error = Some(msg.clone()),
@@ -182,7 +182,7 @@ fn save_pending_export(
             Ok(path)
         }
         Err(e) => {
-            let msg = format!("Kaydetme hatası: {e}");
+            let msg = crate::i18n::tf(crate::i18n::Msg::SaveFailed, &[("error", &e.to_string())]);
             match slot {
                 ExportSlot::Personal => m.portability_download_error = Some(msg),
                 ExportSlot::Server => m.server_portability_download_error = Some(msg),
@@ -732,6 +732,20 @@ pub struct Moderation {
     pub editing_automod_original: Option<AutomodRule>,
 }
 
+/// What the server's word for an action on a member is called.
+pub(crate) fn action_name(action: &str) -> &'static str {
+    use crate::i18n::Msg;
+    crate::i18n::t(match action {
+        "timeout" => Msg::ModerationTimeoutFive,
+        "kick" => Msg::KickMember,
+        "ban" => Msg::BanMember,
+        "unban" => Msg::UnbanMember,
+        "assign_role" => Msg::ModerationAssignRole,
+        "remove_role" => Msg::ModerationRemoveRole,
+        _ => Msg::Moderation,
+    })
+}
+
 impl crate::state::AppState {
     /// Load open reports for a server (permission-checked server-side; 403 → notice).
     pub fn load_reports(&mut self, server_id: &str) -> Vec<Command> {
@@ -765,7 +779,7 @@ impl crate::state::AppState {
         if resolution != "resolved" && resolution != "dismissed" {
             if let Some(m) = self.moderation.as_mut() {
                 m.last_action_error =
-                    Some("Geçersiz çözümleme: resolved veya dismissed olmalı.".into());
+                    Some(crate::i18n::t(crate::i18n::Msg::ModerationInvalidTarget).into());
             }
             return vec![];
         }
@@ -993,7 +1007,8 @@ impl crate::state::AppState {
     pub fn download_server_portability(&mut self, server_id: &str) -> Vec<Command> {
         if server_id.trim().is_empty() {
             if let Some(m) = self.moderation.as_mut() {
-                m.server_portability_download_error = Some("Sunucu kimliği boş olamaz.".into());
+                m.server_portability_download_error =
+                    Some(crate::i18n::t(crate::i18n::Msg::ChooseServerFirst).into());
             }
             return vec![];
         }
@@ -1021,7 +1036,8 @@ impl crate::state::AppState {
     pub(crate) fn download_server_portability_attested(&mut self, server_id: &str) -> Vec<Command> {
         if server_id.trim().is_empty() {
             if let Some(m) = self.moderation.as_mut() {
-                m.server_portability_download_error = Some("Sunucu kimliği boş olamaz.".into());
+                m.server_portability_download_error =
+                    Some(crate::i18n::t(crate::i18n::Msg::ChooseServerFirst).into());
             }
             return vec![];
         }
@@ -1056,13 +1072,16 @@ impl crate::state::AppState {
             .unwrap_or_else(|| std::path::PathBuf::from("."));
         match save_pending_export(m, ExportSlot::Personal, &downloads) {
             Ok(path) => {
-                self.inbox.notice = Some(format!(
-                    "Dışa aktarma kaydedildi: {}",
-                    path.to_string_lossy()
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::SavedTo,
+                    &[("path", &path.to_string_lossy())],
                 ));
             }
             Err(e) => {
-                self.inbox.notice = Some(format!("Kaydetme hatası: {e}"));
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::SaveFailed,
+                    &[("error", &e.to_string())],
+                ));
             }
         }
         vec![]
@@ -1078,13 +1097,16 @@ impl crate::state::AppState {
             .unwrap_or_else(|| std::path::PathBuf::from("."));
         match save_pending_export(m, ExportSlot::Server, &downloads) {
             Ok(path) => {
-                self.inbox.notice = Some(format!(
-                    "Sunucu dışa aktarımı kaydedildi: {}",
-                    path.to_string_lossy()
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::SavedTo,
+                    &[("path", &path.to_string_lossy())],
                 ));
             }
             Err(e) => {
-                self.inbox.notice = Some(format!("Kaydetme hatası: {e}"));
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::SaveFailed,
+                    &[("error", &e.to_string())],
+                ));
             }
         }
         vec![]
@@ -1132,7 +1154,7 @@ impl crate::state::AppState {
         }
         if password.is_empty() || password.len() > 128 {
             if let Some(p) = moderation.step_up_prompt.as_mut() {
-                p.error = Some("Şifre 1-128 karakter olmalı.".into());
+                p.error = Some(crate::i18n::t(crate::i18n::Msg::PasswordLength).into());
             }
             return vec![];
         }
@@ -1197,7 +1219,7 @@ impl crate::state::AppState {
             && !is_valid_role_color(c)
             && let Some(m) = self.moderation.as_mut()
         {
-            m.roles_error = Some("Geçersiz renk formatı: #RRGGBB veya #RGB olmalı.".into());
+            m.roles_error = Some(crate::i18n::t(crate::i18n::Msg::RoleColorInvalid).into());
             return vec![];
         }
         // Validate permissions if provided
@@ -1205,8 +1227,7 @@ impl crate::state::AppState {
             && !is_valid_permissions(p)
             && let Some(m) = self.moderation.as_mut()
         {
-            m.roles_error =
-                Some("Geçersiz izin bitmasks: u32 aralığında olmalı (0..4294967295).".into());
+            m.roles_error = Some(crate::i18n::t(crate::i18n::Msg::RolePermissionsInvalid).into());
             return vec![];
         }
         let generation = next_generation();
@@ -1257,7 +1278,7 @@ impl crate::state::AppState {
         }
         // Validate
         if !is_valid_role_color(color) {
-            m.roles_error = Some("Geçersiz renk formatı: #RRGGBB veya #RGB olmalı.".into());
+            m.roles_error = Some(crate::i18n::t(crate::i18n::Msg::RoleColorInvalid).into());
             // Clear editing state on validation error
             m.editing_role_idx = None;
             m.editing_role_original = None;
@@ -1267,7 +1288,7 @@ impl crate::state::AppState {
             Ok(p) if is_valid_permissions(p) => p,
             _ => {
                 m.roles_error =
-                    Some("Geçersiz izin bitmasks: u32 aralığında olmalı (0..4294967295).".into());
+                    Some(crate::i18n::t(crate::i18n::Msg::RolePermissionsInvalid).into());
                 // Clear editing state on validation error
                 m.editing_role_idx = None;
                 m.editing_role_original = None;
@@ -1332,7 +1353,7 @@ impl crate::state::AppState {
         let config: serde_json::Value = match serde_json::from_str(config_str.trim()) {
             Ok(v) => v,
             Err(_) => {
-                m.automod_error = Some("Geçersiz JSON yapılandırması.".into());
+                m.automod_error = Some(crate::i18n::t(crate::i18n::Msg::RuleConfigInvalid).into());
                 m.editing_automod_idx = None;
                 m.editing_automod_original = None;
                 return vec![];
@@ -1342,7 +1363,7 @@ impl crate::state::AppState {
         let enabled = match enabled_str.trim().parse::<bool>() {
             Ok(b) => b,
             Err(_) => {
-                m.automod_error = Some("Geçersiz etkin değer: true veya false olmalı.".into());
+                m.automod_error = Some(crate::i18n::t(crate::i18n::Msg::RuleEnabledInvalid).into());
                 m.editing_automod_idx = None;
                 m.editing_automod_original = None;
                 return vec![];
@@ -1627,7 +1648,7 @@ impl crate::state::AppState {
                     m.reports_loading = false;
                     m.reports_error = Some(error.clone());
                 }
-                self.inbox.notice = Some(format!("Raporlar: {error}"));
+                self.inbox.notice = Some(crate::i18n::labeled(crate::i18n::Msg::Reports, &error));
                 vec![]
             }
             Event::ReportResolved {
@@ -1657,7 +1678,7 @@ impl crate::state::AppState {
                 if let Some(m) = self.moderation.as_mut() {
                     m.last_action_error = Some(error.clone());
                 }
-                self.inbox.notice = Some(format!("Rapor çözümlemesi: {error}"));
+                self.inbox.notice = Some(crate::i18n::labeled(crate::i18n::Msg::Reports, &error));
                 vec![]
             }
             Event::AuditLog { generation: _, log } => {
@@ -1677,7 +1698,7 @@ impl crate::state::AppState {
                     m.audit_loading = false;
                     m.audit_error = Some(error.clone());
                 }
-                self.inbox.notice = Some(format!("Denetim günlüğü: {error}"));
+                self.inbox.notice = Some(crate::i18n::labeled(crate::i18n::Msg::AuditLog, &error));
                 vec![]
             }
             Event::MemberActioned {
@@ -1689,7 +1710,10 @@ impl crate::state::AppState {
                     m.last_action = Some((action.clone(), user_id.clone()));
                     m.last_action_error = None;
                 }
-                self.inbox.notice = Some(format!("Üye işlemi ({action}): {user_id}"));
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::ActionDone,
+                    &[("action", action_name(&action))],
+                ));
                 // The list on screen is from before the change.
                 match self.selected_server.clone() {
                     Some(server) if action == "ban" || action == "unban" => self.load_bans(&server),
@@ -1704,7 +1728,10 @@ impl crate::state::AppState {
                 if let Some(m) = self.moderation.as_mut() {
                     m.last_action_error = Some(error.clone());
                 }
-                self.inbox.notice = Some(format!("Üye işlemi ({action}): {error}"));
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::LabeledError,
+                    &[("label", action_name(&action)), ("error", &error)],
+                ));
                 vec![]
             }
             Event::Bans {
@@ -1728,7 +1755,7 @@ impl crate::state::AppState {
                     m.bans_loading = false;
                     m.bans_error = Some(error.clone());
                 }
-                self.inbox.notice = Some(format!("Yasak listesi: {error}"));
+                self.inbox.notice = Some(crate::i18n::labeled(crate::i18n::Msg::BanList, &error));
                 vec![]
             }
             Event::Roles {
@@ -1740,7 +1767,6 @@ impl crate::state::AppState {
                     m.roles = roles.clone();
                     m.roles_error = None;
                 }
-                self.inbox.notice = Some(format!("{} roller yüklendi", roles.len()));
                 vec![]
             }
             Event::RolesFailed {
@@ -1751,7 +1777,7 @@ impl crate::state::AppState {
                 if let Some(m) = self.moderation.as_mut() {
                     m.roles_error = Some(error.clone());
                 }
-                self.inbox.notice = Some(format!("Roller: {error}"));
+                self.inbox.notice = Some(crate::i18n::labeled(crate::i18n::Msg::Roles, &error));
                 vec![]
             }
             Event::AutoMod {
@@ -1763,7 +1789,6 @@ impl crate::state::AppState {
                     m.automod_rules = rules.clone();
                     m.automod_error = None;
                 }
-                self.inbox.notice = Some(format!("{} AutoMod kuralı yüklendi", rules.len()));
                 vec![]
             }
             Event::AutoModFailed {
@@ -1774,7 +1799,7 @@ impl crate::state::AppState {
                 if let Some(m) = self.moderation.as_mut() {
                     m.automod_error = Some(error.clone());
                 }
-                self.inbox.notice = Some(format!("AutoMod: {error}"));
+                self.inbox.notice = Some(crate::i18n::labeled(crate::i18n::Msg::AutoMod, &error));
                 vec![]
             }
             Event::Community {
@@ -1786,7 +1811,6 @@ impl crate::state::AppState {
                     m.community_servers = servers.clone();
                     m.community_error = None;
                 }
-                self.inbox.notice = Some(format!("{} keşfedilebilir sunucu", servers.len()));
                 vec![]
             }
             Event::CommunityFailed {
@@ -1797,7 +1821,7 @@ impl crate::state::AppState {
                     m.community_loading = false;
                     m.community_error = Some(error.clone());
                 }
-                self.inbox.notice = Some(format!("Topluluk: {error}"));
+                self.inbox.notice = Some(crate::i18n::labeled(crate::i18n::Msg::Community, &error));
                 vec![]
             }
             Event::CommunityJoined {
@@ -1811,7 +1835,7 @@ impl crate::state::AppState {
                         m.community_joined_ids.push(server_id.clone());
                     }
                 }
-                self.inbox.notice = Some(format!("Sunucuya katıldın: {server_id}"));
+                self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::ServerJoined).into());
                 // Refresh the guild list and the discover directory so member counts and
                 // joined state reflect the new membership.
                 let mut cmds = vec![self.reload_servers()];
@@ -1827,7 +1851,10 @@ impl crate::state::AppState {
                     m.community_join_pending = None;
                     m.community_error = Some(format!("{server_id}: {error}"));
                 }
-                self.inbox.notice = Some(format!("Sunucuya katılamadın: {error}"));
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::ServerJoinFailed,
+                    &[("error", &error)],
+                ));
                 vec![]
             }
             Event::Portability {
@@ -1838,11 +1865,6 @@ impl crate::state::AppState {
                     m.portability = Some(export.clone());
                     m.portability_error = None;
                 }
-                self.inbox.notice = Some(format!(
-                    "Portabilite dışa aktarımı: {} mesaj, {} sunucu",
-                    export.messages_count,
-                    export.servers.len()
-                ));
                 vec![]
             }
             Event::PortabilityFailed {
@@ -1866,7 +1888,7 @@ impl crate::state::AppState {
                     if let Some(m) = self.moderation.as_mut() {
                         m.portability_download = None;
                         m.portability_download_error =
-                            Some("Oturum bulunamadı; dışa aktarma reddedildi.".into());
+                            Some(crate::i18n::t(crate::i18n::Msg::SignedOut).into());
                     }
                     return vec![];
                 };
@@ -1876,15 +1898,23 @@ impl crate::state::AppState {
                             m.portability_download = Some((data.clone(), filename.clone()));
                             m.portability_download_error = None;
                         }
-                        self.inbox.notice = Some(format!("Dışa aktarma indirildi: {}", filename));
+                        self.inbox.notice = Some(crate::i18n::tf(
+                            crate::i18n::Msg::DownloadComplete,
+                            &[("file", &filename), ("bytes", &data.len().to_string())],
+                        ));
                     }
                     Err(e) => {
                         if let Some(m) = self.moderation.as_mut() {
                             m.portability_download = None;
-                            m.portability_download_error =
-                                Some(format!("Dışa aktarma doğrulanamadı: {e}"));
+                            m.portability_download_error = Some(crate::i18n::tf(
+                                crate::i18n::Msg::ExportInvalid,
+                                &[("error", &e.to_string())],
+                            ));
                         }
-                        self.inbox.notice = Some(format!("Dışa aktarma reddedildi: {e}"));
+                        self.inbox.notice = Some(crate::i18n::tf(
+                            crate::i18n::Msg::ExportInvalid,
+                            &[("error", &e.to_string())],
+                        ));
                     }
                 }
                 vec![]
@@ -1896,7 +1926,10 @@ impl crate::state::AppState {
                 if let Some(m) = self.moderation.as_mut() {
                     m.portability_download_error = Some(error.clone());
                 }
-                self.inbox.notice = Some(format!("Dışa aktarma indirme hatası: {error}"));
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::DownloadFailed,
+                    &[("error", &error)],
+                ));
                 vec![]
             }
             Event::ServerPortabilityDownloaded {
@@ -1920,19 +1953,21 @@ impl crate::state::AppState {
                 if !valid {
                     if let Some(m) = self.moderation.as_mut() {
                         m.server_portability_download = None;
-                        m.server_portability_download_error = Some(
-                            "Sunucu dışa aktarımı doğrulanamadı (kaynak sunucu uyuşmuyor).".into(),
-                        );
+                        m.server_portability_download_error =
+                            Some(crate::i18n::t(crate::i18n::Msg::ExportOtherServer).into());
                     }
                     self.inbox.notice =
-                        Some("Sunucu dışa aktarımı reddedildi: kaynak sunucu uyuşmuyor.".into());
+                        Some(crate::i18n::t(crate::i18n::Msg::ExportOtherServer).into());
                     return vec![];
                 }
                 if let Some(m) = self.moderation.as_mut() {
                     m.server_portability_download = Some((data.clone(), filename.clone()));
                     m.server_portability_download_error = None;
                 }
-                self.inbox.notice = Some(format!("Sunucu dışa aktarımı indirildi: {}", filename));
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::DownloadComplete,
+                    &[("file", &filename), ("bytes", &data.len().to_string())],
+                ));
                 vec![]
             }
             Event::ServerPortabilityDownloadFailed {
@@ -1943,7 +1978,10 @@ impl crate::state::AppState {
                 if let Some(m) = self.moderation.as_mut() {
                     m.server_portability_download_error = Some(error.clone());
                 }
-                self.inbox.notice = Some(format!("Sunucu dışa aktarımı indirme hatası: {error}"));
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::DownloadFailed,
+                    &[("error", &error)],
+                ));
                 vec![]
             }
             Event::StepUpRequired {
@@ -1954,11 +1992,11 @@ impl crate::state::AppState {
                 let retry = if let Some(m) = self.moderation.as_mut() {
                     if generation != 0 && generation == m.portability_generation {
                         m.portability_error =
-                            Some("Bu işlem için yeniden kimlik doğrulama gerekli.".into());
+                            Some(crate::i18n::t(crate::i18n::Msg::PasswordNeeded).into());
                         Some(StepUpRetry::PortabilitySummary)
                     } else if generation != 0 && generation == m.portability_download_generation {
                         m.portability_download_error =
-                            Some("Bu işlem için yeniden kimlik doğrulama gerekli.".into());
+                            Some(crate::i18n::t(crate::i18n::Msg::PasswordNeeded).into());
                         Some(StepUpRetry::DownloadPersonal)
                     } else if generation != 0
                         && generation == m.server_portability_download_generation
@@ -1968,7 +2006,7 @@ impl crate::state::AppState {
                             .clone()
                             .unwrap_or_default();
                         m.server_portability_download_error =
-                            Some("Bu işlem için yeniden kimlik doğrulama gerekli.".into());
+                            Some(crate::i18n::t(crate::i18n::Msg::PasswordNeeded).into());
                         Some(if m.server_portability_download_attested {
                             StepUpRetry::DownloadServerAttested { server_id: sid }
                         } else {
@@ -1976,7 +2014,7 @@ impl crate::state::AppState {
                         })
                     } else if generation != 0 && generation == m.data_access_create_generation {
                         m.data_access_error =
-                            Some("Bu işlem için yeniden kimlik doğrulama gerekli.".into());
+                            Some(crate::i18n::t(crate::i18n::Msg::PasswordNeeded).into());
                         m.data_access_pending_categories
                             .clone()
                             .map(|categories| StepUpRetry::CreateDataAccessRequest { categories })
@@ -1995,7 +2033,7 @@ impl crate::state::AppState {
                         retry,
                     });
                 }
-                self.inbox.notice = Some(format!("Yeniden kimlik doğrulama gerekli: {action}"));
+                self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::PasswordNeeded).into());
                 vec![]
             }
             Event::StepUpGranted {
@@ -2008,7 +2046,7 @@ impl crate::state::AppState {
                     }
                     m.step_up_prompt.take().and_then(|p| p.retry)
                 });
-                self.inbox.notice = Some("Kimlik doğrulandı.".into());
+                self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::PasswordAccepted).into());
                 match retry {
                     Some(StepUpRetry::PortabilitySummary) => self.load_portability(),
                     Some(StepUpRetry::DownloadPersonal) => self.download_portability(),
@@ -2034,7 +2072,10 @@ impl crate::state::AppState {
                     p.busy = false;
                     p.error = Some(error.clone());
                 }
-                self.inbox.notice = Some(format!("Kimlik doğrulama başarısız: {error}"));
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::PasswordRefused,
+                    &[("error", &error)],
+                ));
                 vec![]
             }
             Event::RoleCreated { role, generation } => {
@@ -2042,7 +2083,10 @@ impl crate::state::AppState {
                     m.roles_generation = m.roles_generation.max(generation);
                     m.roles.push(role.clone());
                 }
-                self.inbox.notice = Some(format!("Rol oluşturuldu: {}", role.name));
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::RoleSaved,
+                    &[("name", &role.name)],
+                ));
                 vec![]
             }
             Event::RoleUpdated { role, generation } => {
@@ -2052,7 +2096,10 @@ impl crate::state::AppState {
                         *existing = role.clone();
                     }
                 }
-                self.inbox.notice = Some(format!("Rol güncellendi: {}", role.name));
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::RoleSaved,
+                    &[("name", &role.name)],
+                ));
                 vec![]
             }
             Event::RoleDeleted {
@@ -2063,7 +2110,7 @@ impl crate::state::AppState {
                     m.roles_generation = m.roles_generation.max(generation);
                     m.roles.retain(|r| r.id != role_id);
                 }
-                self.inbox.notice = Some(format!("Rol silindi: {role_id}"));
+                self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::RoleDeleted).into());
                 vec![]
             }
             Event::RoleActionFailed {
@@ -2073,7 +2120,7 @@ impl crate::state::AppState {
                 if let Some(m) = self.moderation.as_mut() {
                     m.last_action_error = Some(error.clone());
                 }
-                self.inbox.notice = Some(format!("Rol işlemi: {error}"));
+                self.inbox.notice = Some(crate::i18n::labeled(crate::i18n::Msg::Roles, &error));
                 vec![]
             }
             Event::AutoModRuleCreated { rule, generation } => {
@@ -2081,7 +2128,7 @@ impl crate::state::AppState {
                     m.automod_generation = m.automod_generation.max(generation);
                     m.automod_rules.push(rule.clone());
                 }
-                self.inbox.notice = Some(format!("AutoMod kuralı eklendi: {}", rule.rule_type));
+                self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::RuleSaved).into());
                 vec![]
             }
             Event::AutoModRuleUpdated { rule, generation } => {
@@ -2091,7 +2138,7 @@ impl crate::state::AppState {
                         *existing = rule.clone();
                     }
                 }
-                self.inbox.notice = Some(format!("AutoMod kuralı güncellendi: {}", rule.rule_type));
+                self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::RuleSaved).into());
                 vec![]
             }
             Event::AutoModRuleDeleted {
@@ -2102,7 +2149,7 @@ impl crate::state::AppState {
                     m.automod_generation = m.automod_generation.max(generation);
                     m.automod_rules.retain(|r| r.id != rule_id);
                 }
-                self.inbox.notice = Some(format!("AutoMod kuralı silindi: {rule_id}"));
+                self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::RuleDeleted).into());
                 vec![]
             }
             Event::AutoModActionFailed {
@@ -2112,7 +2159,7 @@ impl crate::state::AppState {
                 if let Some(m) = self.moderation.as_mut() {
                     m.last_action_error = Some(error.clone());
                 }
-                self.inbox.notice = Some(format!("AutoMod işlemi: {error}"));
+                self.inbox.notice = Some(crate::i18n::labeled(crate::i18n::Msg::AutoMod, &error));
                 vec![]
             }
             Event::DataAccessRequestCreated {
@@ -2126,7 +2173,8 @@ impl crate::state::AppState {
                         m.data_access_requests.push(request.clone());
                     }
                 }
-                self.inbox.notice = Some(format!("Veri erişim isteği oluşturuldu: {}", request.id));
+                self.inbox.notice =
+                    Some(crate::i18n::t(crate::i18n::Msg::DataRequestCreated).into());
                 vec![]
             }
             Event::DataAccessRequests {
@@ -2137,7 +2185,6 @@ impl crate::state::AppState {
                     m.data_access_requests = requests.clone();
                     m.data_access_error = None;
                 }
-                self.inbox.notice = Some(format!("{} veri erişim isteği yüklendi", requests.len()));
                 vec![]
             }
             Event::DataAccessRequestFailed { error, generation } => {
@@ -2147,7 +2194,8 @@ impl crate::state::AppState {
                     }
                     m.data_access_error = Some(error.clone());
                 }
-                self.inbox.notice = Some(format!("Veri erişim: {error}"));
+                self.inbox.notice =
+                    Some(crate::i18n::labeled(crate::i18n::Msg::DataAccess, &error));
                 vec![]
             }
         }
@@ -3182,7 +3230,7 @@ mod tests {
         assert!(cmds.is_empty());
         let m = s.moderation.as_ref().unwrap();
         assert!(m.roles_error.is_some());
-        assert!(m.roles_error.as_ref().unwrap().contains("Geçersiz renk"));
+        assert_eq!(m.roles_error.as_deref(), Some(crate::i18n::t(crate::i18n::Msg::RoleColorInvalid)));
         // Editing state should be cleared on validation error
         assert_eq!(m.editing_role_idx, None);
     }
@@ -3210,7 +3258,7 @@ mod tests {
         assert!(cmds.is_empty());
         let m = s.moderation.as_ref().unwrap();
         assert!(m.roles_error.is_some());
-        assert!(m.roles_error.as_ref().unwrap().contains("Geçersiz izin"));
+        assert_eq!(m.roles_error.as_deref(), Some(crate::i18n::t(crate::i18n::Msg::RolePermissionsInvalid)));
         // Editing state should be cleared on validation error
         assert_eq!(m.editing_role_idx, None);
     }
