@@ -3,7 +3,7 @@
  * contact, kicks with cooldown and reach checks, goals, kickoff resets and a
  * match clock. Clients send stick input; "action" requests a kick.
  */
-import { type Vec2, collideCircles, containCircle, dist, len, norm, parseStick, round4, steer, sub, type StickInput, Rng } from './kit.ts';
+import { at, type Vec2, collideCircles, containCircle, dist, len, norm, parseStick, round4, steer, sub, type StickInput, Rng } from './kit.ts';
 import type { GameModule, GameResult } from './match.ts';
 import { type Prim, type Scene, avatar, ball, box } from './scene.ts';
 
@@ -50,8 +50,8 @@ export function stepFootball(s: FootballState, dt: number): void {
     }
   }
   for (let i = 0; i < s.players.length; i++) {
-    for (let j = i + 1; j < s.players.length; j++) collideCircles(s.players[i].pos, s.players[i].vel, s.players[j].pos, s.players[j].vel, PLAYER_R, PLAYER_R, 0.2);
-    if (collideCircles(s.players[i].pos, s.players[i].vel, s.ball.pos, s.ball.vel, PLAYER_R, BALL_R, 0.5, 6, 1)) s.lastTouch = s.players[i].id;
+    for (let j = i + 1; j < s.players.length; j++) collideCircles(at(s.players, i).pos, at(s.players, i).vel, at(s.players, j).pos, at(s.players, j).vel, PLAYER_R, PLAYER_R, 0.2);
+    if (collideCircles(at(s.players, i).pos, at(s.players, i).vel, s.ball.pos, s.ball.vel, PLAYER_R, BALL_R, 0.5, 6, 1)) s.lastTouch = at(s.players, i).id;
   }
   const b = s.ball;
   const sp = len(b.vel);
@@ -123,5 +123,5 @@ export function footballScene(v: FootballView): Scene {
   const me = v.players.find(p => p.id === v.viewer);
   const left = Math.max(0, v.limit - v.clock);
   return { prims, focus, zoom: 20,
-    hud: [`Blue ${v.score[0]} – ${v.score[1]} Orange · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, me ? `You play for ${me.team === 0 ? 'Blue' : 'Orange'} · goals ${me.goals}` : 'Spectating', v.pause > 0 ? `${v.event} — restart in ${v.pause.toFixed(1)} s` : v.event] };
+    hud: [`Blue ${at(v.score, 0)} – ${at(v.score, 1)} Orange · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, me ? `You play for ${me.team === 0 ? 'Blue' : 'Orange'} · goals ${me.goals}` : 'Spectating', v.pause > 0 ? `${v.event} — restart in ${v.pause.toFixed(1)} s` : v.event] };
 }

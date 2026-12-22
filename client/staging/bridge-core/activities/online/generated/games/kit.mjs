@@ -12,6 +12,12 @@ export function clampLen(a, max) { const l = len(a); return l > max ? scale(a, m
 export function fromAngle(angle) { return { x: Math.cos(angle), z: Math.sin(angle) }; }
 export function round4(v) { return Math.round(v * 10_000) / 10_000; }
 export function r2(a) { return { x: round4(a.x), z: round4(a.z) }; }
+export function at(list, key) {
+    const value = list[key];
+    if (value === undefined)
+        throw new RangeError(`missing_element:${key}`);
+    return value;
+}
 /** Mulberry32: tiny deterministic PRNG so tests and replays are reproducible. */
 export class Rng {
     s;
@@ -28,7 +34,7 @@ export class Rng {
     shuffle(items) {
         for (let i = items.length - 1; i > 0; i--) {
             const j = this.int(i + 1);
-            [items[i], items[j]] = [items[j], items[i]];
+            [items[i], items[j]] = [at(items, j), at(items, i)];
         }
         return items;
     }

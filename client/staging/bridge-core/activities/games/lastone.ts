@@ -4,7 +4,7 @@
  * Anyone standing on a missing tile falls and is eliminated; the last player
  * on the board wins. All tile and fall state is computed on the server.
  */
-import { type Vec2, collideCircles, dist, norm, parseStick, round4, steer, sub, type StickInput, Rng } from './kit.ts';
+import { at, type Vec2, collideCircles, dist, norm, parseStick, round4, steer, sub, type StickInput, Rng } from './kit.ts';
 import type { GameModule, GameResult } from './match.ts';
 import { type Prim, type Scene, avatar, box, colorFor } from './scene.ts';
 
@@ -34,7 +34,7 @@ export function tileAt(p: Vec2): number {
 export function stepLastOne(s: LastOneState, dt: number): void {
   s.time += dt;
   for (let i = 0; i < s.tiles.length; i++) {
-    if (s.tiles[i] > 0) { s.tiles[i] += dt; if (s.tiles[i] >= CRACK_DELAY + FALL_DELAY) s.tiles[i] = -1; }
+    if (at(s.tiles, i) > 0) { s.tiles[i] = at(s.tiles, i) + dt; if (at(s.tiles, i) >= CRACK_DELAY + FALL_DELAY) s.tiles[i] = -1; }
   }
   for (const p of s.players) {
     if (p.outAt !== null) { p.vy -= 20 * dt; p.y += p.vy * dt; continue; }
@@ -58,12 +58,12 @@ export function stepLastOne(s: LastOneState, dt: number): void {
     if (p.air > 0) { p.air -= dt; p.y = Math.sin(Math.max(0, p.air) / JUMP_TIME * Math.PI) * 1.2; continue; }
     p.y = 0;
     const t = tileAt(p.pos);
-    if (t < 0 || s.tiles[t] < 0) { p.outAt = round4(s.time); p.vy = 0; s.event = `${p.id} fell!`; continue; }
+    if (t < 0 || at(s.tiles, t) < 0) { p.outAt = round4(s.time); p.vy = 0; s.event = `${p.id} fell!`; continue; }
     if (s.tiles[t] === 0) s.tiles[t] = 1e-6;
   }
   const alive = s.players.filter(p => p.outAt === null);
   for (let i = 0; i < alive.length; i++) for (let j = i + 1; j < alive.length; j++) {
-    collideCircles(alive[i].pos, alive[i].vel, alive[j].pos, alive[j].vel, R, R, 0.6);
+    collideCircles(at(alive, i).pos, at(alive, i).vel, at(alive, j).pos, at(alive, j).vel, R, R, 0.6);
   }
 }
 

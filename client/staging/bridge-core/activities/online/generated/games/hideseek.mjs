@@ -5,7 +5,7 @@
  * viewer the players they can actually see (teammates, or line of sight within
  * view range); hidden positions never leave the server.
  */
-import { dist, lineOfSight, parseStick, resolveCircleBox, round4, steer } from './kit.mjs';
+import { at, dist, lineOfSight, parseStick, resolveCircleBox, round4, steer } from './kit.mjs';
 import { avatar, box } from './scene.mjs';
 export const ARENA = Object.freeze({ w: 40, d: 40 });
 export const WALLS = Object.freeze([
@@ -43,8 +43,8 @@ export const hideSeekGame = {
         const order = rng.shuffle([...players]);
         const ps = order.map((id, i) => ({ id, seeker: i === 0, pos: { x: 20 + Math.cos(i) * 2, z: 23 + Math.sin(i) * 2 },
             vel: { x: 0, z: 0 }, input: { kind: 'stick', x: 0, z: 0, jump: false, action: false }, facing: 0, taggedAt: null, tags: 0 }));
-        ps[0].pos = { x: 20, z: 10 };
-        return { players: ps, time: 0, firstSeeker: order[0], done: false, event: `${order[0]} is seeking — hide!` };
+        at(ps, 0).pos = { x: 20, z: 10 };
+        return { players: ps, time: 0, firstSeeker: at(order, 0), done: false, event: `${at(order, 0)} is seeking — hide!` };
     },
     parseInput: parseStick,
     apply(s, player, input) { const p = s.players.find(x => x.id === player); if (!p)

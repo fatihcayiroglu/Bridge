@@ -20,9 +20,13 @@ jest.mock('../lib/permissions', () => {
   };
 });
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { APPEARANCE_LIMITS, EMOTES, parseAppearance } from '../lib/social-world/avatar';
+import { GAME_MODULES } from '../lib/social-world/games/index';
+import { Rng } from '../lib/social-world/games/kit';
+import { openTables, tickGames } from '../lib/social-world/game-host';
+import { WORLD_PORTALS } from '../lib/social-world/world-map';
 import { PERMS } from '../lib/permissions';
 import { cache } from '../lib/redisAdapter';
 import { detachActivitiesForVoiceChannel } from '../socket/activityDetach';
@@ -34,6 +38,7 @@ const LOOK = { skin: 1, hair: 2, hairColor: 3, top: 4, bottom: 5, hat: 0 };
 let now = 1_000_000;
 let channelSeq = 0;
 
+const everyone: { rooms: Set<string> }[] = [];
 function world() {
   const channelId = `ch-${++channelSeq}`;
   const sockets: ReturnType<typeof make>[] = [];
@@ -67,6 +72,7 @@ function world() {
   const connect = (userId: string, socketId = `s-${userId}`) => {
     const s = make(socketId, userId);
     sockets.push(s);
+    everyone.push(s);
     registerSocialWorldHandlers(s as never, io as never, { _id: userId, displayName: userId.toUpperCase() });
     return s;
   };
@@ -104,7 +110,7 @@ describe('switches', () => {
 describe('shared definitions', () => {
   const repo = join(__dirname, '..', '..');
   const read = (...path: string[]) => readFileSync(join(repo, ...path), 'utf8').replace(/\r\n/g, '\n');
-  it.each(['catalog.ts', 'world-map.ts'])('%s is a current copy of the staged source', name => {
+  it.each(['catalog.ts', 'world-map.ts', ...readdirSync(join(__dirname, '../lib/social-world/games')).map(f => `games/${f}`)])('%s is a current copy of the staged source', name => {
     const copy = read('server', 'lib', 'social-world', name);
     const source = read('client', 'staging', 'bridge-core', 'activities', name).replace(/from '(\.\/[a-z-]+)\.ts'/g, "from '$1'");
     expect(copy.slice(copy.indexOf('\n') + 1)).toBe(source);
@@ -297,5 +303,177 @@ describe('moderation', () => {
     await alice.send('report', { userId: 'bob', reason: 'other' });
     expect(alice.code()).toBe('UNAVAILABLE');
     expect(alice.last('reported')).toBeUndefined();
+  });
+});
+
+describe('games behind the portals', () => {
+  const GOLF = 'mini-golf';
+  /** Puts an avatar in front of a portal; walking there is covered above. */
+  const stand = async (channelId: string, userId: string, game: string) => {
+    const at = WORLD_PORTALS.find(p => p.id === game)!.position;
+    const key = `socialworld:room:${channelId}`;
+    const stored = (await cache.getAuthoritative<{ avatars: Payload[] }>(key))!;
+    Object.assign(stored.avatars.find(a => a.userId === userId)!, at);
+    await cache.setAuthoritative(key, stored, 60);
+  };
+  const run = (ms: number) => { for (let t = 0; t < ms; t += 50) { now += 50; tickGames(); } };
+  const table = async (game: string, ...users: string[]) => {
+    const w = world();
+    const players = [];
+    for (const user of users) {
+      const s = await w.enter(user);
+      await stand(w.channelId, user, game);
+      await s.send('portal', { game });
+      players.push(s);
+    }
+    return { ...w, players };
+  };
+  afterEach(() => {
+    for (const s of everyone.splice(0)) s.rooms.clear();
+    run(100);
+    expect(openTables()).toBe(0);
+  });
+
+  it('opens only in front of the portal, for someone in the world, and only a game that exists', async () => {
+    const w = world();
+    const alice = w.connect('alice');
+    await alice.send('portal', { game: GOLF });
+    expect(alice.code()).toBe('NOT_IN_WORLD');
+    await alice.send('join', { appearance: LOOK });
+    await alice.send('portal', { game: GOLF });
+    expect(alice.code()).toBe('TOO_FAR');
+    for (const game of [undefined, 'chess', '__proto__', { id: GOLF }]) {
+      await alice.send('portal', { game });
+      expect(alice.code()).toBe('INVALID');
+    }
+    expect(openTables()).toBe(0);
+    await stand(w.channelId, 'alice', GOLF);
+    await alice.send('portal', { game: 'tower-chaos' });
+    expect(alice.code()).toBe('TOO_FAR');
+    await alice.send('portal', { game: GOLF });
+    expect(alice.last('game')).toMatchObject({
+      channelId: w.channelId, game: GOLF, phase: 'lobby', host: 'alice', you: 'alice', minPlayers: 2, view: null,
+      players: [{ id: 'alice', name: 'ALICE', connected: true }],
+    });
+  });
+
+  it('is started by its host with enough players; the server decides turns, order and form', async () => {
+    jest.spyOn(Rng.prototype, 'shuffle').mockImplementation(items => items);
+    const { players: [alice, bob] } = await table(GOLF, 'alice', 'bob');
+    await bob!.send('game-start');
+    expect(bob!.code()).toBe('HOST_ONLY');
+    await alice!.send('game-start');
+    expect(alice!.last('game')).toMatchObject({ phase: 'playing', round: 1, view: { viewer: 'alice', turn: 'alice' } });
+    expect(bob!.last('game')).toMatchObject({ phase: 'playing', you: 'bob', view: { viewer: 'bob', turn: 'alice' } });
+    const shot = { kind: 'shot', angle: 0, power: 0.3 };
+    await bob!.send('game-input', { sequence: 1, input: shot });
+    expect(bob!.code()).toBe('WRONG_TURN');
+    await alice!.send('game-input', { sequence: 1, input: { ...shot, power: 9 } });
+    expect(alice!.code()).toBe('INVALID_INPUT');
+    await alice!.send('game-input', { sequence: 1, input: { ...shot, userId: 'bob' } });
+    expect(alice!.code()).toBe('INVALID_INPUT');
+    const ball = () => (bob!.last('game')!.view as { balls: { id: string; x: number }[] }).balls.find(b => b.id === 'alice')!.x;
+    const before = ball();
+    await alice!.send('game-input', { sequence: 1, input: shot });
+    await alice!.send('game-input', { sequence: 1, input: shot });
+    expect(alice!.code()).toBe('REPLAYED_INPUT');
+    run(500);
+    expect(ball()).not.toBe(before);
+  });
+
+  it('needs two players, and nobody outside the match can play or start', async () => {
+    const { channelId, enter, players: [alice] } = await table(GOLF, 'alice');
+    await alice!.send('game-start');
+    expect(alice!.code()).toBe('NOT_ENOUGH_PLAYERS');
+    const eve = await enter('eve');
+    for (const op of ['game-start', 'game-input', 'game-leave']) {
+      await eve.send(op, { sequence: 1, input: { kind: 'drop' } });
+      expect(eve.received.at(-1)).toEqual(['world:refused', { channelId, op, code: 'NOT_IN_GAME' }]);
+    }
+  });
+
+  it.each(['leaving the world', 'leaving voice', 'removal by a moderator', 'leaving the game'])('%s ends the seat and the other player wins', async how => {
+    mockPerms.set('mod', PERMS.VIEW_CHANNELS | PERMS.CONNECT | PERMS.KICK_MEMBERS);
+    const { channelId, enter, players: [alice, bob] } = await table(GOLF, 'alice', 'bob');
+    await alice!.send('game-start');
+    if (how === 'leaving the world') await alice!.send('leave');
+    if (how === 'leaving voice') await detachActivitiesForVoiceChannel(alice as never, channelId);
+    if (how === 'leaving the game') await alice!.send('game-leave');
+    if (how === 'removal by a moderator') await (await enter('mod')).send('remove', { userId: 'alice' });
+    run(100);
+    expect(alice!.last('game-closed')).toMatchObject({ game: GOLF, reason: 'left' });
+    expect(bob!.last('game')).toMatchObject({ phase: 'finished', host: 'bob', result: { winners: ['bob'], reason: 'forfeit' }, players: [{ id: 'bob' }] });
+    const before = alice!.received.length;
+    run(1_000);
+    expect(alice!.received.filter(([event]) => event === 'world:game').length).toBe(alice!.received.slice(0, before).filter(([event]) => event === 'world:game').length);
+  });
+
+  it('keeps the seat of a lost connection for a while, and gives it back to the same person only', async () => {
+    const { channelId, enter, players: [alice, bob] } = await table(GOLF, 'alice', 'bob');
+    await alice!.send('game-start');
+    await bob!.send('disconnect');
+    run(7_000);
+    expect(alice!.last('game')).toMatchObject({ phase: 'playing', players: [{ id: 'alice', connected: true }, { id: 'bob', connected: false }] });
+    const back = await enter('bob', 's-bob-2');
+    await back.send('portal', { game: GOLF }); // From the spawn point: the seat is still theirs.
+    expect(back.last('game')).toMatchObject({ phase: 'playing', you: 'bob', view: { viewer: 'bob' } });
+    await bob!.send('game-input', { sequence: 1, input: { kind: 'shot', angle: 0, power: 0.3 } });
+    expect(bob!.code()).toBe('NOT_IN_GAME');
+    const carol = await enter('carol');
+    await stand(channelId, 'carol', GOLF);
+    await carol.send('portal', { game: GOLF });
+    expect(carol.code()).toBe('MATCH_IN_PROGRESS');
+    await back.send('disconnect');
+    run(37_000);
+    expect(alice!.last('game')).toMatchObject({ phase: 'finished', result: { winners: ['alice'], reason: 'forfeit' } });
+  });
+
+  it('a player who only thinks stays connected', async () => {
+    const { players: [alice, bob] } = await table(GOLF, 'alice', 'bob');
+    await alice!.send('game-start');
+    run(60_000);
+    expect(bob!.last('game')).toMatchObject({ phase: 'playing', players: [{ connected: true }, { connected: true }] });
+  });
+
+  it('seats a player at one match at a time, and closes a match when it is empty', async () => {
+    const { channelId, players: [alice] } = await table(GOLF, 'alice');
+    await stand(channelId, 'alice', 'tower-chaos');
+    await alice!.send('portal', { game: 'tower-chaos' });
+    expect(alice!.last('game-closed')).toMatchObject({ game: GOLF, reason: 'left' });
+    expect(alice!.last('game')).toMatchObject({ game: 'tower-chaos' });
+    expect(openTables()).toBe(1);
+    await alice!.send('game-leave');
+    expect(openTables()).toBe(0);
+  });
+
+  it('does not open a second match when another node runs it', async () => {
+    const w = world();
+    await cache.setAuthoritative(`socialworld:game:${w.channelId}:${GOLF}`, 'another-node', 30);
+    const alice = await w.enter('alice');
+    await stand(w.channelId, 'alice', GOLF);
+    await alice.send('portal', { game: GOLF });
+    expect(alice.code()).toBe('OTHER_NODE');
+    expect(openTables()).toBe(0);
+  });
+
+  it('closes a game that fails without touching the others', async () => {
+    const broken = await table('tower-chaos', 'alice', 'bob');
+    const fine = await table(GOLF, 'carol', 'dave');
+    await broken.players[0]!.send('game-start');
+    await fine.players[0]!.send('game-start');
+    const spy = jest.spyOn(GAME_MODULES.find(m => m.id === 'tower-chaos')!, 'tick').mockImplementation(() => { throw new TypeError('defect'); });
+    run(200);
+    spy.mockRestore();
+    expect(broken.players[1]!.last('game-closed')).toMatchObject({ reason: 'error' });
+    expect(openTables()).toBe(1);
+    run(1_000);
+    expect(fine.players[1]!.last('game')).toMatchObject({ phase: 'playing' });
+  });
+
+  it.each(GAME_MODULES.map(m => m.id))('%s runs for a minute and sends every player a view of their own', async game => {
+    const { players } = await table(game, ...['alice', 'bob', 'carol'].slice(0, game === 'hide-and-seek' ? 3 : 2));
+    await players[0]!.send('game-start');
+    run(60_000);
+    for (const p of players) expect(p.last('game')).toMatchObject({ game, you: p.userId, view: { viewer: p.userId } });
   });
 });

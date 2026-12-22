@@ -5,7 +5,7 @@
  * ball who presses action while a live ball arrives catches it, putting the
  * thrower out instead. Last team standing wins.
  */
-import { type Vec2, containCircle, dist, len, norm, parseStick, round4, steer, type StickInput, Rng } from './kit.ts';
+import { at, type Vec2, containCircle, dist, len, norm, parseStick, round4, steer, type StickInput, Rng } from './kit.ts';
 import type { GameModule, GameResult } from './match.ts';
 import { type Prim, type Scene, avatar, ball, box } from './scene.ts';
 
@@ -42,7 +42,7 @@ export function stepDodge(s: DodgeState, dt: number): void {
     if (!pressed) continue;
     if (p.holding !== null) {
       // Throw toward the stick direction, or straight at the other half.
-      const b = s.balls[p.holding];
+      const b = at(s.balls, p.holding);
       const stick = { x: p.input.x, z: p.input.z };
       const dir = len(stick) > 0.2 ? norm(stick) : { x: p.team === 0 ? 1 : -1, z: 0 };
       b.holder = null; b.thrower = p.id; b.team = p.team; b.live = LIVE_TIME;
@@ -53,7 +53,7 @@ export function stepDodge(s: DodgeState, dt: number): void {
     }
     // Pick up a free ball in reach; otherwise brace to catch for a short window.
     const free = s.balls.findIndex(b => b.holder === null && b.live <= 0 && len(b.vel) < 4 && dist(b.pos, p.pos) <= PICK_RANGE);
-    if (free >= 0) { s.balls[free].holder = p.id; s.balls[free].vel = { x: 0, z: 0 }; p.holding = free; }
+    if (free >= 0) { at(s.balls, free).holder = p.id; at(s.balls, free).vel = { x: 0, z: 0 }; p.holding = free; }
     else p.catching = CATCH_WINDOW;
   }
   for (const b of s.balls) {
@@ -94,7 +94,7 @@ export function stepDodge(s: DodgeState, dt: number): void {
 
 function dropBall(s: DodgeState, p: DPlayer): void {
   if (p.holding === null) return;
-  const b = s.balls[p.holding];
+  const b = at(s.balls, p.holding);
   b.holder = null; b.vel = { x: 0, z: 0 }; b.live = 0; p.holding = null;
 }
 
@@ -155,5 +155,5 @@ export function dodgeScene(v: DodgeView): Scene {
   for (const b of v.balls) prims.push(ball(b.x, b.held ? 1.1 : b.live ? 0.9 : BALL_R, b.z, BALL_R * 2, b.live ? [0.98, 0.9, 0.2] : [0.85, 0.2, 0.25]));
   const me = v.players.find(p => p.id === v.viewer);
   return { prims, focus, zoom: 17,
-    hud: [`Blue ${v.alive[0]} vs Orange ${v.alive[1]} · ${Math.max(0, v.limit - v.time).toFixed(0)} s`, me ? (me.out ? 'You are out — cheer your team' : me.holding ? 'Holding a ball: action throws' : 'Action: pick up / catch') : 'Spectating', v.event] };
+    hud: [`Blue ${at(v.alive, 0)} vs Orange ${at(v.alive, 1)} · ${Math.max(0, v.limit - v.time).toFixed(0)} s`, me ? (me.out ? 'You are out — cheer your team' : me.holding ? 'Holding a ball: action throws' : 'Action: pick up / catch') : 'Spectating', v.event] };
 }

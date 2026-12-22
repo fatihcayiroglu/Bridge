@@ -73,6 +73,11 @@ pub struct HideSeek {
 pub use crate::protocol::Outcome;
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct ViewPlayer {
     pub id: String,
     pub seeker: bool,
@@ -83,6 +88,11 @@ pub struct ViewPlayer {
 
 /// What one viewer is sent: only the players they can see.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct View {
     pub viewer: String,
     pub time: f64,

@@ -255,8 +255,19 @@ export class GameMatch<S, I> {
     return true;
   }
 
+  /** What changes during a match, for one viewer. */
+  publicState(viewer: string): {
+    players: { id: string; connected: boolean; inRound: boolean }[]; view: unknown; result: GameResult | null;
+  } {
+    return {
+      players: this.seats.map(s => ({ id: s.id, connected: s.connected, inRound: this.roster.includes(s.id) })),
+      // Only members can observe live game state; it is filtered per viewer.
+      view: this.isMember(viewer) && this.state ? this.module.view(this.state, viewer) : null,
+      result: this.finalResult,
+    };
+  }
+
   snapshot(viewer: string): unknown {
-    const member = this.seats.find(s => s.id === viewer);
     return {
       matchId: this.id,
       game: this.module.id,
@@ -266,13 +277,10 @@ export class GameMatch<S, I> {
       version: this.versionNumber,
       host: this.hostId,
       you: viewer,
-      member: Boolean(member),
+      member: this.isMember(viewer),
       minPlayers: this.module.minPlayers,
       maxPlayers: this.module.maxPlayers,
-      players: this.seats.map(s => ({ id: s.id, connected: s.connected, inRound: this.roster.includes(s.id) })),
-      // Only members can observe live game state; it is filtered per viewer.
-      view: member && this.state ? this.module.view(this.state, viewer) : null,
-      result: this.finalResult,
+      ...this.publicState(viewer),
     };
   }
 

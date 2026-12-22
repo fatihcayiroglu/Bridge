@@ -152,6 +152,11 @@ pub struct Race {
 pub use crate::protocol::Outcome;
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct ViewKart {
     pub id: String,
     pub x: f64,
@@ -163,6 +168,11 @@ pub struct ViewKart {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct View {
     pub viewer: String,
     pub time: f64,

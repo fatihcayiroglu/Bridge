@@ -1,0 +1,190 @@
+// server/lib/social-world/game-host.ts
+//
+// Runs the ten games behind the portals of the social world. A channel has at most one match per game, which this
+// node simulates; players only send intents (games/match.ts checks order, rate and form).
+//
+//   · a seat belongs to a connection that stands in the channel's world. Leaving the world by any path (voice left,
+//     removed by a moderator, lease run out) ends the seat within one tick; losing the connection keeps it for the
+//     match's grace period, and entering the portal again takes it back;
+//   · a player sits at one match at a time;
+//   · every player gets their own view, so hidden information never reaches a client that must not have it;
+//   · a match lives in this process. While it runs, a lease in the shared store keeps other nodes from opening a
+//     second one for the same channel;
+//   · a game that fails is closed; it never takes the server down with it.
+
+import { randomInt } from 'node:crypto';
+import type { HandlerSocket } from '../../socket/handler-contracts';
+import logger from '../logger';
+import { NODE_ID } from '../nodeLiveness';
+import { cache } from '../redisAdapter';
+import { GAME_MODULES } from './games/index';
+import { GameMatch } from './games/match';
+
+export const TICK_MS = 50;
+/** Views go out on every second step: ten per second. */
+const SEND_EVERY = 2;
+export const MAX_TABLES = 64;
+const LEASE_S = 30;
+const LEASE_RENEW_MS = 10_000;
+const NO_GAME = 'NOT_IN_GAME';
+
+export type CloseReason = 'left' | 'replaced' | 'error';
+type GameSocket = Pick<HandlerSocket, 'id' | 'rooms' | 'emit'>;
+interface Seat { socket: GameSocket | null; name: string; generation: string; sent: string }
+interface Table {
+  channelId: string; room: string; game: string; match: GameMatch<unknown, unknown>;
+  seats: Map<string, Seat>; leasedAt: number; ticks: number;
+}
+
+/** A refusal with a code for the client. */
+export class GameRefusal extends Error {}
+
+const tables = new Map<string, Table>();
+let ticker: ReturnType<typeof setInterval> | null = null;
+
+export const isGame = (game: unknown): game is string => GAME_MODULES.some(m => m.id === game);
+export const openTables = (): number => tables.size;
+const tableOf = (userId: string): Table | undefined => [...tables.values()].find(t => t.seats.has(userId));
+/** Whether this user may come back to the game without standing at its portal. */
+export const holdsSeat = (channelId: string, game: string, userId: string): boolean =>
+  tables.get(`${channelId}:${game}`)?.seats.has(userId) ?? false;
+
+function guard<T>(table: Table, body: () => T): T {
+  try {
+    return body();
+  } catch (err) {
+    // The match and the games refuse with a plain Error(code); anything else is a defect in a game.
+    if (err instanceof Error && err.constructor === Error && /^[a-z_]{1,40}$/.test(err.message)) throw new GameRefusal(err.message.toUpperCase());
+    logger.error({ event: 'socialworld.game_failed', game: table.game, channelId: table.channelId, err }, '[socialworld] game closed after an error');
+    for (const userId of [...table.seats.keys()]) forget(table, userId, 'error');
+    tables.delete(`${table.channelId}:${table.game}`);
+    throw new GameRefusal('GAME_FAILED');
+  }
+}
+
+function forget(table: Table, userId: string, reason: CloseReason): void {
+  const seat = table.seats.get(userId);
+  if (!seat) return;
+  table.seats.delete(userId);
+  seat.socket?.emit('world:game-closed', { channelId: table.channelId, game: table.game, reason });
+}
+
+function unseat(table: Table, userId: string, reason: CloseReason): void {
+  const seat = table.seats.get(userId);
+  if (!seat) return;
+  forget(table, userId, reason);
+  if (table.match.isMember(userId)) guard(table, () => table.match.leave(userId, seat.generation));
+  if (table.match.empty) tables.delete(`${table.channelId}:${table.game}`);
+}
+
+function send(table: Table): void {
+  for (const [userId, seat] of table.seats) {
+    if (!seat.socket) continue;
+    const m = table.match;
+    const state = {
+      phase: m.phase, round: m.round, host: m.host, you: userId, minPlayers: m.module.minPlayers, maxPlayers: m.module.maxPlayers,
+      ...m.publicState(userId),
+    };
+    const players = state.players.map(p => ({ ...p, name: table.seats.get(p.id)?.name ?? '' }));
+    const payload = { channelId: table.channelId, game: table.game, ...state, players };
+    const text = JSON.stringify(payload);
+    if (text === seat.sent) continue;
+    seat.sent = text;
+    seat.socket.emit('world:game', payload);
+  }
+}
+
+/** One simulation step of every match. Exported for tests; the server runs it every TICK_MS. */
+export function tickGames(): void {
+  const now = Date.now();
+  for (const table of [...tables.values()]) {
+    try {
+      for (const [userId, seat] of [...table.seats]) {
+        if (!table.match.isMember(userId)) forget(table, userId, 'left');
+        else if (seat.socket && !seat.socket.rooms.has(table.room)) unseat(table, userId, 'left');
+        else if (seat.socket) guard(table, () => table.match.heartbeat(userId, seat.generation));
+      }
+      guard(table, () => table.match.advance());
+      if (table.match.empty) {
+        tables.delete(`${table.channelId}:${table.game}`);
+        continue;
+      }
+      if (table.ticks++ % SEND_EVERY === 0) guard(table, () => send(table));
+    } catch (err) {
+      if (!(err instanceof GameRefusal)) throw err;
+      continue; // Already reported and closed.
+    }
+    if (now - table.leasedAt >= LEASE_RENEW_MS) {
+      table.leasedAt = now;
+      cache.setAuthoritative(leaseKey(table.channelId, table.game), NODE_ID, LEASE_S).catch((err: unknown) =>
+        logger.warn({ event: 'socialworld.game_lease_failed', channelId: table.channelId, err }, '[socialworld] game lease not renewed'));
+    }
+  }
+  if (tables.size === 0 && ticker) { clearInterval(ticker); ticker = null; }
+}
+
+const leaseKey = (channelId: string, game: string): string => `socialworld:game:${channelId}:${game}`;
+
+/** Takes a seat at the channel's match of `game`, opening the match if there is none, or takes the old seat back. */
+export async function enterGame(channelId: string, room: string, game: string, user: { id: string; name: string }, socket: GameSocket): Promise<void> {
+  const lease = leaseKey(channelId, game);
+  if (!(await cache.setIfAbsentAuthoritative(lease, NODE_ID, LEASE_S)) && (await cache.getAuthoritative<string>(lease)) !== NODE_ID) {
+    throw new GameRefusal('OTHER_NODE');
+  }
+  // The world may have been left while this waited.
+  if (!socket.rooms.has(room)) throw new GameRefusal('NOT_IN_WORLD');
+  const module = GAME_MODULES.find(m => m.id === game);
+  if (!module) throw new GameRefusal('INVALID');
+  const key = `${channelId}:${game}`;
+  let table = tables.get(key);
+  if (!table) {
+    if (tables.size >= MAX_TABLES) throw new GameRefusal('BUSY');
+    table = {
+      channelId, room, game, seats: new Map(), leasedAt: Date.now(), ticks: 0,
+      match: new GameMatch<unknown, unknown>(module, 'match', Date.now, () => randomInt(2 ** 32), { tickMs: TICK_MS }),
+    };
+  }
+  const target = table;
+  const generation = guard(target, () => target.match.join(user.id)); // Refused when full or already playing.
+  const current = tableOf(user.id);
+  if (current && current !== target) unseat(current, user.id, 'left');
+  const previous = target.seats.get(user.id);
+  if (previous?.socket && previous.socket.id !== socket.id) forget(target, user.id, 'replaced');
+  target.seats.set(user.id, { socket, name: user.name, generation, sent: '' });
+  tables.set(key, target);
+  if (!ticker) {
+    ticker = setInterval(tickGames, TICK_MS);
+    ticker.unref();
+  }
+  send(target);
+}
+
+/** The match this very connection plays in, in this channel. */
+function mine(channelId: string, userId: string, socket: GameSocket): { table: Table; seat: Seat } {
+  const table = tableOf(userId);
+  const seat = table?.seats.get(userId);
+  if (!table || !seat || table.channelId !== channelId || seat.socket?.id !== socket.id || !socket.rooms.has(table.room)) throw new GameRefusal(NO_GAME);
+  return { table, seat };
+}
+
+/** Starts the first round, or another one after a finished round. Only the match's host may. */
+export function startGame(channelId: string, userId: string, socket: GameSocket): void {
+  const { table, seat } = mine(channelId, userId, socket);
+  guard(table, () => (table.match.phase === 'finished' ? table.match.restart(userId, seat.generation) : table.match.start(userId, seat.generation)));
+  send(table);
+}
+
+export function playGame(channelId: string, userId: string, socket: GameSocket, sequence: unknown, input: unknown): void {
+  const { table, seat } = mine(channelId, userId, socket);
+  guard(table, () => table.match.input(userId, seat.generation, sequence, input));
+}
+
+export function leaveGame(channelId: string, userId: string, socket: GameSocket): void {
+  unseat(mine(channelId, userId, socket).table, userId, 'left');
+}
+
+/** The connection is gone; its seat waits for the match's grace period. */
+export function disconnectGame(userId: string, socket: GameSocket): void {
+  const seat = tableOf(userId)?.seats.get(userId);
+  if (seat?.socket?.id === socket.id) seat.socket = null;
+}

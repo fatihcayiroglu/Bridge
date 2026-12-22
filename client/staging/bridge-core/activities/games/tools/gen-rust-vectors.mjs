@@ -19,7 +19,7 @@ import { escapeGame, escapeScene, nearestInteractable, INTERACTABLES } from '../
 import { golfGame, golfScene, HOLES } from '../golf.ts';
 import { parkourGame, parkourScene, COURSE, platformOffset } from '../parkour.ts';
 import { poolGame, poolScene, TABLE } from '../pool.ts';
-import { GAME_MODULES, CONTROLS } from '../index.ts';
+import { GAME_MODULES, CONTROLS, SCENES } from '../index.ts';
 import { WORLD_DISTRICTS, WORLD_PORTALS, isWalkableWorldSegment, nearbyWorldPortal, visibleWorldDistricts, worldDistrictAt } from '../../world-map.ts';
 import { SocialRoomRenderer } from '../../online/social/renderer.mjs';
 
@@ -571,6 +571,32 @@ write('trig.json', {
   sincos: angles.map(a => [bits(a), bits(Math.sin(a)), bits(Math.cos(a))]),
   atan2: trigPairs.map(([y, x]) => [bits(y), bits(x), bits(Math.atan2(y, x))]),
 });
+// What the server sends for each game, and what the web client draws from it.
+{
+  const views = [];
+  for (const m of GAME_MODULES) {
+    const players = ['p0', 'p1', 'p2'].slice(0, m.maxPlayers);
+    const s = m.create(players, new Rng(77));
+    const inputs = [{ kind: 'stick', x: 0.6, z: -0.4, jump: true, action: true }, { kind: 'shot', angle: 0.4, power: 0.6 }, { kind: 'drop' }];
+    for (let t = 1; t <= 420; t++) {
+      if (t % 20 === 1) {
+        for (const p of players) for (const raw of inputs) {
+          const input = m.parseInput(raw);
+          if (input) try { m.apply(s, p, input); } catch { /* not this player's turn */ }
+        }
+      }
+      if (m.result(s).finished) break;
+      m.tick(s, 0.05);
+      if (![10, 60, 420].includes(t)) continue;
+      for (const viewer of ['p0', 'spectator']) {
+        const view = JSON.parse(JSON.stringify(m.view(s, viewer)));
+        const { prims, focus, zoom, hud } = SCENES[m.id](view);
+        views.push({ game: m.id, view, focus, zoom, hud, prims: prims.map(p => [p.s, ...p.p, ...p.d, ...p.c, p.r ?? 0]) });
+      }
+    }
+  }
+  writeFileSync(join(out, 'views.json'), `[\n${views.map(v => JSON.stringify(v)).join(',\n')}\n]\n`);
+}
 process.stdout.write(`vectors written to ${out}\n`);
 
 // Social world: geography, collisions, and the scenery exactly as the web renderer draws it.

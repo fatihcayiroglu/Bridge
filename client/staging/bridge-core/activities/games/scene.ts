@@ -4,6 +4,7 @@
  * WebGL renderer draws them. Static geometry lives in game code, so it is never
  * re-sent over the network, and the renderer never decides game rules.
  */
+import { at } from './kit.ts';
 export type Rgb = readonly [number, number, number];
 export interface Prim {
   /** box: axis-aligned (with optional Y rotation); ball: sphere; cyl: vertical cylinder. */
@@ -33,7 +34,7 @@ export const PALETTE: readonly Rgb[] = Object.freeze([
   [0.75, 0.60, 0.40], [0.60, 0.85, 0.95], [0.95, 0.90, 0.55], [0.50, 0.50, 0.50],
 ] as Rgb[]);
 
-export function colorFor(index: number): Rgb { return PALETTE[((index % PALETTE.length) + PALETTE.length) % PALETTE.length]; }
+export function colorFor(index: number): Rgb { return at(PALETTE, ((index % PALETTE.length) + PALETTE.length) % PALETTE.length); }
 
 export function box(x: number, y: number, z: number, w: number, h: number, d: number, c: Rgb, r?: number): Prim {
   return r === undefined ? { s: 'box', p: [x, y, z], d: [w, h, d], c } : { s: 'box', p: [x, y, z], d: [w, h, d], c, r };

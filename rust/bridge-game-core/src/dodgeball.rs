@@ -76,6 +76,11 @@ pub struct Dodgeball {
 pub use crate::protocol::Outcome;
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct ViewPlayer {
     pub id: String,
     pub team: usize,
@@ -87,6 +92,11 @@ pub struct ViewPlayer {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct ViewBall {
     pub x: f64,
     pub z: f64,
@@ -95,6 +105,11 @@ pub struct ViewBall {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct View {
     pub viewer: String,
     pub time: f64,

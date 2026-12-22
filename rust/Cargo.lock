@@ -353,6 +353,8 @@ dependencies = [
 name = "bridge-game-core"
 version = "0.1.0"
 dependencies = [
+ "bridge-game-core",
+ "serde",
  "serde_json",
 ]
 

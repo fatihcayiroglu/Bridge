@@ -13,10 +13,10 @@ use crate::golf::{self, Golf};
 use crate::hideseek::{self, HideSeek};
 use crate::kart::{self, Race};
 use crate::kit::{Rng, Vec2};
-use crate::lastone::LastOne;
+use crate::lastone::{self, LastOne};
 use crate::parkour::{self, Parkour};
 use crate::pool::{self, Pool};
-use crate::protocol::{Intent, Outcome};
+use crate::protocol::{Intent, Outcome, Target};
 use crate::scene::Scene;
 use crate::tower::{self, Tower};
 
@@ -113,6 +113,101 @@ pub const CATALOG: [Info; 10] = [
 /// The catalog entry for `id`.
 pub fn lookup(id: &str) -> Option<&'static Info> {
     CATALOG.iter().find(|g| g.id == id)
+}
+
+/// One player's view of a game: all a client needs to draw it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum View {
+    Golf(golf::View),
+    Pool(pool::View),
+    Tower(tower::View),
+    Kart(kart::View),
+    Parkour(parkour::View),
+    Football(football::View),
+    HideSeek(hideseek::View),
+    Dodgeball(dodgeball::View),
+    Escape(escape::View),
+    LastOne(lastone::View),
+}
+
+impl View {
+    /// Reads the view a game server sent for the game `id`.
+    #[cfg(feature = "wire")]
+    pub fn from_wire<'de, D: serde::Deserializer<'de>>(
+        id: &str,
+        view: D,
+    ) -> Result<View, D::Error> {
+        use serde::{Deserialize, de::Error};
+        Ok(match id {
+            "mini-golf" => View::Golf(Deserialize::deserialize(view)?),
+            "eight-ball-pool" => View::Pool(Deserialize::deserialize(view)?),
+            "tower-chaos" => View::Tower(Deserialize::deserialize(view)?),
+            "mini-kart-racing" => View::Kart(Deserialize::deserialize(view)?),
+            "parkour-party" => View::Parkour(Deserialize::deserialize(view)?),
+            "mini-football" => View::Football(Deserialize::deserialize(view)?),
+            "hide-and-seek" => View::HideSeek(Deserialize::deserialize(view)?),
+            "dodgeball-arena" => View::Dodgeball(Deserialize::deserialize(view)?),
+            "escape-room" => View::Escape(Deserialize::deserialize(view)?),
+            "last-one-standing" => View::LastOne(Deserialize::deserialize(view)?),
+            _ => return Err(D::Error::custom("unknown game")),
+        })
+    }
+
+    pub fn scene(&self) -> Scene {
+        match self {
+            View::Golf(v) => golf::scene(v),
+            View::Pool(v) => pool::scene(v),
+            View::Tower(v) => tower::scene(v),
+            View::Kart(v) => kart::scene(v),
+            View::Parkour(v) => parkour::scene(v),
+            View::Football(v) => football::scene(v),
+            View::HideSeek(v) => hideseek::scene(v),
+            View::Dodgeball(v) => dodgeball::scene(v),
+            View::Escape(v) => escape::scene(v),
+            View::LastOne(v) => lastone::scene(v),
+        }
+    }
+
+    /// Where the viewer may put the cue ball, with ball in hand.
+    pub fn place_at(&self) -> Option<Vec2> {
+        match self {
+            View::Pool(v) => pool::free_spot(v),
+            _ => None,
+        }
+    }
+
+    /// What the viewer can reach in the Escape Room.
+    pub fn within_reach(&self) -> Option<Target> {
+        let View::Escape(v) = self else { return None };
+        let me = v.players.iter().find(|p| p.id == v.viewer)?;
+        escape::nearest_interactable(me.x, me.z)
+    }
+
+    /// The ball the viewer may strike now, in the games that are aimed.
+    pub fn strike_from(&self) -> Option<Vec2> {
+        match self {
+            View::Golf(v) if v.moving.is_none() && v.turn.as_ref() == Some(&v.viewer) => {
+                let ball = v.balls.iter().find(|b| b.id == v.viewer)?;
+                Some(Vec2::new(ball.x, ball.z))
+            }
+            View::Pool(v) if !v.moving && v.shooter == v.viewer => {
+                let cue = v.balls.iter().find(|b| b.n == 0)?;
+                Some(Vec2::new(cue.x, cue.z))
+            }
+            _ => None,
+        }
+    }
+}
+
+/// A JSON object as a list of its entries.
+#[cfg(feature = "wire")]
+pub(crate) fn entries<'de, D, T>(map: D) -> Result<Vec<(String, T)>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::Deserialize<'de>,
+{
+    let map: std::collections::BTreeMap<String, T> = serde::Deserialize::deserialize(map)?;
+    Ok(map.into_iter().collect())
 }
 
 /// A running game of any of the ten kinds.
@@ -236,21 +331,25 @@ impl Game {
         self.result().finished
     }
 
-    /// The scene `viewer` sees: each game decides what a viewer may know
-    /// (Hide & Seek hides out-of-sight players, Escape never reveals the code).
-    pub fn scene(&self, viewer: &str) -> Scene {
+    /// What `viewer` may know: each game decides (Hide & Seek hides out-of-sight
+    /// players, Escape never reveals the code).
+    pub fn view(&self, viewer: &str) -> View {
         match self {
-            Game::Golf(g) => golf::scene(&g.view(viewer)),
-            Game::Pool(g) => pool::scene(&g.view(viewer)),
-            Game::Tower(g) => tower::scene(&g.view(viewer)),
-            Game::Kart(g) => kart::scene(&g.view(viewer)),
-            Game::Parkour(g) => parkour::scene(&g.view(viewer)),
-            Game::Football(g) => football::scene(&g.view(viewer)),
-            Game::HideSeek(g) => hideseek::scene(&g.view(viewer)),
-            Game::Dodgeball(g) => dodgeball::scene(&g.view(viewer)),
-            Game::Escape(g) => escape::scene(&g.view(viewer)),
-            Game::LastOne(g) => g.scene(viewer),
+            Game::Golf(g) => View::Golf(g.view(viewer)),
+            Game::Pool(g) => View::Pool(g.view(viewer)),
+            Game::Tower(g) => View::Tower(g.view(viewer)),
+            Game::Kart(g) => View::Kart(g.view(viewer)),
+            Game::Parkour(g) => View::Parkour(g.view(viewer)),
+            Game::Football(g) => View::Football(g.view(viewer)),
+            Game::HideSeek(g) => View::HideSeek(g.view(viewer)),
+            Game::Dodgeball(g) => View::Dodgeball(g.view(viewer)),
+            Game::Escape(g) => View::Escape(g.view(viewer)),
+            Game::LastOne(g) => View::LastOne(g.view(viewer)),
         }
+    }
+
+    pub fn scene(&self, viewer: &str) -> Scene {
+        self.view(viewer).scene()
     }
 
     /// Whose turn it is in a turn-based game.

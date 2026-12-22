@@ -36,6 +36,7 @@ pub fn js_hypot(a: f64, b: f64) -> f64 {
 
 /// A point or vector on the floor plane.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize))]
 pub struct Vec2 {
     pub x: f64,
     pub z: f64,

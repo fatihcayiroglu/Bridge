@@ -43,7 +43,7 @@ export function isWorldPosition(value: unknown): value is WorldPoint {
 export function worldDistrictAt(position: WorldPoint): Readonly<WorldDistrict> | null {
   if (!isWorldPosition(position)) return null;
   const right = position.x >= 16, lower = position.z >= 16;
-  return WORLD_DISTRICTS[lower ? (right ? 3 : 2) : (right ? 1 : 0)];
+  return WORLD_DISTRICTS[lower ? (right ? 3 : 2) : (right ? 1 : 0)] ?? null;
 }
 
 /** For bounded client-side geometry rendering. Does not grant access to an area. */
@@ -93,7 +93,7 @@ export function isWalkableWorldSegment(from: WorldPoint, to: WorldPoint): boolea
     for (const [p, d, low, high] of [
       [from.x, dx, solid.bounds.minX-r, solid.bounds.maxX+r],
       [from.z, dz, solid.bounds.minZ-r, solid.bounds.maxZ+r],
-    ]) {
+    ] as const) {
       if (Math.abs(d) < 1e-12) {
         if (p < low || p > high) {intersect=false;break;}
       } else {

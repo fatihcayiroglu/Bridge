@@ -31,8 +31,8 @@ describe('socket rate-limit keys', () => {
   });
 
   it.each(perEventKeys)('%s is handled by a server socket handler', (key) => {
-    // draw-together registers its canvas events through `onCanvasMutation`, which calls `socket.on`.
-    const registered = [`.on('${key}'`, `onCanvasMutation('${key}'`].some((call) => sources.includes(call));
+    // draw-together and social-world register their events through helpers that call `socket.on`.
+    const registered = [`.on('${key}'`, `onCanvasMutation('${key}'`, `onWorld('${key}'`].some((call) => sources.includes(call));
     expect(registered).toBe(true);
   });
 });

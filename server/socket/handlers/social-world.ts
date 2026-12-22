@@ -9,6 +9,7 @@
 //     (lib/social-world/world-map.ts). A refused step is answered with the position that counts;
 //   · an avatar's look is a handful of small indexes (lib/social-world/avatar.ts): no uploads, no free text;
 //   · a silent client (crash, lost node) is dropped after LEASE_MS;
+//   · a portal opens one of the ten games, run by the server (lib/social-world/game-host.ts);
 //   · moderators can remove a member from the world for REMOVED_MS; members can report one another, which lands in
 //     the server's audit log.
 //
@@ -22,7 +23,8 @@ import { Auth, Channels } from '../../db/repositories';
 import { cache } from '../../lib/redisAdapter';
 import logger from '../../lib/logger';
 import { PERMS, canActOn, hasAnyPermission, hasPermission, resolvePermissions } from '../../lib/permissions';
-import { isWalkableWorldSegment, isWorldPosition, type WorldPoint } from '../../lib/social-world/world-map';
+import { isWalkableWorldSegment, isWorldPosition, nearbyWorldPortal, type WorldPoint } from '../../lib/social-world/world-map';
+import { GameRefusal, disconnectGame, enterGame, holdsSeat, isGame, leaveGame, playGame, startGame } from '../../lib/social-world/game-host';
 import { parseAppearance, parseEmote, type Appearance, type Emote } from '../../lib/social-world/avatar';
 
 export const MAX_OCCUPANTS = 16;
@@ -98,9 +100,9 @@ export function registerSocialWorldHandlers(
     drop(channelId, world, a => now - a.seenAt > LEASE_MS, 'timeout');
   };
 
-  /** Registers `world:<op>`. The body runs only while this connection is in the channel's voice room. */
-  const on = (op: string, body: (channelId: string, payload: Record<string, unknown>) => Promise<void>): void => {
-    const event = `world:${op}`;
+  /** Registers `event`, whose refusals name it without the `world:`. The body runs only while this connection is in the channel's voice room. */
+  const onWorld = (event: `world:${string}`, body: (channelId: string, payload: Record<string, unknown>) => Promise<void>): void => {
+    const op = event.slice('world:'.length);
     socket.on(event, isolateSocketHandler(socket, event, async (raw: unknown) => {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
       const payload = raw as Record<string, unknown>;
@@ -110,6 +112,7 @@ export function registerSocialWorldHandlers(
       try {
         await body(channelId, payload);
       } catch (err) {
+        if (err instanceof GameRefusal) return refuse(channelId, op, err.message);
         logger.warn({ event: 'socialworld.failed', op, channelId, err }, '[socialworld] operation failed');
         refuse(channelId, op, 'UNAVAILABLE');
       }
@@ -132,7 +135,7 @@ export function registerSocialWorldHandlers(
   };
   const mayRemove = (perms: number): boolean => hasAnyPermission(perms, PERMS.KICK_MEMBERS, PERMS.MOVE_MEMBERS);
 
-  on('join', async (channelId, payload) => {
+  onWorld('world:join', async (channelId, payload) => {
     const appearance = parseAppearance(payload.appearance);
     if (!appearance) return refuse(channelId, 'join', 'INVALID');
     const access = await rights(channelId);
@@ -165,7 +168,7 @@ export function registerSocialWorldHandlers(
     });
   });
 
-  on('move', async (channelId, payload) => {
+  onWorld('world:move', async (channelId, payload) => {
     const { sequence, x, z } = payload;
     await withMine(channelId, 'move', (world, mine, now) => {
       const no = (code: string): void => refuse(channelId, 'move', code, { x: mine.x, z: mine.z, sequence: mine.sequence });
@@ -182,9 +185,9 @@ export function registerSocialWorldHandlers(
     });
   });
 
-  on('heartbeat', channelId => withMine(channelId, 'heartbeat', () => { /* renews the lease */ }));
+  onWorld('world:heartbeat', channelId => withMine(channelId, 'heartbeat', () => { /* renews the lease */ }));
 
-  on('appearance', async (channelId, payload) => {
+  onWorld('world:appearance', async (channelId, payload) => {
     const appearance = parseAppearance(payload.appearance);
     if (!appearance) return refuse(channelId, 'appearance', 'INVALID');
     await withMine(channelId, 'appearance', (world, mine) => {
@@ -193,7 +196,7 @@ export function registerSocialWorldHandlers(
     });
   });
 
-  on('emote', async (channelId, payload) => {
+  onWorld('world:emote', async (channelId, payload) => {
     const emote = parseEmote(payload.emote);
     if (!emote) return refuse(channelId, 'emote', 'INVALID');
     await withMine(channelId, 'emote', (world, mine) => {
@@ -201,6 +204,19 @@ export function registerSocialWorldHandlers(
       showAvatar(channelId, world, mine);
     });
   });
+
+  onWorld('world:portal', async (channelId, { game }) => {
+    if (!isGame(game)) return refuse(channelId, 'portal', 'INVALID');
+    let near = false;
+    await withMine(channelId, 'portal', (_world, mine) => {
+      near = nearbyWorldPortal(mine, game) !== null || holdsSeat(channelId, game, me);
+      if (!near) refuse(channelId, 'portal', 'TOO_FAR');
+    });
+    if (near) await enterGame(channelId, room(channelId), game, { id: me, name }, socket);
+  });
+  onWorld('world:game-start', async channelId => startGame(channelId, me, socket));
+  onWorld('world:game-input', async (channelId, { sequence, input }) => playGame(channelId, me, socket, sequence, input));
+  onWorld('world:game-leave', async channelId => leaveGame(channelId, me, socket));
 
   async function leave(channelId: string): Promise<void> {
     if (!joined.delete(channelId)) return;
@@ -212,14 +228,15 @@ export function registerSocialWorldHandlers(
       logger.warn({ event: 'socialworld.cleanup_failed', channelId, err }, '[socialworld] cleanup after departure failed');
     }
   }
-  on('leave', leave);
+  onWorld('world:leave', leave);
   // Called through activityDetach.ts by every voice departure.
   socket.leaveSocialWorldForChannel = leave;
   socket.on('disconnect', isolateSocketHandler(socket, 'disconnect', async () => {
+    disconnectGame(me, socket); // Before the first await: the seat must not look abandoned.
     for (const channelId of [...joined]) await leave(channelId);
   }));
 
-  on('remove', async (channelId, payload) => {
+  onWorld('world:remove', async (channelId, payload) => {
     const { userId } = payload;
     if (!id(userId) || userId === me) return refuse(channelId, 'remove', 'INVALID');
     const access = await rights(channelId);
@@ -237,7 +254,7 @@ export function registerSocialWorldHandlers(
     await audit(access.serverId, channelId, 'WORLD_REMOVE', target);
   });
 
-  on('report', async (channelId, payload) => {
+  onWorld('world:report', async (channelId, payload) => {
     const { userId, detail = '' } = payload;
     const reason = REPORT_REASONS.find(r => r === payload.reason);
     if (!id(userId) || userId === me || !reason || typeof detail !== 'string' || detail.length > MAX_REPORT_DETAIL) {
