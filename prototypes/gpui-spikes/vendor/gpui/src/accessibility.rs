@@ -5,9 +5,8 @@
 //! actions:
 //!   * Linux/FreeBSD: `accesskit_unix::Adapter` (AT-SPI over D-Bus; runs its own thread).
 //!   * Windows: `accesskit_windows::SubclassingAdapter` on the window HWND (UIA, `WM_GETOBJECT`).
-//!   * macOS (feature `accesskit-macos`, G4 2026-12-10): `accesskit_macos::SubclassingAdapter` on the window's
-//!     NSView (NSAccessibility). Written against accesskit_macos 0.27.2, the release that pairs with accesskit
-//!     0.25.2 / accesskit_consumer 0.39.2. NOT compiled or run anywhere yet: no macOS host or SDK is available.
+//!   * macOS: `accesskit_macos::SubclassingAdapter` on the window's NSView (NSAccessibility). 0.27.2 is the release
+//!     that pairs with accesskit 0.25.2. CI compiles it (rust-gpui.yml, macOS job); nobody has run it with VoiceOver.
 //!     accesskit_macos requires the adapter before the view is shown or first observed with KVO. `window.rs`
 //!     creates it right after `open_window`, which must be checked on a Mac (WORKSTREAM-G4.md).
 //!
@@ -62,7 +61,7 @@ pub struct WindowAccessibility {
     adapter: accesskit_unix::Adapter,
     #[cfg(target_os = "windows")]
     adapter: accesskit_windows::SubclassingAdapter,
-    #[cfg(all(target_os = "macos", feature = "accesskit-macos"))]
+    #[cfg(target_os = "macos")]
     adapter: accesskit_macos::SubclassingAdapter,
     latest_full_tree: Arc<Mutex<Option<TreeUpdate>>>,
     active: Arc<AtomicBool>,
@@ -96,7 +95,7 @@ impl WindowAccessibility {
             accesskit_windows::SubclassingAdapter::new(hwnd, activation, Actions(tx))
         };
 
-        #[cfg(all(target_os = "macos", feature = "accesskit-macos"))]
+        #[cfg(target_os = "macos")]
         let adapter = {
             use raw_window_handle::RawWindowHandle;
             let handle = platform_window.window_handle().ok()?;
@@ -110,7 +109,7 @@ impl WindowAccessibility {
             target_os = "linux",
             target_os = "freebsd",
             target_os = "windows",
-            all(target_os = "macos", feature = "accesskit-macos")
+            target_os = "macos"
         )))]
         {
             let _ = (platform_window, activation, tx);
@@ -126,7 +125,7 @@ impl WindowAccessibility {
         self.adapter.update_window_focus_state(focused);
         #[cfg(target_os = "windows")]
         let _ = focused; // the subclassing adapter observes WM_SETFOCUS/WM_KILLFOCUS itself
-        #[cfg(all(target_os = "macos", feature = "accesskit-macos"))]
+        #[cfg(target_os = "macos")]
         if let Some(events) = self.adapter.update_view_focus_state(focused) {
             events.raise();
         }
@@ -146,7 +145,7 @@ impl WindowAccessibility {
         }
         #[cfg(target_os = "windows")]
         let _ = (bounds, scale); // UIA derives the window rect from the HWND
-        #[cfg(all(target_os = "macos", feature = "accesskit-macos"))]
+        #[cfg(target_os = "macos")]
         let _ = (bounds, scale); // NSAccessibility derives frames from the NSView
     }
 
@@ -157,7 +156,7 @@ impl WindowAccessibility {
         if let Some(events) = self.adapter.update_if_active(|| update) {
             events.raise();
         }
-        #[cfg(all(target_os = "macos", feature = "accesskit-macos"))]
+        #[cfg(target_os = "macos")]
         if let Some(events) = self.adapter.update_if_active(|| update) {
             events.raise();
         }

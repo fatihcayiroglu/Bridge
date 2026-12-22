@@ -9,8 +9,11 @@ use std::{
     time::Duration,
 };
 
-use bridge_controller_pass::{GameInput, GameTarget, MouseButton};
-use bridge_game_input::{Backend, InjectError, Injector, Skip, stop::StopKey, x11::X11};
+use bridge_controller_pass::{
+    GameInput, GameTarget, MouseButton,
+    e2e::{SessionBinding, ViewerInput},
+};
+use bridge_game_input::{Backend, GameHost, InjectError, Injector, Skip, stop::StopKey, x11::X11};
 use x11rb::{
     connection::Connection,
     protocol::{
@@ -63,7 +66,10 @@ impl Drop for Server {
     }
 }
 
-/// A program with one window, in its own process, reporting the input it receives.
+const ROLE: &str = "GAME_INPUT_ROLE";
+
+/// A program in its own process that reports lines: a window with the input it receives, or one
+/// end of a Controller Pass session.
 struct App {
     process: Child,
     input: ChildStdin,
@@ -72,9 +78,14 @@ struct App {
 
 impl App {
     fn start(server: &Server, x: i16, y: i16) -> Self {
+        Self::process(server, "window_process", &format!("{x},{y}"))
+    }
+
+    /// Another test of this file, as a process of its own. `ROLE` tells it that it is one.
+    fn process(server: &Server, body: &str, role: &str) -> Self {
         let mut process = Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "window_process", "--nocapture"])
-            .env("GAME_INPUT_WINDOW", format!("{x},{y}"))
+            .args(["--exact", body, "--nocapture"])
+            .env(ROLE, role)
             .env("DISPLAY", &server.display)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -109,9 +120,23 @@ impl App {
         assert_eq!(got, Err(RecvTimeoutError::Timeout));
     }
 
+    /// The key is let go for good. While a key is down the X server repeats it, as pairs of a
+    /// release and a press 40 ms apart, so a release alone proves nothing.
+    fn released(&self, code: u8) {
+        let mut last = self.next();
+        while let Ok(event) = self.lines.recv_timeout(Duration::from_millis(250)) {
+            last = event;
+        }
+        assert_eq!(last, format!("-key {code}"));
+    }
+
     fn command(&mut self, command: &str) {
+        assert_eq!(self.ask(command), command);
+    }
+
+    fn ask(&mut self, command: &str) -> String {
         writeln!(self.input, "{command}").unwrap();
-        assert_eq!(self.next(), command);
+        self.next()
     }
 }
 
@@ -125,7 +150,7 @@ impl Drop for App {
 /// Not a test of its own: the body of [`App`]'s process.
 #[test]
 fn window_process() {
-    let Ok(place) = std::env::var("GAME_INPUT_WINDOW") else {
+    let Ok(place) = std::env::var(ROLE) else {
         return;
     };
     let (x, y) = place.split_once(',').unwrap();
@@ -422,4 +447,340 @@ fn the_stop_key_works_inside_a_game_that_grabbed_the_keyboard() {
     assert_eq!(quiet(150), Err(RecvTimeoutError::Timeout));
     desk.person_key(39, true);
     assert_eq!(quiet(1_000), Ok(()));
+}
+
+const TTL_MS: u64 = 60_000;
+const EXPIRES: u64 = 1_800_000_000_000;
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn unhex(text: &str) -> Vec<u8> {
+    let byte = |at| u8::from_str_radix(&text[at..at + 2], 16).unwrap();
+    (0..text.len()).step_by(2).map(byte).collect()
+}
+
+/// Not a test of its own: the host's end of a session, with the game and the network outside.
+#[test]
+fn host_process() {
+    if std::env::var(ROLE).is_err() {
+        return;
+    }
+    let mut host = GameHost::new("voice_1", "alice", X11::connect(None).unwrap()).unwrap();
+    let mut grant_id = String::new();
+    let (tx, commands) = channel();
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lines().map_while(Result::ok) {
+            tx.send(line).unwrap();
+        }
+    });
+    println!("@ ready");
+    loop {
+        let line = match commands.recv_timeout(Duration::from_millis(50)) {
+            Ok(line) => line,
+            Err(RecvTimeoutError::Timeout) => {
+                host.tick(true).unwrap();
+                continue;
+            }
+            // The connection to the server is gone.
+            Err(RecvTimeoutError::Disconnected) => return,
+        };
+        let (command, value) = line.split_once(' ').unwrap_or((&line, ""));
+        let answer = match command {
+            "asked" => host
+                .session_mut()
+                .requested("req_1", "bob", "sock_b", "sock_a", value)
+                .map(|_| "ok".to_owned())
+                .map_err(|e| e.to_string()),
+            "approve" => {
+                let game = host.foreground().unwrap().unwrap();
+                host.session_mut()
+                    .approve("alice", "req_1", &game, TTL_MS as f64)
+                    .map(|(grant, key)| {
+                        grant_id = grant.id;
+                        format!("{grant_id} {key}")
+                    })
+                    .map_err(|e| e.to_string())
+            }
+            "key" => host
+                .session_mut()
+                .viewer_key(&grant_id, value, 0, EXPIRES)
+                .map_err(|e| e.to_string()),
+            "confirm" => {
+                host.session_mut().confirm_code("alice").unwrap();
+                host.tick(true).unwrap();
+                Ok("confirm".into())
+            }
+            "frame" => host
+                .receive(&unhex(value), true)
+                .map(|o| format!("{o:?}"))
+                .map_err(|e| e.to_string()),
+            "pause" => host
+                .session_mut()
+                .pause("alice")
+                .map(|()| "pause".into())
+                .map_err(|e| e.to_string()),
+            "resume" => host
+                .resume("alice")
+                .and_then(|()| host.tick(true))
+                .map(|()| "resume".into())
+                .map_err(|e| e.to_string()),
+            "stop" => host
+                .session_mut()
+                .emergency_stop()
+                .map(|()| "stop".into())
+                .map_err(|e| e.to_string()),
+            "status" => Ok(format!("{:?}", host.session().status())),
+            other => panic!("{other}"),
+        };
+        println!("@ {}", answer.unwrap_or_else(|e| format!("error: {e}")));
+    }
+}
+
+/// Not a test of its own: the controller's end. It has no display and never sees the host.
+#[test]
+fn viewer_process() {
+    if std::env::var(ROLE).is_err() {
+        return;
+    }
+    let started = std::time::Instant::now();
+    let mut viewer = ViewerInput::new();
+    println!("@ ready");
+    for line in std::io::stdin().lines().map_while(Result::ok) {
+        let words: Vec<&str> = line.split(' ').collect();
+        let answer = match words[..] {
+            ["commit"] => viewer.commitment(),
+            ["granted", grant_id, host_key] => {
+                let binding = SessionBinding {
+                    channel_id: "voice_1".into(),
+                    host_user_id: "alice".into(),
+                    host_socket_id: "sock_a".into(),
+                    viewer_user_id: "bob".into(),
+                    viewer_socket_id: "sock_b".into(),
+                    request_id: "req_1".into(),
+                    grant_id: grant_id.into(),
+                    expires_at_ms: EXPIRES,
+                };
+                let reveal = viewer.granted(&binding, host_key, TTL_MS, 0).unwrap();
+                format!("{} {}", reveal.viewer_key, reveal.code)
+            }
+            ["confirm"] => {
+                viewer.confirm_code().unwrap();
+                "confirm".into()
+            }
+            ["press" | "release", code] => {
+                let now = u64::try_from(started.elapsed().as_millis()).unwrap();
+                match viewer.seal(&key(code, words[0] == "press"), now) {
+                    Ok(frame) => hex(&frame),
+                    Err(e) => format!("error: {e}"),
+                }
+            }
+            _ => panic!("{line}"),
+        };
+        println!("@ {answer}");
+    }
+}
+
+/// The game, the host and the controller as three processes. The test is everything in between: the
+/// server and the network, and it may do with the messages what it likes.
+struct Session {
+    host: App,
+    viewer: App,
+    game: App,
+    _server: Server,
+}
+
+impl Session {
+    /// Up to the two codes, which the two people have not compared yet.
+    fn exchanged() -> (Self, String, String) {
+        let server = Server::start();
+        let mut game = App::start(&server, 0, 0);
+        game.command("focus");
+        let mut host = App::process(&server, "host_process", "host");
+        let mut viewer = App::process(&server, "viewer_process", "viewer");
+        assert_eq!(host.ask(&format!("asked {}", viewer.ask("commit"))), "ok");
+        let granted = viewer.ask(&format!("granted {}", host.ask("approve")));
+        let (key, viewer_code) = granted.split_once(' ').unwrap();
+        let host_code = host.ask(&format!("key {key}"));
+        let session = Self {
+            host,
+            viewer,
+            game,
+            _server: server,
+        };
+        (session, host_code, viewer_code.to_owned())
+    }
+
+    fn playing() -> Self {
+        let (mut session, host_code, viewer_code) = Self::exchanged();
+        assert_eq!(host_code, viewer_code);
+        session.host.command("confirm");
+        session.viewer.command("confirm");
+        session
+    }
+
+    fn frame(&mut self, what: &str) -> String {
+        let frame = self.viewer.ask(what);
+        assert!(!frame.starts_with("error"), "{frame}");
+        frame
+    }
+
+    fn deliver(&mut self, frame: &str) -> String {
+        self.host.ask(&format!("frame {frame}"))
+    }
+}
+
+#[test]
+fn input_crosses_two_processes_and_a_server_that_cannot_read_or_change_it() {
+    let mut s = Session::playing();
+    let press = s.frame("press KeyW");
+    let plain = unhex(&press);
+    for word in [&b"KeyW"[..], b"pressed", b"input"] {
+        assert!(!plain.windows(word.len()).any(|w| w == word));
+    }
+    // Every byte counts, whichever the server touches: version, number, content and tag.
+    for at in 0..plain.len() {
+        let mut altered = plain.clone();
+        altered[at] ^= 1;
+        assert_eq!(s.deliver(&hex(&altered)), "Refused(Forged)", "byte {at}");
+    }
+    for cut in [0, 1, 9, plain.len() - 1] {
+        assert_eq!(s.deliver(&hex(&plain[..cut])), "Refused(Forged)");
+    }
+    let mut foreign = Session::playing();
+    let other = foreign.frame("press KeyW");
+    assert_eq!(s.deliver(&other), "Refused(Forged)");
+    s.game.quiet();
+
+    // None of that used up the genuine one, which works once.
+    assert_eq!(s.deliver(&press), "Injected");
+    assert_eq!(s.game.next(), "+key 25");
+    assert_eq!(s.deliver(&press), "Refused(Replayed)");
+    let (late, release) = (s.frame("press KeyA"), s.frame("release KeyW"));
+    assert_eq!(s.deliver(&release), "Injected");
+    assert_eq!(s.game.next(), "-key 25");
+    assert_eq!(s.deliver(&late), "Refused(Replayed)");
+    s.game.quiet();
+}
+
+#[test]
+fn a_flood_from_the_server_neither_reaches_the_game_nor_outlasts_itself() {
+    let mut s = Session::playing();
+    let press = s.frame("press KeyW");
+    assert_eq!(s.deliver(&press), "Injected");
+    assert_eq!(s.game.next(), "+key 25");
+    // Junk hides the controller's own frames; what is held is let go rather than left down.
+    let until = std::time::Instant::now() + Duration::from_millis(2_500);
+    let mut flooded = false;
+    while std::time::Instant::now() < until {
+        match s.deliver(&"00".repeat(64)).as_str() {
+            "Refused(Flooded)" => flooded = true,
+            "Refused(Forged)" => {}
+            other => panic!("{other}"),
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(flooded);
+    s.game.released(25);
+    std::thread::sleep(Duration::from_millis(1_100));
+    let again = s.frame("press KeyD");
+    assert_eq!(s.deliver(&again), "Injected");
+    assert_eq!(s.game.next(), "+key 40");
+}
+
+#[test]
+fn a_controller_or_server_that_disappears_leaves_no_key_down() {
+    let mut s = Session::playing();
+    let press = s.frame("press KeyW");
+    assert_eq!(s.deliver(&press), "Injected");
+    assert_eq!(s.game.next(), "+key 25");
+    s.viewer.process.kill().unwrap();
+    std::thread::sleep(Duration::from_millis(1_600));
+    s.game.released(25);
+
+    let mut s = Session::playing();
+    let press = s.frame("press KeyW");
+    assert_eq!(s.deliver(&press), "Injected");
+    assert_eq!(s.game.next(), "+key 25");
+    // The host's end closes when its connection does.
+    let Session { host, game, .. } = &mut s;
+    drop(std::mem::replace(
+        &mut host.input,
+        Command::new("true")
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap()
+            .stdin
+            .take()
+            .unwrap(),
+    ));
+    game.released(25);
+    assert!(host.process.wait().unwrap().success());
+}
+
+#[test]
+fn frames_held_back_by_the_server_do_not_outlive_pause_or_stop() {
+    let mut s = Session::playing();
+    let press = s.frame("press KeyW");
+    assert_eq!(s.deliver(&press), "Injected");
+    assert_eq!(s.game.next(), "+key 25");
+    let held_back = s.frame("press KeyA");
+    s.host.command("pause");
+    s.game.released(25);
+    assert!(s.deliver(&held_back).starts_with("Refused(Gate("));
+    s.host.command("resume");
+    assert_eq!(s.deliver(&held_back), "Refused(Replayed)");
+    let after = s.frame("press KeyD");
+    assert_eq!(s.deliver(&after), "Injected");
+    assert_eq!(s.game.next(), "+key 40");
+
+    let held_back = s.frame("press KeyA");
+    s.host.command("stop");
+    s.game.released(40);
+    assert_eq!(s.deliver(&held_back), "Refused(Gate(NotActive))");
+    // Nor does a new request bring the controller back.
+    let again = s.viewer.ask("commit");
+    assert!(s.host.ask(&format!("asked {again}")).starts_with("error"));
+    s.game.quiet();
+}
+
+/// Without the comparison nothing is injected, and a server that puts itself in the middle cannot
+/// make the two codes agree.
+#[test]
+fn nothing_is_injected_before_the_codes_are_compared() {
+    let (mut s, host_code, viewer_code) = Session::exchanged();
+    assert_eq!(host_code, viewer_code);
+    assert!(s.viewer.ask("press KeyW").starts_with("error"));
+    s.viewer.command("confirm");
+    let early = s.frame("press KeyW");
+    assert_eq!(s.deliver(&early), "Refused(Unconfirmed)");
+    s.game.quiet();
+
+    // The server answers each side itself, with keys of its own.
+    let server = Server::start();
+    let mut game = App::start(&server, 0, 0);
+    game.command("focus");
+    let mut host = App::process(&server, "host_process", "host");
+    let mut fake_host = App::process(&server, "host_process", "host");
+    let mut viewer = App::process(&server, "viewer_process", "viewer");
+    let mut fake_viewer = App::process(&server, "viewer_process", "viewer");
+    host.ask(&format!("asked {}", fake_viewer.ask("commit")));
+    fake_host.ask(&format!("asked {}", viewer.ask("commit")));
+    let seen_by_host = fake_viewer.ask(&format!("granted {}", host.ask("approve")));
+    let host_code = host.ask(&format!("key {}", seen_by_host.split_once(' ').unwrap().0));
+    let seen_by_viewer = viewer.ask(&format!("granted {}", fake_host.ask("approve")));
+    assert_ne!(host_code, seen_by_viewer.split_once(' ').unwrap().1);
+
+    // The viewer's own key instead does not fit what the host was promised, and ends the grant.
+    let mut host = App::process(&server, "host_process", "host");
+    let mut other = App::process(&server, "viewer_process", "viewer");
+    host.ask(&format!("asked {}", other.ask("commit")));
+    host.ask("approve");
+    let broken = host.ask(&format!(
+        "key {}",
+        seen_by_viewer.split_once(' ').unwrap().0
+    ));
+    assert!(broken.starts_with("error"), "{broken}");
+    assert_ne!(host.ask("status"), "Active");
 }

@@ -42,8 +42,8 @@ default = [
     "windows-manifest",
 ]
 inspector = ["gpui_macros/inspector"]
-# Bridge spike: AccessKit bridge (AT-SPI on Linux, UIA on Windows). See src/accessibility.rs.
-accesskit = ["dep:accesskit", "dep:accesskit_unix", "dep:accesskit_windows"]
+# Bridge spike: AccessKit bridge (AT-SPI on Linux, UIA on Windows, NSAccessibility on macOS). See src/accessibility.rs.
+accesskit = ["dep:accesskit", "dep:accesskit_macos", "dep:accesskit_unix", "dep:accesskit_windows"]
 leak-detection = ["backtrace"]
 macos-blade = [
     "blade-graphics",
@@ -275,6 +275,10 @@ optional = true
 
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.accesskit_unix]
 version = "0.24.1"
+optional = true
+
+[target.'cfg(target_os = "macos")'.dependencies.accesskit_macos]
+version = "=0.27.2"
 optional = true
 
 [target.'cfg(target_os = "windows")'.dependencies.accesskit_windows]

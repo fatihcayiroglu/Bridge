@@ -15,7 +15,8 @@ server on one Linux machine (WSL), no physical devices.
 | `f354c6f8` | Roles, AutoMod and community panels could read no answer of a real server, giving a role went to a route that does not exist, changing one sent null; fixed | hermetic contract test, `the_panels_work_on_a_real_server` (roles, AutoMod stopping a message, preferences, watch words, both exports, kick, invite link) |
 | `67bcc9c8`, `e358c5f3` | About 100 notices and errors of the client in ten languages; Windows and macOS jobs for the client in CI | 519 client tests; first CI run: see below |
 | `b410166d` | All ten games played by three native clients on a real server (`live_games.rs`, Mini Golf in `live_world.rs`); a refused sign-in is shown in words; the first connection after signing in is tried again | 521 client tests; `live_games` 3/3 in 85 s (lab, one Linux machine, 2026-12-23) |
-| next | The avatar belongs to the account (migration 107): another device shows the same one; in the personal export | 47 server suites (1 of them needs `docs/`, runs in CI); live: a second entry with another look got the kept one |
+| `323dcfd9` | The avatar belongs to the account (migration 107): another device shows the same one; in the personal export | 47 server suites (1 of them needs `docs/`, runs in CI); live: a second entry with another look got the kept one |
+| next | Controller Pass across three processes with a hostile server in between; GPUI's accessibility layer gets its macOS adapter (it did not compile there) | `bridge-game-input` 38 tests, the X11 ones 7 times in a row; macOS: CI |
 | no change | Chess (draw, underpromotion, rematch), Draw Together and Watch Together with two and three native clients | `live_chess`, `live_draw_watch` on a real server |
 
 ## CI
