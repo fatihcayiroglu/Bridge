@@ -14,6 +14,7 @@ import { trackDistance } from '../kart.ts';
 import { lastOneGame } from '../lastone.ts';
 import { hideSeekGame, hideSeekScene } from '../hideseek.ts';
 import { footballGame, footballScene } from '../football.ts';
+import { dodgeballGame, dodgeScene } from '../dodgeball.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, '../../../../../../rust/bridge-game-core/vectors');
@@ -160,6 +161,50 @@ function footballRun(seed, n, ticks) {
   return { seed, n, ticks, frames, result: footballGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
 }
 write('football.json', [footballRun(11, 2, 5200), footballRun(23, 4, 5200), footballRun(31, 7, 5200), footballRun(8, 10, 5200)]);
+// 9. Full Dodgeball games. A player with a ball turns to the nearest standing opponent and
+// presses action every 25th tick (a press is an edge, so it throws); without one it walks to
+// the nearest free ball and presses every 4th tick (a pick-up in reach, a catch brace
+// otherwise). A seeded 40% of ticks are random moves. Squared distances only. A passive run
+// never presses, so it reaches the time limit.
+function dodgeRun(seed, n, ticks, passive = false) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = dodgeballGame.create(players, new Rng(seed));
+  const inputs = new Rng((seed ^ 0x1b873593) >>> 0);
+  const q = v => Math.round(v * 1000) / 1000;
+  const toward = (dx, dz) => { const m = Math.max(Math.abs(dx), Math.abs(dz), 1e-9); return [q(dx / m), q(dz / m)]; };
+  const nearest = (from, items) => { let best = null, bd = Infinity; for (const it of items) { const dx = it.x - from.x, dz = it.z - from.z, d2 = dx * dx + dz * dz; if (d2 < bd) { bd = d2; best = [dx, dz]; } } return best; };
+  const frames = [];
+  for (let t = 1; t <= ticks; t++) {
+    for (const id of players) {
+      const me = s.players.find(p => p.id === id);
+      const rx = q(inputs.range(-1, 1)), rz = q(inputs.range(-1, 1));
+      const wander = inputs.next() < 0.4;
+      let x = rx, z = rz, action = false;
+      if (!wander) {
+        const target = me.holding !== null
+          ? nearest(me.pos, s.players.filter(p => !p.out && p.team !== me.team).map(p => p.pos))
+          : nearest(me.pos, s.balls.filter(b => b.holder === null).map(b => b.pos));
+        if (target) [x, z] = toward(target[0], target[1]);
+        action = !passive && (me.holding !== null ? t % 25 === 0 : t % 4 === 0);
+      }
+      dodgeballGame.apply(s, id, dodgeballGame.parseInput({ kind: 'stick', x, z, jump: false, action }));
+    }
+    dodgeballGame.tick(s, 0.05);
+    const finished = dodgeballGame.result(s).finished;
+    if (t % (passive ? 100 : 5) === 0 || finished) {
+      frames.push({ t, time: s.time, done: s.done, event: s.event,
+        players: s.players.map(p => ({ id: p.id, team: p.team, x: p.pos.x, z: p.pos.z, vx: p.vel.x, vz: p.vel.z, f: p.facing,
+          out: p.out, holding: p.holding, actionHeld: p.actionHeld, hits: p.hits, catching: p.catching })),
+        balls: s.balls.map(b => ({ x: b.pos.x, z: b.pos.z, vx: b.vel.x, vz: b.vel.z, holder: b.holder, thrower: b.thrower, live: b.live, team: b.team })),
+        hud: dodgeScene(dodgeballGame.view(s, 'p0')).hud });
+    }
+    if (finished) break;
+  }
+  const scene = dodgeScene(dodgeballGame.view(s, 'p0'));
+  return { seed, n, ticks, passive, frames, result: dodgeballGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+write('dodgeball.json', [dodgeRun(5, 2, 3200), dodgeRun(17, 6, 3200), dodgeRun(29, 12, 3200), dodgeRun(41, 8, 3200), dodgeRun(53, 4, 3200, true)]);
+
 // 8. Math.hypot itself, bit for bit (as integer bit patterns, so JSON cannot round them).
 const bits = v => { const b = new DataView(new ArrayBuffer(8)); b.setFloat64(0, v); return b.getBigUint64(0).toString(); };
 const hy = new Rng(77);

@@ -7,9 +7,11 @@
 //! so the migration is incremental and verifiable rather than a rewrite.
 //!
 //! Ported so far: kit (math, RNG, collisions), scene contract, protocol
-//! intents, Last One Standing, Hide & Seek and Mini Football (full games), Tower Chaos
+//! intents, Last One Standing, Hide & Seek, Mini Football and Dodgeball Arena (full
+//! games), Tower Chaos
 //! stability rule and Mini Kart track geometry. Status per game: `docs/p7-p10-offline/GPUI-ROADMAP-AUDIT-20261222.md`.
 
+pub mod dodgeball;
 pub mod football;
 pub mod hideseek;
 pub mod kart;

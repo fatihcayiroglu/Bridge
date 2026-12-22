@@ -2,6 +2,7 @@
 //! Regenerate the vectors with
 //! `node --experimental-strip-types client/staging/bridge-core/activities/games/tools/gen-rust-vectors.mjs`.
 
+use bridge_game_core::dodgeball::{self, Dodgeball};
 use bridge_game_core::football::{self, Football};
 use bridge_game_core::hideseek::{self, HideSeek};
 use bridge_game_core::kart::track_distance;
@@ -762,4 +763,227 @@ fn hypot_is_bit_identical_to_v8() {
             "case {k}: Math.hypot({a:e}, {b:e}) = {want:e}, rust {got:e}"
         );
     }
+}
+
+#[test]
+fn dodgeball_full_matches_typescript() {
+    let q = |v: f64| js_round(v * 1000.0) / 1000.0;
+    let toward = |dx: f64, dz: f64| {
+        let m = dx.abs().max(dz.abs()).max(1e-9);
+        (q(dx / m), q(dz / m))
+    };
+    let nearest = |from: Vec2, items: &[Vec2]| {
+        let mut best = None;
+        let mut bd = f64::INFINITY;
+        for it in items {
+            let (dx, dz) = (it.x - from.x, it.z - from.z);
+            let d2 = dx * dx + dz * dz;
+            if d2 < bd {
+                bd = d2;
+                best = Some((dx, dz));
+            }
+        }
+        best
+    };
+    let opt_str = |v: &Value| v.as_str().map(str::to_owned);
+    let opt_usize = |v: &Value| v.as_u64().map(|n| usize::try_from(n).expect("usize"));
+    for run in load("dodgeball.json").as_array().expect("array") {
+        let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
+        let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
+        let ticks = run["ticks"].as_u64().expect("ticks");
+        let passive = run["passive"].as_bool().expect("passive");
+        let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let mut game = Dodgeball::new(&refs, &mut Rng::new(seed));
+        let mut inputs = Rng::new(seed ^ 0x1b87_3593);
+        let frames = run["frames"].as_array().expect("frames");
+        let mut next_frame = 0;
+        for t in 1..=ticks {
+            for id in &refs {
+                let me = game.players.iter().find(|p| p.id == *id).expect("player");
+                let (rx, rz) = (q(inputs.range(-1.0, 1.0)), q(inputs.range(-1.0, 1.0)));
+                let wander = inputs.next_f64() < 0.4;
+                let (mut x, mut z, mut action) = (rx, rz, false);
+                if !wander {
+                    let targets: Vec<Vec2> = if me.holding.is_some() {
+                        game.players
+                            .iter()
+                            .filter(|p| !p.out && p.team != me.team)
+                            .map(|p| p.pos)
+                            .collect()
+                    } else {
+                        game.balls
+                            .iter()
+                            .filter(|b| b.holder.is_none())
+                            .map(|b| b.pos)
+                            .collect()
+                    };
+                    if let Some((dx, dz)) = nearest(me.pos, &targets) {
+                        (x, z) = toward(dx, dz);
+                    }
+                    action = !passive
+                        && if me.holding.is_some() {
+                            t % 25 == 0
+                        } else {
+                            t % 4 == 0
+                        };
+                }
+                game.apply(id, Intent::stick(x, z, false, action).expect("valid stick"))
+                    .expect("apply");
+            }
+            game.tick(0.05);
+            let frame = &frames[next_frame];
+            if frame["t"].as_u64() != Some(t) {
+                continue;
+            }
+            let label = format!("seed {seed} tick {t}");
+            close(game.time, f(&frame["time"]), 1e-9, &format!("{label} time"));
+            assert_eq!(
+                game.done,
+                frame["done"].as_bool().expect("done"),
+                "{label} done"
+            );
+            assert_eq!(
+                game.event,
+                frame["event"].as_str().expect("event"),
+                "{label} event"
+            );
+            for (p, want) in game
+                .players
+                .iter()
+                .zip(frame["players"].as_array().expect("players"))
+            {
+                let who = format!("{label} {}", p.id);
+                assert_eq!(p.id, want["id"].as_str().expect("id"), "{label} order");
+                assert_eq!(Some(p.team), opt_usize(&want["team"]), "{who} team");
+                assert_eq!(p.out, want["out"].as_bool().expect("out"), "{who} out");
+                assert_eq!(p.holding, opt_usize(&want["holding"]), "{who} holding");
+                assert_eq!(
+                    p.action_held,
+                    want["actionHeld"].as_bool().expect("held"),
+                    "{who} action held"
+                );
+                assert_eq!(
+                    u64::from(p.hits),
+                    want["hits"].as_u64().expect("hits"),
+                    "{who} hits"
+                );
+                for (got, key) in [
+                    (p.pos.x, "x"),
+                    (p.pos.z, "z"),
+                    (p.vel.x, "vx"),
+                    (p.vel.z, "vz"),
+                    (p.facing, "f"),
+                    (p.catching, "catching"),
+                ] {
+                    close(got, f(&want[key]), 1e-7, &format!("{who} {key}"));
+                }
+            }
+            for (k, (b, want)) in game
+                .balls
+                .iter()
+                .zip(frame["balls"].as_array().expect("balls"))
+                .enumerate()
+            {
+                let which = format!("{label} ball {k}");
+                assert_eq!(b.holder, opt_str(&want["holder"]), "{which} holder");
+                assert_eq!(b.thrower, opt_str(&want["thrower"]), "{which} thrower");
+                assert_eq!(b.team, opt_usize(&want["team"]), "{which} team");
+                for (got, key) in [
+                    (b.pos.x, "x"),
+                    (b.pos.z, "z"),
+                    (b.vel.x, "vx"),
+                    (b.vel.z, "vz"),
+                    (b.live, "live"),
+                ] {
+                    close(got, f(&want[key]), 1e-7, &format!("{which} {key}"));
+                }
+            }
+            assert_eq!(
+                dodgeball::scene(&game.view("p0")).hud,
+                ids(&frame["hud"]),
+                "{label} hud"
+            );
+            next_frame += 1;
+            if next_frame == frames.len() {
+                break;
+            }
+        }
+        assert_eq!(next_frame, frames.len(), "seed {seed}: all frames compared");
+
+        let result = game.result();
+        let want = &run["result"];
+        assert!(result.finished, "seed {seed} finished");
+        assert_eq!(result.winners, ids(&want["winners"]), "seed {seed} winners");
+        assert_eq!(result.reason, want["reason"].as_str(), "seed {seed} reason");
+        let want_scores = want["scores"].as_object().expect("scores");
+        assert_eq!(result.scores.len(), want_scores.len(), "seed {seed} scores");
+        for (id, score) in &result.scores {
+            close(
+                *score,
+                f(&want_scores[id.as_str()]),
+                0.0,
+                &format!("seed {seed} score {id}"),
+            );
+        }
+        let scene = dodgeball::scene(&game.view("p0"));
+        let want_scene = &run["scene"];
+        assert_eq!(
+            scene.prims.len(),
+            usize::try_from(want_scene["prims"].as_u64().expect("prims")).expect("usize"),
+            "seed {seed} prims"
+        );
+        close(scene.zoom, f(&want_scene["zoom"]), 0.0, "zoom");
+        for (k, key) in ["x", "y", "z"].into_iter().enumerate() {
+            close(
+                scene.focus[k],
+                f(&want_scene["focus"][key]),
+                1e-9,
+                &format!("seed {seed} focus {key}"),
+            );
+        }
+        assert_eq!(scene.hud, ids(&want_scene["hud"]), "seed {seed} hud");
+    }
+}
+
+#[test]
+fn dodgeball_catch_puts_the_thrower_out_and_hands_over_the_ball() {
+    let mut game = Dodgeball::new(&["a", "b"], &mut Rng::new(3));
+    let (blue, orange) = (
+        game.players.iter().position(|p| p.team == 0).expect("blue"),
+        game.players
+            .iter()
+            .position(|p| p.team == 1)
+            .expect("orange"),
+    );
+    // Blue holds ball 0 facing Orange two metres away; Orange braces (action without a ball).
+    game.players[blue].pos = Vec2::new(-1.5, 0.0);
+    game.players[orange].pos = Vec2::new(1.5, 0.0);
+    game.players[blue].holding = Some(0);
+    game.balls[0].holder = Some(game.players[blue].id.clone());
+    let (b_id, o_id) = (
+        game.players[blue].id.clone(),
+        game.players[orange].id.clone(),
+    );
+    game.apply(&o_id, Intent::stick(0.0, 0.0, false, true).expect("stick"))
+        .expect("apply");
+    game.apply(&b_id, Intent::stick(1.0, 0.0, false, true).expect("stick"))
+        .expect("apply");
+    for _ in 0..6 {
+        game.tick(0.05);
+    }
+    assert!(game.players[blue].out, "the thrower is out: {}", game.event);
+    assert!(!game.players[orange].out);
+    assert_eq!(game.players[orange].holding, Some(0));
+    assert_eq!(game.balls[0].holder.as_deref(), Some(o_id.as_str()));
+    assert_eq!(game.event, format!("{o_id} caught {b_id}'s throw!"));
+    assert!(game.done);
+    assert_eq!(game.result().winners, vec![o_id]);
+    // Leaving while holding frees the ball.
+    let mut game = Dodgeball::new(&["a", "b", "c"], &mut Rng::new(3));
+    game.players[0].holding = Some(2);
+    game.balls[2].holder = Some(game.players[0].id.clone());
+    let gone = game.players[0].id.clone();
+    game.remove(&gone);
+    assert!(game.balls[2].holder.is_none());
 }
