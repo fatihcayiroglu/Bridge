@@ -3,6 +3,7 @@
 //! `node --experimental-strip-types client/staging/bridge-core/activities/games/tools/gen-rust-vectors.mjs`.
 
 use bridge_game_core::dodgeball::{self, Dodgeball};
+use bridge_game_core::escape::{self, Escape};
 use bridge_game_core::football::{self, Football};
 use bridge_game_core::hideseek::{self, HideSeek};
 use bridge_game_core::kart::track_distance;
@@ -11,7 +12,7 @@ use bridge_game_core::kit::{
     resolve_circle_box, segment_hits_box,
 };
 use bridge_game_core::lastone::LastOne;
-use bridge_game_core::protocol::Intent;
+use bridge_game_core::protocol::{Intent, IntentError, Target};
 use bridge_game_core::tower::{Block, land_block};
 use serde_json::Value;
 
@@ -986,4 +987,230 @@ fn dodgeball_catch_puts_the_thrower_out_and_hands_over_the_ball() {
     let gone = game.players[0].id.clone();
     game.remove(&gone);
     assert!(game.balls[2].holder.is_none());
+}
+
+#[test]
+fn escape_room_replays_typescript_inputs_exactly() {
+    let vectors = load("escape.json");
+    for run in vectors["runs"].as_array().expect("runs") {
+        let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
+        let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
+        let ticks = run["ticks"].as_u64().expect("ticks");
+        let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let mut game = Escape::new(&refs, &mut Rng::new(seed));
+        assert_eq!(
+            game.code.as_slice(),
+            run["code"].as_str().expect("code").as_bytes(),
+            "seed {seed} code"
+        );
+        let pattern: Vec<bool> = run["pattern"]
+            .as_array()
+            .expect("pattern")
+            .iter()
+            .map(|b| b.as_bool().expect("bool"))
+            .collect();
+        assert_eq!(game.pattern.to_vec(), pattern, "seed {seed} pattern");
+        let log = run["log"].as_array().expect("log");
+        let frames = run["frames"].as_array().expect("frames");
+        let (mut next_input, mut next_frame) = (0, 0);
+        for t in 1..=ticks {
+            while next_input < log.len() && log[next_input]["t"].as_u64() == Some(t) {
+                let entry = &log[next_input];
+                let id = entry["id"].as_str().expect("id");
+                if let Some(target) = entry["target"].as_str() {
+                    let intent =
+                        Intent::interact(target, entry["code"].as_str()).expect("valid interact");
+                    let got = game.apply(id, intent).err();
+                    assert_eq!(
+                        got,
+                        entry["error"].as_str(),
+                        "seed {seed} tick {t}: {id} {target}"
+                    );
+                } else {
+                    let stick =
+                        Intent::stick(f(&entry["x"]), f(&entry["z"]), false, false).expect("stick");
+                    game.apply(id, stick).expect("move");
+                }
+                next_input += 1;
+            }
+            game.tick(0.05);
+            let frame = &frames[next_frame];
+            if frame["t"].as_u64() != Some(t) {
+                continue;
+            }
+            let label = format!("seed {seed} tick {t}");
+            close(game.time, f(&frame["time"]), 1e-9, &format!("{label} time"));
+            close(
+                game.cooldown,
+                f(&frame["cooldown"]),
+                1e-9,
+                &format!("{label} cooldown"),
+            );
+            assert_eq!(
+                game.inner_open,
+                frame["innerOpen"].as_bool().expect("inner"),
+                "{label} inner door"
+            );
+            assert_eq!(
+                game.exit_open,
+                frame["exitOpen"].as_bool().expect("exit"),
+                "{label} exit"
+            );
+            let levers: Vec<bool> = frame["levers"]
+                .as_array()
+                .expect("levers")
+                .iter()
+                .map(|b| b.as_bool().expect("bool"))
+                .collect();
+            assert_eq!(game.levers.to_vec(), levers, "{label} levers");
+            assert_eq!(
+                u64::from(game.attempts),
+                frame["attempts"].as_u64().expect("attempts"),
+                "{label} attempts"
+            );
+            assert_eq!(
+                game.escaped,
+                frame["escaped"].as_bool().expect("escaped"),
+                "{label} escaped"
+            );
+            assert_eq!(
+                game.done,
+                frame["done"].as_bool().expect("done"),
+                "{label} done"
+            );
+            assert_eq!(
+                game.event,
+                frame["event"].as_str().expect("event"),
+                "{label} event"
+            );
+            for (p, want) in game
+                .players
+                .iter()
+                .zip(frame["players"].as_array().expect("players"))
+            {
+                assert_eq!(p.id, want["id"].as_str().expect("id"), "{label} order");
+                for (got, key) in [
+                    (p.pos.x, "x"),
+                    (p.pos.z, "z"),
+                    (p.vel.x, "vx"),
+                    (p.vel.z, "vz"),
+                    (p.facing, "f"),
+                ] {
+                    close(got, f(&want[key]), 1e-7, &format!("{label} {} {key}", p.id));
+                }
+            }
+            for viewer in &refs {
+                assert_eq!(
+                    game.view(viewer).clues,
+                    ids(&frame["clues"][*viewer]),
+                    "{label} {viewer}'s private clues"
+                );
+            }
+            let plates: Vec<bool> = frame["plates"]
+                .as_array()
+                .expect("plates")
+                .iter()
+                .map(|b| b.as_bool().expect("bool"))
+                .collect();
+            assert_eq!(game.view("p0").plates.to_vec(), plates, "{label} plates");
+            assert_eq!(
+                escape::scene(&game.view("p0")).hud,
+                ids(&frame["hud"]),
+                "{label} hud"
+            );
+            next_frame += 1;
+            if next_frame == frames.len() {
+                break;
+            }
+        }
+        assert_eq!(next_frame, frames.len(), "seed {seed}: all frames compared");
+        assert_eq!(next_input, log.len(), "seed {seed}: every input replayed");
+
+        let result = game.result();
+        let want = &run["result"];
+        assert!(result.finished, "seed {seed} finished");
+        assert_eq!(result.winners, ids(&want["winners"]), "seed {seed} winners");
+        assert_eq!(result.reason, want["reason"].as_str(), "seed {seed} reason");
+        for (id, score) in &result.scores {
+            close(
+                *score,
+                f(&want["scores"][id.as_str()]),
+                0.0,
+                &format!("seed {seed} score {id}"),
+            );
+        }
+        let scene = escape::scene(&game.view("p0"));
+        let want_scene = &run["scene"];
+        assert_eq!(
+            scene.prims.len(),
+            usize::try_from(want_scene["prims"].as_u64().expect("prims")).expect("usize"),
+            "seed {seed} prims"
+        );
+        close(scene.zoom, f(&want_scene["zoom"]), 0.0, "zoom");
+        for (k, key) in ["x", "y", "z"].into_iter().enumerate() {
+            close(
+                scene.focus[k],
+                f(&want_scene["focus"][key]),
+                1e-9,
+                &format!("seed {seed} focus {key}"),
+            );
+        }
+        assert_eq!(scene.hud, ids(&want_scene["hud"]), "seed {seed} hud");
+    }
+    for case in vectors["nearest"].as_array().expect("nearest") {
+        let got = escape::nearest_interactable(f(&case["x"]), f(&case["z"])).map(Target::as_str);
+        assert_eq!(
+            got,
+            case["id"].as_str(),
+            "nearest to ({}, {})",
+            case["x"],
+            case["z"]
+        );
+    }
+}
+
+#[test]
+fn interact_intents_are_validated_like_parse_input() {
+    assert_eq!(
+        Intent::interact("trapdoor", None),
+        Err(IntentError::UnknownTarget)
+    );
+    assert_eq!(
+        Intent::interact("keypad", Some("12")),
+        Err(IntentError::BadCode)
+    );
+    assert_eq!(
+        Intent::interact("keypad", Some("12a")),
+        Err(IntentError::BadCode)
+    );
+    assert_eq!(
+        Intent::interact("keypad", Some("１２３")),
+        Err(IntentError::BadCode),
+        "full-width digits"
+    );
+    assert_eq!(
+        Intent::interact("keypad", Some("042")),
+        Ok(Intent::Interact {
+            target: Target::Keypad,
+            code: Some(*b"042")
+        })
+    );
+    for t in Target::ALL {
+        assert_eq!(Target::parse(t.as_str()), Some(t));
+    }
+    // An interaction after the round ended is refused; movement still applies.
+    let mut game = Escape::new(&["a", "b"], &mut Rng::new(5));
+    game.done = true;
+    let at = escape::position(Target::Note1);
+    game.players[0].pos = at;
+    assert_eq!(
+        game.apply("a", Intent::interact("note-1", None).expect("intent")),
+        Err("round_finished")
+    );
+    assert!(
+        game.apply("a", Intent::stick(1.0, 0.0, false, false).expect("stick"))
+            .is_ok()
+    );
+    assert_eq!(game.apply("a", Intent::Drop), Err("invalid_input"));
 }

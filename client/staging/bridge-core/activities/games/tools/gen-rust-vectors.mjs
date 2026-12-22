@@ -15,6 +15,7 @@ import { lastOneGame } from '../lastone.ts';
 import { hideSeekGame, hideSeekScene } from '../hideseek.ts';
 import { footballGame, footballScene } from '../football.ts';
 import { dodgeballGame, dodgeScene } from '../dodgeball.ts';
+import { escapeGame, escapeScene, nearestInteractable, INTERACTABLES } from '../escape.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, '../../../../../../rust/bridge-game-core/vectors');
@@ -204,6 +205,88 @@ function dodgeRun(seed, n, ticks, passive = false) {
   return { seed, n, ticks, passive, frames, result: dodgeballGame.result(s), scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
 }
 write('dodgeball.json', [dodgeRun(5, 2, 3200), dodgeRun(17, 6, 3200), dodgeRun(29, 12, 3200), dodgeRun(41, 8, 3200), dodgeRun(53, 4, 3200, true)]);
+
+// 10. Escape Room. Solving it takes a plan, so this section records every input it applies
+// (sticks only when they change) and Rust replays the log: the vectors pin the game, not the
+// plan. p0 reads the notes and the painting and works the code and lever pattern out of its
+// own private clues; p1 tries the keypad with no code, a wrong code and again during the
+// cooldown, then both hold the pressure plates. Others wander and examine from afar.
+function escapeRun(seed, n, ticks, solve = true) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = escapeGame.create(players, new Rng(seed));
+  const wander = new Rng((seed ^ 0x7f4a7c15) >>> 0);
+  const q = v => Math.round(v * 1000) / 1000;
+  const log = [], frames = [], last = {};
+  const close = (p, at, r) => Math.hypot(p.pos.x - at.x, p.pos.z - at.z) <= r;
+  const steerTo = (p, x, z) => {
+    const here = p.pos.x < 15 ? 0 : 1, there = x < 15 ? 0 : 1;
+    let tx = x, tz = z;
+    if (here !== there) [tx, tz] = Math.abs(p.pos.z - 6) <= 0.5 ? [there === 1 ? 17.5 : 12.5, 6] : [here === 0 ? 13 : 17, 6];
+    else if (x > 30 && p.pos.x < 29.5 && Math.abs(p.pos.z - 6) > 0.5) [tx, tz] = [29, 6];
+    const dx = tx - p.pos.x, dz = tz - p.pos.z, m = Math.max(Math.abs(dx), Math.abs(dz));
+    return m < 0.15 ? [0, 0] : [q(dx / m), q(dz / m)];
+  };
+  const act = (t, p, target, code) => {
+    let error = null;
+    try { escapeGame.apply(s, p.id, escapeGame.parseInput({ kind: 'interact', target, code })); } catch (e) { error = e.message; }
+    log.push({ t, id: p.id, target, code, error });
+  };
+  const reading = ['note-1', 'note-2', 'note-3', 'painting'];
+  let tester = 0, wrong = s.code === '000' ? '111' : '000';
+  for (let t = 1; t <= ticks; t++) {
+    for (const id of players) {
+      const p = s.players.find(x => x.id === id);
+      let stick = [0, 0];
+      if (s.exitOpen && solve) stick = steerTo(p, 32, 6);
+      else if (id === 'p0' && solve) {
+        const view = escapeGame.view(s, id);
+        if (reading.length) {
+          const at = INTERACTABLES[reading[0]];
+          if (close(p, at, 1.5)) act(t, p, reading.shift(), null); else stick = steerTo(p, at.x, at.z);
+        } else if (!s.innerOpen) {
+          const at = INTERACTABLES.keypad;
+          const code = view.clues.filter(c => c.startsWith('Note')).map(c => c.at(-1)).join('');
+          if (close(p, at, 1.5)) { if (t % 10 === 0) act(t, p, 'keypad', code); } else stick = steerTo(p, at.x, at.z);
+        } else {
+          const want = view.clues.find(c => c.startsWith('Painting')).slice('Painting: levers '.length).split(' · ').map(w => w === 'UP');
+          const i = view.levers.findIndex((l, k) => l !== want[k]);
+          if (i >= 0) { const at = INTERACTABLES[`lever-${i + 1}`]; if (close(p, at, 1.5)) act(t, p, `lever-${i + 1}`, null); else stick = steerTo(p, at.x, at.z); }
+          else stick = steerTo(p, 28, 10);
+        }
+      } else if (id === 'p1' && solve) {
+        const at = INTERACTABLES.keypad;
+        if (tester < 3) {
+          if (close(p, at, 1.5)) { act(t, p, 'keypad', tester === 0 ? null : wrong); tester++; } else stick = steerTo(p, at.x, at.z);
+        } else if (s.innerOpen) stick = steerTo(p, 19, 10);
+      } else {
+        if (t % 20 === 1) last[`w${id}`] = [q(wander.range(-1, 1)), q(wander.range(-1, 1))];
+        stick = last[`w${id}`];
+        if (t % 200 === 0) act(t, p, 'painting', null);
+      }
+      if (!last[id] || last[id][0] !== stick[0] || last[id][1] !== stick[1]) {
+        escapeGame.apply(s, id, escapeGame.parseInput({ kind: 'stick', x: stick[0], z: stick[1], jump: false, action: false }));
+        log.push({ t, id, x: stick[0], z: stick[1] });
+        last[id] = stick;
+      }
+    }
+    escapeGame.tick(s, 0.05);
+    const finished = escapeGame.result(s).finished;
+    if (t % (solve ? 20 : 400) === 0 || finished) {
+      frames.push({ t, time: s.time, cooldown: s.cooldown, innerOpen: s.innerOpen, exitOpen: s.exitOpen, levers: [...s.levers],
+        attempts: s.attempts, escaped: s.escaped, done: s.done, event: s.event,
+        players: s.players.map(p => ({ id: p.id, x: p.pos.x, z: p.pos.z, vx: p.vel.x, vz: p.vel.z, f: p.facing })),
+        clues: Object.fromEntries(players.map(v => [v, escapeGame.view(s, v).clues])),
+        plates: escapeGame.view(s, 'p0').plates, hud: escapeScene(escapeGame.view(s, 'p0')).hud });
+    }
+    if (finished) break;
+  }
+  const scene = escapeScene(escapeGame.view(s, 'p0'));
+  return { seed, n, ticks, solve, code: s.code, pattern: s.pattern, log, frames, result: escapeGame.result(s),
+    scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+const near = new Rng(31337);
+write('escape.json', { runs: [escapeRun(1, 2, 9000), escapeRun(9, 4, 9000), escapeRun(21, 3, 12100, false)],
+  nearest: Array.from({ length: 300 }, () => { const x = near.range(-1, 31), z = near.range(-1, 13); return { x, z, id: nearestInteractable(x, z) }; }) });
 
 // 8. Math.hypot itself, bit for bit (as integer bit patterns, so JSON cannot round them).
 const bits = v => { const b = new DataView(new ArrayBuffer(8)); b.setFloat64(0, v); return b.getBigUint64(0).toString(); };
