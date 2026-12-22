@@ -33,7 +33,7 @@ the register named in the row, not this file.
 |---|---|
 | Keep TypeScript/WebGL working; separate rules / physics / rendering / networking / UI | `VERIFIED`: rules in `games/*.ts`, scene contract in `scene.ts`, renderer in `online/arcade/renderer.mjs`, transport in `routes.mjs` |
 | Platform-independent game state and protocol contracts | `IN_PROGRESS` (next batch) |
-| Shared Rust game-core, wgpu/Rapier evaluation, GPUI 3D prototype, WASM sharing | `IN_PROGRESS`: `rust/bridge-game-core` (Last One Standing full, Tower and Kart partial, parity 7/7) and `prototypes/gpui-arcade` exist; seven games, wgpu and WASM not started. See [GPUI-ROADMAP-AUDIT-20261222.md](GPUI-ROADMAP-AUDIT-20261222.md) |
+| Shared Rust game-core, wgpu/Rapier evaluation, GPUI 3D prototype, WASM sharing | `IN_PROGRESS`: `rust/bridge-game-core` has all ten games with TypeScript parity (28/28 replay tests plus catalog and dispatch tests); `prototypes/gpui-arcade` plays all ten natively; wgpu renderer `bridge-gpu3d` matches the CPU reference (≤0.124% edge pixels) and runs twice as fast on lavapipe, but no hardware GPU has been measured; Rapier evaluated and not adopted (would break bit-parity with the TypeScript server); WASM not started. See [GPUI-ROADMAP-AUDIT-20261222.md](GPUI-ROADMAP-AUDIT-20261222.md) |
 
 ## Controller Pass (§7)
 
