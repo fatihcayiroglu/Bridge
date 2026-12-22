@@ -304,8 +304,14 @@ jobs:
       #
       # Artik kapsamla kosar ve sonuc JSON'a yazilir; bir sonraki adim
       # toplamanin GERCEKTEN tam oldugunu dogrular.
+      # Files still run strictly one at a time (they share the Redis/S3 services),
+      # but in a worker process instead of the runner itself: `--runInBand` kept
+      # every file's leftovers in one heap until V8 aborted at ~4 GB (exit 134,
+      # run 51043560634). With `workerIdleMemoryLimit` Jest restarts the worker
+      # after any file that leaves it above the limit; coverage is collected per
+      # file, so nothing is lost. `--logHeapUsage` records each file's heap.
       - name: Run server tests (full suite, with coverage)
-        run: cd server && npx jest --coverage --runInBand --forceExit --json --outputFile=jest-results.json
+        run: cd server && npx jest --coverage --maxWorkers=1 --workerIdleMemoryLimit=1536MB --logHeapUsage --forceExit --json --outputFile=jest-results.json
       # Yesil olmak yetmez: kosunun ne kadarini OLCTUGU de dogrulanir.
       # Bu kapi, "hicbir sey calistirmadan gecen" bir koguyu yakalar.
       - name: Verify test collection was complete

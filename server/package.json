@@ -15,7 +15,7 @@
     "typecheck:strict": "tsc -p tsconfig.json --noEmit",
     "test": "npm run typecheck:test-strict && jest --runInBand --forceExit",
     "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage --runInBand --forceExit",
+    "test:coverage": "jest --coverage --maxWorkers=1 --workerIdleMemoryLimit=1536MB --logHeapUsage --forceExit",
     "lint": "eslint . --ext .js,.ts",
     "lint:fix": "eslint . --ext .js,.ts --fix",
     "db:schema": "ts-node --project tsconfig.json db/postgres/index.ts",
