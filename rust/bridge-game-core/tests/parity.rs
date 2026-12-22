@@ -7,7 +7,7 @@ use bridge_game_core::escape::{self, Escape};
 use bridge_game_core::football::{self, Football};
 use bridge_game_core::golf::{self, Golf};
 use bridge_game_core::hideseek::{self, HideSeek};
-use bridge_game_core::kart::track_distance;
+use bridge_game_core::kart::{self, Race, track_distance};
 use bridge_game_core::kit::{
     Bounds, Box2, Rng, Vec2, collide_circles, contain_circle, js_hypot, js_round, js_to_fixed,
     resolve_circle_box, segment_hits_box,
@@ -16,7 +16,7 @@ use bridge_game_core::lastone::LastOne;
 use bridge_game_core::parkour::{self, COURSE, Parkour};
 use bridge_game_core::pool::{self, Pool};
 use bridge_game_core::protocol::{Intent, IntentError, Target};
-use bridge_game_core::tower::{Block, land_block};
+use bridge_game_core::tower::{self, Block, Placed, Tower, land_block};
 use serde_json::Value;
 
 const EPS: f64 = 1e-9;
@@ -1751,5 +1751,333 @@ fn trig_is_bit_identical_to_v8() {
             same(got, want),
             "case {k}: Math.atan2({y:e}, {x:e}) = {want:e}, rust {got:e}"
         );
+    }
+}
+
+#[test]
+fn tower_full_game_replays_typescript_drops_exactly() {
+    for run in load("tower-game.json").as_array().expect("array") {
+        let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
+        let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
+        let ticks = run["ticks"].as_u64().expect("ticks");
+        let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let mut game = Tower::new(&refs, Rng::new(seed));
+        assert_eq!(game.order, ids(&run["order"]), "seed {seed} turn order");
+        let log = run["log"].as_array().expect("log");
+        let frames = run["frames"].as_array().expect("frames");
+        let (mut next_input, mut next_frame) = (0, 0);
+        let check = |game: &Tower, frame: &Value, label: &str| {
+            close(game.time, f(&frame["time"]), 1e-9, &format!("{label} time"));
+            let turn = usize::try_from(frame["turn"].as_u64().expect("turn")).expect("usize");
+            assert_eq!(game.turn, turn, "{label} turn");
+            close(
+                game.turn_time,
+                f(&frame["turnTime"]),
+                1e-9,
+                &format!("{label} turn time"),
+            );
+            close(
+                game.next_width,
+                f(&frame["nextWidth"]),
+                1e-12,
+                &format!("{label} next width"),
+            );
+            close(
+                game.crane_x(),
+                f(&frame["crane"]),
+                1e-9,
+                &format!("{label} crane"),
+            );
+            assert_eq!(
+                game.event,
+                frame["event"].as_str().expect("event"),
+                "{label} event"
+            );
+            assert_eq!(
+                game.done,
+                frame["done"].as_bool().expect("done"),
+                "{label} done"
+            );
+            match (&game.falling, frame["falling"].as_array()) {
+                (None, None) => {}
+                (Some(fl), Some(want)) => {
+                    for (got, k, key) in [
+                        (fl.x, 0, "x"),
+                        (fl.w, 1, "w"),
+                        (fl.y, 2, "y"),
+                        (fl.vy, 3, "vy"),
+                    ] {
+                        close(got, f(&want[k]), 1e-9, &format!("{label} falling {key}"));
+                    }
+                    assert_eq!(
+                        fl.owner,
+                        want[4].as_str().expect("owner"),
+                        "{label} falling owner"
+                    );
+                }
+                (got, want) => panic!("{label}: falling {got:?} vs {want:?}"),
+            }
+            let lives: Vec<i64> = frame["lives"]
+                .as_array()
+                .expect("lives")
+                .iter()
+                .map(|v| v.as_i64().expect("i64"))
+                .collect();
+            assert_eq!(
+                game.lives.iter().map(|&l| i64::from(l)).collect::<Vec<_>>(),
+                lives,
+                "{label} lives"
+            );
+            let placed: Vec<u64> = frame["placed"]
+                .as_array()
+                .expect("placed")
+                .iter()
+                .map(|v| v.as_u64().expect("u64"))
+                .collect();
+            assert_eq!(
+                game.placed
+                    .iter()
+                    .map(|&p| u64::from(p))
+                    .collect::<Vec<_>>(),
+                placed,
+                "{label} placed"
+            );
+            let stack = frame["stack"].as_array().expect("stack");
+            assert_eq!(game.stack.len(), stack.len(), "{label} height");
+            for (i, (b, want)) in game.stack.iter().zip(stack).enumerate() {
+                close(b.x, f(&want[0]), 1e-9, &format!("{label} block {i} x"));
+                close(b.w, f(&want[1]), 1e-12, &format!("{label} block {i} w"));
+                assert_eq!(
+                    b.owner,
+                    want[2].as_str().expect("owner"),
+                    "{label} block {i} owner"
+                );
+            }
+            let order: Vec<String> = game.result().scores.into_iter().map(|(p, _)| p).collect();
+            assert_eq!(order, ids(&frame["ranking"]), "{label} score order");
+            assert_eq!(
+                tower::scene(&game.view("p0")).hud,
+                ids(&frame["hud"]),
+                "{label} hud"
+            );
+        };
+        for t in 1..=ticks {
+            while next_input < log.len() && log[next_input][0].as_u64() == Some(t) {
+                let e = &log[next_input];
+                let id = e[1].as_str().expect("id");
+                match e[2].as_str().expect("kind") {
+                    "leave" => {
+                        game.remove(id);
+                        let frame = &frames[next_frame];
+                        assert_eq!(frame["t"].as_u64(), Some(t), "seed {seed}: leave frame");
+                        check(&game, frame, &format!("seed {seed} tick {t} after leave"));
+                        next_frame += 1;
+                    }
+                    "tall" => {
+                        // The generator's state change: a 29-block centred column on the base.
+                        let base = game.stack[0].clone();
+                        game.stack = std::iter::once(base)
+                            .chain((0..29).map(|_| Placed {
+                                x: 0.0,
+                                w: 2.0,
+                                owner: id.to_owned(),
+                            }))
+                            .collect();
+                    }
+                    "drop" => {
+                        let got = game.apply(id, Intent::Drop).err();
+                        assert_eq!(got, e[3].as_str(), "seed {seed} tick {t} {id} drop");
+                    }
+                    other => panic!("seed {seed}: unknown log kind {other}"),
+                }
+                next_input += 1;
+            }
+            game.tick(0.05);
+            if next_frame < frames.len() && frames[next_frame]["t"].as_u64() == Some(t) {
+                check(&game, &frames[next_frame], &format!("seed {seed} tick {t}"));
+                next_frame += 1;
+            }
+            if game.done {
+                break;
+            }
+        }
+        assert_eq!(next_frame, frames.len(), "seed {seed}: all frames compared");
+        assert_eq!(next_input, log.len(), "seed {seed}: every input replayed");
+
+        let result = game.result();
+        let want = &run["result"];
+        assert_eq!(
+            result.finished,
+            want["finished"].as_bool().expect("finished"),
+            "seed {seed} finished"
+        );
+        assert_eq!(result.winners, ids(&want["winners"]), "seed {seed} winners");
+        assert_eq!(result.reason, want["reason"].as_str(), "seed {seed} reason");
+        for (id, score) in &result.scores {
+            close(
+                *score,
+                f(&want["scores"][id.as_str()]),
+                0.0,
+                &format!("seed {seed} score {id}"),
+            );
+        }
+        let scene = tower::scene(&game.view("p0"));
+        let want_scene = &run["scene"];
+        assert_eq!(
+            scene.prims.len(),
+            usize::try_from(want_scene["prims"].as_u64().expect("prims")).expect("usize"),
+            "seed {seed} prims"
+        );
+        for (k, key) in ["x", "y", "z"].into_iter().enumerate() {
+            close(
+                scene.focus[k],
+                f(&want_scene["focus"][key]),
+                1e-9,
+                &format!("seed {seed} focus {key}"),
+            );
+        }
+        close(
+            scene.zoom,
+            f(&want_scene["zoom"]),
+            1e-9,
+            &format!("seed {seed} zoom"),
+        );
+        assert_eq!(scene.hud, ids(&want_scene["hud"]), "seed {seed} hud");
+    }
+}
+
+#[test]
+fn kart_race_replays_typescript_inputs_exactly() {
+    for run in load("kart-race.json").as_array().expect("array") {
+        let seed = u32::try_from(run["seed"].as_u64().expect("seed")).expect("u32");
+        let n = usize::try_from(run["n"].as_u64().expect("n")).expect("usize");
+        let ticks = run["ticks"].as_u64().expect("ticks");
+        let names: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let mut race = Race::new(&refs, &mut Rng::new(seed));
+        let grid: Vec<String> = race.karts.iter().map(|k| k.id.clone()).collect();
+        assert_eq!(grid, ids(&run["grid"]), "seed {seed} grid");
+        let log = run["log"].as_array().expect("log");
+        let frames = run["frames"].as_array().expect("frames");
+        let (mut next_input, mut next_frame) = (0, 0);
+        for t in 1..=ticks {
+            while next_input < log.len() && log[next_input][0].as_u64() == Some(t) {
+                let e = &log[next_input];
+                let id = e[1].as_str().expect("id");
+                if e[2].as_str() == Some("leave") {
+                    race.remove(id);
+                } else {
+                    let stick = Intent::stick(f(&e[3]), f(&e[4]), false, e[5].as_u64() == Some(1))
+                        .expect("stick");
+                    race.apply(id, stick).expect("drive");
+                }
+                next_input += 1;
+            }
+            race.tick(0.05);
+            let frame = &frames[next_frame];
+            if frame["t"].as_u64() != Some(t) {
+                continue;
+            }
+            let label = format!("seed {seed} tick {t}");
+            close(race.time, f(&frame["time"]), 1e-9, &format!("{label} time"));
+            assert_eq!(
+                race.done,
+                frame["done"].as_bool().expect("done"),
+                "{label} done"
+            );
+            assert_eq!(
+                race.finish_order,
+                ids(&frame["finishOrder"]),
+                "{label} finish order"
+            );
+            assert_eq!(
+                race.first_finish,
+                frame["firstFinish"].as_f64(),
+                "{label} first finish"
+            );
+            let karts = frame["karts"].as_array().expect("karts");
+            assert_eq!(race.karts.len(), karts.len(), "{label} kart count");
+            for (k, want) in race.karts.iter().zip(karts) {
+                let who = format!("{label} {}", k.id);
+                assert_eq!(k.id, want[0].as_str().expect("id"), "{label} kart order");
+                for (got, i, key) in [
+                    (k.pos.x, 1, "x"),
+                    (k.pos.z, 2, "z"),
+                    (k.vel.x, 3, "vx"),
+                    (k.vel.z, 4, "vz"),
+                    (k.heading, 5, "heading"),
+                ] {
+                    close(got, f(&want[i]), 1e-7, &format!("{who} {key}"));
+                }
+                assert_eq!(
+                    u64::from(k.lap),
+                    want[6].as_u64().expect("lap"),
+                    "{who} lap"
+                );
+                assert_eq!(
+                    Some(k.next as u64),
+                    want[7].as_u64(),
+                    "{who} next checkpoint"
+                );
+                assert_eq!(k.finished, want[8].as_f64(), "{who} finished");
+            }
+            let view = race.view("p0");
+            assert_eq!(
+                view.ranking,
+                ids(&frame["viewRanking"]),
+                "{label} view ranking"
+            );
+            assert_eq!(race.ranking(), ids(&frame["ranking"]), "{label} ranking");
+            assert_eq!(kart::scene(&view).hud, ids(&frame["hud"]), "{label} hud");
+            next_frame += 1;
+            if next_frame == frames.len() {
+                break;
+            }
+        }
+        assert_eq!(next_frame, frames.len(), "seed {seed}: all frames compared");
+        assert_eq!(next_input, log.len(), "seed {seed}: every input replayed");
+
+        let result = race.result();
+        let want = &run["result"];
+        assert_eq!(
+            result.finished,
+            want["finished"].as_bool().expect("finished"),
+            "seed {seed} finished"
+        );
+        assert_eq!(result.winners, ids(&want["winners"]), "seed {seed} winners");
+        assert_eq!(result.reason, want["reason"].as_str(), "seed {seed} reason");
+        for (id, score) in &result.scores {
+            close(
+                *score,
+                f(&want["scores"][id.as_str()]),
+                0.0,
+                &format!("seed {seed} score {id}"),
+            );
+        }
+        let scene = kart::scene(&race.view("p0"));
+        let want_scene = &run["scene"];
+        assert_eq!(
+            scene.prims.len(),
+            usize::try_from(want_scene["prims"].as_u64().expect("prims")).expect("usize"),
+            "seed {seed} prims"
+        );
+        for (i, (p, r)) in scene
+            .prims
+            .iter()
+            .zip(want_scene["rot"].as_array().expect("rot"))
+            .enumerate()
+        {
+            close(p.r, f(r), 0.0, &format!("seed {seed} prim {i} rotation"));
+        }
+        for (k, key) in ["x", "y", "z"].into_iter().enumerate() {
+            close(
+                scene.focus[k],
+                f(&want_scene["focus"][key]),
+                1e-9,
+                &format!("seed {seed} focus {key}"),
+            );
+        }
+        assert_eq!(scene.hud, ids(&want_scene["hud"]), "seed {seed} hud");
     }
 }

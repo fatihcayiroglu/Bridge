@@ -9,8 +9,8 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Rng, resolveCircleBox, collideCircles, segmentHitsBox } from '../kit.ts';
-import { landBlock } from '../tower.ts';
-import { trackDistance } from '../kart.ts';
+import { landBlock, towerGame, towerScene, craneX } from '../tower.ts';
+import { trackDistance, kartGame, kartScene, TRACK } from '../kart.ts';
 import { lastOneGame } from '../lastone.ts';
 import { hideSeekGame, hideSeekScene } from '../hideseek.ts';
 import { footballGame, footballScene } from '../football.ts';
@@ -439,6 +439,101 @@ function poolRun(seed, ticks, leaveAt = null) {
     scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
 }
 write('pool.json', [poolRun(1, 40000), poolRun(8, 40000), poolRun(21, 40000), poolRun(34, 40000, 300)]);
+
+// 15. Tower Chaos, full game, replayed from TypeScript's input log. On its turn a player drops
+// once the crane is within a seeded tolerance of the top block (tight players build, sloppy ones
+// miss or topple); a seeded few stall into the 8 s auto-drop. Rejected drops are logged with
+// their codes (wrong_turn, block_in_motion). One round has a player leave mid-game.
+function towerRun(seed, n, ticks, leave = null, skills = [0.05, 0.25, 0.6, 1.2], tallAt = null) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = towerGame.create(players, new Rng(seed));
+  const noise = new Rng((seed ^ 0x510e527f) >>> 0);
+  const skill = Object.fromEntries(players.map((p, i) => [p, skills[i % skills.length]]));
+  const log = [], frames = [];
+  const tryDrop = (t, id) => {
+    let err = null;
+    try { towerGame.apply(s, id, towerGame.parseInput({ kind: 'drop' })); } catch (e) { err = e.message; }
+    log.push([t, id, 'drop', err]);
+  };
+  const snap = t => {
+    const f = s.falling;
+    frames.push({ t, time: s.time, turn: s.turn, turnTime: s.turnTime, nextWidth: s.nextWidth, event: s.event, done: s.done,
+      crane: craneX(s), falling: f ? [f.x, f.w, f.y, f.vy, f.owner] : null,
+      lives: s.order.map(p => s.lives[p]), placed: s.order.map(p => s.placed[p]),
+      stack: s.stack.map(b => [b.x, b.w, b.owner]), hud: towerScene(towerGame.view(s, 'p0')).hud,
+      ranking: Object.keys(towerGame.result(s).scores) });
+  };
+  let stall = null;
+  for (let t = 1; t <= ticks && !s.done; t++) {
+    if (leave && t === leave.t) { towerGame.remove(s, leave.id); log.push([t, leave.id, 'leave', null]); snap(t); }
+    // A 29-block centred tower (logged; Rust builds the same) so the next good drop wins by height.
+    if (tallAt !== null && t >= tallAt && !s.falling && s.stack.length < 30 && !log.some(l => l[2] === 'tall')) {
+      s.stack = [s.stack[0], ...Array.from({ length: 29 }, () => ({ x: 0, w: 2, owner: s.order[0] }))];
+      log.push([t, s.order[0], 'tall', null]);
+    }
+    const me = s.order[s.turn];
+    if (noise.next() < 0.02) tryDrop(t, s.order[(s.turn + 1) % s.order.length]);
+    if (s.falling && noise.next() < 0.05) tryDrop(t, me);
+    if (!s.falling && s.lives[me] > 0) {
+      if (s.turnTime === 0) stall = noise.next() < 0.1;
+      const top = s.stack[s.stack.length - 1];
+      if (!stall && s.turnTime > 0.3 && Math.abs(craneX(s) - top.x) < skill[me]) tryDrop(t, me);
+    }
+    const wasFalling = s.falling !== null;
+    towerGame.tick(s, 0.05);
+    if ((wasFalling && s.falling === null) || t % 40 === 0 || s.done) snap(t);
+  }
+  const scene = towerScene(towerGame.view(s, 'p0'));
+  return { seed, n, ticks, leave, order: [...s.order], log, frames, result: towerGame.result(s),
+    scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud } };
+}
+write('tower-game.json', [towerRun(4, 2, 20000), towerRun(15, 4, 20000), towerRun(29, 8, 20000, { t: 700, id: 'p2' }), towerRun(52, 3, 20000), towerRun(77, 2, 20000, null, [0.5], 300)]);
+
+// 16. Mini Kart Racing, full race, replayed from TypeScript's input log. Each driver steers for
+// the checkpoint after its next one once close, throttles, brakes and drifts (action) into sharp
+// turns, with seeded noise; inputs are quantised to eighths and logged when they change. Rounds
+// cover the countdown, barrier hits, kart collisions, three laps and the finishing order, a
+// driver who idles so the 30 s grace ends the race, and a driver leaving mid-race.
+function kartRun(seed, n, ticks, opts = {}) {
+  const players = Array.from({ length: n }, (_, i) => `p${i}`);
+  const s = kartGame.create(players, new Rng(seed));
+  const grid = s.karts.map(k => k.id);
+  const noise = new Rng((seed ^ 0x9b05688c) >>> 0);
+  const q = v => Math.round(Math.max(-1, Math.min(1, v)) * 8) / 8 + 0; // no -0: JSON cannot carry it
+  const log = [], frames = [], last = {};
+  const snap = t => {
+    const v = kartGame.view(s, 'p0');
+    frames.push({ t, time: s.time, done: s.done, finishOrder: [...s.finishOrder], firstFinish: s.firstFinish,
+      karts: s.karts.map(k => [k.id, k.pos.x, k.pos.z, k.vel.x, k.vel.z, k.heading, k.lap, k.next, k.finished]),
+      viewRanking: v.ranking, ranking: Object.keys(kartGame.result(s).scores), hud: kartScene(v).hud });
+  };
+  for (let t = 1; t <= ticks && !s.done; t++) {
+    if (opts.leave && t === opts.leave.t) { kartGame.remove(s, opts.leave.id); log.push([t, opts.leave.id, 'leave', 0, 0, 0]); }
+    for (const k of s.karts) {
+      if (k.id === opts.idle) continue;
+      const near = Math.hypot(TRACK[k.next].x - k.pos.x, TRACK[k.next].z - k.pos.z) < 9;
+      const target = TRACK[near ? (k.next + 1) % TRACK.length : k.next];
+      let diff = Math.atan2(target.z - k.pos.z, target.x - k.pos.x) - k.heading;
+      while (diff > Math.PI) diff -= 2 * Math.PI;
+      while (diff < -Math.PI) diff += 2 * Math.PI;
+      let x = q(diff * 1.5), z = Math.abs(diff) > 1.4 ? q(0.5) : -1, action = Math.abs(diff) > 0.7;
+      if (noise.next() < 0.08) { x = q(noise.range(-1, 1)); z = q(noise.range(-1, 0.3)); action = noise.next() < 0.3; }
+      const key = `${x},${z},${action}`;
+      if (last[k.id] !== key) {
+        kartGame.apply(s, k.id, kartGame.parseInput({ kind: 'stick', x, z, jump: false, action }));
+        log.push([t, k.id, 'stick', x, z, action ? 1 : 0]);
+        last[k.id] = key;
+      }
+    }
+    kartGame.tick(s, 0.05);
+    const finishedBefore = frames.length ? frames[frames.length - 1].finishOrder.length : 0;
+    if (t % 40 === 0 || s.done || s.finishOrder.length !== finishedBefore || (opts.leave && t === opts.leave.t)) snap(t);
+  }
+  const scene = kartScene(kartGame.view(s, 'p0'));
+  return { seed, n, ticks, opts, grid, log, frames, result: kartGame.result(s),
+    scene: { prims: scene.prims.length, focus: scene.focus, zoom: scene.zoom, hud: scene.hud, rot: scene.prims.slice(0, 24).map(p => p.r ?? 0) } };
+}
+write('kart-race.json', [kartRun(6, 2, 7000), kartRun(23, 5, 7000, { idle: 'p3' }), kartRun(41, 8, 7000, { leave: { t: 500, id: 'p5' } })]);
 
 // 8. Math.hypot itself, bit for bit (as integer bit patterns, so JSON cannot round them).
 const bits = v => { const b = new DataView(new ArrayBuffer(8)); b.setFloat64(0, v); return b.getBigUint64(0).toString(); };

@@ -8,8 +8,8 @@
 //!
 //! Ported so far: kit (math, RNG, collisions), scene contract, protocol
 //! intents, Last One Standing, Hide & Seek, Mini Football, Dodgeball Arena,
-//! Escape Room, Mini Golf, Parkour Party and 8-Ball Pool (full games), Tower Chaos
-//! stability rule and Mini Kart track geometry. Status per game: `docs/p7-p10-offline/GPUI-ROADMAP-AUDIT-20261222.md`.
+//! Escape Room, Mini Golf, Parkour Party, 8-Ball Pool, Tower Chaos and Mini Kart Racing
+//! (full games). Status per game: `docs/p7-p10-offline/GPUI-ROADMAP-AUDIT-20261222.md`.
 
 pub mod dodgeball;
 pub mod escape;
