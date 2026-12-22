@@ -691,7 +691,8 @@ fn preferences(lab: &mut Lab, server: &str, channel: &str) {
         n.is_some_and(|n| !n.prefs_loading && n.prefs_error.is_none() && n.prefs.is_some())
     };
     lab.wait("preferences are read", |_, b| settled(b));
-    let writes: [(&str, fn(&mut AppState, &str, &str) -> Vec<Command>); 4] = [
+    type Write = fn(&mut AppState, &str, &str) -> Vec<Command>;
+    let writes: [(&str, Write); 4] = [
         ("a server is muted", |s, server, _| {
             s.put_server_pref(server, "mute", None)
         }),

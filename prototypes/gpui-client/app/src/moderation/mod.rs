@@ -3230,7 +3230,10 @@ mod tests {
         assert!(cmds.is_empty());
         let m = s.moderation.as_ref().unwrap();
         assert!(m.roles_error.is_some());
-        assert_eq!(m.roles_error.as_deref(), Some(crate::i18n::t(crate::i18n::Msg::RoleColorInvalid)));
+        assert_eq!(
+            m.roles_error.as_deref(),
+            Some(crate::i18n::t(crate::i18n::Msg::RoleColorInvalid))
+        );
         // Editing state should be cleared on validation error
         assert_eq!(m.editing_role_idx, None);
     }
@@ -3258,7 +3261,10 @@ mod tests {
         assert!(cmds.is_empty());
         let m = s.moderation.as_ref().unwrap();
         assert!(m.roles_error.is_some());
-        assert_eq!(m.roles_error.as_deref(), Some(crate::i18n::t(crate::i18n::Msg::RolePermissionsInvalid)));
+        assert_eq!(
+            m.roles_error.as_deref(),
+            Some(crate::i18n::t(crate::i18n::Msg::RolePermissionsInvalid))
+        );
         // Editing state should be cleared on validation error
         assert_eq!(m.editing_role_idx, None);
     }

@@ -20,3 +20,9 @@ The spike-2 accessibility changes compile with the `accesskit` feature.
 `GPUI_DISABLE_ACCESSKIT=1` disables the adapter at run time.
 
 When bringing in a GPUI security update, compare its window APIs with the Bridge-local G5 changes and reapply the behaviors still needed. Verify the locked Windows build and tray regressions, then check hide and restore on an interactive Windows desktop and saved geometry under X11.
+
+## Other systems (2026-12-23)
+
+- `xattr/src/sys/linux_macos/macos.rs`: `u32` in place of the alias `libc::uint32_t`, which libc deprecated.
+- `gpui/src/platform/test/window.rs`: a test window answers `HandleError::Unavailable` when asked for its system
+  handle, and no longer panics. The accessibility adapter of Windows and macOS asks for it.

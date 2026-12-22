@@ -66,7 +66,7 @@ impl KeyProvider for FixtureKeys {
     }
 }
 
-fn open(account: &str, profile: &PathBuf) -> ChannelOutbox {
+fn open(account: &str, profile: &std::path::Path) -> ChannelOutbox {
     let drafts = Drafts::durable_with(
         account,
         &profile.join("drafts.sqlite"),

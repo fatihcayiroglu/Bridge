@@ -13,7 +13,8 @@ server on one Linux machine (WSL), no physical devices.
 | `c89e3245` | Buttons for keyboard and assistive technology; hard-coded texts translated; lost focus recovered; password prompt drawn whichever panel is open | 519 client tests |
 | `ab6f7d7b` | The two source contracts follow the served route | release-integrity tests, 196 of 196 on a clean copy |
 | `f354c6f8` | Roles, AutoMod and community panels could read no answer of a real server, giving a role went to a route that does not exist, changing one sent null; fixed | hermetic contract test, `the_panels_work_on_a_real_server` (roles, AutoMod stopping a message, preferences, watch words, both exports, kick, invite link) |
-| next | About 100 notices and errors of the client in ten languages; Windows and macOS jobs for the client in CI | 519 client tests; first CI run pending |
+| `67bcc9c8`, `e358c5f3` | About 100 notices and errors of the client in ten languages; Windows and macOS jobs for the client in CI | 519 client tests; first CI run: see below |
+| next | All ten games played by three native clients on a real server (`live_games.rs`, Mini Golf in `live_world.rs`); a refused sign-in is shown in words; the first connection after signing in is tried again | 521 client tests; `live_games` 3/3 in 85 s (lab, one Linux machine, 2026-12-23) |
 | no change | Chess (draw, underpromotion, rematch), Draw Together and Watch Together with two and three native clients | `live_chess`, `live_draw_watch` on a real server |
 
 ## CI
@@ -23,4 +24,5 @@ server on one Linux machine (WSL), no physical devices.
 | Rust / GPUI 51168088870 | `be9b39c0` | success |
 | Quality Gate 51168081006 | `be9b39c0` | Node 22.19 job failed: two source-text contracts still named the old router of `010fe857`; contracts now check the served route |
 | Rust / GPUI 51173959778 | `ab6f7d7b` | success |
-| Quality Gate 51173953240 | `ab6f7d7b` | running |
+| Quality Gate 51173953240 | `ab6f7d7b` | success |
+| Rust / GPUI 51177730688 | `e358c5f3` | failed: formatting of two test lines (mine); macOS: a deprecated alias in vendored `xattr`; Windows: compiled and Clippy clean for the first time, 44 tests stopped at a panic of the vendored test window. All fixed in the next commit |

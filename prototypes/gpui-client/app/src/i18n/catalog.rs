@@ -462,6 +462,8 @@ pub enum Msg {
     ShareAlreadyOpen,
     ScreenPick,
     VoiceAccessRemoved,
+    TooManyAttempts,
+    ServerUnreachable,
 }
 
 pub struct Entry {
@@ -477,7 +479,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 448] = [
+pub static CATALOG: [Entry; 450] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -7575,6 +7577,38 @@ pub static CATALOG: [Entry; 448] = [
             "L'accès au salon vocal a été retiré",
         ],
     ),
+    e(
+        Msg::TooManyAttempts,
+        None,
+        [
+            "Çok fazla deneme yapıldı. {seconds} saniye sonra yeniden deneyin.",
+            "Too many attempts. Try again in {seconds} s.",
+            "Demasiados intentos. Vuelve a intentarlo en {seconds} s.",
+            "Слишком много попыток. Повторите через {seconds} с.",
+            "試行回数が多すぎます。{seconds}秒後にもう一度お試しください。",
+            "시도 횟수가 너무 많습니다. {seconds}초 후 다시 시도하세요.",
+            "尝试次数过多。请在 {seconds} 秒后重试。",
+            "Tentativas demais. Tente novamente em {seconds} s.",
+            "Zu viele Versuche. In {seconds} s erneut versuchen.",
+            "Trop de tentatives. Réessayez dans {seconds} s.",
+        ],
+    ),
+    e(
+        Msg::ServerUnreachable,
+        None,
+        [
+            "Sunucuya ulaşılamıyor. Adresi ve bağlantınızı denetleyin.",
+            "The server cannot be reached. Check its address and your connection.",
+            "No se puede acceder al servidor. Comprueba su dirección y tu conexión.",
+            "Сервер недоступен. Проверьте адрес и подключение.",
+            "サーバーに接続できません。アドレスと接続を確認してください。",
+            "서버에 연결할 수 없습니다. 주소와 연결을 확인하세요.",
+            "无法连接到服务器。请检查地址和网络连接。",
+            "Não foi possível acessar o servidor. Verifique o endereço e sua conexão.",
+            "Der Server ist nicht erreichbar. Prüfe Adresse und Verbindung.",
+            "Serveur injoignable. Vérifiez son adresse et votre connexion.",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -7601,7 +7635,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::VoiceAccessRemoved as usize + 1,
+            Msg::ServerUnreachable as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

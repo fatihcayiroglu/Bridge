@@ -83,3 +83,8 @@ test = false
 name = "live_world"
 path = "tests/live_world.rs"
 test = false
+
+[[test]]
+name = "live_games"
+path = "tests/live_games.rs"
+test = false

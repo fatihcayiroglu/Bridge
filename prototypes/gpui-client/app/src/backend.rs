@@ -412,6 +412,14 @@ pub struct Credentials {
 }
 
 const T: Duration = Duration::from_secs(15);
+
+/// How often the first connection after signing in is tried again: about eight minutes.
+const CONNECT_ATTEMPTS: u32 = 20;
+
+/// The wait before connection attempt `attempt` (from 1): one second, doubling up to half a minute.
+fn connect_pause(attempt: u32) -> Duration {
+    Duration::from_secs(1 << (attempt.max(1) - 1).min(5)).min(Duration::from_secs(30))
+}
 const SEND_RETRIES: u32 = 3;
 const VOICE_EVENT_CAPACITY: usize = 128;
 const SHUTDOWN_LIMIT: Duration = Duration::from_secs(60);
@@ -614,7 +622,7 @@ async fn authenticate(
             Ok(LoginOutcome::Authenticated(session)) => return Some(session),
             Ok(LoginOutcome::TwoFactorRequired { temp_token }) => temp_token,
             Err(e) => {
-                send(NetEvent::LoginFailed(e.to_string()));
+                send(NetEvent::LoginFailed(sign_in_error(&e)));
                 continue;
             }
         };
@@ -638,7 +646,7 @@ async fn authenticate(
                 }
                 Err(e) => {
                     // Expired challenge, transport failure, ...: start over with the password.
-                    send(NetEvent::LoginFailed(e.to_string()));
+                    send(NetEvent::LoginFailed(sign_in_error(&e)));
                     break;
                 }
             }
@@ -666,7 +674,7 @@ async fn run(
     let api = match Api::new(&creds.base_url) {
         Ok(a) => a,
         Err(e) => {
-            send(NetEvent::LoginFailed(e.to_string()));
+            send(NetEvent::LoginFailed(sign_in_error(&e)));
             return Ok(());
         }
     };
@@ -680,17 +688,29 @@ async fn run(
     let token = session.token.clone();
     let my_id = session.user.id.clone();
     send(NetEvent::LoggedIn { user: session.user });
-    let connected = tokio::select! {
-        biased;
-        _ = &mut shutdown => return Ok(()),
-        connected = Realtime::connect(&base_url, &token, T) => connected,
-    };
-    let (rt, mut rt_events) = match connected {
-        Ok(x) => x,
-        Err(e) => {
-            send(NetEvent::Connection(ConnState::Offline));
-            send(NetEvent::Error(format!("socket: {e}")));
-            return Ok(());
+    let mut attempt = 0;
+    let (rt, mut rt_events) = loop {
+        let connected = tokio::select! {
+            biased;
+            _ = &mut shutdown => return Ok(()),
+            connected = Realtime::connect(&base_url, &token, T) => connected,
+        };
+        match connected {
+            Ok(connected) => break connected,
+            Err(e) if attempt == CONNECT_ATTEMPTS => {
+                send(NetEvent::Connection(ConnState::Offline));
+                send(NetEvent::Error(format!("socket: {e}")));
+                return Ok(());
+            }
+            Err(_) => attempt += 1,
+        }
+        // Signed in, but the socket was refused (a restart, too many connections from one address):
+        // once it is up it reconnects by itself, so the first time must not be the only one.
+        send(NetEvent::Connection(ConnState::Reconnecting));
+        tokio::select! {
+            biased;
+            _ = &mut shutdown => return Ok(()),
+            _ = tokio::time::sleep(connect_pause(attempt)) => {}
         }
     };
     send(NetEvent::Connection(ConnState::Online));
@@ -1616,11 +1636,11 @@ async fn run(
                                         last = "invalid channel acknowledgement".into();
                                     }
                                     Err(e @ ApiError::Refused { .. }) => {
-                                        let _ = ev.send(NetEvent::SendFailed { ack_id, error: e.to_string() });
+                                        let _ = ev.send(NetEvent::SendFailed { ack_id, error: err_text(&e) });
                                         return;
                                     }
                                     Err(e) => {
-                                        last = e.to_string();
+                                        last = err_text(&e);
                                         tokio::time::sleep(Duration::from_millis(500 * (attempt as u64 + 1))).await;
                                     }
                                 }
@@ -1793,7 +1813,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
         }))
     }
     .await;
-    r.unwrap_or_else(|e| Some(NetEvent::Error(e.to_string())))
+    r.unwrap_or_else(|e| Some(NetEvent::Error(err_text(&e))))
 }
 
 const MUTATION_T: Duration = Duration::from_secs(10);
@@ -1808,7 +1828,36 @@ fn err_text(e: &ApiError) -> String {
             .and_then(serde_json::Value::as_str)
             .map(str::to_string)
             .unwrap_or_else(|| e.to_string()),
+        ApiError::Http { status: 429, body } => {
+            let seconds = serde_json::from_str::<serde_json::Value>(body)
+                .ok()
+                .and_then(|b| b.get("retryAfter")?.as_u64())
+                .unwrap_or(60);
+            crate::i18n::tf(
+                crate::i18n::Msg::TooManyAttempts,
+                &[("seconds", &seconds.to_string())],
+            )
+        }
+        ApiError::Http { status, body } => {
+            // The server's own sentence; never its raw answer.
+            let answer = serde_json::from_str::<serde_json::Value>(body).unwrap_or_default();
+            let words = ["message", "error"].map(|key| answer.get(key)?.as_str());
+            match words.into_iter().flatten().find(|w| !w.is_empty()) {
+                Some(words) => words.chars().take(300).collect(),
+                None => format!("http {status}"),
+            }
+        }
         other => other.to_string(),
+    }
+}
+
+/// Why signing in did not work, for the form.
+fn sign_in_error(e: &ApiError) -> String {
+    match e {
+        ApiError::Transport(_) | ApiError::Timeout(_) => {
+            crate::i18n::t(crate::i18n::Msg::ServerUnreachable).into()
+        }
+        other => err_text(other),
     }
 }
 
@@ -2277,7 +2326,7 @@ async fn search_exec(
             let _ = ev.send(crate::state::NetEvent::Search(
                 search::Event::SearchFailed {
                     generation,
-                    error: e.to_string(),
+                    error: err_text(&e),
                 },
             ));
         }
@@ -2307,7 +2356,7 @@ async fn notifications_exec(
                     let _ = ev.send(crate::state::NetEvent::Notifications(
                         notifications::Event::InboxFailed {
                             generation,
-                            error: e.to_string(),
+                            error: err_text(&e),
                         },
                     ));
                 }
@@ -2332,7 +2381,7 @@ async fn notifications_exec(
                 let _ = ev.send(crate::state::NetEvent::Notifications(
                     notifications::Event::PrefsFailed {
                         generation,
-                        error: e.to_string(),
+                        error: err_text(&e),
                     },
                 ));
             }
@@ -2396,7 +2445,7 @@ async fn prefs_written(
         Ok(prefs) => notifications::Event::Prefs { generation, prefs },
         Err(e) => notifications::Event::PrefsFailed {
             generation,
-            error: e.to_string(),
+            error: err_text(&e),
         },
     }));
 }
@@ -2458,7 +2507,7 @@ async fn moderation_exec(
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::ReportsFailed {
                         generation,
-                        error: e.to_string(),
+                        error: err_text(&e),
                     },
                 ));
             }
@@ -2484,7 +2533,7 @@ async fn moderation_exec(
                 Err(e) => {
                     let _ = ev.send(crate::state::NetEvent::Moderation(
                         moderation::Event::ReportResolveFailed {
-                            error: e.to_string(),
+                            error: err_text(&e),
                             generation,
                         },
                     ));
@@ -2510,7 +2559,7 @@ async fn moderation_exec(
                     let _ = ev.send(crate::state::NetEvent::Moderation(
                         moderation::Event::AuditLogFailed {
                             generation,
-                            error: e.to_string(),
+                            error: err_text(&e),
                         },
                     ));
                 }
@@ -2539,7 +2588,7 @@ async fn moderation_exec(
                     let _ = ev.send(crate::state::NetEvent::Moderation(
                         moderation::Event::MemberActionFailed {
                             action: "timeout".into(),
-                            error: e.to_string(),
+                            error: err_text(&e),
                             generation,
                         },
                     ));
@@ -2565,7 +2614,7 @@ async fn moderation_exec(
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::MemberActionFailed {
                         action: "kick".into(),
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     },
                 ));
@@ -2588,7 +2637,7 @@ async fn moderation_exec(
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::BansFailed {
                         server_id,
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     },
                 ));
@@ -2617,7 +2666,7 @@ async fn moderation_exec(
                     let _ = ev.send(crate::state::NetEvent::Moderation(
                         moderation::Event::MemberActionFailed {
                             action: "ban".into(),
-                            error: e.to_string(),
+                            error: err_text(&e),
                             generation,
                         },
                     ));
@@ -2642,7 +2691,7 @@ async fn moderation_exec(
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::MemberActionFailed {
                         action: "unban".into(),
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     },
                 ));
@@ -2665,7 +2714,7 @@ async fn moderation_exec(
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::RolesFailed {
                         server_id,
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     },
                 ));
@@ -2688,7 +2737,7 @@ async fn moderation_exec(
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::AutoModFailed {
                         server_id,
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     },
                 ));
@@ -2706,7 +2755,7 @@ async fn moderation_exec(
             Err(e) => {
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::CommunityFailed {
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     },
                 ));
@@ -2722,7 +2771,7 @@ async fn moderation_exec(
                 Err(e) => {
                     let event = moderation_step_up_event(&e, generation).unwrap_or_else(|| {
                         moderation::Event::PortabilityFailed {
-                            error: e.to_string(),
+                            error: err_text(&e),
                             generation,
                         }
                     });
@@ -2748,7 +2797,7 @@ async fn moderation_exec(
                 Err(e) => {
                     let event = moderation_step_up_event(&e, generation).unwrap_or_else(|| {
                         moderation::Event::PortabilityDownloadFailed {
-                            error: e.to_string(),
+                            error: err_text(&e),
                             generation,
                         }
                     });
@@ -2779,7 +2828,7 @@ async fn moderation_exec(
                 let event = moderation_step_up_event(&e, generation).unwrap_or_else(|| {
                     moderation::Event::ServerPortabilityDownloadFailed {
                         server_id,
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     }
                 });
@@ -2813,7 +2862,7 @@ async fn moderation_exec(
                     let event = moderation_step_up_event(&e, generation).unwrap_or_else(|| {
                         moderation::Event::ServerPortabilityDownloadFailed {
                             server_id,
-                            error: e.to_string(),
+                            error: err_text(&e),
                             generation,
                         }
                     });
@@ -2834,7 +2883,7 @@ async fn moderation_exec(
             Err(e) => {
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::StepUpFailed {
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     },
                 ));
@@ -2858,7 +2907,7 @@ async fn moderation_exec(
             Err(e) => {
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::RoleActionFailed {
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     },
                 ));
@@ -2890,7 +2939,7 @@ async fn moderation_exec(
             Err(e) => {
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::RoleActionFailed {
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     },
                 ));
@@ -2912,7 +2961,7 @@ async fn moderation_exec(
             Err(e) => {
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::RoleActionFailed {
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     },
                 ));
@@ -2937,7 +2986,7 @@ async fn moderation_exec(
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::MemberActionFailed {
                         action: "assign_role".into(),
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     },
                 ));
@@ -2962,7 +3011,7 @@ async fn moderation_exec(
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::MemberActionFailed {
                         action: "remove_role".into(),
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     },
                 ));
@@ -2986,7 +3035,7 @@ async fn moderation_exec(
             Err(e) => {
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::AutoModActionFailed {
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     },
                 ));
@@ -3010,7 +3059,7 @@ async fn moderation_exec(
             Err(e) => {
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::AutoModActionFailed {
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     },
                 ));
@@ -3032,7 +3081,7 @@ async fn moderation_exec(
             Err(e) => {
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::AutoModActionFailed {
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     },
                 ));
@@ -3053,7 +3102,7 @@ async fn moderation_exec(
             Err(e) => {
                 let event = moderation_step_up_event(&e, generation).unwrap_or_else(|| {
                     moderation::Event::DataAccessRequestFailed {
-                        error: e.to_string(),
+                        error: err_text(&e),
                         generation,
                     }
                 });
@@ -3073,7 +3122,7 @@ async fn moderation_exec(
                 Err(e) => {
                     let _ = ev.send(crate::state::NetEvent::Moderation(
                         moderation::Event::DataAccessRequestFailed {
-                            error: e.to_string(),
+                            error: err_text(&e),
                             generation,
                         },
                     ));
@@ -3120,7 +3169,45 @@ async fn moderation_exec(
 
 #[cfg(test)]
 mod tests {
-    use super::{ChessPromotion, chess_move_payload, chess_session_scope, save_path};
+    use super::{
+        ApiError, CONNECT_ATTEMPTS, ChessPromotion, Duration, chess_move_payload,
+        chess_session_scope, connect_pause, err_text, save_path, sign_in_error,
+    };
+    use crate::i18n::{Msg, t, tf};
+
+    #[test]
+    fn a_refusal_is_shown_in_words() {
+        let http = |status, body: &str| ApiError::Http {
+            status,
+            body: body.into(),
+        };
+        let busy = http(
+            429,
+            r#"{"error":"Too many simultaneous attempts.","retryAfter":3}"#,
+        );
+        assert_eq!(
+            err_text(&busy),
+            tf(Msg::TooManyAttempts, &[("seconds", "3")])
+        );
+        let coded = http(
+            403,
+            r#"{"error":"EMAIL_NOT_VERIFIED","message":"Verify first."}"#,
+        );
+        assert_eq!(err_text(&coded), "Verify first.");
+        assert_eq!(err_text(&http(400, r#"{"error":"No name"}"#)), "No name");
+        assert_eq!(err_text(&http(502, "<html>nginx</html>")), "http 502");
+        let away = ApiError::Transport("error sending request for url (…)".into());
+        assert_eq!(sign_in_error(&away), t(Msg::ServerUnreachable));
+    }
+
+    #[test]
+    fn the_first_connection_is_tried_for_minutes_without_a_storm() {
+        let pauses: Vec<_> = (1..=CONNECT_ATTEMPTS).map(connect_pause).collect();
+        assert_eq!(pauses[0], Duration::from_secs(1));
+        assert!(pauses.windows(2).all(|w| w[0] <= w[1]));
+        assert_eq!(pauses.last(), Some(&Duration::from_secs(30)));
+        assert!(pauses.iter().sum::<Duration>() > Duration::from_secs(300));
+    }
 
     #[test]
     fn chess_scope_rejects_partial_and_foreign_routes() {

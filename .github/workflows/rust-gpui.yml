@@ -67,6 +67,7 @@ jobs:
             scope: --workspace
             fmt: --all
             native: true
+            live: true
           # Only the text field: the rest of gpui-spikes are feasibility spikes, not shipped.
           - name: GPUI text field (prototypes/gpui-spikes/text-field)
             dir: prototypes/gpui-spikes
@@ -136,6 +137,11 @@ jobs:
 
       - name: Clippy
         run: cargo clippy --locked ${{ matrix.scope }} --all-targets -- -D warnings
+
+      # The tests that need a running server are run by hand; here they must at least keep compiling.
+      - name: Clippy (live tests)
+        if: matrix.live
+        run: cargo clippy --locked ${{ matrix.scope }} --test 'live*' -- -D warnings
 
       - name: Test
         run: cargo test --locked ${{ matrix.scope }} --no-fail-fast
