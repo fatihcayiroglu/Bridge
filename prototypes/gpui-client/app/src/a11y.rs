@@ -39,6 +39,7 @@ use gpui::{App, Bounds, Focusable, IntoElement, Pixels, Styled, Window, canvas};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::chess_ui;
+use crate::control_ui;
 use crate::search::Hit;
 use crate::state::{Delivery, Row};
 use crate::ui::{BoundsMap, ClientView};
@@ -65,6 +66,10 @@ pub const CHESS_STATUS: NodeId = NodeId(16);
 pub const CHESS_BOARD: NodeId = NodeId(17);
 pub const DRAW_ACTIVITY_STATUS: NodeId = NodeId(18);
 pub const DRAW_ACTIVITY_BOARD: NodeId = NodeId(19);
+/// Controller Pass: what is going on, and the pad that captures keyboard and mouse.
+pub const CONTROL_STATUS: NodeId = NodeId(9_000_000);
+pub const CONTROL_PAD: NodeId = NodeId(9_000_001);
+const CONTROL_PASS_BASE: u64 = 9_000_010;
 pub const WATCH_PANEL_STATUS: NodeId = NodeId(20);
 pub const THREAD_LIST: NodeId = NodeId(21);
 pub const SEARCH_PANEL: NodeId = NodeId(22);
@@ -113,6 +118,10 @@ pub fn chess_control_id(control: ChessControl) -> NodeId {
     NodeId(CHESS_CONTROL_BASE + control as u64)
 }
 
+pub fn control_pass_id(slot: usize) -> NodeId {
+    NodeId(CONTROL_PASS_BASE + slot as u64)
+}
+
 pub fn activity_control_id(index: usize) -> NodeId {
     NodeId(ACTIVITY_CONTROL_BASE + index as u64)
 }
@@ -146,6 +155,9 @@ fn rect(b: &Bounds<Pixels>) -> Rect {
 }
 
 pub enum Intent {
+    FocusControl(usize),
+    ActivateControl(usize),
+    FocusControlPad,
     FocusComposer,
     FocusChannels,
     FocusMessages,
@@ -248,6 +260,24 @@ pub fn interpret(req: &ActionRequest, v: &ClientView) -> Intent {
                 Intent::FocusChessControl(control)
             } else {
                 Intent::ActivateChessControl(control)
+            }
+        }
+        Action::Focus | Action::Click
+            if req.target_node == CONTROL_PAD && v.state.control.controlling().is_some() =>
+        {
+            Intent::FocusControlPad
+        }
+        action @ (Action::Click | Action::Focus)
+            if (CONTROL_PASS_BASE..CONTROL_PASS_BASE + control_ui::SLOTS as u64).contains(&n) =>
+        {
+            let slot = (n - CONTROL_PASS_BASE) as usize;
+            let offered = control_ui::items(i18n::locale(), &v.state);
+            if !offered.iter().any(|i| i.slot == slot) {
+                Intent::None
+            } else if action == Action::Focus {
+                Intent::FocusControl(slot)
+            } else {
+                Intent::ActivateControl(slot)
             }
         }
         Action::Focus
@@ -474,6 +504,14 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         root_children.push(CHESS_BOARD);
     }
     root_children.extend(chess_controls.iter().copied().map(chess_control_id));
+    let control_items = control_ui::items(l, s);
+    if !s.control.is_empty() {
+        root_children.push(CONTROL_STATUS);
+    }
+    if s.control.controlling().is_some() {
+        root_children.push(CONTROL_PAD);
+    }
+    root_children.extend(control_items.iter().map(|i| control_pass_id(i.slot)));
     let activity_buttons: Vec<_> = crate::draw_ui::ActivityButton::ALL
         .into_iter()
         .filter(|button| button.visible(s))
@@ -744,6 +782,48 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         }
     }
 
+    if !s.control.is_empty() {
+        let mut node = Node::new(Role::Status);
+        // Someone wants to act, or acts, on this computer.
+        node.set_live(Live::Assertive);
+        let mut parts = vec![tx(Msg::ControlTitle).to_string()];
+        parts.extend(control_ui::lines(l, &s.control));
+        node.set_label(parts.join(" · "));
+        if let Some(r) = b(CONTROL_STATUS.0) {
+            node.set_bounds(r)
+        }
+        nodes.push((CONTROL_STATUS, node));
+    }
+    if s.control.controlling().is_some() {
+        let mut pad = Node::new(Role::Button);
+        pad.set_label(control_ui::pad_label(
+            l,
+            v.control_pad_focus.is_focused(window),
+        ));
+        pad.add_action(Action::Focus);
+        pad.add_action(Action::Click);
+        if let Some(r) = b(CONTROL_PAD.0) {
+            pad.set_bounds(r)
+        }
+        nodes.push((CONTROL_PAD, pad));
+    }
+    for item in &control_items {
+        let id = control_pass_id(item.slot);
+        let mut button = Node::new(Role::Button);
+        button.set_label(item.label.clone());
+        if matches!(
+            item.act,
+            control_ui::Act::ChooseGame(_) | control_ui::Act::ChooseMinutes(_)
+        ) {
+            button.set_selected(item.tone == control_ui::Tone::Chosen);
+        }
+        button.add_action(Action::Click);
+        button.add_action(Action::Focus);
+        if let Some(r) = b(id.0) {
+            button.set_bounds(r)
+        }
+        nodes.push((id, button));
+    }
     if chess.is_some() || chess_notice.is_some() {
         let mut parts = vec![tx(Msg::ChessActivity).to_string()];
         if let Some(chess) = chess {
@@ -1089,6 +1169,13 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         && chess.is_some_and(|chess| chess.game.is_some())
     {
         chess_square_id(v.chess_cursor)
+    } else if v.control_pad_focus.is_focused(window) && s.control.controlling().is_some() {
+        CONTROL_PAD
+    } else if let Some(item) = control_items
+        .iter()
+        .find(|i| v.control_focus[i.slot].is_focused(window))
+    {
+        control_pass_id(item.slot)
     } else {
         chess_controls
             .into_iter()

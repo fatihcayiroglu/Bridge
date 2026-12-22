@@ -19,6 +19,7 @@
 //! No drivers, no elevation, no anti-cheat evasion. Wayland and macOS have no backend:
 //! [`open_backend`] fails there, so control is unavailable rather than unchecked.
 
+pub mod stop;
 #[cfg(windows)]
 pub mod windows;
 #[cfg(target_os = "linux")]
@@ -145,6 +146,8 @@ pub trait Backend {
     /// The process that would receive a key press right now. `None` if there is none, or if it can
     /// never be a target: Bridge itself, the desktop shell, a lock screen or an elevated program.
     fn foreground(&mut self) -> Result<Option<GameTarget>, String>;
+    /// Bridge itself has the keyboard.
+    fn bridge_in_front(&mut self) -> Result<bool, String>;
     /// Ctrl, Alt or the system key is down. Remote input can press none of them.
     fn host_modifier_held(&mut self) -> Result<bool, String>;
     /// A click now would land inside a client area of this process.
@@ -434,6 +437,13 @@ impl<B: Backend> GameHost<B> {
             .map_err(HostError::Native)
     }
 
+    /// The current grant's game has been in front since approval or the last resume. False means the
+    /// host still has to switch to it.
+    pub fn in_game(&self) -> bool {
+        let grant = self.session.session().grant();
+        grant.is_some_and(|g| self.in_game.as_ref() == Some(&g.id))
+    }
+
     /// The host pressed "resume", which leaves Bridge in front: wait for the game again.
     pub fn resume(&mut self, host_id: &str) -> Result<(), HostError> {
         self.in_game = None;
@@ -442,7 +452,8 @@ impl<B: Backend> GameHost<B> {
 
     /// The approved target and whether its game is in front; `None` without a grant. Approval, code
     /// comparison and pause happen in Bridge's own window, so until the game has been in front once
-    /// "not in front" only means waiting. After that it ends control.
+    /// "not in front" only means waiting. After that it ends control, except that a host who comes back
+    /// to Bridge has it paused: Bridge's own window is where one pauses and resumes.
     fn watch(&mut self) -> Option<(GameTarget, bool, bool)> {
         if self.session.status() == Status::Paused {
             self.in_game = None;
@@ -451,7 +462,14 @@ impl<B: Backend> GameHost<B> {
         let (id, target) = (grant.id.clone(), grant.target.clone());
         // An error counts as "not in front".
         let in_front = self.foreground().is_ok_and(|f| f.as_ref() == Some(&target));
-        let was_in_game = self.in_game.as_ref() == Some(&id);
+        let mut was_in_game = self.in_game.as_ref() == Some(&id);
+        if was_in_game && !in_front && self.injector().backend_mut().bridge_in_front() == Ok(true) {
+            let host = self.session.session().grant()?.host_id.clone();
+            // Paused even if a release fails; `tick` retries and reports that.
+            let _ = self.session.pause(&host);
+            self.in_game = None;
+            was_in_game = false;
+        }
         if in_front && self.session.is_ready() {
             self.in_game = Some(id);
         }
@@ -462,6 +480,7 @@ impl<B: Backend> GameHost<B> {
     pub fn receive(&mut self, frame: &[u8], stream_live: bool) -> Result<Outcome, HostError> {
         let watched = self.watch();
         let active = self.session.status() == Status::Active;
+        let paused = self.session.status() == Status::Paused;
         if let Some((_, false, false)) = watched
             && active
             && self.session.is_ready()
@@ -472,7 +491,9 @@ impl<B: Backend> GameHost<B> {
             .as_ref()
             .map(|(target, in_front, _)| HostEnvironment {
                 stream_live,
-                foreground_target: in_front.then(|| target.clone()),
+                // While paused nothing is accepted, and the host is expected to be elsewhere: a late
+                // packet must not end the grant for that.
+                foreground_target: (*in_front || paused).then(|| target.clone()),
             });
         let input = match self.session.receive(frame, environment.as_ref())? {
             Received::Refused(why) => return Ok(Outcome::Refused(why)),
@@ -515,14 +536,51 @@ impl<B: Backend> GameHost<B> {
     }
 }
 
+#[cfg(windows)]
+pub type NativeBackend = windows::Windows;
+#[cfg(target_os = "linux")]
+pub type NativeBackend = x11::X11;
+#[cfg(not(any(windows, target_os = "linux")))]
+pub type NativeBackend = Unsupported;
+
 /// The backend of this machine, or why there is none.
 #[cfg(windows)]
-pub fn open_backend() -> Result<windows::Windows, String> {
+pub fn open_backend() -> Result<NativeBackend, String> {
     windows::Windows::open()
 }
 
 /// The backend of this machine, or why there is none.
 #[cfg(target_os = "linux")]
-pub fn open_backend() -> Result<x11::X11, String> {
+pub fn open_backend() -> Result<NativeBackend, String> {
     x11::X11::open()
+}
+
+/// No backend exists here, so no value of this type does either.
+#[cfg(not(any(windows, target_os = "linux")))]
+#[derive(Debug)]
+pub enum Unsupported {}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+impl Backend for Unsupported {
+    fn foreground(&mut self) -> Result<Option<GameTarget>, String> {
+        match *self {}
+    }
+    fn bridge_in_front(&mut self) -> Result<bool, String> {
+        match *self {}
+    }
+    fn host_modifier_held(&mut self) -> Result<bool, String> {
+        match *self {}
+    }
+    fn pointer_on(&mut self, _: i64) -> Result<bool, String> {
+        match *self {}
+    }
+    fn send(&mut self, _: Event) -> Result<(), String> {
+        match *self {}
+    }
+}
+
+/// The backend of this machine, or why there is none.
+#[cfg(not(any(windows, target_os = "linux")))]
+pub fn open_backend() -> Result<NativeBackend, String> {
+    Err("Controller Pass has no input backend on this system".into())
 }

@@ -191,6 +191,48 @@ impl X11 {
     }
 }
 
+/// Tells whether Ctrl+Alt+S is down now, wherever the keyboard focus is. It asks for the key state
+/// instead of grabbing the keys: a grab fails if another program has one, and does nothing while a
+/// game grabs the whole keyboard.
+#[derive(Debug)]
+pub(crate) struct StopChord {
+    x11: X11,
+    /// Key codes that type "s" in the current layout.
+    keys: Vec<u8>,
+}
+
+impl StopChord {
+    pub(crate) fn new(x11: X11) -> Result<Self, String> {
+        const S: u32 = 0x73;
+        let (min, max) = (x11.conn.setup().min_keycode, x11.conn.setup().max_keycode);
+        let map = x11.conn.get_keyboard_mapping(min, max - min + 1);
+        let map = map.map_err(text)?.reply().map_err(text)?;
+        let per_key = usize::from(map.keysyms_per_keycode).max(1);
+        let keys: Vec<u8> = (min..=max)
+            .zip(map.keysyms.chunks(per_key))
+            .filter(|(_, symbols)| symbols.contains(&S))
+            .map(|(code, _)| code)
+            .collect();
+        if keys.is_empty() {
+            return Err("X11: the keyboard has no S key".into());
+        }
+        Ok(Self { x11, keys })
+    }
+
+    pub(crate) fn held(&mut self) -> Result<bool, String> {
+        let down = self.x11.conn.query_keymap().map_err(text)?;
+        let down = down.reply().map_err(text)?.keys;
+        let is_down = |code: u8| down[usize::from(code / 8)] & (1 << (code % 8)) != 0;
+        if !self.keys.iter().any(|code| is_down(*code)) {
+            return Ok(false);
+        }
+        let pointer = self.x11.conn.query_pointer(self.x11.root).map_err(text)?;
+        let mask = u16::from(pointer.reply().map_err(text)?.mask);
+        let chord = u16::from(KeyButMask::CONTROL | KeyButMask::MOD1);
+        Ok(mask & chord == chord)
+    }
+}
+
 impl Backend for X11 {
     fn foreground(&mut self) -> Result<Option<GameTarget>, String> {
         let front = self.uncovered_front()?;
@@ -198,6 +240,12 @@ impl Backend for X11 {
             .map(|f| f.process_id)
             .filter(|pid| *pid != std::process::id())
             .and_then(identify))
+    }
+
+    fn bridge_in_front(&mut self) -> Result<bool, String> {
+        Ok(self
+            .front()?
+            .is_some_and(|f| f.process_id == std::process::id()))
     }
 
     fn host_modifier_held(&mut self) -> Result<bool, String> {

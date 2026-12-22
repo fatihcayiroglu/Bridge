@@ -9,6 +9,8 @@ use bridge_shell::deeplink::{self, DeepLink};
 use bridge_shell::global_hotkeys::{Event as HotkeyEvent, HotkeyAction};
 use bridge_voice::video::VideoKind;
 
+use crate::control::{ControlCommand, ControlUi};
+use crate::control_ui::ControlChoice;
 use crate::draw_ui::{ActivityStroke, DrawActivityUi, DrawParticipant, DrawUi, StrokePoint};
 use crate::i18n::{self, Locale, Msg};
 use crate::media::{CaptureAction, CaptureChoices, CaptureStatus, CaptureTarget};
@@ -62,6 +64,8 @@ pub enum SignIn {
 /// Work for the backend (network). The UI never talks to the network directly.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
+    /// A decision or an input event for Controller Pass.
+    Control(ControlCommand),
     /// Sign in with credentials typed into the app.
     SignIn {
         username: String,
@@ -653,6 +657,11 @@ pub enum ConnState {
 /// Network → UI.
 #[derive(Debug, Clone)]
 pub enum NetEvent {
+    /// Controller Pass as it is now in this voice attempt; `None` after the room was left.
+    Control {
+        attempt: Option<u64>,
+        ui: ControlUi,
+    },
     /// No usable credentials: show the sign-in form.
     SignInNeeded,
     /// The password was accepted and the account needs its second factor.
@@ -981,6 +990,10 @@ pub struct AppState {
     pub audio_levels: AudioLevels,
     pub capture_targets: CaptureChoices,
     pub capture_status: CaptureStatus,
+    /// Controller Pass in this voice room, as the backend last published it.
+    pub control: ControlUi,
+    /// The host's choices for the request on screen.
+    pub control_choice: ControlChoice,
     pub capture_error: Option<String>,
     /// Direct/group conversations, threads, attachments and edits (workstream G2).
     pub inbox: Inbox,
@@ -1145,6 +1158,7 @@ impl AppState {
         self.clear_chess_panel();
         self.clear_draw_activity_panel();
         self.clear_watch_panel();
+        self.control = ControlUi::default();
     }
 
     fn clear_draw_activity_panel(&mut self) {
@@ -3150,6 +3164,15 @@ impl AppState {
             }
             NetEvent::CaptureTargets(targets) => {
                 self.capture_targets = targets;
+                vec![]
+            }
+            NetEvent::Control { attempt, ui } => {
+                if attempt == Some(self.voice_attempt) && self.voice_connected() {
+                    self.control_choice.keep_for(&ui.host);
+                    self.control = ui;
+                } else {
+                    self.control = ControlUi::default();
+                }
                 vec![]
             }
             NetEvent::CaptureStatus { attempt, status } => {

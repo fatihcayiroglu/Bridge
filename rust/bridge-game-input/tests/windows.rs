@@ -13,7 +13,7 @@ use std::{
 };
 
 use bridge_controller_pass::{GameInput, GameTarget, MouseButton};
-use bridge_game_input::{Backend, InjectError, Injector, Skip, windows::Windows};
+use bridge_game_input::{Backend, InjectError, Injector, Skip, stop::StopKey, windows::Windows};
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
     Security::{
@@ -330,6 +330,19 @@ fn input_reaches_the_approved_window_only() {
     injector.release_all().unwrap();
     std::thread::sleep(Duration::from_millis(50));
     assert!(!is_down(0x57));
+
+    // The stop key works in any program, and only as the whole chord.
+    let (tx, stopped) = channel();
+    let _key = StopKey::watch(move || tx.send(()).unwrap()).unwrap();
+    let stop = |wait| stopped.recv_timeout(Duration::from_millis(wait));
+    person_key(VK_CONTROL, true);
+    person_key(0x53, true);
+    assert_eq!(stop(150), Err(RecvTimeoutError::Timeout));
+    person_key(VK_MENU, true);
+    assert_eq!(stop(1_000), Ok(()));
+    for vk in [VK_MENU, 0x53, VK_CONTROL] {
+        person_key(vk, false);
+    }
 
     // An elevated window is never a target.
     let mut elevated = App::start(200, true);

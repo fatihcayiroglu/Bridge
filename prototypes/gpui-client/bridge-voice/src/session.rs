@@ -39,11 +39,13 @@ use webrtc::{
 };
 
 #[cfg(vp8_codec)]
+use crate::sdp::SendSection;
+#[cfg(vp8_codec)]
 use crate::video::rtc::{receive_video, spawn_rtcp_reader, spawn_video_sender};
 use crate::{
     Result, VoiceError,
     audio::{AudioSink, AudioSource, FRAME},
-    sdp::{self, ConsumerDesc, OPUS_FMTP, OPUS_PT, SendSection, VP8_PT},
+    sdp::{self, ConsumerDesc, OPUS_FMTP, OPUS_PT, VP8_PT},
     video::{VideoKind, VideoSink, VideoSource},
 };
 
@@ -83,6 +85,10 @@ pub struct VoiceStats {
     /// Producer keys whose capture source ended (e.g. the user stopped the share in the OS).
     pub video_sources_ended: Vec<String>,
     pub video_errors: Vec<String>,
+    /// The other people in the room: user id → display name.
+    pub people: HashMap<String, String>,
+    /// Remote screens this client can show: producer id → user id.
+    pub remote_screens: HashMap<String, String>,
 }
 
 /// The send PeerConnection's negotiated sections (audio first, video transceivers appended).
@@ -546,10 +552,12 @@ impl VoiceSession {
             .cloned()
             .unwrap_or_default()
         {
+            session.note_person(&peer);
             for p in peer["producers"].as_array().cloned().unwrap_or_default() {
                 let Some(pid) = p["producerId"].as_str() else {
                     continue;
                 };
+                session.note_screen(pid, &p["kind"], &peer["userId"]);
                 match p["kind"].as_str() {
                     Some("audio" | "screen-audio") => session.consume(pid).await?,
                     // Video is consumed once the app attaches a sink (attach_video).
@@ -570,7 +578,28 @@ impl VoiceSession {
         Ok((session, track))
     }
 
-    /// Feed socket events the backend receives (`sfu:new-producer`, `sfu:producer-closed`).
+    fn note_person(&self, peer: &Value) {
+        if let Some(id) = peer["userId"].as_str() {
+            let name = peer["displayName"].as_str().unwrap_or_default();
+            let mut stats = self.stats.lock().unwrap();
+            stats.people.insert(id.to_owned(), name.to_owned());
+        }
+    }
+
+    /// The server reports the end of a producer only to those who consume it, so a client that cannot
+    /// show the screen would never learn of it.
+    fn note_screen(&self, producer_id: &str, kind: &Value, user_id: &Value) {
+        if crate::video::VIDEO_CODEC_BUILT
+            && let (Some("screen"), Some(user)) = (kind.as_str(), user_id.as_str())
+        {
+            let mut stats = self.stats.lock().unwrap();
+            let screens = &mut stats.remote_screens;
+            screens.insert(producer_id.to_owned(), user.to_owned());
+        }
+    }
+
+    /// Feed socket events the backend receives (`sfu:new-producer`, `sfu:producer-closed`,
+    /// `sfu:peer-joined`, `sfu:peer-left`).
     pub async fn handle_event(&self, event: &str, payload: &Value) -> Result<()> {
         if self.stop.load(Ordering::Acquire) || self.rt.generation() != self.signaling_generation {
             return Ok(());
@@ -580,6 +609,16 @@ impl VoiceSession {
             .is_some_and(|id| id != self.channel_id)
         {
             return Ok(());
+        }
+        if event == "sfu:peer-joined" {
+            self.note_person(payload);
+        }
+        if event == "sfu:peer-left"
+            && let Some(user) = payload["userId"].as_str()
+        {
+            let mut stats = self.stats.lock().unwrap();
+            stats.people.remove(user);
+            stats.remote_screens.retain(|_, u| u != user);
         }
         if event == "sfu:new-producer"
             && let Some(pid) = payload["producerId"].as_str()
@@ -591,6 +630,7 @@ impl VoiceSession {
             if own {
                 return Ok(());
             }
+            self.note_screen(pid, &payload["kind"], &payload["userId"]);
             match payload["kind"].as_str() {
                 Some("audio" | "screen-audio") => return self.consume(pid).await,
                 Some(key) => {
@@ -613,6 +653,7 @@ impl VoiceSession {
         if event == "sfu:producer-closed"
             && let Some(pid) = payload["producerId"].as_str()
         {
+            self.stats.lock().unwrap().remote_screens.remove(pid);
             let sink = {
                 let mut v = self.video_recv.lock().unwrap();
                 v.pending.retain(|(p, _)| p != pid);

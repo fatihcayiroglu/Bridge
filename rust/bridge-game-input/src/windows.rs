@@ -59,6 +59,10 @@ impl Backend for Windows {
             .and_then(|pid| self.identify(pid)))
     }
 
+    fn bridge_in_front(&mut self) -> Result<bool, String> {
+        Ok(sys::foreground_process() == Some(std::process::id()))
+    }
+
     fn host_modifier_held(&mut self) -> Result<bool, String> {
         Ok(sys::modifier_held())
     }
@@ -85,6 +89,11 @@ impl Backend for Windows {
             Err("Windows did not accept the input event".into())
         }
     }
+}
+
+/// Ctrl+Alt+S is down now, wherever the keyboard focus is.
+pub(crate) fn stop_chord() -> bool {
+    sys::chord_held(b'S')
 }
 
 /// The Win32 calls. All `unsafe` of this crate is here.
@@ -270,6 +279,16 @@ mod sys {
         [VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
             .into_iter()
             .any(|key| {
+                // SAFETY: takes a plain value. The top bit (sign) means "down now".
+                unsafe { GetAsyncKeyState(i32::from(key)) < 0 }
+            })
+    }
+
+    /// Ctrl, Alt and this letter are down now.
+    pub fn chord_held(letter: u8) -> bool {
+        [VK_CONTROL, VK_MENU, u16::from(letter)]
+            .into_iter()
+            .all(|key| {
                 // SAFETY: takes a plain value. The top bit (sign) means "down now".
                 unsafe { GetAsyncKeyState(i32::from(key)) < 0 }
             })

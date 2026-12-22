@@ -1229,3 +1229,341 @@ fn sign_in_form_and_two_factor_step_drive_the_backend(cx: &mut TestAppContext) {
         assert_eq!(v.sign_in_code.read(cx).text(), "");
     });
 }
+
+mod control {
+    use super::*;
+    use bridge_controller_pass::{GameInput, GameTarget, MouseButton as GameButton};
+    use bridge_gpui_client::{
+        control::{ControlCommand, ControlUi, HostUi, Pass, Person, ViewerUi},
+        control_ui,
+        state::{VoicePhase, VoiceUi},
+    };
+    use gpui::{Modifiers, MouseButton, Pixels, Point, point, px};
+
+    fn person(id: &str, name: &str) -> Person {
+        Person {
+            id: id.into(),
+            name: name.into(),
+        }
+    }
+    fn pass() -> Pass {
+        Pass {
+            grant_id: "g1".into(),
+            with: person("u2", "Ayşe"),
+            code: Some("123456".into()),
+            seconds_left: 42,
+        }
+    }
+    fn game(name: &str) -> GameTarget {
+        GameTarget {
+            process_id: 7,
+            process_started: "1".into(),
+            executable_path: format!("/games/{name}"),
+        }
+    }
+
+    impl Harness<'_> {
+        /// In a voice room, with this Controller Pass state.
+        fn control(&mut self, ui: ControlUi) -> u64 {
+            // GPUI reports focus changes only in the active window.
+            self.cx.update(|window, _| window.activate_window());
+            let room: Channel = serde_json::from_value(
+                json!({"_id": "v1", "serverId": "s1", "name": "ses", "type": "voice"}),
+            )
+            .unwrap();
+            let join = self.view.update(self.cx, |v, _| {
+                v.state.channels.get_mut("s1").unwrap().push(room);
+                v.state.join_voice("v1")
+            });
+            let [Command::JoinVoice { attempt, .. }] = join[..] else {
+                panic!("{join:?}")
+            };
+            self.feed(NetEvent::Voice {
+                attempt,
+                status: VoiceUi {
+                    channel_id: "v1".into(),
+                    phase: VoicePhase::Connected,
+                    sent_frames: 0,
+                    peers: 1,
+                    received_rtp: 0,
+                },
+            });
+            self.feed(NetEvent::Control {
+                attempt: Some(attempt),
+                ui,
+            });
+            self.drain();
+            attempt
+        }
+
+        fn sent(&mut self) -> Vec<ControlCommand> {
+            let control = |c| match c {
+                Command::Control(c) => Some(c),
+                _ => None,
+            };
+            self.drain().into_iter().filter_map(control).collect()
+        }
+
+        fn node(&mut self, find: impl Fn(&gpui::accessibility::accesskit::Node) -> bool) -> u64 {
+            let view = self.view.clone();
+            let tree = self
+                .cx
+                .update(|w, cx| a11y::build_tree(view.read(cx), w, cx));
+            let mut found = tree.nodes.iter().filter(|(_, n)| find(n));
+            let id = found.next().expect("no such node").0.0;
+            assert!(found.next().is_none(), "ambiguous");
+            id
+        }
+
+        fn centre(&mut self, id: u64) -> Point<Pixels> {
+            let view = self.view.clone();
+            let tree = self
+                .cx
+                .update(|w, cx| a11y::build_tree(view.read(cx), w, cx));
+            let (_, node) = tree.nodes.iter().find(|(n, _)| n.0 == id).unwrap();
+            let b = node.bounds().expect("drawn");
+            point(
+                px(((b.x0 + b.x1) / 2.) as f32),
+                px(((b.y0 + b.y1) / 2.) as f32),
+            )
+        }
+
+        fn click(&mut self, label: &str) {
+            let id = self.node(|n| n.role() == Role::Button && n.label() == Some(label));
+            let at = self.centre(id);
+            self.cx.simulate_click(at, Modifiers::default());
+            self.cx.run_until_parked();
+        }
+
+        fn key_up(&mut self, key: &str) {
+            self.cx.simulate_event(gpui::KeyUpEvent {
+                keystroke: gpui::Keystroke::parse(key).unwrap(),
+            });
+        }
+    }
+
+    fn key(code: &str, pressed: bool) -> ControlCommand {
+        ControlCommand::Input(GameInput::Key {
+            code: code.into(),
+            pressed,
+        })
+    }
+
+    fn viewer(viewer: ViewerUi) -> ControlUi {
+        ControlUi {
+            viewer,
+            ..Default::default()
+        }
+    }
+
+    #[gpui::test]
+    fn the_host_chooses_program_and_time_and_approves_with_mouse_or_keyboard(
+        cx: &mut TestAppContext,
+    ) {
+        let mut h = setup(cx);
+        h.control(ControlUi {
+            host: HostUi::Asked {
+                request_id: "r1".into(),
+                viewer: person("u2", "Ayşe"),
+                games: vec![game("one"), game("two")],
+            },
+            ..Default::default()
+        });
+        let two = |minutes| ControlCommand::Approve {
+            request_id: "r1".into(),
+            game: game("two"),
+            minutes,
+        };
+        let label = |name: &str| format!("\u{2068}{name}\u{2069}");
+        h.click(&label("two"));
+        h.click("3 dakika");
+        assert_eq!(h.sent(), [], "choosing grants nothing");
+        h.click(&format!("{} için izin ver", label("two")));
+        assert_eq!(h.sent(), [two(3)]);
+        // The clicked button has the keyboard now.
+        h.cx.simulate_keystrokes("enter");
+        h.key_up("enter");
+        assert_eq!(h.sent(), [two(3)]);
+        h.click("Reddet");
+        assert_eq!(
+            h.sent(),
+            [ControlCommand::Reject {
+                request_id: "r1".into()
+            }]
+        );
+    }
+
+    #[gpui::test]
+    fn a_running_grant_shows_who_and_can_be_stopped(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        h.control(ControlUi {
+            host: HostUi::Active {
+                pass: pass(),
+                game: game("one"),
+            },
+            ..Default::default()
+        });
+        let status = h.node(|n| {
+            n.role() == Role::Status
+                && n.label()
+                    .is_some_and(|l| l.contains("Ayşe") && l.contains("one") && !l.contains("0:42"))
+        });
+        assert_eq!(status, a11y::CONTROL_STATUS.0);
+        h.click("Kontrolü geri al");
+        h.click("Acil durdur (Ctrl+Alt+S)");
+        h.click("Duraklat");
+        let grant_id = || "g1".to_owned();
+        assert_eq!(
+            h.sent(),
+            [
+                ControlCommand::End {
+                    grant_id: grant_id()
+                },
+                ControlCommand::EmergencyStop,
+                ControlCommand::Pause {
+                    grant_id: grant_id()
+                },
+            ]
+        );
+    }
+
+    #[gpui::test]
+    fn leaving_the_room_clears_the_panel_and_late_news_is_ignored(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        let ui = viewer(ViewerUi::Active(pass()));
+        let attempt = h.control(ui.clone());
+        h.view.update(h.cx, |v, _| drop(v.state.leave_voice()));
+        let empty = |h: &mut Harness| {
+            h.view
+                .read_with(h.cx, |v, _| v.state.control == ControlUi::default())
+        };
+        assert!(empty(&mut h));
+        h.feed(NetEvent::Control {
+            attempt: Some(attempt),
+            ui,
+        });
+        assert!(empty(&mut h));
+    }
+
+    #[gpui::test]
+    fn the_pad_takes_input_only_while_focused(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        h.control(viewer(ViewerUi::Active(pass())));
+        h.cx.simulate_input("w");
+        assert_eq!(h.sent(), [], "typed into the composer");
+        let pad = h.centre(a11y::CONTROL_PAD.0);
+        h.cx.simulate_mouse_move(pad, None, Modifiers::default());
+        h.cx.simulate_click(pad, Modifiers::default());
+        let button = |pressed| {
+            ControlCommand::Input(GameInput::MouseButton {
+                button: GameButton::Left,
+                pressed,
+            })
+        };
+        assert!(!h.sent().contains(&button(true)), "the first click focuses");
+        h.cx.simulate_click(pad, Modifiers::default());
+        assert_eq!(h.sent(), [button(true), button(false)]);
+        let next = pad + point(px(12.), px(-4.));
+        h.cx.simulate_mouse_move(pad, None, Modifiers::default());
+        h.cx.simulate_mouse_move(next, None, Modifiers::default());
+        assert_eq!(
+            h.sent(),
+            [ControlCommand::Input(GameInput::MouseMove {
+                dx: 12,
+                dy: -4
+            })]
+        );
+        h.cx.simulate_keystrokes("w");
+        h.key_up("w");
+        // A key of the game here, not "back to the composer".
+        h.cx.simulate_keystrokes("escape");
+        h.key_up("escape");
+        assert_eq!(
+            h.sent(),
+            [
+                key("KeyW", true),
+                key("KeyW", false),
+                key("Escape", true),
+                key("Escape", false)
+            ]
+        );
+        // Shortcuts stay on this computer.
+        h.cx.simulate_keystrokes("ctrl-c alt-x");
+        assert_eq!(h.sent(), []);
+        h.cx.simulate_mouse_down(pad, MouseButton::Right, Modifiers::default());
+        h.drain();
+        h.cx.simulate_keystrokes("tab");
+        assert_eq!(h.sent(), [ControlCommand::PadLeft], "Tab leaves");
+        h.cx.simulate_keystrokes("w");
+        assert_eq!(h.sent(), []);
+    }
+
+    #[gpui::test]
+    fn shift_is_sent_and_a_digit_released_under_shift_does_not_stick(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        h.control(viewer(ViewerUi::Active(pass())));
+        let pad = h.centre(a11y::CONTROL_PAD.0);
+        h.cx.simulate_click(pad, Modifiers::default());
+        h.drain();
+        h.cx.simulate_keystrokes("1");
+        h.cx.simulate_modifiers_change(Modifiers::shift());
+        h.key_up("!");
+        h.cx.simulate_modifiers_change(Modifiers::default());
+        assert_eq!(
+            h.sent(),
+            [
+                key("Digit1", true),
+                key("ShiftLeft", true),
+                key("Digit1", false),
+                key("ShiftLeft", false)
+            ]
+        );
+    }
+
+    #[gpui::test]
+    fn a_window_that_goes_to_the_back_releases_everything(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        h.control(viewer(ViewerUi::Active(pass())));
+        let pad = h.centre(a11y::CONTROL_PAD.0);
+        h.cx.simulate_click(pad, Modifiers::default());
+        h.cx.simulate_keystrokes("w");
+        h.drain();
+        h.cx.deactivate_window();
+        h.cx.run_until_parked();
+        assert!(h.sent().contains(&ControlCommand::PadLeft));
+        h.cx.simulate_keystrokes("w");
+        assert_eq!(h.sent(), []);
+    }
+
+    #[gpui::test]
+    fn assistive_technology_can_use_only_what_is_offered(cx: &mut TestAppContext) {
+        let mut h = setup(cx);
+        h.control(viewer(ViewerUi::Compare(pass())));
+        h.node(|n| n.label().is_some_and(|l| l.contains("123 456")));
+        let id = h.node(|n| n.label() == Some("Kodlar aynı"));
+        let request = |id| ActionRequest {
+            action: Action::Click,
+            target_tree: TreeId::ROOT,
+            target_node: gpui::accessibility::accesskit::NodeId(id),
+            data: None,
+        };
+        let ask = |h: &mut Harness, id| {
+            h.view
+                .read_with(h.cx, |v, _| a11y::interpret(&request(id), v))
+        };
+        assert!(matches!(ask(&mut h, id), a11y::Intent::ActivateControl(_)));
+        for id in (0..control_ui::SLOTS).map(|s| a11y::control_pass_id(s).0) {
+            let intent = ask(&mut h, id);
+            let offered = h.view.read_with(h.cx, |v, _| {
+                control_ui::items(bridge_gpui_client::i18n::locale(), &v.state)
+                    .iter()
+                    .any(|i| a11y::control_pass_id(i.slot).0 == id)
+            });
+            assert_eq!(!matches!(intent, a11y::Intent::None), offered);
+        }
+        assert!(matches!(
+            ask(&mut h, a11y::CONTROL_PAD.0),
+            a11y::Intent::None
+        ));
+    }
+}

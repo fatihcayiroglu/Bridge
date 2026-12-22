@@ -10,14 +10,14 @@ use std::{
 };
 
 use bridge_controller_pass::{GameInput, GameTarget, MouseButton};
-use bridge_game_input::{Backend, InjectError, Injector, Skip, x11::X11};
+use bridge_game_input::{Backend, InjectError, Injector, Skip, stop::StopKey, x11::X11};
 use x11rb::{
     connection::Connection,
     protocol::{
         Event,
         xproto::{
-            ConfigureWindowAux, ConnectionExt as _, CreateWindowAux, EventMask, InputFocus,
-            KEY_PRESS_EVENT, KEY_RELEASE_EVENT, StackMode, WindowClass,
+            ConfigureWindowAux, ConnectionExt as _, CreateWindowAux, EventMask, GrabMode,
+            GrabStatus, InputFocus, KEY_PRESS_EVENT, KEY_RELEASE_EVENT, StackMode, WindowClass,
         },
         xtest::ConnectionExt as _,
     },
@@ -158,6 +158,22 @@ fn window_process() {
                 "cover" => commands
                     .configure_window(window, &raise.x(0).y(0).width(800).height(600))
                     .unwrap(),
+                "grab" => {
+                    let grab = commands
+                        .grab_keyboard(
+                            false,
+                            window,
+                            x11rb::CURRENT_TIME,
+                            GrabMode::ASYNC,
+                            GrabMode::ASYNC,
+                        )
+                        .unwrap()
+                        .reply()
+                        .unwrap();
+                    assert_eq!(grab.status, GrabStatus::SUCCESS);
+                    println!("@ {line}");
+                    continue;
+                }
                 "hide" => commands.unmap_window(window).unwrap(),
                 other => panic!("{other}"),
             }
@@ -381,4 +397,29 @@ fn dropping_the_injector_releases_held_keys() {
     let fresh = Injector::new(X11::connect(Some(&desk._server.display)).unwrap());
     drop(std::mem::replace(&mut desk.injector, fresh));
     assert_eq!(desk.game.next(), "-key 25");
+}
+
+/// The host's emergency stop works while the game has the keyboard to itself, and remote input,
+/// which can type an S but no Ctrl or Alt, cannot set it off.
+#[test]
+fn the_stop_key_works_inside_a_game_that_grabbed_the_keyboard() {
+    let mut desk = Desk::new();
+    let (tx, stopped) = channel();
+    let display = desk._server.display.clone();
+    let _key = StopKey::watch_display(&display, move || tx.send(()).unwrap()).unwrap();
+    desk.game.command("grab");
+    let quiet = |wait| stopped.recv_timeout(Duration::from_millis(wait));
+
+    desk.inject(&key("KeyS", true)).unwrap();
+    assert_eq!(quiet(150), Err(RecvTimeoutError::Timeout));
+    desk.inject(&key("KeyS", false)).unwrap();
+    // Left Ctrl 37, left Alt 64, S 39.
+    desk.person_key(37, true);
+    desk.person_key(39, true);
+    assert_eq!(quiet(150), Err(RecvTimeoutError::Timeout));
+    desk.person_key(39, false);
+    desk.person_key(64, true);
+    assert_eq!(quiet(150), Err(RecvTimeoutError::Timeout));
+    desk.person_key(39, true);
+    assert_eq!(quiet(1_000), Ok(()));
 }

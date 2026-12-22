@@ -2,6 +2,8 @@
 pub mod a11y;
 pub mod backend;
 mod chess_ui;
+pub mod control;
+pub mod control_ui;
 pub mod desktop;
 pub mod drafts;
 pub mod draw_ui;

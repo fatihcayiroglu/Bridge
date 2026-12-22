@@ -22,6 +22,10 @@ use tokio::{
 use bridge_voice::devices::{self, VoiceControls};
 
 use crate::{
+    control::{
+        net::SfuNet,
+        worker::{self as control_worker, ThisMachine, run_control},
+    },
     media,
     messaging::{self, Cmd as MsgCmd, Event as MsgEvent},
     moderation::{self, Cmd as ModerationCmd},
@@ -673,6 +677,7 @@ async fn run(
         return Ok(());
     };
     let token = session.token.clone();
+    let my_id = session.user.id.clone();
     send(NetEvent::LoggedIn { user: session.user });
     let connected = tokio::select! {
         biased;
@@ -706,12 +711,27 @@ async fn run(
     let (capture_events, capture_commands) = mpsc::unbounded_channel();
     let controls = talk_control.controls.clone();
     let device_choice = Arc::new(std::sync::Mutex::new(voice::DeviceChoice::default()));
+    let (voice_room, control_room) = watch::channel(None);
+    let (control_commands, control_requests) = mpsc::unbounded_channel();
+    let (control_events, control_signals) = mpsc::unbounded_channel();
+    let control_worker = tokio::spawn(run_control(
+        Arc::new(SfuNet(rt.clone())),
+        ThisMachine,
+        my_id,
+        control_worker::Inputs {
+            room: control_room,
+            events: control_signals,
+            commands: control_requests,
+        },
+        ev.clone(),
+    ));
     let driver = NativeVoice {
         realtime: rt.clone(),
         controls: controls.clone(),
         talk_control: talk_control.clone(),
         devices: device_choice.clone(),
         video_tiles,
+        room: voice_room,
     };
     let voice_worker = tokio::spawn(run_voice(
         driver,
@@ -951,7 +971,15 @@ async fn run(
                             }
                             false
                         });
-                    } else if matches!(event.as_str(), "sfu:new-producer" | "sfu:producer-closed") {
+                    } else if event.starts_with("controlpass:") {
+                        let _ = control_events.send((event, payload));
+                    } else if matches!(
+                        event.as_str(),
+                        "sfu:new-producer"
+                            | "sfu:producer-closed"
+                            | "sfu:peer-joined"
+                            | "sfu:peer-left"
+                    ) {
                         let voice = pump_voice.borrow();
                         if let Some(request) = voice
                             .requested
@@ -1514,6 +1542,9 @@ async fn run(
             Command::Moderation(cmd) => {
                 sends.spawn(async move { moderation_exec(&api, &token, cmd, &ev).await });
             }
+            Command::Control(command) => {
+                let _ = control_commands.send(command);
+            }
             Command::ListAudioDevices => list_devices(ev.clone()),
             Command::ListCaptureTargets => {
                 tokio::task::spawn_blocking(move || {
@@ -1599,6 +1630,9 @@ async fn run(
         talk_control.set_admission(None);
         voice.shutdown = true;
     });
+    // Ends control on this computer first; it also closes the input connections.
+    drop(control_commands);
+    let control_cleanup = control_worker.await.map_err(io::Error::other);
     sends.shutdown().await;
     let voice_cleanup = voice_worker.await.map_err(io::Error::other);
     pump.abort();
@@ -1613,7 +1647,7 @@ async fn run(
         ))),
     };
     send(NetEvent::Connection(ConnState::Offline));
-    voice_cleanup.and(signaling_cleanup)
+    control_cleanup.and(voice_cleanup).and(signaling_cleanup)
 }
 
 async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<NetEvent> {
@@ -1704,6 +1738,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             | Command::ListAudioDevices
             | Command::ListCaptureTargets
             | Command::Capture { .. }
+            | Command::Control(_)
             | Command::ChessStart { .. }
             | Command::ChessJoin { .. }
             | Command::ChessMove { .. }

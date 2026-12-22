@@ -15,6 +15,7 @@ use bridge_game_input::{
 struct Os {
     /// Answers to `foreground`, in order; the last one stays.
     front: Vec<Option<GameTarget>>,
+    bridge: bool,
     modifier: bool,
     pointer_outside: bool,
     send_fails: bool,
@@ -32,6 +33,9 @@ impl Backend for Fake {
         } else {
             os.front.first().cloned().ok_or_else(|| "no display".into())
         }
+    }
+    fn bridge_in_front(&mut self) -> Result<bool, String> {
+        Ok(self.0.borrow().bridge)
     }
     fn host_modifier_held(&mut self) -> Result<bool, String> {
         Ok(self.0.borrow().modifier)
@@ -408,6 +412,68 @@ fn a_quick_pause_and_resume_in_bridge_does_not_end_control() {
     rig.host.resume("alice").unwrap();
     rig.host.tick(true).unwrap();
     assert_eq!(rig.status(), Status::Active);
+}
+
+#[test]
+fn coming_back_to_bridge_pauses_and_only_a_resume_continues() {
+    // Noticed by the timer, or by a frame that arrives first.
+    for by_frame in [false, true] {
+        let mut rig = Rig::playing();
+        rig.send(&w(true)).unwrap();
+        assert!(rig.host.in_game());
+        rig.front(&[None]);
+        rig.os(|os| os.bridge = true);
+        if by_frame {
+            assert_eq!(
+                rig.send(&w(true)),
+                Ok(Outcome::Refused(Refusal::Gate(InputDenial::Paused)))
+            );
+        } else {
+            rig.host.tick(true).unwrap();
+        }
+        assert_eq!(rig.status(), Status::Paused);
+        assert!(!rig.host.in_game());
+        assert_eq!(rig.sent().last().map(String::as_str), Some(W_UP));
+        // The game in front again is not enough.
+        rig.front(&[Some(game())]);
+        rig.os(|os| os.bridge = false);
+        rig.host.tick(true).unwrap();
+        assert_eq!(rig.status(), Status::Paused);
+        rig.host.resume("alice").unwrap();
+        rig.host.tick(true).unwrap();
+        assert!(rig.host.in_game());
+    }
+}
+
+#[test]
+fn a_key_that_cannot_be_released_on_the_way_to_bridge_is_retried_while_paused() {
+    let mut rig = Rig::playing();
+    rig.send(&w(true)).unwrap();
+    rig.front(&[None]);
+    rig.os(|os| {
+        os.bridge = true;
+        os.send_fails = true;
+    });
+    assert!(rig.host.tick(true).is_err());
+    assert_eq!(rig.status(), Status::Paused);
+    rig.os(|os| os.send_fails = false);
+    rig.host.tick(true).unwrap();
+    assert_eq!(rig.sent().last().map(String::as_str), Some(W_UP));
+}
+
+#[test]
+fn a_packet_that_arrives_while_paused_neither_acts_nor_ends_control() {
+    let mut rig = Rig::playing();
+    rig.host.session_mut().pause("alice").unwrap();
+    let before = rig.sent().len();
+    rig.front(&[None]);
+    for _ in 0..3 {
+        assert_eq!(
+            rig.send(&w(true)),
+            Ok(Outcome::Refused(Refusal::Gate(InputDenial::Paused)))
+        );
+    }
+    assert_eq!((rig.status(), rig.sent().len()), (Status::Paused, before));
 }
 
 #[test]

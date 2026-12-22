@@ -1044,10 +1044,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "bridge-game-input"
+version = "0.1.0"
+dependencies = [
+ "bridge-controller-pass",
+ "getrandom 0.4.3",
+ "windows-sys 0.60.2",
+ "x11rb",
+]
+
+[[package]]
 name = "bridge-gpui-client"
 version = "0.1.0"
 dependencies = [
+ "bridge-controller-pass",
  "bridge-core",
+ "bridge-game-input",
  "bridge-net",
  "bridge-shell",
  "bridge-text-field",

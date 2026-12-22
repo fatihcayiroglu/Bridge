@@ -35,6 +35,7 @@ use crate::{
     a11y,
     backend::TalkControl,
     chess_ui::{self, Control as ChessControl},
+    control_ui,
     drafts::{DraftOpener, Drafts},
     i18n::{self, Msg, isolate},
     messaging::{
@@ -251,6 +252,12 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("enter", SearchSelect, Some(CTX_SEARCH)),
         KeyBinding::new("escape", SearchClose, Some(CTX_SEARCH)),
     ]);
+    // Escape is a key of the game there; Tab leaves.
+    cx.bind_keys([KeyBinding::new(
+        "escape",
+        gpui::NoAction {},
+        Some(control_ui::CTX_PAD),
+    )]);
     // Single-letter shortcuts only where focus is on a list. Bound on the root context they also
     // matched while a text field (composer, moderation, search query, ...) was focused, and GPUI
     // turned those letters into actions instead of text: "mesaj" was typed as "ej".
@@ -327,6 +334,14 @@ pub struct ClientView {
     pub messages_focus: FocusHandle,
     pub thread_focus: FocusHandle,
     pub(crate) chess_board_focus: FocusHandle,
+    /// Controller Pass: its buttons by slot, and the pad that captures keyboard and mouse.
+    pub(crate) control_focus: [FocusHandle; control_ui::SLOTS],
+    pub control_pad_focus: FocusHandle,
+    /// Last pointer position on the pad, in whole pixels.
+    pub(crate) pad_pointer: Option<(i64, i64)>,
+    pub(crate) pad_shift: bool,
+    /// Digit keys held on the pad.
+    pub(crate) pad_digits: Vec<String>,
     pub(crate) chess_cursor: usize,
     pub(crate) draw_canvas_focus: FocusHandle,
     pub(crate) draw_activity_focus: FocusHandle,
@@ -556,9 +571,17 @@ impl ClientView {
             if !window.is_window_active() {
                 let commands = view.state.talk_key(false);
                 view.dispatch(commands, cx);
+                view.leave_pad(cx);
+                // The click that brings the window back must not go to the game.
+                if view.control_pad_focus.is_focused(window) {
+                    window.blur();
+                }
             }
         })
         .detach();
+        let control_pad_focus = cx.focus_handle().tab_index(6).tab_stop(true);
+        cx.on_blur(&control_pad_focus, window, |view, _, cx| view.leave_pad(cx))
+            .detach();
         Self {
             watch_words_text_field,
             automod_rule_type,
@@ -589,6 +612,11 @@ impl ClientView {
             channels_focus: cx.focus_handle().tab_index(1).tab_stop(true),
             messages_focus: cx.focus_handle().tab_index(2).tab_stop(true),
             chess_board_focus: cx.focus_handle().tab_index(5).tab_stop(true),
+            control_focus: std::array::from_fn(|_| cx.focus_handle().tab_index(6).tab_stop(true)),
+            control_pad_focus,
+            pad_pointer: None,
+            pad_shift: false,
+            pad_digits: Vec::new(),
             draw_canvas_focus: cx.focus_handle().tab_index(6).tab_stop(true),
             draw_activity_focus: cx.focus_handle().tab_index(20).tab_stop(true),
             watch_panel_focus: cx.focus_handle().tab_index(21).tab_stop(true),
@@ -5810,6 +5838,8 @@ impl ClientView {
                 | a11y::Intent::FocusDrawActivity
                 | a11y::Intent::FocusWatchPanel
                 | a11y::Intent::FocusActivityButton(_)
+                | a11y::Intent::FocusControl(_)
+                | a11y::Intent::FocusControlPad
         ) && !window.is_window_active()
         {
             window.activate_window();
@@ -5872,6 +5902,9 @@ impl ClientView {
             a11y::Intent::ActivateChessControl(control) => {
                 self.activate_chess_control(control, window, cx)
             }
+            a11y::Intent::FocusControl(slot) => window.focus(&self.control_focus[slot]),
+            a11y::Intent::FocusControlPad => window.focus(&self.control_pad_focus),
+            a11y::Intent::ActivateControl(slot) => self.activate_control(slot, cx),
             a11y::Intent::FocusDrawActivity => window.focus(&self.draw_activity_focus),
             a11y::Intent::FocusWatchPanel => window.focus(&self.watch_panel_focus),
             a11y::Intent::FocusActivityButton(button) => match button {
@@ -6373,6 +6406,20 @@ impl ClientView {
             } else {
                 window.focus(&self.composer.read(cx).focus_handle(cx));
             }
+        }
+        let offered: Vec<usize> = control_ui::items(i18n::locale(), &self.state)
+            .iter()
+            .map(|i| i.slot)
+            .collect();
+        let control_gone = (self.control_pad_focus.is_focused(window)
+            && self.state.control.controlling().is_none())
+            || self
+                .control_focus
+                .iter()
+                .enumerate()
+                .any(|(slot, focus)| focus.is_focused(window) && !offered.contains(&slot));
+        if control_gone {
+            window.focus(&self.composer.read(cx).focus_handle(cx));
         }
         let channels_focused = self.channels_focus.is_focused(window);
         let messages_focused = self.messages_focus.is_focused(window);
@@ -7285,6 +7332,7 @@ impl ClientView {
                     .when(self.state.is_panel_open(Panel::Search), |d| {
                         d.children(self.search_panel(window, cx))
                     })
+                    .children(self.control_panel(window, cx))
                     .children(voice_status)
                     .children(self.media_controls(cx))
                     .children(self.video_grid.clone())

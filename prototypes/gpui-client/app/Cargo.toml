@@ -23,6 +23,9 @@ windows-vp8 = ["bridge-voice/windows-vp8"]
 gpui = { workspace = true, features = ["accesskit"] }
 bridge-net = { path = "../../../rust/bridge-net" }
 bridge-voice = { path = "../bridge-voice" }
+# Controller Pass: the encrypted permission session, and injection into the approved game.
+bridge-controller-pass = { path = "../../../rust/bridge-controller-pass" }
+bridge-game-input = { path = "../../../rust/bridge-game-input" }
 bridge-shell = { path = "../shell" }
 bridge-text-field = { path = "../../gpui-spikes/text-field" }
 # Durable encrypted drafts: SQLite records + account keys in the OS credential store (no plaintext fallback).
