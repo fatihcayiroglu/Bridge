@@ -265,22 +265,21 @@ pub(crate) async fn receive_video(
     while !stop.load(Ordering::Relaxed) {
         if need_keyframe.load(Ordering::Acquire)
             && last_pli.is_none_or(|t| t.elapsed() >= PLI_INTERVAL)
+            && let Some(pc) = pc.upgrade()
         {
-            if let Some(pc) = pc.upgrade() {
-                let pli = PictureLossIndication {
-                    sender_ssrc: 0,
-                    media_ssrc: ssrc,
-                };
-                if pc.write_rtcp(&[Box::new(pli)]).await.is_ok() {
-                    need_keyframe.store(false, Ordering::Release);
-                    last_pli = Some(Instant::now());
-                    *stats
-                        .lock()
-                        .unwrap()
-                        .video_plis_sent
-                        .entry(producer.clone())
-                        .or_default() += 1;
-                }
+            let pli = PictureLossIndication {
+                sender_ssrc: 0,
+                media_ssrc: ssrc,
+            };
+            if pc.write_rtcp(&[Box::new(pli)]).await.is_ok() {
+                need_keyframe.store(false, Ordering::Release);
+                last_pli = Some(Instant::now());
+                *stats
+                    .lock()
+                    .unwrap()
+                    .video_plis_sent
+                    .entry(producer.clone())
+                    .or_default() += 1;
             }
         }
         let read = tokio::time::timeout(PLI_INTERVAL, track.read_rtp()).await;

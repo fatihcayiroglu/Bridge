@@ -26,6 +26,14 @@ fn next_generation() -> u64 {
     NEXT_SEARCH_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
 }
 
+/// A generation strictly greater than `current`. Raising the shared counter first (instead of
+/// clamping only the returned value) keeps every later request ahead of it too, so no response
+/// can match a superseded generation.
+fn next_generation_after(current: u64) -> u64 {
+    NEXT_SEARCH_GENERATION.fetch_max(current, std::sync::atomic::Ordering::Relaxed);
+    next_generation()
+}
+
 /// Backend work for search (wrapped in `state::Command::Search`).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Cmd {
@@ -142,7 +150,7 @@ impl crate::state::AppState {
             return vec![];
         }
         let offset = search.hits.len() as u32;
-        let generation = next_generation();
+        let generation = next_generation_after(search.generation);
         search.generation = generation;
         search.loading = true;
         let server_id = self.selected_server.clone().unwrap_or_default();
@@ -442,6 +450,14 @@ mod tests {
         assert!(
             matches!(&cmds[0], Command::Search(Cmd::Search { offset, generation, .. }) if *offset == 1 && *generation > 2)
         );
+    }
+
+    #[test]
+    fn next_generation_after_supersedes_current_and_later_requests() {
+        let g = next_generation_after(1_000_000);
+        assert!(g > 1_000_000);
+        // The shared counter moved too: a later fresh request cannot reuse `g`.
+        assert!(next_generation() > g);
     }
 
     #[test]

@@ -58,7 +58,11 @@ unsafe impl Send for Vp8Encoder {}
 
 impl Vp8Encoder {
     pub fn new(cfg: EncoderConfig) -> Result<Self> {
-        if cfg.width < 16 || cfg.height < 16 || cfg.width % 2 != 0 || cfg.height % 2 != 0 {
+        if cfg.width < 16
+            || cfg.height < 16
+            || !cfg.width.is_multiple_of(2)
+            || !cfg.height.is_multiple_of(2)
+        {
             return Err(VoiceError::Video(format!(
                 "VP8 encoder needs even dimensions >= 16, got {}x{}",
                 cfg.width, cfg.height
@@ -192,7 +196,7 @@ impl Vp8Encoder {
         // SAFETY: reads the live config through the context's own pointer and writes it back with
         // the documented enc_config_set call.
         unsafe {
-            let cfg = (*self.ctx).config.enc;
+            let cfg = self.ctx.config.enc;
             if cfg.is_null() {
                 return Err(VoiceError::Video("encoder has no config".into()));
             }

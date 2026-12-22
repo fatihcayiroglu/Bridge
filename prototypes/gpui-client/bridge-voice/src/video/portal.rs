@@ -321,7 +321,7 @@ impl PortalSession {
         let (owner,): (String,) = bus
             .method_call(DBUS, "GetNameOwner", (DEST,))
             .map_err(|e| err("portal owner", e))?;
-        if owner != &*self.owner {
+        if owner != *self.owner {
             return Err(err("portal owner", "changed before the session started"));
         }
         Ok(())
