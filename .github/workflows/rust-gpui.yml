@@ -194,3 +194,48 @@ jobs:
 
       - name: Injection into real windows
         run: cargo test --locked -p bridge-game-input --test windows -- --nocapture
+
+  # The client on the other two systems it is for. The Linux job says nothing about the code behind
+  # cfg(windows) and cfg(target_os = "macos"). No window, device or signature is involved.
+  gpui-client-native:
+    name: GPUI client (${{ matrix.system }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Windows
+            os: windows-2025
+          - system: macOS
+            os: macos-15
+    defaults:
+      run:
+        shell: bash
+        working-directory: prototypes/gpui-client
+    env:
+      # The bundled libopus asks for a CMake older than 3.5, which CMake 4 no longer imitates.
+      CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy
+          rustup default "$RUST_TOOLCHAIN"
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            prototypes/gpui-client/target
+          key: rust-gpui-client-${{ matrix.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('prototypes/gpui-client/Cargo.lock') }}
+          restore-keys: rust-gpui-client-${{ matrix.os }}-${{ env.RUST_TOOLCHAIN }}-
+
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked --workspace --no-fail-fast
