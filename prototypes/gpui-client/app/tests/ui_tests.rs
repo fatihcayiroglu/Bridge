@@ -1517,7 +1517,7 @@ mod control {
     use super::*;
     use bridge_controller_pass::{GameInput, GameTarget, MouseButton as GameButton};
     use bridge_gpui_client::{
-        control::{ControlCommand, ControlUi, HostUi, Pass, Person, ViewerUi},
+        control::{ControlCommand, ControlUi, HostUi, Pass, Person, STOP_KEY_LABEL, ViewerUi},
         control_ui,
         state::{Features, VoicePhase, VoiceUi},
     };
@@ -1700,7 +1700,7 @@ mod control {
         });
         assert_eq!(status, a11y::CONTROL_STATUS.0);
         h.click("Kontrolü geri al");
-        h.click("Acil durdur (Ctrl+Alt+S)");
+        h.click(&format!("Acil durdur ({STOP_KEY_LABEL})"));
         h.click("Duraklat");
         let grant_id = || "g1".to_owned();
         assert_eq!(

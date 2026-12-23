@@ -211,6 +211,14 @@ impl Backend for Macos {
     }
 }
 
+/// The keys that type "s". A layout without Latin letters (Cyrillic, Greek), or one that macOS does
+/// not tell, gets the place where nearly every keyboard has the S printed: the stop key must exist.
+fn stop_keys(typed: impl Fn(u16) -> String) -> Vec<u16> {
+    const S: u16 = 0x01;
+    let keys: Vec<u16> = (0..0x33).filter(|key| typed(*key) == "s").collect();
+    if keys.is_empty() { vec![S] } else { keys }
+}
+
 /// Tells whether Ctrl+Option+S is down now, wherever the keyboard focus is.
 #[derive(Debug)]
 pub(crate) struct StopChord {
@@ -220,11 +228,9 @@ pub(crate) struct StopChord {
 
 impl StopChord {
     pub(crate) fn new() -> Result<Self, String> {
-        let keys = sys::keys_typing('s');
-        if keys.is_empty() {
-            return Err("The keyboard has no S key".into());
-        }
-        Ok(Self { keys })
+        Ok(Self {
+            keys: stop_keys(sys::typed),
+        })
     }
 
     pub(crate) fn held(&mut self) -> bool {
@@ -388,27 +394,24 @@ mod sys {
     }
 
     /// The keys of the main block that type this character in the current layout.
-    pub fn keys_typing(wanted: char) -> Vec<u16> {
-        let types = |key: &u16| {
-            let Some(event) = CGEvent::new_keyboard_event(None, *key, true) else {
-                return false;
-            };
-            // Whatever is held now does not count.
-            CGEvent::set_flags(Some(&event), CGEventFlags::empty());
-            let (mut text, mut length) = ([0u16; 4], 0);
-            // SAFETY: room for as many units as stated, and a valid count.
-            unsafe {
-                CGEvent::keyboard_get_unicode_string(
-                    Some(&event),
-                    4,
-                    &raw mut length,
-                    text.as_mut_ptr(),
-                );
-            }
-            let typed = text.get(..usize::try_from(length).unwrap_or(0));
-            typed.is_some_and(|t| char::decode_utf16(t.iter().copied()).eq([Ok(wanted)]))
+    pub fn typed(key: u16) -> String {
+        let Some(event) = CGEvent::new_keyboard_event(None, key, true) else {
+            return String::new();
         };
-        (0..0x33).filter(types).collect()
+        // Whatever is held now does not count.
+        CGEvent::set_flags(Some(&event), CGEventFlags::empty());
+        let (mut text, mut length) = ([0u16; 4], 0);
+        // SAFETY: room for as many units as stated, and a valid count.
+        unsafe {
+            CGEvent::keyboard_get_unicode_string(
+                Some(&event),
+                4,
+                &raw mut length,
+                text.as_mut_ptr(),
+            );
+        }
+        let typed = text.get(..usize::try_from(length).unwrap_or(0));
+        String::from_utf16_lossy(typed.unwrap_or_default())
     }
 
     pub fn pointer() -> Option<(f64, f64)> {
@@ -578,6 +581,14 @@ mod tests {
         assert_eq!(identify(1), None);
     }
 
+    #[test]
+    fn there_is_always_a_stop_key() {
+        let dvorak = |key| if key == 0x29 { "s" } else { "x" }.to_owned();
+        assert_eq!(stop_keys(dvorak), [0x29]);
+        assert_eq!(stop_keys(|_| "ы".to_owned()), [0x01]);
+        assert_eq!(stop_keys(|_| String::new()), [0x01]);
+    }
+
     /// On a Mac without the permission this says why; with it the pointer really moves.
     #[test]
     fn input_needs_the_permission_of_macos() {
@@ -598,6 +609,8 @@ mod tests {
         println!("POINTER {before:?} -> {after:?}");
         assert!((after.0 - before.0 - f64::from(by)).abs() < 1.5);
         assert!(!mac.host_modifier_held().unwrap());
+        let layout: Vec<String> = (0..0x33).map(sys::typed).collect();
+        println!("KEYS {layout:?}");
         assert!(!StopChord::new().unwrap().held());
         assert!(
             !mac.bridge_in_front().unwrap(),
