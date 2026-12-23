@@ -967,6 +967,7 @@ pub enum Msg {
     FeedChannelGone,
     ForumEditPost,
     ForumDeleteAsk,
+    ControlXwaylandOnly,
 }
 
 pub struct Entry {
@@ -982,7 +983,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 952] = [
+pub static CATALOG: [Entry; 953] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -16119,6 +16120,22 @@ pub static CATALOG: [Entry; 952] = [
             "Supprimer cette publication et tous ses messages ?",
         ],
     ),
+    e(
+        Msg::ControlXwaylandOnly,
+        None,
+        [
+            "Bu Wayland oturumunda yalnızca X11 (XWayland) üzerinden çalışan oyunlar seçilebilir",
+            "In this Wayland session only games that run through X11 (XWayland) can be chosen",
+            "En esta sesión de Wayland solo se pueden elegir juegos que funcionan con X11 (XWayland)",
+            "В этом сеансе Wayland можно выбрать только игры, работающие через X11 (XWayland)",
+            "この Wayland セッションでは、X11（XWayland）で動作するゲームだけを選べます",
+            "이 Wayland 세션에서는 X11(XWayland)로 실행되는 게임만 선택할 수 있습니다",
+            "在此 Wayland 会话中，只能选择通过 X11（XWayland）运行的游戏",
+            "Nesta sessão Wayland só podem ser escolhidos jogos que rodam via X11 (XWayland)",
+            "In dieser Wayland-Sitzung sind nur Spiele wählbar, die über X11 (XWayland) laufen",
+            "Dans cette session Wayland, seuls les jeux passant par X11 (XWayland) peuvent être choisis",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -16145,7 +16162,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::ForumDeleteAsk as usize + 1,
+            Msg::ControlXwaylandOnly as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

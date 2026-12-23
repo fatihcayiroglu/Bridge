@@ -1,6 +1,6 @@
 # Controller Pass: off by default, and what is still open
 
-**Status (2026-12-22): disabled by default.** The owner decided that it stays so until both of these are complete:
+**Status (2026-12-23): disabled by default.** The owner decided that it stays so until both of these are complete:
 
 1. physical acceptance (below), and
 2. a security review by somebody who did not write it.
@@ -35,8 +35,22 @@ Tests in this repository do not count as either.
 | --- | --- | --- |
 | Windows | works in automated tests | code builds and is tested on Linux; not tried by hand |
 | Linux, X11 | works in automated tests | works in automated tests |
-| Linux, Wayland | **refused**: the client says so and injects nothing | not tried by hand |
-| macOS | **refused**: no injection is implemented | never built or run (no Mac available) |
+| Linux, Wayland | games that run through XWayland work in automated tests in a real compositor (sway); a game that is itself a Wayland window is never offered and never receives anything | not tried by hand |
+| macOS | implemented with `CGEventPost`, behind the Accessibility permission that macOS asks the person for; checked by CI on a Mac, **not tried by hand**: no real game, no real permission dialog | builds; not tried by hand (no Mac available) |
+
+### Wayland
+
+- No Wayland protocol tells which process has the keyboard, so for a native Wayland window the check before each event ("is the approved game in front?") is impossible. The RemoteDesktop portal does not help: it injects into whatever is in front. Such games therefore stay unsupported instead of unchecked.
+- XWayland loses the keyboard focus as soon as a Wayland window or the lock screen gets it, so the check works for its windows, and XTEST reaches X11 windows only. Both were measured, not assumed (`rust/bridge-game-input/tests/wayland.rs`: another window in front, the pointer over another window, a locked screen).
+- Bridge's own window is a Wayland window there. A host who comes back to it **ends** control; on Windows and X11 this only pauses it.
+- The stop key is seen while the game has the keyboard. Elsewhere it is not, but then nothing is injected either, and the stop button is in the window.
+- GNOME may show its own question before the first simulated input. Not tried.
+
+### macOS
+
+- Two sources must agree on the game in front (`NSWorkspace` and the window server). A locked screen, a password field, programs of macOS and programs of other users are never a target.
+- Clicks in the top 52 points of a window that does not fill the display are refused: they could hit its title bar.
+- Whether a real game accepts such input, and whether the stop key is seen in every program, needs a person at a Mac.
 
 ## Known limitations of the design
 

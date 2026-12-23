@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Controller Pass on the host: injects approved input into the approved game only (Windows SendInput, X11 XTEST) and releases everything it holds"
+description = "Controller Pass on the host: injects approved input into the approved game only (Windows SendInput, X11 XTEST, macOS CGEventPost) and releases everything it holds"
 
 [dependencies]
 bridge-controller-pass = { path = "../bridge-controller-pass" }
@@ -18,6 +18,13 @@ windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Graphic
 # Pure Rust X11 protocol client, the version the native client already uses; no unsafe here.
 x11rb = { version = "0.13.2", features = ["res", "xtest"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# The objc2 bindings that GPUI already brings into the native client; declarations only.
+libc = "0.2"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSRunningApplication", "NSWorkspace", "libc"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFArray", "CFCGTypes", "CFDictionary", "CFNumber", "CFString"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGDirectDisplay", "CGError", "CGEvent", "CGEventSource", "CGEventTypes", "CGGeometry", "CGRemoteOperation", "CGSession", "CGWindow"] }
+
 [target.'cfg(windows)'.dev-dependencies]
 windows-sys = { version = "0.60", features = ["Win32_System_LibraryLoader"] }
 
@@ -28,8 +35,15 @@ name = "windows"
 path = "tests/windows.rs"
 test = false
 
+# Starts a Wayland compositor (sway, headless), so it needs `sway`, `xwayland`, `foot` and `swaylock`.
+# CI runs it by name: cargo test -p bridge-game-input --test wayland
+[[test]]
+name = "wayland"
+path = "tests/wayland.rs"
+test = false
+
 # Not `workspace = true`: the workspace forbids unsafe_code outright. Here it is denied crate-wide
-# and allowed only in the Win32 calls of src/windows.rs.
+# and allowed only in the system calls of src/windows.rs and src/macos.rs.
 [lints.rust]
 unsafe_code = "deny"
 unsafe_op_in_unsafe_fn = "deny"

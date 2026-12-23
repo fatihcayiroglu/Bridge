@@ -1,8 +1,12 @@
 //! X11: XTEST injection, with the owner of a window taken from the X server (X-Resource), not from
 //! the `_NET_WM_PID` property, which a window sets itself.
 //!
-//! A Wayland session is refused. There XTEST reaches only XWayland windows, and no protocol tells
-//! which process has the keyboard, so the check before each event would be impossible.
+//! In a Wayland session this reaches the games that run through XWayland, and only those. The
+//! compositor takes the X focus away while a Wayland window or the lock screen has the keyboard, so
+//! the check before each event holds there too: such a window is "no game in front". A game that is
+//! itself a Wayland window can never be a target, because no protocol tells which process has the
+//! keyboard. Bridge's own window is one as well, so a host who comes back to it ends control instead
+//! of pausing it. `tests/wayland.rs` runs this against a real compositor.
 
 use bridge_controller_pass::{GameTarget, MouseButton};
 use x11rb::{
@@ -24,6 +28,8 @@ use crate::{Backend, Control, Event};
 pub struct X11 {
     conn: RustConnection,
     root: Window,
+    /// The X server is one window system inside another (XWayland).
+    nested: bool,
 }
 
 impl std::fmt::Debug for X11 {
@@ -67,14 +73,27 @@ fn identify(process_id: u32) -> Option<GameTarget> {
     })
 }
 
+pub(crate) fn wayland_session() -> bool {
+    std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty())
+        || std::env::var("XDG_SESSION_TYPE").is_ok_and(|v| v == "wayland")
+}
+
 impl X11 {
     pub fn open() -> Result<Self, String> {
-        let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty())
-            || std::env::var("XDG_SESSION_TYPE").is_ok_and(|v| v == "wayland");
-        if wayland {
-            return Err("Controller Pass needs an X11 session; Wayland is not supported".into());
+        if !wayland_session() {
+            return Self::connect(None);
         }
-        Self::connect(None)
+        let inside = Self::connect(None);
+        inside
+            .map(|x11| Self {
+                nested: true,
+                ..x11
+            })
+            .map_err(|e| {
+                format!(
+                    "In a Wayland session Controller Pass needs XWayland, which is not there: {e}"
+                )
+            })
     }
 
     /// Connects to one display, for tests.
@@ -91,7 +110,11 @@ impl X11 {
         if (res.server_major, res.server_minor) < (1, 2) {
             return Err("X11: the server cannot identify window owners".into());
         }
-        Ok(Self { conn, root })
+        Ok(Self {
+            conn,
+            root,
+            nested: false,
+        })
     }
 
     fn owner(&self, window: Window) -> Result<Option<u32>, String> {
@@ -266,7 +289,9 @@ impl Backend for X11 {
         let pointer = self.conn.query_pointer(self.root).map_err(text)?;
         let pointer = pointer.reply().map_err(text)?;
         let top = self.top_level_at(pointer.root_x, pointer.root_y)?;
-        if top == x11rb::NONE {
+        // XWayland keeps the last position while the pointer is over a Wayland window, but reports
+        // that it is over none of its own.
+        if top == x11rb::NONE || (self.nested && pointer.child != top) {
             return Ok(false);
         }
         // The game's own menu or second window.

@@ -266,6 +266,9 @@ pub fn lines(l: Locale, ui: &ControlUi) -> Vec<String> {
                 Msg::ControlChooseGame
             };
             lines.push(i18n::text(l, hint).into());
+            if bridge_game_input::xwayland_only() {
+                lines.push(i18n::text(l, Msg::ControlXwaylandOnly).into());
+            }
         }
         HostUi::Compare { pass, .. } => compare(&mut lines, pass),
         HostUi::Waiting { game, .. } => {
