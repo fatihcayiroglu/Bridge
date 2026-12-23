@@ -109,7 +109,31 @@ pub struct DeviceInfo {
 
 /// The audio host for this process. Use it instead of `cpal::default_host()`, which silently falls
 /// back to ALSA on Linux when the user has no PulseAudio cookie file.
-pub fn host() -> cpal::Host {
+///
+/// On Linux all callers share one connection to the audio server. The PulseAudio client library does
+/// not close the connection of a client that is dropped while it is idle: its thread goes on waiting
+/// for a message that never comes. With a new host for every call, each time somebody joined a voice
+/// channel four connections stayed open, and the server has 64 for the whole desktop.
+pub fn host() -> Arc<cpal::Host> {
+    #[cfg(target_os = "linux")]
+    {
+        static SHARED: Mutex<Option<Arc<cpal::Host>>> = Mutex::new(None);
+        let shared = SHARED.lock().unwrap().clone();
+        // The request fails when the server was restarted since.
+        if let Some(host) = shared.filter(|host| host.devices().is_ok()) {
+            return host;
+        }
+        let host = Arc::new(connect_host());
+        if host.id() == cpal::HostId::PulseAudio {
+            *SHARED.lock().unwrap() = Some(host.clone());
+        }
+        host
+    }
+    #[cfg(not(target_os = "linux"))]
+    Arc::new(connect_host())
+}
+
+fn connect_host() -> cpal::Host {
     #[cfg(target_os = "linux")]
     if pulseaudio::socket_path_from_env().is_some()
         && pulseaudio::cookie_path_from_env().is_none()

@@ -9,9 +9,6 @@
 use std::{
     collections::BTreeMap,
     f64::consts::{PI, TAU},
-    net::{Shutdown, TcpListener, TcpStream},
-    sync::{Arc, Mutex},
-    thread,
     time::{Duration, Instant},
 };
 
@@ -35,7 +32,9 @@ use bridge_gpui_client::{
     },
 };
 
+mod cable;
 mod world_lab;
+use cable::Cable;
 use world_lab::{Client, Lab, direct, towards, voice_room};
 
 /// What a player does now: the direction held, and at most one press.
@@ -671,50 +670,6 @@ fn balls_and_blocks() {
     );
     leave(&mut lab);
     close(lab);
-}
-
-/// The cable between one client and the server.
-#[derive(Clone, Default)]
-struct Cable(Arc<Mutex<(bool, Vec<TcpStream>)>>);
-
-impl Cable {
-    /// An address that leads to `server` for as long as the cable is in.
-    fn to(&self, server: &str) -> String {
-        let server = server.strip_prefix("http://").unwrap().to_owned();
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = format!("http://{}", listener.local_addr().unwrap());
-        let cable = self.clone();
-        thread::spawn(move || {
-            for near in listener.incoming().map_while(Result::ok) {
-                let far = TcpStream::connect(&server).unwrap();
-                let mut line = cable.0.lock().unwrap();
-                if line.0 {
-                    continue; // Pulled out: both ends are dropped.
-                }
-                for (from, to) in [(&near, &far), (&far, &near)] {
-                    let (mut from, mut to) = (from.try_clone().unwrap(), to.try_clone().unwrap());
-                    line.1.push(from.try_clone().unwrap());
-                    thread::spawn(move || {
-                        let _ = std::io::copy(&mut from, &mut to);
-                        let _ = to.shutdown(Shutdown::Both);
-                    });
-                }
-            }
-        });
-        address
-    }
-
-    fn pull(&self) {
-        let mut line = self.0.lock().unwrap();
-        line.0 = true;
-        for stream in line.1.drain(..) {
-            let _ = stream.shutdown(Shutdown::Both);
-        }
-    }
-
-    fn plug_in(&self) {
-        self.0.lock().unwrap().0 = false;
-    }
 }
 
 /// The connection of one player breaks in the middle of a match. Without anybody pressing a button

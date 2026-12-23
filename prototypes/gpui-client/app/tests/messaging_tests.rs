@@ -1046,6 +1046,7 @@ fn failed_upload_retry_resumes_the_chunk_session_not_a_text_send() {
 
 #[test]
 fn upload_session_recovery_surfaces_failed_row_and_retry_resumes() {
+    use bridge_gpui_client::i18n::{Msg, t};
     use bridge_gpui_client::messaging::inbox::UploadRecovery;
     use bridge_gpui_client::upload_sessions::UploadSessionRecord;
 
@@ -1088,6 +1089,14 @@ fn upload_session_recovery_surfaces_failed_row_and_retry_resumes() {
             .count(),
         1
     );
+    // Without a connection nothing is sent and the row stays; the notice names the connection.
+    let mut offline = channel("u9");
+    offline.recover_upload_session(&record, 60.0);
+    offline.apply(NetEvent::Connection(ConnState::Offline));
+    assert!(offline.retry("ack-rec-1").is_empty());
+    let notice = offline.inbox.notice.clone().unwrap();
+    assert_eq!(notice, t(Msg::ConnOffline));
+    assert!(offline.pending_uploads.contains_key("ack-rec-1"));
     // Retry resumes the recorded session with the recorded path AND immutable identity.
     assert_eq!(
         s.retry("ack-rec-1"),

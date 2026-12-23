@@ -3,6 +3,8 @@
 //! conversations, search, notifications and moderation. Run explicitly with `BRIDGE_G6_URL`
 //! pointing to a disposable loopback lab, and `HOME` to a folder that may receive downloads.
 
+mod cable;
+
 use std::{
     env, fs, thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -13,10 +15,11 @@ use bridge_gpui_client::{
     i18n::Locale,
     messaging::{ConvKey, report::Reason},
     search::Hit,
-    state::{AppState, ChannelLog, Command, Delivery, Row},
+    state::{AppState, ChannelLog, Command, ConnState, Delivery, Row},
     video::VideoTiles,
 };
-use bridge_net::{Api, random_id};
+use bridge_net::{Api, LoginOutcome, random_id};
+use cable::Cable;
 
 fn now_ms() -> f64 {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
@@ -109,7 +112,11 @@ struct Lab([Client; 2]);
 
 impl Lab {
     fn wait(&mut self, phase: &str, ready: impl Fn(&Client, &Client) -> bool) {
-        let deadline = Instant::now() + Duration::from_secs(15);
+        self.wait_for(15, phase, ready);
+    }
+
+    fn wait_for(&mut self, secs: u64, phase: &str, ready: impl Fn(&Client, &Client) -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(secs);
         while !ready(&self.0[0], &self.0[1]) {
             if Instant::now() >= deadline {
                 for c in &self.0 {
@@ -806,4 +813,90 @@ fn kick_and_come_back(lab: &mut Lab, server: &str, member: &str, invite: &str) {
     });
     lab.0[1].act(|s| s.submit("geri geldim", now_ms()));
     lab.wait("and writes again", |a, _| a.sent("geri geldim").is_some());
+}
+
+/// The connection breaks in the middle of a large file. The row says so, and one press sends the rest
+/// of it: not the parts the server already has.
+#[test]
+fn an_interrupted_upload_goes_on_where_it_stopped() {
+    const MB: u64 = 1024 * 1024;
+    let base = env::var("BRIDGE_G6_URL").expect("disposable loopback lab URL");
+    let unique = random_id("u1");
+    let names = ["u1a", "u1b"].map(|prefix| format!("{prefix}{}", &unique[3..13]));
+    let password = random_id("U1test!");
+    let (_, channel) = fixture(&base, &names, &password);
+    let cable = Cable::default();
+    let addresses = [cable.to(&base), base.clone()];
+    let connect = |i: usize| Client::connect(&addresses[i], &names[i], &password);
+    let mut lab = Lab([0, 1].map(connect));
+    lab.wait("both see the channel", |a, b| {
+        [a, b].iter().all(|c| c.state.channel(&channel).is_some())
+    });
+    for client in &mut lab.0 {
+        client.act(|s| s.select_channel(&channel));
+    }
+    lab.wait("and open it", |a, b| {
+        let open = |c: &Client| c.state.current_log().is_some_and(|l| l.loaded);
+        open(a) && open(b)
+    });
+
+    let source = env::temp_dir().join(format!("{unique}.txt"));
+    // No two parts are the same.
+    let text: Vec<u8> = (0..24 * MB).map(|i| b'a' + (i % 251 % 26) as u8).collect();
+    fs::write(&source, &text).unwrap();
+    // Three parts of 8 MB; the second one is under way.
+    cable.pull_after(12 * MB);
+    let (path, size) = (source.clone(), text.len() as u64);
+    lab.0[0].act(|s| s.attach_file_path("yarim.txt", path, size, now_ms()));
+    let failed = |c: &Client| {
+        let rows = &c.state.current_log()?.rows;
+        rows.iter().find_map(|r| match &r.delivery {
+            Delivery::Failed { ack_id, .. } => Some(ack_id.clone()),
+            _ => None,
+        })
+    };
+    // A short break heals by itself: a part is tried again for half a minute.
+    lab.wait_for(50, "the row says that it was interrupted", |a, _| {
+        failed(a).is_some()
+    });
+    let ack = failed(&lab.0[0]).unwrap();
+
+    cable.plug_in();
+    lab.wait_for(60, "the connection is back, the row still there", |a, _| {
+        a.state.conn == Some(ConnState::Online)
+            && a.state.channel(&channel).is_some()
+            && failed(a).is_some()
+    });
+    let before = cable.sent();
+    lab.0[0].act(|s| s.retry(&ack));
+    let url = |c: &Client| {
+        let log = c.state.current_log()?;
+        let mut files = log.meta.values().filter_map(|m| m.attachment.as_ref());
+        files
+            .find(|a| a.file_name == "yarim.txt")
+            .map(|a| a.url.clone())
+    };
+    lab.wait("the other one gets the file", |a, b| {
+        url(b).is_some() && failed(a).is_none()
+    });
+    let again = cable.sent() - before;
+    assert!(
+        (16 * MB..18 * MB).contains(&again),
+        "sent {again} bytes for the last two parts"
+    );
+    let api = Api::new(&base).unwrap();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let received = runtime.block_on(async {
+        let session = match api.login(&names[1], &password).await.unwrap() {
+            LoginOutcome::Authenticated(session) => session,
+            other => panic!("{other:?}"),
+        };
+        let url = url(&lab.0[1]).unwrap();
+        api.download(&session.token, &url).await.unwrap().1
+    });
+    assert!(received == text, "the same bytes");
+    let _ = fs::remove_file(source);
+    for client in lab.0 {
+        client.runtime.shutdown().expect("clean shutdown");
+    }
 }

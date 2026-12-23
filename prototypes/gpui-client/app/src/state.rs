@@ -3945,6 +3945,15 @@ impl AppState {
     /// through to the text path, which would send the "📎 name" placeholder as a message.
     pub fn retry(&mut self, ack_id: &str) -> Vec<Command> {
         if let Some(up) = self.pending_uploads.get(ack_id).cloned() {
+            // Channel access is set aside until the server confirms it again: the reason to give
+            // is the missing connection, not a missing right.
+            if matches!(
+                self.conn,
+                Some(ConnState::Reconnecting | ConnState::Offline)
+            ) {
+                self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::ConnOffline).into());
+                return vec![];
+            }
             // Revalidate at retry time (permissions/account may have changed since the
             // session was queued or recovered): a resume is a new send in effect.
             if self.me.is_none() || !self.channel_is_accessible(&up.channel_id) {

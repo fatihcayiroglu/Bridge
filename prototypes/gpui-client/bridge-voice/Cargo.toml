@@ -117,6 +117,12 @@ name = "device_voice"
 path = "tests/device_voice.rs"
 test = false
 
+# CI runs this one inside scripts/audio-fixture.sh.
+[[test]]
+name = "device_connections"
+path = "tests/device_connections.rs"
+test = false
+
 [[test]]
 name = "playback_timing"
 path = "tests/playback_timing.rs"

@@ -146,6 +146,13 @@ jobs:
       - name: Test
         run: cargo test --locked ${{ matrix.scope }} --no-fail-fast
 
+      # A private PipeWire with virtual devices. Only what does not depend on timing runs here.
+      - name: Audio server connections
+        if: matrix.live
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends pipewire pipewire-pulse wireplumber dbus
+          bash scripts/audio-fixture.sh cargo test --locked -p bridge-voice --test device_connections
+
   # The same game core for web clients: the module's pictures against the TypeScript ones, in V8.
   game-core-wasm:
     name: Game core (WebAssembly)
