@@ -84,6 +84,12 @@ pub enum SavedDestination {
 }
 
 impl Api {
+    /// The owner cannot leave.
+    pub async fn leave_server(&self, token: &str, server_id: &str) -> Result<()> {
+        let path = format!("/servers/{}/leave", url_encode(server_id));
+        self.done(Method::POST, &path, token, json!({})).await
+    }
+
     pub async fn friends(&self, token: &str) -> Result<Vec<User>> {
         self.get("/friends", token).await
     }

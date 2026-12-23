@@ -197,6 +197,10 @@ fn route(request: &Request) -> Reply {
         {
             ok(json!({"ok": true}))
         }
+        ("GET", "/api/v1/rtc/ice-config") => ok(json!({"iceTransportPolicy": "relay",
+            "iceServers": [{"urls": "stun:a:1"},
+                {"urls": ["turn:b:2", "turns:b:3"], "username": "u", "credential": "gizli"}]})),
+        ("POST", "/api/v1/servers/s%2F1/leave") if csrf_ok => ok(json!({"ok": true})),
         ("GET", "/api/v1/scheduled") => ok(json!([{"_id": "m1", "channelId": "c1",
             "serverId": "s1", "content": "günaydın", "sendAt": 5, "sent": false}])),
         ("POST", "/api/v1/scheduled") if csrf_ok => ok(json!({"_id": "m2"})),
@@ -636,6 +640,20 @@ async fn forum_posts_use_the_servers_contract() {
     );
     assert_eq!(body("/api/v1/threads/t1/pin"), json!({"pinned": true}));
     assert_eq!(body("/api/v1/threads/t1/lock"), json!({"locked": false}));
+}
+
+#[tokio::test]
+async fn calls_learn_how_to_connect_and_a_server_is_left() {
+    let (base, _) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let ice = api.ice_config("t").await.unwrap();
+    assert!(ice.relay_only);
+    let urls: Vec<_> = ice.servers.iter().map(|s| s.urls.join(" ")).collect();
+    assert_eq!(urls, ["stun:a:1", "turn:b:2 turns:b:3"]);
+    let turn = &ice.servers[1];
+    assert_eq!((&turn.username[..], &turn.credential[..]), ("u", "gizli"));
+    assert!(!format!("{ice:?}").contains("gizli"), "not in a log");
+    api.leave_server("t", "s/1").await.unwrap();
 }
 
 #[tokio::test]

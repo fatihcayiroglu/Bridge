@@ -22,6 +22,7 @@
 //! Every call is async on tokio. A GPUI shell runs [`Runtime`] on its own thread and awaits the
 //! returned `JoinHandle`s / channel receivers from GPUI's executor (both are runtime-agnostic).
 
+mod calls;
 pub mod forum;
 pub mod g7;
 pub mod messaging;
@@ -53,6 +54,7 @@ pub use rest::{
     validate_portable_identity,
 };
 
+pub use calls::{IceConfig, IceServer};
 pub use polls::{
     NewPoll, POLL_OPTION_MAX, POLL_OPTIONS, POLL_QUESTION_MAX, Poll, PollOption,
     SCHEDULED_TEXT_MAX, ScheduledMessage,
