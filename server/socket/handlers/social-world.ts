@@ -57,8 +57,11 @@ const room = (channelId: string): string => `world:${channelId}`;
 /** What the others may see: no socket ids and no server clocks. */
 const publicAvatar = (a: Avatar) => ({ userId: a.userId, name: a.name, appearance: a.appearance, emote: a.emote, x: a.x, z: a.z, sequence: a.sequence });
 
+/** How long coming and going wait for their turn: unlike a step, they are not repeated by themselves. */
+const DOOR_WAIT_MS = 10_000;
+
 /** `fn` runs under the channel's lock; whatever it leaves in `world` is stored. */
-async function mutate<T>(channelId: string, fn: (world: World, now: number) => T | Promise<T>): Promise<T> {
+async function mutate<T>(channelId: string, fn: (world: World, now: number) => T | Promise<T>, waitMs = 2_000): Promise<T> {
   const key = `socialworld:room:${channelId}`;
   return cache.withKeyLock(`socialworld:${channelId}`, async () => {
     const now = Date.now();
@@ -68,7 +71,7 @@ async function mutate<T>(channelId: string, fn: (world: World, now: number) => T
     if (world.avatars.length || world.removed.length) await cache.setAuthoritative(key, world, RECORD_TTL_S);
     else if (stored) await cache.delAuthoritative(key);
     return result;
-  }, { leaseSeconds: 5, waitMs: 2_000, retryMs: 5 });
+  }, { leaseSeconds: 5, waitMs, retryMs: 5 });
 }
 
 export function registerSocialWorldHandlers(
@@ -187,7 +190,7 @@ export function registerSocialWorldHandlers(
       socket.emit('world:state', {
         channelId, you: me, revision: world.revision, canRemove: mayRemove(access.perms), avatars: world.avatars.map(publicAvatar),
       });
-    });
+    }, DOOR_WAIT_MS);
   });
 
   onWorld('world:move', async (channelId, payload) => {
@@ -197,6 +200,8 @@ export function registerSocialWorldHandlers(
       const to = { x, z };
       if (typeof sequence !== 'number' || !Number.isSafeInteger(sequence) || !isWorldPosition(to)) return no('INVALID');
       if (sequence <= mine.sequence) return no('REPLAYED');
+      // The time of day was set back: waiting for it to catch up would hold this person in place.
+      if (mine.movedAt > now) mine.movedAt = now;
       const elapsed = now - mine.movedAt;
       if (elapsed < MIN_MOVE_INTERVAL_MS) return no('TOO_FAST');
       const step = Math.hypot(to.x - mine.x, to.z - mine.z);
@@ -246,7 +251,7 @@ export function registerSocialWorldHandlers(
   async function leave(channelId: string): Promise<void> {
     if (!joined.delete(channelId)) return;
     try {
-      await mutate(channelId, world => drop(channelId, world, a => a.userId === me && a.socketId === socket.id, 'left'));
+      await mutate(channelId, world => drop(channelId, world, a => a.userId === me && a.socketId === socket.id, 'left'), DOOR_WAIT_MS);
     } catch (err) {
       // Leaving voice must still complete; the lease removes the avatar.
       logger.warn({ event: 'socialworld.cleanup_failed', channelId, err }, '[socialworld] cleanup after departure failed');

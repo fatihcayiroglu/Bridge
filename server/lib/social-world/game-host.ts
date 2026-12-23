@@ -21,6 +21,11 @@ import { GAME_MODULES } from './games/index';
 import { GameMatch } from './games/match';
 
 export const TICK_MS = 50;
+/**
+ * Time for the matches. Not the time of day: that one can be set back, which would stop every match until it has caught
+ * up, or forward, which would empty the seats.
+ */
+const steadyNow = (): number => performance.now();
 /** Views go out on every second step: ten per second. */
 const SEND_EVERY = 2;
 export const MAX_TABLES = 64;
@@ -96,7 +101,7 @@ function send(table: Table): void {
 
 /** One simulation step of every match. Exported for tests; the server runs it every TICK_MS. */
 export function tickGames(): void {
-  const now = Date.now();
+  const now = steadyNow();
   for (const table of [...tables.values()]) {
     try {
       for (const [userId, seat] of [...table.seats]) {
@@ -140,8 +145,8 @@ export async function enterGame(channelId: string, room: string, game: string, u
   if (!table) {
     if (tables.size >= MAX_TABLES) throw new GameRefusal('BUSY');
     table = {
-      channelId, room, game, seats: new Map(), leasedAt: Date.now(), ticks: 0,
-      match: new GameMatch<unknown, unknown>(module, 'match', Date.now, () => randomInt(2 ** 32), { tickMs: TICK_MS }),
+      channelId, room, game, seats: new Map(), leasedAt: steadyNow(), ticks: 0,
+      match: new GameMatch<unknown, unknown>(module, 'match', steadyNow, () => randomInt(2 ** 32), { tickMs: TICK_MS }),
     };
   }
   const target = table;

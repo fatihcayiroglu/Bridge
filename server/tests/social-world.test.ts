@@ -43,6 +43,8 @@ import { LEASE_MS, MAX_OCCUPANTS, REMOVED_MS, registerSocialWorldHandlers } from
 type Payload = Record<string, unknown>;
 const LOOK = { skin: 1, hair: 2, hairColor: 3, top: 4, bottom: 5, hat: 0 };
 let now = 1_000_000;
+/** What was added to the time of day by setting it. */
+let clockSet = 0;
 let channelSeq = 0;
 
 const everyone: { rooms: Set<string> }[] = [];
@@ -98,7 +100,9 @@ beforeEach(() => {
   mockAccounts.clear();
   mockAccountsDown = false;
   now += 10_000_000;
-  jest.spyOn(Date, 'now').mockImplementation(() => now);
+  clockSet = 0;
+  jest.spyOn(Date, 'now').mockImplementation(() => now + clockSet);
+  jest.spyOn(performance, 'now').mockImplementation(() => now);
 });
 afterEach(() => { jest.restoreAllMocks(); delete process.env.SOCIAL_WORLD_ENABLED; delete process.env.CONTROLLER_PASS_ENABLED; });
 
@@ -301,6 +305,17 @@ describe('movement', () => {
     expect(bob.last('avatar')!.avatar).toMatchObject({ z: -7, sequence: 2 });
   });
 
+  it('goes on when the time of day is set back', async () => {
+    const { alice, bob } = await start();
+    await alice.send('move', { sequence: 1, x: -8, z: -7.5 });
+    clockSet = -3_600_000;
+    now += 250;
+    await alice.send('move', { sequence: 2, x: -8, z: -7 });
+    now += 250;
+    await alice.send('move', { sequence: 2, x: -8, z: -7 });
+    expect(bob.last('avatar')!.avatar).toMatchObject({ z: -7, sequence: 2 });
+  });
+
   it('does not let anyone walk through walls', async () => {
     const { alice } = await start();
     // Towards the plaza stage (x -4..4, z -12.5..-9.5).
@@ -438,6 +453,19 @@ describe('games behind the portals', () => {
     expect(alice!.code()).toBe('REPLAYED_INPUT');
     run(500);
     expect(ball()).not.toBe(before);
+  });
+
+  it.each([['back', -3_600_000], ['forward', 3_600_000]])('a match goes on when the time of day is set %s', async (_way, by) => {
+    const MATCH = 'mini-football'; // Nobody can lose it in a second.
+    const { players: [alice, bob] } = await table(MATCH, 'alice', 'bob');
+    await alice!.send('game-start');
+    run(5_000);
+    const time = () => (bob!.last('game')!.view as { clock: number }).clock;
+    const before = time();
+    clockSet = by;
+    run(1_000);
+    expect(bob!.last('game')).toMatchObject({ phase: 'playing', players: [{ connected: true }, { connected: true }] });
+    expect(Math.abs(time() - before)).toBeCloseTo(1, 0);
   });
 
   it('needs two players, and nobody outside the match can play or start', async () => {
