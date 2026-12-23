@@ -10,12 +10,13 @@ use gpui::{
     px, rgb,
 };
 
+use bridge_net::Repeat;
 use bridge_text_field::TextField;
 
 use crate::a11y;
 use crate::i18n::{self, Locale, Msg};
 use crate::messaging::report::Reason;
-use crate::social::{ChannelKind, GroupWriting, Writing};
+use crate::social::{ChannelKind, EventWriting, GroupWriting, Writing};
 use crate::state::{AppState, Panel, SignIn};
 use crate::ui::ClientView;
 
@@ -52,6 +53,13 @@ pub enum Field {
     Pronouns,
     StatusText,
     GroupName,
+    EventTitle,
+    EventAbout,
+    EventPlace,
+    EventStart,
+    EventEnd,
+    EventTimes,
+    EventGuest,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,10 +98,18 @@ pub enum Button {
     CreateGroup,
     SaveGroup,
     CancelGroup,
+    EventOnce,
+    EventDaily,
+    EventWeekly,
+    EventMonthly,
+    CreateEvent,
+    SaveEvent,
+    InviteGuest,
+    CancelEvent,
 }
 
 impl Field {
-    pub const ALL: [Field; 23] = [
+    pub const ALL: [Field; 30] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -117,6 +133,13 @@ impl Field {
         Field::Pronouns,
         Field::StatusText,
         Field::GroupName,
+        Field::EventTitle,
+        Field::EventAbout,
+        Field::EventPlace,
+        Field::EventStart,
+        Field::EventEnd,
+        Field::EventTimes,
+        Field::EventGuest,
     ];
 
     pub fn id(self) -> NodeId {
@@ -148,12 +171,19 @@ impl Field {
             Field::Pronouns => Msg::ProfilePronouns,
             Field::StatusText => Msg::ProfileStatusText,
             Field::GroupName => Msg::GroupName,
+            Field::EventTitle => Msg::EventTitle,
+            Field::EventAbout => Msg::EventAbout,
+            Field::EventPlace => Msg::EventPlace,
+            Field::EventStart => Msg::EventStart,
+            Field::EventEnd => Msg::EventEnd,
+            Field::EventTimes => Msg::EventTimes,
+            Field::EventGuest => Msg::EventGuest,
         }
     }
 }
 
 impl Button {
-    pub const ALL: [Button; 34] = [
+    pub const ALL: [Button; 42] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -188,6 +218,14 @@ impl Button {
         Button::CreateGroup,
         Button::SaveGroup,
         Button::CancelGroup,
+        Button::EventOnce,
+        Button::EventDaily,
+        Button::EventWeekly,
+        Button::EventMonthly,
+        Button::CreateEvent,
+        Button::SaveEvent,
+        Button::InviteGuest,
+        Button::CancelEvent,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -197,6 +235,14 @@ impl Button {
         Button::ReasonSexual,
         Button::ReasonViolence,
         Button::ReasonOther,
+    ];
+
+    /// How often an event takes place.
+    const REPEATS: [(Button, Option<Repeat>); 4] = [
+        (Button::EventOnce, None),
+        (Button::EventDaily, Some(Repeat::Daily)),
+        (Button::EventWeekly, Some(Repeat::Weekly)),
+        (Button::EventMonthly, Some(Repeat::Monthly)),
     ];
 
     /// In the order of `ChannelKind::ALL`.
@@ -226,7 +272,14 @@ impl Button {
             | Button::CancelPost
             | Button::CancelPoll
             | Button::CancelServer
-            | Button::CancelGroup => Msg::ModerationCancel,
+            | Button::CancelGroup
+            | Button::CancelEvent => Msg::ModerationCancel,
+            Button::EventOnce => Msg::EventOnce,
+            Button::EventDaily => Msg::EventDaily,
+            Button::EventWeekly => Msg::EventWeekly,
+            Button::EventMonthly => Msg::EventMonthly,
+            Button::CreateEvent => Msg::EventNew,
+            Button::InviteGuest => Msg::EventInvite,
             Button::CreateGroup => Msg::GroupNew,
             Button::CreateServer => Msg::ServerCreate,
             Button::JoinServer => Msg::ServerJoin,
@@ -234,9 +287,11 @@ impl Button {
             Button::KindVoice => Msg::ChannelVoice,
             Button::KindForum => Msg::ChannelForum,
             Button::CreateChannel => Msg::ChannelCreate,
-            Button::SaveServer | Button::SaveChannel | Button::SaveProfile | Button::SaveGroup => {
-                Msg::Save
-            }
+            Button::SaveServer
+            | Button::SaveChannel
+            | Button::SaveProfile
+            | Button::SaveGroup
+            | Button::SaveEvent => Msg::Save,
             Button::SaveStatus => Msg::ProfileStatusSave,
             Button::CreatePoll => Msg::PollCreate,
             Button::SendLater => Msg::LaterAdd,
@@ -296,6 +351,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                     .or_else(|| later(l, state))
                     .or_else(|| server(l, state))
                     .or_else(|| group(l, state))
+                    .or_else(|| event(l, state))
                     .or_else(|| profile(l, state))
                     .or_else(|| forum(l, state));
             };
@@ -470,6 +526,46 @@ pub fn group(l: Locale, state: &AppState) -> Option<Form> {
     })
 }
 
+/// An event being planned or changed, or somebody being invited to one.
+pub fn event(l: Locale, state: &AppState) -> Option<Form> {
+    let events = &state.social.events;
+    let shown = state.is_panel_open(Panel::Events) && !covered(state);
+    let (title, button) = match events.writing.as_ref().filter(|_| shown)? {
+        EventWriting::New => (Msg::EventNew, Button::CreateEvent),
+        EventWriting::Edit(_) => (Msg::EventEdit, Button::SaveEvent),
+        EventWriting::Invite(_) => (Msg::EventInvite, Button::InviteGuest),
+    };
+    let mut form = Form {
+        title: i18n::text(l, title).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![Field::EventGuest],
+        buttons: vec![Button::CancelEvent],
+        error: events.refused.clone(),
+    };
+    // Nothing to send twice while the server answers.
+    if !events.changing() {
+        form.buttons.insert(0, button);
+    }
+    if button != Button::InviteGuest {
+        form.choices = Button::REPEATS.map(|(button, _)| button).to_vec();
+        let chosen = Button::REPEATS.iter().find(|(_, r)| *r == events.repeat);
+        form.chosen = chosen.map(|(button, _)| *button);
+        form.fields = vec![
+            Field::EventTitle,
+            Field::EventAbout,
+            Field::EventPlace,
+            Field::EventStart,
+            Field::EventEnd,
+        ];
+        if events.repeat.is_some() {
+            form.fields.push(Field::EventTimes);
+        }
+    }
+    Some(form)
+}
+
 /// The words of one's own profile, in the profile panel.
 pub fn profile(l: Locale, state: &AppState) -> Option<Form> {
     if !state.is_panel_open(Panel::Profile) || covered(state) {
@@ -609,6 +705,13 @@ impl ClientView {
             Field::ServerName | Field::InviteCode | Field::ChannelName | Field::GroupName => {
                 &self.server_field
             }
+            Field::EventTitle => &self.event_fields[0],
+            Field::EventAbout => &self.event_fields[1],
+            Field::EventPlace => &self.event_fields[2],
+            Field::EventStart => &self.event_fields[3],
+            Field::EventEnd => &self.event_fields[4],
+            Field::EventTimes => &self.event_fields[5],
+            Field::EventGuest => &self.event_guest,
             Field::ChannelTopic => &self.topic_field,
             Field::DisplayName => &self.profile_fields[0],
             Field::Bio => &self.profile_fields[1],
@@ -660,6 +763,14 @@ impl ClientView {
             | Button::SaveChannel => self.submit_server(cx),
             Button::CreateGroup | Button::SaveGroup => self.submit_group(cx),
             Button::CancelGroup => self.write_group(None, cx),
+            Button::CreateEvent | Button::SaveEvent => self.submit_event(cx),
+            Button::InviteGuest => self.submit_event_guest(cx),
+            Button::CancelEvent => self.write_event(None, cx),
+            Button::EventOnce | Button::EventDaily | Button::EventWeekly | Button::EventMonthly => {
+                let chosen = Button::REPEATS.iter().find(|(b, _)| *b == button);
+                self.state.social.events.repeat = chosen.and_then(|(_, repeat)| *repeat);
+                cx.notify();
+            }
             Button::SaveProfile => self.save_profile(cx),
             Button::SaveStatus => self.save_status_text(cx),
             Button::KindText | Button::KindVoice | Button::KindForum => {

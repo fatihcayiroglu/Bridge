@@ -636,12 +636,8 @@ impl Api {
 
     pub async fn gdm_rename(&self, token: &str, group_id: &str, name: &str) -> Result<()> {
         let path = format!("/gdm/{}", crate::rest::url_encode(group_id));
-        let done = self.mutate::<serde_json::Value>(
-            Method::PATCH,
-            &path,
-            token,
-            json!({ "name": name }),
-        );
+        let done =
+            self.mutate::<serde_json::Value>(Method::PATCH, &path, token, json!({ "name": name }));
         done.await.map(drop)
     }
 
@@ -1207,6 +1203,10 @@ pub enum MessagingEvent {
     ForumChanged { deleted: Option<String> },
     /// `poll:{created,updated,deleted}`: the polls of a channel changed.
     PollsChanged { channel_id: String },
+    /// Something about the events of a server or channel this person sees.
+    EventsChanged,
+    /// This person was invited to an event.
+    EventInvited,
     /// `gdm:created` (full group).
     GroupCreated(GroupDm),
     /// Its name, its owner, or who is in it.
@@ -1253,6 +1253,11 @@ pub fn classify(event: &str, v: &Value) -> Option<MessagingEvent> {
         "poll:created" | "poll:updated" | "poll:deleted" => MessagingEvent::PollsChanged {
             channel_id: s("channelId")?,
         },
+        "server:event:created"
+        | "server:event:updated"
+        | "server:event:deleted"
+        | "server:event:rsvp" => MessagingEvent::EventsChanged,
+        "server:event:invitation" => MessagingEvent::EventInvited,
         "gdm:created" => MessagingEvent::GroupCreated(serde_json::from_value(v.clone()).ok()?),
         "gdm:updated" => MessagingEvent::GroupUpdated(serde_json::from_value(v.clone()).ok()?),
         "gdm:deleted" => MessagingEvent::GroupRemoved {

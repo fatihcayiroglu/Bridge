@@ -1910,6 +1910,51 @@ fn sign_in_error(e: &ApiError) -> String {
     }
 }
 
+/// Whether something new came of it.
+async fn change_event(
+    api: &Api,
+    token: &str,
+    change: &social::EventChange,
+) -> bridge_net::Result<bool> {
+    use social::EventChange;
+    match change {
+        EventChange::Create {
+            server_id,
+            channel_id,
+            draft,
+        } => {
+            let channel = channel_id.as_deref();
+            api.event_create(token, server_id, channel, draft).await?;
+        }
+        EventChange::Edit { of, draft } => {
+            let (server, event) = (&of.server_id, &of.event_id);
+            api.event_edit(token, server, event, draft).await?;
+        }
+        EventChange::Delete(of) => {
+            let (server, event) = (&of.server_id, &of.event_id);
+            api.event_delete(token, server, event).await?;
+        }
+        EventChange::Answer(of, coming) => {
+            let (server, event) = (&of.server_id, &of.event_id);
+            api.event_answer(token, server, event, *coming).await?;
+        }
+        EventChange::Date { of, at, cancelled } => {
+            let (server, event) = (&of.server_id, &of.event_id);
+            api.event_date(token, server, event, at, *cancelled).await?;
+        }
+        EventChange::Invite { of, username } => {
+            let (server, event) = (&of.server_id, &of.event_id);
+            return api.event_invite(token, server, event, username).await;
+        }
+        EventChange::Invitation { of, accept } => {
+            let (server, event) = (&of.server_id, &of.event_id);
+            api.event_invitation_answer(token, server, event, *accept)
+                .await?;
+        }
+    }
+    Ok(true)
+}
+
 /// Where downloaded attachments go: the user's Downloads folder (falls back to the home folder).
 fn downloads_dir() -> std::path::PathBuf {
     let home = std::env::var_os("USERPROFILE")
@@ -2557,6 +2602,49 @@ async fn social_exec(
                 refused: made.err().map(|e| err_text(&e)),
                 result: api.scheduled(token).await.map_err(|e| err_text(&e)),
             }
+        }
+        Cmd::Events {
+            generation,
+            server_id,
+            scope,
+            people_of,
+            change,
+        } => {
+            let made = match &change {
+                None => Ok(false),
+                Some(change) => change_event(api, token, change).await,
+            };
+            let page = async {
+                let events = api.events(token, &server_id, scope).await?;
+                let listed = |of: &social::EventRef| events.iter().any(|e| e.id == of.event_id);
+                let people = match people_of.filter(|of| listed(of)) {
+                    Some(of) => {
+                        let people = api.event_people(token, &of.server_id, &of.event_id);
+                        Some((of.event_id.clone(), people.await?))
+                    }
+                    None => None,
+                };
+                Ok(social::EventPage { events, people })
+            };
+            Event::Events {
+                generation,
+                change,
+                made: made.map_err(|e| err_text(&e)),
+                result: page.await.map_err(|e: ApiError| err_text(&e)),
+            }
+        }
+        Cmd::EventFile { of, title } => {
+            let file = api.event_calendar(token, &of.server_id, &of.event_id);
+            Event::EventFile(match file.await {
+                Ok(bytes) => {
+                    let path = save_path(&downloads_dir(), &format!("{title}.ics"));
+                    let written = tokio::fs::write(&path, bytes).await;
+                    written
+                        .map(|()| path.display().to_string())
+                        .map_err(|e| err_text(&ApiError::Transport(e.to_string())))
+                }
+                Err(e) => Err(err_text(&e)),
+            })
         }
         Cmd::Server { generation, change } => {
             use social::ServerChange;

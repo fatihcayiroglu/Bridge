@@ -549,3 +549,29 @@ async fn connecting_fails_closed_without_a_server_or_without_authentication() {
     );
     server.await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_event_without_content_keeps_its_name() {
+    use bridge_net::MessagingEvent;
+    let (listener, base) = bind().await;
+    let server = tokio::spawn(async move {
+        let (mut peer, _) = Peer::accept(&listener).await;
+        peer.emit("userAuthenticated", &[json!({})]).await;
+        peer.emit("server:event:invitation", &[]).await;
+        peer
+    });
+    let (_realtime, mut events) = Realtime::connect(&base, "synthetic", T).await.unwrap();
+    let invited = async {
+        while let Some(event) = events.recv().await {
+            if let RealtimeEvent::Other { event, payload } = event
+                && bridge_net::messaging::classify(&event, &payload)
+                    == Some(MessagingEvent::EventInvited)
+            {
+                return true;
+            }
+        }
+        false
+    };
+    assert!(tokio::time::timeout(T, invited).await.unwrap());
+    server.await.unwrap();
+}

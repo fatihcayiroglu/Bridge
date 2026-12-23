@@ -341,6 +341,9 @@ pub struct ClientView {
     /// Text and time of a message to send later.
     pub later_fields: [Entity<TextField>; 2],
     /// The name of a new server or channel, or an invite.
+    /// Title, about, place, start, end, how many times.
+    pub event_fields: [Entity<TextField>; 6],
+    pub event_guest: Entity<TextField>,
     pub server_field: Entity<TextField>,
     pub topic_field: Entity<TextField>,
     /// Name, about, pronouns, the words of the status.
@@ -542,6 +545,29 @@ impl ClientView {
             )),
             cx.new(single_line(i18n::t(Msg::LaterTime), 32)),
         ];
+        let event_fields = [
+            cx.new(single_line("", bridge_net::EVENT_TITLE_MAX)),
+            cx.new(several_lines(Msg::EventAbout, bridge_net::EVENT_ABOUT_MAX)),
+            cx.new(single_line("", bridge_net::EVENT_PLACE_MAX)),
+            cx.new(single_line("", 32)),
+            cx.new(single_line("", 32)),
+            cx.new(single_line("", 2)),
+        ];
+        let event_guest = cx.new(single_line("", 64));
+        for field in &event_fields {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_event(cx);
+                }
+            })
+            .detach();
+        }
+        cx.subscribe(&event_guest, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_event_guest(cx);
+            }
+        })
+        .detach();
         let server_field = cx.new(single_line("", 512));
         let topic_field = cx.new(single_line("", 1024));
         for field in [&server_field, &topic_field] {
@@ -756,6 +782,8 @@ impl ClientView {
             forum_search,
             poll_fields,
             later_fields,
+            event_fields,
+            event_guest,
             server_field,
             topic_field,
             profile_fields,
@@ -6324,6 +6352,10 @@ impl ClientView {
                     commands
                 }
                 Panel::Profile => self.state.open_profile(),
+                Panel::Events => {
+                    self.write_event(None, cx);
+                    self.state.open_events(now_ms() as i64)
+                }
                 Panel::Later => {
                     self.offer_later_time(cx);
                     self.state.open_later(now_ms() as i64)
@@ -6350,6 +6382,7 @@ impl ClientView {
             (Panel::Saved, "🔖", Msg::Saved),
             (Panel::Polls, "📊", Msg::Polls),
             (Panel::Later, "🕒", Msg::Later),
+            (Panel::Events, "📅", Msg::Events),
             (Panel::Groups, "👪", Msg::Groups),
             (Panel::Servers, "➕", Msg::ServerAdd),
             (Panel::Profile, "👤", Msg::Profile),
@@ -7744,6 +7777,9 @@ impl ClientView {
                     })
                     .when(self.state.is_panel_open(Panel::Profile), |d| {
                         d.child(self.profile_panel(cx))
+                    })
+                    .when(self.state.is_panel_open(Panel::Events), |d| {
+                        d.child(self.events_panel(cx))
                     })
                     .when(self.state.is_panel_open(Panel::Groups), |d| {
                         d.child(self.groups_panel(cx))

@@ -59,7 +59,7 @@ impl Later {
 
 /// `2026-12-24 09:30` in the time of this computer. An hour that the clock repeats is the first
 /// one; an hour that it leaves out is none.
-fn time(text: &str) -> Option<i64> {
+pub(super) fn time(text: &str) -> Option<i64> {
     let at = chrono::NaiveDateTime::parse_from_str(text.trim(), TIME).ok()?;
     let here = at.and_local_timezone(chrono::Local).earliest()?;
     Some(here.timestamp_millis())

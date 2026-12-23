@@ -1179,6 +1179,14 @@ impl AppState {
                 self.polls_changed(&channel_id);
                 vec![]
             }
+            MessagingEvent::EventsChanged => {
+                self.events_changed();
+                vec![]
+            }
+            MessagingEvent::EventInvited => {
+                self.event_invited();
+                vec![]
+            }
             MessagingEvent::Pinned { message_id, pinned } => self.pin_changed(&message_id, pinned),
             MessagingEvent::DmReaction {
                 dm_id,

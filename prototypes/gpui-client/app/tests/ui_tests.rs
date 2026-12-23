@@ -2375,6 +2375,16 @@ mod presses {
             found.map(|(id, _)| *id)
         }
 
+        /// The first button whose label begins like this.
+        fn button_like(&mut self, start: &str) -> Option<NodeId> {
+            let (nodes, _) = self.nodes();
+            let begins = |n: &Node| n.label().is_some_and(|l| l.starts_with(start));
+            let found = nodes
+                .iter()
+                .find(|(_, n)| n.role() == Role::Button && begins(n));
+            found.map(|(id, _)| *id)
+        }
+
         fn ask(&mut self, id: NodeId, action: Action) {
             let request = ActionRequest {
                 action,
@@ -2791,6 +2801,95 @@ mod presses {
             video: false,
         };
         assert_eq!(h.drain(), call(to));
+    }
+
+    #[gpui::test]
+    fn an_event_is_planned_and_answered_without_a_mouse(cx: &mut TestAppContext) {
+        use bridge_gpui_client::social::{EventChange, EventPage};
+        let mut h = with_messages(cx);
+        let events = |h: &mut Harness| {
+            let asked = social(h.drain());
+            let SocialCmd::Events {
+                generation, change, ..
+            } = asked
+            else {
+                panic!("{asked:?}");
+            };
+            (generation, change)
+        };
+        let answer = |h: &mut Harness, generation, change, mine: Option<&str>| {
+            let event = json!({"id": "e1", "server_id": "s1", "title": "Turnuva",
+                "starts_at": "2099-01-31T18:00:00.000Z", "rsvp_count": 2, "my_rsvp": mine,
+                "next_occurrence_at": "2099-01-31T18:00:00.000Z", "my_invitation": "pending",
+                "recurrence_freq": "weekly", "recurrence_count": 3, "recurrence_skips": [1]});
+            h.feed(NetEvent::Social(SocialEvent::Events {
+                generation,
+                change,
+                made: Ok(true),
+                result: Ok(EventPage {
+                    events: vec![serde_json::from_value(event).unwrap()],
+                    people: None,
+                }),
+            }));
+        };
+        let server = h
+            .view
+            .read_with(h.cx, |v, _| v.state.selected_server.clone());
+        h.feed(NetEvent::Social(SocialEvent::Permissions {
+            server_id: server.unwrap(),
+            bits: Some(1 << 3),
+        }));
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Events, cx));
+        let (generation, _) = events(&mut h);
+        answer(&mut h, generation, None, None);
+        let new = h.button("Etkinlik planla").unwrap();
+        h.ask(new, Action::Click);
+        let title = field(&mut h, "Etkinliğin adı").unwrap();
+        h.ask(title, Action::Focus);
+        h.cx.simulate_input("Turnuva");
+        let start = field(&mut h, "Başlangıç (yıl-ay-gün saat:dakika)").unwrap();
+        h.ask(start, Action::Focus);
+        h.cx.simulate_input("2099-01-31 18:00");
+        assert!(field(&mut h, "Kaç kez (2–52)").is_none());
+        let weekly = h
+            .nodes()
+            .0
+            .into_iter()
+            .find(|(_, n)| n.role() == Role::RadioButton && n.label() == Some("Her hafta"));
+        let weekly = weekly.unwrap().0;
+        h.ask(weekly, Action::Click);
+        assert!(field(&mut h, "Kaç kez (2–52)").is_some());
+        let make = h.button("Etkinlik planla").unwrap();
+        h.ask(make, Action::Click);
+        let (generation, change) = events(&mut h);
+        assert!(
+            matches!(&change, Some(EventChange::Create { draft, .. })
+                if draft.title == "Turnuva" && draft.repeat.is_some_and(|(_, n)| n == 4)),
+            "{change:?}"
+        );
+        answer(&mut h, generation, change, None);
+        assert!(field(&mut h, "Etkinliğin adı").is_none(), "it was made");
+
+        for (label, wanted) in [
+            ("Kabul: Turnuva", "Invitation"),
+            ("Katılıyorum: Turnuva", "Answer"),
+            ("Bu tarihi iptal et: Turnuva, 2099-", "cancelled: true"),
+            ("Yeniden yapılsın: Turnuva, 2099-", "cancelled: false"),
+        ] {
+            let button = h.button_like(label).unwrap_or_else(|| panic!("{label}"));
+            h.ask(button, Action::Click);
+            let (generation, change) = events(&mut h);
+            assert!(format!("{change:?}").contains(wanted), "{change:?}");
+            answer(&mut h, generation, change, Some("going"));
+        }
+        let delete = h.button("Sil: Turnuva").unwrap();
+        h.ask(delete, Action::Click);
+        assert!(h.drain().is_empty(), "asked first");
+        let yes = h.button("Etkinliği sil: Turnuva").unwrap();
+        h.ask(yes, Action::Click);
+        let (_, change) = events(&mut h);
+        assert!(matches!(change, Some(EventChange::Delete(_))));
     }
 
     #[gpui::test]

@@ -137,6 +137,15 @@ fn payload_value(payload: Payload) -> Value {
     }
 }
 
+/// An event that carries nothing arrives as `message` with its own name as the content.
+fn named(event: Event, value: Value) -> (String, Value) {
+    match (event, value) {
+        (Event::Message, Value::String(name)) => (name, Value::Null),
+        (Event::Custom(name), value) => (name, value),
+        (other, value) => (other.as_str().to_string(), value),
+    }
+}
+
 impl Shared {
     fn resolve(&self, ack_id: &str, result: Result<SendAck>) {
         let mut pending = self.pending.lock().unwrap();
@@ -321,11 +330,8 @@ impl Realtime {
             .on_any(move |event, payload, client| {
                 let shared = s_any.clone();
                 async move {
-                    let name = match event {
-                        Event::Custom(s) => s,
-                        other => String::from(other.as_str()),
-                    };
-                    shared.on_event(name, payload_value(payload), client).await;
+                    let (name, value) = named(event, payload_value(payload));
+                    shared.on_event(name, value, client).await;
                 }
                 .boxed()
             })

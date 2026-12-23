@@ -23,6 +23,7 @@
 //! returned `JoinHandle`s / channel receivers from GPUI's executor (both are runtime-agnostic).
 
 mod calls;
+pub mod events;
 pub mod forum;
 pub mod g7;
 pub mod messaging;
@@ -34,6 +35,10 @@ pub mod rest;
 mod settings;
 pub mod social;
 
+pub use events::{
+    Coming, EVENT_ABOUT_MAX, EVENT_PLACE_MAX, EVENT_TIMES, EVENT_TITLE_MAX, EventDraft,
+    EventPerson, EventScope, Repeat, ServerEvent,
+};
 pub use forum::{
     ForumPosts, ForumQuery, ForumSort, NewPost, POST_TAG_LEN, POST_TAGS_MAX, POST_TEXT_MAX,
     POST_TITLE_MAX, PostFlag,

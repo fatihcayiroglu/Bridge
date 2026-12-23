@@ -979,6 +979,7 @@ pub enum Panel {
     Saved,
     Polls,
     Later,
+    Events,
     Servers,
     Groups,
     Profile,

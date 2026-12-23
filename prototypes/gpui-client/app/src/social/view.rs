@@ -2,17 +2,29 @@
 
 use gpui::{AnyElement, Context, FontWeight, IntoElement, div, prelude::*, px, rgb};
 
-use bridge_net::{ForumSort, Poll, PostFlag, SavedItem, ScheduledMessage, Thread, User};
+use bridge_net::{
+    Coming, EventScope, ForumSort, Poll, PostFlag, Repeat, SavedItem, ScheduledMessage,
+    ServerEvent, Thread, User,
+};
 
+use super::events;
 use super::polls::{can_vote, is_closed};
 use super::{
-    Ask, ChannelKind, Confirm, DM_FROM, FriendChange, GroupAsk, GroupWriting, Listing, PRESENCES,
-    SLOW_SECONDS, Writing,
+    Ask, ChannelKind, Cmd as SocialCmd, Confirm, DM_FROM, EventChange, EventWriting, FriendChange,
+    GroupAsk, GroupWriting, Listing, PRESENCES, SLOW_SECONDS, Writing, event_ref,
 };
 use crate::i18n::{self, Msg, t};
 use crate::press::Press;
 use crate::state::{AppState, Command};
 use crate::ui::{ClientView, now_ms};
+
+fn coming_label(coming: Coming) -> Msg {
+    match coming {
+        Coming::Going => Msg::EventGoing,
+        Coming::Interested => Msg::EventMaybe,
+        Coming::NotGoing => Msg::EventNotGoing,
+    }
+}
 
 type Run = Box<dyn Fn(&mut ClientView, &mut Context<ClientView>)>;
 
@@ -408,12 +420,29 @@ impl ClientView {
         cx: &Context<Self>,
         run: impl Fn(&mut Self, &mut Context<Self>) + 'static,
     ) -> AnyElement {
+        self.chip_about(key, label, "", on, cx, run)
+    }
+
+    /// `about` completes the label for somebody who cannot see the row.
+    fn chip_about(
+        &self,
+        key: String,
+        label: &str,
+        about: &str,
+        on: bool,
+        cx: &Context<Self>,
+        run: impl Fn(&mut Self, &mut Context<Self>) + 'static,
+    ) -> AnyElement {
         let look = div()
             .px_2()
             .rounded(px(4.))
             .bg(rgb(if on { 0x5865f2 } else { 0x404249 }))
             .child(label.to_string());
-        let press = Press::new(key, label).on(on);
+        let name = match about {
+            "" => label.to_string(),
+            about => format!("{label}: {about}"),
+        };
+        let press = Press::new(key, name).on(on);
         self.press(look, press, cx, move |v, _, cx| run(v, cx))
             .into_any_element()
     }
@@ -730,6 +759,267 @@ impl ClientView {
             .children(fixed.then(|| line(t(Msg::PollVoteFixed), GREY)))
             .child(actions)
             .into_any_element()
+    }
+
+    pub(crate) fn write_event(&mut self, writing: Option<EventWriting>, cx: &mut Context<Self>) {
+        self.state.write_event(writing);
+        self.fill_now(cx);
+    }
+
+    pub(crate) fn submit_event(&mut self, cx: &mut Context<Self>) {
+        let texts = (self.event_fields.each_ref()).map(|f| f.read(cx).text().to_string());
+        let texts = texts.each_ref().map(String::as_str);
+        self.act(|s| s.submit_event(texts, now_ms() as i64), cx);
+        cx.notify();
+    }
+
+    pub(crate) fn submit_event_guest(&mut self, cx: &mut Context<Self>) {
+        let name = self.event_guest.read(cx).text().to_string();
+        self.act(|s| s.invite_to_event(&name), cx);
+        cx.notify();
+    }
+
+    pub(crate) fn events_panel(&self, cx: &Context<Self>) -> AnyElement {
+        let events = &self.state.social.events;
+        let rows = events.list.items.iter().flat_map(|page| &page.events);
+        let form = crate::forms::event(i18n::locale(), &self.state);
+        let plan = self.state.may_plan_events(true) && form.is_none();
+        let scopes = [
+            (EventScope::Upcoming, Msg::EventUpcoming),
+            (EventScope::Past, Msg::EventPast),
+            (EventScope::Everywhere, Msg::EventEverywhere),
+        ];
+        let scopes = scopes.map(|(scope, label)| {
+            let on = events.scope == scope;
+            self.chip(
+                format!("events-{scope:?}"),
+                t(label),
+                on,
+                cx,
+                move |v, cx| v.act(|s| s.show_events(scope), cx),
+            )
+        });
+        let empty = rows.clone().next().is_none();
+        panel("events-panel", Msg::Events)
+            .children(plan.then(|| {
+                self.small("event-new".into(), Msg::EventNew, "", cx, |v, cx| {
+                    v.write_event(Some(EventWriting::New), cx)
+                })
+            }))
+            .children(form.map(|form| self.form_view(&form, cx)))
+            .children(self.event_audience(cx))
+            .child(row().children(scopes))
+            .children(state_of(
+                &events.list,
+                empty,
+                Msg::EventsLoadFailed,
+                Msg::EventsNone,
+            ))
+            .children(rows.map(|event| self.event_row(event, cx)))
+            .into_any_element()
+    }
+
+    /// Who shall see the new event.
+    fn event_audience(&self, cx: &Context<Self>) -> Option<gpui::Div> {
+        let events = &self.state.social.events;
+        let channel = self.state.channel_on_screen()?;
+        let channel = self.state.channel(channel)?;
+        if events.writing != Some(EventWriting::New) || !self.state.may_plan_events(false) {
+            return None;
+        }
+        let here = i18n::tf(Msg::EventOnlyHere, &[("name", &channel.name)]);
+        let one = |only: bool, name: &str| {
+            let on = events.only_here == only;
+            self.chip(
+                format!("event-audience-{only}"),
+                name,
+                on,
+                cx,
+                move |v, cx| {
+                    v.state.event_only_here(only);
+                    cx.notify();
+                },
+            )
+        };
+        Some(
+            row()
+                .child(one(false, t(Msg::EventForAll)))
+                .child(one(true, &here)),
+        )
+    }
+
+    fn event_row(&self, event: &ServerEvent, cx: &Context<Self>) -> gpui::Div {
+        let events = &self.state.social.events;
+        let of = event_ref(event);
+        let title = event.title.as_str();
+        let key = |what: &str| format!("event-{what}-{}", event.id);
+        let start = event
+            .next_occurrence_at
+            .as_ref()
+            .unwrap_or(&event.starts_at);
+        let mut about = vec![events::at(start)];
+        // The end is that of the first date.
+        if let (Some(end), None) = (&event.ends_at, event.recurrence_freq) {
+            about[0] = format!("{} – {}", about[0], events::at(end));
+        }
+        if let (Some(repeat), Some(times)) = (event.recurrence_freq, event.recurrence_count) {
+            let how = match repeat {
+                Repeat::Daily => Msg::EventDaily,
+                Repeat::Weekly => Msg::EventWeekly,
+                Repeat::Monthly => Msg::EventMonthly,
+            };
+            about.push(format!("{} × {times}", t(how)));
+        }
+        let elsewhere = self.state.selected_server.as_ref() != Some(&event.server_id);
+        about.extend(event.server_name.clone().filter(|_| elsewhere));
+        let channel = event.channel_id.as_deref();
+        let channel = channel.and_then(|c| self.state.channel(c));
+        about.extend(channel.map(|c| format!("#{}", c.name)));
+        about.extend(event.location.clone().filter(|place| !place.is_empty()));
+        let open = events.unfolded.as_ref() == Some(&of);
+        let count = event.rsvp_count.to_string();
+        let people = i18n::tf(Msg::EventPeople, &[("n", &count)]);
+        let who = of.clone();
+        let people = self.chip_about(key("people"), &people, title, open, cx, move |v, cx| {
+            v.act(|s| s.unfold_event(who.clone()), cx);
+            cx.notify();
+        });
+        let file = SocialCmd::EventFile {
+            of: of.clone(),
+            title: title.into(),
+        };
+        let past = events.scope == EventScope::Past;
+        let answers = row()
+            .children((!past).then(|| self.event_answers(event, cx)))
+            .child(people)
+            .child(
+                self.small(key("file"), Msg::EventFile, title, cx, move |v, cx| {
+                    v.dispatch(vec![Command::Social(file.clone())], cx)
+                }),
+            );
+        let named = events
+            .list
+            .items
+            .as_ref()
+            .and_then(|page| page.people.as_ref());
+        let named = named.filter(|(id, _)| open && *id == event.id);
+        let named = named.into_iter().flat_map(|(_, people)| people).map(|p| {
+            let name = p.display_name.as_deref().unwrap_or(&p.username);
+            line(format!("{name} · {}", t(coming_label(p.status))), GREY)
+        });
+        let description = event.description.clone().filter(|text| !text.is_empty());
+        let invited = event.my_invitation.as_deref() == Some("pending") && !past;
+        let asking = events.asking.as_ref() == Some(&of);
+        let manage = self.state.may_manage_event(event);
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .py_1()
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(event.title.clone()),
+            )
+            .child(line(about.join(" · "), GREY))
+            .children(description)
+            .children(invited.then(|| self.event_invitation(event, cx)))
+            .child(answers)
+            .children(named)
+            .children((manage && !asking).then(|| self.event_tools(event, past, cx)))
+            .children(asking.then(|| self.event_question(title, cx)))
+    }
+
+    /// The answer this person gave is marked; pressing it again takes it back.
+    fn event_answers(&self, event: &ServerEvent, cx: &Context<Self>) -> gpui::Div {
+        row().children(
+            [Coming::Going, Coming::Interested, Coming::NotGoing].map(|coming| {
+                let on = event.my_rsvp == Some(coming);
+                let change = EventChange::Answer(event_ref(event), (!on).then_some(coming));
+                let key = format!("event-{coming:?}-{}", event.id);
+                let label = t(coming_label(coming));
+                self.chip_about(key, label, &event.title, on, cx, move |v, cx| {
+                    v.act(|s| s.change_event(change.clone()), cx)
+                })
+            }),
+        )
+    }
+
+    fn event_change(
+        &self,
+        what: &str,
+        label: Msg,
+        about: &str,
+        change: EventChange,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        self.small(format!("event-{what}"), label, about, cx, move |v, cx| {
+            v.act(|s| s.change_event(change.clone()), cx)
+        })
+    }
+
+    fn event_invitation(&self, event: &ServerEvent, cx: &Context<Self>) -> gpui::Div {
+        let answer = |accept: bool, label| {
+            let of = event_ref(event);
+            let change = EventChange::Invitation { of, accept };
+            let key = format!("invitation-{accept}-{}", event.id);
+            self.event_change(&key, label, &event.title, change, cx)
+        };
+        row()
+            .child(line(t(Msg::EventInvited), YELLOW))
+            .child(answer(true, Msg::FriendAccept))
+            .child(answer(false, Msg::FriendDecline))
+    }
+
+    fn event_tools(&self, event: &ServerEvent, past: bool, cx: &Context<Self>) -> gpui::Div {
+        let (of, title) = (event_ref(event), event.title.as_str());
+        let key = |what: &str| format!("event-{what}-{}", event.id);
+        let write = |what: &str, label, writing: EventWriting| {
+            self.small(key(what), label, title, cx, move |v, cx| {
+                v.write_event(Some(writing.clone()), cx)
+            })
+        };
+        let date = |label, at: String, cancelled: bool| {
+            let about = format!("{title}, {}", events::at(&at));
+            let what = format!("date-{at}-{}", event.id);
+            let of = of.clone();
+            let change = EventChange::Date { of, at, cancelled };
+            self.event_change(&what, label, &about, change, cx)
+        };
+        let repeats = event.recurrence_freq.is_some() && !past;
+        let next = event.next_occurrence_at.clone().filter(|_| repeats);
+        let back = events::skipped(event, now_ms() as i64).into_iter();
+        let deleted = of.clone();
+        row()
+            .children((!past).then(|| write("edit", Msg::Edit, EventWriting::Edit(of.clone()))))
+            .children(
+                (!past)
+                    .then(|| write("invite", Msg::EventInvite, EventWriting::Invite(of.clone()))),
+            )
+            .children(next.map(|at| date(Msg::EventSkip, at, true)))
+            .children(back.filter(|_| repeats).map(|at| {
+                let text = line(events::at(&at), GREY).line_through();
+                row().child(text).child(date(Msg::EventRestore, at, false))
+            }))
+            .child(
+                self.small(key("delete"), Msg::Delete, title, cx, move |v, cx| {
+                    v.state.ask_event_delete(Some(deleted.clone()));
+                    cx.notify();
+                }),
+            )
+    }
+
+    fn event_question(&self, title: &str, cx: &Context<Self>) -> gpui::Div {
+        let question = i18n::tf(Msg::DeleteForAll, &[("name", title)]);
+        let yes = |v: &mut Self, cx: &mut Context<Self>| v.act(|s| s.delete_event(), cx);
+        let no = |v: &mut Self, cx: &mut Context<Self>| {
+            v.state.ask_event_delete(None);
+            cx.notify();
+        };
+        row()
+            .child(line(question, YELLOW))
+            .child(self.small("event-yes".into(), Msg::EventDelete, title, cx, yes))
+            .child(self.small("event-no".into(), Msg::ModerationCancel, "", cx, no))
     }
 
     pub(crate) fn later_panel(&self, cx: &Context<Self>) -> AnyElement {
@@ -1241,6 +1531,12 @@ impl ClientView {
         if let Some([name, topic]) = self.state.social.servers.fill.take() {
             self.server_field.update(cx, |f, cx| f.set_text(&name, cx));
             self.topic_field.update(cx, |f, cx| f.set_text(&topic, cx));
+        }
+        if let Some(texts) = self.state.social.events.fill.take() {
+            for (field, text) in self.event_fields.iter().zip(texts) {
+                field.update(cx, |f, cx| f.set_text(&text, cx));
+            }
+            self.event_guest.update(cx, |f, cx| f.set_text("", cx));
         }
         if let Some(texts) = self.state.social.profile.fill.take() {
             for (field, text) in self.profile_fields.iter().zip(texts) {

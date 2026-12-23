@@ -781,6 +781,166 @@ fn a_message_is_sent_later() {
     }
 }
 
+/// An event is planned, seen by the other person at once, answered, moved, and deleted.
+#[test]
+fn events_are_planned_and_answered() {
+    use bridge_gpui_client::social::{EventChange, EventWriting, event_ref};
+    use bridge_net::{Coming, EventScope, Repeat, ServerEvent};
+    let base = env::var("BRIDGE_G6_URL").expect("disposable loopback lab URL");
+    let unique = random_id("s2");
+    let names = ["s2a", "s2b"].map(|prefix| format!("{prefix}{}", &unique[3..13]));
+    let password = random_id("S2test!");
+    let [_, channel, _] = fixture(&base, &names, &password);
+    let connect = |name: &String| Client::connect(&base, name, &password);
+    let mut lab = Lab(names.each_ref().map(connect));
+    lab.wait("both see the channel", |a, b| {
+        [a, b].iter().all(|c| c.state.channel(&channel).is_some())
+    });
+    for c in &mut lab.0 {
+        let commands = c.state.select_channel(&channel);
+        c.send(commands);
+        c.state.show_panel(Panel::Events);
+    }
+    fn listed(c: &Client) -> &[ServerEvent] {
+        let page = c.state.social.events.list.items.as_ref();
+        page.map_or(&[], |page| &page.events)
+    }
+    let idle = |c: &Client| !c.state.social.events.changing();
+    wait_due(&mut lab, 15, "nothing is planned", |a, b| {
+        let empty = |c: &Client| {
+            let list = &c.state.social.events.list;
+            list.items.is_some() && !list.loading && listed(c).is_empty()
+        };
+        empty(a) && empty(b) && a.state.may_plan_events(false)
+    });
+    assert!(!lab.0[1].state.may_plan_events(true), "a member may not");
+    let now = now_ms() as i64;
+    let at = |days: i64| {
+        let at = chrono::Local::now() + chrono::Duration::days(days);
+        at.format("%Y-%m-%d %H:%M").to_string()
+    };
+    lab.0[0].state.write_event(Some(EventWriting::New));
+    lab.0[0].state.social.events.repeat = Some(Repeat::Weekly);
+    let end = chrono::Local::now() + chrono::Duration::days(1) + chrono::Duration::hours(2);
+    let end = end.format("%Y-%m-%d %H:%M").to_string();
+    let texts = ["Turnuva", "Getir", "Kadıköy", &at(1), &end, "3"];
+    lab.0[0].act(|s| s.submit_event(texts, now));
+    wait_due(&mut lab, 15, "the owner's event is made", |a, _| idle(a));
+    let refused = &lab.0[0].state.social.events.refused;
+    assert_eq!(refused, &None);
+    wait_due(&mut lab, 15, "both see the event", |a, b| {
+        [a, b].iter().all(|c| listed(c).len() == 1) && idle(a)
+    });
+    let event = listed(&lab.0[1])[0].clone();
+    assert_eq!(event.recurrence_freq, Some(Repeat::Weekly));
+    assert_eq!(event.next_occurrence_at, Some(event.starts_at.clone()));
+    let of = event_ref(&event);
+
+    lab.0[1].act(|s| s.change_event(EventChange::Answer(of.clone(), Some(Coming::Going))));
+    wait_due(&mut lab, 15, "the answer is counted for both", |a, b| {
+        [a, b].iter().all(|c| listed(c)[0].rsvp_count == 1)
+            && listed(b)[0].my_rsvp == Some(Coming::Going)
+            && listed(a)[0].my_rsvp.is_none()
+    });
+    lab.0[0].act(|s| s.unfold_event(of.clone()));
+    let member = names[1].clone();
+    wait_due(&mut lab, 15, "the owner sees who comes", |a, _| {
+        let page = a.state.social.events.list.items.as_ref();
+        let people = page.and_then(|page| page.people.as_ref());
+        people.is_some_and(|(_, people)| people.len() == 1 && people[0].username == member)
+    });
+
+    lab.0[0]
+        .state
+        .write_event(Some(EventWriting::Invite(of.clone())));
+    lab.0[0].act(|s| s.invite_to_event(&member));
+    wait_due(&mut lab, 15, "the invitation arrives", |a, b| {
+        idle(a) && listed(b)[0].my_invitation.as_deref() == Some("pending")
+    });
+    assert!(lab.0[1].state.inbox.notice.is_some(), "it is said");
+    let of_mine = of.clone();
+    lab.0[1].act(|s| {
+        s.change_event(EventChange::Invitation {
+            of: of_mine,
+            accept: false,
+        })
+    });
+    wait_due(&mut lab, 15, "declined, and so not coming", |_, b| {
+        listed(b)[0].my_invitation.as_deref() == Some("declined")
+            && listed(b)[0].my_rsvp == Some(Coming::NotGoing)
+    });
+
+    let first = event.starts_at.clone();
+    let date = |cancelled| EventChange::Date {
+        of: of.clone(),
+        at: first.clone(),
+        cancelled,
+    };
+    lab.0[0].act(|s| s.change_event(date(true)));
+    wait_due(&mut lab, 15, "the first date is off for both", |a, b| {
+        [a, b].iter().all(|c| {
+            let event = &listed(c)[0];
+            event.recurrence_skips == Some(vec![0])
+                && event.next_occurrence_at.as_ref() != Some(&first)
+        })
+    });
+    lab.0[0].act(|s| s.change_event(date(false)));
+    wait_due(&mut lab, 15, "and on again", |a, b| {
+        [a, b]
+            .iter()
+            .all(|c| listed(c)[0].next_occurrence_at.as_ref() == Some(&first))
+    });
+
+    lab.0[0]
+        .state
+        .write_event(Some(EventWriting::Edit(of.clone())));
+    lab.0[0].state.social.events.repeat = None;
+    lab.0[0].act(|s| s.submit_event(["Final", "", "", &at(2), "", ""], now));
+    wait_due(&mut lab, 15, "what was removed is gone", |a, b| {
+        [a, b].iter().all(|c| {
+            let event = &listed(c)[0];
+            let empty = |text: &Option<String>| text.as_deref().is_none_or(str::is_empty);
+            event.title == "Final"
+                && event.ends_at.is_none()
+                && event.recurrence_freq.is_none()
+                && empty(&event.description)
+                && empty(&event.location)
+        })
+    });
+
+    let title = "Final".to_string();
+    let file = social::Cmd::EventFile {
+        of: of.clone(),
+        title,
+    };
+    lab.0[1].state.inbox.notice = None;
+    lab.0[1].send(vec![Command::Social(file)]);
+    wait_due(&mut lab, 15, "the calendar file is written", |_, b| {
+        b.state.inbox.notice.is_some()
+    });
+    let home = env::var("HOME").unwrap();
+    let files = std::fs::read_dir(format!("{home}/Downloads")).unwrap();
+    let mut files = files.map(|f| std::fs::read_to_string(f.unwrap().path()).unwrap_or_default());
+    assert!(files.any(|text| text.contains("BEGIN:VEVENT") && text.contains("Final")));
+
+    lab.0[1].act(|s| s.show_events(EventScope::Everywhere));
+    wait_due(&mut lab, 15, "it is among those of all servers", |_, b| {
+        listed(b).iter().any(|e| e.id == event.id)
+    });
+    lab.0[1].act(|s| s.change_event(EventChange::Delete(of.clone())));
+    wait_due(&mut lab, 15, "a member deletes nothing", |_, b| {
+        idle(b) && listed(b).len() == 1
+    });
+    lab.0[0].state.ask_event_delete(Some(of));
+    lab.0[0].act(AppState::delete_event);
+    wait_due(&mut lab, 15, "deleted for both", |a, b| {
+        [a, b].iter().all(|c| listed(c).is_empty())
+    });
+    for client in lab.0 {
+        client.runtime.shutdown().expect("clean shutdown");
+    }
+}
+
 /// Posts are made, answered, sorted, pinned, locked and searched.
 fn forum_posts(lab: &mut Lab, channel: &str, forum: &str) {
     let list = |c: &Client| -> Vec<bridge_net::Thread> {

@@ -4,6 +4,7 @@
 //! After every change the list is read again: what is shown is what the server has. An answer to
 //! anything but the newest request is dropped.
 
+mod events;
 mod forum;
 mod groups;
 mod later;
@@ -12,6 +13,7 @@ mod profile;
 mod servers;
 mod view;
 
+pub use events::{EventChange, EventPage, EventRef, EventWriting, Events, event_ref};
 pub use forum::{Forum, ForumChange};
 pub use groups::{GROUP_MOST, GroupAsk, GroupChange, GroupWriting, Groups};
 pub use later::{Later, LaterChange};
@@ -25,8 +27,8 @@ pub use servers::{
 };
 
 use bridge_net::{
-    BlockedUser, ForumPosts, ForumQuery, FriendRequest, GroupDm, Message, Poll, SavedDestination,
-    SavedItem, SavedKind, ScheduledMessage, Thread, User,
+    BlockedUser, EventScope, ForumPosts, ForumQuery, FriendRequest, GroupDm, Message, Poll,
+    SavedDestination, SavedItem, SavedKind, ScheduledMessage, Thread, User,
 };
 
 use crate::i18n::{self, Msg};
@@ -86,6 +88,19 @@ pub enum Cmd {
     Later {
         generation: u64,
         change: Option<LaterChange>,
+    },
+    /// Make the change, if any, then read the events and who answered one of them.
+    Events {
+        generation: u64,
+        server_id: String,
+        scope: EventScope,
+        people_of: Option<EventRef>,
+        change: Option<EventChange>,
+    },
+    /// Write the event to a file for a calendar program.
+    EventFile {
+        of: EventRef,
+        title: String,
     },
     Server {
         generation: u64,
@@ -167,6 +182,15 @@ pub enum Event {
         refused: Option<String>,
         result: Result<Vec<ScheduledMessage>, String>,
     },
+    Events {
+        generation: u64,
+        change: Option<EventChange>,
+        /// Whether it was new, or why it was refused.
+        made: Result<bool, String>,
+        result: Result<EventPage, String>,
+    },
+    /// Where the file is, or why there is none.
+    EventFile(Result<String, String>),
     Server {
         generation: u64,
         change: ServerChange,
@@ -277,6 +301,7 @@ pub struct Social {
     pub forum: Forum,
     pub polls: Polls,
     pub later: Later,
+    pub events: Events,
     pub servers: Servers,
     pub groups: Groups,
     pub profile: Profile,
@@ -299,6 +324,7 @@ impl Social {
         // What was being written belongs to the last account.
         self.polls.clear_fields = true;
         self.later = Later::of_another_account();
+        self.events = Events::of_another_account();
         self.servers = Servers::of_another_account();
         self.profile = Profile::of_another_account();
     }
@@ -316,6 +342,7 @@ impl Social {
         self.forum.interrupted();
         self.polls.interrupted();
         self.later.interrupted();
+        self.events.interrupted();
         self.servers.interrupted();
         self.groups.interrupted();
         self.profile.interrupted();
@@ -567,7 +594,9 @@ impl AppState {
         }
         due.extend(self.forum_due());
         due.extend(self.polls_due());
-        due.extend(self.later_due(chrono::Utc::now().timestamp_millis()));
+        let now = chrono::Utc::now().timestamp_millis();
+        due.extend(self.events_due(now));
+        due.extend(self.later_due(now));
         due
     }
 
@@ -616,6 +645,19 @@ impl AppState {
                 refused,
                 result,
             } => self.apply_later(generation, change, refused, result),
+            Event::Events {
+                generation,
+                change,
+                made,
+                result,
+            } => self.apply_events(generation, change, made, result),
+            Event::EventFile(written) => {
+                let said = match written {
+                    Ok(path) => i18n::tf(Msg::EventFileSaved, &[("path", &path)]),
+                    Err(why) => why,
+                };
+                self.inbox.notice = Some(said);
+            }
             Event::Server {
                 generation,
                 change,
