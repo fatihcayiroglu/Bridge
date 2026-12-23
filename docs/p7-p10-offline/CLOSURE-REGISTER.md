@@ -31,7 +31,8 @@ Started 2026-12-23. One row per open requirement of the native client, the games
 | Voice messages in channels | full | unit, CI, live | no | forums, groups and threads have no server route for them; Safari's own format not tried | real microphones |
 | Stage channels | full | unit, CI, live with two people | no | the list of people shows the first 50 | — |
 | Bots, their commands, the catalog, webhooks in and out | full | unit, CI, live | no | installing from the catalog, its search and rating, and the test delivery not tried live | — |
-| Themes, onboarding | none | — | no | themes; the web has no onboarding screen either | — |
+| Appearance Studio | `appearance.rs`, `theme.rs`, `ui/studio.rs` | unit and headless UI tests | client run under Xwayland, software rendering | see A3 in `../MASTER-ROADMAP.md` | physical desktops |
+| Onboarding | none | — | no | the web has no onboarding screen either | — |
 | Chosen devices, push to talk and loudness are kept | full | unit | no | — | — |
 | Screen readers | partial | unit, CI | no | — | NVDA, Orca, VoiceOver |
 | Signed installers and updates | full | unit, CI (unsigned) | no | — | certificates, signing key, feed address |

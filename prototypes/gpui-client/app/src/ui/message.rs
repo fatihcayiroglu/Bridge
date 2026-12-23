@@ -1,18 +1,18 @@
 //! A message as it is drawn: grouped with those before it, with its buttons near when the mouse or
 //! the keyboard is on it, and everything else one can do in its menu.
 
-use gpui::AnyElement;
+use gpui::{AnyElement, relative};
 
 use super::menu::{Item, Overlay};
 use super::*;
+use crate::appearance::{self, Dial, Pick};
 use crate::icons::{Icon, icon};
 use crate::kit;
 use crate::messaging::{AttachmentState, RowMeta};
 use crate::state::Row;
 
-const FACE: f32 = 36.;
-/// Between the edge and the words.
-const INDENT: f32 = 62.;
+/// Between the edge and the words, besides the picture.
+const INDENT: f32 = 26.;
 /// Messages of one person closer than this stand together.
 const TOGETHER_MS: f64 = 5. * 60_000.;
 
@@ -23,8 +23,51 @@ pub(super) struct Place {
     pub day: Option<String>,
     /// It goes on where the one before ended: no name, no picture.
     pub joined: bool,
+    /// The next one does not go on here.
+    pub last: bool,
     /// The first that was new when this was opened.
     pub fresh: bool,
+}
+
+/// How messages are drawn in one kind of place.
+struct Manner {
+    style: &'static str,
+    shape: &'static str,
+    times: &'static str,
+    face: f32,
+    gap: f32,
+}
+
+impl Manner {
+    fn of(conversation: Option<&ConvKey>) -> Self {
+        let own = match conversation {
+            None => "same",
+            Some(ConvKey::Dm(_)) => appearance::picked(Pick::DIRECT),
+            Some(ConvKey::Group(_)) => appearance::picked(Pick::GROUPS),
+        };
+        let style = match own {
+            "same" => appearance::picked(Pick::STYLE),
+            own => own,
+        };
+        let shape = appearance::picked(Pick::SHAPE);
+        let (face, gap) = (appearance::dial(Dial::AVATAR), appearance::dial(Dial::GAP));
+        Manner {
+            style,
+            shape,
+            times: appearance::picked(Pick::TIMES),
+            face: match style {
+                _ if shape == "none" => 0.,
+                "minimal" => 0.,
+                "compact" => face.min(20.),
+                _ => face,
+            },
+            gap: match style {
+                "compact" => gap * 0.3,
+                "spacious" => gap * 1.8,
+                _ => gap,
+            },
+        }
+    }
 }
 
 fn day_of(ms: f64) -> chrono::NaiveDate {
@@ -42,6 +85,12 @@ fn day_name(day: chrono::NaiveDate) -> String {
 }
 
 pub(super) fn place(log: &ChannelLog, ix: usize, fresh: Option<&str>) -> Place {
+    let mut place = after(log, ix, fresh);
+    place.last = ix + 1 >= log.rows.len() || !after(log, ix + 1, fresh).joined;
+    place
+}
+
+fn after(log: &ChannelLog, ix: usize, fresh: Option<&str>) -> Place {
     let row = &log.rows[ix];
     let before = ix.checked_sub(1).map(|i| &log.rows[i]);
     // A message that is being sent may not have a time yet.
@@ -61,6 +110,7 @@ pub(super) fn place(log: &ChannelLog, ix: usize, fresh: Option<&str>) -> Place {
     Place {
         day: new_day.then(|| day_name(day)),
         joined: joined && !new_day && !fresh,
+        last: true,
         fresh,
     }
 }
@@ -134,12 +184,27 @@ impl ClientView {
         };
         let open = self.shell.overlay.as_ref() == Some(&menu);
         let here = self.on_row(!main, &row.id) || open;
+        let manner = Manner::of(self.state.inbox.selected.as_ref().filter(|_| main));
+        let (style, bubbles) = (manner.style, manner.style == "bubbles");
+        let own = bubbles && self.state.is_own(&row.id);
+        let hour = |words: String| {
+            let size = appearance::dial(Dial::TIME);
+            small(words).flex_none().text_size(kit::text(size))
+        };
+        let beside = at.clone().filter(|_| manner.times == "beside");
+        let near = at.clone().filter(|_| manner.times == "hover");
+        let near = near.map(|at| {
+            hour(at)
+                .when(!here, |d| d.invisible())
+                .group_hover("message", |d| d.visible())
+        });
         let name = div()
             .flex()
+            .flex_none()
             .items_center()
             .gap_2()
             .child(
-                div()
+                kit::headline(div())
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(theme::rgb(theme::STRONG))
                     .child(row.author.clone()),
@@ -155,42 +220,98 @@ impl ClientView {
                         .child(i18n::t(Msg::BotBadge)),
                 )
             })
-            .children(at.clone().map(small));
-        let gutter = div().w(px(INDENT)).flex_none().flex().justify_center();
-        let gutter = if place.joined {
+            .children(beside.clone().map(hour))
+            .children(near);
+        let indent = match (style, manner.face > 0.) {
+            // One's own bubbles stand on the other side.
+            _ if own => 0.,
+            ("compact", true) => manner.face + 18.,
+            (_, true) => manner.face + INDENT,
+            _ => 16.,
+        };
+        let gutter = div().w(px(indent)).flex_none().flex().justify_center();
+        let gutter = if manner.face == 0. || own {
+            gutter
+        } else if place.joined {
             // The hour is near without filling every line with it.
-            let hour = at.as_deref().and_then(|at| at.split(' ').next_back());
-            gutter.children(hour.map(|hour| {
-                small(hour.to_string())
+            let known = at.as_deref().and_then(|at| at.split(' ').next_back());
+            let known = known.filter(|_| manner.times == "beside" && manner.face > 25.);
+            gutter.children(known.map(|known| {
+                hour(known.to_string())
                     .pt(px(3.))
                     .when(!here, |d| d.invisible())
                     .group_hover("message", |d| d.visible())
             }))
         } else {
-            let face = self.face(&row.author, meta.map(|m| &m.face), FACE);
+            let face = self.face_as(
+                &row.author,
+                meta.map(|m| &m.face),
+                manner.face,
+                manner.shape,
+            );
             gutter.pt(px(2.)).child(face)
         };
+        let compact = style == "compact";
         let body = div()
-            .flex_1()
             .min_w_0()
             .flex()
-            .flex_col()
-            .gap(px(2.))
-            .when(!place.joined, |d| d.child(name))
+            .map(|d| match compact {
+                true => d.flex_wrap().gap_x_2(),
+                false => d.flex_col().gap(px(2.)),
+            })
+            .when(!place.joined && !own, |d| d.child(name))
             .when(!row.content.is_empty(), |d| {
                 d.child(
                     div()
+                        .min_w_0()
+                        .max_w_full()
                         .flex()
                         .flex_wrap()
                         .items_end()
                         .gap_1()
-                        .child(self.words(row))
+                        .child(self.words(row).max_w_full())
                         .children(edited),
                 )
             })
             .children(self.enclosed(row, meta, main, cx))
-            .children(self.under(row, meta, main, cx));
+            .children(self.under(row, meta, main, cx))
+            // One's own bubble has no name for the time to stand next to.
+            .children(
+                beside
+                    .filter(|_| own && place.last)
+                    .map(|at| div().flex().justify_end().child(hour(at))),
+            );
+        let round = px(appearance::dial(Dial::BUBBLE));
+        let body = if bubbles {
+            let ground = if own {
+                theme::OWN_BUBBLE
+            } else {
+                theme::BUBBLE
+            };
+            let bubble = body
+                .px_3()
+                .py_1p5()
+                .max_w(relative(0.78))
+                .rounded(round)
+                .bg(theme::rgb(ground));
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .when(own, |d| d.justify_end())
+                .child(bubble)
+        } else {
+            body.flex_1()
+        };
+        let right = at.filter(|_| manner.times == "right").map(|at| {
+            let short = at.split(' ').next_back().unwrap_or_default().to_string();
+            hour(short).pt(px(3.)).pl_2()
+        });
+        let always = appearance::picked(Pick::TOOLS) == "always";
         let tools = self.tools(row, meta, main, cx).map(|tools| {
+            if always {
+                return tools.flex_none().ml_2();
+            }
             tools
                 .absolute()
                 .right(px(16.))
@@ -208,13 +329,22 @@ impl ClientView {
             .group("message")
             .relative()
             .flex()
+            .items_start()
             .pr_4()
             .py(px(if place.joined { 1. } else { 3. }))
+            .when(style == "cards", |d| {
+                let round = kit::corner(kit::CARD);
+                d.mx_4()
+                    .bg(theme::rgb(theme::RAISED))
+                    .when(!place.joined, |d| d.rounded_t(round).pt_2())
+                    .when(place.last, |d| d.rounded_b(round).pb_2())
+            })
             .when(here, |d| d.bg(theme::rgb(theme::HERE)))
-            .hover(|d| d.bg(theme::rgb(theme::HERE)))
+            .when(!bubbles, |d| d.hover(|d| d.bg(theme::rgb(theme::HERE))))
             .text_size(kit::text(15.))
             .child(gutter)
             .child(body)
+            .children(right)
             .children(tools)
             .on_mouse_down(
                 MouseButton::Right,
@@ -232,7 +362,7 @@ impl ClientView {
             )
             .child(a11y::track(track, &self.bounds));
         div()
-            .when(!place.joined, |d| d.pt(px(10.)))
+            .when(!place.joined, |d| d.pt(px(manner.gap)))
             .children((place.day.as_ref()).map(|day| divider(day, theme::LINE, theme::MUTED)))
             .children(
                 (place.fresh).then(|| divider(i18n::t(Msg::NewMessages), theme::BAD, theme::BAD)),
@@ -264,10 +394,14 @@ impl ClientView {
         let names = &self.state.inbox.names;
         let parts = mentions::segments(&row.content, &me, &|id: &str| names.get(id).cloned());
         // Right-to-left messages are right-aligned; the order of the letters is the text system's.
+        let worn = appearance::worn();
         div()
             .min_w_0()
             .flex()
             .flex_wrap()
+            .line_height(relative(worn.dial(Dial::LINES) / 100.))
+            .font_weight(FontWeight(worn.dial(Dial::WEIGHT)))
+            .when_some(worn.fonts[1].clone(), |d, font| d.font_family(font))
             .text_color(theme::rgb(color))
             .when(i18n::is_rtl(&row.content), |d| d.justify_end())
             .children(parts.into_iter().map(|part| {
@@ -322,7 +456,7 @@ impl ClientView {
                 img(p)
                     .max_h(px(IMAGE_MAX_H))
                     .max_w(px(420.))
-                    .rounded(px(kit::ROUND))
+                    .rounded(kit::corner(kit::ROUND))
             });
             let card = div()
                 .flex()
@@ -331,7 +465,7 @@ impl ClientView {
                 .max_w(px(420.))
                 .px_2()
                 .py_1()
-                .rounded(px(kit::ROUND))
+                .rounded(kit::corner(kit::ROUND))
                 .bg(theme::rgb(theme::RAISED))
                 .child(icon(Icon::Attach, 18., theme::rgb(theme::MUTED)))
                 .child(
@@ -492,7 +626,7 @@ impl ClientView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(kit::SMALL))
+                    .rounded(kit::corner(kit::SMALL))
                     .hover(|d| d.bg(theme::rgb(theme::BUTTON)))
                     .text_size(crate::kit::text(15.))
                     .child(emoji);
@@ -671,6 +805,8 @@ mod tests {
         ]);
         let joined: Vec<bool> = (0..6).map(|i| place(&l, i, None).joined).collect();
         assert_eq!(joined, [false, true, false, false, false, true]);
+        let last: Vec<bool> = (0..6).map(|i| place(&l, i, None).last).collect();
+        assert_eq!(last, [false, true, true, true, false, true]);
         let days: Vec<bool> = (0..6).map(|i| place(&l, i, None).day.is_some()).collect();
         assert_eq!(days, [true, false, false, false, true, false]);
         // What is new begins with a name.

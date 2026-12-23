@@ -1,6 +1,7 @@
 //! Bridge GPUI development client (workstream D). Isolated prototype: Electron stays production.
 pub mod a11y;
 pub mod alerts;
+pub mod appearance;
 pub mod backend;
 pub mod calls;
 mod chess_ui;

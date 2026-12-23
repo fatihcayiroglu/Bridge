@@ -13,7 +13,7 @@
 use std::{cell::RefCell, path::Path, process::ExitCode, rc::Rc, time::Duration};
 
 use bridge_gpui_client::{
-    alerts::Alert, backend, desktop, spawn_event_pump, state::Command, theme, ui, updates, video,
+    alerts::Alert, backend, desktop, spawn_event_pump, state::Command, ui, updates, video,
 };
 use bridge_shell::global_hotkeys;
 use bridge_shell::shortcuts::Platform;
@@ -59,6 +59,8 @@ fn main() -> ExitCode {
     };
     let exit_after: Option<u64> =
         arg("--exit-after", "BRIDGE_EXIT_AFTER").and_then(|s| s.parse().ok());
+    // The way out when the look keeps the window from being used at all.
+    let safe_look = std::env::args().any(|a| a == "--safe-appearance");
     let dump = arg("--dump", "BRIDGE_DUMP");
     let data_dir = profile.or_else(default_data_dir);
     // Remembered main-window placement (`window-state.json` in the profile/data directory).
@@ -115,9 +117,11 @@ fn main() -> ExitCode {
                                     view.state.keep_alerts_in(dir.join("notices.json"));
                                     let sound = view.state.keep_sound_in(dir.join("sound.json"));
                                     view.dispatch(sound, cx);
-                                    view.state.keep_theme_in(dir.join("theme.json"));
                                     view.state.keep_layout_in(dir.join("layout.json"));
-                                    theme::apply(cx);
+                                    view.keep_looks_in(&dir, cx);
+                                    if safe_look {
+                                        view.safe_look(cx);
+                                    }
                                     view.set_draft_opener(
                                         bridge_gpui_client::drafts::Drafts::durable_opener(dir),
                                     );

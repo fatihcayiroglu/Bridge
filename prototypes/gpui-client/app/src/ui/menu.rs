@@ -194,9 +194,11 @@ impl ClientView {
             None => vec![],
             Some(Overlay::Server) => shell::SERVER.into_iter().map(Item::panel).collect(),
             Some(Overlay::More) => {
-                let hidden = [Panel::Search, Panel::Notifications];
+                // In a narrow window only the last two stand in the header.
+                let above = shell::header_buttons();
+                let above = &above[above.len().saturating_sub(2)..];
                 let items = shell::BESIDE.into_iter();
-                let items = items.filter(|(p, ..)| !hidden.contains(p));
+                let items = items.filter(|e| !above.iter().any(|a| a.0 == e.0));
                 let mut items: Vec<Item> = items.map(Item::panel).collect();
                 items.push(
                     Item::new(
@@ -328,8 +330,14 @@ impl ClientView {
             let label = format!("{}: {}", i18n::t(Msg::Theme), i18n::t(label));
             let key = format!("do-theme-{key}");
             offer(Item::new(key, Icon::Palette, label, move |v, _, cx| {
-                v.state.choose_theme(Some(theme));
-                theme::apply(cx);
+                v.change_look(move |l| l.dress(Some(theme)), cx)
+            }));
+        }
+        for (i, look) in self.state.looks.profiles().iter().enumerate() {
+            let label = format!("{}: {}", i18n::t(Msg::StudioProfiles), look.name);
+            let key = format!("do-profile-{i}");
+            offer(Item::new(key, Icon::Palette, label, move |v, _, cx| {
+                v.wear_profile(i, cx)
             }));
         }
         found.sort_by_key(|(rank, _)| *rank);
@@ -395,7 +403,7 @@ impl ClientView {
             .gap_2()
             .h(px(height))
             .px_2()
-            .rounded(px(kit::SMALL))
+            .rounded(kit::corner(kit::SMALL))
             .when(on, |d| d.bg(theme::rgb(theme::BUTTON)))
             .hover(|d| d.bg(theme::rgb(theme::BUTTON)))
             .text_size(kit::text(13.))
@@ -425,7 +433,6 @@ impl ClientView {
     pub(super) fn overlay_view(&self, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
         let overlay = self.shell.overlay.as_ref()?;
         let items = self.overlay_items(cx);
-        let calm = self.state.layout.calm;
         if *overlay == Overlay::Palette {
             return Some(self.palette_view(&items, window, cx));
         }
@@ -451,7 +458,7 @@ impl ClientView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(kit::SMALL))
+                    .rounded(kit::corner(kit::SMALL))
                     .when(on, |d| d.bg(theme::rgb(theme::BUTTON)))
                     .hover(|d| d.bg(theme::rgb(theme::BUTTON)))
                     .text_size(crate::kit::text(20.))
@@ -478,7 +485,7 @@ impl ClientView {
         let holder = self
             .overlay_keys(div().id("menu").track_focus(&self.shell.menu_focus), cx)
             .occlude()
-            .child(kit::appear(body, "menu", calm));
+            .child(kit::appear(body, "menu"));
         let place = anchored()
             .anchor(corner)
             .position(at)
@@ -523,7 +530,7 @@ impl ClientView {
             .gap_2()
             .px_3()
             .h(px(52.))
-            .border_b_1()
+            .border_b(kit::line())
             .border_color(theme::rgb(theme::LINE))
             .child(icon(Icon::Search, 18., theme::rgb(theme::MUTED)))
             .child(div().flex_1().child(self.shell.palette_field.clone()))
@@ -537,15 +544,14 @@ impl ClientView {
         let room = window.viewport_size();
         let body = kit::raised()
             .w(px(560.).min(room.width - px(24.)))
-            .rounded(px(kit::CARD))
+            .rounded(kit::corner(kit::CARD))
             .overflow_hidden()
             .child(field)
             .child(div().p_1().children(lines).children(nothing));
-        let calm = self.state.layout.calm;
         let holder = self
             .overlay_keys(div().id("palette"), cx)
             .occlude()
-            .child(kit::appear(body, "palette", calm));
+            .child(kit::appear(body, "palette"));
         let shade = div()
             .absolute()
             .inset_0()

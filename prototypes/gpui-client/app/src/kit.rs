@@ -3,13 +3,12 @@
 //! Colours come from `theme`, pictures from `icons`; whatever is pressed still goes through
 //! `ClientView::press`, which adds the keyboard and assistive technology.
 
-use std::sync::atomic::{AtomicU32, Ordering};
-
 use gpui::{
-    Animation, AnimationExt, AnyElement, BoxShadow, Context, Div, FontWeight, Pixels, SharedString,
-    Stateful, Window, div, hsla, point, prelude::*, px,
+    Animation, AnimationExt, AnyElement, BoxShadow, Context, Div, FontWeight, Pixels, Rgba,
+    SharedString, Stateful, Window, div, hsla, point, prelude::*, px,
 };
 
+use crate::appearance::{self, Dial, Pick};
 use crate::icons::{Icon, icon};
 use crate::press::Press;
 use crate::theme::{self, Paint};
@@ -27,17 +26,27 @@ pub const BODY: f32 = 14.;
 pub const TITLE: f32 = 16.;
 pub const HEADLINE: f32 = 22.;
 
-/// Percent.
-static TEXT_SCALE: AtomicU32 = AtomicU32::new(100);
-pub const TEXT_SCALES: [u32; 4] = [90, 100, 115, 130];
-
-pub fn set_text_scale(percent: u32) {
-    TEXT_SCALE.store(percent, Ordering::Relaxed);
-}
-
 /// A size of text, as large as the person wants it.
 pub fn text(size: f32) -> Pixels {
-    px((size * TEXT_SCALE.load(Ordering::Relaxed) as f32 / 100.).round())
+    px((size * appearance::dial(Dial::TEXT) / 100.).round())
+}
+
+/// A corner, as round as the person wants it.
+pub fn corner(radius: f32) -> Pixels {
+    px((radius * appearance::dial(Dial::CORNER) / 100.).round())
+}
+
+/// The line between the parts of the window.
+pub fn line() -> Pixels {
+    px(appearance::dial(Dial::BORDER))
+}
+
+/// The ground of a part of the window: what is behind the window may shine through.
+pub fn ground(paint: Paint) -> Rgba {
+    Rgba {
+        a: appearance::panels_alpha(),
+        ..theme::rgb(paint)
+    }
 }
 
 /// How much a button wants to be seen.
@@ -49,6 +58,14 @@ pub enum Look {
     Primary,
     /// Cannot be undone.
     Danger,
+}
+
+/// Names and headings, in their font.
+pub fn headline(el: Div) -> Div {
+    match &appearance::worn().fonts[2] {
+        Some(font) => el.font_family(font.clone()),
+        None => el,
+    }
 }
 
 /// The body of a button with words. Give it to `ClientView::press`.
@@ -66,7 +83,7 @@ pub fn button(label: impl Into<SharedString>, look: Look) -> Div {
         .min_h(px(28.))
         .px_3()
         .py_0p5()
-        .rounded(px(SMALL))
+        .rounded(corner(SMALL))
         .bg(theme::rgb(ground))
         .hover(|d| d.bg(theme::rgb(over)))
         .text_size(text(LABEL))
@@ -81,7 +98,7 @@ pub fn chip(label: impl Into<SharedString>, on: bool) -> Div {
         .items_center()
         .min_h(px(26.))
         .px_2p5()
-        .rounded(px(13.))
+        .rounded(corner(13.))
         .bg(theme::rgb(if on { theme::CHOSEN } else { theme::BUTTON }))
         .when(!on, |d| d.hover(|d| d.bg(theme::rgb(theme::EDGE))))
         .text_size(text(LABEL))
@@ -134,18 +151,21 @@ pub fn overline(words: impl Into<SharedString>) -> Div {
 
 /// What lies above everything else: menus, dialogs.
 pub fn raised() -> Div {
-    let shade = |alpha, y, blur| BoxShadow {
-        color: hsla(0., 0., 0., alpha),
+    let depth = appearance::dial(Dial::SHADOW) / 100.;
+    let shade = |alpha: f32, y, blur| BoxShadow {
+        color: hsla(0., 0., 0., (alpha * depth).min(0.9)),
         offset: point(px(0.), px(y)),
         blur_radius: px(blur),
         spread_radius: px(0.),
     };
     div()
-        .bg(theme::rgb(theme::PANEL))
-        .border_1()
+        .bg(theme::rgb(theme::MENU))
+        .border(line().max(px(1.)))
         .border_color(theme::rgb(theme::EDGE))
-        .rounded(px(ROUND))
-        .shadow(vec![shade(0.28, 8., 24.), shade(0.18, 2., 6.)])
+        .rounded(corner(ROUND))
+        .when(depth > 0., |d| {
+            d.shadow(vec![shade(0.28, 8., 24.), shade(0.18, 2., 6.)])
+        })
 }
 
 /// Says that there is nothing here, and what one can do about it.
@@ -183,11 +203,12 @@ pub fn nothing(sign: Icon, title: impl Into<SharedString>, hint: impl Into<Share
 }
 
 /// Comes into sight, unless the person wants things to stay calm.
-pub fn appear(what: Div, id: &'static str, calm: bool) -> AnyElement {
-    if calm {
+pub fn appear(what: Div, id: &'static str) -> AnyElement {
+    if appearance::picked(Pick::MOTION) == "calm" {
         return what.into_any_element();
     }
-    let motion = Animation::new(std::time::Duration::from_millis(110));
+    let length = 0.11 / (appearance::dial(Dial::SPEED) / 100.);
+    let motion = Animation::new(std::time::Duration::from_secs_f32(length));
     what.with_animation(id, motion, |d, at| d.opacity(at))
         .into_any_element()
 }
@@ -202,7 +223,7 @@ impl ClientView {
         cx: &Context<Self>,
         run: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
     ) -> Stateful<Div> {
-        let color = if on { theme::STRONG } else { theme::MUTED };
+        let color = if on { theme::STRONG } else { theme::SIGN };
         self.signed_button(press, sign, color, on, cx, run)
     }
 
@@ -222,7 +243,7 @@ impl ClientView {
             .items_center()
             .justify_center()
             .size(px(32.))
-            .rounded(px(SMALL))
+            .rounded(corner(SMALL))
             .when(on, |d| d.bg(theme::rgb(theme::BUTTON)))
             .hover(|d| d.bg(theme::rgb(theme::BUTTON)))
             .child(icon(sign, 19., theme::rgb(color)));

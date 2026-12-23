@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 
+use crate::appearance::{self, Dial, Pick};
 use gpui::{AssetSource, Result, Rgba, SharedString, Svg, prelude::*, px, svg};
 
 macro_rules! icons {
@@ -78,6 +79,7 @@ icons! {
     Check = r#"<path d="M5 12.500l4.500 4.500L19 7.500"/>"#,
     Down = r#"<path d="M6 9.500l6 6 6-6"/>"#,
     Right = r#"<path d="M9.500 6l6 6-6 6"/>"#,
+    Left = r#"<path d="M14.500 6l-6 6 6 6"/>"#,
     Retry = r#"<path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400L19.500 9M19.500 4v5h-5"/>"#,
     Play = r#"<path d="M7 4.500v15l12-7.500z"/>"#,
     Pause = r#"<path d="M8 5v14M16 5v14" stroke-width="3"/>"#,
@@ -92,23 +94,37 @@ icons! {
 }
 
 impl Icon {
-    fn path(self) -> SharedString {
-        format!("icons/{}.svg", self.name()).into()
+    /// The style and the width of the line (in hundredths) are part of the name, because GPUI keeps
+    /// what it drew under it.
+    fn path(self, style: &str, stroke: u32) -> SharedString {
+        format!("icons/{style}-{stroke}/{}.svg", self.name()).into()
     }
 
-    fn source(self) -> String {
-        format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{}</svg>"##,
-            self.body()
-        )
+    fn source(self, style: &str, stroke: u32) -> Option<String> {
+        let (fill, cap, join) = match style {
+            "outline" => ("none", "round", "round"),
+            "filled" => ("#000", "round", "round"),
+            "geometric" => ("none", "butt", "miter"),
+            _ => return None,
+        };
+        let width = f64::from(stroke.clamp(100, 260)) / 100.;
+        let body = self.body();
+        Some(format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="{fill}" fill-opacity="0.3" stroke="#000" stroke-width="{width}" stroke-linecap="{cap}" stroke-linejoin="{join}">{body}</svg>"##
+        ))
     }
 }
 
 /// `icon`, `size` pixels wide. It says nothing to a screen reader: what it stands in has a name.
 pub fn icon(icon: Icon, size: f32, color: Rgba) -> Svg {
+    let (style, stroke, scale) = (
+        appearance::picked(Pick::ICONS),
+        appearance::dial(Dial::STROKE),
+        appearance::dial(Dial::ICON) / 100.,
+    );
     svg()
-        .path(icon.path())
-        .size(px(size))
+        .path(icon.path(style, stroke as u32))
+        .size(px((size * scale).round()))
         .flex_none()
         .text_color(color)
 }
@@ -118,15 +134,18 @@ pub struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        let wanted = path
-            .strip_prefix("icons/")
-            .and_then(|name| name.strip_suffix(".svg"));
-        let found = Icon::ALL.iter().find(|i| Some(i.name()) == wanted);
-        Ok(found.map(|icon| Cow::Owned(icon.source().into_bytes())))
+        let source = || {
+            let name = path.strip_prefix("icons/")?.strip_suffix(".svg")?;
+            let (look, name) = name.split_once('/')?;
+            let (style, stroke) = look.split_once('-')?;
+            let icon = Icon::ALL.iter().find(|i| i.name() == name)?;
+            icon.source(style, stroke.parse().ok()?)
+        };
+        Ok(source().map(|text| Cow::Owned(text.into_bytes())))
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        let all = Icon::ALL.iter().map(|icon| icon.path());
+        let all = Icon::ALL.iter().map(|icon| icon.path("outline", 180));
         Ok(all.filter(|p| p.starts_with(path)).collect())
     }
 }
@@ -137,8 +156,10 @@ mod tests {
 
     #[test]
     fn every_icon_is_a_file_with_a_picture() {
-        for icon in Icon::ALL {
-            let file = Assets.load(&icon.path()).unwrap();
+        let styles = Pick::ICONS.info().options.iter();
+        let all = styles.flat_map(|(style, _)| Icon::ALL.iter().map(move |i| (*style, i)));
+        for (style, icon) in all {
+            let file = Assets.load(&icon.path(style, 180)).unwrap();
             let text = String::from_utf8(file.unwrap().into_owned()).unwrap();
             assert!(!icon.body().trim().is_empty(), "{icon:?}");
             // Every element closes itself, and nothing reaches out of the file.
@@ -151,6 +172,12 @@ mod tests {
         }
         assert_eq!(Assets.list("icons/").unwrap().len(), Icon::ALL.len());
         assert!(Assets.load("icons/../secret").unwrap().is_none());
-        assert!(Assets.load("Search").unwrap().is_none());
+        for wrong in [
+            "Search",
+            "icons/neon-180/Search.svg",
+            "icons/outline-x/Search.svg",
+        ] {
+            assert!(Assets.load(wrong).unwrap().is_none(), "{wrong}");
+        }
     }
 }

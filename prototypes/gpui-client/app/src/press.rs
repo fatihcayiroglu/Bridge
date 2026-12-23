@@ -22,6 +22,16 @@ const BASE: u64 = 1_000_000_000;
 const LAST: isize = 30;
 
 type Run = Rc<dyn Fn(&mut ClientView, &mut Window, &mut Context<ClientView>)>;
+/// One step down (-1) or up (1).
+type Step = Rc<dyn Fn(&mut ClientView, i32, &mut Context<ClientView>)>;
+
+/// A value that is chosen by sliding.
+struct Slide {
+    /// Now, least, most, step.
+    range: [f32; 4],
+    words: String,
+    step: Step,
+}
 
 /// What a button is.
 pub struct Press {
@@ -30,6 +40,7 @@ pub struct Press {
     on: Option<bool>,
     row: Option<(bool, String)>,
     node: Option<u64>,
+    slide: Option<Slide>,
 }
 
 impl Press {
@@ -41,7 +52,21 @@ impl Press {
             on: None,
             row: None,
             node: None,
+            slide: None,
         }
+    }
+
+    /// A slider: `range` is the value now, the least, the most, and the step; `words` is how the
+    /// value is read. The arrow keys and assistive technology step it.
+    pub(crate) fn slides(
+        mut self,
+        range: [f32; 4],
+        words: String,
+        step: impl Fn(&mut ClientView, i32, &mut Context<ClientView>) + 'static,
+    ) -> Self {
+        let step: Step = Rc::new(step);
+        self.slide = Some(Slide { range, words, step });
+        self
     }
 
     pub(crate) fn name(&self) -> &str {
@@ -140,6 +165,8 @@ pub struct RowCursor {
 pub enum Intent {
     Press(String),
     Focus(String),
+    /// Move a slider.
+    Step(String, i32),
 }
 
 impl ClientView {
@@ -153,6 +180,7 @@ impl ClientView {
     ) -> Stateful<Div> {
         let run: Run = Rc::new(run);
         let key = press.key.clone();
+        let step = press.slide.as_ref().map(|s| s.step.clone());
         let chosen = self
             .row_cursor
             .as_ref()
@@ -172,6 +200,19 @@ impl ClientView {
                     .focus(|s| s.border_color(theme::rgb(theme::STRONG)))
             })
             .on_click(cx.listener(move |v, _: &ClickEvent, window, cx| run(v, window, cx)))
+            .when_some(step, |d, step| {
+                d.on_key_down(cx.listener(move |v, e: &gpui::KeyDownEvent, _, cx| {
+                    let by = match e.keystroke.key.as_str() {
+                        "left" | "down" => -1,
+                        "right" | "up" => 1,
+                        "pagedown" => -5,
+                        "pageup" => 5,
+                        _ => return,
+                    };
+                    cx.stop_propagation();
+                    step(v, by, cx);
+                }))
+            })
             .child(a11y::track(id.0, &self.bounds))
     }
 
@@ -220,6 +261,16 @@ impl ClientView {
             Intent::Press(key) => {
                 self.press_named(&key, window, cx);
             }
+            Intent::Step(key, by) => {
+                let step = {
+                    let presses = self.presses.borrow();
+                    let slide = presses.get(&key).and_then(|s| s.press.slide.as_ref());
+                    slide.map(|s| s.step.clone())
+                };
+                if let Some(step) = step {
+                    step(self, by, cx);
+                }
+            }
             Intent::Focus(key) => {
                 let (focus, row) = match self.presses.borrow().get(&key) {
                     Some(s) => (s.focus.clone(), s.press.row.clone()),
@@ -240,9 +291,12 @@ impl ClientView {
         let presses = self.presses.borrow();
         let shown = presses.shown.iter().find(|s| s.id == target)?;
         let key = shown.press.key.clone();
+        let slides = shown.press.slide.is_some();
         match action {
             Action::Click => Some(Intent::Press(key)),
             Action::Focus => Some(Intent::Focus(key)),
+            Action::Increment if slides => Some(Intent::Step(key, 1)),
+            Action::Decrement if slides => Some(Intent::Step(key, -1)),
             _ => None,
         }
     }
@@ -264,7 +318,19 @@ impl ClientView {
                     node.set_toggled(if on { Toggled::True } else { Toggled::False });
                 }
                 node.add_action(Action::Focus);
-                node.add_action(Action::Click);
+                if let Some(slide) = &s.press.slide {
+                    node.set_role(Role::Slider);
+                    node.set_value(slide.words.clone());
+                    let [now, least, most, step] = slide.range.map(f64::from);
+                    node.set_numeric_value(now);
+                    node.set_min_numeric_value(least);
+                    node.set_max_numeric_value(most);
+                    node.set_numeric_value_step(step);
+                    node.add_action(Action::Increment);
+                    node.add_action(Action::Decrement);
+                } else {
+                    node.add_action(Action::Click);
+                }
                 if let Some(b) = bounds.get(&s.id.0) {
                     node.set_bounds(a11y::rect(b));
                 }

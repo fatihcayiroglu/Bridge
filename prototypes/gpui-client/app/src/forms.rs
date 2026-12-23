@@ -76,6 +76,11 @@ pub enum Field {
     Icon,
     FeedAddress,
     FeedSecret,
+    LookColour,
+    LookFont,
+    LookName,
+    RuleFrom,
+    RuleTo,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -135,10 +140,12 @@ pub enum Button {
     DoSecurity,
     CancelSecurity,
     SavePost,
+    RenameLook,
+    AddHours,
 }
 
 impl Field {
-    pub const ALL: [Field; 46] = [
+    pub const ALL: [Field; 51] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -185,6 +192,11 @@ impl Field {
         Field::Icon,
         Field::FeedAddress,
         Field::FeedSecret,
+        Field::LookColour,
+        Field::LookFont,
+        Field::LookName,
+        Field::RuleFrom,
+        Field::RuleTo,
     ];
 
     pub fn id(self) -> NodeId {
@@ -237,12 +249,17 @@ impl Field {
             Field::Icon => Msg::IconField,
             Field::FeedAddress => Msg::FeedAddress,
             Field::FeedSecret => Msg::FeedSecret,
+            Field::LookColour => Msg::ColourHex,
+            Field::LookFont => Msg::FontSearch,
+            Field::LookName => Msg::ProfileName,
+            Field::RuleFrom => Msg::RuleFrom,
+            Field::RuleTo => Msg::RuleTo,
         }
     }
 }
 
 impl Button {
-    pub const ALL: [Button; 55] = [
+    pub const ALL: [Button; 57] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -298,6 +315,8 @@ impl Button {
         Button::DoSecurity,
         Button::CancelSecurity,
         Button::SavePost,
+        Button::RenameLook,
+        Button::AddHours,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -381,6 +400,8 @@ impl Button {
             | Button::SaveBot
             | Button::SaveRole
             | Button::SavePost => Msg::Save,
+            Button::RenameLook => Msg::ProfileRename,
+            Button::AddHours => Msg::RuleAdd,
             Button::SaveStatus => Msg::ProfileStatusSave,
             Button::CreatePoll => Msg::PollCreate,
             Button::SendLater => Msg::LaterAdd,
@@ -447,6 +468,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                     .or_else(|| event(l, state))
                     .or_else(|| profile(l, state))
                     .or_else(|| asset(l, state))
+                    .or_else(|| look(l, state))
                     .or_else(|| forum(l, state));
             };
             let all = [Button::StepUp, Button::CancelStepUp];
@@ -837,6 +859,34 @@ pub fn asset(l: Locale, state: &AppState) -> Option<Form> {
     })
 }
 
+/// The fields of the page of the studio that is open.
+pub fn look(l: Locale, state: &AppState) -> Option<Form> {
+    use crate::appearance::Page;
+    let studio = &state.studio;
+    if !state.is_panel_open(Panel::Appearance) || !studio.advanced || covered(state) {
+        return None;
+    }
+    let (title, fields, buttons): (_, &[Field], &[Button]) = match studio.page {
+        Page::Colours => (Msg::StudioColours, &[Field::LookColour], &[]),
+        Page::Text => (Msg::StudioText, &[Field::LookFont], &[]),
+        Page::Profiles => (
+            Msg::StudioProfiles,
+            &[Field::LookName, Field::RuleFrom, Field::RuleTo],
+            &[Button::RenameLook, Button::AddHours],
+        ),
+        _ => return None,
+    };
+    Some(Form {
+        title: i18n::text(l, title).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: fields.to_vec(),
+        buttons: buttons.to_vec(),
+        error: None,
+    })
+}
+
 /// The words of one's own profile, in the profile panel.
 pub fn profile(l: Locale, state: &AppState) -> Option<Form> {
     if !state.is_panel_open(Panel::Profile) || covered(state) {
@@ -886,7 +936,7 @@ pub fn friend(l: Locale, state: &AppState) -> Option<Form> {
 /// The new post of an open forum, or the search in it. The forms of `current` before it go first.
 pub fn forum(l: Locale, state: &AppState) -> Option<Form> {
     let in_panel = [
-        stage, bot, role, security, friend, poll, later, server, group, event, profile, asset,
+        stage, bot, role, security, friend, poll, later, server, group, event, profile, asset, look,
     ]
     .iter()
     .any(|f| f(l, state).is_some());
@@ -1000,6 +1050,11 @@ impl ClientView {
             Field::BotAbout => &self.bot_fields[1],
             Field::FeedAddress => &self.bot_fields[2],
             Field::FeedSecret => &self.bot_fields[3],
+            Field::LookColour => &self.studio.colour,
+            Field::LookFont => &self.studio.font,
+            Field::LookName => &self.studio.name,
+            Field::RuleFrom => &self.studio.from,
+            Field::RuleTo => &self.studio.to,
             Field::RoleName => &self.role_name_text_field,
             Field::RoleColor => &self.role_color_text_field,
             Field::AccountPassword => &self.security_fields[0],
@@ -1068,6 +1123,8 @@ impl ClientView {
             }
             Button::ChooseStickers | Button::SaveAsset => self.submit_asset(cx),
             Button::CancelAsset => self.cancel_asset(cx),
+            Button::RenameLook => self.rename_profile(cx),
+            Button::AddHours => self.add_hours(cx),
             Button::SaveRole => self.submit_role(cx),
             Button::CancelRole => self.write_role(None, cx),
             Button::DoSecurity => self.submit_security(cx),
@@ -1235,6 +1292,7 @@ impl ClientView {
                 .relative()
                 .px_3()
                 .py_1()
+                .rounded(crate::kit::corner(crate::kit::SMALL))
                 .border_1()
                 .border_color(theme::rgb(theme::EDGE))
                 .bg(theme::rgb(if chosen {

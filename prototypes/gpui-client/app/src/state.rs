@@ -1092,7 +1092,8 @@ pub struct AppState {
     pub sound_loudness: social::Loudness,
     pub(crate) sound: crate::sound_prefs::SoundPrefs,
     /// Where the choice of colours is kept.
-    pub(crate) theme_file: Option<std::path::PathBuf>,
+    pub looks: crate::appearance::Looks,
+    pub studio: crate::appearance::Studio,
     /// Pictures that no message brought: stickers, servers, this person.
     pub(crate) pictures: Vec<String>,
     pub audio_devices: AudioDevices,

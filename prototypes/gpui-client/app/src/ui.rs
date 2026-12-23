@@ -31,6 +31,7 @@ use gpui::{
 };
 use tokio::sync::mpsc::UnboundedSender;
 
+use crate::appearance::{self, Pick};
 use crate::icons::Icon;
 use crate::kit;
 use crate::notes::Notes;
@@ -59,6 +60,7 @@ use crate::{
 mod menu;
 mod message;
 mod shell;
+mod studio;
 
 /// Quick reactions offered on every row that has a reaction contract.
 const QUICK_REACTIONS: [&str; 3] = ["👍", "❤️", "😂"];
@@ -264,6 +266,7 @@ actions!(
         ToggleSearch,
         OpenPalette,
         ToggleSidebar,
+        SafeLook,
         OverlayClose
     ]
 );
@@ -321,6 +324,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("escape", SearchClose, Some(CTX_SEARCH)),
         KeyBinding::new("secondary-k", OpenPalette, r),
         KeyBinding::new("secondary-b", ToggleSidebar, r),
+        // The way out of a look nobody can read. It works on every keyboard and in every field.
+        KeyBinding::new("secondary-shift-f9", SafeLook, None),
     ]);
     // Also while the field of the palette has the keyboard.
     let field = format!("{CTX_OVERLAY} > {}", bridge_text_field::KEY_CONTEXT);
@@ -497,6 +502,7 @@ pub struct ClientView {
     pub bounds: BoundsMap,
     last_a11y: Option<String>,
     shell: shell::Shell,
+    pub(crate) studio: studio::Studio,
     fresh: Option<Fresh>,
     /// Size of the command stream for diagnostics, without retaining payloads.
     pub commands_sent: usize,
@@ -509,8 +515,11 @@ impl ClientView {
         cx: &mut Context<Self>,
     ) -> Self {
         theme::look_at(window, cx);
-        cx.observe_window_appearance(window, |_, window, cx| theme::look_at(window, cx))
-            .detach();
+        cx.observe_window_appearance(window, |v, window, cx| {
+            theme::look_at(window, cx);
+            v.follow_rules(cx);
+        })
+        .detach();
         let composer = cx.new(|cx| {
             let mut f = TextField::new(cx);
             f.placeholder = i18n::t(Msg::ComposerPlaceholder).into();
@@ -1001,6 +1010,7 @@ impl ClientView {
             bounds: Rc::new(RefCell::new(HashMap::new())),
             last_a11y: None,
             shell: shell::Shell::new(cx),
+            studio: studio::Studio::new(cx),
             fresh: None,
             commands_sent: 0,
         }
@@ -1090,7 +1100,7 @@ impl ClientView {
             .id("chess-panel")
             .px_4()
             .py_2()
-            .border_t_1()
+            .border_t(kit::line())
             .border_color(theme::rgb(theme::LINE))
             .flex()
             .flex_col()
@@ -1717,7 +1727,7 @@ impl ClientView {
             .id("draw-activity-panel")
             .px_4()
             .py_2()
-            .border_t_1()
+            .border_t(kit::line())
             .border_color(theme::rgb(theme::LINE))
             .flex()
             .flex_col()
@@ -1936,7 +1946,7 @@ impl ClientView {
             .id("watch-panel")
             .px_4()
             .py_2()
-            .border_t_1()
+            .border_t(kit::line())
             .border_color(theme::rgb(theme::LINE))
             .flex()
             .flex_col()
@@ -2369,7 +2379,7 @@ impl ClientView {
                             div()
                                 .px_2()
                                 .py_1()
-                                .border_b_1()
+                                .border_b(kit::line())
                                 .border_color(theme::rgb(theme::LINE))
                                 .text_size(kit::text(12.))
                                 .child(name.clone()),
@@ -2590,7 +2600,7 @@ impl ClientView {
         let watch_header = div()
             .px_3()
             .py_2()
-            .border_t_1()
+            .border_t(kit::line())
             .border_color(theme::rgb(theme::LINE))
             .flex()
             .flex_col()
@@ -3170,7 +3180,7 @@ impl ClientView {
                             div()
                                 .px_2()
                                 .py_1()
-                                .border_b_1()
+                                .border_b(kit::line())
                                 .border_color(theme::rgb(theme::LINE))
                                 .text_size(kit::text(12.))
                                 .when(moderation.selected_report_idx == Some(ix), |d| {
@@ -3234,7 +3244,7 @@ impl ClientView {
                     div()
                         .px_3()
                         .py_1()
-                        .border_t_1()
+                        .border_t(kit::line())
                         .border_color(theme::rgb(theme::LINE))
                         .flex()
                         .flex_col()
@@ -3255,7 +3265,7 @@ impl ClientView {
                             .id(("audit-log-entry", ix))
                             .px_2()
                             .py_1()
-                            .border_b_1()
+                            .border_b(kit::line())
                             .border_color(theme::rgb(theme::LINE))
                             .text_size(kit::text(11.))
                             .text_color(theme::rgb(theme::MUTED))
@@ -3275,7 +3285,7 @@ impl ClientView {
                     div()
                         .px_3()
                         .py_1()
-                        .border_t_1()
+                        .border_t(kit::line())
                         .border_color(theme::rgb(theme::LINE))
                         .flex()
                         .flex_col()
@@ -3296,7 +3306,7 @@ impl ClientView {
                             .id(("ban-entry", ix))
                             .px_2()
                             .py_1()
-                            .border_b_1()
+                            .border_b(kit::line())
                             .border_color(theme::rgb(theme::LINE))
                             .text_size(kit::text(11.))
                             .text_color(theme::rgb(theme::MUTED))
@@ -3422,7 +3432,7 @@ impl ClientView {
                             .id(("role-row", server_ix))
                             .px_2()
                             .py_1()
-                            .border_b_1()
+                            .border_b(kit::line())
                             .border_color(theme::rgb(theme::LINE))
                             .flex()
                             .items_center()
@@ -3677,7 +3687,7 @@ impl ClientView {
                                 .id(("automod-row-edit", server_ix))
                                 .px_2()
                                 .py_1()
-                                .border_b_1()
+                                .border_b(kit::line())
                                 .border_color(theme::rgb(theme::LINE))
                                 .flex()
                                 .items_center()
@@ -3811,7 +3821,7 @@ impl ClientView {
                                 .id(("automod-row", server_ix))
                                 .px_2()
                                 .py_1()
-                                .border_b_1()
+                                .border_b(kit::line())
                                 .border_color(theme::rgb(theme::LINE))
                                 .flex()
                                 .items_center()
@@ -3951,7 +3961,7 @@ impl ClientView {
                     .id("create-automod-form")
                     .px_3()
                     .py_2()
-                    .border_t_1()
+                    .border_t(kit::line())
                     .border_color(theme::rgb(theme::LINE))
                     .flex()
                     .flex_col()
@@ -4104,7 +4114,7 @@ impl ClientView {
                             .id(("community-server", ix))
                             .px_2()
                             .py_1()
-                            .border_b_1()
+                            .border_b(kit::line())
                             .border_color(theme::rgb(theme::LINE))
                             .flex()
                             .items_center()
@@ -4193,7 +4203,7 @@ impl ClientView {
                 let export_card = div()
                     .px_3()
                     .py_2()
-                    .border_t_1()
+                    .border_t(kit::line())
                     .border_color(theme::rgb(theme::LINE))
                     .flex()
                     .flex_col()
@@ -4254,7 +4264,7 @@ impl ClientView {
                     div()
                         .px_3()
                         .py_2()
-                        .border_t_1()
+                        .border_t(kit::line())
                         .border_color(theme::rgb(theme::LINE))
                         .bg(theme::rgb(theme::GOOD_BACK))
                         .flex()
@@ -4292,7 +4302,7 @@ impl ClientView {
                     div()
                         .px_3()
                         .py_2()
-                        .border_t_1()
+                        .border_t(kit::line())
                         .border_color(theme::rgb(theme::LINE))
                         .bg(theme::rgb(theme::BAD_BACK))
                         .text_size(kit::text(11.))
@@ -4308,7 +4318,7 @@ impl ClientView {
                     div()
                         .px_3()
                         .py_2()
-                        .border_t_1()
+                        .border_t(kit::line())
                         .border_color(theme::rgb(theme::LINE))
                         .bg(theme::rgb(theme::GOOD_BACK))
                         .text_size(kit::text(11.))
@@ -4325,7 +4335,7 @@ impl ClientView {
                     div()
                         .px_3()
                         .py_2()
-                        .border_t_1()
+                        .border_t(kit::line())
                         .border_color(theme::rgb(theme::LINE))
                         .bg(theme::rgb(theme::GOOD_BACK))
                         .flex()
@@ -4364,7 +4374,7 @@ impl ClientView {
                     div()
                         .px_3()
                         .py_2()
-                        .border_t_1()
+                        .border_t(kit::line())
                         .border_color(theme::rgb(theme::LINE))
                         .bg(theme::rgb(theme::BAD_BACK))
                         .text_size(kit::text(11.))
@@ -4381,7 +4391,7 @@ impl ClientView {
                     div()
                         .px_3()
                         .py_2()
-                        .border_t_1()
+                        .border_t(kit::line())
                         .border_color(theme::rgb(theme::LINE))
                         .bg(theme::rgb(theme::GOOD_BACK))
                         .text_size(kit::text(11.))
@@ -4407,7 +4417,7 @@ impl ClientView {
             div()
                 .px_3()
                 .py_2()
-                .border_t_1()
+                .border_t(kit::line())
                 .border_color(theme::rgb(theme::LINE))
                 .bg(theme::rgb(theme::WARN_BACK))
                 .child(self.form_view(&form, cx)),
@@ -4424,7 +4434,7 @@ impl ClientView {
         let header = div()
             .px_3()
             .py_2()
-            .border_b_1()
+            .border_b(kit::line())
             .border_color(theme::rgb(theme::LINE))
             .flex()
             .items_center()
@@ -4543,7 +4553,7 @@ impl ClientView {
                                 .key_context(CTX_SEARCH)
                                 .px_2()
                                 .py_1()
-                                .border_b_1()
+                                .border_b(kit::line())
                                 .border_color(theme::rgb(theme::LINE))
                                 .when(selected, |d| {
                                     d.bg(theme::rgb(theme::BUTTON))
@@ -4704,7 +4714,7 @@ impl ClientView {
             .id("draw-panel")
             .px_4()
             .py_2()
-            .border_t_1()
+            .border_t(kit::line())
             .border_color(theme::rgb(theme::LINE))
             .flex()
             .flex_col()
@@ -6163,6 +6173,7 @@ impl ClientView {
             .text_color(theme::rgb(theme::TEXT))
             .on_action(cx.listener(|_, _: &FocusNext, w, _| w.focus_next()))
             .on_action(cx.listener(|_, _: &FocusPrev, w, _| w.focus_prev()))
+            .on_action(cx.listener(|v, _: &SafeLook, _, cx| v.safe_look(cx)))
             .child(
                 div()
                     .w(px(360.))
@@ -6254,8 +6265,9 @@ impl ClientView {
                 .h_full()
                 .flex()
                 .flex_col()
-                .border_l_1()
+                .border_l(kit::line())
                 .border_color(theme::rgb(theme::LINE))
+                .bg(kit::ground(theme::CHAT))
                 .child(
                     div()
                         .px_3()
@@ -6432,10 +6444,11 @@ impl ClientView {
                 .flex_none()
                 .max_h(gpui::relative(0.68))
                 .overflow_y_scroll()
-                .border_b_1()
+                .border_b(kit::line())
                 .border_color(theme::rgb(theme::LINE))
                 .children(playing)
         });
+        self.list_fonts(cx);
         let update = self.update_bar(cx);
         let settings = self.settings(window, cx);
         let aside = self.aside(window, cx);
@@ -6445,6 +6458,7 @@ impl ClientView {
             .h_full()
             .flex()
             .flex_col()
+            .bg(kit::ground(theme::CHAT))
             .child(self.header(window, cx))
             .children(update)
             .children(self.trouble())
@@ -6493,12 +6507,30 @@ impl ClientView {
             .children(self.report_view(cx))
             .children(self.note_bar(cx))
             .child(self.composer_bar(cx));
-        self.root_keys(cx)
-            .child(self.rail(cx))
-            .children(sidebar)
+        let place = appearance::picked;
+        let root = self.root_keys(cx);
+        let rail = |side: &str| (place(Pick::RAIL) == side).then(|| self.rail(cx));
+        let (mut sidebar, mut aside) = (sidebar, aside);
+        let before = (place(Pick::SIDEBAR) == "left").then(|| sidebar.take());
+        let aside_before = (place(Pick::ASIDE) == "left").then(|| aside.take());
+        let middle = div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .flex()
+            .children(rail("left"))
+            .children(before.flatten())
+            .children(aside_before.flatten())
             .child(main)
             .children(thread_pane)
             .children(aside)
+            .children(sidebar)
+            .children(rail("right"));
+        root.children(self.trial_bar(cx))
+            .children(rail("top"))
+            .child(middle)
+            .children(rail("bottom"))
             .children(settings)
             .children(self.question(cx))
             .children(self.overlay_view(window, cx))
@@ -6557,17 +6589,33 @@ impl ClientView {
             v.composer.update(cx, |f, cx| f.request_submit(cx))
         });
         let adds = !self.compose_items().is_empty();
+        let group = || div().flex().gap_1().py(px(3.));
+        let add = adds.then_some(add);
+        let (before, after) = match appearance::picked(Pick::COMPOSER) {
+            "right" => {
+                let all = group().children(add).child(emoji);
+                (None, all.children(record).child(send))
+            }
+            "left" => {
+                let all = group().children(add).child(emoji).children(record);
+                (Some(all), group().child(send))
+            }
+            _ => {
+                let after = group().child(emoji).children(record).child(send);
+                (add.map(|add| group().child(add)), after)
+            }
+        };
         div().flex_none().px_4().pb_4().child(
             div()
                 .flex()
                 .items_end()
                 .gap_1()
                 .p_1()
-                .rounded(px(kit::CARD))
+                .rounded(kit::corner(kit::CARD))
                 .border_1()
                 .border_color(theme::rgb(theme::LINE))
-                .bg(theme::rgb(theme::RAISED))
-                .when(adds, |d| d.child(div().py(px(3.)).child(add)))
+                .bg(theme::rgb(theme::COMPOSER))
+                .children(before)
                 .child(
                     div()
                         .relative()
@@ -6576,15 +6624,7 @@ impl ClientView {
                         .child(self.composer.clone())
                         .child(a11y::track(a11y::COMPOSER.0, &self.bounds)),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .gap_1()
-                        .py(px(3.))
-                        .child(emoji)
-                        .children(record)
-                        .child(send),
-                ),
+                .child(after),
         )
     }
 
@@ -6594,9 +6634,14 @@ impl ClientView {
             .key_context(CTX_ROOT)
             .size_full()
             .flex()
+            .flex_col()
             .bg(theme::rgb(theme::GROUND))
             .text_color(theme::rgb(theme::TEXT))
             .text_size(kit::text(15.))
+            .when_some(appearance::worn().fonts[0].clone(), |d, font| {
+                d.font_family(font)
+            })
+            .children(self.backdrop())
             .on_action(cx.listener(|_, _: &FocusNext, w, _| w.focus_next()))
             .on_action(cx.listener(|_, _: &FocusPrev, w, _| w.focus_prev()))
             .on_action(cx.listener(|v, _: &FocusComposer, w, cx| {
@@ -6826,16 +6871,43 @@ impl ClientView {
             .on_action(cx.listener(|v, _: &PrevServer, _, cx| v.step_server(-1, cx)))
             .on_action(cx.listener(|v, _: &OpenPalette, w, cx| v.open_palette(w, cx)))
             .on_action(cx.listener(|v, _: &ToggleSidebar, w, cx| v.toggle_sidebar(w, cx)))
-            .on_mouse_move(cx.listener(|v, e: &gpui::MouseMoveEvent, w, cx| {
-                let held = e.pressed_button == Some(MouseButton::Left);
-                v.drag_edge(e.position, held, w, cx)
-            }))
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|v, e: &gpui::MouseUpEvent, w, cx| {
-                    v.drag_edge(e.position, false, w, cx)
-                }),
-            )
+            .on_action(cx.listener(|v, _: &SafeLook, _, cx| v.safe_look(cx)))
+            .child(Self::drags(cx))
+    }
+
+    /// Follows the mouse while it drags something, whatever it is over: a panel covers the root, so
+    /// the root's own listeners would not hear of it there.
+    fn drags(cx: &Context<Self>) -> impl IntoElement {
+        let (moved, released) = (cx.weak_entity(), cx.weak_entity());
+        gpui::canvas(
+            |_, _, _| {},
+            move |_, _, window, _| {
+                window.on_mouse_event(move |e: &gpui::MouseMoveEvent, phase, w, cx| {
+                    if phase.capture() {
+                        let held = e.pressed_button == Some(MouseButton::Left);
+                        let _ = moved.update(cx, |v, cx| v.drag(e.position, held, w, cx));
+                    }
+                });
+                window.on_mouse_event(move |e: &gpui::MouseUpEvent, phase, w, cx| {
+                    if phase.capture() && e.button == MouseButton::Left {
+                        let _ = released.update(cx, |v, cx| v.drag(e.position, false, w, cx));
+                    }
+                });
+            },
+        )
+        .absolute()
+        .size_0()
+    }
+
+    fn drag(
+        &mut self,
+        to: gpui::Point<Pixels>,
+        held: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.drag_edge(to, held, window, cx);
+        self.drag_dial(to, held, cx);
     }
 }
 
@@ -6854,7 +6926,7 @@ impl Render for Hint {
         kit::raised()
             .px_2()
             .py_1()
-            .rounded(px(kit::SMALL))
+            .rounded(kit::corner(kit::SMALL))
             .bg(theme::rgb(theme::HINT))
             .text_color(theme::rgb(theme::STRONG))
             .text_size(kit::text(kit::LABEL))

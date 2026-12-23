@@ -4,6 +4,7 @@
 use gpui::{AnyElement, Point, deferred, relative};
 
 use super::*;
+use crate::appearance::{self, Pick};
 use crate::icons::{Icon, icon};
 use crate::kit;
 use crate::layout;
@@ -138,8 +139,9 @@ pub(super) fn panels() -> impl Iterator<Item = Entry> {
     BESIDE.into_iter().chain(ACCOUNT).chain(SERVER)
 }
 
+/// The studio stands beside the conversation: the window itself is its preview.
 pub(super) fn in_settings(panel: Panel) -> bool {
-    ACCOUNT.iter().chain(&SERVER).any(|(p, ..)| *p == panel)
+    panel != Panel::Appearance && ACCOUNT.iter().chain(&SERVER).any(|(p, ..)| *p == panel)
 }
 
 pub(super) fn channel_sign(kind: &str) -> Icon {
@@ -229,14 +231,29 @@ impl ClientView {
     /// The picture of somebody, or their initials. The name stands next to it, so it says nothing to
     /// a screen reader.
     pub(super) fn face(&self, name: &str, face: Option<&Face>, size: f32) -> gpui::Div {
+        self.face_as(name, face, size, appearance::picked(Pick::SHAPE))
+    }
+
+    pub(super) fn face_as(
+        &self,
+        name: &str,
+        face: Option<&Face>,
+        size: f32,
+        shape: &str,
+    ) -> gpui::Div {
+        let round = px(match shape {
+            "soft" => size * 0.28,
+            "square" => size * 0.06,
+            _ => size / 2.,
+        });
         let look = div().flex_none().size(px(size));
         let picture = face.and_then(|f| f.picture.as_ref());
         if let Some(picture) = picture.and_then(|url| self.images.get(url)) {
-            let picture = img(picture.clone()).size_full().rounded(px(size / 2.));
+            let picture = img(picture.clone()).size_full().rounded(round);
             return look.child(picture.object_fit(gpui::ObjectFit::Cover));
         }
         let color = (face.and_then(|f| f.color)).unwrap_or_else(|| color_of(name));
-        look.rounded(px(size / 2.))
+        look.rounded(round)
             .flex()
             .items_center()
             .justify_center()
@@ -274,6 +291,8 @@ impl ClientView {
     // ── the rail ──
 
     pub(super) fn rail(&self, cx: &Context<Self>) -> gpui::Div {
+        let side = appearance::picked(Pick::RAIL);
+        let across = side == "top" || side == "bottom";
         let home = self.at_home();
         let waiting: u64 = self.state.inbox.convs.iter().map(|c| c.unread).sum();
         let tile = |on: bool| {
@@ -291,17 +310,24 @@ impl ClientView {
         // Where one is, and where something is new.
         let slot = |on: bool, unread: bool| {
             let height = if on { 32. } else { 8. };
+            let from = px((44. - height) / 2.);
             let mark = div()
                 .absolute()
-                .left_0()
-                .top(px((44. - height) / 2.))
-                .w(px(4.))
-                .h(px(height))
-                .rounded_r(px(4.))
+                .rounded(px(2.))
                 .bg(theme::rgb(theme::STRONG));
+            let mark = match across {
+                true => mark.left(from).w(px(height)).h(px(4.)),
+                false => mark.top(from).h(px(height)).w(px(4.)),
+            };
+            let mark = match side {
+                "left" => mark.left_0(),
+                "right" => mark.right_0(),
+                "top" => mark.top(px(-8.)),
+                _ => mark.bottom(px(-8.)),
+            };
             div()
                 .relative()
-                .w_full()
+                .when(!across, |d| d.w_full())
                 .flex()
                 .flex_none()
                 .justify_center()
@@ -323,7 +349,7 @@ impl ClientView {
             d.child(
                 div()
                     .absolute()
-                    .right(px(6.))
+                    .right(px(if across { -4. } else { 6. }))
                     .bottom(px(-2.))
                     .child(kit::count(waiting as usize, theme::BADGE, theme::ON_BADGE)),
             )
@@ -371,39 +397,35 @@ impl ClientView {
                 v.toggle_panel(Panel::Servers, cx)
             })
             .tooltip(move |_, cx| Hint::show(add, cx));
-        div()
+        let apart = div().flex_none().bg(theme::rgb(theme::EDGE));
+        let list = div()
+            .id("rail-servers")
+            .flex_1()
+            .flex()
+            .items_center()
+            .gap_2();
+        let rail = div()
             .relative()
-            .w(px(RAIL))
-            .h_full()
             .flex_none()
             .flex()
-            .flex_col()
             .items_center()
             .gap_2()
-            .py_2()
-            .bg(theme::rgb(theme::ASIDE))
-            .child(first)
-            .child(
-                div()
-                    .w(px(28.))
-                    .h(px(1.))
-                    .flex_none()
-                    .bg(theme::rgb(theme::EDGE)),
-            )
-            .child(
-                div()
-                    .id("rail-servers")
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .overflow_y_scroll()
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap_2()
-                    .children(servers)
-                    .child(slot(false, false).child(add)),
-            )
+            .bg(kit::ground(theme::ASIDE));
+        let (rail, apart, list) = match across {
+            true => (
+                rail.h(px(60.)).w_full().px_3(),
+                apart.h(px(28.)).w(px(1.)),
+                list.min_w_0().h_full().overflow_x_scroll(),
+            ),
+            false => (
+                rail.w(px(RAIL)).h_full().flex_col().py_2(),
+                apart.w(px(28.)).h(px(1.)),
+                list.min_h_0().w_full().overflow_y_scroll().flex_col(),
+            ),
+        };
+        rail.child(first)
+            .child(apart)
+            .child(list.children(servers).child(slot(false, false).child(add)))
             .child(a11y::track(a11y::SERVERS.0, &self.bounds))
     }
 
@@ -417,6 +439,12 @@ impl ClientView {
             self.channel_list_view(window, cx)
         };
         let voice = self.voice_card(cx);
+        let own_first = appearance::picked(Pick::OWN_BAR) == "top";
+        let own = self.own_bar(own_first, cx);
+        let (above, below) = match own_first {
+            true => (Some(own), None),
+            false => (None, Some(own)),
+        };
         div()
             .relative()
             .w(px(self.state.layout.sidebar))
@@ -424,12 +452,21 @@ impl ClientView {
             .flex_none()
             .flex()
             .flex_col()
-            .bg(theme::rgb(theme::PANEL))
+            .bg(kit::ground(theme::PANEL))
+            .children(above)
             .child(self.sidebar_head(home, cx))
             .child(body)
             .children(voice)
-            .child(self.own_bar(cx))
+            .children(below)
             .child(self.edge(Edge::Sidebar, cx))
+    }
+
+    /// Whether the panel is on the left of the conversation.
+    fn on_left(edge: Edge) -> bool {
+        appearance::picked(match edge {
+            Edge::Sidebar => Pick::SIDEBAR,
+            Edge::Aside => Pick::ASIDE,
+        }) == "left"
     }
 
     /// The line that is dragged to change a width.
@@ -441,9 +478,9 @@ impl ClientView {
             .top_0()
             .bottom_0()
             .w(px(5.))
-            .map(|d| match edge {
-                Edge::Sidebar => d.right(px(-2.)),
-                Edge::Aside => d.left(px(-2.)),
+            .map(|d| match Self::on_left(edge) {
+                true => d.right(px(-2.)),
+                false => d.left(px(-2.)),
             })
             .cursor_col_resize()
             .hover(|d| d.bg(theme::rgb(theme::CHOSEN_EDGE)))
@@ -474,14 +511,29 @@ impl ClientView {
             self.state.arrange(|_| {});
             return cx.notify();
         }
+        let left = Self::on_left(edge);
+        let from = f32::from(match left {
+            true => to.x,
+            false => window.viewport_size().width - to.x,
+        });
+        // What stands between this panel and the side of the window.
+        let rail = appearance::picked(Pick::RAIL) == if left { "left" } else { "right" };
+        let mut width = from - if rail { RAIL } else { 0. };
+        let floats = appearance::picked(Pick::ASIDE) == "float";
+        if edge == Edge::Aside
+            && !floats
+            && window.viewport_size().width >= px(MEDIUM)
+            && Self::on_left(Edge::Sidebar) == left
+            && self.sidebar_shown(window)
+        {
+            width -= self.state.layout.sidebar;
+        }
         let layout = &mut self.state.layout;
         match edge {
             Edge::Sidebar => {
-                let width = f32::from(to.x) - RAIL;
                 layout.sidebar = width.clamp(layout::SIDEBAR.0, layout::SIDEBAR.2);
             }
             Edge::Aside => {
-                let width = f32::from(window.viewport_size().width - to.x);
                 layout.aside = width.clamp(layout::ASIDE.0, layout::ASIDE.2);
             }
         }
@@ -495,7 +547,7 @@ impl ClientView {
             .flex()
             .items_center()
             .px_2()
-            .border_b_1()
+            .border_b(kit::line())
             .border_color(theme::rgb(theme::LINE));
         if home {
             let name = i18n::t(Msg::PalettePrompt);
@@ -506,7 +558,7 @@ impl ClientView {
                 .flex()
                 .items_center()
                 .gap_2()
-                .rounded(px(kit::SMALL))
+                .rounded(kit::corner(kit::SMALL))
                 .bg(theme::rgb(theme::RAISED))
                 .text_size(kit::text(kit::LABEL))
                 .text_color(theme::rgb(theme::MUTED))
@@ -527,7 +579,7 @@ impl ClientView {
             .items_center()
             .justify_between()
             .gap_2()
-            .rounded(px(kit::SMALL))
+            .rounded(kit::corner(kit::SMALL))
             .when(open, |d| d.bg(theme::rgb(theme::BUTTON)))
             .hover(|d| d.bg(theme::rgb(theme::HERE)))
             .text_size(kit::text(15.))
@@ -620,7 +672,7 @@ impl ClientView {
             .gap_1()
             .px_1()
             .h(px(22.))
-            .rounded(px(kit::SMALL))
+            .rounded(kit::corner(kit::SMALL))
             .hover(|d| d.text_color(theme::rgb(theme::TEXT)))
             .text_color(theme::rgb(theme::MUTED))
             .child(icon(sign, 11., theme::rgb(theme::MUTED)))
@@ -657,7 +709,7 @@ impl ClientView {
             .gap_1p5()
             .h(px(32.))
             .px_2()
-            .rounded(px(kit::SMALL))
+            .rounded(kit::corner(kit::SMALL))
             .when(on, |d| d.bg(theme::rgb(theme::BUTTON)))
             .when(!on, |d| d.hover(|d| d.bg(theme::rgb(theme::HERE))))
             .text_color(theme::rgb(words))
@@ -753,7 +805,7 @@ impl ClientView {
                 .gap_2()
                 .h(px(36.))
                 .px_2()
-                .rounded(px(kit::SMALL))
+                .rounded(kit::corner(kit::SMALL))
                 .when(on, |d| d.bg(theme::rgb(theme::BUTTON)))
                 .hover(|d| d.bg(theme::rgb(theme::HERE)))
                 .text_size(kit::text(kit::BODY))
@@ -789,7 +841,7 @@ impl ClientView {
                 .gap_2()
                 .h(px(42.))
                 .px_2()
-                .rounded(px(kit::SMALL))
+                .rounded(kit::corner(kit::SMALL))
                 .when(on, |d| d.bg(theme::rgb(theme::BUTTON)))
                 .when(!on, |d| d.hover(|d| d.bg(theme::rgb(theme::HERE))))
                 .text_size(kit::text(kit::BODY))
@@ -907,7 +959,7 @@ impl ClientView {
                 .h(px(26.))
                 .flex()
                 .items_center()
-                .rounded(px(kit::SMALL))
+                .rounded(kit::corner(kit::SMALL))
                 .hover(|d| d.bg(theme::rgb(theme::BUTTON)))
                 .text_size(kit::text(kit::LABEL))
                 .child(div().min_w_0().truncate().child(words))
@@ -989,7 +1041,7 @@ impl ClientView {
                 .flex()
                 .flex_col()
                 .gap_1()
-                .rounded(px(kit::ROUND))
+                .rounded(kit::corner(kit::ROUND))
                 .bg(theme::rgb(theme::RAISED))
                 .child(head)
                 .children(status)
@@ -1011,7 +1063,7 @@ impl ClientView {
     }
 
     /// Who is signed in, the microphone, the headphones and the settings: always in reach.
-    fn own_bar(&self, cx: &Context<Self>) -> gpui::Div {
+    fn own_bar(&self, above: bool, cx: &Context<Self>) -> gpui::Div {
         let me = self.state.me.as_ref();
         let name = me.map(|u| u.display_name.clone()).unwrap_or_default();
         let face = me.map(|u| Face {
@@ -1033,7 +1085,7 @@ impl ClientView {
             .items_center()
             .gap_2()
             .p_1()
-            .rounded(px(kit::SMALL))
+            .rounded(kit::corner(kit::SMALL))
             .hover(|d| d.bg(theme::rgb(theme::HERE)))
             .child(
                 div()
@@ -1105,10 +1157,10 @@ impl ClientView {
             let c = v.state.toggle_deafen();
             v.dispatch(c, cx);
         });
-        let on = self.state.is_panel_open(Panel::Appearance);
+        let on = self.state.active_panel.is_some_and(in_settings);
         let settings = Press::new("settings", i18n::t(Msg::SettingsTitle)).on(on);
         let settings = self.icon_button(settings, Icon::Settings, on, cx, |v, _, cx| {
-            v.toggle_panel(Panel::Appearance, cx)
+            v.toggle_panel(Panel::Profile, cx)
         });
         div()
             .relative()
@@ -1117,7 +1169,10 @@ impl ClientView {
             .items_center()
             .h(px(56.))
             .px_2()
-            .border_t_1()
+            .map(|d| match above {
+                true => d.border_b(kit::line()),
+                false => d.border_t(kit::line()),
+            })
             .border_color(theme::rgb(theme::LINE))
             .child(own.flex_1().min_w_0())
             .child(mic.size(px(30.)))
@@ -1154,7 +1209,6 @@ impl ClientView {
                 v.toggle_panel(panel, cx)
             })
         };
-        let [search, bell, pins, ..] = BESIDE;
         let more = self.shell.overlay == Some(menu::Overlay::More);
         let narrow = window.viewport_size().width < px(NARROW);
         let waiting = self.state.inbox.mentions as usize;
@@ -1163,18 +1217,25 @@ impl ClientView {
         let toggle = self.icon_button(toggle, Icon::Sidebar, false, cx, |v, w, cx| {
             v.toggle_sidebar(w, cx)
         });
+        let chosen = header_buttons();
+        let first = if narrow {
+            chosen.len().saturating_sub(2)
+        } else {
+            0
+        };
+        let chosen = chosen.into_iter().skip(first).map(|entry| {
+            let count = (entry.0 == Panel::Notifications && waiting > 0)
+                .then(|| kit::count(waiting, theme::BADGE, theme::ON_BADGE));
+            let count = count.map(|c| div().absolute().right(px(-2.)).top(px(-2.)).child(c));
+            div().relative().child(beside(entry)).children(count)
+        });
         let buttons = div()
             .flex()
             .flex_none()
             .items_center()
             .gap_0p5()
             .children(self.call_buttons(cx))
-            .when(!narrow, |d| d.child(beside(pins)))
-            .child(div().relative().child(beside(bell)).when(waiting > 0, |d| {
-                let count = kit::count(waiting, theme::BADGE, theme::ON_BADGE);
-                d.child(div().absolute().right(px(-2.)).top(px(-2.)).child(count))
-            }))
-            .child(beside(search))
+            .children(chosen)
             .child(self.icon_button(
                 Press::new("more", i18n::t(Msg::MoreActions)).on(more),
                 Icon::More,
@@ -1189,12 +1250,15 @@ impl ClientView {
             .items_center()
             .gap_2()
             .px_3()
-            .border_b_1()
+            .border_b(kit::line())
             .border_color(theme::rgb(theme::LINE))
+            .when(theme::HEAD.hex() != theme::CHAT.hex(), |d| {
+                d.bg(theme::rgb(theme::HEAD))
+            })
             .child(toggle)
             .child(icon(sign, 20., theme::rgb(theme::MUTED)))
             .child(
-                div()
+                kit::headline(div())
                     .min_w(px(40.))
                     .truncate()
                     .text_size(kit::text(kit::TITLE))
@@ -1269,7 +1333,7 @@ impl ClientView {
             Panel::Polls => Some(self.polls_panel(cx)),
             Panel::Later => Some(self.later_panel(cx)),
             Panel::Profile => Some(self.profile_panel(cx)),
-            Panel::Appearance => Some(self.appearance_panel(cx)),
+            Panel::Appearance => Some(self.studio_panel(cx)),
             Panel::Events => Some(self.events_panel(cx)),
             Panel::Groups => Some(self.groups_panel(cx)),
             Panel::Stickers => Some(self.stickers_panel(cx)),
@@ -1318,10 +1382,14 @@ impl ClientView {
         let content = self.panel_view(panel, window, cx);
         let head = self
             .panel_head(panel, cx)
-            .border_b_1()
+            .border_b(kit::line())
             .border_color(theme::rgb(theme::LINE));
         let room = window.viewport_size().width;
         let over = room < px(MEDIUM);
+        let floats = appearance::picked(Pick::ASIDE) == "float";
+        let left = Self::on_left(Edge::Aside);
+        let rail = appearance::picked(Pick::RAIL) == if left { "left" } else { "right" };
+        let beside = px(if rail { RAIL } else { 0. });
         let width = px(self.state.layout.aside).min(room - px(RAIL));
         Some(
             div()
@@ -1329,14 +1397,33 @@ impl ClientView {
                 .occlude()
                 .relative()
                 .w(width)
-                .h_full()
                 .flex_none()
                 .flex()
                 .flex_col()
-                .border_l_1()
+                .map(|d| match left {
+                    true => d.border_r(kit::line()),
+                    false => d.border_l(kit::line()),
+                })
                 .border_color(theme::rgb(theme::LINE))
-                .bg(theme::rgb(theme::PANEL))
-                .when(over, |d| d.absolute().top_0().right_0().shadow_lg())
+                .bg(match over || floats {
+                    true => theme::rgb(theme::PANEL),
+                    false => kit::ground(theme::PANEL),
+                })
+                .map(|d| match (over, floats) {
+                    (false, true) => d
+                        .absolute()
+                        .top(px(HEADER + 10.))
+                        .bottom(px(84.))
+                        .right(beside + px(14.))
+                        .border(kit::line().max(px(1.)))
+                        .border_color(theme::rgb(theme::EDGE))
+                        .rounded(kit::corner(kit::CARD))
+                        .overflow_hidden()
+                        .shadow_lg(),
+                    (true, _) if left => d.absolute().h_full().top_0().left(beside).shadow_lg(),
+                    (true, _) => d.absolute().h_full().top_0().right(beside).shadow_lg(),
+                    _ => d.h_full(),
+                })
                 .child(head)
                 .child(div().flex_1().min_h_0().children(content))
                 .child(self.edge(Edge::Aside, cx)),
@@ -1370,7 +1457,7 @@ impl ClientView {
                 .gap_2()
                 .h(px(34.))
                 .px_2()
-                .rounded(px(kit::SMALL))
+                .rounded(kit::corner(kit::SMALL))
                 .when(on, |d| d.bg(theme::rgb(theme::BUTTON)))
                 .when(!on, |d| d.hover(|d| d.bg(theme::rgb(theme::HERE))))
                 .text_size(kit::text(13.))
@@ -1419,13 +1506,13 @@ impl ClientView {
             .w(px(920.).min(room.width - px(24.)))
             .h(px(680.).min(room.height - px(24.)))
             .overflow_hidden()
-            .rounded(px(kit::CARD))
+            .rounded(kit::corner(kit::CARD))
             .flex()
             .child(nav)
             .child(body);
         let sheet = div()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(kit::appear(sheet, "settings", self.state.layout.calm));
+            .child(kit::appear(sheet, "settings"));
         let shade = shade().on_mouse_down(
             MouseButton::Left,
             cx.listener(|v, _, w, cx| v.close_panel(w, cx)),
@@ -1443,125 +1530,14 @@ impl ClientView {
             .w(px(420.))
             .max_w(relative(0.94))
             .p_2()
-            .rounded(px(kit::CARD))
+            .rounded(kit::corner(kit::CARD))
             .child(what);
         let over = deferred(shade().child(card)).with_priority(2);
         Some(over.into_any_element())
     }
 
-    /// The looks of the program: theme, accent, size of text, motion.
-    fn appearance_panel(&self, cx: &Context<Self>) -> AnyElement {
-        use crate::theme::{Accent, Theme};
-        let title = |msg| kit::overline(i18n::t(msg)).pt_4().pb_1();
-        let line = || div().flex().flex_wrap().gap_2();
-        let themes = [(None, "system", Msg::ThemeSystem)]
-            .into_iter()
-            .chain(Theme::ALL.map(|(theme, key, label)| (Some(theme), key, label)));
-        let mut colours = line();
-        for (theme, key, label) in themes {
-            let on = theme::choice() == theme;
-            // A small picture of the window in that theme.
-            let of = theme.unwrap_or_else(theme::current);
-            let part = |paint: theme::Paint| gpui::rgb(paint.in_theme(of));
-            let bar = |width: f32, height: f32, paint| {
-                div()
-                    .w(px(width))
-                    .h(px(height))
-                    .rounded_sm()
-                    .bg(part(paint))
-            };
-            let picture = div()
-                .w(px(116.))
-                .h(px(64.))
-                .flex()
-                .rounded(px(kit::SMALL))
-                .overflow_hidden()
-                .bg(part(theme::GROUND))
-                .child(div().w(px(14.)).h_full().bg(part(theme::ASIDE)))
-                .child(div().w(px(32.)).h_full().bg(part(theme::PANEL)))
-                .child(
-                    div()
-                        .p_2()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .child(bar(40., 5., theme::TEXT))
-                        .child(bar(28., 5., theme::MUTED))
-                        .child(bar(34., 9., theme::CHOSEN_EDGE)),
-                );
-            let look = div()
-                .p_1()
-                .rounded(px(kit::ROUND))
-                .bg(theme::rgb(if on { theme::CHOSEN } else { theme::RAISED }))
-                .hover(|d| d.bg(theme::rgb(theme::CHOSEN)))
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(picture)
-                .child(
-                    div()
-                        .px_1()
-                        .text_size(kit::text(kit::LABEL))
-                        .child(i18n::t(label)),
-                );
-            let name = format!("{}: {}", i18n::t(Msg::Theme), i18n::t(label));
-            let press = Press::new(format!("theme-{key}"), name).on(on);
-            colours = colours.child(self.press(look, press, cx, move |v, _, cx| {
-                v.state.choose_theme(theme);
-                theme::apply(cx);
-            }));
-        }
-        let mut accents = line();
-        for (accent, key, label) in Accent::ALL {
-            let on = theme::accent_choice() == accent;
-            let sample = div().size(px(12.)).rounded(px(6.));
-            let look = kit::chip(i18n::t(label), on)
-                .gap_2()
-                .child(sample.bg(theme::sample(accent)));
-            let name = format!("{}: {}", i18n::t(Msg::AccentColour), i18n::t(label));
-            let press = Press::new(format!("accent-{key}"), name).on(on);
-            accents = accents.child(self.press(look, press, cx, move |v, _, cx| {
-                v.state.choose_accent(accent);
-                theme::apply(cx);
-            }));
-        }
-        let mut sizes = line();
-        for size in kit::TEXT_SCALES {
-            let on = self.state.layout.text == size;
-            let label = format!("{size} %");
-            let name = format!("{}: {label}", i18n::t(Msg::TextSize));
-            let press = Press::new(format!("text-{size}"), name).on(on);
-            let look = kit::chip(label, on);
-            sizes = sizes.child(self.press(look, press, cx, move |v, _, cx| {
-                v.state.arrange(|l| l.text = size);
-                v.measure_again();
-                cx.notify();
-            }));
-        }
-        let calm = self.state.layout.calm;
-        let name = i18n::t(Msg::ReduceMotion);
-        let press = Press::new("reduce-motion", name).on(calm);
-        let calm = self.press(kit::chip(name, calm), press, cx, |v, _, cx| {
-            v.state.arrange(|l| l.calm = !l.calm);
-            cx.notify();
-        });
-        div()
-            .id("appearance-panel")
-            .size_full()
-            .overflow_y_scroll()
-            .px_3()
-            .child(title(Msg::Theme).pt_0())
-            .child(colours)
-            .child(title(Msg::AccentColour))
-            .child(accents)
-            .child(title(Msg::TextSize))
-            .child(sizes)
-            .child(div().pt_4().flex().child(calm))
-            .into_any_element()
-    }
-
-    /// Text changed its size, so nothing is as high as it was.
-    fn measure_again(&mut self) {
+    /// Another look is worn, so nothing is as high as it was.
+    pub(super) fn measure_again(&mut self) {
         for list in [&self.main_list, &self.thread_list, &self.channel_list] {
             let n = list.state.item_count();
             list.state.splice(0..n, n);
@@ -1586,6 +1562,13 @@ impl ClientView {
         let nothing = kit::nothing(sign, i18n::t(title), hint);
         Some(nothing.absolute().inset_0())
     }
+}
+
+/// The panels with a button above the conversation, in the order the person wants.
+pub(super) fn header_buttons() -> Vec<Entry> {
+    let worn = appearance::worn();
+    let entry = |panel: &Panel| BESIDE.into_iter().find(|(p, ..)| p == panel);
+    worn.header.iter().filter_map(entry).collect()
 }
 
 /// Darkens the window behind what has to be looked at.
