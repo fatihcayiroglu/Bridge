@@ -488,6 +488,37 @@ MEDIA-07 the same content was only ever sent as 320x240 at ~30 fps. Real
 camera content compresses far better; camera frame rate on real devices is
 part of the device validation below.
 
+**2026-12-24: cause found and a fix shipped (mediasoup 3.34.0). MEDIA-11 stays
+open until the hosted gates pass with it.** The worker's estimate may grow to at
+most 1.5 times the bitrate the receiver acknowledged. A sending browser can send
+more to prove more; an SFU forwards whole layers or nothing. With audio alone
+(about 80 kbit/s) the estimate stops near 120 kbit/s, below the lowest video
+layer, so nothing more is sent and the estimate cannot grow. The same happens one
+layer higher. `estimateRelease.ts` watches the samples of each receive transport
+and, while a consumer waits for a layer, the estimate stands still and the link
+is clean, lifts the lower limit of the outgoing bitrate for a moment
+(`setMinOutgoingBitrate`); the worker probes from there. A lift that made the link
+worse moves the next one further away. `SFU_ESTIMATE_RELEASE=off` turns it off.
+
+Local lab (WSL, one machine), `impair` scenario, three runs each, alternating off
+and on. IMP-04: **off 2 of 3, on 3 of 3**. No threshold was changed. A→B, median
+and range of the three runs:
+
+| Profile | video off, kbit/s | video on, kbit/s | concealed off, % | concealed on, % |
+|---|---|---|---|---|
+| jitter-severe | 137 (127–184) | 338 (290–526) | 0 | 0 |
+| loss-1 % | 573 (97–616) | 609 (608–641) | 1.0 | 0.5 |
+| loss-5 % | 624 (163–630) | 638 (632–709) | 4.3 | 5.3 |
+| bw-comfortable-2000k | 156 (126–158) | 568 (280–642) | 0 | 0 |
+| bw-constrained-500k | 147 (143–151) | 156 (122–173) | 0.1 | 0 (0–4.3) |
+| bw-severe-150k | 0 (0–2.9) | 0 | 0 (0–1.1) | 0 |
+| bw-extreme-64k | 0 | 0 | 27.1 (23–31.3) | 31.4 (24.4–33.3) |
+
+The audio cost of the earlier prototypes on the 150 kbit/s link did not appear.
+Two single values were worse with the fix (B→A concealment 14.3 % in one
+jitter-severe run, A→B 4.3 % in one 500 kbit/s run); three runs are too few to
+call them noise or to rule out a cost. The hosted `media-evidence` run decides.
+
 ## What is not proven
 
 - **Video recovery after heavy downlink congestion (MEDIA-11, open):** after a

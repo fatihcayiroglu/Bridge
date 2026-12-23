@@ -11,6 +11,7 @@
 import { randomBytes } from 'node:crypto';
 import * as sfuRegistry from '../../../lib/sfuRegistry';
 import { getRtcIceConfig } from '../../../lib/turnConfig';
+import { watchEstimate } from './estimateWatch';
 import { sfuRooms, sfuPeers, getOrCreateRoom, createWebRtcTransport, getRoomPeerList, cleanupPeer, RoomOwnedElsewhereError } from './rooms';
 import { detachActivitiesForVoiceChannel } from '../../activityDetach';
 import type { BridgeSocket, BridgeIO, BridgeUser, SfuPeer, RtpCapabilities, DtlsParameters, RtpParameters } from './types';
@@ -744,7 +745,10 @@ export function registerSFUHandlers(
         throw err;
       }
       if (direction === 'send') peer.sendTransport = transport;
-      else                      peer.recvTransport = transport;
+      else {
+        peer.recvTransport = transport;
+        watchEstimate(transport, peer.consumers);
+      }
 
       transport.on('dtlsstatechange', (state) => {
         if (state === 'closed' || state === 'failed') {
