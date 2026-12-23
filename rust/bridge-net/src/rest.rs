@@ -349,7 +349,7 @@ impl Api {
     }
 
     /// Like `mutate`, attaching the held step-up grant for `scope` when present.
-    async fn mutate_scoped<T: DeserializeOwned>(
+    pub(crate) async fn mutate_scoped<T: DeserializeOwned>(
         &self,
         method: Method,
         path: &str,

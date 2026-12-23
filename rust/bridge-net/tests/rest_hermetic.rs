@@ -200,6 +200,20 @@ fn route(request: &Request) -> Reply {
         ("GET", "/api/v1/rtc/ice-config") => ok(json!({"iceTransportPolicy": "relay",
             "iceServers": [{"urls": "stun:a:1"},
                 {"urls": ["turn:b:2", "turns:b:3"], "username": "u", "credential": "gizli"}]})),
+        ("PATCH", "/api/v1/servers/s1") if csrf_ok => ok(json!({"_id": "s1", "name": "Yeni"})),
+        ("PATCH", "/api/v1/servers/s1/channels/c1") if csrf_ok => {
+            ok(json!({"id": "c1", "name": "sohbet", "topic": "her şey"}))
+        }
+        ("DELETE", "/api/v1/servers/s1/channels/c1") => (
+            403,
+            vec![],
+            json!({"error": "STEP_UP_REQUIRED",
+                "action": "channel.delete", "scope": "destructive-admin"})
+            .to_string(),
+        ),
+        ("PATCH", "/api/v1/me") if csrf_ok => {
+            ok(json!({"_id": "u1", "username": "ben", "displayName": "Ben", "dmPrivacy": "none"}))
+        }
         ("POST", "/api/v1/servers/s%2F1/leave") if csrf_ok => ok(json!({"ok": true})),
         ("GET", "/api/v1/scheduled") => ok(json!([{"_id": "m1", "channelId": "c1",
             "serverId": "s1", "content": "günaydın", "sendAt": 5, "sent": false}])),
@@ -640,6 +654,26 @@ async fn forum_posts_use_the_servers_contract() {
     );
     assert_eq!(body("/api/v1/threads/t1/pin"), json!({"pinned": true}));
     assert_eq!(body("/api/v1/threads/t1/lock"), json!({"locked": false}));
+}
+
+#[tokio::test]
+async fn settings_are_changed_and_deleting_asks_for_the_password() {
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let server = api.rename_server("t", "s1", "Yeni").await.unwrap();
+    assert_eq!(server.name, "Yeni");
+    let channel = api.edit_channel("t", "s1", "c1", "sohbet", "her şey").await;
+    assert_eq!(channel.unwrap().topic.as_deref(), Some("her şey"));
+    api.slow_channel("t", "s1", "c1", 30).await.unwrap();
+    let refused = api.delete_channel("t", "s1", "c1").await.unwrap_err();
+    assert!(
+        matches!(&refused, ApiError::StepUpRequired { scope, .. } if scope == "destructive-admin"),
+        "{refused:?}"
+    );
+    let me = api.edit_me("t", json!({"dmPrivacy": "none"})).await;
+    assert_eq!(me.unwrap().extra["dmPrivacy"], "none");
+    let sent = requests_to(&log, "/api/v1/servers/s1/channels/c1");
+    assert!(sent.iter().any(|r| r.body == json!({"slowmode": 30})));
 }
 
 #[tokio::test]

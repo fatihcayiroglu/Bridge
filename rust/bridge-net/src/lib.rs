@@ -31,6 +31,7 @@ pub mod polls;
 pub mod realtime;
 pub mod release;
 pub mod rest;
+mod settings;
 pub mod social;
 
 pub use forum::{

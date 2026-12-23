@@ -493,6 +493,33 @@ impl Realtime {
             .map_err(|e| ApiError::Socket(e.to_string()))
     }
 
+    /// Emit an event that the server answers with an acknowledgement, and wait for it.
+    pub async fn ask(&self, event: &str, payload: Value, timeout: Duration) -> Result<Value> {
+        let (tx, rx) = oneshot::channel();
+        let mut tx = Some(tx);
+        let answered = move |answer: Payload, _: Client| {
+            if let Some(tx) = tx.take() {
+                let _ = tx.send(answer);
+            }
+            Box::pin(async {}) as futures_util::future::BoxFuture<'static, ()>
+        };
+        let lost = |e: String| ApiError::Socket(format!("{event}: {e}"));
+        let sent = self.client.emit_with_ack(event, payload, timeout, answered);
+        sent.await.map_err(|e| lost(e.to_string()))?;
+        let answer = tokio::time::timeout(timeout, rx).await;
+        match answer.map_err(|_| lost("no answer".into()))? {
+            Ok(Payload::Text(values)) => {
+                let mut value = values.into_iter().next().unwrap_or_default();
+                // The arguments of the acknowledgement come as one list.
+                while let Value::Array(list) = &mut value {
+                    value = list.first_mut().map(Value::take).unwrap_or_default();
+                }
+                Ok(value)
+            }
+            _ => Err(lost("no answer".into())),
+        }
+    }
+
     /// Discover the activity on this authenticated socket's voice channel.
     pub async fn list_voice_activity(
         &self,
