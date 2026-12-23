@@ -67,6 +67,12 @@ pub enum Field {
     BotAbout,
     RoleName,
     RoleColor,
+    AccountPassword,
+    NewPassword,
+    RepeatPassword,
+    ProofCode,
+    EmailAddress,
+    PasskeyName,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,10 +129,12 @@ pub enum Button {
     CancelBot,
     SaveRole,
     CancelRole,
+    DoSecurity,
+    CancelSecurity,
 }
 
 impl Field {
-    pub const ALL: [Field; 37] = [
+    pub const ALL: [Field; 43] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -164,6 +172,12 @@ impl Field {
         Field::BotAbout,
         Field::RoleName,
         Field::RoleColor,
+        Field::AccountPassword,
+        Field::NewPassword,
+        Field::RepeatPassword,
+        Field::ProofCode,
+        Field::EmailAddress,
+        Field::PasskeyName,
     ];
 
     pub fn id(self) -> NodeId {
@@ -207,12 +221,18 @@ impl Field {
             Field::BotAbout => Msg::EventAbout,
             Field::RoleColor => Msg::ColumnColor,
             Field::StageTopic => Msg::ChannelTopic,
+            Field::AccountPassword => Msg::StepUpPassword,
+            Field::NewPassword => Msg::PasswordNew,
+            Field::RepeatPassword => Msg::PasswordRepeat,
+            Field::ProofCode => Msg::TwoFactorCode,
+            Field::EmailAddress => Msg::EmailField,
+            Field::PasskeyName => Msg::AssetName,
         }
     }
 }
 
 impl Button {
-    pub const ALL: [Button; 52] = [
+    pub const ALL: [Button; 54] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -265,6 +285,8 @@ impl Button {
         Button::CancelBot,
         Button::SaveRole,
         Button::CancelRole,
+        Button::DoSecurity,
+        Button::CancelSecurity,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -310,7 +332,7 @@ impl Button {
             Button::SignIn => Msg::SignIn,
             Button::Verify => Msg::TwoFactorVerify,
             Button::Back => Msg::TwoFactorBack,
-            Button::StepUp => Msg::StepUpContinue,
+            Button::StepUp | Button::DoSecurity => Msg::StepUpContinue,
             Button::CancelStepUp
             | Button::CancelReport
             | Button::CancelPost
@@ -321,7 +343,8 @@ impl Button {
             | Button::CancelAsset
             | Button::CancelTopic
             | Button::CancelBot
-            | Button::CancelRole => Msg::ModerationCancel,
+            | Button::CancelRole
+            | Button::CancelSecurity => Msg::ModerationCancel,
             Button::ChooseStickers => Msg::AssetChooseFiles,
             Button::EventOnce => Msg::EventOnce,
             Button::EventDaily => Msg::EventDaily,
@@ -403,6 +426,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                     .or_else(|| stage(l, state))
                     .or_else(|| bot(l, state))
                     .or_else(|| role(l, state))
+                    .or_else(|| security(l, state))
                     .or_else(|| friend(l, state))
                     .or_else(|| poll(l, state))
                     .or_else(|| later(l, state))
@@ -419,7 +443,11 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                 hint: Some(prompt.action.clone()),
                 choices: vec![],
                 chosen: None,
-                fields: vec![Field::StepUpPassword],
+                fields: vec![if prompt.code {
+                    Field::ProofCode
+                } else {
+                    Field::StepUpPassword
+                }],
                 // Nothing to send twice while the server answers.
                 buttons: all[usize::from(prompt.busy)..].to_vec(),
                 error: prompt.error.clone(),
@@ -658,6 +686,70 @@ pub fn role(l: Locale, state: &AppState) -> Option<Form> {
     })
 }
 
+/// One step of the account's security.
+pub fn security(l: Locale, state: &AppState) -> Option<Form> {
+    use crate::social::SecurityStep as Step;
+    let security = &state.social.security;
+    let step = security.step.as_ref()?;
+    if !state.is_panel_open(Panel::Security) || covered(state) {
+        return None;
+    }
+    let tx = |m| i18n::text(l, m).to_string();
+    let (title, hint) = match step {
+        Step::Password => (Msg::PasswordChange, Some(tx(Msg::PasswordChangeHint))),
+        Step::TwoFactorOn => (Msg::TwoFactorStart, None),
+        Step::TwoFactorConfirm => {
+            let key = security.enrolment.as_ref().map_or("", |e| &e.secret);
+            let hint = i18n::text(l, Msg::TwoFactorKey).replace("{key}", key);
+            (Msg::TwoFactorStart, Some(hint))
+        }
+        Step::TwoFactorOff => (Msg::TwoFactorStop, None),
+        Step::BackupCodes => (Msg::BackupCodesNew, None),
+        Step::Email => (Msg::EmailChange, None),
+        Step::PasskeyName(_) => (Msg::AssetRename, None),
+        Step::PasskeyDelete(_) => (Msg::Delete, None),
+        Step::Everywhere => (Msg::SignOutEverywhere, Some(tx(Msg::SignOutEverywhereHint))),
+        Step::DeleteAccount => (Msg::AccountDelete, Some(tx(Msg::AccountDeleteHint))),
+    };
+    let mut fields = match step {
+        Step::Email => vec![Field::EmailAddress],
+        Step::PasskeyName(_) => vec![Field::PasskeyName],
+        _ => vec![],
+    };
+    if step.proves() {
+        fields.push(Field::AccountPassword);
+    }
+    if *step == Step::Password {
+        fields.extend([Field::NewPassword, Field::RepeatPassword]);
+    } else if step.proves() && security.two_factor() || *step == Step::TwoFactorConfirm {
+        fields.push(Field::ProofCode);
+    }
+    let named = match step {
+        Step::PasskeyName(id) | Step::PasskeyDelete(id) => {
+            let page = security.list.items.as_ref();
+            page.and_then(|page| page.passkeys.iter().find(|key| key.id == *id))
+                .map(|key| key.name.clone())
+        }
+        _ => None,
+    };
+    let title = tx(title);
+    let buttons = [Button::CancelSecurity, Button::DoSecurity];
+    Some(Form {
+        title: named.map_or(title.clone(), |name| format!("{title}: {name}")),
+        hint,
+        choices: vec![],
+        chosen: None,
+        fields,
+        // Nothing to send twice while the server answers.
+        buttons: if security.changing() {
+            vec![]
+        } else {
+            buttons.into_iter().rev().collect()
+        },
+        error: security.refused.clone(),
+    })
+}
+
 /// A new bot, or a new webhook of the open channel.
 pub fn bot(l: Locale, state: &AppState) -> Option<Form> {
     let bots = &state.social.bots;
@@ -775,9 +867,11 @@ pub fn friend(l: Locale, state: &AppState) -> Option<Form> {
 
 /// The new post of an open forum, or the search in it. The forms of `current` before it go first.
 pub fn forum(l: Locale, state: &AppState) -> Option<Form> {
-    let in_panel = [friend, poll, later, server, profile, asset]
-        .iter()
-        .any(|f| f(l, state).is_some());
+    let in_panel = [
+        stage, bot, role, security, friend, poll, later, server, group, event, profile, asset,
+    ]
+    .iter()
+    .any(|f| f(l, state).is_some());
     if in_panel || covered(state) || state.forum_channel().is_none() {
         return None;
     }
@@ -881,6 +975,11 @@ impl ClientView {
             Field::BotAbout => &self.bot_fields[1],
             Field::RoleName => &self.role_name_text_field,
             Field::RoleColor => &self.role_color_text_field,
+            Field::AccountPassword => &self.security_fields[0],
+            Field::NewPassword => &self.security_fields[1],
+            Field::RepeatPassword => &self.security_fields[2],
+            Field::ProofCode => &self.security_fields[3],
+            Field::EmailAddress | Field::PasskeyName => &self.security_fields[4],
             Field::ChannelTopic => &self.topic_field,
             Field::DisplayName => &self.profile_fields[0],
             Field::Bio => &self.profile_fields[1],
@@ -944,6 +1043,8 @@ impl ClientView {
             Button::CancelAsset => self.cancel_asset(cx),
             Button::SaveRole => self.submit_role(cx),
             Button::CancelRole => self.write_role(None, cx),
+            Button::DoSecurity => self.submit_security(cx),
+            Button::CancelSecurity => self.step_security(None, cx),
             Button::SaveBot => self.submit_bot(cx),
             Button::CancelBot => self.write_bot(None, cx),
             Button::SaveTopic => self.submit_stage_topic(cx),
@@ -1067,9 +1168,14 @@ impl ClientView {
 
     /// Send the password asked again; the field is cleared either way.
     pub(crate) fn submit_step_up(&mut self, cx: &mut Context<Self>) {
-        let password = self.step_up_password.read(cx).text().to_string();
-        self.step_up_password
-            .update(cx, |f, cx| f.clear_submitted_text(cx));
+        let code = self.state.moderation.as_ref();
+        let code = code.and_then(|m| m.step_up_prompt.as_ref()?.code.then_some(()));
+        let field = match code {
+            Some(()) => &self.security_fields[3],
+            None => &self.step_up_password,
+        };
+        let password = field.read(cx).text().to_string();
+        field.update(cx, |f, cx| f.clear_submitted_text(cx));
         let commands = self.state.submit_step_up(&password);
         self.dispatch(commands, cx);
         cx.notify();

@@ -298,6 +298,8 @@ pub enum Command {
         channel_id: String,
     },
     Shutdown,
+    /// End this session, here and on the server.
+    SignOut,
 }
 
 /// Promotion choices from the arbiter's chess move contract.
@@ -721,6 +723,10 @@ pub enum NetEvent {
     TwoFactorNeeded,
     /// The code was not accepted; the same challenge takes another code.
     TwoFactorRejected(String),
+    /// The session is over; `error` says why, if this person did not end it.
+    SignedOut {
+        error: Option<String>,
+    },
     LoggedIn {
         user: User,
     },
@@ -1006,6 +1012,7 @@ pub enum Panel {
     Stickers,
     Sounds,
     Bots,
+    Security,
 }
 
 /// A destructive moderation request is bound to its originating identity and scope.
@@ -1163,6 +1170,24 @@ fn row_from(m: &Message) -> Row {
 }
 
 impl AppState {
+    /// Everything but what belongs to this computer and not to the person.
+    pub(crate) fn forget_account(&mut self) {
+        let old = std::mem::take(self);
+        self.hidden_in_tray = old.hidden_in_tray;
+        self.alerts = old.alerts.of_another_account();
+        self.update_ready = old.update_ready;
+        self.restart_wanted = old.restart_wanted;
+        self.voice_prefs = old.voice_prefs;
+        self.sound_loudness = old.sound_loudness;
+        self.audio_devices = old.audio_devices;
+        self.world_look = old.world_look;
+        // Nothing the last session still answers may be taken for an answer to the next.
+        self.voice_attempt = old.voice_attempt;
+        self.next_local = old.next_local;
+        self.social = old.social;
+        self.social.reset();
+    }
+
     pub fn channel(&self, id: &str) -> Option<&Channel> {
         self.servers
             .iter()
@@ -3341,6 +3366,11 @@ impl AppState {
                 self.pictures.extend(user.avatar_url.clone());
                 self.me = Some(user);
                 vec![self.reload_servers()]
+            }
+            NetEvent::SignedOut { error } => {
+                self.forget_account();
+                self.sign_in = SignIn::Credentials { error };
+                vec![]
             }
             NetEvent::LoginFailed(e) => {
                 self.pending_deep_link = None;

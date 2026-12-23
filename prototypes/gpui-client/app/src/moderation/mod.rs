@@ -327,6 +327,8 @@ pub enum Cmd {
     DownloadServerPortabilityAttested { server_id: String, generation: u64 },
     /// Submit the password for the active step-up prompt.
     SubmitStepUp {
+        /// `password` is a code of the second factor.
+        code: bool,
         password: String,
         scope: String,
         generation: u64,
@@ -456,6 +458,9 @@ pub enum Event {
         scope: String,
         generation: u64,
     },
+    StepUpNeedsCode {
+        generation: u64,
+    },
     StepUpFailed {
         error: String,
         generation: u64,
@@ -546,6 +551,7 @@ impl Event {
             | Self::DataAccessRequestFailed { generation, .. }
             | Self::StepUpRequired { generation, .. }
             | Self::StepUpGranted { generation, .. }
+            | Self::StepUpNeedsCode { generation }
             | Self::StepUpFailed { generation, .. } => *generation,
         }
     }
@@ -575,6 +581,8 @@ pub enum StepUpRetry {
 pub struct StepUpPrompt {
     pub action: String,
     pub scope: String,
+    /// The account has a second factor, whose code is asked for in place of the password.
+    pub code: bool,
     pub busy: bool,
     pub error: Option<String>,
     pub retry: Option<StepUpRetry>,
@@ -1153,6 +1161,11 @@ impl crate::state::AppState {
 
     /// Submit the password for the active step-up prompt. The password is carried only by
     /// the transient command; reducer state never stores it.
+    pub fn asks_step_up(&self) -> bool {
+        let moderation = self.moderation.as_ref();
+        moderation.is_some_and(|m| m.step_up_prompt.is_some())
+    }
+
     pub fn submit_step_up(&mut self, password: &str) -> Vec<Command> {
         let Some(moderation) = self.moderation.as_mut() else {
             return vec![];
@@ -1177,7 +1190,9 @@ impl crate::state::AppState {
             p.busy = true;
             p.error = None;
         }
+        let code = moderation.step_up_prompt.as_ref().is_some_and(|p| p.code);
         vec![m(Cmd::SubmitStepUp {
+            code,
             password: password.to_string(),
             scope,
             generation,
@@ -1188,6 +1203,7 @@ impl crate::state::AppState {
     pub(crate) fn ask_password(&mut self, action: String, scope: String, retry: StepUpRetry) {
         let moderation = self.moderation.get_or_insert_default();
         moderation.step_up_prompt = Some(StepUpPrompt {
+            code: false,
             action,
             scope,
             busy: false,
@@ -2066,6 +2082,7 @@ impl crate::state::AppState {
                 };
                 if let Some(m) = self.moderation.as_mut() {
                     m.step_up_prompt = Some(StepUpPrompt {
+                        code: false,
                         action: action.clone(),
                         scope: scope.clone(),
                         busy: false,
@@ -2102,6 +2119,19 @@ impl crate::state::AppState {
                     Some(StepUpRetry::Server(change)) => self.retry_server(change),
                     None => vec![],
                 }
+            }
+            Event::StepUpNeedsCode { .. } => {
+                if let Some(prompt) = self
+                    .moderation
+                    .as_mut()
+                    .and_then(|m| m.step_up_prompt.as_mut())
+                {
+                    prompt.busy = false;
+                    prompt.code = true;
+                    prompt.error =
+                        Some(crate::i18n::t(crate::i18n::Msg::TwoFactorCodeNeeded).into());
+                }
+                vec![]
             }
             Event::StepUpFailed {
                 error,
@@ -3911,6 +3941,7 @@ mod tests {
                 password,
                 scope,
                 generation,
+                code: false,
             }) => (password.clone(), scope.clone(), *generation),
             _ => panic!("expected SubmitStepUp"),
         };

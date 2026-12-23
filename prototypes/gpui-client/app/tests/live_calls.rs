@@ -19,8 +19,11 @@ use bridge_gpui_client::{
     i18n::{self, Msg},
     media::CaptureTarget,
     notes::Stage,
-    social::{Ask, ChannelKind, GroupAsk, GroupWriting, SoundChange, StickerChange, Writing},
-    state::{AppState, Command, ConnState, Panel, VoicePhase},
+    social::{
+        Ask, ChannelKind, GroupAsk, GroupWriting, SecurityStep, SecurityWords, SoundChange,
+        StickerChange, Writing,
+    },
+    state::{AppState, Command, ConnState, Panel, SignIn, VoicePhase},
     video::VideoTiles,
 };
 use bridge_net::{Api, Channel, ChannelSetting, random_id};
@@ -32,6 +35,7 @@ use bridge_voice::{
 };
 
 struct Client {
+    user: String,
     state: AppState,
     link: BackendLink,
     runtime: NetworkRuntime,
@@ -49,6 +53,7 @@ impl Client {
         let (link, runtime) =
             start_network(credentials, tiles.clone()).expect("start native network");
         Self {
+            user: username.to_owned(),
             state: AppState::default(),
             link,
             runtime,
@@ -101,6 +106,7 @@ fn wait_all(clients: &mut [Client], what: &str, ready: impl Fn(&[Client]) -> boo
             || s.groups.changing()
             || s.assets.changing()
             || s.bots.changing()
+            || s.security.changing()
             || s.rules.list.loading
     };
     while clients.iter().any(busy) || !ready(clients) {
@@ -117,6 +123,7 @@ fn wait_all(clients: &mut [Client], what: &str, ready: impl Fn(&[Client]) -> boo
                     .and_then(|log| Some((log.rows.last()?, &log.meta)));
                 let last = last.map(|(row, meta)| (row, meta.get(&row.id)));
                 eprintln!("  {last:?} {:?}", s.social.assets);
+                eprintln!("  {:?} {:?} {:?}", s.conn, s.sign_in, s.social.security);
             }
             panic!("timed out: {what}");
         }
@@ -370,6 +377,140 @@ fn two_people_share_a_server_and_call_each_other() {
     for client in clients {
         client.runtime.shutdown().expect("clean shutdown");
     }
+}
+
+/// The code an authenticator app shows for `key`, `later` steps of half a minute from now.
+fn code(key: &str, later: u32) -> String {
+    const CODE: &str = r#"
+const [key, later] = process.argv.slice(1);
+const bits = [...key].map(c => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+const bytes = Buffer.from(bits.match(/.{8}/g).map(b => parseInt(b, 2)));
+const step = Buffer.alloc(8);
+step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + Number(later)));
+const mac = require('crypto').createHmac('sha1', bytes).update(step).digest();
+const at = mac[19] & 15;
+console.log(String((mac.readUInt32BE(at) & 0x7fffffff) % 1e6).padStart(6, '0'));
+"#;
+    let node = std::process::Command::new("node")
+        .args(["-e", CODE, key, &later.to_string()])
+        .output()
+        .expect("node");
+    String::from_utf8(node.stdout).unwrap().trim().to_owned()
+}
+
+/// With `ACCESS_TOKEN_TTL` of the lab at some seconds, the token ends many times over.
+#[test]
+fn an_account_stays_signed_in_is_secured_and_ends() {
+    let ([mut one], _, password) = people(["Hesap"]);
+    let all = std::slice::from_mut(&mut one);
+    let is_online = |c: &[Client]| c[0].state.conn == Some(ConnState::Online);
+    wait_all(all, "the account is online", is_online);
+    // Over the whole life of several tokens the connection never drops.
+    let until = Instant::now() + Duration::from_secs(25);
+    while Instant::now() < until {
+        all[0].pump();
+        assert_eq!(all[0].state.conn, Some(ConnState::Online));
+        thread::sleep(Duration::from_millis(20));
+    }
+    println!("PASS the connection outlives its token");
+
+    let words = |password: &str, new: &str, code: String| SecurityWords {
+        password: password.into(),
+        new: new.into(),
+        repeat: new.into(),
+        code,
+        text: String::new(),
+    };
+    let step = |all: &mut [Client], step: SecurityStep, words: SecurityWords| {
+        all[0].state.step_security(Some(step));
+        all[0].act(|s| s.submit_security(words));
+    };
+    all[0].state.toggle_panel(Panel::Security);
+    all[0].act(|s| s.open_security(0));
+    wait_all(all, "the security of the account is read", |c| {
+        c[0].state.social.security.list.items.is_some()
+    });
+    let new = random_id("Yeni1!");
+    step(
+        all,
+        SecurityStep::Password,
+        words("yanlis", &new, "".into()),
+    );
+    wait_all(all, "a wrong password is refused", |c| {
+        c[0].state.social.security.refused.is_some()
+    });
+    step(
+        all,
+        SecurityStep::Password,
+        words(&password, &new, "".into()),
+    );
+    wait_all(
+        all,
+        "the password is changed and the session goes on",
+        |c| c[0].noticed(Msg::PasswordChanged) && is_online(c),
+    );
+    step(all, SecurityStep::TwoFactorOn, words(&new, "", "".into()));
+    wait_all(all, "the server gives a key and its picture", |c| {
+        let enrolment = c[0].state.social.security.enrolment.as_ref();
+        enrolment.is_some_and(|e| e.picture.is_some())
+    });
+    let key = &all[0].state.social.security.enrolment;
+    let key = key.as_ref().unwrap().secret.clone();
+    all[0].act(|s| s.submit_security(words("", "", code(&key, 0))));
+    wait_all(all, "a second factor is on, with backup codes", |c| {
+        let security = &c[0].state.social.security;
+        security.two_factor() && security.codes.is_some() && is_online(c)
+    });
+    let codes = all[0].state.social.security.codes.take().unwrap();
+
+    // Out, and in again with the second factor, in the same window.
+    all[0].send(vec![Command::SignOut]);
+    wait_all(all, "signed out", |c| {
+        c[0].state.sign_in == SignIn::Credentials { error: None } && c[0].state.me.is_none()
+    });
+    let user = all[0].user.clone();
+    let sign_in = |all: &mut [Client], code: &str| {
+        let command = all[0].state.submit_sign_in(&user, &new).unwrap();
+        all[0].send(vec![command]);
+        wait_all(all, "a code is asked for", |c| {
+            matches!(c[0].state.sign_in, SignIn::TwoFactor { .. })
+        });
+        let command = all[0].state.submit_two_factor(code).unwrap();
+        all[0].send(vec![command]);
+        wait_all(all, "signed in again", |c| {
+            c[0].state.sign_in == SignIn::SignedIn && is_online(c)
+        });
+    };
+    sign_in(all, codes[0].expose());
+
+    all[0].state.toggle_panel(Panel::Security);
+    all[0].act(|s| s.open_security(0));
+    wait_all(all, "a backup code is used up", |c| {
+        let page = c[0].state.social.security.list.items.as_ref();
+        page.is_some_and(|p| p.two_factor.backup_remaining as usize == codes.len() - 1)
+    });
+    // Ended everywhere: this window asks again.
+    step(all, SecurityStep::Everywhere, SecurityWords::default());
+    let out = |c: &[Client]| {
+        matches!(c[0].state.sign_in, SignIn::Credentials { .. }) && c[0].state.me.is_none()
+    };
+    wait_all(all, "signed out everywhere", out);
+    sign_in(all, codes[1].expose());
+
+    all[0].state.toggle_panel(Panel::Security);
+    all[0].act(|s| s.open_security(0));
+    wait_all(all, "the account is read again", |c| {
+        c[0].state.social.security.two_factor()
+    });
+    let proof = codes[2].expose().to_owned();
+    step(all, SecurityStep::DeleteAccount, words(&new, "", proof));
+    wait_all(all, "the account is gone", out);
+    let command = all[0].state.submit_sign_in(&user, &new).unwrap();
+    all[0].send(vec![command]);
+    wait_all(all, "nobody signs in to it", |c| {
+        matches!(&c[0].state.sign_in, SignIn::Credentials { error: Some(_) })
+    });
+    one.runtime.shutdown().expect("clean shutdown");
 }
 
 /// Sent by the first and heard by the second: to a person, then in a channel.

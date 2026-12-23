@@ -34,6 +34,8 @@ pub mod polls;
 pub mod realtime;
 pub mod release;
 pub mod rest;
+mod security;
+mod session;
 mod settings;
 pub mod social;
 mod stage;
@@ -74,6 +76,7 @@ pub use polls::{
     NewPoll, POLL_OPTION_MAX, POLL_OPTIONS, POLL_QUESTION_MAX, Poll, PollOption,
     SCHEDULED_TEXT_MAX, ScheduledMessage,
 };
+pub use security::{Enrolment, PASSWORD_MAX, PASSWORD_MIN, Passkey, Proof, TwoFactor};
 pub use settings::{ChannelPlace, ChannelRule, ChannelRules, ChannelSetting, EVERYONE};
 pub use social::{BlockedUser, FriendRequest, SavedDestination, SavedItem, SavedKind};
 pub use stage::{StagePerson, StageRoom};
@@ -92,6 +95,9 @@ pub enum ApiError {
     /// A downloaded export failed client-side format/version/source validation.
     #[error("invalid export: {0}")]
     ExportInvalid(String),
+    /// The server takes neither the token nor the refresh cookie any more: sign in again.
+    #[error("the session has ended; sign in again")]
+    SessionEnded,
     #[error("transport: {0}")]
     Transport(String),
     #[error("decode: {0}")]

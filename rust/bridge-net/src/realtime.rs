@@ -1,7 +1,7 @@
 //! Socket.IO half: authentication, channel rooms, idempotent message send, reconnection.
 //!
 //! Reconnection model (mirrors the web client's SocketManager contract, not its code):
-//! * rust_socketio reconnects with backoff and re-sends the same `auth` payload;
+//! * rust_socketio reconnects with backoff, with the token the session uses by then;
 //! * every `userAuthenticated` after the first is a reconnect → all joined channel rooms are
 //!   re-joined from `joined` (the server forgets room membership with the old socket);
 //! * a send that times out may be retried with the SAME ackId: the server deduplicates by ackId
@@ -20,13 +20,13 @@ use std::{
 use futures_util::FutureExt;
 use rust_socketio::{
     Event, Payload, TransportType,
-    asynchronous::{Client, ClientBuilder},
+    asynchronous::{Client, ClientBuilder, ReconnectSettings},
 };
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::{
-    ActivitySession, ApiError, Message, Reactions, Result, USER_AGENT, UploadedFile, random_id,
+    ActivitySession, Api, ApiError, Message, Reactions, Result, USER_AGENT, UploadedFile, random_id,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -46,6 +46,8 @@ pub enum RealtimeEvent {
     Disconnected {
         reason: String,
     },
+    /// The server takes this sign-in no longer; the socket does not come back.
+    SessionEnded,
     /// Boxed: `Message` is ~440 bytes, which strict clippy (`large_enum_variant`) refuses
     /// inline in this channel-carried enum.
     MessageNew(Box<Message>),
@@ -104,6 +106,8 @@ struct Shared {
     matches: Mutex<Vec<MatchWaiter>>,
     rooms: Mutex<ExclusiveRooms>,
     events: mpsc::UnboundedSender<RealtimeEvent>,
+    /// Where the next token comes from.
+    session: Option<(Api, String)>,
     generation: AtomicU32,
     auth_tx: watch::Sender<u32>,
 }
@@ -210,6 +214,31 @@ impl Shared {
         }
     }
 
+    /// The server let go of this connection: the next one needs a token it has not seen refused.
+    fn doubt(&self) {
+        if let Some((api, session)) = &self.session {
+            api.doubt(session);
+        }
+    }
+
+    /// A token to come back with. Without a session there is nothing to come back to: this never
+    /// answers then, so the socket stops trying.
+    async fn next_token(&self, api: &Api, session: &str) -> String {
+        let mut pause = Duration::from_millis(500);
+        loop {
+            match api.fresh(session).await {
+                Ok(token) => return token,
+                Err(ApiError::SessionEnded) => {
+                    let _ = self.events.send(RealtimeEvent::SessionEnded);
+                    return std::future::pending().await;
+                }
+                Err(_) if self.events.is_closed() => return std::future::pending().await,
+                Err(_) => tokio::time::sleep(pause).await,
+            }
+            pause = (pause * 2).min(Duration::from_secs(15));
+        }
+    }
+
     async fn on_event(self: &Arc<Self>, name: String, v: Value, client: Client) {
         if self.resolve_request(&name, &v) {
             return;
@@ -241,6 +270,7 @@ impl Shared {
                     .events
                     .send(RealtimeEvent::Authenticated { generation });
             }
+            "auth:revoked" => self.doubt(),
             "message:ack" => {
                 let ack_id = v
                     .get("ackId")
@@ -300,10 +330,40 @@ impl Shared {
 }
 
 impl Realtime {
+    /// Connect as a signed-in session, and stay connected with each next token of it.
+    pub async fn connect_session(
+        api: &Api,
+        session: &str,
+        timeout: Duration,
+    ) -> Result<(Self, mpsc::UnboundedReceiver<RealtimeEvent>)> {
+        Self::connect_through(api, session, api.base(), timeout).await
+    }
+
+    /// The same with the live connection on another address than the API.
+    pub async fn connect_through(
+        api: &Api,
+        session: &str,
+        base: &str,
+        timeout: Duration,
+    ) -> Result<(Self, mpsc::UnboundedReceiver<RealtimeEvent>)> {
+        let token = api.fresh(session).await?;
+        let kept = Some((api.clone(), session.to_string()));
+        Self::open(base, &token, kept, timeout).await
+    }
+
     /// Connect and wait for `userAuthenticated`. Returns the client and its event stream.
     pub async fn connect(
         base: &str,
         token: &str,
+        timeout: Duration,
+    ) -> Result<(Self, mpsc::UnboundedReceiver<RealtimeEvent>)> {
+        Self::open(base, token, None, timeout).await
+    }
+
+    async fn open(
+        base: &str,
+        token: &str,
+        session: Option<(Api, String)>,
         timeout: Duration,
     ) -> Result<(Self, mpsc::UnboundedReceiver<RealtimeEvent>)> {
         let (events, rx) = mpsc::unbounded_channel();
@@ -316,11 +376,12 @@ impl Realtime {
             matches: Mutex::new(Vec::new()),
             rooms: Mutex::new(ExclusiveRooms::default()),
             events,
+            session: session.clone(),
             generation: AtomicU32::new(0),
             auth_tx,
         });
         let (s_any, s_close, s_err) = (shared.clone(), shared.clone(), shared.clone());
-        let client = ClientBuilder::new(base.trim_end_matches('/'))
+        let mut client = ClientBuilder::new(base.trim_end_matches('/'))
             .transport_type(TransportType::Websocket)
             .opening_header("User-Agent", USER_AGENT)
             .auth(json!({ "token": token }))
@@ -347,12 +408,27 @@ impl Realtime {
             .on(Event::Error, move |p, _| {
                 let shared = s_err.clone();
                 async move {
-                    let _ = shared.events.send(RealtimeEvent::Disconnected {
-                        reason: format!("error: {}", payload_value(p)),
-                    });
+                    let reason = format!("error: {}", payload_value(p));
+                    if reason.contains("ConnectError") {
+                        shared.doubt();
+                    }
+                    let _ = shared.events.send(RealtimeEvent::Disconnected { reason });
                 }
                 .boxed()
-            })
+            });
+        if let Some((api, session)) = session {
+            let shared = shared.clone();
+            client = client.on_reconnect(move || {
+                let (api, session, shared) = (api.clone(), session.clone(), shared.clone());
+                async move {
+                    let mut settings = ReconnectSettings::new();
+                    settings.auth(json!({ "token": shared.next_token(&api, &session).await }));
+                    settings
+                }
+                .boxed()
+            });
+        }
+        let client = client
             .connect()
             .await
             .map_err(|e| ApiError::Socket(e.to_string()))?;
@@ -367,6 +443,18 @@ impl Realtime {
             return Err(e);
         }
         Ok((this, rx))
+    }
+
+    /// Hand the open connection its next token, so that it does not end with the one it began with.
+    pub async fn renew(&self, token: &str, timeout: Duration) -> Result<()> {
+        let answer = self.ask("auth:renew", json!(token), timeout).await?;
+        if answer.get("ok").and_then(Value::as_bool) == Some(true) {
+            return Ok(());
+        }
+        Err(ApiError::Refused {
+            event: "auth:renew".into(),
+            payload: answer,
+        })
     }
 
     /// Wait until at least `generation` authentications have happened (1 = initial connect).
@@ -901,6 +989,11 @@ impl Realtime {
 
     pub fn pending_requests(&self) -> usize {
         self.shared.requests.lock().unwrap().len()
+    }
+
+    /// End the connection for everybody who holds it.
+    pub async fn disconnect(&self) {
+        let _ = self.client.disconnect().await;
     }
 
     /// Cleanup: fail every pending send, forget rooms, disconnect.

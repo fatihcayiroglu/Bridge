@@ -1764,6 +1764,11 @@ impl ClientView {
             }
             self.event_guest.update(cx, |f, cx| f.set_text("", cx));
         }
+        if std::mem::take(&mut self.state.social.security.clear_fields) {
+            for field in &self.security_fields {
+                field.update(cx, |f, cx| f.clear_submitted_text(cx));
+            }
+        }
         if std::mem::take(&mut self.state.social.bots.clear_fields) {
             for field in &self.bot_fields {
                 field.update(cx, |f, cx| f.set_text("", cx));

@@ -671,14 +671,97 @@ async fn authenticate(
     }
 }
 
+/// How a session ended.
+enum Over {
+    /// The window closed.
+    Shutdown,
+    /// This person signed out, or the server ended the session, which is said on the form.
+    SignedOut(Option<String>),
+}
+
+/// What stays the same whoever signs in.
+#[derive(Clone)]
+struct Machine {
+    video_tiles: VideoTiles,
+    talk_control: TalkControl,
+    device_choice: Arc<std::sync::Mutex<voice::DeviceChoice>>,
+}
+
+/// One session after another: each has its own connection, cookies and events, so nothing of one
+/// account reaches the next.
 async fn run(
-    creds: Credentials,
+    mut creds: Credentials,
     mut peer: BackendPeer,
     mut shutdown: oneshot::Receiver<()>,
     video_tiles: VideoTiles,
     talk_control: TalkControl,
 ) -> io::Result<()> {
-    let ev = peer.events.clone();
+    let ui = peer.events.clone();
+    let machine = Machine {
+        video_tiles,
+        talk_control,
+        device_choice: Arc::default(),
+    };
+    let mut first = true;
+    loop {
+        let (events, mut said) = mpsc::unbounded_channel();
+        let (done, mut over) = oneshot::channel::<()>();
+        let relay = tokio::spawn({
+            let ui = ui.clone();
+            async move {
+                loop {
+                    let event = tokio::select! {
+                        biased;
+                        event = said.recv() => event,
+                        // What a task left behind says later is about the last account.
+                        _ = &mut over => return,
+                    };
+                    let Some(event) = event else { return };
+                    if ui.send(event).is_err() {
+                        return;
+                    }
+                }
+            }
+        });
+        let base_url = creds.base_url.clone();
+        let ended = session(
+            creds,
+            std::mem::take(&mut first),
+            events,
+            &mut peer,
+            &mut shutdown,
+            machine.clone(),
+        )
+        .await;
+        let _ = done.send(());
+        let _ = relay.await;
+        let Over::SignedOut(error) = ended? else {
+            return Ok(());
+        };
+        if ui.send(NetEvent::SignedOut { error }).is_err() {
+            return Ok(());
+        }
+        creds = Credentials {
+            base_url,
+            username: String::new(),
+            password: String::new(),
+        };
+    }
+}
+
+async fn session(
+    creds: Credentials,
+    first: bool,
+    ev: mpsc::UnboundedSender<NetEvent>,
+    peer: &mut BackendPeer,
+    shutdown: &mut oneshot::Receiver<()>,
+    machine: Machine,
+) -> io::Result<Over> {
+    let Machine {
+        video_tiles,
+        talk_control,
+        device_choice,
+    } = machine;
     let send = |e: NetEvent| {
         let _ = ev.send(e);
     };
@@ -687,16 +770,17 @@ async fn run(
         Ok(a) => a,
         Err(e) => {
             send(NetEvent::LoginFailed(sign_in_error(&e)));
-            return Ok(());
+            return Ok(Over::Shutdown);
         }
     };
-    let base_url = creds.base_url.clone();
     let mut replay = VecDeque::new();
-    let Some(session) =
-        authenticate(&api, creds, &mut peer, &mut shutdown, &mut replay, &send).await
-    else {
-        return Ok(());
+    let Some(session) = authenticate(&api, creds, peer, shutdown, &mut replay, &send).await else {
+        return Ok(Over::Shutdown);
     };
+    if !first {
+        // Asked for by the last account, while the form was there.
+        replay.clear();
+    }
     let token = session.token.clone();
     let my_id = session.user.id.clone();
     let me = my_id.clone();
@@ -705,15 +789,14 @@ async fn run(
     let (rt, mut rt_events) = loop {
         let connected = tokio::select! {
             biased;
-            _ = &mut shutdown => return Ok(()),
-            connected = Realtime::connect(&base_url, &token, T) => connected,
+            _ = &mut *shutdown => return Ok(Over::Shutdown),
+            connected = Realtime::connect_session(&api, &token, T) => connected,
         };
         match connected {
             Ok(connected) => break connected,
-            Err(e) if attempt == CONNECT_ATTEMPTS => {
+            Err(e) if attempt == CONNECT_ATTEMPTS || matches!(e, ApiError::SessionEnded) => {
                 send(NetEvent::Connection(ConnState::Offline));
-                send(NetEvent::Error(format!("socket: {e}")));
-                return Ok(());
+                return Ok(Over::SignedOut(Some(sign_in_error(&e))));
             }
             Err(_) => attempt += 1,
         }
@@ -722,7 +805,7 @@ async fn run(
         send(NetEvent::Connection(ConnState::Reconnecting));
         tokio::select! {
             biased;
-            _ = &mut shutdown => return Ok(()),
+            _ = &mut *shutdown => return Ok(Over::Shutdown),
             _ = tokio::time::sleep(connect_pause(attempt)) => {}
         }
     };
@@ -744,7 +827,6 @@ async fn run(
     // Local privacy controls must remain available when the network event queue is full.
     let (capture_events, capture_commands) = mpsc::unbounded_channel();
     let controls = talk_control.controls.clone();
-    let device_choice = Arc::new(std::sync::Mutex::new(voice::DeviceChoice::default()));
     let (voice_room, control_room) = watch::channel(None);
     let (control_commands, control_requests) = mpsc::unbounded_channel();
     let (control_events, control_signals) = mpsc::unbounded_channel();
@@ -809,6 +891,8 @@ async fn run(
     let pump_talk = talk_control.clone();
     let pump_calls = call_inputs.clone();
     let (pump_api, pump_rt, pump_token) = (api.clone(), rt.clone(), token.clone());
+    let (session_ended, mut ended) = mpsc::unbounded_channel::<()>();
+    let pump_ended = session_ended.clone();
     let pump = tokio::spawn(async move {
         while let Some(e) = rt_events.recv().await {
             let out = match e {
@@ -834,6 +918,10 @@ async fn run(
                     continue;
                 }
                 RealtimeEvent::Authenticated { .. } => continue,
+                RealtimeEvent::SessionEnded => {
+                    let _ = pump_ended.send(());
+                    continue;
+                }
                 RealtimeEvent::Disconnected { .. } => {
                     let _ = pump_calls.send(calls::Input::Offline);
                     pump_voice.send_modify(|voice| {
@@ -1090,6 +1178,13 @@ async fn run(
         });
     });
 
+    let keeper = tokio::spawn(keep_signed_in(
+        api.clone(),
+        rt.clone(),
+        token.clone(),
+        session_ended.clone(),
+    ));
+    let mut over = Over::Shutdown;
     let mut sends = JoinSet::new();
     loop {
         // Commands the UI sent before sign-in finished run first, in order.
@@ -1097,7 +1192,11 @@ async fn run(
             Some(cmd) => cmd,
             None => tokio::select! {
                 biased;
-                _ = &mut shutdown => break,
+                _ = &mut *shutdown => break,
+                _ = ended.recv() => {
+                    over = Over::SignedOut(Some(err_text(&ApiError::SessionEnded)));
+                    break;
+                }
                 _ = sends.join_next(), if !sends.is_empty() => continue,
                 cmd = peer.commands.recv() => match cmd {
                     Some(cmd) => cmd,
@@ -1108,6 +1207,10 @@ async fn run(
         let (api, rt, token, ev) = (api.clone(), rt.clone(), token.clone(), ev.clone());
         match cmd {
             Command::Shutdown => break,
+            Command::SignOut => {
+                over = Over::SignedOut(None);
+                break;
+            }
             // Already signed in: a late form or code submit has nothing to do.
             Command::SignIn { .. } | Command::TwoFactorCode { .. } | Command::CancelSignIn => {}
             Command::JoinVoice {
@@ -1725,7 +1828,7 @@ async fn run(
             other => {
                 let out = tokio::select! {
                     biased;
-                    _ = &mut shutdown => break,
+                    _ = &mut *shutdown => break,
                     out = exec(&api, &rt, &token, other) => out,
                 };
                 if let Some(out) = out
@@ -1753,6 +1856,14 @@ async fn run(
     let voice_cleanup = voice_worker.await.map_err(io::Error::other);
     pump.abort();
     let _ = pump.await;
+    keeper.abort();
+    let _ = keeper.await;
+    if matches!(over, Over::SignedOut(_)) {
+        // Whoever still holds the connection, nothing more goes over it.
+        let _ = tokio::time::timeout(SOCKET_CLOSE_LIMIT, rt.disconnect()).await;
+        // Offline, the server forgets the session by itself when its cookie ends.
+        let _ = tokio::time::timeout(SOCKET_CLOSE_LIMIT, api.sign_out(&token)).await;
+    }
     let signaling_cleanup = match Arc::try_unwrap(rt) {
         Ok(rt) => tokio::time::timeout(SOCKET_CLOSE_LIMIT, rt.close())
             .await
@@ -1763,12 +1874,46 @@ async fn run(
         ))),
     };
     send(NetEvent::Connection(ConnState::Offline));
-    control_cleanup
+    let cleaned = control_cleanup
         .and(note_cleanup)
         .and(stage_cleanup)
         .and(call_cleanup)
         .and(voice_cleanup)
-        .and(signaling_cleanup)
+        .and(signaling_cleanup);
+    if let (Over::SignedOut(_), Err(e)) = (&over, &cleaned) {
+        // The next person can sign in all the same.
+        eprintln!("the last session did not end cleanly: {e}");
+        return Ok(over);
+    }
+    cleaned.map(|()| over)
+}
+
+/// Ask for the next token before the one in use ends, and carry the open connection over to it: a
+/// call would be cut off otherwise.
+async fn keep_signed_in(
+    api: Api,
+    rt: Arc<Realtime>,
+    session: String,
+    ended: mpsc::UnboundedSender<()>,
+) {
+    let mut known = session.clone();
+    while let Some(left) = api.good_for(&session) {
+        // A server whose tokens end at once is not asked without a pause.
+        tokio::time::sleep(left.max(Duration::from_secs(5))).await;
+        match api.fresh(&session).await {
+            Ok(token) if token != known => {
+                // Refused or lost: the connection ends with its token, and comes back with this one.
+                let _ = rt.renew(&token, T).await;
+                known = token;
+            }
+            Ok(_) => {}
+            Err(ApiError::SessionEnded) => {
+                let _ = ended.send(());
+                return;
+            }
+            Err(_) => tokio::time::sleep(Duration::from_secs(10)).await,
+        }
+    }
 }
 
 async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<NetEvent> {
@@ -1852,6 +1997,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             | Command::Note(_)
             | Command::Stage(_)
             | Command::Shutdown
+            | Command::SignOut
             | Command::SignIn { .. }
             | Command::TwoFactorCode { .. }
             | Command::CancelSignIn
@@ -1915,6 +2061,7 @@ pub(crate) fn err_text(e: &ApiError) -> String {
             .and_then(serde_json::Value::as_str)
             .map(str::to_string)
             .unwrap_or_else(|| e.to_string()),
+        ApiError::SessionEnded => crate::i18n::t(crate::i18n::Msg::SessionEnded).into(),
         ApiError::Http { status: 429, body } => {
             let seconds = serde_json::from_str::<serde_json::Value>(body)
                 .ok()
@@ -2669,6 +2816,54 @@ async fn all_sounds(
 
 /// `GET /api/v1/inbox` and `GET /api/v1/notification-prefs`: re-authorized attention
 /// items and per-server preferences; every route re-authorizes server-side.
+async fn change_security(
+    api: &Api,
+    token: &str,
+    change: social::SecurityChange,
+) -> bridge_net::Result<social::SecurityDone> {
+    use social::{SecurityChange as Change, SecurityDone as Done};
+    let codes = |codes: Vec<String>| Done::Codes(codes.into_iter().map(Secret::new).collect());
+    Ok(match change {
+        Change::Password { old, new } => {
+            let changed = api.change_password(token, old.expose(), new.expose());
+            changed.await.map(|()| Done::Password)?
+        }
+        Change::TwoFactorOn(proof) => Done::Enrolment(api.begin_two_factor(token, &proof).await?),
+        Change::TwoFactorConfirm(code) => {
+            codes(api.confirm_two_factor(token, code.expose()).await?)
+        }
+        Change::TwoFactorOff(proof) => {
+            api.end_two_factor(token, &proof).await?;
+            Done::Nothing
+        }
+        Change::BackupCodes(proof) => codes(api.new_backup_codes(token, &proof).await?),
+        Change::Email { address, proof } => {
+            api.set_email(token, &proof, &address).await?;
+            Done::Email
+        }
+        Change::ResendEmail => {
+            api.resend_email(token).await?;
+            Done::Email
+        }
+        Change::PasskeyName { id, name } => {
+            api.rename_passkey(token, &id, &name).await?;
+            Done::Nothing
+        }
+        Change::PasskeyDelete { id, proof } => {
+            api.delete_passkey(token, &proof, &id).await?;
+            Done::Nothing
+        }
+        Change::Everywhere => {
+            api.sign_out_everywhere(token).await?;
+            Done::Over
+        }
+        Change::DeleteAccount(proof) => {
+            api.delete_account(token, &proof).await?;
+            Done::Over
+        }
+    })
+}
+
 async fn social_exec(
     api: &Api,
     rt: &Realtime,
@@ -3165,6 +3360,39 @@ async fn social_exec(
                 change,
                 refused: refused.map(|e| err_text(&e)),
                 me,
+            }
+        }
+        Cmd::Security { generation, change } => {
+            let made = match change {
+                None => Ok(social::SecurityDone::Nothing),
+                Some(change) => change_security(api, token, change).await,
+            };
+            if matches!(made, Ok(social::SecurityDone::Over)) {
+                let result = Err(String::new());
+                let _ = ev.send(NetEvent::Social(Event::Security {
+                    generation,
+                    made: Ok(social::SecurityDone::Over),
+                    me: None,
+                    result,
+                }));
+                return;
+            }
+            let page = tokio::try_join!(api.me(token), api.two_factor(token), api.passkeys(token));
+            let (me, result) = match page {
+                Ok((me, two_factor, passkeys)) => (
+                    Some(me),
+                    Ok(social::SecurityPage {
+                        two_factor,
+                        passkeys,
+                    }),
+                ),
+                Err(e) => (None, Err(err_text(&e))),
+            };
+            Event::Security {
+                generation,
+                made: made.map_err(|e| err_text(&e)),
+                me,
+                result,
             }
         }
         Cmd::Permissions { server_id } => {
@@ -3714,13 +3942,23 @@ async fn moderation_exec(
             }
         }
         ModerationCmd::SubmitStepUp {
+            code,
             password,
             scope,
             generation,
-        } => match api.step_up_password(token, &password, &scope).await {
+        } => match if code {
+            api.step_up_code(token, &password, &scope).await
+        } else {
+            api.step_up_password(token, &password, &scope).await
+        } {
             Ok(_) => {
                 let _ = ev.send(crate::state::NetEvent::Moderation(
                     moderation::Event::StepUpGranted { scope, generation },
+                ));
+            }
+            Err(ApiError::Http { body, .. }) if body.contains("STEP_UP_SECOND_FACTOR_REQUIRED") => {
+                let _ = ev.send(crate::state::NetEvent::Moderation(
+                    moderation::Event::StepUpNeedsCode { generation },
                 ));
             }
             Err(e) => {

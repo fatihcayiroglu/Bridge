@@ -60,6 +60,14 @@ pub struct Alerts {
 }
 
 impl Alerts {
+    pub(crate) fn of_another_account(self) -> Self {
+        Alerts {
+            waiting: vec![],
+            ringing: None,
+            ..self
+        }
+    }
+
     pub fn on(&self) -> bool {
         !self.off
     }

@@ -492,7 +492,9 @@ impl Api {
     ) -> Result<RawResponse> {
         // Web parity: cached CSRF token; a CSRF 403 refreshes it and retries once (the body is
         // cloned for the retry — chunk bodies are ≤8 MiB, the clone is the request itself).
-        for attempt in 0..2 {
+        let mut bearer = self.in_use(token);
+        let (mut new_token, mut new_csrf) = (false, false);
+        loop {
             let csrf = if method == Method::GET {
                 None
             } else {
@@ -501,7 +503,7 @@ impl Api {
             let mut req = self
                 .http()
                 .request(method.clone(), format!("{}{path}", self.base()))
-                .bearer_auth(token);
+                .bearer_auth(&bearer);
             if let Some(c) = csrf {
                 req = req.header("X-CSRF-Token", c);
             }
@@ -555,17 +557,22 @@ impl Api {
             {
                 bytes.extend_from_slice(&piece);
             }
-            if attempt == 0
+            if status == StatusCode::UNAUTHORIZED && !new_token {
+                new_token = true;
+                bearer = self.renew(token, &bearer).await?;
+                continue;
+            }
+            if !new_csrf
                 && method != Method::GET
                 && status == StatusCode::FORBIDDEN
                 && crate::rest::is_csrf_failure_body(&String::from_utf8_lossy(&bytes))
             {
+                new_csrf = true;
                 self.invalidate_csrf(token);
                 continue;
             }
             return Ok((status, headers, bytes));
         }
-        unreachable!("attempt 0 always returns or falls through to attempt 1")
     }
 
     pub(crate) fn http_error(status: StatusCode, body: &[u8]) -> ApiError {

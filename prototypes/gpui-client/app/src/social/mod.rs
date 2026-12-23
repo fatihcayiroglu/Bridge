@@ -15,6 +15,8 @@ mod groups;
 mod later;
 mod polls;
 mod profile;
+mod security;
+mod security_view;
 mod servers;
 pub(crate) mod view;
 
@@ -30,6 +32,9 @@ pub use later::{Later, LaterChange};
 pub use polls::{PollChange, Polls};
 pub use profile::{
     BIO_MAX, DM_FROM, NAME_MAX, PRESENCES, PRONOUNS_MAX, Profile, ProfileChange, STATUS_MAX,
+};
+pub use security::{
+    Security, SecurityChange, SecurityDone, SecurityPage, SecurityStep, SecurityWords,
 };
 pub use servers::{
     Ask, CHANNEL_NAME_MAX, ChannelKind, SERVER_NAME_MAX, SLOW_SECONDS, ServerChange, Servers,
@@ -138,6 +143,10 @@ pub enum Cmd {
     },
     /// Make the change, if any, then read the packs.
     /// Make the change, if any, then read what the scope says.
+    Security {
+        generation: u64,
+        change: Option<SecurityChange>,
+    },
     Bots {
         generation: u64,
         scope: BotScope,
@@ -272,6 +281,12 @@ pub enum Event {
         refused: Option<String>,
         me: Option<User>,
     },
+    Security {
+        generation: u64,
+        made: Result<SecurityDone, String>,
+        me: Option<User>,
+        result: Result<SecurityPage, String>,
+    },
     Bots {
         generation: u64,
         /// What the server says only once, when the change made something.
@@ -382,6 +397,7 @@ pub struct Social {
     pub profile: Profile,
     pub assets: Assets,
     pub bots: Bots,
+    pub security: Security,
     /// Counts on when the account changes, so that no answer to the last one fits.
     generation: u64,
 }
@@ -406,6 +422,7 @@ impl Social {
         self.profile = Profile::of_another_account();
         self.assets = Assets::of_another_account();
         self.bots = Bots::of_another_account();
+        self.security = Security::of_another_account();
     }
 
     /// What is known stays on screen until the new answer is there.
@@ -657,12 +674,18 @@ impl AppState {
     /// pins of the open channel while they are shown.
     pub fn social_due(&mut self) -> Vec<Command> {
         let online = self.conn == Some(ConnState::Online) && self.me.is_some();
+        let now = chrono::Utc::now().timestamp_millis();
+        // Also for somebody who is in no server.
+        let mut due = if online {
+            self.security_due(now)
+        } else {
+            vec![]
+        };
         let channel = self.selected_channel.as_deref();
         // After a reconnection the channel stays selected before access to it is known again.
         if !online || !channel.is_some_and(|c| self.channel_is_accessible(c)) {
-            return vec![];
+            return due;
         }
-        let mut due = vec![];
         if let Some(server) = self.selected_server.clone()
             && self.social.permissions_asked.as_ref() != Some(&server)
         {
@@ -676,7 +699,6 @@ impl AppState {
         }
         due.extend(self.forum_due());
         due.extend(self.polls_due());
-        let now = chrono::Utc::now().timestamp_millis();
         due.extend(self.events_due(now));
         due.extend(self.later_due(now));
         due.extend(self.assets_due(now));
@@ -793,6 +815,12 @@ impl AppState {
                 made,
                 result,
             } => self.apply_bots(generation, made, result),
+            Event::Security {
+                generation,
+                made,
+                me,
+                result,
+            } => return self.apply_security(generation, made, me, result),
             Event::Failed(why) => self.inbox.notice = Some(why),
             Event::Kept(result) => {
                 self.say(match result {

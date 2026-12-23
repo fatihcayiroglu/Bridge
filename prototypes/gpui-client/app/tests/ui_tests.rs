@@ -1464,6 +1464,7 @@ mod forms {
         h.view.update(h.cx, |v, cx| {
             let moderation = v.state.moderation.get_or_insert_default();
             moderation.step_up_prompt = Some(StepUpPrompt {
+                code: false,
                 action: "account.export".into(),
                 scope: "sensitive-export".into(),
                 busy: false,
@@ -1492,6 +1493,21 @@ mod forms {
                 if password == "gizli parola"
         ));
         assert!(!h.assist(Button::StepUp.id(), Action::Click, None), "busy");
+        // With a second factor the password proves too little: its code is asked for instead.
+        h.view.update(h.cx, |v, cx| {
+            let moderation = v.state.moderation.as_mut().unwrap();
+            let prompt = moderation.step_up_prompt.as_mut().unwrap();
+            (prompt.busy, prompt.code) = (false, true);
+            cx.notify();
+        });
+        h.cx.run_until_parked();
+        assert!(h.assist(Field::ProofCode.id(), Action::SetValue, Some("123456")));
+        assert!(h.assist(Button::StepUp.id(), Action::Click, None));
+        assert!(matches!(
+            &h.drain()[..],
+            [Command::Moderation(Cmd::SubmitStepUp { password, code: true, .. })]
+                if password == "123456"
+        ));
         assert!(h.assist(Button::CancelStepUp.id(), Action::Click, None));
         assert!(!h.form_node(a11y::ROOT).children().contains(&forms::FORM));
     }
@@ -2618,7 +2634,9 @@ mod presses {
 
     fn field(h: &mut Harness, label: &str) -> Option<NodeId> {
         let (nodes, _) = h.nodes();
-        let mut fields = nodes.iter().filter(|(_, n)| n.role() == Role::TextInput);
+        let mut fields = nodes
+            .iter()
+            .filter(|(_, n)| matches!(n.role(), Role::TextInput | Role::PasswordInput));
         fields.find(|(_, n)| n.label() == Some(label)).map(|n| n.0)
     }
 
@@ -3006,6 +3024,88 @@ mod presses {
                 if name == "Botçu" && *permissions == 0x3_9D01 | 1 << 21),
             "{sent:?}"
         );
+    }
+
+    #[gpui::test]
+    fn the_account_is_secured_without_a_mouse(cx: &mut TestAppContext) {
+        use bridge_gpui_client::social::{SecurityChange, SecurityDone, SecurityPage};
+        let mut h = with_messages(cx);
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Security, cx));
+        let asked = |h: &mut Harness| match social(h.drain()) {
+            SocialCmd::Security { generation, change } => (generation, change),
+            other => panic!("{other:?}"),
+        };
+        let answer = |h: &mut Harness, generation, made| {
+            h.feed(NetEvent::Social(SocialEvent::Security {
+                generation,
+                made: Ok(made),
+                me: None,
+                result: Ok(SecurityPage::default()),
+            }))
+        };
+        let (generation, _) = asked(&mut h);
+        answer(&mut h, generation, SecurityDone::Nothing);
+
+        let press = |h: &mut Harness, name: &str| {
+            let button = h.button(name).unwrap_or_else(|| panic!("no {name}"));
+            h.ask(button, Action::Click);
+        };
+        let write = |h: &mut Harness, name: &str, text: &str| {
+            let node = field(h, name).unwrap_or_else(|| panic!("no {name}"));
+            h.ask(node, Action::Focus);
+            h.cx.simulate_input(text);
+        };
+        press(&mut h, "İki adımlı doğrulamayı aç");
+        write(&mut h, "Parolanız", "eski-parola");
+        press(&mut h, "Devam et");
+        let (generation, change) = asked(&mut h);
+        assert!(
+            matches!(change, Some(SecurityChange::TwoFactorOn(p)) if p.password == "eski-parola")
+        );
+        let enrolment = bridge_net::Enrolment {
+            secret: "JBSWY3DP".into(),
+            picture: None,
+        };
+        answer(&mut h, generation, SecurityDone::Enrolment(enrolment));
+        let told = |h: &mut Harness, what: &str| {
+            let nodes = h.nodes().0;
+            nodes.iter().any(|(_, n)| format!("{n:?}").contains(what))
+        };
+        assert!(
+            told(&mut h, "JBSWY3DP"),
+            "typed where nothing can be scanned"
+        );
+        write(&mut h, "İki adımlı doğrulama kodu", "123456");
+        press(&mut h, "Devam et");
+        let (generation, change) = asked(&mut h);
+        assert!(
+            matches!(change, Some(SecurityChange::TwoFactorConfirm(c)) if c.expose() == "123456")
+        );
+        let codes = SecurityDone::Codes(vec![Secret::new("aa-1"), Secret::new("bb-2")]);
+        answer(&mut h, generation, codes);
+        press(&mut h, "Gizli değeri kopyala");
+        let copied = h.cx.read_from_clipboard().and_then(|c| c.text());
+        assert_eq!(copied.as_deref(), Some("aa-1\nbb-2"));
+
+        press(&mut h, "Parolayı değiştir");
+        let gone = h.view.read_with(h.cx, |v, cx| {
+            v.security_fields[0].read(cx).text().is_empty()
+        });
+        assert!(gone, "a password does not stay in its field");
+        press(&mut h, "İptal");
+        press(&mut h, "Çıkış yap");
+        assert_eq!(h.drain(), [Command::SignOut]);
+        // The words of the last account are gone, and the form is there for the next.
+        h.feed(NetEvent::SignedOut { error: None });
+        assert!(
+            h.view
+                .read_with(h.cx, |v, _| v.state.me.is_none() && v.drafts.is_none())
+        );
+        write(&mut h, "Kullanıcı Adı", "ben");
+        write(&mut h, "Şifre", "x");
+        press(&mut h, "Giriş Yap");
+        assert!(matches!(&h.drain()[..], [Command::SignIn { username, .. }] if username == "ben"));
     }
 
     #[gpui::test]

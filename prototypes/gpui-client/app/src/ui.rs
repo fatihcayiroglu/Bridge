@@ -381,6 +381,8 @@ pub struct ClientView {
     pub stage_topic: Entity<TextField>,
     /// Name and description.
     pub bot_fields: [Entity<TextField>; 2],
+    /// The password, a new one twice, a code, and an address or a name.
+    pub security_fields: [Entity<TextField>; 5],
     pub server_field: Entity<TextField>,
     pub topic_field: Entity<TextField>,
     /// Name, about, pronouns, the words of the status.
@@ -610,6 +612,35 @@ impl ClientView {
             cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
                 if let TextFieldEvent::Submitted(_) = ev {
                     this.submit_bot(cx);
+                }
+            })
+            .detach();
+        }
+        let masked = |label: Msg| {
+            move |cx: &mut Context<TextField>| {
+                let mut f = TextField::masked(cx);
+                f.placeholder = i18n::t(label).into();
+                f.model.max_chars = Some(bridge_net::PASSWORD_MAX);
+                f.defer_submit_clear = true;
+                f
+            }
+        };
+        let security_fields = [
+            cx.new(masked(Msg::StepUpPassword)),
+            cx.new(masked(Msg::PasswordNew)),
+            cx.new(masked(Msg::PasswordRepeat)),
+            cx.new(single_line(i18n::t(Msg::TwoFactorCode), 32)),
+            cx.new(single_line("", 254)),
+        ];
+        for field in &security_fields {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    // One field of a code serves both.
+                    if this.state.asks_step_up() {
+                        this.submit_step_up(cx);
+                    } else {
+                        this.submit_security(cx);
+                    }
                 }
             })
             .detach();
@@ -847,6 +878,7 @@ impl ClientView {
             asset_name,
             stage_topic,
             bot_fields,
+            security_fields,
             server_field,
             topic_field,
             profile_fields,
@@ -5200,21 +5232,8 @@ impl ClientView {
     pub fn on_net_event(&mut self, ev: NetEvent, cx: &mut Context<Self>) {
         if let NetEvent::LoggedIn { user } = &ev {
             if self.state.me.as_ref().is_some_and(|old| old.id != user.id) {
-                if let Some(control) = &self.talk_control {
-                    control.set_admission(None);
-                }
-                self.save_draft(cx);
-                self.invalidate_outbox();
-                let hidden_in_tray = self.state.hidden_in_tray;
-                let world_look = self.state.world_look;
-                self.state = AppState::default();
-                self.state.hidden_in_tray = hidden_in_tray;
-                // Kept per computer, in the avatar file.
-                self.state.world_look = world_look;
-                self.composer.update(cx, |field, cx| {
-                    field.model.reset("");
-                    cx.notify();
-                });
+                self.leave_account(cx);
+                self.state.forget_account();
             }
             self.drafts = (self.draft_opener)(&user.id);
             if self.outbox_base.is_some() {
@@ -5264,6 +5283,12 @@ impl ClientView {
                     outbox.requeue_in_flight();
                 }
             }
+            NetEvent::SignedOut { .. } => {
+                self.leave_account(cx);
+                self.drafts = None;
+                self.outbox = None;
+                self.upload_sessions = None;
+            }
             NetEvent::LoginFailed(_) => {
                 self.invalidate_outbox();
                 self.drafts = None;
@@ -5278,6 +5303,7 @@ impl ClientView {
         let clear_mod_inputs = matches!(
             &ev,
             NetEvent::LoggedIn { .. }
+                | NetEvent::SignedOut { .. }
                 | NetEvent::LoginFailed(_)
                 | NetEvent::AccessChanged(_)
                 | NetEvent::Connection(
@@ -5364,6 +5390,19 @@ impl ClientView {
                 self.start_outbox_replay(cx);
             }
         }
+    }
+
+    /// What is being written is kept for this person; nobody else finds it on the screen.
+    fn leave_account(&mut self, cx: &mut Context<Self>) {
+        if let Some(control) = &self.talk_control {
+            control.set_admission(None);
+        }
+        self.save_draft(cx);
+        self.invalidate_outbox();
+        self.composer.update(cx, |field, cx| {
+            field.model.reset("");
+            cx.notify();
+        });
     }
 
     fn invalidate_outbox(&mut self) {
@@ -6116,6 +6155,11 @@ impl ClientView {
                     self.fill_now(cx);
                     commands
                 }
+                Panel::Security => {
+                    let commands = self.state.open_security(now_ms() as i64);
+                    self.fill_now(cx);
+                    commands
+                }
                 Panel::Events => {
                     self.write_event(None, cx);
                     self.state.open_events(now_ms() as i64)
@@ -6153,6 +6197,7 @@ impl ClientView {
             (Panel::Groups, "👪", Msg::Groups),
             (Panel::Servers, "➕", Msg::ServerAdd),
             (Panel::Profile, "👤", Msg::Profile),
+            (Panel::Security, "🔐", Msg::Security),
         ];
         div()
             .flex()
@@ -7580,6 +7625,9 @@ impl ClientView {
                     })
                     .when(self.state.is_panel_open(Panel::Bots), |d| {
                         d.child(self.bots_panel(cx))
+                    })
+                    .when(self.state.is_panel_open(Panel::Security), |d| {
+                        d.child(self.security_panel(cx))
                     })
                     .when(self.state.is_panel_open(Panel::Sounds), |d| {
                         d.child(self.sounds_panel(cx))

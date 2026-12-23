@@ -7,7 +7,7 @@
 
 use std::time::Duration;
 
-use bridge_net::{ApiError, Realtime, RealtimeEvent};
+use bridge_net::{Api, ApiError, Realtime, RealtimeEvent};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
@@ -526,6 +526,83 @@ async fn a_reconnect_reauthenticates_and_rejoins_only_the_rooms_still_joined() {
     }
     let _peer = server.await.unwrap();
     realtime.close().await;
+}
+
+/// `/api/v1/login` and `/api/refresh` for one session: each refresh gives the next token, as many
+/// times as `refreshes` says, then the cookie is refused.
+async fn sign_in_server(refreshes: usize) -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let mut given = 0;
+        loop {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut request = vec![0; 8192];
+            let read = stream.read(&mut request).await.unwrap();
+            let request = String::from_utf8_lossy(&request[..read]).into_owned();
+            let (status, body) = if request.starts_with("POST /api/v1/login") {
+                (
+                    200,
+                    json!({"token": "tok-0", "user": {"_id": "u1", "username": "a"}}),
+                )
+            } else if given < refreshes {
+                given += 1;
+                (200, json!({"token": format!("tok-{given}")}))
+            } else {
+                (
+                    401,
+                    json!({"error": "Session revoked. Please log in again."}),
+                )
+            };
+            let body = body.to_string();
+            let answer = format!(
+                "HTTP/1.1 {status} X\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            );
+            stream.write_all(answer.as_bytes()).await.unwrap();
+        }
+    });
+    base
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_connection_comes_back_with_the_next_token_until_the_session_ends() {
+    let api = Api::new(&sign_in_server(1).await).unwrap();
+    api.login("a", "b").await.unwrap();
+    let (listener, base) = bind().await;
+    let server = tokio::spawn(async move {
+        for token in ["tok-0", "tok-1"] {
+            let (mut peer, auth) = Peer::accept(&listener).await;
+            assert_eq!(auth, json!({ "token": token }));
+            peer.emit("userAuthenticated", &[json!({})]).await;
+            if token == "tok-1" {
+                let renewed = peer.next_message().await;
+                assert!(renewed.ends_with(r#"["auth:renew","tok-2"]"#), "{renewed}");
+                let id = renewed.trim_start_matches("42").split('[').next().unwrap();
+                peer.send(&format!(r#"43{id}[{{"ok":true}}]"#)).await;
+            }
+            peer.emit("auth:revoked", &[json!({"reason": "logout_all"})])
+                .await;
+            peer.send("41").await;
+        }
+        let again = tokio::time::timeout(Duration::from_secs(3), listener.accept()).await;
+        assert!(again.is_err(), "there is nothing to come back with");
+    });
+    let (mut realtime, mut events) = Realtime::connect_through(&api, "tok-0", &base, T)
+        .await
+        .unwrap();
+    realtime.wait_authenticated(2, T).await.unwrap();
+    realtime.renew("tok-2", T).await.unwrap();
+    next_event(&mut events, |event| {
+        matches!(event, RealtimeEvent::SessionEnded)
+    })
+    .await;
+    assert!(matches!(
+        api.fresh("tok-0").await,
+        Err(ApiError::SessionEnded)
+    ));
+    server.await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]

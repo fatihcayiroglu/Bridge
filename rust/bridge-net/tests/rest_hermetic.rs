@@ -100,6 +100,12 @@ fn route(request: &Request) -> Reply {
             Some(_) => ok(json!({"ok": true})),
             None => (401, vec![], "no refresh cookie".to_string()),
         },
+        // The first token has ended.
+        ("GET", "/api/v1/dm" | "/api/v1/account/export") if request.bearer() == "acc-1" => {
+            (401, vec![], json!({"error": "Unauthorized"}).to_string())
+        }
+        ("GET", "/api/v1/dm") => ok(json!([])),
+        ("POST", "/api/refresh/logout") => ok(json!({"ok": true})),
         ("GET", "/api/v1/me") => match request.bearer() {
             "direct" => ok(json!({"_id": "u2", "username": "direct"})),
             "bad" => ok(json!({"user": {"username": "no id"}})),
@@ -395,6 +401,34 @@ async fn login_sends_honest_headers_and_the_refresh_cookie_only_to_its_path() {
     let error = fresh.refresh().await.unwrap_err();
     assert_eq!(error.status(), Some(401));
     assert!(matches!(&error, ApiError::Http { body, .. } if body == "no refresh cookie"));
+}
+
+#[tokio::test]
+async fn a_token_that_ended_is_replaced_once_for_everybody_who_waits() {
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    api.login("ayse", "parola").await.unwrap();
+    let (one, two) = tokio::join!(api.dm_list("acc-1"), api.dm_list("acc-1"));
+    assert!(one.unwrap().is_empty() && two.unwrap().is_empty());
+    assert_eq!(requests_to(&log, "/api/refresh").len(), 1);
+    api.dm_list("acc-1").await.unwrap();
+    let bearers = |path| -> Vec<String> {
+        let sent = requests_to(&log, path);
+        sent.iter().map(|r| r.bearer().to_string()).collect()
+    };
+    assert_eq!(bearers("/api/v1/dm").last().unwrap(), "acc-2");
+    assert_eq!(bearers("/api/refresh"), [""]);
+
+    api.sign_out("acc-1").await.unwrap();
+    let logout = &requests_to(&log, "/api/refresh/logout")[0];
+    assert!(logout.header("cookie").unwrap().contains("bridge_refresh"));
+    let after = api.fresh("acc-1").await;
+    assert!(matches!(after, Err(ApiError::SessionEnded)));
+
+    // A sign-in without the cookie cannot go on.
+    let other = Api::new(&base).unwrap();
+    let ended = other.dm_list("acc-1").await;
+    assert!(matches!(ended, Err(ApiError::SessionEnded)), "{ended:?}");
 }
 
 #[tokio::test]

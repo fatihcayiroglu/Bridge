@@ -9,6 +9,7 @@ use reqwest::{Method, StatusCode, header};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use crate::session::Sessions;
 use crate::{
     ApiError, AutomodRule, BanEntry, Channel, ChannelList, DataAccessRequest, DataAccessRequests,
     DiscoverServer, MemberRole, Message, MessagePage, ModerationActionResult, ModerationAuditLog,
@@ -65,6 +66,7 @@ pub struct Api {
     /// Step-up grants by bearer token → scope. Never persisted; a new sign-in gets a new
     /// bearer token and therefore a fresh, isolated grant map.
     step_up: Arc<Mutex<HashMap<String, HashMap<String, StepUpGrant>>>>,
+    sessions: Arc<Sessions>,
 }
 
 #[derive(Debug, Clone)]
@@ -145,10 +147,15 @@ impl Api {
             base: base.trim_end_matches('/').to_string(),
             csrf_tokens: Arc::new(Mutex::new(HashMap::new())),
             step_up: Arc::new(Mutex::new(HashMap::new())),
+            sessions: Arc::default(),
         })
     }
 
-    fn now_ms() -> u64 {
+    pub(crate) fn sessions(&self) -> &Sessions {
+        &self.sessions
+    }
+
+    pub(crate) fn now_ms() -> u64 {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
@@ -169,7 +176,7 @@ impl Api {
     }
 
     /// A still-valid grant for `(bearer, scope)`, if one was obtained during this session.
-    fn step_up_token(&self, bearer: &str, scope: &str) -> Option<String> {
+    pub(crate) fn step_up_token(&self, bearer: &str, scope: &str) -> Option<String> {
         let now = Self::now_ms();
         let map = self.step_up.lock().ok()?;
         let grant = map.get(bearer)?.get(scope)?;
@@ -221,7 +228,39 @@ impl Api {
         &self.base
     }
 
+    /// As the session `token` signed in with; a refused token is replaced once.
     pub(crate) async fn send<T: DeserializeOwned>(
+        &self,
+        method: Method,
+        path: &str,
+        token: Option<&str>,
+        csrf: Option<&str>,
+        step_up: Option<&str>,
+        body: Option<Value>,
+    ) -> Result<(StatusCode, T)> {
+        let Some(session) = token else {
+            return self.send_as(method, path, None, csrf, step_up, body).await;
+        };
+        let mut bearer = self.in_use(session);
+        let first = self
+            .send_as(
+                method.clone(),
+                path,
+                Some(&bearer),
+                csrf,
+                step_up,
+                body.clone(),
+            )
+            .await;
+        if !matches!(first, Err(ApiError::Http { status: 401, .. })) {
+            return first;
+        }
+        bearer = self.renew(session, &bearer).await?;
+        self.send_as(method, path, Some(&bearer), csrf, step_up, body)
+            .await
+    }
+
+    pub(crate) async fn send_as<T: DeserializeOwned>(
         &self,
         method: Method,
         path: &str,
@@ -294,17 +333,22 @@ impl Api {
         scope: &str,
         max_bytes: usize,
     ) -> Result<Vec<u8>> {
-        let mut req = self
-            .http
-            .request(Method::GET, format!("{}/api/v1{}", self.base, path));
-        req = req.bearer_auth(token);
-        if let Some(grant) = self.step_up_token(token, scope) {
-            req = req.header(STEP_UP_HEADER, grant);
+        let ask = async |bearer: &str| {
+            let mut req = self
+                .http
+                .request(Method::GET, format!("{}/api/v1{}", self.base, path))
+                .bearer_auth(bearer);
+            if let Some(grant) = self.step_up_token(token, scope) {
+                req = req.header(STEP_UP_HEADER, grant);
+            }
+            let sent = req.send().await;
+            sent.map_err(|e| ApiError::Transport(e.to_string()))
+        };
+        let bearer = self.in_use(token);
+        let mut res = ask(&bearer).await?;
+        if res.status() == StatusCode::UNAUTHORIZED {
+            res = ask(&self.renew(token, &bearer).await?).await?;
         }
-        let res = req
-            .send()
-            .await
-            .map_err(|e| ApiError::Transport(e.to_string()))?;
         let status = res.status();
         if !status.is_success() {
             let bytes = res
@@ -384,13 +428,14 @@ impl Api {
         unreachable!("attempt 0 always returns or falls through to attempt 1")
     }
 
-    fn session_from(v: Value) -> Result<Session> {
+    fn session_from(&self, v: Value) -> Result<Session> {
         let token = v
             .get("token")
             .and_then(Value::as_str)
             .ok_or_else(|| ApiError::Decode("no token".into()))?;
         let user: User = serde_json::from_value(v.get("user").cloned().unwrap_or(Value::Null))
             .map_err(|e| ApiError::Decode(format!("user: {e}")))?;
+        self.begin(token);
         Ok(Session {
             token: token.to_string(),
             user,
@@ -418,7 +463,7 @@ impl Api {
                 .to_string();
             return Ok(LoginOutcome::TwoFactorRequired { temp_token });
         }
-        let session = Self::session_from(v.clone())?;
+        let session = self.session_from(v.clone())?;
         // Sign-in grants are scoped to this bearer token only.
         self.store_sign_in_grants(&session.token, &v);
         Ok(LoginOutcome::Authenticated(session))
@@ -451,7 +496,7 @@ impl Api {
             }
             Err(e) => return Err(e),
         };
-        let session = Self::session_from(v.clone())?;
+        let session = self.session_from(v.clone())?;
         self.store_sign_in_grants(&session.token, &v);
         Ok(session)
     }
@@ -476,7 +521,7 @@ impl Api {
                 ),
             )
             .await?;
-        let session = Self::session_from(v.clone())?;
+        let session = self.session_from(v.clone())?;
         self.store_sign_in_grants(&session.token, &v);
         Ok(session)
     }
@@ -485,7 +530,7 @@ impl Api {
     pub async fn refresh(&self) -> Result<String> {
         // Bridge sets its httpOnly refresh cookie with Path=/api/refresh.
         let (_, v): (StatusCode, Value) = self
-            .send(
+            .send_as(
                 Method::POST,
                 "/api/refresh",
                 None,
@@ -1076,14 +1121,26 @@ impl Api {
                 "password must be 1..=128 bytes".into(),
             ));
         }
+        let body = json!({ "password": password, "scope": scope });
+        self.step_up(token, "/step-up/password", body, scope).await
+    }
+
+    /// The same for an account with two-factor sign-in, whose password alone proves too little: a
+    /// code of the authenticator app, or a backup code, which is used up.
+    pub async fn step_up_code(&self, token: &str, code: &str, scope: &str) -> Result<StepUpGrant> {
+        let body = json!({ "code": code.trim(), "scope": scope });
+        self.step_up(token, "/2fa/step-up", body, scope).await
+    }
+
+    async fn step_up(
+        &self,
+        token: &str,
+        path: &str,
+        body: Value,
+        scope: &str,
+    ) -> Result<StepUpGrant> {
         let v: Value = self
-            .mutate_scoped(
-                Method::POST,
-                "/step-up/password",
-                token,
-                json!({ "password": password, "scope": scope }),
-                None,
-            )
+            .mutate_scoped(Method::POST, path, token, body, None)
             .await?;
         let grant = v
             .get("stepUp")
