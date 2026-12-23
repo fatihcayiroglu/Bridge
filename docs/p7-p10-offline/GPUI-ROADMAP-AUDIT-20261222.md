@@ -22,11 +22,13 @@ same change as this audit.
 | Friends and blocking | `VERIFIED` (lab) | `app/src/social/`, `bridge-net/src/social.rs`; two native clients on a real server (`app/tests/live_messaging.rs`, run by hand, 2026-12-23): ask, decline, ask again, accept, remove, block, unblock | loopback on one machine; not tried by people in a window; the live test is not in CI; no friend suggestions |
 | Pinned messages, saved messages and reminders | `VERIFIED` (lab) | the same; pin and unpin seen by both, a refusal is said, saving from a channel and a direct conversation, reminder set and taken away | loopback on one machine; not tried by people in a window; the live test is not in CI; a reminder that comes due was not waited for |
 | Forum channels | `VERIFIED` (lab) | `app/src/social/forum.rs`; the same test: create, open, reply, order, tags, search, pin, lock, refusals for a plain member; `ui_tests::a_forum_is_used_without_a_mouse` | loopback on one machine; not tried by people in a window; the live test is not in CI; a post's title and tags cannot be changed after it was created, and it cannot be deleted, in the native client |
+| Polls | `VERIFIED` (lab) | `app/src/social/polls.rs`, `bridge-net/src/polls.rs`; two native clients on a real server (`app/tests/live_messaging.rs`, run by hand, 2026-12-23): create, vote, change, take back, several choices, a final vote, close, delete, refusals; `ui_tests::polls_are_used_without_a_mouse` | loopback on one machine; not tried by people in a window; the live test is not in CI; a poll cannot be edited (nor in the web client); an end time that passes shows at the next redraw |
+| Scheduled messages | `VERIFIED` (lab) | `app/src/social/later.rs`; the same file: schedule, cancel, not for another account, and one that was sent when its time came; `ui_tests::a_message_is_sent_later_without_a_mouse` | loopback on one machine; not tried by people in a window; the live test is not in CI; one that the server gives up on leaves the list without a word, as in the web client |
 | Voice (join/leave, devices, PTT, talk key) | `IMPLEMENTED_UNVERIFIED` here | `bridge-voice/src/session.rs`, `devices.rs`, `shell/src/ptt.rs`; live tests `live_voice`, `device_voice` need a server and devices | acceptance run (needs devices) |
 | Camera and screen share (VP8, PipeWire portal, Windows VP8 behind a feature) | `IMPLEMENTED_UNVERIFIED` here | `bridge-voice/src/video/*`; live tests `live_video`, `live_screen_pipewire` | acceptance run; MEDIA-11 stays open |
 | Chess, Draw Together, Watch Together, Canvas | `VERIFIED` (lab, run by hand 2026-12-23) | `Command::{Chess*, Draw*, Watch*, Canvas*}`, `chess_ui.rs`, `draw_ui.rs`; `live_chess`, `live_draw_watch` with two and three native clients on a real server | loopback on one machine; the live tests are not in CI |
 | Accessibility (AccessKit: UIA / AT-SPI / NSAccessibility) | `IN_PROGRESS` | `app/src/a11y.rs`; `app/src/forms.rs`; `ui_tests::accessibility_tree_reflects_state_and_maps_actions`, `ui_tests::forms` (sign-in, second factor and step-up with assistive actions alone and with the keyboard alone; a password never appears in the tree); `app/src/press.rs`: every button, about 85 that only the mouse reached before, is in the Tab order and in the tree, and stops working in all three ways when it leaves the screen; `ui_tests::presses::tab_reaches_every_button_of_every_panel` | NVDA/Orca/VoiceOver runs `BLOCKED` (needs the screen readers) |
-| i18n | `VERIFIED` (lab) | `app/src/i18n/catalog.rs`: 450 texts in ten languages, all with the same placeholders; `check-i18n-web-parity.mjs` compares the 72 the web has too | translations not read by native speakers; server errors are shown as the server words them |
+| i18n | `VERIFIED` (lab) | `app/src/i18n/catalog.rs`: 626 texts in ten languages, all with the same placeholders; `check-i18n-web-parity.mjs` compares the 154 the web has too | translations not read by native speakers; server errors are shown as the server words them |
 | Window state, single instance, global hotkeys, tray | `IMPLEMENTED_UNVERIFIED` | `shell/src/{window_state,single_instance,global_hotkeys}.rs`, `tray/{native,sni}.rs` | per-OS run |
 | Automatic updates (signed manifest, staged hash-checked download, atomic switch, rollback) | `VERIFIED` (lab, Linux, key made for the test); off in every build | `shell/src/update/*`, `app/src/updates.rs`, `shell/tests/update_flow.rs`; the real app started on trial by the launcher under Xvfb and made itself current (2026-12-23); procedure `GPUI-UPDATE-SIGNING.md` | production key and feed address (owner); a download from a real host |
 | Installers (Linux desktop entry, WiX MSI, macOS bundle) | `VERIFIED` without signatures: Linux (lab, CI); unsigned packages on Windows and macOS in CI (run 51197735859) | `shell/packaging/*`, `shell/tests/update_flow.rs`, `test-msi.ps1` | signed builds `BLOCKED` (certificates) |
@@ -42,12 +44,10 @@ All rows are `NOT_STARTED` in `prototypes/gpui-client`; the server side exists.
 
 | Surface | Server source |
 |---|---|
-| Polls | `server/routes/polls.ts` |
 | Server events | `server/routes/serverEvents.ts` |
 | Stickers, soundboard | `server/routes/sticker-packs.ts`, `server/routes/soundboard.ts` |
 | Stage channels | `server/socket/handlers/stage.ts` |
 | Voice messages | `server/routes/voicemsg.ts` |
-| Scheduled messages | `server/routes/scheduled.ts`, `server/jobs/scheduledMessages.ts` |
 | Calls in direct conversations | `server/socket/handlers/dm.ts`, `dm-call-store.ts` |
 | Creating a server, its settings and channels | `server/routes/servers/`, `server/routes/channels/` |
 | Profile, status and account settings, themes, onboarding | `server/routes/users*`, `server/routes/onboarding.ts` |
@@ -95,6 +95,6 @@ All rows are `NOT_STARTED` in `prototypes/gpui-client`; the server side exists.
    done (default off); encrypted input through the media server done, native input on Windows and X11 done,
    host and controller screens built; off by default until a trial between two people
    in a real game and an outside review ([limitations](CONTROLLER-PASS-LIMITATIONS.md)).
-4. The missing surfaces above, polls and scheduled messages first.
+4. The missing surfaces above, direct calls and server creation first.
 5. Social world and avatars in the native client done (default off); its portals open the ten games,
    hosted by the server; next a trial by people, and the owner's decision on WebAssembly in the web pages.
