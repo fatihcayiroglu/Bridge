@@ -1,8 +1,9 @@
 <script lang="ts">
   import { t } from './i18n/reactive.svelte.ts';
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { BridgeRegistry } from './bridge-registry.js';
   import { createLogger } from './logger.js';
+  import { confirmProductAction } from './product-dialog.ts';
 
   const log = createLogger('ForumChannel');
   type SortMode = 'latest' | 'new' | 'top';
@@ -11,6 +12,7 @@
   interface ThreadRow {
     _id: string;
     channelId: string;
+    createdBy: string;
     name: string;
     firstMessage: string;
     tags: string[];
@@ -36,6 +38,7 @@
   let firstMessage = $state('');
   let tagsText = $state('');
   let createOpen = $state(false);
+  let editingId = $state('');
   let loadedKey = '';
   let boundSocket: SocketLike | null = null;
 
@@ -54,6 +57,7 @@
     return {
       _id: row._id,
       channelId: typeof row.channelId === 'string' ? row.channelId : '',
+      createdBy: typeof row.createdBy === 'string' ? row.createdBy : '',
       name: row.name,
       firstMessage: typeof row.firstMessage === 'string' ? row.firstMessage : '',
       tags: Array.isArray(row.tags) ? row.tags.filter((tag): tag is string => typeof tag === 'string').slice(0, 5) : [],
@@ -101,6 +105,58 @@
   function parseTags(): string[] {
     return [...new Set(tagsText.split(',').map((tag) => tag.trim()).filter(Boolean))].slice(0, 5).map((tag) => tag.slice(0, 20));
   }
+  // Sunucu kuralı: düzenleme yazarın ya da yöneticinin, silme yalnız yöneticinindir.
+  function mayEdit(thread: ThreadRow): boolean {
+    const me = BridgeRegistry.call<{ _id?: string } | null>('getMe')?._id;
+    return canManage || Boolean(me && me === thread.createdBy);
+  }
+  function closeEditor(): void {
+    title = ''; firstMessage = ''; tagsText = ''; createOpen = false; editingId = '';
+  }
+  function toggleEditor(): void {
+    error = '';
+    if (createOpen) closeEditor(); else createOpen = true;
+  }
+  function beginEdit(thread: ThreadRow): void {
+    error = ''; editingId = thread._id; title = thread.name; tagsText = thread.tags.join(', ');
+    firstMessage = ''; createOpen = true;
+  }
+  async function saveThread(): Promise<void> {
+    const fetcher = api();
+    const threadId = editingId;
+    if (!fetcher || !threadId || creating) return;
+    if (!title.trim()) { error = t("ui_ileti_basligi_gerekli", "İleti başlığı gerekli."); return; }
+    creating = true; error = '';
+    try {
+      const response = await fetcher(`/api/threads/${encodeURIComponent(threadId)}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: title.trim(), tags: parseTags() }),
+      });
+      if (!response.ok) { error = safeError(response.status, 'manage'); return; }
+      closeEditor();
+      await load();
+    } catch (err) { log.error('forum edit failed', err); error = t("ui_forum_iletisi_guncellenemedi", "Forum iletisi güncellenemedi."); }
+    finally { creating = false; }
+  }
+  async function deleteThread(thread: ThreadRow): Promise<void> {
+    const fetcher = api();
+    if (!fetcher || !canManage || mutationBusy) return;
+    const confirmed = await confirmProductAction({
+      title: t('forum_delete_title', 'İletiyi sil'),
+      message: t('forum_delete_confirm', '{title} iletisini yanıtlarıyla birlikte kalıcı olarak silmek istiyor musun?', { title: thread.name }),
+      confirmLabel: t('delete'), tone: 'danger',
+    });
+    if (!confirmed) return;
+    mutationBusy = `delete:${thread._id}`; error = '';
+    try {
+      const response = await fetcher(`/api/threads/${encodeURIComponent(thread._id)}`, { method: 'DELETE' });
+      if (!response.ok) { error = safeError(response.status, 'manage'); await load(true); return; }
+      if (editingId === thread._id) closeEditor();
+      await load();
+    } catch (err) { log.error('forum delete failed', err); error = t('forum_delete_failed', 'İleti silinemedi.'); }
+    finally { mutationBusy = ''; }
+  }
+
   async function createThread(): Promise<void> {
     const fetcher = api();
     const requestedChannel = channelId;
@@ -115,7 +171,7 @@
       const body = await response.json().catch(() => null) as { thread?: unknown } | null;
       if (!response.ok) { error = safeError(response.status, 'create'); return; }
       const created = normalizeThread(body?.thread);
-      title = ''; firstMessage = ''; tagsText = ''; createOpen = false;
+      closeEditor();
       await load();
       if (created) BridgeRegistry.call('openExistingThread', created._id, created.firstMessage);
     } catch (err) { log.error('forum create failed', err); error = t("ui_forum_iletisi_olusturulamadi", "Forum iletisi oluşturulamadı."); }
@@ -158,7 +214,9 @@
 
   $effect(() => {
     const key = active && channelId ? `${channelId}:${sort}:${tagFilter}` : '';
-    if (!key) { loadedKey = ''; threads = []; error = ''; return; }
+    if (!key) { loadedKey = ''; threads = []; error = ''; closeEditor(); return; }
+    // Düzenlenen ileti eski kanalındır; yeni kanalda açık kalmaz.
+    if (!loadedKey.startsWith(`${channelId}:`) && untrack(() => editingId)) closeEditor();
     if (key !== loadedKey) { loadedKey = key; void load(); }
   });
 
@@ -178,7 +236,7 @@
 <section class="forum-surface" aria-labelledby="forum-title">
   <header class="forum-header">
     <div class="forum-heading"><small>{t('markup_forum_cf1d2c9', "Forum")}</small><h2 id="forum-title">#{channelName || 'forum'}</h2></div>
-    <button type="button" class="primary" onclick={() => { createOpen = !createOpen; error = ''; }}>{createOpen ? t("ccp_cancel") : t('forum_new_post_button', 'Yeni ileti')}</button>
+    <button type="button" class="primary" onclick={toggleEditor}>{createOpen ? t("ccp_cancel") : t('forum_new_post_button', 'Yeni ileti')}</button>
   </header>
 
   <div class="forum-toolbar">
@@ -199,11 +257,11 @@
 
   {#if createOpen}
     <section class="create-box" aria-labelledby="forum-create-title">
-      <h3 id="forum-create-title">{t('markup_yeni_forum_iletisi_e4b33ab', "Yeni forum iletisi")}</h3>
+      <h3 id="forum-create-title">{editingId ? t('forum_edit_title', 'İletiyi düzenle') : t('markup_yeni_forum_iletisi_e4b33ab', "Yeni forum iletisi")}</h3>
       <input maxlength="100" bind:value={title} placeholder={t("forum_title")} aria-label={t("forum_post_title")} />
-      <textarea maxlength="500" rows="4" bind:value={firstMessage} placeholder={t("forum_first_message_optional")} aria-label={t("forum_first_message")}></textarea>
+      {#if !editingId}<textarea maxlength="500" rows="4" bind:value={firstMessage} placeholder={t("forum_first_message_optional")} aria-label={t("forum_first_message")}></textarea>{/if}
       <input maxlength="120" bind:value={tagsText} placeholder={t("forum_tags_example")} aria-label={t('attr_etiketler_b0d9943', "Etiketler")} />
-      <div class="create-actions"><small>{t('markup_en_fazla_5_etiket_a25038a', "En fazla 5 etiket.")}</small><button type="button" class="primary" disabled={creating} onclick={() => void createThread()}>{creating ? t("surface_olusturuluyor_8d7aee") : t("surface_iletiyi_olustur_ee618c")}</button></div>
+      <div class="create-actions"><small>{t('markup_en_fazla_5_etiket_a25038a', "En fazla 5 etiket.")}</small>{#if editingId}<button type="button" class="primary" disabled={creating} onclick={() => void saveThread()}>{t('save')}</button>{:else}<button type="button" class="primary" disabled={creating} onclick={() => void createThread()}>{creating ? t("surface_olusturuluyor_8d7aee") : t("surface_iletiyi_olustur_ee618c")}</button>{/if}</div>
     </section>
   {/if}
 
@@ -221,7 +279,7 @@
           </div>
           <div class="thread-meta"><span>{t("ui_reply_count", undefined, { count: thread.messageCount })}</span><span>{t("ui_participant_count", undefined, { count: thread.participantCount || 1 })}</span><span>{relativeTime(thread.lastMessageAt)}</span></div>
         </button>
-        {#if canManage}<div class="thread-manage" aria-label={t("ui_thread_moderation_aria", undefined, { thread: thread.name })}><button type="button" class="secondary" disabled={Boolean(mutationBusy)} onclick={() => void setThreadState(thread, 'pin', !thread.pinned)}>{thread.pinned ? t("surface_sabitlemeyi_kald_r_d7722a") : t("pin")}</button><button type="button" class="secondary" disabled={Boolean(mutationBusy)} onclick={() => void setThreadState(thread, 'lock', !thread.locked)}>{thread.locked ? t("surface_kilidi_ac_09e9f5") : t("ui_lock")}</button></div>{/if}
+        {#if mayEdit(thread)}<div class="thread-manage" aria-label={t("ui_thread_moderation_aria", undefined, { thread: thread.name })}>{#if canManage}<button type="button" class="secondary" disabled={Boolean(mutationBusy)} onclick={() => void setThreadState(thread, 'pin', !thread.pinned)}>{thread.pinned ? t("surface_sabitlemeyi_kald_r_d7722a") : t("pin")}</button><button type="button" class="secondary" disabled={Boolean(mutationBusy)} onclick={() => void setThreadState(thread, 'lock', !thread.locked)}>{thread.locked ? t("surface_kilidi_ac_09e9f5") : t("ui_lock")}</button>{/if}<button type="button" class="secondary" disabled={Boolean(mutationBusy)} onclick={() => beginEdit(thread)}>{t('edit')}</button>{#if canManage}<button type="button" class="secondary" disabled={Boolean(mutationBusy)} onclick={() => void deleteThread(thread)}>{t('delete')}</button>{/if}</div>{/if}
       </article>
     {/each}
   </div>
