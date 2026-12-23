@@ -1168,6 +1168,8 @@ pub enum MessagingEvent {
     ThreadMessage { thread_id: String, message: Message },
     /// `forum:thread:{created,updated,deleted}`: the posts of the joined channel changed.
     ForumChanged { deleted: Option<String> },
+    /// `poll:{created,updated,deleted}`: the polls of a channel changed.
+    PollsChanged { channel_id: String },
     /// `gdm:created` (full group).
     GroupCreated(GroupDm),
     /// `gdm:deleted { groupId }`: the group is gone or the user was removed.
@@ -1208,6 +1210,9 @@ pub fn classify(event: &str, v: &Value) -> Option<MessagingEvent> {
         }
         "forum:thread:deleted" => MessagingEvent::ForumChanged {
             deleted: Some(s("threadId")?),
+        },
+        "poll:created" | "poll:updated" | "poll:deleted" => MessagingEvent::PollsChanged {
+            channel_id: s("channelId")?,
         },
         "gdm:created" => MessagingEvent::GroupCreated(serde_json::from_value(v.clone()).ok()?),
         "gdm:deleted" => MessagingEvent::GroupRemoved {

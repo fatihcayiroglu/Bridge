@@ -187,7 +187,13 @@ impl Api {
         self.done(Method::DELETE, &path, token, json!({})).await
     }
 
-    async fn done(&self, method: Method, path: &str, token: &str, body: Value) -> Result<()> {
+    pub(crate) async fn done(
+        &self,
+        method: Method,
+        path: &str,
+        token: &str,
+        body: Value,
+    ) -> Result<()> {
         self.mutate::<Value>(method, path, token, body)
             .await
             .map(drop)

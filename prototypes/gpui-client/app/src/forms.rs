@@ -24,7 +24,7 @@ pub const FORM: NodeId = NodeId(BASE);
 pub const ERROR: NodeId = NodeId(BASE + 1);
 const HINT: NodeId = NodeId(BASE + 2);
 const FIELD_BASE: u64 = BASE + 10;
-const BUTTON_BASE: u64 = BASE + 20;
+const BUTTON_BASE: u64 = BASE + 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {
@@ -38,6 +38,10 @@ pub enum Field {
     PostText,
     PostTags,
     ForumSearch,
+    PollQuestion,
+    PollOptions,
+    LaterText,
+    LaterTime,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,10 +63,13 @@ pub enum Button {
     CreatePost,
     CancelPost,
     SearchForum,
+    CreatePoll,
+    CancelPoll,
+    SendLater,
 }
 
 impl Field {
-    pub const ALL: [Field; 10] = [
+    pub const ALL: [Field; 14] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -73,6 +80,10 @@ impl Field {
         Field::PostText,
         Field::PostTags,
         Field::ForumSearch,
+        Field::PollQuestion,
+        Field::PollOptions,
+        Field::LaterText,
+        Field::LaterTime,
     ];
 
     pub fn id(self) -> NodeId {
@@ -91,12 +102,16 @@ impl Field {
             Field::PostText => Msg::ForumFirstMessage,
             Field::PostTags => Msg::ForumTags,
             Field::ForumSearch => Msg::ForumSearch,
+            Field::PollQuestion => Msg::PollQuestion,
+            Field::PollOptions => Msg::PollOptionsField,
+            Field::LaterText => Msg::LaterText,
+            Field::LaterTime => Msg::LaterTime,
         }
     }
 }
 
 impl Button {
-    pub const ALL: [Button; 17] = [
+    pub const ALL: [Button; 20] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -114,6 +129,9 @@ impl Button {
         Button::CreatePost,
         Button::CancelPost,
         Button::SearchForum,
+        Button::CreatePoll,
+        Button::CancelPoll,
+        Button::SendLater,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -144,9 +162,12 @@ impl Button {
             Button::Verify => Msg::TwoFactorVerify,
             Button::Back => Msg::TwoFactorBack,
             Button::StepUp => Msg::StepUpContinue,
-            Button::CancelStepUp | Button::CancelReport | Button::CancelPost => {
-                Msg::ModerationCancel
-            }
+            Button::CancelStepUp
+            | Button::CancelReport
+            | Button::CancelPost
+            | Button::CancelPoll => Msg::ModerationCancel,
+            Button::CreatePoll => Msg::PollCreate,
+            Button::SendLater => Msg::LaterAdd,
             Button::CreatePost => Msg::ForumCreatePost,
             Button::SearchForum => Msg::ForumSearch,
             Button::SendReport => Msg::ReportMessage,
@@ -199,6 +220,8 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
             let Some(prompt) = moderation.and_then(|m| m.step_up_prompt.as_ref()) else {
                 return report(l, state)
                     .or_else(|| friend(l, state))
+                    .or_else(|| poll(l, state))
+                    .or_else(|| later(l, state))
                     .or_else(|| forum(l, state));
             };
             let all = [Button::StepUp, Button::CancelStepUp];
@@ -245,10 +268,56 @@ fn report(l: Locale, state: &AppState) -> Option<Form> {
     })
 }
 
+/// The forms outside the panels go before those in them.
+fn covered(state: &AppState) -> bool {
+    let step_up = (state.moderation.as_ref()).is_some_and(|m| m.step_up_prompt.is_some());
+    state.inbox.report.is_some() || step_up
+}
+
+/// A new poll for the open channel, in the polls panel.
+pub fn poll(l: Locale, state: &AppState) -> Option<Form> {
+    let polls = &state.social.polls;
+    let here = state.is_panel_open(Panel::Polls) && state.channel_on_screen().is_some();
+    if !here || !polls.writing || covered(state) {
+        return None;
+    }
+    let all = [Button::CreatePoll, Button::CancelPoll];
+    Some(Form {
+        title: i18n::text(l, Msg::PollNew).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![Field::PollQuestion, Field::PollOptions],
+        // Nothing to send twice while the server answers.
+        buttons: all[usize::from(polls.changing())..].to_vec(),
+        error: polls.refused.clone(),
+    })
+}
+
+/// A message to send later to the open channel.
+pub fn later(l: Locale, state: &AppState) -> Option<Form> {
+    let channel = state.later_channel().and_then(|c| state.channel(c));
+    let channel = channel.filter(|_| state.is_panel_open(Panel::Later) && !covered(state))?;
+    let later = &state.social.later;
+    Some(Form {
+        title: format!("{} · #{}", i18n::text(l, Msg::LaterAdd), channel.name),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![Field::LaterText, Field::LaterTime],
+        // Nothing to send twice while the server answers.
+        buttons: if later.changing() {
+            vec![]
+        } else {
+            vec![Button::SendLater]
+        },
+        error: later.refused.clone(),
+    })
+}
+
 /// Asking somebody to be a friend, in the friends panel. A report being written goes before it.
 pub fn friend(l: Locale, state: &AppState) -> Option<Form> {
-    let step_up = (state.moderation.as_ref()).is_some_and(|m| m.step_up_prompt.is_some());
-    if !state.is_panel_open(Panel::Friends) || state.inbox.report.is_some() || step_up {
+    if !state.is_panel_open(Panel::Friends) || covered(state) {
         return None;
     }
     let friends = &state.social.friends;
@@ -270,9 +339,8 @@ pub fn friend(l: Locale, state: &AppState) -> Option<Form> {
 
 /// The new post of an open forum, or the search in it. The forms of `current` before it go first.
 pub fn forum(l: Locale, state: &AppState) -> Option<Form> {
-    let step_up = (state.moderation.as_ref()).is_some_and(|m| m.step_up_prompt.is_some());
-    let other = state.is_panel_open(Panel::Friends) || state.inbox.report.is_some() || step_up;
-    if other || state.forum_channel().is_none() {
+    let in_panel = [friend, poll, later].iter().any(|f| f(l, state).is_some());
+    if in_panel || covered(state) || state.forum_channel().is_none() {
         return None;
     }
     let forum = &state.social.forum;
@@ -352,6 +420,10 @@ impl ClientView {
             Field::PostText => &self.post_fields[1],
             Field::PostTags => &self.post_fields[2],
             Field::ForumSearch => &self.forum_search,
+            Field::PollQuestion => &self.poll_fields[0],
+            Field::PollOptions => &self.poll_fields[1],
+            Field::LaterText => &self.later_fields[0],
+            Field::LaterTime => &self.later_fields[1],
         }
     }
 
@@ -385,6 +457,12 @@ impl ClientView {
             Button::AddFriend => self.submit_friend(cx),
             Button::CreatePost => self.submit_post(cx),
             Button::SearchForum => self.submit_forum_search(cx),
+            Button::CreatePoll => self.submit_poll(cx),
+            Button::CancelPoll => {
+                self.state.write_poll(false);
+                cx.notify();
+            }
+            Button::SendLater => self.submit_later(cx),
             Button::CancelPost => {
                 self.state.write_post(false);
                 cx.notify();
@@ -446,7 +524,7 @@ impl ClientView {
         }
     }
 
-    /// The keyboard does not stay on a part of the friends or forum form that is gone.
+    /// The keyboard does not stay on a part of a panel's or the forum's form that is gone.
     pub(crate) fn keep_form_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let form = current(i18n::locale(), &self.state);
         let has = |f: Field| form.as_ref().is_some_and(|form| form.fields.contains(&f));

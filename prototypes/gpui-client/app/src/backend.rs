@@ -2465,6 +2465,55 @@ async fn social_exec(
                 result: posts.map_err(|e| err_text(&e)),
             }
         }
+        Cmd::Polls {
+            generation,
+            channel_id,
+            change,
+        } => {
+            use social::PollChange;
+            let made = match &change {
+                None => Ok(()),
+                Some(PollChange::Create(poll)) => {
+                    let created = api.poll_create(token, &channel_id, poll).await;
+                    created.map(drop)
+                }
+                Some(PollChange::Vote { poll_id, options }) => {
+                    api.poll_vote(token, poll_id, options).await
+                }
+                Some(PollChange::Unvote { poll_id }) => api.poll_unvote(token, poll_id).await,
+                Some(PollChange::Close { poll_id }) => api.poll_close(token, poll_id).await,
+                Some(PollChange::Delete { poll_id }) => api.poll_delete(token, poll_id).await,
+            };
+            Event::Polls {
+                generation,
+                change,
+                refused: made.err().map(|e| err_text(&e)),
+                result: (api.polls(token, &channel_id).await).map_err(|e| err_text(&e)),
+            }
+        }
+        Cmd::Later { generation, change } => {
+            use social::LaterChange;
+            let made = match &change {
+                None => Ok(()),
+                Some(LaterChange::Add {
+                    server_id,
+                    channel_id,
+                    text,
+                    at,
+                }) => {
+                    let at = chrono::DateTime::from_timestamp_millis(*at).unwrap_or_default();
+                    let at = at.to_rfc3339();
+                    api.schedule(token, server_id, channel_id, text, &at).await
+                }
+                Some(LaterChange::Cancel { id }) => api.schedule_cancel(token, id).await,
+            };
+            Event::Later {
+                generation,
+                change,
+                refused: made.err().map(|e| err_text(&e)),
+                result: api.scheduled(token).await.map_err(|e| err_text(&e)),
+            }
+        }
         Cmd::Permissions { server_id } => {
             let bits = api.my_permissions(token, &server_id).await.ok();
             Event::Permissions { server_id, bits }

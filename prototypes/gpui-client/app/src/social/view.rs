@@ -1,9 +1,10 @@
-//! The panels: friends, pinned messages, saved messages.
+//! The panels: friends, pinned messages, saved messages, polls, messages sent later.
 
 use gpui::{AnyElement, Context, FontWeight, IntoElement, div, prelude::*, px, rgb};
 
-use bridge_net::{ForumSort, PostFlag, SavedItem, Thread, User};
+use bridge_net::{ForumSort, Poll, PostFlag, SavedItem, ScheduledMessage, Thread, User};
 
+use super::polls::{can_vote, is_closed};
 use super::{Confirm, FriendChange, Listing};
 use crate::i18n::{self, Msg, t};
 use crate::press::Press;
@@ -15,6 +16,7 @@ const GREY: u32 = 0x949ba4;
 const YELLOW: u32 = 0xf0b232;
 const RED: u32 = 0xf23f43;
 const HOUR_MS: i64 = 3_600_000;
+const QUARTER_MS: i64 = HOUR_MS / 4;
 
 fn panel(id: &'static str, title: Msg) -> gpui::Stateful<gpui::Div> {
     div()
@@ -61,7 +63,7 @@ fn state_of<T>(list: &Listing<T>, empty: bool, failed: Msg, none: Msg) -> Option
     }
 }
 
-fn when(ms: i64) -> String {
+pub(super) fn when(ms: i64) -> String {
     let at = chrono::DateTime::from_timestamp_millis(ms).unwrap_or_default();
     let here = at.with_timezone(&chrono::Local);
     here.format("%Y-%m-%d %H:%M").to_string()
@@ -531,6 +533,267 @@ impl ClientView {
             .into_any_element()
     }
 
+    pub(crate) fn polls_panel(&self, cx: &Context<Self>) -> AnyElement {
+        let view = panel("polls-panel", Msg::Polls);
+        if self.state.channel_on_screen().is_none() {
+            return view
+                .child(line(t(Msg::OnlyInTextChannels), GREY))
+                .into_any_element();
+        }
+        let polls = &self.state.social.polls;
+        let items = polls.list.items.as_deref().unwrap_or_default();
+        let view = match crate::forms::poll(i18n::locale(), &self.state) {
+            Some(form) => view
+                .child(self.poll_choices(cx))
+                .child(self.form_view(&form, cx)),
+            None if polls.writing => view,
+            None => view.child(row().child(self.small(
+                "poll-write".into(),
+                Msg::PollNew,
+                "",
+                cx,
+                |v, cx| {
+                    v.state.write_poll(true);
+                    cx.notify();
+                },
+            ))),
+        };
+        view.children(state_of(
+            &polls.list,
+            items.is_empty(),
+            Msg::PollsLoadFailed,
+            Msg::PollsEmpty,
+        ))
+        .children(items.iter().map(|p| self.poll_card(p, cx)))
+        .into_any_element()
+    }
+
+    /// How a new poll works.
+    fn poll_choices(&self, cx: &Context<Self>) -> gpui::Div {
+        let polls = &self.state.social.polls;
+        let ends = [
+            (0, Msg::PollNoEnd),
+            (60, Msg::OneHour),
+            (24 * 60, Msg::OneDay),
+            (3 * 24 * 60, Msg::ThreeDays),
+            (7 * 24 * 60, Msg::SevenDays),
+        ];
+        let ends = ends.map(|(minutes, label)| {
+            let key = format!("poll-minutes-{minutes}");
+            let on = polls.minutes == minutes;
+            self.chip(key, t(label), on, cx, move |v, cx| {
+                v.state.social.polls.minutes = minutes;
+                cx.notify();
+            })
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                row()
+                    .child(self.chip(
+                        "poll-multiple".into(),
+                        t(Msg::PollMultiple),
+                        polls.multiple,
+                        cx,
+                        |v, cx| {
+                            v.state.social.polls.multiple ^= true;
+                            cx.notify();
+                        },
+                    ))
+                    .child(self.chip(
+                        "poll-changeable".into(),
+                        t(Msg::PollChangeable),
+                        !polls.fixed,
+                        cx,
+                        |v, cx| {
+                            v.state.social.polls.fixed ^= true;
+                            cx.notify();
+                        },
+                    )),
+            )
+            .child(row().child(line(t(Msg::PollDuration), GREY)).children(ends))
+    }
+
+    fn poll_card(&self, poll: &Poll, cx: &Context<Self>) -> AnyElement {
+        let polls = &self.state.social.polls;
+        let now = now_ms() as i64;
+        let (closed, votable) = (is_closed(poll, now), can_vote(poll, now));
+        let total: u32 = poll.options.iter().map(|o| o.vote_count).sum();
+        let count = |n: u32| i18n::tf(Msg::PollVotes, &[("count", &n.to_string())]);
+        let state = if closed {
+            Msg::PollClosed
+        } else {
+            Msg::PollOpen
+        };
+        let mut about = vec![t(state).to_string(), count(total)];
+        if let Some(at) = poll.expires_at {
+            about.push(i18n::tf(Msg::PollEnds, &[("date", &when(at))]));
+        }
+        let results = poll.options.iter().map(|o| {
+            let percent = (o.vote_count * 100 + total / 2).checked_div(total);
+            let percent = percent.unwrap_or(0);
+            let mut text = format!("{} — {percent}% · {}", o.text, count(o.vote_count));
+            if o.voted_by_me {
+                text.push_str(&format!(" ({})", t(Msg::PollOwnVote)));
+            }
+            text
+        });
+        let results: Vec<String> = results.collect();
+        // Without buttons for the options the results are read aloud with the question.
+        let mut said = vec![poll.question.clone(), about.join(", ")];
+        if !votable {
+            said.extend(results.iter().cloned());
+        }
+        let title = self.press(
+            div()
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(poll.question.clone()),
+                )
+                .child(line(about.join(" · "), GREY)),
+            Press::new(format!("poll-{}", poll.id), said.join(", ")),
+            cx,
+            |v, _, cx| v.act(|s| s.open_polls(), cx),
+        );
+        let options = poll.options.iter().zip(results).map(|(option, text)| {
+            if !votable {
+                return div().child(text).into_any_element();
+            }
+            let (id, option_id) = (poll.id.clone(), option.id.clone());
+            let on = polls.is_picked(poll, &option.id);
+            let key = format!("poll-option-{id}-{option_id}");
+            self.chip(key, &text, on, cx, move |v, cx| {
+                v.state.pick(&id, &option_id);
+                cx.notify();
+            })
+        });
+        let options: Vec<AnyElement> = options.collect();
+        let button = |what: &str, label, run: fn(&mut Self, &str, &mut Context<Self>)| {
+            let id = poll.id.clone();
+            let key = format!("poll-{what}-{id}");
+            self.small(key, label, &poll.question, cx, move |v, cx| run(v, &id, cx))
+        };
+        let mut actions = row();
+        if votable && polls.unsent(poll) {
+            actions = actions.child(button("vote", Msg::PollSaveVote, |v, id, cx| {
+                v.act(|s| s.vote(id), cx)
+            }));
+        }
+        if polls.confirm.as_ref() == Some(&poll.id) {
+            actions = actions
+                .child(format!("{}?", t(Msg::PollDelete)))
+                .child(button("delete-yes", Msg::PollDelete, |v, _, cx| {
+                    v.act(|s| s.delete_poll(), cx)
+                }))
+                .child(button("delete-no", Msg::ModerationCancel, |v, _, cx| {
+                    v.state.ask_delete_poll(None);
+                    cx.notify();
+                }));
+        } else if self.state.can_manage_poll(poll) {
+            if !closed {
+                actions = actions.child(button("close", Msg::PollClose, |v, id, cx| {
+                    v.act(|s| s.close_poll(id), cx)
+                }));
+            }
+            actions = actions.child(button("delete", Msg::PollDelete, |v, id, cx| {
+                v.state.ask_delete_poll(Some(id));
+                cx.notify();
+            }));
+        }
+        let fixed = !votable && !closed;
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .p_2()
+            .rounded(px(6.))
+            .bg(rgb(0x232428))
+            .child(title)
+            .children(options)
+            .children(fixed.then(|| line(t(Msg::PollVoteFixed), GREY)))
+            .child(actions)
+            .into_any_element()
+    }
+
+    pub(crate) fn later_panel(&self, cx: &Context<Self>) -> AnyElement {
+        let list = &self.state.social.later.list;
+        let items = list.items.as_deref().unwrap_or_default();
+        let view = panel("later-panel", Msg::Later);
+        let view = match crate::forms::later(i18n::locale(), &self.state) {
+            Some(form) => {
+                let after = |key: &str, label, ms| {
+                    let key = format!("later-{key}");
+                    self.small(key, label, t(Msg::LaterTime), cx, move |v, cx| {
+                        v.set_later_time(ms, cx)
+                    })
+                };
+                view.child(self.form_view(&form, cx)).child(
+                    row()
+                        .child(after("hour", Msg::OneHour, HOUR_MS))
+                        .child(after("day", Msg::OneDay, 24 * HOUR_MS)),
+                )
+            }
+            None if self.state.later_channel().is_none() => {
+                view.child(line(t(Msg::OnlyInTextChannels), GREY))
+            }
+            None => view,
+        };
+        view.child(heading(t(Msg::LaterWaiting)))
+            .children(state_of(
+                list,
+                items.is_empty(),
+                Msg::LaterLoadFailed,
+                Msg::LaterNone,
+            ))
+            .children(items.iter().map(|m| self.later_row(m, cx)))
+            .into_any_element()
+    }
+
+    fn later_row(&self, message: &ScheduledMessage, cx: &Context<Self>) -> AnyElement {
+        let channel = self.state.channel(&message.channel_id);
+        let channel = channel.map_or(String::new(), |c| format!(" · #{}", c.name));
+        let about = format!("{}{channel}: {}", when(message.send_at), message.content);
+        let id = message.id.clone();
+        let key = format!("later-cancel-{id}");
+        row()
+            .child(div().flex_1().child(about.clone()))
+            .child(
+                self.small(key, Msg::ModerationCancel, &about, cx, move |v, cx| {
+                    v.act(|s| s.cancel_later(&id, now_ms() as i64), cx)
+                }),
+            )
+            .into_any_element()
+    }
+
+    fn set_later_time(&mut self, after: i64, cx: &mut Context<Self>) {
+        let at = when(now_ms() as i64 + after);
+        self.later_fields[1].update(cx, |f, cx| f.set_text(&at, cx));
+    }
+
+    /// The time in the field is from when the panel was open last.
+    pub(crate) fn offer_later_time(&mut self, cx: &mut Context<Self>) {
+        if self.later_fields[0].read(cx).text().is_empty() {
+            self.set_later_time(QUARTER_MS, cx);
+        }
+    }
+
+    pub(crate) fn submit_later(&mut self, cx: &mut Context<Self>) {
+        let [text, time] =
+            (self.later_fields.each_ref()).map(|field| field.read(cx).text().to_string());
+        self.act(|s| s.send_later(&text, &time, now_ms() as i64), cx);
+        cx.notify();
+    }
+
+    pub(crate) fn submit_poll(&mut self, cx: &mut Context<Self>) {
+        let [question, options] =
+            (self.poll_fields.each_ref()).map(|field| field.read(cx).text().to_string());
+        self.act(|s| s.create_poll(&question, &options), cx);
+        cx.notify();
+    }
+
     /// A page up or down in what the middle of the window shows.
     pub(crate) fn scroll_main(&mut self, by: f32, cx: &mut Context<Self>) {
         if self.state.forum_channel().is_some() {
@@ -557,8 +820,23 @@ impl ClientView {
         cx.notify();
     }
 
+    /// What was written was sent, or belongs to another channel or account.
+    pub(crate) fn clear_used_fields(&mut self, cx: &mut Context<Self>) {
+        let social = &mut self.state.social;
+        if std::mem::take(&mut social.polls.clear_fields) {
+            for field in &self.poll_fields {
+                field.update(cx, |f, cx| f.set_text("", cx));
+            }
+        }
+        if std::mem::take(&mut social.later.clear_fields) {
+            self.later_fields[0].update(cx, |f, cx| f.set_text("", cx));
+            self.set_later_time(QUARTER_MS, cx);
+        }
+        self.clear_forum_fields(cx);
+    }
+
     /// Another forum is open, or the post was created.
-    pub(crate) fn clear_forum_fields(&mut self, cx: &mut Context<Self>) {
+    fn clear_forum_fields(&mut self, cx: &mut Context<Self>) {
         if !std::mem::take(&mut self.state.social.forum.clear_fields) {
             return;
         }

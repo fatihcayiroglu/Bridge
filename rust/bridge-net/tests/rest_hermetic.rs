@@ -182,6 +182,24 @@ fn route(request: &Request) -> Reply {
         ("PATCH", "/api/v1/threads/t1/pin" | "/api/v1/threads/t1/lock") if csrf_ok => {
             ok(json!({"ok": true}))
         }
+        ("GET", "/api/v1/channels/c1/polls") => ok(json!([{"_id": "p1", "channelId": "c1",
+            "serverId": "s1", "createdBy": "u1", "question": "Ne zaman?", "multiSelect": true,
+            "allowVoteChange": false, "expiresAt": 9, "closed": false, "createdAt": 1,
+            "options": [{"id": "0", "text": "Bugün", "voteCount": 2, "votedByMe": true},
+                {"id": "1", "text": "Yarın", "voteCount": 0, "votedByMe": false}]}])),
+        ("POST", "/api/v1/channels/c1/polls") if csrf_ok => ok(json!({"_id": "p2",
+            "question": "?", "options": [], "expiresAt": null})),
+        ("POST" | "DELETE", "/api/v1/polls/p1/vote")
+        | ("POST", "/api/v1/polls/p1/close")
+        | ("DELETE", "/api/v1/polls/p1")
+        | ("DELETE", "/api/v1/scheduled/m1")
+            if csrf_ok =>
+        {
+            ok(json!({"ok": true}))
+        }
+        ("GET", "/api/v1/scheduled") => ok(json!([{"_id": "m1", "channelId": "c1",
+            "serverId": "s1", "content": "günaydın", "sendAt": 5, "sent": false}])),
+        ("POST", "/api/v1/scheduled") if csrf_ok => ok(json!({"_id": "m2"})),
         ("GET", "/api/v1/friends") => {
             ok(json!([{"_id": "u2", "username": "zeynep", "displayName": "Zeynep"}]))
         }
@@ -618,6 +636,58 @@ async fn forum_posts_use_the_servers_contract() {
     );
     assert_eq!(body("/api/v1/threads/t1/pin"), json!({"pinned": true}));
     assert_eq!(body("/api/v1/threads/t1/lock"), json!({"locked": false}));
+}
+
+#[tokio::test]
+async fn polls_and_scheduled_messages_use_the_servers_contract() {
+    use bridge_net::NewPoll;
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let poll = api.polls("t", "c1").await.unwrap().remove(0);
+    assert!(poll.multi_select && !poll.allow_vote_change && !poll.closed);
+    assert_eq!(poll.expires_at, Some(9));
+    assert_eq!(poll.created_by.as_deref(), Some("u1"));
+    let votes: Vec<_> = (poll.options.iter())
+        .map(|o| (o.id.as_str(), o.vote_count, o.voted_by_me))
+        .collect();
+    assert_eq!(votes, [("0", 2, true), ("1", 0, false)]);
+
+    let new = NewPoll {
+        question: "?".into(),
+        options: vec!["a".into(), "b".into()],
+        multi_select: true,
+        allow_vote_change: false,
+        minutes: 60,
+    };
+    assert_eq!(api.poll_create("t", "c1", &new).await.unwrap().id, "p2");
+    api.poll_vote("t", "p1", &["1".into()]).await.unwrap();
+    api.poll_unvote("t", "p1").await.unwrap();
+    api.poll_close("t", "p1").await.unwrap();
+    api.poll_delete("t", "p1").await.unwrap();
+    let last = |path: &str| requests_to(&log, path).pop().unwrap();
+    assert_eq!(
+        last("/api/v1/channels/c1/polls").body,
+        json!({"question": "?", "options": ["a", "b"], "multiSelect": true,
+            "allowVoteChange": false, "duration": 60})
+    );
+    let votes = requests_to(&log, "/api/v1/polls/p1/vote");
+    assert_eq!(votes[0].body, json!({"optionIds": ["1"]}));
+    assert_eq!(votes[1].method, "DELETE");
+
+    let waiting = api.scheduled("t").await.unwrap().remove(0);
+    assert_eq!(
+        (waiting.channel_id.as_str(), waiting.content.as_str()),
+        ("c1", "günaydın")
+    );
+    assert_eq!(waiting.send_at, 5);
+    let at = "2027-01-01T09:00:00+00:00";
+    api.schedule("t", "s1", "c1", "x", at).await.unwrap();
+    assert_eq!(
+        last("/api/v1/scheduled").body,
+        json!({"serverId": "s1", "channelId": "c1", "content": "x", "sendAt": at})
+    );
+    api.schedule_cancel("t", "m1").await.unwrap();
+    assert!(api.schedule_cancel("t", "gone").await.is_err());
 }
 
 #[tokio::test]

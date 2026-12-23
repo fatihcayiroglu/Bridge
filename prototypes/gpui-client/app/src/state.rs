@@ -972,6 +972,8 @@ pub enum Panel {
     Friends,
     Pins,
     Saved,
+    Polls,
+    Later,
 }
 
 /// A destructive moderation request is bound to its originating identity and scope.
@@ -4037,6 +4039,11 @@ impl AppState {
         } else {
             self.active_panel = Some(panel);
         }
+    }
+
+    /// Open this panel, or none.
+    pub fn show_panel(&mut self, panel: Panel) {
+        self.active_panel = (panel != Panel::None).then_some(panel);
     }
 
     pub(crate) fn is_panel_open(&self, panel: Panel) -> bool {

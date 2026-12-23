@@ -336,6 +336,10 @@ pub struct ClientView {
     /// Title, first message and tags of a new forum post.
     pub post_fields: [Entity<TextField>; 3],
     pub forum_search: Entity<TextField>,
+    /// Question and options of a new poll.
+    pub poll_fields: [Entity<TextField>; 2],
+    /// Text and time of a message to send later.
+    pub later_fields: [Entity<TextField>; 2],
     pub forum_scroll: gpui::ScrollHandle,
     pub(crate) report_shown: bool,
     /// Sign-in form: username, masked password, and the second-factor code.
@@ -503,13 +507,52 @@ impl ClientView {
         };
         let report_detail = cx.new(single_line(i18n::t(Msg::ReportDetail), DETAIL_MAX));
         let friend_name = cx.new(single_line(i18n::t(Msg::FriendName), 64));
-        let post_text = cx.new(|cx| {
-            let mut f = TextField::new(cx);
-            f.placeholder = i18n::t(Msg::ForumFirstMessage).into();
-            f.model.max_chars = Some(bridge_net::POST_TEXT_MAX);
-            f.defer_submit_clear = true;
-            f
-        });
+        let several_lines = |placeholder: Msg, max: usize| {
+            move |cx: &mut Context<TextField>| {
+                let mut f = TextField::new(cx);
+                f.placeholder = i18n::t(placeholder).into();
+                f.model.max_chars = Some(max);
+                f.defer_submit_clear = true;
+                f
+            }
+        };
+        let post_text = cx.new(several_lines(
+            Msg::ForumFirstMessage,
+            bridge_net::POST_TEXT_MAX,
+        ));
+        let poll_fields = [
+            cx.new(single_line(
+                i18n::t(Msg::PollQuestion),
+                bridge_net::POLL_QUESTION_MAX,
+            )),
+            cx.new(several_lines(
+                Msg::PollOptionsField,
+                (bridge_net::POLL_OPTION_MAX + 1) * bridge_net::POLL_OPTIONS.end(),
+            )),
+        ];
+        let later_fields = [
+            cx.new(several_lines(
+                Msg::LaterText,
+                bridge_net::SCHEDULED_TEXT_MAX,
+            )),
+            cx.new(single_line(i18n::t(Msg::LaterTime), 32)),
+        ];
+        for field in &poll_fields {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_poll(cx);
+                }
+            })
+            .detach();
+        }
+        for field in &later_fields {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_later(cx);
+                }
+            })
+            .detach();
+        }
         let post_fields = [
             cx.new(single_line(
                 i18n::t(Msg::ForumPostTitle),
@@ -678,6 +721,8 @@ impl ClientView {
             friend_name,
             post_fields,
             forum_search,
+            poll_fields,
+            later_fields,
             forum_scroll: gpui::ScrollHandle::new(),
             report_shown: false,
             sign_in_user,
@@ -5426,7 +5471,7 @@ impl ClientView {
         if std::mem::take(&mut self.state.social.name_sent) {
             self.friend_name.update(cx, |f, cx| f.set_text("", cx));
         }
-        self.clear_forum_fields(cx);
+        self.clear_used_fields(cx);
         self.sync_world(cx);
         if became_online {
             self.start_outbox_replay(cx);
@@ -5975,7 +6020,7 @@ impl ClientView {
         self.dispatch(cmds, cx);
         let due = self.state.social_due();
         self.dispatch(due, cx);
-        self.clear_forum_fields(cx);
+        self.clear_used_fields(cx);
     }
 
     pub(crate) fn open_saved(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -6215,6 +6260,11 @@ impl ClientView {
                 Panel::Friends => self.state.load_friends(),
                 Panel::Pins => self.state.load_pins(),
                 Panel::Saved => self.state.load_saved(),
+                Panel::Polls => self.state.open_polls(),
+                Panel::Later => {
+                    self.offer_later_time(cx);
+                    self.state.open_later(now_ms() as i64)
+                }
             };
             self.dispatch(cmds, cx);
         }
@@ -6235,6 +6285,8 @@ impl ClientView {
             (Panel::Friends, "👥", Msg::Friends),
             (Panel::Pins, "📌", Msg::PinnedMessages),
             (Panel::Saved, "🔖", Msg::Saved),
+            (Panel::Polls, "📊", Msg::Polls),
+            (Panel::Later, "🕒", Msg::Later),
         ];
         div()
             .flex()
@@ -7610,6 +7662,12 @@ impl ClientView {
                     })
                     .when(self.state.is_panel_open(Panel::Saved), |d| {
                         d.child(self.saved_panel(cx))
+                    })
+                    .when(self.state.is_panel_open(Panel::Polls), |d| {
+                        d.child(self.polls_panel(cx))
+                    })
+                    .when(self.state.is_panel_open(Panel::Later), |d| {
+                        d.child(self.later_panel(cx))
                     })
                     .when(self.state.is_panel_open(Panel::Search), |d| {
                         d.children(self.search_panel(window, cx))

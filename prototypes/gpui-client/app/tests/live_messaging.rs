@@ -209,6 +209,7 @@ fn two_native_clients_talk() {
     pins_and_saved(&mut lab, &channel);
     friends(&mut lab, &names, &ids);
     forum_posts(&mut lab, &channel, &forum);
+    polls(&mut lab);
     reports(&mut lab, &server);
     moderation(&mut lab, &server, &ids[1], &password);
     // Long enough for an unanswered request to give up: none may have been.
@@ -558,7 +559,229 @@ fn pins_and_saved(lab: &mut Lab, channel: &str) {
     lab.0[1].act(|s| s.select_channel(channel));
 }
 
-/// Asked, declined, asked again, accepted, removed, blocked, unblocked.
+/// Until `ready`. The window asks for what is due after every event; here nobody else does.
+fn wait_due(lab: &mut Lab, secs: u64, phase: &str, ready: impl Fn(&Client, &Client) -> bool) {
+    let end = Instant::now() + Duration::from_secs(secs);
+    loop {
+        for c in &mut lab.0 {
+            c.pump();
+            let due = c.state.social_due();
+            c.send(due);
+        }
+        if ready(&lab.0[0], &lab.0[1]) {
+            return println!("MESSAGING_PHASE_PASS {phase}");
+        }
+        let seen = [&lab.0[0], &lab.0[1]].map(|c| {
+            let s = &c.state.social;
+            (
+                s.polls.list.items.clone(),
+                s.later.list.items.clone(),
+                c.state.inbox.notice.clone(),
+            )
+        });
+        assert!(Instant::now() < end, "timed out: {phase}: {seen:?}");
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn polls(lab: &mut Lab) {
+    let list = |c: &Client| c.state.social.polls.list.items.clone().unwrap_or_default();
+    let votes = |c: &Client| -> Vec<(u32, bool)> {
+        let polls = list(c);
+        let options = polls.iter().take(1).flat_map(|p| &p.options);
+        options.map(|o| (o.vote_count, o.voted_by_me)).collect()
+    };
+    for c in &mut lab.0 {
+        c.state.show_panel(Panel::Polls);
+        c.act(AppState::open_polls);
+    }
+    wait_due(lab, 15, "no polls yet", |a, b| {
+        let none = |c: &Client| {
+            c.state
+                .social
+                .polls
+                .list
+                .items
+                .as_ref()
+                .is_some_and(Vec::is_empty)
+        };
+        none(a) && none(b)
+    });
+    lab.0[1].state.write_poll(true);
+    lab.0[1].act(|s| s.create_poll("Ne zaman?", "bugün\nyarın"));
+    wait_due(lab, 15, "a new poll is seen by both", |a, b| {
+        list(a).len() == 1 && list(b).len() == 1 && !b.state.social.polls.writing
+    });
+    let poll = list(&lab.0[1]).remove(0);
+    assert!(poll.allow_vote_change && !poll.multi_select && poll.expires_at.is_none());
+    // The owner of the server may close it, too.
+    assert!(lab.0[0].state.can_manage_poll(&poll) && lab.0[1].state.can_manage_poll(&poll));
+
+    lab.0[0].state.pick(&poll.id, "0");
+    lab.0[0].act(|s| s.vote(&poll.id));
+    wait_due(
+        lab,
+        15,
+        "a vote is counted, and only its owner knows whose",
+        |a, b| votes(a) == [(1, true), (0, false)] && votes(b) == [(1, false), (0, false)],
+    );
+    lab.0[0].state.pick(&poll.id, "1");
+    lab.0[0].act(|s| s.vote(&poll.id));
+    wait_due(lab, 15, "a vote is changed", |a, b| {
+        votes(a) == [(0, false), (1, true)] && votes(b) == [(0, false), (1, false)]
+    });
+    lab.0[0].state.pick(&poll.id, "1");
+    lab.0[0].act(|s| s.vote(&poll.id));
+    wait_due(lab, 15, "and taken back", |a, _| {
+        votes(a) == [(0, false), (0, false)]
+    });
+
+    let draft = &mut lab.0[0].state.social.polls;
+    (draft.multiple, draft.fixed, draft.minutes) = (true, true, 60);
+    lab.0[0].act(|s| s.create_poll("Hangileri?", "a\nb\nc"));
+    wait_due(lab, 15, "the newest poll comes first", |a, b| {
+        [a, b]
+            .iter()
+            .all(|c| list(c).len() == 2 && list(c)[0].question == "Hangileri?")
+    });
+    let several = list(&lab.0[1]).remove(0);
+    assert!(several.multi_select && !several.allow_vote_change && several.expires_at.is_some());
+    for option in ["0", "2"] {
+        lab.0[1].state.pick(&several.id, option);
+    }
+    lab.0[1].act(|s| s.vote(&several.id));
+    wait_due(lab, 15, "several choices at once", |_, b| {
+        votes(b) == [(1, true), (0, false), (1, true)]
+    });
+    // The buttons are gone now. The server refuses, too, and nothing changes.
+    lab.0[1].state.inbox.notice = None;
+    lab.0[1].state.pick(&several.id, "1");
+    lab.0[1].act(|s| s.vote(&several.id));
+    wait_due(lab, 15, "a final vote stays", |_, b| {
+        b.state.inbox.notice.is_some() && votes(b) == [(1, true), (0, false), (1, true)]
+    });
+
+    lab.0[0].act(|s| s.close_poll(&poll.id));
+    wait_due(lab, 15, "a closed poll", |a, b| {
+        [a, b].iter().all(|c| list(c)[1].closed)
+    });
+    lab.0[1].state.ask_delete_poll(Some(&poll.id));
+    lab.0[1].act(AppState::delete_poll);
+    wait_due(lab, 15, "a deleted poll", |a, b| {
+        list(a).len() == 1 && list(b).len() == 1
+    });
+    lab.0[1].state.inbox.notice = None;
+    lab.0[1].state.ask_delete_poll(Some(&several.id));
+    lab.0[1].act(AppState::delete_poll);
+    wait_due(lab, 15, "nobody deletes the poll of another", |_, b| {
+        b.state.inbox.notice.is_some() && list(b).len() == 1
+    });
+    for c in &mut lab.0 {
+        c.state.show_panel(Panel::None);
+    }
+}
+
+#[test]
+fn a_message_is_sent_later() {
+    let base = env::var("BRIDGE_G6_URL").expect("disposable loopback lab URL");
+    let unique = random_id("s1");
+    let names = ["s1a", "s1b"].map(|prefix| format!("{prefix}{}", &unique[3..13]));
+    let password = random_id("S1test!");
+    let [server, channel, _] = fixture(&base, &names, &password);
+    let connect = |name: &String| Client::connect(&base, name, &password);
+    let mut lab = Lab(names.each_ref().map(connect));
+    lab.wait("both see the channel", |a, b| {
+        [a, b].iter().all(|c| c.state.channel(&channel).is_some())
+    });
+    for c in &mut lab.0 {
+        let commands = c.state.select_channel(&channel);
+        c.send(commands);
+    }
+    lab.wait("both opened it", |a, b| {
+        let open = |c: &Client| c.state.current_log().is_some_and(|l| l.loaded);
+        open(a) && open(b)
+    });
+    let now = || now_ms() as i64;
+    let waiting = |c: &Client| -> Option<Vec<String>> {
+        let list = c.state.social.later.list.items.as_ref()?;
+        Some(list.iter().map(|m| m.content.clone()).collect())
+    };
+    let idle = |c: &Client| !c.state.social.later.changing();
+    for c in &mut lab.0 {
+        c.state.show_panel(Panel::Later);
+        c.act(|s| s.open_later(now()));
+    }
+    wait_due(&mut lab, 15, "nothing waits", |a, b| {
+        [a, b]
+            .iter()
+            .all(|c| waiting(c).is_some_and(|l| l.is_empty()))
+    });
+    let in_an_hour = chrono::Local::now() + chrono::Duration::hours(1);
+    let text_time = in_an_hour.format("%Y-%m-%d %H:%M").to_string();
+    lab.0[1].act(|s| s.send_later("vazgeçilen", &text_time, now()));
+    wait_due(&mut lab, 15, "it waits, for its author only", |a, b| {
+        waiting(b).is_some_and(|l| l == ["vazgeçilen"]) && waiting(a).unwrap().is_empty()
+    });
+    let item = lab.0[1]
+        .state
+        .social
+        .later
+        .list
+        .items
+        .clone()
+        .unwrap()
+        .remove(0);
+    assert_eq!(
+        item.send_at / 60_000,
+        in_an_hour.timestamp_millis() / 60_000
+    );
+    assert_eq!(item.channel_id, channel);
+    // Somebody else's message is not theirs to cancel.
+    lab.0[0].state.inbox.notice = None;
+    lab.0[0].act(|s| s.cancel_later(&item.id, now()));
+    wait_due(&mut lab, 15, "nobody cancels for another", |a, _| {
+        idle(a) && a.state.inbox.notice.is_some()
+    });
+    lab.0[1].act(|s| s.cancel_later(&item.id, now()));
+    wait_due(&mut lab, 15, "a cancelled message is gone", |_, b| {
+        waiting(b).is_some_and(|l| l.is_empty())
+    });
+
+    // The form takes nothing sooner than 30 s; the server does. No list waits for this answer.
+    let at = now() + 3_000;
+    let soon = social::Cmd::Later {
+        generation: 0,
+        change: Some(social::LaterChange::Add {
+            server_id: server,
+            channel_id: channel,
+            text: "vakti geldi".into(),
+            at,
+        }),
+    };
+    lab.0[1].send(vec![Command::Social(soon)]);
+    // Before its time, or the message could be gone again.
+    thread::sleep(Duration::from_millis(700));
+    lab.0[1].act(|s| s.open_later(now()));
+    wait_due(&mut lab, 15, "one more waits", |_, b| {
+        waiting(b).is_some_and(|l| l == ["vakti geldi"])
+    });
+    wait_due(
+        &mut lab,
+        50,
+        "both get it, and it waits no longer",
+        |a, b| {
+            a.sent("vakti geldi").is_some()
+                && b.sent("vakti geldi").is_some()
+                && waiting(b).is_some_and(|l| l.is_empty())
+        },
+    );
+    assert!(now() >= at, "not before its time");
+    for client in lab.0 {
+        client.runtime.shutdown().expect("clean shutdown");
+    }
+}
+
+/// Posts are made, answered, sorted, pinned, locked and searched.
 fn forum_posts(lab: &mut Lab, channel: &str, forum: &str) {
     let list = |c: &Client| -> Vec<bridge_net::Thread> {
         let items = c.state.social.forum.posts.items.as_ref();
@@ -668,6 +891,7 @@ fn forum_posts(lab: &mut Lab, channel: &str, forum: &str) {
     });
 }
 
+/// Asked, declined, asked again, accepted, removed, blocked, unblocked.
 fn friends(lab: &mut Lab, names: &[String; 2], ids: &[String; 2]) {
     let lists = |c: &Client| {
         let l = c.state.social.friends.items.as_ref();

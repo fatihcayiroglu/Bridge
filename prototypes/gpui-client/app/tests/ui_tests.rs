@@ -17,7 +17,8 @@ use bridge_gpui_client::{
     backend::{BackendPeer, link},
     drafts::{DraftOpener, Drafts},
     social::{
-        Cmd as SocialCmd, Event as SocialEvent, ForumChange, FriendChange, FriendLists, SavedChange,
+        Cmd as SocialCmd, Event as SocialEvent, ForumChange, FriendChange, FriendLists,
+        LaterChange, PollChange, SavedChange,
     },
     spawn_event_pump,
     state::{Command, ConnState, Delivery, NetEvent, Panel, Secret, SignIn},
@@ -2598,6 +2599,183 @@ mod presses {
                 thread_id: "t0".into()
             }
         )));
+    }
+
+    fn field(h: &mut Harness, label: &str) -> Option<NodeId> {
+        let (nodes, _) = h.nodes();
+        let mut fields = nodes.iter().filter(|(_, n)| n.role() == Role::TextInput);
+        fields.find(|(_, n)| n.label() == Some(label)).map(|n| n.0)
+    }
+
+    fn alerts(h: &mut Harness) -> Vec<String> {
+        let (nodes, _) = h.nodes();
+        let alerts = nodes.iter().filter(|(_, n)| n.role() == Role::Alert);
+        alerts
+            .filter_map(|(_, n)| n.label().map(str::to_string))
+            .collect()
+    }
+
+    #[gpui::test]
+    fn polls_are_used_without_a_mouse(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Polls, cx));
+        h.cx.run_until_parked();
+        let asked = |h: &mut Harness| match social(h.drain()) {
+            SocialCmd::Polls {
+                generation, change, ..
+            } => (generation, change),
+            other => panic!("{other:?}"),
+        };
+        let poll = |fixed: bool, mine: bool| {
+            json!({"_id": "p1", "question": "Ne zaman?", "createdBy": "u1",
+                "allowVoteChange": !fixed, "options": [
+                    {"id": "0", "text": "bugün", "voteCount": 2, "votedByMe": mine},
+                    {"id": "1", "text": "yarın", "voteCount": 1, "votedByMe": false}]})
+        };
+        let answer = |generation, change, refused: Option<&str>, polls: serde_json::Value| {
+            NetEvent::Social(SocialEvent::Polls {
+                generation,
+                change,
+                refused: refused.map(str::to_string),
+                result: Ok(serde_json::from_value(polls).unwrap()),
+            })
+        };
+        let (generation, _) = asked(&mut h);
+        h.feed(answer(generation, None, None, json!([poll(true, false)])));
+
+        // An option is picked, then the vote is saved: it cannot be changed later.
+        assert!(h.button("Oyu kaydet: Ne zaman?").is_none());
+        let option = h
+            .button("bugün — 67% · 2 oy")
+            .expect("an option is a button");
+        h.ask(option, Action::Click);
+        assert!(h.drain().is_empty(), "nothing is sent yet");
+        let save = h.button("Oyu kaydet: Ne zaman?").unwrap();
+        h.ask(save, Action::Click);
+        let (generation, change) = asked(&mut h);
+        let vote = PollChange::Vote {
+            poll_id: "p1".into(),
+            options: vec!["0".into()],
+        };
+        assert_eq!(change, Some(vote));
+        h.feed(answer(generation, change, None, json!([poll(true, true)])));
+        assert!(h.button("bugün — 67% · 2 oy").is_none());
+        let read =
+            "Ne zaman?, Oylama açık, 3 oy, bugün — 67% · 2 oy (senin oyun), yarın — 33% · 1 oy";
+        assert!(h.button(read).is_some(), "the result is read aloud");
+
+        let delete = h.button("Anketi sil: Ne zaman?").unwrap();
+        h.ask(delete, Action::Click);
+        assert!(h.drain().is_empty(), "asked first");
+        let cancel = h.button("İptal: Ne zaman?").unwrap();
+        h.ask(cancel, Action::Click);
+        assert!(h.button("İptal: Ne zaman?").is_none());
+
+        let write = h.button("Yeni anket").unwrap();
+        h.ask(write, Action::Click);
+        let hour = h.button("1 saat").unwrap();
+        h.ask(hour, Action::Click);
+        let question = field(&mut h, "Anket sorusu").expect("in the tree");
+        h.ask(question, Action::Focus);
+        h.cx.simulate_input("Nerede?");
+        h.keys("enter");
+        assert!(h.drain().is_empty());
+        assert!(alerts(&mut h).iter().any(|a| a.contains("2-10")));
+        let options = field(&mut h, "Seçenekler, her satırda bir tane (Shift+Enter)").unwrap();
+        h.ask(options, Action::Focus);
+        h.cx.simulate_input("ev");
+        h.keys("shift-enter");
+        h.cx.simulate_input("iş");
+        h.keys("enter");
+        let (generation, change) = asked(&mut h);
+        let Some(PollChange::Create(new)) = &change else {
+            panic!("{change:?}")
+        };
+        assert_eq!((new.question.as_str(), new.minutes), ("Nerede?", 60));
+        assert_eq!(new.options, ["ev", "iş"]);
+        let typed = |h: &Harness| {
+            let v = h.view.clone();
+            v.read_with(h.cx, |v, cx| {
+                v.poll_fields
+                    .each_ref()
+                    .map(|f| f.read(cx).text().to_string())
+            })
+        };
+        h.feed(answer(generation, change.clone(), Some("olmaz"), json!([])));
+        assert_eq!(typed(&h), ["Nerede?", "ev\niş"], "kept, to be corrected");
+        assert!(alerts(&mut h).contains(&"olmaz".to_string()));
+        h.keys("enter");
+        let (generation, _) = asked(&mut h);
+        h.feed(answer(generation, change, None, json!([])));
+        assert_eq!(typed(&h), ["", ""]);
+        assert!(field(&mut h, "Anket sorusu").is_none());
+        assert_ne!(h.focused(), "", "the keyboard is not lost with the form");
+    }
+
+    #[gpui::test]
+    fn a_message_is_sent_later_without_a_mouse(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Later, cx));
+        h.cx.run_until_parked();
+        let asked = |h: &mut Harness| match social(h.drain()) {
+            SocialCmd::Later { generation, change } => (generation, change),
+            other => panic!("{other:?}"),
+        };
+        let at = 4_000_000_000_000_i64;
+        let answer = |generation, change, refused: Option<&str>| {
+            let waiting = json!([{"_id": "m9", "channelId": "c1", "content": "günaydın",
+                "sendAt": at}]);
+            NetEvent::Social(SocialEvent::Later {
+                generation,
+                change,
+                refused: refused.map(str::to_string),
+                result: Ok(serde_json::from_value(waiting).unwrap()),
+            })
+        };
+        let (generation, _) = asked(&mut h);
+        h.feed(answer(generation, None, None));
+        let typed = |h: &Harness| {
+            let v = h.view.clone();
+            v.read_with(h.cx, |v, cx| {
+                v.later_fields
+                    .each_ref()
+                    .map(|f| f.read(cx).text().to_string())
+            })
+        };
+        let offered = typed(&h)[1].clone();
+        assert_eq!(offered.len(), "2026-12-24 09:30".len(), "{offered}");
+        let day = h.button("24 saat: Mesaj gönderim zamanı").unwrap();
+        h.ask(day, Action::Click);
+        assert!(typed(&h)[1] > offered);
+
+        let text = field(&mut h, "Mesaj metni").expect("in the tree");
+        h.ask(text, Action::Focus);
+        h.cx.simulate_input("iyi geceler");
+        h.keys("enter");
+        let (generation, change) = asked(&mut h);
+        assert!(
+            matches!(&change, Some(LaterChange::Add { text, channel_id, .. })
+                if text == "iyi geceler" && channel_id == "c1"),
+            "{change:?}"
+        );
+        h.feed(answer(generation, change.clone(), Some("susturuldun")));
+        assert_eq!(typed(&h)[0], "iyi geceler", "kept, to be sent again");
+        assert!(alerts(&mut h).contains(&"susturuldun".to_string()));
+        h.keys("enter");
+        let (generation, _) = asked(&mut h);
+        h.feed(answer(generation, change, None));
+        assert_eq!(typed(&h)[0], "");
+
+        let (nodes, _) = h.nodes();
+        let mut labels = nodes.iter().filter_map(|(_, n)| n.label());
+        let cancel = labels.find(|l| l.starts_with("İptal: ") && l.ends_with(": günaydın"));
+        let cancel = cancel.expect("what is cancelled is named").to_string();
+        let cancel = h.button(&cancel).unwrap();
+        h.ask(cancel, Action::Click);
+        let (_, change) = asked(&mut h);
+        assert_eq!(change, Some(LaterChange::Cancel { id: "m9".into() }));
     }
 
     #[gpui::test]

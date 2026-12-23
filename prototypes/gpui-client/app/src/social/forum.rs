@@ -65,8 +65,7 @@ fn tags(text: &str) -> Vec<String> {
 impl AppState {
     /// The open channel, when it is a forum.
     pub fn forum_channel(&self) -> Option<&str> {
-        let open = self.selected_channel.as_deref();
-        let open = open.filter(|_| self.inbox.selected.is_none())?;
+        let open = self.channel_on_screen()?;
         self.channel(open).filter(|c| c.is_forum()).map(|_| open)
     }
 

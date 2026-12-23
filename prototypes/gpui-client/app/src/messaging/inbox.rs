@@ -1149,6 +1149,10 @@ impl AppState {
                 vec![]
             }
             MessagingEvent::ForumChanged { deleted } => self.forum_changed(deleted.as_deref()),
+            MessagingEvent::PollsChanged { channel_id } => {
+                self.polls_changed(&channel_id);
+                vec![]
+            }
             MessagingEvent::Pinned { message_id, pinned } => self.pin_changed(&message_id, pinned),
             MessagingEvent::DmReaction {
                 dm_id,

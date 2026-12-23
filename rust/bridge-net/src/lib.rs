@@ -26,6 +26,7 @@ pub mod forum;
 pub mod g7;
 pub mod messaging;
 pub mod models;
+pub mod polls;
 pub mod realtime;
 pub mod release;
 pub mod rest;
@@ -52,6 +53,10 @@ pub use rest::{
     validate_portable_identity,
 };
 
+pub use polls::{
+    NewPoll, POLL_OPTION_MAX, POLL_OPTIONS, POLL_QUESTION_MAX, Poll, PollOption,
+    SCHEDULED_TEXT_MAX, ScheduledMessage,
+};
 pub use social::{BlockedUser, FriendRequest, SavedDestination, SavedItem, SavedKind};
 
 #[derive(Debug, thiserror::Error)]

@@ -5,18 +5,23 @@
 //! anything but the newest request is dropped.
 
 mod forum;
+mod later;
+mod polls;
 mod view;
 
 pub use forum::{Forum, ForumChange};
+pub use later::{Later, LaterChange};
+pub use polls::{PollChange, Polls};
 
 use bridge_net::{
-    BlockedUser, ForumPosts, ForumQuery, FriendRequest, Message, SavedDestination, SavedItem,
-    SavedKind, Thread, User,
+    BlockedUser, ForumPosts, ForumQuery, FriendRequest, Message, Poll, SavedDestination, SavedItem,
+    SavedKind, ScheduledMessage, Thread, User,
 };
 
 use crate::i18n::{self, Msg};
 use crate::messaging::ConvKey;
 use crate::state::{AppState, Command, ConnState, Delivery, Panel};
+use view::when;
 
 const ADMINISTRATOR: u64 = 1 << 30;
 const MANAGE_MESSAGES: u64 = 1 << 9;
@@ -58,6 +63,17 @@ pub enum Cmd {
         channel_id: String,
         query: ForumQuery,
         change: Option<ForumChange>,
+    },
+    /// Make the change, if any, then read the polls.
+    Polls {
+        generation: u64,
+        channel_id: String,
+        change: Option<PollChange>,
+    },
+    /// Make the change, if any, then read what waits to be sent.
+    Later {
+        generation: u64,
+        change: Option<LaterChange>,
     },
 }
 
@@ -110,6 +126,20 @@ pub enum Event {
         /// Why the change was refused.
         refused: Option<String>,
         result: Result<ForumPosts, String>,
+    },
+    Polls {
+        generation: u64,
+        change: Option<PollChange>,
+        /// Why the change was refused.
+        refused: Option<String>,
+        result: Result<Vec<Poll>, String>,
+    },
+    Later {
+        generation: u64,
+        change: Option<LaterChange>,
+        /// Why the change was refused.
+        refused: Option<String>,
+        result: Result<Vec<ScheduledMessage>, String>,
     },
 }
 
@@ -194,6 +224,8 @@ pub struct Social {
     permissions: Option<(String, u64)>,
     permissions_asked: Option<String>,
     pub forum: Forum,
+    pub polls: Polls,
+    pub later: Later,
     /// Counts on when the account changes, so that no answer to the last one fits.
     generation: u64,
 }
@@ -210,6 +242,9 @@ impl Social {
             generation: self.generation,
             ..Social::default()
         };
+        // What was being written belongs to the last account.
+        self.polls.clear_fields = true;
+        self.later = Later::of_another_account();
     }
 
     /// The connection was lost, or the account's access changed. Permissions are asked for again,
@@ -218,6 +253,8 @@ impl Social {
         self.friends.changing = false;
         self.saved.changing = false;
         self.forum.interrupted();
+        self.polls.interrupted();
+        self.later.interrupted();
         self.permissions = None;
         self.permissions_asked = None;
     }
@@ -326,12 +363,21 @@ impl AppState {
 
     /// The server decides; this only keeps a button that cannot work off the screen.
     pub fn can_pin(&self) -> bool {
+        self.inbox.selected.is_none() && self.manages_messages()
+    }
+
+    fn manages_messages(&self) -> bool {
         let known = self.social.permissions.as_ref();
-        self.inbox.selected.is_none()
-            && known.is_some_and(|(server, bits)| {
-                Some(server) == self.selected_server.as_ref()
-                    && bits & (ADMINISTRATOR | MANAGE_MESSAGES) != 0
-            })
+        known.is_some_and(|(server, bits)| {
+            Some(server) == self.selected_server.as_ref()
+                && bits & (ADMINISTRATOR | MANAGE_MESSAGES) != 0
+        })
+    }
+
+    /// The open channel, when it and not a conversation is on screen.
+    pub fn channel_on_screen(&self) -> Option<&str> {
+        let open = self.selected_channel.as_deref();
+        open.filter(|_| self.inbox.selected.is_none())
     }
 
     pub fn set_pin(&mut self, message_id: &str, pinned: bool) -> Vec<Command> {
@@ -451,6 +497,8 @@ impl AppState {
             due.extend(self.load_pins());
         }
         due.extend(self.forum_due());
+        due.extend(self.polls_due());
+        due.extend(self.later_due(chrono::Utc::now().timestamp_millis()));
         due
     }
 
@@ -487,6 +535,18 @@ impl AppState {
                 refused,
                 result,
             } => return self.apply_forum(generation, created, refused, result),
+            Event::Polls {
+                generation,
+                change,
+                refused,
+                result,
+            } => self.apply_polls(generation, change, refused, result),
+            Event::Later {
+                generation,
+                change,
+                refused,
+                result,
+            } => self.apply_later(generation, change, refused, result),
             Event::Saved {
                 generation,
                 refused,
