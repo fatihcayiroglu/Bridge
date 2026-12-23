@@ -63,7 +63,7 @@ same change as this audit.
 | Requirement | Status | Evidence |
 |---|---|---|
 | Rust/GPUI formatting, compilation, Clippy (`-D warnings`) and tests in CI | `IN_PROGRESS` (PR) | branch `ci/rust-gpui`: `.github/workflows/rust-gpui.yml` for `rust/` and `prototypes/gpui-client`; before it no CI job built Rust |
-| Not covered by that workflow | — | `gpui-spikes` (only its vendored GPUI and the `bridge-text-field` crate the client uses through a path dependency), the standalone `gpui-arcade` app (its two renderers have a job since 2026-12-22), `desktop-bench`; Windows and macOS builds of the client |
+| Not covered by that workflow | — | `gpui-spikes` (only its vendored GPUI and the `bridge-text-field` crate the client uses through a path dependency), the standalone `gpui-arcade` app (its two renderers have a job since 2026-12-22), `desktop-bench`. The client is built and tested on Windows (green) and macOS (one real-time audio test fails on the virtual machine; not loosened, needs a real Mac) |
 
 ## Next, in order
 
