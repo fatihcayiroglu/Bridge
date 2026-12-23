@@ -7,7 +7,11 @@ use crate::protocol::{Intent, Outcome};
 use crate::scene::{Prim, Scene, avatar, color_for, cube};
 use std::f64::consts::PI;
 
-pub const GRID_N: usize = 10;
+/// Tiles along one side: at least `GRID_MIN`, and room for `GRID_EACH` tiles per player up to
+/// `GRID_MAX`. Sixteen runners used up the hundred tiles of a small match in under three seconds.
+pub const GRID_MIN: usize = 10;
+pub const GRID_MAX: usize = 20;
+pub const GRID_EACH: usize = 25;
 pub const GRID_SIZE: f64 = 2.0;
 const R: f64 = 0.45;
 const RUN: f64 = 6.0;
@@ -85,26 +89,38 @@ pub struct View {
     pub players: Vec<ViewPlayer>,
 }
 
-pub fn tile_at(p: Vec2) -> Option<usize> {
+pub fn side_for(players: usize) -> usize {
+    let wanted = players * GRID_EACH;
+    let side = (GRID_MIN..GRID_MAX).find(|side| side * side >= wanted);
+    side.unwrap_or(GRID_MAX)
+}
+
+/// The floor is square, so its tiles say how long a side is.
+pub fn side_of(tiles: &[f64]) -> usize {
+    tiles.len().isqrt()
+}
+
+pub fn tile_at(p: Vec2, side: usize) -> Option<usize> {
     #[allow(clippy::cast_precision_loss)]
-    let half = (GRID_N as f64 * GRID_SIZE) / 2.0;
+    let half = (side as f64 * GRID_SIZE) / 2.0;
     let i = ((p.x + half) / GRID_SIZE).floor();
     let j = ((p.z + half) / GRID_SIZE).floor();
     #[allow(clippy::cast_precision_loss)]
-    let n = GRID_N as f64;
+    let n = side as f64;
     if i < 0.0 || j < 0.0 || i >= n || j >= n {
         return None;
     }
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    Some(j as usize * GRID_N + i as usize)
+    Some(j as usize * side + i as usize)
 }
 
 impl LastOne {
     pub fn new(players: &[&str], rng: &mut Rng) -> Self {
         let mut ring: Vec<String> = players.iter().map(|s| (*s).to_owned()).collect();
         rng.shuffle(&mut ring);
+        let side = side_for(ring.len());
         #[allow(clippy::cast_precision_loss)]
-        let radius = GRID_N as f64 * GRID_SIZE * 0.32;
+        let radius = side as f64 * GRID_SIZE * 0.32;
         #[allow(clippy::cast_precision_loss)]
         let count = ring.len() as f64;
         let players = ring
@@ -131,7 +147,7 @@ impl LastOne {
             })
             .collect();
         Self {
-            tiles: vec![0.0; GRID_N * GRID_N],
+            tiles: vec![0.0; side * side],
             players,
             time: 0.0,
             done: false,
@@ -169,6 +185,7 @@ impl LastOne {
 
     fn step(&mut self, dt: f64) {
         self.time += dt;
+        let side = side_of(&self.tiles);
         for t in &mut self.tiles {
             if *t > 0.0 {
                 *t += dt;
@@ -228,7 +245,7 @@ impl LastOne {
                 continue;
             }
             p.y = 0.0;
-            match tile_at(p.pos) {
+            match tile_at(p.pos, side) {
                 Some(t) if self.tiles[t] >= 0.0 => {
                     if self.tiles[t] == 0.0 {
                         self.tiles[t] = 1e-6;
@@ -336,14 +353,15 @@ impl LastOne {
 /// Same scene as `lastOneScene` in TypeScript (viewer-centred camera).
 pub fn scene(v: &View) -> Scene {
     let mut prims: Vec<Prim> = vec![cube(0.0, -14.0, 0.0, 80.0, 0.5, 80.0, [0.15, 0.2, 0.4])];
+    let side = side_of(&v.tiles);
     #[allow(clippy::cast_precision_loss)]
-    let half = (GRID_N as f64 * GRID_SIZE) / 2.0;
+    let half = (side as f64 * GRID_SIZE) / 2.0;
     for (k, t) in v.tiles.iter().enumerate() {
         if *t < 0.0 {
             continue;
         }
         #[allow(clippy::cast_precision_loss)]
-        let (i, j) = ((k % GRID_N) as f64, (k / GRID_N) as f64);
+        let (i, j) = ((k % side) as f64, (k / side) as f64);
         let c = if *t > 0.0 {
             [0.85, 0.45, 0.2]
         } else {

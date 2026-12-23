@@ -18,7 +18,7 @@ use bridge_game_core::{
     games::View,
     kart::{TRACK, track_distance},
     kit::Vec2,
-    lastone::tile_at,
+    lastone::{self, tile_at},
     parkour::{COURSE, platform_offset},
     protocol::Target,
     world::PORTALS,
@@ -64,8 +64,8 @@ fn go(from: Vec2, to: Vec2) -> Vec2 {
 }
 
 /// The first of `players` sit at `id`, start and play as `player` says until `done`; what they saw is left to look at.
-fn play(
-    lab: &mut Lab<3>,
+fn play<const N: usize>(
+    lab: &mut Lab<N>,
     id: &'static str,
     players: usize,
     secs: u64,
@@ -111,7 +111,7 @@ fn play(
             "{id} is not over: {:?}",
             lab.clients[..players]
                 .iter()
-                .map(|c| game(c).map(|g| g.hud(Locale::En)))
+                .map(|c| (&c.state.conn, game(c).map(|g| g.hud(Locale::En))))
                 .collect::<Vec<_>>()
         );
         for (i, client) in lab.clients[..players].iter_mut().enumerate() {
@@ -135,7 +135,7 @@ fn finished(clients: &[Client]) -> bool {
         .all(|c| game(c).is_some_and(|g| g.state.phase == Phase::Finished))
 }
 
-fn winners(lab: &Lab<3>, players: usize) -> Vec<String> {
+fn winners<const N: usize>(lab: &Lab<N>, players: usize) -> Vec<String> {
     let of = |c: &Client| {
         let mut ids = game(c)?.state.result.clone()?.winners;
         ids.sort();
@@ -146,7 +146,7 @@ fn winners(lab: &Lab<3>, players: usize) -> Vec<String> {
     all[0].clone().expect("a result")
 }
 
-fn leave(lab: &mut Lab<3>) {
+fn leave<const N: usize>(lab: &mut Lab<N>) {
     for client in &lab.clients {
         if game(client).is_some() {
             client.act(WorldCommand::GameLeave);
@@ -175,25 +175,25 @@ impl Keys {
     }
 }
 
-fn world() -> Lab<3> {
+fn world<const N: usize>() -> Lab<N> {
     let mut lab = voice_room(direct);
     enter(&mut lab);
     lab
 }
 
-fn enter(lab: &mut Lab<3>) {
+fn enter<const N: usize>(lab: &mut Lab<N>) {
     for (client, seed) in lab.clients.iter_mut().zip(1..) {
         client.state.world_look = Appearance::random(seed);
         let enter = client.state.enter_world();
         client.send(enter);
     }
-    lab.wait("all three are in the world", |c| {
-        let all = |c: &Client| c.other().is_some() && c.state.world.as_ref().unwrap().count() == 3;
+    lab.wait("all are in the world", |c| {
+        let all = |c: &Client| c.other().is_some() && c.state.world.as_ref().unwrap().count() == N;
         c.iter().all(all)
     });
 }
 
-fn close(lab: Lab<3>) {
+fn close<const N: usize>(lab: Lab<N>) {
     for client in lab.clients {
         client.runtime.shutdown().expect("clean shutdown");
     }
@@ -271,7 +271,7 @@ fn run_the_course(ui: &GameUi, last: &mut usize) -> Move {
 
 #[test]
 fn karts_and_parkour() {
-    let mut lab = world();
+    let mut lab = world::<3>();
     play(
         &mut lab,
         "mini-kart-racing",
@@ -315,9 +315,35 @@ fn karts_and_parkour() {
     close(lab);
 }
 
+/// Where the floor is still whole and nobody else is; over a hole with a jump.
+fn over_whole_tiles(v: &lastone::View) -> Move {
+    let me = v.players.iter().find(|p| p.id == v.viewer).unwrap();
+    let (here, side) = (at(me.x, me.z), lastone::side_of(&v.tiles));
+    let ahead = |d: Vec2, far: f64| at(here.x + d.x * far, here.z + d.z * far);
+    let whole = |d: Vec2, far: f64| tile_at(ahead(d, far), side).is_some_and(|t| v.tiles[t] == 0.0);
+    let others = v.players.iter().filter(|p| p.id != v.viewer && !p.out);
+    let others: Vec<_> = others.map(|p| at(p.x, p.z)).collect();
+    let score = |d: Vec2| {
+        let to = ahead(d, 2.0);
+        let near = others.iter().map(|o| (*o - to).len()).fold(4.0, f64::min);
+        let floor = [(1.0, 4.0), (1.8, 6.0), (3.4, 3.0), (5.0, 1.0)];
+        let floor = floor
+            .iter()
+            .map(|(far, worth)| if whole(d, *far) { *worth } else { 0.0 });
+        floor.sum::<f64>() + near
+    };
+    let ways = (0..16).map(|k| {
+        let a = f64::from(k) * TAU / 16.0;
+        at(a.cos(), a.sin())
+    });
+    let best = ways.max_by(|a, b| score(*a).total_cmp(&score(*b))).unwrap();
+    let hole = !whole(best, 1.0) && !whole(best, 1.8);
+    (best, hole.then_some(Press::Main))
+}
+
 #[test]
 fn hiding_escaping_and_standing() {
-    let mut lab = world();
+    let mut lab = world::<3>();
 
     // One hider walks out of sight; the other one waits to be found.
     let mut out_of_sight = false;
@@ -376,23 +402,10 @@ fn hiding_escaping_and_standing() {
             let Some(View::LastOne(v)) = &ui.state.view else {
                 return REST;
             };
-            let me = v.players.iter().find(|p| p.id == v.viewer).unwrap();
             if i > 0 {
                 return REST;
             }
-            let here = at(me.x, me.z);
-            let whole = |d: &Vec2| {
-                let near = tile_at(at(here.x + d.x * 1.6, here.z + d.z * 1.6));
-                near.is_some_and(|t| v.tiles[t] == 0.0)
-            };
-            let ways = (0..16).map(|k| {
-                let a = f64::from(k) * TAU / 16.0;
-                at(a.cos(), a.sin())
-            });
-            // The most open way: towards the middle when there is a choice.
-            let far = |d: &Vec2| (here.x + d.x * 3.0).hypot(here.z + d.z * 3.0);
-            let best = ways.filter(whole).min_by(|a, b| far(a).total_cmp(&far(b)));
-            (best.unwrap_or(at(1.0, 0.0)), None)
+            over_whole_tiles(v)
         },
         finished,
     );
@@ -521,7 +534,7 @@ fn view_reach(ui: &GameUi) -> Option<Target> {
 
 #[test]
 fn balls_and_blocks() {
-    let mut lab = world();
+    let mut lab = world::<3>();
 
     // Two play at pool, the third one stays in the world.
     let mut shots = 0;
@@ -713,6 +726,55 @@ fn a_lost_connection_comes_back_to_the_running_match() {
     lab.wait("the other one sees them play on", |c| {
         place(&c[1], &me).is_some_and(|p| p.dist(before) > 1.0)
     });
+    leave(&mut lab);
+    close(lab);
+}
+
+/// As many as a match takes. Run alone: `sixteen_in_one_match --test-threads=1`.
+#[test]
+fn sixteen_in_one_match() {
+    const ALL: usize = 16;
+    let mut lab = world::<ALL>();
+    let moving = 14;
+    // What the last one was sent: how often, and the longest time without news.
+    let (mut news, mut seen, mut longest) = (0, -1.0, Duration::ZERO);
+    let (mut first, mut last) = (None, Instant::now());
+    play(
+        &mut lab,
+        "last-one-standing",
+        ALL,
+        120,
+        |i, ui| {
+            let Some(View::LastOne(v)) = &ui.state.view else {
+                return REST;
+            };
+            if i == ALL - 1 && v.time != seen {
+                if first.is_some() {
+                    longest = longest.max(last.elapsed());
+                }
+                first.get_or_insert_with(Instant::now);
+                (seen, last, news) = (v.time, Instant::now(), news + 1);
+            }
+            assert_eq!(v.players.len(), ALL);
+            if i < moving {
+                over_whole_tiles(v)
+            } else {
+                REST
+            }
+        },
+        finished,
+    );
+    let took = last.duration_since(first.unwrap()).as_secs_f64();
+    println!(
+        "SIXTEEN news {:.1} a second, longest gap {} ms",
+        f64::from(news) / took,
+        longest.as_millis()
+    );
+    let won = winners(&lab, ALL);
+    assert_eq!(won.len(), 1, "{won:?}");
+    let of = |c: &Client| game(c).unwrap().state.you.clone();
+    let movers: Vec<_> = lab.clients[..moving].iter().map(of).collect();
+    assert!(movers.contains(&won[0]), "who stands still falls first");
     leave(&mut lab);
     close(lab);
 }

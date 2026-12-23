@@ -9,7 +9,8 @@ import { at, type Vec2, collideCircles, dist, norm, parseStick, round4, steer, s
 import type { GameModule, GameResult } from './match';
 import { type Prim, type Scene, avatar, box, colorFor } from './scene';
 
-export const GRID = Object.freeze({ n: 10, size: 2 });
+/** Tiles along one side: at least `min`, and room for `each` tiles per player up to `max`. */
+export const GRID = Object.freeze({ min: 10, max: 20, each: 25, size: 2 });
 const R = 0.45;
 const RUN = 6;
 const CRACK_DELAY = 0.25;
@@ -26,14 +27,23 @@ type Tile = number;
 interface LPlayer { id: string; pos: Vec2; vel: Vec2; input: StickInput; facing: number; air: number; jumpCd: number; shoveCd: number; y: number; vy: number; outAt: number | null; jumpHeld: boolean; actionHeld: boolean }
 export interface LastOneState { tiles: Tile[]; players: LPlayer[]; time: number; done: boolean; event: string }
 
-export function tileAt(p: Vec2): number {
-  const half = (GRID.n * GRID.size) / 2;
+/** Sixteen runners used up the hundred tiles of a small match in under three seconds. */
+export function sideFor(players: number): number {
+  return Math.min(GRID.max, Math.max(GRID.min, Math.ceil(Math.sqrt(players * GRID.each))));
+}
+
+/** The floor is square, so its tiles say how long a side is. */
+function sideOf(tiles: readonly Tile[]): number { return Math.round(Math.sqrt(tiles.length)); }
+
+export function tileAt(p: Vec2, side: number): number {
+  const half = (side * GRID.size) / 2;
   const i = Math.floor((p.x + half) / GRID.size), j = Math.floor((p.z + half) / GRID.size);
-  return i < 0 || j < 0 || i >= GRID.n || j >= GRID.n ? -1 : j * GRID.n + i;
+  return i < 0 || j < 0 || i >= side || j >= side ? -1 : j * side + i;
 }
 
 export function stepLastOne(s: LastOneState, dt: number): void {
   s.time += dt;
+  const side = sideOf(s.tiles);
   for (let i = 0; i < s.tiles.length; i++) {
     if (at(s.tiles, i) > 0) { s.tiles[i] = at(s.tiles, i) + dt; if (at(s.tiles, i) >= CRACK_DELAY + FALL_DELAY) s.tiles[i] = -1; }
   }
@@ -58,7 +68,7 @@ export function stepLastOne(s: LastOneState, dt: number): void {
     p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt;
     if (p.air > 0) { p.air -= dt; p.y = Math.sin(Math.max(0, p.air) / JUMP_TIME * Math.PI) * 1.2; continue; }
     p.y = 0;
-    const t = tileAt(p.pos);
+    const t = tileAt(p.pos, side);
     if (t < 0 || at(s.tiles, t) < 0) { p.outAt = round4(s.time); p.vy = 0; s.event = `${p.id} fell!`; continue; }
     if (s.tiles[t] === 0) s.tiles[t] = 1e-6;
   }
@@ -74,13 +84,14 @@ export const lastOneGame: GameModule<LastOneState, StickInput> = {
   id: 'last-one-standing', title: 'Last One Standing', minPlayers: 2, maxPlayers: 16, realtime: true, maxInputsPerSecond: 30,
   create(players, rng: Rng) {
     const ring = rng.shuffle([...players]);
-    const radius = GRID.n * GRID.size * 0.32;
+    const side = sideFor(ring.length);
+    const radius = side * GRID.size * 0.32;
     const ps: LPlayer[] = ring.map((id, i) => {
       const a = (i / ring.length) * Math.PI * 2;
       return { id, pos: { x: Math.cos(a) * radius, z: Math.sin(a) * radius }, vel: { x: 0, z: 0 }, input: { kind: 'stick', x: 0, z: 0, jump: false, action: false },
         facing: a + Math.PI, air: 0, jumpCd: 0, shoveCd: 0, y: 0, vy: 0, outAt: null, jumpHeld: false, actionHeld: false };
     });
-    return { tiles: new Array(GRID.n * GRID.n).fill(0), players: ps, time: 0, done: false, event: 'keep moving!' };
+    return { tiles: new Array(side * side).fill(0), players: ps, time: 0, done: false, event: 'keep moving!' };
   },
   parseInput: parseStick,
   apply(s, player, input) { const p = s.players.find(x => x.id === player); if (!p) throw new Error('not_in_round'); p.input = input; },
@@ -105,10 +116,11 @@ export interface LastOneView { viewer: string; time: number; limit: number; even
 
 export function lastOneScene(v: LastOneView): Scene {
   const prims: Prim[] = [box(0, -14, 0, 80, 0.5, 80, [0.15, 0.2, 0.4])];
-  const half = (GRID.n * GRID.size) / 2;
+  const side = sideOf(v.tiles);
+  const half = (side * GRID.size) / 2;
   v.tiles.forEach((t, k) => {
     if (t < 0) return;
-    const i = k % GRID.n, j = Math.floor(k / GRID.n);
+    const i = k % side, j = Math.floor(k / side);
     prims.push(box(-half + (i + 0.5) * GRID.size, -0.25, -half + (j + 0.5) * GRID.size, GRID.size - 0.08, 0.5, GRID.size - 0.08, t > 0 ? [0.85, 0.45, 0.2] : [0.85, 0.85, 0.9]));
   });
   const ids = v.players.map(p => p.id).sort();

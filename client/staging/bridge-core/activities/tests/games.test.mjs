@@ -349,7 +349,7 @@ test('escape room: private clues, reach + code + cooldown, levers and two plates
 test('last one standing: tiles crack then drop; standing still is fatal; survivor wins', () => {
   const s = lastOneGame.create(['a', 'b'], new Rng(13));
   const [a, b] = s.players;
-  const t = tileAt(a.pos);
+  const t = tileAt(a.pos, 10);
   lastOneGame.tick(s, 0.05);
   assert.ok(s.tiles[t] > 0, 'tile cracking under a');
   run(lastOneGame, s, 0.5);
