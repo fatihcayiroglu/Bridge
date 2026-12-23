@@ -241,6 +241,7 @@ lenient!(Thread {
     parent_message_id: Option<String> = |m| str_field(m, &["parentMessageId"]),
     name: String = |m| str_field(m, &["name"]).unwrap_or_default(),
     message_count: u64 = |m| num_field(m, &["messageCount"]).map(|n| n.max(0.0) as u64).unwrap_or(0),
+    created_by: Option<String> = |m| str_field(m, &["createdBy"]),
     locked: bool = |m| flag(m, "locked"),
     pinned: bool = |m| flag(m, "pinned"),
     first_message: String = |m| str_field(m, &["firstMessage"]).unwrap_or_default(),

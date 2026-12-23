@@ -627,7 +627,7 @@ async fn authenticate(
         let login = tokio::select! {
             biased;
             _ = &mut *shutdown => return None,
-            login = api.login(&username, password.expose()) => login,
+            login = patiently(|| api.login(&username, password.expose())) => login,
         };
         drop(password);
         let temp_token = match login {
@@ -2068,10 +2068,7 @@ pub(crate) fn err_text(e: &ApiError) -> String {
             .unwrap_or_else(|| e.to_string()),
         ApiError::SessionEnded => crate::i18n::t(crate::i18n::Msg::SessionEnded).into(),
         ApiError::Http { status: 429, body } => {
-            let seconds = serde_json::from_str::<serde_json::Value>(body)
-                .ok()
-                .and_then(|b| b.get("retryAfter")?.as_u64())
-                .unwrap_or(60);
+            let seconds = retry_after(body).unwrap_or(60);
             crate::i18n::tf(
                 crate::i18n::Msg::TooManyAttempts,
                 &[("seconds", &seconds.to_string())],
@@ -2091,6 +2088,33 @@ pub(crate) fn err_text(e: &ApiError) -> String {
 }
 
 /// Why signing in did not work, for the form.
+/// The seconds a refusal says to wait.
+fn retry_after(body: &str) -> Option<u64> {
+    let body: serde_json::Value = serde_json::from_str(body).ok()?;
+    body.get("retryAfter")?.as_u64()
+}
+
+/// Many people behind one address may sign in at the same moment, and the server lets some of
+/// them wait for a second. Nobody has to press again for that.
+async fn patiently<T, F>(ask: impl Fn() -> F) -> bridge_net::Result<T>
+where
+    F: Future<Output = bridge_net::Result<T>>,
+{
+    const TRIES: u32 = 4;
+    for tried in 1..TRIES {
+        let answer = ask().await;
+        let short = match &answer {
+            Err(ApiError::Http { status: 429, body }) => retry_after(body).filter(|s| *s <= 2),
+            _ => None,
+        };
+        let Some(seconds) = short else {
+            return answer;
+        };
+        tokio::time::sleep(Duration::from_secs(seconds.max(1)) * tried).await;
+    }
+    ask().await
+}
+
 fn sign_in_error(e: &ApiError) -> String {
     match e {
         ApiError::Transport(_) | ApiError::Timeout(_) => {
@@ -2972,6 +2996,18 @@ async fn social_exec(
                 None => Ok(None),
                 Some(ForumChange::Create(post)) => {
                     api.forum_post(token, &channel_id, post).await.map(Some)
+                }
+                Some(ForumChange::Edit {
+                    thread_id,
+                    title,
+                    tags,
+                }) => {
+                    let edited = api.edit_post(token, thread_id, title, tags).await;
+                    edited.map(|()| None)
+                }
+                Some(ForumChange::Delete(thread_id)) => {
+                    let deleted = api.delete_post(token, thread_id).await;
+                    deleted.map(|()| None)
                 }
                 Some(ForumChange::Flag {
                     thread_id,
@@ -4271,9 +4307,35 @@ async fn moderation_exec(
 mod tests {
     use super::{
         ApiError, CONNECT_ATTEMPTS, ChessPromotion, Duration, chess_move_payload,
-        chess_session_scope, connect_pause, err_text, save_path, sign_in_error,
+        chess_session_scope, connect_pause, err_text, patiently, save_path, sign_in_error,
     };
     use crate::i18n::{Msg, t, tf};
+
+    #[tokio::test(start_paused = true)]
+    async fn a_short_wait_is_waited_out_and_a_long_one_is_told() {
+        let asked = std::cell::Cell::new(0);
+        let busy = |body: &'static str, times: u32| {
+            let asked = &asked;
+            move || async move {
+                asked.set(asked.get() + 1);
+                if asked.get() > times {
+                    return Ok(asked.get());
+                }
+                Err(ApiError::Http {
+                    status: 429,
+                    body: body.into(),
+                })
+            }
+        };
+        assert_eq!(patiently(busy(r#"{"retryAfter":1}"#, 2)).await.unwrap(), 3);
+        asked.set(0);
+        assert!(patiently(busy(r#"{"retryAfter":1}"#, 99)).await.is_err());
+        assert_eq!(asked.replace(0), 4, "not for ever");
+        for told in [r#"{"retryAfter":60}"#, "{}"] {
+            assert!(patiently(busy(told, 99)).await.is_err());
+            assert_eq!(asked.replace(0), 1);
+        }
+    }
 
     #[test]
     fn a_refusal_is_shown_in_words() {

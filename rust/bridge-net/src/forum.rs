@@ -113,6 +113,27 @@ impl Api {
         Ok(())
     }
 
+    /// Its author may, and whoever manages messages here.
+    pub async fn edit_post(
+        &self,
+        token: &str,
+        thread_id: &str,
+        title: &str,
+        tags: &[String],
+    ) -> Result<()> {
+        let path = format!("/threads/{}", url_encode(thread_id));
+        let body = json!({ "name": title, "tags": tags });
+        let _: Value = self.mutate(Method::PATCH, &path, token, body).await?;
+        Ok(())
+    }
+
+    /// With everything written in it. Only who manages messages may.
+    pub async fn delete_post(&self, token: &str, thread_id: &str) -> Result<()> {
+        let path = format!("/api/v1/threads/{}", url_encode(thread_id));
+        self.finish(Method::DELETE, &path, token, RawBody::None)
+            .await
+    }
+
     pub async fn thread(&self, token: &str, thread_id: &str) -> Result<Thread> {
         self.get(&format!("/threads/{}", url_encode(thread_id)), token)
             .await

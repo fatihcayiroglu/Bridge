@@ -965,6 +965,8 @@ pub enum Msg {
     FeedLeave,
     FeedChannel,
     FeedChannelGone,
+    ForumEditPost,
+    ForumDeleteAsk,
 }
 
 pub struct Entry {
@@ -980,7 +982,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 950] = [
+pub static CATALOG: [Entry; 952] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -16085,6 +16087,38 @@ pub static CATALOG: [Entry; 950] = [
             "Salon supprimé",
         ],
     ),
+    e(
+        Msg::ForumEditPost,
+        None,
+        [
+            "Gönderiyi düzenle",
+            "Edit post",
+            "Editar publicación",
+            "Изменить публикацию",
+            "投稿を編集",
+            "게시물 편집",
+            "编辑帖子",
+            "Editar publicação",
+            "Beitrag bearbeiten",
+            "Modifier la publication",
+        ],
+    ),
+    e(
+        Msg::ForumDeleteAsk,
+        None,
+        [
+            "Bu gönderi ve içindeki bütün mesajlar silinsin mi?",
+            "Delete this post and every message in it?",
+            "¿Eliminar esta publicación y todos sus mensajes?",
+            "Удалить эту публикацию и все сообщения в ней?",
+            "この投稿と中のメッセージをすべて削除しますか？",
+            "이 게시물과 그 안의 모든 메시지를 삭제할까요?",
+            "删除此帖子及其中所有消息？",
+            "Excluir esta publicação e todas as mensagens nela?",
+            "Diesen Beitrag und alle Nachrichten darin löschen?",
+            "Supprimer cette publication et tous ses messages ?",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -16111,7 +16145,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::FeedChannelGone as usize + 1,
+            Msg::ForumDeleteAsk as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

@@ -18,6 +18,12 @@ pub enum ForumChange {
         flag: PostFlag,
         on: bool,
     },
+    Edit {
+        thread_id: String,
+        title: String,
+        tags: Vec<String>,
+    },
+    Delete(String),
 }
 
 #[derive(Debug, Default)]
@@ -31,6 +37,14 @@ pub struct Forum {
     stale: bool,
     /// The form for a new post is open.
     pub writing: bool,
+    /// The form is about this post, which is there already.
+    pub editing: Option<String>,
+    /// What is written in the form is on its way.
+    saving: bool,
+    /// Whether to delete this post is asked.
+    pub asking: Option<String>,
+    /// Title, nothing, and tags of the post being changed.
+    pub(crate) fill: Option<[String; 3]>,
     /// Why the post was not created.
     pub refused: Option<String>,
     /// The fields belong to another forum, or were used.
@@ -40,6 +54,7 @@ pub struct Forum {
 impl Forum {
     pub(super) fn interrupted(&mut self) {
         self.posts.changing = false;
+        self.saving = false;
         self.posts.loading = false;
         self.stale = true;
     }
@@ -154,8 +169,49 @@ impl AppState {
     }
 
     pub fn write_post(&mut self, writing: bool) {
-        self.social.forum.writing = writing;
-        self.social.forum.refused = None;
+        let forum = &mut self.social.forum;
+        forum.writing = writing;
+        forum.clear_fields |= forum.editing.take().is_some();
+        (forum.refused, forum.asking, forum.fill) = (None, None, None);
+    }
+
+    fn post(&self, thread_id: &str) -> Option<&Thread> {
+        let posts = self.social.forum.posts.items.as_ref()?;
+        posts.posts.iter().find(|post| post.id == thread_id)
+    }
+
+    pub fn may_edit_post(&self, post: &Thread) -> bool {
+        let own = post.created_by.is_some() && post.created_by.as_deref() == self.me_id();
+        own || self.manages_posts()
+    }
+
+    fn manages_posts(&self) -> bool {
+        let posts = self.social.forum.posts.items.as_ref();
+        posts.is_some_and(|posts| posts.can_manage)
+    }
+
+    pub fn edit_post(&mut self, thread_id: &str) {
+        let post = self.post(thread_id).filter(|post| self.may_edit_post(post));
+        let Some(texts) = post.map(|p| [p.name.clone(), String::new(), p.tags.join(", ")]) else {
+            return;
+        };
+        self.write_post(true);
+        let forum = &mut self.social.forum;
+        (forum.editing, forum.fill) = (Some(thread_id.into()), Some(texts));
+    }
+
+    /// The first press only asks.
+    pub fn delete_post(&mut self, thread_id: &str) -> Vec<Command> {
+        if !self.manages_posts() || self.social.forum.changing() {
+            return vec![];
+        }
+        let asking = &mut self.social.forum.asking;
+        if asking.as_deref() != Some(thread_id) {
+            *asking = Some(thread_id.into());
+            return vec![];
+        }
+        *asking = None;
+        self.read_forum(Some(ForumChange::Delete(thread_id.into())))
     }
 
     pub fn create_post(&mut self, title: &str, text: &str, tag_text: &str) -> Vec<Command> {
@@ -167,7 +223,15 @@ impl AppState {
             self.social.forum.refused = Some(crate::i18n::t(Msg::ForumTitleNeeded).into());
             return vec![];
         }
-        self.social.forum.refused = None;
+        let forum = &mut self.social.forum;
+        (forum.refused, forum.saving) = (None, true);
+        if let Some(thread_id) = forum.editing.clone() {
+            return self.read_forum(Some(ForumChange::Edit {
+                thread_id,
+                title: title.into(),
+                tags: tags(tag_text),
+            }));
+        }
         self.read_forum(Some(ForumChange::Create(NewPost {
             title: title.into(),
             text: text.trim().into(),
@@ -238,8 +302,9 @@ impl AppState {
             tags.dedup();
             forum.tags = tags;
         }
+        let saved = std::mem::take(&mut forum.saving);
         if let Some(why) = refused {
-            if forum.writing {
+            if saved && forum.writing {
                 forum.refused = Some(why);
             } else {
                 self.say(Msg::ActionFailed);
@@ -247,6 +312,9 @@ impl AppState {
             return vec![];
         }
         let Some(created) = created else {
+            if saved {
+                self.write_post(false);
+            }
             return vec![];
         };
         forum.writing = false;
@@ -389,6 +457,50 @@ mod tests {
         answer(&mut s, first, &["t1", "t2"]);
         assert_eq!(shown(&s), ["t2"]);
         assert!(s.social.forum.tags.is_empty(), "not from a filtered list");
+    }
+
+    #[test]
+    fn a_post_is_changed_by_its_author_and_deleted_by_who_manages() {
+        let (mut s, first) = open();
+        let mut mine = list(&["t1", "t2"]);
+        mine.can_manage = false;
+        mine.posts[0].created_by = Some("u1".into());
+        let answer = |s: &mut AppState, generation, refused, result| {
+            s.apply_social(Event::Forum {
+                generation,
+                created: None,
+                refused,
+                result: Ok(result),
+            })
+        };
+        answer(&mut s, first, None, mine.clone());
+        s.edit_post("t2");
+        assert!(!s.social.forum.writing, "somebody else's");
+        s.edit_post("t1");
+        let filled = s.social.forum.fill.take().unwrap();
+        assert_eq!(filled, ["t1", "", "b, a"]);
+        let (generation, _, _, change) = asked(&s.create_post("Yeni", "", "c")).unwrap();
+        let title = "Yeni".to_string();
+        let edit = ForumChange::Edit {
+            thread_id: "t1".into(),
+            title,
+            tags: vec!["c".into()],
+        };
+        assert_eq!(change, Some(edit));
+        answer(&mut s, generation, Some("olmaz".into()), mine.clone());
+        assert_eq!(s.social.forum.refused.as_deref(), Some("olmaz"));
+        let (generation, ..) = asked(&s.create_post("Yeni", "", "c")).unwrap();
+        answer(&mut s, generation, None, mine);
+        let forum = &s.social.forum;
+        assert!(!forum.writing && forum.editing.is_none() && forum.clear_fields);
+
+        assert!(s.delete_post("t1").is_empty() && s.social.forum.asking.is_none());
+        let (generation, ..) = asked(&s.sort_forum(ForumSort::New)).unwrap();
+        answer(&mut s, generation, None, list(&["t1", "t2"]));
+        assert!(s.delete_post("t2").is_empty(), "asked first");
+        assert!(s.delete_post("t1").is_empty(), "about another one");
+        let (.., change) = asked(&s.delete_post("t1")).unwrap();
+        assert_eq!(change, Some(ForumChange::Delete("t1".into())));
     }
 
     #[test]

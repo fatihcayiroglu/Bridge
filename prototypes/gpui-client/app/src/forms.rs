@@ -134,6 +134,7 @@ pub enum Button {
     CancelRole,
     DoSecurity,
     CancelSecurity,
+    SavePost,
 }
 
 impl Field {
@@ -241,7 +242,7 @@ impl Field {
 }
 
 impl Button {
-    pub const ALL: [Button; 54] = [
+    pub const ALL: [Button; 55] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -296,6 +297,7 @@ impl Button {
         Button::CancelRole,
         Button::DoSecurity,
         Button::CancelSecurity,
+        Button::SavePost,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -377,7 +379,8 @@ impl Button {
             | Button::SaveAsset
             | Button::SaveTopic
             | Button::SaveBot
-            | Button::SaveRole => Msg::Save,
+            | Button::SaveRole
+            | Button::SavePost => Msg::Save,
             Button::SaveStatus => Msg::ProfileStatusSave,
             Button::CreatePoll => Msg::PollCreate,
             Button::SendLater => Msg::LaterAdd,
@@ -906,6 +909,13 @@ pub fn forum(l: Locale, state: &AppState) -> Option<Form> {
             &[Field::ForumSearch],
             &[Button::SearchForum],
         )
+    } else if forum.editing.is_some() {
+        let all = [Button::SavePost, Button::CancelPost];
+        form(
+            Msg::ForumEditPost,
+            &[Field::PostTitle, Field::PostTags],
+            &all[usize::from(forum.changing())..],
+        )
     } else {
         let all = [Button::CreatePost, Button::CancelPost];
         form(
@@ -1033,7 +1043,7 @@ impl ClientView {
             }
             Button::SendReport => self.submit_report(cx),
             Button::AddFriend => self.submit_friend(cx),
-            Button::CreatePost => self.submit_post(cx),
+            Button::CreatePost | Button::SavePost => self.submit_post(cx),
             Button::SearchForum => self.submit_forum_search(cx),
             Button::CreatePoll => self.submit_poll(cx),
             Button::CancelPoll => {

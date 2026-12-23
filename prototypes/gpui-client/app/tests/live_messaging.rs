@@ -593,7 +593,7 @@ fn polls(lab: &mut Lab) {
     };
     for c in &mut lab.0 {
         c.state.show_panel(Panel::Polls);
-        c.act(|s| s.open_polls(0));
+        c.act(|s| s.open_polls(now_ms() as i64));
     }
     wait_due(lab, 15, "no polls yet", |a, b| {
         let none = |c: &Client| {
@@ -1043,6 +1043,23 @@ fn forum_posts(lab: &mut Lab, channel: &str, forum: &str) {
     lab.0[1].act(|s| s.search_forum("ikinci"));
     wait(lab, "a search", &|_, b| !b.state.social.forum.posts.loading);
     lab.0[1].act(|s| s.search_forum(""));
+    wait(lab, "all of them", &|_, b| list(b).len() == 2);
+
+    lab.0[1].state.edit_post(&post.id);
+    lab.0[1].act(|s| s.create_post("Öneriler", "", "fikir"));
+    wait(lab, "its author gives it another title", &|a, b| {
+        [a, b].iter().all(|c| {
+            let post = list(c).into_iter().find(|p| p.id == post.id).unwrap();
+            post.name == "Öneriler" && post.tags == ["fikir"] && !c.state.social.forum.writing
+        })
+    });
+    let second = list(&lab.0[0]).into_iter().find(|p| p.id != post.id);
+    let second = second.unwrap().id;
+    assert!(lab.0[0].state.delete_post(&second).is_empty(), "asked");
+    lab.0[0].act(|s| s.delete_post(&second));
+    wait(lab, "one is deleted for both", &|a, b| {
+        list(a).len() == 1 && list(b).len() == 1
+    });
     for c in &mut lab.0 {
         c.act(|s| s.select_channel(channel));
     }

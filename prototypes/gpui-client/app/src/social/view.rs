@@ -584,11 +584,46 @@ impl ClientView {
             .rounded(px(6.))
             .bg(rgb(0x2b2d31))
             .child(open)
-            .children(can_manage.then(|| {
+            .child(
                 row()
-                    .child(flag("pin", pin, PostFlag::Pinned, !post.pinned))
-                    .child(flag("lock", lock, PostFlag::Locked, !post.locked))
-            }))
+                    .children(can_manage.then(|| flag("pin", pin, PostFlag::Pinned, !post.pinned)))
+                    .children(
+                        can_manage.then(|| flag("lock", lock, PostFlag::Locked, !post.locked)),
+                    )
+                    .children(self.state.may_edit_post(post).then(|| {
+                        let (id, key) = (post.id.clone(), format!("post-edit-{}", post.id));
+                        self.small(key, Msg::Edit, &post.name, cx, move |v, cx| {
+                            v.state.edit_post(&id);
+                            v.fill_now(cx);
+                        })
+                    }))
+                    .children(can_manage.then(|| self.post_deletion(post, cx))),
+            )
+            .into_any_element()
+    }
+
+    fn post_deletion(&self, post: &Thread, cx: &Context<Self>) -> AnyElement {
+        let asked = self.state.social.forum.asking.as_ref() == Some(&post.id);
+        let delete = |key: &str, about: String| {
+            let id = post.id.clone();
+            let key = format!("post-{key}-{id}");
+            self.small(key, Msg::Delete, &about, cx, move |v, cx| {
+                v.act(|s| s.delete_post(&id), cx);
+                cx.notify();
+            })
+        };
+        if !asked {
+            return delete("delete", format!("{}…", post.name));
+        }
+        let key = format!("post-keep-{}", post.id);
+        let keep = self.small(key, Msg::ModerationCancel, "", cx, |v, cx| {
+            v.state.social.forum.asking = None;
+            cx.notify();
+        });
+        row()
+            .child(line(t(Msg::ForumDeleteAsk), RED))
+            .child(delete("delete-yes", post.name.clone()))
+            .child(keep)
             .into_any_element()
     }
 
@@ -1797,11 +1832,14 @@ impl ClientView {
 
     /// Another forum is open, or the post was created.
     fn clear_forum_fields(&mut self, cx: &mut Context<Self>) {
-        if !std::mem::take(&mut self.state.social.forum.clear_fields) {
-            return;
+        let forum = &mut self.state.social.forum;
+        let clear = std::mem::take(&mut forum.clear_fields);
+        let texts = forum.fill.take().or(clear.then(Default::default));
+        for (field, text) in self.post_fields.iter().zip(texts.into_iter().flatten()) {
+            field.update(cx, |f, cx| f.set_text(&text, cx));
         }
-        for field in &self.post_fields {
-            field.update(cx, |f, cx| f.set_text("", cx));
+        if !clear {
+            return;
         }
         self.forum_scroll.set_offset(gpui::Point::default());
         if self.state.social.forum.query.search.is_empty() {

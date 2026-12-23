@@ -51,6 +51,8 @@ sys-locale = "0.3"
 rusqlite = { version = "0.37", features = ["bundled"] }
 # Isolated data directories for window-state persistence tests.
 tempfile = "3"
+# Waiting is tested without waiting.
+tokio = { workspace = true, features = ["test-util"] }
 gpui = { workspace = true, features = ["test-support", "accesskit"] }
 
 [[test]]
