@@ -1011,6 +1011,7 @@ pub enum Panel {
     Servers,
     Groups,
     Profile,
+    Appearance,
     Stickers,
     Sounds,
     Bots,
@@ -1132,6 +1133,7 @@ pub struct AppState {
     pub pending_uploads: HashMap<String, PendingUpload>,
     /// Active GPUI panel (workstream G7).
     pub active_panel: Option<Panel>,
+    pub layout: crate::layout::Layout,
     /// Pending destructive action requiring confirmation (workstream G7).
     pub confirm_action: Option<PendingModeration>,
     next_local: u64,

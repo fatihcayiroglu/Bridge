@@ -52,7 +52,7 @@ impl ClientView {
                 .px_4()
                 .py_2()
                 .bg(theme::rgb(theme::PANEL))
-                .text_size(px(12.))
+                .text_size(crate::kit::text(12.))
                 .child(
                     div()
                         .font_weight(FontWeight::BOLD)

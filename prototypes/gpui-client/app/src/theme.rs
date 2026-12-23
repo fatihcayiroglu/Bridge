@@ -39,41 +39,123 @@ impl Theme {
     ];
 }
 
-/// One colour in each theme, in the order of [`Theme::ALL`].
+/// The colour of what is chosen, linked or the first thing to press.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Paint([u32; 5]);
+#[repr(u8)]
+pub enum Accent {
+    Harbor,
+    Teal,
+    Violet,
+    Rose,
+    Amber,
+}
+
+impl Accent {
+    pub const ALL: [(Accent, &'static str, Msg); 5] = [
+        (Accent::Harbor, "harbor", Msg::AccentBlue),
+        (Accent::Teal, "teal", Msg::AccentTeal),
+        (Accent::Violet, "violet", Msg::AccentViolet),
+        (Accent::Rose, "rose", Msg::AccentRose),
+        (Accent::Amber, "amber", Msg::AccentAmber),
+    ];
+}
+
+/// What of the accent a paint is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+enum Part {
+    Chosen,
+    Marked,
+    Edge,
+    Word,
+}
+
+/// Each part of each accent: in the dark themes, and in the light one.
+const ACCENTS: [[(u32, u32); 4]; 5] = [
+    [
+        (0x1d5aa6, 0xc2dcfa),
+        (0x233a5e, 0xd6e6fb),
+        (0x5aa9f7, 0x1c69c4),
+        (0xb9d8fc, 0x14509c),
+    ],
+    [
+        (0x0b625a, 0xb5e8e0),
+        (0x17403f, 0xcdeeea),
+        (0x2fc4b2, 0x0b7d70),
+        (0xa5ebe2, 0x0a5a52),
+    ],
+    [
+        (0x5843b0, 0xd6cdfb),
+        (0x38306a, 0xe3ddfc),
+        (0x9b87f5, 0x6246c8),
+        (0xd3c9fd, 0x4a33a0),
+    ],
+    [
+        (0x982a56, 0xf9c8da),
+        (0x56263c, 0xfbdbe6),
+        (0xf472a5, 0xb8326a),
+        (0xfbc4d9, 0x8a1f4b),
+    ],
+    [
+        (0x7d4407, 0xfad9a5),
+        (0x4a3413, 0xfce8c8),
+        (0xf5a623, 0x9a5604),
+        (0xfbd79a, 0x7a4200),
+    ],
+];
+
+/// A colour for one purpose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Paint {
+    /// One in each theme, in the order of [`Theme::ALL`].
+    Each([u32; 5]),
+    /// Follows the accent.
+    Accent(AccentPart),
+}
+
+/// Keeps the parts to this file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AccentPart(Part);
+
+const fn each(colors: [u32; 5]) -> Paint {
+    Paint::Each(colors)
+}
+
+const fn accent(part: Part) -> Paint {
+    Paint::Accent(AccentPart(part))
+}
 
 /// Most coloured things look the same in all dark themes.
 const fn both(dark: u32, light: u32) -> Paint {
-    Paint([dark, light, dark, dark, dark])
+    each([dark, light, dark, dark, dark])
 }
 
 // Grounds.
-pub const GROUND: Paint = Paint([0x313338, 0xffffff, 0x000000, 0x0f2420, 0x10142a]);
-pub const PANEL: Paint = Paint([0x2b2d31, 0xf3f5fb, 0x0d1018, 0x0a1a16, 0x0c0f20]);
-pub const ASIDE: Paint = Paint([0x232428, 0xe9ecf6, 0x070910, 0x07110f, 0x060814]);
-pub const FIELD: Paint = Paint([0x1e1f22, 0xffffff, 0x080a10, 0x07110f, 0x060814]);
-pub const RAISED: Paint = Paint([0x383a3f, 0xe4e9f6, 0x121520, 0x152e28, 0x161a32]);
-pub const HERE: Paint = Paint([0x3a3c43, 0xe4e8f5, 0x181c2a, 0x1c3a33, 0x1d2240]);
-pub const BUTTON: Paint = Paint([0x404249, 0xd6daf0, 0x1e2338, 0x234740, 0x252b50]);
-pub const HINT: Paint = Paint([0x111214, 0xffffff, 0x181c2a, 0x07110f, 0x060814]);
+pub const GROUND: Paint = each([0x1a1d2a, 0xffffff, 0x000000, 0x0f2420, 0x10142a]);
+pub const PANEL: Paint = each([0x141722, 0xf3f5fa, 0x0d1018, 0x0a1a16, 0x0c0f20]);
+pub const ASIDE: Paint = each([0x0e1018, 0xe6eaf3, 0x070910, 0x07110f, 0x060814]);
+pub const FIELD: Paint = each([0x0f121b, 0xffffff, 0x080a10, 0x07110f, 0x060814]);
+pub const RAISED: Paint = each([0x242838, 0xeef1f8, 0x121520, 0x152e28, 0x161a32]);
+pub const HERE: Paint = each([0x222636, 0xf1f4fa, 0x181c2a, 0x1c3a33, 0x1d2240]);
+pub const BUTTON: Paint = each([0x2e334a, 0xdfe4f0, 0x1e2338, 0x234740, 0x252b50]);
+pub const HINT: Paint = each([0x0b0d14, 0xffffff, 0x181c2a, 0x07110f, 0x060814]);
 
 // Lines around and between things.
-pub const LINE: Paint = Paint([0x1f2023, 0xd6daf0, 0x1e2338, 0x07110f, 0x060814]);
-pub const EDGE: Paint = Paint([0x404249, 0xb9bfdc, 0x2c334e, 0x2d5550, 0x343b6b]);
+pub const LINE: Paint = each([0x262b3c, 0xdde2ee, 0x1e2338, 0x07110f, 0x060814]);
+pub const EDGE: Paint = each([0x3b4160, 0xb4bcd2, 0x2c334e, 0x2d5550, 0x343b6b]);
 
 // Words.
-pub const TEXT: Paint = Paint([0xdbdee1, 0x1a1d2e, 0xf0f2ff, 0xd8f5ef, 0xe0e4ff]);
+pub const TEXT: Paint = each([0xdde2ee, 0x1a1d2e, 0xf0f2ff, 0xd8f5ef, 0xe0e4ff]);
 /// Names and headings; also the frame around what has the keyboard.
-pub const STRONG: Paint = Paint([0xf2f3f5, 0x0b0d17, 0xffffff, 0xf0fffb, 0xf4f6ff]);
-pub const MUTED: Paint = Paint([0xadb3bb, 0x565d80, 0x8f97ae, 0x7fbcae, 0x959cc6]);
+pub const STRONG: Paint = each([0xf5f7fd, 0x0b0d17, 0xffffff, 0xf0fffb, 0xf4f6ff]);
+pub const MUTED: Paint = each([0xa2aac0, 0x565d80, 0x8f97ae, 0x7fbcae, 0x959cc6]);
 pub const WARN: Paint = both(0xf0b232, 0x7a4d00);
 pub const BAD: Paint = both(0xff9297, 0xb3202f);
 pub const GOOD: Paint = both(0x4ade80, 0x126448);
 
 // Coloured grounds that carry [`TEXT`].
-pub const CHOSEN: Paint = both(0x4752c4, 0xc3cafb);
-pub const MARKED: Paint = both(0x3c4270, 0xd5daf9);
+pub const CHOSEN: Paint = accent(Part::Chosen);
+pub const MARKED: Paint = accent(Part::Marked);
 pub const GO: Paint = both(0x1d6b39, 0xb5e3c4);
 pub const STOP: Paint = both(0xab2c30, 0xf5bcbf);
 pub const DANGER: Paint = both(0x8b0000, 0xf5bcbf);
@@ -82,7 +164,7 @@ pub const BAD_BACK: Paint = both(0x3c1a1a, 0xfde5e7);
 pub const WARN_BACK: Paint = both(0x3a2f1a, 0xfdf0d2);
 
 // Coloured things that are seen, not read.
-pub const CHOSEN_EDGE: Paint = both(0x7983f5, 0x4752c4);
+pub const CHOSEN_EDGE: Paint = accent(Part::Edge);
 pub const LIVE: Paint = both(0x23a55a, 0x1b8347);
 pub const FAINT: Paint = both(0x6d6f78, 0x8a91ad);
 
@@ -91,12 +173,13 @@ pub const BADGE: Paint = both(0xc93237, 0xc93237);
 pub const ON_BADGE: Paint = both(0xffffff, 0xffffff);
 pub const NOTICE: Paint = both(0xf0b232, 0xf0b232);
 pub const ON_NOTICE: Paint = both(0x1f2023, 0x1f2023);
-pub const MENTION: Paint = both(0xc9cdfb, 0x2f3a9e);
+pub const MENTION: Paint = accent(Part::Word);
 pub const FOR_ME: Paint = both(0x4d3d17, 0xfbe3ad);
 
 /// What was chosen; one more than the last theme while the system decides.
 static CHOICE: AtomicU8 = AtomicU8::new(BY_SYSTEM);
 const BY_SYSTEM: u8 = Theme::ALL.len() as u8;
+static ACCENT: AtomicU8 = AtomicU8::new(0);
 static SYSTEM_IS_LIGHT: AtomicBool = AtomicBool::new(false);
 
 /// The theme that is drawn.
@@ -115,6 +198,15 @@ pub fn choice() -> Option<Theme> {
     Some(chosen.0)
 }
 
+pub fn accent_choice() -> Accent {
+    Accent::ALL[usize::from(ACCENT.load(Ordering::Relaxed))].0
+}
+
+/// The colour of `accent` as it is drawn now, for whoever chooses one.
+pub fn sample(accent: Accent) -> Rgba {
+    gpui::rgb(CHOSEN_EDGE.with(current(), accent))
+}
+
 fn choose(theme: Option<Theme>) {
     CHOICE.store(theme.map_or(BY_SYSTEM, |t| t as u8), Ordering::Relaxed);
 }
@@ -124,8 +216,18 @@ impl Paint {
         self.in_theme(current())
     }
 
-    fn in_theme(self, theme: Theme) -> u32 {
-        self.0[theme as usize]
+    pub(crate) fn in_theme(self, theme: Theme) -> u32 {
+        self.with(theme, accent_choice())
+    }
+
+    fn with(self, theme: Theme, accent: Accent) -> u32 {
+        match self {
+            Paint::Each(colors) => colors[theme as usize],
+            Paint::Accent(AccentPart(part)) => {
+                let (dark, light) = ACCENTS[accent as usize][part as usize];
+                if theme == Theme::Light { light } else { dark }
+            }
+        }
     }
 }
 
@@ -190,16 +292,31 @@ impl AppState {
         let kept: Option<Value> = kept.and_then(|text| serde_json::from_slice(&text).ok());
         let name = kept.as_ref().and_then(|k| k["theme"].as_str());
         choose(Theme::ALL.iter().find(|t| Some(t.1) == name).map(|t| t.0));
+        let name = kept.as_ref().and_then(|k| k["accent"].as_str());
+        let accent = Accent::ALL.iter().position(|a| Some(a.1) == name);
+        ACCENT.store(accent.unwrap_or(0) as u8, Ordering::Relaxed);
         self.theme_file = Some(file);
+    }
+
+    pub fn choose_accent(&mut self, accent: Accent) {
+        ACCENT.store(accent as u8, Ordering::Relaxed);
+        self.keep_theme();
     }
 
     pub fn choose_theme(&mut self, theme: Option<Theme>) {
         choose(theme);
+        self.keep_theme();
+    }
+
+    fn keep_theme(&mut self) {
         let Some(file) = &self.theme_file else {
             return;
         };
-        let name = theme.map(|t| Theme::ALL[t as usize].1);
-        let kept = json!({ "theme": name }).to_string();
+        let kept = json!({
+            "theme": choice().map(|t| Theme::ALL[t as usize].1),
+            "accent": Accent::ALL[accent_choice() as usize].1,
+        });
+        let kept = kept.to_string();
         if let Err(why) = bridge_shell::fsutil::write_atomic(file, kept.as_bytes()) {
             eprintln!("the theme could not be kept: {why}");
             self.inbox.notice = Some(i18n::t(Msg::ActionFailed).into());
@@ -220,13 +337,17 @@ mod tests {
     fn too_close(least: f64, pairs: &[(&str, Paint, &str, Paint)]) -> Vec<String> {
         let mut found = vec![];
         for (theme, name, _) in Theme::ALL {
-            for (front, a, back, b) in pairs {
-                let c = contrast(a.in_theme(theme), b.in_theme(theme));
-                if c < least {
-                    found.push(format!("{name}: {front} on {back} {c:.2}"));
+            for (accent, accented, _) in Accent::ALL {
+                for (front, a, back, b) in pairs {
+                    let c = contrast(a.with(theme, accent), b.with(theme, accent));
+                    if c < least {
+                        found.push(format!("{name} {accented}: {front} on {back} {c:.2}"));
+                    }
                 }
             }
         }
+        found.sort();
+        found.dedup();
         found
     }
 
@@ -311,10 +432,16 @@ mod tests {
         s.choose_theme(Some(Theme::Midnight));
         assert_eq!(current(), Theme::Midnight);
 
+        s.choose_accent(Accent::Rose);
+        assert_eq!(CHOSEN_EDGE.hex(), 0xf472a5);
+
         choose(None);
+        ACCENT.store(0, Ordering::Relaxed);
         let mut later = AppState::default();
         later.keep_theme_in(file.clone());
         assert_eq!(choice(), Some(Theme::Midnight));
+        assert_eq!(accent_choice(), Accent::Rose);
+        later.choose_accent(Accent::Harbor);
         later.choose_theme(None);
         later.keep_theme_in(file.clone());
         assert_eq!(choice(), None);

@@ -7,11 +7,12 @@ use gpui::{AnyElement, Context, Hsla, IntoElement, div, prelude::*, px};
 use super::Stage;
 use crate::a11y;
 use crate::i18n::{self, Locale, Msg, t};
+use crate::kit::{Look, button};
 use crate::messaging::RowMeta;
 use crate::press::Press;
 use crate::state::Row;
 use crate::theme;
-use crate::ui::{ClientView, button};
+use crate::ui::ClientView;
 
 const BAR_HEIGHT: f32 = 24.0;
 
@@ -110,7 +111,7 @@ impl ClientView {
                 _ => Msg::NoteSend,
             };
             bar = bar.child(self.press(
-                button(t(msg).to_string()),
+                button(t(msg), Look::Primary),
                 Press::new("note-send", t(msg)),
                 cx,
                 |v, _, cx| v.act(|s| s.send_note(), cx),
@@ -118,7 +119,7 @@ impl ClientView {
         }
         if draft.stage != Stage::Sending {
             bar = bar.child(self.press(
-                button(t(Msg::NoteDiscard).to_string()),
+                button(t(Msg::NoteDiscard), Look::Soft),
                 Press::new("note-discard", t(Msg::NoteDiscard)),
                 cx,
                 |v, _, cx| v.act(|s| s.discard_note(), cx),
@@ -143,7 +144,7 @@ impl ClientView {
         let length = playing.and_then(|p| p.length).or(known);
         let at = playing.map(|p| p.at).unwrap_or_default();
         let press = |key: &str, msg: Msg, look: String| {
-            let look = button(look);
+            let look = button(look, Look::Soft);
             let press = Press::new(format!("{key}-{}", row.id), t(msg));
             (look, press.of_row(in_thread, &row.id))
         };

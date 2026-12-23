@@ -81,6 +81,7 @@ const WORLD_BASE: u64 = 9_000_110;
 pub const WATCH_PANEL_STATUS: NodeId = NodeId(20);
 pub const THREAD_LIST: NodeId = NodeId(21);
 pub const SEARCH_PANEL: NodeId = NodeId(22);
+pub const PALETTE: NodeId = NodeId(9_000_292);
 pub const MODERATION_CANCEL: NodeId = NodeId(23);
 pub const MODERATION_CONFIRM: NodeId = NodeId(24);
 
@@ -728,6 +729,20 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         }
     }
     root_children.extend([STATUS, ANNOUNCE]);
+    let chosen = v.overlay_node(window, cx);
+    if v.palette_open() {
+        root_children.push(PALETTE);
+        let mut field = Node::new(Role::SearchInput);
+        field.set_label(tx(Msg::PalettePrompt));
+        field.set_value(v.palette_text(cx));
+        if let Some(id) = chosen {
+            field.set_active_descendant(id);
+        }
+        if let Some(r) = b(PALETTE.0) {
+            field.set_bounds(r);
+        }
+        nodes.push((PALETTE, field));
+    }
     let presses = v.press_nodes(None);
     root_children.extend(presses.iter().map(|(id, _)| *id));
     nodes.extend(presses);
@@ -1357,7 +1372,11 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
     }
     nodes.push((ANNOUNCE, announce));
 
-    let focus = if let Some(id) = form_focus {
+    let focus = if v.palette_open() {
+        PALETTE
+    } else if let Some(id) = chosen {
+        id
+    } else if let Some(id) = form_focus {
         id
     } else if s.confirm_action.is_some() && v.moderation_confirm_focus.is_focused(window) {
         MODERATION_CONFIRM

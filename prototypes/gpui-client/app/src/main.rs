@@ -78,256 +78,261 @@ fn main() -> ExitCode {
     let backend::BackendLink { commands, events } = link;
     let talk_control = runtime.talk_control();
 
-    Application::new().run(move |cx: &mut App| {
-        ui::bind_keys(cx);
-        // Key-delivery diagnostic: compiled only with `--features key-log`, then opt-in with
-        // BRIDGE_KEY_LOG=1; logs key names/actions/targets, never typed content (src/keylog.rs).
-        #[cfg(feature = "key-log")]
-        bridge_gpui_client::keylog::install(cx);
-        let desktop = Rc::new(RefCell::new(desktop));
-        let placement = desktop.borrow().placement(cx);
-        let display_id = desktop::display_for(cx, &placement);
-        let cmd = commands.clone();
-        let window = cx
-            .open_window(
-                WindowOptions {
-                    window_bounds: Some(desktop::window_bounds_for(&placement)),
-                    display_id,
-                    titlebar: Some(TitlebarOptions {
-                        title: Some("Bridge (GPUI geliştirme istemcisi)".into()),
+    Application::new()
+        .with_assets(bridge_gpui_client::icons::Assets)
+        .run(move |cx: &mut App| {
+            ui::bind_keys(cx);
+            // Key-delivery diagnostic: compiled only with `--features key-log`, then opt-in with
+            // BRIDGE_KEY_LOG=1; logs key names/actions/targets, never typed content (src/keylog.rs).
+            #[cfg(feature = "key-log")]
+            bridge_gpui_client::keylog::install(cx);
+            let desktop = Rc::new(RefCell::new(desktop));
+            let placement = desktop.borrow().placement(cx);
+            let display_id = desktop::display_for(cx, &placement);
+            let cmd = commands.clone();
+            let window = cx
+                .open_window(
+                    WindowOptions {
+                        window_bounds: Some(desktop::window_bounds_for(&placement)),
+                        display_id,
+                        titlebar: Some(TitlebarOptions {
+                            title: Some("Bridge (GPUI geliştirme istemcisi)".into()),
+                            ..Default::default()
+                        }),
+                        app_id: Some("bridge-gpui-client".into()),
                         ..Default::default()
-                    }),
-                    app_id: Some("bridge-gpui-client".into()),
-                    ..Default::default()
-                },
-                move |window, cx| {
-                    let video_grid =
-                        cx.new(|cx| video::VideoGrid::new(video_tiles, video_wake, cx));
-                    cx.new(|cx| {
-                        let mut view = ui::ClientView::new(cmd, window, cx);
-                        view.set_talk_control(talk_control);
-                        view.set_video_grid(video_grid);
-                        match data_dir {
-                            Some(dir) => {
-                                view.set_avatar_file(dir.join("avatar.json"));
-                                view.state.keep_alerts_in(dir.join("notices.json"));
-                                let sound = view.state.keep_sound_in(dir.join("sound.json"));
-                                view.dispatch(sound, cx);
-                                view.state.keep_theme_in(dir.join("theme.json"));
-                                theme::apply(cx);
-                                view.set_draft_opener(
-                                    bridge_gpui_client::drafts::Drafts::durable_opener(dir),
-                                );
-                                // Durable encrypted channel sends (G8): queue
-                                // before dispatch, replay after restart with the
-                                // same ackIds, scoped to this backend.
-                                view.enable_channel_outbox(&base_url, cx);
+                    },
+                    move |window, cx| {
+                        let video_grid =
+                            cx.new(|cx| video::VideoGrid::new(video_tiles, video_wake, cx));
+                        cx.new(|cx| {
+                            let mut view = ui::ClientView::new(cmd, window, cx);
+                            view.set_talk_control(talk_control);
+                            view.set_video_grid(video_grid);
+                            match data_dir {
+                                Some(dir) => {
+                                    view.set_avatar_file(dir.join("avatar.json"));
+                                    view.state.keep_alerts_in(dir.join("notices.json"));
+                                    let sound = view.state.keep_sound_in(dir.join("sound.json"));
+                                    view.dispatch(sound, cx);
+                                    view.state.keep_theme_in(dir.join("theme.json"));
+                                    view.state.keep_layout_in(dir.join("layout.json"));
+                                    theme::apply(cx);
+                                    view.set_draft_opener(
+                                        bridge_gpui_client::drafts::Drafts::durable_opener(dir),
+                                    );
+                                    // Durable encrypted channel sends (G8): queue
+                                    // before dispatch, replay after restart with the
+                                    // same ackIds, scoped to this backend.
+                                    view.enable_channel_outbox(&base_url, cx);
+                                }
+                                None => {
+                                    eprintln!(
+                                        "no data directory; this session keeps no durable drafts"
+                                    )
+                                }
                             }
-                            None => {
-                                eprintln!("no data directory; this session keeps no durable drafts")
-                            }
-                        }
-                        view
-                    })
+                            view
+                        })
+                    },
+                )
+                .unwrap();
+            let view = window
+                .update(cx, |_, _, cx| cx.entity().downgrade())
+                .unwrap();
+            spawn_event_pump(view.clone(), events, cx);
+            // A link this launch was started with (cold start): route it now; the reducer fetches
+            // whatever is not loaded yet and finishes when the listings arrive.
+            if let Some(link) = initial_link.as_ref() {
+                let _ = window.update(cx, |view, _, cx| {
+                    let cmds = view.state.offer_deep_link(link);
+                    view.dispatch(cmds, cx);
+                });
+            }
+            // Register only after the window exists: a refused registration must never take the app
+            // down, it just leaves the in-window shortcuts in charge.
+            let hotkeys = Rc::new(RefCell::new(match &hotkey_plan {
+                Ok(plan) => match global_hotkeys::ActiveHotkeys::start(plan) {
+                    Ok(active) => Some(active),
+                    Err(error) => {
+                        eprintln!("global hotkeys unavailable: {error:?}");
+                        None
+                    }
                 },
-            )
-            .unwrap();
-        let view = window
-            .update(cx, |_, _, cx| cx.entity().downgrade())
-            .unwrap();
-        spawn_event_pump(view.clone(), events, cx);
-        // A link this launch was started with (cold start): route it now; the reducer fetches
-        // whatever is not loaded yet and finishes when the listings arrive.
-        if let Some(link) = initial_link.as_ref() {
-            let _ = window.update(cx, |view, _, cx| {
-                let cmds = view.state.offer_deep_link(link);
-                view.dispatch(cmds, cx);
-            });
-        }
-        // Register only after the window exists: a refused registration must never take the app
-        // down, it just leaves the in-window shortcuts in charge.
-        let hotkeys = Rc::new(RefCell::new(match &hotkey_plan {
-            Ok(plan) => match global_hotkeys::ActiveHotkeys::start(plan) {
-                Ok(active) => Some(active),
                 Err(error) => {
-                    eprintln!("global hotkeys unavailable: {error:?}");
+                    if !matches!(
+                        error,
+                        global_hotkeys::StartError::Plan(global_hotkeys::PlanError::Disabled)
+                    ) {
+                        eprintln!("global hotkeys not configured: {error:?}");
+                    }
                     None
                 }
-            },
-            Err(error) => {
-                if !matches!(
-                    error,
-                    global_hotkeys::StartError::Plan(global_hotkeys::PlanError::Disabled)
-                ) {
-                    eprintln!("global hotkeys not configured: {error:?}");
+            }));
+            let tray = Rc::new(RefCell::new(desktop::DesktopTray::start()));
+            let close_tray = tray.clone();
+            let close_desktop = desktop.clone();
+            let close_view = view.clone();
+            window
+                .update(cx, move |_, window, cx| {
+                    window.on_window_should_close(cx, move |window, cx| {
+                        save_placement(&close_desktop, window, cx);
+                        if close_tray.borrow_mut().hide(window) {
+                            let _ = close_view.update(cx, |view, cx| {
+                                // The window can no longer see a held push-to-talk key: release it before
+                                // going to the tray, then mark the conversation view hidden.
+                                let release = view.state.release_talk();
+                                view.dispatch(release, cx);
+                                let commands = view.state.set_hidden_in_tray(true);
+                                view.dispatch(commands, cx);
+                            });
+                            return false;
+                        }
+                        cx.defer(|cx| cx.quit());
+                        true
+                    });
+                })
+                .unwrap();
+            let installed = Rc::new(updates::Installed::this());
+            let releases = match updates::watch() {
+                Ok(releases) => Some(releases),
+                Err(why) => {
+                    eprintln!("no automatic updates: {why}");
+                    None
                 }
-                None
-            }
-        }));
-        let tray = Rc::new(RefCell::new(desktop::DesktopTray::start()));
-        let close_tray = tray.clone();
-        let close_desktop = desktop.clone();
-        let close_view = view.clone();
-        window
-            .update(cx, move |_, window, cx| {
-                window.on_window_should_close(cx, move |window, cx| {
-                    save_placement(&close_desktop, window, cx);
-                    if close_tray.borrow_mut().hide(window) {
-                        let _ = close_view.update(cx, |view, cx| {
-                            // The window can no longer see a held push-to-talk key: release it before
-                            // going to the tray, then mark the conversation view hidden.
-                            let release = view.state.release_talk();
-                            view.dispatch(release, cx);
-                            let commands = view.state.set_hidden_in_tray(true);
-                            view.dispatch(commands, cx);
-                        });
-                        return false;
-                    }
-                    cx.defer(|cx| cx.quit());
-                    true
-                });
-            })
-            .unwrap();
-        let installed = Rc::new(updates::Installed::this());
-        let releases = match updates::watch() {
-            Ok(releases) => Some(releases),
-            Err(why) => {
-                eprintln!("no automatic updates: {why}");
-                None
-            }
-        };
-        let notifier = bridge_shell::notify::Notifier::start();
-        let loop_installed = installed.clone();
-        let loop_desktop = desktop.clone();
-        let loop_tray = tray.clone();
-        let loop_hotkeys = hotkeys.clone();
-        cx.spawn(async move |cx| {
-            let opened = std::time::Instant::now();
-            let mut unproven = true;
-            loop {
-                cx.background_executor()
-                    .timer(Duration::from_millis(250))
-                    .await;
-                if unproven && opened.elapsed() >= updates::HEALTHY_AFTER {
-                    unproven = false;
-                    if let Some(installed) = loop_installed.as_ref() {
-                        installed.works();
-                    }
-                }
-                let mut activate = false;
-                let mut links = Vec::new();
-                for launch in activation.incoming.try_iter().take(32) {
-                    // Any forwarded launch means "show the window"; a forwarded link also routes.
-                    activate = true;
-                    for arg in &launch.args {
-                        if let Some(link) = bridge_shell::deeplink::parse(arg) {
-                            links.push(link);
-                        }
-                    }
-                }
-                let clicked = notifier.clicked();
-                activate |= !clicked.is_empty();
-                let updated = window.update(cx, |view, window, cx| {
-                    if let Some(version) = releases.as_ref().and_then(|r| r.try_iter().last()) {
-                        view.state.update_ready = Some(version);
-                        cx.notify();
-                    }
-                    if let Some(active) = loop_hotkeys.borrow_mut().as_mut() {
-                        for event in active.poll() {
-                            let commands = view.state.apply_global_hotkey(event);
-                            view.dispatch(commands, cx);
-                        }
-                    }
-                    if !loop_tray.borrow().is_hidden() {
-                        save_placement(&loop_desktop, window, cx);
-                    }
-                    let action = loop_tray
-                        .borrow_mut()
-                        .poll(view.state.unread_messages(), activate);
-                    match action {
-                        desktop::TrayAction::None => {}
-                        desktop::TrayAction::Restore => {
-                            cx.activate(true);
-                            loop_tray.borrow_mut().restore(window);
-                            // Restoring must not resume a talk that was held when the window hid.
-                            let release = view.state.release_talk();
-                            view.dispatch(release, cx);
-                            let commands = view.state.set_hidden_in_tray(false);
-                            view.dispatch(commands, cx);
-                        }
-                        desktop::TrayAction::Quit => {
-                            loop_tray.borrow_mut().shutdown();
-                            cx.quit();
-                        }
-                    }
-                    let behind = loop_tray.borrow().is_hidden() || !window.is_window_active();
-                    for alert in view.state.take_alerts() {
-                        match alert {
-                            Alert::Show(notice) if behind => notifier.show(notice),
-                            Alert::Show(_) => {}
-                            Alert::Withdraw(tag) => notifier.withdraw(&tag),
-                        }
-                    }
-                    for tag in &clicked {
-                        let cmds = view.state.open_alert(tag);
-                        view.dispatch(cmds, cx);
-                    }
-                    // After any restore: route forwarded links (server/channel/invite). A link
-                    // that arrives while the backend is still connecting stays pending.
-                    for link in &links {
-                        let cmds = view.state.offer_deep_link(link);
-                        view.dispatch(cmds, cx);
-                    }
-                });
-                if updated.is_err() {
-                    break;
-                }
-            }
-        })
-        .detach();
-        cx.activate(true);
-        let commands = commands.clone();
-        let quit_view = view.clone();
-        cx.on_app_quit(move |cx| {
-            if !tray.borrow().is_hidden() {
-                let _ = window.update(cx, |_, window, cx| save_placement(&desktop, window, cx));
-            }
-            // Quitting with push-to-talk held must not leave the backend transmitting.
-            let restart = quit_view.update(cx, |view, cx| {
-                let release = view.state.release_talk();
-                view.dispatch(release, cx);
-                view.state.restart_wanted
-            });
-            if let Some(installed) = installed.as_ref() {
-                installed.works();
-            }
-            if restart.unwrap_or(false)
-                && let Err(error) = updates::restart_after_exit()
-            {
-                eprintln!("Bridge has to be opened again by hand: {error}");
-            }
-            tray.borrow_mut().shutdown();
-            let _ = commands.send(Command::Shutdown);
-            async {}
-        })
-        .detach();
-        if let Some(secs) = exit_after {
+            };
+            let notifier = bridge_shell::notify::Notifier::start();
+            let loop_installed = installed.clone();
+            let loop_desktop = desktop.clone();
+            let loop_tray = tray.clone();
+            let loop_hotkeys = hotkeys.clone();
             cx.spawn(async move |cx| {
-                cx.background_executor()
-                    .timer(Duration::from_secs(secs))
-                    .await;
-                let _ = cx.update(|cx| {
-                    if let (Some(path), Ok(state)) =
-                        (&dump, view.read_with(cx, |v, _| debug_state(v)))
-                    {
-                        let _ = std::fs::write(path, state);
+                let opened = std::time::Instant::now();
+                let mut unproven = true;
+                loop {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(250))
+                        .await;
+                    if unproven && opened.elapsed() >= updates::HEALTHY_AFTER {
+                        unproven = false;
+                        if let Some(installed) = loop_installed.as_ref() {
+                            installed.works();
+                        }
                     }
-                    cx.quit();
-                });
+                    let mut activate = false;
+                    let mut links = Vec::new();
+                    for launch in activation.incoming.try_iter().take(32) {
+                        // Any forwarded launch means "show the window"; a forwarded link also routes.
+                        activate = true;
+                        for arg in &launch.args {
+                            if let Some(link) = bridge_shell::deeplink::parse(arg) {
+                                links.push(link);
+                            }
+                        }
+                    }
+                    let clicked = notifier.clicked();
+                    activate |= !clicked.is_empty();
+                    let updated = window.update(cx, |view, window, cx| {
+                        if let Some(version) = releases.as_ref().and_then(|r| r.try_iter().last()) {
+                            view.state.update_ready = Some(version);
+                            cx.notify();
+                        }
+                        if let Some(active) = loop_hotkeys.borrow_mut().as_mut() {
+                            for event in active.poll() {
+                                let commands = view.state.apply_global_hotkey(event);
+                                view.dispatch(commands, cx);
+                            }
+                        }
+                        if !loop_tray.borrow().is_hidden() {
+                            save_placement(&loop_desktop, window, cx);
+                        }
+                        let action = loop_tray
+                            .borrow_mut()
+                            .poll(view.state.unread_messages(), activate);
+                        match action {
+                            desktop::TrayAction::None => {}
+                            desktop::TrayAction::Restore => {
+                                cx.activate(true);
+                                loop_tray.borrow_mut().restore(window);
+                                // Restoring must not resume a talk that was held when the window hid.
+                                let release = view.state.release_talk();
+                                view.dispatch(release, cx);
+                                let commands = view.state.set_hidden_in_tray(false);
+                                view.dispatch(commands, cx);
+                            }
+                            desktop::TrayAction::Quit => {
+                                loop_tray.borrow_mut().shutdown();
+                                cx.quit();
+                            }
+                        }
+                        let behind = loop_tray.borrow().is_hidden() || !window.is_window_active();
+                        for alert in view.state.take_alerts() {
+                            match alert {
+                                Alert::Show(notice) if behind => notifier.show(notice),
+                                Alert::Show(_) => {}
+                                Alert::Withdraw(tag) => notifier.withdraw(&tag),
+                            }
+                        }
+                        for tag in &clicked {
+                            let cmds = view.state.open_alert(tag);
+                            view.dispatch(cmds, cx);
+                        }
+                        // After any restore: route forwarded links (server/channel/invite). A link
+                        // that arrives while the backend is still connecting stays pending.
+                        for link in &links {
+                            let cmds = view.state.offer_deep_link(link);
+                            view.dispatch(cmds, cx);
+                        }
+                    });
+                    if updated.is_err() {
+                        break;
+                    }
+                }
             })
             .detach();
-        }
-    });
+            cx.activate(true);
+            let commands = commands.clone();
+            let quit_view = view.clone();
+            cx.on_app_quit(move |cx| {
+                if !tray.borrow().is_hidden() {
+                    let _ = window.update(cx, |_, window, cx| save_placement(&desktop, window, cx));
+                }
+                // Quitting with push-to-talk held must not leave the backend transmitting.
+                let restart = quit_view.update(cx, |view, cx| {
+                    let release = view.state.release_talk();
+                    view.dispatch(release, cx);
+                    view.state.restart_wanted
+                });
+                if let Some(installed) = installed.as_ref() {
+                    installed.works();
+                }
+                if restart.unwrap_or(false)
+                    && let Err(error) = updates::restart_after_exit()
+                {
+                    eprintln!("Bridge has to be opened again by hand: {error}");
+                }
+                tray.borrow_mut().shutdown();
+                let _ = commands.send(Command::Shutdown);
+                async {}
+            })
+            .detach();
+            if let Some(secs) = exit_after {
+                cx.spawn(async move |cx| {
+                    cx.background_executor()
+                        .timer(Duration::from_secs(secs))
+                        .await;
+                    let _ = cx.update(|cx| {
+                        if let (Some(path), Ok(state)) =
+                            (&dump, view.read_with(cx, |v, _| debug_state(v)))
+                        {
+                            let _ = std::fs::write(path, state);
+                        }
+                        cx.quit();
+                    });
+                })
+                .detach();
+            }
+        });
     let shutdown = runtime.shutdown();
     drop(primary);
     match shutdown {

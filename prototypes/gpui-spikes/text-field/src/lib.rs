@@ -7,4 +7,4 @@ pub mod view;
 pub use mask::MASK_CHAR;
 pub use model::{EditKind, Motion, TextModel};
 pub use turkish::CaseLocale;
-pub use view::{FieldColors, FieldLayout, TextField, TextFieldEvent, bind_keys};
+pub use view::{KEY_CONTEXT, FieldColors, FieldLayout, TextField, TextFieldEvent, bind_keys};

@@ -191,6 +191,8 @@ pub struct TextField {
     pub multiline: bool,
     /// Let a consumer commit a submission before clearing the editor.
     pub defer_submit_clear: bool,
+    /// It stands in something that has a ground and a margin already.
+    pub bare: bool,
     layout: Option<FieldLayout>,
     is_selecting: bool,
     goal_x: Option<Pixels>,
@@ -218,6 +220,7 @@ impl TextField {
             case_locale: CaseLocale::Turkish,
             multiline: true,
             defer_submit_clear: false,
+            bare: false,
             layout: None,
             is_selecting: false,
             goal_x: None,
@@ -1042,7 +1045,7 @@ impl Render for TextField {
             .w_full()
             .p(px(8.))
             .rounded(px(6.))
-            .bg(colors.ground)
+            .when(!self.bare, |d| d.bg(colors.ground))
             .text_color(colors.text)
             .text_size(px(16.))
             .line_height(px(22.))

@@ -15,9 +15,10 @@ use super::{
     heading_above,
 };
 use crate::i18n::{self, Msg, t};
+use crate::kit;
 use crate::press::Press;
 use crate::state::{AppState, Command};
-use crate::theme::{self, Paint, Theme};
+use crate::theme::{self, Paint};
 use crate::ui::{ClientView, now_ms};
 
 fn coming_label(coming: Coming) -> Msg {
@@ -27,8 +28,6 @@ fn coming_label(coming: Coming) -> Msg {
         Coming::NotGoing => Msg::EventNotGoing,
     }
 }
-
-type Run = Box<dyn Fn(&mut ClientView, &mut Context<ClientView>)>;
 
 pub(crate) const GREY: Paint = theme::MUTED;
 const YELLOW: Paint = theme::WARN;
@@ -46,25 +45,18 @@ pub(crate) fn channel_name(channel: &Channel) -> String {
     format!("{mark} {}{limit}", channel.name)
 }
 
-pub(super) fn panel(id: &'static str, title: Msg) -> gpui::Stateful<gpui::Div> {
+/// The content of a panel; its name stands above it already.
+pub(super) fn panel(id: &'static str) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
-        .w_full()
-        .h_full()
+        .size_full()
         .overflow_y_scroll()
         .flex()
         .flex_col()
-        .gap_1()
+        .gap_1p5()
         .px_3()
-        .py_2()
-        .bg(theme::rgb(theme::PANEL))
-        .text_size(px(12.))
-        .child(
-            div()
-                .font_weight(FontWeight::BOLD)
-                .text_size(px(14.))
-                .child(t(title)),
-        )
+        .py_3()
+        .text_size(kit::text(13.))
 }
 
 pub(crate) fn line(text: impl Into<String>, color: Paint) -> gpui::Div {
@@ -72,7 +64,7 @@ pub(crate) fn line(text: impl Into<String>, color: Paint) -> gpui::Div {
 }
 
 pub(crate) fn heading(text: impl Into<String>) -> gpui::Div {
-    line(text, GREY).pt_2().font_weight(FontWeight::SEMIBOLD)
+    kit::overline(text.into()).pt_3().pb_0p5()
 }
 
 fn slow_label(seconds: u32) -> String {
@@ -128,11 +120,7 @@ impl ClientView {
         cx: &Context<Self>,
         run: impl Fn(&mut Self, &mut Context<Self>) + 'static,
     ) -> AnyElement {
-        let look = div()
-            .px_2()
-            .rounded(px(4.))
-            .bg(theme::rgb(theme::BUTTON))
-            .child(t(label));
+        let look = kit::button(t(label), kit::Look::Soft);
         let name = if about.is_empty() {
             t(label).to_string()
         } else {
@@ -188,7 +176,7 @@ impl ClientView {
 
     pub(crate) fn friends_panel(&self, cx: &Context<Self>) -> AnyElement {
         let social = &self.state.social;
-        let mut view = panel("friends-panel", Msg::Friends)
+        let mut view = panel("friends-panel")
             .children(social.confirm.as_ref().map(|c| self.confirm_view(c, cx)))
             .children(
                 crate::forms::friend(i18n::locale(), &self.state)
@@ -272,7 +260,7 @@ impl ClientView {
         let list = &self.state.social.pins;
         let pins = list.items.as_deref().unwrap_or_default();
         let can_pin = self.state.can_pin();
-        panel("pins-panel", Msg::PinnedMessages)
+        panel("pins-panel")
             .children(state_of(
                 list,
                 pins.is_empty(),
@@ -314,7 +302,7 @@ impl ClientView {
     pub(crate) fn saved_panel(&self, cx: &Context<Self>) -> AnyElement {
         let list = &self.state.social.saved;
         let items = list.items.as_deref().unwrap_or_default();
-        panel("saved-panel", Msg::Saved)
+        panel("saved-panel")
             .children(state_of(
                 list,
                 items.is_empty(),
@@ -386,53 +374,6 @@ impl ClientView {
             .into_any_element()
     }
 
-    /// Pin, save and block, in the buttons of a message.
-    pub(crate) fn keep_buttons(
-        &self,
-        row_id: &str,
-        pinned: bool,
-        cx: &Context<Self>,
-    ) -> Vec<AnyElement> {
-        let button = |key: &str, label: Msg, color, run: Run| {
-            let look = div()
-                .px_1()
-                .rounded(px(4.))
-                .bg(theme::rgb(theme::PANEL))
-                .text_color(theme::rgb(color))
-                .text_size(px(12.))
-                .child(t(label));
-            let press = Press::new(format!("{key}-{row_id}"), t(label)).of_row(false, row_id);
-            self.press(look, press, cx, move |v, _, cx| run(v, cx))
-                .into_any_element()
-        };
-        let mut buttons = vec![];
-        if self.state.can_pin() {
-            let id = row_id.to_string();
-            let label = if pinned { Msg::Unpin } else { Msg::Pin };
-            let run =
-                move |v: &mut Self, cx: &mut Context<Self>| v.act(|s| s.set_pin(&id, !pinned), cx);
-            buttons.push(button("pin", label, theme::TEXT, Box::new(run)));
-        }
-        let id = row_id.to_string();
-        let run = move |v: &mut Self, cx: &mut Context<Self>| v.act(|s| s.save_row(&id), cx);
-        buttons.push(button(
-            "save",
-            Msg::SaveForLater,
-            theme::TEXT,
-            Box::new(run),
-        ));
-        if let Some((user_id, name)) = self.state.blockable(row_id) {
-            let run = move |v: &mut Self, cx: &mut Context<Self>| {
-                let change = FriendChange::Block {
-                    user_id: user_id.clone(),
-                };
-                v.act(|s| s.ask_friend_change(change, &name), cx)
-            };
-            buttons.push(button("block-author", Msg::BlockUser, RED, Box::new(run)));
-        }
-        buttons
-    }
-
     /// A small button that is on or off.
     pub(crate) fn chip(
         &self,
@@ -455,11 +396,7 @@ impl ClientView {
         cx: &Context<Self>,
         run: impl Fn(&mut Self, &mut Context<Self>) + 'static,
     ) -> AnyElement {
-        let look = div()
-            .px_2()
-            .rounded(px(4.))
-            .bg(theme::rgb(if on { theme::CHOSEN } else { theme::BUTTON }))
-            .child(label.to_string());
+        let look = kit::chip(label.to_string(), on);
         let name = match about {
             "" => label.to_string(),
             about => format!("{label}: {about}"),
@@ -511,7 +448,7 @@ impl ClientView {
             .gap_2()
             .px_4()
             .py_2()
-            .text_size(px(13.))
+            .text_size(crate::kit::text(13.))
             .children((!forum.writing).then(|| {
                 let key = "forum-write".to_string();
                 row().child(self.small(key, Msg::ForumNewPost, "", cx, |v, cx| {
@@ -634,7 +571,7 @@ impl ClientView {
     }
 
     pub(crate) fn polls_panel(&self, cx: &Context<Self>) -> AnyElement {
-        let view = panel("polls-panel", Msg::Polls);
+        let view = panel("polls-panel");
         if self.state.channel_on_screen().is_none() {
             return view
                 .child(line(t(Msg::OnlyInTextChannels), GREY))
@@ -857,7 +794,7 @@ impl ClientView {
             )
         });
         let empty = rows.clone().next().is_none();
-        panel("events-panel", Msg::Events)
+        panel("events-panel")
             .children(plan.then(|| {
                 self.small("event-new".into(), Msg::EventNew, "", cx, |v, cx| {
                     v.write_event(Some(EventWriting::New), cx)
@@ -1082,7 +1019,7 @@ impl ClientView {
     pub(crate) fn later_panel(&self, cx: &Context<Self>) -> AnyElement {
         let list = &self.state.social.later.list;
         let items = list.items.as_deref().unwrap_or_default();
-        let view = panel("later-panel", Msg::Later);
+        let view = panel("later-panel");
         let view = match crate::forms::later(i18n::locale(), &self.state) {
             Some(form) => {
                 let after = |key: &str, label, ms| {
@@ -1160,7 +1097,7 @@ impl ClientView {
                 v.write_server(Some(writing), cx)
             })
         };
-        let mut view = panel("servers-panel", Msg::ServerAdd);
+        let mut view = panel("servers-panel");
         if let Some(form) = crate::forms::server(i18n::locale(), &self.state) {
             view = view.child(self.form_view(&form, cx));
         } else if servers.writing.is_none() {
@@ -1305,7 +1242,7 @@ impl ClientView {
     pub(crate) fn groups_panel(&self, cx: &Context<Self>) -> AnyElement {
         let groups = &self.state.social.groups;
         let making = groups.writing == Some(GroupWriting::New);
-        let mut view = panel("groups-panel", Msg::Groups);
+        let mut view = panel("groups-panel");
         if let Some(form) = crate::forms::group(i18n::locale(), &self.state) {
             view = view.child(self.form_view(&form, cx));
         } else {
@@ -1533,11 +1470,7 @@ impl ClientView {
         setting: ChannelSetting,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let look = div()
-            .px_2()
-            .rounded(px(4.))
-            .bg(theme::rgb(if on { theme::CHOSEN } else { theme::BUTTON }))
-            .child(label.to_string());
+        let look = kit::chip(label.to_string(), on);
         let press = Press::new(key, format!("{}: {label}", t(what))).on(on);
         self.press(look, press, cx, move |v, _, cx| {
             v.act(|s| s.set_channel(setting.clone()), cx)
@@ -1676,7 +1609,7 @@ impl ClientView {
         type Choices = &'static [(&'static str, Msg)];
         type Choose = fn(&mut AppState, &str) -> Vec<Command>;
         let picture = self.state.me.as_ref().and_then(|me| me.avatar_url.as_ref());
-        let mut view = panel("profile-panel", Msg::Profile).child(self.picture_part(
+        let mut view = panel("profile-panel").child(self.picture_part(
             "own",
             "",
             picture,
@@ -1726,23 +1659,7 @@ impl ClientView {
         let hide = self.press(look, press, cx, |v, _, cx| {
             v.act(|s| s.toggle_presence_hidden(), cx)
         });
-        let themes = [(None, "system", Msg::ThemeSystem)]
-            .into_iter()
-            .chain(Theme::ALL.map(|(theme, key, label)| (Some(theme), key, label)));
-        let mut colours = row();
-        for (theme, key, label) in themes {
-            let on = theme::choice() == theme;
-            let name = format!("{}: {}", t(Msg::Theme), t(label));
-            let (look, press) = choice(format!("theme-{key}"), t(label), name, on);
-            colours = colours.child(self.press(look, press, cx, move |v, _, cx| {
-                v.state.choose_theme(theme);
-                theme::apply(cx);
-            }));
-        }
-        view.child(row().pt_2().child(hide))
-            .child(heading(t(Msg::Theme)))
-            .child(colours)
-            .into_any_element()
+        view.child(row().pt_2().child(hide)).into_any_element()
     }
 
     pub(crate) fn save_profile(&mut self, cx: &mut Context<Self>) {

@@ -2417,6 +2417,15 @@ mod presses {
             self.cx.run_until_parked();
         }
 
+        /// Open the menu of a message.
+        fn menu_of(&mut self, id: &str) {
+            let key = format!("row-more-{id}");
+            self.view.update_in(self.cx, |v, window, cx| {
+                assert!(v.press_named(&key, window, cx));
+            });
+            self.cx.run_until_parked();
+        }
+
         fn keys(&mut self, keys: &str) {
             self.cx.simulate_keystrokes(keys);
         }
@@ -2458,9 +2467,21 @@ mod presses {
         h.keys("left");
         assert_eq!(h.focused(), "Ayşe: sonuncu");
         h.keys("up right right right right right right right right right");
-        assert_eq!(h.focused(), "Sonra oku", "the last button stays chosen");
-        h.keys("left");
-        assert_eq!(h.focused(), "Sil");
+        assert_eq!(
+            h.focused(),
+            "Diğer eylemler",
+            "the last button stays chosen"
+        );
+        // Its menu has the rest, and gives the keyboard back.
+        h.keys("enter");
+        assert_eq!(h.focused(), "Yanıtla");
+        h.keys("up");
+        assert_eq!(h.focused(), "Sil", "the last one is before the first");
+        h.keys("up");
+        assert_eq!(h.focused(), "Sonra oku");
+        h.keys("escape");
+        assert_eq!(h.drain(), vec![], "nothing was done");
+        assert_eq!(h.focused(), "Diğer eylemler");
         h.keys("left");
         assert_eq!(h.focused(), "Düzenle");
         h.keys("enter");
@@ -2477,6 +2498,12 @@ mod presses {
         for _ in 0..10 {
             h.keys("right");
         }
+        h.keys("enter");
+        for _ in 0..10 {
+            if h.focused() != "Mesajı raporla" {
+                h.keys("down");
+            }
+        }
         assert_eq!(h.focused(), "Mesajı raporla");
         h.keys("enter");
         assert!(view.read_with(h.cx, |v, _| v.state.inbox.report.is_some()));
@@ -2487,6 +2514,8 @@ mod presses {
         let mut h = with_messages(cx);
         h.keys("up up");
         assert_eq!(h.focused(), "Ben: benimki");
+        assert!(h.button("Sil").is_none(), "it is in the menu");
+        h.menu_of("m2");
         let delete = h.button("Sil").expect("my own message can be deleted");
         h.ask(delete, Action::Focus);
         assert_eq!(h.focused(), "Sil");
@@ -4011,6 +4040,8 @@ mod presses {
     #[gpui::test]
     fn a_message_is_pinned_only_by_whoever_may(cx: &mut TestAppContext) {
         let mut h = with_messages(cx);
+        h.menu_of("m1");
+        assert!(h.button("Metni kopyala").is_some());
         assert!(h.button("Sabitle").is_none());
         h.feed(NetEvent::Social(SocialEvent::Permissions {
             server_id: "s1".into(),
@@ -4111,7 +4142,7 @@ mod presses {
                 .collect();
             assert!(left.len() >= 9, "{panel:?}: {left:?}");
             assert!(left.iter().all(|(_, label)| !label.trim().is_empty()));
-            for _ in 0..60 {
+            for _ in 0..nodes.len() {
                 h.keys("tab");
                 let (_, focus) = h.nodes();
                 left.retain(|(id, _)| *id != focus.0);

@@ -92,7 +92,7 @@ impl ClientView {
                     v.write_bot(Some(writing.clone()), cx)
                 })
             });
-        let mut view = panel("bots-panel", Msg::Bots)
+        let mut view = panel("bots-panel")
             .child(row().children(new))
             .children(form.map(|form| self.form_view(&form, cx)))
             .children(self.feed_events(cx))

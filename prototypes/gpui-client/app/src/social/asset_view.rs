@@ -115,7 +115,7 @@ impl ClientView {
         let form = crate::forms::asset(i18n::locale(), &self.state);
         let new = manage && form.is_none();
         let nowhere = self.state.sticker_channel().is_none() && !packs.is_empty();
-        panel("stickers-panel", Msg::Stickers)
+        panel("stickers-panel")
             .children(new.then(|| {
                 self.small("pack-new".into(), Msg::StickerPackNew, "", cx, |v, cx| {
                     v.name_asset(Some(Naming::Pack), cx)
@@ -214,7 +214,7 @@ impl ClientView {
             })
         });
         let alone = self.state.sound_channel().is_none();
-        panel("sounds-panel", Msg::Soundboard)
+        panel("sounds-panel")
             .children((manage && form.is_none()).then(|| {
                 let add = self.small("sound-new".into(), Msg::SoundNew, "", cx, |v, cx| {
                     v.choose_files(false, cx, |s, mut files| {

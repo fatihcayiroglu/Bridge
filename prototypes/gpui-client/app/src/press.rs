@@ -44,6 +44,10 @@ impl Press {
         }
     }
 
+    pub(crate) fn name(&self) -> &str {
+        &self.label
+    }
+
     /// A button that is on or off.
     pub fn on(mut self, on: bool) -> Self {
         self.on = Some(on);
@@ -184,6 +188,16 @@ impl ClientView {
         let mut presses = self.presses.borrow_mut();
         let Presses { known, at, .. } = &mut *presses;
         known.retain(|key, _| at.contains_key(key));
+    }
+
+    /// Where a button is on screen.
+    pub(crate) fn press_bounds(&self, key: &str) -> Option<gpui::Bounds<gpui::Pixels>> {
+        let id = self.press_id(key)?;
+        self.bounds.borrow().get(&id.0).copied()
+    }
+
+    pub(crate) fn press_id(&self, key: &str) -> Option<NodeId> {
+        self.presses.borrow().get(key).map(|s| s.id)
     }
 
     /// Press a button by its name. False when it is not on screen.

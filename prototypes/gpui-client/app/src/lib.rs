@@ -11,8 +11,11 @@ pub mod drafts;
 pub mod draw_ui;
 pub mod forms;
 pub mod i18n;
+pub mod icons;
 #[cfg(feature = "key-log")]
 pub mod keylog;
+pub mod kit;
+pub mod layout;
 pub mod media;
 pub mod messaging;
 pub mod moderation;

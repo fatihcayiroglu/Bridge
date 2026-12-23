@@ -46,7 +46,7 @@ impl ClientView {
 
     pub(crate) fn security_panel(&self, cx: &Context<Self>) -> AnyElement {
         let security = &self.state.social.security;
-        let mut view = panel("security-panel", Msg::Security)
+        let mut view = panel("security-panel")
             .children(
                 crate::forms::security(i18n::locale(), &self.state)
                     .map(|form| self.form_view(&form, cx)),

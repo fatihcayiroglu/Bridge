@@ -7,7 +7,6 @@ use gpui::{
     accessibility::accesskit::{Action, Live, Node, NodeId, Role, Toggled},
     div,
     prelude::*,
-    px,
 };
 
 use bridge_net::Repeat;
@@ -1273,7 +1272,7 @@ impl ClientView {
             .flex()
             .flex_col()
             .gap_2()
-            .text_size(px(13.))
+            .text_size(crate::kit::text(13.))
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
