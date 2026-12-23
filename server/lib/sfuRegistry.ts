@@ -5,6 +5,7 @@ import { randomUUID } from 'crypto';
 import logger from './logger';
 import { tryRequire } from './_optional-require';
 import { envSafeInt } from './envNumbers';
+import { followMaster, leaveSilentMaster } from './redisSentinel';
 
 // ── Tipler ────────────────────────────────────────────────────
 interface RedisClient {
@@ -366,14 +367,15 @@ async function _getRedis(): Promise<RedisClient | null> {
   const redisUrl = process.env.REDIS_URL;
   if (!redisUrl) return null;
   redisConnectPromise = (async () => {
-    const redisLib = tryRequire<{ createClient(opts: { url: string }): RedisClient }>('redis');
+    const redisLib = tryRequire<{ createClient(opts: { url: string } & ReturnType<typeof followMaster>): RedisClient }>('redis');
     if (!redisLib) throw new Error('redis package unavailable while REDIS_URL is configured');
     const { createClient } = redisLib;
     // Do not publish a half-connected client into module state. If connect()
     // fails, a later call must retry instead of reusing a dead singleton.
-    const candidate = createClient({ url: redisUrl });
+    const candidate = createClient({ url: redisUrl, ...followMaster() });
     candidate.on('error', (err?: Error) => logger.error({ err: err?.message, event: 'sfu_registry.redis.error' }, '[SFU Registry] Redis error'));
     await runSfuRedisCommand(candidate, 'connect', client => client.connect());
+    leaveSilentMaster(candidate);
     redis = candidate;
     return candidate;
   })();

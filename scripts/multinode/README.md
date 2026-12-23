@@ -53,6 +53,7 @@ fail the exit code; a listed check that starts passing fails the run.
 | `stale` | kick / channel-permission revocation decided on one node reaches sockets, voice state and voice roster on another |
 | `nodedeath` | SIGKILL mid-stream: reconnect, no durable loss/duplicate, quota and auth survive, presence of the dead node's user |
 | `redis` | refused / killed connections / rejected writes / hung / corrupt key: fail-closed, readiness, recovery without restart |
+| `sentinel` | two Redis servers and three sentinels: the master is killed, comes back, the next one hangs; every node moves to the new master without a restart |
 | `postgres` | crash + restart, severed pools, COMMIT-reply-lost and fail-before-commit on refresh rotation, message insert, job claim; no node crash |
 | `jobs` | scheduled messages (SKIP LOCKED + lease, owner death), outgoing webhooks (owner death, at-least-once with delivery id), federation delivery queue |
 | `sfu` | room ownership race, redirect contract, route mismatch, registry outage, owner death takeover, Redis data loss (router-interval overlap detector) |

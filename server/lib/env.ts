@@ -9,6 +9,7 @@ import { auditProxyConfig } from './clientIp';
 import { validateWebAuthnOriginConfiguration } from './webauthn-origin';
 import { sharedUploadStorageProblem } from './uploadStorageTopology';
 import { parseRegionConfig } from './regionConfig';
+import { redisName, sentinelsOf } from './redisSentinelSettings';
 
 const IS_TEST = process.env.NODE_ENV === 'test';
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -232,6 +233,16 @@ const rules = [
       };
     }
     return { name: 'REDIS_URL', ok: true };
+  })(),
+
+  // Wrong sentinel settings must stop the start: later they would look like a Redis that cannot be reached.
+  (() => {
+    try {
+      if (sentinelsOf()) redisName();
+      return { name: 'REDIS_SENTINELS', ok: true };
+    } catch (err) {
+      return { name: 'REDIS_SENTINELS', ok: false, message: (err as Error).message };
+    }
   })(),
 
   // Production: Federation/AP key encryption

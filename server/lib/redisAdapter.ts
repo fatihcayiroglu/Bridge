@@ -21,6 +21,7 @@ import { randomUUID } from 'crypto';
 import { tryRequire } from './_optional-require';
 import logger from './logger';
 import { envSafeInt } from './envNumbers';
+import { followMaster, leaveSilentMaster } from './redisSentinel';
 
 // ── Tip tanımları (opsiyonel bağımlılıklar için) ─────────────
 
@@ -231,9 +232,12 @@ async function _connect(): Promise<boolean> {
 
       const { createClient } = redisModule;
 
+      const master = followMaster();
       attemptPubClient = createClient({
         url: REDIS_URL,
+        ...master,
         socket: {
+          ...master.socket,
           // ── YENIDEN BAGLANMA ASLA PES ETMEZ ────────────────────────────
           // ESKI HALI 10 denemeden sonra `Error` donduruyordu. node-redis bunu
           // "bir daha deneme" olarak yorumlar ve istemciyi KALICI olarak
@@ -303,6 +307,8 @@ async function _connect(): Promise<boolean> {
         await disposeRedisClients(attemptPubClient, attemptSubClient);
         return false;
       }
+      leaveSilentMaster(attemptPubClient);
+      leaveSilentMaster(attemptSubClient);
       _isRedisAvailable = true;
       logger.info({ event: 'redis.connected' }, 'Redis singleton bağlandı.');
       return true;

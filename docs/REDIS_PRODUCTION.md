@@ -96,6 +96,33 @@ store (`lib/redisAdapter.ts`), so a single instance/connection pool is enough.
 
 ---
 
+## Automatic failover (Redis Sentinel)
+
+One Redis is a single point of failure: without it every instance answers 503. With Redis Sentinel a replica takes over
+and Bridge follows it, without a restart:
+
+```bash
+REDIS_URL=redis://:<password>@bridge-redis:6379   # only a name; every Redis server listens on this port
+REDIS_SENTINELS=10.0.0.1:26379,10.0.0.2:26379,10.0.0.3:26379
+REDIS_SENTINEL_MASTER=mymaster                    # the default
+REDIS_SENTINEL_PASSWORD=<password>                # only when the sentinels ask for one
+```
+
+- The host in `REDIS_URL` stands for the current master, which the sentinels name on every connection. It need not exist
+  in DNS and must not be an address. With `rediss://` it is the name the certificates of all servers have to carry.
+- Connections to the sentinels are not encrypted: keep them on a private network.
+- A master that keeps its connections open but no longer answers is left after 5 to 7 seconds.
+- Until a new master is there, everything that needs Redis is refused, as in any other outage.
+- Replication is asynchronous: the last writes before a crash can be lost (a rate-limit count, a CSRF token). Set
+  `min-replicas-to-write 1` on every server, so that a master cut off from its replicas stops accepting writes.
+- Give every server `requirepass` **and** `masterauth`, or the old master cannot come back as a replica.
+
+Measured on three real nodes, two Redis servers and three sentinels on one host (`down-after-milliseconds 2000`), from
+the loss until sign-up, CSRF, the API and a message between two nodes all worked: 5.3 s after the master was killed,
+8.0 s after it hung. Reproduce with `node scripts/multinode/run.mjs --scenarios sentinel`.
+
+---
+
 ## Deployment steps
 
 1. Provision Redis 7+ reachable from every app instance.
