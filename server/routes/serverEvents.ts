@@ -139,7 +139,11 @@ function parseRecurrenceInput(raw: unknown): { ok: true; value: Recurrence | nul
   return isRecurrence(raw) ? { ok: true, value: { freq: raw.freq, count: raw.count } } : { ok: false };
 }
 
+const isDateTime = (value: string) => z.string().datetime().safeParse(value).success;
+
 const updateEventSchema = createEventSchema.partial().extend({
+  // Empty: the event has no end any longer.
+  endsAt: z.string().refine((value) => value === '' || isDateTime(value), { message: 'Invalid datetime' }).optional(),
   status: z.enum(['scheduled', 'active', 'ended', 'cancelled']).optional(),
 });
 
@@ -442,7 +446,7 @@ router.patch(
       ? new Date(patchBody.startsAt)
       : new Date(existing.starts_at);
     const nextEnd = patchBody.endsAt !== undefined
-      ? new Date(patchBody.endsAt)
+      ? (patchBody.endsAt ? new Date(patchBody.endsAt) : null)
       : (existing.ends_at ? new Date(existing.ends_at) : null);
     if (!Number.isFinite(nextStart.getTime()) || (nextEnd && !Number.isFinite(nextEnd.getTime()))) {
       return res.status(400).json({ error: 'Invalid event date' });

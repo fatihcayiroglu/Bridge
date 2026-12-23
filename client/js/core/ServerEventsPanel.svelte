@@ -413,7 +413,8 @@
     try {
       const response = await fetcher(`/api/servers/${encodeURIComponent(sid)}/events/${encodeURIComponent(editingId)}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: title.trim(), description: description.trim() || undefined, location: location.trim() || undefined, startsAt: startIso, endsAt: endIso || undefined, recurrence: recurrenceBody(), ...channelActivityBody(true) }),
+        // Empty texts are sent: what was removed from the form is removed from the event.
+        body: JSON.stringify({ title: title.trim(), description: description.trim(), location: location.trim(), startsAt: startIso, endsAt: endIso ?? '', recurrence: recurrenceBody(), ...channelActivityBody(true) }),
       });
       if (!response.ok && await needsVoiceChannel(response)) { error = NEEDS_VOICE_CHANNEL_MESSAGE(); await load(true, true); return; }
       if (!response.ok) { error = safeError(response.status, 'update'); await load(true, true); return; }

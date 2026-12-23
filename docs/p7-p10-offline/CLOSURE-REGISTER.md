@@ -25,7 +25,7 @@ Started 2026-12-23. One row per open requirement of the native client, the games
 | Calls in groups | full | unit, live with three people | no | — | people, devices |
 | Making and managing a group: name, people, leaving, deleting | full | unit, live with three people | no | the picture (icon) of a group | — |
 | System notifications: calls, messages, mentions | full | unit; Linux against a service on a private bus | no | — | desktops with a real notification service |
-| Server events | none | — | no | all | — |
+| Server events: plan, repeat, answer, invite, one date off, calendar file | full | unit, live with two people | no | cover picture and scheduled activity (chess, watching together) are shown only on the web | — |
 | Stickers, soundboard | none | — | no | all | — |
 | Voice messages | none | — | no | all | — |
 | Stage channels | none | — | no | all | — |
@@ -79,3 +79,6 @@ P7 is open; its decisions D1, D2, D4–D13 and M7–M9 are in `docs/P7_OWNER_DEC
 | 2026-12-23 | Somebody who joined or made a server while connected got none of its live news until the next reconnection, in the web client too | `server/lib/serverRoom.ts` |
 | 2026-12-23 | Another member never learned that a server was renamed or deleted | `server:changed`, `membership:revoked` |
 | 2026-12-23 | In the native client any change to any channel threw away the answers of actions under way and closed the moderation panel | `AccessChange::touches_permissions` |
+| 2026-12-23 | A removed member stayed in the group's call; who joined was not told who was there | `socket.data` is filled at connect (`server/socket/index.ts`) |
+| 2026-12-23 | A live message without content (an event invitation) was lost in the native client | `rust/bridge-net/src/realtime.rs` |
+| 2026-12-23 | Description, place and end of an event could not be removed again, on the web too: the old ones silently stayed | `serverEvents.ts`, `ServerEventsPanel.svelte` |
