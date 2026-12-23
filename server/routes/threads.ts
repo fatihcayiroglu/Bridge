@@ -16,6 +16,7 @@ import { channelContentAvailability } from '../lib/channelContentAvailability';
 import { captureReportEvidence } from '../lib/reportEvidence';
 import { parseReportRequest } from '../lib/reportRequest';
 import { invalidateChannelMessages } from '../lib/messageCache';
+import { ThreadGoneError, ThreadLockedError } from '../db/repositories/ThreadRepository';
 
 // ── helpers ────────────────────────────────────────────────────
 async function memberCheck(userId: string, serverId: string) {
@@ -46,6 +47,15 @@ async function requireLiveChannelContent(channelId: string, serverId: string, re
     res.status(404).json({ error: 'Channel not found' });
   }
   return false;
+}
+
+/** Tags as stored: PostgreSQL returns the JSONB column as an array, older rows and tests hold JSON text. */
+function threadTags(value: unknown): string[] {
+  let tags: unknown = value;
+  if (typeof value === 'string') {
+    try { tags = JSON.parse(value); } catch { return []; }
+  }
+  return Array.isArray(tags) ? tags.filter((t): t is string => typeof t === 'string') : [];
 }
 
 // ── Forum: POST /api/threads — forum kanalında yeni ileti VEYA mesajdan thread
@@ -131,7 +141,8 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
 
     const now  = Date.now();
 
-    const thread = await Threads.insert({
+    const post = firstMessage?.trim();
+    const thread = await Threads.createForumAtomic({
       channelId,
       serverId:         channel.serverId,
       parentMessageId:  null,
@@ -141,28 +152,19 @@ router.post('/', authMiddleware, limits.messages(), async (req, res) => {
       createdBy:        _u.id,
       createdAt:        now,
       lastMessageAt:    now,
-      messageCount:     firstMessage?.trim() ? 1 : 0,
       participantCount: 1,
       pinned:           false,
       locked:           false,
-    });
-
-    // ilk mesajı thread içine ekle
-    if (firstMessage?.trim()) {
-      await Threads.insertMessage({
-        threadId:    thread._id,
-        channelId,
-        serverId:    channel.serverId,
-        userId:      _u.id,
-        username:    user.username,
-        displayName: user.displayName,
-        avatarColor: user.avatarColor || '#2d9cdb',
-        content:     firstMessage.trim(),
-        type:        'normal',
-        reactions:   {},
-        createdAt:   now,
-      });
-    }
+    }, post ? {
+      userId:      _u.id,
+      username:    user.username,
+      displayName: user.displayName,
+      avatarColor: user.avatarColor || '#2d9cdb',
+      content:     post,
+      type:        'normal',
+      reactions:   {},
+      createdAt:   now,
+    } : null);
 
     const io = req.app.get('io');
     if (io) io.to(`channel:${channelId}`).emit('forum:thread:created', thread);
@@ -399,7 +401,9 @@ router.post('/:threadId/messages', authMiddleware, limits.messages(), async (req
   }, req.app.get('io'));
   if (refusal) return sendContentRefusal(res, refusal);
 
-  const inserted = await Threads.insertMessageIdempotent({
+  // The reply and both counters are one transaction. The thread may have been
+  // locked or deleted while the content was being checked.
+  const inserted = await Threads.appendReplyAtomic({
     threadId:    thread._id,
     channelId:   thread.channelId,
     serverId:    thread.serverId,
@@ -412,14 +416,19 @@ router.post('/:threadId/messages', authMiddleware, limits.messages(), async (req
     type:        'normal',
     reactions:   {},
     createdAt:   Date.now(),
+  }).catch((err: unknown) => {
+    if (err instanceof ThreadLockedError) return 'locked' as const;
+    if (err instanceof ThreadGoneError) return 'gone' as const;
+    throw err;
   });
+  if (inserted === 'locked') return res.status(423).json({ error: 'Thread is locked' });
+  if (inserted === 'gone') return res.status(404).json({ error: 'Thread not found' });
   const msg = inserted.message;
 
   // Retry after a lost HTTP response returns the canonical row and MUST NOT
   // increment counters or emit notifications a second time.
   if (!inserted.created) return res.status(200).json(msg);
 
-  await Threads.recordReply(thread._id, thread.parentMessageId);
   if (thread.parentMessageId) await invalidateChannelMessages(thread.channelId);
 
   // Persistence is complete; the server is the sole realtime authority.
@@ -514,7 +523,7 @@ router.get('/channel/:channelId', authMiddleware, async (req, res) => {
   let threads = await Threads.findByChannel(String(req.params.channelId ?? ''));
 
   // filter
-  if (tag)    threads = threads.filter(t => { try { return JSON.parse(String(t.tags || '[]')).includes(tag); } catch { return false; } });
+  if (tag)    threads = threads.filter(t => threadTags(t.tags).includes(tag));
   if (search) threads = threads.filter(t => String(t.name ?? '').toLowerCase().includes(search.toLowerCase()));
 
   // sort
@@ -527,13 +536,7 @@ router.get('/channel/:channelId', authMiddleware, async (req, res) => {
 
   res.setHeader('X-Bridge-Forum-Can-Manage', hasPermission(perms, PERMS.MANAGE_MESSAGES) ? '1' : '0');
 
-  // parse tags JSON
-  threads = threads.slice(0, 100).map(t => ({
-    ...t,
-    tags: (() => { try { return JSON.parse(String(t.tags || '[]')); } catch { return []; } })(),
-  }));
-
-  res.json(threads);
+  res.json(threads.slice(0, 100).map(t => ({ ...t, tags: threadTags(t.tags) })));
 });
 
 // PATCH /api/threads/:threadId/pin — pin/unpin (mod only)
@@ -678,10 +681,7 @@ router.delete('/:threadId', authMiddleware, async (req, res) => {
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.MANAGE_MESSAGES)) return res.status(403).json({ error: 'No permission' });
 
   await Threads.deleteThread(String(req.params.threadId ?? ''));
-  if (thread.parentMessageId) {
-    await Messages.clearThreadFromParent(thread.parentMessageId);
-    await invalidateChannelMessages(thread.channelId);
-  }
+  if (thread.parentMessageId) await invalidateChannelMessages(thread.channelId);
   const io = req.app.get('io');
   if (io) io.to(`channel:${thread.channelId}`).emit('forum:thread:deleted', { threadId: thread._id, channelId: thread.channelId });
 
