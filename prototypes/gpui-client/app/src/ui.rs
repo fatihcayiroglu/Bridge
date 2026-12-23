@@ -358,7 +358,8 @@ pub struct ClientView {
     pub automod_rule_type: Entity<TextField>,
     pub role_name_text_field: Entity<TextField>,
     pub role_color_text_field: Entity<TextField>,
-    pub role_permissions_text_field: Entity<TextField>,
+    /// What the role in the form may do.
+    pub role_permissions: u64,
     pub automod_config_text_field: Entity<TextField>,
     pub automod_enabled_text_field: Entity<TextField>,
     /// Step-up password field (single line; cleared after each submit/cancel).
@@ -507,14 +508,14 @@ impl ClientView {
             f.set_text("#99aab5", cx);
             f
         });
-        let role_permissions_text_field = cx.new(|cx| {
-            let mut f = TextField::new(cx);
-            f.placeholder = i18n::text(i18n::locale(), Msg::RolePermissions).into();
-            f.model.max_chars = Some(20);
-            f.defer_submit_clear = true;
-            f.set_text("0", cx);
-            f
-        });
+        for field in [&role_name_text_field, &role_color_text_field] {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_role(cx);
+                }
+            })
+            .detach();
+        }
         let automod_config_text_field = cx.new(|cx| {
             let mut f = TextField::new(cx);
             f.placeholder = "{}".into();
@@ -831,7 +832,7 @@ impl ClientView {
             automod_rule_type,
             role_name_text_field,
             role_color_text_field,
-            role_permissions_text_field,
+            role_permissions: crate::moderation::NEW_ROLE_PERMISSIONS,
             automod_config_text_field,
             automod_enabled_text_field,
             step_up_password,
@@ -3298,6 +3299,7 @@ impl ClientView {
             .id("roles-panel")
             .w_full()
             .h_full()
+            .overflow_y_scroll()
             .flex()
             .flex_col()
             .bg(rgb(0x2b2d31))
@@ -3323,544 +3325,228 @@ impl ClientView {
                 .child(self.moderation_target.clone())
                 .child(tx(Msg::ModerationRoleUnavailable)),
         );
-        if moderation.roles_error.as_deref().is_some() {
+        panel = panel.child(div().px_3().py_2().flex().flex_col().gap_1().child({
+            let name = tx(Msg::Retry);
+            self.press(
+                div()
+                    .px_2()
+                    .py_1()
+                    .border_1()
+                    .border_color(rgb(0x404249))
+                    .bg(rgb(0x404249))
+                    .text_size(px(11.))
+                    .child(name.clone()),
+                Press::new("load-roles-btn", name.clone()),
+                cx,
+                move |v, _, cx| {
+                    let sid = v.state.selected_server.clone().unwrap_or_default();
+                    let cmds = v.state.load_roles(&sid);
+                    v.dispatch(cmds, cx);
+                    cx.notify();
+                },
+            )
+        }));
+        // Role list
+        if moderation.roles.is_empty() {
             panel = panel.child(
                 div()
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
-                    .child(format!(
-                        "{}: {}",
-                        tx(Msg::LabeledError).replace("{label}", &tx(Msg::Roles)),
-                        moderation.roles_error.as_deref().unwrap_or("")
-                    )),
+                    .text_color(rgb(0x949ba4))
+                    .child(i18n::t(Msg::NoRolesFound)),
             );
         } else {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
+            let header_row = div()
+                .px_2()
+                .py_1()
+                .flex()
+                .gap_2()
+                .text_size(px(11.))
+                .text_color(rgb(0x949ba4))
+                .child(i18n::t(Msg::ColumnName))
+                .child(i18n::t(Msg::ColumnColor))
+                .child(i18n::t(Msg::ColumnPosition))
+                .child(i18n::t(Msg::Permissions))
+                .child(i18n::t(Msg::ColumnActions));
+            panel = panel.child(header_row);
+
+            // Filter roles for this server and collect OWNED data for closures
+            let server_roles: Vec<(usize, String, String, String, u64, i32)> = moderation
+                .roles
+                .iter()
+                .filter(|role| role.server_id == server_id)
+                .enumerate()
+                .map(|(ix, role)| {
+                    (
+                        ix,
+                        role.id.clone(),
+                        role.name.clone(),
+                        role.color.clone(),
+                        role.permissions,
+                        role.position,
+                    )
+                })
+                .collect();
+
+            let role_rows: Vec<_> = server_roles
+                .into_iter()
+                .map(
+                    |(
+                        server_ix,
+                        role_id,
+                        role_name,
+                        role_color,
+                        role_permissions,
+                        role_position,
+                    )| {
+                        let role_id = role_id.clone();
+                        let role_name = role_name.clone();
+                        let role_color = role_color.clone();
+                        let assign_role_id = role_id.clone();
+                        let remove_role_id = role_id.clone();
+                        let assign_server_id = server_id.clone();
+                        let remove_server_id = server_id.clone();
+                        let delete_server_id = server_id.clone();
+                        let delete_role_id = role_id.clone();
+
                         div()
+                            .id(("role-row", server_ix))
+                            .px_2()
+                            .py_1()
+                            .border_b_1()
+                            .border_color(rgb(0x1f2023))
+                            .flex()
+                            .items_center()
+                            .gap_2()
                             .text_size(px(12.))
                             .text_color(rgb(0xdbdee1))
-                            .child(format!("{}: {}", tx(Msg::ServerPref), server_id)),
-                    )
-                    .child({
-                        let name = tx(Msg::Loading);
-                        self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
-                                .text_size(px(11.))
-                                .child(name.clone()),
-                            Press::new("load-roles-btn", name.clone()),
-                            cx,
-                            move |v, _, cx| {
-                                let sid = v.state.selected_server.clone().unwrap_or_default();
-                                let cmds = v.state.load_roles(&sid);
-                                v.dispatch(cmds, cx);
-                                cx.notify();
-                            },
-                        )
-                    }),
-            );
-            // Role list
-            if moderation.roles.is_empty() {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .text_size(px(12.))
-                        .text_color(rgb(0x949ba4))
-                        .child(i18n::t(Msg::NoRolesFound)),
-                );
-            } else {
-                let header_row = div()
-                    .px_2()
-                    .py_1()
-                    .flex()
-                    .gap_2()
-                    .text_size(px(11.))
-                    .text_color(rgb(0x949ba4))
-                    .child(i18n::t(Msg::ColumnName))
-                    .child(i18n::t(Msg::ColumnColor))
-                    .child(i18n::t(Msg::ColumnPosition))
-                    .child(i18n::t(Msg::Permissions))
-                    .child(i18n::t(Msg::ColumnActions));
-                panel = panel.child(header_row);
-
-                // Check if we're currently editing a role
-                let editing_idx = moderation.editing_role_idx;
-                let editing_original = moderation.editing_role_original.clone();
-
-                // Filter roles for this server and collect OWNED data for closures
-                let server_roles: Vec<(usize, String, String, String, u64, i32)> = moderation
-                    .roles
-                    .iter()
-                    .filter(|role| role.server_id == server_id)
-                    .enumerate()
-                    .map(|(ix, role)| {
-                        (
-                            ix,
-                            role.id.clone(),
-                            role.name.clone(),
-                            role.color.clone(),
-                            role.permissions,
-                            role.position,
-                        )
-                    })
-                    .collect();
-
-                let role_rows: Vec<_> = server_roles
-                    .into_iter()
-                    .map(
-                        |(
-                            server_ix,
-                            role_id,
-                            role_name,
-                            role_color,
-                            role_permissions,
-                            role_position,
-                        )| {
-                            let role_id = role_id.clone();
-                            let role_name = role_name.clone();
-                            let role_color = role_color.clone();
-                            let assign_role_id = role_id.clone();
-                            let remove_role_id = role_id.clone();
-                            let assign_server_id = server_id.clone();
-                            let remove_server_id = server_id.clone();
-                            let delete_server_id = server_id.clone();
-                            let delete_role_id = role_id.clone();
-                            let is_editing = editing_idx == Some(server_ix);
-                            let editing_original = editing_original.clone();
-
-                            if is_editing {
-                                // Editing mode: show inline form with Save/Cancel
+                            .child(
                                 div()
-                                    .id(("role-row-edit", server_ix))
-                                    .px_2()
-                                    .py_1()
-                                    .border_b_1()
-                                    .border_color(rgb(0x1f2023))
+                                    .w(px(16.))
+                                    .h(px(16.))
+                                    .rounded(px(8.))
+                                    .bg(rgb(u32::from_str_radix(
+                                        role_color.trim_start_matches('#'),
+                                        16,
+                                    )
+                                    .unwrap_or(0x99aab5)))
+                                    .child(format!("  {}", role_name)),
+                            )
+                            .child(role_color.clone())
+                            .child(role_position.to_string())
+                            .child(crate::moderation::permission_names(role_permissions))
+                            .child(
+                                div()
                                     .flex()
-                                    .items_center()
-                                    .gap_2()
-                                    .text_size(px(12.))
-                                    .text_color(rgb(0xdbdee1))
-                                    .child(
-                                        div()
-                                            .w(px(16.))
-                                            .h(px(16.))
-                                            .rounded(px(8.))
-                                            .bg(rgb(u32::from_str_radix(
-                                                role_color.trim_start_matches('#'),
-                                                16,
-                                            )
-                                            .unwrap_or(0x99aab5)))
-                                            .child(format!("  {}", role_name)),
-                                    )
-                                    .child(
-                                        div()
-                                            .w(px(80.))
-                                            .px_2()
-                                            .py_1()
-                                            .border_1()
-                                            .border_color(rgb(0x404249))
-                                            .bg(rgb(0x383a3f))
-                                            .text_size(px(11.))
-                                            .child(self.role_color_text_field.clone()),
-                                    )
-                                    .child(
-                                        div()
-                                            .w(px(100.))
-                                            .px_2()
-                                            .py_1()
-                                            .border_1()
-                                            .border_color(rgb(0x404249))
-                                            .bg(rgb(0x383a3f))
-                                            .text_size(px(11.))
-                                            .child(self.role_permissions_text_field.clone()),
-                                    )
-                                    .child(
-                                        div()
-                                            .flex()
-                                            .gap_1()
-                                            .child({
-                                                let name = tx(Msg::SaveRole);
-                                                self.press(
-                                                    div()
-                                                        .px_1()
-                                                        .py_0p5()
-                                                        .border_1()
-                                                        .border_color(rgb(0x404249))
-                                                        .bg(rgb(0x404249))
-                                                        .text_size(px(10.))
-                                                        .child(name.clone()),
-                                                    Press::new(
-                                                        format!("role-save-{server_ix}"),
-                                                        name.clone(),
-                                                    ),
+                                    .gap_1()
+                                    .child({
+                                        let name = tx(Msg::ModerationAssignRole);
+                                        self.press(
+                                            div().px_1().py_1().child(name.clone()),
+                                            Press::new(
+                                                format!("assign-role-{}", server_ix),
+                                                format!(
+                                                    "{}: {role_name}",
+                                                    tx(Msg::ModerationAssignRole)
+                                                ),
+                                            ),
+                                            cx,
+                                            move |v, _, cx| {
+                                                v.request_role_confirmation(
+                                                    "assign_role",
+                                                    &assign_server_id,
+                                                    &assign_role_id,
                                                     cx,
-                                                    move |v, _, cx| {
-                                                        let sid = v
-                                                            .state
-                                                            .selected_server
-                                                            .clone()
-                                                            .unwrap_or_default();
-                                                        let name = v
-                                                            .role_name_text_field
-                                                            .read(cx)
-                                                            .text()
-                                                            .trim()
-                                                            .to_string();
-                                                        let color = v
-                                                            .role_color_text_field
-                                                            .read(cx)
-                                                            .text()
-                                                            .trim()
-                                                            .to_string();
-                                                        let perms_str = v
-                                                            .role_permissions_text_field
-                                                            .read(cx)
-                                                            .text()
-                                                            .trim()
-                                                            .to_string();
-                                                        let cmds = v.state.save_role_edit(
-                                                            &sid, &name, &color, &perms_str,
-                                                        );
-                                                        v.dispatch(cmds, cx);
-                                                        cx.notify();
-                                                    },
-                                                )
-                                            })
-                                            .child({
-                                                let name = tx(Msg::ModerationCancel);
-                                                self.press(
-                                                    div()
-                                                        .px_1()
-                                                        .py_0p5()
-                                                        .border_1()
-                                                        .border_color(rgb(0x8b0000))
-                                                        .bg(rgb(0x8b0000))
-                                                        .text_size(px(10.))
-                                                        .text_color(rgb(0xf04747))
-                                                        .child(name.clone()),
-                                                    Press::new(
-                                                        format!("role-cancel-{server_ix}"),
-                                                        name.clone(),
-                                                    ),
+                                                );
+                                            },
+                                        )
+                                    })
+                                    .child({
+                                        let name = tx(Msg::ModerationRemoveRole);
+                                        self.press(
+                                            div().px_1().py_1().child(name.clone()),
+                                            Press::new(
+                                                format!("remove-role-{}", server_ix),
+                                                format!(
+                                                    "{}: {role_name}",
+                                                    tx(Msg::ModerationRemoveRole)
+                                                ),
+                                            ),
+                                            cx,
+                                            move |v, _, cx| {
+                                                v.request_role_confirmation(
+                                                    "remove_role",
+                                                    &remove_server_id,
+                                                    &remove_role_id,
                                                     cx,
-                                                    move |v, _, cx| {
-                                                        // Restore original values in form fields
-                                                        if let Some(orig) = &editing_original {
-                                                            v.role_name_text_field
-                                                                .update(cx, |f, cx| {
-                                                                    f.set_text(&orig.name, cx)
-                                                                });
-                                                            v.role_color_text_field
-                                                                .update(cx, |f, cx| {
-                                                                    f.set_text(&orig.color, cx)
-                                                                });
-                                                            v.role_permissions_text_field.update(
-                                                                cx,
-                                                                |f, cx| {
-                                                                    f.set_text(
-                                                                        &orig
-                                                                            .permissions
-                                                                            .to_string(),
-                                                                        cx,
-                                                                    )
-                                                                },
-                                                            );
-                                                        }
-                                                        let cmds = v.state.cancel_role_edit();
-                                                        v.dispatch(cmds, cx);
-                                                        cx.notify();
-                                                    },
-                                                )
-                                            }),
-                                    )
-                                    .into_any_element()
-                            } else {
-                                // Normal mode: show role with Edit/Delete buttons
+                                                );
+                                            },
+                                        )
+                                    }),
+                            )
+                            .child(
                                 div()
-                                    .id(("role-row", server_ix))
-                                    .px_2()
-                                    .py_1()
-                                    .border_b_1()
-                                    .border_color(rgb(0x1f2023))
                                     .flex()
-                                    .items_center()
-                                    .gap_2()
-                                    .text_size(px(12.))
-                                    .text_color(rgb(0xdbdee1))
-                                    .child(
-                                        div()
-                                            .w(px(16.))
-                                            .h(px(16.))
-                                            .rounded(px(8.))
-                                            .bg(rgb(u32::from_str_radix(
-                                                role_color.trim_start_matches('#'),
-                                                16,
-                                            )
-                                            .unwrap_or(0x99aab5)))
-                                            .child(format!("  {}", role_name)),
-                                    )
-                                    .child(role_color.clone())
-                                    .child(role_position.to_string())
-                                    .child(role_permissions.to_string())
-                                    .child(
-                                        div()
-                                            .flex()
-                                            .gap_1()
-                                            .child({
-                                                let name = tx(Msg::ModerationAssignRole);
-                                                self.press(
-                                                    div().px_1().py_1().child(name.clone()),
-                                                    Press::new(
-                                                        format!("assign-role-{}", server_ix),
-                                                        format!(
-                                                            "{}: {role_name}",
-                                                            tx(Msg::ModerationAssignRole)
-                                                        ),
-                                                    ),
-                                                    cx,
-                                                    move |v, _, cx| {
-                                                        v.request_role_confirmation(
-                                                            "assign_role",
-                                                            &assign_server_id,
-                                                            &assign_role_id,
-                                                            cx,
-                                                        );
-                                                    },
-                                                )
-                                            })
-                                            .child({
-                                                let name = tx(Msg::ModerationRemoveRole);
-                                                self.press(
-                                                    div().px_1().py_1().child(name.clone()),
-                                                    Press::new(
-                                                        format!("remove-role-{}", server_ix),
-                                                        format!(
-                                                            "{}: {role_name}",
-                                                            tx(Msg::ModerationRemoveRole)
-                                                        ),
-                                                    ),
-                                                    cx,
-                                                    move |v, _, cx| {
-                                                        v.request_role_confirmation(
-                                                            "remove_role",
-                                                            &remove_server_id,
-                                                            &remove_role_id,
-                                                            cx,
-                                                        );
-                                                    },
-                                                )
-                                            }),
-                                    )
-                                    .child(
-                                        div()
-                                            .flex()
-                                            .gap_1()
-                                            .child({
-                                                let role_name = role_name.clone();
-                                                let name = tx(Msg::EditRole);
-                                                self.press(
-                                                    div()
-                                                        .px_1()
-                                                        .py_0p5()
-                                                        .border_1()
-                                                        .border_color(rgb(0x404249))
-                                                        .bg(rgb(0x404249))
-                                                        .text_size(px(10.))
-                                                        .child(name.clone()),
-                                                    Press::new(
-                                                        format!("role-edit-{server_ix}"),
-                                                        format!(
-                                                            "{}: {role_name}",
-                                                            tx(Msg::EditRole)
-                                                        ),
-                                                    ),
-                                                    cx,
-                                                    move |v, _, cx| {
-                                                        let cmds =
-                                                            v.state.start_role_edit(server_ix);
-                                                        // Pre-fill form fields with current values
-                                                        v.role_name_text_field
-                                                            .update(cx, |f, cx| {
-                                                                f.set_text(&role_name, cx)
-                                                            });
-                                                        v.role_color_text_field
-                                                            .update(cx, |f, cx| {
-                                                                f.set_text(&role_color, cx)
-                                                            });
-                                                        v.role_permissions_text_field.update(
-                                                            cx,
-                                                            |f, cx| {
-                                                                f.set_text(
-                                                                    &role_permissions.to_string(),
-                                                                    cx,
-                                                                )
-                                                            },
-                                                        );
-                                                        v.dispatch(cmds, cx);
-                                                        cx.notify();
-                                                    },
-                                                )
-                                            })
-                                            .child({
-                                                let name = i18n::t(Msg::Delete);
-                                                self.press(
-                                                    div()
-                                                        .px_1()
-                                                        .py_0p5()
-                                                        .border_1()
-                                                        .border_color(rgb(0x8b0000))
-                                                        .bg(rgb(0x8b0000))
-                                                        .text_size(px(10.))
-                                                        .child(name),
-                                                    Press::new(
-                                                        format!("role-delete-{server_ix}"),
-                                                        format!("{}: {role_name}", tx(Msg::Delete)),
-                                                    ),
-                                                    cx,
-                                                    move |v, _, cx| {
-                                                        let sid = delete_server_id.clone();
-                                                        let rid = delete_role_id.clone();
-                                                        v.state.confirm_destructive(
-                                                            "delete_role",
-                                                            &sid,
-                                                            &rid,
-                                                            "",
-                                                        );
-                                                        cx.notify();
-                                                    },
-                                                )
-                                            }),
-                                    )
-                                    .into_any_element()
-                            }
-                        },
-                    )
-                    .collect();
-                panel = panel.child(div().flex().flex_col().gap_0p5().children(role_rows));
-            }
-            // Create role form
-            panel = panel.child(
-                div()
-                    .id("create-role-form")
-                    .px_3()
-                    .py_2()
-                    .border_t_1()
-                    .border_color(rgb(0x1f2023))
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .text_size(px(12.))
-                            .child(tx(Msg::CreateRole)),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x383a3f))
-                                    .text_size(px(11.))
-                                    .child(self.role_name_text_field.clone()),
+                                    .gap_1()
+                                    .child({
+                                        let name = tx(Msg::EditRole);
+                                        self.press(
+                                            div()
+                                                .px_1()
+                                                .py_0p5()
+                                                .border_1()
+                                                .border_color(rgb(0x404249))
+                                                .bg(rgb(0x404249))
+                                                .text_size(px(10.))
+                                                .child(name.clone()),
+                                            Press::new(
+                                                format!("role-edit-{server_ix}"),
+                                                format!("{}: {role_name}", tx(Msg::EditRole)),
+                                            ),
+                                            cx,
+                                            move |v, _, cx| {
+                                                v.write_role(Some(server_ix), cx);
+                                            },
+                                        )
+                                    })
+                                    .child({
+                                        let name = i18n::t(Msg::Delete);
+                                        self.press(
+                                            div()
+                                                .px_1()
+                                                .py_0p5()
+                                                .border_1()
+                                                .border_color(rgb(0x8b0000))
+                                                .bg(rgb(0x8b0000))
+                                                .text_size(px(10.))
+                                                .child(name),
+                                            Press::new(
+                                                format!("role-delete-{server_ix}"),
+                                                format!("{}: {role_name}", tx(Msg::Delete)),
+                                            ),
+                                            cx,
+                                            move |v, _, cx| {
+                                                let sid = delete_server_id.clone();
+                                                let rid = delete_role_id.clone();
+                                                v.state.confirm_destructive(
+                                                    "delete_role",
+                                                    &sid,
+                                                    &rid,
+                                                    "",
+                                                );
+                                                cx.notify();
+                                            },
+                                        )
+                                    }),
                             )
-                            .child(
-                                div()
-                                    .w(px(80.))
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x383a3f))
-                                    .text_size(px(11.))
-                                    .child(self.role_color_text_field.clone()),
-                            )
-                            .child(
-                                div()
-                                    .w(px(100.))
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x383a3f))
-                                    .text_size(px(11.))
-                                    .child(self.role_permissions_text_field.clone()),
-                            )
-                            .child({
-                                let name = tx(Msg::CreateRole);
-                                self.press(
-                                    div()
-                                        .px_2()
-                                        .py_1()
-                                        .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
-                                        .text_size(px(11.))
-                                        .child(name.clone()),
-                                    Press::new("role-create", name.clone()),
-                                    cx,
-                                    move |v, _, cx| {
-                                        let sid =
-                                            v.state.selected_server.clone().unwrap_or_default();
-                                        let name = v
-                                            .role_name_text_field
-                                            .read(cx)
-                                            .text()
-                                            .trim()
-                                            .to_string();
-                                        let color = v
-                                            .role_color_text_field
-                                            .read(cx)
-                                            .text()
-                                            .trim()
-                                            .to_string();
-                                        let perms_str = v
-                                            .role_permissions_text_field
-                                            .read(cx)
-                                            .text()
-                                            .trim()
-                                            .to_string();
-                                        let permissions = perms_str.parse::<u64>().unwrap_or(0);
-                                        if !name.is_empty() && !color.is_empty() {
-                                            let cmds = v.state.create_role(
-                                                &sid,
-                                                &name,
-                                                &color,
-                                                permissions,
-                                            );
-                                            v.dispatch(cmds, cx);
-                                            // Clear name field after creating
-                                            v.role_name_text_field
-                                                .update(cx, |f, cx| f.set_text("", cx));
-                                        }
-                                        cx.notify();
-                                    },
-                                )
-                            }),
-                    ),
-            );
+                            .into_any_element()
+                    },
+                )
+                .collect();
+            panel = panel.child(div().flex().flex_col().gap_0p5().children(role_rows));
         }
+        panel = panel.children(self.role_form(cx));
         Some(panel.into_any_element())
     }
 
@@ -6399,7 +6085,10 @@ impl ClientView {
                 Panel::Notifications => self.state.load_inbox("all"),
                 Panel::NotificationPrefs => self.state.load_notification_prefs(&server),
                 Panel::Moderation => self.state.load_reports(&server),
-                Panel::Roles => self.state.load_roles(&server),
+                Panel::Roles => {
+                    self.write_role(None, cx);
+                    self.state.load_roles(&server)
+                }
                 Panel::AutoMod => self.state.load_automod(&server),
                 Panel::Community => self.state.load_community(),
                 Panel::Portability => self.state.load_portability(),

@@ -65,6 +65,8 @@ pub enum Field {
     StageTopic,
     BotName,
     BotAbout,
+    RoleName,
+    RoleColor,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,10 +121,12 @@ pub enum Button {
     CancelTopic,
     SaveBot,
     CancelBot,
+    SaveRole,
+    CancelRole,
 }
 
 impl Field {
-    pub const ALL: [Field; 35] = [
+    pub const ALL: [Field; 37] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -158,6 +162,8 @@ impl Field {
         Field::StageTopic,
         Field::BotName,
         Field::BotAbout,
+        Field::RoleName,
+        Field::RoleColor,
     ];
 
     pub fn id(self) -> NodeId {
@@ -197,15 +203,16 @@ impl Field {
             Field::EventEnd => Msg::EventEnd,
             Field::EventTimes => Msg::EventTimes,
             Field::EventGuest => Msg::EventGuest,
-            Field::AssetName | Field::BotName => Msg::AssetName,
+            Field::AssetName | Field::BotName | Field::RoleName => Msg::AssetName,
             Field::BotAbout => Msg::EventAbout,
+            Field::RoleColor => Msg::ColumnColor,
             Field::StageTopic => Msg::ChannelTopic,
         }
     }
 }
 
 impl Button {
-    pub const ALL: [Button; 50] = [
+    pub const ALL: [Button; 52] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -256,6 +263,8 @@ impl Button {
         Button::CancelTopic,
         Button::SaveBot,
         Button::CancelBot,
+        Button::SaveRole,
+        Button::CancelRole,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -311,7 +320,8 @@ impl Button {
             | Button::CancelEvent
             | Button::CancelAsset
             | Button::CancelTopic
-            | Button::CancelBot => Msg::ModerationCancel,
+            | Button::CancelBot
+            | Button::CancelRole => Msg::ModerationCancel,
             Button::ChooseStickers => Msg::AssetChooseFiles,
             Button::EventOnce => Msg::EventOnce,
             Button::EventDaily => Msg::EventDaily,
@@ -334,7 +344,8 @@ impl Button {
             | Button::SaveEvent
             | Button::SaveAsset
             | Button::SaveTopic
-            | Button::SaveBot => Msg::Save,
+            | Button::SaveBot
+            | Button::SaveRole => Msg::Save,
             Button::SaveStatus => Msg::ProfileStatusSave,
             Button::CreatePoll => Msg::PollCreate,
             Button::SendLater => Msg::LaterAdd,
@@ -391,6 +402,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                 return report(l, state)
                     .or_else(|| stage(l, state))
                     .or_else(|| bot(l, state))
+                    .or_else(|| role(l, state))
                     .or_else(|| friend(l, state))
                     .or_else(|| poll(l, state))
                     .or_else(|| later(l, state))
@@ -622,6 +634,30 @@ pub fn event(l: Locale, state: &AppState) -> Option<Form> {
     Some(form)
 }
 
+/// A new role, or the one that is changed. What it may do is chosen above.
+pub fn role(l: Locale, state: &AppState) -> Option<Form> {
+    let moderation = state.moderation.as_ref()?;
+    if !state.is_panel_open(Panel::Roles) || covered(state) {
+        return None;
+    }
+    let changing = moderation.editing_role_idx.is_some();
+    let title = if changing {
+        Msg::EditRole
+    } else {
+        Msg::CreateRole
+    };
+    let buttons = [Button::SaveRole, Button::CancelRole];
+    Some(Form {
+        title: i18n::text(l, title).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![Field::RoleName, Field::RoleColor],
+        buttons: buttons[..1 + usize::from(changing)].to_vec(),
+        error: moderation.roles_error.clone(),
+    })
+}
+
 /// A new bot, or a new webhook of the open channel.
 pub fn bot(l: Locale, state: &AppState) -> Option<Form> {
     let bots = &state.social.bots;
@@ -843,6 +879,8 @@ impl ClientView {
             Field::StageTopic => &self.stage_topic,
             Field::BotName => &self.bot_fields[0],
             Field::BotAbout => &self.bot_fields[1],
+            Field::RoleName => &self.role_name_text_field,
+            Field::RoleColor => &self.role_color_text_field,
             Field::ChannelTopic => &self.topic_field,
             Field::DisplayName => &self.profile_fields[0],
             Field::Bio => &self.profile_fields[1],
@@ -904,6 +942,8 @@ impl ClientView {
             }
             Button::ChooseStickers | Button::SaveAsset => self.submit_asset(cx),
             Button::CancelAsset => self.cancel_asset(cx),
+            Button::SaveRole => self.submit_role(cx),
+            Button::CancelRole => self.write_role(None, cx),
             Button::SaveBot => self.submit_bot(cx),
             Button::CancelBot => self.write_bot(None, cx),
             Button::SaveTopic => self.submit_stage_topic(cx),

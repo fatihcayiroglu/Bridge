@@ -2984,6 +2984,31 @@ mod presses {
     }
 
     #[gpui::test]
+    fn what_a_role_may_do_is_chosen_by_name(cx: &mut TestAppContext) {
+        use bridge_gpui_client::moderation::Cmd as ModCmd;
+        let mut h = with_messages(cx);
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Roles, cx));
+        h.drain();
+        let save = h.button("Kaydet").unwrap();
+        h.ask(save, Action::Click);
+        assert!(h.drain().is_empty(), "it has no name yet");
+        let bots = h.button("Bot komutlarını kullan").unwrap();
+        h.ask(bots, Action::Click);
+        let name = field(&mut h, "Ad").unwrap();
+        h.ask(name, Action::Focus);
+        h.cx.simulate_input("Botçu");
+        let save = h.button("Kaydet").unwrap();
+        h.ask(save, Action::Click);
+        let sent = h.drain();
+        assert!(
+            matches!(&sent[..], [Command::Moderation(ModCmd::CreateRole { name, permissions, .. })]
+                if name == "Botçu" && *permissions == 0x3_9D01 | 1 << 21),
+            "{sent:?}"
+        );
+    }
+
+    #[gpui::test]
     fn bots_are_managed_without_a_mouse(cx: &mut TestAppContext) {
         use bridge_gpui_client::social::{BotChange, BotPage};
         let mut h = with_messages(cx);

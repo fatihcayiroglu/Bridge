@@ -5,6 +5,9 @@
 //! Every route is permission-checked server-side; permission gates (403s) surface as
 //! notices, never as hidden client-side gates pretending authority.
 
+mod role_view;
+pub(crate) use role_view::{NEW_ROLE_PERMISSIONS, permission_names};
+
 use bridge_net::{
     AutomodRule, BanEntry, DataAccessRequest, DiscoverServer, ModerationAuditEntry,
     ModerationAuditLog, ModerationReportEvidence, ModerationReportResolution, ModerationReports,
@@ -1285,7 +1288,7 @@ impl crate::state::AppState {
         server_id: &str,
         name: &str,
         color: &str,
-        permissions_str: &str,
+        permissions: u64,
     ) -> Vec<Command> {
         let Some(m) = self.moderation.as_mut() else {
             return vec![];
@@ -1299,22 +1302,13 @@ impl crate::state::AppState {
         // Validate
         if !is_valid_role_color(color) {
             m.roles_error = Some(crate::i18n::t(crate::i18n::Msg::RoleColorInvalid).into());
-            // Clear editing state on validation error
-            m.editing_role_idx = None;
-            m.editing_role_original = None;
             return vec![];
         }
-        let permissions = match permissions_str.trim().parse::<u64>() {
-            Ok(p) if is_valid_permissions(p) => p,
-            _ => {
-                m.roles_error =
-                    Some(crate::i18n::t(crate::i18n::Msg::RolePermissionsInvalid).into());
-                // Clear editing state on validation error
-                m.editing_role_idx = None;
-                m.editing_role_original = None;
-                return vec![];
-            }
-        };
+        if !is_valid_permissions(permissions) {
+            m.roles_error = Some(crate::i18n::t(crate::i18n::Msg::RolePermissionsInvalid).into());
+            return vec![];
+        }
+        m.roles_error = None;
         let role_id = m.roles[idx].id.clone();
         // Clear editing state
         m.editing_role_idx = None;
@@ -1327,6 +1321,32 @@ impl crate::state::AppState {
             Some(color),
             Some(permissions),
         )
+    }
+
+    /// Save the role that is changed, or make a new one.
+    pub(crate) fn submit_role(
+        &mut self,
+        server_id: &str,
+        name: &str,
+        color: &str,
+        permissions: u64,
+    ) -> Vec<Command> {
+        let Some(m) = self.moderation.as_mut() else {
+            return vec![];
+        };
+        if name.is_empty() {
+            m.roles_error = Some(crate::i18n::t(crate::i18n::Msg::AssetNameNeeded).into());
+            return vec![];
+        }
+        if m.editing_role_idx.is_some() {
+            return self.save_role_edit(server_id, name, color, permissions);
+        }
+        if !is_valid_role_color(color) {
+            m.roles_error = Some(crate::i18n::t(crate::i18n::Msg::RoleColorInvalid).into());
+            return vec![];
+        }
+        m.roles_error = None;
+        self.create_role(server_id, name, color, permissions)
     }
 
     /// Cancel role edit and restore original values.
@@ -3247,7 +3267,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Try to save with invalid color
-        let cmds = s.save_role_edit("s1", "NewName", "invalid-color", "1");
+        let cmds = s.save_role_edit("s1", "NewName", "invalid-color", 1);
         assert!(cmds.is_empty());
         let m = s.moderation.as_ref().unwrap();
         assert!(m.roles_error.is_some());
@@ -3255,8 +3275,8 @@ mod tests {
             m.roles_error.as_deref(),
             Some(crate::i18n::t(crate::i18n::Msg::RoleColorInvalid))
         );
-        // Editing state should be cleared on validation error
-        assert_eq!(m.editing_role_idx, None);
+        // What was written stays, to be corrected.
+        assert_eq!(m.editing_role_idx, Some(0));
     }
 
     #[test]
@@ -3278,7 +3298,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Try to save with invalid permissions (exceeds u32)
-        let cmds = s.save_role_edit("s1", "NewName", "#00ff00", "5000000000");
+        let cmds = s.save_role_edit("s1", "NewName", "#00ff00", 5000000000);
         assert!(cmds.is_empty());
         let m = s.moderation.as_ref().unwrap();
         assert!(m.roles_error.is_some());
@@ -3286,8 +3306,8 @@ mod tests {
             m.roles_error.as_deref(),
             Some(crate::i18n::t(crate::i18n::Msg::RolePermissionsInvalid))
         );
-        // Editing state should be cleared on validation error
-        assert_eq!(m.editing_role_idx, None);
+        // What was written stays, to be corrected.
+        assert_eq!(m.editing_role_idx, Some(0));
     }
 
     #[test]
@@ -3309,7 +3329,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Save with valid inputs
-        let cmds = s.save_role_edit("s1", "NewName", "#00ff00", "2");
+        let cmds = s.save_role_edit("s1", "NewName", "#00ff00", 2);
         assert_eq!(cmds.len(), 1);
         assert!(
             matches!(&cmds[0], Command::Moderation(Cmd::UpdateRole { server_id, role_id, name, color, permissions, generation }) if server_id == "s1" && role_id == "r1" && *name == Some("NewName".to_string()) && *color == Some("#00ff00".to_string()) && *permissions == Some(2) && *generation > 1)
@@ -3338,7 +3358,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Try to save with invalid color - editing state cleared but we can check error
-        let cmds = s.save_role_edit("s1", "NewName", "not-a-color", "1");
+        let cmds = s.save_role_edit("s1", "NewName", "not-a-color", 1);
         assert!(cmds.is_empty());
         let m = s.moderation.as_ref().unwrap();
         assert!(m.roles_error.is_some());
@@ -3384,7 +3404,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Try to save with invalid permissions (too large for u32)
-        let cmds = s.save_role_edit("s1", "NewName", "#00ff00", "5000000000");
+        let cmds = s.save_role_edit("s1", "NewName", "#00ff00", 5000000000);
         assert!(cmds.is_empty());
         let m = s.moderation.as_ref().unwrap();
         assert!(m.roles_error.is_some());
@@ -3412,7 +3432,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Try to save with invalid color (not hex)
-        let cmds = s.save_role_edit("s1", "NewName", "not-a-color", "1");
+        let cmds = s.save_role_edit("s1", "NewName", "not-a-color", 1);
         assert!(cmds.is_empty());
         let m = s.moderation.as_ref().unwrap();
         assert!(m.roles_error.is_some());
@@ -3440,7 +3460,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Test #RGB format
-        let cmds = s.save_role_edit("s1", "NewName", "#abc", "1");
+        let cmds = s.save_role_edit("s1", "NewName", "#abc", 1);
         assert_eq!(cmds.len(), 1);
         // Reset
         s.moderation = Some(Moderation {
@@ -3459,7 +3479,7 @@ mod tests {
         });
         s.start_role_edit(0);
         // Test #RRGGBB format
-        let cmds = s.save_role_edit("s1", "NewName", "#aabbcc", "1");
+        let cmds = s.save_role_edit("s1", "NewName", "#aabbcc", 1);
         assert_eq!(cmds.len(), 1);
     }
 
