@@ -129,6 +129,8 @@ impl AppState {
                 return vec![];
             }
         };
+        let pictures = servers.iter().filter_map(|server| server.icon_url.clone());
+        self.pictures.extend(pictures);
         let mut commands = self.install_servers(servers);
         if self.inbox.selected.is_none() {
             commands.extend(self.select_default_server());

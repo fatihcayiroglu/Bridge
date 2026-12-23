@@ -16,7 +16,7 @@ use bridge_text_field::TextField;
 use crate::a11y;
 use crate::i18n::{self, Locale, Msg};
 use crate::messaging::report::Reason;
-use crate::social::{ChannelKind, EventWriting, GroupWriting, Writing};
+use crate::social::{ChannelKind, EventWriting, GroupWriting, Naming, Writing};
 use crate::state::{AppState, Panel, SignIn};
 use crate::ui::ClientView;
 
@@ -61,6 +61,7 @@ pub enum Field {
     EventEnd,
     EventTimes,
     EventGuest,
+    AssetName,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,10 +108,13 @@ pub enum Button {
     SaveEvent,
     InviteGuest,
     CancelEvent,
+    ChooseStickers,
+    SaveAsset,
+    CancelAsset,
 }
 
 impl Field {
-    pub const ALL: [Field; 31] = [
+    pub const ALL: [Field; 32] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -142,6 +146,7 @@ impl Field {
         Field::EventEnd,
         Field::EventTimes,
         Field::EventGuest,
+        Field::AssetName,
     ];
 
     pub fn id(self) -> NodeId {
@@ -181,12 +186,13 @@ impl Field {
             Field::EventEnd => Msg::EventEnd,
             Field::EventTimes => Msg::EventTimes,
             Field::EventGuest => Msg::EventGuest,
+            Field::AssetName => Msg::AssetName,
         }
     }
 }
 
 impl Button {
-    pub const ALL: [Button; 42] = [
+    pub const ALL: [Button; 45] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -229,6 +235,9 @@ impl Button {
         Button::SaveEvent,
         Button::InviteGuest,
         Button::CancelEvent,
+        Button::ChooseStickers,
+        Button::SaveAsset,
+        Button::CancelAsset,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -276,7 +285,9 @@ impl Button {
             | Button::CancelPoll
             | Button::CancelServer
             | Button::CancelGroup
-            | Button::CancelEvent => Msg::ModerationCancel,
+            | Button::CancelEvent
+            | Button::CancelAsset => Msg::ModerationCancel,
+            Button::ChooseStickers => Msg::AssetChooseFiles,
             Button::EventOnce => Msg::EventOnce,
             Button::EventDaily => Msg::EventDaily,
             Button::EventWeekly => Msg::EventWeekly,
@@ -294,7 +305,8 @@ impl Button {
             | Button::SaveChannel
             | Button::SaveProfile
             | Button::SaveGroup
-            | Button::SaveEvent => Msg::Save,
+            | Button::SaveEvent
+            | Button::SaveAsset => Msg::Save,
             Button::SaveStatus => Msg::ProfileStatusSave,
             Button::CreatePoll => Msg::PollCreate,
             Button::SendLater => Msg::LaterAdd,
@@ -356,6 +368,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                     .or_else(|| group(l, state))
                     .or_else(|| event(l, state))
                     .or_else(|| profile(l, state))
+                    .or_else(|| asset(l, state))
                     .or_else(|| forum(l, state));
             };
             let all = [Button::StepUp, Button::CancelStepUp];
@@ -575,6 +588,32 @@ pub fn event(l: Locale, state: &AppState) -> Option<Form> {
     Some(form)
 }
 
+/// The name of a sticker, a pack of them, or a sound, in its panel.
+pub fn asset(l: Locale, state: &AppState) -> Option<Form> {
+    let assets = &state.social.assets;
+    let shown = |panel| state.is_panel_open(panel) && !covered(state);
+    let (title, button, panel) = match assets.naming.as_ref()? {
+        Naming::Pack => (Msg::StickerPackNew, Button::ChooseStickers, Panel::Stickers),
+        Naming::Sticker { .. } => (Msg::AssetRename, Button::SaveAsset, Panel::Stickers),
+        Naming::Sound(_) => (Msg::AssetRename, Button::SaveAsset, Panel::Sounds),
+    };
+    let mut buttons = vec![button, Button::CancelAsset];
+    // Nothing to send twice while the server answers.
+    if assets.changing() {
+        buttons.remove(0);
+    }
+    let hint = (button == Button::ChooseStickers).then(|| i18n::text(l, Msg::StickerPackHint));
+    shown(panel).then(|| Form {
+        title: i18n::text(l, title).into(),
+        hint: hint.map(str::to_string),
+        choices: vec![],
+        chosen: None,
+        fields: vec![Field::AssetName],
+        buttons,
+        error: assets.refused.clone(),
+    })
+}
+
 /// The words of one's own profile, in the profile panel.
 pub fn profile(l: Locale, state: &AppState) -> Option<Form> {
     if !state.is_panel_open(Panel::Profile) || covered(state) {
@@ -623,7 +662,7 @@ pub fn friend(l: Locale, state: &AppState) -> Option<Form> {
 
 /// The new post of an open forum, or the search in it. The forms of `current` before it go first.
 pub fn forum(l: Locale, state: &AppState) -> Option<Form> {
-    let in_panel = [friend, poll, later, server, profile]
+    let in_panel = [friend, poll, later, server, profile, asset]
         .iter()
         .any(|f| f(l, state).is_some());
     if in_panel || covered(state) || state.forum_channel().is_none() {
@@ -723,6 +762,7 @@ impl ClientView {
             Field::EventEnd => &self.event_fields[4],
             Field::EventTimes => &self.event_fields[5],
             Field::EventGuest => &self.event_guest,
+            Field::AssetName => &self.asset_name,
             Field::ChannelTopic => &self.topic_field,
             Field::DisplayName => &self.profile_fields[0],
             Field::Bio => &self.profile_fields[1],
@@ -782,6 +822,8 @@ impl ClientView {
                 self.state.social.events.repeat = chosen.and_then(|(_, repeat)| *repeat);
                 cx.notify();
             }
+            Button::ChooseStickers | Button::SaveAsset => self.submit_asset(cx),
+            Button::CancelAsset => self.cancel_asset(cx),
             Button::SaveProfile => self.save_profile(cx),
             Button::SaveStatus => self.save_status_text(cx),
             Button::KindText | Button::KindVoice | Button::KindForum => {

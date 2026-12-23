@@ -29,9 +29,9 @@ fn coming_label(coming: Coming) -> Msg {
 
 type Run = Box<dyn Fn(&mut ClientView, &mut Context<ClientView>)>;
 
-const GREY: u32 = 0x949ba4;
+pub(super) const GREY: u32 = 0x949ba4;
 const YELLOW: u32 = 0xf0b232;
-const RED: u32 = 0xf23f43;
+pub(super) const RED: u32 = 0xf23f43;
 const HOUR_MS: i64 = 3_600_000;
 const QUARTER_MS: i64 = HOUR_MS / 4;
 
@@ -41,7 +41,7 @@ pub(crate) fn channel_name(channel: &Channel) -> String {
     format!("{mark} {}{limit}", channel.name)
 }
 
-fn panel(id: &'static str, title: Msg) -> gpui::Stateful<gpui::Div> {
+pub(super) fn panel(id: &'static str, title: Msg) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .w_full()
@@ -62,11 +62,11 @@ fn panel(id: &'static str, title: Msg) -> gpui::Stateful<gpui::Div> {
         )
 }
 
-fn line(text: impl Into<String>, color: u32) -> gpui::Div {
+pub(super) fn line(text: impl Into<String>, color: u32) -> gpui::Div {
     div().text_color(rgb(color)).child(text.into())
 }
 
-fn heading(text: impl Into<String>) -> gpui::Div {
+pub(super) fn heading(text: impl Into<String>) -> gpui::Div {
     line(text, GREY).pt_2().font_weight(FontWeight::SEMIBOLD)
 }
 
@@ -80,12 +80,17 @@ fn slow_label(seconds: u32) -> String {
     i18n::tf(msg, &[("n", &n.to_string())])
 }
 
-fn row() -> gpui::Div {
+pub(super) fn row() -> gpui::Div {
     div().flex().flex_wrap().items_center().gap_1()
 }
 
 /// What there is to say about a list besides its rows.
-fn state_of<T>(list: &Listing<T>, empty: bool, failed: Msg, none: Msg) -> Option<gpui::Div> {
+pub(super) fn state_of<T>(
+    list: &Listing<T>,
+    empty: bool,
+    failed: Msg,
+    none: Msg,
+) -> Option<gpui::Div> {
     if let Some(e) = &list.error {
         return Some(line(format!("{} {e}", t(failed)), YELLOW));
     }
@@ -110,7 +115,7 @@ fn name_of(user: Option<&User>) -> String {
 
 impl ClientView {
     /// A button with the words `label`. `about` completes them for somebody who cannot see the row.
-    fn small(
+    pub(super) fn small(
         &self,
         key: String,
         label: Msg,
@@ -419,7 +424,7 @@ impl ClientView {
     }
 
     /// A small button that is on or off.
-    fn chip(
+    pub(super) fn chip(
         &self,
         key: String,
         label: &str,
@@ -431,7 +436,7 @@ impl ClientView {
     }
 
     /// `about` completes the label for somebody who cannot see the row.
-    fn chip_about(
+    pub(super) fn chip_about(
         &self,
         key: String,
         label: &str,
@@ -1173,7 +1178,14 @@ impl ClientView {
             }
             _ => {}
         }
-        view = view.child(heading(name.clone())).child(actions);
+        let picture = self.state.may_manage_assets().then(|| {
+            let url = server.icon_url.as_ref();
+            self.picture_part("server", name, url, cx, AppState::server_picture)
+        });
+        view = view
+            .child(heading(name.clone()))
+            .child(actions)
+            .children(picture);
         if let Some(channel) = self.state.edited_channel() {
             view = view.children(self.channel_settings(channel, cx));
         }
@@ -1608,7 +1620,14 @@ impl ClientView {
     pub(crate) fn profile_panel(&self, cx: &Context<Self>) -> AnyElement {
         type Choices = &'static [(&'static str, Msg)];
         type Choose = fn(&mut AppState, &str) -> Vec<Command>;
-        let mut view = panel("profile-panel", Msg::Profile);
+        let picture = self.state.me.as_ref().and_then(|me| me.avatar_url.as_ref());
+        let mut view = panel("profile-panel", Msg::Profile).child(self.picture_part(
+            "own",
+            "",
+            picture,
+            cx,
+            AppState::own_picture,
+        ));
         if let Some(form) = crate::forms::profile(i18n::locale(), &self.state) {
             view = view.child(self.form_view(&form, cx));
         }
@@ -1740,6 +1759,9 @@ impl ClientView {
                 field.update(cx, |f, cx| f.set_text(&text, cx));
             }
             self.event_guest.update(cx, |f, cx| f.set_text("", cx));
+        }
+        if let Some(name) = self.state.social.assets.fill.take() {
+            self.asset_name.update(cx, |f, cx| f.set_text(&name, cx));
         }
         if let Some(texts) = self.state.social.profile.fill.take() {
             for (field, text) in self.profile_fields.iter().zip(texts) {

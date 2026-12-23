@@ -4,11 +4,10 @@ use bridge_net::{Coming, EVENT_TIMES, EventDraft, EventPerson, EventScope, Repea
 use chrono::{DateTime, Months, TimeDelta, Utc};
 
 use super::later::time;
-use super::{Cmd, Listing, MANAGE_CHANNELS, s, when};
+use super::{Cmd, Listing, MANAGE_CHANNELS, MANAGE_SERVER, s, when};
 use crate::i18n::{self, Msg};
 use crate::state::{AppState, Command, ConnState, Panel};
 
-const MANAGE_SERVER: u64 = 1 << 3;
 /// What is offered for a new event until something else is written.
 const TIMES: u32 = 4;
 /// The server answers 20 of these questions in a minute, and in a large server somebody answers an

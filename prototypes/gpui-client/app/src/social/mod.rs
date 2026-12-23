@@ -4,6 +4,8 @@
 //! After every change the list is read again: what is shown is what the server has. An answer to
 //! anything but the newest request is dropped.
 
+mod asset_view;
+mod assets;
 mod channels;
 mod events;
 mod forum;
@@ -14,6 +16,9 @@ mod profile;
 mod servers;
 mod view;
 
+pub use assets::{
+    Assets, LOUDNESS, Loudness, Naming, STICKER_NAME_MAX, SoundChange, StickerChange,
+};
 pub use channels::{BITRATES, CategoryChange, Rules, heading_above};
 pub use events::{EventChange, EventPage, EventRef, EventWriting, Events, event_ref};
 pub use forum::{Forum, ForumChange};
@@ -30,7 +35,8 @@ pub use servers::{
 
 use bridge_net::{
     BlockedUser, ChannelRule, ChannelRules, EventScope, ForumPosts, ForumQuery, FriendRequest,
-    GroupDm, Message, Poll, SavedDestination, SavedItem, SavedKind, ScheduledMessage, Thread, User,
+    GroupDm, Message, Poll, SavedDestination, SavedItem, SavedKind, ScheduledMessage, Sound,
+    SoundView, StickerPack, Thread, User,
 };
 
 use crate::i18n::{self, Msg};
@@ -42,6 +48,7 @@ use view::when;
 const ADMINISTRATOR: u64 = 1 << 30;
 const MANAGE_MESSAGES: u64 = 1 << 9;
 const MANAGE_CHANNELS: u64 = 1 << 1;
+const MANAGE_SERVER: u64 = 1 << 3;
 
 /// Backend work (wrapped in `state::Command::Social`).
 #[derive(Debug, Clone, PartialEq)]
@@ -125,6 +132,30 @@ pub enum Cmd {
     Profile {
         generation: u64,
         change: Option<ProfileChange>,
+    },
+    /// Make the change, if any, then read the packs.
+    Stickers {
+        generation: u64,
+        server_id: String,
+        change: Option<StickerChange>,
+    },
+    SendSticker {
+        server_id: String,
+        channel_id: String,
+        pack: String,
+        sticker: String,
+    },
+    /// Make the change, if any, then read the sounds.
+    Sounds {
+        generation: u64,
+        server_id: String,
+        view: SoundView,
+        change: Option<SoundChange>,
+    },
+    /// For the others in the voice channel.
+    PlaySound {
+        channel_id: String,
+        sound_id: String,
     },
 }
 
@@ -232,6 +263,18 @@ pub enum Event {
         refused: Option<String>,
         me: Option<User>,
     },
+    Stickers {
+        generation: u64,
+        refused: Option<String>,
+        result: Result<Vec<StickerPack>, String>,
+    },
+    Sounds {
+        generation: u64,
+        refused: Option<String>,
+        result: Result<Vec<Sound>, String>,
+    },
+    /// Something without a list of its own did not work.
+    Failed(String),
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -322,6 +365,7 @@ pub struct Social {
     pub rules: Rules,
     pub groups: Groups,
     pub profile: Profile,
+    pub assets: Assets,
     /// Counts on when the account changes, so that no answer to the last one fits.
     generation: u64,
 }
@@ -344,6 +388,7 @@ impl Social {
         self.events = Events::of_another_account();
         self.servers = Servers::of_another_account();
         self.profile = Profile::of_another_account();
+        self.assets = Assets::of_another_account();
     }
 
     /// What is known stays on screen until the new answer is there.
@@ -364,6 +409,7 @@ impl Social {
         self.rules.interrupted();
         self.groups.interrupted();
         self.profile.interrupted();
+        self.assets.interrupted();
         self.permissions = None;
         self.permissions_asked = None;
     }
@@ -615,6 +661,7 @@ impl AppState {
         let now = chrono::Utc::now().timestamp_millis();
         due.extend(self.events_due(now));
         due.extend(self.later_due(now));
+        due.extend(self.assets_due(now));
         due
     }
 
@@ -712,6 +759,17 @@ impl AppState {
                     self.say(Msg::ActionFailed);
                 }
             }
+            Event::Stickers {
+                generation,
+                refused,
+                result,
+            } => self.apply_stickers(generation, refused, result),
+            Event::Sounds {
+                generation,
+                refused,
+                result,
+            } => self.apply_sounds(generation, refused, result),
+            Event::Failed(why) => self.inbox.notice = Some(why),
             Event::Kept(result) => {
                 self.say(match result {
                     Ok(true) => Msg::SavedAdded,

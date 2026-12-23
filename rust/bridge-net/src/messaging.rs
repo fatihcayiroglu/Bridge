@@ -1205,6 +1205,15 @@ pub enum MessagingEvent {
     ForumChanged { deleted: Option<String> },
     /// `poll:{created,updated,deleted}`: the polls of a channel changed.
     PollsChanged { channel_id: String },
+    /// `soundboard:{created,updated,deleted}`: the sounds of a server changed.
+    SoundsChanged { server_id: String },
+    /// Somebody else in the voice channel played a sound.
+    SoundPlayed {
+        channel_id: String,
+        url: String,
+        name: String,
+        by: Option<(String, String)>,
+    },
     /// Something about the events of a server or channel this person sees.
     EventsChanged,
     /// This person was invited to an event.
@@ -1259,6 +1268,21 @@ pub fn classify(event: &str, v: &Value) -> Option<MessagingEvent> {
         "poll:created" | "poll:updated" | "poll:deleted" => MessagingEvent::PollsChanged {
             channel_id: s("channelId")?,
         },
+        "soundboard:created" | "soundboard:updated" | "soundboard:deleted" => {
+            MessagingEvent::SoundsChanged {
+                server_id: s("serverId")?,
+            }
+        }
+        "soundboard:play" => {
+            let by = v.get("playedBy");
+            let text = |k: &str| Some(by?.get(k)?.as_str()?.to_string());
+            MessagingEvent::SoundPlayed {
+                channel_id: s("channelId")?,
+                url: s("soundUrl")?,
+                name: s("soundName").unwrap_or_default(),
+                by: text("id").zip(text("displayName")),
+            }
+        }
         "server:event:created"
         | "server:event:updated"
         | "server:event:deleted"

@@ -1,6 +1,8 @@
 //! A server of one's own: creating one, joining with an invite, inviting others, its channels, and
 //! leaving.
 
+use std::path::PathBuf;
+
 use bridge_net::{ChannelPlace, ChannelSetting};
 
 use super::channels::CategoryChange;
@@ -81,6 +83,11 @@ pub enum ServerChange {
     Rename {
         server_id: String,
         name: String,
+    },
+    /// `None` takes the picture away.
+    Picture {
+        server_id: String,
+        file: Option<PathBuf>,
     },
     Delete {
         server_id: String,
@@ -192,6 +199,18 @@ impl AppState {
         if let Some(name) = server.map(|server| server.name.clone()) {
             self.write_server(Some(Writing::Rename));
             self.social.servers.fill = Some([name, String::new()]);
+        }
+    }
+
+    /// `None` takes the picture of the open server away.
+    pub fn server_picture(&mut self, file: Option<PathBuf>) -> Vec<Command> {
+        match self
+            .selected_server
+            .clone()
+            .filter(|_| self.may_manage_assets())
+        {
+            Some(server_id) => self.change_server(ServerChange::Picture { server_id, file }),
+            None => vec![],
         }
     }
 
@@ -395,6 +414,7 @@ impl AppState {
             ServerChange::Leave { .. } | ServerChange::Delete { .. } => {
                 vec![self.reload_servers()]
             }
+            ServerChange::Picture { .. } => vec![self.reload_servers()],
             ServerChange::Rename { .. } => {
                 self.write_server(None);
                 self.inbox.notice = Some(i18n::t(Msg::ServerSaved).into());

@@ -376,6 +376,7 @@ pub struct ClientView {
     /// Title, about, place, start, end, how many times.
     pub event_fields: [Entity<TextField>; 6],
     pub event_guest: Entity<TextField>,
+    pub asset_name: Entity<TextField>,
     pub server_field: Entity<TextField>,
     pub topic_field: Entity<TextField>,
     /// Name, about, pronouns, the words of the status.
@@ -395,7 +396,7 @@ pub struct ClientView {
     video_grid: Option<Entity<VideoGrid>>,
     media_picker: bool,
     /// Decoded inline images by attachment URL (built once per URL).
-    images: HashMap<String, Arc<Image>>,
+    pub(crate) images: HashMap<String, Arc<Image>>,
     pub channels_focus: FocusHandle,
     pub messages_focus: FocusHandle,
     pub thread_focus: FocusHandle,
@@ -597,6 +598,13 @@ impl ClientView {
         cx.subscribe(&event_guest, |this, _, ev: &TextFieldEvent, cx| {
             if let TextFieldEvent::Submitted(_) = ev {
                 this.submit_event_guest(cx);
+            }
+        })
+        .detach();
+        let asset_name = cx.new(single_line("", crate::social::STICKER_NAME_MAX));
+        cx.subscribe(&asset_name, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_asset(cx);
             }
         })
         .detach();
@@ -816,6 +824,7 @@ impl ClientView {
             later_fields,
             event_fields,
             event_guest,
+            asset_name,
             server_field,
             topic_field,
             profile_fields,
@@ -6386,6 +6395,11 @@ impl ClientView {
                     commands
                 }
                 Panel::Profile => self.state.open_profile(),
+                Panel::Stickers | Panel::Sounds => {
+                    let commands = self.state.open_assets(now_ms() as i64);
+                    self.fill_now(cx);
+                    commands
+                }
                 Panel::Events => {
                     self.write_event(None, cx);
                     self.state.open_events(now_ms() as i64)
@@ -6417,6 +6431,8 @@ impl ClientView {
             (Panel::Polls, "📊", Msg::Polls),
             (Panel::Later, "🕒", Msg::Later),
             (Panel::Events, "📅", Msg::Events),
+            (Panel::Stickers, "🧩", Msg::Stickers),
+            (Panel::Sounds, "📯", Msg::Soundboard),
             (Panel::Groups, "👪", Msg::Groups),
             (Panel::Servers, "➕", Msg::ServerAdd),
             (Panel::Profile, "👤", Msg::Profile),
@@ -6927,12 +6943,18 @@ impl ClientView {
             let selected = sel_server.as_deref() == Some(s.id.as_str());
             {
                 let name = s.name.clone();
+                let picture = s.icon_url.as_ref().and_then(|url| self.images.get(url));
+                let picture = picture.map(|p| img(p.clone()).size(px(20.)).rounded(px(4.)));
                 self.press(
                     div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
                         .px_2()
                         .py_1()
                         .rounded(px(4.))
                         .when(selected, |d| d.bg(rgb(0x404249)))
+                        .children(picture)
                         .child(name.clone()),
                     Press::new(format!("server-{i}"), name.clone()).node(a11y::server_id(i)),
                     cx,
@@ -7835,6 +7857,12 @@ impl ClientView {
                     })
                     .when(self.state.is_panel_open(Panel::Groups), |d| {
                         d.child(self.groups_panel(cx))
+                    })
+                    .when(self.state.is_panel_open(Panel::Stickers), |d| {
+                        d.child(self.stickers_panel(cx))
+                    })
+                    .when(self.state.is_panel_open(Panel::Sounds), |d| {
+                        d.child(self.sounds_panel(cx))
                     })
                     .when(self.state.is_panel_open(Panel::Servers), |d| {
                         d.child(self.servers_panel(cx))

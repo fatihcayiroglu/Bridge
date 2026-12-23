@@ -998,6 +998,8 @@ pub enum Panel {
     Servers,
     Groups,
     Profile,
+    Stickers,
+    Sounds,
 }
 
 /// A destructive moderation request is bound to its originating identity and scope.
@@ -1070,6 +1072,9 @@ pub struct AppState {
     /// A refusal that arrived before any Chess panel existed.
     pub chess_notice: Option<String>,
     pub voice_prefs: VoicePrefs,
+    pub sound_loudness: social::Loudness,
+    /// Pictures that no message brought: stickers, servers, this person.
+    pub(crate) pictures: Vec<String>,
     pub audio_devices: AudioDevices,
     pub audio_levels: AudioLevels,
     pub capture_targets: CaptureChoices,
@@ -3288,6 +3293,7 @@ impl AppState {
                 self.draw = None;
                 self.clear_draw_activity_panel();
                 self.clear_watch_panel();
+                self.pictures.extend(user.avatar_url.clone());
                 self.me = Some(user);
                 vec![self.reload_servers()]
             }
@@ -4109,7 +4115,7 @@ impl AppState {
         vec![]
     }
 
-    pub(crate) fn toggle_panel(&mut self, panel: Panel) {
+    pub fn toggle_panel(&mut self, panel: Panel) {
         self.confirm_destructive_cancel();
         if self.active_panel == Some(panel) {
             self.active_panel = None;

@@ -28,6 +28,11 @@ enum Done {
         url: String,
         sound: Result<Sound, String>,
     },
+    Effect {
+        url: String,
+        percent: u8,
+        sound: Result<Sound, String>,
+    },
 }
 
 pub(crate) struct Worker {
@@ -47,7 +52,15 @@ struct Bench {
     player: Option<(String, Player, Duration)>,
     /// The last one that was heard, for when it is heard again.
     loaded: Option<(String, Sound)>,
+    /// Of the soundboard, the newest last.
+    effects: Vec<Player>,
+    /// Those that were heard, the last used last.
+    sounds: Vec<(String, Sound)>,
 }
+
+/// At once; the oldest ends for another one.
+const EFFECTS: usize = 4;
+const SOUNDS_KEPT: usize = 24;
 
 /// Runs `work`, which waits for a device or the processor, beside everything else.
 async fn blocking<T: Send + 'static>(
@@ -182,6 +195,33 @@ impl Worker {
                     });
                 });
             }
+            Cmd::Sound { url, percent } => {
+                let kept = bench.sounds.iter().position(|(of, _)| *of == url);
+                if let Some(kept) = kept.map(|at| bench.sounds.remove(at)) {
+                    let sound = Ok(kept.1);
+                    let effect = Done::Effect {
+                        url,
+                        percent,
+                        sound,
+                    };
+                    return self.done(effect, bench).await;
+                }
+                let (api, token, done) = (self.api.clone(), self.token.clone(), done.clone());
+                tasks.spawn(async move {
+                    let sound = match url.strip_prefix("bridge-sound:") {
+                        Some(name) => tones(name).ok_or_else(|| url.clone()),
+                        None => match api.download(&token, &url).await {
+                            Ok((_, file)) => blocking(move || decode(file)).await,
+                            Err(e) => Err(err_text(&e)),
+                        },
+                    };
+                    let _ = done.send(Done::Effect {
+                        url,
+                        percent,
+                        sound: sound.map(Arc::new),
+                    });
+                });
+            }
             Cmd::Ask(messages) => {
                 let (api, token, ev) = (self.api.clone(), self.token.clone(), self.ev.clone());
                 tasks.spawn(async move {
@@ -204,6 +244,35 @@ impl Worker {
                 self.say(Event::Sent);
             }
             Done::Sent(Err(e)) => self.say(Event::Failed(e)),
+            Done::Effect {
+                url,
+                percent,
+                sound,
+            } => {
+                let sound = match sound {
+                    Ok(sound) => sound,
+                    Err(e) => return self.say(Event::Silent(e)),
+                };
+                if bench.sounds.len() == SOUNDS_KEPT {
+                    bench.sounds.remove(0);
+                }
+                bench.sounds.push((url, sound.clone()));
+                let device = self.devices.lock().unwrap().output.clone();
+                let open = move || {
+                    let speaker = SpeakerSink::open(device.as_deref(), VoiceControls::new())?;
+                    let quieter = |s: &i16| (i32::from(*s) * i32::from(percent) / 100) as i16;
+                    let sound = Arc::new(sound.iter().map(quieter).collect());
+                    Player::start(sound, Duration::ZERO, speaker)
+                };
+                bench.effects.retain(|effect| !effect.ended());
+                if bench.effects.len() == EFFECTS {
+                    bench.effects.remove(0);
+                }
+                match blocking(open).await {
+                    Ok(player) => bench.effects.push(player),
+                    Err(e) => self.say(Event::Silent(e)),
+                }
+            }
             Done::Loaded {
                 message,
                 url,
@@ -240,6 +309,25 @@ impl Worker {
     }
 }
 
+/// The sounds every client makes itself (`client/js/soundboard.ts`): a few falling tones.
+fn tones(name: &str) -> Option<Vec<i16>> {
+    let tones: &[f64] = match name {
+        "chime" => &[523., 659., 784.],
+        "pop" => &[740., 420.],
+        "drum" => &[150., 90.],
+        "notify" => &[660., 880.],
+        _ => return None,
+    };
+    const RATE: usize = 48_000;
+    const EACH: usize = RATE * 9 / 100;
+    let sample = |at: usize| {
+        let fading = 1. - (at % EACH) as f64 / EACH as f64;
+        let turns = tones[at / EACH] * at as f64 / RATE as f64;
+        ((turns * std::f64::consts::TAU).sin() * fading * 0.28 * 32767.).round() as i16
+    };
+    Some((0..tones.len() * EACH).map(sample).collect())
+}
+
 const ATTEMPTS: u32 = 3;
 
 /// Tries again where that can help; the key keeps it from being posted twice.
@@ -270,5 +358,20 @@ async fn send(
         }
         tokio::time::sleep(Duration::from_secs(attempt.into())).await;
         attempt += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_built_in_sounds_are_those_of_the_server() {
+        for (name, tones_in_it) in [("chime", 3), ("pop", 2), ("drum", 2), ("notify", 2)] {
+            let sound = tones(name).unwrap();
+            assert_eq!(length(sound.len()), Duration::from_millis(90 * tones_in_it));
+            assert!(sound.iter().any(|s| *s > 7000), "{name}");
+        }
+        assert!(tones("other").is_none());
     }
 }

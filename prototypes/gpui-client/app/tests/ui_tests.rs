@@ -2903,6 +2903,91 @@ mod presses {
     }
 
     #[gpui::test]
+    fn stickers_and_sounds_are_used_without_a_mouse(cx: &mut TestAppContext) {
+        use bridge_gpui_client::{notes, social::StickerChange};
+        let mut h = with_messages(cx);
+        let server = h
+            .view
+            .read_with(h.cx, |v, _| v.state.selected_server.clone());
+        h.feed(NetEvent::Social(SocialEvent::Permissions {
+            server_id: server.unwrap(),
+            bits: Some(1 << 3),
+        }));
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Stickers, cx));
+        let stickers = |h: &mut Harness| match social(h.drain()) {
+            SocialCmd::Stickers {
+                generation, change, ..
+            } => (generation, change),
+            other => panic!("{other:?}"),
+        };
+        let packs = |h: &mut Harness, generation| {
+            let packs = json!([{ "_id": "p1", "name": "Kediler",
+                "stickers": [{ "id": "k1", "name": "mır", "url": "/uploads/stickers/a.png" }] }]);
+            h.feed(NetEvent::Social(SocialEvent::Stickers {
+                generation,
+                refused: None,
+                result: Ok(serde_json::from_value(packs).unwrap()),
+            }));
+        };
+        let (generation, _) = stickers(&mut h);
+        packs(&mut h, generation);
+        assert!(h.drain().iter().any(|c| matches!(c,
+            Command::Messaging(MsgCmd::FetchAttachment { url }) if url.ends_with("a.png"))));
+        let send = h.button_like("Çıkartma: mır").unwrap();
+        h.ask(send, Action::Click);
+        assert!(matches!(social(h.drain()),
+            SocialCmd::SendSticker { pack, sticker, .. } if pack == "p1" && sticker == "k1"));
+        let rename = h.button("Yeniden adlandır: mır").unwrap();
+        h.ask(rename, Action::Click);
+        let name = field(&mut h, "Ad").unwrap();
+        h.ask(name, Action::Focus);
+        h.cx.simulate_input("!");
+        let save = h.button("Kaydet").unwrap();
+        h.ask(save, Action::Click);
+        let (generation, change) = stickers(&mut h);
+        assert!(
+            matches!(&change, Some(StickerChange::Rename { name, .. }) if name == "mır!"),
+            "{change:?}"
+        );
+        packs(&mut h, generation);
+        assert!(field(&mut h, "Ad").is_none(), "it was saved");
+        let delete = h.button_like("Sil: Kediler").unwrap();
+        h.ask(delete, Action::Click);
+        assert!(h.drain().is_empty(), "asked first");
+        let yes = h.button("Sil: Kediler").unwrap();
+        h.ask(yes, Action::Click);
+        assert_eq!(stickers(&mut h).1, Some(StickerChange::Delete("p1".into())));
+
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Sounds, cx));
+        let SocialCmd::Sounds { generation, .. } = social(h.drain()) else {
+            panic!()
+        };
+        let sound = json!([{ "_id": "global:pop", "name": "Pop", "emoji": "🪩", "scope": "global",
+            "url": "bridge-sound:pop", "favorite": false }]);
+        h.feed(NetEvent::Social(SocialEvent::Sounds {
+            generation,
+            refused: None,
+            result: Ok(serde_json::from_value(sound).unwrap()),
+        }));
+        assert!(h.button("Yeniden adlandır: Pop").is_none(), "built in");
+        let play = h.button("Çal: Pop").unwrap();
+        h.ask(play, Action::Click);
+        assert!(matches!(&h.drain()[..],
+            [Command::Note(notes::Cmd::Sound { url, percent: 80 })] if url == "bridge-sound:pop"));
+        let star = h.button("Favori: Pop").unwrap();
+        h.ask(star, Action::Click);
+        assert!(matches!(
+            social(h.drain()),
+            SocialCmd::Sounds {
+                change: Some(_),
+                ..
+            }
+        ));
+    }
+
+    #[gpui::test]
     fn an_event_is_planned_and_answered_without_a_mouse(cx: &mut TestAppContext) {
         use bridge_gpui_client::social::{EventChange, EventPage};
         let mut h = with_messages(cx);

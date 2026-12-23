@@ -441,6 +441,22 @@ impl Realtime {
         self.send_payload(payload, ack_id, timeout).await
     }
 
+    /// The server keeps a copy of the sticker in the message, so it needs no upload.
+    pub async fn send_sticker(
+        &self,
+        server_id: &str,
+        channel_id: &str,
+        pack: &str,
+        sticker: &str,
+        timeout: Duration,
+    ) -> Result<SendAck> {
+        let payload = json!({
+            "channelId": channel_id, "serverId": server_id, "content": "",
+            "type": "sticker", "stickerPackId": pack, "stickerId": sticker,
+        });
+        self.send_payload(payload, None, timeout).await
+    }
+
     async fn send_payload(
         &self,
         mut payload: Value,

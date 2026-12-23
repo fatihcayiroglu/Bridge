@@ -19,8 +19,8 @@ use bridge_gpui_client::{
     i18n::{self, Msg},
     media::CaptureTarget,
     notes::Stage,
-    social::{Ask, ChannelKind, GroupAsk, GroupWriting, Writing},
-    state::{AppState, Command, ConnState},
+    social::{Ask, ChannelKind, GroupAsk, GroupWriting, SoundChange, StickerChange, Writing},
+    state::{AppState, Command, ConnState, Panel, VoicePhase},
     video::VideoTiles,
 };
 use bridge_net::{Api, Channel, ChannelSetting, random_id};
@@ -97,7 +97,7 @@ fn wait_all(clients: &mut [Client], what: &str, ready: impl Fn(&[Client]) -> boo
     // The news can be faster than the answer to the one who made the change.
     let busy = |c: &Client| {
         let s = &c.state.social;
-        s.servers.changing() || s.groups.changing() || s.rules.list.loading
+        s.servers.changing() || s.groups.changing() || s.assets.changing() || s.rules.list.loading
     };
     while clients.iter().any(busy) || !ready(clients) {
         if Instant::now() >= deadline {
@@ -108,6 +108,11 @@ fn wait_all(clients: &mut [Client], what: &str, ready: impl Fn(&[Client]) -> boo
                 let channels = s.channels.values().flatten();
                 let channels: Vec<_> = channels.map(|c| (&c.name, &c.topic)).collect();
                 eprintln!("  {:?} {channels:?}", s.selected_server);
+                let last = s
+                    .current_log()
+                    .and_then(|log| Some((log.rows.last()?, &log.meta)));
+                let last = last.map(|(row, meta)| (row, meta.get(&row.id)));
+                eprintln!("  {last:?} {:?}", s.social.assets);
             }
             panic!("timed out: {what}");
         }
@@ -348,6 +353,7 @@ fn two_people_share_a_server_and_call_each_other() {
     servers(both);
     calls(both, &ids[1]);
     voice_messages(both, &ids);
+    assets(both);
     settings(both, &password);
     profile(both);
     for client in clients {
@@ -402,7 +408,8 @@ fn voice_messages(both: &mut [Client; 2], ids: &[String; 2]) {
         );
         let (message, file, info) = voice(&both[1]).unwrap();
         assert!(file.is_sound());
-        assert!(info.bars.iter().filter(|bar| **bar > 40).count() > 32);
+        let loud = info.bars.iter().filter(|bar| **bar > 40).count();
+        assert!(loud > 32, "{info:?}");
         both[1].act(|s| s.play_note(&message));
         wait(both, "it is played", |_, b| {
             let playing = b.state.notes.playing.as_ref();
@@ -420,6 +427,153 @@ fn voice_messages(both: &mut [Client; 2], ids: &[String; 2]) {
     }
     over.store(true, Ordering::Release);
     speaking.join().unwrap();
+}
+
+/// A valid one-pixel PNG.
+const PIXEL: &[u8] = &[
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0,
+    1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 13, 0x49, 0x44, 0x41, 0x54,
+    0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0, 5, 0, 1, 0xff, 0x89, 0x99, 0x3d, 0x1d, 0, 0,
+    0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+];
+
+/// Half a second of a tone, 8 kHz, one channel.
+fn wav() -> Vec<u8> {
+    let sample = |n: u32| (f64::from(n) * 0.345).sin() * 9000.0;
+    let sound: Vec<u8> = (0..4000)
+        .flat_map(|n| (sample(n) as i16).to_le_bytes())
+        .collect();
+    let mut file = b"RIFF".to_vec();
+    file.extend((36 + sound.len() as u32).to_le_bytes());
+    file.extend(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
+    file.extend(8000u32.to_le_bytes());
+    file.extend(16000u32.to_le_bytes());
+    file.extend(b"\x02\0\x10\0data");
+    file.extend((sound.len() as u32).to_le_bytes());
+    file.extend(sound);
+    file
+}
+
+/// Stickers, the pictures of the server and its owner, and the soundboard in a voice channel.
+fn assets(both: &mut [Client; 2]) {
+    let folder = env::temp_dir().join(random_id("assets"));
+    std::fs::create_dir(&folder).unwrap();
+    let (picture, sound) = (folder.join("gülen 花.png"), folder.join("çan.wav"));
+    std::fs::write(&picture, PIXEL).unwrap();
+    std::fs::write(&sound, wav()).unwrap();
+
+    for client in both.iter_mut() {
+        client.state.toggle_panel(Panel::Stickers);
+    }
+    wait(both, "there are no stickers yet", |a, b| {
+        let empty = |c: &Client| {
+            let packs = c.state.social.assets.packs.items.as_ref();
+            packs.is_some_and(Vec::is_empty)
+        };
+        empty(a) && empty(b)
+    });
+    both[0].act(|s| s.create_pack("Yüzler".into(), vec![picture.clone()]));
+    wait(both, "a pack is made, called what its file is", |a, _| {
+        let packs = a.state.social.assets.packs.items.iter().flatten();
+        let named = |p: &bridge_net::StickerPack| p.stickers[0].name == "gülen 花";
+        packs.last().is_some_and(named)
+    });
+    let pack = both[0].state.social.assets.packs.items.as_ref().unwrap()[0].clone();
+    let sticker = pack.stickers[0].id.clone();
+    both[0].act(|s| {
+        s.change_stickers(StickerChange::Rename {
+            pack: pack.id.clone(),
+            sticker: sticker.clone(),
+            name: "gülücük".into(),
+        })
+    });
+    wait(both, "it has another name", |a, _| {
+        let packs = a.state.social.assets.packs.items.as_ref().unwrap();
+        packs[0].stickers[0].name == "gülücük"
+    });
+    both[0].act(|s| s.send_sticker(&pack.id, &sticker));
+    wait(both, "both have the sticker and its picture", |a, b| {
+        let has = |c: &Client| {
+            let log = c.state.current_log()?;
+            let sticker = log.meta.get(&log.rows.last()?.id)?.sticker.as_ref()?;
+            Some(sticker.name == "gülücük" && c.state.has_picture(&sticker.url))
+        };
+        has(a) == Some(true) && has(b) == Some(true)
+    });
+    let server = both[1].state.selected_server.clone().unwrap();
+    both[0].act(|s| s.change_stickers(StickerChange::Delete(pack.id.clone())));
+
+    both[0].act(|s| s.server_picture(Some(picture.clone())));
+    wait(both, "the server has a picture", |a, _| {
+        let url = a.state.open_server().and_then(|s| s.icon_url.as_ref());
+        url.is_some_and(|url| a.state.has_picture(url))
+    });
+    both[0].act(|s| s.server_picture(None));
+    wait(both, "and no longer", |a, _| {
+        a.state.open_server().is_some_and(|s| s.icon_url.is_none())
+    });
+    both[0].act(|s| s.own_picture(Some(picture)));
+    let mine = |c: &Client| c.state.me.as_ref().unwrap().avatar_url.clone();
+    wait(both, "a person has a picture", |a, _| {
+        mine(a).is_some_and(|url| a.state.has_picture(&url))
+    });
+    both[0].act(|s| s.own_picture(None));
+    wait(both, "and no longer", |a, _| mine(a).is_none());
+
+    let rooms = both[0].state.voice_channels(&server);
+    let room = rooms[0].id.clone();
+    for client in both.iter_mut() {
+        client.state.toggle_panel(Panel::Sounds);
+        client.act(|s| s.open_assets(1_000_000));
+        client.act(|s| s.join_voice(&room));
+    }
+    wait(
+        both,
+        "both are in the voice channel with the sounds",
+        |a, b| {
+            let there = |c: &Client| {
+                let voice = c.state.voice.as_ref();
+                voice.is_some_and(|v| v.phase == VoicePhase::Connected)
+                    && c.state.social.assets.sounds.items.is_some()
+            };
+            there(a) && there(b)
+        },
+    );
+    both[0].act(|s| s.change_sounds(SoundChange::Create(sound)));
+    let bell = |c: &Client| {
+        let mut sounds = c.state.social.assets.sounds.items.iter().flatten();
+        sounds.find(|s| s.name == "çan").map(|s| s.id.clone())
+    };
+    wait(both, "both see the new sound", |a, b| {
+        bell(a).is_some() && bell(b).is_some()
+    });
+    let id = bell(&both[0]).unwrap();
+    both[0].act(|s| s.play_sound(&id, 0));
+    wait(both, "the other one is told who played it", |_, b| {
+        let notice = b.state.inbox.notice.as_deref().unwrap_or_default();
+        notice.contains("çan") && b.state.social.assets.players.len() == 1
+    });
+    both[1].act(|s| {
+        s.change_sounds(SoundChange::Favorite {
+            id: id.clone(),
+            on: true,
+        })
+    });
+    wait(both, "it is a favorite", |_, b| {
+        let mut sounds = b.state.social.assets.sounds.items.iter().flatten();
+        sounds.any(|s| s.id == id && s.favorite)
+    });
+    both[0].act(|s| s.change_sounds(SoundChange::Delete(id.clone())));
+    wait(both, "it is gone for both", |a, b| {
+        bell(a).is_none() && bell(b).is_none()
+    });
+    for client in both.iter_mut() {
+        client.act(|s| s.leave_voice());
+    }
+    let silent = i18n::t(Msg::SoundSilent);
+    let notice = both[1].state.inbox.notice.clone().unwrap_or_default();
+    assert!(!notice.contains(silent), "{notice}");
+    std::fs::remove_dir_all(folder).unwrap();
 }
 
 fn servers(both: &mut [Client; 2]) {

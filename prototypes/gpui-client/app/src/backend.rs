@@ -9,7 +9,10 @@ use std::{
     time::Duration,
 };
 
-use bridge_net::{Api, ApiError, LoginOutcome, Realtime, RealtimeEvent, Runtime};
+use bridge_net::{
+    Api, ApiError, FormFile, LoginOutcome, PictureOf, Realtime, RealtimeEvent, Runtime, Sound,
+    SoundView,
+};
 use chrono;
 use tokio::{
     sync::{
@@ -22,6 +25,7 @@ use tokio::{
 use bridge_voice::devices::{self, VoiceControls};
 
 use crate::alerts::Attention;
+use crate::i18n::{self, Msg};
 use crate::{
     calls,
     control::{
@@ -2450,6 +2454,148 @@ async fn search_exec(
     }
 }
 
+/// Kinds of files, by the end of their names, that the server takes for stickers.
+const STICKER_KINDS: [(&str, &str); 3] = [
+    ("png", "image/png"),
+    ("webp", "image/webp"),
+    ("gif", "image/gif"),
+];
+const PICTURE_KINDS: [(&str, &str); 5] = [
+    ("png", "image/png"),
+    ("webp", "image/webp"),
+    ("gif", "image/gif"),
+    ("jpg", "image/jpeg"),
+    ("jpeg", "image/jpeg"),
+];
+const SOUND_KINDS: [(&str, &str); 6] = [
+    ("mp3", "audio/mpeg"),
+    ("ogg", "audio/ogg"),
+    ("wav", "audio/wav"),
+    ("webm", "audio/webm"),
+    ("aac", "audio/aac"),
+    ("flac", "audio/flac"),
+];
+
+/// A chosen file: its name, its kind and what is in it.
+type Chosen = (String, &'static str, Vec<u8>);
+
+/// Read a chosen file, unless its kind or size cannot be right.
+async fn chosen(
+    path: &std::path::Path,
+    kinds: &'static [(&'static str, &'static str)],
+    most: u64,
+) -> bridge_net::Result<Chosen> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let refuse = |why: String| ApiError::Refused {
+        event: "file".into(),
+        payload: serde_json::json!({ "message": why }),
+    };
+    let ending = path.extension().unwrap_or_default().to_string_lossy();
+    let mut kinds = kinds.iter();
+    let kind = kinds.find(|(end, _)| ending.eq_ignore_ascii_case(end));
+    let Some((_, mime)) = kind else {
+        return Err(refuse(i18n::tf(Msg::AssetWrongKind, &[("name", &name)])));
+    };
+    let size = tokio::fs::metadata(path).await;
+    let size = size.map_err(|e| refuse(e.to_string()))?.len();
+    if size > most {
+        let most = (most / 1024).to_string();
+        let words = [("name", &*name), ("n", &most)];
+        return Err(refuse(i18n::tf(Msg::AssetTooBig, &words)));
+    }
+    let bytes = tokio::fs::read(path).await;
+    let bytes = bytes.map_err(|e| refuse(e.to_string()))?;
+    Ok((name.into_owned(), mime, bytes))
+}
+
+async fn set_picture(
+    api: &Api,
+    token: &str,
+    of: &PictureOf,
+    file: Option<&std::path::Path>,
+) -> bridge_net::Result<()> {
+    let picture = match file {
+        Some(path) => Some(chosen(path, &PICTURE_KINDS, bridge_net::PICTURE_BYTES).await?),
+        None => None,
+    };
+    let picture = picture.as_ref();
+    let picture = picture.map(|(name, mime, bytes)| (name.as_str(), *mime, bytes.as_slice()));
+    api.set_picture(token, of, picture).await.map(drop)
+}
+
+async fn change_stickers(
+    api: &Api,
+    token: &str,
+    server: &str,
+    change: &social::StickerChange,
+) -> bridge_net::Result<()> {
+    use social::StickerChange;
+    match change {
+        StickerChange::Create { name, files } => {
+            let mut read = vec![];
+            for path in files {
+                read.push(chosen(path, &STICKER_KINDS, bridge_net::STICKER_BYTES).await?);
+            }
+            let files = read.iter().map(|(name, mime, bytes)| FormFile {
+                field: "sticker",
+                name,
+                mime,
+                bytes,
+            });
+            let files: Vec<_> = files.collect();
+            api.new_sticker_pack(token, server, name, &files).await
+        }
+        StickerChange::Rename {
+            pack,
+            sticker,
+            name,
+        } => api.rename_sticker(token, server, pack, sticker, name).await,
+        StickerChange::Delete(pack) => api.delete_sticker_pack(token, server, pack).await,
+    }
+}
+
+async fn change_sounds(
+    api: &Api,
+    token: &str,
+    server: &str,
+    change: &social::SoundChange,
+) -> bridge_net::Result<()> {
+    use social::SoundChange;
+    match change {
+        SoundChange::Create(path) => {
+            let (name, mime, bytes) = chosen(path, &SOUND_KINDS, bridge_net::SOUND_BYTES).await?;
+            let file = FormFile {
+                field: "sound",
+                name: &name,
+                mime,
+                bytes: &bytes,
+            };
+            api.new_sound(token, server, file).await
+        }
+        SoundChange::Rename { id, name } => api.rename_sound(token, server, id, name).await,
+        SoundChange::Delete(id) => api.delete_sound(token, server, id).await,
+        SoundChange::Favorite { id, on } => api.favorite_sound(token, server, id, *on).await,
+    }
+}
+
+/// Every page of them, up to a number nobody scrolls through.
+async fn all_sounds(
+    api: &Api,
+    token: &str,
+    server: &str,
+    view: SoundView,
+) -> bridge_net::Result<Vec<Sound>> {
+    const PAGES: usize = 5;
+    let mut page = api.sounds(token, server, view, None).await?;
+    let mut all = page.items;
+    for _ in 1..PAGES {
+        let Some(next) = page.next else { break };
+        page = api.sounds(token, server, view, Some(&next)).await?;
+        all.append(&mut page.items);
+    }
+    Ok(all)
+}
+
 /// `GET /api/v1/inbox` and `GET /api/v1/notification-prefs`: re-authorized attention
 /// items and per-server preferences; every route re-authorizes server-side.
 async fn social_exec(
@@ -2685,6 +2831,11 @@ async fn social_exec(
                     let renamed = api.rename_server(token, server_id, name).await;
                     renamed.map(|server| server.name)
                 }
+                ServerChange::Picture { server_id, file } => {
+                    let of = PictureOf::Server(server_id.clone());
+                    let set = set_picture(api, token, &of, file.as_deref()).await;
+                    set.map(|()| String::new())
+                }
                 ServerChange::Delete { server_id } => {
                     let deleted = api.delete_server(token, server_id).await;
                     deleted.map(|()| String::new())
@@ -2818,6 +2969,62 @@ async fn social_exec(
                 result: made.map_err(|e| err_text(&e)),
             }
         }
+        Cmd::Stickers {
+            generation,
+            server_id,
+            change,
+        } => {
+            let made = match &change {
+                None => Ok(()),
+                Some(change) => change_stickers(api, token, &server_id, change).await,
+            };
+            let packs = api.sticker_packs(token, &server_id).await;
+            Event::Stickers {
+                generation,
+                refused: made.err().map(|e| err_text(&e)),
+                result: packs.map_err(|e| err_text(&e)),
+            }
+        }
+        Cmd::SendSticker {
+            server_id,
+            channel_id,
+            pack,
+            sticker,
+        } => {
+            let sent = rt.send_sticker(&server_id, &channel_id, &pack, &sticker, MUTATION_T);
+            match sent.await {
+                // The message itself arrives like everybody else's.
+                Ok(_) => return,
+                Err(e) => Event::Failed(err_text(&e)),
+            }
+        }
+        Cmd::Sounds {
+            generation,
+            server_id,
+            view,
+            change,
+        } => {
+            let made = match &change {
+                None => Ok(()),
+                Some(change) => change_sounds(api, token, &server_id, change).await,
+            };
+            let sounds = all_sounds(api, token, &server_id, view).await;
+            Event::Sounds {
+                generation,
+                refused: made.err().map(|e| err_text(&e)),
+                result: sounds.map_err(|e| err_text(&e)),
+            }
+        }
+        Cmd::PlaySound {
+            channel_id,
+            sound_id,
+        } => {
+            let played = serde_json::json!({ "channelId": channel_id, "soundId": sound_id });
+            match rt.emit("soundboard:play", played).await {
+                Ok(()) => return,
+                Err(e) => Event::Failed(err_text(&e)),
+            }
+        }
         Cmd::Profile { generation, change } => {
             use social::ProfileChange;
             let made = match &change {
@@ -2831,6 +3038,9 @@ async fn social_exec(
                         "displayName": name, "bio": bio, "pronouns": pronouns,
                     });
                     api.edit_me(token, fields).await.map(drop)
+                }
+                Some(ProfileChange::Picture(file)) => {
+                    set_picture(api, token, &PictureOf::Me, file.as_deref()).await
                 }
                 Some(ProfileChange::DmFrom(who)) => {
                     let fields = serde_json::json!({ "dmPrivacy": who });

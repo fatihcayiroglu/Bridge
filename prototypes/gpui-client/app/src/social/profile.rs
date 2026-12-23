@@ -1,5 +1,7 @@
 //! One's own profile: the name others see, a few words, whether one is there, and who may write.
 
+use std::path::PathBuf;
+
 use bridge_net::User;
 
 use super::{Cmd, s};
@@ -40,6 +42,8 @@ pub enum ProfileChange {
     },
     DmFrom(String),
     Hidden(bool),
+    /// `None` takes the picture away.
+    Picture(Option<PathBuf>),
 }
 
 #[derive(Debug, Default)]
@@ -168,6 +172,10 @@ impl AppState {
         self.profile(Some(ProfileChange::Hidden(hidden)))
     }
 
+    pub fn own_picture(&mut self, file: Option<PathBuf>) -> Vec<Command> {
+        self.profile(Some(ProfileChange::Picture(file)))
+    }
+
     pub(super) fn apply_profile(
         &mut self,
         generation: u64,
@@ -182,6 +190,7 @@ impl AppState {
         profile.interrupted();
         profile.refused = refused;
         if let Some(me) = me.filter(|me| self.me.as_ref().is_some_and(|old| old.id == me.id)) {
+            self.pictures.extend(me.avatar_url.clone());
             self.me = Some(me);
         }
         if self.social.profile.refused.is_some() {

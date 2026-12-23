@@ -52,11 +52,13 @@ lenient!(User {
     username: String = |m| str_field(m, &["username"]).unwrap_or_default(),
     display_name: String = |m| str_field(m, &["displayName", "username"]).unwrap_or_default(),
     avatar_color: Option<String> = |m| str_field(m, &["avatarColor"]),
+    avatar_url: Option<String> = |m| str_field(m, &["avatarUrl"]),
 });
 
 lenient!(Server {
     name: String = |m| str_field(m, &["name"]).unwrap_or_default(),
     owner_id: Option<String> = |m| str_field(m, &["ownerId", "owner"]),
+    icon_url: Option<String> = |m| str_field(m, &["iconUrl"]),
 });
 
 lenient!(Channel {

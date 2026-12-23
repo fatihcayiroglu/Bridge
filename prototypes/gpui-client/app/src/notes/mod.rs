@@ -72,6 +72,11 @@ pub enum Cmd {
         from: Duration,
     },
     Quiet,
+    /// One of the soundboard, beside everything else that is heard.
+    Sound {
+        url: String,
+        percent: u8,
+    },
     /// Length and waveform of these messages.
     Ask(Vec<String>),
 }
@@ -104,6 +109,8 @@ pub enum Event {
         message: String,
         info: VoiceInfo,
     },
+    /// A sound of the soundboard could not be heard.
+    Silent(String),
 }
 
 fn note(cmd: Cmd) -> Command {
@@ -299,6 +306,9 @@ impl AppState {
                     notes.playing = None;
                     notes.unplayable = Some((message, error));
                 }
+            }
+            Event::Silent(error) => {
+                self.inbox.notice = Some(format!("{}: {error}", t(Msg::SoundSilent)));
             }
             Event::Info { message, info } => {
                 notes.known.insert(message, info);

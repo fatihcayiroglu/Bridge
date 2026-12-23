@@ -821,6 +821,7 @@ impl AppState {
             urls.append(&mut log.new_images);
             voices.append(&mut log.new_voices);
         }
+        urls.append(&mut self.pictures);
         let mut out = Vec::from_iter(self.notes.ask(voices));
         for url in urls {
             if !self.inbox.attachments.contains_key(&url) {
@@ -1181,6 +1182,16 @@ impl AppState {
                 self.polls_changed(&channel_id);
                 vec![]
             }
+            MessagingEvent::SoundsChanged { server_id } => {
+                self.sounds_changed(&server_id);
+                vec![]
+            }
+            MessagingEvent::SoundPlayed {
+                channel_id,
+                url,
+                name,
+                by,
+            } => self.sound_played(&channel_id, url, &name, by),
             MessagingEvent::EventsChanged => {
                 self.events_changed();
                 vec![]
