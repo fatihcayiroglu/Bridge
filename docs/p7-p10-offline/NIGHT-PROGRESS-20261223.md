@@ -42,3 +42,4 @@ server on one Linux machine (WSL), no physical devices.
 | Quality Gate 51197742501 | `aa598027` | success, every job |
 | Rust / GPUI 51202446803 | `498d6197` | every job green but macOS client: one audio test (`pulse_ring_policy_...60ms_stall`, a Linux-only policy) fails on the virtual machine, whose own probe shows pauses up to 64 ms; the mixer test passes since the thread asks for the interactive class |
 | Rust / GPUI 51209048709 | `830cbe38` | 10 of 11 jobs green, with the audio connections in a private PipeWire; macOS client: the same one audio test on the virtual machine |
+| Rust / GPUI 51256030633 (PR 768) | `85c10447` | macOS client: the same audio test. Correction to the rows above: its log shows every 1 ms sleep of the probe ending about 8 ms late, all the time. That is macOS grouping timers, not only pauses of the machine. The mixer now asks for the real-time policy (`keep_time.rs`); the test is unchanged. Whether that is enough: next run |

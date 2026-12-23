@@ -32,6 +32,7 @@ use rtrb::{Consumer, Producer, RingBuffer};
 use crate::{
     Result, VoiceError,
     audio::{AudioSink, AudioSource, FRAME, RATE},
+    keep_time::keep_time,
 };
 
 /// Ring capacity: 500 ms at the device rate (and channel count) is plenty of slack while the
@@ -1177,21 +1178,6 @@ impl MixState {
             mix: vec![0f32; FRAME],
             out: Vec::with_capacity(device_rate as usize / 25),
             heard: false,
-        }
-    }
-}
-
-/// Tells the system that the calling thread has a clock to keep. macOS otherwise groups its wake-ups
-/// with those of other threads: a sleep of 1 ms took 9 ms there, and the mixer fell behind the device
-/// (CI, macOS 15, 2026-12-23). Other systems wake a sleeping thread on time by default.
-fn keep_time() {
-    #[cfg(target_os = "macos")]
-    {
-        let class = libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE;
-        // SAFETY: changes only the scheduling class of the calling thread; there are no pointers.
-        let refused = unsafe { libc::pthread_set_qos_class_self_np(class, 0) };
-        if refused != 0 {
-            eprintln!("voice mixer: no interactive scheduling class ({refused})");
         }
     }
 }

@@ -1205,6 +1205,7 @@ dependencies = [
  "env-libvpx-sys",
  "futures",
  "libc",
+ "mach2",
  "opus",
  "pipewire",
  "pulseaudio",
