@@ -772,6 +772,8 @@ const translations: Record<string, string> = {
   "schedule_send_later": "Enviar mais tarde",
   "schedule_choose_time": "Escolher hora",
   "schedule_empty": "Não há mensagens agendadas pendentes neste canal.",
+  "schedule_failed": "Não foi possível enviar.",
+  "schedule_failed_notice": "Uma mensagem agendada não pôde ser enviada. Ela está na sua lista de mensagens agendadas.",
   "schedule_send_time": "Hora de envio da mensagem",
   "schedule_message": "Agendar mensagem",
   "schedule_pending_channel": "Mensagens agendadas pendentes neste canal",

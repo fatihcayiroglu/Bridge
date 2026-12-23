@@ -404,7 +404,7 @@ router.post('/:gid/members', authMiddleware, async (req: Request, res: Response)
 
   await GroupDms.addMember(String(req.params.gid ?? ''), userId);
   const me = await Users.findById(_u.id);
-  await GroupDms.insertMessage({
+  const said = await GroupDms.insertMessage({
     groupId: String(req.params.gid ?? ''), userId: 'system', displayName: 'Bridge', avatarColor: '#2d9cdb',
     content: `${me?.displayName || 'Biri'} ${newUser.displayName} kullanıcısını gruba ekledi`, type: 'system',
   });
@@ -419,6 +419,7 @@ router.post('/:gid/members', authMiddleware, async (req: Request, res: Response)
     for (const m of allMembers) {
       if (m.userId !== userId)
         io.to(`user:${m.userId}`).emit('gdm:member:join', { groupId: String(req.params.gid ?? ''), user: sanitizeUser(newUser) });
+      io.to(`user:${m.userId}`).emit('gdm:message', said);
     }
     await announceGroup(io, String(req.params.gid ?? ''));
   }
@@ -464,13 +465,14 @@ router.delete('/:gid/members/:uid', authMiddleware, async (req: Request, res: Re
     return void res.status(404).json({ error: 'Üye bulunamadı' });
   }
   const remaining = await GroupDms.countMembers(String(req.params.gid ?? ''));
+  let said: unknown = null;
 
   if (remaining === 0) {
     await GroupDms.deleteGroup(String(req.params.gid ?? ''));
   } else {
     if (targetId === group.ownerId) await GroupDms.transferOwnership(String(req.params.gid ?? ''));
     const leavingUser = await Users.findById(targetId);
-    await GroupDms.insertMessage({
+    said = await GroupDms.insertMessage({
       groupId: String(req.params.gid ?? ''), userId: 'system', displayName: 'Bridge', avatarColor: '#2d9cdb',
       content: isSelf ? `${leavingUser?.displayName || 'Biri'} gruptan ayrıldı` : `${leavingUser?.displayName || 'Biri'} gruptan çıkarıldı`,
       type: 'system',
@@ -487,8 +489,10 @@ router.delete('/:gid/members/:uid', authMiddleware, async (req: Request, res: Re
     io.to(`user:${targetId}`).emit('gdm:deleted', { groupId: String(req.params.gid ?? '') });
     if (remaining > 0) {
       const allMembers = await GroupDms.findMembers(String(req.params.gid ?? ''));
-      for (const m of allMembers)
+      for (const m of allMembers) {
         io.to(`user:${m.userId}`).emit('gdm:member:leave', { groupId: String(req.params.gid ?? ''), userId: targetId });
+        io.to(`user:${m.userId}`).emit('gdm:message', said);
+      }
       await announceGroup(io, String(req.params.gid ?? ''));
     }
   }

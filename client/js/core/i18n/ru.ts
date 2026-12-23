@@ -772,6 +772,8 @@ const translations: Record<string, string> = {
   "schedule_send_later": "Отправить позже",
   "schedule_choose_time": "Выбрать время",
   "schedule_empty": "В этом канале нет ожидающих запланированных сообщений.",
+  "schedule_failed": "Не удалось отправить.",
+  "schedule_failed_notice": "Запланированное сообщение не удалось отправить. Оно осталось в списке запланированных.",
   "schedule_send_time": "Время отправки сообщения",
   "schedule_message": "Запланировать сообщение",
   "schedule_pending_channel": "Ожидающие запланированные сообщения в этом канале",

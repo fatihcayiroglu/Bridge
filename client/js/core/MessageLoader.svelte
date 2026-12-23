@@ -421,6 +421,10 @@
     unbindSocketEvents();                 // bayat nesneden çöz
     boundSocket = socket;
 
+    bindOne(socket, 'scheduled:failed', () => {
+      BridgeRegistry.call('toast', t('schedule_failed_notice'), 'error');
+    });
+
     bindOne(socket, 'message:new', (...args: unknown[]) => {
       const msg = args[0] as Message;
       if (!isNonEmptyString(msg?._id) || !isNonEmptyString(msg.channelId) || msg.channelId !== channelId) return;

@@ -66,6 +66,9 @@ pub struct ScheduledMessage {
     pub content: String,
     /// Milliseconds since 1970.
     pub send_at: i64,
+    /// The server gave up on it: it was not sent and will not be.
+    #[serde(default)]
+    pub failed_at: Option<i64>,
 }
 
 impl Api {

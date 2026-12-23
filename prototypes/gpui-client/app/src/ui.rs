@@ -6134,7 +6134,7 @@ impl ClientView {
                 Panel::Friends => self.state.load_friends(),
                 Panel::Pins => self.state.load_pins(),
                 Panel::Saved => self.state.load_saved(),
-                Panel::Polls => self.state.open_polls(),
+                Panel::Polls => self.state.open_polls(now_ms() as i64),
                 Panel::Servers => {
                     self.write_server(None, cx);
                     vec![]

@@ -743,6 +743,8 @@ const translations: Record<string, string> = {
   "schedule_send_later": "Sonra gönder",
   "schedule_choose_time": "Zaman seç",
   "schedule_empty": "Bu kanalda bekleyen zamanlanmış mesaj yok.",
+  "schedule_failed": "Gönderilemedi.",
+  "schedule_failed_notice": "Zamanlanmış bir mesaj gönderilemedi. Zamanlanmış mesajlar listesinde duruyor.",
   "schedule_send_time": "Mesaj gönderim zamanı",
   "schedule_message": "Mesajı zamanla",
   "schedule_pending_channel": "Bu kanaldaki bekleyen zamanlanmış mesajlar",

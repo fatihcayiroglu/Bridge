@@ -1622,9 +1622,10 @@
                 <div>
                   <time datetime={new Date(item.sendAt).toISOString()}>{new Date(item.sendAt).toLocaleString()}</time>
                   <p>{item.content}</p>
+                  {#if item.failed}<p class="schedule-failed">{t("schedule_failed")}</p>{/if}
                 </div>
                 <button type="button" class="schedule-cancel" disabled={Boolean(scheduledCancellingId)} onclick={() => void cancelScheduled(item._id)}>
-                  {scheduledCancellingId === item._id ? t("surface_iptal_ediliyor_296b2c") : t("cancel")}
+                  {scheduledCancellingId === item._id ? t("surface_iptal_ediliyor_296b2c") : item.failed ? t("msg_action_delete") : t("cancel")}
                 </button>
               </li>
             {/each}
@@ -1703,6 +1704,7 @@
   .schedule-list li > div { min-width: 0; }
   .schedule-list time { color: var(--text-3); font-size: 10px; }
   .schedule-list p { max-width: 560px; margin: 2px 0 0; overflow: hidden; color: var(--text-2); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .schedule-list .schedule-failed { color: var(--danger); }
   .schedule-cancel { width: auto !important; padding-inline: 8px !important; color: var(--danger) !important; font-size: 11px; }
   @media (max-width: 560px) {
     .schedule-input { flex: 1 1 100%; width: 100%; }

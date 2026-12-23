@@ -772,6 +772,8 @@ const translations: Record<string, string> = {
   "schedule_send_later": "나중에 보내기",
   "schedule_choose_time": "시간 선택",
   "schedule_empty": "이 채널에 대기 중인 예약 메시지가 없습니다.",
+  "schedule_failed": "보내지 못했습니다.",
+  "schedule_failed_notice": "예약 메시지를 보내지 못했습니다. 예약 메시지 목록에 남아 있습니다.",
   "schedule_send_time": "메시지 전송 시간",
   "schedule_message": "메시지 예약",
   "schedule_pending_channel": "이 채널의 대기 중인 예약 메시지",

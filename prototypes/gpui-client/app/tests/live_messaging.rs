@@ -593,7 +593,7 @@ fn polls(lab: &mut Lab) {
     };
     for c in &mut lab.0 {
         c.state.show_panel(Panel::Polls);
-        c.act(AppState::open_polls);
+        c.act(|s| s.open_polls(0));
     }
     wait_due(lab, 15, "no polls yet", |a, b| {
         let none = |c: &Client| {

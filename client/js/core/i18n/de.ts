@@ -772,6 +772,8 @@ const translations: Record<string, string> = {
   "schedule_send_later": "Später senden",
   "schedule_choose_time": "Zeit wählen",
   "schedule_empty": "In diesem Kanal gibt es keine ausstehenden geplanten Nachrichten.",
+  "schedule_failed": "Konnte nicht gesendet werden.",
+  "schedule_failed_notice": "Eine geplante Nachricht konnte nicht gesendet werden. Sie steht in deiner Liste geplanter Nachrichten.",
   "schedule_send_time": "Sendezeit der Nachricht",
   "schedule_message": "Nachricht planen",
   "schedule_pending_channel": "Ausstehende geplante Nachrichten in diesem Kanal",

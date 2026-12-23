@@ -281,6 +281,10 @@ pub enum Event {
         refused: Option<String>,
         me: Option<User>,
     },
+    /// A scheduled message was given up on.
+    LaterFailed {
+        channel_id: String,
+    },
     Security {
         generation: u64,
         made: Result<SecurityDone, String>,
@@ -698,7 +702,7 @@ impl AppState {
             due.extend(self.load_pins());
         }
         due.extend(self.forum_due());
-        due.extend(self.polls_due());
+        due.extend(self.polls_due(now));
         due.extend(self.events_due(now));
         due.extend(self.later_due(now));
         due.extend(self.assets_due(now));
@@ -821,6 +825,7 @@ impl AppState {
                 me,
                 result,
             } => return self.apply_security(generation, made, me, result),
+            Event::LaterFailed { channel_id } => self.later_failed(&channel_id),
             Event::Failed(why) => self.inbox.notice = Some(why),
             Event::Kept(result) => {
                 self.say(match result {

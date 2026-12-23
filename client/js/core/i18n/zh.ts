@@ -772,6 +772,8 @@ const translations: Record<string, string> = {
   "schedule_send_later": "稍后发送",
   "schedule_choose_time": "选择时间",
   "schedule_empty": "此频道没有待发送的定时消息。",
+  "schedule_failed": "未能发送。",
+  "schedule_failed_notice": "一条定时消息未能发送。它仍在你的定时消息列表中。",
   "schedule_send_time": "消息发送时间",
   "schedule_message": "定时发送消息",
   "schedule_pending_channel": "此频道待发送的定时消息",

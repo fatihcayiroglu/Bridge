@@ -772,6 +772,8 @@ const translations: Record<string, string> = {
   "schedule_send_later": "後で送信",
   "schedule_choose_time": "時刻を選択",
   "schedule_empty": "このチャンネルに保留中の予約メッセージはありません。",
+  "schedule_failed": "送信できませんでした。",
+  "schedule_failed_notice": "予約メッセージを送信できませんでした。予約メッセージの一覧に残っています。",
   "schedule_send_time": "メッセージ送信時刻",
   "schedule_message": "メッセージを予約",
   "schedule_pending_channel": "このチャンネルの保留中の予約メッセージ",

@@ -738,6 +738,8 @@ const translations: Record<string, string> = {
   "schedule_send_later": "Send later",
   "schedule_choose_time": "Choose time",
   "schedule_empty": "There are no pending scheduled messages in this channel.",
+  "schedule_failed": "Could not be sent.",
+  "schedule_failed_notice": "A scheduled message could not be sent. It is in your list of scheduled messages.",
   "schedule_send_time": "Message send time",
   "schedule_message": "Schedule message",
   "schedule_pending_channel": "Pending scheduled messages in this channel",

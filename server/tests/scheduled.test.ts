@@ -262,6 +262,21 @@ describe('GET /api/scheduled', () => {
 // DELETE /api/scheduled/:id
 // ═══════════════════════════════════════════════════════
 describe('DELETE /api/scheduled/:id', () => {
+  it('a message that was given up on is listed without the internal reason until it is taken away', async () => {
+    await db.scheduledMsgs.insert({
+      _id: 'failed-1', userId: member._id, serverId: server._id, channelId: channel._id, content: 'x',
+      sendAt: Date.now() - 1000, sent: false, cancelledAt: null, failedAt: Date.now(), claimOwner: null,
+      lastError: 'dispatch_retry_exhausted:connect ECONNREFUSED 10.0.0.5', failureReason: 'dispatch_retry_exhausted:x',
+    });
+    const list = () => request(app).get('/api/scheduled').set('Authorization', `Bearer ${token(member._id)}`);
+    const before = await list();
+    expect(before.body).toEqual([expect.objectContaining({ _id: 'failed-1', failedAt: expect.any(Number) })]);
+    expect(JSON.stringify(before.body)).not.toMatch(/ECONNREFUSED|exhausted|claimOwner/);
+    const away = await request(app).delete('/api/scheduled/failed-1').set('Authorization', `Bearer ${token(member._id)}`);
+    expect(away.status).toBe(200);
+    expect((await list()).body).toEqual([]);
+  });
+
   it('bekleyen mesajı iptal eder', async () => {
     await db.scheduledMsgs.insert({ _id: 'smDel', userId: member._id, serverId: server._id, channelId: channel._id, content: 'cancel me', sendAt: FUTURE, sent: false, createdAt: Date.now() });
 

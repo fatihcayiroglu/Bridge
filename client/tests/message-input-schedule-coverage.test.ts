@@ -353,6 +353,20 @@ describe('MessageInputPanel — bekleyen zamanlanmış mesajlar', () => {
     expect(contents).toEqual(['birinci', 'ikinci']);
   });
 
+  it('gönderilemeyen mesaj öyle yazılır ve silinebilir', async () => {
+    apiFetch.mockResolvedValue(response([
+      scheduledRow({ _id: 'sch-1', failedAt: null }),
+      scheduledRow({ _id: 'sch-2', failedAt: Date.now() }),
+    ]));
+
+    await openManager();
+
+    const texts = rows().map(row => row.querySelector('.schedule-failed')?.textContent ?? null);
+    expect(texts.filter(Boolean)).toEqual([t('schedule_failed')]);
+    const buttons = rows().map(row => row.querySelector('.schedule-cancel')?.textContent?.trim());
+    expect(new Set(buttons)).toEqual(new Set([t('cancel'), t('msg_action_delete')]));
+  });
+
   it('BOZUK satırlar render EDİLMEZ', async () => {
     apiFetch.mockResolvedValue(response([
       null, 'metin', [], {},

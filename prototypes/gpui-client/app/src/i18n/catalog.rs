@@ -944,6 +944,8 @@ pub enum Msg {
     AccountDelete,
     AccountDeleteHint,
     SessionEnded,
+    LaterFailed,
+    LaterFailedNotice,
 }
 
 pub struct Entry {
@@ -959,7 +961,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 929] = [
+pub static CATALOG: [Entry; 931] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -15728,6 +15730,38 @@ pub static CATALOG: [Entry; 929] = [
             "Votre session est terminée. Reconnectez-vous.",
         ],
     ),
+    e(
+        Msg::LaterFailed,
+        None,
+        [
+            "Gönderilemedi.",
+            "Could not be sent.",
+            "No se pudo enviar.",
+            "Не удалось отправить.",
+            "送信できませんでした。",
+            "보내지 못했습니다.",
+            "未能发送。",
+            "Não foi possível enviar.",
+            "Konnte nicht gesendet werden.",
+            "Envoi impossible.",
+        ],
+    ),
+    e(
+        Msg::LaterFailedNotice,
+        None,
+        [
+            "Zamanlanmış bir mesaj gönderilemedi: {place}",
+            "A scheduled message could not be sent: {place}",
+            "No se pudo enviar un mensaje programado: {place}",
+            "Запланированное сообщение не удалось отправить: {place}",
+            "予約メッセージを送信できませんでした：{place}",
+            "예약 메시지를 보내지 못했습니다: {place}",
+            "一条定时消息未能发送：{place}",
+            "Uma mensagem agendada não pôde ser enviada: {place}",
+            "Eine geplante Nachricht konnte nicht gesendet werden: {place}",
+            "Un message programmé n’a pas pu être envoyé : {place}",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -15754,7 +15788,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::SessionEnded as usize + 1,
+            Msg::LaterFailedNotice as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

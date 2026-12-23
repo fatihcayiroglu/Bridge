@@ -715,7 +715,7 @@ impl ClientView {
                 .child(line(about.join(" · "), GREY)),
             Press::new(format!("poll-{}", poll.id), said.join(", ")),
             cx,
-            |v, _, cx| v.act(|s| s.open_polls(), cx),
+            |v, _, cx| v.act(|s| s.open_polls(now_ms() as i64), cx),
         );
         let options = poll.options.iter().zip(results).map(|(option, text)| {
             if !votable {
@@ -1078,13 +1078,18 @@ impl ClientView {
         let about = format!("{}{channel}: {}", when(message.send_at), message.content);
         let id = message.id.clone();
         let key = format!("later-cancel-{id}");
+        let failed = message.failed_at.is_some();
+        let away = if failed {
+            Msg::Delete
+        } else {
+            Msg::ModerationCancel
+        };
         row()
             .child(div().flex_1().child(about.clone()))
-            .child(
-                self.small(key, Msg::ModerationCancel, &about, cx, move |v, cx| {
-                    v.act(|s| s.cancel_later(&id, now_ms() as i64), cx)
-                }),
-            )
+            .when(failed, |row| row.child(line(t(Msg::LaterFailed), RED)))
+            .child(self.small(key, away, &about, cx, move |v, cx| {
+                v.act(|s| s.cancel_later(&id, now_ms() as i64), cx)
+            }))
             .into_any_element()
     }
 

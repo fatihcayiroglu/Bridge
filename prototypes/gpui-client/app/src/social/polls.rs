@@ -9,6 +9,9 @@ use super::{Cmd, Listing, s};
 use crate::i18n::{self, Msg};
 use crate::state::{AppState, Command, Panel};
 
+/// Between two readings that news of others asks for.
+const AGAIN_MS: i64 = 2_000;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PollChange {
     Create(NewPoll),
@@ -33,6 +36,7 @@ pub struct Polls {
     pub list: Listing<Vec<Poll>>,
     /// What is shown may be out of date: read it again as soon as no answer is waited for.
     stale: bool,
+    asked_at: i64,
     /// The form for a new poll is open.
     pub writing: bool,
     pub multiple: bool,
@@ -95,12 +99,13 @@ pub fn can_vote(poll: &Poll, now: i64) -> bool {
 }
 
 impl AppState {
-    pub fn open_polls(&mut self) -> Vec<Command> {
+    pub fn open_polls(&mut self, now: i64) -> Vec<Command> {
         self.social.polls.stale = true;
-        self.polls_due()
+        self.social.polls.asked_at = 0;
+        self.polls_due(now)
     }
 
-    pub(super) fn polls_due(&mut self) -> Vec<Command> {
+    pub(super) fn polls_due(&mut self, now: i64) -> Vec<Command> {
         let channel = self.channel_on_screen().map(str::to_string);
         let open = self.is_panel_open(Panel::Polls);
         let polls = &mut self.social.polls;
@@ -117,9 +122,12 @@ impl AppState {
                 ..Polls::default()
             };
         }
-        if !polls.stale || polls.list.loading {
+        // Everybody's vote is told on its own: a busy poll is not read again for each of them.
+        let soon = (0..AGAIN_MS).contains(&(now - polls.asked_at));
+        if !polls.stale || polls.list.loading || soon {
             return vec![];
         }
+        polls.asked_at = now;
         self.read_polls(None)
     }
 
@@ -285,6 +293,8 @@ mod tests {
     use crate::social::Event;
     use crate::state::ConnState;
 
+    const NOW: i64 = 1_800_000_000_000;
+
     /// `votes`: whether the caller chose the option.
     fn poll(id: &str, multiple: bool, fixed: bool, votes: &[bool]) -> Poll {
         let options: Vec<_> = votes
@@ -309,7 +319,7 @@ mod tests {
         s.selected_channel = Some("c1".into());
         assert!(asked(&s.social_due()).is_none(), "the panel is closed");
         s.toggle_panel(Panel::Polls);
-        let (generation, channel, change) = asked(&s.open_polls()).unwrap();
+        let (generation, channel, change) = asked(&s.open_polls(NOW)).unwrap();
         assert_eq!((channel.as_str(), change), ("c1", None));
         answer(&mut s, generation, None, None, polls);
         s
@@ -456,14 +466,26 @@ mod tests {
     #[test]
     fn it_is_read_again_when_it_may_have_changed() {
         let mut s = open(vec![poll("p", false, false, &[false])]);
+        let now = NOW + AGAIN_MS;
         s.polls_changed("c2");
-        assert!(asked(&s.social_due()).is_none(), "another channel");
+        assert!(asked(&s.polls_due(now)).is_none(), "another channel");
         s.polls_changed("c1");
-        let (generation, ..) = asked(&s.social_due()).unwrap();
+        assert!(asked(&s.polls_due(now - 1)).is_none(), "just read");
+        let (generation, ..) = asked(&s.polls_due(now)).unwrap();
         s.polls_changed("c1");
-        assert!(asked(&s.social_due()).is_none(), "an answer is waited for");
+        assert!(
+            asked(&s.polls_due(now)).is_none(),
+            "an answer is waited for"
+        );
         answer(&mut s, generation, None, None, vec![]);
-        assert!(asked(&s.social_due()).is_some(), "it changed meanwhile");
+        assert!(
+            asked(&s.polls_due(now)).is_none(),
+            "one reading for many votes"
+        );
+        assert!(
+            asked(&s.polls_due(now + AGAIN_MS)).is_some(),
+            "it changed meanwhile"
+        );
 
         s.write_poll(true);
         s.selected_channel = Some("c2".into());

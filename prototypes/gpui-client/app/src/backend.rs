@@ -1134,6 +1134,11 @@ async fn session(
                             }
                             false
                         });
+                    } else if event == "scheduled:failed" {
+                        let channel_id = payload["channelId"].as_str().unwrap_or_default();
+                        let _ = fwd.send(NetEvent::Social(social::Event::LaterFailed {
+                            channel_id: channel_id.into(),
+                        }));
                     } else if event == "features:experimental" {
                         let _ = fwd.send(NetEvent::Features(Features::from_json(&payload)));
                     } else if event.starts_with("dm:call:") || event.starts_with("gdm:call:") {

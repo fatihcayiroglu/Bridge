@@ -74,8 +74,9 @@ impl AppState {
     pub(super) fn later_due(&mut self, now: i64) -> Vec<Command> {
         let open = self.is_panel_open(Panel::Later);
         let later = &mut self.social.later;
-        let gone = later.list.items.iter().flatten().any(|m| m.send_at <= now)
-            && now - later.asked_at >= LOOK_MS;
+        let waiting = |m: &ScheduledMessage| m.failed_at.is_none() && m.send_at <= now;
+        let gone =
+            later.list.items.iter().flatten().any(waiting) && now - later.asked_at >= LOOK_MS;
         if !open || later.list.loading || !later.stale && !gone {
             return vec![];
         }
@@ -131,6 +132,14 @@ impl AppState {
             at,
         };
         self.read_later(Some(add), now)
+    }
+
+    /// The server gave up on one of them.
+    pub(super) fn later_failed(&mut self, channel_id: &str) {
+        self.social.later.stale = true;
+        let place = self.channel(channel_id).map(|c| format!("#{}", c.name));
+        let place = place.unwrap_or_else(|| i18n::t(Msg::Later).into());
+        self.inbox.notice = Some(i18n::tf(Msg::LaterFailedNotice, &[("place", &place)]));
     }
 
     pub fn cancel_later(&mut self, id: &str, now: i64) -> Vec<Command> {
@@ -307,5 +316,25 @@ mod tests {
         assert_eq!(change, Some(LaterChange::Cancel { id: "m".into() }));
         answer(&mut s, generation, change, Some("gönderiliyor"), &[]);
         assert_eq!(s.inbox.notice.as_deref(), Some("gönderiliyor"));
+    }
+
+    #[test]
+    fn what_was_given_up_on_is_told_and_not_waited_for() {
+        let mut s = open();
+        s.apply_social(Event::LaterFailed {
+            channel_id: "c1".into(),
+        });
+        assert!(s.inbox.notice.as_deref().unwrap().contains("#c1"));
+        let (generation, _) = asked(&s.later_due(NOW)).unwrap();
+        let failed = json!({"_id": "m", "channelId": "c1", "content": "x", "sendAt": NOW - 1,
+            "failedAt": NOW});
+        s.apply_social(Event::Later {
+            generation,
+            change: None,
+            refused: None,
+            result: Ok(vec![serde_json::from_value(failed).unwrap()]),
+        });
+        assert!(asked(&s.later_due(NOW + LOOK_MS * 9)).is_none());
+        assert!(asked(&s.cancel_later("m", NOW)).is_some());
     }
 }

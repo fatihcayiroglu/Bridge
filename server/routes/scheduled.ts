@@ -138,8 +138,9 @@ router.post('/', authMiddleware, limits.write(), async (req, res) => {
 // GET /api/scheduled
 router.get('/', authMiddleware, async (req, res) => {
   const _u = castAuthed(req).user;
-  const msgs = await ScheduledMessages.findPending(_u.id);
-  res.json(msgs);
+  const msgs = await ScheduledMessages.findOpen(_u.id);
+  // `failedAt` says that a message was given up on; why is for the log of the instance.
+  res.json(msgs.map(({ claimOwner: _owner, claimUntil: _until, lastError: _error, failureReason: _reason, ...row }) => row));
 });
 
 // DELETE /api/scheduled/:id

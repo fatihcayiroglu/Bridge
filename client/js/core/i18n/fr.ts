@@ -772,6 +772,8 @@ const translations: Record<string, string> = {
   "schedule_send_later": "Envoyer plus tard",
   "schedule_choose_time": "Choisir l’heure",
   "schedule_empty": "Il n’y a aucun message programmé en attente dans ce salon.",
+  "schedule_failed": "Envoi impossible.",
+  "schedule_failed_notice": "Un message programmé n’a pas pu être envoyé. Il est dans votre liste de messages programmés.",
   "schedule_send_time": "Heure d’envoi du message",
   "schedule_message": "Programmer le message",
   "schedule_pending_channel": "Messages programmés en attente dans ce salon",
