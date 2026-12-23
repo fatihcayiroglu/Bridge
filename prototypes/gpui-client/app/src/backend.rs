@@ -37,7 +37,7 @@ use crate::{
     moderation::{self, Cmd as ModerationCmd},
     notes, notifications,
     search::{self, Cmd as SearchCmd},
-    social,
+    social, stage,
     state::{
         AccessChange, AudioDevices, CanvasEvent, ChessEvent, ChessPromotion, ChessState, Command,
         ConnState, DeviceChoice, Features, NetEvent, Secret, VoicePrefs,
@@ -790,6 +790,8 @@ async fn run(
         call_events,
         ev.clone(),
     ));
+    let (stage_commands, stage_requests) = mpsc::unbounded_channel();
+    let stage_worker = tokio::spawn(stage::run(rt.clone(), stage_requests, ev.clone()));
     let (note_commands, note_requests) = mpsc::unbounded_channel();
     let note_worker = notes::worker::Worker {
         api: api.clone(),
@@ -849,6 +851,12 @@ async fn run(
                     }
                     if let Some(meant) = Attention::from_realtime(&event, &payload) {
                         if fwd.send(NetEvent::Attention(meant)).is_err() {
+                            break;
+                        }
+                        continue;
+                    }
+                    if let Some(news) = stage::from_realtime(&event, &payload) {
+                        if fwd.send(NetEvent::Stage(news)).is_err() {
                             break;
                         }
                         continue;
@@ -1107,6 +1115,7 @@ async fn run(
                 server_id,
                 channel_id,
                 bitrate,
+                listen,
             } => {
                 voice_control.send_modify(|voice| {
                     talk_control.set_admission(None);
@@ -1115,6 +1124,7 @@ async fn run(
                         server_id,
                         channel_id,
                         bitrate,
+                        listen,
                     });
                     voice.revoked = false;
                 });
@@ -1625,6 +1635,9 @@ async fn run(
             Command::Note(cmd) => {
                 let _ = note_commands.send(cmd);
             }
+            Command::Stage(cmd) => {
+                let _ = stage_commands.send(cmd);
+            }
             Command::Social(cmd) => {
                 sends.spawn(async move { social_exec(&api, &rt, &token, cmd, &ev).await });
             }
@@ -1731,6 +1744,8 @@ async fn run(
     drop(control_commands);
     let control_cleanup = control_worker.await.map_err(io::Error::other);
     sends.shutdown().await;
+    drop(stage_commands);
+    let stage_cleanup = stage_worker.await.map_err(io::Error::other);
     drop(note_commands);
     let note_cleanup = note_worker.await.map_err(io::Error::other);
     let _ = call_inputs.send(calls::Input::Shutdown);
@@ -1750,6 +1765,7 @@ async fn run(
     send(NetEvent::Connection(ConnState::Offline));
     control_cleanup
         .and(note_cleanup)
+        .and(stage_cleanup)
         .and(call_cleanup)
         .and(voice_cleanup)
         .and(signaling_cleanup)
@@ -1834,6 +1850,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             | Command::Social(_)
             | Command::Call(_)
             | Command::Note(_)
+            | Command::Stage(_)
             | Command::Shutdown
             | Command::SignIn { .. }
             | Command::TwoFactorCode { .. }

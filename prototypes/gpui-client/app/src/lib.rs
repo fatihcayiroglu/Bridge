@@ -22,6 +22,8 @@ pub mod outbox;
 pub mod press;
 pub mod search;
 pub mod social;
+pub mod stage;
+mod stage_view;
 pub mod state;
 pub mod ui;
 pub mod updates;

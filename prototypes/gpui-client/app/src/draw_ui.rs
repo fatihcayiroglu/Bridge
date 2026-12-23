@@ -599,11 +599,7 @@ impl ActivityButton {
     }
 
     pub fn visible(self, state: &AppState) -> bool {
-        use crate::state::VoicePhase;
-        let connected = state
-            .voice
-            .as_ref()
-            .is_some_and(|v| v.phase == VoicePhase::Connected);
+        let connected = state.in_voice_room();
         match self {
             Self::DrawStart => {
                 connected && state.voice_activity.is_none() && state.draw_activity.is_none()

@@ -2903,6 +2903,87 @@ mod presses {
     }
 
     #[gpui::test]
+    fn a_stage_is_run_without_a_mouse(cx: &mut TestAppContext) {
+        use bridge_gpui_client::stage::{Act, Cmd, Event as StageEvent};
+        let mut h = with_messages(cx);
+        let mut stage = channel("st", "Panel");
+        stage.kind = "stage".into();
+        h.feed(NetEvent::AccessChanged(
+            bridge_gpui_client::state::AccessChange::PermissionsChanged {
+                server_id: "s1".into(),
+            },
+        ));
+        let refresh = h.drain();
+        h.feed(channels_reply(
+            &refresh,
+            "s1",
+            vec![channel("c1", "genel"), stage],
+        ));
+        h.drain();
+        h.view.update(h.cx, |v, cx| {
+            let commands = v.state.join_voice("st");
+            v.dispatch(commands, cx);
+        });
+        assert!(matches!(&h.drain()[..], [Command::Stage(Cmd::Enter(id))] if id == "st"));
+        h.feed(NetEvent::Stage(StageEvent::Entered {
+            channel_id: "st".into(),
+            manages: true,
+        }));
+        assert!(matches!(
+            h.drain()[..],
+            [Command::JoinVoice { listen: true, .. }]
+        ));
+        let me = h
+            .view
+            .read_with(h.cx, |v, _| v.state.me.clone().unwrap().id);
+        let room = json!({"speakers": [], "topic": "", "live": false, "listeners": [
+            {"userId": me, "displayName": "Ben"},
+            {"userId": "u9", "displayName": "Ayşe", "handRaised": true}]});
+        h.feed(NetEvent::Stage(StageEvent::Room(
+            "st".into(),
+            serde_json::from_value(room).unwrap(),
+        )));
+        let done = |h: &mut Harness, name: &str| {
+            let button = h.button(name).unwrap_or_else(|| panic!("no {name}"));
+            h.ask(button, Action::Click);
+            let sent = h.drain();
+            let [Command::Stage(Cmd::Act { channel_id, act })] = &sent[..] else {
+                panic!("{sent:?}")
+            };
+            h.feed(NetEvent::Stage(StageEvent::Done {
+                channel_id: channel_id.clone(),
+                refused: None,
+            }));
+            act.clone()
+        };
+        assert_eq!(
+            done(&mut h, "Konuşmacı yap: Ayşe"),
+            Act::Promote("u9".into())
+        );
+        assert!(h.button("Konuşmacı yap: Ben").is_none(), "oneself");
+        assert_eq!(done(&mut h, "El kaldır"), Act::Hand(true));
+        assert_eq!(done(&mut h, "Canlı olarak işaretle"), Act::Live(true));
+        let write = h.button("Konuyu değiştir").unwrap();
+        h.ask(write, Action::Click);
+        let topic = field(&mut h, "Konu").unwrap();
+        h.ask(topic, Action::Focus);
+        h.cx.simulate_input("Yenilikler");
+        assert_eq!(done(&mut h, "Kaydet"), Act::Topic("Yenilikler".into()));
+        h.feed(NetEvent::Stage(StageEvent::Topic(
+            "st".into(),
+            "Yenilikler".into(),
+        )));
+        assert!(field(&mut h, "Konu").is_none(), "it was saved");
+        let leave = h.button_like("Sahneden ayrıl").unwrap();
+        h.ask(leave, Action::Click);
+        assert!(matches!(
+            &h.drain()[..],
+            [Command::LeaveVoice, Command::Stage(Cmd::Leave(_))]
+        ));
+        assert!(h.button_like("Sahneden ayrıl").is_none());
+    }
+
+    #[gpui::test]
     fn stickers_and_sounds_are_used_without_a_mouse(cx: &mut TestAppContext) {
         use bridge_gpui_client::{notes, social::StickerChange};
         let mut h = with_messages(cx);

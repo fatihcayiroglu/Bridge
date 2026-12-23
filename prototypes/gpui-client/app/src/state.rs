@@ -23,6 +23,7 @@ use crate::notes;
 use crate::notifications;
 use crate::search;
 use crate::social;
+use crate::stage;
 use crate::world::{Outcome, WorldCommand, WorldEvent, WorldNotice, WorldUi};
 use bridge_game_core::avatar::Appearance;
 
@@ -118,6 +119,8 @@ pub enum Command {
         channel_id: String,
         /// Bits of sound a second the channel gives each speaker.
         bitrate: Option<u32>,
+        /// Without a microphone: the audience of a stage.
+        listen: bool,
     },
     LeaveVoice,
     LoadVoiceActivity {
@@ -147,6 +150,7 @@ pub enum Command {
     Social(social::Cmd),
     Call(calls::Cmd),
     Note(notes::Cmd),
+    Stage(stage::Cmd),
     /// `POST /servers/invites/<code>/use` for a `bridge://invite/<code>` deep link.
     UseInvite {
         generation: u64,
@@ -813,6 +817,7 @@ pub enum NetEvent {
     Social(social::Event),
     Call(calls::Event),
     Note(notes::Event),
+    Stage(stage::Event),
     /// Somebody mentioned this person or answered them in a channel.
     Attention(crate::alerts::Attention),
     InviteResult {
@@ -1042,6 +1047,7 @@ pub struct AppState {
     /// This person asked for that launch now.
     pub restart_wanted: bool,
     pub voice: Option<VoiceUi>,
+    pub stage: Option<stage::Stage>,
     /// The call with another person, ringing or not.
     pub call: Option<calls::Call>,
     pub notes: notes::Notes,
@@ -1173,7 +1179,7 @@ impl AppState {
     pub fn voice_channels(&self, server_id: &str) -> Vec<&Channel> {
         self.allowed_channels(server_id)
             .iter()
-            .filter(|c| c.kind == "voice")
+            .filter(|c| matches!(c.kind.as_str(), "voice" | "stage"))
             .collect()
     }
 
@@ -1195,6 +1201,21 @@ impl AppState {
             self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::CallBusy).into());
             return vec![];
         }
+        if let Some(commands) = self.enter_stage(channel_id) {
+            return commands;
+        }
+        let mut commands = Vec::from_iter(self.leave_stage());
+        commands.extend(self.start_voice(channel_id, false));
+        commands
+    }
+
+    /// Connect to the room of a channel; who only listens opens no microphone.
+    pub(crate) fn start_voice(&mut self, channel_id: &str, listen: bool) -> Vec<Command> {
+        let mut servers = self.channels.iter();
+        let server = servers.find(|(_, channels)| channels.iter().any(|c| c.id == channel_id));
+        let Some(server_id) = server.map(|(id, _)| id.clone()) else {
+            return vec![];
+        };
         self.voice_attempt += 1;
         self.world_return = None;
         self.clear_talk_keys();
@@ -1211,13 +1232,20 @@ impl AppState {
         let bitrate = self.channel(channel_id).and_then(Channel::bitrate);
         vec![Command::JoinVoice {
             attempt: self.voice_attempt,
-            server_id: sid,
+            server_id,
             channel_id: channel_id.to_string(),
             bitrate,
+            listen,
         }]
     }
 
     pub fn leave_voice(&mut self) -> Vec<Command> {
+        let mut commands = self.end_voice();
+        commands.extend(self.leave_stage());
+        commands
+    }
+
+    pub(crate) fn end_voice(&mut self) -> Vec<Command> {
         if self.voice.take().is_some() {
             self.world_return = None;
             self.clear_talk_keys();
@@ -1231,7 +1259,7 @@ impl AppState {
         }
     }
 
-    fn prefs_changed(&self) -> Vec<Command> {
+    pub(crate) fn prefs_changed(&self) -> Vec<Command> {
         vec![Command::VoicePrefs(self.voice_prefs.clone())]
     }
 
@@ -1241,7 +1269,15 @@ impl AppState {
             .is_some_and(|voice| voice.phase == VoicePhase::Connected)
     }
 
+    /// In the room of a voice channel, where activities and the world are. A stage has none.
+    pub(crate) fn in_voice_room(&self) -> bool {
+        self.voice_connected() && self.stage.is_none()
+    }
+
     fn load_voice_activity(&mut self) -> Vec<Command> {
+        if self.stage.is_some() {
+            return vec![];
+        }
         let Some(voice) = self
             .voice
             .as_ref()
@@ -1284,7 +1320,7 @@ impl AppState {
 
     /// Entering the 3D world makes sense: the server has it, and this person is in a voice room.
     pub fn world_offered(&self) -> bool {
-        self.features.social_world && self.voice_connected()
+        self.features.social_world && self.in_voice_room()
     }
 
     pub fn world_shown(&self) -> bool {
@@ -3193,6 +3229,12 @@ impl AppState {
                 self.apply_note(ev);
                 vec![]
             }
+            NetEvent::Stage(ev) => self.apply_stage(ev),
+            NetEvent::Connection(now) => {
+                let mut cmds = self.apply_core(NetEvent::Connection(now));
+                cmds.extend(self.stage_connection(now));
+                cmds
+            }
             ev => self.apply_core(ev),
         };
         if self.selected_server != prev_server {
@@ -3229,6 +3271,7 @@ impl AppState {
             cmds.push(Command::CanvasJoin { channel_id });
         }
         cmds.extend(self.drain_image_fetches());
+        cmds.extend(self.tell_stage());
         cmds
     }
 
@@ -3271,6 +3314,7 @@ impl AppState {
             NetEvent::Social(_)
             | NetEvent::Call(_)
             | NetEvent::Note(_)
+            | NetEvent::Stage(_)
             | NetEvent::Attention(_) => vec![],
             NetEvent::SignInNeeded => {
                 // After a failure the form is there already, and says what went wrong.

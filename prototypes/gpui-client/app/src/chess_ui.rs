@@ -1,5 +1,5 @@
 use crate::i18n::{self, Locale, Msg};
-use crate::state::{AppState, ChessPromotion, ChessUi, Command, VoicePhase};
+use crate::state::{AppState, ChessPromotion, ChessUi, Command};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Control {
@@ -45,11 +45,7 @@ impl Control {
     }
 
     pub(crate) fn visible(self, state: &AppState) -> bool {
-        if !state
-            .voice
-            .as_ref()
-            .is_some_and(|voice| voice.phase == VoicePhase::Connected)
-        {
+        if !state.in_voice_room() {
             return false;
         }
         let chess = state.chess.as_ref();

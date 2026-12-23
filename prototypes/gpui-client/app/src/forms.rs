@@ -62,6 +62,7 @@ pub enum Field {
     EventTimes,
     EventGuest,
     AssetName,
+    StageTopic,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +92,7 @@ pub enum Button {
     KindText,
     KindVoice,
     KindForum,
+    KindStage,
     CreateChannel,
     CancelServer,
     SaveServer,
@@ -111,10 +113,12 @@ pub enum Button {
     ChooseStickers,
     SaveAsset,
     CancelAsset,
+    SaveTopic,
+    CancelTopic,
 }
 
 impl Field {
-    pub const ALL: [Field; 32] = [
+    pub const ALL: [Field; 33] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -147,6 +151,7 @@ impl Field {
         Field::EventTimes,
         Field::EventGuest,
         Field::AssetName,
+        Field::StageTopic,
     ];
 
     pub fn id(self) -> NodeId {
@@ -187,12 +192,13 @@ impl Field {
             Field::EventTimes => Msg::EventTimes,
             Field::EventGuest => Msg::EventGuest,
             Field::AssetName => Msg::AssetName,
+            Field::StageTopic => Msg::ChannelTopic,
         }
     }
 }
 
 impl Button {
-    pub const ALL: [Button; 45] = [
+    pub const ALL: [Button; 48] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -218,6 +224,7 @@ impl Button {
         Button::KindText,
         Button::KindVoice,
         Button::KindForum,
+        Button::KindStage,
         Button::CreateChannel,
         Button::CancelServer,
         Button::SaveServer,
@@ -238,6 +245,8 @@ impl Button {
         Button::ChooseStickers,
         Button::SaveAsset,
         Button::CancelAsset,
+        Button::SaveTopic,
+        Button::CancelTopic,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -258,7 +267,12 @@ impl Button {
     ];
 
     /// In the order of `ChannelKind::ALL`.
-    const KINDS: [Button; 3] = [Button::KindText, Button::KindVoice, Button::KindForum];
+    const KINDS: [Button; 4] = [
+        Button::KindText,
+        Button::KindVoice,
+        Button::KindForum,
+        Button::KindStage,
+    ];
 
     fn of_reason(reason: Reason) -> Button {
         Self::REASONS[reason as usize]
@@ -286,7 +300,8 @@ impl Button {
             | Button::CancelServer
             | Button::CancelGroup
             | Button::CancelEvent
-            | Button::CancelAsset => Msg::ModerationCancel,
+            | Button::CancelAsset
+            | Button::CancelTopic => Msg::ModerationCancel,
             Button::ChooseStickers => Msg::AssetChooseFiles,
             Button::EventOnce => Msg::EventOnce,
             Button::EventDaily => Msg::EventDaily,
@@ -300,13 +315,15 @@ impl Button {
             Button::KindText => Msg::ChannelText,
             Button::KindVoice => Msg::ChannelVoice,
             Button::KindForum => Msg::ChannelForum,
+            Button::KindStage => Msg::ChannelStage,
             Button::CreateChannel => Msg::ChannelCreate,
             Button::SaveServer
             | Button::SaveChannel
             | Button::SaveProfile
             | Button::SaveGroup
             | Button::SaveEvent
-            | Button::SaveAsset => Msg::Save,
+            | Button::SaveAsset
+            | Button::SaveTopic => Msg::Save,
             Button::SaveStatus => Msg::ProfileStatusSave,
             Button::CreatePoll => Msg::PollCreate,
             Button::SendLater => Msg::LaterAdd,
@@ -361,6 +378,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
             let moderation = state.moderation.as_ref();
             let Some(prompt) = moderation.and_then(|m| m.step_up_prompt.as_ref()) else {
                 return report(l, state)
+                    .or_else(|| stage(l, state))
                     .or_else(|| friend(l, state))
                     .or_else(|| poll(l, state))
                     .or_else(|| later(l, state))
@@ -417,6 +435,10 @@ fn report(l: Locale, state: &AppState) -> Option<Form> {
 
 /// The forms outside the panels go before those in them.
 fn covered(state: &AppState) -> bool {
+    outside(state) || state.stage.as_ref().is_some_and(|s| s.writing)
+}
+
+fn outside(state: &AppState) -> bool {
     let step_up = (state.moderation.as_ref()).is_some_and(|m| m.step_up_prompt.is_some());
     state.inbox.report.is_some() || step_up
 }
@@ -586,6 +608,23 @@ pub fn event(l: Locale, state: &AppState) -> Option<Form> {
         }
     }
     Some(form)
+}
+
+/// The topic of the stage this person is at.
+pub fn stage(l: Locale, state: &AppState) -> Option<Form> {
+    let stage = state.stage.as_ref();
+    let stage = stage.filter(|s| s.writing && s.manages && !outside(state))?;
+    let all = [Button::SaveTopic, Button::CancelTopic];
+    Some(Form {
+        title: i18n::text(l, Msg::StageTopicChange).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![Field::StageTopic],
+        // Nothing to send twice while the server answers.
+        buttons: all[usize::from(stage.busy)..].to_vec(),
+        error: None,
+    })
 }
 
 /// The name of a sticker, a pack of them, or a sound, in its panel.
@@ -763,6 +802,7 @@ impl ClientView {
             Field::EventTimes => &self.event_fields[5],
             Field::EventGuest => &self.event_guest,
             Field::AssetName => &self.asset_name,
+            Field::StageTopic => &self.stage_topic,
             Field::ChannelTopic => &self.topic_field,
             Field::DisplayName => &self.profile_fields[0],
             Field::Bio => &self.profile_fields[1],
@@ -824,9 +864,11 @@ impl ClientView {
             }
             Button::ChooseStickers | Button::SaveAsset => self.submit_asset(cx),
             Button::CancelAsset => self.cancel_asset(cx),
+            Button::SaveTopic => self.submit_stage_topic(cx),
+            Button::CancelTopic => self.write_stage_topic(false, cx),
             Button::SaveProfile => self.save_profile(cx),
             Button::SaveStatus => self.save_status_text(cx),
-            Button::KindText | Button::KindVoice | Button::KindForum => {
+            Button::KindText | Button::KindVoice | Button::KindForum | Button::KindStage => {
                 let kind = ChannelKind::ALL[button as usize - Button::KindText as usize];
                 self.write_server(Some(Writing::Channel(kind)), cx);
             }

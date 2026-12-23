@@ -155,7 +155,9 @@ fn choose(client: &mut Client, input: bool, name: &str) {
         .unwrap_or_else(|| panic!("{name}: {known:?}"))
         .id
         .clone();
-    client.act(|s| s.choose_audio_device(input, Some(id)));
+    // Nothing is sent when it is the chosen one already.
+    let commands = client.state.choose_audio_device(input, Some(id));
+    client.send(commands);
 }
 
 /// Accounts with these names, and a client for each.
@@ -354,6 +356,7 @@ fn two_people_share_a_server_and_call_each_other() {
     calls(both, &ids[1]);
     voice_messages(both, &ids);
     assets(both);
+    stage(both);
     settings(both, &password);
     profile(both);
     for client in clients {
@@ -455,6 +458,79 @@ fn wav() -> Vec<u8> {
 }
 
 /// Stickers, the pictures of the server and its owner, and the soundboard in a voice channel.
+/// The first one speaks to the second, who listens without a microphone until called up.
+fn stage(both: &mut [Client; 2]) {
+    use bridge_gpui_client::stage::Act;
+    let server = both[0].state.selected_server.clone().unwrap();
+    both[0]
+        .state
+        .write_server(Some(Writing::Channel(ChannelKind::Stage)));
+    both[0].act(|s| s.submit_server("panel", ""));
+    let room = |c: &Client| {
+        let rooms = c.state.voice_channels(&server);
+        let stage = rooms.iter().find(|c| c.kind == "stage");
+        stage.map(|c| c.id.clone())
+    };
+    wait(both, "both see the stage", |a, b| {
+        room(a).is_some() && room(b).is_some()
+    });
+    let id = room(&both[0]).unwrap();
+    choose(&mut both[0], true, "bridge_mic_a");
+    let over = Arc::new(AtomicBool::new(false));
+    let speaking = speak("bridge_mic_a", over.clone());
+    for client in both.iter_mut() {
+        client.act(|s| s.join_voice(&id));
+    }
+    let connected = |c: &Client, speaks: bool| {
+        let voice = c.state.voice.as_ref();
+        c.state.speaks_on_stage() == Some(speaks)
+            && voice.is_some_and(|v| v.phase == VoicePhase::Connected)
+    };
+    wait(both, "both listen", |a, b| {
+        connected(a, false) && connected(b, false)
+    });
+    let at = |c: &Client| c.state.stage.clone().unwrap();
+    assert!(at(&both[0]).manages && !at(&both[1]).manages);
+    both[0].act(|s| s.act_on_stage(Act::Speak(true)));
+    wait(both, "the owner speaks, muted", |a, b| {
+        let speakers = at(b).room.speakers;
+        connected(a, true) && speakers.len() == 1 && speakers[0].muted
+    });
+    let before = both[1].state.voice.as_ref().unwrap().received_rtp;
+    both[0].act(|s| s.toggle_mute());
+    wait(both, "the audience hears the speaker", |_, b| {
+        let speaker = &at(b).room.speakers[0];
+        let voice = b.state.voice.as_ref().unwrap();
+        speaker.speaking && !speaker.muted && voice.received_rtp > before + 20
+    });
+    assert_eq!(both[1].state.voice.as_ref().unwrap().sent_frames, 0);
+
+    both[1].act(|s| s.act_on_stage(Act::Hand(true)));
+    wait(both, "a hand is raised", |a, _| {
+        at(a).room.listeners.iter().any(|p| p.hand_raised)
+    });
+    let other = at(&both[0]).room.listeners[0].user_id.clone();
+    both[0].act(|s| s.act_on_stage(Act::Promote(other.clone())));
+    wait(both, "and that person speaks too", |_, b| {
+        connected(b, true)
+    });
+    both[0].act(|s| s.act_on_stage(Act::Topic("Yeni sürüm".into())));
+    wait(both, "the topic is seen", |a, b| {
+        !at(a).busy && at(b).room.topic == "Yeni sürüm"
+    });
+    both[0].act(|s| s.act_on_stage(Act::Live(true)));
+    wait(both, "it is live", |a, b| !at(a).busy && at(b).room.live);
+    both[0].act(|s| s.act_on_stage(Act::Demote(other)));
+    wait(both, "that person listens again", |_, b| {
+        connected(b, false)
+    });
+    both[1].act(|s| s.leave_voice());
+    wait(both, "and leaves", |a, _| at(a).room.listeners.is_empty());
+    both[0].act(|s| s.leave_voice());
+    over.store(true, Ordering::Release);
+    speaking.join().unwrap();
+}
+
 fn assets(both: &mut [Client; 2]) {
     let folder = env::temp_dir().join(random_id("assets"));
     std::fs::create_dir(&folder).unwrap();
@@ -778,8 +854,10 @@ fn arranged(both: &mut [Client; 2], first: &str) {
     let (none, second) = (String::new, "ikinci".to_string());
     let id = channel(&both[0], &second).unwrap().id.clone();
     both[0].act(|s| s.move_channel(&id, true));
-    wait(both, "channels change places", |_, b| {
-        texts(b) == [(second.clone(), none()), ("sohbet".into(), none())]
+    wait(both, "channels change places", |a, b| {
+        // The one who moved it reads the list again as well.
+        let places = [(second.clone(), none()), ("sohbet".into(), none())];
+        texts(a) == places && texts(b) == places
     });
     both[0].act(|s| s.edit_channel(&id));
     both[0].act(|s| s.set_channel(ChannelSetting::Category(Some(games.clone()))));

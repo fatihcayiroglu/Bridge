@@ -36,6 +36,8 @@ pub(crate) struct JoinVoice {
     pub server_id: String,
     pub channel_id: String,
     pub bitrate: Option<u32>,
+    /// Without a microphone.
+    pub listen: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -124,10 +126,16 @@ pub(crate) fn open_devices(
     controls: Arc<VoiceControls>,
 ) -> Result<(MicSource, Arc<SpeakerSink>), String> {
     let mic = MicSource::open(choice.input.as_deref(), controls.clone())
-        .map_err(|e| format!("mikrofon: {e}"))?;
-    let speaker = SpeakerSink::open(choice.output.as_deref(), controls)
-        .map_err(|e| crate::i18n::labeled(crate::i18n::Msg::OutputDevice, &e.to_string()))?;
-    Ok((mic, speaker))
+        .map_err(|e| crate::i18n::labeled(crate::i18n::Msg::InputDevice, &e.to_string()))?;
+    Ok((mic, open_speaker(choice, controls)?))
+}
+
+fn open_speaker(
+    choice: &DeviceChoice,
+    controls: Arc<VoiceControls>,
+) -> Result<Arc<SpeakerSink>, String> {
+    SpeakerSink::open(choice.output.as_deref(), controls)
+        .map_err(|e| crate::i18n::labeled(crate::i18n::Msg::OutputDevice, &e.to_string()))
 }
 
 /// The real driver: OS microphone and speaker (cpal) on a Bridge SFU session.
@@ -166,15 +174,20 @@ impl VoiceDriver for NativeVoice {
         let controls = self.controls.clone();
         // Opening devices can block (server round trips): keep it off the async workers. A
         // missing or failing device fails the join visibly; there is no silent stand-in.
-        let (mic, speaker) = tokio::task::spawn_blocking(move || open_devices(&choice, controls))
-            .await
-            .map_err(|e| e.to_string())??;
+        let listen = request.listen;
+        let opening = tokio::task::spawn_blocking(move || {
+            if listen {
+                return Ok((None, open_speaker(&choice, controls)?));
+            }
+            open_devices(&choice, controls).map(|(mic, speaker)| (Some(mic), speaker))
+        });
+        let (mic, speaker) = opening.await.map_err(|e| e.to_string())??;
         let voice = VoiceSession::join_for_generation_until(
             self.realtime.clone(),
             generation,
             &request.channel_id,
             Some(&request.server_id),
-            Box::new(mic),
+            mic.map(|mic| Box::new(mic) as _),
             speaker,
             cancelled,
         )
@@ -760,6 +773,7 @@ mod tests {
                     server_id: "server".into(),
                     channel_id: format!("channel-{attempt}"),
                     bitrate: None,
+                    listen: false,
                 });
                 control.revoked = false;
             });

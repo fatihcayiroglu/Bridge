@@ -377,6 +377,7 @@ pub struct ClientView {
     pub event_fields: [Entity<TextField>; 6],
     pub event_guest: Entity<TextField>,
     pub asset_name: Entity<TextField>,
+    pub stage_topic: Entity<TextField>,
     pub server_field: Entity<TextField>,
     pub topic_field: Entity<TextField>,
     /// Name, about, pronouns, the words of the status.
@@ -598,6 +599,13 @@ impl ClientView {
         cx.subscribe(&event_guest, |this, _, ev: &TextFieldEvent, cx| {
             if let TextFieldEvent::Submitted(_) = ev {
                 this.submit_event_guest(cx);
+            }
+        })
+        .detach();
+        let stage_topic = cx.new(single_line("", crate::stage::TOPIC_MAX));
+        cx.subscribe(&stage_topic, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_stage_topic(cx);
             }
         })
         .detach();
@@ -825,6 +833,7 @@ impl ClientView {
             event_fields,
             event_guest,
             asset_name,
+            stage_topic,
             server_field,
             topic_field,
             profile_fields,
@@ -5361,7 +5370,8 @@ impl ClientView {
             }
             choices = choices.child(list);
         }
-        let pictures = self.state.call.is_none() || self.state.call_has_pictures();
+        let pictures = (self.state.call.is_none() || self.state.call_has_pictures())
+            && self.state.speaks_on_stage() != Some(false);
         if bridge_voice::video::VIDEO_CODEC_BUILT && pictures {
             for (index, choice) in self.state.capture_targets.choices.iter().enumerate() {
                 let target = choice.target.clone();
@@ -7872,6 +7882,7 @@ impl ClientView {
                     })
                     .children(self.control_panel(window, cx))
                     .children(self.world_panel(window, cx))
+                    .children(self.stage_panel(cx))
                     .children(voice_status)
                     .children(self.media_controls(cx))
                     .children(self.video_grid.clone())

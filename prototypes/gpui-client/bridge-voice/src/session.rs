@@ -161,7 +161,20 @@ pub struct VoiceSession {
     stop: Arc<AtomicBool>,
 }
 
+/// The side of a session that sends: the microphone, and later pictures.
+struct Sending {
+    pc: Arc<RTCPeerConnection>,
+    track: Option<Arc<TrackLocalStaticSample>>,
+    producer_id: String,
+    #[cfg(vp8_codec)]
+    transport: Value,
+    #[cfg(vp8_codec)]
+    sections: Vec<SendSection>,
+}
+
 struct JoiningVoice {
+    /// Nothing is published.
+    listen: bool,
     attempted_membership: bool,
     last_settling: Option<ApiError>,
     send_pc: Option<Arc<RTCPeerConnection>>,
@@ -331,13 +344,15 @@ impl VoiceSession {
             generation,
             channel_id,
             server_id,
-            source,
+            Some(source),
             sink,
             pending(),
         )
         .await
     }
 
+    /// Without a source this person only listens (an audience the server lets nothing publish).
+    ///
     /// Cancel setup cooperatively, so any attempted membership can be rolled back before this
     /// socket is used again. The caller must await the result and cleanup.
     pub async fn join_for_generation_until(
@@ -345,13 +360,14 @@ impl VoiceSession {
         generation: u32,
         channel_id: &str,
         server_id: Option<&str>,
-        source: Box<dyn AudioSource>,
+        source: Option<Box<dyn AudioSource>>,
         sink: Arc<dyn AudioSink>,
         cancelled: impl Future<Output = ()> + Send,
     ) -> Result<Arc<Self>> {
         check_generation(&rt, generation)?;
         let deadline = JoinInstant::now() + JOIN_LIMIT;
         let mut joining = JoiningVoice {
+            listen: source.is_none(),
             attempted_membership: false,
             last_settling: None,
             send_pc: None,
@@ -377,7 +393,9 @@ impl VoiceSession {
             Ok((session, track)) if rt.generation() == generation => {
                 let bitrate = session.audio_bitrate.clone();
                 let (stats, stop) = (session.stats.clone(), session.stop.clone());
-                spawn_sender(source, track, bitrate, stats, stop);
+                if let Some((source, track)) = source.zip(track) {
+                    spawn_sender(source, track, bitrate, stats, stop);
+                }
                 Ok(session)
             }
             result => {
@@ -405,7 +423,7 @@ impl VoiceSession {
         sink: Arc<dyn AudioSink>,
         pending: &mut JoiningVoice,
         deadline: JoinInstant,
-    ) -> Result<(Arc<Self>, Arc<TrackLocalStaticSample>)> {
+    ) -> Result<(Arc<Self>, Option<Arc<TrackLocalStaticSample>>)> {
         let request = |event: &'static str, payload, response: &'static str, budget| async move {
             if rt.generation() != generation {
                 return Err(ApiError::Socket(
@@ -438,7 +456,102 @@ impl VoiceSession {
         .await?;
         check_generation(rt, generation)?;
 
-        // ── send transport + producer ──
+        let listen = pending.listen;
+        let sending = if listen {
+            // Nothing is sent, so the server is not asked for a way to send.
+            Sending {
+                pc: new_pc().await?,
+                track: None,
+                producer_id: String::new(),
+                #[cfg(vp8_codec)]
+                transport: Value::Null,
+                #[cfg(vp8_codec)]
+                sections: vec![],
+            }
+        } else {
+            Self::publish_audio(rt, generation, channel_id, pending).await?
+        };
+
+        let stats = Arc::new(Mutex::new(VoiceStats {
+            producer_id: sending.producer_id,
+            send_state: if listen { "none" } else { "connected" }.into(),
+            ..Default::default()
+        }));
+        let stop = Arc::new(AtomicBool::new(false));
+        let rt_ = rt
+            .request(
+                "sfu:create-transport",
+                json!({ "channelId": channel_id, "direction": "recv" }),
+                "sfu:transport-created",
+                T,
+            )
+            .await?;
+        let session = Arc::new(Self {
+            rt: rt.clone(),
+            signaling_generation: generation,
+            channel_id: channel_id.to_string(),
+            caps,
+            send_pc: sending.pc,
+            send: tokio::sync::Mutex::new(SendSide {
+                #[cfg(vp8_codec)]
+                transport: sending.transport,
+                #[cfg(vp8_codec)]
+                sections: sending.sections,
+                video: HashMap::new(),
+            }),
+            recv: tokio::sync::Mutex::new(Recv {
+                transport: rt_,
+                pc: None,
+                consumers: vec![],
+                connected: false,
+                version: 1,
+            }),
+            ssrc_to_producer: Arc::new(Mutex::new(HashMap::new())),
+            video_kinds: Arc::new(Mutex::new(HashMap::new())),
+            video_recv: Arc::new(Mutex::new(VideoRecv::default())),
+            sink,
+            stats,
+            audio_bitrate: Arc::default(),
+            stop,
+        });
+        pending.session = Some(session.clone());
+        for peer in joined["existingPeers"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+        {
+            session.note_person(&peer);
+            for p in peer["producers"].as_array().cloned().unwrap_or_default() {
+                let Some(pid) = p["producerId"].as_str() else {
+                    continue;
+                };
+                session.note_screen(pid, &p["kind"], &peer["userId"]);
+                match p["kind"].as_str() {
+                    Some("audio" | "screen-audio") => session.consume(pid).await?,
+                    // Video is consumed once the app attaches a sink (attach_video).
+                    Some(key) => {
+                        if let Some(kind) = VideoKind::from_producer_key(key) {
+                            session
+                                .video_recv
+                                .lock()
+                                .unwrap()
+                                .pending
+                                .push((pid.to_string(), kind));
+                        }
+                    }
+                    None => {}
+                }
+            }
+        }
+        Ok((session, sending.track))
+    }
+
+    async fn publish_audio(
+        rt: &Arc<Realtime>,
+        generation: u32,
+        channel_id: &str,
+        pending: &mut JoiningVoice,
+    ) -> Result<Sending> {
         let st = rt
             .request(
                 "sfu:create-transport",
@@ -511,79 +624,15 @@ impl VoiceSession {
             .filter(|id| !id.is_empty())
             .ok_or_else(|| VoiceError::Protocol("missing producer ID".into()))?
             .to_owned();
-
-        let stats = Arc::new(Mutex::new(VoiceStats {
-            producer_id: producer_id.clone(),
-            send_state: "connected".into(),
-            ..Default::default()
-        }));
-        let stop = Arc::new(AtomicBool::new(false));
-        let rt_ = rt
-            .request(
-                "sfu:create-transport",
-                json!({ "channelId": channel_id, "direction": "recv" }),
-                "sfu:transport-created",
-                T,
-            )
-            .await?;
-        let session = Arc::new(Self {
-            rt: rt.clone(),
-            signaling_generation: generation,
-            channel_id: channel_id.to_string(),
-            caps,
-            send_pc,
-            send: tokio::sync::Mutex::new(SendSide {
-                #[cfg(vp8_codec)]
-                transport: st,
-                #[cfg(vp8_codec)]
-                sections: vec![SendSection::audio(&mid)],
-                video: HashMap::new(),
-            }),
-            recv: tokio::sync::Mutex::new(Recv {
-                transport: rt_,
-                pc: None,
-                consumers: vec![],
-                connected: false,
-                version: 1,
-            }),
-            ssrc_to_producer: Arc::new(Mutex::new(HashMap::new())),
-            video_kinds: Arc::new(Mutex::new(HashMap::new())),
-            video_recv: Arc::new(Mutex::new(VideoRecv::default())),
-            sink,
-            stats,
-            audio_bitrate: Arc::default(),
-            stop,
-        });
-        pending.session = Some(session.clone());
-        for peer in joined["existingPeers"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default()
-        {
-            session.note_person(&peer);
-            for p in peer["producers"].as_array().cloned().unwrap_or_default() {
-                let Some(pid) = p["producerId"].as_str() else {
-                    continue;
-                };
-                session.note_screen(pid, &p["kind"], &peer["userId"]);
-                match p["kind"].as_str() {
-                    Some("audio" | "screen-audio") => session.consume(pid).await?,
-                    // Video is consumed once the app attaches a sink (attach_video).
-                    Some(key) => {
-                        if let Some(kind) = VideoKind::from_producer_key(key) {
-                            session
-                                .video_recv
-                                .lock()
-                                .unwrap()
-                                .pending
-                                .push((pid.to_string(), kind));
-                        }
-                    }
-                    None => {}
-                }
-            }
-        }
-        Ok((session, track))
+        Ok(Sending {
+            pc: send_pc,
+            track: Some(track),
+            producer_id,
+            #[cfg(vp8_codec)]
+            transport: st,
+            #[cfg(vp8_codec)]
+            sections: vec![SendSection::audio(&mid)],
+        })
     }
 
     fn note_person(&self, peer: &Value) {
@@ -835,6 +884,9 @@ impl VoiceSession {
     ) -> Result<Option<String>> {
         if self.stop.load(Ordering::Acquire) {
             return Err(VoiceError::Protocol("voice session closed".into()));
+        }
+        if self.stats.lock().unwrap().producer_id.is_empty() {
+            return Err(VoiceError::Protocol("a listener publishes nothing".into()));
         }
         let mut send = self.send.lock().await;
         if cancelled() {

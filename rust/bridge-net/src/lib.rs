@@ -35,6 +35,7 @@ pub mod release;
 pub mod rest;
 mod settings;
 pub mod social;
+mod stage;
 mod voice_messages;
 
 pub use events::{
@@ -62,6 +63,7 @@ pub use rest::{
     validate_portable_identity,
 };
 
+pub use stage::{StagePerson, StageRoom};
 pub use assets::{
     PICTURE_BYTES, PictureOf, SOUND_BYTES, STICKER_BYTES, STICKERS_AT_ONCE, Sound, SoundPage,
     SoundView, StickerItem, StickerPack,

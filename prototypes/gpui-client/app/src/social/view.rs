@@ -29,14 +29,18 @@ fn coming_label(coming: Coming) -> Msg {
 
 type Run = Box<dyn Fn(&mut ClientView, &mut Context<ClientView>)>;
 
-pub(super) const GREY: u32 = 0x949ba4;
+pub(crate) const GREY: u32 = 0x949ba4;
 const YELLOW: u32 = 0xf0b232;
-pub(super) const RED: u32 = 0xf23f43;
+pub(crate) const RED: u32 = 0xf23f43;
 const HOUR_MS: i64 = 3_600_000;
 const QUARTER_MS: i64 = HOUR_MS / 4;
 
 pub(crate) fn channel_name(channel: &Channel) -> String {
-    let mark = if channel.kind == "voice" { "🔊" } else { "#" };
+    let mark = match channel.kind.as_str() {
+        "voice" => "🔊",
+        "stage" => "🎙",
+        _ => "#",
+    };
     let limit = if channel.age_limited() { " 18+" } else { "" };
     format!("{mark} {}{limit}", channel.name)
 }
@@ -62,11 +66,11 @@ pub(super) fn panel(id: &'static str, title: Msg) -> gpui::Stateful<gpui::Div> {
         )
 }
 
-pub(super) fn line(text: impl Into<String>, color: u32) -> gpui::Div {
+pub(crate) fn line(text: impl Into<String>, color: u32) -> gpui::Div {
     div().text_color(rgb(color)).child(text.into())
 }
 
-pub(super) fn heading(text: impl Into<String>) -> gpui::Div {
+pub(crate) fn heading(text: impl Into<String>) -> gpui::Div {
     line(text, GREY).pt_2().font_weight(FontWeight::SEMIBOLD)
 }
 
@@ -80,7 +84,7 @@ fn slow_label(seconds: u32) -> String {
     i18n::tf(msg, &[("n", &n.to_string())])
 }
 
-pub(super) fn row() -> gpui::Div {
+pub(crate) fn row() -> gpui::Div {
     div().flex().flex_wrap().items_center().gap_1()
 }
 
@@ -115,7 +119,7 @@ fn name_of(user: Option<&User>) -> String {
 
 impl ClientView {
     /// A button with the words `label`. `about` completes them for somebody who cannot see the row.
-    pub(super) fn small(
+    pub(crate) fn small(
         &self,
         key: String,
         label: Msg,
@@ -424,7 +428,7 @@ impl ClientView {
     }
 
     /// A small button that is on or off.
-    pub(super) fn chip(
+    pub(crate) fn chip(
         &self,
         key: String,
         label: &str,
@@ -436,7 +440,7 @@ impl ClientView {
     }
 
     /// `about` completes the label for somebody who cannot see the row.
-    pub(super) fn chip_about(
+    pub(crate) fn chip_about(
         &self,
         key: String,
         label: &str,

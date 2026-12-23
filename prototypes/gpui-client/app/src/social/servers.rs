@@ -21,16 +21,18 @@ pub enum ChannelKind {
     Text,
     Voice,
     Forum,
+    Stage,
 }
 
 impl ChannelKind {
-    pub const ALL: [ChannelKind; 3] = [Self::Text, Self::Voice, Self::Forum];
+    pub const ALL: [ChannelKind; 4] = [Self::Text, Self::Voice, Self::Forum, Self::Stage];
 
     pub fn code(self) -> &'static str {
         match self {
             Self::Text => "text",
             Self::Voice => "voice",
             Self::Forum => "forum",
+            Self::Stage => "stage",
         }
     }
 }

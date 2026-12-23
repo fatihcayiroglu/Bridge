@@ -14,7 +14,7 @@ mod later;
 mod polls;
 mod profile;
 mod servers;
-mod view;
+pub(crate) mod view;
 
 pub use assets::{
     Assets, LOUDNESS, Loudness, Naming, STICKER_NAME_MAX, SoundChange, StickerChange,
