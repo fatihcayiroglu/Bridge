@@ -5,7 +5,7 @@ use gpui::{AnyElement, Context, FontWeight, IntoElement, div, prelude::*, px, rg
 use bridge_net::{ForumSort, Poll, PostFlag, SavedItem, ScheduledMessage, Thread, User};
 
 use super::polls::{can_vote, is_closed};
-use super::{Confirm, FriendChange, Listing};
+use super::{ChannelKind, Confirm, FriendChange, Listing, Writing};
 use crate::i18n::{self, Msg, t};
 use crate::press::Press;
 use crate::ui::{ClientView, now_ms};
@@ -787,6 +787,105 @@ impl ClientView {
         cx.notify();
     }
 
+    pub(crate) fn servers_panel(&self, cx: &Context<Self>) -> AnyElement {
+        let servers = &self.state.social.servers;
+        let write = |key: &str, label, writing| {
+            self.small(key.into(), label, "", cx, move |v, cx| {
+                v.write_server(Some(writing), cx)
+            })
+        };
+        let mut view = panel("servers-panel", Msg::ServerAdd);
+        if let Some(form) = crate::forms::server(i18n::locale(), &self.state) {
+            view = view.child(self.form_view(&form, cx));
+        } else if servers.writing.is_none() {
+            view = view.child(
+                row()
+                    .child(write("server-new", Msg::ServerCreate, Writing::Server))
+                    .child(write("server-join", Msg::ServerJoin, Writing::Invite)),
+            );
+        }
+        let selected = self.state.selected_server.as_ref();
+        let Some(server) = selected.and_then(|id| self.state.servers.iter().find(|s| &s.id == id))
+        else {
+            return view.into_any_element();
+        };
+        let name = &server.name;
+        let mut actions = row().child(self.small(
+            "server-invite".into(),
+            Msg::InvitePeople,
+            name,
+            cx,
+            |v, cx| v.act(|s| s.invite_people(), cx),
+        ));
+        if self.state.may_create_channels() && servers.writing.is_none() {
+            let text = Writing::Channel(ChannelKind::Text);
+            actions = actions.child(write("channel-new", Msg::ChannelCreate, text));
+        }
+        if servers.leaving.is_some() {
+            actions = actions
+                .child(format!("{}: {name}?", t(Msg::ServerLeave)))
+                .child(self.small(
+                    "server-leave-yes".into(),
+                    Msg::ServerLeave,
+                    name,
+                    cx,
+                    |v, cx| v.act(|s| s.leave_server(), cx),
+                ))
+                .child(self.small(
+                    "server-leave-no".into(),
+                    Msg::ModerationCancel,
+                    "",
+                    cx,
+                    |v, cx| {
+                        v.state.ask_leave_server(false);
+                        cx.notify();
+                    },
+                ));
+        } else if self.state.may_leave_server() {
+            let about = format!("{name}…");
+            let ask = self.small(
+                "server-leave".into(),
+                Msg::ServerLeave,
+                &about,
+                cx,
+                |v, cx| {
+                    v.state.ask_leave_server(true);
+                    cx.notify();
+                },
+            );
+            actions = actions.child(ask);
+        }
+        view = view.child(heading(name.clone())).child(actions);
+        if let Some(link) = self.state.invite_link() {
+            let copy = link.to_string();
+            view = view.child(line(link, 0xf2f3f5)).child(self.small(
+                "invite-copy".into(),
+                Msg::CopyLink,
+                link,
+                cx,
+                move |v, cx| {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()));
+                    v.state.inbox.notice = Some(t(Msg::Copied).into());
+                    cx.notify();
+                },
+            ));
+        }
+        view.into_any_element()
+    }
+
+    /// The field is emptied now: later it would take what was typed meanwhile.
+    pub(crate) fn write_server(&mut self, writing: Option<Writing>, cx: &mut Context<Self>) {
+        self.state.write_server(writing);
+        self.clear_used_fields(cx);
+        cx.notify();
+    }
+
+    pub(crate) fn submit_server(&mut self, cx: &mut Context<Self>) {
+        let text = self.server_field.read(cx).text().to_string();
+        self.act(|s| s.submit_server(&text), cx);
+        cx.notify();
+    }
+
     pub(crate) fn submit_poll(&mut self, cx: &mut Context<Self>) {
         let [question, options] =
             (self.poll_fields.each_ref()).map(|field| field.read(cx).text().to_string());
@@ -831,6 +930,9 @@ impl ClientView {
         if std::mem::take(&mut social.later.clear_fields) {
             self.later_fields[0].update(cx, |f, cx| f.set_text("", cx));
             self.set_later_time(QUARTER_MS, cx);
+        }
+        if std::mem::take(&mut self.state.social.servers.clear_field) {
+            self.server_field.update(cx, |f, cx| f.set_text("", cx));
         }
         self.clear_forum_fields(cx);
     }

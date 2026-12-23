@@ -22,6 +22,7 @@ use tokio::{
 use bridge_voice::devices::{self, VoiceControls};
 
 use crate::{
+    calls,
     control::{
         net::SfuNet,
         worker::{self as control_worker, ThisMachine, run_control},
@@ -455,6 +456,11 @@ impl TalkControl {
         }
     }
 
+    fn admitted_call(&self) -> Option<u64> {
+        let admitted = self.state.lock().ok()?.admitted_attempt;
+        admitted.filter(|attempt| attempt & calls::CALL_ATTEMPT != 0)
+    }
+
     pub(crate) fn set_key(&self, attempt: Option<u64>, down: bool) {
         if let Ok(state) = self.state.lock() {
             if !down || (attempt.is_some() && state.admitted_attempt == attempt) {
@@ -762,6 +768,19 @@ async fn run(
         capture_commands,
         ev.clone(),
     ));
+    let (call_inputs, call_events) = mpsc::unbounded_channel();
+    let call_worker = tokio::spawn(calls::worker::run_calls(
+        calls::worker::Net {
+            api: api.clone(),
+            rt: rt.clone(),
+            token: token.clone(),
+            controls: controls.clone(),
+            talk: talk_control.clone(),
+            devices: device_choice.clone(),
+        },
+        call_events,
+        ev.clone(),
+    ));
     list_devices(ev.clone());
 
     // Realtime events → NetEvents. SFU events go to the voice session (what
@@ -769,6 +788,7 @@ async fn run(
     let fwd = ev.clone();
     let pump_voice = voice_control.clone();
     let pump_talk = talk_control.clone();
+    let pump_calls = call_inputs.clone();
     let (pump_api, pump_rt, pump_token) = (api.clone(), rt.clone(), token.clone());
     let pump = tokio::spawn(async move {
         while let Some(e) = rt_events.recv().await {
@@ -781,6 +801,7 @@ async fn run(
                         voice.online = true;
                         let _ = fwd.send(NetEvent::Connection(ConnState::Online));
                     });
+                    let _ = pump_calls.send(calls::Input::Online);
                     // Conversations may have changed while offline (the open one is reloaded by the reducer).
                     let (api, rt, token, ev) = (
                         pump_api.clone(),
@@ -795,6 +816,7 @@ async fn run(
                 }
                 RealtimeEvent::Authenticated { .. } => continue,
                 RealtimeEvent::Disconnected { .. } => {
+                    let _ = pump_calls.send(calls::Input::Offline);
                     pump_voice.send_modify(|voice| {
                         pump_talk.set_admission(None);
                         voice.online = false;
@@ -995,6 +1017,8 @@ async fn run(
                         });
                     } else if event == "features:experimental" {
                         let _ = fwd.send(NetEvent::Features(Features::from_json(&payload)));
+                    } else if event.starts_with("dm:call:") {
+                        let _ = pump_calls.send(calls::Input::Socket { event, payload });
                     } else if event.starts_with("world:") {
                         if let Some((channel_id, event)) = WorldEvent::from_json(&event, &payload) {
                             let _ = fwd.send(NetEvent::World { channel_id, event });
@@ -1555,7 +1579,7 @@ async fn run(
             Command::TalkKey(down) => {
                 let voice = voice_control.borrow();
                 let attempt = voice.requested.as_ref().map(|request| request.attempt);
-                talk_control.set_key(attempt, down);
+                talk_control.set_key(attempt.or(talk_control.admitted_call()), down);
             }
             // Messaging requests run concurrently, like sends: none may block navigation.
             Command::Messaging(cmd) => {
@@ -1569,6 +1593,9 @@ async fn run(
             }
             Command::Moderation(cmd) => {
                 sends.spawn(async move { moderation_exec(&api, &token, cmd, &ev).await });
+            }
+            Command::Call(cmd) => {
+                let _ = call_inputs.send(calls::Input::Cmd(cmd));
             }
             Command::Social(cmd) => {
                 sends.spawn(async move { social_exec(&api, &rt, &token, cmd, &ev).await });
@@ -1676,6 +1703,8 @@ async fn run(
     drop(control_commands);
     let control_cleanup = control_worker.await.map_err(io::Error::other);
     sends.shutdown().await;
+    let _ = call_inputs.send(calls::Input::Shutdown);
+    let call_cleanup = call_worker.await.map_err(io::Error::other);
     let voice_cleanup = voice_worker.await.map_err(io::Error::other);
     pump.abort();
     let _ = pump.await;
@@ -1689,7 +1718,10 @@ async fn run(
         ))),
     };
     send(NetEvent::Connection(ConnState::Offline));
-    control_cleanup.and(voice_cleanup).and(signaling_cleanup)
+    control_cleanup
+        .and(call_cleanup)
+        .and(voice_cleanup)
+        .and(signaling_cleanup)
 }
 
 async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<NetEvent> {
@@ -1769,6 +1801,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             | Command::Notifications(_)
             | Command::Moderation(_)
             | Command::Social(_)
+            | Command::Call(_)
             | Command::Shutdown
             | Command::SignIn { .. }
             | Command::TwoFactorCode { .. }
@@ -2512,6 +2545,35 @@ async fn social_exec(
                 change,
                 refused: made.err().map(|e| err_text(&e)),
                 result: api.scheduled(token).await.map_err(|e| err_text(&e)),
+            }
+        }
+        Cmd::Server { generation, change } => {
+            use social::ServerChange;
+            let made = match &change {
+                ServerChange::Create { name } => {
+                    api.create_server(token, name).await.map(|server| server.id)
+                }
+                ServerChange::Channel {
+                    server_id,
+                    name,
+                    kind,
+                } => {
+                    let created = api.create_channel_of_kind(token, server_id, name, kind.code());
+                    created.await.map(|channel| channel.name)
+                }
+                ServerChange::Invite { server_id } => {
+                    let code = api.create_invite(token, server_id).await;
+                    code.map(|code| format!("{}/invite/{code}", api.base()))
+                }
+                ServerChange::Leave { server_id } => {
+                    let left = api.leave_server(token, server_id).await;
+                    left.map(|()| String::new())
+                }
+            };
+            Event::Server {
+                generation,
+                change,
+                result: made.map_err(|e| err_text(&e)),
             }
         }
         Cmd::Permissions { server_id } => {

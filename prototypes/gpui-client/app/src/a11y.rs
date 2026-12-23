@@ -42,7 +42,7 @@ use crate::chess_ui;
 use crate::search::Hit;
 use crate::state::{Delivery, Row, SignIn};
 use crate::ui::{BoundsMap, ClientView};
-use crate::{control_ui, forms, world_ui};
+use crate::{calls, control_ui, forms, world_ui};
 use i18n::{Locale, Msg};
 
 pub use crate::chess_ui::Control as ChessControl;
@@ -66,6 +66,7 @@ pub const CHESS_STATUS: NodeId = NodeId(16);
 pub const CHESS_BOARD: NodeId = NodeId(17);
 pub const DRAW_ACTIVITY_STATUS: NodeId = NodeId(18);
 pub const DRAW_ACTIVITY_BOARD: NodeId = NodeId(19);
+pub const CALL_STATUS: NodeId = NodeId(9_000_290);
 /// Controller Pass: what is going on, and the pad that captures keyboard and mouse.
 pub const CONTROL_STATUS: NodeId = NodeId(9_000_000);
 pub const CONTROL_PAD: NodeId = NodeId(9_000_001);
@@ -583,6 +584,21 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
     let mut root_children = vec![SERVERS, CHANNELS, VOICE_CHANNELS, MESSAGES, COMPOSER];
     if form.is_some() {
         root_children.push(forms::FORM);
+    }
+    if let Some(call) = &s.call {
+        root_children.push(CALL_STATUS);
+        let mut status = Node::new(Role::Status);
+        // Somebody who rings does not wait for a pause.
+        status.set_live(if call.phase == calls::Phase::Incoming {
+            Live::Assertive
+        } else {
+            Live::Polite
+        });
+        status.set_label(calls::status(l, call));
+        if let Some(r) = b(CALL_STATUS.0) {
+            status.set_bounds(r)
+        }
+        nodes.push((CALL_STATUS, status));
     }
     if s.voice.is_some() {
         root_children.push(VOICE_STATUS);

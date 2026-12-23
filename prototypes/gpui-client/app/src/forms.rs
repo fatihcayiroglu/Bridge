@@ -15,6 +15,7 @@ use bridge_text_field::TextField;
 use crate::a11y;
 use crate::i18n::{self, Locale, Msg};
 use crate::messaging::report::Reason;
+use crate::social::{ChannelKind, Writing};
 use crate::state::{AppState, Panel, SignIn};
 use crate::ui::ClientView;
 
@@ -42,6 +43,9 @@ pub enum Field {
     PollOptions,
     LaterText,
     LaterTime,
+    ServerName,
+    InviteCode,
+    ChannelName,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,10 +70,17 @@ pub enum Button {
     CreatePoll,
     CancelPoll,
     SendLater,
+    CreateServer,
+    JoinServer,
+    KindText,
+    KindVoice,
+    KindForum,
+    CreateChannel,
+    CancelServer,
 }
 
 impl Field {
-    pub const ALL: [Field; 14] = [
+    pub const ALL: [Field; 17] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -84,6 +95,9 @@ impl Field {
         Field::PollOptions,
         Field::LaterText,
         Field::LaterTime,
+        Field::ServerName,
+        Field::InviteCode,
+        Field::ChannelName,
     ];
 
     pub fn id(self) -> NodeId {
@@ -106,12 +120,15 @@ impl Field {
             Field::PollOptions => Msg::PollOptionsField,
             Field::LaterText => Msg::LaterText,
             Field::LaterTime => Msg::LaterTime,
+            Field::ServerName => Msg::ServerName,
+            Field::InviteCode => Msg::InviteField,
+            Field::ChannelName => Msg::ChannelName,
         }
     }
 }
 
 impl Button {
-    pub const ALL: [Button; 20] = [
+    pub const ALL: [Button; 27] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -132,6 +149,13 @@ impl Button {
         Button::CreatePoll,
         Button::CancelPoll,
         Button::SendLater,
+        Button::CreateServer,
+        Button::JoinServer,
+        Button::KindText,
+        Button::KindVoice,
+        Button::KindForum,
+        Button::CreateChannel,
+        Button::CancelServer,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -142,6 +166,9 @@ impl Button {
         Button::ReasonViolence,
         Button::ReasonOther,
     ];
+
+    /// In the order of `ChannelKind::ALL`.
+    const KINDS: [Button; 3] = [Button::KindText, Button::KindVoice, Button::KindForum];
 
     fn of_reason(reason: Reason) -> Button {
         Self::REASONS[reason as usize]
@@ -165,7 +192,14 @@ impl Button {
             Button::CancelStepUp
             | Button::CancelReport
             | Button::CancelPost
-            | Button::CancelPoll => Msg::ModerationCancel,
+            | Button::CancelPoll
+            | Button::CancelServer => Msg::ModerationCancel,
+            Button::CreateServer => Msg::ServerCreate,
+            Button::JoinServer => Msg::ServerJoin,
+            Button::KindText => Msg::ChannelText,
+            Button::KindVoice => Msg::ChannelVoice,
+            Button::KindForum => Msg::ChannelForum,
+            Button::CreateChannel => Msg::ChannelCreate,
             Button::CreatePoll => Msg::PollCreate,
             Button::SendLater => Msg::LaterAdd,
             Button::CreatePost => Msg::ForumCreatePost,
@@ -222,6 +256,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                     .or_else(|| friend(l, state))
                     .or_else(|| poll(l, state))
                     .or_else(|| later(l, state))
+                    .or_else(|| server(l, state))
                     .or_else(|| forum(l, state));
             };
             let all = [Button::StepUp, Button::CancelStepUp];
@@ -315,6 +350,50 @@ pub fn later(l: Locale, state: &AppState) -> Option<Form> {
     })
 }
 
+/// A new server or channel, or the invite to one, in the servers panel.
+pub fn server(l: Locale, state: &AppState) -> Option<Form> {
+    let servers = &state.social.servers;
+    let shown = state.is_panel_open(Panel::Servers) && !covered(state);
+    let writing = servers.writing.filter(|_| shown)?;
+    let mut form = Form {
+        title: String::new(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![],
+        buttons: vec![Button::CancelServer],
+        error: servers.refused.clone(),
+    };
+    let (title, field, button) = match writing {
+        Writing::Server => (Msg::ServerCreate, Field::ServerName, Button::CreateServer),
+        Writing::Invite => {
+            form.hint = Some(i18n::text(l, Msg::InviteHint).into());
+            (Msg::ServerJoin, Field::InviteCode, Button::JoinServer)
+        }
+        Writing::Channel(kind) => {
+            if !state.may_create_channels() {
+                return None;
+            }
+            form.chosen = Some(Button::KINDS[kind as usize]);
+            form.choices = Button::KINDS.to_vec();
+            (
+                Msg::ChannelCreate,
+                Field::ChannelName,
+                Button::CreateChannel,
+            )
+        }
+    };
+    form.title = i18n::text(l, title).into();
+    form.fields = vec![field];
+    // Nothing to send twice while the server answers.
+    if servers.changing() {
+        form.choices.clear();
+    } else {
+        form.buttons.insert(0, button);
+    }
+    Some(form)
+}
+
 /// Asking somebody to be a friend, in the friends panel. A report being written goes before it.
 pub fn friend(l: Locale, state: &AppState) -> Option<Form> {
     if !state.is_panel_open(Panel::Friends) || covered(state) {
@@ -339,7 +418,9 @@ pub fn friend(l: Locale, state: &AppState) -> Option<Form> {
 
 /// The new post of an open forum, or the search in it. The forms of `current` before it go first.
 pub fn forum(l: Locale, state: &AppState) -> Option<Form> {
-    let in_panel = [friend, poll, later].iter().any(|f| f(l, state).is_some());
+    let in_panel = [friend, poll, later, server]
+        .iter()
+        .any(|f| f(l, state).is_some());
     if in_panel || covered(state) || state.forum_channel().is_none() {
         return None;
     }
@@ -424,6 +505,8 @@ impl ClientView {
             Field::PollOptions => &self.poll_fields[1],
             Field::LaterText => &self.later_fields[0],
             Field::LaterTime => &self.later_fields[1],
+            // One of them at a time.
+            Field::ServerName | Field::InviteCode | Field::ChannelName => &self.server_field,
         }
     }
 
@@ -463,6 +546,16 @@ impl ClientView {
                 cx.notify();
             }
             Button::SendLater => self.submit_later(cx),
+            Button::CreateServer | Button::JoinServer | Button::CreateChannel => {
+                self.submit_server(cx)
+            }
+            Button::KindText | Button::KindVoice | Button::KindForum => {
+                let kind = ChannelKind::ALL[button as usize - Button::KindText as usize];
+                self.write_server(Some(Writing::Channel(kind)), cx);
+            }
+            Button::CancelServer => {
+                self.write_server(None, cx);
+            }
             Button::CancelPost => {
                 self.state.write_post(false);
                 cx.notify();
@@ -527,12 +620,24 @@ impl ClientView {
     /// The keyboard does not stay on a part of a panel's or the forum's form that is gone.
     pub(crate) fn keep_form_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let form = current(i18n::locale(), &self.state);
-        let has = |f: Field| form.as_ref().is_some_and(|form| form.fields.contains(&f));
-        let offers = |b: Button| form.as_ref().is_some_and(|form| form.buttons.contains(&b));
-        let field_gone = Field::ALL[Field::FriendName as usize..].iter().any(|f| {
-            let focus = self.form_field(*f).read(cx).focus_handle(cx);
-            !has(*f) && focus.is_focused(window)
-        });
+        // Asked of the field on screen, not of its name: some share one.
+        let on_field = |f: &Field| {
+            self.form_field(*f)
+                .read(cx)
+                .focus_handle(cx)
+                .is_focused(window)
+        };
+        let has = form
+            .as_ref()
+            .is_some_and(|form| form.fields.iter().any(on_field));
+        let offers = |b: Button| {
+            let shown = form.iter().flat_map(|f| f.choices.iter().chain(&f.buttons));
+            shown.into_iter().any(|s| *s == b)
+        };
+        let field_gone = !has
+            && Field::ALL[Field::FriendName as usize..]
+                .iter()
+                .any(on_field);
         let button_gone = Button::ALL[Button::AddFriend as usize..]
             .iter()
             .any(|b| !offers(*b) && self.form_focus[*b as usize].is_focused(window));

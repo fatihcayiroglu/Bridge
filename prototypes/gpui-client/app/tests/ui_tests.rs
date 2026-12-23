@@ -15,10 +15,11 @@ use bridge_core::{
 use bridge_gpui_client::{
     a11y,
     backend::{BackendPeer, link},
+    calls::{Call, Cmd as CallCmd, Event as CallEvent, Phase},
     drafts::{DraftOpener, Drafts},
     social::{
         Cmd as SocialCmd, Event as SocialEvent, ForumChange, FriendChange, FriendLists,
-        LaterChange, PollChange, SavedChange,
+        LaterChange, PollChange, SavedChange, ServerChange,
     },
     spawn_event_pump,
     state::{Command, ConnState, Delivery, NetEvent, Panel, Secret, SignIn},
@@ -26,7 +27,7 @@ use bridge_gpui_client::{
 };
 use gpui::{
     Entity, Focusable, TestAppContext, VisualTestContext,
-    accessibility::accesskit::{Action, ActionRequest, Role, TreeId},
+    accessibility::accesskit::{Action, ActionRequest, Live, Role, TreeId},
 };
 use serde_json::json;
 
@@ -2711,6 +2712,155 @@ mod presses {
         assert_eq!(typed(&h), ["", ""]);
         assert!(field(&mut h, "Anket sorusu").is_none());
         assert_ne!(h.focused(), "", "the keyboard is not lost with the form");
+    }
+
+    #[gpui::test]
+    fn a_call_is_taken_without_a_mouse(cx: &mut TestAppContext) {
+        use bridge_gpui_client::messaging::{ConvKey, ConvSummary};
+        let mut h = with_messages(cx);
+        let now = |phase| {
+            NetEvent::Call(CallEvent::Now(Some(Call {
+                number: 1,
+                user_id: "u2".into(),
+                name: "Can".into(),
+                incoming: true,
+                video: false,
+                phase,
+            })))
+        };
+        let status = |h: &mut Harness| {
+            let (nodes, _) = h.nodes();
+            let call = nodes.iter().find(|(id, _)| *id == a11y::CALL_STATUS);
+            call.map(|(_, n)| (n.label().unwrap().to_string(), n.live().unwrap()))
+        };
+        assert!(status(&mut h).is_none());
+        h.feed(now(Phase::Incoming));
+        let (text, live) = status(&mut h).expect("read aloud");
+        assert!(text.contains("Can"), "{text}");
+        assert_eq!(live, Live::Assertive);
+        let accept = h.button("Aramayı kabul et").unwrap();
+        h.ask(accept, Action::Focus);
+        h.keys("enter");
+        h.cx.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("enter").unwrap(),
+        });
+        let call = |cmd| vec![Command::Call(cmd)];
+        assert_eq!(h.drain(), call(CallCmd::Accept { number: 1 }));
+
+        h.feed(now(Phase::Active));
+        let (text, live) = status(&mut h).unwrap();
+        assert_eq!((&text[..], live), ("Can ile görüşüyorsun", Live::Polite));
+        h.feed(NetEvent::Call(CallEvent::Tick {
+            number: 1,
+            seconds: 5,
+            levels: Default::default(),
+        }));
+        assert_eq!(status(&mut h).unwrap().0, text, "not read every second");
+        assert!(h.button("Aramayı kabul et").is_none());
+        let end = h.button("Aramayı sonlandır").unwrap();
+        h.ask(end, Action::Click);
+        assert_eq!(h.drain(), call(CallCmd::End { number: 1 }));
+        h.feed(NetEvent::Call(CallEvent::Now(None)));
+        assert!(status(&mut h).is_none());
+
+        assert!(h.button("Can kişisini ara").is_none(), "a channel is open");
+        h.view.update(h.cx, |v, cx| {
+            let key = ConvKey::Dm("u1_u2".into());
+            v.state.inbox.convs = vec![ConvSummary {
+                key: key.clone(),
+                title: "Can".into(),
+                peer_id: Some("u2".into()),
+                unread: 0,
+                last_at: 1.0,
+            }];
+            v.state.select_conversation(&key);
+            cx.notify();
+        });
+        h.cx.run_until_parked();
+        h.drain();
+        let start = h.button("Can kişisini ara").unwrap();
+        h.ask(start, Action::Click);
+        let to = CallCmd::Start {
+            user_id: "u2".into(),
+            name: "Can".into(),
+        };
+        assert_eq!(h.drain(), call(to));
+    }
+
+    #[gpui::test]
+    fn servers_are_made_and_joined_without_a_mouse(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        h.feed(NetEvent::Social(SocialEvent::Permissions {
+            server_id: "s1".into(),
+            bits: Some(1 << 1),
+        }));
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Servers, cx));
+        h.cx.run_until_parked();
+        let asked = |h: &mut Harness| match social(h.drain()) {
+            SocialCmd::Server { generation, change } => (generation, change),
+            other => panic!("{other:?}"),
+        };
+        let answer = |generation, change, result: Result<&str, &str>| {
+            NetEvent::Social(SocialEvent::Server {
+                generation,
+                change,
+                result: result.map(String::from).map_err(String::from),
+            })
+        };
+        let create = h.button("Kanal Oluştur").unwrap();
+        h.ask(create, Action::Click);
+        let name = field(&mut h, "Kanal adı").expect("in the tree");
+        h.ask(name, Action::Focus);
+        h.cx.simulate_input("lobi");
+        let (nodes, _) = h.nodes();
+        let kind = |(_, n): &&(NodeId, _)| {
+            let n: &gpui::accessibility::accesskit::Node = n;
+            n.role() == Role::RadioButton && n.label() == Some("Ses Kanalı")
+        };
+        let voice = nodes.iter().find(kind).unwrap().0;
+        h.ask(voice, Action::Focus);
+        assert_eq!(h.focused(), "Ses Kanalı", "a choice keeps the keyboard");
+        h.ask(voice, Action::Click);
+        h.ask(name, Action::Focus);
+        h.keys("enter");
+        let (generation, change) = asked(&mut h);
+        assert!(
+            matches!(&change, ServerChange::Channel { name, kind, .. }
+                if name == "lobi" && kind.code() == "voice"),
+            "{change:?}"
+        );
+        h.feed(answer(generation, change, Ok("lobi")));
+        assert!(matches!(&h.drain()[..], [Command::LoadChannels { .. }]));
+        assert!(field(&mut h, "Kanal adı").is_none());
+        assert_ne!(h.focused(), "", "the keyboard is not lost with the form");
+
+        let join = h.button("Sunucuya katıl").unwrap();
+        h.ask(join, Action::Click);
+        let code = field(&mut h, "Davet Kodu").expect("in the tree");
+        h.ask(code, Action::Focus);
+        h.cx.simulate_input("bu kod değil");
+        h.keys("enter");
+        assert!(h.drain().is_empty());
+        assert_eq!(alerts(&mut h).len(), 1, "said why");
+        let cancel = h.button("İptal").unwrap();
+        h.ask(cancel, Action::Click);
+
+        let invite = h.button("Kişileri Davet Et: Sunucu s1").unwrap();
+        h.ask(invite, Action::Click);
+        let (generation, change) = asked(&mut h);
+        h.feed(answer(generation, change, Ok("https://b/invite/x1")));
+        let copy = h.button("Bağlantıyı kopyala: https://b/invite/x1").unwrap();
+        h.ask(copy, Action::Click);
+        let copied = h.cx.read_from_clipboard().and_then(|c| c.text());
+        assert_eq!(copied.as_deref(), Some("https://b/invite/x1"));
+
+        let leave = h.button("Sunucudan ayrıl: Sunucu s1…").unwrap();
+        h.ask(leave, Action::Click);
+        assert!(h.drain().is_empty(), "asked first");
+        let yes = h.button("Sunucudan ayrıl: Sunucu s1").unwrap();
+        h.ask(yes, Action::Click);
+        assert!(matches!(asked(&mut h).1, ServerChange::Leave { .. }));
     }
 
     #[gpui::test]

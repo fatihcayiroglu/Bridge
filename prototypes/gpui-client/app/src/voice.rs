@@ -116,6 +116,19 @@ pub(crate) struct DeviceChoice {
     pub output: Option<String>,
 }
 
+/// Blocks while the system opens them. Without one of them there is no conversation: nothing stands
+/// in for it silently.
+pub(crate) fn open_devices(
+    choice: &DeviceChoice,
+    controls: Arc<VoiceControls>,
+) -> Result<(MicSource, Arc<SpeakerSink>), String> {
+    let mic = MicSource::open(choice.input.as_deref(), controls.clone())
+        .map_err(|e| format!("mikrofon: {e}"))?;
+    let speaker = SpeakerSink::open(choice.output.as_deref(), controls)
+        .map_err(|e| crate::i18n::labeled(crate::i18n::Msg::OutputDevice, &e.to_string()))?;
+    Ok((mic, speaker))
+}
+
 /// The real driver: OS microphone and speaker (cpal) on a Bridge SFU session.
 pub(crate) struct NativeVoice {
     pub realtime: Arc<Realtime>,
@@ -152,16 +165,9 @@ impl VoiceDriver for NativeVoice {
         let controls = self.controls.clone();
         // Opening devices can block (server round trips): keep it off the async workers. A
         // missing or failing device fails the join visibly; there is no silent stand-in.
-        let (mic, speaker) = tokio::task::spawn_blocking(move || {
-            let mic = MicSource::open(choice.input.as_deref(), controls.clone())
-                .map_err(|e| format!("mikrofon: {e}"))?;
-            let speaker = SpeakerSink::open(choice.output.as_deref(), controls).map_err(|e| {
-                crate::i18n::labeled(crate::i18n::Msg::OutputDevice, &e.to_string())
-            })?;
-            Ok::<_, String>((mic, speaker))
-        })
-        .await
-        .map_err(|e| e.to_string())??;
+        let (mic, speaker) = tokio::task::spawn_blocking(move || open_devices(&choice, controls))
+            .await
+            .map_err(|e| e.to_string())??;
         let voice = VoiceSession::join_for_generation_until(
             self.realtime.clone(),
             generation,

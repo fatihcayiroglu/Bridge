@@ -340,6 +340,8 @@ pub struct ClientView {
     pub poll_fields: [Entity<TextField>; 2],
     /// Text and time of a message to send later.
     pub later_fields: [Entity<TextField>; 2],
+    /// The name of a new server or channel, or an invite.
+    pub server_field: Entity<TextField>,
     pub forum_scroll: gpui::ScrollHandle,
     pub(crate) report_shown: bool,
     /// Sign-in form: username, masked password, and the second-factor code.
@@ -537,6 +539,13 @@ impl ClientView {
             )),
             cx.new(single_line(i18n::t(Msg::LaterTime), 32)),
         ];
+        let server_field = cx.new(single_line("", 512));
+        cx.subscribe(&server_field, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_server(cx);
+            }
+        })
+        .detach();
         for field in &poll_fields {
             cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
                 if let TextFieldEvent::Submitted(_) = ev {
@@ -723,6 +732,7 @@ impl ClientView {
             forum_search,
             poll_fields,
             later_fields,
+            server_field,
             forum_scroll: gpui::ScrollHandle::new(),
             report_shown: false,
             sign_in_user,
@@ -6261,6 +6271,10 @@ impl ClientView {
                 Panel::Pins => self.state.load_pins(),
                 Panel::Saved => self.state.load_saved(),
                 Panel::Polls => self.state.open_polls(),
+                Panel::Servers => {
+                    self.write_server(None, cx);
+                    vec![]
+                }
                 Panel::Later => {
                     self.offer_later_time(cx);
                     self.state.open_later(now_ms() as i64)
@@ -6287,6 +6301,7 @@ impl ClientView {
             (Panel::Saved, "🔖", Msg::Saved),
             (Panel::Polls, "📊", Msg::Polls),
             (Panel::Later, "🕒", Msg::Later),
+            (Panel::Servers, "➕", Msg::ServerAdd),
         ];
         div()
             .flex()
@@ -7513,9 +7528,16 @@ impl ClientView {
                             .flex_wrap()
                             .justify_between()
                             .gap_2()
-                            .child(channel_title)
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap_2()
+                                    .child(channel_title)
+                                    .children(self.call_button(cx)),
+                            )
                             .child(self.panel_buttons(cx)),
                     )
+                    .children(self.call_bar(cx))
                     .child(
                         div()
                             .id("message-list")
@@ -7668,6 +7690,9 @@ impl ClientView {
                     })
                     .when(self.state.is_panel_open(Panel::Later), |d| {
                         d.child(self.later_panel(cx))
+                    })
+                    .when(self.state.is_panel_open(Panel::Servers), |d| {
+                        d.child(self.servers_panel(cx))
                     })
                     .when(self.state.is_panel_open(Panel::Search), |d| {
                         d.children(self.search_panel(window, cx))

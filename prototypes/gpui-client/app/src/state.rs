@@ -9,6 +9,7 @@ use bridge_shell::deeplink::{self, DeepLink};
 use bridge_shell::global_hotkeys::{Event as HotkeyEvent, HotkeyAction};
 use bridge_voice::video::VideoKind;
 
+use crate::calls;
 use crate::control::{ControlCommand, ControlUi};
 use crate::control_ui::ControlChoice;
 use crate::draw_ui::{ActivityStroke, DrawActivityUi, DrawParticipant, DrawUi, StrokePoint};
@@ -139,6 +140,7 @@ pub enum Command {
     Moderation(moderation::Cmd),
     /// Friends, pinned and saved messages (`social`).
     Social(social::Cmd),
+    Call(calls::Cmd),
     /// `POST /servers/invites/<code>/use` for a `bridge://invite/<code>` deep link.
     UseInvite {
         generation: u64,
@@ -803,6 +805,7 @@ pub enum NetEvent {
     Moderation(moderation::Event),
     /// Friends, pinned and saved messages.
     Social(social::Event),
+    Call(calls::Event),
     InviteResult {
         generation: u64,
         result: Result<String, String>,
@@ -974,6 +977,7 @@ pub enum Panel {
     Saved,
     Polls,
     Later,
+    Servers,
 }
 
 /// A destructive moderation request is bound to its originating identity and scope.
@@ -1012,6 +1016,9 @@ pub struct AppState {
     /// This person asked for that launch now.
     pub restart_wanted: bool,
     pub voice: Option<VoiceUi>,
+    /// The call with another person, ringing or not.
+    pub call: Option<calls::Call>,
+    pub call_seconds: u64,
     voice_attempt: u64,
     local_talk_held: bool,
     global_talk_held: bool,
@@ -1151,6 +1158,11 @@ impl AppState {
             return vec![];
         }
         if !self.voice_channels(&sid).iter().any(|c| c.id == channel_id) {
+            return vec![];
+        }
+        // One conversation at a time; a slip of the hand should not end a call.
+        if self.call.is_some() {
+            self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::CallBusy).into());
             return vec![];
         }
         self.voice_attempt += 1;
@@ -2979,6 +2991,7 @@ impl AppState {
                 Some(ConnState::Connecting | ConnState::Reconnecting | ConnState::Offline)
             ))
         .then_some(self.voice_attempt)
+        .or_else(|| self.call_attempt())
     }
 
     fn clear_talk_keys(&mut self) {
@@ -3120,6 +3133,7 @@ impl AppState {
             NetEvent::Notifications(ev) => self.apply_notifications(ev),
             NetEvent::Moderation(ev) => self.apply_moderation(ev),
             NetEvent::Social(ev) => self.apply_social(ev),
+            NetEvent::Call(ev) => self.apply_call(ev),
             ev => self.apply_core(ev),
         };
         if self.selected_server != prev_server {
@@ -3195,7 +3209,7 @@ impl AppState {
             NetEvent::Search(_) => vec![],
             NetEvent::Notifications(_) => vec![],
             NetEvent::Moderation(_) => vec![],
-            NetEvent::Social(_) => vec![],
+            NetEvent::Social(_) | NetEvent::Call(_) => vec![],
             NetEvent::SignInNeeded => {
                 // After a failure the form is there already, and says what went wrong.
                 if !matches!(self.sign_in, SignIn::Credentials { .. }) {
@@ -3601,6 +3615,12 @@ impl AppState {
             stage: DeepLinkStage::LoadingServers { target },
         });
         vec![Command::LoadDeepLinkServers { generation }]
+    }
+
+    /// Open a server that was just created: it is in no list yet.
+    pub(crate) fn open_new_server(&mut self, id: String) -> Vec<Command> {
+        let generation = NEXT_DEEP_LINK_GENERATION.fetch_add(1, Ordering::Relaxed);
+        self.load_link_servers(generation, DeepLink::Server { id })
     }
 
     fn select_default_server(&mut self) -> Vec<Command> {

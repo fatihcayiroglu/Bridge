@@ -79,6 +79,11 @@ path = "tests/live_messaging.rs"
 test = false
 
 [[test]]
+name = "live_calls"
+path = "tests/live_calls.rs"
+test = false
+
+[[test]]
 name = "live_sign_in"
 path = "tests/live_sign_in.rs"
 test = false

@@ -7,11 +7,13 @@
 mod forum;
 mod later;
 mod polls;
+mod servers;
 mod view;
 
 pub use forum::{Forum, ForumChange};
 pub use later::{Later, LaterChange};
 pub use polls::{PollChange, Polls};
+pub use servers::{CHANNEL_NAME_MAX, ChannelKind, SERVER_NAME_MAX, ServerChange, Servers, Writing};
 
 use bridge_net::{
     BlockedUser, ForumPosts, ForumQuery, FriendRequest, Message, Poll, SavedDestination, SavedItem,
@@ -25,6 +27,7 @@ use view::when;
 
 const ADMINISTRATOR: u64 = 1 << 30;
 const MANAGE_MESSAGES: u64 = 1 << 9;
+const MANAGE_CHANNELS: u64 = 1 << 1;
 
 /// Backend work (wrapped in `state::Command::Social`).
 #[derive(Debug, Clone, PartialEq)]
@@ -74,6 +77,10 @@ pub enum Cmd {
     Later {
         generation: u64,
         change: Option<LaterChange>,
+    },
+    Server {
+        generation: u64,
+        change: ServerChange,
     },
 }
 
@@ -140,6 +147,12 @@ pub enum Event {
         /// Why the change was refused.
         refused: Option<String>,
         result: Result<Vec<ScheduledMessage>, String>,
+    },
+    Server {
+        generation: u64,
+        change: ServerChange,
+        /// The new server's id, the channel's name, or the link.
+        result: Result<String, String>,
     },
 }
 
@@ -226,6 +239,7 @@ pub struct Social {
     pub forum: Forum,
     pub polls: Polls,
     pub later: Later,
+    pub servers: Servers,
     /// Counts on when the account changes, so that no answer to the last one fits.
     generation: u64,
 }
@@ -245,6 +259,7 @@ impl Social {
         // What was being written belongs to the last account.
         self.polls.clear_fields = true;
         self.later = Later::of_another_account();
+        self.servers = Servers::of_another_account();
     }
 
     /// The connection was lost, or the account's access changed. Permissions are asked for again,
@@ -255,6 +270,7 @@ impl Social {
         self.forum.interrupted();
         self.polls.interrupted();
         self.later.interrupted();
+        self.servers.interrupted();
         self.permissions = None;
         self.permissions_asked = None;
     }
@@ -367,10 +383,14 @@ impl AppState {
     }
 
     fn manages_messages(&self) -> bool {
+        self.may(MANAGE_MESSAGES)
+    }
+
+    fn may(&self, permission: u64) -> bool {
         let known = self.social.permissions.as_ref();
         known.is_some_and(|(server, bits)| {
             Some(server) == self.selected_server.as_ref()
-                && bits & (ADMINISTRATOR | MANAGE_MESSAGES) != 0
+                && bits & (ADMINISTRATOR | permission) != 0
         })
     }
 
@@ -547,6 +567,11 @@ impl AppState {
                 refused,
                 result,
             } => self.apply_later(generation, change, refused, result),
+            Event::Server {
+                generation,
+                change,
+                result,
+            } => return self.apply_server(generation, change, result),
             Event::Saved {
                 generation,
                 refused,

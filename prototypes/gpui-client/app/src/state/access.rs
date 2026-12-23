@@ -80,7 +80,7 @@ impl AppState {
         Command::LoadServers { query }
     }
 
-    pub(super) fn reload_channels(&mut self, server_id: &str) -> Command {
+    pub(crate) fn reload_channels(&mut self, server_id: &str) -> Command {
         let query = NEXT_ACCESS_QUERY.fetch_add(1, Ordering::Relaxed);
         self.access
             .channel_queries
