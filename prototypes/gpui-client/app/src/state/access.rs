@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::Value;
 
-use super::{AppState, Channel, Command, ConnState, DeepLinkStage, Server};
+use super::{AppState, Channel, ChannelList, Command, ConnState, DeepLinkStage, Server};
 
 static NEXT_ACCESS_QUERY: AtomicU64 = AtomicU64::new(1);
 
@@ -184,7 +184,7 @@ impl AppState {
         &mut self,
         query: u64,
         server_id: &str,
-        result: Result<Vec<Channel>, String>,
+        result: Result<ChannelList, String>,
     ) -> Vec<Command> {
         if self.access.channel_queries.get(server_id) != Some(&query) {
             return vec![];
@@ -193,15 +193,15 @@ impl AppState {
         if !self.servers.iter().any(|server| server.id == server_id) {
             return vec![];
         }
-        let channels = match result {
-            Ok(channels) => channels,
+        let list = match result {
+            Ok(list) => list,
             Err(error) => {
                 self.last_error = Some(error);
                 return vec![];
             }
         };
         let was_stale = !self.access.listing_is_current(server_id);
-        let mut commands = self.install_channels(server_id, channels);
+        let mut commands = self.install_channels(server_id, list);
         if self.selected_server.as_deref() != Some(server_id)
             || self.inbox.selected.is_some()
             || self.pending_deep_link.is_some()
@@ -226,11 +226,12 @@ impl AppState {
         commands
     }
 
-    pub(super) fn install_channels(
-        &mut self,
-        server_id: &str,
-        mut channels: Vec<Channel>,
-    ) -> Vec<Command> {
+    pub(super) fn install_channels(&mut self, server_id: &str, list: ChannelList) -> Vec<Command> {
+        let ChannelList {
+            mut channels,
+            categories,
+        } = list;
+        self.categories.insert(server_id.to_owned(), categories);
         channels.retain(|channel| {
             channel
                 .server_id
@@ -260,6 +261,7 @@ impl AppState {
     }
 
     pub(super) fn on_access_change(&mut self, change: AccessChange) -> Vec<Command> {
+        let touches_permissions = change.touches_permissions();
         let (server_id, revoked_channel) = match change {
             AccessChange::MembershipRevoked { server_id } => {
                 self.draw = None; // drop canvas on membership revocation
@@ -286,6 +288,7 @@ impl AppState {
             }
         };
         self.clear_search_on_access_change(&server_id);
+        let rules = touches_permissions && self.selected_server.as_ref() == Some(&server_id);
         if !self.servers.iter().any(|server| server.id == server_id) {
             return vec![];
         }
@@ -307,6 +310,9 @@ impl AppState {
         self.access.stale.insert(server_id.clone());
         if self.can_refresh_access() {
             commands.push(self.reload_channels(&server_id));
+            if rules {
+                commands.extend(self.rules_changed());
+            }
         }
         commands
     }
@@ -339,6 +345,7 @@ impl AppState {
         self.servers.retain(|server| server.id != server_id);
         self.access.stale.remove(server_id);
         self.access.channel_queries.remove(server_id);
+        self.categories.remove(server_id);
         let channels = self.channels.remove(server_id).unwrap_or_default();
         let mut commands: Vec<_> = channels
             .iter()

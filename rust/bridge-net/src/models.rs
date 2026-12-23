@@ -63,7 +63,58 @@ lenient!(Channel {
     kind: String = |m| str_field(m, &["type"]).unwrap_or_else(|| "text".into()),
     position: f64 = |m| num_field(m, &["position"]).unwrap_or(0.0),
     topic: Option<String> = |m| str_field(m, &["topic"]),
+    category_id: Option<String> = |m| str_field(m, &["categoryId"]),
+    // The heading it is listed under; see `ChannelList::new`.
+    section: String = |m| str_field(m, &["category"]).unwrap_or_else(|| "GENERAL".into()),
 });
+
+lenient!(Category {
+    name: String = |m| str_field(m, &["name"]).unwrap_or_default(),
+    position: f64 = |m| num_field(m, &["position"]).unwrap_or(0.0),
+});
+
+/// The channels of a server in the order they are shown in.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ChannelList {
+    pub channels: Vec<Channel>,
+    pub categories: Vec<Category>,
+}
+
+impl ChannelList {
+    /// Channels without a category come first and have no heading. A server that has no categories
+    /// may still have an older kind, a mere text on each channel; one such text for all of them
+    /// says nothing.
+    pub fn new(mut channels: Vec<Channel>, mut categories: Vec<Category>) -> Self {
+        channels.sort_by(|a, b| a.position.total_cmp(&b.position));
+        categories.sort_by(|a, b| a.position.total_cmp(&b.position));
+        if categories.is_empty() {
+            let mut texts: Vec<String> = vec![];
+            for channel in &channels {
+                if !texts.contains(&channel.section) {
+                    texts.push(channel.section.clone());
+                }
+            }
+            channels.sort_by_key(|c| texts.iter().position(|text| *text == c.section));
+            if texts.len() < 2 {
+                channels.iter_mut().for_each(|c| c.section.clear());
+            }
+        } else {
+            let place = |channel: &Channel| {
+                let id = channel.category_id.as_ref()?;
+                categories.iter().position(|category| &category.id == id)
+            };
+            for channel in &mut channels {
+                let name = place(channel).map(|at| categories[at].name.clone());
+                channel.section = name.unwrap_or_default();
+            }
+            channels.sort_by_key(place);
+        }
+        ChannelList {
+            channels,
+            categories,
+        }
+    }
+}
 
 lenient!(Message {
     channel_id: String = |m| str_field(m, &["channelId"]).unwrap_or_default(),
@@ -208,6 +259,16 @@ impl Message {
 impl Channel {
     pub fn is_text(&self) -> bool {
         matches!(self.kind.as_str(), "text" | "announcement" | "forum")
+    }
+
+    pub fn age_limited(&self) -> bool {
+        flag(&self.extra, "nsfw")
+    }
+
+    /// Bits of sound a second, for each speaker.
+    pub fn bitrate(&self) -> Option<u32> {
+        let bits = self.extra.get("bitrate")?.as_u64()?;
+        u32::try_from(bits).ok()
     }
 
     /// Has posts, each with its own thread, instead of messages.

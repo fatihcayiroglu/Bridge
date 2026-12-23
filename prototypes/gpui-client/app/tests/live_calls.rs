@@ -22,7 +22,7 @@ use bridge_gpui_client::{
     state::{AppState, Command, ConnState},
     video::VideoTiles,
 };
-use bridge_net::{Api, Channel, random_id};
+use bridge_net::{Api, Channel, ChannelSetting, random_id};
 use bridge_voice::{
     AudioSink, AudioSource, ToneSource,
     audio::FRAME,
@@ -94,7 +94,10 @@ fn wait(clients: &mut [Client; 2], what: &str, ready: impl Fn(&Client, &Client) 
 fn wait_all(clients: &mut [Client], what: &str, ready: impl Fn(&[Client]) -> bool) {
     let deadline = Instant::now() + Duration::from_secs(15);
     // The news can be faster than the answer to the one who made the change.
-    let busy = |c: &Client| c.state.social.servers.changing() || c.state.social.groups.changing();
+    let busy = |c: &Client| {
+        let s = &c.state.social;
+        s.servers.changing() || s.groups.changing() || s.rules.list.loading
+    };
     while clients.iter().any(busy) || !ready(clients) {
         if Instant::now() >= deadline {
             for Client { state: s, .. } in clients.iter() {
@@ -480,7 +483,7 @@ fn settings(both: &mut [Client; 2], password: &str) {
     let server = both[0].state.selected_server.clone().unwrap();
     let members = both[1].state.channels[&server].clone();
     let first = members.iter().find(|c| c.kind == "text").unwrap();
-    both[1].state.edit_channel(&first.id);
+    assert!(both[1].state.edit_channel(&first.id).is_empty());
     assert!(both[1].state.edited_channel().is_none(), "not for a member");
 
     both[0].state.rename_server();
@@ -488,8 +491,8 @@ fn settings(both: &mut [Client; 2], password: &str) {
     wait(both, "both see the server's new name", |a, b| {
         [a, b].map(|c| c.state.open_server().is_some_and(|s| s.name == "Yeni ev")) == [true; 2]
     });
-    both[0].state.edit_channel(&first.id);
-    both[0].act(|s| s.choose_slow_mode(30));
+    both[0].act(|s| s.edit_channel(&first.id));
+    both[0].act(|s| s.set_channel(ChannelSetting::Slow(30)));
     wait(both, "messages are slowed down", |a, _| {
         a.state.slow_mode() == Some(30)
     });
@@ -498,6 +501,8 @@ fn settings(both: &mut [Client; 2], password: &str) {
         let named = |c| channel(c, "sohbet").is_some_and(|c| c.topic.as_deref() == Some("her şey"));
         named(a) && named(b)
     });
+
+    arranged(both, &first.id);
 
     let lobby = channel(&both[0], "lobi").unwrap().id.clone();
     both[0].state.ask_server(Some(Ask::DeleteChannel(lobby)));
@@ -516,6 +521,75 @@ fn settings(both: &mut [Client; 2], password: &str) {
     both[0].state.ask_server(Some(Ask::DeleteServer));
     let gone = |c: &Client| c.state.servers.is_empty();
     delete(both, password, "the server is deleted", gone);
+}
+
+/// Categories, order, settings and rules of channels, as the other person sees them.
+fn arranged(both: &mut [Client; 2], first: &str) {
+    both[0]
+        .state
+        .write_server(Some(Writing::Channel(ChannelKind::Text)));
+    both[0].act(|s| s.submit_server("ikinci", ""));
+    wait(both, "a second channel", |_, b| {
+        channel(b, "ikinci").is_some()
+    });
+    for (name, count) in [("oyunlar", 1), ("işler", 2)] {
+        both[0].state.write_server(Some(Writing::Category));
+        both[0].act(|s| s.submit_server(name, ""));
+        wait(both, "a category is made", |a, b| {
+            [a, b].map(|c| c.state.open_categories().len()) == [count; 2]
+        });
+    }
+    let games = both[0].state.open_categories()[0].id.clone();
+    let id = games.clone();
+    both[0].act(|s| s.move_category(&id, false));
+    wait(both, "categories change places", |_, b| {
+        b.state.open_categories().last().is_some_and(|c| c.id == id)
+    });
+    let texts = |c: &Client| {
+        let server = c.state.selected_server.clone().unwrap();
+        let texts = c.state.text_channels(&server).into_iter();
+        texts
+            .map(|c| (c.name.clone(), c.section.clone()))
+            .collect::<Vec<_>>()
+    };
+    let (none, second) = (String::new, "ikinci".to_string());
+    let id = channel(&both[0], &second).unwrap().id.clone();
+    both[0].act(|s| s.move_channel(&id, true));
+    wait(both, "channels change places", |_, b| {
+        texts(b) == [(second.clone(), none()), ("sohbet".into(), none())]
+    });
+    both[0].act(|s| s.edit_channel(&id));
+    both[0].act(|s| s.set_channel(ChannelSetting::Category(Some(games.clone()))));
+    wait(both, "a channel is in a category", |a, b| {
+        [a, b].map(|c| texts(c).last().is_some_and(|c| c.1 == "OYUNLAR")) == [true; 2]
+    });
+    both[0].act(|s| s.set_channel(ChannelSetting::AgeLimit(true)));
+    wait(both, "a channel has an age limit", |a, b| {
+        [a, b].map(|c| channel(c, &second).is_some_and(|c| c.age_limited())) == [true; 2]
+    });
+
+    both[0].act(|s| s.edit_channel(first));
+    wait(both, "the rules are read", |a, _| {
+        !a.state.channel_rules().is_empty()
+    });
+    both[0].act(|s| s.set_rule(1, Some(false)));
+    wait(both, "the channel is hidden from the other one", |a, b| {
+        channel(a, "sohbet").is_some() && channel(b, "sohbet").is_none()
+    });
+    assert_eq!(both[0].state.channel_rules()[0].2, Some(false));
+    both[0].act(|s| s.set_rule(1, None));
+    wait(both, "and comes back", |_, b| {
+        channel(b, "sohbet").is_some()
+    });
+
+    both[0].state.write_server(None);
+    both[0].state.ask_server(Some(Ask::DeleteCategory(games)));
+    both[0].act(|s| s.answer_server());
+    wait(
+        both,
+        "a category is deleted and its channel stays",
+        |_, b| texts(b).iter().all(|(_, section)| section.is_empty()) && texts(b).len() == 2,
+    );
 }
 
 fn profile(both: &mut [Client; 2]) {

@@ -65,6 +65,7 @@ pub use polls::{
     NewPoll, POLL_OPTION_MAX, POLL_OPTIONS, POLL_QUESTION_MAX, Poll, PollOption,
     SCHEDULED_TEXT_MAX, ScheduledMessage,
 };
+pub use settings::{ChannelPlace, ChannelRule, ChannelRules, ChannelSetting, EVERYONE};
 pub use social::{BlockedUser, FriendRequest, SavedDestination, SavedItem, SavedKind};
 
 #[derive(Debug, thiserror::Error)]

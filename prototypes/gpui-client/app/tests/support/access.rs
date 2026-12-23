@@ -1,5 +1,5 @@
 use bridge_gpui_client::state::{AppState, Command, ConnState, NetEvent};
-use bridge_net::{Channel, Server};
+use bridge_net::{Channel, ChannelList, Server};
 
 pub fn servers_reply(cmds: &[Command], servers: Vec<Server>) -> NetEvent {
     let [Command::LoadServers { query }] = cmds else {
@@ -11,7 +11,13 @@ pub fn servers_reply(cmds: &[Command], servers: Vec<Server>) -> NetEvent {
     }
 }
 
-pub fn channels_reply(cmds: &[Command], expected_server: &str, channels: Vec<Channel>) -> NetEvent {
+/// In the order given, not the one of their positions.
+pub fn channels_reply(
+    cmds: &[Command],
+    expected_server: &str,
+    mut channels: Vec<Channel>,
+) -> NetEvent {
+    channels.iter_mut().for_each(|c| c.section.clear());
     let [Command::LoadChannels { query, server_id }] = cmds else {
         panic!("{cmds:?}")
     };
@@ -19,7 +25,10 @@ pub fn channels_reply(cmds: &[Command], expected_server: &str, channels: Vec<Cha
     NetEvent::Channels {
         query: *query,
         server_id: server_id.clone(),
-        result: Ok(channels),
+        result: Ok(ChannelList {
+            channels,
+            categories: vec![],
+        }),
     }
 }
 

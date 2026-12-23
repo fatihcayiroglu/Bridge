@@ -1,6 +1,9 @@
 //! A server of one's own: creating one, joining with an invite, inviting others, its channels, and
 //! leaving.
 
+use bridge_net::{ChannelPlace, ChannelSetting};
+
+use super::channels::CategoryChange;
 use super::{Cmd, MANAGE_CHANNELS, s};
 use crate::i18n::{self, Msg};
 use crate::moderation::StepUpRetry;
@@ -40,6 +43,10 @@ pub enum Writing {
     Rename,
     /// `Servers::editing`.
     Edit,
+    /// A new one.
+    Category,
+    /// Another name for `Servers::editing`.
+    CategoryName,
 }
 
 /// What is asked about before it is done.
@@ -49,6 +56,7 @@ pub enum Ask {
     DeleteServer,
     /// Its id.
     DeleteChannel(String),
+    DeleteCategory(String),
 }
 
 /// The times the server knows that are worth a button.
@@ -83,10 +91,18 @@ pub enum ServerChange {
         name: String,
         topic: String,
     },
-    Slow {
+    Set {
         server_id: String,
         channel_id: String,
-        seconds: u32,
+        setting: ChannelSetting,
+    },
+    Arrange {
+        server_id: String,
+        places: Vec<ChannelPlace>,
+    },
+    Category {
+        server_id: String,
+        change: CategoryChange,
     },
     DeleteChannel {
         server_id: String,
@@ -100,7 +116,7 @@ pub struct Servers {
     pub refused: Option<String>,
     /// The link to the server with this id.
     pub invite: Option<(String, String)>,
-    /// The channel whose name and topic are being changed.
+    /// The channel, or the category, that is being changed.
     pub editing: Option<String>,
     /// About the server with this id.
     pub asking: Option<(String, Ask)>,
@@ -161,7 +177,7 @@ impl AppState {
         }
     }
 
-    fn change_server(&mut self, change: ServerChange) -> Vec<Command> {
+    pub(super) fn change_server(&mut self, change: ServerChange) -> Vec<Command> {
         if self.social.servers.changing() {
             return vec![];
         }
@@ -184,18 +200,19 @@ impl AppState {
         self.servers.iter().find(|server| &server.id == id)
     }
 
-    pub fn edit_channel(&mut self, channel_id: &str) {
+    pub fn edit_channel(&mut self, channel_id: &str) -> Vec<Command> {
         let Some(channel) = self
             .channel(channel_id)
             .filter(|_| self.may_create_channels())
         else {
-            return;
+            return vec![];
         };
         let topic = channel.topic.clone().unwrap_or_default();
         let fill = [channel.name.clone(), topic];
         self.write_server(Some(Writing::Edit));
         self.social.servers.editing = Some(channel_id.into());
         self.social.servers.fill = Some(fill);
+        self.load_rules()
     }
 
     /// The channel being edited, while it is in the open server.
@@ -205,26 +222,6 @@ impl AppState {
         let id = id.filter(|_| servers.writing == Some(Writing::Edit))?;
         let channels = self.channels.get(self.selected_server.as_ref()?)?;
         channels.iter().find(|channel| &channel.id == id)
-    }
-
-    /// `None` where nobody writes.
-    pub fn slow_mode(&self) -> Option<u32> {
-        let channel = self.edited_channel()?;
-        let written = !matches!(channel.kind.as_str(), "voice" | "stage");
-        let seconds = channel.extra.get("slowmode");
-        written.then(|| seconds.and_then(|s| s.as_u64()).unwrap_or(0) as u32)
-    }
-
-    pub fn choose_slow_mode(&mut self, seconds: u32) -> Vec<Command> {
-        let channel = self.edited_channel().map(|channel| channel.id.clone());
-        match (self.selected_server.clone(), channel) {
-            (Some(server_id), Some(channel_id)) => self.change_server(ServerChange::Slow {
-                server_id,
-                channel_id,
-                seconds,
-            }),
-            _ => vec![],
-        }
     }
 
     pub fn submit_server(&mut self, text: &str, topic: &str) -> Vec<Command> {
@@ -237,6 +234,14 @@ impl AppState {
             Writing::Server | Writing::Rename if name.is_empty() => Msg::ServerNameNeeded,
             Writing::Server => return self.change_server(ServerChange::Create { name }),
             Writing::Channel(_) | Writing::Edit if name.is_empty() => Msg::ChannelNameNeeded,
+            Writing::Category | Writing::CategoryName if name.is_empty() => Msg::CategoryNameNeeded,
+            Writing::Category => return self.change_category(CategoryChange::Create(name)),
+            Writing::CategoryName => {
+                return match self.edited_category().map(|c| c.id.clone()) {
+                    Some(id) => self.change_category(CategoryChange::Rename { id, name }),
+                    None => vec![],
+                };
+            }
             Writing::Rename => {
                 return match selected.filter(|_| self.owns_selected_server()) {
                     Some(server_id) => self.change_server(ServerChange::Rename { server_id, name }),
@@ -306,7 +311,7 @@ impl AppState {
         let ask = ask.filter(|ask| match ask {
             Ask::Leave => self.may_leave_server(),
             Ask::DeleteServer => self.owns_selected_server(),
-            Ask::DeleteChannel(_) => self.may_create_channels(),
+            Ask::DeleteChannel(_) | Ask::DeleteCategory(_) => self.may_create_channels(),
         });
         self.social.servers.asking = self.selected_server.clone().zip(ask);
     }
@@ -319,6 +324,9 @@ impl AppState {
             return vec![];
         };
         self.change_server(match ask {
+            Ask::DeleteCategory(id) => {
+                return self.change_category(CategoryChange::Delete(id));
+            }
             Ask::Leave => ServerChange::Leave { server_id },
             Ask::DeleteServer => ServerChange::Delete { server_id },
             Ask::DeleteChannel(channel_id) => ServerChange::DeleteChannel {
@@ -396,7 +404,17 @@ impl AppState {
                 self.write_server(None);
                 vec![self.reload_channels(&server_id)]
             }
-            ServerChange::Slow { server_id, .. }
+            ServerChange::Category { server_id, change } => {
+                if matches!(
+                    change,
+                    CategoryChange::Create(_) | CategoryChange::Rename { .. }
+                ) {
+                    self.write_server(None);
+                }
+                vec![self.reload_channels(&server_id)]
+            }
+            ServerChange::Set { server_id, .. }
+            | ServerChange::Arrange { server_id, .. }
             | ServerChange::DeleteChannel { server_id, .. } => {
                 vec![self.reload_channels(&server_id)]
             }
@@ -551,10 +569,13 @@ mod tests {
         s.edit_channel("c1");
         assert_eq!(s.social.servers.fill.take().unwrap(), ["genel", "eski"]);
         assert_eq!(s.slow_mode(), Some(30));
-        let sent = s.choose_slow_mode(5);
+        let sent = s.set_channel(ChannelSetting::Slow(5));
         assert!(matches!(
             asked(&sent).unwrap().1,
-            ServerChange::Slow { seconds: 5, .. }
+            ServerChange::Set {
+                setting: ChannelSetting::Slow(5),
+                ..
+            }
         ));
         let next = answer(&mut s, &sent, Ok(""));
         assert!(matches!(&next[..], [Command::LoadChannels { .. }]));

@@ -1094,6 +1094,7 @@ async fn run(
                 attempt,
                 server_id,
                 channel_id,
+                bitrate,
             } => {
                 voice_control.send_modify(|voice| {
                     talk_control.set_admission(None);
@@ -1101,6 +1102,7 @@ async fn run(
                         attempt,
                         server_id,
                         channel_id,
+                        bitrate,
                     });
                     voice.revoked = false;
                 });
@@ -1767,7 +1769,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
                 server_id,
             } => {
                 let result = api
-                    .channels(token, &server_id)
+                    .channel_list(token, &server_id)
                     .await
                     .map_err(|error| err_text(&error));
                 NetEvent::DeepLinkChannels {
@@ -1778,7 +1780,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             }
             Command::LoadChannels { query, server_id } => {
                 let result = api
-                    .channels(token, &server_id)
+                    .channel_list(token, &server_id)
                     .await
                     .map_err(|error| err_text(&error));
                 NetEvent::Channels {
@@ -2681,13 +2683,35 @@ async fn social_exec(
                     let edited = api.edit_channel(token, server_id, channel_id, name, topic);
                     edited.await.map(|channel| channel.name)
                 }
-                ServerChange::Slow {
+                ServerChange::Set {
                     server_id,
                     channel_id,
-                    seconds,
+                    setting,
                 } => {
-                    let slowed = api.slow_channel(token, server_id, channel_id, *seconds);
-                    slowed.await.map(|channel| channel.name)
+                    let set = api.set_channel(token, server_id, channel_id, setting);
+                    set.await.map(|channel| channel.name)
+                }
+                ServerChange::Arrange { server_id, places } => {
+                    let arranged = api.arrange_channels(token, server_id, places).await;
+                    arranged.map(|()| String::new())
+                }
+                ServerChange::Category { server_id, change } => {
+                    use social::CategoryChange;
+                    let done = match change {
+                        CategoryChange::Create(name) => {
+                            api.create_category(token, server_id, name).await
+                        }
+                        CategoryChange::Rename { id, name } => {
+                            api.rename_category(token, server_id, id, name).await
+                        }
+                        CategoryChange::Delete(id) => {
+                            api.delete_category(token, server_id, id).await
+                        }
+                        CategoryChange::Order(ids) => {
+                            api.arrange_categories(token, server_id, ids).await
+                        }
+                    };
+                    done.map(|()| String::new())
                 }
                 ServerChange::DeleteChannel {
                     server_id,
@@ -2713,6 +2737,26 @@ async fn social_exec(
                     change,
                     result: made.map_err(|e| err_text(&e)),
                 },
+            }
+        }
+        Cmd::Rules {
+            generation,
+            server_id,
+            channel_id,
+            change,
+        } => {
+            let made = match &change {
+                Some(rule) => {
+                    let set = api.set_channel_rule(token, &server_id, &channel_id, rule);
+                    set.await
+                }
+                None => Ok(()),
+            };
+            let result = api.channel_rules(token, &server_id, &channel_id).await;
+            Event::Rules {
+                generation,
+                refused: made.err().map(|e| err_text(&e)),
+                result: result.map_err(|e| err_text(&e)),
             }
         }
         Cmd::Group { generation, change } => {

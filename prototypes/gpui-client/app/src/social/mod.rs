@@ -4,6 +4,7 @@
 //! After every change the list is read again: what is shown is what the server has. An answer to
 //! anything but the newest request is dropped.
 
+mod channels;
 mod events;
 mod forum;
 mod groups;
@@ -13,6 +14,7 @@ mod profile;
 mod servers;
 mod view;
 
+pub use channels::{BITRATES, CategoryChange, Rules, heading_above};
 pub use events::{EventChange, EventPage, EventRef, EventWriting, Events, event_ref};
 pub use forum::{Forum, ForumChange};
 pub use groups::{GROUP_MOST, GroupAsk, GroupChange, GroupWriting, Groups};
@@ -27,13 +29,14 @@ pub use servers::{
 };
 
 use bridge_net::{
-    BlockedUser, EventScope, ForumPosts, ForumQuery, FriendRequest, GroupDm, Message, Poll,
-    SavedDestination, SavedItem, SavedKind, ScheduledMessage, Thread, User,
+    BlockedUser, ChannelRule, ChannelRules, EventScope, ForumPosts, ForumQuery, FriendRequest,
+    GroupDm, Message, Poll, SavedDestination, SavedItem, SavedKind, ScheduledMessage, Thread, User,
 };
 
 use crate::i18n::{self, Msg};
 use crate::messaging::ConvKey;
 use crate::state::{AppState, Command, ConnState, Delivery, Panel};
+pub(crate) use view::channel_name;
 use view::when;
 
 const ADMINISTRATOR: u64 = 1 << 30;
@@ -105,6 +108,13 @@ pub enum Cmd {
     Server {
         generation: u64,
         change: ServerChange,
+    },
+    /// Make the change, if any, then read what roles may do in this channel.
+    Rules {
+        generation: u64,
+        server_id: String,
+        channel_id: String,
+        change: Option<ChannelRule>,
     },
     /// Make the change, then read the group.
     Group {
@@ -203,6 +213,12 @@ pub enum Event {
         change: ServerChange,
         action: String,
         scope: String,
+    },
+    Rules {
+        generation: u64,
+        /// Why the change was refused.
+        refused: Option<String>,
+        result: Result<ChannelRules, String>,
     },
     Group {
         generation: u64,
@@ -303,6 +319,7 @@ pub struct Social {
     pub later: Later,
     pub events: Events,
     pub servers: Servers,
+    pub rules: Rules,
     pub groups: Groups,
     pub profile: Profile,
     /// Counts on when the account changes, so that no answer to the last one fits.
@@ -344,6 +361,7 @@ impl Social {
         self.later.interrupted();
         self.events.interrupted();
         self.servers.interrupted();
+        self.rules.interrupted();
         self.groups.interrupted();
         self.profile.interrupted();
         self.permissions = None;
@@ -669,6 +687,11 @@ impl AppState {
                 action,
                 scope,
             } => self.server_asks_password(generation, change, action, scope),
+            Event::Rules {
+                generation,
+                refused,
+                result,
+            } => self.apply_rules(generation, refused, result),
             Event::Group {
                 generation,
                 change,

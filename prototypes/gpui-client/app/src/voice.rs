@@ -35,6 +35,7 @@ pub(crate) struct JoinVoice {
     pub attempt: u64,
     pub server_id: String,
     pub channel_id: String,
+    pub bitrate: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -179,6 +180,9 @@ impl VoiceDriver for NativeVoice {
         )
         .await
         .map_err(|error| error.to_string())?;
+        if let Some(bits) = request.bitrate {
+            voice.set_audio_bitrate(bits);
+        }
         let video = if bridge_voice::video::VIDEO_CODEC_BUILT {
             let sink = Arc::new(self.video_tiles.start_session());
             if let Err(error) = voice.attach_video(sink.clone()).await {
@@ -755,6 +759,7 @@ mod tests {
                     attempt,
                     server_id: "server".into(),
                     channel_id: format!("channel-{attempt}"),
+                    bitrate: None,
                 });
                 control.revoked = false;
             });

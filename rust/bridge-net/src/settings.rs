@@ -2,10 +2,11 @@
 //! `server/routes/servers/core.ts`, `routes/servers/channels.ts`, `routes/auth.ts` (`PATCH /me`).
 
 use reqwest::Method;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::rest::url_encode;
-use crate::{Api, Channel, Result, Server, User};
+use crate::{Api, Channel, Result, Role, Server, User};
 
 /// Asked for before something is deleted for everybody.
 const DESTRUCTIVE_SCOPE: &str = "destructive-admin";
@@ -16,6 +17,52 @@ fn server_path(server: &str) -> String {
 
 fn channel_path(server: &str, channel: &str) -> String {
     format!("{}/channels/{}", server_path(server), url_encode(channel))
+}
+
+fn category_path(server: &str, category: &str) -> String {
+    format!(
+        "{}/categories/{}",
+        server_path(server),
+        url_encode(category)
+    )
+}
+
+/// The role of everybody in a rule of a channel.
+pub const EVERYONE: &str = "__everyone__";
+
+/// One thing about a channel that is chosen, not written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ChannelSetting {
+    /// Seconds somebody waits between two messages; the server knows a fixed set of times.
+    Slow(u32),
+    Category(Option<String>),
+    AgeLimit(bool),
+    /// Bits of sound a second.
+    Bitrate(u32),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelPlace {
+    pub id: String,
+    pub order: u32,
+    pub category_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelRule {
+    pub role_id: String,
+    #[serde(default)]
+    pub allow: u64,
+    #[serde(default)]
+    pub deny: u64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+pub struct ChannelRules {
+    pub overrides: Vec<ChannelRule>,
+    pub roles: Vec<Role>,
 }
 
 impl Api {
@@ -44,17 +91,111 @@ impl Api {
         self.mutate(Method::PATCH, &path, token, body).await
     }
 
-    /// How long somebody waits between two messages; the server knows a fixed set of times.
-    pub async fn slow_channel(
+    pub async fn set_channel(
         &self,
         token: &str,
         server: &str,
         channel: &str,
-        seconds: u32,
+        setting: &ChannelSetting,
     ) -> Result<Channel> {
-        let body = json!({ "slowmode": seconds });
+        let body = match setting {
+            ChannelSetting::Slow(seconds) => json!({ "slowmode": seconds }),
+            ChannelSetting::Category(id) => json!({ "categoryId": id }),
+            ChannelSetting::AgeLimit(on) => json!({ "nsfw": on }),
+            ChannelSetting::Bitrate(bits) => json!({ "bitrate": bits }),
+        };
         let path = channel_path(server, channel);
         self.mutate(Method::PATCH, &path, token, body).await
+    }
+
+    /// All of them or none.
+    pub async fn arrange_channels(
+        &self,
+        token: &str,
+        server: &str,
+        places: &[ChannelPlace],
+    ) -> Result<()> {
+        let path = format!("{}/channels/arrange", server_path(server));
+        let body = json!({ "channels": places });
+        self.mutate::<Value>(Method::POST, &path, token, body)
+            .await
+            .map(drop)
+    }
+
+    pub async fn create_category(&self, token: &str, server: &str, name: &str) -> Result<()> {
+        let path = format!("{}/categories", server_path(server));
+        self.mutate::<Value>(Method::POST, &path, token, json!({ "name": name }))
+            .await
+            .map(drop)
+    }
+
+    pub async fn rename_category(
+        &self,
+        token: &str,
+        server: &str,
+        category: &str,
+        name: &str,
+    ) -> Result<()> {
+        let path = category_path(server, category);
+        self.mutate::<Value>(Method::PATCH, &path, token, json!({ "name": name }))
+            .await
+            .map(drop)
+    }
+
+    /// Its channels stay, in no category.
+    pub async fn delete_category(&self, token: &str, server: &str, category: &str) -> Result<()> {
+        let path = category_path(server, category);
+        self.mutate::<Value>(Method::DELETE, &path, token, json!({}))
+            .await
+            .map(drop)
+    }
+
+    /// Every category of the server, in the order they get.
+    pub async fn arrange_categories(
+        &self,
+        token: &str,
+        server: &str,
+        ids: &[String],
+    ) -> Result<()> {
+        let path = format!("{}/categories/reorder", server_path(server));
+        let place = |(position, id)| json!({ "id": id, "position": position });
+        let order: Vec<_> = ids.iter().enumerate().map(place).collect();
+        self.mutate::<Value>(Method::POST, &path, token, json!({ "order": order }))
+            .await
+            .map(drop)
+    }
+
+    /// What roles may do in this channel otherwise than in the rest of the server.
+    pub async fn channel_rules(
+        &self,
+        token: &str,
+        server: &str,
+        channel: &str,
+    ) -> Result<ChannelRules> {
+        let path = format!("{}/permissions", channel_path(server, channel));
+        self.get(&path, token).await
+    }
+
+    /// A rule that neither allows nor denies anything is taken away.
+    pub async fn set_channel_rule(
+        &self,
+        token: &str,
+        server: &str,
+        channel: &str,
+        rule: &ChannelRule,
+    ) -> Result<()> {
+        let role = url_encode(&rule.role_id);
+        let path = format!("{}/permissions/{role}", channel_path(server, channel));
+        let (method, body) = match rule.allow | rule.deny {
+            0 => (Method::DELETE, json!({})),
+            _ => (
+                Method::PUT,
+                json!({ "allow": rule.allow, "deny": rule.deny }),
+            ),
+        };
+        self.mutate::<Value>(method, &path, token, body)
+            .await
+            .map(drop)
     }
 
     /// Like `delete_server`. The last channel stays.

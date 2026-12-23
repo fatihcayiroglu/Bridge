@@ -744,11 +744,16 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
     for (i, (id, ch)) in ids.iter().zip(&channels).enumerate() {
         let mut item = Node::new(Role::ListBoxOption);
         item.set_label(format!("#{}", ch.name));
+        let limit = ch.age_limited().then(|| tx(Msg::AgeLimit).to_string());
+        let section = Some(ch.section.clone()).filter(|s| !s.is_empty());
+        let about = section.into_iter().chain(limit).chain(ch.topic.clone());
+        let about: Vec<_> = about.filter(|s| !s.is_empty()).collect();
+
         if let Some(d) = direction_of(&ch.name) {
             item.set_text_direction(d)
         }
-        if let Some(t) = &ch.topic {
-            item.set_description(t.clone())
+        if !about.is_empty() {
+            item.set_description(about.join(" · "))
         }
         item.set_selected(s.selected_channel.as_deref() == Some(ch.id.as_str()));
         item.set_position_in_set(i);

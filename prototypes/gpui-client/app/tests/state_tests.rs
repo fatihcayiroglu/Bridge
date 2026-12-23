@@ -4,7 +4,7 @@ use bridge_gpui_client::state::{
     ConnState, Delivery, DrawActivityEvent, NetEvent, Secret, SignIn, VoicePhase, VoiceUi,
     WatchEvent,
 };
-use bridge_net::{Channel, Message, MessagePage, Server, User};
+use bridge_net::{Channel, ChannelList, Message, MessagePage, Server, User};
 use bridge_shell::deeplink::DeepLink;
 use serde_json::json;
 
@@ -1150,7 +1150,10 @@ fn deep_link_channel_probes_other_servers_and_opens_the_match() {
     let cmds = s.apply(NetEvent::DeepLinkChannels {
         generation,
         server_id: "s2".into(),
-        result: Ok(vec![channel("c7", "s2", "text", 0.0)]),
+        result: Ok(ChannelList::new(
+            vec![channel("c7", "s2", "text", 0.0)],
+            vec![],
+        )),
     });
     assert_eq!(s.selected_server.as_deref(), Some("s2"));
     assert_eq!(s.selected_channel.as_deref(), Some("c7"));
@@ -1188,7 +1191,10 @@ fn deep_link_channel_to_the_open_one_is_a_no_op_and_unavailable_ones_warn() {
     let cmds = s.apply(NetEvent::DeepLinkChannels {
         generation,
         server_id: "s2".into(),
-        result: Ok(vec![channel("other", "s2", "text", 0.0)]),
+        result: Ok(ChannelList::new(
+            vec![channel("other", "s2", "text", 0.0)],
+            vec![],
+        )),
     });
     assert!(
         cmds.is_empty(),
@@ -1308,7 +1314,7 @@ fn deep_link_channel_discovery_has_one_budget_and_completes_after_listing_errors
         cmds = s.apply(NetEvent::DeepLinkChannels {
             generation,
             server_id,
-            result,
+            result: result.map(|channels| ChannelList::new(channels, vec![])),
         });
     }
     assert!(
@@ -1333,7 +1339,10 @@ fn deep_link_discards_old_and_mismatched_channel_results_and_avoids_a_detour() {
         s.apply(NetEvent::DeepLinkChannels {
             generation: old,
             server_id: "s2".into(),
-            result: Ok(vec![channel("next", "s2", "text", 0.0)]),
+            result: Ok(ChannelList::new(
+                vec![channel("next", "s2", "text", 0.0)],
+                vec![]
+            )),
         })
         .is_empty()
     );
@@ -1341,7 +1350,7 @@ fn deep_link_discards_old_and_mismatched_channel_results_and_avoids_a_detour() {
         s.apply(NetEvent::DeepLinkChannels {
             generation,
             server_id: "unrequested".into(),
-            result: Ok(vec![]),
+            result: Ok(ChannelList::default()),
         })
         .is_empty()
     );
@@ -1351,10 +1360,13 @@ fn deep_link_discards_old_and_mismatched_channel_results_and_avoids_a_detour() {
     let cmds = s.apply(NetEvent::DeepLinkChannels {
         generation,
         server_id: "s2".into(),
-        result: Ok(vec![
-            channel("default", "s2", "text", 0.0),
-            channel("next", "s2", "text", 1.0),
-        ]),
+        result: Ok(ChannelList::new(
+            vec![
+                channel("default", "s2", "text", 0.0),
+                channel("next", "s2", "text", 1.0),
+            ],
+            vec![],
+        )),
     });
     assert_eq!(
         cmds,

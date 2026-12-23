@@ -3,7 +3,7 @@ use std::{
     future::{Future, pending},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -156,6 +156,8 @@ pub struct VoiceSession {
     video_recv: Arc<Mutex<VideoRecv>>,
     sink: Arc<dyn AudioSink>,
     stats: Arc<Mutex<VoiceStats>>,
+    /// Bits a second; the encoder's own choice while it is 0.
+    audio_bitrate: Arc<AtomicU32>,
     stop: Arc<AtomicBool>,
 }
 
@@ -373,7 +375,9 @@ impl VoiceSession {
         .unwrap_or_else(|| Err(join_deadline_error(joining.last_settling.take())));
         match result {
             Ok((session, track)) if rt.generation() == generation => {
-                spawn_sender(source, track, session.stats.clone(), session.stop.clone());
+                let bitrate = session.audio_bitrate.clone();
+                let (stats, stop) = (session.stats.clone(), session.stop.clone());
+                spawn_sender(source, track, bitrate, stats, stop);
                 Ok(session)
             }
             result => {
@@ -547,6 +551,7 @@ impl VoiceSession {
             video_recv: Arc::new(Mutex::new(VideoRecv::default())),
             sink,
             stats,
+            audio_bitrate: Arc::default(),
             stop,
         });
         pending.session = Some(session.clone());
@@ -1034,6 +1039,11 @@ impl VoiceSession {
         }));
     }
 
+    /// How many bits a second the channel gives each speaker.
+    pub fn set_audio_bitrate(&self, bits: u32) {
+        self.audio_bitrate.store(bits, Ordering::Relaxed);
+    }
+
     pub fn stats(&self) -> VoiceStats {
         self.stats.lock().unwrap().clone()
     }
@@ -1243,6 +1253,7 @@ pub(crate) async fn receive_audio(
 pub(crate) fn spawn_sender(
     mut source: Box<dyn AudioSource>,
     track: Arc<TrackLocalStaticSample>,
+    bitrate: Arc<AtomicU32>,
     stats: Arc<Mutex<VoiceStats>>,
     stop: Arc<AtomicBool>,
 ) {
@@ -1256,7 +1267,16 @@ pub(crate) fn spawn_sender(
         let mut pcm = [0i16; FRAME];
         let mut out = vec![0u8; 1500];
         let mut next = Instant::now();
+        let mut bits = 0;
         while !stop2.load(Ordering::Relaxed) {
+            let wanted = bitrate.load(Ordering::Relaxed);
+            if wanted != bits {
+                bits = wanted;
+                let _ = enc.set_bitrate(match wanted {
+                    0 => opus::Bitrate::Auto,
+                    bits => opus::Bitrate::Bits(bits.clamp(8_000, 384_000) as i32),
+                });
+            }
             source.next_frame(&mut pcm);
             if let Ok(n) = enc.encode(&pcm, &mut out)
                 && matches!(

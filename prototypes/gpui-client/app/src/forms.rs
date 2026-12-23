@@ -48,6 +48,7 @@ pub enum Field {
     InviteCode,
     ChannelName,
     ChannelTopic,
+    CategoryName,
     DisplayName,
     Bio,
     Pronouns,
@@ -109,7 +110,7 @@ pub enum Button {
 }
 
 impl Field {
-    pub const ALL: [Field; 30] = [
+    pub const ALL: [Field; 31] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -128,6 +129,7 @@ impl Field {
         Field::InviteCode,
         Field::ChannelName,
         Field::ChannelTopic,
+        Field::CategoryName,
         Field::DisplayName,
         Field::Bio,
         Field::Pronouns,
@@ -166,6 +168,7 @@ impl Field {
             Field::InviteCode => Msg::InviteField,
             Field::ChannelName => Msg::ChannelName,
             Field::ChannelTopic => Msg::ChannelTopic,
+            Field::CategoryName => Msg::CategoryName,
             Field::DisplayName => Msg::DisplayName,
             Field::Bio => Msg::ProfileBio,
             Field::Pronouns => Msg::ProfilePronouns,
@@ -469,7 +472,13 @@ pub fn server(l: Locale, state: &AppState) -> Option<Form> {
             Field::ChannelName,
             Button::SaveChannel,
         ),
-        Writing::Rename | Writing::Edit => return None,
+        Writing::Category if state.may_create_channels() => {
+            (Msg::CategoryNew, Field::CategoryName, Button::SaveServer)
+        }
+        Writing::CategoryName if state.edited_category().is_some() => {
+            (Msg::CategoryName, Field::CategoryName, Button::SaveServer)
+        }
+        Writing::Rename | Writing::Edit | Writing::Category | Writing::CategoryName => return None,
         Writing::Server => (Msg::ServerCreate, Field::ServerName, Button::CreateServer),
         Writing::Invite => {
             form.hint = Some(i18n::text(l, Msg::InviteHint).into());
@@ -702,9 +711,11 @@ impl ClientView {
             Field::LaterText => &self.later_fields[0],
             Field::LaterTime => &self.later_fields[1],
             // One of them at a time.
-            Field::ServerName | Field::InviteCode | Field::ChannelName | Field::GroupName => {
-                &self.server_field
-            }
+            Field::ServerName
+            | Field::InviteCode
+            | Field::ChannelName
+            | Field::CategoryName
+            | Field::GroupName => &self.server_field,
             Field::EventTitle => &self.event_fields[0],
             Field::EventAbout => &self.event_fields[1],
             Field::EventPlace => &self.event_fields[2],

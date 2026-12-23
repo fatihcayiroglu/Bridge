@@ -6,7 +6,10 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use bridge_net::{Api, ApiError, LoginOutcome, Runtime, USER_AGENT, random_id};
+use bridge_net::{
+    Api, ApiError, ChannelList, ChannelPlace, ChannelRule, ChannelSetting, EVERYONE, LoginOutcome,
+    Runtime, USER_AGENT, random_id,
+};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
@@ -118,6 +121,21 @@ fn route(request: &Request) -> Reply {
         ("GET", "/api/v1/servers/s2/channels") => {
             ok(json!([{"_id": "c3", "name": "tek", "type": "voice"}]))
         }
+        ("GET", "/api/v1/servers/s1/categories") => ok(json!([
+            {"_id": "k2", "name": "OYUN", "position": 1}, {"_id": "k1", "name": "İŞ", "position": 0},
+        ])),
+        ("GET", "/api/v1/servers/s1/channels/c1/permissions") => ok(json!({
+            "overrides": [{"_id": "o1", "roleId": "__everyone__", "allow": 0, "deny": 256}],
+            "roles": [stub_role()],
+        })),
+        (
+            "POST" | "PATCH" | "PUT" | "DELETE",
+            "/api/v1/servers/s1/channels/arrange"
+            | "/api/v1/servers/s1/categories"
+            | "/api/v1/servers/s1/categories/k1"
+            | "/api/v1/servers/s1/categories/reorder"
+            | "/api/v1/servers/s1/channels/c1/permissions/r1",
+        ) if csrf_ok => ok(json!({"ok": true})),
         ("GET", "/api/v1/servers/s3/channels") => ok(json!({"channels": [{"name": "no id"}]})),
         ("GET", "/api/v1/channels/c1/messages") => ok(json!({
             "messages": [
@@ -664,7 +682,14 @@ async fn settings_are_changed_and_deleting_asks_for_the_password() {
     assert_eq!(server.name, "Yeni");
     let channel = api.edit_channel("t", "s1", "c1", "sohbet", "her şey").await;
     assert_eq!(channel.unwrap().topic.as_deref(), Some("her şey"));
-    api.slow_channel("t", "s1", "c1", 30).await.unwrap();
+    for setting in [
+        ChannelSetting::Slow(30),
+        ChannelSetting::Category(None),
+        ChannelSetting::AgeLimit(true),
+        ChannelSetting::Bitrate(96_000),
+    ] {
+        api.set_channel("t", "s1", "c1", &setting).await.unwrap();
+    }
     let refused = api.delete_channel("t", "s1", "c1").await.unwrap_err();
     assert!(
         matches!(&refused, ApiError::StepUpRequired { scope, .. } if scope == "destructive-admin"),
@@ -673,7 +698,109 @@ async fn settings_are_changed_and_deleting_asks_for_the_password() {
     let me = api.edit_me("t", json!({"dmPrivacy": "none"})).await;
     assert_eq!(me.unwrap().extra["dmPrivacy"], "none");
     let sent = requests_to(&log, "/api/v1/servers/s1/channels/c1");
-    assert!(sent.iter().any(|r| r.body == json!({"slowmode": 30})));
+    for body in [
+        json!({"slowmode": 30}),
+        json!({"categoryId": null}),
+        json!({"nsfw": true}),
+        json!({"bitrate": 96_000}),
+    ] {
+        assert!(sent.iter().any(|r| r.body == body), "{body}");
+    }
+}
+
+#[tokio::test]
+async fn channels_are_arranged_and_have_their_own_rules() {
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let list = api.channel_list("t", "s1").await.unwrap();
+    let names: Vec<_> = list.categories.iter().map(|c| &c.name[..]).collect();
+    assert_eq!(names, ["İŞ", "OYUN"]);
+    let places = [ChannelPlace {
+        id: "c2".into(),
+        order: 0,
+        category_id: Some("k1".into()),
+    }];
+    api.arrange_channels("t", "s1", &places).await.unwrap();
+    api.create_category("t", "s1", "yeni").await.unwrap();
+    api.rename_category("t", "s1", "k1", "ev").await.unwrap();
+    api.delete_category("t", "s1", "k1").await.unwrap();
+    let order = ["k2", "k1"].map(String::from);
+    api.arrange_categories("t", "s1", &order).await.unwrap();
+    let rules = api.channel_rules("t", "s1", "c1").await.unwrap();
+    assert_eq!(rules.overrides[0].role_id, EVERYONE);
+    assert_eq!((rules.overrides[0].deny, rules.roles.len()), (256, 1));
+    for allow in [1, 0] {
+        let rule = ChannelRule {
+            role_id: "r1".into(),
+            allow,
+            deny: 0,
+        };
+        api.set_channel_rule("t", "s1", "c1", &rule).await.unwrap();
+    }
+    let sent = |path: &str| {
+        let sent = requests_to(&log, path);
+        let sent = sent.into_iter().map(|r| (r.method, r.body));
+        sent.collect::<Vec<_>>()
+    };
+    let one = |method: &str, body| (method.to_string(), body);
+    assert_eq!(
+        sent("/api/v1/servers/s1/channels/arrange"),
+        [one(
+            "POST",
+            json!({"channels": [{"id": "c2", "order": 0, "categoryId": "k1"}]})
+        )]
+    );
+    assert_eq!(
+        sent("/api/v1/servers/s1/categories/reorder"),
+        [one(
+            "POST",
+            json!({"order": [{"id": "k2", "position": 0}, {"id": "k1", "position": 1}]})
+        )]
+    );
+    assert_eq!(
+        sent("/api/v1/servers/s1/categories/k1"),
+        [
+            one("PATCH", json!({"name": "ev"})),
+            one("DELETE", json!({}))
+        ]
+    );
+    assert_eq!(
+        sent("/api/v1/servers/s1/channels/c1/permissions/r1"),
+        [
+            one("PUT", json!({"allow": 1, "deny": 0})),
+            one("DELETE", json!({}))
+        ]
+    );
+}
+
+#[test]
+fn channels_are_listed_under_their_categories() {
+    let list = |channels: Value, categories: Value| {
+        let channels = serde_json::from_value(channels).unwrap();
+        let list = ChannelList::new(channels, serde_json::from_value(categories).unwrap());
+        let shown = list
+            .channels
+            .iter()
+            .map(|c| format!("{}:{}", c.section, c.id));
+        shown.collect::<Vec<_>>().join(" ")
+    };
+    let channels = json!([
+        {"_id": "a", "position": 0, "categoryId": "k2", "category": "X"},
+        {"_id": "b", "position": 1, "categoryId": "k1"},
+        {"_id": "c", "position": 2, "categoryId": "gone", "category": "X"},
+        {"_id": "d", "position": 3, "categoryId": "k1"},
+    ]);
+    let categories = json!([
+        {"_id": "k2", "name": "OYUN", "position": 1}, {"_id": "k1", "name": "EV", "position": 0},
+    ]);
+    assert_eq!(list(channels.clone(), categories), ":c EV:b EV:d OYUN:a");
+    assert_eq!(list(channels, json!([])), "X:a X:c GENERAL:b GENERAL:d");
+    let same = json!([{"_id": "a", "category": "X"}, {"_id": "b", "category": "X"}]);
+    assert_eq!(
+        list(same, json!([])),
+        ":a :b",
+        "one heading over everything says nothing"
+    );
 }
 
 #[tokio::test]

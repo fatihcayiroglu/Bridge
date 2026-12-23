@@ -5987,10 +5987,9 @@ impl ClientView {
             .selected_server
             .as_ref()
             .map(|sid| {
-                self.state
-                    .text_channels(sid)
-                    .iter()
-                    .map(|c| {
+                let channels = self.state.text_channels(sid);
+                (channels.iter().enumerate())
+                    .map(|(ix, c)| {
                         let selected = self.state.inbox.selected.is_none()
                             && self.state.selected_channel.as_deref() == Some(c.id.as_str());
                         let unread = if selected {
@@ -5998,7 +5997,9 @@ impl ClientView {
                         } else {
                             self.state.channel_unread.get(&c.id).copied().unwrap_or(0)
                         };
-                        Rendered::new(&c.id, (&c.name, unread, selected))
+                        let above = crate::social::heading_above(&channels, ix);
+                        let name = crate::social::channel_name(c);
+                        Rendered::new(&c.id, (name, above, unread, selected))
                     })
                     .collect()
             })
@@ -6291,7 +6292,8 @@ impl ClientView {
         } else {
             self.state.channel_unread.get(&c.id).copied().unwrap_or(0)
         };
-        div()
+        let above = crate::social::heading_above(&channels, ix).map(channel_heading);
+        let line = div()
             .id(SharedString::from(format!("channel-{ix}")))
             .relative()
             .px_2()
@@ -6304,7 +6306,7 @@ impl ClientView {
             .when(unread > 0, |d| {
                 d.font_weight(FontWeight::BOLD).text_color(rgb(0xf2f3f5))
             })
-            .child(format!("# {}", c.name))
+            .child(crate::social::channel_name(c))
             .when(unread > 0, |d| {
                 d.child(
                     div()
@@ -6320,8 +6322,8 @@ impl ClientView {
                 MouseButton::Left,
                 cx.listener(move |v, _, _, cx| v.select_channel(&id, cx)),
             )
-            .child(a11y::track(a11y::channel_id(ix), &self.bounds))
-            .into_any_element()
+            .child(a11y::track(a11y::channel_id(ix), &self.bounds));
+        div().children(above).child(line).into_any_element()
     }
 
     /// Open a panel, or close it when it is open.
@@ -6912,8 +6914,8 @@ impl ClientView {
             let id = c.id.clone();
             let active = voice_active.as_deref() == Some(c.id.as_str());
             {
-                let name = format!("🔊 {}", c.name);
-                self.press(
+                let name = crate::social::channel_name(c);
+                let line = self.press(
                     div()
                         .px_2()
                         .py_1()
@@ -6927,7 +6929,9 @@ impl ClientView {
                         let cmds = v.state.join_voice(&id);
                         v.dispatch(cmds, cx);
                     },
-                )
+                );
+                let above = crate::social::heading_above(&voice_channels, i).map(channel_heading);
+                div().children(above).child(line)
             }
         });
         // Chess entry point next to the voice channel line: start when the room is idle,
@@ -7830,6 +7834,15 @@ impl Render for Hint {
 }
 
 /// Hands the accessibility tree to the platform when it changed.
+fn channel_heading(name: &str) -> gpui::Div {
+    div()
+        .px_2()
+        .pt_2()
+        .text_size(px(11.))
+        .text_color(rgb(0x949ba4))
+        .child(name.to_string())
+}
+
 fn publish_tree(view: Entity<ClientView>) -> impl IntoElement {
     canvas(
         |_, _, _| {},

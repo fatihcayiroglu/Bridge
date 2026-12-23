@@ -4,7 +4,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use bridge_net::{ActivitySession, Channel, Message, MessagePage, Server, User};
+use bridge_net::{
+    ActivitySession, Category, Channel, ChannelList, Message, MessagePage, Server, User,
+};
 use bridge_shell::deeplink::{self, DeepLink};
 use bridge_shell::global_hotkeys::{Event as HotkeyEvent, HotkeyAction};
 use bridge_voice::video::VideoKind;
@@ -113,6 +115,8 @@ pub enum Command {
         attempt: u64,
         server_id: String,
         channel_id: String,
+        /// Bits of sound a second the channel gives each speaker.
+        bitrate: Option<u32>,
     },
     LeaveVoice,
     LoadVoiceActivity {
@@ -723,7 +727,7 @@ pub enum NetEvent {
     Channels {
         query: u64,
         server_id: String,
-        result: Result<Vec<Channel>, String>,
+        result: Result<ChannelList, String>,
     },
     AccessChanged(AccessChange),
     History {
@@ -819,7 +823,7 @@ pub enum NetEvent {
     DeepLinkChannels {
         generation: u64,
         server_id: String,
-        result: Result<Vec<Channel>, String>,
+        result: Result<ChannelList, String>,
     },
     Error(String),
 }
@@ -1006,7 +1010,9 @@ pub struct AppState {
     pub sign_in: SignIn,
     pub conn: Option<ConnState>,
     pub servers: Vec<Server>,
+    /// In the order they are shown in.
     pub channels: BTreeMap<String, Vec<Channel>>,
+    pub categories: BTreeMap<String, Vec<Category>>,
     pub selected_server: Option<String>,
     pub selected_channel: Option<String>,
     pending_deep_link: Option<DeepLinkRequest>,
@@ -1185,10 +1191,12 @@ impl AppState {
             peers: 0,
             received_rtp: 0,
         });
+        let bitrate = self.channel(channel_id).and_then(Channel::bitrate);
         vec![Command::JoinVoice {
             attempt: self.voice_attempt,
             server_id: sid,
             channel_id: channel_id.to_string(),
+            bitrate,
         }]
     }
 
@@ -3795,7 +3803,7 @@ impl AppState {
         &mut self,
         generation: u64,
         server_id: &str,
-        result: Result<Vec<Channel>, String>,
+        result: Result<ChannelList, String>,
     ) -> Vec<Command> {
         let Some(DeepLinkRequest {
             generation: active,

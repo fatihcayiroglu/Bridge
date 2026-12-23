@@ -134,6 +134,7 @@ impl Party {
             attempt: 1,
             server_id: server.to_owned(),
             channel_id: channel.to_owned(),
+            bitrate: None,
         };
         let session = Arc::downgrade(&voice);
         tokio::spawn(async move {

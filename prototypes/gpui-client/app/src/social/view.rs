@@ -3,15 +3,16 @@
 use gpui::{AnyElement, Context, FontWeight, IntoElement, div, prelude::*, px, rgb};
 
 use bridge_net::{
-    Coming, EventScope, ForumSort, Poll, PostFlag, Repeat, SavedItem, ScheduledMessage,
-    ServerEvent, Thread, User,
+    Category, Channel, ChannelSetting, Coming, EVERYONE, EventScope, ForumSort, Poll, PostFlag,
+    Repeat, SavedItem, ScheduledMessage, ServerEvent, Thread, User,
 };
 
 use super::events;
 use super::polls::{can_vote, is_closed};
 use super::{
-    Ask, ChannelKind, Cmd as SocialCmd, Confirm, DM_FROM, EventChange, EventWriting, FriendChange,
-    GroupAsk, GroupWriting, Listing, PRESENCES, SLOW_SECONDS, Writing, event_ref,
+    Ask, BITRATES, ChannelKind, Cmd as SocialCmd, Confirm, DM_FROM, EventChange, EventWriting,
+    FriendChange, GroupAsk, GroupWriting, Listing, PRESENCES, SLOW_SECONDS, Writing, event_ref,
+    heading_above,
 };
 use crate::i18n::{self, Msg, t};
 use crate::press::Press;
@@ -33,6 +34,12 @@ const YELLOW: u32 = 0xf0b232;
 const RED: u32 = 0xf23f43;
 const HOUR_MS: i64 = 3_600_000;
 const QUARTER_MS: i64 = HOUR_MS / 4;
+
+pub(crate) fn channel_name(channel: &Channel) -> String {
+    let mark = if channel.kind == "voice" { "🔊" } else { "#" };
+    let limit = if channel.age_limited() { " 18+" } else { "" };
+    format!("{mark} {}{limit}", channel.name)
+}
 
 fn panel(id: &'static str, title: Msg) -> gpui::Stateful<gpui::Div> {
     div()
@@ -1148,7 +1155,10 @@ impl ClientView {
             ));
         }
         let question = self.state.server_question();
-        let of_channel = matches!(question, Some(Ask::DeleteChannel(_)));
+        let of_channel = matches!(
+            question,
+            Some(Ask::DeleteChannel(_) | Ask::DeleteCategory(_))
+        );
         match question {
             Some(question) if !of_channel => {
                 actions = actions.child(self.server_question(question, name, cx));
@@ -1164,49 +1174,53 @@ impl ClientView {
             _ => {}
         }
         view = view.child(heading(name.clone())).child(actions);
-        if let Some(now) = self.state.slow_mode() {
-            let mut times = row().child(line(t(Msg::SlowMode), GREY));
-            for seconds in SLOW_SECONDS {
-                let label = slow_label(seconds);
-                let look = div()
-                    .px_2()
-                    .rounded(px(4.))
-                    .bg(rgb(if now == seconds { 0x5865f2 } else { 0x404249 }))
-                    .child(label.clone());
-                let name = format!("{}: {label}", t(Msg::SlowMode));
-                let press = Press::new(format!("slow-{seconds}"), name).on(now == seconds);
-                times = times.child(self.press(look, press, cx, move |v, _, cx| {
-                    v.act(|s| s.choose_slow_mode(seconds), cx)
-                }));
-            }
-            view = view.child(times);
+        if let Some(channel) = self.state.edited_channel() {
+            view = view.children(self.channel_settings(channel, cx));
         }
-        let list = self.state.channels.get(&server.id);
-        for channel in list.into_iter().flatten().filter(|_| channels && idle) {
+        if channels && idle {
+            view = view.children(self.categories_part(cx));
+        }
+        let list: Vec<&Channel> = match channels && idle {
+            true => (self.state.channels.get(&server.id).into_iter())
+                .flatten()
+                .collect(),
+            false => vec![],
+        };
+        for (at, channel) in list.iter().enumerate() {
+            view = view.children(heading_above(&list, at).map(|name| line(name, GREY)));
             let (id, name) = (channel.id.clone(), &channel.name);
-            let mark = if channel.kind == "voice" { "🔊" } else { "#" };
-            let line = row().child(line(format!("{mark} {name}"), 0xf2f3f5));
+            let line = row().child(line(channel_name(channel), 0xf2f3f5));
             let asked = question == Some(&Ask::DeleteChannel(id.clone()));
             view = view.child(if asked {
                 line.child(self.server_question(&Ask::DeleteChannel(id), name, cx))
             } else {
                 let delete = Ask::DeleteChannel(id.clone());
-                line.child(self.small(
-                    format!("channel-edit-{id}"),
-                    Msg::ChannelSettings,
-                    name,
-                    cx,
-                    move |v, cx| {
-                        v.state.edit_channel(&id);
-                        v.fill_now(cx);
-                    },
-                ))
-                .child(ask(
-                    format!("channel-delete-{}", channel.id),
-                    Msg::ChannelDelete,
-                    name,
-                    delete,
-                ))
+                let moved = |up| {
+                    let id = id.clone();
+                    let can = self.state.can_move_channel(&id, up);
+                    can.then(|| {
+                        self.order_button("channel", &id.clone(), name, up, cx, move |s| {
+                            s.move_channel(&id, up)
+                        })
+                    })
+                };
+                line.children([true, false].map(moved).into_iter().flatten())
+                    .child(self.small(
+                        format!("channel-edit-{id}"),
+                        Msg::ChannelSettings,
+                        name,
+                        cx,
+                        move |v, cx| {
+                            v.act(|s| s.edit_channel(&id), cx);
+                            v.fill_now(cx);
+                        },
+                    ))
+                    .child(ask(
+                        format!("channel-delete-{}", channel.id),
+                        Msg::ChannelDelete,
+                        name,
+                        delete,
+                    ))
             });
         }
         if let Some(link) = self.state.invite_link() {
@@ -1369,6 +1383,191 @@ impl ClientView {
     }
 
     /// Yes or no, before something is lost.
+    fn order_button(
+        &self,
+        what: &str,
+        id: &str,
+        name: &str,
+        up: bool,
+        cx: &Context<Self>,
+        run: impl Fn(&mut AppState) -> Vec<Command> + 'static,
+    ) -> AnyElement {
+        let (mark, label) = match up {
+            true => ("↑", Msg::MoveUp),
+            false => ("↓", Msg::MoveDown),
+        };
+        let look = div().px_2().rounded(px(4.)).bg(rgb(0x404249)).child(mark);
+        let key = format!("{what}-move-{up}-{id}");
+        let press = Press::new(key, format!("{}: {name}", t(label)));
+        self.press(look, press, cx, move |v, _, cx| v.act(&run, cx))
+            .into_any_element()
+    }
+
+    /// The categories of the open server, and a new one.
+    fn categories_part(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let new = |v: &mut Self, cx: &mut Context<Self>| {
+            v.write_server(Some(Writing::Category), cx);
+        };
+        let title = row()
+            .child(line(t(Msg::Categories), GREY))
+            .child(self.small("category-new".into(), Msg::CategoryNew, "", cx, new));
+        let categories = self.state.open_categories();
+        let rows = categories.iter().map(|c| self.category_row(c, cx));
+        [title.into_any_element()].into_iter().chain(rows).collect()
+    }
+
+    fn category_row(&self, category: &Category, cx: &Context<Self>) -> AnyElement {
+        let (id, name) = (category.id.clone(), &category.name);
+        let look = row().child(line(name.clone(), 0xf2f3f5));
+        let ask = Ask::DeleteCategory(id.clone());
+        if self.state.server_question() == Some(&ask) {
+            return look
+                .child(self.server_question(&ask, name, cx))
+                .into_any_element();
+        }
+        let moves = [true, false].map(|up| {
+            let id = id.clone();
+            let can = self.state.can_move_category(&id, up);
+            can.then(|| {
+                self.order_button("category", &id.clone(), name, up, cx, move |s| {
+                    s.move_category(&id, up)
+                })
+            })
+        });
+        let rename = format!("category-name-{id}");
+        let delete = format!("category-delete-{id}");
+        look.children(moves.into_iter().flatten())
+            .child(
+                self.small(rename, Msg::CategoryName, name, cx, move |v, cx| {
+                    v.state.rename_category(&id);
+                    v.fill_now(cx);
+                }),
+            )
+            .child(self.small(
+                delete,
+                Msg::CategoryDelete,
+                &format!("{name}…"),
+                cx,
+                move |v, cx| {
+                    v.state.ask_server(Some(ask.clone()));
+                    cx.notify();
+                },
+            ))
+            .into_any_element()
+    }
+
+    /// One of several settings of the channel being edited.
+    fn channel_choice(
+        &self,
+        key: String,
+        what: Msg,
+        label: &str,
+        on: bool,
+        setting: ChannelSetting,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let look = div()
+            .px_2()
+            .rounded(px(4.))
+            .bg(rgb(if on { 0x5865f2 } else { 0x404249 }))
+            .child(label.to_string());
+        let press = Press::new(key, format!("{}: {label}", t(what))).on(on);
+        self.press(look, press, cx, move |v, _, cx| {
+            v.act(|s| s.set_channel(setting.clone()), cx)
+        })
+        .into_any_element()
+    }
+
+    /// What is chosen about a channel, below the form with its name and topic.
+    fn channel_settings(&self, channel: &Channel, cx: &Context<Self>) -> Vec<AnyElement> {
+        let titled = |what| row().child(line(t(what), GREY));
+        let mut parts = vec![];
+        if let Some(now) = self.state.slow_mode() {
+            parts.push(titled(Msg::SlowMode).children(SLOW_SECONDS.map(|seconds| {
+                let set = ChannelSetting::Slow(seconds);
+                let (key, label) = (format!("slow-{seconds}"), slow_label(seconds));
+                self.channel_choice(key, Msg::SlowMode, &label, now == seconds, set, cx)
+            })));
+        }
+        if let Some(now) = self.state.sound_quality() {
+            parts.push(titled(Msg::SoundQuality).children(BITRATES.map(|bits| {
+                let set = ChannelSetting::Bitrate(bits);
+                let (key, label) = (format!("sound-{bits}"), format!("{} kbps", bits / 1000));
+                self.channel_choice(key, Msg::SoundQuality, &label, now == bits, set, cx)
+            })));
+        }
+        let categories = self.state.open_categories();
+        if !categories.is_empty() {
+            let now = self.state.category_of(channel).map(|c| &c.id);
+            let none = (None, t(Msg::CategoryNone));
+            let all = categories.iter().map(|c| (Some(&c.id), &c.name[..]));
+            let chips = [none].into_iter().chain(all).map(|(id, label)| {
+                let key = format!("in-category-{}", id.map_or("", |id| id));
+                let set = ChannelSetting::Category(id.cloned());
+                self.channel_choice(key, Msg::Categories, label, now == id, set, cx)
+            });
+            parts.push(titled(Msg::Categories).children(chips));
+        }
+        let limited = channel.age_limited();
+        let limit = move |v: &mut Self, cx: &mut Context<Self>| {
+            v.act(|s| s.set_channel(ChannelSetting::AgeLimit(!limited)), cx)
+        };
+        let label = t(Msg::AgeLimit);
+        parts.push(row().child(self.chip("age-limit".into(), label, limited, cx, limit)));
+        let mut parts: Vec<_> = parts.into_iter().map(|p| p.into_any_element()).collect();
+        parts.extend(self.channel_rules_part(cx));
+        parts
+    }
+
+    /// What each role may do in the channel being edited.
+    fn channel_rules_part(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let rules = &self.state.social.rules;
+        let mut parts = vec![heading(t(Msg::ChannelRules)).into_any_element()];
+        parts.extend(
+            state_of(
+                &rules.list,
+                false,
+                Msg::ChannelRulesFailed,
+                Msg::ChannelRules,
+            )
+            .map(|l| l.into_any_element()),
+        );
+        let Some(known) = &rules.list.items else {
+            return parts;
+        };
+        let everyone = (EVERYONE, "@everyone");
+        let roles = known.roles.iter().map(|r| (&r.id[..], &r.name[..]));
+        let chips = [everyone].into_iter().chain(roles).map(|(id, name)| {
+            let (key, on, id) = (
+                format!("rule-role-{id}"),
+                rules.role() == id,
+                id.to_string(),
+            );
+            self.chip(key, name, on, cx, move |v, cx| {
+                v.state.choose_rule_role(&id);
+                cx.notify();
+            })
+        });
+        parts.push(row().children(chips).into_any_element());
+        for (bit, label, now) in self.state.channel_rules() {
+            let choices = [
+                (Msg::RuleAllow, Some(true)),
+                (Msg::RuleDefault, None),
+                (Msg::RuleDeny, Some(false)),
+            ];
+            let chips = choices.map(|(choice, allowed)| {
+                let key = format!("rule-{bit}-{allowed:?}");
+                let set = move |v: &mut Self, cx: &mut Context<Self>| {
+                    v.act(|s| s.set_rule(bit, allowed), cx)
+                };
+                self.chip_about(key, t(choice), t(label), now == allowed, cx, set)
+            });
+            let name = div().flex_1().child(line(t(label), 0xf2f3f5));
+            parts.push(row().child(name).children(chips).into_any_element());
+        }
+        parts
+    }
+
     fn server_question(&self, ask: &Ask, name: &str, cx: &Context<Self>) -> gpui::Div {
         let (label, question) = match ask {
             Ask::Leave => (
@@ -1382,6 +1581,10 @@ impl ClientView {
             Ask::DeleteChannel(_) => (
                 Msg::ChannelDelete,
                 i18n::tf(Msg::DeleteForAll, &[("name", name)]),
+            ),
+            Ask::DeleteCategory(_) => (
+                Msg::CategoryDelete,
+                format!("{}: {name}?", t(Msg::CategoryDelete)),
             ),
         };
         row()

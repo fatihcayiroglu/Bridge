@@ -1,7 +1,7 @@
 //! Headless GPUI tests: real views, real key bindings, real AccessKit tree builder; the network is
 //! replaced by a scripted backend peer (commands out / events in), so these run without a server.
 
-use bridge_net::{Channel, Message, MessagePage, Server, User};
+use bridge_net::{Channel, ChannelList, ChannelSetting, Message, MessagePage, Server, User};
 use std::sync::Arc;
 
 #[path = "support/access.rs"]
@@ -18,8 +18,9 @@ use bridge_gpui_client::{
     calls::{Call, Cmd as CallCmd, Event as CallEvent, Group, Person, Phase, Whom},
     drafts::{DraftOpener, Drafts},
     social::{
-        Cmd as SocialCmd, Event as SocialEvent, ForumChange, FriendChange, FriendLists,
-        GroupChange, LaterChange, PollChange, ProfileChange, SavedChange, ServerChange,
+        CategoryChange, Cmd as SocialCmd, Event as SocialEvent, ForumChange, FriendChange,
+        FriendLists, GroupChange, LaterChange, PollChange, ProfileChange, SavedChange,
+        ServerChange,
     },
     spawn_event_pump,
     state::{Command, ConnState, Delivery, NetEvent, Panel, Secret, SignIn},
@@ -3170,13 +3171,15 @@ mod presses {
 
         let edit = h.button("Kanal ayarları: genel").unwrap();
         h.ask(edit, Action::Click);
+        assert!(matches!(social(h.drain()), SocialCmd::Rules { .. }));
         let topic = field(&mut h, "Konu").expect("in the tree");
         h.ask(topic, Action::Focus);
         h.cx.simulate_input("her şey");
         let slow = h.button("Yavaş mod: 30 saniye").unwrap();
         h.ask(slow, Action::Click);
         let (generation, change) = changed(&mut h);
-        assert!(matches!(change, ServerChange::Slow { seconds: 30, .. }));
+        let slowed = ChannelSetting::Slow(30);
+        assert!(matches!(&change, ServerChange::Set { setting, .. } if *setting == slowed));
         h.feed(done(generation, change));
         h.drain();
         assert_eq!(typed(&h), ["genel", "her şey"], "what was typed stays");
@@ -3203,6 +3206,112 @@ mod presses {
         let (nodes, _) = h.nodes();
         let password = nodes.iter().any(|(_, n)| n.role() == Role::PasswordInput);
         assert!(password, "the password is asked for");
+    }
+
+    #[gpui::test]
+    fn channels_are_arranged_and_restricted_without_a_mouse(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        h.feed(NetEvent::Social(SocialEvent::Permissions {
+            server_id: "s1".into(),
+            bits: Some(1 << 1),
+        }));
+        h.view.update(h.cx, |v, cx| {
+            let channels = json!([
+                {"_id": "c1", "serverId": "s1", "name": "genel", "position": 0, "categoryId": "k1"},
+                {"_id": "c2", "serverId": "s1", "name": "oyun", "position": 1, "categoryId": "k1",
+                    "nsfw": 1},
+                {"_id": "v1", "serverId": "s1", "name": "lobi", "type": "voice", "position": 2},
+            ]);
+            let categories = json!([{"_id": "k1", "name": "EV"}]);
+            let list = ChannelList::new(
+                serde_json::from_value(channels).unwrap(),
+                serde_json::from_value(categories).unwrap(),
+            );
+            v.state.channels.insert("s1".into(), list.channels);
+            v.state.categories.insert("s1".into(), list.categories);
+            v.toggle_panel(Panel::Servers, cx);
+        });
+        h.cx.run_until_parked();
+        let (nodes, _) = h.nodes();
+        let game = nodes.iter().find(|(_, n)| n.label() == Some("#oyun"));
+        let about = game.unwrap().1.description();
+        assert_eq!(about, Some("EV · Yaş sınırı (18+)"));
+
+        let changed = |h: &mut Harness| match social(h.drain()) {
+            SocialCmd::Server { change, generation } => (generation, change),
+            other => panic!("{other:?}"),
+        };
+        let done = |generation, change| {
+            NetEvent::Social(SocialEvent::Server {
+                generation,
+                change,
+                result: Ok(String::new()),
+            })
+        };
+        assert!(h.button("Yukarı taşı: genel").is_none(), "already first");
+        let down = h.button("Aşağı taşı: genel").unwrap();
+        h.ask(down, Action::Click);
+        let (generation, change) = changed(&mut h);
+        assert!(matches!(&change, ServerChange::Arrange { places, .. } if places.len() == 2));
+        h.feed(done(generation, change));
+        h.drain();
+
+        let new = h.button("Kategori oluştur").unwrap();
+        h.ask(new, Action::Click);
+        let name = field(&mut h, "Kategori adı").expect("in the tree");
+        h.ask(name, Action::Focus);
+        h.cx.simulate_input("oyunlar");
+        h.keys("enter");
+        let (generation, change) = changed(&mut h);
+        assert!(matches!(&change, ServerChange::Category {
+            change: CategoryChange::Create(name), .. } if name == "oyunlar"));
+        h.feed(done(generation, change));
+        h.drain();
+        assert!(field(&mut h, "Kategori adı").is_none());
+
+        let delete = h.button("Kategoriyi sil: EV…").unwrap();
+        h.ask(delete, Action::Click);
+        assert!(h.drain().is_empty(), "asked first");
+        let yes = h.button("Kategoriyi sil: EV").unwrap();
+        h.ask(yes, Action::Click);
+        let (generation, change) = changed(&mut h);
+        h.feed(done(generation, change));
+        h.drain();
+
+        let edit = h.button("Kanal ayarları: genel").unwrap();
+        h.ask(edit, Action::Click);
+        let SocialCmd::Rules { generation, .. } = social(h.drain()) else {
+            panic!("the rules are read")
+        };
+        let rules = json!({"roles": [{"_id": "r1", "serverId": "s1", "name": "Konuk",
+            "color": "#fff", "permissions": 0, "position": 1}], "overrides": []});
+        h.feed(NetEvent::Social(SocialEvent::Rules {
+            generation,
+            refused: None,
+            result: Ok(serde_json::from_value(rules).unwrap()),
+        }));
+        let role = h.button("Konuk").unwrap();
+        h.ask(role, Action::Click);
+        let deny = h.button("Reddet: Mesaj gönder").unwrap();
+        h.ask(deny, Action::Click);
+        match social(h.drain()) {
+            SocialCmd::Rules { change, .. } => {
+                let rule = change.unwrap();
+                assert_eq!((&rule.role_id[..], rule.allow, rule.deny), ("r1", 0, 256));
+            }
+            other => panic!("{other:?}"),
+        }
+        for (button, setting) in [
+            ("Yaş sınırı (18+)", ChannelSetting::AgeLimit(true)),
+            ("Kategoriler: Kategorisiz", ChannelSetting::Category(None)),
+        ] {
+            let button = h.button(button).unwrap();
+            h.ask(button, Action::Click);
+            let (generation, change) = changed(&mut h);
+            assert!(matches!(&change, ServerChange::Set { setting: s, .. } if *s == setting));
+            h.feed(done(generation, change));
+            h.drain();
+        }
     }
 
     #[gpui::test]

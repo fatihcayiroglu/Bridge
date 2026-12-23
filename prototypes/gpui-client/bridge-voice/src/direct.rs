@@ -151,6 +151,7 @@ impl LocalMedia {
         spawn_sender(
             source,
             media.audio.clone(),
+            Arc::default(),
             media.stats.clone(),
             media.stop.clone(),
         );

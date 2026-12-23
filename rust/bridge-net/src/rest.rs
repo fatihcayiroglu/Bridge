@@ -10,7 +10,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::{
-    ApiError, AutomodRule, BanEntry, Channel, DataAccessRequest, DataAccessRequests,
+    ApiError, AutomodRule, BanEntry, Channel, ChannelList, DataAccessRequest, DataAccessRequests,
     DiscoverServer, MemberRole, Message, MessagePage, ModerationActionResult, ModerationAuditLog,
     ModerationReportResolution, ModerationReports, PortabilityExport, Result, Role, RolePreview,
     Server, Session, USER_AGENT, User,
@@ -549,6 +549,14 @@ impl Api {
             serde_json::from_value(list).map_err(|e| ApiError::Decode(format!("channels: {e}")))?;
         channels.sort_by(|a, b| a.position.total_cmp(&b.position));
         Ok(channels)
+    }
+
+    /// With the categories they are listed under.
+    pub async fn channel_list(&self, token: &str, server_id: &str) -> Result<ChannelList> {
+        let path = format!("/servers/{}/categories", url_encode(server_id));
+        let categories = self.get(&path, token);
+        let (channels, categories) = tokio::try_join!(self.channels(token, server_id), categories)?;
+        Ok(ChannelList::new(channels, categories))
     }
 
     /// Newest page when `cursor` is None. Pass `MessagePage::older_cursor()` to go further back.
