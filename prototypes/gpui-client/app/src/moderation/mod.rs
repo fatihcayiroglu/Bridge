@@ -5,6 +5,7 @@
 //! Every route is permission-checked server-side; permission gates (403s) surface as
 //! notices, never as hidden client-side gates pretending authority.
 
+pub mod automod;
 mod role_view;
 pub(crate) use role_view::{NEW_ROLE_PERMISSIONS, permission_names};
 
@@ -745,10 +746,8 @@ pub struct Moderation {
     pub editing_role_idx: Option<usize>,
     /// Original role data for cancel/restore when editing.
     pub editing_role_original: Option<Role>,
-    /// Index of the AutoMod rule currently being edited (inline edit mode).
-    pub editing_automod_idx: Option<usize>,
-    /// Original AutoMod rule data for cancel/restore when editing.
-    pub editing_automod_original: Option<AutomodRule>,
+    /// The AutoMod rule that is being written.
+    pub rule: Option<automod::RuleDraft>,
 }
 
 /// What the server's word for an action on a member is called.
@@ -1378,74 +1377,6 @@ impl crate::state::AppState {
         vec![]
     }
 
-    /// Enter inline edit mode for an AutoMod rule. Pre-fills form with current values.
-    pub(crate) fn start_automod_edit(&mut self, idx: usize) -> Vec<Command> {
-        if let Some(m) = self.moderation.as_mut()
-            && idx < m.automod_rules.len()
-        {
-            m.editing_automod_idx = Some(idx);
-            m.editing_automod_original = Some(m.automod_rules[idx].clone());
-        }
-        vec![]
-    }
-
-    /// Save the edited AutoMod rule and exit edit mode.
-    pub(crate) fn save_automod_edit(
-        &mut self,
-        server_id: &str,
-        config_str: &str,
-        enabled_str: &str,
-    ) -> Vec<Command> {
-        let Some(m) = self.moderation.as_mut() else {
-            return vec![];
-        };
-        let Some(idx) = m.editing_automod_idx else {
-            return vec![];
-        };
-        if idx >= m.automod_rules.len() {
-            return vec![];
-        }
-        // Validate config JSON
-        let config: serde_json::Value = match serde_json::from_str(config_str.trim()) {
-            Ok(v) => v,
-            Err(_) => {
-                m.automod_error = Some(crate::i18n::t(crate::i18n::Msg::RuleConfigInvalid).into());
-                m.editing_automod_idx = None;
-                m.editing_automod_original = None;
-                return vec![];
-            }
-        };
-        // Validate enabled boolean
-        let enabled = match enabled_str.trim().parse::<bool>() {
-            Ok(b) => b,
-            Err(_) => {
-                m.automod_error = Some(crate::i18n::t(crate::i18n::Msg::RuleEnabledInvalid).into());
-                m.editing_automod_idx = None;
-                m.editing_automod_original = None;
-                return vec![];
-            }
-        };
-        let rule_id = m.automod_rules[idx].id.clone();
-        // Clear editing state
-        m.editing_automod_idx = None;
-        m.editing_automod_original = None;
-        // Send update command
-        self.update_automod_rule(server_id, &rule_id, config, enabled)
-    }
-
-    /// Cancel AutoMod edit and restore original values.
-    pub(crate) fn cancel_automod_edit(&mut self) -> Vec<Command> {
-        if let Some(m) = self.moderation.as_mut()
-            && let Some(idx) = m.editing_automod_idx
-            && let Some(original) = m.editing_automod_original.take()
-            && idx < m.automod_rules.len()
-        {
-            m.automod_rules[idx] = original;
-            m.editing_automod_idx = None;
-        }
-        vec![]
-    }
-
     /// Delete a role.
     pub fn delete_role(&mut self, server_id: &str, role_id: &str) -> Vec<Command> {
         let generation = next_generation();
@@ -1543,7 +1474,7 @@ impl crate::state::AppState {
         vec![m(Cmd::UpdateAutoModRule {
             server_id: server_id.to_string(),
             rule_id: rule_id.to_string(),
-            config,
+            config: automod::without_bindings(config),
             enabled,
             generation,
         })]
@@ -2336,8 +2267,7 @@ mod tests {
             automod_generation: 0,
             editing_role_idx: None,
             editing_role_original: None,
-            editing_automod_idx: None,
-            editing_automod_original: None,
+            rule: None,
             ..Moderation::default()
         });
         let reports = ModerationReports {
@@ -3510,79 +3440,6 @@ mod tests {
         s.start_role_edit(0);
         // Test #RRGGBB format
         let cmds = s.save_role_edit("s1", "NewName", "#aabbcc", 1);
-        assert_eq!(cmds.len(), 1);
-    }
-
-    #[test]
-    fn automod_edit_rejects_invalid_json() {
-        let mut s = AppState::default();
-        s.moderation = Some(Moderation {
-            current_generation: 1,
-            generation_floor: 1,
-            automod_rules: vec![AutomodRule {
-                id: "ar1".to_string(),
-                server_id: "s1".to_string(),
-                rule_type: "keyword".to_string(),
-                config: serde_json::json!({"keyword": "test"}),
-                enabled: true,
-                created_by: "u1".to_string(),
-                updated_at: 1234567890,
-            }],
-            ..Moderation::default()
-        });
-        s.start_automod_edit(0);
-        // Try to save with invalid JSON
-        let cmds = s.save_automod_edit("s1", "not valid json", "true");
-        assert!(cmds.is_empty());
-        let m = s.moderation.as_ref().unwrap();
-        assert!(m.automod_error.is_some());
-    }
-
-    #[test]
-    fn automod_edit_rejects_invalid_enabled() {
-        let mut s = AppState::default();
-        s.moderation = Some(Moderation {
-            current_generation: 1,
-            generation_floor: 1,
-            automod_rules: vec![AutomodRule {
-                id: "ar1".to_string(),
-                server_id: "s1".to_string(),
-                rule_type: "keyword".to_string(),
-                config: serde_json::json!({"keyword": "test"}),
-                enabled: true,
-                created_by: "u1".to_string(),
-                updated_at: 1234567890,
-            }],
-            ..Moderation::default()
-        });
-        s.start_automod_edit(0);
-        // Try to save with invalid enabled value
-        let cmds = s.save_automod_edit("s1", "{}", "not-a-bool");
-        assert!(cmds.is_empty());
-        let m = s.moderation.as_ref().unwrap();
-        assert!(m.automod_error.is_some());
-    }
-
-    #[test]
-    fn automod_edit_valid_config_accepted() {
-        let mut s = AppState::default();
-        s.moderation = Some(Moderation {
-            current_generation: 1,
-            generation_floor: 1,
-            automod_rules: vec![AutomodRule {
-                id: "ar1".to_string(),
-                server_id: "s1".to_string(),
-                rule_type: "keyword".to_string(),
-                config: serde_json::json!({"keyword": "test"}),
-                enabled: true,
-                created_by: "u1".to_string(),
-                updated_at: 1234567890,
-            }],
-            ..Moderation::default()
-        });
-        s.start_automod_edit(0);
-        // Save with valid JSON and boolean
-        let cmds = s.save_automod_edit("s1", r#"{"keyword": "updated"}"#, "false");
         assert_eq!(cmds.len(), 1);
     }
 

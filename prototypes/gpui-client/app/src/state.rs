@@ -930,7 +930,7 @@ impl ChannelLog {
             })
     }
 
-    fn index_of(&self, id: &str) -> Option<usize> {
+    pub(crate) fn index_of(&self, id: &str) -> Option<usize> {
         self.rows.iter().position(|r| r.id == id)
     }
 
@@ -1016,6 +1016,7 @@ pub enum Panel {
     Sounds,
     Bots,
     Security,
+    Members,
 }
 
 /// A destructive moderation request is bound to its originating identity and scope.
@@ -1123,6 +1124,11 @@ pub struct AppState {
     pub inbox: Inbox,
     /// Native message search results (workstream G7).
     pub search: Option<search::Search>,
+    /// The message that is looked for, and the one that was found and stands out.
+    pub(crate) seeking: Option<search::Seek>,
+    pub shown: Option<String>,
+    /// The whole server is searched, not only the open channel.
+    pub search_widely: bool,
     /// Attention inbox and notification preferences (workstream G7).
     pub notifications: Option<notifications::Notifications>,
     /// Moderation state: reports, audit log, bans (workstream G7).
@@ -3977,6 +3983,7 @@ impl AppState {
         }
         let mut cmds = vec![];
         if channel_changed {
+            self.shown = None;
             if let Some(old) = self.selected_channel.replace(channel_id.to_owned()) {
                 cmds.push(Command::LeaveChannel { channel_id: old });
             }
@@ -4205,6 +4212,7 @@ impl AppState {
 
     pub fn toggle_panel(&mut self, panel: Panel) {
         self.confirm_destructive_cancel();
+        self.shown = None;
         if self.active_panel == Some(panel) {
             self.active_panel = None;
         } else {

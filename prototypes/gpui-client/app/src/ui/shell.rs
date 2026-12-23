@@ -108,7 +108,7 @@ const ACCOUNT: [Entry; 4] = [
     (Panel::Portability, Icon::Box, Msg::Portability),
 ];
 pub(super) const SERVER: [Entry; 7] = [
-    (Panel::Servers, Icon::Settings, Msg::ServerAdd),
+    (Panel::Servers, Icon::Settings, Msg::ServersPanel),
     (
         Panel::NotificationPrefs,
         Icon::BellOff,
@@ -120,9 +120,10 @@ pub(super) const SERVER: [Entry; 7] = [
     (Panel::Bots, Icon::Bot, Msg::Bots),
     (Panel::Community, Icon::Globe, Msg::Community),
 ];
-pub(super) const BESIDE: [Entry; 11] = [
+pub(super) const BESIDE: [Entry; 12] = [
     (Panel::Search, Icon::Search, Msg::SearchPanel),
     (Panel::Notifications, Icon::Bell, Msg::Notifications),
+    (Panel::Members, Icon::User, Msg::Members),
     (Panel::Pins, Icon::Pin, Msg::PinnedMessages),
     (Panel::Saved, Icon::Bookmark, Msg::Saved),
     (Panel::Polls, Icon::Poll, Msg::Polls),
@@ -135,12 +136,16 @@ pub(super) const BESIDE: [Entry; 11] = [
 ];
 
 /// Every panel with its picture and its name.
+pub(crate) fn panel_title(panel: Panel) -> Option<Msg> {
+    panels().find(|(p, ..)| *p == panel).map(|(.., msg)| msg)
+}
+
 pub(super) fn panels() -> impl Iterator<Item = Entry> {
     BESIDE.into_iter().chain(ACCOUNT).chain(SERVER)
 }
 
 /// The studio stands beside the conversation: the window itself is its preview.
-pub(super) fn in_settings(panel: Panel) -> bool {
+pub(crate) fn in_settings(panel: Panel) -> bool {
     panel != Panel::Appearance && ACCOUNT.iter().chain(&SERVER).any(|(p, ..)| *p == panel)
 }
 
@@ -230,7 +235,7 @@ pub(super) fn side_rows(state: &AppState, server: &str) -> Vec<SideRow> {
 impl ClientView {
     /// The picture of somebody, or their initials. The name stands next to it, so it says nothing to
     /// a screen reader.
-    pub(super) fn face(&self, name: &str, face: Option<&Face>, size: f32) -> gpui::Div {
+    pub(crate) fn face(&self, name: &str, face: Option<&Face>, size: f32) -> gpui::Div {
         self.face_as(name, face, size, appearance::picked(Pick::SHAPE))
     }
 
@@ -1319,15 +1324,16 @@ impl ClientView {
     ) -> Option<AnyElement> {
         match panel {
             Panel::None => None,
-            Panel::Search => self.search_panel(window, cx),
+            Panel::Search => self.search_panel(cx),
             Panel::Notifications => self.notifications_panel(window, cx),
             Panel::NotificationPrefs => self.notification_prefs_panel(window, cx),
-            Panel::Moderation => self.moderation_panel(window, cx),
-            Panel::Roles => self.roles_panel(window, cx),
-            Panel::AutoMod => self.automod_panel(window, cx),
-            Panel::Community => self.community_panel(window, cx),
-            Panel::Portability => self.portability_panel(window, cx),
+            Panel::Moderation => self.moderation_panel(cx),
+            Panel::Roles => self.roles_panel(cx),
+            Panel::AutoMod => self.automod_panel(cx),
+            Panel::Community => self.community_panel(cx),
+            Panel::Portability => self.portability_panel(cx),
             Panel::Friends => Some(self.friends_panel(cx)),
+            Panel::Members => Some(self.members_panel(cx)),
             Panel::Pins => Some(self.pins_panel(cx)),
             Panel::Saved => Some(self.saved_panel(cx)),
             Panel::Polls => Some(self.polls_panel(cx)),
@@ -1481,6 +1487,7 @@ impl ClientView {
         };
         let nav = div()
             .id("settings-nav")
+            .track_focus(&self.settings_focus)
             .w(px(if narrow { 52. } else { 216. }))
             .flex_none()
             .h_full()
@@ -1632,6 +1639,6 @@ mod tests {
         for (i, panel) in all.iter().enumerate() {
             assert!(!all[..i].contains(panel), "{panel:?}");
         }
-        assert_eq!(all.len(), 22);
+        assert_eq!(all.len(), 23);
     }
 }

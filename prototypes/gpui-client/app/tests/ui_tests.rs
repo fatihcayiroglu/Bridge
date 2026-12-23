@@ -214,7 +214,7 @@ fn channel_switch_keeps_encrypted_drafts_per_channel(cx: &mut TestAppContext) {
         "yarım kalan taslak ç",
         "draft restored from bridge-core"
     );
-    h.cx.simulate_keystrokes("ctrl-z");
+    h.cx.simulate_keystrokes("secondary-z");
     assert_eq!(
         h.composer_text(),
         "yarım kalan taslak ç",
@@ -3030,6 +3030,169 @@ mod presses {
         assert!(h.button_like("Sahneden ayrıl").is_none());
     }
 
+    fn is_owner(h: &mut Harness) {
+        h.feed(NetEvent::Social(SocialEvent::Permissions {
+            server_id: "s1".into(),
+            bits: Some(1 << 30),
+        }));
+        h.drain();
+    }
+
+    /// Answer what a panel asked about the members.
+    fn members_arrive(h: &mut Harness) {
+        let asked = h.drain().into_iter().find_map(|c| match c {
+            Command::Social(SocialCmd::Members { generation, .. }) => Some(generation),
+            _ => None,
+        });
+        let user = |id: &str, name: &str, status: &str| {
+            let user = json!({"_id": id, "username": name.to_lowercase(), "displayName": name,
+                "status": status});
+            serde_json::from_value::<bridge_net::User>(user).unwrap()
+        };
+        h.feed(NetEvent::Social(SocialEvent::Members {
+            generation: asked.expect("the members are asked for"),
+            first: true,
+            result: Ok((
+                vec![user("u7", "Zeynep", "offline"), user("u8", "Can", "online")],
+                None,
+            )),
+        }));
+    }
+
+    #[gpui::test]
+    fn a_member_is_found_and_given_a_role_by_name(cx: &mut TestAppContext) {
+        use bridge_gpui_client::moderation::{Cmd as ModCmd, Event as ModEvent};
+        let mut h = with_messages(cx);
+        is_owner(&mut h);
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Members, cx));
+        members_arrive(&mut h);
+        assert!(h.button("Can, Çevrimiçi").is_some());
+        let find = field(&mut h, "Üye ara").unwrap();
+        h.ask(find, Action::Focus);
+        h.cx.simulate_input("zey");
+        assert!(h.button("Can, Çevrimiçi").is_none());
+        let found = h.button("Zeynep, Çevrimdışı").unwrap();
+        h.ask(found, Action::Click);
+        assert!(h.button("Mesaj: Zeynep").is_some());
+        let roles = h.button("Roller: Zeynep").expect("an owner gives roles");
+        h.ask(roles, Action::Click);
+        let commands = h.drain();
+        let asked = commands.iter().find_map(|c| match c {
+            Command::Moderation(ModCmd::LoadRoles { generation, .. }) => Some(*generation),
+            _ => None,
+        });
+        let role = json!({"_id": "r1", "serverId": "s1", "name": "Bahçıvan", "color": "#00ff00",
+            "permissions": 1, "position": 1});
+        h.feed(NetEvent::Moderation(ModEvent::Roles {
+            server_id: "s1".into(),
+            roles: vec![serde_json::from_value(role).unwrap()],
+            generation: asked.expect("the roles are asked for"),
+        }));
+        let give = h.button("Rol ata: Bahçıvan").expect("a role to give");
+        h.ask(give, Action::Click);
+        let told = h.nodes().0;
+        let told = |what: &str| told.iter().any(|(_, n)| format!("{n:?}").contains(what));
+        assert!(!told("not connected") && !told("henüz bağlı değil"));
+        let pending = h.view.read_with(h.cx, |v, _| {
+            let pending = v.state.confirm_action.clone().expect("asked first");
+            (v.state.meant_by(&pending), pending)
+        });
+        assert_eq!(pending.0, ["Zeynep (@zeynep)", "Bahçıvan"]);
+        assert_eq!((&*pending.1.target, &*pending.1.details), ("u7", "r1"));
+    }
+
+    #[gpui::test]
+    fn a_rule_of_automod_is_written_without_knowing_json(cx: &mut TestAppContext) {
+        use bridge_gpui_client::moderation::Cmd as ModCmd;
+        let mut h = with_messages(cx);
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::AutoMod, cx));
+        h.drain();
+        let press = |h: &mut Harness, name: &str| {
+            let button = h.button(name).unwrap_or_else(|| panic!("no {name}"));
+            h.ask(button, Action::Click);
+        };
+        press(&mut h, "OtoMod kuralı ekle");
+        press(&mut h, "Çok sayıda bahsetme");
+        press(&mut h, "Sil ve sustur");
+        let limit = field(&mut h, "Sınır").unwrap();
+        h.ask(limit, Action::Focus);
+        h.keys("secondary-a");
+        h.cx.simulate_input("99");
+        press(&mut h, "Kaydet");
+        assert!(h.drain().is_empty(), "the server takes 20 at most");
+        h.keys("secondary-a");
+        let limit = field(&mut h, "Sınır").unwrap();
+        h.ask(limit, Action::Focus);
+        h.keys("secondary-a");
+        h.cx.simulate_input("4");
+        press(&mut h, "Kaydet");
+        let sent = h.drain();
+        let wanted = json!({"action": "delete_and_timeout", "timeoutMs": 60_000,
+            "logChannelId": null, "exemptRoles": [], "maxMentions": 4});
+        assert!(
+            matches!(&sent[..], [Command::Moderation(ModCmd::CreateAutoModRule {
+                rule_type, config, enabled: true, .. })]
+                if rule_type == "mention_spam" && *config == wanted),
+            "{sent:?}"
+        );
+        assert!(field(&mut h, "Sınır").is_none(), "it is closed");
+    }
+
+    #[gpui::test]
+    fn what_is_typed_after_opening_the_search_is_not_sent_as_a_message(cx: &mut TestAppContext) {
+        use bridge_gpui_client::search::Cmd as SearchCmd;
+        let mut h = with_messages(cx);
+        let composer = field(&mut h, "Mesaj");
+        let written = |h: &mut Harness| {
+            h.view
+                .read_with(h.cx, |v, cx| v.composer.read(cx).text().to_string())
+        };
+        if let Some(composer) = composer {
+            h.ask(composer, Action::Focus);
+        }
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Search, cx));
+        h.cx.run_until_parked();
+        h.cx.simulate_input("gizli");
+        h.keys("enter");
+        let sent = h.drain();
+        assert!(
+            matches!(&sent[..], [Command::Search(SearchCmd::Search { query, channel_id: Some(c), .. })]
+                if query == "gizli" && c == "c1"),
+            "{sent:?}"
+        );
+        assert_eq!(written(&mut h), "");
+        let (nodes, _) = h.nodes();
+        let mut choices = nodes.iter().filter(|(_, n)| n.role() == Role::RadioButton);
+        let wide = choices.find(|(_, n)| n.label() == Some("Tüm sunucuda"));
+        let wide = wide.unwrap().0;
+        h.ask(wide, Action::Click);
+        let sent = h.drain();
+        assert!(
+            matches!(&sent[..], [Command::Search(SearchCmd::Search { query, channel_id: None, .. })]
+                if query == "gizli"),
+            "{sent:?}"
+        );
+        // Neither does the message behind the settings hear what is typed.
+        h.view.update_in(h.cx, |v, window, cx| {
+            v.toggle_panel(Panel::Search, cx);
+            window.focus(&gpui::Focusable::focus_handle(v.composer.read(cx), cx));
+        });
+        h.cx.run_until_parked();
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Profile, cx));
+        h.cx.run_until_parked();
+        h.cx.simulate_input("x");
+        assert_eq!(written(&mut h), "");
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Profile, cx));
+        h.cx.run_until_parked();
+        h.cx.simulate_input("y");
+        assert_eq!(written(&mut h), "y", "and then writing goes on");
+    }
+
     #[gpui::test]
     fn what_a_role_may_do_is_chosen_by_name(cx: &mut TestAppContext) {
         use bridge_gpui_client::moderation::Cmd as ModCmd;
@@ -4070,8 +4233,45 @@ mod presses {
         assert!(h.button("Sabitlemeyi Kaldır: Ayşe: merhaba").is_some());
         let old = h.button("Ayşe: eski").expect("a pin can be gone to");
         h.ask(old, Action::Click);
+        assert!(h.drain().is_empty(), "the history is not here yet");
+        let page = |messages: Vec<Message>, cursor: Option<&str>| bridge_net::MessagePage {
+            has_more: cursor.is_some(),
+            next_cursor: None,
+            prev_cursor: cursor.map(Into::into),
+            messages,
+        };
+        let history = |page, older| NetEvent::History {
+            channel_id: "c1".into(),
+            page,
+            older,
+        };
+        h.feed(history(
+            page(vec![msg("m1", "c1", 1.0, "merhaba")], Some("k1")),
+            false,
+        ));
+        let asked = |h: &mut Harness| match &h.drain()[..] {
+            [Command::LoadHistory { cursor, .. }] => cursor.clone(),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(asked(&mut h).as_deref(), Some("k1"), "older ones are read");
+        h.feed(history(
+            page(vec![msg("m0", "c1", 0.5, "ara")], Some("k0")),
+            true,
+        ));
+        assert_eq!(asked(&mut h).as_deref(), Some("k0"), "and older ones");
+        h.feed(history(
+            page(vec![msg("old", "c1", 0.0, "eski")], None),
+            true,
+        ));
+        assert!(h.drain().is_empty());
+        let shown = |h: &mut Harness| h.view.read_with(h.cx, |v, _| v.state.shown.clone());
+        assert_eq!(shown(&mut h).as_deref(), Some("old"));
+        // One that is nowhere is said, not ignored.
+        h.view
+            .update(h.cx, |v, cx| v.show_message("c1", "gone", cx));
+        h.feed(NetEvent::Message(msg("m9", "c1", 9.0, "yeni")));
         let notice = h.view.read_with(h.cx, |v, _| v.state.inbox.notice.clone());
-        assert!(notice.unwrap().contains("daha eski"), "said, not ignored");
+        assert!(notice.unwrap().contains("bulunamadı"));
     }
 
     #[gpui::test]

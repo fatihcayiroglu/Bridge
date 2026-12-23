@@ -10,6 +10,15 @@ use serde_json::{Value, json};
 use crate::rest::url_encode;
 use crate::{Api, InboxSender, Message, Result, User};
 
+/// A hundred members of a server, and where the next begin.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct MemberPage {
+    #[serde(default)]
+    pub members: Vec<User>,
+    #[serde(rename = "nextCursor", default)]
+    pub next: Option<String>,
+}
+
 /// Somebody asks to be a friend (`GET /friends/pending`: only requests to the caller).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct FriendRequest {
@@ -145,6 +154,21 @@ impl Api {
         let path = format!("/servers/{}/me/permissions", url_encode(server_id));
         let answer: Answer = self.get(&path, token).await?;
         Ok(answer.permissions)
+    }
+
+    /// `GET /servers/:serverId/members`, a hundred at a time.
+    pub async fn members(
+        &self,
+        token: &str,
+        server_id: &str,
+        cursor: Option<&str>,
+    ) -> Result<MemberPage> {
+        let mut path = format!("/servers/{}/members?limit=100", url_encode(server_id));
+        if let Some(cursor) = cursor {
+            path.push_str("&cursor=");
+            path.push_str(&url_encode(cursor));
+        }
+        self.get(&path, token).await
     }
 
     /// The newest 50 pinned messages, newest first.

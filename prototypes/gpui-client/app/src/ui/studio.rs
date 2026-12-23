@@ -1796,7 +1796,7 @@ mod tests {
         }
         // And if nothing can be read any more, the keys still work.
         view.update(cx, |v, cx| v.try_look("", |l| l.turn(Dial::TEXT, 999.), cx));
-        cx.simulate_keystrokes("ctrl-shift-f9");
+        cx.simulate_keystrokes("secondary-shift-f9");
         assert_eq!(look(&view, cx).dial(Dial::TEXT), Dial::TEXT.info().usual);
         assert_eq!(look(&view, cx).pick(Pick::RAIL), "left");
     }

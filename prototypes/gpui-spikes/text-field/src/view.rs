@@ -8,8 +8,8 @@ use std::ops::Range;
 
 use gpui::{
     App, AvailableSpace, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId,
-    ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
-    Global, GlobalElementId, Hsla, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
+    ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, Global,
+    GlobalElementId, Hsla, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, PaintQuad, Pixels, Point, SharedString, Style, TextAlign, TextRun,
     UTF16Selection, UnderlineStyle, Window, WrappedLine, actions, div, fill, hsla, point,
     prelude::*, px, relative, rgb, rgba, size,
@@ -769,7 +769,11 @@ impl FieldColors {
     }
 }
 
-fn runs_for(field: &TextField, colors: FieldColors, window: &Window) -> (SharedString, Vec<TextRun>) {
+fn runs_for(
+    field: &TextField,
+    colors: FieldColors,
+    window: &Window,
+) -> (SharedString, Vec<TextRun>) {
     let style = window.text_style();
     let empty = field.model.text().is_empty();
     let (text, color) = if empty {

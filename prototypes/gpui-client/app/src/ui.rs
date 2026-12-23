@@ -44,7 +44,7 @@ use crate::{
     control_ui,
     drafts::{DraftOpener, Drafts},
     forms,
-    i18n::{self, Msg, isolate},
+    i18n::{self, Msg},
     messaging::{
         ComposerTarget, ConvKey,
         list_plan::{self, ListPlan, Rendered},
@@ -57,9 +57,11 @@ use crate::{
     video::VideoGrid,
 };
 
+mod manage;
 mod menu;
 mod message;
 mod shell;
+pub(crate) use shell::{in_settings, panel_title};
 mod studio;
 
 /// Quick reactions offered on every row that has a reaction contract.
@@ -406,13 +408,14 @@ pub struct ClientView {
     pub moderation_target: Entity<TextField>,
     pub moderation_reason: Entity<TextField>,
     pub watch_words_text_field: Entity<TextField>,
-    pub automod_rule_type: Entity<TextField>,
+    pub rule_words: Entity<TextField>,
     pub role_name_text_field: Entity<TextField>,
     pub role_color_text_field: Entity<TextField>,
     /// What the role in the form may do.
     pub role_permissions: u64,
-    pub automod_config_text_field: Entity<TextField>,
-    pub automod_enabled_text_field: Entity<TextField>,
+    pub rule_limit: Entity<TextField>,
+    pub rule_window: Entity<TextField>,
+    pub rule_minutes: Entity<TextField>,
     /// Step-up password field (single line; cleared after each submit/cancel).
     pub step_up_password: Entity<TextField>,
     pub report_detail: Entity<TextField>,
@@ -420,6 +423,8 @@ pub struct ClientView {
     /// Title, first message and tags of a new forum post.
     pub post_fields: [Entity<TextField>; 3],
     pub forum_search: Entity<TextField>,
+    pub member_filter: Entity<TextField>,
+    pub search_text: Entity<TextField>,
     /// Question and options of a new poll.
     pub poll_fields: [Entity<TextField>; 2],
     /// Text and time of a message to send later.
@@ -479,6 +484,9 @@ pub struct ClientView {
     pub(crate) draw_activity_focus: FocusHandle,
     pub(crate) watch_panel_focus: FocusHandle,
     pub(crate) search_focus: FocusHandle,
+    /// The settings have the keyboard while they are open.
+    pub(crate) settings_focus: FocusHandle,
+    pub(crate) panel_before: Option<Panel>,
     last_draw_cursor_ms: f64,
     pub(crate) chess_control_focus: [FocusHandle; ChessControl::ALL.len()],
     pub drafts: Option<Drafts>,
@@ -530,7 +538,7 @@ impl ClientView {
         });
         let moderation_target = cx.new(|cx| {
             let mut f = TextField::new(cx);
-            f.placeholder = i18n::text(i18n::locale(), Msg::ModerationMemberId).into();
+            f.placeholder = i18n::text(i18n::locale(), Msg::MemberFind).into();
             f.model.max_chars = Some(256);
             f.defer_submit_clear = true;
             f
@@ -545,13 +553,6 @@ impl ClientView {
         let watch_words_text_field = cx.new(|cx| {
             let mut f = TextField::new(cx);
             f.placeholder = i18n::text(i18n::locale(), Msg::WatchWordsPlaceholder).into();
-            f.model.max_chars = Some(256);
-            f.defer_submit_clear = true;
-            f
-        });
-        let automod_rule_type = cx.new(|cx| {
-            let mut f = TextField::new(cx);
-            f.placeholder = i18n::text(i18n::locale(), Msg::AutoMod).into();
             f.model.max_chars = Some(256);
             f.defer_submit_clear = true;
             f
@@ -579,22 +580,6 @@ impl ClientView {
             })
             .detach();
         }
-        let automod_config_text_field = cx.new(|cx| {
-            let mut f = TextField::new(cx);
-            f.placeholder = "{}".into();
-            f.model.max_chars = Some(4096);
-            f.defer_submit_clear = true;
-            f.set_text("{}", cx);
-            f
-        });
-        let automod_enabled_text_field = cx.new(|cx| {
-            let mut f = TextField::new(cx);
-            f.placeholder = "true".into();
-            f.model.max_chars = Some(5);
-            f.defer_submit_clear = true;
-            f.set_text("true", cx);
-            f
-        });
         let step_up_password = cx.new(|cx| {
             // Masked: never drawn, copied, cut or put on PRIMARY in clear.
             let mut f = TextField::masked(cx);
@@ -782,6 +767,30 @@ impl ClientView {
             cx.new(single_line(i18n::t(Msg::ForumTags), 120)),
         ];
         let forum_search = cx.new(single_line(i18n::t(Msg::ForumSearch), 100));
+        let [rule_words, rule_limit, rule_window, rule_minutes] =
+            [6000, 3, 3, 5].map(|most| cx.new(single_line("", most)));
+        for field in [&rule_words, &rule_limit, &rule_window, &rule_minutes] {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_rule(cx);
+                }
+            })
+            .detach();
+        }
+        let member_filter = cx.new(single_line("", 64));
+        cx.subscribe(&member_filter, |_, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Changed = ev {
+                cx.notify();
+            }
+        })
+        .detach();
+        let search_text = cx.new(single_line("", 100));
+        cx.subscribe(&search_text, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_search(cx);
+            }
+        })
+        .detach();
         for field in &post_fields {
             cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
                 if let TextFieldEvent::Submitted(_) = ev {
@@ -930,17 +939,20 @@ impl ClientView {
             .detach();
         Self {
             watch_words_text_field,
-            automod_rule_type,
+            rule_words,
             role_name_text_field,
             role_color_text_field,
             role_permissions: crate::moderation::NEW_ROLE_PERMISSIONS,
-            automod_config_text_field,
-            automod_enabled_text_field,
+            rule_limit,
+            rule_window,
+            rule_minutes,
             step_up_password,
             report_detail,
             friend_name,
             post_fields,
             forum_search,
+            member_filter,
+            search_text,
             poll_fields,
             later_fields,
             event_fields,
@@ -990,6 +1002,8 @@ impl ClientView {
             thread_focus: cx.focus_handle().tab_index(22).tab_stop(true),
             presses: Default::default(),
             row_cursor: None,
+            settings_focus: cx.focus_handle(),
+            panel_before: None,
             search_focus: cx.focus_handle().tab_index(23).tab_stop(true),
             last_draw_cursor_ms: 0.0,
             chess_cursor: 56,
@@ -1218,14 +1232,7 @@ impl ClientView {
         {
             let name = i18n::text(i18n::locale(), button.label());
             self.press(
-                div()
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(theme::rgb(theme::EDGE))
-                    .rounded(px(4.))
-                    .bg(theme::rgb(theme::BUTTON))
-                    .child(name),
+                kit::button(name, kit::Look::Soft),
                 Press::new(format!("activity-control-{}", button as usize), name)
                     .node(a11y::activity_control_id(button as usize).0),
                 cx,
@@ -1441,17 +1448,7 @@ impl ClientView {
             toolbar = toolbar.child({
                 let name = label;
                 self.press(
-                    div()
-                        .px_2()
-                        .py_1()
-                        .border_1()
-                        .border_color(if active {
-                            theme::rgb(theme::WARN)
-                        } else {
-                            theme::rgb(theme::EDGE)
-                        })
-                        .bg(theme::rgb(theme::BUTTON))
-                        .child(name.clone()),
+                    kit::chip(name.clone(), active),
                     Press::new(format!("draw-activity-tool-{}", i), name.clone()),
                     cx,
                     move |v, _, cx| {
@@ -1484,9 +1481,9 @@ impl ClientView {
             swatch_row = swatch_row.child({
                 self.press(
                     div()
-                        .w(px(18.))
-                        .h(px(18.))
-                        .border_1()
+                        .size(px(20.))
+                        .rounded(px(10.))
+                        .border_2()
                         .border_color(if *hex == active_color.as_str() {
                             theme::rgb(theme::WARN)
                         } else {
@@ -1761,11 +1758,7 @@ impl ClientView {
                     .child({
                         let name = "−";
                         self.press(
-                            div()
-                                .px_2()
-                                .border_1()
-                                .border_color(theme::rgb(theme::EDGE))
-                                .child(name),
+                            kit::button(name, kit::Look::Soft),
                             Press::new(
                                 "draw-activity-size-down",
                                 format!("{} −", tx(Msg::DrawSizeLabel)),
@@ -1787,11 +1780,7 @@ impl ClientView {
                     .child({
                         let name = "+";
                         self.press(
-                            div()
-                                .px_2()
-                                .border_1()
-                                .border_color(theme::rgb(theme::EDGE))
-                                .child(name),
+                            kit::button(name, kit::Look::Soft),
                             Press::new(
                                 "draw-activity-size-up",
                                 format!("{} +", tx(Msg::DrawSizeLabel)),
@@ -1808,11 +1797,7 @@ impl ClientView {
                     .child({
                         let name = format!("{} {}%", tx(Msg::DrawOpacity), opacity_pct);
                         self.press(
-                            div()
-                                .px_2()
-                                .border_1()
-                                .border_color(theme::rgb(theme::EDGE))
-                                .child(name.clone()),
+                            kit::button(name.clone(), kit::Look::Soft),
                             Press::new("draw-activity-opacity", name.clone()),
                             cx,
                             move |v, _, cx| {
@@ -1831,13 +1816,7 @@ impl ClientView {
                     .child({
                         let name = tx(Msg::DrawUndo);
                         self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(theme::rgb(theme::EDGE))
-                                .bg(theme::rgb(theme::BUTTON))
-                                .child(name.clone()),
+                            kit::button(name.clone(), kit::Look::Soft),
                             Press::new("draw-activity-undo", name.clone()),
                             cx,
                             move |v, _, cx| {
@@ -1850,13 +1829,7 @@ impl ClientView {
                         row.child({
                             let name = tx(Msg::DrawClear);
                             self.press(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme::rgb(theme::EDGE))
-                                    .bg(theme::rgb(theme::BUTTON))
-                                    .child(name.clone()),
+                                kit::button(name.clone(), kit::Look::Soft),
                                 Press::new("draw-activity-clear", name.clone()),
                                 cx,
                                 move |v, _, cx| {
@@ -1869,13 +1842,7 @@ impl ClientView {
                     .child({
                         let name = tx(Msg::Leave);
                         self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(theme::rgb(theme::EDGE))
-                                .bg(theme::rgb(theme::BUTTON))
-                                .child(name.clone()),
+                            kit::button(name.clone(), kit::Look::Soft),
                             Press::new("draw-activity-leave", name.clone()),
                             cx,
                             move |v, _, cx| {
@@ -2075,13 +2042,7 @@ impl ClientView {
                         row.child({
                             let name = tx(Msg::WatchLoad);
                             self.press(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme::rgb(theme::EDGE))
-                                    .bg(theme::rgb(theme::BUTTON))
-                                    .child(name.clone()),
+                                kit::button(name.clone(), kit::Look::Soft),
                                 Press::new("watch-load-btn", name.clone()),
                                 cx,
                                 move |v, _, cx| {
@@ -2109,13 +2070,7 @@ impl ClientView {
                         .child({
                             let name = tx(Msg::WatchPlay);
                             self.press(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme::rgb(theme::EDGE))
-                                    .bg(theme::rgb(theme::BUTTON))
-                                    .child(name.clone()),
+                                kit::button(name.clone(), kit::Look::Soft),
                                 Press::new("watch-play-btn", name.clone()),
                                 cx,
                                 move |v, _, cx| {
@@ -2138,13 +2093,7 @@ impl ClientView {
                         .child({
                             let name = tx(Msg::WatchPause);
                             self.press(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme::rgb(theme::EDGE))
-                                    .bg(theme::rgb(theme::BUTTON))
-                                    .child(name.clone()),
+                                kit::button(name.clone(), kit::Look::Soft),
                                 Press::new("watch-pause-btn", name.clone()),
                                 cx,
                                 move |v, _, cx| {
@@ -2167,13 +2116,7 @@ impl ClientView {
                         .child({
                             let name = tx(Msg::WatchSeekBack);
                             self.press(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme::rgb(theme::EDGE))
-                                    .bg(theme::rgb(theme::BUTTON))
-                                    .child(name.clone()),
+                                kit::button(name.clone(), kit::Look::Soft),
                                 Press::new("watch-seek-back-btn", name.clone()),
                                 cx,
                                 move |v, _, cx| {
@@ -2196,13 +2139,7 @@ impl ClientView {
                         .child({
                             let name = tx(Msg::WatchSeekForward);
                             self.press(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme::rgb(theme::EDGE))
-                                    .bg(theme::rgb(theme::BUTTON))
-                                    .child(name.clone()),
+                                kit::button(name.clone(), kit::Look::Soft),
                                 Press::new("watch-seek-forward-btn", name.clone()),
                                 cx,
                                 move |v, _, cx| {
@@ -2229,13 +2166,7 @@ impl ClientView {
                     .child({
                         let name = i18n::t(Msg::SyncNow);
                         self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(theme::rgb(theme::EDGE))
-                                .bg(theme::rgb(theme::BUTTON))
-                                .child(name),
+                            kit::button(name, kit::Look::Soft),
                             Press::new("watch-sync-btn", name),
                             cx,
                             move |v, _, cx| {
@@ -2247,13 +2178,7 @@ impl ClientView {
                     .child({
                         let name = tx(Msg::Leave);
                         self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(theme::rgb(theme::EDGE))
-                                .bg(theme::rgb(theme::BUTTON))
-                                .child(name.clone()),
+                            kit::button(name.clone(), kit::Look::Soft),
                             Press::new("watch-leave-btn", name.clone()),
                             cx,
                             move |v, _, cx| {
@@ -2329,7 +2254,7 @@ impl ClientView {
                     .py_1()
                     .text_size(kit::text(11.))
                     .text_color(theme::rgb(theme::MUTED))
-                    .child(format!("{total} {}", tx(Msg::SearchResults))),
+                    .child(i18n::tf(Msg::SearchResults, &[("n", &total.to_string())])),
             );
             let items: Vec<_> = notifications
                 .items
@@ -2640,6 +2565,7 @@ impl ClientView {
                         div()
                             .px_2()
                             .py_1()
+                            .rounded(kit::corner(kit::SMALL))
                             .border_1()
                             .border_color(theme::rgb(theme::EDGE))
                             .bg(theme::rgb(theme::RAISED))
@@ -2652,6 +2578,7 @@ impl ClientView {
                                     .flex_1()
                                     .px_2()
                                     .py_1()
+                                    .rounded(kit::corner(kit::SMALL))
                                     .border_1()
                                     .border_color(theme::rgb(theme::EDGE))
                                     .bg(theme::rgb(theme::RAISED))
@@ -2661,14 +2588,7 @@ impl ClientView {
                             .child({
                                 let name = tx(Msg::SaveRole);
                                 self.press(
-                                    div()
-                                        .px_1()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(theme::rgb(theme::EDGE))
-                                        .bg(theme::rgb(theme::BUTTON))
-                                        .text_size(kit::text(10.))
-                                        .child(name.clone()),
+                                    kit::button(name.clone(), kit::Look::Soft),
                                     Press::new(format!("watch-word-save-{idx}"), name.clone()),
                                     cx,
                                     move |v, _, cx| {
@@ -2705,15 +2625,8 @@ impl ClientView {
                             .child({
                                 let name = tx(Msg::ModerationCancel);
                                 self.press(
-                                    div()
-                                        .px_1()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(theme::rgb(theme::EDGE))
-                                        .bg(theme::rgb(theme::BUTTON))
-                                        .text_size(kit::text(10.))
-                                        .text_color(theme::rgb(theme::BAD))
-                                        .child(name.clone()),
+                                    kit::button(name.clone(), kit::Look::Soft)
+                                        .text_color(theme::rgb(theme::BAD)),
                                     Press::new(format!("watch-word-cancel-{idx}"), name.clone()),
                                     cx,
                                     move |v, _, cx| {
@@ -2733,6 +2646,7 @@ impl ClientView {
                         div()
                             .px_2()
                             .py_1()
+                            .rounded(kit::corner(kit::SMALL))
                             .border_1()
                             .border_color(theme::rgb(theme::EDGE))
                             .bg(theme::rgb(theme::RAISED))
@@ -2744,14 +2658,7 @@ impl ClientView {
                             .child({
                                 let name = tx(Msg::EditWatchWord);
                                 self.press(
-                                    div()
-                                        .px_1()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(theme::rgb(theme::EDGE))
-                                        .bg(theme::rgb(theme::BUTTON))
-                                        .text_size(kit::text(10.))
-                                        .child(name.clone()),
+                                    kit::button(name.clone(), kit::Look::Soft),
                                     Press::new(
                                         format!("watch-word-edit-{idx}"),
                                         format!("{}: {word}", tx(Msg::EditWatchWord)),
@@ -2783,15 +2690,8 @@ impl ClientView {
                             .child({
                                 let name = tx(Msg::RemoveWatchWord);
                                 self.press(
-                                    div()
-                                        .px_1()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(theme::rgb(theme::EDGE))
-                                        .bg(theme::rgb(theme::BUTTON))
-                                        .text_size(kit::text(10.))
-                                        .text_color(theme::rgb(theme::BAD))
-                                        .child(name.clone()),
+                                    kit::button(name.clone(), kit::Look::Soft)
+                                        .text_color(theme::rgb(theme::BAD)),
                                     Press::new(
                                         format!("watch-word-remove-{idx}"),
                                         format!("{}: {word}", tx(Msg::RemoveWatchWord)),
@@ -2826,15 +2726,8 @@ impl ClientView {
                 panel = panel.child(div().px_3().py_1().child({
                     let name = tx(Msg::ClearWatchWords);
                     self.press(
-                        div()
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(theme::rgb(theme::EDGE))
-                            .bg(theme::rgb(theme::BUTTON))
-                            .text_size(kit::text(11.))
-                            .text_color(theme::rgb(theme::BAD))
-                            .child(name.clone()),
+                        kit::button(name.clone(), kit::Look::Soft)
+                            .text_color(theme::rgb(theme::BAD)),
                         Press::new("watch-words-clear", name.clone()),
                         cx,
                         move |v, _, cx| {
@@ -2860,6 +2753,7 @@ impl ClientView {
                             .flex_1()
                             .px_2()
                             .py_1()
+                            .rounded(kit::corner(kit::SMALL))
                             .border_1()
                             .border_color(theme::rgb(theme::EDGE))
                             .bg(theme::rgb(theme::RAISED))
@@ -2918,7 +2812,9 @@ impl ClientView {
     }
 
     fn request_member_confirmation(&mut self, action: &str, cx: &mut Context<Self>) {
-        let target = self.moderation_target.read(cx).text().trim().to_string();
+        let target = self
+            .state
+            .member_meant(self.moderation_target.read(cx).text());
         let reason = self.moderation_reason.read(cx).text().trim().to_string();
         let server_id = self.state.selected_server.clone().unwrap_or_default();
         let details = match action {
@@ -2944,7 +2840,9 @@ impl ClientView {
         role_id: &str,
         cx: &mut Context<Self>,
     ) {
-        let member_id = self.moderation_target.read(cx).text().trim().to_string();
+        let member_id = self
+            .state
+            .member_meant(self.moderation_target.read(cx).text());
         self.state
             .confirm_destructive(action, server_id, &member_id, role_id);
         if self.state.confirm_action.is_none() {
@@ -3009,27 +2907,13 @@ impl ClientView {
             .border_1()
             .border_color(theme::rgb(theme::WARN))
             .child(div().font_weight(FontWeight::BOLD).child(tx(label)))
-            .child(format!(
-                "{}: {}",
-                tx(Msg::ModerationServerId),
-                pending.server_id
-            ))
-            .child(format!(
-                "{}: {}",
-                tx(Msg::ModerationTargetId),
-                pending.target
-            ));
+            .children(self.state.meant_by(pending));
         if matches!(pending.action.as_str(), "kick" | "ban") {
             panel = panel.child(format!(
                 "{}: {}",
                 tx(Msg::ModerationReason),
                 pending.details
             ));
-        }
-        if matches!(pending.action.as_str(), "assign_role" | "remove_role") {
-            panel = panel
-                .child(format!("{}: {}", tx(Msg::RoleName), pending.details))
-                .child(tx(Msg::ModerationRoleUnavailable));
         }
         let buttons = [
             (false, Msg::ModerationCancel, &self.moderation_cancel_focus),
@@ -3075,1338 +2959,6 @@ impl ClientView {
         Some(panel.into_any_element())
     }
 
-    fn moderation_panel(&self, _window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let moderation = self.state.moderation.as_ref()?;
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let mut panel = div()
-            .id("moderation-panel")
-            .w_full()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(theme::rgb(theme::PANEL));
-        panel = panel.child(
-            div()
-                .px_3()
-                .py_2()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(tx(Msg::ModerationMemberId))
-                .child(self.moderation_target.clone())
-                .child(tx(Msg::ModerationReason))
-                .child(self.moderation_reason.clone())
-                .child(
-                    div().flex().flex_wrap().gap_1().children(
-                        [
-                            ("timeout", Msg::ModerationTimeoutFive),
-                            ("kick", Msg::KickMember),
-                            ("ban", Msg::BanMember),
-                            ("unban", Msg::UnbanMember),
-                        ]
-                        .into_iter()
-                        .enumerate()
-                        .map(|(index, (action, msg))| {
-                            let name = tx(msg);
-                            self.press(
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme::rgb(theme::EDGE))
-                                    .child(name.clone()),
-                                Press::new(
-                                    format!("moderation-member-action-{}", index),
-                                    name.clone(),
-                                ),
-                                cx,
-                                move |v, _, cx| v.request_member_confirmation(action, cx),
-                            )
-                        }),
-                    ),
-                ),
-        );
-        if moderation.reports_loading {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::MUTED))
-                    .child(tx(Msg::Loading)),
-            );
-        } else if let Some(e) = moderation.reports_error.as_deref() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::WARN))
-                    .child(format!(
-                        "{}: {e}",
-                        tx(Msg::LabeledError).replace("{label}", &tx(Msg::Moderation))
-                    )),
-            );
-        } else if moderation.reports.is_empty() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::MUTED))
-                    .child(tx(Msg::SearchNoResults)),
-            );
-        } else {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_1()
-                    .text_size(kit::text(11.))
-                    .text_color(theme::rgb(theme::MUTED))
-                    .child(format!(
-                        "{} {}",
-                        moderation.reports.len(),
-                        tx(Msg::SearchResults)
-                    )),
-            );
-            let rows: Vec<_> = moderation
-                .reports
-                .iter()
-                .enumerate()
-                .map(|(ix, report)| {
-                    {
-                        self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_b(kit::line())
-                                .border_color(theme::rgb(theme::LINE))
-                                .text_size(kit::text(12.))
-                                .when(moderation.selected_report_idx == Some(ix), |d| {
-                                    d.bg(theme::rgb(theme::BUTTON))
-                                })
-                                .children(report.lines(locale).into_iter().enumerate().map(
-                                    |(line, text)| {
-                                        div()
-                                            .when(line != 1, |d| {
-                                                d.text_size(kit::text(11.))
-                                                    .text_color(theme::rgb(theme::MUTED))
-                                            })
-                                            .child(text)
-                                    },
-                                )),
-                            Press::new(
-                                format!("moderation-report-{}", ix),
-                                report.lines(locale).join(", "),
-                            ),
-                            cx,
-                            move |v, _, cx| {
-                                // Selection alone never resolves a report.
-                                v.state.confirm_destructive_cancel();
-                                if let Some(m) = v.state.moderation.as_mut() {
-                                    m.selected_report_idx = Some(ix);
-                                }
-                                cx.notify();
-                            },
-                        )
-                    }
-                })
-                .collect();
-            panel = panel.child(div().flex_1().children(rows));
-            panel = panel.child(
-                div().flex().gap_2().px_3().py_1().children(
-                    [
-                        ("resolve_report", Msg::ResolveReport),
-                        ("dismiss_report", Msg::DismissReport),
-                    ]
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, (action, msg))| {
-                        let name = tx(msg);
-                        self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_1()
-                                .border_color(theme::rgb(theme::EDGE))
-                                .child(name.clone()),
-                            Press::new(format!("moderation-report-action-{}", index), name.clone()),
-                            cx,
-                            move |v, _, cx| v.request_report_confirmation(action, cx),
-                        )
-                    }),
-                ),
-            );
-            // Audit log section
-            if !moderation.audit_log.is_empty() {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_1()
-                        .border_t(kit::line())
-                        .border_color(theme::rgb(theme::LINE))
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .child(
-                            div()
-                                .font_weight(FontWeight::BOLD)
-                                .text_size(kit::text(11.))
-                                .child(tx(Msg::AuditLog)),
-                        ),
-                );
-                let entries: Vec<_> = moderation
-                    .audit_log
-                    .iter()
-                    .enumerate()
-                    .map(|(ix, entry)| {
-                        div()
-                            .id(("audit-log-entry", ix))
-                            .px_2()
-                            .py_1()
-                            .border_b(kit::line())
-                            .border_color(theme::rgb(theme::LINE))
-                            .text_size(kit::text(11.))
-                            .text_color(theme::rgb(theme::MUTED))
-                            .child(format!(
-                                "{} · {} · {}",
-                                entry.action.as_deref().unwrap_or("action"),
-                                entry.target_name.as_deref().unwrap_or("?"),
-                                entry.detail.as_deref().unwrap_or("")
-                            ))
-                    })
-                    .collect();
-                panel = panel.child(div().flex().flex_col().gap_0p5().children(entries));
-            }
-            // Bans section
-            if !moderation.bans.is_empty() {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_1()
-                        .border_t(kit::line())
-                        .border_color(theme::rgb(theme::LINE))
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .child(
-                            div()
-                                .font_weight(FontWeight::BOLD)
-                                .text_size(kit::text(11.))
-                                .child(tx(Msg::BanMember)),
-                        ),
-                );
-                let ban_entries: Vec<_> = moderation
-                    .bans
-                    .iter()
-                    .enumerate()
-                    .map(|(ix, ban)| {
-                        div()
-                            .id(("ban-entry", ix))
-                            .px_2()
-                            .py_1()
-                            .border_b(kit::line())
-                            .border_color(theme::rgb(theme::LINE))
-                            .text_size(kit::text(11.))
-                            .text_color(theme::rgb(theme::MUTED))
-                            .child(format!(
-                                "{} · {}",
-                                ban.name(),
-                                ban.reason.as_deref().unwrap_or("")
-                            ))
-                            .into_any_element()
-                    })
-                    .collect();
-                panel = panel.child(div().flex().flex_col().gap_0p5().children(ban_entries));
-            }
-        }
-        Some(panel.into_any_element())
-    }
-
-    /// Native roles panel (workstream G7): server role list with create/edit/delete,
-    /// member assignment and permission display.
-    fn roles_panel(&self, _window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let moderation = self.state.moderation.as_ref()?;
-        let server_id = self.state.selected_server.clone().unwrap_or_default();
-        let mut panel = div()
-            .id("roles-panel")
-            .w_full()
-            .h_full()
-            .overflow_y_scroll()
-            .flex()
-            .flex_col()
-            .bg(theme::rgb(theme::PANEL));
-        panel = panel.child(
-            div()
-                .px_3()
-                .py_2()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(tx(Msg::ModerationMemberId))
-                .child(self.moderation_target.clone())
-                .child(tx(Msg::ModerationRoleUnavailable)),
-        );
-        panel = panel.child(div().px_3().py_2().flex().flex_col().gap_1().child({
-            let name = tx(Msg::Retry);
-            self.press(
-                kit::button(name.clone(), kit::Look::Soft),
-                Press::new("load-roles-btn", name.clone()),
-                cx,
-                move |v, _, cx| {
-                    let sid = v.state.selected_server.clone().unwrap_or_default();
-                    let cmds = v.state.load_roles(&sid);
-                    v.dispatch(cmds, cx);
-                    cx.notify();
-                },
-            )
-        }));
-        // Role list
-        if moderation.roles.is_empty() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::MUTED))
-                    .child(i18n::t(Msg::NoRolesFound)),
-            );
-        } else {
-            let header_row = div()
-                .px_2()
-                .py_1()
-                .flex()
-                .gap_2()
-                .text_size(kit::text(11.))
-                .text_color(theme::rgb(theme::MUTED))
-                .child(i18n::t(Msg::ColumnName))
-                .child(i18n::t(Msg::ColumnColor))
-                .child(i18n::t(Msg::ColumnPosition))
-                .child(i18n::t(Msg::Permissions))
-                .child(i18n::t(Msg::ColumnActions));
-            panel = panel.child(header_row);
-
-            // Filter roles for this server and collect OWNED data for closures
-            let server_roles: Vec<(usize, String, String, String, u64, i32)> = moderation
-                .roles
-                .iter()
-                .filter(|role| role.server_id == server_id)
-                .enumerate()
-                .map(|(ix, role)| {
-                    (
-                        ix,
-                        role.id.clone(),
-                        role.name.clone(),
-                        role.color.clone(),
-                        role.permissions,
-                        role.position,
-                    )
-                })
-                .collect();
-
-            let role_rows: Vec<_> = server_roles
-                .into_iter()
-                .map(
-                    |(
-                        server_ix,
-                        role_id,
-                        role_name,
-                        role_color,
-                        role_permissions,
-                        role_position,
-                    )| {
-                        let role_id = role_id.clone();
-                        let role_name = role_name.clone();
-                        let role_color = role_color.clone();
-                        let assign_role_id = role_id.clone();
-                        let remove_role_id = role_id.clone();
-                        let assign_server_id = server_id.clone();
-                        let remove_server_id = server_id.clone();
-                        let delete_server_id = server_id.clone();
-                        let delete_role_id = role_id.clone();
-
-                        div()
-                            .id(("role-row", server_ix))
-                            .px_2()
-                            .py_1()
-                            .border_b(kit::line())
-                            .border_color(theme::rgb(theme::LINE))
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .text_size(kit::text(12.))
-                            .text_color(theme::rgb(theme::TEXT))
-                            .child(
-                                div()
-                                    .w(px(16.))
-                                    .h(px(16.))
-                                    .rounded(px(8.))
-                                    .bg(gpui::rgb(
-                                        u32::from_str_radix(role_color.trim_start_matches('#'), 16)
-                                            .unwrap_or(0x99aab5),
-                                    ))
-                                    .child(format!("  {}", role_name)),
-                            )
-                            .child(role_color.clone())
-                            .child(role_position.to_string())
-                            .child(crate::moderation::permission_names(role_permissions))
-                            .child(
-                                div()
-                                    .flex()
-                                    .gap_1()
-                                    .child({
-                                        let name = tx(Msg::ModerationAssignRole);
-                                        self.press(
-                                            div().px_1().py_1().child(name.clone()),
-                                            Press::new(
-                                                format!("assign-role-{}", server_ix),
-                                                format!(
-                                                    "{}: {role_name}",
-                                                    tx(Msg::ModerationAssignRole)
-                                                ),
-                                            ),
-                                            cx,
-                                            move |v, _, cx| {
-                                                v.request_role_confirmation(
-                                                    "assign_role",
-                                                    &assign_server_id,
-                                                    &assign_role_id,
-                                                    cx,
-                                                );
-                                            },
-                                        )
-                                    })
-                                    .child({
-                                        let name = tx(Msg::ModerationRemoveRole);
-                                        self.press(
-                                            div().px_1().py_1().child(name.clone()),
-                                            Press::new(
-                                                format!("remove-role-{}", server_ix),
-                                                format!(
-                                                    "{}: {role_name}",
-                                                    tx(Msg::ModerationRemoveRole)
-                                                ),
-                                            ),
-                                            cx,
-                                            move |v, _, cx| {
-                                                v.request_role_confirmation(
-                                                    "remove_role",
-                                                    &remove_server_id,
-                                                    &remove_role_id,
-                                                    cx,
-                                                );
-                                            },
-                                        )
-                                    }),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .gap_1()
-                                    .child({
-                                        let name = tx(Msg::EditRole);
-                                        self.press(
-                                            div()
-                                                .px_1()
-                                                .py_0p5()
-                                                .border_1()
-                                                .border_color(theme::rgb(theme::EDGE))
-                                                .bg(theme::rgb(theme::BUTTON))
-                                                .text_size(kit::text(10.))
-                                                .child(name.clone()),
-                                            Press::new(
-                                                format!("role-edit-{server_ix}"),
-                                                format!("{}: {role_name}", tx(Msg::EditRole)),
-                                            ),
-                                            cx,
-                                            move |v, _, cx| {
-                                                v.write_role(Some(server_ix), cx);
-                                            },
-                                        )
-                                    })
-                                    .child({
-                                        let name = i18n::t(Msg::Delete);
-                                        self.press(
-                                            div()
-                                                .px_1()
-                                                .py_0p5()
-                                                .border_1()
-                                                .border_color(theme::rgb(theme::DANGER))
-                                                .bg(theme::rgb(theme::DANGER))
-                                                .text_size(kit::text(10.))
-                                                .child(name),
-                                            Press::new(
-                                                format!("role-delete-{server_ix}"),
-                                                format!("{}: {role_name}", tx(Msg::Delete)),
-                                            ),
-                                            cx,
-                                            move |v, _, cx| {
-                                                let sid = delete_server_id.clone();
-                                                let rid = delete_role_id.clone();
-                                                v.state.confirm_destructive(
-                                                    "delete_role",
-                                                    &sid,
-                                                    &rid,
-                                                    "",
-                                                );
-                                                cx.notify();
-                                            },
-                                        )
-                                    }),
-                            )
-                            .into_any_element()
-                    },
-                )
-                .collect();
-            panel = panel.child(div().flex().flex_col().gap_0p5().children(role_rows));
-        }
-        panel = panel.children(self.role_form(cx));
-        Some(panel.into_any_element())
-    }
-
-    /// Native AutoMod panel (workstream G7): AutoMod rule list and management.
-    fn automod_panel(&self, _window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let moderation = self.state.moderation.as_ref()?;
-        let server_id = self.state.selected_server.clone().unwrap_or_default();
-        let mut panel = div()
-            .id("automod-panel")
-            .w_full()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(theme::rgb(theme::PANEL));
-        if moderation.automod_error.as_deref().is_some() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::WARN))
-                    .child(format!(
-                        "{}: {}",
-                        tx(Msg::LabeledError).replace("{label}", &tx(Msg::AutoMod)),
-                        moderation.automod_error.as_deref().unwrap_or("")
-                    )),
-            );
-        } else {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .text_size(kit::text(12.))
-                            .text_color(theme::rgb(theme::TEXT))
-                            .child(format!("{}: {}", tx(Msg::ServerPref), server_id)),
-                    )
-                    .child({
-                        let name = tx(Msg::Loading);
-                        self.press(
-                            kit::button(name.clone(), kit::Look::Soft),
-                            Press::new("load-automod-btn", name.clone()),
-                            cx,
-                            move |v, _, cx| {
-                                let sid = v.state.selected_server.clone().unwrap_or_default();
-                                let cmds = v.state.load_automod(&sid);
-                                v.dispatch(cmds, cx);
-                                cx.notify();
-                            },
-                        )
-                    }),
-            );
-            // Rule list
-            if moderation.automod_rules.is_empty() {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .text_size(kit::text(12.))
-                        .text_color(theme::rgb(theme::MUTED))
-                        .child(i18n::t(Msg::NoAutoModRules)),
-                );
-            } else {
-                let header_row = div()
-                    .px_2()
-                    .py_1()
-                    .flex()
-                    .gap_2()
-                    .text_size(kit::text(11.))
-                    .text_color(theme::rgb(theme::MUTED))
-                    .child(i18n::t(Msg::ColumnType))
-                    .child(i18n::t(Msg::ColumnEnabled))
-                    .child(i18n::t(Msg::ColumnConfig))
-                    .child(i18n::t(Msg::ColumnActions));
-                panel = panel.child(header_row);
-
-                // Check if we're currently editing an AutoMod rule
-                let editing_idx = moderation.editing_automod_idx;
-                let editing_original = moderation.editing_automod_original.clone();
-
-                // Filter rules for this server and collect OWNED data for closures
-                let server_rules: Vec<(usize, String, String, bool, serde_json::Value)> =
-                    moderation
-                        .automod_rules
-                        .iter()
-                        .filter(|rule| rule.server_id == server_id)
-                        .enumerate()
-                        .map(|(ix, rule)| {
-                            (
-                                ix,
-                                rule.id.clone(),
-                                rule.rule_type.clone(),
-                                rule.enabled,
-                                rule.config.clone(),
-                            )
-                        })
-                        .collect();
-
-                let rule_rows: Vec<_> = server_rules
-                    .into_iter()
-                    .map(|(server_ix, rule_id, rule_type, enabled, rule_config)| {
-                        let rule_id = rule_id.clone();
-                        let rule_type = rule_type.clone();
-                        let rule_config = rule_config.clone();
-                        let enable_server_id = server_id.clone();
-                        let delete_server_id = server_id.clone();
-                        let enable_rule_id = rule_id.clone();
-                        let delete_rule_id = rule_id.clone();
-                        let is_editing = editing_idx == Some(server_ix);
-                        let editing_original = editing_original.clone();
-
-                        if is_editing {
-                            // Editing mode: show inline form with Save/Cancel
-                            div()
-                                .id(("automod-row-edit", server_ix))
-                                .px_2()
-                                .py_1()
-                                .border_b(kit::line())
-                                .border_color(theme::rgb(theme::LINE))
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .text_size(kit::text(12.))
-                                .text_color(theme::rgb(theme::TEXT))
-                                .child(rule_type.clone())
-                                .child(
-                                    div()
-                                        .w(px(80.))
-                                        .px_2()
-                                        .py_1()
-                                        .border_1()
-                                        .border_color(theme::rgb(theme::EDGE))
-                                        .bg(theme::rgb(theme::RAISED))
-                                        .text_size(kit::text(11.))
-                                        .child(self.automod_enabled_text_field.clone()),
-                                )
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .px_2()
-                                        .py_1()
-                                        .border_1()
-                                        .border_color(theme::rgb(theme::EDGE))
-                                        .bg(theme::rgb(theme::RAISED))
-                                        .text_size(kit::text(11.))
-                                        .child(self.automod_config_text_field.clone()),
-                                )
-                                .child(
-                                    div()
-                                        .flex()
-                                        .gap_1()
-                                        .child({
-                                            let name = tx(Msg::SaveRole);
-                                            self.press(
-                                                div()
-                                                    .px_1()
-                                                    .py_0p5()
-                                                    .border_1()
-                                                    .border_color(theme::rgb(theme::EDGE))
-                                                    .bg(theme::rgb(theme::BUTTON))
-                                                    .text_size(kit::text(10.))
-                                                    .child(name.clone()),
-                                                Press::new(
-                                                    format!("automod-save-{server_ix}"),
-                                                    name.clone(),
-                                                ),
-                                                cx,
-                                                move |v, _, cx| {
-                                                    let sid = v
-                                                        .state
-                                                        .selected_server
-                                                        .clone()
-                                                        .unwrap_or_default();
-                                                    let config_str = v
-                                                        .automod_config_text_field
-                                                        .read(cx)
-                                                        .text()
-                                                        .trim()
-                                                        .to_string();
-                                                    let enabled_str = v
-                                                        .automod_enabled_text_field
-                                                        .read(cx)
-                                                        .text()
-                                                        .trim()
-                                                        .to_string();
-                                                    let cmds = v.state.save_automod_edit(
-                                                        &sid,
-                                                        &config_str,
-                                                        &enabled_str,
-                                                    );
-                                                    v.dispatch(cmds, cx);
-                                                    cx.notify();
-                                                },
-                                            )
-                                        })
-                                        .child({
-                                            let name = tx(Msg::ModerationCancel);
-                                            self.press(
-                                                div()
-                                                    .px_1()
-                                                    .py_0p5()
-                                                    .border_1()
-                                                    .border_color(theme::rgb(theme::DANGER))
-                                                    .bg(theme::rgb(theme::DANGER))
-                                                    .text_size(kit::text(10.))
-                                                    .text_color(theme::rgb(theme::TEXT))
-                                                    .child(name.clone()),
-                                                Press::new(
-                                                    format!("automod-cancel-{server_ix}"),
-                                                    name.clone(),
-                                                ),
-                                                cx,
-                                                move |v, _, cx| {
-                                                    // Restore original values in form fields
-                                                    if let Some(orig) = &editing_original {
-                                                        v.automod_config_text_field.update(
-                                                            cx,
-                                                            |f, cx| {
-                                                                f.set_text(
-                                                                    &orig.config.to_string(),
-                                                                    cx,
-                                                                )
-                                                            },
-                                                        );
-                                                        v.automod_enabled_text_field.update(
-                                                            cx,
-                                                            |f, cx| {
-                                                                f.set_text(
-                                                                    &orig.enabled.to_string(),
-                                                                    cx,
-                                                                )
-                                                            },
-                                                        );
-                                                    }
-                                                    let cmds = v.state.cancel_automod_edit();
-                                                    v.dispatch(cmds, cx);
-                                                    cx.notify();
-                                                },
-                                            )
-                                        }),
-                                )
-                                .into_any_element()
-                        } else {
-                            // Normal mode: show rule with Enable/Disable/Delete buttons
-                            // Clone for both closures to avoid move errors
-                            let rule_config_for_toggle = rule_config.clone();
-                            let rule_config_for_edit = rule_config.clone();
-                            div()
-                                .id(("automod-row", server_ix))
-                                .px_2()
-                                .py_1()
-                                .border_b(kit::line())
-                                .border_color(theme::rgb(theme::LINE))
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .text_size(kit::text(12.))
-                                .text_color(theme::rgb(theme::TEXT))
-                                .child(rule_type.clone())
-                                .child(if enabled {
-                                    i18n::t(Msg::StateOn)
-                                } else {
-                                    i18n::t(Msg::StateOff)
-                                })
-                                .child(
-                                    div()
-                                        .w(px(300.))
-                                        .text_size(kit::text(11.))
-                                        .text_color(theme::rgb(theme::MUTED))
-                                        .child(rule_config.to_string()),
-                                )
-                                .child(
-                                    div()
-                                        .flex()
-                                        .gap_1()
-                                        .child({
-                                            let name = if enabled {
-                                                i18n::t(Msg::Disable)
-                                            } else {
-                                                i18n::t(Msg::Enable)
-                                            };
-                                            self.press(
-                                                div()
-                                                    .px_1()
-                                                    .py_0p5()
-                                                    .border_1()
-                                                    .border_color(theme::rgb(theme::EDGE))
-                                                    .bg(theme::rgb(theme::BUTTON))
-                                                    .text_size(kit::text(10.))
-                                                    .child(name),
-                                                Press::new(
-                                                    format!("automod-toggle-{server_ix}"),
-                                                    name,
-                                                ),
-                                                cx,
-                                                move |v, _, cx| {
-                                                    let sid = enable_server_id.clone();
-                                                    let rid = enable_rule_id.clone();
-                                                    let cmds = v.state.update_automod_rule(
-                                                        &sid,
-                                                        &rid,
-                                                        rule_config_for_toggle.clone(),
-                                                        !enabled,
-                                                    );
-                                                    v.dispatch(cmds, cx);
-                                                    cx.notify();
-                                                },
-                                            )
-                                        })
-                                        .child({
-                                            let name = tx(Msg::EditRole);
-                                            self.press(
-                                                div()
-                                                    .px_1()
-                                                    .py_0p5()
-                                                    .border_1()
-                                                    .border_color(theme::rgb(theme::EDGE))
-                                                    .bg(theme::rgb(theme::BUTTON))
-                                                    .text_size(kit::text(10.))
-                                                    .child(name.clone()),
-                                                Press::new(
-                                                    format!("automod-edit-{server_ix}"),
-                                                    format!("{}: {rule_type}", tx(Msg::EditRole)),
-                                                ),
-                                                cx,
-                                                move |v, _, cx| {
-                                                    let cmds =
-                                                        v.state.start_automod_edit(server_ix);
-                                                    // Pre-fill form fields with current values
-                                                    v.automod_config_text_field.update(
-                                                        cx,
-                                                        |f, cx| {
-                                                            f.set_text(
-                                                                &rule_config_for_edit.to_string(),
-                                                                cx,
-                                                            )
-                                                        },
-                                                    );
-                                                    v.automod_enabled_text_field.update(
-                                                        cx,
-                                                        |f, cx| {
-                                                            f.set_text(&enabled.to_string(), cx)
-                                                        },
-                                                    );
-                                                    v.dispatch(cmds, cx);
-                                                    cx.notify();
-                                                },
-                                            )
-                                        })
-                                        .child({
-                                            let name = i18n::t(Msg::Delete);
-                                            self.press(
-                                                div()
-                                                    .px_1()
-                                                    .py_0p5()
-                                                    .border_1()
-                                                    .border_color(theme::rgb(theme::DANGER))
-                                                    .bg(theme::rgb(theme::DANGER))
-                                                    .text_size(kit::text(10.))
-                                                    .child(name),
-                                                Press::new(
-                                                    format!("automod-delete-{server_ix}"),
-                                                    format!("{}: {rule_type}", tx(Msg::Delete)),
-                                                ),
-                                                cx,
-                                                move |v, _, cx| {
-                                                    let sid = delete_server_id.clone();
-                                                    let rid = delete_rule_id.clone();
-                                                    v.state.confirm_destructive(
-                                                        "delete_automod",
-                                                        &sid,
-                                                        &rid,
-                                                        "",
-                                                    );
-                                                    cx.notify();
-                                                },
-                                            )
-                                        }),
-                                )
-                                .into_any_element()
-                        }
-                    })
-                    .collect();
-                panel = panel.child(div().flex().flex_col().gap_0p5().children(rule_rows));
-            }
-            // Create rule form
-            panel = panel.child(
-                div()
-                    .id("create-automod-form")
-                    .px_3()
-                    .py_2()
-                    .border_t(kit::line())
-                    .border_color(theme::rgb(theme::LINE))
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .text_size(kit::text(12.))
-                            .child(i18n::t(Msg::AddAutoModRule)),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme::rgb(theme::EDGE))
-                                    .bg(theme::rgb(theme::RAISED))
-                                    .text_size(kit::text(11.))
-                                    .child(self.automod_rule_type.clone()),
-                            )
-                            .child({
-                                let name = i18n::t(Msg::Create);
-                                self.press(
-                                    kit::button(name, kit::Look::Soft),
-                                    Press::new("automod-create", name),
-                                    cx,
-                                    move |v, _, cx| {
-                                        let sid =
-                                            v.state.selected_server.clone().unwrap_or_default();
-                                        let rule_type =
-                                            v.automod_rule_type.read(cx).text().trim().to_string();
-                                        let cmds = v.state.create_automod_rule(
-                                            &sid,
-                                            &rule_type,
-                                            serde_json::json!({}),
-                                            true,
-                                        );
-                                        v.dispatch(cmds, cx);
-                                        cx.notify();
-                                    },
-                                )
-                            }),
-                    ),
-            );
-        }
-        Some(panel.into_any_element())
-    }
-
-    /// Native community panel (workstream G7): discoverable community servers.
-    fn community_panel(&self, _window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let moderation = self.state.moderation.as_ref()?;
-        let mut panel = div()
-            .id("community-panel")
-            .w_full()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(theme::rgb(theme::PANEL));
-        if moderation.community_error.as_deref().is_some() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::WARN))
-                    .child(format!(
-                        "{}: {}",
-                        tx(Msg::LabeledError).replace("{label}", &tx(Msg::Community)),
-                        moderation.community_error.as_deref().unwrap_or("")
-                    )),
-            );
-        } else {
-            panel = panel.child(div().px_3().py_2().flex().flex_col().gap_1().child({
-                let name = tx(Msg::Loading);
-                self.press(
-                    kit::button(name.clone(), kit::Look::Soft),
-                    Press::new("load-community-btn", name.clone()),
-                    cx,
-                    move |v, _, cx| {
-                        let cmds = v.state.load_community();
-                        v.dispatch(cmds, cx);
-                        cx.notify();
-                    },
-                )
-            }));
-            if moderation.community_loading {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .text_size(kit::text(12.))
-                        .text_color(theme::rgb(theme::MUTED))
-                        .child(tx(Msg::Loading)),
-                );
-            }
-            // Community server list
-            if moderation.community_servers.is_empty() && !moderation.community_loading {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .text_size(kit::text(12.))
-                        .text_color(theme::rgb(theme::MUTED))
-                        .child(i18n::t(Msg::NoCommunityServers)),
-                );
-            } else if !moderation.community_servers.is_empty() {
-                let header_row = div()
-                    .px_2()
-                    .py_1()
-                    .flex()
-                    .gap_2()
-                    .text_size(kit::text(11.))
-                    .text_color(theme::rgb(theme::MUTED))
-                    .child(i18n::t(Msg::ColumnServer))
-                    .child(i18n::t(Msg::ColumnCategory))
-                    .child(i18n::t(Msg::ColumnMembers))
-                    .child(i18n::t(Msg::ColumnFeatured))
-                    .child(i18n::t(Msg::ColumnActions));
-                panel = panel.child(header_row);
-                let server_rows: Vec<_> = moderation
-                    .community_servers
-                    .iter()
-                    .enumerate()
-                    .map(|(ix, server)| {
-                        let server_id = server.id.clone();
-                        let joined = moderation
-                            .community_joined_ids
-                            .iter()
-                            .any(|id| id == &server.id)
-                            || self.state.servers.iter().any(|s| s.id == server.id);
-                        let pending = moderation.community_join_pending.as_deref()
-                            == Some(server.id.as_str());
-                        let busy = moderation.community_join_pending.is_some();
-                        let join_label = if joined {
-                            i18n::t(Msg::Joined)
-                        } else if pending {
-                            i18n::t(Msg::Joining)
-                        } else {
-                            i18n::t(Msg::Join)
-                        };
-                        let join_enabled = !joined && !busy;
-                        div()
-                            .id(("community-server", ix))
-                            .px_2()
-                            .py_1()
-                            .border_b(kit::line())
-                            .border_color(theme::rgb(theme::LINE))
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .text_size(kit::text(12.))
-                            .text_color(theme::rgb(theme::TEXT))
-                            .child(server.name.clone())
-                            .child(server.category.clone().unwrap_or_default())
-                            .child(server.member_count.to_string())
-                            .child(if server.featured { "★" } else { "" })
-                            .child(div().flex().gap_1().child({
-                                let look = div()
-                                    .px_1()
-                                    .py_0p5()
-                                    .bg(theme::rgb(theme::BUTTON))
-                                    .text_size(kit::text(10.))
-                                    .child(join_label);
-                                if join_enabled {
-                                    self.press(
-                                        look,
-                                        Press::new(
-                                            format!("community-join-{ix}"),
-                                            format!("{join_label}: {}", server.name),
-                                        ),
-                                        cx,
-                                        move |v, _, cx| {
-                                            // The server decides whether this account may join.
-                                            let cmds = v.state.join_community_server(&server_id);
-                                            v.dispatch(cmds, cx);
-                                        },
-                                    )
-                                    .into_any_element()
-                                } else {
-                                    look.opacity(0.6).into_any_element()
-                                }
-                            }))
-                            .into_any_element()
-                    })
-                    .collect();
-                panel = panel.child(div().flex().flex_col().gap_0p5().children(server_rows));
-            }
-        }
-        Some(panel.into_any_element())
-    }
-
-    /// Native portability panel (workstream G7): personal data export summary.
-    fn portability_panel(&self, _window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let moderation = self.state.moderation.as_ref()?;
-        let mut panel = div()
-            .id("portability-panel")
-            .w_full()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(theme::rgb(theme::PANEL));
-        if moderation.portability_error.as_deref().is_some() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::WARN))
-                    .child(format!(
-                        "{}: {}",
-                        tx(Msg::LabeledError).replace("{label}", &tx(Msg::Portability)),
-                        moderation.portability_error.as_deref().unwrap_or("")
-                    )),
-            );
-        } else {
-            panel = panel.child(div().px_3().py_2().flex().flex_col().gap_1().child({
-                let name = tx(Msg::Loading);
-                self.press(
-                    kit::button(name.clone(), kit::Look::Soft),
-                    Press::new("load-portability-btn", name.clone()),
-                    cx,
-                    move |v, _, cx| {
-                        let cmds = v.state.load_portability();
-                        v.dispatch(cmds, cx);
-                        cx.notify();
-                    },
-                )
-            }));
-            if let Some(export) = &moderation.portability {
-                let export_card = div()
-                    .px_3()
-                    .py_2()
-                    .border_t(kit::line())
-                    .border_color(theme::rgb(theme::LINE))
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .text_size(kit::text(12.))
-                            .child(i18n::t(Msg::ExportSummary)),
-                    )
-                    .child(i18n::tf(
-                        Msg::ExportAccount,
-                        &[("value", &export.username.to_string())],
-                    ))
-                    .child(i18n::tf(
-                        Msg::ExportServers,
-                        &[("value", &export.servers.len().to_string())],
-                    ))
-                    .child(i18n::tf(
-                        Msg::ExportChannels,
-                        &[("value", &export.channels.len().to_string())],
-                    ))
-                    .child(i18n::tf(
-                        Msg::ExportMessages,
-                        &[("value", &export.messages_count.to_string())],
-                    ))
-                    .child(i18n::tf(
-                        Msg::ExportWithheld,
-                        &[("value", &export.withheld.len().to_string())],
-                    ))
-                    .child(div().flex().gap_2().mt_2().child({
-                        let name = i18n::t(Msg::DownloadExport);
-                        self.press(
-                            kit::button(name, kit::Look::Soft),
-                            Press::new("download-portability-btn", name),
-                            cx,
-                            move |v, _, cx| {
-                                let cmds = v.state.download_portability();
-                                v.dispatch(cmds, cx);
-                                cx.notify();
-                            },
-                        )
-                    }));
-                panel = panel.child(export_card);
-            } else {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .text_size(kit::text(12.))
-                        .text_color(theme::rgb(theme::MUTED))
-                        .child(i18n::t(Msg::NoExportData)),
-                );
-            }
-            // Show download status/errors
-            if let Some((data, filename)) = &moderation.portability_download {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .border_t(kit::line())
-                        .border_color(theme::rgb(theme::LINE))
-                        .bg(theme::rgb(theme::GOOD_BACK))
-                        .flex()
-                        .gap_2()
-                        .items_center()
-                        .child(
-                            div()
-                                .text_size(kit::text(11.))
-                                .text_color(theme::rgb(theme::GOOD))
-                                .child(format!(
-                                    "✓ {}",
-                                    i18n::tf(
-                                        Msg::DownloadComplete,
-                                        &[("file", filename), ("bytes", &data.len().to_string())]
-                                    )
-                                )),
-                        )
-                        .child({
-                            let name = i18n::t(Msg::SaveToDownloads);
-                            self.press(
-                                kit::button(name, kit::Look::Soft),
-                                Press::new("save-portability-btn", name),
-                                cx,
-                                move |v, _, cx| {
-                                    let cmds = v.state.save_portability_download();
-                                    v.dispatch(cmds, cx);
-                                    cx.notify();
-                                },
-                            )
-                        }),
-                );
-            }
-            if let Some(error) = &moderation.portability_download_error {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .border_t(kit::line())
-                        .border_color(theme::rgb(theme::LINE))
-                        .bg(theme::rgb(theme::BAD_BACK))
-                        .text_size(kit::text(11.))
-                        .text_color(theme::rgb(theme::BAD))
-                        .child(format!(
-                            "✗ {}",
-                            i18n::tf(Msg::DownloadFailed, &[("error", error)])
-                        )),
-                );
-            }
-            if let Some(saved_path) = &moderation.portability_download_saved {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .border_t(kit::line())
-                        .border_color(theme::rgb(theme::LINE))
-                        .bg(theme::rgb(theme::GOOD_BACK))
-                        .text_size(kit::text(11.))
-                        .text_color(theme::rgb(theme::GOOD))
-                        .child(format!(
-                            "✓ {}",
-                            i18n::tf(Msg::SavedTo, &[("path", saved_path)])
-                        )),
-                );
-            }
-            // Server export download status
-            if let Some((data, filename)) = &moderation.server_portability_download {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .border_t(kit::line())
-                        .border_color(theme::rgb(theme::LINE))
-                        .bg(theme::rgb(theme::GOOD_BACK))
-                        .flex()
-                        .gap_2()
-                        .items_center()
-                        .child(
-                            div()
-                                .text_size(kit::text(11.))
-                                .text_color(theme::rgb(theme::GOOD))
-                                .child(format!(
-                                    "✓ {} · {}",
-                                    i18n::t(Msg::ServerExport),
-                                    i18n::tf(
-                                        Msg::DownloadComplete,
-                                        &[("file", filename), ("bytes", &data.len().to_string())]
-                                    )
-                                )),
-                        )
-                        .child({
-                            let name = i18n::t(Msg::SaveToDownloads);
-                            self.press(
-                                kit::button(name, kit::Look::Soft),
-                                Press::new("save-server-portability-btn", name),
-                                cx,
-                                move |v, _, cx| {
-                                    let cmds = v.state.save_server_portability_download();
-                                    v.dispatch(cmds, cx);
-                                    cx.notify();
-                                },
-                            )
-                        }),
-                );
-            }
-            if let Some(error) = &moderation.server_portability_download_error {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .border_t(kit::line())
-                        .border_color(theme::rgb(theme::LINE))
-                        .bg(theme::rgb(theme::BAD_BACK))
-                        .text_size(kit::text(11.))
-                        .text_color(theme::rgb(theme::BAD))
-                        .child(format!(
-                            "✗ {} · {}",
-                            i18n::t(Msg::ServerExport),
-                            i18n::tf(Msg::DownloadFailed, &[("error", error)])
-                        )),
-                );
-            }
-            if let Some(saved_path) = &moderation.server_portability_download_saved {
-                panel = panel.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .border_t(kit::line())
-                        .border_color(theme::rgb(theme::LINE))
-                        .bg(theme::rgb(theme::GOOD_BACK))
-                        .text_size(kit::text(11.))
-                        .text_color(theme::rgb(theme::GOOD))
-                        .child(format!(
-                            "✓ {} · {}",
-                            i18n::t(Msg::ServerExport),
-                            i18n::tf(Msg::SavedTo, &[("path", saved_path)])
-                        )),
-                );
-            }
-        }
-        Some(panel.into_any_element())
-    }
-
     /// The password, asked again: the server refused a protected action with 403
     /// STEP_UP_REQUIRED. Shown whichever panel is open. The password lives only in the transient
     /// text field and command; it is cleared after submit/cancel.
@@ -4422,191 +2974,6 @@ impl ClientView {
                 .bg(theme::rgb(theme::WARN_BACK))
                 .child(self.form_view(&form, cx)),
         )
-    }
-
-    /// Native message search panel (workstream G7): shown while a search is in
-    /// progress or has results; clicking a message hit switches to its channel.
-    fn search_panel(&self, window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
-        let search = self.state.search.as_ref()?;
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let focused = self.search_focus.is_focused(window);
-        let header = div()
-            .px_3()
-            .py_2()
-            .border_b(kit::line())
-            .border_color(theme::rgb(theme::LINE))
-            .flex()
-            .items_center()
-            .gap_2()
-            .child(i18n::text(locale, Msg::SearchPanel))
-            .child(
-                div()
-                    .text_size(kit::text(11.))
-                    .text_color(theme::rgb(theme::MUTED))
-                    .child(format!("– {}", isolate(&search.query))),
-            )
-            .child({
-                let name = "✕";
-                self.press(
-                    div()
-                        .px_1()
-                        .py_1()
-                        .rounded(px(4.))
-                        .when(focused, |d| d.bg(theme::rgb(theme::BUTTON)))
-                        .child(name),
-                    Press::new("search-close", i18n::t(Msg::Close)).node(a11y::SEARCH_PANEL.0),
-                    cx,
-                    move |v, _, cx| {
-                        v.state.clear_search();
-                        cx.notify();
-                    },
-                )
-            });
-        let mut panel = div()
-            .id("search-panel")
-            .key_context(CTX_SEARCH)
-            .track_focus(&self.search_focus)
-            .w_full()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(theme::rgb(theme::PANEL))
-            .child(header);
-        if search.loading {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::MUTED))
-                    .child(tx(Msg::Searching)),
-            );
-        } else if let Some(e) = search.error.as_deref() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::WARN))
-                    .child(format!("{}: {e}", tx(Msg::SearchFailed))),
-            );
-        } else if search.hits.is_empty() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::MUTED))
-                    .child(tx(Msg::SearchNoResults)),
-            );
-        } else {
-            let count_line = div()
-                .px_3()
-                .py_1()
-                .text_size(kit::text(11.))
-                .text_color(theme::rgb(theme::MUTED))
-                .child(format!("{} {}", search.hits.len(), tx(Msg::SearchResults)));
-            panel = panel.child(count_line);
-            // Own the data each hit needs so the click closure can be 'static.
-            let hit_rows: Vec<(String, Option<String>, Option<String>)> = search
-                .hits
-                .iter()
-                .map(|hit| {
-                    let (label, server_id, channel_id) = match hit {
-                        Hit::Message { message } => {
-                            let chan = message.channel_name.as_deref().unwrap_or("kanal");
-                            (
-                                format!(
-                                    "{} {}",
-                                    i18n::text(locale, Msg::SearchInChannel)
-                                        .replace("{channel}", chan),
-                                    message.message.content
-                                ),
-                                message.message.server_id.clone(),
-                                Some(message.message.channel_id.clone()),
-                            )
-                        }
-                        Hit::Channel { channel } => (
-                            channel.name.clone(),
-                            Some(channel.server_id.clone()),
-                            Some(channel.id.clone()),
-                        ),
-                        Hit::Member { user } => (
-                            user.display_name.clone(),
-                            self.state.selected_server.clone(),
-                            None,
-                        ),
-                    };
-                    (label, server_id, channel_id)
-                })
-                .collect();
-            let hit_els: Vec<_> = hit_rows
-                .into_iter()
-                .enumerate()
-                .map(|(ix, (label, server_id, channel_id))| {
-                    let selected = search.selected == ix;
-                    {
-                        let name = label;
-                        self.press(
-                            div()
-                                .key_context(CTX_SEARCH)
-                                .px_2()
-                                .py_1()
-                                .border_b(kit::line())
-                                .border_color(theme::rgb(theme::LINE))
-                                .when(selected, |d| {
-                                    d.bg(theme::rgb(theme::BUTTON))
-                                        .text_color(theme::rgb(theme::STRONG))
-                                })
-                                .when(!selected, |d| {
-                                    d.cursor_pointer().text_color(theme::rgb(theme::TEXT))
-                                })
-                                .text_size(kit::text(12.))
-                                .child(name.clone()),
-                            Press::new(format!("search-hit-{}", ix), name.clone())
-                                .node(a11y::search_hit_id(ix)),
-                            cx,
-                            move |v, _, cx| {
-                                let need_switch =
-                                    server_id.as_deref() != v.state.selected_server.as_deref();
-                                if need_switch && let Some(sid) = server_id.as_deref() {
-                                    v.select_server(sid, cx);
-                                }
-                                let mut cmds = vec![];
-                                if let Some(cid) = channel_id.as_deref() {
-                                    cmds.extend(v.state.select_channel(cid));
-                                }
-                                v.dispatch(cmds, cx);
-                                cx.notify();
-                            },
-                        )
-                    }
-                })
-                .collect();
-            panel = panel.child(div().flex_1().children(hit_els));
-            if search.has_more {
-                panel = panel.child({
-                    let name = i18n::t(Msg::MoreResults);
-                    self.press(
-                        div()
-                            .px_3()
-                            .py_1()
-                            .text_size(kit::text(12.))
-                            .text_color(theme::rgb(theme::MUTED))
-                            .child(name),
-                        Press::new("search-more", name),
-                        cx,
-                        move |v, _, cx| {
-                            let cmds = v.state.load_older_search();
-                            v.dispatch(cmds, cx);
-                            cx.notify();
-                        },
-                    )
-                });
-            }
-        }
-        Some(panel.into_any_element())
     }
 
     fn draw_panel(&self, _window: &Window, cx: &Context<Self>) -> Option<gpui::AnyElement> {
@@ -4722,7 +3089,7 @@ impl ClientView {
             .child(div().font_weight(FontWeight::BOLD).child(i18n::t(Msg::DrawTogetherActivity)))
             .child(div().flex().gap_2().children([i18n::t(Msg::DrawToolPen), i18n::t(Msg::DrawToolEraser)].iter().enumerate().map(|(i, label)| {
                 let tool = if i == 1 { crate::draw_ui::Tool::Eraser } else { crate::draw_ui::Tool::Pen };
-                { let name = *label; self.press(div().px_2().py_1().border_1().border_color(theme::rgb(theme::LINE)).child(name), Press::new(format!("tool-{}", i), name), cx, move |view, _, cx| {
+                { let name = *label; self.press(kit::button(name, kit::Look::Soft), Press::new(format!("tool-{}", i), name), cx, move |view, _, cx| {
                         view.act(|s| {
                             if let Some(draw) = s.draw.as_mut() {
                                 draw.active_tool = tool;
@@ -4849,7 +3216,7 @@ impl ClientView {
                 })))
             .child(div().text_size(kit::text(12.)).text_color(theme::rgb(theme::TEXT)).child(i18n::tf(Msg::DrawStrokes, &[("n", &draw.strokes.len().to_string())])))
             .child(div().flex().gap_2().child(
-                { let name = i18n::t(Msg::DrawUndo); self.press(div().px_2().py_1().border_1().border_color(theme::rgb(theme::LINE)).child(name), Press::new("draw-undo", name), cx, move |view, _, cx| {
+                { let name = i18n::t(Msg::DrawUndo); self.press(kit::button(name, kit::Look::Soft), Press::new("draw-undo", name), cx, move |view, _, cx| {
                         view.act(|s| {
                             let me = s.me.as_ref().map(|u| u.id.clone()).unwrap_or_default();
                             let (stroke_id, channel_id) = match s.draw.as_mut() {
@@ -4864,7 +3231,7 @@ impl ClientView {
                         cx.notify();
                     }) }
             ).child(
-                { let name = i18n::t(Msg::DrawClear); self.press(div().px_2().py_1().border_1().border_color(theme::rgb(theme::LINE)).child(name), Press::new("draw-clear", name), cx, move |view, _, cx| {
+                { let name = i18n::t(Msg::DrawClear); self.press(kit::button(name, kit::Look::Soft), Press::new("draw-clear", name), cx, move |view, _, cx| {
                         view.act(|s| {
                             if let Some(draw) = s.draw.as_mut() {
                                 draw.clear();
@@ -5656,6 +4023,9 @@ impl ClientView {
             })
             .unwrap_or_default();
         self.main_list.sync(key, rows);
+        if let Some(at) = self.state.sought() {
+            self.main_list.state.scroll_to_reveal_item(at);
+        }
         let pane = self.state.inbox.thread.as_ref();
         let tkey = pane.map(|p| {
             format!(
@@ -6049,12 +4419,26 @@ impl ClientView {
                 Panel::None | Panel::Search | Panel::Appearance => vec![],
                 Panel::Notifications => self.state.load_inbox("all"),
                 Panel::NotificationPrefs => self.state.load_notification_prefs(&server),
-                Panel::Moderation => self.state.load_reports(&server),
+                Panel::Moderation => {
+                    let mut all = self.state.load_reports(&server);
+                    all.extend(self.state.load_bans(&server));
+                    all.extend(self.state.load_audit_log(&server, 50, 0));
+                    all.extend(self.state.load_members());
+                    all
+                }
+                Panel::Members => self.state.load_members(),
                 Panel::Roles => {
                     self.write_role(None, cx);
-                    self.state.load_roles(&server)
+                    let mut all = self.state.load_roles(&server);
+                    all.extend(self.state.load_members());
+                    all
                 }
-                Panel::AutoMod => self.state.load_automod(&server),
+                Panel::AutoMod => {
+                    // A rule can leave roles alone.
+                    let mut all = self.state.load_automod(&server);
+                    all.extend(self.state.load_roles(&server));
+                    all
+                }
                 Panel::Community => self.state.load_community(),
                 Panel::Portability => self.state.load_portability(),
                 Panel::Friends => self.state.load_friends(),
@@ -6687,30 +5071,9 @@ impl ClientView {
                 cx.notify();
             }))
             .on_action(cx.listener(|v, _: &SearchSelect, _, cx| {
-                // Extract owned data first so the mutable state borrows below don't
-                // conflict with the immutable `selected_hit()` borrow.
-                let Some(hit) = v.state.selected_hit().cloned() else {
-                    return;
-                };
-                let server_id = v.state.hit_server_id(&hit);
-                let need_switch = server_id.as_deref() != v.state.selected_server.as_deref();
-                if let Some(sid) = server_id.clone()
-                    && need_switch
-                {
-                    v.select_server(&sid, cx);
+                if let Some(search) = v.state.search.as_ref() {
+                    v.open_hit(search.selected, cx);
                 }
-                let mut cmds = vec![];
-                match hit {
-                    Hit::Message { message } => {
-                        cmds.extend(v.state.select_channel(&message.message.channel_id));
-                    }
-                    Hit::Channel { channel } => {
-                        cmds.extend(v.state.select_channel(&channel.id));
-                    }
-                    Hit::Member { .. } => {}
-                }
-                v.dispatch(cmds, cx);
-                cx.notify();
             }))
             .on_action(cx.listener(|v, _: &SearchClose, _, cx| {
                 v.state.clear_search();

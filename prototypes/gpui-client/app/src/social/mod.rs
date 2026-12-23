@@ -13,6 +13,8 @@ mod events;
 mod forum;
 mod groups;
 mod later;
+mod member_view;
+mod members;
 mod polls;
 mod profile;
 mod security;
@@ -29,6 +31,7 @@ pub use events::{EventChange, EventPage, EventRef, EventWriting, Events, event_r
 pub use forum::{Forum, ForumChange};
 pub use groups::{GROUP_MOST, GroupAsk, GroupChange, GroupWriting, Groups};
 pub use later::{Later, LaterChange};
+pub use members::{Member, MemberChange, Members};
 pub use polls::{PollChange, Polls};
 pub use profile::{
     BIO_MAX, DM_FROM, NAME_MAX, PRESENCES, PRONOUNS_MAX, Profile, ProfileChange, STATUS_MAX,
@@ -69,6 +72,12 @@ pub enum Cmd {
     Pins {
         generation: u64,
         channel_id: String,
+    },
+    /// The first members of a server, or those from `cursor` on.
+    Members {
+        generation: u64,
+        server_id: String,
+        cursor: Option<String>,
     },
     SetPin {
         server_id: String,
@@ -207,6 +216,13 @@ pub enum Event {
         generation: u64,
         result: Result<Vec<Message>, String>,
     },
+    Members {
+        generation: u64,
+        first: bool,
+        /// And where the next begin.
+        result: Result<(Vec<User>, Option<String>), String>,
+    },
+    MemberChanged(MemberChange),
     PinRefused,
     Saved {
         generation: u64,
@@ -387,6 +403,7 @@ pub struct Social {
     pub(crate) name_sent: bool,
     pub pins: Listing<Vec<Message>>,
     pins_of: Option<String>,
+    pub members: Members,
     pub saved: Listing<Vec<SavedItem>>,
     /// The caller's permission bits, by server.
     permissions: Option<(String, u64)>,
@@ -439,6 +456,7 @@ impl Social {
     pub(crate) fn interrupted(&mut self) {
         self.friends.changing = false;
         self.saved.changing = false;
+        self.members.interrupted();
         self.forum.interrupted();
         self.polls.interrupted();
         self.later.interrupted();
@@ -459,7 +477,7 @@ fn s(cmd: Cmd) -> Vec<Command> {
 }
 
 impl AppState {
-    fn say(&mut self, msg: Msg) {
+    pub(crate) fn say(&mut self, msg: Msg) {
         self.inbox.notice = Some(i18n::t(msg).into());
     }
 
@@ -703,6 +721,8 @@ impl AppState {
         if self.is_panel_open(Panel::Pins) && self.selected_channel != self.social.pins_of {
             due.extend(self.load_pins());
         }
+        due.extend(self.members_due());
+        due.extend(self.seek_due());
         due.extend(self.forum_due());
         due.extend(self.polls_due(now));
         due.extend(self.events_due(now));
@@ -738,6 +758,12 @@ impl AppState {
             Event::Pins { generation, result } => {
                 self.social.pins.answer(generation, result);
             }
+            Event::Members {
+                generation,
+                first,
+                result,
+            } => return self.apply_members(generation, first, result),
+            Event::MemberChanged(change) => self.member_changed(change),
             Event::PinRefused => self.say(Msg::ActionFailed),
             Event::Forum {
                 generation,

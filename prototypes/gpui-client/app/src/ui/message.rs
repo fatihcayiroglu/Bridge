@@ -340,6 +340,12 @@ impl ClientView {
                     .when(place.last, |d| d.rounded_b(round).pb_2())
             })
             .when(here, |d| d.bg(theme::rgb(theme::HERE)))
+            .when(self.state.shown.as_ref() == Some(&row.id), |d| {
+                // Stands out without hiding a mention or a link in it.
+                let mut ground = theme::rgb(theme::CHOSEN);
+                ground.a = 0.3;
+                d.bg(ground)
+            })
             .when(!bubbles, |d| d.hover(|d| d.bg(theme::rgb(theme::HERE))))
             .text_size(kit::text(15.))
             .child(gutter)

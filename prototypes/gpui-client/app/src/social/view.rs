@@ -290,13 +290,9 @@ impl ClientView {
 
     /// Bring a pinned message into view in the open channel.
     fn show_pinned(&mut self, id: &str, cx: &mut Context<Self>) {
-        let log = self.state.current_log();
-        let at = log.and_then(|log| log.rows.iter().position(|r| r.id == id));
-        match at {
-            Some(at) => self.row_list(false).scroll_to_reveal_item(at),
-            None => self.state.say(Msg::PinNotLoaded),
+        if let Some(channel) = self.state.selected_channel.clone() {
+            self.show_message(&channel, id, cx);
         }
-        cx.notify();
     }
 
     pub(crate) fn saved_panel(&self, cx: &Context<Self>) -> AnyElement {

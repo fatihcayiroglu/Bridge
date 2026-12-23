@@ -80,7 +80,7 @@ pub use polls::{
 };
 pub use security::{Enrolment, PASSWORD_MAX, PASSWORD_MIN, Passkey, Proof, TwoFactor};
 pub use settings::{ChannelPlace, ChannelRule, ChannelRules, ChannelSetting, EVERYONE};
-pub use social::{BlockedUser, FriendRequest, SavedDestination, SavedItem, SavedKind};
+pub use social::{BlockedUser, FriendRequest, MemberPage, SavedDestination, SavedItem, SavedKind};
 pub use stage::{StagePerson, StageRoom};
 pub use voice_messages::{FormFile, VoiceInfo, VoiceTo};
 

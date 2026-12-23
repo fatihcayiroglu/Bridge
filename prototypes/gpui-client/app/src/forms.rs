@@ -81,6 +81,15 @@ pub enum Field {
     LookName,
     RuleFrom,
     RuleTo,
+    MemberFilter,
+    SearchText,
+    RuleWords,
+    RuleLimit,
+    RuleWindow,
+    RuleMinutes,
+    /// These two are drawn by the panels themselves.
+    MemberMeant,
+    ActionReason,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -142,10 +151,20 @@ pub enum Button {
     SavePost,
     RenameLook,
     AddHours,
+    Search,
+    SearchHere,
+    SearchEverywhere,
+    SaveRule,
+    CancelRule,
 }
 
 impl Field {
-    pub const ALL: [Field; 51] = [
+    /// Drawn by its panel, not with the form.
+    fn stands_apart(self) -> bool {
+        matches!(self, Field::MemberMeant | Field::ActionReason)
+    }
+
+    pub const ALL: [Field; 59] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -197,6 +216,14 @@ impl Field {
         Field::LookName,
         Field::RuleFrom,
         Field::RuleTo,
+        Field::MemberFilter,
+        Field::SearchText,
+        Field::RuleWords,
+        Field::RuleLimit,
+        Field::RuleWindow,
+        Field::RuleMinutes,
+        Field::MemberMeant,
+        Field::ActionReason,
     ];
 
     pub fn id(self) -> NodeId {
@@ -254,12 +281,20 @@ impl Field {
             Field::LookName => Msg::ProfileName,
             Field::RuleFrom => Msg::RuleFrom,
             Field::RuleTo => Msg::RuleTo,
+            Field::MemberFilter => Msg::MemberFind,
+            Field::SearchText => Msg::SearchWhat,
+            Field::RuleWords => Msg::RuleWords,
+            Field::RuleLimit => Msg::RuleLimit,
+            Field::RuleWindow => Msg::RuleWindow,
+            Field::RuleMinutes => Msg::RuleMinutes,
+            Field::MemberMeant => Msg::MemberNameOrId,
+            Field::ActionReason => Msg::ModerationReason,
         }
     }
 }
 
 impl Button {
-    pub const ALL: [Button; 57] = [
+    pub const ALL: [Button; 62] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -317,6 +352,11 @@ impl Button {
         Button::SavePost,
         Button::RenameLook,
         Button::AddHours,
+        Button::Search,
+        Button::SearchHere,
+        Button::SearchEverywhere,
+        Button::SaveRule,
+        Button::CancelRule,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -402,6 +442,11 @@ impl Button {
             | Button::SavePost => Msg::Save,
             Button::RenameLook => Msg::ProfileRename,
             Button::AddHours => Msg::RuleAdd,
+            Button::Search => Msg::SearchPanel,
+            Button::SearchHere => Msg::SearchHere,
+            Button::SearchEverywhere => Msg::SearchEverywhere,
+            Button::SaveRule => Msg::SaveRole,
+            Button::CancelRule => Msg::ModerationCancel,
             Button::SaveStatus => Msg::ProfileStatusSave,
             Button::CreatePoll => Msg::PollCreate,
             Button::SendLater => Msg::LaterAdd,
@@ -469,6 +514,10 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                     .or_else(|| profile(l, state))
                     .or_else(|| asset(l, state))
                     .or_else(|| look(l, state))
+                    .or_else(|| members(l, state))
+                    .or_else(|| search(l, state))
+                    .or_else(|| rule(l, state))
+                    .or_else(|| cases(l, state))
                     .or_else(|| forum(l, state));
             };
             let all = [Button::StepUp, Button::CancelStepUp];
@@ -717,7 +766,7 @@ pub fn role(l: Locale, state: &AppState) -> Option<Form> {
         hint: None,
         choices: vec![],
         chosen: None,
-        fields: vec![Field::RoleName, Field::RoleColor],
+        fields: vec![Field::MemberMeant, Field::RoleName, Field::RoleColor],
         buttons: buttons[..1 + usize::from(changing)].to_vec(),
         error: moderation.roles_error.clone(),
     })
@@ -859,6 +908,87 @@ pub fn asset(l: Locale, state: &AppState) -> Option<Form> {
     })
 }
 
+/// Only for the name of a member; the list below follows it at once.
+pub fn members(l: Locale, state: &AppState) -> Option<Form> {
+    if !state.is_panel_open(Panel::Members) || covered(state) {
+        return None;
+    }
+    Some(Form {
+        title: i18n::text(l, Msg::Members).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![Field::MemberFilter],
+        buttons: vec![],
+        error: None,
+    })
+}
+
+/// Who is meant, and why something is done to them. What is done is chosen beside it.
+pub fn cases(l: Locale, state: &AppState) -> Option<Form> {
+    if !state.is_panel_open(Panel::Moderation) || covered(state) {
+        return None;
+    }
+    Some(Form {
+        title: i18n::text(l, Msg::Moderation).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![Field::MemberMeant, Field::ActionReason],
+        buttons: vec![],
+        error: None,
+    })
+}
+
+/// How much of it an AutoMod rule looks for. What it looks for is chosen above.
+pub fn rule(l: Locale, state: &AppState) -> Option<Form> {
+    let draft = state.moderation.as_ref()?.rule.as_ref()?;
+    if !state.is_panel_open(Panel::AutoMod) || covered(state) {
+        return None;
+    }
+    let mut fields = vec![];
+    if draft.has_words() {
+        fields.push(Field::RuleWords);
+    }
+    if draft.kind().limit.is_some() {
+        fields.push(Field::RuleLimit);
+    }
+    if draft.has_window() {
+        fields.push(Field::RuleWindow);
+    }
+    if draft.times_out() {
+        fields.push(Field::RuleMinutes);
+    }
+    Some(Form {
+        title: i18n::text(l, draft.kind().label).into(),
+        hint: Some(i18n::text(l, draft.kind().hint).into()),
+        choices: vec![],
+        chosen: None,
+        fields,
+        buttons: vec![Button::SaveRule, Button::CancelRule],
+        error: draft.error.clone(),
+    })
+}
+
+/// What to look for, and where.
+pub fn search(l: Locale, state: &AppState) -> Option<Form> {
+    if !state.is_panel_open(Panel::Search) || covered(state) {
+        return None;
+    }
+    Some(Form {
+        title: i18n::text(l, Msg::SearchPanel).into(),
+        hint: None,
+        choices: vec![Button::SearchHere, Button::SearchEverywhere],
+        chosen: Some(match state.search_widely {
+            true => Button::SearchEverywhere,
+            false => Button::SearchHere,
+        }),
+        fields: vec![Field::SearchText],
+        buttons: vec![Button::Search],
+        error: None,
+    })
+}
+
 /// The fields of the page of the studio that is open.
 pub fn look(l: Locale, state: &AppState) -> Option<Form> {
     use crate::appearance::Page;
@@ -936,7 +1066,8 @@ pub fn friend(l: Locale, state: &AppState) -> Option<Form> {
 /// The new post of an open forum, or the search in it. The forms of `current` before it go first.
 pub fn forum(l: Locale, state: &AppState) -> Option<Form> {
     let in_panel = [
-        stage, bot, role, security, friend, poll, later, server, group, event, profile, asset, look,
+        stage, bot, role, security, friend, poll, later, server, group, event, profile, asset,
+        look, members, search, rule,
     ]
     .iter()
     .any(|f| f(l, state).is_some());
@@ -1015,7 +1146,7 @@ fn forms_report(state: &AppState) -> Option<Form> {
 }
 
 impl ClientView {
-    fn form_field(&self, field: Field) -> &Entity<TextField> {
+    pub(crate) fn form_field(&self, field: Field) -> &Entity<TextField> {
         match field {
             Field::User => &self.sign_in_user,
             Field::Password => &self.sign_in_password,
@@ -1055,6 +1186,14 @@ impl ClientView {
             Field::LookName => &self.studio.name,
             Field::RuleFrom => &self.studio.from,
             Field::RuleTo => &self.studio.to,
+            Field::MemberFilter => &self.member_filter,
+            Field::SearchText => &self.search_text,
+            Field::RuleWords => &self.rule_words,
+            Field::RuleLimit => &self.rule_limit,
+            Field::RuleWindow => &self.rule_window,
+            Field::RuleMinutes => &self.rule_minutes,
+            Field::MemberMeant => &self.moderation_target,
+            Field::ActionReason => &self.moderation_reason,
             Field::RoleName => &self.role_name_text_field,
             Field::RoleColor => &self.role_color_text_field,
             Field::AccountPassword => &self.security_fields[0],
@@ -1125,6 +1264,16 @@ impl ClientView {
             Button::CancelAsset => self.cancel_asset(cx),
             Button::RenameLook => self.rename_profile(cx),
             Button::AddHours => self.add_hours(cx),
+            Button::Search => self.submit_search(cx),
+            Button::SaveRule => self.submit_rule(cx),
+            Button::CancelRule => self.cancel_rule(cx),
+            Button::SearchHere | Button::SearchEverywhere => {
+                self.state.search_widely = button == Button::SearchEverywhere;
+                if self.state.search.is_some() {
+                    self.submit_search(cx);
+                }
+                cx.notify();
+            }
             Button::SaveRole => self.submit_role(cx),
             Button::CancelRole => self.write_role(None, cx),
             Button::DoSecurity => self.submit_security(cx),
@@ -1205,6 +1354,7 @@ impl ClientView {
 
     /// The keyboard does not stay on a part of a panel's or the forum's form that is gone.
     pub(crate) fn keep_form_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow_panel(window, cx);
         let form = current(i18n::locale(), &self.state);
         // Asked of the field on screen, not of its name: some share one.
         let on_field = |f: &Field| {
@@ -1234,6 +1384,36 @@ impl ClientView {
             Some(button) => window.focus(&self.form_focus[*button as usize]),
             None => window.focus(&self.composer.read(cx).focus_handle(cx)),
         }
+    }
+
+    /// What is typed goes to the panel that was opened, not into the message behind it.
+    fn follow_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let now = self.state.active_panel;
+        let before = std::mem::replace(&mut self.panel_before, now);
+        if now == before {
+            return;
+        }
+        let writes = self.composer.read(cx).focus_handle(cx);
+        match now {
+            Some(Panel::Search) => {
+                let field = self.search_text.read(cx).focus_handle(cx);
+                window.focus(&field)
+            }
+            Some(panel) if crate::ui::in_settings(panel) => {
+                let inside = before.is_some_and(crate::ui::in_settings);
+                if !inside || writes.is_focused(window) {
+                    window.focus(&self.settings_focus)
+                }
+            }
+            _ if self.settings_focus.is_focused(window) => window.focus(&writes),
+            _ => {}
+        }
+    }
+
+    /// The panel has this title already.
+    pub(crate) fn panel_says(&self, words: &str) -> bool {
+        let title = self.state.active_panel.and_then(crate::ui::panel_title);
+        title.is_some_and(|title| i18n::t(title) == words)
     }
 
     /// The report on screen, unless a password is asked first.
@@ -1331,14 +1511,16 @@ impl ClientView {
             .flex_col()
             .gap_2()
             .text_size(crate::kit::text(13.))
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(form.title.clone()),
-            )
+            .when(!self.panel_says(&form.title), |d| {
+                d.child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(form.title.clone()),
+                )
+            })
             .children(form.hint.clone())
             .children((!form.choices.is_empty()).then(|| row(&form.choices)))
-            .children(form.fields.iter().map(field))
+            .children(form.fields.iter().filter(|f| !f.stands_apart()).map(field))
             .children(form.error.as_ref().map(|e| {
                 div()
                     .text_color(theme::rgb(theme::BAD))

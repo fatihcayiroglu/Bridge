@@ -937,6 +937,13 @@ async fn session(
                         }
                         continue;
                     }
+                    if let Some(change) = social::MemberChange::from_realtime(&event, &payload) {
+                        let change = NetEvent::Social(social::Event::MemberChanged(change));
+                        if fwd.send(change).is_err() {
+                            break;
+                        }
+                        continue;
+                    }
                     if let Some(meant) = Attention::from_realtime(&event, &payload) {
                         if fwd.send(NetEvent::Attention(meant)).is_err() {
                             break;
@@ -2937,6 +2944,18 @@ async fn social_exec(
                         blocked,
                     })
                     .map_err(|e| err_text(&e)),
+            }
+        }
+        Cmd::Members {
+            generation,
+            server_id,
+            cursor,
+        } => {
+            let page = api.members(token, &server_id, cursor.as_deref()).await;
+            Event::Members {
+                generation,
+                first: cursor.is_none(),
+                result: (page.map(|page| (page.members, page.next))).map_err(|e| err_text(&e)),
             }
         }
         Cmd::Pins {

@@ -3,6 +3,7 @@
 use gpui::{Context, div, prelude::*};
 
 use crate::i18n::{self, Msg, t};
+use crate::kit;
 use crate::press::Press;
 use crate::social::view::{heading, row};
 use crate::ui::ClientView;
@@ -117,8 +118,7 @@ impl ClientView {
             let boxes = list.iter().map(|&(bit, label)| {
                 let on = self.role_permissions & bit != 0;
                 let name = t(label);
-                let mark = if on { "☑" } else { "☐" };
-                let look = div().px_1().child(format!("{mark} {name}"));
+                let look = kit::chip(name, on);
                 let press = Press::new(format!("role-permission-{bit}"), name).on(on);
                 self.press(look, press, cx, move |v, _, cx| {
                     v.role_permissions ^= bit;
@@ -131,10 +131,13 @@ impl ClientView {
         });
         Some(
             div()
-                .px_3()
-                .py_2()
+                .flex_none()
+                .p_3()
+                .rounded(kit::corner(kit::ROUND))
+                .bg(crate::theme::rgb(crate::theme::RAISED))
+                .child(heading(t(Msg::Permissions)).pt_0())
                 .children(groups)
-                .child(self.form_view(&form, cx)),
+                .child(div().pt_4().child(self.form_view(&form, cx))),
         )
     }
 }
