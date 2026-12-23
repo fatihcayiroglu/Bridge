@@ -19,6 +19,9 @@ same change as this audit.
 | Attachments (upload, fetch, save) | `VERIFIED` (lab) | `Cmd::{UploadAndSend, FetchAttachment, SaveAttachment}`, `upload_sessions.rs`; `app/tests/live_messaging.rs` (run by hand, 2026-12-22): two native clients on a real server: a picture fetched for display, a 9 MB file sent in chunks and saved byte for byte | loopback on one machine; not tried by people in a window; the live test is not in CI; resuming an interrupted upload was not tried live |
 | Encrypted drafts, durable across restart | `VERIFIED` | `drafts.rs`; `tests/durable_drafts.rs`, `ui_tests::typed_draft_is_restored_after_an_app_restart` | README still says "in memory": stale |
 | Search, notifications, moderation, invites, deep links | `VERIFIED` (lab): search, notifications and their preferences, moderation, roles, AutoMod, exports, kick, invite links (`the_panels_work_on_a_real_server`, 2026-12-23) | `search/`, `notifications/`, `moderation/`, `Command::UseInvite`, `shell/src/deeplink.rs` (99 tests); `app/tests/live_messaging.rs` (run by hand, 2026-12-22): two native clients on a real server: channel search, a mention in the notifications and its end by reading, muting, reports list with the copy taken at report time, resolving and dismissing, time-out, ban with the password step, ban list, unban, audit log, refusals for a plain member | loopback on one machine; not tried by people in a window; the live test is not in CI; kick, watch words, invites and deep links not run live |
+| Friends and blocking | `VERIFIED` (lab) | `app/src/social/`, `bridge-net/src/social.rs`; two native clients on a real server (`app/tests/live_messaging.rs`, run by hand, 2026-12-23): ask, decline, ask again, accept, remove, block, unblock | loopback on one machine; not tried by people in a window; the live test is not in CI; no friend suggestions |
+| Pinned messages, saved messages and reminders | `VERIFIED` (lab) | the same; pin and unpin seen by both, a refusal is said, saving from a channel and a direct conversation, reminder set and taken away | loopback on one machine; not tried by people in a window; the live test is not in CI; a reminder that comes due was not waited for |
+| Forum channels | `VERIFIED` (lab) | `app/src/social/forum.rs`; the same test: create, open, reply, order, tags, search, pin, lock, refusals for a plain member; `ui_tests::a_forum_is_used_without_a_mouse` | loopback on one machine; not tried by people in a window; the live test is not in CI; a post's title and tags cannot be changed after it was created, and it cannot be deleted, in the native client |
 | Voice (join/leave, devices, PTT, talk key) | `IMPLEMENTED_UNVERIFIED` here | `bridge-voice/src/session.rs`, `devices.rs`, `shell/src/ptt.rs`; live tests `live_voice`, `device_voice` need a server and devices | acceptance run (needs devices) |
 | Camera and screen share (VP8, PipeWire portal, Windows VP8 behind a feature) | `IMPLEMENTED_UNVERIFIED` here | `bridge-voice/src/video/*`; live tests `live_video`, `live_screen_pipewire` | acceptance run; MEDIA-11 stays open |
 | Chess, Draw Together, Watch Together, Canvas | `VERIFIED` (lab, run by hand 2026-12-23) | `Command::{Chess*, Draw*, Watch*, Canvas*}`, `chess_ui.rs`, `draw_ui.rs`; `live_chess`, `live_draw_watch` with two and three native clients on a real server | loopback on one machine; the live tests are not in CI |
@@ -31,6 +34,24 @@ same change as this audit.
 | **Two-factor second step** | `VERIFIED` (lab; was `NOT_STARTED` at audit time) | `Api::two_factor_check` with hermetic tests; a rejected code keeps the challenge, an expired one returns to the password; `app/tests/live_sign_in.rs` (run by hand, 2026-12-22): wrong code, back, backup code. Server contract: `POST /api/v1/login` → `202 {requiresTwoFactor, tempToken}`, then `POST /api/v1/2fa/check {tempToken, code}` (TOTP or backup code) | an authenticator code from a real phone not tried |
 | **Password masking** | `IMPLEMENTED_UNVERIFIED` on screen (PR #760; cherry-picked here) | `TextField` had no masked mode; the step-up password dialog drew the password in clear, allowed copy/cut and published it to PRIMARY on Linux | `security/gpui-masked-password` |
 | Native 3D rendering in the client | `IN_PROGRESS`: the client draws the social world and the ten games with it; **no hardware GPU measured** | In the client (`app/src/world/render.rs`) it draws on its own thread, falls back to soft3d, draws nothing while nobody moves, and is stopped before the process ends (a driver in use at exit crashed it; 30 of 30 repeated runs clean after the fix). Standalone:  `prototypes/gpui-arcade` runs all ten games (`--game`, G to switch) through `bridge_game_core::games::Game`. `prototypes/gpui-arcade/gpu3d` (`bridge-gpu3d`, wgpu 30: Vulkan, Metal, DX12, GLES) draws the scene contract with the same meshes, view-projection, model matrix and flat Lambert term as `bridge-soft3d`, renders offscreen and reads frames back as RGBA8 for GPUI's `RenderImage` (GPUI 0.2.2 cannot share a GPU texture with an element). `gpu3d/tests/parity.rs`: GPU and CPU frames of every game agree except at edges, at most 0.124% of pixels, on Vulkan and on GL. WSLg window, Last One Standing with 16 players at 800×500: wgpu on lavapipe 59.1 fps / 4.71 ms per frame, soft3d 29.7 fps / 15.24 ms. `--renderer auto` (default) uses wgpu on any adapter and falls back to soft3d without one or after a GPU error. Rapier was evaluated and **not adopted** for the games: their physics must stay bit-identical to the TypeScript server (golden-vector parity), and a different physics engine on one side would break that. | A hardware adapter run: under WSL every backend resolves to llvmpipe (software), Dozen exposes no Vulkan adapter, and Mesa's d3d12 GL driver crashes (SIGSEGV after a dropped `dxgkrnl` escape) before the first frame. Native Windows/macOS/Linux runs need Smart App Control lifted for unsigned builds, a Mac, or the native Linux kit (`D:\bridge-linux-live-kit`). Embedding the renderer in `gpui-client`. |
+
+### What the web client has and the native client does not (2026-12-23)
+
+This list was missing here. Electron cannot be retired before it is empty or the owner drops a row.
+All rows are `NOT_STARTED` in `prototypes/gpui-client`; the server side exists.
+
+| Surface | Server source |
+|---|---|
+| Polls | `server/routes/polls.ts` |
+| Server events | `server/routes/serverEvents.ts` |
+| Stickers, soundboard | `server/routes/sticker-packs.ts`, `server/routes/soundboard.ts` |
+| Stage channels | `server/socket/handlers/stage.ts` |
+| Voice messages | `server/routes/voicemsg.ts` |
+| Scheduled messages | `server/routes/scheduled.ts`, `server/jobs/scheduledMessages.ts` |
+| Calls in direct conversations | `server/socket/handlers/dm.ts`, `dm-call-store.ts` |
+| Creating a server, its settings and channels | `server/routes/servers/`, `server/routes/channels/` |
+| Profile, status and account settings, themes, onboarding | `server/routes/users*`, `server/routes/onboarding.ts` |
+| Bots and their commands | `server/routes/bots.ts`, `server/routes/bot-marketplace.ts` |
 
 ## Activities V2 and native games
 
@@ -74,5 +95,6 @@ same change as this audit.
    done (default off); encrypted input through the media server done, native input on Windows and X11 done,
    host and controller screens built; off by default until a trial between two people
    in a real game and an outside review ([limitations](CONTROLLER-PASS-LIMITATIONS.md)).
-4. Social world and avatars in the native client done (default off); its portals open the ten games,
+4. The missing surfaces above, polls and scheduled messages first.
+5. Social world and avatars in the native client done (default off); its portals open the ten games,
    hosted by the server; next a trial by people, and the owner's decision on WebAssembly in the web pages.

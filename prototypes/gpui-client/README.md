@@ -43,10 +43,13 @@ Targets live in `/mnt/d/bridge-build/gpui/target-client`; sources are mirrored t
 
 Audited against the code on 2026-12-22: see
 [`docs/p7-p10-offline/GPUI-ROADMAP-AUDIT-20261222.md`](../../docs/p7-p10-offline/GPUI-ROADMAP-AUDIT-20261222.md).
-DMs, group conversations, threads, reactions, edits, deletes, attachments, durable encrypted
-drafts, voice, camera and screen share are wired; most still need a live acceptance run.
+The text surfaces, friends, pinned and saved messages and forums were run by two native clients
+against a real server; that test is run by hand. Voice, camera and screen share need a run on
+devices.
 
+- Polls, server events, stickers, the soundboard, stage channels, voice and scheduled messages,
+  calls in direct conversations, server and account settings, themes and bots are missing here.
 - Sign-in happens in the app (masked password, then the TOTP or backup code for accounts with
   two-factor authentication); `--user/--password` or `BRIDGE_USER/BRIDGE_PASSWORD` still sign in
-  by themselves. Not yet run against a live server, and the form is not in the accessibility tree.
-- Native 3D is a separate prototype (`prototypes/gpui-arcade`), not part of this client yet.
+  by themselves.
+- The 3D world and its ten games are off by default and were not measured on a real graphics card.
