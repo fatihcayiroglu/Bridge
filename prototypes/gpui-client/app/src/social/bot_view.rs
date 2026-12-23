@@ -1,12 +1,13 @@
 //! The panel of bots, their commands, the catalog, and webhooks.
 
 use bridge_net::{BotCommand, FEED_EVENTS, Feed, FeedDraft, ListedBot, ServerBot, Webhook};
-use gpui::{AnyElement, Context, Focusable, IntoElement, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, Focusable, IntoElement, div, prelude::*, px};
 
 use super::view::{GREY, RED, heading, line, panel, row, state_of};
 use super::{BotChange, BotWriting};
 use crate::i18n::{self, Msg, t};
 use crate::press::Press;
+use crate::theme;
 use crate::ui::ClientView;
 
 impl ClientView {
@@ -168,7 +169,7 @@ impl ClientView {
         let look = div()
             .px_1()
             .rounded(px(4.))
-            .bg(rgb(0x404249))
+            .bg(theme::rgb(theme::BUTTON))
             .child(written.clone());
         let label = i18n::tf(Msg::BotCommandWrite, &[("name", &written)]);
         let press = Press::new(format!("bot-command-{}-{written}", command.bot), label);
@@ -210,7 +211,7 @@ impl ClientView {
         div()
             .child(
                 row()
-                    .child(line(name.to_string(), 0xf2f3f5))
+                    .child(line(name.to_string(), theme::STRONG))
                     .child(line(about.to_string(), GREY)),
             )
             .child(
@@ -266,7 +267,7 @@ impl ClientView {
         div()
             .child(
                 row()
-                    .child(line(format!("{} {name}", bot.avatar), 0xf2f3f5))
+                    .child(line(format!("{} {name}", bot.avatar), theme::STRONG))
                     .child(line(bot.author.clone(), GREY)),
             )
             .child(line(bot.description.clone(), GREY))
@@ -281,7 +282,9 @@ impl ClientView {
             BotChange::DeleteHook(hook.id.clone()),
             cx,
         );
-        row().child(line(hook.name.clone(), 0xf2f3f5)).child(delete)
+        row()
+            .child(line(hook.name.clone(), theme::STRONG))
+            .child(delete)
     }
 
     /// Chosen under the form of a program that is told about them.
@@ -354,10 +357,14 @@ impl ClientView {
             _ => None,
         };
         div()
-            .child(row().child(line(name.to_string(), 0xf2f3f5)).child(line(
-                format!("{} · {}", feed.host(), events.join(", ")),
-                GREY,
-            )))
+            .child(
+                row()
+                    .child(line(name.to_string(), theme::STRONG))
+                    .child(line(
+                        format!("{} · {}", feed.host(), events.join(", ")),
+                        GREY,
+                    )),
+            )
             .children(last)
             .child(row().child(on).child(edit).child(try_it).child(delete))
     }

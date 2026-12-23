@@ -9,7 +9,7 @@ use std::ops::Range;
 use gpui::{
     App, AvailableSpace, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId,
     ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
-    GlobalElementId, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
+    Global, GlobalElementId, Hsla, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, PaintQuad, Pixels, Point, SharedString, Style, TextAlign, TextRun,
     UTF16Selection, UnderlineStyle, Window, WrappedLine, actions, div, fill, hsla, point,
     prelude::*, px, relative, rgb, rgba, size,
@@ -746,11 +746,31 @@ impl IntoElement for TextFieldElement {
     }
 }
 
-fn runs_for(field: &TextField, window: &Window) -> (SharedString, Vec<TextRun>) {
+/// The colours of every field, for an application that has themes.
+#[derive(Debug, Clone, Copy)]
+pub struct FieldColors {
+    pub ground: Hsla,
+    pub text: Hsla,
+    pub placeholder: Hsla,
+}
+
+impl Global for FieldColors {}
+
+impl FieldColors {
+    fn of(cx: &App) -> Self {
+        cx.try_global().copied().unwrap_or(FieldColors {
+            ground: rgb(0x383a40).into(),
+            text: rgb(0xdbdee1).into(),
+            placeholder: hsla(0., 0., 0.5, 0.6),
+        })
+    }
+}
+
+fn runs_for(field: &TextField, colors: FieldColors, window: &Window) -> (SharedString, Vec<TextRun>) {
     let style = window.text_style();
     let empty = field.model.text().is_empty();
     let (text, color) = if empty {
-        (field.placeholder.clone(), hsla(0., 0., 0.5, 0.6))
+        (field.placeholder.clone(), colors.placeholder)
     } else {
         (
             SharedString::from(field.display_text().into_owned()),
@@ -813,7 +833,7 @@ impl Element for TextFieldElement {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, ()) {
-        let (text, runs) = runs_for(self.field.read(cx), window);
+        let (text, runs) = runs_for(self.field.read(cx), FieldColors::of(cx), window);
         let font_size = window.text_style().font_size.to_pixels(window.rem_size());
         let line_height = window.line_height();
         let mut style = Style::default();
@@ -852,7 +872,7 @@ impl Element for TextFieldElement {
         cx: &mut App,
     ) -> Prepaint {
         let field = self.field.read(cx);
-        let (text, runs) = runs_for(field, window);
+        let (text, runs) = runs_for(field, FieldColors::of(cx), window);
         let font_size = window.text_style().font_size.to_pixels(window.rem_size());
         let lh = window.line_height();
         let shaped = window
@@ -973,6 +993,7 @@ impl Element for TextFieldElement {
 
 impl Render for TextField {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let colors = FieldColors::of(cx);
         div()
             .id("bridge-text-field")
             .key_context(KEY_CONTEXT)
@@ -1021,8 +1042,8 @@ impl Render for TextField {
             .w_full()
             .p(px(8.))
             .rounded(px(6.))
-            .bg(rgb(0x383a40))
-            .text_color(rgb(0xdbdee1))
+            .bg(colors.ground)
+            .text_color(colors.text)
             .text_size(px(16.))
             .line_height(px(22.))
             .child(TextFieldElement { field: cx.entity() })

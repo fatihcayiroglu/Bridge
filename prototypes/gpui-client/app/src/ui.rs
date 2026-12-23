@@ -27,12 +27,13 @@ use bridge_voice::video::VideoKind;
 use gpui::{
     App, Bounds, Context, Entity, FocusHandle, Focusable, FontWeight, Image, ImageFormat,
     KeyBinding, ListAlignment, ListState, MouseButton, PathPromptOptions, Pixels, SharedString,
-    Window, actions, canvas, div, img, list, prelude::*, px, rgb,
+    Window, actions, canvas, div, img, list, prelude::*, px,
 };
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::notes::Notes;
 use crate::press::{self, Press, Presses, RowCursor};
+use crate::theme;
 use crate::{
     a11y,
     backend::TalkControl,
@@ -132,7 +133,7 @@ pub(crate) fn button(label: String) -> gpui::Div {
     div()
         .px_1()
         .rounded(px(4.))
-        .bg(rgb(0x2b2d31))
+        .bg(theme::rgb(theme::PANEL))
         .text_size(px(12.))
         .child(label)
 }
@@ -147,6 +148,10 @@ fn fingerprint(
     let r = &log.rows[ix];
     let meta = log.meta.get(&r.id);
     let image = meta.and_then(picture).map(|url| images.contains_key(url));
+    let face = meta.map(|m| {
+        let picture = m.face.picture.as_ref();
+        (picture.map(|url| images.contains_key(url)), m.face.color)
+    });
     let voice = meta.and_then(|m| {
         let sound = m.attachment.as_ref().filter(|a| a.is_sound());
         let refused = notes.unplayable.as_ref().filter(|(of, _)| *of == r.id);
@@ -172,9 +177,21 @@ fn fingerprint(
                 )
             }),
             image,
+            face,
             voice,
         ),
     )
+}
+
+const FACE: f32 = 32.;
+
+/// When a message was written: the hour if it was today, otherwise the day too.
+fn time_of(ms: i64) -> String {
+    let at = chrono::DateTime::from_timestamp_millis(ms).unwrap_or_default();
+    let at = at.with_timezone(&chrono::Local);
+    let today = at.date_naive() == chrono::Local::now().date_naive();
+    let form = if today { "%H:%M" } else { "%Y-%m-%d %H:%M" };
+    at.format(form).to_string()
 }
 
 /// Where the picture of a message is.
@@ -460,6 +477,9 @@ impl ClientView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        theme::look_at(window, cx);
+        cx.observe_window_appearance(window, |_, window, cx| theme::look_at(window, cx))
+            .detach();
         let composer = cx.new(|cx| {
             let mut f = TextField::new(cx);
             f.placeholder = i18n::t(Msg::ComposerPlaceholder).into();
@@ -965,10 +985,10 @@ impl ClientView {
             .px_2()
             .py_1()
             .border_1()
-            .border_color(rgb(0x404249))
-            .focus(|style| style.border_color(rgb(0xf0b232)))
+            .border_color(theme::rgb(theme::EDGE))
+            .focus(|style| style.border_color(theme::rgb(theme::WARN)))
             .rounded(px(4.))
-            .bg(rgb(0x404249))
+            .bg(theme::rgb(theme::BUTTON))
             .child(i18n::text(i18n::locale(), control.label()))
             .child(a11y::track(a11y::chess_control_id(control).0, &self.bounds))
             .on_click(cx.listener(move |v, _, window, cx| {
@@ -1037,7 +1057,7 @@ impl ClientView {
             .px_4()
             .py_2()
             .border_t_1()
-            .border_color(rgb(0x1f2023))
+            .border_color(theme::rgb(theme::LINE))
             .flex()
             .flex_col()
             .gap_1()
@@ -1049,14 +1069,14 @@ impl ClientView {
         let mut status = div()
             .relative()
             .text_size(px(12.))
-            .text_color(rgb(0xdbdee1));
+            .text_color(theme::rgb(theme::TEXT));
         if let Some(chess) = chess {
             status = status.child(chess_ui::status(locale, chess));
         }
         if let Some(reason) = notice {
             status = status.child(
                 div()
-                    .text_color(rgb(0xf0b232))
+                    .text_color(theme::rgb(theme::WARN))
                     .child(chess_ui::notice(locale, reason)),
             );
         }
@@ -1097,7 +1117,7 @@ impl ClientView {
                 let light = (row + col) % 2 == 0;
                 let picked = chess.selected == Some((row, col));
                 let focused = board_focused && self.chess_cursor == index;
-                let background = rgb(if picked {
+                let background = gpui::rgb(if picked {
                     0xa4bcff
                 } else if light {
                     0xe8e8e8
@@ -1114,10 +1134,14 @@ impl ClientView {
                         .items_center()
                         .justify_center()
                         .text_size(px(20.))
-                        .text_color(rgb(0x1f2023))
+                        .text_color(gpui::rgb(0x1f2023))
                         .bg(background)
                         .border_2()
-                        .border_color(if focused { rgb(0x1b3686) } else { background })
+                        .border_color(if focused {
+                            gpui::rgb(0x1b3686)
+                        } else {
+                            background
+                        })
                         .child(glyph)
                         .child(a11y::track(a11y::chess_square_id(index).0, &self.bounds))
                         .on_click(cx.listener(move |v, _, window, cx| {
@@ -1154,9 +1178,9 @@ impl ClientView {
                     .px_2()
                     .py_1()
                     .border_1()
-                    .border_color(rgb(0x404249))
+                    .border_color(theme::rgb(theme::EDGE))
                     .rounded(px(4.))
-                    .bg(rgb(0x404249))
+                    .bg(theme::rgb(theme::BUTTON))
                     .child(name),
                 Press::new(format!("activity-control-{}", button as usize), name)
                     .node(a11y::activity_control_id(button as usize).0),
@@ -1227,7 +1251,7 @@ impl ClientView {
                     let pt = |p: &crate::draw_ui::StrokePoint| {
                         gpui::point(px(p.x as f32), px(p.y as f32))
                     };
-                    let color = rgb(blended(
+                    let color = gpui::rgb(blended(
                         &stroke.color,
                         stroke.opacity,
                         stroke.tool == "eraser",
@@ -1324,7 +1348,7 @@ impl ClientView {
                     builder.move_to(gpui::point(px(*x), px(*y)));
                     builder.line_to(gpui::point(px(*x + 0.5), px(*y)));
                     if let Ok(path) = builder.build() {
-                        window.paint_path(path, rgb(*color));
+                        window.paint_path(path, gpui::rgb(*color));
                     }
                 }
                 if cursor_focused && let Some((kx, ky)) = keyboard_cursor {
@@ -1335,7 +1359,7 @@ impl ClientView {
                     builder.line_to(gpui::point(px(kx as f32 - 6.0), px(ky as f32 + 6.0)));
                     builder.close();
                     if let Ok(path) = builder.build() {
-                        window.paint_path(path, rgb(0xf0b232));
+                        window.paint_path(path, gpui::rgb(0xf0b232));
                     }
                 }
             },
@@ -1377,8 +1401,12 @@ impl ClientView {
                         .px_2()
                         .py_1()
                         .border_1()
-                        .border_color(if active { rgb(0xf0b232) } else { rgb(0x404249) })
-                        .bg(rgb(0x404249))
+                        .border_color(if active {
+                            theme::rgb(theme::WARN)
+                        } else {
+                            theme::rgb(theme::EDGE)
+                        })
+                        .bg(theme::rgb(theme::BUTTON))
                         .child(name.clone()),
                     Press::new(format!("draw-activity-tool-{}", i), name.clone()),
                     cx,
@@ -1416,11 +1444,11 @@ impl ClientView {
                         .h(px(18.))
                         .border_1()
                         .border_color(if *hex == active_color.as_str() {
-                            rgb(0xf0b232)
+                            theme::rgb(theme::WARN)
                         } else {
-                            rgb(0x404249)
+                            theme::rgb(theme::EDGE)
                         })
-                        .bg(rgb(value)),
+                        .bg(gpui::rgb(value)),
                     Press::new(
                         format!("draw-activity-color-{}", i),
                         format!("{} {hex}", tx(Msg::DrawColor)),
@@ -1468,9 +1496,9 @@ impl ClientView {
             .track_focus(&self.draw_activity_focus)
             .w(px(640.))
             .h(px(480.))
-            .bg(rgb(0xffffff))
+            .bg(gpui::rgb(0xffffff))
             .border_1()
-            .border_color(rgb(0x404249))
+            .border_color(theme::rgb(theme::EDGE))
             .child(canvas_el)
             .child(a11y::track(a11y::DRAW_ACTIVITY_BOARD.0, &self.bounds));
         for stroke in &panel.strokes {
@@ -1483,11 +1511,10 @@ impl ClientView {
                         .absolute()
                         .left(px(first.x.max(0) as f32))
                         .top(px(first.y.max(0) as f32))
-                        .text_color(rgb(u32::from_str_radix(
-                            stroke.color.trim_start_matches('#'),
-                            16,
-                        )
-                        .unwrap_or(0x1a1a2e)))
+                        .text_color(gpui::rgb(
+                            u32::from_str_radix(stroke.color.trim_start_matches('#'), 16)
+                                .unwrap_or(0x1a1a2e),
+                        ))
                         .child(text.clone()),
                 );
             }
@@ -1657,7 +1684,7 @@ impl ClientView {
             .px_4()
             .py_2()
             .border_t_1()
-            .border_color(rgb(0x1f2023))
+            .border_color(theme::rgb(theme::LINE))
             .flex()
             .flex_col()
             .gap_1()
@@ -1675,7 +1702,7 @@ impl ClientView {
                     .child(
                         div()
                             .text_size(px(12.))
-                            .text_color(rgb(0xdbdee1))
+                            .text_color(theme::rgb(theme::TEXT))
                             .child(format!(
                                 "{}: {}",
                                 tx(Msg::DrawParticipants),
@@ -1693,7 +1720,7 @@ impl ClientView {
                             div()
                                 .px_2()
                                 .border_1()
-                                .border_color(rgb(0x404249))
+                                .border_color(theme::rgb(theme::EDGE))
                                 .child(name),
                             Press::new(
                                 "draw-activity-size-down",
@@ -1719,7 +1746,7 @@ impl ClientView {
                             div()
                                 .px_2()
                                 .border_1()
-                                .border_color(rgb(0x404249))
+                                .border_color(theme::rgb(theme::EDGE))
                                 .child(name),
                             Press::new(
                                 "draw-activity-size-up",
@@ -1740,7 +1767,7 @@ impl ClientView {
                             div()
                                 .px_2()
                                 .border_1()
-                                .border_color(rgb(0x404249))
+                                .border_color(theme::rgb(theme::EDGE))
                                 .child(name.clone()),
                             Press::new("draw-activity-opacity", name.clone()),
                             cx,
@@ -1764,8 +1791,8 @@ impl ClientView {
                                 .px_2()
                                 .py_1()
                                 .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
+                                .border_color(theme::rgb(theme::EDGE))
+                                .bg(theme::rgb(theme::BUTTON))
                                 .child(name.clone()),
                             Press::new("draw-activity-undo", name.clone()),
                             cx,
@@ -1783,8 +1810,8 @@ impl ClientView {
                                     .px_2()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
+                                    .border_color(theme::rgb(theme::EDGE))
+                                    .bg(theme::rgb(theme::BUTTON))
                                     .child(name.clone()),
                                 Press::new("draw-activity-clear", name.clone()),
                                 cx,
@@ -1802,8 +1829,8 @@ impl ClientView {
                                 .px_2()
                                 .py_1()
                                 .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
+                                .border_color(theme::rgb(theme::EDGE))
+                                .bg(theme::rgb(theme::BUTTON))
                                 .child(name.clone()),
                             Press::new("draw-activity-leave", name.clone()),
                             cx,
@@ -1822,7 +1849,7 @@ impl ClientView {
             panel_el = panel_el.child(
                 div()
                     .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
+                    .text_color(theme::rgb(theme::WARN))
                     .child(notice.clone()),
             );
         }
@@ -1872,7 +1899,7 @@ impl ClientView {
             .px_4()
             .py_2()
             .border_t_1()
-            .border_color(rgb(0x1f2023))
+            .border_color(theme::rgb(theme::LINE))
             .flex()
             .flex_col()
             .gap_1()
@@ -1891,7 +1918,7 @@ impl ClientView {
                     .child(
                         div()
                             .text_size(px(12.))
-                            .text_color(rgb(0xdbdee1))
+                            .text_color(theme::rgb(theme::TEXT))
                             .child(format!(
                                 "{} · {} {} · r{}",
                                 position_label,
@@ -1904,7 +1931,7 @@ impl ClientView {
                         row.child(
                             div()
                                 .text_size(px(12.))
-                                .text_color(rgb(0xf0b232))
+                                .text_color(theme::rgb(theme::WARN))
                                 .child(tx(Msg::WatchHostBadge)),
                         )
                     })
@@ -2004,8 +2031,8 @@ impl ClientView {
                                     .px_2()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
+                                    .border_color(theme::rgb(theme::EDGE))
+                                    .bg(theme::rgb(theme::BUTTON))
                                     .child(name.clone()),
                                 Press::new("watch-load-btn", name.clone()),
                                 cx,
@@ -2038,8 +2065,8 @@ impl ClientView {
                                     .px_2()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
+                                    .border_color(theme::rgb(theme::EDGE))
+                                    .bg(theme::rgb(theme::BUTTON))
                                     .child(name.clone()),
                                 Press::new("watch-play-btn", name.clone()),
                                 cx,
@@ -2067,8 +2094,8 @@ impl ClientView {
                                     .px_2()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
+                                    .border_color(theme::rgb(theme::EDGE))
+                                    .bg(theme::rgb(theme::BUTTON))
                                     .child(name.clone()),
                                 Press::new("watch-pause-btn", name.clone()),
                                 cx,
@@ -2096,8 +2123,8 @@ impl ClientView {
                                     .px_2()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
+                                    .border_color(theme::rgb(theme::EDGE))
+                                    .bg(theme::rgb(theme::BUTTON))
                                     .child(name.clone()),
                                 Press::new("watch-seek-back-btn", name.clone()),
                                 cx,
@@ -2125,8 +2152,8 @@ impl ClientView {
                                     .px_2()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x404249))
+                                    .border_color(theme::rgb(theme::EDGE))
+                                    .bg(theme::rgb(theme::BUTTON))
                                     .child(name.clone()),
                                 Press::new("watch-seek-forward-btn", name.clone()),
                                 cx,
@@ -2158,8 +2185,8 @@ impl ClientView {
                                 .px_2()
                                 .py_1()
                                 .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
+                                .border_color(theme::rgb(theme::EDGE))
+                                .bg(theme::rgb(theme::BUTTON))
                                 .child(name),
                             Press::new("watch-sync-btn", name),
                             cx,
@@ -2176,8 +2203,8 @@ impl ClientView {
                                 .px_2()
                                 .py_1()
                                 .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
+                                .border_color(theme::rgb(theme::EDGE))
+                                .bg(theme::rgb(theme::BUTTON))
                                 .child(name.clone()),
                             Press::new("watch-leave-btn", name.clone()),
                             cx,
@@ -2192,7 +2219,7 @@ impl ClientView {
             el = el.child(
                 div()
                     .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
+                    .text_color(theme::rgb(theme::WARN))
                     .child(notice.clone()),
             );
         }
@@ -2214,13 +2241,13 @@ impl ClientView {
             .h_full()
             .flex()
             .flex_col()
-            .bg(rgb(0x2b2d31))
+            .bg(theme::rgb(theme::PANEL))
             .child(
                 div()
                     .px_3()
                     .py_2()
                     .border_b_1()
-                    .border_color(rgb(0x1f2023))
+                    .border_color(theme::rgb(theme::LINE))
                     .flex()
                     .items_center()
                     .gap_2()
@@ -2236,7 +2263,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
+                    .text_color(theme::rgb(theme::MUTED))
                     .child(tx(Msg::Loading)),
             );
         } else if let Some(e) = notifications.error.as_deref() {
@@ -2245,7 +2272,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
+                    .text_color(theme::rgb(theme::WARN))
                     .child(format!(
                         "{}: {e}",
                         tx(Msg::LabeledError).replace("{label}", &tx(Msg::Notifications))
@@ -2257,7 +2284,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
+                    .text_color(theme::rgb(theme::MUTED))
                     .child(tx(Msg::SearchNoResults)),
             );
         } else {
@@ -2268,7 +2295,7 @@ impl ClientView {
                     .px_3()
                     .py_1()
                     .text_size(px(11.))
-                    .text_color(rgb(0x949ba4))
+                    .text_color(theme::rgb(theme::MUTED))
                     .child(format!("{total} {}", tx(Msg::SearchResults))),
             );
             let items: Vec<_> = notifications
@@ -2320,7 +2347,7 @@ impl ClientView {
                                 .px_2()
                                 .py_1()
                                 .border_b_1()
-                                .border_color(rgb(0x1f2023))
+                                .border_color(theme::rgb(theme::LINE))
                                 .text_size(px(12.))
                                 .child(name.clone()),
                             Press::new(format!("notification-item-{}", ix), name.clone()),
@@ -2342,7 +2369,7 @@ impl ClientView {
                         .px_3()
                         .py_1()
                         .text_size(px(12.))
-                        .text_color(rgb(0x949ba4))
+                        .text_color(theme::rgb(theme::MUTED))
                         .child(name.clone()),
                     Press::new("notifications-read-all", name.clone()),
                     cx,
@@ -2373,13 +2400,13 @@ impl ClientView {
             .h_full()
             .flex()
             .flex_col()
-            .bg(rgb(0x2b2d31))
+            .bg(theme::rgb(theme::PANEL))
             .child(
                 div()
                     .px_3()
                     .py_2()
                     .border_b_1()
-                    .border_color(rgb(0x1f2023))
+                    .border_color(theme::rgb(theme::LINE))
                     .flex()
                     .items_center()
                     .gap_2()
@@ -2395,7 +2422,7 @@ impl ClientView {
             .m_3()
             .px_2()
             .rounded(px(4.))
-            .bg(rgb(if on { 0x5865f2 } else { 0x404249 }))
+            .bg(theme::rgb(if on { theme::CHOSEN } else { theme::BUTTON }))
             .child(label.clone());
         let press = Press::new("system-notices", label).on(on);
         panel = panel.child(self.press(look, press, cx, |v, _, cx| {
@@ -2408,7 +2435,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
+                    .text_color(theme::rgb(theme::MUTED))
                     .child(tx(Msg::Loading)),
             );
             return Some(panel.into_any_element());
@@ -2419,7 +2446,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
+                    .text_color(theme::rgb(theme::WARN))
                     .child(format!(
                         "{}: {e}",
                         tx(Msg::LabeledError).replace("{label}", &tx(Msg::ServerPref))
@@ -2433,11 +2460,11 @@ impl ClientView {
         let muted = mute_until.is_some_and(|t| t > 0.0);
         let level_el = div()
             .text_size(px(12.))
-            .text_color(rgb(0xdbdee1))
+            .text_color(theme::rgb(theme::TEXT))
             .child(format!("{}: {}", tx(Msg::MuteServer), level));
         let status_el = div()
             .text_size(px(11.))
-            .text_color(rgb(0x949ba4))
+            .text_color(theme::rgb(theme::MUTED))
             .child(if muted {
                 format!("{} {}", tx(Msg::MuteServer), mute_until.unwrap_or(0.0))
             } else {
@@ -2450,8 +2477,8 @@ impl ClientView {
                     .px_2()
                     .py_1()
                     .border_1()
-                    .border_color(rgb(0x404249))
-                    .bg(rgb(0x404249))
+                    .border_color(theme::rgb(theme::EDGE))
+                    .bg(theme::rgb(theme::BUTTON))
                     .text_size(px(11.))
                     .child(name.clone()),
                 Press::new("mute-server-btn", name.clone()),
@@ -2471,8 +2498,8 @@ impl ClientView {
                     .px_2()
                     .py_1()
                     .border_1()
-                    .border_color(rgb(0x404249))
-                    .bg(rgb(0x404249))
+                    .border_color(theme::rgb(theme::EDGE))
+                    .bg(theme::rgb(theme::BUTTON))
                     .text_size(px(11.))
                     .child(name.clone()),
                 Press::new("unmute-server-btn", name.clone()),
@@ -2507,21 +2534,20 @@ impl ClientView {
         let channel_muted = channel_mute_until.is_some_and(|t| t > 0.0);
         let channel_level_el = div()
             .text_size(px(12.))
-            .text_color(rgb(0xdbdee1))
+            .text_color(theme::rgb(theme::TEXT))
             .child(format!("{}: {}", tx(Msg::MuteChannel), channel_level));
-        let channel_status_el =
-            div()
-                .text_size(px(11.))
-                .text_color(rgb(0x949ba4))
-                .child(if channel_muted {
-                    format!(
-                        "{} {}",
-                        tx(Msg::MuteChannel),
-                        channel_mute_until.unwrap_or(0.0)
-                    )
-                } else {
-                    tx(Msg::UnmuteChannel).to_string()
-                });
+        let channel_status_el = div()
+            .text_size(px(11.))
+            .text_color(theme::rgb(theme::MUTED))
+            .child(if channel_muted {
+                format!(
+                    "{} {}",
+                    tx(Msg::MuteChannel),
+                    channel_mute_until.unwrap_or(0.0)
+                )
+            } else {
+                tx(Msg::UnmuteChannel).to_string()
+            });
         let channel_mute_btn = {
             let name = tx(Msg::MuteChannel);
             self.press(
@@ -2529,8 +2555,8 @@ impl ClientView {
                     .px_2()
                     .py_1()
                     .border_1()
-                    .border_color(rgb(0x404249))
-                    .bg(rgb(0x404249))
+                    .border_color(theme::rgb(theme::EDGE))
+                    .bg(theme::rgb(theme::BUTTON))
                     .text_size(px(11.))
                     .child(name.clone()),
                 Press::new("mute-channel-btn", name.clone()),
@@ -2550,8 +2576,8 @@ impl ClientView {
                     .px_2()
                     .py_1()
                     .border_1()
-                    .border_color(rgb(0x404249))
-                    .bg(rgb(0x404249))
+                    .border_color(theme::rgb(theme::EDGE))
+                    .bg(theme::rgb(theme::BUTTON))
                     .text_size(px(11.))
                     .child(name.clone()),
                 Press::new("unmute-channel-btn", name.clone()),
@@ -2585,7 +2611,7 @@ impl ClientView {
             .px_3()
             .py_2()
             .border_t_1()
-            .border_color(rgb(0x1f2023))
+            .border_color(theme::rgb(theme::LINE))
             .flex()
             .flex_col()
             .gap_1()
@@ -2605,7 +2631,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
+                    .text_color(theme::rgb(theme::MUTED))
                     .child(i18n::text(i18n::locale(), Msg::WatchWordsPlaceholder).to_string()),
             );
         } else {
@@ -2625,8 +2651,8 @@ impl ClientView {
                             .px_2()
                             .py_1()
                             .border_1()
-                            .border_color(rgb(0x404249))
-                            .bg(rgb(0x383a3f))
+                            .border_color(theme::rgb(theme::EDGE))
+                            .bg(theme::rgb(theme::RAISED))
                             .text_size(px(11.))
                             .flex()
                             .items_center()
@@ -2637,8 +2663,8 @@ impl ClientView {
                                     .px_2()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x383a3f))
+                                    .border_color(theme::rgb(theme::EDGE))
+                                    .bg(theme::rgb(theme::RAISED))
                                     .text_size(px(11.))
                                     .child(self.watch_words_text_field.clone()),
                             )
@@ -2649,8 +2675,8 @@ impl ClientView {
                                         .px_1()
                                         .py_0p5()
                                         .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
+                                        .border_color(theme::rgb(theme::EDGE))
+                                        .bg(theme::rgb(theme::BUTTON))
                                         .text_size(px(10.))
                                         .child(name.clone()),
                                     Press::new(format!("watch-word-save-{idx}"), name.clone()),
@@ -2693,10 +2719,10 @@ impl ClientView {
                                         .px_1()
                                         .py_0p5()
                                         .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
+                                        .border_color(theme::rgb(theme::EDGE))
+                                        .bg(theme::rgb(theme::BUTTON))
                                         .text_size(px(10.))
-                                        .text_color(rgb(0xf04747))
+                                        .text_color(theme::rgb(theme::BAD))
                                         .child(name.clone()),
                                     Press::new(format!("watch-word-cancel-{idx}"), name.clone()),
                                     cx,
@@ -2718,8 +2744,8 @@ impl ClientView {
                             .px_2()
                             .py_1()
                             .border_1()
-                            .border_color(rgb(0x404249))
-                            .bg(rgb(0x383a3f))
+                            .border_color(theme::rgb(theme::EDGE))
+                            .bg(theme::rgb(theme::RAISED))
                             .text_size(px(11.))
                             .flex()
                             .items_center()
@@ -2732,8 +2758,8 @@ impl ClientView {
                                         .px_1()
                                         .py_0p5()
                                         .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
+                                        .border_color(theme::rgb(theme::EDGE))
+                                        .bg(theme::rgb(theme::BUTTON))
                                         .text_size(px(10.))
                                         .child(name.clone()),
                                     Press::new(
@@ -2771,10 +2797,10 @@ impl ClientView {
                                         .px_1()
                                         .py_0p5()
                                         .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
+                                        .border_color(theme::rgb(theme::EDGE))
+                                        .bg(theme::rgb(theme::BUTTON))
                                         .text_size(px(10.))
-                                        .text_color(rgb(0xf04747))
+                                        .text_color(theme::rgb(theme::BAD))
                                         .child(name.clone()),
                                     Press::new(
                                         format!("watch-word-remove-{idx}"),
@@ -2814,10 +2840,10 @@ impl ClientView {
                             .px_2()
                             .py_1()
                             .border_1()
-                            .border_color(rgb(0x404249))
-                            .bg(rgb(0x404249))
+                            .border_color(theme::rgb(theme::EDGE))
+                            .bg(theme::rgb(theme::BUTTON))
                             .text_size(px(11.))
-                            .text_color(rgb(0xf04747))
+                            .text_color(theme::rgb(theme::BAD))
                             .child(name.clone()),
                         Press::new("watch-words-clear", name.clone()),
                         cx,
@@ -2845,8 +2871,8 @@ impl ClientView {
                             .px_2()
                             .py_1()
                             .border_1()
-                            .border_color(rgb(0x404249))
-                            .bg(rgb(0x383a3f))
+                            .border_color(theme::rgb(theme::EDGE))
+                            .bg(theme::rgb(theme::RAISED))
                             .text_size(px(11.))
                             .child(self.watch_words_text_field.clone()),
                     )
@@ -2857,8 +2883,8 @@ impl ClientView {
                                 .px_2()
                                 .py_1()
                                 .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
+                                .border_color(theme::rgb(theme::EDGE))
+                                .bg(theme::rgb(theme::BUTTON))
                                 .text_size(px(11.))
                                 .child(name),
                             Press::new("watch-words-add", name),
@@ -2998,7 +3024,7 @@ impl ClientView {
             .flex_col()
             .gap_1()
             .border_1()
-            .border_color(rgb(0xf0b232))
+            .border_color(theme::rgb(theme::WARN))
             .child(div().font_weight(FontWeight::BOLD).child(tx(label)))
             .child(format!(
                 "{}: {}",
@@ -3041,8 +3067,8 @@ impl ClientView {
                     .px_2()
                     .py_1()
                     .border_1()
-                    .border_color(rgb(0x404249))
-                    .focus(|style| style.border_color(rgb(0xf0b232)))
+                    .border_color(theme::rgb(theme::EDGE))
+                    .focus(|style| style.border_color(theme::rgb(theme::WARN)))
                     .cursor_pointer()
                     .child(tx(msg))
                     .on_click(cx.listener(move |v, _, _, cx| {
@@ -3076,13 +3102,13 @@ impl ClientView {
             .h_full()
             .flex()
             .flex_col()
-            .bg(rgb(0x2b2d31))
+            .bg(theme::rgb(theme::PANEL))
             .child(
                 div()
                     .px_3()
                     .py_2()
                     .border_b_1()
-                    .border_color(rgb(0x1f2023))
+                    .border_color(theme::rgb(theme::LINE))
                     .flex()
                     .items_center()
                     .gap_2()
@@ -3120,7 +3146,7 @@ impl ClientView {
                                     .px_2()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x404249))
+                                    .border_color(theme::rgb(theme::EDGE))
                                     .child(name.clone()),
                                 Press::new(
                                     format!("moderation-member-action-{}", index),
@@ -3139,7 +3165,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
+                    .text_color(theme::rgb(theme::MUTED))
                     .child(tx(Msg::Loading)),
             );
         } else if let Some(e) = moderation.reports_error.as_deref() {
@@ -3148,7 +3174,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
+                    .text_color(theme::rgb(theme::WARN))
                     .child(format!(
                         "{}: {e}",
                         tx(Msg::LabeledError).replace("{label}", &tx(Msg::Moderation))
@@ -3160,7 +3186,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
+                    .text_color(theme::rgb(theme::MUTED))
                     .child(tx(Msg::SearchNoResults)),
             );
         } else {
@@ -3169,7 +3195,7 @@ impl ClientView {
                     .px_3()
                     .py_1()
                     .text_size(px(11.))
-                    .text_color(rgb(0x949ba4))
+                    .text_color(theme::rgb(theme::MUTED))
                     .child(format!(
                         "{} {}",
                         moderation.reports.len(),
@@ -3187,16 +3213,17 @@ impl ClientView {
                                 .px_2()
                                 .py_1()
                                 .border_b_1()
-                                .border_color(rgb(0x1f2023))
+                                .border_color(theme::rgb(theme::LINE))
                                 .text_size(px(12.))
                                 .when(moderation.selected_report_idx == Some(ix), |d| {
-                                    d.bg(rgb(0x404249))
+                                    d.bg(theme::rgb(theme::BUTTON))
                                 })
                                 .children(report.lines(locale).into_iter().enumerate().map(
                                     |(line, text)| {
                                         div()
                                             .when(line != 1, |d| {
-                                                d.text_size(px(11.)).text_color(rgb(0x949ba4))
+                                                d.text_size(px(11.))
+                                                    .text_color(theme::rgb(theme::MUTED))
                                             })
                                             .child(text)
                                     },
@@ -3234,7 +3261,7 @@ impl ClientView {
                                 .px_2()
                                 .py_1()
                                 .border_1()
-                                .border_color(rgb(0x404249))
+                                .border_color(theme::rgb(theme::EDGE))
                                 .child(name.clone()),
                             Press::new(format!("moderation-report-action-{}", index), name.clone()),
                             cx,
@@ -3250,7 +3277,7 @@ impl ClientView {
                         .px_3()
                         .py_1()
                         .border_t_1()
-                        .border_color(rgb(0x1f2023))
+                        .border_color(theme::rgb(theme::LINE))
                         .flex()
                         .flex_col()
                         .gap_1()
@@ -3271,9 +3298,9 @@ impl ClientView {
                             .px_2()
                             .py_1()
                             .border_b_1()
-                            .border_color(rgb(0x1f2023))
+                            .border_color(theme::rgb(theme::LINE))
                             .text_size(px(11.))
-                            .text_color(rgb(0x949ba4))
+                            .text_color(theme::rgb(theme::MUTED))
                             .child(format!(
                                 "{} · {} · {}",
                                 entry.action.as_deref().unwrap_or("action"),
@@ -3291,7 +3318,7 @@ impl ClientView {
                         .px_3()
                         .py_1()
                         .border_t_1()
-                        .border_color(rgb(0x1f2023))
+                        .border_color(theme::rgb(theme::LINE))
                         .flex()
                         .flex_col()
                         .gap_1()
@@ -3312,9 +3339,9 @@ impl ClientView {
                             .px_2()
                             .py_1()
                             .border_b_1()
-                            .border_color(rgb(0x1f2023))
+                            .border_color(theme::rgb(theme::LINE))
                             .text_size(px(11.))
-                            .text_color(rgb(0x949ba4))
+                            .text_color(theme::rgb(theme::MUTED))
                             .child(format!(
                                 "{} · {}",
                                 ban.name(),
@@ -3343,13 +3370,13 @@ impl ClientView {
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .bg(rgb(0x2b2d31))
+            .bg(theme::rgb(theme::PANEL))
             .child(
                 div()
                     .px_3()
                     .py_2()
                     .border_b_1()
-                    .border_color(rgb(0x1f2023))
+                    .border_color(theme::rgb(theme::LINE))
                     .flex()
                     .items_center()
                     .gap_2()
@@ -3373,8 +3400,8 @@ impl ClientView {
                     .px_2()
                     .py_1()
                     .border_1()
-                    .border_color(rgb(0x404249))
-                    .bg(rgb(0x404249))
+                    .border_color(theme::rgb(theme::EDGE))
+                    .bg(theme::rgb(theme::BUTTON))
                     .text_size(px(11.))
                     .child(name.clone()),
                 Press::new("load-roles-btn", name.clone()),
@@ -3394,7 +3421,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
+                    .text_color(theme::rgb(theme::MUTED))
                     .child(i18n::t(Msg::NoRolesFound)),
             );
         } else {
@@ -3404,7 +3431,7 @@ impl ClientView {
                 .flex()
                 .gap_2()
                 .text_size(px(11.))
-                .text_color(rgb(0x949ba4))
+                .text_color(theme::rgb(theme::MUTED))
                 .child(i18n::t(Msg::ColumnName))
                 .child(i18n::t(Msg::ColumnColor))
                 .child(i18n::t(Msg::ColumnPosition))
@@ -3456,22 +3483,21 @@ impl ClientView {
                             .px_2()
                             .py_1()
                             .border_b_1()
-                            .border_color(rgb(0x1f2023))
+                            .border_color(theme::rgb(theme::LINE))
                             .flex()
                             .items_center()
                             .gap_2()
                             .text_size(px(12.))
-                            .text_color(rgb(0xdbdee1))
+                            .text_color(theme::rgb(theme::TEXT))
                             .child(
                                 div()
                                     .w(px(16.))
                                     .h(px(16.))
                                     .rounded(px(8.))
-                                    .bg(rgb(u32::from_str_radix(
-                                        role_color.trim_start_matches('#'),
-                                        16,
-                                    )
-                                    .unwrap_or(0x99aab5)))
+                                    .bg(gpui::rgb(
+                                        u32::from_str_radix(role_color.trim_start_matches('#'), 16)
+                                            .unwrap_or(0x99aab5),
+                                    ))
                                     .child(format!("  {}", role_name)),
                             )
                             .child(role_color.clone())
@@ -3537,8 +3563,8 @@ impl ClientView {
                                                 .px_1()
                                                 .py_0p5()
                                                 .border_1()
-                                                .border_color(rgb(0x404249))
-                                                .bg(rgb(0x404249))
+                                                .border_color(theme::rgb(theme::EDGE))
+                                                .bg(theme::rgb(theme::BUTTON))
                                                 .text_size(px(10.))
                                                 .child(name.clone()),
                                             Press::new(
@@ -3558,8 +3584,8 @@ impl ClientView {
                                                 .px_1()
                                                 .py_0p5()
                                                 .border_1()
-                                                .border_color(rgb(0x8b0000))
-                                                .bg(rgb(0x8b0000))
+                                                .border_color(theme::rgb(theme::DANGER))
+                                                .bg(theme::rgb(theme::DANGER))
                                                 .text_size(px(10.))
                                                 .child(name),
                                             Press::new(
@@ -3603,13 +3629,13 @@ impl ClientView {
             .h_full()
             .flex()
             .flex_col()
-            .bg(rgb(0x2b2d31))
+            .bg(theme::rgb(theme::PANEL))
             .child(
                 div()
                     .px_3()
                     .py_2()
                     .border_b_1()
-                    .border_color(rgb(0x1f2023))
+                    .border_color(theme::rgb(theme::LINE))
                     .flex()
                     .items_center()
                     .gap_2()
@@ -3621,7 +3647,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
+                    .text_color(theme::rgb(theme::WARN))
                     .child(format!(
                         "{}: {}",
                         tx(Msg::LabeledError).replace("{label}", &tx(Msg::AutoMod)),
@@ -3639,7 +3665,7 @@ impl ClientView {
                     .child(
                         div()
                             .text_size(px(12.))
-                            .text_color(rgb(0xdbdee1))
+                            .text_color(theme::rgb(theme::TEXT))
                             .child(format!("{}: {}", tx(Msg::ServerPref), server_id)),
                     )
                     .child({
@@ -3649,8 +3675,8 @@ impl ClientView {
                                 .px_2()
                                 .py_1()
                                 .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
+                                .border_color(theme::rgb(theme::EDGE))
+                                .bg(theme::rgb(theme::BUTTON))
                                 .text_size(px(11.))
                                 .child(name.clone()),
                             Press::new("load-automod-btn", name.clone()),
@@ -3671,7 +3697,7 @@ impl ClientView {
                         .px_3()
                         .py_2()
                         .text_size(px(12.))
-                        .text_color(rgb(0x949ba4))
+                        .text_color(theme::rgb(theme::MUTED))
                         .child(i18n::t(Msg::NoAutoModRules)),
                 );
             } else {
@@ -3681,7 +3707,7 @@ impl ClientView {
                     .flex()
                     .gap_2()
                     .text_size(px(11.))
-                    .text_color(rgb(0x949ba4))
+                    .text_color(theme::rgb(theme::MUTED))
                     .child(i18n::t(Msg::ColumnType))
                     .child(i18n::t(Msg::ColumnEnabled))
                     .child(i18n::t(Msg::ColumnConfig))
@@ -3730,12 +3756,12 @@ impl ClientView {
                                 .px_2()
                                 .py_1()
                                 .border_b_1()
-                                .border_color(rgb(0x1f2023))
+                                .border_color(theme::rgb(theme::LINE))
                                 .flex()
                                 .items_center()
                                 .gap_2()
                                 .text_size(px(12.))
-                                .text_color(rgb(0xdbdee1))
+                                .text_color(theme::rgb(theme::TEXT))
                                 .child(rule_type.clone())
                                 .child(
                                     div()
@@ -3743,8 +3769,8 @@ impl ClientView {
                                         .px_2()
                                         .py_1()
                                         .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x383a3f))
+                                        .border_color(theme::rgb(theme::EDGE))
+                                        .bg(theme::rgb(theme::RAISED))
                                         .text_size(px(11.))
                                         .child(self.automod_enabled_text_field.clone()),
                                 )
@@ -3754,8 +3780,8 @@ impl ClientView {
                                         .px_2()
                                         .py_1()
                                         .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x383a3f))
+                                        .border_color(theme::rgb(theme::EDGE))
+                                        .bg(theme::rgb(theme::RAISED))
                                         .text_size(px(11.))
                                         .child(self.automod_config_text_field.clone()),
                                 )
@@ -3770,8 +3796,8 @@ impl ClientView {
                                                     .px_1()
                                                     .py_0p5()
                                                     .border_1()
-                                                    .border_color(rgb(0x404249))
-                                                    .bg(rgb(0x404249))
+                                                    .border_color(theme::rgb(theme::EDGE))
+                                                    .bg(theme::rgb(theme::BUTTON))
                                                     .text_size(px(10.))
                                                     .child(name.clone()),
                                                 Press::new(
@@ -3814,10 +3840,10 @@ impl ClientView {
                                                     .px_1()
                                                     .py_0p5()
                                                     .border_1()
-                                                    .border_color(rgb(0x8b0000))
-                                                    .bg(rgb(0x8b0000))
+                                                    .border_color(theme::rgb(theme::DANGER))
+                                                    .bg(theme::rgb(theme::DANGER))
                                                     .text_size(px(10.))
-                                                    .text_color(rgb(0xf04747))
+                                                    .text_color(theme::rgb(theme::TEXT))
                                                     .child(name.clone()),
                                                 Press::new(
                                                     format!("automod-cancel-{server_ix}"),
@@ -3864,12 +3890,12 @@ impl ClientView {
                                 .px_2()
                                 .py_1()
                                 .border_b_1()
-                                .border_color(rgb(0x1f2023))
+                                .border_color(theme::rgb(theme::LINE))
                                 .flex()
                                 .items_center()
                                 .gap_2()
                                 .text_size(px(12.))
-                                .text_color(rgb(0xdbdee1))
+                                .text_color(theme::rgb(theme::TEXT))
                                 .child(rule_type.clone())
                                 .child(if enabled {
                                     i18n::t(Msg::StateOn)
@@ -3880,7 +3906,7 @@ impl ClientView {
                                     div()
                                         .w(px(300.))
                                         .text_size(px(11.))
-                                        .text_color(rgb(0x949ba4))
+                                        .text_color(theme::rgb(theme::MUTED))
                                         .child(rule_config.to_string()),
                                 )
                                 .child(
@@ -3898,8 +3924,8 @@ impl ClientView {
                                                     .px_1()
                                                     .py_0p5()
                                                     .border_1()
-                                                    .border_color(rgb(0x404249))
-                                                    .bg(rgb(0x404249))
+                                                    .border_color(theme::rgb(theme::EDGE))
+                                                    .bg(theme::rgb(theme::BUTTON))
                                                     .text_size(px(10.))
                                                     .child(name),
                                                 Press::new(
@@ -3928,8 +3954,8 @@ impl ClientView {
                                                     .px_1()
                                                     .py_0p5()
                                                     .border_1()
-                                                    .border_color(rgb(0x404249))
-                                                    .bg(rgb(0x404249))
+                                                    .border_color(theme::rgb(theme::EDGE))
+                                                    .bg(theme::rgb(theme::BUTTON))
                                                     .text_size(px(10.))
                                                     .child(name.clone()),
                                                 Press::new(
@@ -3968,8 +3994,8 @@ impl ClientView {
                                                     .px_1()
                                                     .py_0p5()
                                                     .border_1()
-                                                    .border_color(rgb(0x8b0000))
-                                                    .bg(rgb(0x8b0000))
+                                                    .border_color(theme::rgb(theme::DANGER))
+                                                    .bg(theme::rgb(theme::DANGER))
                                                     .text_size(px(10.))
                                                     .child(name),
                                                 Press::new(
@@ -4004,7 +4030,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .border_t_1()
-                    .border_color(rgb(0x1f2023))
+                    .border_color(theme::rgb(theme::LINE))
                     .flex()
                     .flex_col()
                     .gap_1()
@@ -4024,8 +4050,8 @@ impl ClientView {
                                     .px_2()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x404249))
-                                    .bg(rgb(0x383a3f))
+                                    .border_color(theme::rgb(theme::EDGE))
+                                    .bg(theme::rgb(theme::RAISED))
                                     .text_size(px(11.))
                                     .child(self.automod_rule_type.clone()),
                             )
@@ -4036,8 +4062,8 @@ impl ClientView {
                                         .px_2()
                                         .py_1()
                                         .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
+                                        .border_color(theme::rgb(theme::EDGE))
+                                        .bg(theme::rgb(theme::BUTTON))
                                         .text_size(px(11.))
                                         .child(name),
                                     Press::new("automod-create", name),
@@ -4075,13 +4101,13 @@ impl ClientView {
             .h_full()
             .flex()
             .flex_col()
-            .bg(rgb(0x2b2d31))
+            .bg(theme::rgb(theme::PANEL))
             .child(
                 div()
                     .px_3()
                     .py_2()
                     .border_b_1()
-                    .border_color(rgb(0x1f2023))
+                    .border_color(theme::rgb(theme::LINE))
                     .flex()
                     .items_center()
                     .gap_2()
@@ -4097,7 +4123,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
+                    .text_color(theme::rgb(theme::WARN))
                     .child(format!(
                         "{}: {}",
                         tx(Msg::LabeledError).replace("{label}", &tx(Msg::Community)),
@@ -4112,8 +4138,8 @@ impl ClientView {
                         .px_2()
                         .py_1()
                         .border_1()
-                        .border_color(rgb(0x404249))
-                        .bg(rgb(0x404249))
+                        .border_color(theme::rgb(theme::EDGE))
+                        .bg(theme::rgb(theme::BUTTON))
                         .text_size(px(11.))
                         .child(name.clone()),
                     Press::new("load-community-btn", name.clone()),
@@ -4131,7 +4157,7 @@ impl ClientView {
                         .px_3()
                         .py_2()
                         .text_size(px(12.))
-                        .text_color(rgb(0x949ba4))
+                        .text_color(theme::rgb(theme::MUTED))
                         .child(tx(Msg::Loading)),
                 );
             }
@@ -4142,7 +4168,7 @@ impl ClientView {
                         .px_3()
                         .py_2()
                         .text_size(px(12.))
-                        .text_color(rgb(0x949ba4))
+                        .text_color(theme::rgb(theme::MUTED))
                         .child(i18n::t(Msg::NoCommunityServers)),
                 );
             } else if !moderation.community_servers.is_empty() {
@@ -4152,7 +4178,7 @@ impl ClientView {
                     .flex()
                     .gap_2()
                     .text_size(px(11.))
-                    .text_color(rgb(0x949ba4))
+                    .text_color(theme::rgb(theme::MUTED))
                     .child(i18n::t(Msg::ColumnServer))
                     .child(i18n::t(Msg::ColumnCategory))
                     .child(i18n::t(Msg::ColumnMembers))
@@ -4186,12 +4212,12 @@ impl ClientView {
                             .px_2()
                             .py_1()
                             .border_b_1()
-                            .border_color(rgb(0x1f2023))
+                            .border_color(theme::rgb(theme::LINE))
                             .flex()
                             .items_center()
                             .gap_2()
                             .text_size(px(12.))
-                            .text_color(rgb(0xdbdee1))
+                            .text_color(theme::rgb(theme::TEXT))
                             .child(server.name.clone())
                             .child(server.category.clone().unwrap_or_default())
                             .child(server.member_count.to_string())
@@ -4200,7 +4226,7 @@ impl ClientView {
                                 let look = div()
                                     .px_1()
                                     .py_0p5()
-                                    .bg(rgb(0x404249))
+                                    .bg(theme::rgb(theme::BUTTON))
                                     .text_size(px(10.))
                                     .child(join_label);
                                 if join_enabled {
@@ -4242,13 +4268,13 @@ impl ClientView {
             .h_full()
             .flex()
             .flex_col()
-            .bg(rgb(0x2b2d31))
+            .bg(theme::rgb(theme::PANEL))
             .child(
                 div()
                     .px_3()
                     .py_2()
                     .border_b_1()
-                    .border_color(rgb(0x1f2023))
+                    .border_color(theme::rgb(theme::LINE))
                     .flex()
                     .items_center()
                     .gap_2()
@@ -4264,7 +4290,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
+                    .text_color(theme::rgb(theme::WARN))
                     .child(format!(
                         "{}: {}",
                         tx(Msg::LabeledError).replace("{label}", &tx(Msg::Portability)),
@@ -4279,8 +4305,8 @@ impl ClientView {
                         .px_2()
                         .py_1()
                         .border_1()
-                        .border_color(rgb(0x404249))
-                        .bg(rgb(0x404249))
+                        .border_color(theme::rgb(theme::EDGE))
+                        .bg(theme::rgb(theme::BUTTON))
                         .text_size(px(11.))
                         .child(name.clone()),
                     Press::new("load-portability-btn", name.clone()),
@@ -4297,7 +4323,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .border_t_1()
-                    .border_color(rgb(0x1f2023))
+                    .border_color(theme::rgb(theme::LINE))
                     .flex()
                     .flex_col()
                     .gap_1()
@@ -4334,8 +4360,8 @@ impl ClientView {
                                 .px_2()
                                 .py_1()
                                 .border_1()
-                                .border_color(rgb(0x404249))
-                                .bg(rgb(0x404249))
+                                .border_color(theme::rgb(theme::EDGE))
+                                .bg(theme::rgb(theme::BUTTON))
                                 .text_size(px(11.))
                                 .child(name),
                             Press::new("download-portability-btn", name),
@@ -4354,53 +4380,55 @@ impl ClientView {
                         .px_3()
                         .py_2()
                         .text_size(px(12.))
-                        .text_color(rgb(0x949ba4))
+                        .text_color(theme::rgb(theme::MUTED))
                         .child(i18n::t(Msg::NoExportData)),
                 );
             }
             // Show download status/errors
             if let Some((data, filename)) = &moderation.portability_download {
-                panel =
-                    panel.child(
-                        div()
-                            .px_3()
-                            .py_2()
-                            .border_t_1()
-                            .border_color(rgb(0x1f2023))
-                            .bg(rgb(0x1a3c1a))
-                            .flex()
-                            .gap_2()
-                            .items_center()
-                            .child(div().text_size(px(11.)).text_color(rgb(0x4ade80)).child(
-                                format!(
+                panel = panel.child(
+                    div()
+                        .px_3()
+                        .py_2()
+                        .border_t_1()
+                        .border_color(theme::rgb(theme::LINE))
+                        .bg(theme::rgb(theme::GOOD_BACK))
+                        .flex()
+                        .gap_2()
+                        .items_center()
+                        .child(
+                            div()
+                                .text_size(px(11.))
+                                .text_color(theme::rgb(theme::GOOD))
+                                .child(format!(
                                     "✓ {}",
                                     i18n::tf(
                                         Msg::DownloadComplete,
                                         &[("file", filename), ("bytes", &data.len().to_string())]
                                     )
-                                ),
-                            ))
-                            .child({
-                                let name = i18n::t(Msg::SaveToDownloads);
-                                self.press(
-                                    div()
-                                        .px_2()
-                                        .py_1()
-                                        .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
-                                        .text_size(px(11.))
-                                        .child(name),
-                                    Press::new("save-portability-btn", name),
-                                    cx,
-                                    move |v, _, cx| {
-                                        let cmds = v.state.save_portability_download();
-                                        v.dispatch(cmds, cx);
-                                        cx.notify();
-                                    },
-                                )
-                            }),
-                    );
+                                )),
+                        )
+                        .child({
+                            let name = i18n::t(Msg::SaveToDownloads);
+                            self.press(
+                                div()
+                                    .px_2()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(theme::rgb(theme::EDGE))
+                                    .bg(theme::rgb(theme::BUTTON))
+                                    .text_size(px(11.))
+                                    .child(name),
+                                Press::new("save-portability-btn", name),
+                                cx,
+                                move |v, _, cx| {
+                                    let cmds = v.state.save_portability_download();
+                                    v.dispatch(cmds, cx);
+                                    cx.notify();
+                                },
+                            )
+                        }),
+                );
             }
             if let Some(error) = &moderation.portability_download_error {
                 panel = panel.child(
@@ -4408,10 +4436,10 @@ impl ClientView {
                         .px_3()
                         .py_2()
                         .border_t_1()
-                        .border_color(rgb(0x1f2023))
-                        .bg(rgb(0x3c1a1a))
+                        .border_color(theme::rgb(theme::LINE))
+                        .bg(theme::rgb(theme::BAD_BACK))
                         .text_size(px(11.))
-                        .text_color(rgb(0xf87171))
+                        .text_color(theme::rgb(theme::BAD))
                         .child(format!(
                             "✗ {}",
                             i18n::tf(Msg::DownloadFailed, &[("error", error)])
@@ -4424,10 +4452,10 @@ impl ClientView {
                         .px_3()
                         .py_2()
                         .border_t_1()
-                        .border_color(rgb(0x1f2023))
-                        .bg(rgb(0x1a3c1a))
+                        .border_color(theme::rgb(theme::LINE))
+                        .bg(theme::rgb(theme::GOOD_BACK))
                         .text_size(px(11.))
-                        .text_color(rgb(0x4ade80))
+                        .text_color(theme::rgb(theme::GOOD))
                         .child(format!(
                             "✓ {}",
                             i18n::tf(Msg::SavedTo, &[("path", saved_path)])
@@ -4436,48 +4464,50 @@ impl ClientView {
             }
             // Server export download status
             if let Some((data, filename)) = &moderation.server_portability_download {
-                panel =
-                    panel.child(
-                        div()
-                            .px_3()
-                            .py_2()
-                            .border_t_1()
-                            .border_color(rgb(0x1f2023))
-                            .bg(rgb(0x1a3c1a))
-                            .flex()
-                            .gap_2()
-                            .items_center()
-                            .child(div().text_size(px(11.)).text_color(rgb(0x4ade80)).child(
-                                format!(
+                panel = panel.child(
+                    div()
+                        .px_3()
+                        .py_2()
+                        .border_t_1()
+                        .border_color(theme::rgb(theme::LINE))
+                        .bg(theme::rgb(theme::GOOD_BACK))
+                        .flex()
+                        .gap_2()
+                        .items_center()
+                        .child(
+                            div()
+                                .text_size(px(11.))
+                                .text_color(theme::rgb(theme::GOOD))
+                                .child(format!(
                                     "✓ {} · {}",
                                     i18n::t(Msg::ServerExport),
                                     i18n::tf(
                                         Msg::DownloadComplete,
                                         &[("file", filename), ("bytes", &data.len().to_string())]
                                     )
-                                ),
-                            ))
-                            .child({
-                                let name = i18n::t(Msg::SaveToDownloads);
-                                self.press(
-                                    div()
-                                        .px_2()
-                                        .py_1()
-                                        .border_1()
-                                        .border_color(rgb(0x404249))
-                                        .bg(rgb(0x404249))
-                                        .text_size(px(11.))
-                                        .child(name),
-                                    Press::new("save-server-portability-btn", name),
-                                    cx,
-                                    move |v, _, cx| {
-                                        let cmds = v.state.save_server_portability_download();
-                                        v.dispatch(cmds, cx);
-                                        cx.notify();
-                                    },
-                                )
-                            }),
-                    );
+                                )),
+                        )
+                        .child({
+                            let name = i18n::t(Msg::SaveToDownloads);
+                            self.press(
+                                div()
+                                    .px_2()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(theme::rgb(theme::EDGE))
+                                    .bg(theme::rgb(theme::BUTTON))
+                                    .text_size(px(11.))
+                                    .child(name),
+                                Press::new("save-server-portability-btn", name),
+                                cx,
+                                move |v, _, cx| {
+                                    let cmds = v.state.save_server_portability_download();
+                                    v.dispatch(cmds, cx);
+                                    cx.notify();
+                                },
+                            )
+                        }),
+                );
             }
             if let Some(error) = &moderation.server_portability_download_error {
                 panel = panel.child(
@@ -4485,10 +4515,10 @@ impl ClientView {
                         .px_3()
                         .py_2()
                         .border_t_1()
-                        .border_color(rgb(0x1f2023))
-                        .bg(rgb(0x3c1a1a))
+                        .border_color(theme::rgb(theme::LINE))
+                        .bg(theme::rgb(theme::BAD_BACK))
                         .text_size(px(11.))
-                        .text_color(rgb(0xf87171))
+                        .text_color(theme::rgb(theme::BAD))
                         .child(format!(
                             "✗ {} · {}",
                             i18n::t(Msg::ServerExport),
@@ -4502,10 +4532,10 @@ impl ClientView {
                         .px_3()
                         .py_2()
                         .border_t_1()
-                        .border_color(rgb(0x1f2023))
-                        .bg(rgb(0x1a3c1a))
+                        .border_color(theme::rgb(theme::LINE))
+                        .bg(theme::rgb(theme::GOOD_BACK))
                         .text_size(px(11.))
-                        .text_color(rgb(0x4ade80))
+                        .text_color(theme::rgb(theme::GOOD))
                         .child(format!(
                             "✓ {} · {}",
                             i18n::t(Msg::ServerExport),
@@ -4528,8 +4558,8 @@ impl ClientView {
                 .px_3()
                 .py_2()
                 .border_t_1()
-                .border_color(rgb(0x1f2023))
-                .bg(rgb(0x3a2f1a))
+                .border_color(theme::rgb(theme::LINE))
+                .bg(theme::rgb(theme::WARN_BACK))
                 .child(self.form_view(&form, cx)),
         )
     }
@@ -4545,7 +4575,7 @@ impl ClientView {
             .px_3()
             .py_2()
             .border_b_1()
-            .border_color(rgb(0x1f2023))
+            .border_color(theme::rgb(theme::LINE))
             .flex()
             .items_center()
             .gap_2()
@@ -4553,7 +4583,7 @@ impl ClientView {
             .child(
                 div()
                     .text_size(px(11.))
-                    .text_color(rgb(0x949ba4))
+                    .text_color(theme::rgb(theme::MUTED))
                     .child(format!("– {}", isolate(&search.query))),
             )
             .child({
@@ -4563,7 +4593,7 @@ impl ClientView {
                         .px_1()
                         .py_1()
                         .rounded(px(4.))
-                        .when(focused, |d| d.bg(rgb(0x404249)))
+                        .when(focused, |d| d.bg(theme::rgb(theme::BUTTON)))
                         .child(name),
                     Press::new("search-close", i18n::t(Msg::Close)).node(a11y::SEARCH_PANEL.0),
                     cx,
@@ -4581,7 +4611,7 @@ impl ClientView {
             .h_full()
             .flex()
             .flex_col()
-            .bg(rgb(0x2b2d31))
+            .bg(theme::rgb(theme::PANEL))
             .child(header);
         if search.loading {
             panel = panel.child(
@@ -4589,7 +4619,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
+                    .text_color(theme::rgb(theme::MUTED))
                     .child(tx(Msg::Searching)),
             );
         } else if let Some(e) = search.error.as_deref() {
@@ -4598,7 +4628,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0xf0b232))
+                    .text_color(theme::rgb(theme::WARN))
                     .child(format!("{}: {e}", tx(Msg::SearchFailed))),
             );
         } else if search.hits.is_empty() {
@@ -4607,7 +4637,7 @@ impl ClientView {
                     .px_3()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(0x949ba4))
+                    .text_color(theme::rgb(theme::MUTED))
                     .child(tx(Msg::SearchNoResults)),
             );
         } else {
@@ -4615,7 +4645,7 @@ impl ClientView {
                 .px_3()
                 .py_1()
                 .text_size(px(11.))
-                .text_color(rgb(0x949ba4))
+                .text_color(theme::rgb(theme::MUTED))
                 .child(format!("{} {}", search.hits.len(), tx(Msg::SearchResults)));
             panel = panel.child(count_line);
             // Own the data each hit needs so the click closure can be 'static.
@@ -4664,9 +4694,14 @@ impl ClientView {
                                 .px_2()
                                 .py_1()
                                 .border_b_1()
-                                .border_color(rgb(0x1f2023))
-                                .when(selected, |d| d.bg(rgb(0x404249)).text_color(rgb(0xffffff)))
-                                .when(!selected, |d| d.cursor_pointer().text_color(rgb(0xdbdee1)))
+                                .border_color(theme::rgb(theme::LINE))
+                                .when(selected, |d| {
+                                    d.bg(theme::rgb(theme::BUTTON))
+                                        .text_color(theme::rgb(theme::STRONG))
+                                })
+                                .when(!selected, |d| {
+                                    d.cursor_pointer().text_color(theme::rgb(theme::TEXT))
+                                })
                                 .text_size(px(12.))
                                 .child(name.clone()),
                             Press::new(format!("search-hit-{}", ix), name.clone())
@@ -4698,7 +4733,7 @@ impl ClientView {
                             .px_3()
                             .py_1()
                             .text_size(px(12.))
-                            .text_color(rgb(0x949ba4))
+                            .text_color(theme::rgb(theme::MUTED))
                             .child(name),
                         Press::new("search-more", name),
                         cx,
@@ -4811,21 +4846,23 @@ impl ClientView {
         )
         .w(px(640.))
         .h(px(480.))
+        // The colour the eraser paints with, in every theme.
+        .bg(gpui::rgb(0x1f2023))
         .border_1()
-        .border_color(rgb(0x1f2023));
+        .border_color(theme::rgb(theme::LINE));
         let panel = div()
             .id("draw-panel")
             .px_4()
             .py_2()
             .border_t_1()
-            .border_color(rgb(0x1f2023))
+            .border_color(theme::rgb(theme::LINE))
             .flex()
             .flex_col()
             .gap_1()
             .child(div().font_weight(FontWeight::BOLD).child(i18n::t(Msg::DrawTogetherActivity)))
             .child(div().flex().gap_2().children([i18n::t(Msg::DrawToolPen), i18n::t(Msg::DrawToolEraser)].iter().enumerate().map(|(i, label)| {
-                let tool = if *label == "Eraser" { crate::draw_ui::Tool::Eraser } else { crate::draw_ui::Tool::Pen };
-                { let name = *label; self.press(div().px_2().py_1().border_1().border_color(rgb(0x1f2023)).child(name), Press::new(format!("tool-{}", i), name), cx, move |view, _, cx| {
+                let tool = if i == 1 { crate::draw_ui::Tool::Eraser } else { crate::draw_ui::Tool::Pen };
+                { let name = *label; self.press(div().px_2().py_1().border_1().border_color(theme::rgb(theme::LINE)).child(name), Press::new(format!("tool-{}", i), name), cx, move |view, _, cx| {
                         view.act(|s| {
                             if let Some(draw) = s.draw.as_mut() {
                                 draw.active_tool = tool;
@@ -4950,9 +4987,9 @@ impl ClientView {
                     }, cx);
                     cx.notify();
                 })))
-            .child(div().text_size(px(12.)).text_color(rgb(0xdbdee1)).child(i18n::tf(Msg::DrawStrokes, &[("n", &draw.strokes.len().to_string())])))
+            .child(div().text_size(px(12.)).text_color(theme::rgb(theme::TEXT)).child(i18n::tf(Msg::DrawStrokes, &[("n", &draw.strokes.len().to_string())])))
             .child(div().flex().gap_2().child(
-                { let name = i18n::t(Msg::DrawUndo); self.press(div().px_2().py_1().border_1().border_color(rgb(0x1f2023)).child(name), Press::new("draw-undo", name), cx, move |view, _, cx| {
+                { let name = i18n::t(Msg::DrawUndo); self.press(div().px_2().py_1().border_1().border_color(theme::rgb(theme::LINE)).child(name), Press::new("draw-undo", name), cx, move |view, _, cx| {
                         view.act(|s| {
                             let me = s.me.as_ref().map(|u| u.id.clone()).unwrap_or_default();
                             let (stroke_id, channel_id) = match s.draw.as_mut() {
@@ -4967,7 +5004,7 @@ impl ClientView {
                         cx.notify();
                     }) }
             ).child(
-                { let name = i18n::t(Msg::DrawClear); self.press(div().px_2().py_1().border_1().border_color(rgb(0x1f2023)).child(name), Press::new("draw-clear", name), cx, move |view, _, cx| {
+                { let name = i18n::t(Msg::DrawClear); self.press(div().px_2().py_1().border_1().border_color(theme::rgb(theme::LINE)).child(name), Press::new("draw-clear", name), cx, move |view, _, cx| {
                         view.act(|s| {
                             if let Some(draw) = s.draw.as_mut() {
                                 draw.clear();
@@ -4998,7 +5035,7 @@ impl ClientView {
                 .px_2()
                 .py_1()
                 .rounded(px(4.))
-                .bg(rgb(0x404249))
+                .bg(theme::rgb(theme::BUTTON))
                 .child(label)
         };
         let mut row = div().flex().flex_wrap().gap_1();
@@ -6096,12 +6133,16 @@ impl ClientView {
             .px_2()
             .py_1()
             .rounded(px(4.))
-            .when(selected, |d| d.bg(rgb(0x404249)).text_color(rgb(0xffffff)))
+            .when(selected, |d| {
+                d.bg(theme::rgb(theme::BUTTON))
+                    .text_color(theme::rgb(theme::STRONG))
+            })
             .when(selected && focused, |d| {
-                d.border_1().border_color(rgb(0x5865f2))
+                d.border_1().border_color(theme::rgb(theme::CHOSEN_EDGE))
             })
             .when(unread > 0, |d| {
-                d.font_weight(FontWeight::BOLD).text_color(rgb(0xf2f3f5))
+                d.font_weight(FontWeight::BOLD)
+                    .text_color(theme::rgb(theme::STRONG))
             })
             .child(crate::social::channel_name(c))
             .when(unread > 0, |d| {
@@ -6109,8 +6150,8 @@ impl ClientView {
                     div()
                         .px_1()
                         .rounded(px(8.))
-                        .bg(rgb(0xda373c))
-                        .text_color(rgb(0xffffff))
+                        .bg(theme::rgb(theme::BADGE))
+                        .text_color(theme::rgb(theme::ON_BADGE))
                         .text_size(px(11.))
                         .child(unread.to_string()),
                 )
@@ -6217,7 +6258,7 @@ impl ClientView {
                 let look = div()
                     .px_1()
                     .rounded(px(4.))
-                    .bg(rgb(if open { 0x5865f2 } else { 0x2b2d31 }))
+                    .bg(theme::rgb(if open { theme::CHOSEN } else { theme::PANEL }))
                     .child(icon);
                 let press = Press::new(format!("panel-{panel:?}"), i18n::t(label));
                 self.press(look, press.on(open), cx, move |v, _, cx| {
@@ -6253,6 +6294,26 @@ impl ClientView {
         }
     }
 
+    /// The picture of somebody, or their initials. The name stands next to it, so it says nothing to
+    /// a screen reader.
+    fn face(&self, name: &str, face: Option<&crate::messaging::Face>) -> gpui::Div {
+        let look = div().flex_none().size(px(FACE)).mt(px(2.));
+        let picture = face.and_then(|f| f.picture.as_ref());
+        if let Some(picture) = picture.and_then(|url| self.images.get(url)) {
+            let picture = img(picture.clone()).size_full().rounded(px(FACE / 2.));
+            return look.child(picture.object_fit(gpui::ObjectFit::Cover));
+        }
+        let color = face.and_then(|f| f.color).unwrap_or(0x4752c4);
+        look.rounded(px(FACE / 2.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui::rgb(color))
+            .text_color(theme::on(color))
+            .text_size(px(13.))
+            .child(crate::messaging::initials(name))
+    }
+
     fn row_element(&self, ix: usize, pane: Pane, cx: &mut Context<Self>) -> gpui::AnyElement {
         let log = match pane {
             Pane::Main => self.state.current_log(),
@@ -6263,14 +6324,14 @@ impl ClientView {
             return div().into_any_element();
         };
         let (status, color) = match &row.delivery {
-            Delivery::Sent => (None, rgb(0xdbdee1)),
+            Delivery::Sent => (None, theme::rgb(theme::TEXT)),
             Delivery::Sending { .. } => (
                 Some(i18n::t(Msg::DeliverySending).to_string()),
-                rgb(0x949ba4),
+                theme::rgb(theme::MUTED),
             ),
             Delivery::Failed { error, .. } => (
                 Some(i18n::tf(Msg::DeliveryFailedWithError, &[("error", error)])),
-                rgb(0xf23f43),
+                theme::rgb(theme::BAD),
             ),
         };
         // Mentions: `<@id>` resolved to names, the signed-in user's highlighted.
@@ -6294,8 +6355,8 @@ impl ClientView {
                     Segment::Mention { label, me } => div()
                         .px_0p5()
                         .rounded(px(3.))
-                        .bg(rgb(if me { 0x5c4a1e } else { 0x3c4270 }))
-                        .text_color(rgb(if me { 0xf0b232 } else { 0xc9cdfb }))
+                        .bg(theme::rgb(if me { theme::FOR_ME } else { theme::MARKED }))
+                        .text_color(theme::rgb(if me { theme::WARN } else { theme::MENTION }))
                         .child(label),
                 }
             }));
@@ -6315,7 +6376,7 @@ impl ClientView {
                     actions = actions.child({
                         let name = format!("{emoji} {}", users.len());
                         self.press(
-                            button(name.clone()).when(mine, |d| d.bg(rgb(0x3c4270))),
+                            button(name.clone()).when(mine, |d| d.bg(theme::rgb(theme::MARKED))),
                             Press::new(
                                 format!("react-{}-{emoji}", row.id),
                                 format!("{emoji} {}", users.len()),
@@ -6385,7 +6446,7 @@ impl ClientView {
                     actions = actions.child({
                         let name = i18n::t(Msg::Delete).to_string();
                         self.press(
-                            button(name.clone()).text_color(rgb(0xf23f43)),
+                            button(name.clone()).text_color(theme::rgb(theme::BAD)),
                             Press::new(format!("delete-{}", row.id), name.clone())
                                 .of_row(!main, &row.id),
                             cx,
@@ -6500,39 +6561,71 @@ impl ClientView {
                 .children(picture)
         });
         let edited = meta.is_some_and(|m| m.edited);
+        let automatic = meta.is_some_and(|m| m.automatic);
+        let at = (row.created_at > 0.0).then(|| time_of(row.created_at as i64));
         let here = self.on_row(!main, &row.id);
         div()
             .relative()
             .px_4()
             .py_1()
-            .when(here, |d| d.bg(rgb(0x3a3c43)))
+            .when(here, |d| d.bg(theme::rgb(theme::HERE)))
             .flex()
-            .flex_col()
+            .gap_2()
+            .child(self.face(&row.author, meta.map(|m| &m.face)))
             .child(
                 div()
+                    .flex_1()
+                    .min_w_0()
                     .flex()
-                    .gap_2()
+                    .flex_col()
                     .child(
                         div()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(0xf2f3f5))
-                            .child(row.author.clone()),
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(theme::rgb(theme::STRONG))
+                                    .child(row.author.clone()),
+                            )
+                            .when(automatic, |d| {
+                                d.child(
+                                    div()
+                                        .px_1()
+                                        .rounded(px(3.))
+                                        .bg(theme::rgb(theme::CHOSEN))
+                                        .text_size(px(10.))
+                                        .child(i18n::t(Msg::BotBadge)),
+                                )
+                            })
+                            .children(at.map(|at| {
+                                div()
+                                    .text_size(px(11.))
+                                    .text_color(theme::rgb(theme::MUTED))
+                                    .child(at)
+                            }))
+                            .when(edited, |d| {
+                                d.child(
+                                    div()
+                                        .text_size(px(11.))
+                                        .text_color(theme::rgb(theme::MUTED))
+                                        .child(i18n::t(Msg::Edited).to_string()),
+                                )
+                            }),
                     )
-                    .when(edited, |d| {
-                        d.child(
-                            div()
-                                .text_size(px(11.))
-                                .text_color(rgb(0x949ba4))
-                                .child(i18n::t(Msg::Edited).to_string()),
-                        )
-                    }),
+                    .when(!row.content.is_empty(), |d| d.child(content))
+                    .children(sound)
+                    .children(sticker)
+                    .children(attachment)
+                    .children(status.map(|s| {
+                        div()
+                            .text_size(px(11.))
+                            .text_color(theme::rgb(theme::MUTED))
+                            .child(s)
+                    }))
+                    .child(actions),
             )
-            .when(!row.content.is_empty(), |d| d.child(content))
-            .children(sound)
-            .children(sticker)
-            .children(attachment)
-            .children(status.map(|s| div().text_size(px(11.)).text_color(rgb(0x949ba4)).child(s)))
-            .child(actions)
             .when(main, |d| {
                 d.child(a11y::track(a11y::message_id(ix), &self.bounds))
             })
@@ -6603,8 +6696,8 @@ impl ClientView {
             .flex()
             .items_center()
             .justify_center()
-            .bg(rgb(0x1e1f22))
-            .text_color(rgb(0xdbdee1))
+            .bg(theme::rgb(theme::FIELD))
+            .text_color(theme::rgb(theme::TEXT))
             .on_action(cx.listener(|_, _: &FocusNext, w, _| w.focus_next()))
             .on_action(cx.listener(|_, _: &FocusPrev, w, _| w.focus_prev()))
             .child(
@@ -6614,7 +6707,7 @@ impl ClientView {
                     .flex()
                     .flex_col()
                     .gap_3()
-                    .bg(rgb(0x2b2d31))
+                    .bg(theme::rgb(theme::PANEL))
                     .rounded(px(8.))
                     .child(div().text_size(px(20.)).child("Bridge"))
                     .children(form.map(|f| self.form_view(&f, cx))),
@@ -6699,7 +6792,7 @@ impl ClientView {
                 div()
                     .px_2()
                     .rounded(px(4.))
-                    .bg(rgb(0x248046))
+                    .bg(theme::rgb(theme::GO))
                     .child(name.clone()),
                 Press::new("update-restart", name),
                 cx,
@@ -6725,7 +6818,7 @@ impl ClientView {
                         .px_2()
                         .py_1()
                         .rounded(px(4.))
-                        .when(selected, |d| d.bg(rgb(0x404249)))
+                        .when(selected, |d| d.bg(theme::rgb(theme::BUTTON)))
                         .children(picture)
                         .children(sign)
                         .child(name.clone()),
@@ -6752,7 +6845,10 @@ impl ClientView {
                         .px_2()
                         .py_1()
                         .rounded(px(4.))
-                        .when(active, |d| d.bg(rgb(0x404249)).text_color(rgb(0xffffff)))
+                        .when(active, |d| {
+                            d.bg(theme::rgb(theme::BUTTON))
+                                .text_color(theme::rgb(theme::STRONG))
+                        })
                         .child(name.clone()),
                     Press::new(format!("voice-channel-{i}"), name.clone())
                         .node(a11y::voice_channel_id(i)),
@@ -6790,7 +6886,7 @@ impl ClientView {
                 div()
                     .px_1()
                     .rounded(px(4.))
-                    .bg(rgb(if on { 0xda373c } else { 0x404249 }))
+                    .bg(theme::rgb(if on { theme::STOP } else { theme::BUTTON }))
                     .child(label)
             };
             let devices = &self.state.audio_devices;
@@ -6902,7 +6998,7 @@ impl ClientView {
                         div()
                             .px_1()
                             .rounded(px(4.))
-                            .bg(rgb(0x404249))
+                            .bg(theme::rgb(theme::BUTTON))
                             .child(name.clone()),
                         Press::new("voice-leave", name.clone()).node(a11y::VOICE_LEAVE.0),
                         cx,
@@ -6944,9 +7040,13 @@ impl ClientView {
                         .rounded(px(4.))
                         .flex()
                         .justify_between()
-                        .when(selected, |d| d.bg(rgb(0x404249)).text_color(rgb(0xffffff)))
+                        .when(selected, |d| {
+                            d.bg(theme::rgb(theme::BUTTON))
+                                .text_color(theme::rgb(theme::STRONG))
+                        })
                         .when(c.unread > 0 && !selected, |d| {
-                            d.font_weight(FontWeight::BOLD).text_color(rgb(0xf2f3f5))
+                            d.font_weight(FontWeight::BOLD)
+                                .text_color(theme::rgb(theme::STRONG))
                         })
                         .child(name.clone())
                         .when(c.unread > 0, |d| {
@@ -6954,8 +7054,8 @@ impl ClientView {
                                 div()
                                     .px_1()
                                     .rounded(px(8.))
-                                    .bg(rgb(0xda373c))
-                                    .text_color(rgb(0xffffff))
+                                    .bg(theme::rgb(theme::BADGE))
+                                    .text_color(theme::rgb(theme::ON_BADGE))
                                     .text_size(px(11.))
                                     .child(c.unread.to_string()),
                             )
@@ -6995,7 +7095,7 @@ impl ClientView {
                 .flex()
                 .flex_col()
                 .border_l_1()
-                .border_color(rgb(0x1f2023))
+                .border_color(theme::rgb(theme::LINE))
                 .child(
                     div()
                         .px_3()
@@ -7021,7 +7121,9 @@ impl ClientView {
                         .track_focus(&self.thread_focus)
                         .relative()
                         .flex_1()
-                        .when(thread_focused, |d| d.border_1().border_color(rgb(0x5865f2)))
+                        .when(thread_focused, |d| {
+                            d.border_1().border_color(theme::rgb(theme::CHOSEN_EDGE))
+                        })
                         .on_action(cx.listener(|v, _: &ListUp, w, cx| {
                             if v.move_cursor(true, -1, w, cx) {
                                 let cmds = v.state.load_older_thread();
@@ -7069,7 +7171,11 @@ impl ClientView {
                             .mb_2()
                             .px_2()
                             .rounded(px(4.))
-                            .bg(rgb(if target_thread { 0x3c4270 } else { 0x2b2d31 }))
+                            .bg(theme::rgb(if target_thread {
+                                theme::MARKED
+                            } else {
+                                theme::PANEL
+                            }))
                             .text_size(px(12.))
                             .child(name),
                         Press::new("thread-target", name),
@@ -7091,8 +7197,8 @@ impl ClientView {
             .key_context(CTX_ROOT)
             .size_full()
             .flex()
-            .bg(rgb(0x313338))
-            .text_color(rgb(0xdbdee1))
+            .bg(theme::rgb(theme::GROUND))
+            .text_color(theme::rgb(theme::TEXT))
             .text_size(px(15.))
             .on_action(cx.listener(|_, _: &FocusNext, w, _| w.focus_next()))
             .on_action(cx.listener(|_, _: &FocusPrev, w, _| w.focus_prev()))
@@ -7325,7 +7431,7 @@ impl ClientView {
                     .h_full()
                     .flex()
                     .flex_col()
-                    .bg(rgb(0x2b2d31))
+                    .bg(theme::rgb(theme::PANEL))
                     .child(
                         div()
                             .relative()
@@ -7409,8 +7515,8 @@ impl ClientView {
                                                 div()
                                                     .px_1()
                                                     .rounded(px(8.))
-                                                    .bg(rgb(0xf0b232))
-                                                    .text_color(rgb(0x1f2023))
+                                                    .bg(theme::rgb(theme::NOTICE))
+                                                    .text_color(theme::rgb(theme::ON_NOTICE))
                                                     .text_size(px(11.))
                                                     .child(name.clone()),
                                                 Press::new("mentions-badge", name.clone()),
@@ -7427,7 +7533,7 @@ impl ClientView {
                             .child(
                                 div()
                                     .text_size(px(11.))
-                                    .text_color(rgb(0x949ba4))
+                                    .text_color(theme::rgb(theme::MUTED))
                                     .child(i18n::t(Msg::DmGroupHint)),
                             ),
                     ),
@@ -7444,7 +7550,7 @@ impl ClientView {
                             .px_4()
                             .py_2()
                             .border_b_1()
-                            .border_color(rgb(0x1f2023))
+                            .border_color(theme::rgb(theme::LINE))
                             .font_weight(FontWeight::BOLD)
                             .flex()
                             .flex_wrap()
@@ -7468,7 +7574,7 @@ impl ClientView {
                             .relative()
                             .flex_1()
                             .when(messages_focused, |d| {
-                                d.border_1().border_color(rgb(0x5865f2))
+                                d.border_1().border_color(theme::rgb(theme::CHOSEN_EDGE))
                             })
                             .on_action(cx.listener(|v, _: &ListUp, w, cx| {
                                 if v.move_cursor(false, -1, w, cx) {
@@ -7515,7 +7621,7 @@ impl ClientView {
                             div()
                                 .px_4()
                                 .text_size(px(12.))
-                                .text_color(rgb(0xf0b232))
+                                .text_color(theme::rgb(theme::WARN))
                                 .child(name.clone()),
                             Press::new("notice", name.clone()),
                             cx,
@@ -7532,7 +7638,7 @@ impl ClientView {
                                 div()
                                     .px_4()
                                     .text_size(px(12.))
-                                    .text_color(rgb(0x949ba4))
+                                    .text_color(theme::rgb(theme::MUTED))
                                     .child(name),
                                 Press::new("edit-banner", name),
                                 cx,
@@ -7661,7 +7767,7 @@ impl ClientView {
                             .px_4()
                             .pb_2()
                             .text_size(px(12.))
-                            .text_color(rgb(0x949ba4))
+                            .text_color(theme::rgb(theme::MUTED))
                             .child(status)
                             .children(update)
                             .child(a11y::track(a11y::STATUS.0, &map)),
@@ -7682,8 +7788,10 @@ impl Render for Hint {
             .px_2()
             .py_1()
             .rounded(px(4.))
-            .bg(rgb(0x111214))
-            .text_color(rgb(0xf2f3f5))
+            .bg(theme::rgb(theme::HINT))
+            .border_1()
+            .border_color(theme::rgb(theme::EDGE))
+            .text_color(theme::rgb(theme::STRONG))
             .text_size(px(12.))
             .child(self.0)
     }
@@ -7695,7 +7803,7 @@ fn channel_heading(name: &str) -> gpui::Div {
         .px_2()
         .pt_2()
         .text_size(px(11.))
-        .text_color(rgb(0x949ba4))
+        .text_color(theme::rgb(theme::MUTED))
         .child(name.to_string())
 }
 

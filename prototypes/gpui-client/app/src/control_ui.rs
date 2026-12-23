@@ -6,9 +6,10 @@
 use bridge_controller_pass::{GameInput, GameTarget};
 use gpui::{
     Context, KeyDownEvent, KeyUpEvent, ModifiersChangedEvent, MouseButton, Pixels, Point, Window,
-    div, prelude::*, px, rgb,
+    div, prelude::*, px,
 };
 
+use crate::theme;
 use crate::{
     a11y,
     control::{
@@ -409,16 +410,16 @@ impl ClientView {
             .py_1()
             .rounded(px(4.))
             .border_1()
-            .border_color(rgb(match item.tone {
-                Tone::Chosen => 0x5865f2,
-                _ => 0x404249,
+            .border_color(theme::rgb(match item.tone {
+                Tone::Chosen => theme::CHOSEN_EDGE,
+                _ => theme::EDGE,
             }))
-            .bg(rgb(match item.tone {
-                Tone::Danger => 0xa12d2f,
-                _ => 0x404249,
+            .bg(theme::rgb(match item.tone {
+                Tone::Danger => theme::DANGER,
+                _ => theme::BUTTON,
             }))
             .track_focus(focus)
-            .focus(|d| d.border_color(rgb(0xffffff)))
+            .focus(|d| d.border_color(theme::rgb(theme::STRONG)))
             .child(if item.tone == Tone::Chosen {
                 format!("✓ {}", item.label)
             } else {
@@ -446,9 +447,9 @@ impl ClientView {
             .justify_center()
             .p_2()
             .rounded(px(4.))
-            .bg(rgb(0x1e1f22))
+            .bg(theme::rgb(theme::FIELD))
             .border_2()
-            .border_color(rgb(if focused { 0x23a55a } else { 0x404249 }))
+            .border_color(theme::rgb(if focused { theme::LIVE } else { theme::EDGE }))
             .child(pad_label(i18n::locale(), focused))
             .child(a11y::track(a11y::CONTROL_PAD.0, &self.bounds))
             .on_key_down(cx.listener(|v, e: &KeyDownEvent, _, cx| {
@@ -541,12 +542,12 @@ impl ClientView {
             .my_1()
             .p_2()
             .rounded(px(4.))
-            .bg(rgb(0x2b2d31))
+            .bg(theme::rgb(theme::PANEL))
             .border_1()
-            .border_color(rgb(match ui.host {
+            .border_color(theme::rgb(match ui.host {
                 // Someone else acts on this computer.
-                HostUi::Active { .. } => 0xda373c,
-                _ => 0x404249,
+                HostUi::Active { .. } => theme::STOP,
+                _ => theme::EDGE,
             }))
             .child(i18n::text(l, Msg::ControlTitle))
             .child(status.child(a11y::track(a11y::CONTROL_STATUS.0, &self.bounds)));

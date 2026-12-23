@@ -14,7 +14,7 @@ use std::{
 };
 
 use bridge_voice::video::{I420Frame, VideoKind, VideoSink, VideoSource};
-use gpui::{ObjectFit, RenderImage, Window, div, img, prelude::*, px, rgb};
+use gpui::{ObjectFit, RenderImage, Window, div, img, prelude::*, px};
 
 /// The newest picture of one remote producer.
 pub struct Tile {
@@ -303,7 +303,7 @@ impl Render for VideoGrid {
                                 .id(gpui::SharedString::from(format!("video-{producer}")))
                                 .w(w)
                                 .h(h)
-                                .bg(rgb(0x000000))
+                                .bg(gpui::rgb(0x000000))
                                 .relative()
                                 .child(img(image).size_full().object_fit(ObjectFit::Contain))
                                 .children(name.map(|name| {

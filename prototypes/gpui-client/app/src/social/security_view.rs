@@ -2,12 +2,13 @@
 
 use std::sync::Arc;
 
-use gpui::{AnyElement, Context, Image, ImageFormat, IntoElement, div, img, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, Image, ImageFormat, IntoElement, div, img, prelude::*, px};
 
 use super::view::{GREY, RED, heading, line, panel, row, state_of};
 use super::{SecurityStep, SecurityWords};
 use crate::i18n::{self, Msg, t, tf};
 use crate::state::Command;
+use crate::theme;
 use crate::ui::ClientView;
 
 impl ClientView {
@@ -178,7 +179,7 @@ impl ClientView {
         let picture = enrolment.picture.clone().map(|png| {
             let picture = Arc::new(Image::from_bytes(ImageFormat::Png, png));
             div()
-                .bg(rgb(0xffffff))
+                .bg(gpui::rgb(0xffffff))
                 .child(img(picture).size(px(200.)))
                 .size(px(200.))
         });
@@ -209,7 +210,7 @@ impl ClientView {
         Some(
             div()
                 .child(line(t(Msg::BackupCodesOnce), RED))
-                .child(line(codes.join("   "), 0xffffff))
+                .child(line(codes.join("   "), theme::STRONG))
                 .child(row().child(copy).child(close)),
         )
     }

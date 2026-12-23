@@ -968,6 +968,14 @@ pub enum Msg {
     ForumEditPost,
     ForumDeleteAsk,
     ControlXwaylandOnly,
+    Theme,
+    ThemeSystem,
+    ThemeDark,
+    ThemeLight,
+    ThemeAmoled,
+    ThemeAurora,
+    ThemeMidnight,
+    BotBadge,
 }
 
 pub struct Entry {
@@ -983,7 +991,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 953] = [
+pub static CATALOG: [Entry; 961] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -16136,6 +16144,126 @@ pub static CATALOG: [Entry; 953] = [
             "Dans cette session Wayland, seuls les jeux passant par X11 (XWayland) peuvent être choisis",
         ],
     ),
+    e(
+        Msg::Theme,
+        None,
+        [
+            "Tema",
+            "Theme",
+            "Tema",
+            "Тема",
+            "テーマ",
+            "테마",
+            "主题",
+            "Tema",
+            "Design",
+            "Thème",
+        ],
+    ),
+    e(
+        Msg::ThemeSystem,
+        None,
+        [
+            "Sistemle aynı",
+            "Same as system",
+            "Igual que el sistema",
+            "Как в системе",
+            "システムに合わせる",
+            "시스템과 동일",
+            "跟随系统",
+            "Igual ao sistema",
+            "Wie das System",
+            "Comme le système",
+        ],
+    ),
+    e(
+        Msg::ThemeDark,
+        None,
+        [
+            "Koyu",
+            "Dark",
+            "Oscuro",
+            "Тёмная",
+            "ダーク",
+            "다크",
+            "深色",
+            "Escuro",
+            "Dunkel",
+            "Sombre",
+        ],
+    ),
+    e(
+        Msg::ThemeLight,
+        None,
+        [
+            "Açık",
+            "Light",
+            "Claro",
+            "Светлая",
+            "ライト",
+            "라이트",
+            "浅色",
+            "Claro",
+            "Hell",
+            "Clair",
+        ],
+    ),
+    e(
+        Msg::ThemeAmoled,
+        None,
+        [
+            "AMOLED", "AMOLED", "AMOLED", "AMOLED", "AMOLED", "AMOLED", "AMOLED", "AMOLED",
+            "AMOLED", "AMOLED",
+        ],
+    ),
+    e(
+        Msg::ThemeAurora,
+        None,
+        [
+            "Aurora",
+            "Aurora",
+            "Aurora",
+            "Аврора",
+            "オーロラ",
+            "오로라",
+            "极光",
+            "Aurora",
+            "Aurora",
+            "Aurore",
+        ],
+    ),
+    e(
+        Msg::ThemeMidnight,
+        None,
+        [
+            "Gece Yarısı",
+            "Midnight",
+            "Medianoche",
+            "Полночь",
+            "ミッドナイト",
+            "미드나이트",
+            "午夜",
+            "Meia-noite",
+            "Mitternacht",
+            "Minuit",
+        ],
+    ),
+    e(
+        Msg::BotBadge,
+        None,
+        [
+            "BOT",
+            "BOT",
+            "BOT",
+            "БОТ",
+            "BOT",
+            "BOT",
+            "机器人",
+            "BOT",
+            "BOT",
+            "BOT",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -16162,7 +16290,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::ControlXwaylandOnly as usize + 1,
+            Msg::BotBadge as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

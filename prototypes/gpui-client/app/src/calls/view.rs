@@ -1,12 +1,13 @@
 //! The call on screen: who, how far, and what can be done.
 
-use gpui::{AnyElement, Context, IntoElement, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, IntoElement, div, prelude::*, px};
 
 use super::{Call, Phase};
 use crate::a11y;
 use crate::i18n::{self, Locale, Msg, t};
 use crate::media::CaptureTarget;
 use crate::press::Press;
+use crate::theme;
 use crate::ui::ClientView;
 
 /// What is said about a call. The time is left out: it would be read aloud every second.
@@ -62,7 +63,11 @@ impl ClientView {
         };
         let button = |id: &'static str, sign: &'static str, msg, video| {
             let label = i18n::tf(msg, &[("name", whom.name())]);
-            let look = div().px_1().rounded(px(4.)).bg(rgb(0x248046)).child(sign);
+            let look = div()
+                .px_1()
+                .rounded(px(4.))
+                .bg(theme::rgb(theme::GO))
+                .child(sign);
             let start = move |v: &mut Self, _: &mut gpui::Window, cx: &mut Context<Self>| {
                 v.act(|s| s.start_call(video), cx)
             };
@@ -80,7 +85,11 @@ impl ClientView {
     pub(crate) fn call_bar(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let call = self.state.call.as_ref()?;
         let button = |key: &'static str, msg, color| {
-            let look = div().px_2().rounded(px(4.)).bg(rgb(color)).child(t(msg));
+            let look = div()
+                .px_2()
+                .rounded(px(4.))
+                .bg(theme::rgb(color))
+                .child(t(msg));
             (look, Press::new(key, t(msg)))
         };
         let mut bar = div()
@@ -91,7 +100,7 @@ impl ClientView {
             .gap_2()
             .px_4()
             .py_2()
-            .bg(rgb(0x1f3a2a))
+            .bg(theme::rgb(theme::GOOD_BACK))
             .child(format!("📞 {}", status(i18n::locale(), call)))
             .child(a11y::track(a11y::CALL_STATUS.0, &self.bounds));
         if call.phase == Phase::Active {
@@ -101,12 +110,16 @@ impl ClientView {
                 .child(format!("🎙 {}%  🔈 {}%", levels.mic, levels.speaker));
         }
         if call.phase == Phase::Incoming {
-            let (look, press) = button("call-accept", Msg::CallAccept, 0x248046);
+            let (look, press) = button("call-accept", Msg::CallAccept, theme::GO);
             bar = bar.child(self.press(look, press, cx, |v, _, cx| v.act(|s| s.accept_call(), cx)));
         } else {
             let muted = self.state.voice_prefs.muted;
             let msg = if muted { Msg::Unmute } else { Msg::Mute };
-            let (look, press) = button("call-mute", msg, if muted { 0xda373c } else { 0x404249 });
+            let (look, press) = button(
+                "call-mute",
+                msg,
+                if muted { theme::STOP } else { theme::BUTTON },
+            );
             bar = bar.child(self.press(look, press.on(muted), cx, |v, _, cx| {
                 v.act(|s| s.toggle_mute(), cx)
             }));
@@ -118,7 +131,11 @@ impl ClientView {
                 Some(bridge_voice::video::VideoKind::Screen) => Msg::ShareStop,
                 _ => msg,
             };
-            let (look, press) = button("call-camera", msg, if on { 0x5865f2 } else { 0x404249 });
+            let (look, press) = button(
+                "call-camera",
+                msg,
+                if on { theme::CHOSEN } else { theme::BUTTON },
+            );
             bar = bar.child(self.press(look, press.on(on), cx, move |v, _, cx| {
                 let target = (!on).then_some(CaptureTarget::AnyCamera);
                 v.act(|s| s.show_in_call(target), cx)
@@ -129,7 +146,7 @@ impl ClientView {
         } else {
             Msg::CallEnd
         };
-        let (look, press) = button("call-end", end, 0xda373c);
+        let (look, press) = button("call-end", end, theme::STOP);
         let end = self.press(look, press, cx, |v, _, cx| v.act(|s| s.end_call(), cx));
         Some(bar.child(end).into_any_element())
     }

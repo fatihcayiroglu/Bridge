@@ -26,6 +26,7 @@ mod sound_prefs;
 pub mod stage;
 mod stage_view;
 pub mod state;
+pub mod theme;
 pub mod ui;
 pub mod updates;
 pub mod upload_sessions;

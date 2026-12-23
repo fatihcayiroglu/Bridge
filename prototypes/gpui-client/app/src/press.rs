@@ -10,12 +10,11 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui::accessibility::accesskit::{Action, Node, NodeId, Role, Toggled};
-use gpui::{
-    ClickEvent, Context, Div, FocusHandle, SharedString, Stateful, Window, prelude::*, rgb,
-};
+use gpui::{ClickEvent, Context, Div, FocusHandle, SharedString, Stateful, Window, prelude::*};
 
 use crate::a11y;
 use crate::state::Row;
+use crate::theme;
 use crate::ui::ClientView;
 
 const BASE: u64 = 1_000_000_000;
@@ -163,10 +162,10 @@ impl ClientView {
             .relative()
             .cursor_pointer()
             .border_1()
-            .when(chosen, |d| d.border_color(rgb(0xf2f3f5)))
+            .when(chosen, |d| d.border_color(theme::rgb(theme::STRONG)))
             .when_some(focus, |d, focus| {
                 d.track_focus(&focus.tab_index(LAST).tab_stop(true))
-                    .focus(|s| s.border_color(rgb(0xf2f3f5)))
+                    .focus(|s| s.border_color(theme::rgb(theme::STRONG)))
             })
             .on_click(cx.listener(move |v, _: &ClickEvent, window, cx| run(v, window, cx)))
             .child(a11y::track(id.0, &self.bounds))

@@ -29,6 +29,7 @@
 // The catalogue lives in src/i18n/ (owned by G4) and is declared in lib.rs (R1, applied by G2).
 use crate::i18n;
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 
 use gpui::accessibility::accesskit::{
@@ -466,6 +467,16 @@ fn words(l: Locale, s: &AppState, log: &ChannelLog, row: &Row) -> String {
         notes::without_words(l, meta, seconds)
     });
     named.unwrap_or_else(|| row.content.clone())
+}
+
+/// The row, with a word after the name when nobody wrote it by hand.
+fn by_name<'a>(l: Locale, log: &ChannelLog, row: &'a Row) -> Cow<'a, Row> {
+    if !log.meta.get(&row.id).is_some_and(|meta| meta.automatic) {
+        return Cow::Borrowed(row);
+    }
+    let mut row = row.clone();
+    row.author = format!("{} ({})", row.author, i18n::text(l, Msg::BotBadge));
+    Cow::Owned(row)
 }
 
 /// Accessible label of a message row in locale `l`: "{author}: {content}", plus the delivery state.
@@ -1148,8 +1159,13 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
     nodes.push((MESSAGES, list));
     for (id, (i, row)) in ids.iter().zip(rows.iter().enumerate().skip(first)) {
         let mut item = Node::new(Role::ListItem);
-        let said = s.current_log().map(|log| words(l, s, log, row));
-        item.set_label(message_label(l, row, &said.unwrap_or_default()));
+        if let Some(log) = s.current_log() {
+            item.set_label(message_label(
+                l,
+                &by_name(l, log, row),
+                &words(l, s, log, row),
+            ));
+        }
         item.add_action(Action::ScrollIntoView);
         item.add_action(Action::Focus);
         let buttons = v.press_nodes(Some((false, &row.id)));
@@ -1195,7 +1211,8 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         nodes.push((THREAD_LIST, tlist));
         for (id, (i, row)) in tids.iter().zip(trows.iter().enumerate().skip(tfirst)) {
             let mut item = Node::new(Role::ListItem);
-            item.set_label(message_label(l, row, &words(l, s, &pane.log, row)));
+            let said = words(l, s, &pane.log, row);
+            item.set_label(message_label(l, &by_name(l, &pane.log, row), &said));
             item.add_action(Action::ScrollIntoView);
             item.add_action(Action::Focus);
             let buttons = v.press_nodes(Some((true, &row.id)));

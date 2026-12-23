@@ -59,10 +59,50 @@ pub struct ConvSummary {
     pub last_at: f64,
 }
 
+/// What stands next to the name of somebody.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Face {
+    pub picture: Option<String>,
+    /// Behind the initials, while there is no picture.
+    pub color: Option<u32>,
+}
+
+impl Face {
+    /// From anything the server describes a person in.
+    pub fn of(fields: &serde_json::Map<String, serde_json::Value>) -> Self {
+        let text = |key| fields.get(key).and_then(|v| v.as_str());
+        let color = text("avatarColor").and_then(|c| c.strip_prefix('#'));
+        let color = color.filter(|c| c.len() == 6);
+        Self {
+            picture: text("avatarUrl")
+                .filter(|url| !url.is_empty())
+                .map(str::to_string),
+            color: color.and_then(|c| u32::from_str_radix(c, 16).ok()),
+        }
+    }
+}
+
+/// The first letters of the first two words of `name`.
+pub fn initials(name: &str) -> String {
+    let words = name.split_whitespace().take(2);
+    let letters = words.filter_map(|word| word.chars().find(|c| c.is_alphanumeric()));
+    letters.flat_map(char::to_uppercase).collect()
+}
+
+/// Whether a bot or a webhook wrote it. They choose their own names, so the name does not tell; the
+/// server says it.
+fn automatic(m: &Message) -> bool {
+    let bot = m.extra.get("botId").and_then(|id| id.as_str());
+    bot.is_some_and(|id| !id.is_empty())
+        || m.extra.get("isWebhook").and_then(|w| w.as_bool()) == Some(true)
+}
+
 /// Row data beyond `state::Row`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RowMeta {
     pub author_id: Option<String>,
+    pub face: Face,
+    pub automatic: bool,
     pub reactions: Reactions,
     pub attachment: Option<Attachment>,
     pub edited: bool,
@@ -82,6 +122,8 @@ impl RowMeta {
     pub fn of(m: &Message) -> Self {
         Self {
             author_id: m.author_id.clone(),
+            face: Face::of(&m.extra),
+            automatic: automatic(m),
             reactions: m.reactions.clone(),
             attachment: m.attachment.clone(),
             edited: m.edited,

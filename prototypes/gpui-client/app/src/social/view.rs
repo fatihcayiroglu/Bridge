@@ -1,6 +1,6 @@
 //! The panels: friends, pinned messages, saved messages, polls, messages sent later.
 
-use gpui::{AnyElement, Context, FontWeight, IntoElement, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, FontWeight, IntoElement, div, prelude::*, px};
 
 use bridge_net::{
     Category, Channel, ChannelSetting, Coming, EVERYONE, EventScope, ForumSort, Poll, PostFlag,
@@ -17,6 +17,7 @@ use super::{
 use crate::i18n::{self, Msg, t};
 use crate::press::Press;
 use crate::state::{AppState, Command};
+use crate::theme::{self, Paint, Theme};
 use crate::ui::{ClientView, now_ms};
 
 fn coming_label(coming: Coming) -> Msg {
@@ -29,9 +30,9 @@ fn coming_label(coming: Coming) -> Msg {
 
 type Run = Box<dyn Fn(&mut ClientView, &mut Context<ClientView>)>;
 
-pub(crate) const GREY: u32 = 0x949ba4;
-const YELLOW: u32 = 0xf0b232;
-pub(crate) const RED: u32 = 0xf23f43;
+pub(crate) const GREY: Paint = theme::MUTED;
+const YELLOW: Paint = theme::WARN;
+pub(crate) const RED: Paint = theme::BAD;
 const HOUR_MS: i64 = 3_600_000;
 const QUARTER_MS: i64 = HOUR_MS / 4;
 
@@ -56,7 +57,7 @@ pub(super) fn panel(id: &'static str, title: Msg) -> gpui::Stateful<gpui::Div> {
         .gap_1()
         .px_3()
         .py_2()
-        .bg(rgb(0x2b2d31))
+        .bg(theme::rgb(theme::PANEL))
         .text_size(px(12.))
         .child(
             div()
@@ -66,8 +67,8 @@ pub(super) fn panel(id: &'static str, title: Msg) -> gpui::Stateful<gpui::Div> {
         )
 }
 
-pub(crate) fn line(text: impl Into<String>, color: u32) -> gpui::Div {
-    div().text_color(rgb(color)).child(text.into())
+pub(crate) fn line(text: impl Into<String>, color: Paint) -> gpui::Div {
+    div().text_color(theme::rgb(color)).child(text.into())
 }
 
 pub(crate) fn heading(text: impl Into<String>) -> gpui::Div {
@@ -130,7 +131,7 @@ impl ClientView {
         let look = div()
             .px_2()
             .rounded(px(4.))
-            .bg(rgb(0x404249))
+            .bg(theme::rgb(theme::BUTTON))
             .child(t(label));
         let name = if about.is_empty() {
             t(label).to_string()
@@ -163,7 +164,7 @@ impl ClientView {
         };
         row()
             .p_2()
-            .bg(rgb(0x3a2f1a))
+            .bg(theme::rgb(theme::WARN_BACK))
             .child(format!("{}: {}?", t(label), confirm.name))
             .child(self.small(
                 "friend-confirm".into(),
@@ -375,10 +376,10 @@ impl ClientView {
             .gap_1()
             .py_1()
             .border_b_1()
-            .border_color(rgb(0x1f2023))
+            .border_color(theme::rgb(theme::LINE))
             .child(line(
                 text.clone(),
-                if item.unavailable { GREY } else { 0xdbdee1 },
+                if item.unavailable { GREY } else { theme::TEXT },
             ))
             .children(reminded.or(reminder).map(|r| line(r, GREY)))
             .child(actions)
@@ -396,8 +397,8 @@ impl ClientView {
             let look = div()
                 .px_1()
                 .rounded(px(4.))
-                .bg(rgb(0x2b2d31))
-                .text_color(rgb(color))
+                .bg(theme::rgb(theme::PANEL))
+                .text_color(theme::rgb(color))
                 .text_size(px(12.))
                 .child(t(label));
             let press = Press::new(format!("{key}-{row_id}"), t(label)).of_row(false, row_id);
@@ -410,11 +411,16 @@ impl ClientView {
             let label = if pinned { Msg::Unpin } else { Msg::Pin };
             let run =
                 move |v: &mut Self, cx: &mut Context<Self>| v.act(|s| s.set_pin(&id, !pinned), cx);
-            buttons.push(button("pin", label, 0xdbdee1, Box::new(run)));
+            buttons.push(button("pin", label, theme::TEXT, Box::new(run)));
         }
         let id = row_id.to_string();
         let run = move |v: &mut Self, cx: &mut Context<Self>| v.act(|s| s.save_row(&id), cx);
-        buttons.push(button("save", Msg::SaveForLater, 0xdbdee1, Box::new(run)));
+        buttons.push(button(
+            "save",
+            Msg::SaveForLater,
+            theme::TEXT,
+            Box::new(run),
+        ));
         if let Some((user_id, name)) = self.state.blockable(row_id) {
             let run = move |v: &mut Self, cx: &mut Context<Self>| {
                 let change = FriendChange::Block {
@@ -452,7 +458,7 @@ impl ClientView {
         let look = div()
             .px_2()
             .rounded(px(4.))
-            .bg(rgb(if on { 0x5865f2 } else { 0x404249 }))
+            .bg(theme::rgb(if on { theme::CHOSEN } else { theme::BUTTON }))
             .child(label.to_string());
         let name = match about {
             "" => label.to_string(),
@@ -582,7 +588,7 @@ impl ClientView {
         div()
             .p_2()
             .rounded(px(6.))
-            .bg(rgb(0x2b2d31))
+            .bg(theme::rgb(theme::PANEL))
             .child(open)
             .child(
                 row()
@@ -804,7 +810,7 @@ impl ClientView {
             .gap_1()
             .p_2()
             .rounded(px(6.))
-            .bg(rgb(0x232428))
+            .bg(theme::rgb(theme::ASIDE))
             .child(title)
             .children(options)
             .children(fixed.then(|| line(t(Msg::PollVoteFixed), GREY)))
@@ -1245,7 +1251,7 @@ impl ClientView {
         for (at, channel) in list.iter().enumerate() {
             view = view.children(heading_above(&list, at).map(|name| line(name, GREY)));
             let (id, name) = (channel.id.clone(), &channel.name);
-            let line = row().child(line(channel_name(channel), 0xf2f3f5));
+            let line = row().child(line(channel_name(channel), theme::STRONG));
             let asked = question == Some(&Ask::DeleteChannel(id.clone()));
             view = view.child(if asked {
                 line.child(self.server_question(&Ask::DeleteChannel(id), name, cx))
@@ -1281,7 +1287,7 @@ impl ClientView {
         }
         if let Some(link) = self.state.invite_link() {
             let copy = link.to_string();
-            view = view.child(line(link, 0xf2f3f5)).child(self.small(
+            view = view.child(line(link, theme::STRONG)).child(self.small(
                 "invite-copy".into(),
                 Msg::CopyLink,
                 link,
@@ -1323,7 +1329,7 @@ impl ClientView {
                 let look = div()
                     .px_2()
                     .rounded(px(4.))
-                    .bg(rgb(if on { 0x5865f2 } else { 0x404249 }))
+                    .bg(theme::rgb(if on { theme::CHOSEN } else { theme::BUTTON }))
                     .child(name.clone());
                 let press = Press::new(format!("group-pick-{id}"), name).on(on);
                 view = view.child(self.press(look, press, cx, move |v, _, cx| {
@@ -1453,7 +1459,11 @@ impl ClientView {
             true => ("↑", Msg::MoveUp),
             false => ("↓", Msg::MoveDown),
         };
-        let look = div().px_2().rounded(px(4.)).bg(rgb(0x404249)).child(mark);
+        let look = div()
+            .px_2()
+            .rounded(px(4.))
+            .bg(theme::rgb(theme::BUTTON))
+            .child(mark);
         let key = format!("{what}-move-{up}-{id}");
         let press = Press::new(key, format!("{}: {name}", t(label)));
         self.press(look, press, cx, move |v, _, cx| v.act(&run, cx))
@@ -1475,7 +1485,7 @@ impl ClientView {
 
     fn category_row(&self, category: &Category, cx: &Context<Self>) -> AnyElement {
         let (id, name) = (category.id.clone(), &category.name);
-        let look = row().child(line(name.clone(), 0xf2f3f5));
+        let look = row().child(line(name.clone(), theme::STRONG));
         let ask = Ask::DeleteCategory(id.clone());
         if self.state.server_question() == Some(&ask) {
             return look
@@ -1526,7 +1536,7 @@ impl ClientView {
         let look = div()
             .px_2()
             .rounded(px(4.))
-            .bg(rgb(if on { 0x5865f2 } else { 0x404249 }))
+            .bg(theme::rgb(if on { theme::CHOSEN } else { theme::BUTTON }))
             .child(label.to_string());
         let press = Press::new(key, format!("{}: {label}", t(what))).on(on);
         self.press(look, press, cx, move |v, _, cx| {
@@ -1619,7 +1629,7 @@ impl ClientView {
                 };
                 self.chip_about(key, t(choice), t(label), now == allowed, cx, set)
             });
-            let name = div().flex_1().child(line(t(label), 0xf2f3f5));
+            let name = div().flex_1().child(line(t(label), theme::STRONG));
             parts.push(row().child(name).children(chips).into_any_element());
         }
         parts
@@ -1694,7 +1704,7 @@ impl ClientView {
             let look = div()
                 .px_2()
                 .rounded(px(4.))
-                .bg(rgb(if on { 0x5865f2 } else { 0x404249 }))
+                .bg(theme::rgb(if on { theme::CHOSEN } else { theme::BUTTON }))
                 .child(label.to_string());
             (look, Press::new(key, name).on(on))
         };
@@ -1716,7 +1726,23 @@ impl ClientView {
         let hide = self.press(look, press, cx, |v, _, cx| {
             v.act(|s| s.toggle_presence_hidden(), cx)
         });
-        view.child(row().pt_2().child(hide)).into_any_element()
+        let themes = [(None, "system", Msg::ThemeSystem)]
+            .into_iter()
+            .chain(Theme::ALL.map(|(theme, key, label)| (Some(theme), key, label)));
+        let mut colours = row();
+        for (theme, key, label) in themes {
+            let on = theme::choice() == theme;
+            let name = format!("{}: {}", t(Msg::Theme), t(label));
+            let (look, press) = choice(format!("theme-{key}"), t(label), name, on);
+            colours = colours.child(self.press(look, press, cx, move |v, _, cx| {
+                v.state.choose_theme(theme);
+                theme::apply(cx);
+            }));
+        }
+        view.child(row().pt_2().child(hide))
+            .child(heading(t(Msg::Theme)))
+            .child(colours)
+            .into_any_element()
     }
 
     pub(crate) fn save_profile(&mut self, cx: &mut Context<Self>) {

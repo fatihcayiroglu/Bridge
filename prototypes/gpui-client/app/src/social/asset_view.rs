@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use gpui::{AnyElement, Context, IntoElement, PathPromptOptions, div, img, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, IntoElement, PathPromptOptions, div, img, prelude::*, px};
 
 use bridge_net::{Sound, SoundView, StickerPack};
 
@@ -11,6 +11,7 @@ use super::{LOUDNESS, Loudness, Naming, SoundChange, StickerChange};
 use crate::i18n::{self, Msg, t};
 use crate::press::Press;
 use crate::state::{AppState, Command};
+use crate::theme;
 use crate::ui::{ClientView, now_ms};
 
 const STICKER: f32 = 72.;
@@ -138,7 +139,7 @@ impl ClientView {
             let look = div()
                 .p_1()
                 .rounded(px(4.))
-                .bg(rgb(0x313338))
+                .bg(theme::rgb(theme::GROUND))
                 .child(match picture {
                     Some(picture) => img(picture)
                         .max_w(px(STICKER))
@@ -249,7 +250,7 @@ impl ClientView {
         let look = div()
             .px_2()
             .rounded(px(4.))
-            .bg(rgb(0x404249))
+            .bg(theme::rgb(theme::BUTTON))
             .child(format!("▶ {} {name}", sound.emoji));
         let press = Press::new(
             format!("sound-{id}"),

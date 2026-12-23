@@ -893,7 +893,9 @@ impl ChannelLog {
         if m.kind == "voice_message" && m.voice.is_none() {
             self.new_voices.push(m.id.clone());
         }
-        self.meta.insert(m.id.clone(), RowMeta::of(m));
+        let meta = RowMeta::of(m);
+        self.new_images.extend(meta.face.picture.clone());
+        self.meta.insert(m.id.clone(), meta);
         self.upsert(row_from(m));
     }
 
@@ -1088,6 +1090,8 @@ pub struct AppState {
     pub voice_prefs: VoicePrefs,
     pub sound_loudness: social::Loudness,
     pub(crate) sound: crate::sound_prefs::SoundPrefs,
+    /// Where the choice of colours is kept.
+    pub(crate) theme_file: Option<std::path::PathBuf>,
     /// Pictures that no message brought: stickers, servers, this person.
     pub(crate) pictures: Vec<String>,
     pub audio_devices: AudioDevices,

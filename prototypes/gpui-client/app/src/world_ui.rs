@@ -14,9 +14,10 @@ use bridge_game_core::{
 };
 use gpui::{
     Context, Div, KeyDownEvent, KeyUpEvent, ObjectFit, RenderImage, Rgba, Task, Window, div, img,
-    prelude::*, px, relative, rgb,
+    prelude::*, px, relative,
 };
 
+use crate::theme;
 use crate::{
     a11y,
     control::Person,
@@ -508,13 +509,17 @@ impl ClientView {
             .py_1()
             .rounded(px(4.))
             .border_1()
-            .border_color(rgb(if chosen { 0x5865f2 } else { 0x404249 }))
-            .bg(rgb(match item.tone {
-                Tone::Danger => 0xa12d2f,
-                _ => 0x404249,
+            .border_color(theme::rgb(if chosen {
+                theme::CHOSEN_EDGE
+            } else {
+                theme::EDGE
+            }))
+            .bg(theme::rgb(match item.tone {
+                Tone::Danger => theme::DANGER,
+                _ => theme::BUTTON,
             }))
             .track_focus(&self.world_focus[slot])
-            .focus(|d| d.border_color(rgb(0xffffff)))
+            .focus(|d| d.border_color(theme::rgb(theme::STRONG)))
             .children(self.swatch(&item.act))
             .child(if chosen {
                 format!("✓ {}", item.label)
@@ -553,9 +558,9 @@ impl ClientView {
             .h(px(HEIGHT as f32 * 0.8))
             .overflow_hidden()
             .rounded(px(4.))
-            .bg(rgb(0x1e1f22))
+            .bg(theme::rgb(theme::FIELD))
             .border_2()
-            .border_color(rgb(if focused { 0x23a55a } else { 0x404249 }))
+            .border_color(theme::rgb(if focused { theme::LIVE } else { theme::EDGE }))
             .children(picture.map(|p| img(p.image.clone()).size_full().object_fit(ObjectFit::Fill)))
             .children(labels.iter().map(|(name, [x, y])| {
                 div()
@@ -571,7 +576,7 @@ impl ClientView {
                         div()
                             .px_1()
                             .rounded(px(3.))
-                            .bg(gpui::rgba(0x1e1f22cc))
+                            .bg(theme::veil(theme::FIELD))
                             .text_size(px(12.))
                             .truncate()
                             .child(name.clone()),
@@ -638,9 +643,9 @@ impl ClientView {
             .my_1()
             .p_2()
             .rounded(px(4.))
-            .bg(rgb(0x2b2d31))
+            .bg(theme::rgb(theme::PANEL))
             .border_1()
-            .border_color(rgb(0x404249))
+            .border_color(theme::rgb(theme::EDGE))
             .child(i18n::text(l, Msg::WorldTitle))
             .child(status);
         if self.state.world.is_some() {

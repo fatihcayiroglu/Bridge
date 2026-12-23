@@ -7,7 +7,7 @@ use gpui::{
     accessibility::accesskit::{Action, Live, Node, NodeId, Role, Toggled},
     div,
     prelude::*,
-    px, rgb,
+    px,
 };
 
 use bridge_net::Repeat;
@@ -18,6 +18,7 @@ use crate::i18n::{self, Locale, Msg};
 use crate::messaging::report::Reason;
 use crate::social::{BotWriting, ChannelKind, EventWriting, GroupWriting, Naming, Writing};
 use crate::state::{AppState, Panel, SignIn};
+use crate::theme;
 use crate::ui::ClientView;
 
 const BASE: u64 = 9_000_300;
@@ -1187,7 +1188,7 @@ impl ClientView {
                 .id("report-form")
                 .px_4()
                 .py_2()
-                .bg(rgb(0x2b2d31))
+                .bg(theme::rgb(theme::PANEL))
                 .child(self.form_view(&form, cx))
                 .into_any_element(),
         )
@@ -1236,11 +1237,15 @@ impl ClientView {
                 .px_3()
                 .py_1()
                 .border_1()
-                .border_color(rgb(0x404249))
-                .bg(rgb(if chosen { 0x5865f2 } else { 0x404249 }))
+                .border_color(theme::rgb(theme::EDGE))
+                .bg(theme::rgb(if chosen {
+                    theme::CHOSEN
+                } else {
+                    theme::BUTTON
+                }))
                 .cursor_pointer()
                 .track_focus(&self.form_focus[at])
-                .focus(|d| d.border_color(rgb(0xffffff)))
+                .focus(|d| d.border_color(theme::rgb(theme::STRONG)))
                 .child(i18n::t(button.label()))
                 .child(a11y::track(button.id().0, map))
                 .on_click(cx.listener(move |v, _: &ClickEvent, _, cx| {
@@ -1249,7 +1254,9 @@ impl ClientView {
         };
         let field = |f: &Field| {
             // A filled field no longer says what it is for.
-            let name = div().text_color(rgb(0xb5bac1)).child(i18n::t(f.label()));
+            let name = div()
+                .text_color(theme::rgb(theme::MUTED))
+                .child(i18n::t(f.label()));
             div().child(name).child(
                 div()
                     .relative()
@@ -1275,11 +1282,11 @@ impl ClientView {
             .children(form.hint.clone())
             .children((!form.choices.is_empty()).then(|| row(&form.choices)))
             .children(form.fields.iter().map(field))
-            .children(
-                form.error
-                    .as_ref()
-                    .map(|e| div().text_color(rgb(0xf87171)).child(format!("✗ {e}"))),
-            )
+            .children(form.error.as_ref().map(|e| {
+                div()
+                    .text_color(theme::rgb(theme::BAD))
+                    .child(format!("✗ {e}"))
+            }))
             .child(row(&form.buttons))
             .child(a11y::track(FORM.0, map))
             .into_any_element()

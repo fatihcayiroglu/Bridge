@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gpui::{AnyElement, Context, Hsla, IntoElement, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, Hsla, IntoElement, div, prelude::*, px};
 
 use super::Stage;
 use crate::a11y;
@@ -10,6 +10,7 @@ use crate::i18n::{self, Locale, Msg, t};
 use crate::messaging::RowMeta;
 use crate::press::Press;
 use crate::state::Row;
+use crate::theme;
 use crate::ui::{ClientView, button};
 
 const BAR_HEIGHT: f32 = 24.0;
@@ -65,7 +66,7 @@ fn wave(bars: &[u8], heard: f32, now: Hsla) -> AnyElement {
             .bg(if ix < until {
                 now
             } else {
-                rgb(0x6d6f78).into()
+                theme::rgb(theme::FAINT).into()
             })
     };
     div()
@@ -88,15 +89,19 @@ impl ClientView {
             .gap_2()
             .px_4()
             .py_2()
-            .bg(rgb(0x2b2d31))
+            .bg(theme::rgb(theme::PANEL))
             .child(format!("🎤 {}", status(i18n::locale(), draft)))
             .child(a11y::track(a11y::NOTE_STATUS.0, &self.bounds));
         if let Stage::Recording { length, level } = draft.stage {
             let loud = div()
                 .h_full()
                 .w(px(60.0 * level.clamp(0.0, 1.0)))
-                .bg(rgb(0x23a55a));
-            let meter = div().h(px(6.)).w(px(60.)).bg(rgb(0x1e1f22)).child(loud);
+                .bg(theme::rgb(theme::LIVE));
+            let meter = div()
+                .h(px(6.))
+                .w(px(60.))
+                .bg(theme::rgb(theme::FIELD))
+                .child(loud);
             bar = bar.child(clock(length)).child(meter);
         }
         if !matches!(draft.stage, Stage::Opening | Stage::Sending) {
@@ -159,7 +164,7 @@ impl ClientView {
         if let Some(bars) = info.map(|i| &i.bars).filter(|bars| !bars.is_empty()) {
             let whole = length.unwrap_or_default().as_secs_f32().max(0.001);
             let heard = (at.as_secs_f32() / whole).min(1.0);
-            line = line.child(wave(bars, heard, rgb(0x5865f2).into()));
+            line = line.child(wave(bars, heard, theme::rgb(theme::CHOSEN_EDGE).into()));
         }
         line = line.children(match (playing, length) {
             (Some(_), Some(length)) => Some(format!("{} / {}", clock(at), clock(length))),

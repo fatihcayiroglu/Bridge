@@ -1,10 +1,11 @@
 //! The stage this person is at: who speaks, who listens, and what they may do.
 
-use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px, rgb};
+use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px};
 
 use crate::i18n::{self, Msg, t};
 use crate::social::view::{GREY, RED, heading, line, row};
 use crate::stage::{Act, Person, Stage};
+use crate::theme;
 use crate::ui::ClientView;
 
 /// More rows would fill the window; how many there are is said.
@@ -50,7 +51,7 @@ impl ClientView {
                 .gap_1()
                 .px_4()
                 .py_2()
-                .bg(rgb(0x2b2d31))
+                .bg(theme::rgb(theme::PANEL))
                 .text_size(px(12.))
                 .child(
                     div()
