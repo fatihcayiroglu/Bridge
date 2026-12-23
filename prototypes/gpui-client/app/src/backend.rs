@@ -21,6 +21,7 @@ use tokio::{
 
 use bridge_voice::devices::{self, VoiceControls};
 
+use crate::alerts::Attention;
 use crate::{
     calls,
     control::{
@@ -826,6 +827,12 @@ async fn run(
                 RealtimeEvent::Other { event, payload } => {
                     if let Some(change) = AccessChange::from_realtime(&event, &payload) {
                         if fwd.send(NetEvent::AccessChanged(change)).is_err() {
+                            break;
+                        }
+                        continue;
+                    }
+                    if let Some(meant) = Attention::from_realtime(&event, &payload) {
+                        if fwd.send(NetEvent::Attention(meant)).is_err() {
                             break;
                         }
                         continue;

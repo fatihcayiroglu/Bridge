@@ -806,6 +806,8 @@ pub enum NetEvent {
     /// Friends, pinned and saved messages.
     Social(social::Event),
     Call(calls::Event),
+    /// Somebody mentioned this person or answered them in a channel.
+    Attention(crate::alerts::Attention),
     InviteResult {
         generation: u64,
         result: Result<String, String>,
@@ -995,6 +997,8 @@ pub struct PendingModeration {
 #[derive(Debug, Default)]
 pub struct AppState {
     pub(crate) hidden_in_tray: bool,
+    /// For the notices of the operating system.
+    pub alerts: crate::alerts::Alerts,
     pub(crate) refresh_history_on_restore: bool,
     pub me: Option<User>,
     pub sign_in: SignIn,
@@ -3133,12 +3137,23 @@ impl AppState {
         let reconnected = is_online && prev_conn == Some(ConnState::Reconnecting);
         let from_offline = is_online && prev_conn == Some(ConnState::Offline);
         let mut cmds = match ev {
-            NetEvent::Messaging(ev) => self.apply_messaging(ev),
+            NetEvent::Messaging(ev) => {
+                self.alert_message(&ev);
+                self.apply_messaging(ev)
+            }
+            NetEvent::Attention(attention) => {
+                self.alert_attention(attention);
+                vec![]
+            }
             NetEvent::Search(ev) => self.apply_search(ev),
             NetEvent::Notifications(ev) => self.apply_notifications(ev),
             NetEvent::Moderation(ev) => self.apply_moderation(ev),
             NetEvent::Social(ev) => self.apply_social(ev),
-            NetEvent::Call(ev) => self.apply_call(ev),
+            NetEvent::Call(ev) => {
+                let cmds = self.apply_call(ev);
+                self.alert_call();
+                cmds
+            }
             ev => self.apply_core(ev),
         };
         if self.selected_server != prev_server {
@@ -3214,7 +3229,7 @@ impl AppState {
             NetEvent::Search(_) => vec![],
             NetEvent::Notifications(_) => vec![],
             NetEvent::Moderation(_) => vec![],
-            NetEvent::Social(_) | NetEvent::Call(_) => vec![],
+            NetEvent::Social(_) | NetEvent::Call(_) | NetEvent::Attention(_) => vec![],
             NetEvent::SignInNeeded => {
                 // After a failure the form is there already, and says what went wrong.
                 if !matches!(self.sign_in, SignIn::Credentials { .. }) {

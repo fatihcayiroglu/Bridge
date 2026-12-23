@@ -81,7 +81,7 @@ pub enum UploadRecovery {
 }
 
 impl AppState {
-    fn me_id(&self) -> Option<&str> {
+    pub(crate) fn me_id(&self) -> Option<&str> {
         self.me.as_ref().map(|u| u.id.as_str())
     }
 

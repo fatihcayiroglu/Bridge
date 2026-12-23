@@ -2257,6 +2257,19 @@ impl ClientView {
                             .child(tx(Msg::ServerPref)),
                     ),
             );
+        let label = tx(Msg::SystemNotices);
+        let on = self.state.alerts.on();
+        let look = div()
+            .m_3()
+            .px_2()
+            .rounded(px(4.))
+            .bg(rgb(if on { 0x5865f2 } else { 0x404249 }))
+            .child(label.clone());
+        let press = Press::new("system-notices", label).on(on);
+        panel = panel.child(self.press(look, press, cx, |v, _, cx| {
+            v.state.toggle_alerts();
+            cx.notify();
+        }));
         if notifications.prefs_loading {
             panel = panel.child(
                 div()

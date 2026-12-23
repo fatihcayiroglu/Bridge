@@ -9,6 +9,7 @@
 pub mod deeplink;
 pub mod fsutil;
 pub mod global_hotkeys;
+pub mod notify;
 pub mod ptt;
 pub mod shortcuts;
 pub mod single_instance;

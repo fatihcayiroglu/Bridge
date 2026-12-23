@@ -707,6 +707,15 @@ pub enum Msg {
     SlowOff,
     SecondsN,
     HoursN,
+    AlertMention,
+    AlertReply,
+    AlertThread,
+    AlertWatchWord,
+    AlertMessage,
+    SystemNotices,
+    TrayOpen,
+    TrayQuit,
+    TrayUnread,
 }
 
 pub struct Entry {
@@ -722,7 +731,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 692] = [
+pub static CATALOG: [Entry; 701] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -11699,6 +11708,150 @@ pub static CATALOG: [Entry; 692] = [
             "{n} h",
         ],
     ),
+    e(
+        Msg::AlertMention,
+        None,
+        [
+            "{name} senden bahsetti",
+            "{name} mentioned you",
+            "{name} te mencionó",
+            "{name}: вас упомянули",
+            "{name}さんがあなたをメンションしました",
+            "{name}님이 회원님을 언급했습니다",
+            "{name} 提到了你",
+            "{name} mencionou-te",
+            "{name} hat dich erwähnt",
+            "{name} vous a mentionné",
+        ],
+    ),
+    e(
+        Msg::AlertReply,
+        None,
+        [
+            "{name} sana yanıt verdi",
+            "{name} replied to you",
+            "{name} te respondió",
+            "{name}: новый ответ вам",
+            "{name}さんがあなたに返信しました",
+            "{name}님이 회원님에게 답장했습니다",
+            "{name} 回复了你",
+            "{name} respondeu-te",
+            "{name} hat dir geantwortet",
+            "{name} vous a répondu",
+        ],
+    ),
+    e(
+        Msg::AlertThread,
+        None,
+        [
+            "{name} bir konuya yanıt yazdı",
+            "{name} replied in a thread",
+            "{name} respondió en un hilo",
+            "{name}: новый ответ в ветке",
+            "{name}さんがスレッドに返信しました",
+            "{name}님이 스레드에 답장했습니다",
+            "{name} 在讨论串中回复了",
+            "{name} respondeu num tópico",
+            "{name} hat in einem Thread geantwortet",
+            "{name} a répondu dans un fil",
+        ],
+    ),
+    e(
+        Msg::AlertWatchWord,
+        None,
+        [
+            "{name}, izlediğin bir kelimeyi yazdı",
+            "{name} wrote a word you watch",
+            "{name} escribió una palabra que sigues",
+            "{name}: сообщение со словом, за которым вы следите",
+            "{name}さんが監視中の単語を書きました",
+            "{name}님이 주시 중인 단어를 썼습니다",
+            "{name} 写了你关注的词",
+            "{name} escreveu uma palavra que segues",
+            "{name} hat ein beobachtetes Wort geschrieben",
+            "{name} a écrit un mot que vous suivez",
+        ],
+    ),
+    e(
+        Msg::AlertMessage,
+        None,
+        [
+            "{name} mesaj gönderdi",
+            "{name} sent a message",
+            "{name} envió un mensaje",
+            "{name}: новое сообщение",
+            "{name}さんからのメッセージ",
+            "{name}님이 메시지를 보냈습니다",
+            "{name} 发来一条消息",
+            "{name} enviou uma mensagem",
+            "{name} hat eine Nachricht gesendet",
+            "{name} a envoyé un message",
+        ],
+    ),
+    e(
+        Msg::SystemNotices,
+        None,
+        [
+            "Pencere arkadayken sistem bildirimi göster",
+            "Show system notifications while the window is in the background",
+            "Mostrar notificaciones del sistema con la ventana en segundo plano",
+            "Показывать системные уведомления, когда окно в фоне",
+            "ウィンドウが背後にあるときシステム通知を表示",
+            "창이 뒤에 있을 때 시스템 알림 표시",
+            "窗口在后台时显示系统通知",
+            "Mostrar notificações do sistema com a janela em segundo plano",
+            "Systembenachrichtigungen zeigen, wenn das Fenster im Hintergrund ist",
+            "Afficher les notifications système quand la fenêtre est en arrière-plan",
+        ],
+    ),
+    e(
+        Msg::TrayOpen,
+        None,
+        [
+            "Bridge'i aç",
+            "Open Bridge",
+            "Abrir Bridge",
+            "Открыть Bridge",
+            "Bridgeを開く",
+            "Bridge 열기",
+            "打开 Bridge",
+            "Abrir o Bridge",
+            "Bridge öffnen",
+            "Ouvrir Bridge",
+        ],
+    ),
+    e(
+        Msg::TrayQuit,
+        None,
+        [
+            "Çık",
+            "Quit",
+            "Salir",
+            "Выйти",
+            "終了",
+            "종료",
+            "退出",
+            "Sair",
+            "Beenden",
+            "Quitter",
+        ],
+    ),
+    e(
+        Msg::TrayUnread,
+        None,
+        [
+            "Bridge — {count} okunmamış",
+            "Bridge — {count} unread",
+            "Bridge — {count} sin leer",
+            "Bridge — непрочитано: {count}",
+            "Bridge — 未読 {count} 件",
+            "Bridge — 읽지 않음 {count}개",
+            "Bridge — {count} 条未读",
+            "Bridge — {count} não lidas",
+            "Bridge — {count} ungelesen",
+            "Bridge — {count} non lus",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -11725,7 +11878,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::HoursN as usize + 1,
+            Msg::TrayUnread as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

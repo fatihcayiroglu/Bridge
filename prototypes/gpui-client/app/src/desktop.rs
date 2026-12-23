@@ -11,6 +11,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::i18n::Msg;
 use bridge_shell::shortcuts::Platform;
 use bridge_shell::tray::{self, CloseAction, MenuId, TrayEvent};
 use bridge_shell::window_state::{self, Display, Placement, Rect, WindowState};
@@ -93,6 +94,17 @@ pub fn display_for(app: &App, placement: &Placement) -> Option<gpui::DisplayId> 
         .map(|display| display.id())
 }
 
+#[cfg(any(windows, unix))]
+fn labels() -> tray::Labels {
+    let t = |msg| crate::i18n::t(msg).to_string();
+    tray::Labels {
+        open: t(Msg::TrayOpen),
+        quit: t(Msg::TrayQuit),
+        unread_tooltip: t(Msg::TrayUnread),
+        ..tray::Labels::english()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayAction {
     None,
@@ -162,7 +174,7 @@ impl DesktopTray {
 
     fn start_backend() -> Option<TrayBackend> {
         #[cfg(any(windows, unix))]
-        let model = tray::TrayModel::lifecycle(tray::Labels::english(), Platform::current());
+        let model = tray::TrayModel::lifecycle(labels(), Platform::current());
         #[cfg(any(windows, unix))]
         let icon = tray::Rgba::bridge_icon();
         #[cfg(any(windows, target_os = "macos"))]

@@ -12,7 +12,9 @@
 
 use std::{cell::RefCell, path::Path, process::ExitCode, rc::Rc, time::Duration};
 
-use bridge_gpui_client::{backend, desktop, spawn_event_pump, state::Command, ui, updates, video};
+use bridge_gpui_client::{
+    alerts::Alert, backend, desktop, spawn_event_pump, state::Command, ui, updates, video,
+};
 use bridge_shell::global_hotkeys;
 use bridge_shell::shortcuts::Platform;
 use bridge_shell::single_instance::{self, Instance};
@@ -108,6 +110,7 @@ fn main() -> ExitCode {
                         match data_dir {
                             Some(dir) => {
                                 view.set_avatar_file(dir.join("avatar.json"));
+                                view.state.keep_alerts_in(dir.join("notices.json"));
                                 view.set_draft_opener(
                                     bridge_gpui_client::drafts::Drafts::durable_opener(dir),
                                 );
@@ -189,6 +192,7 @@ fn main() -> ExitCode {
                 None
             }
         };
+        let notifier = bridge_shell::notify::Notifier::start();
         let loop_installed = installed.clone();
         let loop_desktop = desktop.clone();
         let loop_tray = tray.clone();
@@ -217,6 +221,8 @@ fn main() -> ExitCode {
                         }
                     }
                 }
+                let clicked = notifier.clicked();
+                activate |= !clicked.is_empty();
                 let updated = window.update(cx, |view, window, cx| {
                     if let Some(version) = releases.as_ref().and_then(|r| r.try_iter().last()) {
                         view.state.update_ready = Some(version);
@@ -249,6 +255,18 @@ fn main() -> ExitCode {
                             loop_tray.borrow_mut().shutdown();
                             cx.quit();
                         }
+                    }
+                    let behind = loop_tray.borrow().is_hidden() || !window.is_window_active();
+                    for alert in view.state.take_alerts() {
+                        match alert {
+                            Alert::Show(notice) if behind => notifier.show(notice),
+                            Alert::Show(_) => {}
+                            Alert::Withdraw(tag) => notifier.withdraw(&tag),
+                        }
+                    }
+                    for tag in &clicked {
+                        let cmds = view.state.open_alert(tag);
+                        view.dispatch(cmds, cx);
                     }
                     // After any restore: route forwarded links (server/channel/invite). A link
                     // that arrives while the backend is still connecting stays pending.

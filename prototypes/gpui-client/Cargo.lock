@@ -1172,6 +1172,7 @@ dependencies = [
  "tokio",
  "tray-icon",
  "win-cred-local",
+ "windows 0.61.3",
  "winreg 0.55.0",
  "zbus 5.19.0",
  "zeroize",
