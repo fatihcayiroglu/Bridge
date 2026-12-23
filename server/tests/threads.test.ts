@@ -419,6 +419,26 @@ describe('Thread management visibility invariant', () => {
     expect(res.status).toBe(403);
     expect(await db.threads.findOne({ _id: thread._id })).toBeTruthy();
   });
+
+  it.each([
+    ['unavailable', 503], ['missing', 404],
+  ] as const)('a channel that is %s keeps its threads as they are', async (availability, status) => {
+    const check = jest.spyOn(channelAvailability, 'channelContentAvailability').mockResolvedValue(availability);
+    try {
+      const path = `/api/threads/${thread._id}`;
+      const answers = [
+        await request(app).patch(`${path}/pin`).set('Authorization', `Bearer ${token}`).send({ pinned: true }),
+        await request(app).patch(`${path}/lock`).set('Authorization', `Bearer ${token}`).send({ locked: true }),
+        await request(app).patch(path).set('Authorization', `Bearer ${token}`).send({ name: 'Yeni ad' }),
+        await request(app).delete(path).set('Authorization', `Bearer ${token}`),
+      ];
+      expect(answers.map(a => a.status)).toEqual([status, status, status, status]);
+      expect(await db.threads.findOne({ _id: thread._id }))
+        .toMatchObject({ name: 'Hidden Thread', pinned: false, locked: false });
+    } finally {
+      check.mockRestore();
+    }
+  });
 });
 
 // ══════════════════════════════════════════════════════════════

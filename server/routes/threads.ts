@@ -560,6 +560,7 @@ router.patch('/:threadId/pin', authMiddleware, async (req, res) => {
   if (!thread) return res.status(404).json({ error: 'Thread not found' });
   const perms = await channelPermissions(_u.id, thread.serverId, thread.channelId);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.MANAGE_MESSAGES)) return res.status(403).json({ error: 'No permission' });
+  if (!await requireLiveChannelContent(thread.channelId, thread.serverId, res)) return;
 
   if (typeof req.body?.pinned !== 'boolean') return res.status(400).json({ error: 'pinned must be boolean' });
   const pinned = req.body.pinned ? 1 : 0;
@@ -590,6 +591,7 @@ router.patch('/:threadId/lock', authMiddleware, async (req, res) => {
   if (!thread) return res.status(404).json({ error: 'Thread not found' });
   const perms = await channelPermissions(_u.id, thread.serverId, thread.channelId);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.MANAGE_MESSAGES)) return res.status(403).json({ error: 'No permission' });
+  if (!await requireLiveChannelContent(thread.channelId, thread.serverId, res)) return;
 
   if (typeof req.body?.locked !== 'boolean') return res.status(400).json({ error: 'locked must be boolean' });
   const locked = req.body.locked ? 1 : 0;
@@ -634,6 +636,7 @@ router.patch('/:threadId', authMiddleware, async (req, res) => {
   const canEdit = hasPermission(perms, PERMS.VIEW_CHANNELS) &&
     (thread.createdBy === _u.id || hasPermission(perms, PERMS.MANAGE_MESSAGES));
   if (!canEdit) return res.status(403).json({ error: 'No permission' });
+  if (!await requireLiveChannelContent(thread.channelId, thread.serverId, res)) return;
 
   const patch: Record<string, unknown> = {};
   const patchBody = (req.body && typeof req.body === 'object' && !Array.isArray(req.body))
@@ -679,6 +682,7 @@ router.delete('/:threadId', authMiddleware, async (req, res) => {
 
   const perms = await channelPermissions(_u.id, thread.serverId, thread.channelId);
   if (!hasPermission(perms, PERMS.VIEW_CHANNELS) || !hasPermission(perms, PERMS.MANAGE_MESSAGES)) return res.status(403).json({ error: 'No permission' });
+  if (!await requireLiveChannelContent(thread.channelId, thread.serverId, res)) return;
 
   await Threads.deleteThread(String(req.params.threadId ?? ''));
   if (thread.parentMessageId) await invalidateChannelMessages(thread.channelId);
