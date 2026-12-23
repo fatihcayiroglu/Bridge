@@ -980,6 +980,7 @@ pub enum Panel {
     Polls,
     Later,
     Servers,
+    Groups,
     Profile,
 }
 

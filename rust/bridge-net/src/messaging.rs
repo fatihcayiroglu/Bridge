@@ -629,6 +629,43 @@ impl Api {
         .await
     }
 
+    pub async fn gdm_get(&self, token: &str, group_id: &str) -> Result<GroupDm> {
+        let path = format!("/gdm/{}", crate::rest::url_encode(group_id));
+        self.get(&path, token).await
+    }
+
+    pub async fn gdm_rename(&self, token: &str, group_id: &str, name: &str) -> Result<()> {
+        let path = format!("/gdm/{}", crate::rest::url_encode(group_id));
+        let done = self.mutate::<serde_json::Value>(
+            Method::PATCH,
+            &path,
+            token,
+            json!({ "name": name }),
+        );
+        done.await.map(drop)
+    }
+
+    pub async fn gdm_add(&self, token: &str, group_id: &str, user_id: &str) -> Result<()> {
+        let path = format!("/gdm/{}/members", crate::rest::url_encode(group_id));
+        let body = json!({ "userId": user_id });
+        let done = self.mutate::<serde_json::Value>(Method::POST, &path, token, body);
+        done.await.map(drop)
+    }
+
+    /// Somebody else, or oneself: then it is leaving.
+    pub async fn gdm_remove(&self, token: &str, group_id: &str, user_id: &str) -> Result<()> {
+        let [group, user] = [group_id, user_id].map(crate::rest::url_encode);
+        let path = format!("/gdm/{group}/members/{user}");
+        let done = self.mutate::<serde_json::Value>(Method::DELETE, &path, token, json!({}));
+        done.await.map(drop)
+    }
+
+    pub async fn gdm_delete(&self, token: &str, group_id: &str) -> Result<()> {
+        let path = format!("/gdm/{}", crate::rest::url_encode(group_id));
+        let done = self.mutate::<serde_json::Value>(Method::DELETE, &path, token, json!({}));
+        done.await.map(drop)
+    }
+
     pub async fn gdm_messages(
         &self,
         token: &str,
@@ -1172,6 +1209,8 @@ pub enum MessagingEvent {
     PollsChanged { channel_id: String },
     /// `gdm:created` (full group).
     GroupCreated(GroupDm),
+    /// Its name, its owner, or who is in it.
+    GroupUpdated(GroupDm),
     /// `gdm:deleted { groupId }`: the group is gone or the user was removed.
     GroupRemoved { group_id: String },
     /// `inbox:changed { reason }`: unread counters should be refreshed.
@@ -1215,6 +1254,7 @@ pub fn classify(event: &str, v: &Value) -> Option<MessagingEvent> {
             channel_id: s("channelId")?,
         },
         "gdm:created" => MessagingEvent::GroupCreated(serde_json::from_value(v.clone()).ok()?),
+        "gdm:updated" => MessagingEvent::GroupUpdated(serde_json::from_value(v.clone()).ok()?),
         "gdm:deleted" => MessagingEvent::GroupRemoved {
             group_id: s("groupId")?,
         },

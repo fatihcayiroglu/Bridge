@@ -19,7 +19,7 @@ use bridge_gpui_client::{
     drafts::{DraftOpener, Drafts},
     social::{
         Cmd as SocialCmd, Event as SocialEvent, ForumChange, FriendChange, FriendLists,
-        LaterChange, PollChange, ProfileChange, SavedChange, ServerChange,
+        GroupChange, LaterChange, PollChange, ProfileChange, SavedChange, ServerChange,
     },
     spawn_event_pump,
     state::{Command, ConnState, Delivery, NetEvent, Panel, Secret, SignIn},
@@ -2791,6 +2791,82 @@ mod presses {
             video: false,
         };
         assert_eq!(h.drain(), call(to));
+    }
+
+    #[gpui::test]
+    fn a_group_is_made_and_changed_without_a_mouse(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Groups, cx));
+        let asked = social(h.drain());
+        let SocialCmd::Friends { generation, .. } = asked else {
+            panic!("{asked:?}");
+        };
+        let friend = |id: &str, name: &str| json!({"_id": id, "username": id, "displayName": name});
+        let friends = [friend("u2", "Can"), friend("u3", "Ece")];
+        h.feed(NetEvent::Social(SocialEvent::Friends {
+            generation,
+            done: None,
+            refused: None,
+            lists: Ok(FriendLists {
+                friends: serde_json::from_value(json!(friends)).unwrap(),
+                ..FriendLists::default()
+            }),
+        }));
+        let new = h.button("Grup kur").unwrap();
+        h.ask(new, Action::Click);
+        let name = field(&mut h, "Grubun adı").unwrap();
+        h.ask(name, Action::Focus);
+        h.cx.simulate_input("Ekip");
+        let pick = h.button("Can").unwrap();
+        h.ask(pick, Action::Click);
+        let make = h.button("Grup kur").unwrap();
+        h.ask(make, Action::Click);
+        let sent = social(h.drain());
+        let SocialCmd::Group { generation, change } = sent.clone() else {
+            panic!("{sent:?}");
+        };
+        let made = GroupChange::Create {
+            name: "Ekip".into(),
+            members: vec!["u2".into()],
+        };
+        assert_eq!(change, made);
+        let me = h
+            .view
+            .read_with(h.cx, |v, _| v.state.me.clone())
+            .unwrap()
+            .id;
+        let group = json!({"_id": "g1", "name": "Ekip", "ownerId": me,
+            "members": [friend(&me, "Ben"), friend("u2", "Can")]});
+        h.feed(NetEvent::Social(SocialEvent::Group {
+            generation,
+            change: made,
+            result: Ok(Some(serde_json::from_value(group).unwrap())),
+        }));
+        h.drain();
+        let add = h.button("Gruba ekle: Ece").unwrap();
+        assert!(h.button("Gruptan çıkar: Ben…").is_none());
+        h.ask(add, Action::Click);
+        let sent = social(h.drain());
+        let SocialCmd::Group { generation, change } = sent else {
+            panic!("{sent:?}");
+        };
+        h.feed(NetEvent::Social(SocialEvent::Group {
+            generation,
+            change,
+            result: Err("dolu".into()),
+        }));
+        let remove = h.button("Gruptan çıkar: Can…").unwrap();
+        h.ask(remove, Action::Click);
+        assert!(h.drain().is_empty(), "asked first");
+        let yes = h.button("Gruptan çıkar: Can").unwrap();
+        h.ask(yes, Action::Click);
+        let sent = social(h.drain());
+        let out = |c: &SocialCmd| {
+            matches!(c, SocialCmd::Group { change: GroupChange::Remove { user_id, .. }, .. }
+                if user_id == "u2")
+        };
+        assert!(out(&sent), "{sent:?}");
     }
 
     #[gpui::test]

@@ -15,7 +15,7 @@ use bridge_text_field::TextField;
 use crate::a11y;
 use crate::i18n::{self, Locale, Msg};
 use crate::messaging::report::Reason;
-use crate::social::{ChannelKind, Writing};
+use crate::social::{ChannelKind, GroupWriting, Writing};
 use crate::state::{AppState, Panel, SignIn};
 use crate::ui::ClientView;
 
@@ -51,6 +51,7 @@ pub enum Field {
     Bio,
     Pronouns,
     StatusText,
+    GroupName,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,10 +87,13 @@ pub enum Button {
     SaveChannel,
     SaveProfile,
     SaveStatus,
+    CreateGroup,
+    SaveGroup,
+    CancelGroup,
 }
 
 impl Field {
-    pub const ALL: [Field; 22] = [
+    pub const ALL: [Field; 23] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -112,6 +116,7 @@ impl Field {
         Field::Bio,
         Field::Pronouns,
         Field::StatusText,
+        Field::GroupName,
     ];
 
     pub fn id(self) -> NodeId {
@@ -142,12 +147,13 @@ impl Field {
             Field::Bio => Msg::ProfileBio,
             Field::Pronouns => Msg::ProfilePronouns,
             Field::StatusText => Msg::ProfileStatusText,
+            Field::GroupName => Msg::GroupName,
         }
     }
 }
 
 impl Button {
-    pub const ALL: [Button; 31] = [
+    pub const ALL: [Button; 34] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -179,6 +185,9 @@ impl Button {
         Button::SaveChannel,
         Button::SaveProfile,
         Button::SaveStatus,
+        Button::CreateGroup,
+        Button::SaveGroup,
+        Button::CancelGroup,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -216,14 +225,18 @@ impl Button {
             | Button::CancelReport
             | Button::CancelPost
             | Button::CancelPoll
-            | Button::CancelServer => Msg::ModerationCancel,
+            | Button::CancelServer
+            | Button::CancelGroup => Msg::ModerationCancel,
+            Button::CreateGroup => Msg::GroupNew,
             Button::CreateServer => Msg::ServerCreate,
             Button::JoinServer => Msg::ServerJoin,
             Button::KindText => Msg::ChannelText,
             Button::KindVoice => Msg::ChannelVoice,
             Button::KindForum => Msg::ChannelForum,
             Button::CreateChannel => Msg::ChannelCreate,
-            Button::SaveServer | Button::SaveChannel | Button::SaveProfile => Msg::Save,
+            Button::SaveServer | Button::SaveChannel | Button::SaveProfile | Button::SaveGroup => {
+                Msg::Save
+            }
             Button::SaveStatus => Msg::ProfileStatusSave,
             Button::CreatePoll => Msg::PollCreate,
             Button::SendLater => Msg::LaterAdd,
@@ -282,6 +295,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                     .or_else(|| poll(l, state))
                     .or_else(|| later(l, state))
                     .or_else(|| server(l, state))
+                    .or_else(|| group(l, state))
                     .or_else(|| profile(l, state))
                     .or_else(|| forum(l, state));
             };
@@ -432,6 +446,30 @@ pub fn server(l: Locale, state: &AppState) -> Option<Form> {
     Some(form)
 }
 
+/// The name of a private group, in its panel.
+pub fn group(l: Locale, state: &AppState) -> Option<Form> {
+    let groups = &state.social.groups;
+    let shown = state.is_panel_open(Panel::Groups) && !covered(state);
+    let (title, button) = match groups.writing.filter(|_| shown)? {
+        GroupWriting::New => (Msg::GroupNew, Button::CreateGroup),
+        GroupWriting::Rename => (Msg::GroupRename, Button::SaveGroup),
+    };
+    let mut buttons = vec![button, Button::CancelGroup];
+    // Nothing to send twice while the server answers.
+    if groups.changing() {
+        buttons.remove(0);
+    }
+    Some(Form {
+        title: i18n::text(l, title).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![Field::GroupName],
+        buttons,
+        error: groups.refused.clone(),
+    })
+}
+
 /// The words of one's own profile, in the profile panel.
 pub fn profile(l: Locale, state: &AppState) -> Option<Form> {
     if !state.is_panel_open(Panel::Profile) || covered(state) {
@@ -568,7 +606,9 @@ impl ClientView {
             Field::LaterText => &self.later_fields[0],
             Field::LaterTime => &self.later_fields[1],
             // One of them at a time.
-            Field::ServerName | Field::InviteCode | Field::ChannelName => &self.server_field,
+            Field::ServerName | Field::InviteCode | Field::ChannelName | Field::GroupName => {
+                &self.server_field
+            }
             Field::ChannelTopic => &self.topic_field,
             Field::DisplayName => &self.profile_fields[0],
             Field::Bio => &self.profile_fields[1],
@@ -618,6 +658,8 @@ impl ClientView {
             | Button::CreateChannel
             | Button::SaveServer
             | Button::SaveChannel => self.submit_server(cx),
+            Button::CreateGroup | Button::SaveGroup => self.submit_group(cx),
+            Button::CancelGroup => self.write_group(None, cx),
             Button::SaveProfile => self.save_profile(cx),
             Button::SaveStatus => self.save_status_text(cx),
             Button::KindText | Button::KindVoice | Button::KindForum => {

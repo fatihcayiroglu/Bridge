@@ -10,7 +10,7 @@ use std::{
 use bridge_voice::{
     MeterSink, ToneSource,
     direct::{CallSignal, DirectCall, IceConfig, IceServer, LocalMedia, Remote},
-    video::{I420Frame, PatternSource, VideoKind, VideoSink, read_marker},
+    video::{I420Frame, PatternSource, VIDEO_CODEC_BUILT, VideoKind, VideoSink, read_marker},
 };
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
@@ -69,10 +69,21 @@ async fn meet(a: &mut End, b: &mut End) {
     connect(a, b).await;
 }
 
+/// Without a codec no picture may arrive, and turning one on says so.
 async fn sees(end: &End, who: &str, wanted: (u32, bool)) {
+    if !VIDEO_CODEC_BUILT {
+        assert!(end.seen.0.lock().unwrap().is_empty());
+        return;
+    }
     while end.seen.0.lock().unwrap().get(who) != Some(&wanted) {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+}
+
+fn show(local: &LocalMedia, kind: VideoKind, width: u32) {
+    let picture = Box::new(PatternSource::new(width, 360, 30));
+    assert_eq!(local.show(kind, picture).is_ok(), VIDEO_CODEC_BUILT);
+    assert_eq!(local.showing(), VIDEO_CODEC_BUILT.then_some(kind));
 }
 
 async fn connect(a: &mut End, b: &mut End) {
@@ -175,7 +186,6 @@ async fn relay_only_offers_no_address_of_this_computer() {
 }
 
 /// The camera is turned on, exchanged for a screen and turned off without a new negotiation.
-#[cfg(target_os = "linux")]
 #[tokio::test(flavor = "multi_thread")]
 async fn pictures_come_and_go_during_a_call() {
     tokio::time::timeout(LIMIT, async {
@@ -184,16 +194,13 @@ async fn pictures_come_and_go_during_a_call() {
         meet(&mut a, &mut b).await;
         sees(&a, "b", (320, false)).await;
         assert_eq!(a.local.showing(), None);
-        let picture = |width| Box::new(PatternSource::new(width, 360, 30));
-        a.local.show(VideoKind::Camera, picture(640)).unwrap();
-        assert_eq!(a.local.showing(), Some(VideoKind::Camera));
+        show(&a.local, VideoKind::Camera, 640);
         sees(&b, "a", (640, true)).await;
-        a.local.show(VideoKind::Screen, picture(480)).unwrap();
-        assert_eq!(a.local.showing(), Some(VideoKind::Screen));
+        show(&a.local, VideoKind::Screen, 480);
         sees(&b, "a", (480, true)).await;
         a.local.hide();
         sees(&b, "a", (320, false)).await;
-        a.local.show(VideoKind::Camera, picture(640)).unwrap();
+        show(&a.local, VideoKind::Camera, 640);
         sees(&b, "a", (640, true)).await;
         hears(&b, "a", 440.0).await;
         for end in [a, b] {
@@ -205,13 +212,11 @@ async fn pictures_come_and_go_during_a_call() {
 }
 
 /// A call of a group: what this person sends is encoded once, for each of the others.
-#[cfg(target_os = "linux")]
 #[tokio::test(flavor = "multi_thread")]
 async fn one_microphone_and_camera_serve_two_connections() {
     tokio::time::timeout(LIMIT, async {
         let shared = local(440.0, true);
-        let picture = Box::new(PatternSource::new(640, 360, 30));
-        shared.show(VideoKind::Camera, picture).unwrap();
+        show(&shared, VideoKind::Camera, 640);
         let mut kept = vec![];
         for tone in [700.0, 880.0] {
             let mut here = to(&shared, "other", IceConfig::default()).await;

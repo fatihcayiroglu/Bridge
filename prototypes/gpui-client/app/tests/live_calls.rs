@@ -18,7 +18,7 @@ use bridge_gpui_client::{
     calls::Phase,
     i18n::{self, Msg},
     media::CaptureTarget,
-    social::{Ask, ChannelKind, Writing},
+    social::{Ask, ChannelKind, GroupAsk, GroupWriting, Writing},
     state::{AppState, Command, ConnState},
     video::VideoTiles,
 };
@@ -94,7 +94,7 @@ fn wait(clients: &mut [Client; 2], what: &str, ready: impl Fn(&Client, &Client) 
 fn wait_all(clients: &mut [Client], what: &str, ready: impl Fn(&[Client]) -> bool) {
     let deadline = Instant::now() + Duration::from_secs(15);
     // The news can be faster than the answer to the one who made the change.
-    let busy = |c: &Client| c.state.social.servers.changing();
+    let busy = |c: &Client| c.state.social.servers.changing() || c.state.social.groups.changing();
     while clients.iter().any(busy) || !ready(clients) {
         if Instant::now() >= deadline {
             for Client { state: s, .. } in clients.iter() {
@@ -287,9 +287,10 @@ fn three_people_see_and_hear_each_other_in_a_group() {
     wait_all(all, "calling again joins the same call", |all| {
         all.iter().all(|c| in_call(c) == 2)
     });
-    for client in all.iter_mut() {
-        client.act(|s| s.end_call());
-    }
+    all[1].act(|s| s.end_call());
+    wait_all(all, "two are left", |all| in_call(&all[0]) == 1);
+    managed(all, &ids);
+    all[0].act(|s| s.end_call());
     wait_all(all, "all have left", |all| {
         all.iter().all(|c| c.phase().is_none())
     });
@@ -298,6 +299,41 @@ fn three_people_see_and_hear_each_other_in_a_group() {
     for client in clients {
         client.runtime.shutdown().expect("clean shutdown");
     }
+}
+
+/// The group changes while the first and the third are in its call.
+fn managed(all: &mut [Client], ids: &[String; 3]) {
+    let title = |c: &Client| {
+        c.state
+            .open_group()
+            .map(|g| (g.name.clone(), g.members.len()))
+    };
+    all[0].state.write_group(Some(GroupWriting::Rename));
+    all[0].act(|s| s.submit_group("Takım"));
+    wait_all(all, "everybody sees the new name", |all| {
+        all.iter().all(|c| title(c) == Some(("Takım".into(), 3)))
+    });
+    let third = GroupAsk::Remove(ids[2].clone());
+    all[0].state.ask_group(Some(third));
+    all[0].act(|s| s.answer_group());
+    wait_all(
+        all,
+        "who is removed is out of the call and the group",
+        |all| all[2].phase().is_none() && title(&all[2]).is_none() && in_call(&all[0]) == 0,
+    );
+    assert!(all[2].noticed(Msg::GroupCallRemoved));
+    wait_all(all, "the others see who is left", |all| {
+        all[..2]
+            .iter()
+            .all(|c| title(c) == Some(("Takım".into(), 2)))
+    });
+    all[1].state.ask_group(Some(GroupAsk::Delete));
+    assert!(all[1].state.group_question().is_none(), "not the owner");
+    all[1].state.ask_group(Some(GroupAsk::Leave));
+    all[1].act(|s| s.answer_group());
+    wait_all(all, "one left", |all| {
+        title(&all[1]).is_none() && title(&all[0]) == Some(("Takım".into(), 1))
+    });
 }
 
 #[test]

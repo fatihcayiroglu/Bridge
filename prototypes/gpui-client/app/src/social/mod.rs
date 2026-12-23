@@ -5,6 +5,7 @@
 //! anything but the newest request is dropped.
 
 mod forum;
+mod groups;
 mod later;
 mod polls;
 mod profile;
@@ -12,6 +13,7 @@ mod servers;
 mod view;
 
 pub use forum::{Forum, ForumChange};
+pub use groups::{GROUP_MOST, GroupAsk, GroupChange, GroupWriting, Groups};
 pub use later::{Later, LaterChange};
 pub use polls::{PollChange, Polls};
 pub use profile::{
@@ -23,8 +25,8 @@ pub use servers::{
 };
 
 use bridge_net::{
-    BlockedUser, ForumPosts, ForumQuery, FriendRequest, Message, Poll, SavedDestination, SavedItem,
-    SavedKind, ScheduledMessage, Thread, User,
+    BlockedUser, ForumPosts, ForumQuery, FriendRequest, GroupDm, Message, Poll, SavedDestination,
+    SavedItem, SavedKind, ScheduledMessage, Thread, User,
 };
 
 use crate::i18n::{self, Msg};
@@ -88,6 +90,11 @@ pub enum Cmd {
     Server {
         generation: u64,
         change: ServerChange,
+    },
+    /// Make the change, then read the group.
+    Group {
+        generation: u64,
+        change: GroupChange,
     },
     /// Make the change, if any, then read the account.
     Profile {
@@ -172,6 +179,12 @@ pub enum Event {
         change: ServerChange,
         action: String,
         scope: String,
+    },
+    Group {
+        generation: u64,
+        change: GroupChange,
+        /// Nothing when this person is no longer in it.
+        result: Result<Option<GroupDm>, String>,
     },
     Profile {
         generation: u64,
@@ -265,6 +278,7 @@ pub struct Social {
     pub polls: Polls,
     pub later: Later,
     pub servers: Servers,
+    pub groups: Groups,
     pub profile: Profile,
     /// Counts on when the account changes, so that no answer to the last one fits.
     generation: u64,
@@ -303,6 +317,7 @@ impl Social {
         self.polls.interrupted();
         self.later.interrupted();
         self.servers.interrupted();
+        self.groups.interrupted();
         self.profile.interrupted();
         self.permissions = None;
         self.permissions_asked = None;
@@ -612,6 +627,11 @@ impl AppState {
                 action,
                 scope,
             } => self.server_asks_password(generation, change, action, scope),
+            Event::Group {
+                generation,
+                change,
+                result,
+            } => return self.apply_group(generation, change, result),
             Event::Profile {
                 generation,
                 change,

@@ -2627,6 +2627,50 @@ async fn social_exec(
                 },
             }
         }
+        Cmd::Group { generation, change } => {
+            use social::GroupChange;
+            let made = match &change {
+                GroupChange::Create { name, members } => {
+                    let made = api.gdm_create(token, name, members).await;
+                    if let Ok(group) = &made {
+                        let _ = rt.gdm_join(&group.id).await;
+                    }
+                    made.map(Some)
+                }
+                GroupChange::Leave { group_id, user_id } => {
+                    let left = api.gdm_remove(token, group_id, user_id).await;
+                    left.map(|()| None)
+                }
+                GroupChange::Delete { group_id } => {
+                    api.gdm_delete(token, group_id).await.map(|()| None)
+                }
+                GroupChange::Rename { group_id, .. }
+                | GroupChange::Add { group_id, .. }
+                | GroupChange::Remove { group_id, .. } => {
+                    let done = match &change {
+                        GroupChange::Rename { name, .. } => {
+                            api.gdm_rename(token, group_id, name).await
+                        }
+                        GroupChange::Add { user_id, .. } => {
+                            api.gdm_add(token, group_id, user_id).await
+                        }
+                        GroupChange::Remove { user_id, .. } => {
+                            api.gdm_remove(token, group_id, user_id).await
+                        }
+                        _ => Ok(()),
+                    };
+                    match done {
+                        Ok(()) => api.gdm_get(token, group_id).await.map(Some),
+                        Err(error) => Err(error),
+                    }
+                }
+            };
+            Event::Group {
+                generation,
+                change,
+                result: made.map_err(|e| err_text(&e)),
+            }
+        }
         Cmd::Profile { generation, change } => {
             use social::ProfileChange;
             let made = match &change {

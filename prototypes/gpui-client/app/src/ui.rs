@@ -6318,6 +6318,11 @@ impl ClientView {
                     self.write_server(None, cx);
                     vec![]
                 }
+                Panel::Groups => {
+                    let commands = self.state.open_groups();
+                    self.fill_now(cx);
+                    commands
+                }
                 Panel::Profile => self.state.open_profile(),
                 Panel::Later => {
                     self.offer_later_time(cx);
@@ -6345,6 +6350,7 @@ impl ClientView {
             (Panel::Saved, "🔖", Msg::Saved),
             (Panel::Polls, "📊", Msg::Polls),
             (Panel::Later, "🕒", Msg::Later),
+            (Panel::Groups, "👪", Msg::Groups),
             (Panel::Servers, "➕", Msg::ServerAdd),
             (Panel::Profile, "👤", Msg::Profile),
         ];
@@ -7738,6 +7744,9 @@ impl ClientView {
                     })
                     .when(self.state.is_panel_open(Panel::Profile), |d| {
                         d.child(self.profile_panel(cx))
+                    })
+                    .when(self.state.is_panel_open(Panel::Groups), |d| {
+                        d.child(self.groups_panel(cx))
                     })
                     .when(self.state.is_panel_open(Panel::Servers), |d| {
                         d.child(self.servers_panel(cx))

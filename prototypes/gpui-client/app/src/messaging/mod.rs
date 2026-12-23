@@ -329,6 +329,8 @@ pub struct Inbox {
     /// Newest activity first.
     pub convs: Vec<ConvSummary>,
     pub logs: std::collections::HashMap<ConvKey, ChannelLog>,
+    /// With their members, by id.
+    pub groups: std::collections::HashMap<String, GroupDm>,
     pub selected: Option<ConvKey>,
     pub thread: Option<ThreadPane>,
     pub editing: Option<EditDraft>,

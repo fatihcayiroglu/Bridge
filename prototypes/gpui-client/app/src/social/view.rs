@@ -6,7 +6,8 @@ use bridge_net::{ForumSort, Poll, PostFlag, SavedItem, ScheduledMessage, Thread,
 
 use super::polls::{can_vote, is_closed};
 use super::{
-    Ask, ChannelKind, Confirm, DM_FROM, FriendChange, Listing, PRESENCES, SLOW_SECONDS, Writing,
+    Ask, ChannelKind, Confirm, DM_FROM, FriendChange, GroupAsk, GroupWriting, Listing, PRESENCES,
+    SLOW_SECONDS, Writing,
 };
 use crate::i18n::{self, Msg, t};
 use crate::press::Press;
@@ -933,6 +934,148 @@ impl ClientView {
             ));
         }
         view.into_any_element()
+    }
+
+    pub(crate) fn groups_panel(&self, cx: &Context<Self>) -> AnyElement {
+        let groups = &self.state.social.groups;
+        let making = groups.writing == Some(GroupWriting::New);
+        let mut view = panel("groups-panel", Msg::Groups);
+        if let Some(form) = crate::forms::group(i18n::locale(), &self.state) {
+            view = view.child(self.form_view(&form, cx));
+        } else {
+            view = view.children(groups.refused.clone().map(|why| line(why, YELLOW)));
+        }
+        if groups.writing.is_none() {
+            let start = |v: &mut Self, cx: &mut Context<Self>| {
+                v.write_group(Some(GroupWriting::New), cx);
+            };
+            view = view.child(self.small("group-new".into(), Msg::GroupNew, "", cx, start));
+        }
+        let candidates = self.state.group_candidates();
+        if making {
+            view = view.child(heading(t(Msg::GroupPick)));
+            if candidates.is_empty() {
+                view = view.child(line(t(Msg::FriendsNone), GREY));
+            }
+            for friend in candidates {
+                let (id, name) = (friend.id.clone(), name_of(Some(friend)));
+                let on = groups.picked.contains(&id);
+                let look = div()
+                    .px_2()
+                    .rounded(px(4.))
+                    .bg(rgb(if on { 0x5865f2 } else { 0x404249 }))
+                    .child(name.clone());
+                let press = Press::new(format!("group-pick-{id}"), name).on(on);
+                view = view.child(self.press(look, press, cx, move |v, _, cx| {
+                    v.state.pick_for_group(&id);
+                    cx.notify();
+                }));
+            }
+            return view.into_any_element();
+        }
+        let Some(group) = self.state.open_group() else {
+            return view.into_any_element();
+        };
+        let owner = self.state.owns_group();
+        let ask = |key: String, label, about: &str, ask: GroupAsk| {
+            self.small(key, label, &format!("{about}…"), cx, move |v, cx| {
+                v.state.ask_group(Some(ask.clone()));
+                cx.notify();
+            })
+        };
+        let question = self.state.group_question();
+        let mut actions = row();
+        if owner && groups.writing.is_none() {
+            let rename = |v: &mut Self, cx: &mut Context<Self>| {
+                v.write_group(Some(GroupWriting::Rename), cx);
+            };
+            let key = "group-rename".to_string();
+            actions = actions.child(self.small(key, Msg::GroupRename, &group.name, cx, rename));
+        }
+        if matches!(question, None | Some(GroupAsk::Remove(_))) {
+            let key = "group-leave".to_string();
+            actions = actions.child(ask(key, Msg::GroupLeave, &group.name, GroupAsk::Leave));
+            if owner {
+                let key = "group-delete".to_string();
+                actions = actions.child(ask(key, Msg::GroupDelete, &group.name, GroupAsk::Delete));
+            }
+        }
+        let count = group.members.len().to_string();
+        view = view
+            .child(heading(group.name.clone()))
+            .child(actions)
+            .children(question.and_then(|ask| match ask {
+                GroupAsk::Remove(_) => None,
+                ask => Some(self.group_question(ask, &group.name, cx)),
+            }))
+            .child(heading(i18n::tf(Msg::GroupMembers, &[("count", &count)])));
+        let me = self.state.me.as_ref().map(|me| &me.id);
+        for member in &group.members {
+            let (id, name) = (member.id.clone(), name_of(Some(member)));
+            let owns = group.owner_id.as_ref() == Some(&id);
+            let mark = owns.then(|| line(t(Msg::GroupOwner), GREY));
+            let remove = GroupAsk::Remove(id.clone());
+            let line = row().child(name.clone()).children(mark);
+            view = view.child(if question == Some(&remove) {
+                line.child(self.group_question(&remove, &name, cx))
+            } else if owner && me != Some(&id) {
+                line.child(ask(
+                    format!("group-remove-{id}"),
+                    Msg::GroupRemove,
+                    &name,
+                    remove,
+                ))
+            } else {
+                line
+            });
+        }
+        if owner && !candidates.is_empty() {
+            view = view.child(heading(t(Msg::GroupAdd)));
+            for friend in candidates {
+                let (id, name) = (friend.id.clone(), name_of(Some(friend)));
+                let key = format!("group-add-{id}");
+                view = view.child(row().child(name.clone()).child(self.small(
+                    key,
+                    Msg::GroupAdd,
+                    &name,
+                    cx,
+                    move |v, cx| v.act(|s| s.add_to_group(&id), cx),
+                )));
+            }
+        }
+        view.into_any_element()
+    }
+
+    fn group_question(&self, ask: &GroupAsk, name: &str, cx: &Context<Self>) -> gpui::Div {
+        let (label, question) = match ask {
+            GroupAsk::Remove(_) => (Msg::GroupRemove, None),
+            GroupAsk::Leave => (Msg::GroupLeave, None),
+            GroupAsk::Delete => (
+                Msg::GroupDelete,
+                Some(i18n::tf(Msg::DeleteForAll, &[("name", name)])),
+            ),
+        };
+        let question = question.unwrap_or_else(|| format!("{}: {name}?", t(label)));
+        let yes = |v: &mut Self, cx: &mut Context<Self>| v.act(|s| s.answer_group(), cx);
+        let no = |v: &mut Self, cx: &mut Context<Self>| {
+            v.state.ask_group(None);
+            cx.notify();
+        };
+        row()
+            .child(line(question, YELLOW))
+            .child(self.small("group-yes".into(), label, name, cx, yes))
+            .child(self.small("group-no".into(), Msg::ModerationCancel, "", cx, no))
+    }
+
+    pub(crate) fn write_group(&mut self, writing: Option<GroupWriting>, cx: &mut Context<Self>) {
+        self.state.write_group(writing);
+        self.fill_now(cx);
+    }
+
+    pub(crate) fn submit_group(&mut self, cx: &mut Context<Self>) {
+        let name = self.server_field.read(cx).text().to_string();
+        self.act(|s| s.submit_group(&name), cx);
+        cx.notify();
     }
 
     /// Yes or no, before something is lost.

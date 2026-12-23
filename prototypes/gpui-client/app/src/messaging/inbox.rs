@@ -912,6 +912,7 @@ impl AppState {
                     }
                 }
                 self.inbox.convs = std::mem::take(&mut convs);
+                self.inbox.groups = groups.into_iter().map(|g| (g.id.clone(), g)).collect();
                 self.sort_convs();
                 self.inbox.loaded = true;
                 // A selected conversation that vanished (removed from a group) is closed.
@@ -948,6 +949,7 @@ impl AppState {
                 let key = s.key.clone();
                 let known = self.inbox.convs.iter().any(|c| c.key == key);
                 self.upsert_summary(s);
+                self.inbox.groups.insert(g.id.clone(), g.clone());
                 // The creator opens it; for the others it just appears (and is joined for live
                 // messages, since the server joined group rooms at connect time).
                 if g.owner_id.as_deref() == self.me_id() && !known {
@@ -1110,6 +1112,30 @@ impl AppState {
         }
     }
 
+    /// Its name, its owner or who is in it. What is read and how new it is stay as they are.
+    pub(crate) fn group_updated(&mut self, group: GroupDm) -> Vec<Command> {
+        let members = group.members.iter();
+        self.learn_names(members.map(|u| (u.id.clone(), u.display_name.clone())));
+        let new = group_summary(&group);
+        let mut convs = self.inbox.convs.iter_mut();
+        if let Some(known) = convs.find(|c| c.key == new.key) {
+            known.title = new.title;
+            self.inbox.groups.insert(group.id.clone(), group);
+        }
+        vec![]
+    }
+
+    pub(crate) fn group_removed(&mut self, group_id: String) -> Vec<Command> {
+        self.inbox.groups.remove(&group_id);
+        let key = ConvKey::Group(group_id);
+        self.inbox.convs.retain(|c| c.key != key);
+        self.inbox.logs.remove(&key);
+        if self.inbox.selected.as_ref() == Some(&key) {
+            self.inbox.selected = None;
+        }
+        vec![]
+    }
+
     fn apply_live(&mut self, live: MessagingEvent) -> Vec<Command> {
         match live {
             MessagingEvent::Dm(msg) | MessagingEvent::Group(msg) => self.conversation_message(msg),
@@ -1170,15 +1196,8 @@ impl AppState {
                 vec![]
             }
             MessagingEvent::GroupCreated(g) => self.apply_messaging(Event::GroupCreated(g)),
-            MessagingEvent::GroupRemoved { group_id } => {
-                let key = ConvKey::Group(group_id);
-                self.inbox.convs.retain(|c| c.key != key);
-                self.inbox.logs.remove(&key);
-                if self.inbox.selected.as_ref() == Some(&key) {
-                    self.inbox.selected = None;
-                }
-                vec![]
-            }
+            MessagingEvent::GroupUpdated(g) => self.group_updated(g),
+            MessagingEvent::GroupRemoved { group_id } => self.group_removed(group_id),
             // Reads, DMs and group messages are tracked locally; anything else (a reply
             // notification, a removal) refreshes the counters from the server.
             MessagingEvent::InboxChanged { reason } => match reason.as_str() {

@@ -23,7 +23,7 @@ Started 2026-12-23. One row per open requirement of the native client, the games
 | Direct calls with sound | full | unit, CI, live (push-to-talk too), Chromium; through a TURN relay alone in a test | no | — | TURN server on another network |
 | Direct calls with picture | Linux and Windows | unit, live with a virtual camera, Chromium both ways | no | macOS has no picture codec; Windows needs the `windows-vp8` feature | cameras |
 | Calls in groups | full | unit, live with three people | no | — | people, devices |
-| Making and managing a group | partial | unit, live | no | a screen for it: only `/grup name:ids` exists; changes by others are not seen | — |
+| Making and managing a group: name, people, leaving, deleting | full | unit, live with three people | no | the picture (icon) of a group | — |
 | System notifications: calls, messages, mentions | full | unit; Linux against a service on a private bus | no | — | desktops with a real notification service |
 | Server events | none | — | no | all | — |
 | Stickers, soundboard | none | — | no | all | — |
