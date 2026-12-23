@@ -307,7 +307,9 @@ jobs:
       - name: Test
         run: cargo test --locked --workspace --exclude bridge-voice --no-fail-fast
 
-      # These measure real time, and the macOS runner has three virtual cores: one after another there.
+      # These measure real time and the runners have few virtual cores: one after another. Run side by
+      # side, they kept the audio threads and the independent probe waiting for up to 20 ms (Windows,
+      # run 51265566677).
       - name: Test (audio)
         if: '!cancelled()'
-        run: cargo test --locked -p bridge-voice --no-fail-fast -- ${{ matrix.system == 'macOS' && '--test-threads=1' || '' }}
+        run: cargo test --locked -p bridge-voice --no-fail-fast -- --test-threads=1
