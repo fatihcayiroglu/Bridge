@@ -3,7 +3,8 @@
 // P7 log privacy (iOS Debug builds), route R2. Capacitor iOS 8.4.3 prints every plugin rejection
 // to the native log: `CAPLog.print("ERROR MESSAGE: ", payload.prefix(512))` in JS.swift, where
 // payload is the rejection JSON (message, data). This rewrites that one call to print plugin,
-// method and error code only. The rejection delivered to the app is unchanged.
+// method and error code only, as one string: CAPLog prints every item by itself, and another
+// thread's line could land in between. The rejection delivered to the app is unchanged.
 //
 // Like redact-ios-bridge-results.js (R1) it reviews the complete pinned SDK file and fails closed
 // on any other shape or version. plan() reviews without writing; apply() writes atomically.
@@ -15,7 +16,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 
 const RAW_ERROR = 'CAPLog.print("ERROR MESSAGE: ", payload.prefix(512))';
-const SAFE_ERROR = 'CAPLog.print("ERROR MESSAGE: [payload redacted]", call.pluginId, call.method, self.errorCode ?? "none")';
+const SAFE_ERROR = 'CAPLog.print("ERROR MESSAGE: [payload redacted] \\(call.pluginId) \\(call.method) \\(self.errorCode ?? "none")")';
 const REVIEWED_JS_SWIFT_SHA256 = '7e3fba42d2698ee5e10b37b18cbf44917ad20c98ecff88c97293b3ce6381f283';
 const RELATIVE = path.join('node_modules', '@capacitor', 'ios', 'Capacitor', 'Capacitor', 'JS.swift');
 

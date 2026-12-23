@@ -7,8 +7,10 @@ const { createHash } = require('node:crypto');
 // Capacitor 8.4.3 logs the first 256 characters of every native result before
 // resolving it. That includes decrypted history/drafts/grants and HTTP bodies.
 // Keep the registered plugin/method names; never log the result payload.
+// One string, not three: CAPLog prints every item by itself, and another thread's
+// line could land between the names (iOS runs 51207704969 and 51276545999).
 const RAW = 'CAPLog.print("⚡️  TO JS", resultJson.prefix(256))';
-const SAFE = 'CAPLog.print("⚡️  TO JS [payload redacted]", result.pluginID, result.methodName)';
+const SAFE = 'CAPLog.print("⚡️  TO JS [payload redacted] \\(result.pluginID) \\(result.methodName)")';
 const REVIEWED_SOURCE_SHA256 = '3e7565c04eb282a1471f59b8df41046ce08229679a79c169f841ff869b84b767';
 
 function redactIosBridgeResults(root) {

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { redactIosBridgeResults, RAW, SAFE } = require('../scripts/redact-ios-bridge-results.js');
+const { SAFE_ERROR } = require('../scripts/redact-ios-rejection-log.js');
 const SDK = path.resolve(__dirname, '../../node_modules/@capacitor/ios');
 const RELATIVE_SOURCE = 'Capacitor/Capacitor/CapacitorBridge.swift';
 const roots = [];
@@ -35,6 +36,12 @@ it('redacts the installed SDK result logger only, preserves delivery/error handl
   expect(after).not.toContain(RAW);
   expect(redactIosBridgeResults(root)).toEqual({ changed: false });
   expect(fs.readFileSync(file, 'utf8')).toBe(after);
+});
+
+// CAPLog.print writes each argument by itself, so a second argument lets another thread's line in.
+it.each([['result', SAFE], ['rejection', SAFE_ERROR]])('prints the redacted %s line as one string', (_name, call) => {
+  expect(call).toMatch(/^CAPLog\.print\("[^,]*"\)$/);
+  expect(call).toContain('[payload redacted] \\(');
 });
 
 it.each(['sdk-version', 'unknown-source', 'duplicate-logger'])('fails closed for %s without changing SDK source', kind => {
