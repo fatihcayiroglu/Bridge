@@ -88,6 +88,12 @@ export interface UserIdentity {
 // ─────────────────────────────────────────────────────────────
 
 export interface ClientToServerEvents {
+  /** A newer access token of the same account, so the open connection outlives the one it began with. */
+  'auth:renew': (
+    token: string,
+    ack: (answer: { ok: true; expiresAt: number } | { ok: false; error: string }) => void,
+  ) => void;
+
   // ── Mesajlaşma ───────────────────────────────────────────
   'message:send': (payload: {
     channelId: string;

@@ -30,6 +30,8 @@
 
   let _socket: SocketLike | null = null;
   let _socketToken: string | null = null;
+  /** Açık bağlantının jetonunu süresi dolmadan yenileyen döngüyü bitirir. */
+  let _stopRenewal: (() => void) | null = null;
   let _readyDispatched = false;
   let _cancelSocketReady: (() => void) | null = null;
   let _authorityReconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -64,6 +66,7 @@
   import { t } from './i18n/index.js';
   // Faz 7: token yenileme REST katmanıyla ORTAK (tek uçuşlu paylaşılan promise).
   import { refreshAccessToken, wasLastRefreshFailureTransient } from './api-fetch.js';
+  import { keepSignedIn } from './socket-token-renewal.ts';
   import { CONNECTION_LIMIT_UNAVAILABLE, isConnectionAuthorityError } from './socket-authority.ts';
   const log = createLogger('SocketManager');
 
@@ -97,7 +100,23 @@
     log.info('bridge:socket-ready yayıldı');
   }
 
-  function bindLifecycle(socket: SocketLike, userId: string | undefined): void {
+  /** Jeton açık bağlantı üzerinde değişir: sesli görüşme 15 dakikada bir kesilmez. */
+  function startRenewal(socket: SocketLike, auth: { token: string }): void {
+    _stopRenewal?.();
+    _stopRenewal = keepSignedIn(
+      socket,
+      auth.token,
+      { read: readToken, refresh: refreshAccessToken },
+      (token) => {
+        if (_socket !== socket) return;
+        _socketToken = token;
+        // Socket.IO'nun kendi yeniden bağlanması da bu jetonla kimlik doğrular.
+        auth.token = token;
+      },
+    );
+  }
+
+  function bindLifecycle(socket: SocketLike, auth: { token: string }, userId: string | undefined): void {
     let authorityUnavailable = false;
     socket.on('connect', () => {
       if (_socket !== socket) return;
@@ -108,6 +127,7 @@
       setConnectedState(true);
       lastError = '';
       _reauthAttempts = 0;   // sağlıklı bağlantı → backoff sıfırlanır
+      startRenewal(socket, auth);
       // Kişisel oda: DM/bildirim yönlendirmesi için (server/socket/index.ts:183)
       if (userId) socket.emit('user:join-room', userId);
       // Registry kaydı: bağlantı gerçekten kurulduktan sonra.
@@ -369,11 +389,12 @@
       ?? null;
 
     _socketToken = token;
+    const auth = { token };
     _socket = io(getAPI(), {
-      auth: { token },
+      auth,
       transports: ['websocket', 'polling'],
     });
-    bindLifecycle(_socket, user?._id ?? user?.id);
+    bindLifecycle(_socket, auth, user?._id ?? user?.id);
     log.info('Socket bağlantısı başlatıldı');
   }
 
@@ -381,6 +402,8 @@
     cancelAuthorityReconnect();
     cancelReauth();
     cancelSocketReady();
+    _stopRenewal?.();
+    _stopRenewal = null;
     const socket = _socket;
     // Invalidate callbacks before disconnect(), which can emit synchronously.
     _socket = null;

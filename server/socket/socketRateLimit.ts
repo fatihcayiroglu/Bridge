@@ -57,6 +57,8 @@ export const _socketRateStore = new Map<string, number[]>(); // in-memory fallba
 const _n = (name: string, d: number): number => envSafeInt(name, d);
 
 export const SOCKET_RL: Record<string, { max: number; windowMs: number }> = {
+  // Once per token lifetime is needed; every one reads the account.
+  'auth:renew':    { max: _n('RL_SOCK_RENEW_MAX', 6),  windowMs: _n('RL_SOCK_RENEW_WIN', 60_000) },
   'message:send':  { max: _n('RL_SOCK_MSG_MAX', 20),  windowMs: _n('RL_SOCK_MSG_WIN', 10_000) },
   'dm:send':       { max: _n('RL_SOCK_DM_MAX', 10),  windowMs: _n('RL_SOCK_DM_WIN', 10_000) },
   'gdm:send':      { max: _n('RL_SOCK_GDM_MAX', 10),  windowMs: _n('RL_SOCK_GDM_WIN', 10_000) },

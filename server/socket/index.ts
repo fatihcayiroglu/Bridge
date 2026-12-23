@@ -52,6 +52,7 @@ import type { SafeUser } from '../lib/userUtils';
 
 // Sprint 104: Ayrıştırılmış rate limit modülleri
 import { ipRateCheckFor, IP_SOCKET_RL } from './ipRateLimit';
+import { SocketTokenLifetime } from './socketTokenLifetime';
 import { createRateLimitedSocket, _socketRateStore } from './socketRateLimit';
 // Sprint 120: D5 — WS bağlantı limiti entegre edildi (wsConnectionLimitMiddleware)
 import { wsConnectionLimitMiddleware } from './middleware/wsConnectionLimit';
@@ -439,6 +440,12 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
       registerSFUHandlers(rateLimitedSocket, io, socketUser);
     }
 
+    const tokenLifetime = new SocketTokenLifetime(socket, user._id);
+    rateLimitedSocket.on('auth:renew', async (token, ack) => {
+      const renewed = await tokenLifetime.renew(token);
+      if (typeof ack === 'function') ack(renewed);
+    });
+
     // ALTYAPI EVENT'LERİ — handlers/infra.ts
     registerInfraHandlers(rateLimitedSocket, socket, io, socketUser, {
       socketUsers, typingTimers, TYPING_TIMEOUT_MS,
@@ -504,17 +511,10 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
         socket.disconnect(true);
       }
     }, TOKEN_CHECK_INTERVAL);
-    const tokenExpiryTimer = Number.isSafeInteger(socket.tokenExp)
-      ? setTimeout(() => {
-          socket.emit('auth:revoked', { reason: 'token_expired' });
-          socket.disconnect(true);
-        }, Math.max(0, Number(socket.tokenExp) * 1000 - Date.now()))
-      : null;
-    tokenExpiryTimer?.unref?.();
 
     // DISCONNECT — tracked so graceful shutdown closes Redis only after the
     // voice/presence/lease release has finished (lib/shutdownDrain.ts).
-    socket.on('disconnect', reason => trackShutdownWork(cleanupSocket(reason, tokenCheckTimer, tokenExpiryTimer)));
+    socket.on('disconnect', reason => trackShutdownWork(cleanupSocket(reason, tokenCheckTimer, tokenLifetime.release())));
   });
 
   return { voiceRooms };
