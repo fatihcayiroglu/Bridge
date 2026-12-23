@@ -9,7 +9,7 @@ import crypto from 'crypto';
 import { Users } from '../db/repositories';
 import { authMiddleware, makeToken, makeRefreshToken } from '../middleware/auth';
 import { limits } from '../middleware/rateLimit';
-import bcrypt from 'bcryptjs';
+import * as bcrypt from '../lib/passwordHash';
 import { setRefreshCookie } from '../lib/authCookies';
 import { setMediaCookie } from '../lib/mediaCookie';
 import { sanitizeOwnUser } from '../lib/userUtils';

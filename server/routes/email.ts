@@ -3,7 +3,7 @@ import express from 'express';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 const router     = express.Router();
 import crypto from 'crypto';
-import bcrypt from 'bcryptjs';
+import * as bcrypt from '../lib/passwordHash';
 import { Users } from '../db/repositories';
 import { authMiddleware, revokeAllRefreshTokens, _invalidateTokenCache } from '../middleware/auth';
 import { sendVerificationEmail, sendPasswordResetEmail } from '../lib/mailer';

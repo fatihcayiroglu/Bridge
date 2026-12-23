@@ -2,7 +2,7 @@
 import express from 'express';
 import { normalizeServerLocale } from '../lib/serverLocale';
 import { checkAndAwardAutoBadges } from './badges';
-import bcrypt from 'bcryptjs';
+import * as bcrypt from '../lib/passwordHash';
 import { v4 as uuidv4 } from 'uuid';
 import multer from 'multer';
 import { canonicalExtensionForMime, checkMagicBytes } from '../lib/uploadFileSafety';

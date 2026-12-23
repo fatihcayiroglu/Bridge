@@ -36,7 +36,7 @@ import { Users, Auth } from '../db/repositories';
 import db from '../db/loader';
 import logger from '../lib/logger';
 import { disconnectLiveUserSessions } from '../lib/sessionRevocation';
-import bcrypt from 'bcryptjs';
+import * as bcrypt from '../lib/passwordHash';
 import { LIFECYCLE } from '../lib/accountLifecycle';
 import { getOwnActivity } from '../lib/gameActivity';
 import { ACCESS_REQUEST_NOTE } from '../lib/personalExportPolicy';

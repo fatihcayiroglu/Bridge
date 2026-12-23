@@ -11,7 +11,7 @@
 // reset never consult).
 
 import express from 'express';
-import bcrypt from 'bcryptjs';
+import * as bcrypt from '../lib/passwordHash';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 import { Users } from '../db/repositories';
 import { authMiddleware } from '../middleware/auth';
