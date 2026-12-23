@@ -22,6 +22,7 @@ pub mod outbox;
 pub mod press;
 pub mod search;
 pub mod social;
+mod sound_prefs;
 pub mod stage;
 mod stage_view;
 pub mod state;

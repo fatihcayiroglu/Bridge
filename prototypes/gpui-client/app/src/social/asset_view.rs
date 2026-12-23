@@ -201,7 +201,7 @@ impl ClientView {
             let key = format!("sound-loudness-{percent}");
             let label = format!("{percent}%");
             self.chip_about(key, &label, t(Msg::SoundLoudness), on, cx, move |v, cx| {
-                v.state.sound_loudness = Loudness(percent);
+                v.state.choose_loudness(Loudness(percent));
                 cx.notify();
             })
         });

@@ -1,0 +1,120 @@
+//! What this computer remembers about sound: which microphone and speaker were chosen, whether one
+//! talks by holding a key, and how loud the soundboard is. Whether one is muted is not kept.
+
+use std::path::PathBuf;
+
+use serde_json::{Value, json};
+
+use crate::i18n::{self, Msg};
+use crate::social::{LOUDNESS, Loudness};
+use crate::state::{AppState, Command};
+
+#[derive(Debug, Default)]
+pub struct SoundPrefs {
+    file: Option<PathBuf>,
+    /// What was chosen, also while it is not plugged in. `None` is the system's own.
+    pub(crate) input: Option<String>,
+    pub(crate) output: Option<String>,
+}
+
+impl AppState {
+    /// Take what `file` says, and keep later choices in it.
+    pub fn keep_sound_in(&mut self, file: PathBuf) -> Vec<Command> {
+        let kept = std::fs::read(&file).ok();
+        let kept: Option<Value> = kept.and_then(|text| serde_json::from_slice(&text).ok());
+        let kept = kept.unwrap_or_default();
+        let device = |key: &str| Some(kept[key].as_str()?.to_string());
+        self.sound = SoundPrefs {
+            file: Some(file),
+            input: device("input"),
+            output: device("output"),
+        };
+        self.voice_prefs.input_device = self.sound.input.clone();
+        self.voice_prefs.output_device = self.sound.output.clone();
+        self.voice_prefs.push_to_talk = kept["pushToTalk"] == true;
+        let loudness = LOUDNESS.into_iter().find(|p| kept["soundboard"] == *p);
+        self.sound_loudness = loudness.map_or_else(Loudness::default, Loudness);
+        self.prefs_changed()
+    }
+
+    pub fn choose_loudness(&mut self, loudness: Loudness) {
+        self.sound_loudness = loudness;
+        self.keep_sound();
+    }
+
+    pub(crate) fn keep_devices(&mut self) {
+        self.sound.input = self.voice_prefs.input_device.clone();
+        self.sound.output = self.voice_prefs.output_device.clone();
+        self.keep_sound();
+    }
+
+    pub(crate) fn keep_sound(&mut self) {
+        let Some(file) = &self.sound.file else {
+            return;
+        };
+        let kept = json!({
+            "input": self.sound.input,
+            "output": self.sound.output,
+            "pushToTalk": self.voice_prefs.push_to_talk,
+            "soundboard": self.sound_loudness.0,
+        });
+        if let Err(why) = bridge_shell::fsutil::write_atomic(file, kept.to_string().as_bytes()) {
+            eprintln!("the choices about sound could not be kept: {why}");
+            self.inbox.notice = Some(i18n::t(Msg::ActionFailed).into());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::{AudioDevices, DeviceChoice, NetEvent};
+
+    fn devices(inputs: &[&str]) -> NetEvent {
+        let device = |id: &&str| DeviceChoice {
+            id: id.to_string(),
+            name: id.to_string(),
+            is_default: false,
+        };
+        NetEvent::AudioDevices(AudioDevices {
+            inputs: inputs.iter().map(device).collect(),
+            ..AudioDevices::default()
+        })
+    }
+
+    #[test]
+    fn choices_outlive_the_program_and_an_unplugged_device() {
+        let dir = std::env::temp_dir().join(format!("bridge-sound-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("sound.json");
+        let mut s = AppState::default();
+        s.keep_sound_in(file.clone());
+        s.apply(devices(&["mic", "headset"]));
+        s.choose_audio_device(true, Some("headset".into()));
+        s.toggle_push_to_talk();
+        s.toggle_mute();
+        s.choose_loudness(Loudness(25));
+
+        let mut later = AppState::default();
+        let sent = later.keep_sound_in(file.clone());
+        let prefs = &later.voice_prefs;
+        assert!(prefs.push_to_talk && !prefs.muted);
+        assert_eq!(sent, [Command::VoicePrefs(prefs.clone())]);
+        assert_eq!(later.sound_loudness, Loudness(25));
+        // Not plugged in now: the system's own, and the chosen one when it is back.
+        later.apply(devices(&["mic"]));
+        assert_eq!(later.voice_prefs.input_device, None);
+        later.toggle_push_to_talk();
+        later.apply(devices(&["mic", "headset"]));
+        assert_eq!(later.voice_prefs.input_device.as_deref(), Some("headset"));
+        // Another account on this computer hears the same.
+        later.forget_account();
+        assert_eq!(later.voice_prefs.input_device.as_deref(), Some("headset"));
+
+        std::fs::write(&file, "not json").unwrap();
+        let mut broken = AppState::default();
+        broken.keep_sound_in(file);
+        assert_eq!(broken.sound_loudness, Loudness::default());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}

@@ -1087,6 +1087,7 @@ pub struct AppState {
     pub chess_notice: Option<String>,
     pub voice_prefs: VoicePrefs,
     pub sound_loudness: social::Loudness,
+    pub(crate) sound: crate::sound_prefs::SoundPrefs,
     /// Pictures that no message brought: stickers, servers, this person.
     pub(crate) pictures: Vec<String>,
     pub audio_devices: AudioDevices,
@@ -1179,6 +1180,7 @@ impl AppState {
         self.restart_wanted = old.restart_wanted;
         self.voice_prefs = old.voice_prefs;
         self.sound_loudness = old.sound_loudness;
+        self.sound = old.sound;
         self.audio_devices = old.audio_devices;
         self.world_look = old.world_look;
         // Nothing the last session still answers may be taken for an answer to the next.
@@ -3027,6 +3029,7 @@ impl AppState {
             return vec![];
         }
         *selected = id;
+        self.keep_devices();
         self.prefs_changed()
     }
 
@@ -3043,6 +3046,7 @@ impl AppState {
 
     pub fn toggle_push_to_talk(&mut self) -> Vec<Command> {
         self.voice_prefs.push_to_talk = !self.voice_prefs.push_to_talk;
+        self.keep_sound();
         let mut cmds = self.prefs_changed();
         cmds.extend(self.release_talk());
         cmds
@@ -3122,6 +3126,7 @@ impl AppState {
         }
         self.voice_prefs.input_device =
             Self::cycle(&self.voice_prefs.input_device, &self.audio_devices.inputs);
+        self.keep_devices();
         self.prefs_changed()
     }
 
@@ -3131,6 +3136,7 @@ impl AppState {
         }
         self.voice_prefs.output_device =
             Self::cycle(&self.voice_prefs.output_device, &self.audio_devices.outputs);
+        self.keep_devices();
         self.prefs_changed()
     }
 
@@ -3483,12 +3489,12 @@ impl AppState {
                 vec![]
             }
             NetEvent::AudioDevices(devices) => {
-                // A chosen device that disappeared falls back to the default.
+                // A chosen device that disappeared falls back to the default until it is there again.
                 let keep = |id: &Option<String>, list: &[DeviceChoice]| {
                     id.clone().filter(|id| list.iter().any(|d| &d.id == id))
                 };
-                let input = keep(&self.voice_prefs.input_device, &devices.inputs);
-                let output = keep(&self.voice_prefs.output_device, &devices.outputs);
+                let input = keep(&self.sound.input, &devices.inputs);
+                let output = keep(&self.sound.output, &devices.outputs);
                 self.audio_devices = devices;
                 if (input.clone(), output.clone())
                     != (

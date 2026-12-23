@@ -111,6 +111,8 @@ fn main() -> ExitCode {
                             Some(dir) => {
                                 view.set_avatar_file(dir.join("avatar.json"));
                                 view.state.keep_alerts_in(dir.join("notices.json"));
+                                let sound = view.state.keep_sound_in(dir.join("sound.json"));
+                                view.dispatch(sound, cx);
                                 view.set_draft_opener(
                                     bridge_gpui_client::drafts::Drafts::durable_opener(dir),
                                 );

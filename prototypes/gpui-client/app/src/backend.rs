@@ -779,7 +779,7 @@ async fn session(
     };
     if !first {
         // Asked for by the last account, while the form was there.
-        replay.clear();
+        replay.retain(|command| matches!(command, Command::VoicePrefs(_)));
     }
     let token = session.token.clone();
     let my_id = session.user.id.clone();
