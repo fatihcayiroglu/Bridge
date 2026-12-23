@@ -35,7 +35,10 @@ use webrtc::{
         },
         rtp_transceiver_direction::RTCRtpTransceiverDirection,
     },
-    track::track_local::{TrackLocal, track_local_static_sample::TrackLocalStaticSample},
+    track::{
+        track_local::{TrackLocal, track_local_static_sample::TrackLocalStaticSample},
+        track_remote::TrackRemote,
+    },
 };
 
 #[cfg(vp8_codec)]
@@ -163,7 +166,7 @@ struct JoiningVoice {
     session: Option<Arc<VoiceSession>>,
 }
 
-fn opus_capability() -> RTCRtpCodecCapability {
+pub(crate) fn opus_capability() -> RTCRtpCodecCapability {
     RTCRtpCodecCapability {
         mime_type: MIME_TYPE_OPUS.to_owned(),
         clock_rate: 48000,
@@ -1024,39 +1027,7 @@ impl VoiceSession {
                     let _ = (kind, video_sink, weak_pc);
                     return;
                 }
-                // Decode on a plain thread: the Opus decoder is not used across await points.
-                let (tx, rx) = std::sync::mpsc::sync_channel::<Bytes>(AUDIO_QUEUE_FRAMES);
-                let (p2, sink2) = (producer.clone(), sink.clone());
-                std::thread::spawn(move || {
-                    let Ok(mut dec) = opus::Decoder::new(48_000, opus::Channels::Mono) else {
-                        return;
-                    };
-                    let mut pcm = vec![0i16; 5760];
-                    while let Ok(payload) = rx.recv() {
-                        if let Ok(n) = dec.decode(&payload, &mut pcm, false) {
-                            sink2.on_frame(&p2, &pcm[..n]);
-                        }
-                    }
-                });
-                while !stop.load(Ordering::Relaxed) {
-                    match track.read_rtp().await {
-                        Ok((pkt, _)) => {
-                            *stats
-                                .lock()
-                                .unwrap()
-                                .received_rtp
-                                .entry(producer.clone())
-                                .or_default() += 1;
-                            if matches!(
-                                tx.try_send(pkt.payload),
-                                Err(std::sync::mpsc::TrySendError::Disconnected(_))
-                            ) {
-                                break;
-                            }
-                        }
-                        Err(_) => break,
-                    }
-                }
+                receive_audio(track, producer, sink, stats, stop).await;
             });
             Box::pin(async {})
         }));
@@ -1224,8 +1195,51 @@ async fn leave_signaling(rt: &Realtime, generation: u32, channel_id: &str) {
     }
 }
 
+/// Decodes what `track` sends into `sink` until `stop`, counted under `producer`.
+pub(crate) async fn receive_audio(
+    track: Arc<TrackRemote>,
+    producer: String,
+    sink: Arc<dyn AudioSink>,
+    stats: Arc<Mutex<VoiceStats>>,
+    stop: Arc<AtomicBool>,
+) {
+    // Decode on a plain thread: the Opus decoder is not used across await points.
+    let (tx, rx) = std::sync::mpsc::sync_channel::<Bytes>(AUDIO_QUEUE_FRAMES);
+    let (p2, sink2) = (producer.clone(), sink);
+    std::thread::spawn(move || {
+        let Ok(mut dec) = opus::Decoder::new(48_000, opus::Channels::Mono) else {
+            return;
+        };
+        let mut pcm = vec![0i16; 5760];
+        while let Ok(payload) = rx.recv() {
+            if let Ok(n) = dec.decode(&payload, &mut pcm, false) {
+                sink2.on_frame(&p2, &pcm[..n]);
+            }
+        }
+    });
+    while !stop.load(Ordering::Relaxed) {
+        match track.read_rtp().await {
+            Ok((pkt, _)) => {
+                *stats
+                    .lock()
+                    .unwrap()
+                    .received_rtp
+                    .entry(producer.clone())
+                    .or_default() += 1;
+                if matches!(
+                    tx.try_send(pkt.payload),
+                    Err(std::sync::mpsc::TrySendError::Disconnected(_))
+                ) {
+                    break;
+                }
+            }
+            Err(_) => break,
+        }
+    }
+}
+
 /// Real-time Opus sender: a plain thread paces 20 ms frames, a tokio task writes them.
-fn spawn_sender(
+pub(crate) fn spawn_sender(
     mut source: Box<dyn AudioSource>,
     track: Arc<TrackLocalStaticSample>,
     stats: Arc<Mutex<VoiceStats>>,

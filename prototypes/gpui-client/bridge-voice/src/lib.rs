@@ -14,6 +14,7 @@ pub mod audio;
 pub mod control;
 #[cfg(feature = "devices")]
 pub mod devices;
+pub mod direct;
 /// Classifies real-time test failures as product failures or independently observed host pauses.
 #[cfg(feature = "devices")]
 #[doc(hidden)]
