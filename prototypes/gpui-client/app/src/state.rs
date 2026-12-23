@@ -978,6 +978,7 @@ pub enum Panel {
     Polls,
     Later,
     Servers,
+    Profile,
 }
 
 /// A destructive moderation request is bound to its originating identity and scope.
@@ -3112,13 +3113,17 @@ impl AppState {
             &ev,
             NetEvent::LoggedIn { .. }
                 | NetEvent::LoginFailed(_)
-                | NetEvent::AccessChanged(_)
                 | NetEvent::Connection(
                     ConnState::Connecting | ConnState::Reconnecting | ConnState::Offline
                 )
         ) {
             self.invalidate_moderation_scope();
             self.social.interrupted();
+        }
+        // Answers on their way still count: only the connection can lose them.
+        if matches!(&ev, NetEvent::AccessChanged(change) if change.touches_permissions()) {
+            self.invalidate_moderation_scope();
+            self.social.ask_permissions_again();
         }
         if matches!(ev, NetEvent::LoggedIn { .. } | NetEvent::LoginFailed(_)) {
             self.social.reset();

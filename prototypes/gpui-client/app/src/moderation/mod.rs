@@ -553,9 +553,17 @@ impl Event {
 pub enum StepUpRetry {
     PortabilitySummary,
     DownloadPersonal,
-    DownloadServer { server_id: String },
-    DownloadServerAttested { server_id: String },
-    CreateDataAccessRequest { categories: Vec<String> },
+    DownloadServer {
+        server_id: String,
+    },
+    DownloadServerAttested {
+        server_id: String,
+    },
+    CreateDataAccessRequest {
+        categories: Vec<String>,
+    },
+    /// Something deleted for everybody.
+    Server(crate::social::ServerChange),
 }
 
 /// Active password step-up prompt (password itself lives only in the UI field and
@@ -1171,6 +1179,18 @@ impl crate::state::AppState {
             scope,
             generation,
         })]
+    }
+
+    /// Ask for the password, then do what `retry` says.
+    pub(crate) fn ask_password(&mut self, action: String, scope: String, retry: StepUpRetry) {
+        let moderation = self.moderation.get_or_insert_default();
+        moderation.step_up_prompt = Some(StepUpPrompt {
+            action,
+            scope,
+            busy: false,
+            error: None,
+            retry: Some(retry),
+        });
     }
 
     /// Dismiss the active step-up prompt without retrying.
@@ -2059,6 +2079,7 @@ impl crate::state::AppState {
                     Some(StepUpRetry::CreateDataAccessRequest { categories }) => {
                         self.create_data_access_request(categories)
                     }
+                    Some(StepUpRetry::Server(change)) => self.retry_server(change),
                     None => vec![],
                 }
             }

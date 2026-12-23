@@ -342,6 +342,9 @@ pub struct ClientView {
     pub later_fields: [Entity<TextField>; 2],
     /// The name of a new server or channel, or an invite.
     pub server_field: Entity<TextField>,
+    pub topic_field: Entity<TextField>,
+    /// Name, about, pronouns, the words of the status.
+    pub profile_fields: [Entity<TextField>; 4],
     pub forum_scroll: gpui::ScrollHandle,
     pub(crate) report_shown: bool,
     /// Sign-in form: username, masked password, and the second-factor code.
@@ -540,12 +543,33 @@ impl ClientView {
             cx.new(single_line(i18n::t(Msg::LaterTime), 32)),
         ];
         let server_field = cx.new(single_line("", 512));
-        cx.subscribe(&server_field, |this, _, ev: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Submitted(_) = ev {
-                this.submit_server(cx);
-            }
-        })
-        .detach();
+        let topic_field = cx.new(single_line("", 1024));
+        for field in [&server_field, &topic_field] {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_server(cx);
+                }
+            })
+            .detach();
+        }
+        let profile_fields = [
+            crate::social::NAME_MAX,
+            crate::social::BIO_MAX,
+            crate::social::PRONOUNS_MAX,
+            crate::social::STATUS_MAX,
+        ]
+        .map(|max| cx.new(single_line("", max)));
+        for (i, field) in profile_fields.iter().enumerate() {
+            cx.subscribe(field, move |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    match i {
+                        3 => this.save_status_text(cx),
+                        _ => this.save_profile(cx),
+                    }
+                }
+            })
+            .detach();
+        }
         for field in &poll_fields {
             cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
                 if let TextFieldEvent::Submitted(_) = ev {
@@ -733,6 +757,8 @@ impl ClientView {
             poll_fields,
             later_fields,
             server_field,
+            topic_field,
+            profile_fields,
             forum_scroll: gpui::ScrollHandle::new(),
             report_shown: false,
             sign_in_user,
@@ -6275,6 +6301,7 @@ impl ClientView {
                     self.write_server(None, cx);
                     vec![]
                 }
+                Panel::Profile => self.state.open_profile(),
                 Panel::Later => {
                     self.offer_later_time(cx);
                     self.state.open_later(now_ms() as i64)
@@ -6302,6 +6329,7 @@ impl ClientView {
             (Panel::Polls, "📊", Msg::Polls),
             (Panel::Later, "🕒", Msg::Later),
             (Panel::Servers, "➕", Msg::ServerAdd),
+            (Panel::Profile, "👤", Msg::Profile),
         ];
         div()
             .flex()
@@ -7690,6 +7718,9 @@ impl ClientView {
                     })
                     .when(self.state.is_panel_open(Panel::Later), |d| {
                         d.child(self.later_panel(cx))
+                    })
+                    .when(self.state.is_panel_open(Panel::Profile), |d| {
+                        d.child(self.profile_panel(cx))
                     })
                     .when(self.state.is_panel_open(Panel::Servers), |d| {
                         d.child(self.servers_panel(cx))

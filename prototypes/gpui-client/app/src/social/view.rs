@@ -5,9 +5,12 @@ use gpui::{AnyElement, Context, FontWeight, IntoElement, div, prelude::*, px, rg
 use bridge_net::{ForumSort, Poll, PostFlag, SavedItem, ScheduledMessage, Thread, User};
 
 use super::polls::{can_vote, is_closed};
-use super::{ChannelKind, Confirm, FriendChange, Listing, Writing};
+use super::{
+    Ask, ChannelKind, Confirm, DM_FROM, FriendChange, Listing, PRESENCES, SLOW_SECONDS, Writing,
+};
 use crate::i18n::{self, Msg, t};
 use crate::press::Press;
+use crate::state::{AppState, Command};
 use crate::ui::{ClientView, now_ms};
 
 type Run = Box<dyn Fn(&mut ClientView, &mut Context<ClientView>)>;
@@ -45,6 +48,16 @@ fn line(text: impl Into<String>, color: u32) -> gpui::Div {
 
 fn heading(text: impl Into<String>) -> gpui::Div {
     line(text, GREY).pt_2().font_weight(FontWeight::SEMIBOLD)
+}
+
+fn slow_label(seconds: u32) -> String {
+    let (msg, n) = match seconds {
+        0 => return t(Msg::SlowOff).into(),
+        s if s % 3600 == 0 => (Msg::HoursN, s / 3600),
+        s if s % 60 == 0 => (Msg::ControlMinutes, s / 60),
+        s => (Msg::SecondsN, s),
+    };
+    i18n::tf(msg, &[("n", &n.to_string())])
 }
 
 fn row() -> gpui::Div {
@@ -810,6 +823,15 @@ impl ClientView {
             return view.into_any_element();
         };
         let name = &server.name;
+        let ask = |key: String, label, about: &str, ask: Ask| {
+            self.small(key, label, &format!("{about}…"), cx, move |v, cx| {
+                v.state.ask_server(Some(ask.clone()));
+                cx.notify();
+            })
+        };
+        let owner = self.state.owns_selected_server();
+        let channels = self.state.may_create_channels();
+        let idle = servers.writing.is_none();
         let mut actions = row().child(self.small(
             "server-invite".into(),
             Msg::InvitePeople,
@@ -817,45 +839,85 @@ impl ClientView {
             cx,
             |v, cx| v.act(|s| s.invite_people(), cx),
         ));
-        if self.state.may_create_channels() && servers.writing.is_none() {
+        if channels && idle {
             let text = Writing::Channel(ChannelKind::Text);
             actions = actions.child(write("channel-new", Msg::ChannelCreate, text));
         }
-        if servers.leaving.is_some() {
-            actions = actions
-                .child(format!("{}: {name}?", t(Msg::ServerLeave)))
-                .child(self.small(
-                    "server-leave-yes".into(),
-                    Msg::ServerLeave,
-                    name,
-                    cx,
-                    |v, cx| v.act(|s| s.leave_server(), cx),
-                ))
-                .child(self.small(
-                    "server-leave-no".into(),
-                    Msg::ModerationCancel,
-                    "",
-                    cx,
-                    |v, cx| {
-                        v.state.ask_leave_server(false);
-                        cx.notify();
-                    },
-                ));
-        } else if self.state.may_leave_server() {
-            let about = format!("{name}…");
-            let ask = self.small(
-                "server-leave".into(),
-                Msg::ServerLeave,
-                &about,
+        if owner && idle {
+            let rename = |v: &mut Self, cx: &mut Context<Self>| {
+                v.state.rename_server();
+                v.fill_now(cx);
+            };
+            actions = actions.child(self.small(
+                "server-name".into(),
+                Msg::ServerRename,
+                name,
                 cx,
-                |v, cx| {
-                    v.state.ask_leave_server(true);
-                    cx.notify();
-                },
-            );
-            actions = actions.child(ask);
+                rename,
+            ));
+        }
+        let question = self.state.server_question();
+        let of_channel = matches!(question, Some(Ask::DeleteChannel(_)));
+        match question {
+            Some(question) if !of_channel => {
+                actions = actions.child(self.server_question(question, name, cx));
+            }
+            _ if owner => {
+                let key = "server-delete".to_string();
+                actions = actions.child(ask(key, Msg::ServerDelete, name, Ask::DeleteServer));
+            }
+            _ if self.state.may_leave_server() => {
+                let key = "server-leave".to_string();
+                actions = actions.child(ask(key, Msg::ServerLeave, name, Ask::Leave));
+            }
+            _ => {}
         }
         view = view.child(heading(name.clone())).child(actions);
+        if let Some(now) = self.state.slow_mode() {
+            let mut times = row().child(line(t(Msg::SlowMode), GREY));
+            for seconds in SLOW_SECONDS {
+                let label = slow_label(seconds);
+                let look = div()
+                    .px_2()
+                    .rounded(px(4.))
+                    .bg(rgb(if now == seconds { 0x5865f2 } else { 0x404249 }))
+                    .child(label.clone());
+                let name = format!("{}: {label}", t(Msg::SlowMode));
+                let press = Press::new(format!("slow-{seconds}"), name).on(now == seconds);
+                times = times.child(self.press(look, press, cx, move |v, _, cx| {
+                    v.act(|s| s.choose_slow_mode(seconds), cx)
+                }));
+            }
+            view = view.child(times);
+        }
+        let list = self.state.channels.get(&server.id);
+        for channel in list.into_iter().flatten().filter(|_| channels && idle) {
+            let (id, name) = (channel.id.clone(), &channel.name);
+            let mark = if channel.kind == "voice" { "🔊" } else { "#" };
+            let line = row().child(line(format!("{mark} {name}"), 0xf2f3f5));
+            let asked = question == Some(&Ask::DeleteChannel(id.clone()));
+            view = view.child(if asked {
+                line.child(self.server_question(&Ask::DeleteChannel(id), name, cx))
+            } else {
+                let delete = Ask::DeleteChannel(id.clone());
+                line.child(self.small(
+                    format!("channel-edit-{id}"),
+                    Msg::ChannelSettings,
+                    name,
+                    cx,
+                    move |v, cx| {
+                        v.state.edit_channel(&id);
+                        v.fill_now(cx);
+                    },
+                ))
+                .child(ask(
+                    format!("channel-delete-{}", channel.id),
+                    Msg::ChannelDelete,
+                    name,
+                    delete,
+                ))
+            });
+        }
         if let Some(link) = self.state.invite_link() {
             let copy = link.to_string();
             view = view.child(line(link, 0xf2f3f5)).child(self.small(
@@ -873,16 +935,118 @@ impl ClientView {
         view.into_any_element()
     }
 
-    /// The field is emptied now: later it would take what was typed meanwhile.
-    pub(crate) fn write_server(&mut self, writing: Option<Writing>, cx: &mut Context<Self>) {
-        self.state.write_server(writing);
+    /// Yes or no, before something is lost.
+    fn server_question(&self, ask: &Ask, name: &str, cx: &Context<Self>) -> gpui::Div {
+        let (label, question) = match ask {
+            Ask::Leave => (
+                Msg::ServerLeave,
+                format!("{}: {name}?", t(Msg::ServerLeave)),
+            ),
+            Ask::DeleteServer => (
+                Msg::ServerDelete,
+                i18n::tf(Msg::DeleteForAll, &[("name", name)]),
+            ),
+            Ask::DeleteChannel(_) => (
+                Msg::ChannelDelete,
+                i18n::tf(Msg::DeleteForAll, &[("name", name)]),
+            ),
+        };
+        row()
+            .child(line(question, YELLOW))
+            .child(self.small("server-yes".into(), label, name, cx, |v, cx| {
+                v.act(|s| s.answer_server(), cx)
+            }))
+            .child(self.small(
+                "server-no".into(),
+                Msg::ModerationCancel,
+                "",
+                cx,
+                |v, cx| {
+                    v.state.ask_server(None);
+                    cx.notify();
+                },
+            ))
+    }
+
+    /// One's own name and words, and who sees and reaches one.
+    pub(crate) fn profile_panel(&self, cx: &Context<Self>) -> AnyElement {
+        type Choices = &'static [(&'static str, Msg)];
+        type Choose = fn(&mut AppState, &str) -> Vec<Command>;
+        let mut view = panel("profile-panel", Msg::Profile);
+        if let Some(form) = crate::forms::profile(i18n::locale(), &self.state) {
+            view = view.child(self.form_view(&form, cx));
+        }
+        let groups: [(Msg, Choices, &str, Choose); 2] = [
+            (
+                Msg::PresenceStatus,
+                &PRESENCES,
+                self.state.own_presence(),
+                AppState::choose_presence,
+            ),
+            (
+                Msg::DmFrom,
+                &DM_FROM,
+                self.state.own_dm_from(),
+                AppState::choose_dm_from,
+            ),
+        ];
+        let choice = |key: String, label: &str, name: String, on: bool| {
+            let look = div()
+                .px_2()
+                .rounded(px(4.))
+                .bg(rgb(if on { 0x5865f2 } else { 0x404249 }))
+                .child(label.to_string());
+            (look, Press::new(key, name).on(on))
+        };
+        for (title, choices, now, choose) in groups {
+            let mut buttons = row();
+            for &(value, label) in choices {
+                let name = format!("{}: {}", t(title), t(label));
+                let (look, press) =
+                    choice(format!("profile-{value}"), t(label), name, value == now);
+                buttons = buttons.child(self.press(look, press, cx, move |v, _, cx| {
+                    v.act(|s| choose(s, value), cx)
+                }));
+            }
+            view = view.child(heading(t(title))).child(buttons);
+        }
+        let label = t(Msg::ProfileHidden);
+        let hidden = self.state.own_presence_hidden();
+        let (look, press) = choice("profile-hidden".into(), label, label.into(), hidden);
+        let hide = self.press(look, press, cx, |v, _, cx| {
+            v.act(|s| s.toggle_presence_hidden(), cx)
+        });
+        view.child(row().pt_2().child(hide)).into_any_element()
+    }
+
+    pub(crate) fn save_profile(&mut self, cx: &mut Context<Self>) {
+        let [name, bio, pronouns, _] =
+            (self.profile_fields.each_ref()).map(|field| field.read(cx).text().to_string());
+        self.act(|s| s.save_profile(&name, &bio, &pronouns), cx);
+        cx.notify();
+    }
+
+    pub(crate) fn save_status_text(&mut self, cx: &mut Context<Self>) {
+        let text = self.profile_fields[3].read(cx).text().to_string();
+        self.act(|s| s.save_status_text(&text), cx);
+        cx.notify();
+    }
+
+    pub(crate) fn fill_now(&mut self, cx: &mut Context<Self>) {
         self.clear_used_fields(cx);
         cx.notify();
     }
 
+    /// The field is emptied now: later it would take what was typed meanwhile.
+    pub(crate) fn write_server(&mut self, writing: Option<Writing>, cx: &mut Context<Self>) {
+        self.state.write_server(writing);
+        self.fill_now(cx);
+    }
+
     pub(crate) fn submit_server(&mut self, cx: &mut Context<Self>) {
         let text = self.server_field.read(cx).text().to_string();
-        self.act(|s| s.submit_server(&text), cx);
+        let topic = self.topic_field.read(cx).text().to_string();
+        self.act(|s| s.submit_server(&text, &topic), cx);
         cx.notify();
     }
 
@@ -931,8 +1095,14 @@ impl ClientView {
             self.later_fields[0].update(cx, |f, cx| f.set_text("", cx));
             self.set_later_time(QUARTER_MS, cx);
         }
-        if std::mem::take(&mut self.state.social.servers.clear_field) {
-            self.server_field.update(cx, |f, cx| f.set_text("", cx));
+        if let Some([name, topic]) = self.state.social.servers.fill.take() {
+            self.server_field.update(cx, |f, cx| f.set_text(&name, cx));
+            self.topic_field.update(cx, |f, cx| f.set_text(&topic, cx));
+        }
+        if let Some(texts) = self.state.social.profile.fill.take() {
+            for (field, text) in self.profile_fields.iter().zip(texts) {
+                field.update(cx, |f, cx| f.set_text(&text, cx));
+            }
         }
         self.clear_forum_fields(cx);
     }

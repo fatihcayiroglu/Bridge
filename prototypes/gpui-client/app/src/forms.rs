@@ -46,6 +46,11 @@ pub enum Field {
     ServerName,
     InviteCode,
     ChannelName,
+    ChannelTopic,
+    DisplayName,
+    Bio,
+    Pronouns,
+    StatusText,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,10 +82,14 @@ pub enum Button {
     KindForum,
     CreateChannel,
     CancelServer,
+    SaveServer,
+    SaveChannel,
+    SaveProfile,
+    SaveStatus,
 }
 
 impl Field {
-    pub const ALL: [Field; 17] = [
+    pub const ALL: [Field; 22] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -98,6 +107,11 @@ impl Field {
         Field::ServerName,
         Field::InviteCode,
         Field::ChannelName,
+        Field::ChannelTopic,
+        Field::DisplayName,
+        Field::Bio,
+        Field::Pronouns,
+        Field::StatusText,
     ];
 
     pub fn id(self) -> NodeId {
@@ -123,12 +137,17 @@ impl Field {
             Field::ServerName => Msg::ServerName,
             Field::InviteCode => Msg::InviteField,
             Field::ChannelName => Msg::ChannelName,
+            Field::ChannelTopic => Msg::ChannelTopic,
+            Field::DisplayName => Msg::DisplayName,
+            Field::Bio => Msg::ProfileBio,
+            Field::Pronouns => Msg::ProfilePronouns,
+            Field::StatusText => Msg::ProfileStatusText,
         }
     }
 }
 
 impl Button {
-    pub const ALL: [Button; 27] = [
+    pub const ALL: [Button; 31] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -156,6 +175,10 @@ impl Button {
         Button::KindForum,
         Button::CreateChannel,
         Button::CancelServer,
+        Button::SaveServer,
+        Button::SaveChannel,
+        Button::SaveProfile,
+        Button::SaveStatus,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -200,6 +223,8 @@ impl Button {
             Button::KindVoice => Msg::ChannelVoice,
             Button::KindForum => Msg::ChannelForum,
             Button::CreateChannel => Msg::ChannelCreate,
+            Button::SaveServer | Button::SaveChannel | Button::SaveProfile => Msg::Save,
+            Button::SaveStatus => Msg::ProfileStatusSave,
             Button::CreatePoll => Msg::PollCreate,
             Button::SendLater => Msg::LaterAdd,
             Button::CreatePost => Msg::ForumCreatePost,
@@ -257,6 +282,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                     .or_else(|| poll(l, state))
                     .or_else(|| later(l, state))
                     .or_else(|| server(l, state))
+                    .or_else(|| profile(l, state))
                     .or_else(|| forum(l, state));
             };
             let all = [Button::StepUp, Button::CancelStepUp];
@@ -365,6 +391,15 @@ pub fn server(l: Locale, state: &AppState) -> Option<Form> {
         error: servers.refused.clone(),
     };
     let (title, field, button) = match writing {
+        Writing::Rename if state.owns_selected_server() => {
+            (Msg::ServerRename, Field::ServerName, Button::SaveServer)
+        }
+        Writing::Edit if state.edited_channel().is_some() => (
+            Msg::ChannelSettings,
+            Field::ChannelName,
+            Button::SaveChannel,
+        ),
+        Writing::Rename | Writing::Edit => return None,
         Writing::Server => (Msg::ServerCreate, Field::ServerName, Button::CreateServer),
         Writing::Invite => {
             form.hint = Some(i18n::text(l, Msg::InviteHint).into());
@@ -385,6 +420,9 @@ pub fn server(l: Locale, state: &AppState) -> Option<Form> {
     };
     form.title = i18n::text(l, title).into();
     form.fields = vec![field];
+    if writing == Writing::Edit {
+        form.fields.push(Field::ChannelTopic);
+    }
     // Nothing to send twice while the server answers.
     if servers.changing() {
         form.choices.clear();
@@ -392,6 +430,30 @@ pub fn server(l: Locale, state: &AppState) -> Option<Form> {
         form.buttons.insert(0, button);
     }
     Some(form)
+}
+
+/// The words of one's own profile, in the profile panel.
+pub fn profile(l: Locale, state: &AppState) -> Option<Form> {
+    if !state.is_panel_open(Panel::Profile) || covered(state) {
+        return None;
+    }
+    let profile = &state.social.profile;
+    let all = vec![Button::SaveProfile, Button::SaveStatus];
+    Some(Form {
+        title: i18n::text(l, Msg::Profile).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![
+            Field::DisplayName,
+            Field::Bio,
+            Field::Pronouns,
+            Field::StatusText,
+        ],
+        // Nothing to send twice while the server answers.
+        buttons: if profile.changing() { vec![] } else { all },
+        error: profile.refused.clone(),
+    })
 }
 
 /// Asking somebody to be a friend, in the friends panel. A report being written goes before it.
@@ -418,7 +480,7 @@ pub fn friend(l: Locale, state: &AppState) -> Option<Form> {
 
 /// The new post of an open forum, or the search in it. The forms of `current` before it go first.
 pub fn forum(l: Locale, state: &AppState) -> Option<Form> {
-    let in_panel = [friend, poll, later, server]
+    let in_panel = [friend, poll, later, server, profile]
         .iter()
         .any(|f| f(l, state).is_some());
     if in_panel || covered(state) || state.forum_channel().is_none() {
@@ -507,6 +569,11 @@ impl ClientView {
             Field::LaterTime => &self.later_fields[1],
             // One of them at a time.
             Field::ServerName | Field::InviteCode | Field::ChannelName => &self.server_field,
+            Field::ChannelTopic => &self.topic_field,
+            Field::DisplayName => &self.profile_fields[0],
+            Field::Bio => &self.profile_fields[1],
+            Field::Pronouns => &self.profile_fields[2],
+            Field::StatusText => &self.profile_fields[3],
         }
     }
 
@@ -546,9 +613,13 @@ impl ClientView {
                 cx.notify();
             }
             Button::SendLater => self.submit_later(cx),
-            Button::CreateServer | Button::JoinServer | Button::CreateChannel => {
-                self.submit_server(cx)
-            }
+            Button::CreateServer
+            | Button::JoinServer
+            | Button::CreateChannel
+            | Button::SaveServer
+            | Button::SaveChannel => self.submit_server(cx),
+            Button::SaveProfile => self.save_profile(cx),
+            Button::SaveStatus => self.save_status_text(cx),
             Button::KindText | Button::KindVoice | Button::KindForum => {
                 let kind = ChannelKind::ALL[button as usize - Button::KindText as usize];
                 self.write_server(Some(Writing::Channel(kind)), cx);
@@ -714,10 +785,14 @@ impl ClientView {
                 }))
         };
         let field = |f: &Field| {
-            div()
-                .relative()
-                .child(self.form_field(*f).clone())
-                .child(a11y::track(f.id().0, map))
+            // A filled field no longer says what it is for.
+            let name = div().text_color(rgb(0xb5bac1)).child(i18n::t(f.label()));
+            div().child(name).child(
+                div()
+                    .relative()
+                    .child(self.form_field(*f).clone())
+                    .child(a11y::track(f.id().0, map)),
+            )
         };
         let row = |buttons: &[Button]| {
             let buttons = buttons.iter().copied().map(button);

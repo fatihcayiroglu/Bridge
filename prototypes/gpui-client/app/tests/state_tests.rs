@@ -1071,6 +1071,13 @@ fn room_access_events_allow_only_known_shapes() {
             server_id: "s1".into()
         }),
     );
+    let of_s1 = |event| AccessChange::from_realtime(event, &json!({"serverId": "s1"}));
+    let server_id = "s1".to_string();
+    assert_eq!(
+        of_s1("permissions:updated"),
+        Some(AccessChange::PermissionsChanged { server_id })
+    );
+    assert_eq!(of_s1("server:changed"), Some(AccessChange::ServerChanged));
     assert!(
         AccessChange::from_realtime("channel:access-revoked", &json!({"serverId": "s1"})).is_none()
     );

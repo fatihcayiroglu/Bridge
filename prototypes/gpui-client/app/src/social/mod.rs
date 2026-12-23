@@ -7,13 +7,20 @@
 mod forum;
 mod later;
 mod polls;
+mod profile;
 mod servers;
 mod view;
 
 pub use forum::{Forum, ForumChange};
 pub use later::{Later, LaterChange};
 pub use polls::{PollChange, Polls};
-pub use servers::{CHANNEL_NAME_MAX, ChannelKind, SERVER_NAME_MAX, ServerChange, Servers, Writing};
+pub use profile::{
+    BIO_MAX, DM_FROM, NAME_MAX, PRESENCES, PRONOUNS_MAX, Profile, ProfileChange, STATUS_MAX,
+};
+pub use servers::{
+    Ask, CHANNEL_NAME_MAX, ChannelKind, SERVER_NAME_MAX, SLOW_SECONDS, ServerChange, Servers,
+    Writing,
+};
 
 use bridge_net::{
     BlockedUser, ForumPosts, ForumQuery, FriendRequest, Message, Poll, SavedDestination, SavedItem,
@@ -81,6 +88,11 @@ pub enum Cmd {
     Server {
         generation: u64,
         change: ServerChange,
+    },
+    /// Make the change, if any, then read the account.
+    Profile {
+        generation: u64,
+        change: Option<ProfileChange>,
     },
 }
 
@@ -153,6 +165,19 @@ pub enum Event {
         change: ServerChange,
         /// The new server's id, the channel's name, or the link.
         result: Result<String, String>,
+    },
+    /// The server asks for the password before it does this.
+    ServerPassword {
+        generation: u64,
+        change: ServerChange,
+        action: String,
+        scope: String,
+    },
+    Profile {
+        generation: u64,
+        change: Option<ProfileChange>,
+        refused: Option<String>,
+        me: Option<User>,
     },
 }
 
@@ -240,6 +265,7 @@ pub struct Social {
     pub polls: Polls,
     pub later: Later,
     pub servers: Servers,
+    pub profile: Profile,
     /// Counts on when the account changes, so that no answer to the last one fits.
     generation: u64,
 }
@@ -260,10 +286,16 @@ impl Social {
         self.polls.clear_fields = true;
         self.later = Later::of_another_account();
         self.servers = Servers::of_another_account();
+        self.profile = Profile::of_another_account();
     }
 
-    /// The connection was lost, or the account's access changed. Permissions are asked for again,
-    /// and no change is waited for any longer.
+    /// What is known stays on screen until the new answer is there.
+    pub(crate) fn ask_permissions_again(&mut self) {
+        self.permissions_asked = None;
+    }
+
+    /// The connection was lost. Permissions are asked for again, and no change is waited for any
+    /// longer.
     pub(crate) fn interrupted(&mut self) {
         self.friends.changing = false;
         self.saved.changing = false;
@@ -271,6 +303,7 @@ impl Social {
         self.polls.interrupted();
         self.later.interrupted();
         self.servers.interrupted();
+        self.profile.interrupted();
         self.permissions = None;
         self.permissions_asked = None;
     }
@@ -509,7 +542,8 @@ impl AppState {
         if let Some(server) = self.selected_server.clone()
             && self.social.permissions_asked.as_ref() != Some(&server)
         {
-            self.social.permissions = None;
+            let known = self.social.permissions.take();
+            self.social.permissions = known.filter(|(of, _)| *of == server);
             self.social.permissions_asked = Some(server.clone());
             due.extend(s(Cmd::Permissions { server_id: server }));
         }
@@ -572,6 +606,18 @@ impl AppState {
                 change,
                 result,
             } => return self.apply_server(generation, change, result),
+            Event::ServerPassword {
+                generation,
+                change,
+                action,
+                scope,
+            } => self.server_asks_password(generation, change, action, scope),
+            Event::Profile {
+                generation,
+                change,
+                refused,
+                me,
+            } => self.apply_profile(generation, change, refused, me),
             Event::Saved {
                 generation,
                 refused,

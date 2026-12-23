@@ -3,6 +3,7 @@
 
 use super::{Cmd, MANAGE_CHANNELS, s};
 use crate::i18n::{self, Msg};
+use crate::moderation::StepUpRetry;
 use crate::state::{AppState, Command};
 use bridge_shell::deeplink::DeepLink;
 
@@ -35,7 +36,23 @@ pub enum Writing {
     Server,
     Invite,
     Channel(ChannelKind),
+    /// Another name for the open server.
+    Rename,
+    /// `Servers::editing`.
+    Edit,
 }
+
+/// What is asked about before it is done.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Ask {
+    Leave,
+    DeleteServer,
+    /// Its id.
+    DeleteChannel(String),
+}
+
+/// The times the server knows that are worth a button.
+pub const SLOW_SECONDS: [u32; 8] = [0, 5, 10, 30, 60, 300, 3600, 21600];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ServerChange {
@@ -53,6 +70,28 @@ pub enum ServerChange {
     Leave {
         server_id: String,
     },
+    Rename {
+        server_id: String,
+        name: String,
+    },
+    Delete {
+        server_id: String,
+    },
+    Edit {
+        server_id: String,
+        channel_id: String,
+        name: String,
+        topic: String,
+    },
+    Slow {
+        server_id: String,
+        channel_id: String,
+        seconds: u32,
+    },
+    DeleteChannel {
+        server_id: String,
+        channel_id: String,
+    },
 }
 
 #[derive(Debug, Default)]
@@ -61,11 +100,14 @@ pub struct Servers {
     pub refused: Option<String>,
     /// The link to the server with this id.
     pub invite: Option<(String, String)>,
-    /// Leaving this one is being asked about.
-    pub leaving: Option<String>,
+    /// The channel whose name and topic are being changed.
+    pub editing: Option<String>,
+    /// About the server with this id.
+    pub asking: Option<(String, Ask)>,
     /// The change on its way.
     generation: Option<u64>,
-    pub(crate) clear_field: bool,
+    /// Put into the fields: a name or code, and a topic.
+    pub(crate) fill: Option<[String; 2]>,
 }
 
 impl Servers {
@@ -75,7 +117,7 @@ impl Servers {
 
     pub(super) fn of_another_account() -> Self {
         Servers {
-            clear_field: true,
+            fill: Some(Default::default()),
             ..Servers::default()
         }
     }
@@ -112,9 +154,11 @@ impl AppState {
         );
         servers.writing = writing;
         servers.refused = None;
-        servers.leaving = None;
+        servers.asking = None;
         // A name is kept while the kind of the channel is chosen.
-        servers.clear_field |= !same;
+        if !same {
+            servers.fill = Some(Default::default());
+        }
     }
 
     fn change_server(&mut self, change: ServerChange) -> Vec<Command> {
@@ -127,16 +171,90 @@ impl AppState {
         s(Cmd::Server { generation, change })
     }
 
-    pub fn submit_server(&mut self, text: &str) -> Vec<Command> {
+    pub fn rename_server(&mut self) {
+        let server = self.open_server().filter(|_| self.owns_selected_server());
+        if let Some(name) = server.map(|server| server.name.clone()) {
+            self.write_server(Some(Writing::Rename));
+            self.social.servers.fill = Some([name, String::new()]);
+        }
+    }
+
+    pub fn open_server(&self) -> Option<&bridge_net::Server> {
+        let id = self.selected_server.as_ref()?;
+        self.servers.iter().find(|server| &server.id == id)
+    }
+
+    pub fn edit_channel(&mut self, channel_id: &str) {
+        let Some(channel) = self
+            .channel(channel_id)
+            .filter(|_| self.may_create_channels())
+        else {
+            return;
+        };
+        let topic = channel.topic.clone().unwrap_or_default();
+        let fill = [channel.name.clone(), topic];
+        self.write_server(Some(Writing::Edit));
+        self.social.servers.editing = Some(channel_id.into());
+        self.social.servers.fill = Some(fill);
+    }
+
+    /// The channel being edited, while it is in the open server.
+    pub fn edited_channel(&self) -> Option<&bridge_net::Channel> {
+        let servers = &self.social.servers;
+        let id = servers.editing.as_ref();
+        let id = id.filter(|_| servers.writing == Some(Writing::Edit))?;
+        let channels = self.channels.get(self.selected_server.as_ref()?)?;
+        channels.iter().find(|channel| &channel.id == id)
+    }
+
+    /// `None` where nobody writes.
+    pub fn slow_mode(&self) -> Option<u32> {
+        let channel = self.edited_channel()?;
+        let written = !matches!(channel.kind.as_str(), "voice" | "stage");
+        let seconds = channel.extra.get("slowmode");
+        written.then(|| seconds.and_then(|s| s.as_u64()).unwrap_or(0) as u32)
+    }
+
+    pub fn choose_slow_mode(&mut self, seconds: u32) -> Vec<Command> {
+        let channel = self.edited_channel().map(|channel| channel.id.clone());
+        match (self.selected_server.clone(), channel) {
+            (Some(server_id), Some(channel_id)) => self.change_server(ServerChange::Slow {
+                server_id,
+                channel_id,
+                seconds,
+            }),
+            _ => vec![],
+        }
+    }
+
+    pub fn submit_server(&mut self, text: &str, topic: &str) -> Vec<Command> {
         let Some(writing) = self.social.servers.writing else {
             return vec![];
         };
         let name = text.trim().to_string();
         let selected = self.selected_server.clone();
         let wrong = match writing {
-            Writing::Server if name.is_empty() => Msg::ServerNameNeeded,
+            Writing::Server | Writing::Rename if name.is_empty() => Msg::ServerNameNeeded,
             Writing::Server => return self.change_server(ServerChange::Create { name }),
-            Writing::Channel(_) if name.is_empty() => Msg::ChannelNameNeeded,
+            Writing::Channel(_) | Writing::Edit if name.is_empty() => Msg::ChannelNameNeeded,
+            Writing::Rename => {
+                return match selected.filter(|_| self.owns_selected_server()) {
+                    Some(server_id) => self.change_server(ServerChange::Rename { server_id, name }),
+                    None => vec![],
+                };
+            }
+            Writing::Edit => {
+                let channel = self.edited_channel().map(|channel| channel.id.clone());
+                return match (selected, channel) {
+                    (Some(server_id), Some(channel_id)) => self.change_server(ServerChange::Edit {
+                        server_id,
+                        channel_id,
+                        name,
+                        topic: topic.trim().into(),
+                    }),
+                    _ => vec![],
+                };
+            }
             Writing::Channel(kind) => {
                 let Some(server_id) = selected.filter(|_| self.may_create_channels()) else {
                     return vec![];
@@ -163,7 +281,7 @@ impl AppState {
         let Some(server_id) = self.selected_server.clone() else {
             return vec![];
         };
-        self.social.servers.leaving = None;
+        self.social.servers.asking = None;
         self.change_server(ServerChange::Invite { server_id })
     }
 
@@ -178,17 +296,54 @@ impl AppState {
         self.selected_server.is_some() && !self.owns_selected_server()
     }
 
-    pub fn ask_leave_server(&mut self, ask: bool) {
-        let server = self.selected_server.clone();
-        self.social.servers.leaving = server.filter(|_| ask && self.may_leave_server());
+    /// The question on screen, if it is about the open server.
+    pub fn server_question(&self) -> Option<&Ask> {
+        let (server, ask) = self.social.servers.asking.as_ref()?;
+        (self.selected_server.as_ref() == Some(server)).then_some(ask)
     }
 
-    pub fn leave_server(&mut self) -> Vec<Command> {
-        let asked = self.social.servers.leaving.take();
-        match asked.filter(|id| self.selected_server.as_ref() == Some(id)) {
-            Some(server_id) => self.change_server(ServerChange::Leave { server_id }),
-            None => vec![],
+    pub fn ask_server(&mut self, ask: Option<Ask>) {
+        let ask = ask.filter(|ask| match ask {
+            Ask::Leave => self.may_leave_server(),
+            Ask::DeleteServer => self.owns_selected_server(),
+            Ask::DeleteChannel(_) => self.may_create_channels(),
+        });
+        self.social.servers.asking = self.selected_server.clone().zip(ask);
+    }
+
+    /// Yes to the question on screen.
+    pub fn answer_server(&mut self) -> Vec<Command> {
+        let ask = self.server_question().cloned();
+        self.social.servers.asking = None;
+        let (Some(server_id), Some(ask)) = (self.selected_server.clone(), ask) else {
+            return vec![];
+        };
+        self.change_server(match ask {
+            Ask::Leave => ServerChange::Leave { server_id },
+            Ask::DeleteServer => ServerChange::Delete { server_id },
+            Ask::DeleteChannel(channel_id) => ServerChange::DeleteChannel {
+                server_id,
+                channel_id,
+            },
+        })
+    }
+
+    pub(super) fn server_asks_password(
+        &mut self,
+        generation: u64,
+        change: ServerChange,
+        action: String,
+        scope: String,
+    ) {
+        if self.social.servers.generation == Some(generation) {
+            self.social.servers.generation = None;
+            self.ask_password(action, scope, StepUpRetry::Server(change));
         }
+    }
+
+    /// The password was right.
+    pub(crate) fn retry_server(&mut self, change: ServerChange) -> Vec<Command> {
+        self.change_server(change)
     }
 
     /// `result`: the new server's id, the channel's name, or the link.
@@ -205,6 +360,7 @@ impl AppState {
         servers.generation = None;
         let made = match result {
             Ok(made) => made,
+            // Said where it was asked for.
             Err(why) if servers.writing.is_some() => {
                 servers.refused = Some(why);
                 return vec![];
@@ -228,7 +384,22 @@ impl AppState {
                 servers.invite = Some((server_id, made));
                 vec![]
             }
-            ServerChange::Leave { .. } => vec![self.reload_servers()],
+            ServerChange::Leave { .. } | ServerChange::Delete { .. } => {
+                vec![self.reload_servers()]
+            }
+            ServerChange::Rename { .. } => {
+                self.write_server(None);
+                self.inbox.notice = Some(i18n::t(Msg::ServerSaved).into());
+                vec![self.reload_servers()]
+            }
+            ServerChange::Edit { server_id, .. } => {
+                self.write_server(None);
+                vec![self.reload_channels(&server_id)]
+            }
+            ServerChange::Slow { server_id, .. }
+            | ServerChange::DeleteChannel { server_id, .. } => {
+                vec![self.reload_channels(&server_id)]
+            }
         }
     }
 }
@@ -287,9 +458,9 @@ mod tests {
         }
         let mut s = open(0);
         s.write_server(Some(Writing::Invite));
-        assert!(s.submit_server("a b").is_empty());
+        assert!(s.submit_server("a b", "").is_empty());
         assert!(s.social.servers.refused.is_some());
-        let used = s.submit_server("a1b2");
+        let used = s.submit_server("a1b2", "");
         assert!(matches!(&used[..], [Command::UseInvite { code, .. }] if code == "a1b2"));
         assert!(s.social.servers.writing.is_none());
     }
@@ -298,34 +469,34 @@ mod tests {
     fn a_new_server_is_opened() {
         let mut s = open(0);
         s.write_server(Some(Writing::Server));
-        assert!(s.submit_server("  ").is_empty() && s.social.servers.refused.is_some());
-        let sent = s.submit_server(" Ev ");
+        assert!(s.submit_server("  ", "").is_empty() && s.social.servers.refused.is_some());
+        let sent = s.submit_server(" Ev ", "");
         assert_eq!(
             asked(&sent).unwrap().1,
             ServerChange::Create { name: "Ev".into() }
         );
-        assert!(s.submit_server("Ev").is_empty(), "one at a time");
+        assert!(s.submit_server("Ev", "").is_empty(), "one at a time");
         answer(&mut s, &sent, Err("dolu"));
         assert_eq!(s.social.servers.refused.as_deref(), Some("dolu"));
         assert!(s.social.servers.writing.is_some(), "kept, to try again");
-        let sent = s.submit_server("Ev");
+        let sent = s.submit_server("Ev", "");
         let next = answer(&mut s, &sent, Ok("s2"));
         assert!(matches!(&next[..], [Command::LoadDeepLinkServers { .. }]));
         assert_eq!(s.pending_deep_link_destination(), Some("s2"));
-        assert!(s.social.servers.writing.is_none() && s.social.servers.clear_field);
+        assert!(s.social.servers.writing.is_none() && s.social.servers.fill.is_some());
     }
 
     #[test]
     fn channels_need_the_permission() {
         let mut s = open(0);
         s.write_server(Some(Writing::Channel(ChannelKind::Voice)));
-        assert!(s.submit_server("oda").is_empty());
+        assert!(s.submit_server("oda", "").is_empty());
         let mut s = open(MANAGE_CHANNELS);
         s.write_server(Some(Writing::Channel(ChannelKind::Text)));
-        s.social.servers.clear_field = false;
+        s.social.servers.fill = None;
         s.write_server(Some(Writing::Channel(ChannelKind::Voice)));
-        assert!(!s.social.servers.clear_field, "the name stays");
-        let sent = s.submit_server("oda");
+        assert!(s.social.servers.fill.is_none(), "the name stays");
+        let sent = s.submit_server("oda", "");
         assert!(matches!(asked(&sent).unwrap().1,
             ServerChange::Channel { kind, .. } if kind.code() == "voice"));
         let next = answer(&mut s, &sent, Ok("oda"));
@@ -336,22 +507,22 @@ mod tests {
     #[test]
     fn leaving_is_asked_about_and_not_for_the_owner() {
         let mut s = open(0);
-        assert!(s.leave_server().is_empty(), "not asked");
-        s.ask_leave_server(true);
-        let sent = s.leave_server();
+        assert!(s.answer_server().is_empty(), "not asked");
+        s.ask_server(Some(Ask::Leave));
+        let sent = s.answer_server();
         assert!(matches!(
             asked(&sent),
             Some((_, ServerChange::Leave { .. }))
         ));
         let next = answer(&mut s, &sent, Ok(""));
         assert!(matches!(&next[..], [Command::LoadServers { .. }]));
-        s.ask_leave_server(true);
+        s.ask_server(Some(Ask::Leave));
         s.selected_server = Some("s2".into());
-        assert!(s.leave_server().is_empty(), "another server is open");
+        assert!(s.answer_server().is_empty(), "another server is open");
         let mut s = open(0);
         s.me = Some(serde_json::from_value(json!({"_id": "u9", "username": "u9"})).unwrap());
-        s.ask_leave_server(true);
-        assert!(s.leave_server().is_empty());
+        s.ask_server(Some(Ask::Leave));
+        assert!(s.answer_server().is_empty());
     }
 
     #[test]
@@ -366,5 +537,90 @@ mod tests {
         s.social.reset();
         answer(&mut s, &sent, Ok("https://b/invite/y"));
         assert!(s.social.servers.invite.is_none(), "another account");
+    }
+
+    #[test]
+    fn a_channel_is_changed_with_what_it_had() {
+        let mut s = open(MANAGE_CHANNELS);
+        let channels = json!([
+            {"_id": "c1", "serverId": "s1", "name": "genel", "topic": "eski", "slowmode": 30},
+            {"_id": "v1", "serverId": "s1", "name": "lobi", "type": "voice"}
+        ]);
+        let channels = serde_json::from_value(channels).unwrap();
+        s.channels.insert("s1".into(), channels);
+        s.edit_channel("c1");
+        assert_eq!(s.social.servers.fill.take().unwrap(), ["genel", "eski"]);
+        assert_eq!(s.slow_mode(), Some(30));
+        let sent = s.choose_slow_mode(5);
+        assert!(matches!(
+            asked(&sent).unwrap().1,
+            ServerChange::Slow { seconds: 5, .. }
+        ));
+        let next = answer(&mut s, &sent, Ok(""));
+        assert!(matches!(&next[..], [Command::LoadChannels { .. }]));
+        assert!(s.social.servers.fill.is_none(), "what was typed stays");
+        let sent = s.submit_server("sohbet", " yeni ");
+        assert!(matches!(asked(&sent).unwrap().1,
+            ServerChange::Edit { name, topic, .. } if name == "sohbet" && topic == "yeni"));
+        answer(&mut s, &sent, Ok(""));
+        assert!(s.edited_channel().is_none());
+        s.edit_channel("v1");
+        assert_eq!(s.slow_mode(), None, "nobody writes there");
+        s.social.permissions = Some(("s1".into(), 0));
+        s.write_server(None);
+        s.edit_channel("c1");
+        assert!(s.social.servers.writing.is_none(), "not allowed");
+    }
+
+    #[test]
+    fn deleting_is_asked_about_and_waits_for_the_password() {
+        let mut s = open(MANAGE_CHANNELS);
+        s.ask_server(Some(Ask::DeleteServer));
+        assert!(s.answer_server().is_empty(), "only the owner");
+        s.ask_server(Some(Ask::DeleteChannel("c1".into())));
+        let sent = s.answer_server();
+        let (generation, change) = asked(&sent).unwrap();
+        s.apply_social(Event::ServerPassword {
+            generation,
+            change: change.clone(),
+            action: "channel.delete".into(),
+            scope: "destructive-admin".into(),
+        });
+        assert!(!s.social.servers.changing());
+        let sent = s.submit_step_up("parola");
+        let generation = match &sent[..] {
+            [Command::Moderation(crate::moderation::Cmd::SubmitStepUp { generation, .. })] => {
+                *generation
+            }
+            other => panic!("{other:?}"),
+        };
+        let again = s.apply_moderation(crate::moderation::Event::StepUpGranted {
+            scope: "destructive-admin".into(),
+            generation,
+        });
+        assert_eq!(asked(&again).unwrap().1, change);
+    }
+
+    #[test]
+    fn news_about_the_server_does_not_lose_an_answer() {
+        use crate::state::{AccessChange, NetEvent};
+        let mut s = open(MANAGE_CHANNELS);
+        let server_id = "s1".to_string();
+        let sent = s.invite_people();
+        for change in [
+            AccessChange::ChannelsChanged {
+                server_id: server_id.clone(),
+            },
+            AccessChange::ServerChanged,
+            AccessChange::PermissionsChanged { server_id },
+        ] {
+            s.apply(NetEvent::AccessChanged(change));
+        }
+        assert!(s.social.servers.changing(), "still waited for");
+        assert!(s.may_create_channels(), "until the new answer is there");
+        answer(&mut s, &sent, Ok("http://x/invite/a"));
+        assert!(s.invite_link().is_some());
+        s.apply(NetEvent::Connection(ConnState::Offline));
+        assert!(!s.may_create_channels());
     }
 }

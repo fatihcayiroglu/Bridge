@@ -17,11 +17,11 @@ use bridge_gpui_client::{
     backend::{BackendLink, Credentials, NetworkRuntime, start_network},
     calls::Phase,
     i18n::{self, Msg},
-    social::{ChannelKind, Writing},
+    social::{Ask, ChannelKind, Writing},
     state::{AppState, Command, ConnState},
     video::VideoTiles,
 };
-use bridge_net::{Api, random_id};
+use bridge_net::{Api, Channel, random_id};
 use bridge_voice::{
     AudioSink, AudioSource, ToneSource,
     audio::FRAME,
@@ -50,6 +50,7 @@ impl Client {
         }
     }
 
+    #[track_caller]
     fn act(&mut self, action: impl FnOnce(&mut AppState) -> Vec<Command>) {
         let commands = action(&mut self.state);
         assert!(!commands.is_empty(), "the state offers this action");
@@ -83,11 +84,16 @@ impl Client {
 
 fn wait(clients: &mut [Client; 2], what: &str, ready: impl Fn(&Client, &Client) -> bool) {
     let deadline = Instant::now() + Duration::from_secs(15);
-    while !ready(&clients[0], &clients[1]) {
+    // The news can be faster than the answer to the one who made the change.
+    let busy = |c: &Client| c.state.social.servers.changing();
+    while clients.iter().any(busy) || !ready(&clients[0], &clients[1]) {
         if Instant::now() >= deadline {
             for Client { state: s, .. } in clients.iter() {
                 eprintln!("{:?} {:?} {:?}", s.call, s.inbox.notice, s.last_error);
                 eprintln!("  {:?} {:?}", s.audio_levels, s.social.servers);
+                let channels = s.channels.values().flatten();
+                let channels: Vec<_> = channels.map(|c| (&c.name, &c.topic)).collect();
+                eprintln!("  {:?} {channels:?}", s.selected_server);
             }
             panic!("timed out: {what}");
         }
@@ -164,6 +170,8 @@ fn two_people_share_a_server_and_call_each_other() {
     });
     servers(both);
     calls(both, &ids[1]);
+    settings(both, &password);
+    profile(both);
     for client in clients {
         client.runtime.shutdown().expect("clean shutdown");
     }
@@ -171,7 +179,7 @@ fn two_people_share_a_server_and_call_each_other() {
 
 fn servers(both: &mut [Client; 2]) {
     both[0].state.write_server(Some(Writing::Server));
-    both[0].act(|s| s.submit_server("Ev"));
+    both[0].act(|s| s.submit_server("Ev", ""));
     wait(
         both,
         "the new server is open and its channel loaded",
@@ -187,7 +195,7 @@ fn servers(both: &mut [Client; 2]) {
     assert!(!both[0].state.may_leave_server(), "the owner stays");
     let voice = Writing::Channel(ChannelKind::Voice);
     both[0].state.write_server(Some(voice));
-    both[0].act(|s| s.submit_server("lobi"));
+    both[0].act(|s| s.submit_server("lobi", ""));
     let server = both[0].state.selected_server.clone().unwrap();
     wait(both, "a voice channel is made", |a, _| {
         let rooms = a.state.voice_channels(&server);
@@ -199,7 +207,7 @@ fn servers(both: &mut [Client; 2]) {
     });
     let link = both[0].state.invite_link().unwrap().to_string();
     both[1].state.write_server(Some(Writing::Invite));
-    both[1].act(|s| s.submit_server(&link));
+    both[1].act(|s| s.submit_server(&link, ""));
     wait(both, "the other one joined with it", |_, b| {
         b.state.selected_server.as_ref() == Some(&server) && b.state.selected_channel.is_some()
     });
@@ -270,15 +278,93 @@ fn calls(both: &mut [Client; 2], other: &str) {
         a.phase().is_none() && b.phase().is_none()
     });
 
-    // The one who leaves the server is still known, the server is not listed any more.
-    both[1].state.ask_leave_server(true);
-    let server = both[1].state.selected_server.clone();
-    if server.is_some() {
-        both[1].act(|s| s.leave_server());
-        wait(both, "the server was left", |_, b| {
-            b.state.servers.is_empty()
-        });
-    }
     over.store(true, Ordering::Release);
     speaking.join().unwrap();
+}
+
+fn channel<'a>(client: &'a Client, name: &str) -> Option<&'a Channel> {
+    let server = client.state.selected_server.as_ref()?;
+    let mut channels = client.state.channels.get(server)?.iter();
+    channels.find(|channel| channel.name == name)
+}
+
+/// Yes to the question on screen; the password too, when the server asks for it.
+fn delete(both: &mut [Client; 2], password: &str, what: &str, gone: impl Fn(&Client) -> bool) {
+    both[0].act(|s| s.answer_server());
+    let asked = |c: &Client| {
+        let moderation = c.state.moderation.as_ref();
+        moderation.is_some_and(|m| m.step_up_prompt.is_some())
+    };
+    wait(both, "the server answered", |a, _| asked(a) || gone(a));
+    if asked(&both[0]) {
+        println!("PASS the password is asked for: {what}");
+        both[0].act(|s| s.submit_step_up(password));
+    }
+    wait(both, what, |a, _| gone(a) && !asked(a));
+}
+
+fn settings(both: &mut [Client; 2], password: &str) {
+    let server = both[0].state.selected_server.clone().unwrap();
+    let members = both[1].state.channels[&server].clone();
+    let first = members.iter().find(|c| c.kind == "text").unwrap();
+    both[1].state.edit_channel(&first.id);
+    assert!(both[1].state.edited_channel().is_none(), "not for a member");
+
+    both[0].state.rename_server();
+    both[0].act(|s| s.submit_server("Yeni ev", ""));
+    wait(both, "both see the server's new name", |a, b| {
+        [a, b].map(|c| c.state.open_server().is_some_and(|s| s.name == "Yeni ev")) == [true; 2]
+    });
+    both[0].state.edit_channel(&first.id);
+    both[0].act(|s| s.choose_slow_mode(30));
+    wait(both, "messages are slowed down", |a, _| {
+        a.state.slow_mode() == Some(30)
+    });
+    both[0].act(|s| s.submit_server("sohbet", "her şey"));
+    wait(both, "both see the new name and topic", |a, b| {
+        let named = |c| channel(c, "sohbet").is_some_and(|c| c.topic.as_deref() == Some("her şey"));
+        named(a) && named(b)
+    });
+
+    let lobby = channel(&both[0], "lobi").unwrap().id.clone();
+    both[0].state.ask_server(Some(Ask::DeleteChannel(lobby)));
+    let gone = |c: &Client| channel(c, "lobi").is_none();
+    delete(both, password, "a channel is deleted", gone);
+    wait(both, "for the other one too", |_, b| gone(b));
+
+    both[1].state.ask_server(Some(Ask::DeleteServer));
+    assert!(
+        both[1].state.server_question().is_none(),
+        "not for a member"
+    );
+    both[1].state.ask_server(Some(Ask::Leave));
+    both[1].act(|s| s.answer_server());
+    wait(both, "the member left", |_, b| b.state.servers.is_empty());
+    both[0].state.ask_server(Some(Ask::DeleteServer));
+    let gone = |c: &Client| c.state.servers.is_empty();
+    delete(both, password, "the server is deleted", gone);
+}
+
+fn profile(both: &mut [Client; 2]) {
+    both[0].act(|s| s.open_profile());
+    both[0].act(|s| s.save_profile("Yeni ad", "selam", "o"));
+    wait(both, "the name is changed", |a, _| {
+        a.state.me.as_ref().unwrap().display_name == "Yeni ad" && !a.state.social.profile.changing()
+    });
+    both[0].act(|s| s.choose_presence("dnd"));
+    wait(both, "do not disturb", |a, _| {
+        a.state.own_presence() == "dnd" && !a.state.social.profile.changing()
+    });
+    both[0].act(|s| s.save_status_text("kahve"));
+    wait(both, "with words", |a, _| {
+        let me = &a.state.me.as_ref().unwrap().extra;
+        me["statusText"] == "kahve" && a.state.own_presence() == "dnd"
+    });
+    both[0].act(|s| s.choose_dm_from("friends"));
+    wait(both, "only friends may write", |a, _| {
+        a.state.own_dm_from() == "friends" && !a.state.social.profile.changing()
+    });
+    both[0].act(|s| s.toggle_presence_hidden());
+    wait(both, "hidden", |a, _| a.state.own_presence_hidden());
+    assert_eq!(both[0].state.social.profile.refused, None);
 }

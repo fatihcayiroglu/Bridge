@@ -19,7 +19,7 @@ use bridge_gpui_client::{
     drafts::{DraftOpener, Drafts},
     social::{
         Cmd as SocialCmd, Event as SocialEvent, ForumChange, FriendChange, FriendLists,
-        LaterChange, PollChange, SavedChange, ServerChange,
+        LaterChange, PollChange, ProfileChange, SavedChange, ServerChange,
     },
     spawn_event_pump,
     state::{Command, ConnState, Delivery, NetEvent, Panel, Secret, SignIn},
@@ -625,7 +625,7 @@ fn accessibility_tree_reflects_state_and_maps_actions(cx: &mut TestAppContext) {
     let query = h.view.update(h.cx, |v, _| v.state.reload_servers());
     h.feed(servers_reply(&[query], vec![server("s1"), server("s2")]));
     h.feed(NetEvent::AccessChanged(
-        bridge_gpui_client::state::AccessChange::ChannelsChanged {
+        bridge_gpui_client::state::AccessChange::PermissionsChanged {
             server_id: "s1".into(),
         },
     ));
@@ -647,7 +647,7 @@ fn accessibility_tree_reflects_state_and_maps_actions(cx: &mut TestAppContext) {
                 channel_id: "c1".into(),
                 cursor: None
             },
-            // They may have changed while the connection was lost.
+            // They may have changed.
             Command::Social(SocialCmd::Permissions {
                 server_id: "s1".into()
             }),
@@ -919,7 +919,7 @@ fn voice_shortcuts_toggle_mute_deafen_and_push_to_talk_with_f8(cx: &mut TestAppC
         serde_json::from_value(json!({"_id":"v1","serverId":"s1","name":"Ses","type":"voice"}))
             .unwrap();
     h.feed(NetEvent::AccessChanged(
-        bridge_gpui_client::state::AccessChange::ChannelsChanged {
+        bridge_gpui_client::state::AccessChange::PermissionsChanged {
             server_id: "s1".into(),
         },
     ));
@@ -936,7 +936,7 @@ fn voice_shortcuts_toggle_mute_deafen_and_push_to_talk_with_f8(cx: &mut TestAppC
                 channel_id: "c1".into(),
                 cursor: None
             },
-            // They may have changed while the connection was lost.
+            // They may have changed.
             Command::Social(SocialCmd::Permissions {
                 server_id: "s1".into()
             }),
@@ -1004,7 +1004,7 @@ fn chess_board_routes_keyboard_moves_and_exposes_the_current_seat_to_accesskit(
         "_id": "v1", "serverId": "s1", "name": "Ses", "type": "voice"
     }))
     .unwrap();
-    h.feed(NetEvent::AccessChanged(AccessChange::ChannelsChanged {
+    h.feed(NetEvent::AccessChanged(AccessChange::PermissionsChanged {
         server_id: "s1".into(),
     }));
     let refresh = h.drain();
@@ -1020,7 +1020,7 @@ fn chess_board_routes_keyboard_moves_and_exposes_the_current_seat_to_accesskit(
                 channel_id: "c1".into(),
                 cursor: None
             },
-            // They may have changed while the connection was lost.
+            // They may have changed.
             Command::Social(SocialCmd::Permissions {
                 server_id: "s1".into()
             }),
@@ -2861,6 +2861,143 @@ mod presses {
         let yes = h.button("Sunucudan ayrıl: Sunucu s1").unwrap();
         h.ask(yes, Action::Click);
         assert!(matches!(asked(&mut h).1, ServerChange::Leave { .. }));
+    }
+
+    #[gpui::test]
+    fn a_server_and_its_channels_are_changed_without_a_mouse(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        h.feed(NetEvent::Social(SocialEvent::Permissions {
+            server_id: "s1".into(),
+            bits: Some(1 << 1),
+        }));
+        h.view.update(h.cx, |v, cx| {
+            v.state.servers[0].owner_id = Some("u1".into());
+            v.toggle_panel(Panel::Servers, cx);
+        });
+        h.cx.run_until_parked();
+        let changed = |h: &mut Harness| match social(h.drain()) {
+            SocialCmd::Server { change, generation } => (generation, change),
+            other => panic!("{other:?}"),
+        };
+        let done = |generation, change| {
+            NetEvent::Social(SocialEvent::Server {
+                generation,
+                change,
+                result: Ok("s1".into()),
+            })
+        };
+        let typed = |h: &Harness| {
+            let v = h.view.clone();
+            v.read_with(h.cx, |v, cx| {
+                [&v.server_field, &v.topic_field].map(|f| f.read(cx).text().to_string())
+            })
+        };
+        let rename = h.button("Sunucu Adı: Sunucu s1").unwrap();
+        h.ask(rename, Action::Click);
+        assert_eq!(typed(&h)[0], "Sunucu s1", "what it is called now");
+        let name = field(&mut h, "Sunucu adı").expect("in the tree");
+        h.ask(name, Action::Focus);
+        h.cx.simulate_input("!");
+        h.keys("enter");
+        let (generation, change) = changed(&mut h);
+        assert!(matches!(&change, ServerChange::Rename { name, .. } if name.ends_with('!')));
+        h.feed(done(generation, change));
+        h.drain();
+
+        let edit = h.button("Kanal ayarları: genel").unwrap();
+        h.ask(edit, Action::Click);
+        let topic = field(&mut h, "Konu").expect("in the tree");
+        h.ask(topic, Action::Focus);
+        h.cx.simulate_input("her şey");
+        let slow = h.button("Yavaş mod: 30 saniye").unwrap();
+        h.ask(slow, Action::Click);
+        let (generation, change) = changed(&mut h);
+        assert!(matches!(change, ServerChange::Slow { seconds: 30, .. }));
+        h.feed(done(generation, change));
+        h.drain();
+        assert_eq!(typed(&h), ["genel", "her şey"], "what was typed stays");
+        h.ask(topic, Action::Focus);
+        h.keys("enter");
+        let (generation, change) = changed(&mut h);
+        assert!(matches!(&change, ServerChange::Edit { name, topic, .. }
+            if name == "genel" && topic == "her şey"));
+        h.feed(done(generation, change));
+        h.drain();
+
+        let delete = h.button("Kanalı sil: oyun…").unwrap();
+        h.ask(delete, Action::Click);
+        assert!(h.drain().is_empty(), "asked first");
+        let yes = h.button("Kanalı sil: oyun").unwrap();
+        h.ask(yes, Action::Click);
+        let (generation, change) = changed(&mut h);
+        h.feed(NetEvent::Social(SocialEvent::ServerPassword {
+            generation,
+            change,
+            action: "channel.delete".into(),
+            scope: "destructive-admin".into(),
+        }));
+        let (nodes, _) = h.nodes();
+        let password = nodes.iter().any(|(_, n)| n.role() == Role::PasswordInput);
+        assert!(password, "the password is asked for");
+    }
+
+    #[gpui::test]
+    fn the_own_profile_is_changed_without_a_mouse(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Profile, cx));
+        h.cx.run_until_parked();
+        let asked = |h: &mut Harness| match social(h.drain()) {
+            SocialCmd::Profile { generation, change } => (generation, change),
+            other => panic!("{other:?}"),
+        };
+        let answer = |generation, change, refused: Option<&str>| {
+            let me = json!({"_id": "u1", "username": "ben", "displayName": "Ben",
+                "bio": "eski", "presenceStatus": "idle"});
+            NetEvent::Social(SocialEvent::Profile {
+                generation,
+                change,
+                refused: refused.map(str::to_string),
+                me: Some(serde_json::from_value(me).unwrap()),
+            })
+        };
+        let typed = |h: &Harness| {
+            let v = h.view.clone();
+            v.read_with(h.cx, |v, cx| {
+                v.profile_fields
+                    .each_ref()
+                    .map(|f| f.read(cx).text().to_string())
+            })
+        };
+        let (generation, _) = asked(&mut h);
+        h.feed(answer(generation, None, None));
+        assert_eq!(typed(&h), ["Ben", "eski", "", ""]);
+        let pronouns = field(&mut h, "Zamirler").expect("in the tree");
+        h.ask(pronouns, Action::Focus);
+        h.cx.simulate_input("o");
+        let dnd = h.button("Varlık durumu: Rahatsız etmeyin").unwrap();
+        h.ask(dnd, Action::Click);
+        let (generation, change) = asked(&mut h);
+        assert!(matches!(&change, Some(ProfileChange::Presence { status, .. }) if status == "dnd"));
+        h.feed(answer(generation, change, None));
+        assert_eq!(typed(&h)[2], "o", "what was typed stays");
+
+        h.ask(pronouns, Action::Focus);
+        h.keys("enter");
+        let (generation, change) = asked(&mut h);
+        assert!(matches!(&change, Some(ProfileChange::Save { pronouns, .. }) if pronouns == "o"));
+        h.feed(answer(generation, change, Some("olmaz")));
+        assert!(alerts(&mut h).contains(&"olmaz".to_string()));
+        assert_eq!(typed(&h)[2], "o", "kept, to be corrected");
+        let status = field(&mut h, "Durum yazısı").unwrap();
+        h.ask(status, Action::Focus);
+        h.cx.simulate_input("kahve");
+        h.keys("enter");
+        let (_, change) = asked(&mut h);
+        assert!(
+            matches!(change, Some(ProfileChange::Presence { status, text, .. })
+            if status == "idle" && text == "kahve")
+        );
     }
 
     #[gpui::test]

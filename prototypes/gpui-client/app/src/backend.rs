@@ -2565,15 +2565,107 @@ async fn social_exec(
                     let code = api.create_invite(token, server_id).await;
                     code.map(|code| format!("{}/invite/{code}", api.base()))
                 }
+                ServerChange::Rename { server_id, name } => {
+                    let renamed = api.rename_server(token, server_id, name).await;
+                    renamed.map(|server| server.name)
+                }
+                ServerChange::Delete { server_id } => {
+                    let deleted = api.delete_server(token, server_id).await;
+                    deleted.map(|()| String::new())
+                }
+                ServerChange::Edit {
+                    server_id,
+                    channel_id,
+                    name,
+                    topic,
+                } => {
+                    let edited = api.edit_channel(token, server_id, channel_id, name, topic);
+                    edited.await.map(|channel| channel.name)
+                }
+                ServerChange::Slow {
+                    server_id,
+                    channel_id,
+                    seconds,
+                } => {
+                    let slowed = api.slow_channel(token, server_id, channel_id, *seconds);
+                    slowed.await.map(|channel| channel.name)
+                }
+                ServerChange::DeleteChannel {
+                    server_id,
+                    channel_id,
+                } => {
+                    let deleted = api.delete_channel(token, server_id, channel_id).await;
+                    deleted.map(|()| String::new())
+                }
                 ServerChange::Leave { server_id } => {
                     let left = api.leave_server(token, server_id).await;
                     left.map(|()| String::new())
                 }
             };
-            Event::Server {
+            match made {
+                Err(ApiError::StepUpRequired { action, scope }) => Event::ServerPassword {
+                    generation,
+                    change,
+                    action,
+                    scope,
+                },
+                made => Event::Server {
+                    generation,
+                    change,
+                    result: made.map_err(|e| err_text(&e)),
+                },
+            }
+        }
+        Cmd::Profile { generation, change } => {
+            use social::ProfileChange;
+            let made = match &change {
+                None => Ok(()),
+                Some(ProfileChange::Save {
+                    name,
+                    bio,
+                    pronouns,
+                }) => {
+                    let fields = serde_json::json!({
+                        "displayName": name, "bio": bio, "pronouns": pronouns,
+                    });
+                    api.edit_me(token, fields).await.map(drop)
+                }
+                Some(ProfileChange::DmFrom(who)) => {
+                    let fields = serde_json::json!({ "dmPrivacy": who });
+                    api.edit_me(token, fields).await.map(drop)
+                }
+                Some(ProfileChange::Hidden(hidden)) => {
+                    let visibility = if *hidden { "hidden" } else { "visible" };
+                    let fields = serde_json::json!({ "presenceVisibility": visibility });
+                    api.edit_me(token, fields).await.map(drop)
+                }
+                Some(ProfileChange::Presence {
+                    status,
+                    text,
+                    emoji,
+                }) => {
+                    let presence = serde_json::json!({
+                        "status": status, "statusText": text, "statusEmoji": emoji,
+                    });
+                    let answer = rt.ask("status:update", presence, Duration::from_secs(10));
+                    answer.await.and_then(|answer| {
+                        let code = answer["code"].as_str().unwrap_or("STATUS_UPDATE_FAILED");
+                        (answer["ok"] == true)
+                            .then_some(())
+                            .ok_or_else(|| ApiError::Socket(code.into()))
+                    })
+                }
+            };
+            let refused = made.err();
+            let (refused, me) = match api.me(token).await {
+                Ok(me) => (refused, Some(me)),
+                Err(error) => (Some(refused.unwrap_or(error)), None),
+            };
+            Event::Profile {
                 generation,
                 change,
-                result: made.map_err(|e| err_text(&e)),
+                refused: refused.map(|e| err_text(&e)),
+                me,
             }
         }
         Cmd::Permissions { server_id } => {

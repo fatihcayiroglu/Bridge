@@ -47,7 +47,7 @@ The text surfaces, friends, pinned, saved and scheduled messages, forums, polls,
 against a real server; those tests are run by hand. Voice, camera and screen share need a run on
 devices.
 
-- Server events, stickers, the soundboard, stage channels, voice messages, video in direct calls, calls in groups, server, channel and account settings, themes and bots are missing here.
+- Server events, stickers, the soundboard, stage channels, voice messages, video in direct calls, calls in groups, icons and categories, account security settings, themes and bots are missing here.
 - Sign-in happens in the app (masked password, then the TOTP or backup code for accounts with
   two-factor authentication); `--user/--password` or `BRIDGE_USER/BRIDGE_PASSWORD` still sign in
   by themselves.

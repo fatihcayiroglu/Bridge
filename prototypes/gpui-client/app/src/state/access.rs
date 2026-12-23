@@ -18,9 +18,16 @@ pub enum AccessChange {
         server_id: String,
         channel_id: String,
     },
+    /// Channels were added, renamed or deleted; what the account may do is the same.
     ChannelsChanged {
         server_id: String,
     },
+    /// What the account may do in the server may be different now.
+    PermissionsChanged {
+        server_id: String,
+    },
+    /// Its name or a setting, or the own account deleted it elsewhere.
+    ServerChanged,
 }
 
 impl AccessChange {
@@ -34,16 +41,21 @@ impl AccessChange {
         };
         let server_id = field("serverId")?;
         Some(match event {
+            "server:changed" => Self::ServerChanged,
             "membership:revoked" => Self::MembershipRevoked { server_id },
             "channel:access-revoked" => Self::ChannelRevoked {
                 server_id,
                 channel_id: field("channelId")?,
             },
-            "permissions:updated" | "channel:expired" | "channels:changed" => {
-                Self::ChannelsChanged { server_id }
-            }
+            "permissions:updated" => Self::PermissionsChanged { server_id },
+            "channel:expired" | "channels:changed" => Self::ChannelsChanged { server_id },
             _ => return None,
         })
+    }
+
+    /// Whether what the account may do has to be asked again.
+    pub(super) fn touches_permissions(&self) -> bool {
+        !matches!(self, Self::ChannelsChanged { .. } | Self::ServerChanged)
     }
 }
 
@@ -264,7 +276,14 @@ impl AppState {
                 server_id,
                 channel_id,
             } => (server_id, Some(channel_id)),
-            AccessChange::ChannelsChanged { server_id } => (server_id, None),
+            AccessChange::ChannelsChanged { server_id }
+            | AccessChange::PermissionsChanged { server_id } => (server_id, None),
+            AccessChange::ServerChanged => {
+                return match self.can_refresh_access() {
+                    true => vec![self.reload_servers()],
+                    false => vec![],
+                };
+            }
         };
         self.clear_search_on_access_change(&server_id);
         if !self.servers.iter().any(|server| server.id == server_id) {
