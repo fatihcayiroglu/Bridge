@@ -381,6 +381,8 @@ describe('socket/index production connection state machine', () => {
     mockIsSFUReady.mockReturnValue(true);
 
     await connection(socket);
+    // Other instances know the people of a room only by this.
+    expect((socket as unknown as { data: unknown }).data).toEqual({ userId: 'u1', username: 'alice', displayName: expect.any(String) });
 
     expect(socket.join).toHaveBeenCalledWith('user:u1');
     expect(mockTrackSocket).toHaveBeenCalledWith('u1', 'sock-1', false);

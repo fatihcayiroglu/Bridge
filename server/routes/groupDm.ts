@@ -59,6 +59,22 @@ function forceJoinGroupRoom(io: IoLike | undefined, userId: string, groupId: str
   try { io?.in?.(`user:${userId}`)?.socketsJoin?.(`gdm:${groupId}`); } catch { /* yayın hatası akışı bozmasın */ }
 }
 
+/** The whole group, to everybody who is in it: its name, its owner and its members. */
+async function announceGroup(io: IoLike | undefined, groupId: string): Promise<void> {
+  if (!io) return;
+  try {
+    const group = await GroupDms.findById(groupId) as GroupRow | null;
+    if (!group) return;
+    // What somebody has not read yet is theirs alone.
+    const { unreadCount: _own, ...payload } = await enrichGroup(group);
+    const members = await GroupDms.findMembers(groupId);
+    for (const m of members) io.to(`user:${m.userId}`).emit('gdm:updated', payload);
+  } catch (err) {
+    // The change is made; the others see it when they read the list again.
+    logger.warn({ err, event: 'gdm.announce.failed', groupId }, '[gdm] Group update not announced');
+  }
+}
+
 const MAX_MEMBERS = 20;
 
 /** An unreadable block store never means "not blocked" (lib/dmAccessPolicy.ts). */
@@ -301,11 +317,7 @@ router.patch('/:gid', authMiddleware, async (req: Request, res: Response) => {
   await GroupDms.update(String(req.params.gid ?? ''), patch);
   const updated = await GroupDms.findById(String(req.params.gid ?? ''));
 
-  const io = req.app.get('io') as { to(r: string): { emit(e: string, d: unknown): void } } | undefined;
-  if (io) {
-    const memberRows = await GroupDms.findMembers(String(req.params.gid ?? ''));
-    for (const m of memberRows) io.to(`user:${m.userId}`).emit('gdm:updated', updated);
-  }
+  await announceGroup(req.app.get('io') as IoLike | undefined, String(req.params.gid ?? ''));
   res.json(updated);
 });
 
@@ -333,8 +345,15 @@ router.delete('/:gid', authMiddleware, async (req: Request, res: Response) => {
   const memberRows = await GroupDms.findMembers(String(req.params.gid ?? ''));
   await GroupDms.deleteGroup(String(req.params.gid ?? ''));
 
-  const io = req.app.get('io') as { to(r: string): { emit(e: string, d: unknown): void } } | undefined;
-  if (io) for (const m of memberRows) io.to(`user:${m.userId}`).emit('gdm:deleted', { groupId: String(req.params.gid ?? '') });
+  const io = req.app.get('io') as IoLike | undefined;
+  if (io) {
+    for (const { userId } of memberRows as Array<{ userId: string }>) {
+      // Nobody stays in the call or the room of a group that is gone.
+      await removeFromCall(io, userId, String(req.params.gid ?? ''));
+      forceLeaveGroupRoom(io, userId, String(req.params.gid ?? ''));
+      io.to(`user:${userId}`).emit('gdm:deleted', { groupId: String(req.params.gid ?? '') });
+    }
+  }
   res.json({ deleted: true });
 });
 
@@ -401,6 +420,7 @@ router.post('/:gid/members', authMiddleware, async (req: Request, res: Response)
       if (m.userId !== userId)
         io.to(`user:${m.userId}`).emit('gdm:member:join', { groupId: String(req.params.gid ?? ''), user: sanitizeUser(newUser) });
     }
+    await announceGroup(io, String(req.params.gid ?? ''));
   }
   res.json({ ok: true });
 });
@@ -469,6 +489,7 @@ router.delete('/:gid/members/:uid', authMiddleware, async (req: Request, res: Re
       const allMembers = await GroupDms.findMembers(String(req.params.gid ?? ''));
       for (const m of allMembers)
         io.to(`user:${m.userId}`).emit('gdm:member:leave', { groupId: String(req.params.gid ?? ''), userId: targetId });
+      await announceGroup(io, String(req.params.gid ?? ''));
     }
   }
   res.json({ ok: true });

@@ -277,6 +277,14 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
       avatarUrl: user.avatarUrl ?? '',
     };
     socketUsers.set(socket.id, socketUser);
+    // Who this is, for `fetchSockets()`: also on the other instances, which have no `socketUsers` of it.
+    // The people of a group call are named and removed by it.
+    socket.data = {
+      ...socket.data,
+      userId: user._id,
+      username: socketUser.username,
+      displayName: socketUser.displayName,
+    };
 
     async function cleanupSocket(
       reason: string,

@@ -368,5 +368,4 @@ export interface SocketData {
   userId:       string;
   username:     string;
   displayName:  string;
-  tokenVersion: number;
 }

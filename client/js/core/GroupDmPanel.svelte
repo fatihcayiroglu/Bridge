@@ -523,7 +523,8 @@
   function _onGdmUpdate(raw: unknown): void {
     const group = normalizeGdmGroup(raw, cssColor);
     if (!group) return;
-    groups = groups.map(g => g._id === group._id ? group : g);
+    // The news does not say what this person has not read yet.
+    groups = groups.map(g => g._id === group._id ? { ...group, unreadCount: g.unreadCount } : g);
     if (currentGroup?._id === group._id) currentGroup = group;
   }
 
