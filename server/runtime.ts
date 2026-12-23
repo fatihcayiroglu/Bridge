@@ -69,6 +69,9 @@ const { app, allowedOrigins } = createApp();
 setupRoutes(app);
 
 const server = http.createServer(app);
+// A proxy keeps its connections for the next request (nginx: 60 s). Node's own 5 s would close one just as a request
+// goes out on it, and that request fails: the proxy has to be the one that hangs up.
+server.keepAliveTimeout = 75_000;
 // Every TCP connection, including upgraded WebSockets: lets shutdown release vanished peers.
 const serverConnections = trackServerConnections(server);
 const io: SocketServer = createSocketServer(server, allowedOrigins);
