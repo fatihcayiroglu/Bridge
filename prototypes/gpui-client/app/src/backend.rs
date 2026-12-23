@@ -31,7 +31,7 @@ use crate::{
     media,
     messaging::{self, Cmd as MsgCmd, Event as MsgEvent},
     moderation::{self, Cmd as ModerationCmd},
-    notifications,
+    notes, notifications,
     search::{self, Cmd as SearchCmd},
     social,
     state::{
@@ -786,6 +786,14 @@ async fn run(
         call_events,
         ev.clone(),
     ));
+    let (note_commands, note_requests) = mpsc::unbounded_channel();
+    let note_worker = notes::worker::Worker {
+        api: api.clone(),
+        token: token.clone(),
+        devices: device_choice.clone(),
+        ev: ev.clone(),
+    };
+    let note_worker = tokio::spawn(note_worker.run(note_requests));
     list_devices(ev.clone());
 
     // Realtime events → NetEvents. SFU events go to the voice session (what
@@ -1610,6 +1618,9 @@ async fn run(
             Command::Call(cmd) => {
                 let _ = call_inputs.send(calls::Input::Cmd(cmd));
             }
+            Command::Note(cmd) => {
+                let _ = note_commands.send(cmd);
+            }
             Command::Social(cmd) => {
                 sends.spawn(async move { social_exec(&api, &rt, &token, cmd, &ev).await });
             }
@@ -1716,6 +1727,8 @@ async fn run(
     drop(control_commands);
     let control_cleanup = control_worker.await.map_err(io::Error::other);
     sends.shutdown().await;
+    drop(note_commands);
+    let note_cleanup = note_worker.await.map_err(io::Error::other);
     let _ = call_inputs.send(calls::Input::Shutdown);
     let call_cleanup = call_worker.await.map_err(io::Error::other);
     let voice_cleanup = voice_worker.await.map_err(io::Error::other);
@@ -1732,6 +1745,7 @@ async fn run(
     };
     send(NetEvent::Connection(ConnState::Offline));
     control_cleanup
+        .and(note_cleanup)
         .and(call_cleanup)
         .and(voice_cleanup)
         .and(signaling_cleanup)
@@ -1815,6 +1829,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             | Command::Moderation(_)
             | Command::Social(_)
             | Command::Call(_)
+            | Command::Note(_)
             | Command::Shutdown
             | Command::SignIn { .. }
             | Command::TwoFactorCode { .. }
@@ -1869,7 +1884,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
 
 const MUTATION_T: Duration = Duration::from_secs(10);
 
-fn err_text(e: &ApiError) -> String {
+pub(crate) fn err_text(e: &ApiError) -> String {
     match e {
         ApiError::Refused { payload, .. } => payload
             .get("message")

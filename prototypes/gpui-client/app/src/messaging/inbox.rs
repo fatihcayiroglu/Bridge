@@ -808,9 +808,10 @@ impl AppState {
         })]
     }
 
-    /// Image fetches for attachments seen for the first time (one request per URL).
+    /// What messages seen for the first time lack: images (one request per URL) and the length of
+    /// voice messages.
     pub(crate) fn drain_image_fetches(&mut self) -> Vec<Command> {
-        let mut urls: Vec<String> = Vec::new();
+        let (mut urls, mut voices) = (Vec::<String>::new(), vec![]);
         for log in self
             .logs
             .values_mut()
@@ -818,8 +819,9 @@ impl AppState {
             .chain(self.inbox.thread.as_mut().map(|p| &mut p.log))
         {
             urls.append(&mut log.new_images);
+            voices.append(&mut log.new_voices);
         }
-        let mut out = vec![];
+        let mut out = Vec::from_iter(self.notes.ask(voices));
         for url in urls {
             if !self.inbox.attachments.contains_key(&url) {
                 self.inbox
@@ -1188,6 +1190,14 @@ impl AppState {
                 vec![]
             }
             MessagingEvent::Pinned { message_id, pinned } => self.pin_changed(&message_id, pinned),
+            MessagingEvent::Transcript { message_id, text } => {
+                for log in self.logs_mut() {
+                    if let Some(meta) = log.meta.get_mut(&message_id) {
+                        meta.transcript = Some(text.clone());
+                    }
+                }
+                vec![]
+            }
             MessagingEvent::DmReaction {
                 dm_id,
                 message_id,

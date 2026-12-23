@@ -34,6 +34,7 @@ pub mod release;
 pub mod rest;
 mod settings;
 pub mod social;
+mod voice_messages;
 
 pub use events::{
     Coming, EVENT_ABOUT_MAX, EVENT_PLACE_MAX, EVENT_TIMES, EVENT_TITLE_MAX, EventDraft,
@@ -67,6 +68,7 @@ pub use polls::{
 };
 pub use settings::{ChannelPlace, ChannelRule, ChannelRules, ChannelSetting, EVERYONE};
 pub use social::{BlockedUser, FriendRequest, SavedDestination, SavedItem, SavedKind};
+pub use voice_messages::{FormFile, VoiceInfo, VoiceTo};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {

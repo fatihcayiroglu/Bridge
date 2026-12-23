@@ -18,6 +18,7 @@ use bridge_gpui_client::{
     calls::Phase,
     i18n::{self, Msg},
     media::CaptureTarget,
+    notes::Stage,
     social::{Ask, ChannelKind, GroupAsk, GroupWriting, Writing},
     state::{AppState, Command, ConnState},
     video::VideoTiles,
@@ -346,11 +347,79 @@ fn two_people_share_a_server_and_call_each_other() {
     wait_all(both, "both are online", online);
     servers(both);
     calls(both, &ids[1]);
+    voice_messages(both, &ids);
     settings(both, &password);
     profile(both);
     for client in clients {
         client.runtime.shutdown().expect("clean shutdown");
     }
+}
+
+/// Sent by the first and heard by the second: to a person, then in a channel.
+fn voice_messages(both: &mut [Client; 2], ids: &[String; 2]) {
+    let over = Arc::new(AtomicBool::new(false));
+    let speaking = speak("bridge_mic_a", over.clone());
+    let server = both[0].state.selected_server.clone().unwrap();
+    let channel = both[0].state.text_channels(&server)[0].id.clone();
+    for in_channel in [false, true] {
+        if in_channel {
+            for client in both.iter_mut() {
+                let open = client.state.select_channel(&channel);
+                client.send(open);
+            }
+        } else {
+            both[0].act(|s| s.open_dm(&ids[1]));
+            both[1].act(|s| s.open_dm(&ids[0]));
+        }
+        wait(both, "a voice message can be recorded", |a, b| {
+            let loaded = |c: &Client| c.state.current_log().is_some_and(|log| log.loaded);
+            a.state.voice_message_to().is_some() && loaded(a) && loaded(b)
+        });
+        both[0].act(|s| s.record_note());
+        wait(both, "a second and a half is recorded", |a, _| {
+            let draft = a.state.notes.draft.as_ref();
+            let long = Duration::from_millis(1500);
+            draft.is_some_and(|draft| match draft.stage {
+                Stage::Recording { length, level } => length > long && level > 0.1,
+                _ => false,
+            })
+        });
+        both[0].act(|s| s.send_note());
+        let voice = |c: &Client| {
+            let log = c.state.current_log()?;
+            let row = log.rows.last()?;
+            let meta = log.meta.get(&row.id)?;
+            let info = c.state.notes.info(&row.id, meta)?.clone();
+            Some((row.id.clone(), meta.attachment.clone()?, info))
+        };
+        wait(
+            both,
+            "both have it, with its length and waveform",
+            |a, b| {
+                let full = |c| voice(c).is_some_and(|(_, _, info)| info.seconds >= 1);
+                a.state.notes.draft.is_none() && full(a) && full(b)
+            },
+        );
+        let (message, file, info) = voice(&both[1]).unwrap();
+        assert!(file.is_sound());
+        assert!(info.bars.iter().filter(|bar| **bar > 40).count() > 32);
+        both[1].act(|s| s.play_note(&message));
+        wait(both, "it is played", |_, b| {
+            let playing = b.state.notes.playing.as_ref();
+            playing.is_some_and(|p| p.length.is_some() && p.at > Duration::from_millis(500))
+        });
+        both[1].act(|s| s.play_note(&message));
+        let paused = both[1].state.notes.playing.clone().unwrap();
+        assert!(paused.paused);
+        both[1].act(|s| s.play_note(&message));
+        assert!(both[1].state.notes.playing.as_ref().unwrap().at >= paused.at);
+        wait(both, "and goes on to its end", |_, b| {
+            b.state.notes.playing.is_none()
+        });
+        assert_eq!(both[1].state.notes.unplayable, None);
+    }
+    over.store(true, Ordering::Release);
+    speaking.join().unwrap();
 }
 
 fn servers(both: &mut [Client; 2]) {

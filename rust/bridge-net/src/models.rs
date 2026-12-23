@@ -4,6 +4,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::voice_messages::{VoiceInfo, voice_from};
+
 fn id_from(map: &Map<String, Value>) -> Option<String> {
     ["_id", "id"].iter().find_map(|k| match map.get(*k) {
         Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
@@ -134,6 +136,9 @@ lenient!(Message {
     reactions: Reactions = |m| reactions_from(m.get("reactions")),
     attachment: Option<Attachment> = attachment_from,
     client_nonce: Option<String> = |m| str_field(m, &["clientNonce"]),
+    voice: Option<VoiceInfo> = voice_from,
+    transcript: Option<String> = |m| str_field(m, &["transcript"]).filter(|t| !t.is_empty()),
+    sticker: Option<Sticker> = sticker_from,
 });
 
 /// `emoji → user ids`, as every reaction broadcast and stored message carries it. Ordered by
@@ -171,6 +176,10 @@ pub struct Attachment {
 }
 
 impl Attachment {
+    pub fn is_sound(&self) -> bool {
+        self.file_type.starts_with("audio/")
+    }
+
     pub fn is_image(&self) -> bool {
         matches!(
             self.file_type.as_str(),
@@ -185,6 +194,21 @@ fn attachment_from(m: &Map<String, Value>) -> Option<Attachment> {
         file_name: str_field(m, &["fileName"]).unwrap_or_else(|| "dosya".into()),
         file_type: str_field(m, &["fileType"]).unwrap_or_default(),
         url,
+    })
+}
+
+/// A sticker as it was when it was sent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sticker {
+    pub name: String,
+    pub url: String,
+}
+
+fn sticker_from(m: &Map<String, Value>) -> Option<Sticker> {
+    let sticker = m.get("sticker")?.as_object()?;
+    Some(Sticker {
+        name: str_field(sticker, &["name"]).unwrap_or_default(),
+        url: str_field(sticker, &["url"]).filter(|url| !url.is_empty())?,
     })
 }
 

@@ -31,6 +31,7 @@ use gpui::{
 };
 use tokio::sync::mpsc::UnboundedSender;
 
+use crate::notes::Notes;
 use crate::press::{self, Press, Presses, RowCursor};
 use crate::{
     a11y,
@@ -56,6 +57,7 @@ use crate::{
 const QUICK_REACTIONS: [&str; 3] = ["👍", "❤️", "😂"];
 /// Inline images are shown at most this tall.
 const IMAGE_MAX_H: f32 = 240.;
+const STICKER: f32 = 160.;
 
 /// Unicode glyph for a server piece id (`"wK"`, `"bP"`, …). Unknown ids stay visible as `·`.
 fn chess_glyph(piece: &str) -> &'static str {
@@ -125,13 +127,36 @@ impl SyncedList {
     }
 }
 
+/// A button of a message.
+pub(crate) fn button(label: String) -> gpui::Div {
+    div()
+        .px_1()
+        .rounded(px(4.))
+        .bg(rgb(0x2b2d31))
+        .text_size(px(12.))
+        .child(label)
+}
+
 /// What a row shows, hashed: any change re-measures exactly that row.
-fn fingerprint(log: &ChannelLog, ix: usize, images: &HashMap<String, Arc<Image>>) -> Rendered {
+fn fingerprint(
+    log: &ChannelLog,
+    ix: usize,
+    images: &HashMap<String, Arc<Image>>,
+    notes: &Notes,
+) -> Rendered {
     let r = &log.rows[ix];
     let meta = log.meta.get(&r.id);
-    let image = meta
-        .and_then(|m| m.attachment.as_ref())
-        .map(|a| images.contains_key(&a.url));
+    let image = meta.and_then(picture).map(|url| images.contains_key(url));
+    let voice = meta.and_then(|m| {
+        let sound = m.attachment.as_ref().filter(|a| a.is_sound());
+        let refused = notes.unplayable.as_ref().filter(|(of, _)| *of == r.id);
+        sound.map(|_| {
+            let info = notes.info(&r.id, m).map(|i| (i.seconds, &i.bars));
+            let playing = notes.of(&r.id);
+            let playing = playing.map(|p| (p.at, p.length, p.paused));
+            (info, playing, refused, &m.transcript)
+        })
+    });
     Rendered::new(
         &r.id,
         (
@@ -147,8 +172,15 @@ fn fingerprint(log: &ChannelLog, ix: usize, images: &HashMap<String, Arc<Image>>
                 )
             }),
             image,
+            voice,
         ),
     )
+}
+
+/// Where the picture of a message is.
+fn picture(meta: &crate::messaging::RowMeta) -> Option<&String> {
+    let file = meta.attachment.as_ref().map(|a| &a.url);
+    file.or(meta.sticker.as_ref().map(|s| &s.url))
 }
 
 actions!(
@@ -5954,7 +5986,7 @@ impl ClientView {
             .current_log()
             .map(|l| {
                 (0..l.rows.len())
-                    .map(|i| fingerprint(l, i, &self.images))
+                    .map(|i| fingerprint(l, i, &self.images, &self.state.notes))
                     .collect()
             })
             .unwrap_or_default();
@@ -5970,7 +6002,7 @@ impl ClientView {
         let trows = pane
             .map(|p| {
                 (0..p.log.rows.len())
-                    .map(|i| fingerprint(&p.log, i, &self.images))
+                    .map(|i| fingerprint(&p.log, i, &self.images, &self.state.notes))
                     .collect()
             })
             .unwrap_or_default();
@@ -6486,14 +6518,6 @@ impl ClientView {
         let in_group = matches!(self.state.inbox.selected, Some(ConvKey::Group(_)));
         let main = pane == Pane::Main;
         let my_id = me.map(|u| u.id.clone()).unwrap_or_default();
-        let button = |label: String| {
-            div()
-                .px_1()
-                .rounded(px(4.))
-                .bg(rgb(0x2b2d31))
-                .text_size(px(12.))
-                .child(label)
-        };
         let mut actions = div().flex().flex_wrap().gap_1();
         if sent && let Some(meta) = meta {
             // Reactions: chips (mine highlighted) + quick picks; groups have no server contract.
@@ -6677,6 +6701,17 @@ impl ClientView {
                         }),
                 )
         });
+        let sound = meta.filter(|m| m.attachment.as_ref().is_some_and(|a| a.is_sound()));
+        let sound = sound.map(|meta| self.note_player(row, meta, !main, cx));
+        let sticker = meta.and_then(|m| m.sticker.as_ref()).map(|sticker| {
+            let picture = self.images.get(&sticker.url).cloned();
+            let name = i18n::tf(Msg::StickerNamed, &[("name", &sticker.name)]);
+            let picture = picture.map(|p| img(p).max_h(px(STICKER)).max_w(px(STICKER)));
+            div()
+                .flex()
+                .when(picture.is_none(), |d| d.child(name))
+                .children(picture)
+        });
         let edited = meta.is_some_and(|m| m.edited);
         let here = self.on_row(!main, &row.id);
         div()
@@ -6706,6 +6741,8 @@ impl ClientView {
                     }),
             )
             .when(!row.content.is_empty(), |d| d.child(content))
+            .children(sound)
+            .children(sticker)
             .children(attachment)
             .children(status.map(|s| div().text_size(px(11.)).text_color(rgb(0x949ba4)).child(s)))
             .child(actions)
@@ -7251,6 +7288,8 @@ impl ClientView {
         });
         let editing = self.state.inbox.editing.is_some();
         let in_forum = self.state.forum_channel().is_some();
+        let can_record =
+            self.state.voice_message_to().is_some() && self.state.notes.draft.is_none();
         let can_attach = !in_conv && !in_forum && sel_channel.is_some();
 
         div()
@@ -7712,6 +7751,7 @@ impl ClientView {
                         })
                     })
                     .children(self.report_view(cx))
+                    .children(self.note_bar(cx))
                     .child(
                         div()
                             .flex()
@@ -7726,6 +7766,14 @@ impl ClientView {
                                         move |v, _, cx| v.pick_attachment(cx),
                                     )
                                 })
+                            })
+                            .when(can_record, |d| {
+                                d.child(self.press(
+                                    div().pl_4().child("🎤"),
+                                    Press::new("note-record", i18n::t(Msg::NoteRecord)),
+                                    cx,
+                                    |v, _, cx| v.act(|s| s.record_note(), cx),
+                                ))
                             })
                             .child(
                                 div()

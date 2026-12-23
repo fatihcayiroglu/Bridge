@@ -16,6 +16,7 @@ pub mod keylog;
 pub mod media;
 pub mod messaging;
 pub mod moderation;
+pub mod notes;
 pub mod notifications;
 pub mod outbox;
 pub mod press;

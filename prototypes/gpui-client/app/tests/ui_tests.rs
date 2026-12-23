@@ -1,7 +1,9 @@
 //! Headless GPUI tests: real views, real key bindings, real AccessKit tree builder; the network is
 //! replaced by a scripted backend peer (commands out / events in), so these run without a server.
 
-use bridge_net::{Channel, ChannelList, ChannelSetting, Message, MessagePage, Server, User};
+use bridge_net::{
+    Channel, ChannelList, ChannelSetting, Message, MessagePage, Server, User, VoiceInfo, VoiceTo,
+};
 use std::sync::Arc;
 
 #[path = "support/access.rs"]
@@ -2724,6 +2726,102 @@ mod presses {
         assert_eq!(typed(&h), ["", ""]);
         assert!(field(&mut h, "Anket sorusu").is_none());
         assert_ne!(h.focused(), "", "the keyboard is not lost with the form");
+    }
+
+    #[gpui::test]
+    fn a_voice_message_is_made_and_heard_without_a_mouse(cx: &mut TestAppContext) {
+        use bridge_gpui_client::notes::{Cmd, Event};
+        use std::time::Duration;
+        let mut h = with_messages(cx);
+        let note = |event| NetEvent::Note(event);
+        let status = |h: &mut Harness| {
+            let (nodes, _) = h.nodes();
+            let node = nodes.iter().find(|(id, _)| *id == a11y::NOTE_STATUS);
+            node.and_then(|(_, n)| n.label().map(str::to_string))
+        };
+        let press = |h: &mut Harness, name: &str| {
+            let button = h.button(name).unwrap_or_else(|| panic!("{name}"));
+            h.ask(button, Action::Click);
+            h.drain()
+        };
+
+        let record = press(&mut h, "Sesli mesaj kaydet");
+        assert_eq!(record, [Command::Note(Cmd::Record)]);
+        assert!(h.button("Sesli mesaj kaydet").is_none(), "one at a time");
+        assert!(
+            h.button("Kaydı gönder").is_none(),
+            "nothing is recorded yet"
+        );
+        h.feed(note(Event::Recording {
+            length: Duration::from_secs(3),
+            level: 0.4,
+        }));
+        assert_eq!(status(&mut h).unwrap(), "#genel · Kaydediliyor");
+        let sent = press(&mut h, "Kaydı gönder");
+        let [Command::Note(Cmd::Send(VoiceTo::Channel { channel_id, .. }))] = &sent[..] else {
+            panic!("{sent:?}")
+        };
+        assert_eq!(channel_id, "c1");
+        assert!(h.button("Kaydı sil").is_none(), "it is on its way");
+        h.feed(note(Event::Failed("bağlantı yok".into())));
+        let failed = "#genel · Gönderilemedi: bağlantı yok. Kayıt duruyor.";
+        assert_eq!(status(&mut h).unwrap(), failed);
+        assert_eq!(press(&mut h, "Yeniden dene"), sent);
+        h.feed(note(Event::Sent));
+        assert_eq!(status(&mut h), None);
+        press(&mut h, "Sesli mesaj kaydet");
+        h.feed(note(Event::Lost("mikrofon yok".into())));
+        assert_eq!(status(&mut h), None);
+
+        let voice = json!({
+            "_id": "v1", "channelId": "c1", "userId": "u2", "displayName": "Can", "content": "",
+            "type": "voice_message", "createdAt": 9e12, "fileUrl": "/uploads/vm_1.webm",
+            "fileName": "vm_1.webm", "fileType": "audio/webm",
+        });
+        h.feed(NetEvent::Message(serde_json::from_value(voice).unwrap()));
+        let ask = Command::Note(Cmd::Ask(vec!["v1".into()]));
+        assert_eq!(h.drain().last(), Some(&ask));
+        h.feed(note(Event::Info {
+            message: "v1".into(),
+            info: VoiceInfo {
+                seconds: 12,
+                bars: vec![9; 64],
+            },
+        }));
+        let (nodes, _) = h.nodes();
+        let labels: Vec<_> = nodes.iter().filter_map(|(_, n)| n.label()).collect();
+        assert!(labels.contains(&"Can: Sesli mesaj, 0:12"), "{labels:?}");
+        // Said when it came, before its length was known.
+        let said =
+            |l: &&str| l.trim_end_matches('\u{200B}') == "Can yeni mesaj gönderdi: Sesli mesaj";
+        assert!(labels.iter().any(said), "{labels:?}");
+        let play = |from| {
+            [Command::Note(Cmd::Play {
+                message: "v1".into(),
+                url: "/uploads/vm_1.webm".into(),
+                from: Duration::from_secs(from),
+            })]
+        };
+        assert_eq!(press(&mut h, "Oynat"), play(0));
+        h.feed(note(Event::Playing {
+            message: "v1".into(),
+            at: Duration::from_secs(4),
+            length: Duration::from_secs(12),
+        }));
+        assert_eq!(press(&mut h, "5 saniye ileri"), play(9));
+        assert_eq!(press(&mut h, "5 saniye ileri"), play(12));
+        assert_eq!(press(&mut h, "5 saniye geri"), play(7));
+        assert_eq!(press(&mut h, "Duraklat"), [Command::Note(Cmd::Quiet)]);
+        assert_eq!(press(&mut h, "Oynat"), play(7), "from where it was");
+        h.feed(note(Event::Ended {
+            message: "v1".into(),
+        }));
+        assert_eq!(press(&mut h, "Oynat"), play(0));
+        h.feed(note(Event::Unplayable {
+            message: "v1".into(),
+            error: "bozuk".into(),
+        }));
+        assert!(h.button("Duraklat").is_none());
     }
 
     #[gpui::test]

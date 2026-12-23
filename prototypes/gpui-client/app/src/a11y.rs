@@ -40,9 +40,9 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::chess_ui;
 use crate::search::Hit;
-use crate::state::{Delivery, Row, SignIn};
+use crate::state::{AppState, ChannelLog, Delivery, Row, SignIn};
 use crate::ui::{BoundsMap, ClientView};
-use crate::{calls, control_ui, forms, world_ui};
+use crate::{calls, control_ui, forms, notes, world_ui};
 use i18n::{Locale, Msg};
 
 pub use crate::chess_ui::Control as ChessControl;
@@ -67,6 +67,8 @@ pub const CHESS_BOARD: NodeId = NodeId(17);
 pub const DRAW_ACTIVITY_STATUS: NodeId = NodeId(18);
 pub const DRAW_ACTIVITY_BOARD: NodeId = NodeId(19);
 pub const CALL_STATUS: NodeId = NodeId(9_000_290);
+/// The voice message being recorded.
+pub const NOTE_STATUS: NodeId = NodeId(9_000_291);
 /// Controller Pass: what is going on, and the pad that captures keyboard and mouse.
 pub const CONTROL_STATUS: NodeId = NodeId(9_000_000);
 pub const CONTROL_PAD: NodeId = NodeId(9_000_001);
@@ -456,12 +458,22 @@ pub(crate) fn voice_phase(
     }
 }
 
+/// What a message says, or what it is when it has no words.
+fn words(l: Locale, s: &AppState, log: &ChannelLog, row: &Row) -> String {
+    let meta = log.meta.get(&row.id).filter(|_| row.content.is_empty());
+    let named = meta.and_then(|meta| {
+        let seconds = s.notes.info(&row.id, meta).map(|info| info.seconds);
+        notes::without_words(l, meta, seconds)
+    });
+    named.unwrap_or_else(|| row.content.clone())
+}
+
 /// Accessible label of a message row in locale `l`: "{author}: {content}", plus the delivery state.
-pub fn message_label(l: Locale, row: &Row) -> String {
+pub fn message_label(l: Locale, row: &Row, words: &str) -> String {
     let message = i18n::textf(
         l,
         Msg::MessageItem,
-        &[("author", &row.author), ("content", &row.content)],
+        &[("author", &row.author), ("content", words)],
     );
     let state = match &row.delivery {
         Delivery::Sent => return message,
@@ -496,6 +508,7 @@ impl Announcer {
         channel: Option<&str>,
         rows: Option<&[Row]>,
         me: Option<&str>,
+        words: &dyn Fn(&Row) -> String,
     ) -> Option<&str> {
         if self.channel.as_deref() != channel {
             *self = Announcer {
@@ -526,7 +539,7 @@ impl Announcer {
                 let mut text = i18n::textf(
                     l,
                     Msg::NewMessageAnnouncement,
-                    &[("author", &r.author), ("content", &r.content)],
+                    &[("author", &r.author), ("content", &words(r))],
                 );
                 // Two identical announcements in a row would leave the node's name unchanged, and neither adapter
                 // would raise an event. Alternate a trailing ZERO WIDTH SPACE (speech engines skip it).
@@ -599,6 +612,16 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
             status.set_bounds(r)
         }
         nodes.push((CALL_STATUS, status));
+    }
+    if let Some(draft) = &s.notes.draft {
+        root_children.push(NOTE_STATUS);
+        let mut status = Node::new(Role::Status);
+        status.set_live(Live::Polite);
+        status.set_label(notes::status(l, draft));
+        if let Some(r) = b(NOTE_STATUS.0) {
+            status.set_bounds(r)
+        }
+        nodes.push((NOTE_STATUS, status));
     }
     if s.voice.is_some() {
         root_children.push(VOICE_STATUS);
@@ -1125,7 +1148,8 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
     nodes.push((MESSAGES, list));
     for (id, (i, row)) in ids.iter().zip(rows.iter().enumerate().skip(first)) {
         let mut item = Node::new(Role::ListItem);
-        item.set_label(message_label(l, row));
+        let said = s.current_log().map(|log| words(l, s, log, row));
+        item.set_label(message_label(l, row, &said.unwrap_or_default()));
         item.add_action(Action::ScrollIntoView);
         item.add_action(Action::Focus);
         let buttons = v.press_nodes(Some((false, &row.id)));
@@ -1171,7 +1195,7 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         nodes.push((THREAD_LIST, tlist));
         for (id, (i, row)) in tids.iter().zip(trows.iter().enumerate().skip(tfirst)) {
             let mut item = Node::new(Role::ListItem);
-            item.set_label(message_label(l, row));
+            item.set_label(message_label(l, row, &words(l, s, &pane.log, row)));
             item.add_action(Action::ScrollIntoView);
             item.add_action(Action::Focus);
             let buttons = v.press_nodes(Some((true, &row.id)));
@@ -1299,6 +1323,10 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
             s.selected_channel.as_deref(),
             s.current_log().map(|log| log.rows.as_slice()),
             me,
+            &|row| {
+                let log = s.current_log();
+                log.map(|log| words(l, s, log, row)).unwrap_or_default()
+            },
         )
         .map(str::to_owned)
     });
@@ -1385,9 +1413,9 @@ mod tests {
     #[test]
     fn message_labels_are_localised_with_delivery_state() {
         let r = sent("m1", "Ayşe", "Günaydın");
-        assert_eq!(message_label(Locale::Tr, &r), "Ayşe: Günaydın");
-        assert_eq!(message_label(Locale::Fr, &r), "Ayşe : Günaydın");
-        assert_eq!(message_label(Locale::Ja, &r), "Ayşe：Günaydın");
+        assert_eq!(message_label(Locale::Tr, &r, &r.content), "Ayşe: Günaydın");
+        assert_eq!(message_label(Locale::Fr, &r, &r.content), "Ayşe : Günaydın");
+        assert_eq!(message_label(Locale::Ja, &r, &r.content), "Ayşe：Günaydın");
         let sending = row(
             "local:1",
             "Ben",
@@ -1395,11 +1423,11 @@ mod tests {
             Delivery::Sending { ack_id: "a".into() },
         );
         assert_eq!(
-            message_label(Locale::Tr, &sending),
+            message_label(Locale::Tr, &sending, &sending.content),
             "Ben: selam (Gönderiliyor…)"
         );
         assert_eq!(
-            message_label(Locale::Zh, &sending),
+            message_label(Locale::Zh, &sending, &sending.content),
             "Ben：selam（正在发送…）"
         );
         let failed = row(
@@ -1412,7 +1440,7 @@ mod tests {
             },
         );
         assert_eq!(
-            message_label(Locale::En, &failed),
+            message_label(Locale::En, &failed, &failed.content),
             "Ben: x (Could not be sent)"
         );
     }
@@ -1425,17 +1453,27 @@ mod tests {
         assert_eq!(direction_of("123"), None);
     }
 
+    fn said(row: &Row) -> String {
+        row.content.clone()
+    }
+
     #[test]
     fn announcer_skips_history_own_and_pending_rows_and_announces_arrivals() {
         let l = Locale::En;
         let mut a = Announcer::default();
         // Log not loaded yet, then the history page arrives: baseline, silent.
-        assert_eq!(a.observe(l, Some("c1"), None, Some("Me")), None);
+        assert_eq!(a.observe(l, Some("c1"), None, Some("Me"), &said), None);
         let mut rows = vec![sent("m1", "Ece", "old 1"), sent("m2", "Ali", "old 2")];
-        assert_eq!(a.observe(l, Some("c1"), Some(&rows), Some("Me")), None);
+        assert_eq!(
+            a.observe(l, Some("c1"), Some(&rows), Some("Me"), &said),
+            None
+        );
         // Older history prepended: newest unchanged, silent.
         rows.insert(0, sent("m0", "Ece", "older"));
-        assert_eq!(a.observe(l, Some("c1"), Some(&rows), Some("Me")), None);
+        assert_eq!(
+            a.observe(l, Some("c1"), Some(&rows), Some("Me"), &said),
+            None
+        );
         // Own pending row, then its ack (server id, author = me): silent.
         rows.push(row(
             "local:1",
@@ -1443,25 +1481,31 @@ mod tests {
             "mine",
             Delivery::Sending { ack_id: "k".into() },
         ));
-        assert_eq!(a.observe(l, Some("c1"), Some(&rows), Some("Me")), None);
+        assert_eq!(
+            a.observe(l, Some("c1"), Some(&rows), Some("Me"), &said),
+            None
+        );
         rows.pop();
         rows.push(sent("m3", "Me", "mine"));
-        assert_eq!(a.observe(l, Some("c1"), Some(&rows), Some("Me")), None);
+        assert_eq!(
+            a.observe(l, Some("c1"), Some(&rows), Some("Me"), &said),
+            None
+        );
         // Someone else writes: announced.
         rows.push(sent("m4", "Ece", "yeni"));
         assert_eq!(
-            a.observe(l, Some("c1"), Some(&rows), Some("Me")),
+            a.observe(l, Some("c1"), Some(&rows), Some("Me"), &said),
             Some("New message from Ece: yeni")
         );
         // Repainting without change keeps the same text (no new event).
         assert_eq!(
-            a.observe(l, Some("c1"), Some(&rows), Some("Me")),
+            a.observe(l, Some("c1"), Some(&rows), Some("Me"), &said),
             Some("New message from Ece: yeni")
         );
         // Same author and text again: the name still changes (ZWSP alternation), so adapters raise an event.
         rows.push(sent("m5", "Ece", "yeni"));
         let second = a
-            .observe(l, Some("c1"), Some(&rows), Some("Me"))
+            .observe(l, Some("c1"), Some(&rows), Some("Me"), &said)
             .unwrap()
             .to_string();
         assert_ne!(second, "New message from Ece: yeni");
@@ -1471,17 +1515,20 @@ mod tests {
         );
         // Channel switch clears the announcement; the new channel's history is a silent baseline.
         let other = vec![sent("x1", "Ali", "başka")];
-        assert_eq!(a.observe(l, Some("c2"), Some(&other), Some("Me")), None);
+        assert_eq!(
+            a.observe(l, Some("c2"), Some(&other), Some("Me"), &said),
+            None
+        );
     }
 
     #[test]
     fn announcement_is_localised() {
         let mut a = Announcer::default();
         let mut rows = vec![sent("m1", "Ece", "a")];
-        a.observe(Locale::Tr, Some("c1"), Some(&rows), None);
+        a.observe(Locale::Tr, Some("c1"), Some(&rows), None, &said);
         rows.push(sent("m2", "Ece", "b"));
         assert_eq!(
-            a.observe(Locale::Tr, Some("c1"), Some(&rows), None),
+            a.observe(Locale::Tr, Some("c1"), Some(&rows), None, &said),
             Some("Ece yeni mesaj gönderdi: b")
         );
     }

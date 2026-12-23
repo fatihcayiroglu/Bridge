@@ -19,6 +19,7 @@ use crate::i18n::{self, Locale, Msg};
 use crate::media::{CaptureAction, CaptureChoices, CaptureStatus, CaptureTarget};
 use crate::messaging::{self, Inbox, RowMeta};
 use crate::moderation;
+use crate::notes;
 use crate::notifications;
 use crate::search;
 use crate::social;
@@ -145,6 +146,7 @@ pub enum Command {
     /// Friends, pinned and saved messages (`social`).
     Social(social::Cmd),
     Call(calls::Cmd),
+    Note(notes::Cmd),
     /// `POST /servers/invites/<code>/use` for a `bridge://invite/<code>` deep link.
     UseInvite {
         generation: u64,
@@ -810,6 +812,7 @@ pub enum NetEvent {
     /// Friends, pinned and saved messages.
     Social(social::Event),
     Call(calls::Event),
+    Note(notes::Event),
     /// Somebody mentioned this person or answered them in a channel.
     Attention(crate::alerts::Attention),
     InviteResult {
@@ -855,6 +858,8 @@ pub struct ChannelLog {
     pub meta: HashMap<String, RowMeta>,
     /// Image attachments seen for the first time (drained into fetch commands).
     pub(crate) new_images: Vec<String>,
+    /// Voice messages that do not say how long they are.
+    pub(crate) new_voices: Vec<String>,
 }
 
 impl ChannelLog {
@@ -870,6 +875,12 @@ impl ChannelLog {
         }
         if let Some(a) = m.attachment.as_ref().filter(|a| a.is_image()) {
             self.new_images.push(a.url.clone());
+        }
+        if let Some(sticker) = &m.sticker {
+            self.new_images.push(sticker.url.clone());
+        }
+        if m.kind == "voice_message" && m.voice.is_none() {
+            self.new_voices.push(m.id.clone());
         }
         self.meta.insert(m.id.clone(), RowMeta::of(m));
         self.upsert(row_from(m));
@@ -1031,6 +1042,7 @@ pub struct AppState {
     pub voice: Option<VoiceUi>,
     /// The call with another person, ringing or not.
     pub call: Option<calls::Call>,
+    pub notes: notes::Notes,
     pub call_seconds: u64,
     voice_attempt: u64,
     local_talk_held: bool,
@@ -3147,6 +3159,8 @@ impl AppState {
         }
         if matches!(ev, NetEvent::LoggedIn { .. } | NetEvent::LoginFailed(_)) {
             self.social.reset();
+            // Their sound went with the connection of the last session.
+            self.notes = notes::Notes::default();
         }
         let prev_conn = self.conn;
         let is_online = matches!(ev, NetEvent::Connection(ConnState::Online));
@@ -3169,6 +3183,10 @@ impl AppState {
                 let cmds = self.apply_call(ev);
                 self.alert_call();
                 cmds
+            }
+            NetEvent::Note(ev) => {
+                self.apply_note(ev);
+                vec![]
             }
             ev => self.apply_core(ev),
         };
@@ -3245,7 +3263,10 @@ impl AppState {
             NetEvent::Search(_) => vec![],
             NetEvent::Notifications(_) => vec![],
             NetEvent::Moderation(_) => vec![],
-            NetEvent::Social(_) | NetEvent::Call(_) | NetEvent::Attention(_) => vec![],
+            NetEvent::Social(_)
+            | NetEvent::Call(_)
+            | NetEvent::Note(_)
+            | NetEvent::Attention(_) => vec![],
             NetEvent::SignInNeeded => {
                 // After a failure the form is there already, and says what went wrong.
                 if !matches!(self.sign_in, SignIn::Credentials { .. }) {

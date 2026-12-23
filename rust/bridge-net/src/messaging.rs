@@ -1191,6 +1191,8 @@ pub enum MessagingEvent {
     },
     /// `message:pinned { messageId, pinned }`.
     Pinned { message_id: String, pinned: bool },
+    /// `message:transcript { messageId, transcript }`: what is said in a voice message.
+    Transcript { message_id: String, text: String },
     /// `dm:reaction { messageId, dmId, reactions }`.
     DmReaction {
         dm_id: String,
@@ -1234,6 +1236,10 @@ pub fn classify(event: &str, v: &Value) -> Option<MessagingEvent> {
         "message:pinned" => MessagingEvent::Pinned {
             message_id: s("messageId")?,
             pinned: v.get("pinned")?.as_bool()?,
+        },
+        "message:transcript" => MessagingEvent::Transcript {
+            message_id: s("messageId")?,
+            text: s("transcript")?,
         },
         "dm:reaction" => MessagingEvent::DmReaction {
             dm_id: s("dmId")?,

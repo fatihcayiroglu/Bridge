@@ -19,7 +19,8 @@ pub use report::ReportDraft;
 use std::sync::Arc;
 
 use bridge_net::{
-    Attachment, BeforeCursor, DmConversation, GroupDm, Message, MessagingEvent, Reactions, Thread,
+    Attachment, BeforeCursor, DmConversation, GroupDm, Message, MessagingEvent, Reactions, Sticker,
+    Thread, VoiceInfo,
 };
 
 use crate::state::ChannelLog;
@@ -70,6 +71,11 @@ pub struct RowMeta {
     pub thread_count: u32,
     pub kind: String,
     pub pinned: bool,
+    /// Length and waveform, when the message carries them itself.
+    pub voice: Option<VoiceInfo>,
+    /// What is said in a voice message.
+    pub transcript: Option<String>,
+    pub sticker: Option<Sticker>,
 }
 
 impl RowMeta {
@@ -83,6 +89,9 @@ impl RowMeta {
             thread_count: m.thread_count,
             kind: m.kind.clone(),
             pinned: m.extra.get("pinned").and_then(|p| p.as_bool()) == Some(true),
+            voice: m.voice.clone(),
+            transcript: m.transcript.clone(),
+            sticker: m.sticker.clone(),
         }
     }
 }

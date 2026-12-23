@@ -21,6 +21,8 @@ pub mod direct;
 pub mod host_pause;
 #[cfg(feature = "devices")]
 mod keep_time;
+#[cfg(feature = "devices")]
+pub mod note;
 pub mod sdp;
 mod session;
 pub mod video;

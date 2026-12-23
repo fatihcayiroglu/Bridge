@@ -21,6 +21,18 @@ thiserror = "2"
 # real-time device callbacks and the codec threads.
 cpal = { version = "0.18.2", optional = true, features = ["pulseaudio"] }
 rtrb = { version = "0.3.6", optional = true }
+# Voice messages come from browsers too, in the container and codec each of them has.
+symphonia = { version = "0.6.1", optional = true, default-features = false, features = [
+    "aac",
+    "flac",
+    "isomp4",
+    "mkv",
+    "mp3",
+    "ogg",
+    "pcm",
+    "vorbis",
+    "wav",
+] }
 
 # Linux: PulseAudio-protocol device streams opened directly with explicit server buffer attributes
 # (see devices::pulse). The same pure-Rust protocol client cpal's PulseAudio host uses (MIT); both
@@ -73,7 +85,7 @@ features = [
 
 [features]
 default = ["devices"]
-devices = ["dep:cpal", "dep:rtrb", "dep:pulseaudio", "dep:futures", "dep:libc", "dep:mach2"]
+devices = ["dep:cpal", "dep:rtrb", "dep:pulseaudio", "dep:futures", "dep:libc", "dep:mach2", "dep:symphonia"]
 # VP8 on Windows against a static libvpx from vcpkg (libvpx:x64-windows-static-md); needs VPX_LIB_DIR
 # and VPX_VERSION at build time (build.rs). Off by default so a machine without libvpx still builds
 # the client, with video calls returning VoiceError::Video, as before.
