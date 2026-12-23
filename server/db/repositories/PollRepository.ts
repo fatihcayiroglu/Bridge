@@ -43,7 +43,8 @@ class PollRepository {
   }
 
   async findByChannel(channelId: string) {
-    return await db.polls.find({ channelId }) ?? [];
+    // Without an order a poll would change its place with every vote.
+    return await db.polls.find({ channelId }).sort({ createdAt: -1 }) ?? [];
   }
 
   async insert(data: Record<string, unknown>) {
