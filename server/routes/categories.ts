@@ -3,6 +3,7 @@ import express from 'express';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 const router = express.Router({ mergeParams: true });
 import { Channels, Members } from '../db/repositories';
+import { invalidateChannelList } from '../lib/channelListCache';
 import { authMiddleware} from '../middleware/auth';
 import { getMemberPerms, hasPermission, PERMS } from './roles';
 import { limits } from '../middleware/rateLimit';
@@ -156,6 +157,8 @@ router.delete('/:catId'
   if (!hasPermission(perms, PERMS.MANAGE_CHANNELS)) return res.status(403).json({ error: 'No permission' });
   const deleted = await Channels.deleteCategoryAtomic(catId, serverId);
   if (!deleted) return res.status(404).json({ error: 'Category not found' });
+  // Its channels are in no category now; a cached list would still name it.
+  await invalidateChannelList(serverId);
   announceChannelListChanged(req.app.get('io'), serverId);
   res.json({ ok: true });
 });

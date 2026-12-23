@@ -16,8 +16,9 @@ Started 2026-12-23. One row per open requirement of the native client, the games
 | Messages, threads, attachments, direct messages, search, moderation | full | unit, CI, live | no | — | people, devices |
 | Friends, pins, saved, forums, polls, scheduled messages | partial | unit, CI, live | no | edit and delete a forum post; say when the server gives up on a scheduled message | — |
 | Servers and channels: make, join, leave, rename, delete, topic, slow mode | full | unit, CI, live | no | — | — |
-| Server and channel icons, categories, order, age limit, bitrate | none | — | no | all | — |
-| Roles and channel permissions | partial | unit, CI, live | no | permissions of one channel | — |
+| Channel categories, order, age limit, sound quality | full | unit, live with two people | no | a changed sound quality counts from the next join; sound quality not measured | — |
+| Server icon and banner | none | — | no | all | — |
+| Roles and channel permissions | full | unit, CI, live | no | permissions of a whole role are still written as a number | — |
 | Own profile, status, who may write | full | unit, CI, live | no | picture | — |
 | Account security: password, second factor, sessions, sign out everywhere | none | — | no | all | — |
 | Direct calls with sound | full | unit, CI, live (push-to-talk too), Chromium; through a TURN relay alone in a test | no | — | TURN server on another network |
@@ -78,6 +79,8 @@ P7 is open; its decisions D1, D2, D4–D13 and M7–M9 are in `docs/P7_OWNER_DEC
 |---|---|---|
 | 2026-12-23 | Somebody who joined or made a server while connected got none of its live news until the next reconnection, in the web client too | `server/lib/serverRoom.ts` |
 | 2026-12-23 | Another member never learned that a server was renamed or deleted | `server:changed`, `membership:revoked` |
+| 2026-12-23 | A channel could not be put into a category anywhere: the server ignored `categoryId`, and the web's "add a channel here" button was connected to nothing | `Channels.arrangeChannelsAtomic`, `createChannelInCategory` |
+| 2026-12-23 | After a category was deleted, a cached channel list still named it for up to 30 seconds | `lib/channelListCache.ts` |
 | 2026-12-23 | In the native client any change to any channel threw away the answers of actions under way and closed the moderation panel | `AccessChange::touches_permissions` |
 | 2026-12-23 | A removed member stayed in the group's call; who joined was not told who was there | `socket.data` is filled at connect (`server/socket/index.ts`) |
 | 2026-12-23 | A live message without content (an event invitation) was lost in the native client | `rust/bridge-net/src/realtime.rs` |

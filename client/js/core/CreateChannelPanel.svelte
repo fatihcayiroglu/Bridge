@@ -50,6 +50,8 @@
   let name      = $state('');
   type ChannelKind = 'text' | 'voice' | 'announcement' | 'forum' | 'stage';
   let type      = $state<ChannelKind>('text');
+  /** Set when it was opened from a category's own button. */
+  let categoryId: string | null = null;
 
   // Etiketler render anında çevrilir (çeviri işlevi reaktiftir) — dil değişince seçenekler de değişir.
   const KINDS: ReadonlyArray<{ id: ChannelKind; glyph: string; title: () => string; desc: () => string }> = [
@@ -84,7 +86,7 @@
       const res = await apiFetch(`${apiBase()}/api/servers/${encodeURIComponent(server._id)}/channels`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ name: slug, type }),
+        body:    JSON.stringify({ name: slug, type, ...(categoryId ? { categoryId } : {}) }),
       });
 
       if (res.status === 403) { error = t("ui_bu_sunucuda_kanal_olusturma_yetkiniz_yok", "Bu sunucuda kanal oluşturma yetkiniz yok."); return; }
@@ -109,7 +111,8 @@
     }
   }
 
-  function open(): void { isVisible = true; error = ''; name = ''; type = 'text'; }
+  function open(): void { isVisible = true; error = ''; name = ''; type = 'text'; categoryId = null; }
+  function openInCategory(id: string): void { open(); categoryId = id; }
   function close(): void { isVisible = false; }
 
   function onKeyDown(e: KeyboardEvent): void {
@@ -120,10 +123,12 @@
 
   onMount(() => {
     BridgeRegistry.register('openCreateChannel', open);
+    BridgeRegistry.register('createChannelInCategory', openInCategory);
     BridgeRegistry.register('closeCreateChannel', close);
   });
   onDestroy(() => {
     BridgeRegistry.unregister?.('openCreateChannel');
+    BridgeRegistry.unregister?.('createChannelInCategory');
     BridgeRegistry.unregister?.('closeCreateChannel');
   });
 </script>

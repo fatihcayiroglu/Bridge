@@ -4,7 +4,7 @@ import express from 'express';
 import request from 'supertest';
 
 const Channels:any={
-  findByServer:jest.fn(),insert:jest.fn(),createUnderCapAtomic:jest.fn(),findByIdAndServer:jest.fn(),updateByIdAndServer:jest.fn(),deleteGraphAtomic:jest.fn(),
+  findByServer:jest.fn(),insert:jest.fn(),findCategoryByIdAndServer:jest.fn(),arrangeChannelsAtomic:jest.fn(),createUnderCapAtomic:jest.fn(),findByIdAndServer:jest.fn(),updateByIdAndServer:jest.fn(),deleteGraphAtomic:jest.fn(),
 };
 const Members:any={findOne:jest.fn()};
 const getMemberPerms=jest.fn(); const resolvePermissions=jest.fn(); const viewableChannelIds=jest.fn();
@@ -93,6 +93,31 @@ describe('channel CRUD canonical authority and validation',()=>{
     const r=await request(app).post('/api/servers/s/channels').send({name:' My Cool CH! ',type:'voice',topic:'  hello  ',category:' social ',nsfw:true,bitrate:999999,slowmode:10,forumTags:[{id:'a',name:' Tag ',color:'#AABBCC'}]});
     expect(r.status).toBe(201);expect(Channels.createUnderCapAtomic).toHaveBeenCalledWith(expect.objectContaining({id:'channel-id',serverId:'s',name:'my-cool-ch',type:'voice',topic:'hello',category:'SOCIAL',nsfw:1,bitrate:384000,slowmode:10,forumTags:[{id:'a',name:'Tag',color:'#AABBCC'}],createdAt:expect.any(Number),cap:500}));
     expect(cache.del).toHaveBeenCalledWith('channels:list:s');
+  });
+  it('a channel is put only into a category of its own server',async()=>{
+    Channels.findCategoryByIdAndServer.mockImplementation(async(id:string,sid:string)=>id==='cat'&&sid==='s'?{_id:id}:null);
+    const make=(categoryId:unknown)=>request(app).post('/api/servers/s/channels').send({name:'x',type:'text',categoryId});
+    const move=(categoryId:unknown)=>request(app).patch('/api/servers/s/channels/c').send({categoryId});
+    for(const wrong of ['other',5,'']){expect((await make(wrong)).status).toBe(400);expect((await move(wrong)).status).toBe(400);}
+    expect(Channels.createUnderCapAtomic).not.toHaveBeenCalled();expect(Channels.updateByIdAndServer).not.toHaveBeenCalled();
+    expect((await make('cat')).status).toBe(201);expect(Channels.createUnderCapAtomic.mock.calls[0][0].categoryId).toBe('cat');
+    expect((await move('cat')).status).toBe(200);expect((await move(null)).status).toBe(200);
+    expect(Channels.updateByIdAndServer.mock.calls.map((c:any)=>c[2])).toEqual([{categoryId:'cat'},{categoryId:null}]);
+  });
+  it('arranging channels needs MANAGE_CHANNELS, a clean list and channels this person sees',async()=>{
+    const arrange=(channels:unknown)=>request(app).post('/api/servers/s/channels/arrange').send({channels});
+    const a={id:'a',order:1,categoryId:'cat'};
+    getMemberPerms.mockResolvedValueOnce(VIEW);expect((await arrange([a])).status).toBe(403);
+    for(const wrong of [undefined,[],{},[null],[a,a],[{id:'a'}],[{id:'a',order:-1}],[{id:'a',order:1.5}],[{id:'a',order:3e9}],[{id:'',order:1}],[{id:'a',order:1,categoryId:7}],[{id:'a',order:1,categoryId:''}]])expect((await arrange(wrong)).status).toBe(400);
+    viewableChannelIds.mockResolvedValueOnce(new Set());expect((await arrange([a])).status).toBe(404);
+    expect(Channels.arrangeChannelsAtomic).not.toHaveBeenCalled();
+    Channels.arrangeChannelsAtomic.mockResolvedValueOnce(false);expect((await arrange([a])).status).toBe(404);expect(cache.del).not.toHaveBeenCalled();
+    Channels.arrangeChannelsAtomic.mockResolvedValueOnce(true);
+    expect((await arrange([a,{id:'b',order:0}])).status).toBe(200);
+    expect(Channels.arrangeChannelsAtomic).toHaveBeenLastCalledWith('s',[a,{id:'b',order:0,categoryId:null}]);
+    expect(cache.del).toHaveBeenCalledWith('channels:list:s');
+    Channels.arrangeChannelsAtomic.mockRejectedValueOnce(new Error('db secret'));
+    const failed=await arrange([a]);expect(failed.status).toBe(500);expect(failed.body).toEqual({error:'Internal server error'});
   });
   it('POST returns sanitized 500 on repository error',async()=>{getMemberPerms.mockRejectedValue(new Error('db secret'));const r=await request(app).post('/api/servers/s/channels').send({name:'x',type:'text'});expect(r.status).toBe(500);expect(r.body).toEqual({error:'Internal server error'});});
 
