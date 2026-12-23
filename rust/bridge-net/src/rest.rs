@@ -140,6 +140,8 @@ impl Api {
             .cookie_store(true)
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30))
+            // Node closes a connection that is idle for five seconds.
+            .pool_idle_timeout(Duration::from_secs(4))
             .build()
             .map_err(|e| ApiError::Transport(e.to_string()))?;
         Ok(Self {
@@ -228,6 +230,24 @@ impl Api {
         &self.base
     }
 
+    /// Sends a request. One that only reads is sent once more when the connection broke before any
+    /// answer: the server may close an idle one at the very moment it is used again.
+    pub(crate) async fn deliver(
+        req: reqwest::RequestBuilder,
+    ) -> reqwest::Result<reqwest::Response> {
+        let (http, req) = req.build_split();
+        let req = req?;
+        let again = (*req.method() == Method::GET)
+            .then(|| req.try_clone())
+            .flatten();
+        match (http.execute(req).await, again) {
+            (Err(e), Some(again)) if e.is_request() && !e.is_timeout() && !e.is_connect() => {
+                http.execute(again).await
+            }
+            (sent, _) => sent,
+        }
+    }
+
     /// As the session `token` signed in with; a refused token is replaced once.
     pub(crate) async fn send<T: DeserializeOwned>(
         &self,
@@ -282,8 +302,7 @@ impl Api {
         if let Some(b) = body {
             req = req.json(&b); // sets Content-Type
         }
-        let res = req
-            .send()
+        let res = Self::deliver(req)
             .await
             .map_err(|e| ApiError::Transport(e.to_string()))?;
         let status = res.status();
@@ -341,7 +360,7 @@ impl Api {
             if let Some(grant) = self.step_up_token(token, scope) {
                 req = req.header(STEP_UP_HEADER, grant);
             }
-            let sent = req.send().await;
+            let sent = Self::deliver(req).await;
             sent.map_err(|e| ApiError::Transport(e.to_string()))
         };
         let bearer = self.in_use(token);

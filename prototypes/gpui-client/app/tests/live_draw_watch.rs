@@ -193,6 +193,9 @@ impl Raw {
                     self.seen
                         .push(("__authenticated".to_string(), json!(generation)));
                 }
+                RealtimeEvent::SessionEnded => {
+                    self.seen.push(("__session_ended".to_string(), json!(null)));
+                }
                 RealtimeEvent::MessageNew(_) => {}
             }
         }

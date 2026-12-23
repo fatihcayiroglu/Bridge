@@ -279,6 +279,44 @@ fn route(request: &Request) -> Reply {
     }
 }
 
+/// A server that closes the connection instead of answering, as one does with an idle connection.
+#[tokio::test]
+async fn a_read_survives_a_connection_that_breaks_before_the_answer() {
+    async fn asked(stream: &mut BufReader<tokio::net::TcpStream>) -> String {
+        let mut first = String::new();
+        stream.read_line(&mut first).await.unwrap();
+        let mut line = String::new();
+        while line != "\r\n" {
+            line.clear();
+            stream.read_line(&mut line).await.unwrap();
+        }
+        first
+    }
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let api = Api::new(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+    let server = tokio::spawn(async move {
+        let mut seen = Vec::new();
+        for answer in [false, true, false, false, false] {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut stream = BufReader::new(stream);
+            seen.push(asked(&mut stream).await);
+            if answer {
+                let text = "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 2\r\n\r\n[]";
+                stream.write_all(text.as_bytes()).await.unwrap();
+            }
+        }
+        seen
+    });
+    assert!(api.servers("t").await.unwrap().is_empty());
+    // Once more, not for ever; and what changes something is never sent twice.
+    let failed = |e| matches!(e, ApiError::Transport(_));
+    assert!(failed(api.servers("t").await.unwrap_err()));
+    assert!(failed(api.login("anna", "secret").await.unwrap_err()));
+    let seen = server.await.unwrap();
+    let methods: Vec<_> = seen.iter().map(|l| l.split(' ').next().unwrap()).collect();
+    assert_eq!(methods, ["GET", "GET", "GET", "GET", "POST"]);
+}
+
 /// Serve `route` on a fresh port; every request is recorded.
 async fn stub() -> (String, Arc<Mutex<Vec<Request>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

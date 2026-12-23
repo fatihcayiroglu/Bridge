@@ -144,6 +144,54 @@ fn a_blocked_step_puts_the_avatar_back() {
     assert_eq!(ui.position(), at(-14.0, 0.0));
 }
 
+/// A server under load refuses steps without saying where the avatar is.
+#[test]
+fn steps_that_the_server_could_not_take_do_not_strand_the_avatar() {
+    let mut ui = world_with(&[], at(-14.0, 0.0));
+    let mut server = Server {
+        at: at(-14.0, 0.0),
+        sequence: 0,
+        moved_at: 0.0,
+        revision: 1,
+        refused: vec![],
+    };
+    let mut steps = 0;
+    for i in 0..60 * 12 {
+        let now = 1.0 + f64::from(i) / 60.0;
+        let dir = if i < 60 * 4 {
+            at(1.0, 0.0)
+        } else {
+            at(0.0, 0.0)
+        };
+        if let Some(WorldCommand::Move { sequence, to }) = ui.tick(now, dir) {
+            steps += 1;
+            let answer = if steps % 3 == 2 {
+                WorldEvent::Refused {
+                    op: "move".into(),
+                    code: "UNAVAILABLE".into(),
+                    at: None,
+                }
+            } else {
+                server.receive(now, sequence, to)
+            };
+            ui.apply(answer);
+        }
+    }
+    assert!(server.at.x > -4.0, "{:?}", server.at);
+    assert_eq!(ui.position(), server.at);
+
+    // Even a place far from the own path does not stop it for good.
+    ui.apply(WorldEvent::Refused {
+        op: "move".into(),
+        code: "TOO_FAST".into(),
+        at: Some(at(-14.0, 0.0)),
+    });
+    for i in 0..60 {
+        ui.tick(13.0 + f64::from(i) / 60.0, at(0.0, 0.0));
+    }
+    assert_eq!(ui.position(), at(-14.0, 0.0));
+}
+
 #[test]
 fn a_lost_answer_stops_the_avatar_only_for_a_while() {
     let mut ui = world_with(&[], at(-14.0, 0.0));

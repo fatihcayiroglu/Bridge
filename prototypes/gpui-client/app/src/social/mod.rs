@@ -681,7 +681,9 @@ impl AppState {
         let now = chrono::Utc::now().timestamp_millis();
         // Also for somebody who is in no server.
         let mut due = if online {
-            self.security_due(now)
+            let mut due = self.security_due(now);
+            due.extend(self.lists_due(now));
+            due
         } else {
             vec![]
         };

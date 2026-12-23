@@ -500,10 +500,11 @@ impl WorldUi {
         }
         match op {
             "move" => {
-                self.pending = None;
+                let before = self.pending.take();
                 self.last_send = self.now;
-                if let Some(at) = at {
-                    if code == "TOO_FAST" {
+                // Without a place the step did not count: back to where it began.
+                if let Some(at) = at.or(before) {
+                    if matches!(code, "TOO_FAST" | "UNAVAILABLE") {
                         // Right path, too early: walk it again from where the server is.
                         self.trail.push_front(self.base);
                     } else {
@@ -609,7 +610,13 @@ impl WorldUi {
             (to.x - self.base.x).hypot(to.z - self.base.z) <= reach
                 && world::walkable(self.base, *to)
         };
-        let index = self.trail.iter().rposition(fits)?;
+        let Some(index) = self.trail.iter().rposition(fits) else {
+            // Nothing on the way can be reached from there any more: go on from where the server is.
+            if reach >= world::MAX_STEP {
+                self.trail.clear();
+            }
+            return None;
+        };
         let to = self.trail[index];
         self.trail.drain(..=index);
         if to == self.base {

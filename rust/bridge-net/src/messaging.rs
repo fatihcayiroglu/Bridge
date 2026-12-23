@@ -542,7 +542,7 @@ impl Api {
             };
             let transport = |e: reqwest::Error| ApiError::Transport(e.to_string());
             let quiet = |_| ApiError::Transport("the server stopped answering".into());
-            let sending = req.timeout(time_for(carried + answered)).send();
+            let sending = Self::deliver(req.timeout(time_for(carried + answered)));
             let mut res = tokio::time::timeout(time_for(carried), sending)
                 .await
                 .map_err(quiet)?
