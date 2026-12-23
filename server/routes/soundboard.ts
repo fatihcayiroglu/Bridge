@@ -93,6 +93,8 @@ const storage = multer.diskStorage({
 
 const soundUpload = multer({
   storage,
+  // Names of files become names here, and browsers send them in UTF-8.
+  defParamCharset: 'utf8',
   limits: { fileSize: SOUNDBOARD_MAX_FILE_BYTES },
   fileFilter: (req, file, cb) => {
     const allowed = ['audio/mpeg','audio/mp3','audio/ogg','audio/wav','audio/x-wav','audio/webm','audio/aac','audio/flac'];

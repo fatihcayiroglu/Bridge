@@ -98,6 +98,8 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage,
+  // Names of files become names here, and browsers send them in UTF-8.
+  defParamCharset: 'utf8',
   limits: { fileSize: STICKER_MAX_SIZE },
   fileFilter: (_req, file, cb) => {
     if (STICKER_ALLOWED_TYPES.has(file.mimetype)) {

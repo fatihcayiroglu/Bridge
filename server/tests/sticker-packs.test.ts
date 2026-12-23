@@ -293,6 +293,18 @@ describe('POST /sticker-packs', () => {
     expect(res.body.stickers).toHaveLength(1);
     expect(res.body.stickers[0].name).toBe('kedi');   // uzantı düşürülür
   });
+
+  it('a file name outside Latin-1 stays as it is', async () => {
+    const res = await request(app)
+      .post(`/api/servers/${serverId}/sticker-packs`)
+      .set('Authorization', `Bearer ${token}`)
+      .field('name', 'Çiçekler')
+      .attach('sticker', PNG_1X1, 'güneş 花.png');
+
+    expect(res.status).toBe(201);
+    expect(res.body.name).toBe('Çiçekler');
+    expect(res.body.stickers[0].name).toBe('güneş 花');
+  });
 });
 
 // ════════════════════════════════════════════════════════════════════════════
