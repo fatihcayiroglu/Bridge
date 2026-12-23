@@ -48,6 +48,8 @@ export interface User {
   bannerUrl?: string | null;
   statusText?: string;
   statusEmoji?: string;
+  /** The avatar of the social world; read through parseAppearance (migration 107). */
+  worldAppearance?: unknown;
   status?: UserStatus;
   presenceVisibility?: 'visible' | 'hidden';
   activity?: Record<string, unknown> | string | null;

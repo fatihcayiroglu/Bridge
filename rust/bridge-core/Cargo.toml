@@ -12,8 +12,8 @@ default = []
 # client/staging/bridge-core/offline/sqlite-record-backend.ts.
 sqlite = ["dep:rusqlite"]
 # Account keys in the OS credential store (Secret Service / Windows Credential
-# Manager + DPAPI). See src/keystore.rs; there is no plaintext fallback.
-os-keystore = ["dep:keyring", "dep:win-cred-local"]
+# Manager + DPAPI / macOS Keychain). See src/keystore.rs; there is no plaintext fallback.
+os-keystore = ["dep:keyring", "dep:win-cred-local", "dep:security-framework"]
 
 [dependencies]
 aes-gcm = { version = "0.10.3", features = ["zeroize"] }
@@ -32,6 +32,9 @@ win-cred-local = { path = "../win-cred-local", optional = true }
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3", optional = true, default-features = false, features = ["async-secret-service", "async-io", "crypto-rust"] }
 
+# The login keychain; no unsafe code here.
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = { version = "3", optional = true }
 
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }

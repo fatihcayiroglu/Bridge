@@ -355,7 +355,11 @@ impl Realtime {
             shared,
             auth_rx,
         };
-        this.wait_authenticated(1, timeout).await?;
+        if let Err(e) = this.wait_authenticated(1, timeout).await {
+            // It would go on reconnecting by itself, beside the caller's next attempt.
+            let _ = this.client.disconnect().await;
+            return Err(e);
+        }
         Ok((this, rx))
     }
 

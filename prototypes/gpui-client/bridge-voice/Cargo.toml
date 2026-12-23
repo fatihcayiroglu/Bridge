@@ -41,6 +41,11 @@ dbus = "0.9.12"
 # prototypes/gpui-spikes/screencast. Links the system libpipewire-0.3.
 pipewire = "0.8.0"
 
+# The scheduling class of the mixer thread (keep_time).
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = { version = "0.2", optional = true }
+mach2 = { version = "0.6", optional = true }
+
 # Windows camera (Media Foundation) and screen (Windows Graphics Capture) sources (video::windows).
 # Same `windows` 0.61 the vendored GPUI already locks; only features are added.
 [target.'cfg(target_os = "windows")'.dependencies.windows]
@@ -68,7 +73,7 @@ features = [
 
 [features]
 default = ["devices"]
-devices = ["dep:cpal", "dep:rtrb", "dep:pulseaudio", "dep:futures", "dep:libc"]
+devices = ["dep:cpal", "dep:rtrb", "dep:pulseaudio", "dep:futures", "dep:libc", "dep:mach2"]
 # VP8 on Windows against a static libvpx from vcpkg (libvpx:x64-windows-static-md); needs VPX_LIB_DIR
 # and VPX_VERSION at build time (build.rs). Off by default so a machine without libvpx still builds
 # the client, with video calls returning VoiceError::Video, as before.
@@ -111,6 +116,12 @@ test = false
 [[test]]
 name = "device_voice"
 path = "tests/device_voice.rs"
+test = false
+
+# CI runs this one inside scripts/audio-fixture.sh.
+[[test]]
+name = "device_connections"
+path = "tests/device_connections.rs"
 test = false
 
 [[test]]

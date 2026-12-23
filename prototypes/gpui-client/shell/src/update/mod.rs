@@ -6,6 +6,7 @@
 //! install layout) never update, and a build without trusted keys never updates. Unlike Electron
 //! there is no "unsigned channel" at all.
 
+pub mod check;
 pub mod layout;
 pub mod manifest;
 pub mod stage;
@@ -14,6 +15,7 @@ pub mod version;
 use std::path::Path;
 use std::time::Duration;
 
+pub use check::{CheckError, Checked, Checker, Feed};
 pub use layout::{InstallRoot, LaunchChoice};
 pub use manifest::{Channel, Decision, Floor, Policy, TrustStore, UpdateError, VerifiedUpdate};
 pub use stage::{StageError, StagedArtifact};

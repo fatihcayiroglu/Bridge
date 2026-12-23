@@ -577,7 +577,10 @@ test('message edit history is safe, accessible and protected by READ_HISTORY', (
   const route = read('server/routes/messages.ts');
   const renderer = read('client/js/core/MessageRenderer.svelte');
 
-  const historyRoute = route.slice(route.indexOf("router.get('/:id/history'"), route.indexOf("router.post('/:id/react'"));
+  const historyRoute = route.slice(route.indexOf("messageItemRouter.get('/:id/history'"), route.indexOf("router.post('/:id/react'"));
+  // The renderer calls it under /messages, so it has to be served there.
+  assert.match(historyRoute, /^messageItemRouter\.get/);
+  assert.match(read('server/app/setupRoutes.ts'), /mountApi\('\/messages', messageItemRouter\)/);
   assert.match(historyRoute, /requireChannelVisible/);
   assert.match(historyRoute, /resolvePermissions/);
   assert.match(historyRoute, /PERMS\.READ_HISTORY/);
@@ -668,7 +671,7 @@ test('message reports are durable, permission-scoped, duplicate-safe and idempot
   assert.match(repo, /resolveTargetState/);
   assert.match(repo, /status: 'open'/);
 
-  assert.match(messages, /router\.post\('\/:id\/report'/);
+  assert.match(messages, /messageItemRouter\.post\('\/:id\/report'/);
   assert.match(messages, /PERMS\.READ_HISTORY/);
   assert.match(messages, /Message not available/);
   assert.match(messages, /MessageReports\.create/);

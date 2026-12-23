@@ -47,8 +47,22 @@ export async function verifyNativeOpenConfirmation({ command, native, nativeCont
   }, 'same Bridge process after native confirmation', 30_000);
   facts.sameProcessResumed = true;
   await webContext();
-  await until(() => js(cid => document.querySelector('.ch-item.active')?.dataset.id === cid, channelId),
-    'OS-requested channel active in the actual WKWebView', 30_000);
+  try {
+    await until(() => js(cid => document.querySelector('.ch-item.active')?.dataset.id === cid, channelId),
+      'OS-requested channel active in the actual WKWebView', 30_000);
+  } catch (error) {
+    // Failure only, and read only: did the link reach the page, and where did it stop? The product's
+    // own record holds fixed stage names, counts and booleans, never an ID, URL or name.
+    facts.linkFailure = await js(cid => ({
+      targetListed: !!document.querySelector(`.ch-item[data-id="${cid}"]`),
+      anyChannelActive: !!document.querySelector('.ch-item.active'),
+      linksNotTaken: globalThis.__bridgePendingDeepLinks?.length ?? null,
+      pageVisible: document.visibilityState === 'visible',
+      online: navigator.onLine === true,
+      intents: globalThis.__bridgeNavigationIntentV1?.status() ?? null,
+    }), channelId).catch(() => ({ probeFailed: true }));
+    throw error;
+  }
   facts.targetChannelActive = true;
   // Recheck after WebView discovery/navigation, which can itself take time.
   await nativeContext();

@@ -42,6 +42,10 @@ dirs = "6"
 # Decoded video frames handed to GPUI as RenderImage (G3 R1, 2026-12-11; same version gpui already locks).
 image = { version = "=0.25.10", default-features = false }
 
+# The language the person chose for the system (same version cosmic-text already locks).
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+sys-locale = "0.3"
+
 [dev-dependencies]
 # Inspects the durable draft database in tests (same version bridge-core uses).
 rusqlite = { version = "0.37", features = ["bundled"] }
@@ -70,6 +74,11 @@ path = "tests/live_draw_watch.rs"
 test = false
 
 [[test]]
+name = "live_messaging"
+path = "tests/live_messaging.rs"
+test = false
+
+[[test]]
 name = "live_sign_in"
 path = "tests/live_sign_in.rs"
 test = false
@@ -77,4 +86,9 @@ test = false
 [[test]]
 name = "live_world"
 path = "tests/live_world.rs"
+test = false
+
+[[test]]
+name = "live_games"
+path = "tests/live_games.rs"
 test = false

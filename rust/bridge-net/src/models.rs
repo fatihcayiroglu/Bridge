@@ -249,7 +249,9 @@ pub struct ModerationReport {
     pub channel: ModerationReportChannel,
     pub message: ModerationReportMessage,
     pub evidence: ModerationReportEvidence,
-    pub current_state: ModerationReportCurrentState,
+    /// What became of the message since: `unchanged`, `edited`, `deleted`, `removed` or `unknown`.
+    #[serde(default)]
+    pub current_state: String,
     pub reporter: ModerationReportReporter,
 }
 
@@ -257,7 +259,8 @@ pub struct ModerationReport {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModerationReportChannel {
-    pub _id: String,
+    #[serde(rename = "_id")]
+    pub id: String,
     pub name: Option<String>,
     pub available: bool,
 }
@@ -274,20 +277,26 @@ pub struct ModerationReportMessage {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModerationReportEvidence {
+    /// `captured`, `scrubbed` (after the retention period) or `not_captured`.
     pub state: String,
+    #[serde(default)]
     pub author_name: Option<String>,
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub truncated: bool,
+    #[serde(default)]
+    pub message_type: Option<String>,
+    #[serde(default)]
+    pub file_name: Option<String>,
 }
-
-/// Current state of the reported message since the report.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ModerationReportCurrentState {}
 
 /// Reporter of a report.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModerationReportReporter {
-    pub _id: String,
+    #[serde(rename = "_id")]
+    pub id: String,
     pub display_name: String,
 }
 
@@ -297,7 +306,14 @@ pub struct ModerationReportReporter {
 pub struct ModerationReportResolution {
     pub resolved: bool,
     pub resolution: String,
-    pub report: ModerationReport,
+    pub report: ResolvedReport,
+}
+
+/// The stored row of a report that was handled, of which the client needs the id.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct ResolvedReport {
+    #[serde(rename = "_id")]
+    pub id: String,
 }
 
 /// `GET /servers/:serverId/audit-log` answer.
@@ -312,7 +328,8 @@ pub struct ModerationAuditLog {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModerationAuditEntry {
-    pub _id: Option<String>,
+    #[serde(rename = "_id")]
+    pub id: Option<String>,
     pub created_at: Option<f64>,
     pub actor_name: Option<String>,
     pub action: Option<String>,
@@ -336,14 +353,16 @@ pub struct ModerationUndoAssessment {
 #[serde(rename_all = "camelCase")]
 pub struct ModerationActionResult {
     pub ok: bool,
+    /// When a timeout ends, as an ISO 8601 date (`routes/moderation.ts`).
     #[serde(default)]
-    pub until: Option<f64>,
+    pub until: Option<String>,
 }
 
 /// AutoMod rule (wire type mirroring server/db entities).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AutomodRule {
+    #[serde(rename = "_id")]
     pub id: String,
     pub server_id: String,
     #[serde(rename = "type")]
@@ -359,16 +378,32 @@ pub struct AutomodRule {
 #[serde(rename_all = "camelCase")]
 pub struct BanEntry {
     pub user_id: String,
-    pub username: String,
-    pub reason: Option<String>,
+    /// Missing from older servers, and when the account no longer exists.
     #[serde(default)]
-    pub created_at: Option<f64>,
+    pub username: Option<String>,
+    #[serde(default)]
+    pub display_name: Option<String>,
+    #[serde(default, rename = "banReason")]
+    pub reason: Option<String>,
+}
+
+impl BanEntry {
+    /// What to call the banned person: the id when the server gave no name.
+    pub fn name(&self) -> &str {
+        let given = |n: &'_ Option<String>| n.as_deref().is_some_and(|n| !n.is_empty());
+        match (&self.display_name, &self.username) {
+            (Some(name), _) if given(&self.display_name) => name,
+            (_, Some(name)) if given(&self.username) => name,
+            _ => &self.user_id,
+        }
+    }
 }
 
 /// One server role.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Role {
+    #[serde(rename = "_id")]
     pub id: String,
     pub server_id: String,
     pub name: String,
@@ -383,17 +418,11 @@ pub struct Role {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MemberRole {
+    #[serde(rename = "_id")]
     pub id: String,
     pub name: String,
     pub color: String,
     pub position: i32,
-}
-
-/// Answer of GET /servers/:sid/automod — list of rules.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AutomodRules {
-    pub rules: Vec<AutomodRule>,
 }
 
 /// One channel permission override.
@@ -450,6 +479,7 @@ pub struct RolePreviewSummary {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DiscoverServer {
+    #[serde(rename = "_id")]
     pub id: String,
     pub name: String,
     pub icon: Option<String>,
@@ -460,14 +490,6 @@ pub struct DiscoverServer {
     pub category: Option<String>,
     pub member_count: u32,
     pub featured: bool,
-}
-
-/// Answer of GET /api/discover.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DiscoverResponse {
-    pub servers: Vec<DiscoverServer>,
-    pub total: u32,
 }
 
 /// Personal data access request.
@@ -599,5 +621,68 @@ mod tests {
         assert!(p.has_more);
         assert_eq!(p.older_cursor(), Some("older"));
         assert_eq!(p.messages[0].created_at, 5.0);
+    }
+
+    /// As `routes/moderation.ts` answers. The state of the message is a word and a handled
+    /// report comes back as its stored row: read otherwise, one report closed the whole queue.
+    #[test]
+    fn reports_and_their_resolution_are_read_as_the_server_sends_them() {
+        let list = r##"{"count":1,"reports":[{"id":"r1","messageId":"m1","channelId":"c1",
+            "threadId":null,"reason":"hate","detail":"","createdAt":5,
+            "channel":{"_id":"c1","name":"genel","available":true},
+            "message":{"displayName":"Ada","preview":"changed"},
+            "evidence":{"state":"captured","capturedAt":5,"text":"as it was","truncated":false,
+                "authorId":"u1","authorName":"Ada","messageType":"normal","messageCreatedAt":1,
+                "messageEditedAt":null,"fileName":null,"fileType":null},
+            "currentState":"edited","reporter":{"_id":"u2","displayName":"Can"}}]}"##;
+        let list: super::ModerationReports = serde_json::from_str(list).unwrap();
+        let report = &list.reports[0];
+        assert_eq!(report.current_state, "edited");
+        assert_eq!(
+            (report.channel.id.as_str(), report.reporter.id.as_str()),
+            ("c1", "u2")
+        );
+        assert_eq!(report.evidence.text.as_deref(), Some("as it was"));
+        let cleared = r#"{"state":"scrubbed","capturedAt":1,"scrubbedAt":2}"#;
+        let cleared: super::ModerationReportEvidence = serde_json::from_str(cleared).unwrap();
+        assert_eq!((cleared.text, cleared.truncated), (None, false));
+        let done = r#"{"resolved":true,"resolution":"resolved",
+            "report":{"_id":"r1","serverId":"s1","status":"resolved","evidenceText":"x"}}"#;
+        let done: super::ModerationReportResolution = serde_json::from_str(done).unwrap();
+        assert_eq!(done.report.id, "r1");
+    }
+
+    /// Its id is `_id`; read under another name it was silently missing.
+    #[test]
+    fn an_audit_entry_has_its_id() {
+        let entry = r#"{"_id":"a1","action":"ban","createdAt":5}"#;
+        let entry: super::ModerationAuditEntry = serde_json::from_str(entry).unwrap();
+        assert_eq!(
+            (entry.id.as_deref(), entry.created_at),
+            (Some("a1"), Some(5.0))
+        );
+    }
+
+    /// A ban is a membership row: `banReason`, and a name only when the server adds one.
+    #[test]
+    fn a_ban_list_row_is_read_with_or_without_a_name() {
+        let read = |s: &str| serde_json::from_str::<super::BanEntry>(s).unwrap();
+        let bare = read(r#"{"userId":"u1","serverId":"s","banned":true,"banReason":"spam"}"#);
+        assert_eq!((bare.name(), bare.reason.as_deref()), ("u1", Some("spam")));
+        let named = read(r#"{"userId":"u1","username":"ada","displayName":null}"#);
+        assert_eq!((named.name(), named.reason.as_deref()), ("ada", None));
+        let shown = read(r#"{"userId":"u1","username":"ada","displayName":"Ada"}"#);
+        assert_eq!(shown.name(), "Ada");
+    }
+
+    /// The timeout route answers with a date, not a number: reading it as one reported a
+    /// timeout that had worked as failed.
+    #[test]
+    fn a_timeout_answer_carries_a_date() {
+        let read = |s: &str| serde_json::from_str::<super::ModerationActionResult>(s).unwrap();
+        let r = read(r#"{"ok":true,"until":"2026-12-22T20:09:03.269Z"}"#);
+        assert_eq!(r.until.as_deref(), Some("2026-12-22T20:09:03.269Z"));
+        assert_eq!(read(r#"{"ok":true,"until":null}"#).until, None);
+        assert!(read(r#"{"ok":true}"#).ok);
     }
 }

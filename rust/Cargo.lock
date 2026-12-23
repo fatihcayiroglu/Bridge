@@ -329,6 +329,7 @@ dependencies = [
  "keyring",
  "proptest",
  "rusqlite",
+ "security-framework",
  "serde",
  "serde_json",
  "sha2",

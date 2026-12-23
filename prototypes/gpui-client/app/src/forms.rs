@@ -1,10 +1,10 @@
-//! The forms that ask for a secret: sign-in, its second factor, and the password asked again
-//! before a protected action. One description of what a form offers now, read by the drawing
+//! The forms: sign-in, its second factor, the password asked again before a protected action,
+//! and the report of a message. One description of what a form offers now, read by the drawing
 //! and by the accessibility tree, so neither shows something the other does not.
 
 use gpui::{
     ClickEvent, Context, Entity, Focusable, FontWeight, IntoElement, Window,
-    accessibility::accesskit::{Action, Live, Node, NodeId, Role},
+    accessibility::accesskit::{Action, Live, Node, NodeId, Role, Toggled},
     div,
     prelude::*,
     px, rgb,
@@ -14,6 +14,7 @@ use bridge_text_field::TextField;
 
 use crate::a11y;
 use crate::i18n::{self, Locale, Msg};
+use crate::messaging::report::Reason;
 use crate::state::{AppState, SignIn};
 use crate::ui::ClientView;
 
@@ -31,6 +32,7 @@ pub enum Field {
     Password,
     Code,
     StepUpPassword,
+    ReportDetail,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,14 +42,23 @@ pub enum Button {
     Back,
     StepUp,
     CancelStepUp,
+    ReasonSpam,
+    ReasonHarassment,
+    ReasonHate,
+    ReasonSexual,
+    ReasonViolence,
+    ReasonOther,
+    SendReport,
+    CancelReport,
 }
 
 impl Field {
-    pub const ALL: [Field; 4] = [
+    pub const ALL: [Field; 5] = [
         Field::User,
         Field::Password,
         Field::Code,
         Field::StepUpPassword,
+        Field::ReportDetail,
     ];
 
     pub fn id(self) -> NodeId {
@@ -60,18 +71,45 @@ impl Field {
             Field::Password => Msg::SignInPassword,
             Field::Code => Msg::TwoFactorCode,
             Field::StepUpPassword => Msg::StepUpPassword,
+            Field::ReportDetail => Msg::ReportDetail,
         }
     }
 }
 
 impl Button {
-    pub const ALL: [Button; 5] = [
+    pub const ALL: [Button; 13] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
         Button::StepUp,
         Button::CancelStepUp,
+        Button::ReasonSpam,
+        Button::ReasonHarassment,
+        Button::ReasonHate,
+        Button::ReasonSexual,
+        Button::ReasonViolence,
+        Button::ReasonOther,
+        Button::SendReport,
+        Button::CancelReport,
     ];
+    /// In the order of `Reason::ALL`.
+    const REASONS: [Button; 6] = [
+        Button::ReasonSpam,
+        Button::ReasonHarassment,
+        Button::ReasonHate,
+        Button::ReasonSexual,
+        Button::ReasonViolence,
+        Button::ReasonOther,
+    ];
+
+    fn of_reason(reason: Reason) -> Button {
+        Self::REASONS[reason as usize]
+    }
+
+    fn reason(self) -> Option<Reason> {
+        let at = Self::REASONS.iter().position(|b| *b == self)?;
+        Some(Reason::ALL[at])
+    }
 
     pub fn id(self) -> NodeId {
         NodeId(BUTTON_BASE + self as u64)
@@ -83,7 +121,9 @@ impl Button {
             Button::Verify => Msg::TwoFactorVerify,
             Button::Back => Msg::TwoFactorBack,
             Button::StepUp => Msg::StepUpContinue,
-            Button::CancelStepUp => Msg::ModerationCancel,
+            Button::CancelStepUp | Button::CancelReport => Msg::ModerationCancel,
+            Button::SendReport => Msg::ReportMessage,
+            _ => self.reason().map_or(Msg::ReportOther, Reason::label),
         }
     }
 }
@@ -92,6 +132,9 @@ impl Button {
 pub struct Form {
     pub title: String,
     pub hint: Option<String>,
+    /// One of these is chosen, the others are not.
+    pub choices: Vec<Button>,
+    pub chosen: Option<Button>,
     pub fields: Vec<Field>,
     pub buttons: Vec<Button>,
     pub error: Option<String>,
@@ -103,6 +146,8 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
     let form = |hint, fields: &[Field], buttons: &[Button], error: &Option<String>| Form {
         title: tx(Msg::SignIn),
         hint,
+        choices: vec![],
+        chosen: None,
         fields: fields.to_vec(),
         buttons: buttons.to_vec(),
         error: error.clone(),
@@ -122,17 +167,51 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
             error,
         ),
         SignIn::SignedIn => {
-            let prompt = state.moderation.as_ref()?.step_up_prompt.as_ref()?;
+            let moderation = state.moderation.as_ref();
+            let Some(prompt) = moderation.and_then(|m| m.step_up_prompt.as_ref()) else {
+                return report(l, state);
+            };
             let all = [Button::StepUp, Button::CancelStepUp];
             Form {
                 title: tx(Msg::StepUpTitle),
                 hint: Some(prompt.action.clone()),
+                choices: vec![],
+                chosen: None,
                 fields: vec![Field::StepUpPassword],
                 // Nothing to send twice while the server answers.
                 buttons: all[usize::from(prompt.busy)..].to_vec(),
                 error: prompt.error.clone(),
             }
         }
+    })
+}
+
+/// The report being written. While it is on its way there is nothing to change or send twice.
+fn report(l: Locale, state: &AppState) -> Option<Form> {
+    let draft = state.inbox.report.as_ref()?;
+    let tx = |m| i18n::text(l, m).to_string();
+    let hint = if draft.busy {
+        Msg::DeliverySending
+    } else {
+        Msg::ReportHint
+    };
+    let (choices, fields, buttons) = if draft.busy {
+        (vec![], vec![], vec![Button::CancelReport])
+    } else {
+        (
+            Button::REASONS.to_vec(),
+            vec![Field::ReportDetail],
+            vec![Button::SendReport, Button::CancelReport],
+        )
+    };
+    Some(Form {
+        title: format!("{} · {}", tx(Msg::ReportMessage), draft.author),
+        hint: Some(tx(hint)),
+        choices,
+        chosen: Some(Button::of_reason(draft.reason)),
+        fields,
+        buttons,
+        error: draft.error.clone(),
     })
 }
 
@@ -159,12 +238,18 @@ pub fn interpret(
             _ => None,
         };
     }
-    let button = *form.buttons.iter().find(|b| b.id() == node)?;
+    let mut buttons = form.choices.iter().chain(&form.buttons);
+    let button = *buttons.find(|b| b.id() == node)?;
     match action {
         Action::Focus => Some(Intent::FocusButton(button)),
         Action::Click => Some(Intent::Press(button)),
         _ => None,
     }
+}
+
+/// `current`, when that is the report.
+fn forms_report(state: &AppState) -> Option<Form> {
+    current(i18n::locale(), state).filter(|f| f.buttons.contains(&Button::CancelReport))
 }
 
 impl ClientView {
@@ -174,6 +259,7 @@ impl ClientView {
             Field::Password => &self.sign_in_password,
             Field::Code => &self.sign_in_code,
             Field::StepUpPassword => &self.step_up_password,
+            Field::ReportDetail => &self.report_detail,
         }
     }
 
@@ -203,7 +289,75 @@ impl ClientView {
                     .update(cx, |f, cx| f.clear_submitted_text(cx));
                 cx.notify();
             }
+            Button::SendReport => self.submit_report(cx),
+            Button::CancelReport => {
+                self.state.cancel_report();
+                cx.notify();
+            }
+            _ => {
+                if let Some(reason) = button.reason() {
+                    self.state.choose_report_reason(reason);
+                    cx.notify();
+                }
+            }
         }
+    }
+
+    pub(crate) fn begin_report(&mut self, row_id: &str, in_thread: bool, cx: &mut Context<Self>) {
+        if self.state.begin_report(row_id, in_thread) {
+            self.report_detail.update(cx, |f, cx| f.set_text("", cx));
+            cx.notify();
+        }
+    }
+
+    /// The note stays in its field, so that a failed report can be sent again.
+    pub(crate) fn submit_report(&mut self, cx: &mut Context<Self>) {
+        let detail = self.report_detail.read(cx).text().to_string();
+        let commands = self.state.submit_report(&detail);
+        self.dispatch(commands, cx);
+        cx.notify();
+    }
+
+    /// The keyboard goes to the report when it opens, and is never left on a part of it that
+    /// is no longer shown: that would leave the window without a focus.
+    pub(crate) fn keep_report_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let form = forms_report(&self.state);
+        let opened = form.is_some() && !self.report_shown;
+        self.report_shown = form.is_some();
+        let offered = |b: &Button| {
+            let shown = form.iter().flat_map(|f| f.choices.iter().chain(&f.buttons));
+            shown.into_iter().any(|s| s == b)
+        };
+        let of_report = Button::ALL[Button::ReasonSpam as usize..].iter();
+        let mut gone = of_report.filter(|b| !offered(b));
+        let detail = self.report_detail.read(cx).focus_handle(cx);
+        let detail_gone = form.as_ref().is_none_or(|f| f.fields.is_empty());
+        let lost = gone.any(|b| self.form_focus[*b as usize].is_focused(window))
+            || detail_gone && detail.is_focused(window);
+        match form {
+            Some(form) if opened => {
+                if let Some(chosen) = form.chosen {
+                    window.focus(&self.form_focus[chosen as usize]);
+                }
+            }
+            Some(_) if lost => window.focus(&self.form_focus[Button::CancelReport as usize]),
+            None if lost => window.focus(&self.composer.read(cx).focus_handle(cx)),
+            _ => {}
+        }
+    }
+
+    /// The report on screen, unless a password is asked first.
+    pub(crate) fn report_view(&self, cx: &Context<Self>) -> Option<gpui::AnyElement> {
+        let form = forms_report(&self.state)?;
+        Some(
+            div()
+                .id("report-form")
+                .px_4()
+                .py_2()
+                .bg(rgb(0x2b2d31))
+                .child(self.form_view(&form, cx))
+                .into_any_element(),
+        )
     }
 
     /// Send the password asked again; the field is cleared either way.
@@ -229,13 +383,15 @@ impl ClientView {
         };
         let button = |b: &&Button| self.form_focus[**b as usize].is_focused(window);
         let fields = form.fields.iter().find(field).map(|f| f.id());
-        fields.or_else(|| form.buttons.iter().find(button).map(|b| b.id()))
+        let mut buttons = form.choices.iter().chain(&form.buttons);
+        fields.or_else(|| buttons.find(button).map(|b| b.id()))
     }
 
     pub(crate) fn form_view(&self, form: &Form, cx: &Context<Self>) -> gpui::AnyElement {
         let map = &self.bounds;
         let button = |button: Button| {
             let at = button as usize;
+            let chosen = form.chosen == Some(button);
             div()
                 .id(("form-button", at))
                 .relative()
@@ -243,7 +399,7 @@ impl ClientView {
                 .py_1()
                 .border_1()
                 .border_color(rgb(0x404249))
-                .bg(rgb(0x404249))
+                .bg(rgb(if chosen { 0x5865f2 } else { 0x404249 }))
                 .cursor_pointer()
                 .track_focus(&self.form_focus[at])
                 .focus(|d| d.border_color(rgb(0xffffff)))
@@ -259,6 +415,10 @@ impl ClientView {
                 .child(self.form_field(*f).clone())
                 .child(a11y::track(f.id().0, map))
         };
+        let row = |buttons: &[Button]| {
+            let buttons = buttons.iter().copied().map(button);
+            div().flex().flex_wrap().gap_2().children(buttons)
+        };
         div()
             .relative()
             .flex()
@@ -271,18 +431,14 @@ impl ClientView {
                     .child(form.title.clone()),
             )
             .children(form.hint.clone())
+            .children((!form.choices.is_empty()).then(|| row(&form.choices)))
             .children(form.fields.iter().map(field))
             .children(
                 form.error
                     .as_ref()
                     .map(|e| div().text_color(rgb(0xf87171)).child(format!("✗ {e}"))),
             )
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .children(form.buttons.iter().copied().map(button)),
-            )
+            .child(row(&form.buttons))
             .child(a11y::track(FORM.0, map))
             .into_any_element()
     }
@@ -301,6 +457,28 @@ impl ClientView {
             node.set_value(hint.clone());
             nodes.push((HINT, node));
         }
+        let press = |button: &Button| {
+            let choice = form.choices.contains(button);
+            let mut node = Node::new(if choice {
+                Role::RadioButton
+            } else {
+                Role::Button
+            });
+            if choice {
+                let chosen = form.chosen == Some(*button);
+                node.set_toggled(if chosen {
+                    Toggled::True
+                } else {
+                    Toggled::False
+                });
+            }
+            node.set_label(i18n::text(l, button.label()));
+            node.add_action(Action::Focus);
+            node.add_action(Action::Click);
+            place(button.id(), &mut node);
+            (button.id(), node)
+        };
+        nodes.extend(form.choices.iter().map(press));
         for field in &form.fields {
             let input = self.form_field(*field).read(cx);
             // The value of a masked field stays in the field: not even its length is told.
@@ -324,14 +502,7 @@ impl ClientView {
             error.set_label(text.clone());
         }
         nodes.push((ERROR, error));
-        for button in &form.buttons {
-            let mut node = Node::new(Role::Button);
-            node.set_label(i18n::text(l, button.label()));
-            node.add_action(Action::Focus);
-            node.add_action(Action::Click);
-            place(button.id(), &mut node);
-            nodes.push((button.id(), node));
-        }
+        nodes.extend(form.buttons.iter().map(press));
         let mut group = Node::new(Role::Form);
         group.set_label(form.title.clone());
         group.set_children(nodes.iter().map(|(id, _)| *id).collect::<Vec<_>>());
@@ -352,6 +523,9 @@ mod tests {
         ids.extend(Button::ALL.map(Button::id));
         let unique: std::collections::BTreeSet<_> = ids.iter().map(|id| id.0).collect();
         assert_eq!(unique.len(), ids.len());
+        for reason in Reason::ALL {
+            assert_eq!(Button::of_reason(reason).reason(), Some(reason));
+        }
         assert!(unique.first() > Some(&(a11y::world_id(crate::world_ui::SLOTS).0)));
     }
 

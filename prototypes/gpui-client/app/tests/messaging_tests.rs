@@ -4,6 +4,7 @@
 use bridge_gpui_client::messaging::{
     Cmd, ConvKey, Event, ReactTarget,
     mentions::{Me, Segment, segments},
+    report::Reason,
 };
 use bridge_gpui_client::state::{AppState, Command, ConnState, Delivery, NetEvent};
 use bridge_net::{
@@ -1045,6 +1046,7 @@ fn failed_upload_retry_resumes_the_chunk_session_not_a_text_send() {
 
 #[test]
 fn upload_session_recovery_surfaces_failed_row_and_retry_resumes() {
+    use bridge_gpui_client::i18n::{Msg, t};
     use bridge_gpui_client::messaging::inbox::UploadRecovery;
     use bridge_gpui_client::upload_sessions::UploadSessionRecord;
 
@@ -1087,6 +1089,14 @@ fn upload_session_recovery_surfaces_failed_row_and_retry_resumes() {
             .count(),
         1
     );
+    // Without a connection nothing is sent and the row stays; the notice names the connection.
+    let mut offline = channel("u9");
+    offline.recover_upload_session(&record, 60.0);
+    offline.apply(NetEvent::Connection(ConnState::Offline));
+    assert!(offline.retry("ack-rec-1").is_empty());
+    let notice = offline.inbox.notice.clone().unwrap();
+    assert_eq!(notice, t(Msg::ConnOffline));
+    assert!(offline.pending_uploads.contains_key("ack-rec-1"));
     // Retry resumes the recorded session with the recorded path AND immutable identity.
     assert_eq!(
         s.retry("ack-rec-1"),
@@ -1235,6 +1245,103 @@ fn live_channel_messages_from_others_advance_the_read_cursor() {
         s.apply(NetEvent::Message(de!(ch_msg("z2", "u1", 21.0, "benim"))))
             .is_empty()
     );
+}
+
+/// Channel c1 with a message of mine (r1) and two of someone else's (r2, r3).
+fn reportable() -> AppState {
+    let mut s = channel("u9");
+    for (id, author) in [("r1", "u1"), ("r2", "u2"), ("r3", "u2")] {
+        s.apply(NetEvent::Message(de!(ch_msg(id, author, 30.0, "metin"))));
+    }
+    s
+}
+
+#[test]
+fn a_report_is_offered_for_the_messages_of_others_only() {
+    let mut s = reportable();
+    assert!(!s.can_report("r1", false), "my own");
+    assert!(!s.can_report("r2", true), "no thread is open");
+    assert!(!s.begin_report("r1", false));
+    assert!(s.submit_report("").is_empty(), "nothing to send");
+
+    assert!(s.begin_report("r2", false));
+    s.choose_report_reason(Reason::Hate);
+    let report = |detail: &str| {
+        m(Cmd::Report {
+            message_id: "r2".into(),
+            thread_id: None,
+            reason: Reason::Hate,
+            detail: detail.into(),
+        })
+    };
+    // The server counts UTF-16 units: this is 502 of them.
+    assert!(s.submit_report(&"👍".repeat(251)).is_empty());
+    assert!(s.inbox.report.as_ref().unwrap().error.is_some());
+    let longest = "👍".repeat(250);
+    assert_eq!(s.submit_report(&format!(" {longest} ")), [report(&longest)]);
+    assert!(s.submit_report("again").is_empty(), "on its way");
+    assert!(!s.begin_report("r3", false), "on its way");
+}
+
+#[test]
+fn how_a_report_ended_is_told_even_when_its_form_was_closed() {
+    let failed = |refused| {
+        NetEvent::Messaging(Event::ReportFailed {
+            message_id: "r2".into(),
+            refused,
+        })
+    };
+    let sent = |created| {
+        NetEvent::Messaging(Event::Reported {
+            message_id: "r2".into(),
+            created,
+        })
+    };
+    let mut s = reportable();
+    assert!(s.begin_report("r2", false));
+    s.choose_report_reason(Reason::Hate);
+    assert_eq!(s.submit_report("x").len(), 1);
+    s.apply(failed(false));
+    let draft = s.inbox.report.clone().unwrap();
+    assert!(draft.error.is_some() && !draft.busy && draft.reason == Reason::Hate);
+    assert_eq!(s.submit_report("x").len(), 1, "tried again");
+    s.apply(sent(true));
+    assert_eq!(s.inbox.report, None);
+    let first = s.inbox.notice.take().unwrap();
+
+    // Closed while on its way: another draft is left alone.
+    assert!(s.begin_report("r2", false));
+    s.submit_report("");
+    assert!(s.cancel_report());
+    assert!(s.begin_report("r3", false));
+    s.apply(sent(false));
+    let second = s.inbox.notice.take().unwrap();
+    assert_ne!(first, second, "there was one already");
+    s.apply(failed(true));
+    assert!(s.inbox.notice.is_some());
+    let draft = s.inbox.report.unwrap();
+    assert_eq!((draft.message_id.as_str(), draft.error), ("r3", None));
+}
+
+#[test]
+fn a_reply_is_reported_through_its_thread_and_a_conversation_has_no_reports() {
+    let mut s = reportable();
+    s.open_thread("r1");
+    let reply: Message = de!(json!({"_id": "t9", "threadId": "t1", "userId": "u2",
+        "displayName": "Ayşe", "content": "yanıt", "createdAt": 3.0}));
+    let pane = s.inbox.thread.as_mut().unwrap();
+    pane.log.upsert_message(&reply);
+    assert!(!s.can_report("t9", true), "the thread is not known yet");
+    let thread: Thread = de!(json!({"_id": "t1", "parentMessageId": "r1", "channelId": "c1"}));
+    s.inbox.thread.as_mut().unwrap().thread = Some(thread);
+    assert!(s.begin_report("t9", true));
+    let commands = s.submit_report("");
+    assert!(matches!(&commands[..],
+        [Command::Messaging(Cmd::Report { thread_id: Some(t), message_id, .. })]
+            if t == "t1" && message_id == "t9"));
+
+    s.inbox.selected = Some(ConvKey::Dm("d1".into()));
+    assert!(!s.can_report("r2", false));
 }
 
 #[test]

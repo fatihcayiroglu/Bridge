@@ -9,7 +9,7 @@
 //! database files or in any process output.
 //!
 //! Without the fixture the test checks the fail-closed path only and says so (`=no-fixture`).
-#![cfg(any(target_os = "linux", windows))]
+#![cfg(any(target_os = "linux", target_os = "macos", windows))]
 
 use std::{
     path::{Path, PathBuf},

@@ -3,10 +3,7 @@
 //! Run explicitly with `BRIDGE_G6_URL` pointing to a disposable loopback lab started with
 //! `SOCIAL_WORLD_ENABLED=true`, inside `scripts/audio-fixture.sh` (no physical media inputs).
 
-use std::{
-    env, thread,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use bridge_game_core::{
     avatar::{Appearance, Emote},
@@ -14,183 +11,17 @@ use bridge_game_core::{
     kit::Vec2,
     world::PORTALS,
 };
-use bridge_gpui_client::{
-    backend::{BackendLink, Credentials, NetworkRuntime, start_network},
-    state::{AppState, Command, VoicePhase},
-    video::VideoTiles,
-    world::{
-        Reason, WorldCommand, WorldNotice,
-        game::{Held, Phase, Press},
-    },
+use bridge_gpui_client::world::{
+    Reason, WorldCommand, WorldNotice,
+    game::{Phase, Press},
 };
-use bridge_net::{Api, random_id};
 
-struct Client {
-    state: AppState,
-    link: BackendLink,
-    runtime: NetworkRuntime,
-    walking: Vec2,
-    /// Position corrections by the server.
-    jumps: usize,
-}
-
-impl Client {
-    fn connect(base: &str, username: &str, password: &str) -> Self {
-        let credentials = Credentials {
-            base_url: base.to_owned(),
-            username: username.to_owned(),
-            password: password.to_owned(),
-        };
-        let (tiles, _) = VideoTiles::new();
-        let (link, runtime) = start_network(credentials, tiles).expect("start native network");
-        Self {
-            state: AppState::default(),
-            link,
-            runtime,
-            walking: Vec2::new(0.0, 0.0),
-            jumps: 0,
-        }
-    }
-
-    fn send(&self, commands: Vec<Command>) {
-        for command in commands {
-            self.link.commands.send(command).expect("command channel");
-        }
-    }
-
-    fn act(&self, command: WorldCommand) {
-        self.send(self.state.world_command(command));
-    }
-
-    fn pump(&mut self, now: f64) {
-        for _ in 0..64 {
-            let Ok(event) = self.link.events.try_recv() else {
-                break;
-            };
-            let before = self.place();
-            let commands = self.state.apply(event);
-            if before.is_some() && self.place().is_some() && self.place() != before {
-                self.jumps += 1;
-            }
-            self.send(commands);
-        }
-        let walking = self.walking;
-        if let Some(world) = &mut self.state.world
-            && let Some(command) = world.step(
-                now,
-                Held {
-                    dir: walking,
-                    jump: false,
-                    action: false,
-                },
-            )
-        {
-            self.act(command);
-        }
-    }
-
-    fn place(&self) -> Option<Vec2> {
-        self.state.world.as_ref().map(|w| w.position())
-    }
-
-    fn other(&self) -> Option<&bridge_gpui_client::world::AvatarState> {
-        self.state.world.as_ref()?.others().next()
-    }
-}
-
-/// Where to walk now: down the lane at x = -8, which nothing stands in, then to the door.
-fn towards(from: Vec2, door: Vec2) -> Vec2 {
-    let to = if from.z < door.z - 1.0 && from.z < 20.0 {
-        Vec2::new(-8.0, door.z)
-    } else {
-        door
-    };
-    let axis = |d: f64| if d.abs() < 0.6 { 0.0 } else { d.signum() };
-    match axis(to.x - from.x) {
-        0.0 => Vec2::new(0.0, axis(to.z - from.z)),
-        x => Vec2::new(x, 0.0),
-    }
-}
-
-struct Lab {
-    clients: [Client; 2],
-    started: Instant,
-}
-
-impl Lab {
-    fn step(&mut self) {
-        let now = 1.0 + self.started.elapsed().as_secs_f64();
-        for client in &mut self.clients {
-            client.pump(now);
-        }
-        thread::sleep(Duration::from_millis(16));
-    }
-
-    fn wait(&mut self, phase: &str, ready: impl Fn(&[Client; 2]) -> bool) {
-        let deadline = Instant::now() + Duration::from_secs(20);
-        while !ready(&self.clients) {
-            assert!(Instant::now() < deadline, "timed out: {phase}");
-            self.step();
-        }
-        println!("WORLD_PHASE_PASS {phase}");
-    }
-}
-
-fn fixture(base: &str, names: &[String; 2], password: &str) -> String {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
-    runtime.block_on(async {
-        let api = Api::new(base).expect("isolated fixture endpoint");
-        let host = api.register(&names[0], password, "Owner").await.unwrap();
-        let server = api
-            .create_server(&host.token, "World Fixture")
-            .await
-            .unwrap();
-        let voice = api
-            .create_channel_of_kind(&host.token, &server.id, "world-room", "voice")
-            .await
-            .unwrap();
-        let guest = api.register(&names[1], password, "Member").await.unwrap();
-        let invite = api.create_invite(&host.token, &server.id).await.unwrap();
-        api.use_invite(&guest.token, &invite).await.unwrap();
-        voice.id
-    })
-}
+mod world_lab;
+use world_lab::{Client, Lab, direct, towards, voice_room};
 
 #[test]
 fn two_native_clients_share_the_world() {
-    let base = env::var("BRIDGE_G6_URL").expect("disposable loopback lab URL");
-    assert!(base.starts_with("http://127.0.0.1:") || base.starts_with("http://localhost:"));
-    assert_eq!(env::var("BRIDGE_AUDIO_FIXTURE").as_deref(), Ok("1"));
-    let unique = random_id("w3");
-    let names = ["w3a", "w3b"].map(|prefix| format!("{prefix}{}", &unique[3..13]));
-    let password = random_id("W3test!");
-    let voice = fixture(&base, &names, &password);
-    let mut lab = Lab {
-        clients: names
-            .each_ref()
-            .map(|name| Client::connect(&base, name, &password)),
-        started: Instant::now(),
-    };
-    lab.wait("both see the channel", |c| {
-        c.iter().all(|c| {
-            let mut channels = c.state.channels.values().flatten();
-            channels.any(|channel| channel.id == voice)
-        })
-    });
-    for client in &mut lab.clients {
-        assert!(!client.state.world_offered(), "not without a voice room");
-        let join = client.state.join_voice(&voice);
-        client.send(join);
-    }
-    lab.wait("voice admission and the server's announcement", |c| {
-        c.iter().all(|c| {
-            let voice = c.state.voice.as_ref();
-            voice.is_some_and(|v| v.phase == VoicePhase::Connected) && c.state.world_offered()
-        })
-    });
+    let mut lab: Lab<2> = voice_room(direct);
     let looks = [3, 4].map(Appearance::random);
     for (client, look) in lab.clients.iter_mut().zip(looks) {
         client.state.world_look = look;
@@ -242,6 +73,19 @@ fn two_native_clients_share_the_world() {
         other.is_some_and(|o| o.look == hat && o.emote == Emote::Dance)
     });
 
+    // Another device of the same account: it starts with some other look, and the account's one counts.
+    let leave = lab.clients[0].state.leave_world();
+    lab.clients[0].send(leave);
+    lab.wait("the owner has left the world", |c| c[1].other().is_none());
+    lab.clients[0].state.world_look = Appearance::random(5);
+    let enter = lab.clients[0].state.enter_world();
+    lab.clients[0].send(enter);
+    lab.wait("the account kept the look", |c| {
+        c[0].state.world.is_some()
+            && c[0].state.world_look == hat
+            && c[1].other().is_some_and(|o| o.look == hat)
+    });
+
     play_golf(&mut lab);
 
     let id = |c: &Client| c.other().unwrap().user_id.clone();
@@ -279,7 +123,7 @@ fn two_native_clients_share_the_world() {
 }
 
 /// Both walk to the golf portal and play with keys; the server decides turns and where balls go.
-fn play_golf(lab: &mut Lab) {
+fn play_golf(lab: &mut Lab<2>) {
     let portal = PORTALS.iter().find(|p| p.game == "mini-golf").unwrap();
     let door = Vec2::new(portal.x, portal.z);
     let deadline = Instant::now() + Duration::from_secs(40);

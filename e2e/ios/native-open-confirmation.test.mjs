@@ -68,6 +68,26 @@ test('requires observed native confirmation and explicit Open before same-proces
   assert(!serialized.includes('Open in'));
 });
 
+test('a channel that never opens still fails, with a record of where the link stopped', async () => {
+  const run = scenario({ wrongTarget: true });
+  const { js } = run.deps;
+  const record = { targetListed: true, linksNotTaken: 0, intents: { intents: [{ stages: ['received'] }] } };
+  run.deps.js = async (fn, ...args) => /linksNotTaken/.test(String(fn)) ? record : js(fn, ...args);
+  await assert.rejects(verifyNativeOpenConfirmation(run.deps), /OS-requested channel active/);
+  assert.deepEqual(run.facts.linkFailure, record);
+  assert.notEqual(run.facts.targetChannelActive, true);
+
+  // An unreadable page does not replace the reason of the failure.
+  const lost = scenario({ wrongTarget: true });
+  const read = lost.deps.js;
+  lost.deps.js = async (fn, ...args) => {
+    if (/linksNotTaken/.test(String(fn))) throw new Error('page is gone');
+    return read(fn, ...args);
+  };
+  await assert.rejects(verifyNativeOpenConfirmation(lost.deps), /OS-requested channel active/);
+  assert.deepEqual(lost.facts.linkFailure, { probeFailed: true });
+});
+
 for (const [name, options] of [
   ['a channel already active before the link', { alreadyActive: true }],
   ['an unrelated foreground app', { foreignProcess: true }],

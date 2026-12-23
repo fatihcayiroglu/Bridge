@@ -384,7 +384,7 @@ impl AppState {
         if let Some(rest) = content.strip_prefix("/dm ") {
             let cmds = self.open_dm(rest);
             if cmds.is_empty() {
-                self.inbox.notice = Some("Kullanım: /dm <kullanıcı id> (kendiniz değil)".into());
+                self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::DmUsage).into());
             }
             return Some(cmds);
         }
@@ -401,9 +401,7 @@ impl AppState {
                 None => vec![],
             };
             if cmds.is_empty() {
-                self.inbox.notice = Some(
-                    "Kullanım: /grup <ad>: <kullanıcı id>, <kullanıcı id>… (en fazla 19)".into(),
-                );
+                self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::GroupUsage).into());
             }
             return Some(cmds);
         }
@@ -662,11 +660,14 @@ impl AppState {
             return vec![];
         };
         if self.inbox.selected.is_some() {
-            self.inbox.notice = Some("Dosyalar yalnızca kanallara gönderilebilir.".into());
+            self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::FilesOnlyInChannels).into());
             return vec![];
         }
         let Some(mime) = mime_for_file_name(file_name) else {
-            self.inbox.notice = Some(format!("{file_name}: dosya türü desteklenmiyor"));
+            self.inbox.notice = Some(crate::i18n::tf(
+                crate::i18n::Msg::FileUnsupported,
+                &[("file", file_name)],
+            ));
             return vec![];
         };
         if let Err(e) = check_upload(file_name, mime, size) {
@@ -740,9 +741,9 @@ impl AppState {
                 if meta.len() != record.size
                     || (record.modified_at_ms > 0.0 && mtime_ms != record.modified_at_ms)
                 {
-                    self.inbox.notice = Some(format!(
-                        "{}: dosya değişti, yarım yükleme iptal edildi",
-                        record.file_name
+                    self.inbox.notice = Some(crate::i18n::tf(
+                        crate::i18n::Msg::UploadFileChanged,
+                        &[("file", &record.file_name)],
                     ));
                     return UploadRecovery::Changed;
                 }
@@ -768,7 +769,7 @@ impl AppState {
         row.id = format!("local:{}", record.ack_id);
         row.delivery = Delivery::Failed {
             ack_id: record.ack_id.clone(),
-            error: "yükleme yarım kaldı".to_string(),
+            error: crate::i18n::t(crate::i18n::Msg::UploadUnfinished).into(),
         };
         self.logs
             .entry(record.channel_id.clone())
@@ -984,6 +985,10 @@ impl AppState {
                 self.last_error = Some(format!("{what}: {error}"));
                 vec![]
             }
+            event @ (Event::Reported { .. } | Event::ReportFailed { .. }) => {
+                self.report_answered(event);
+                vec![]
+            }
             Event::ThreadOpened(t) => {
                 let Some(pane) = self.inbox.thread.as_mut().filter(|p| {
                     p.parent_message_id.as_str()
@@ -1069,7 +1074,10 @@ impl AppState {
                 vec![]
             }
             Event::Saved { path } => {
-                self.inbox.notice = Some(format!("İndirildi: {path}"));
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::Downloaded,
+                    &[("path", &path)],
+                ));
                 vec![]
             }
             Event::Live(live) => self.apply_live(live),

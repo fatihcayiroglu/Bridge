@@ -3,7 +3,7 @@
  * the same WebGL renderer already used by Bridge's hot-seat demonstration.
  * The generated artifacts are committed to staging for run-without-tsc demos.
  */
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +11,16 @@ import { runTsc } from '../build-tsc.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const root=resolve(here,'..');
 const generated=join(here,'generated');
+/** Several builds may run at once (test files build before they run) while another process
+ * loads the result: a file is replaced whole, and not touched when nothing changed. */
+function put(path,code){
+  let old=null;
+  try {old=readFileSync(path,'utf8');} catch(e) {if(e.code!=='ENOENT')throw e;}
+  if(old===code)return;
+  const next=`${path}.${process.pid}.tmp`;
+  writeFileSync(next,code);
+  renameSync(next,path);
+}
 const tmp=mkdtempSync(join(tmpdir(),'bridge-online-golf-'));
 try {
   const run=runTsc(['--strict','--skipLibCheck','--target','ES2022','--module','ES2022',
@@ -31,11 +41,11 @@ try {
   const renderer=raw.slice(raw.indexOf(begin)+begin.length,raw.indexOf(end));
   if(!renderer.includes('class WebGLCourse') || !renderer.includes('render(snapshot'))throw new Error('Renderer contract changed');
   mkdirSync(generated,{recursive:true});
-  writeFileSync(join(generated,'core.mjs'),core);
-  writeFileSync(join(generated,'social-room.mjs'),socialCore.replace(/from [\"']\.\/world-map\.js[\"']/g, "from './world-map.mjs'"));
-  writeFileSync(join(generated,'world-map.mjs'),worldCore);
-  writeFileSync(join(generated,'party-access.mjs'),partyCore);
-  writeFileSync(join(generated,'renderer.mjs'),"import { STARTER_COURSE } from './core.mjs';\n"+renderer+"\nexport { WebGLCourse };\n");
+  put(join(generated,'core.mjs'),core);
+  put(join(generated,'social-room.mjs'),socialCore.replace(/from [\"']\.\/world-map\.js[\"']/g, "from './world-map.mjs'"));
+  put(join(generated,'world-map.mjs'),worldCore);
+  put(join(generated,'party-access.mjs'),partyCore);
+  put(join(generated,'renderer.mjs'),"import { STARTER_COURSE } from './core.mjs';\n"+renderer+"\nexport { WebGLCourse };\n");
   // Ten-game arcade: rules, physics and scene builders from games/*.ts, shared
   // by the server (authority) and the browser (rendering only).
   const gamesOut=join(tmp,'games-out');
@@ -43,11 +53,15 @@ try {
     '--allowImportingTsExtensions','--rewriteRelativeImportExtensions','--outDir',gamesOut,join(root,'games','index.ts')]);
   if(gamesRun.status!==0)throw new Error(`Games TypeScript compilation failed: ${gamesRun.error?.message ?? gamesRun.stderr}\n${gamesRun.stdout}`);
   const gamesDir=join(generated,'games');
-  rmSync(gamesDir,{recursive:true,force:true});
   mkdirSync(gamesDir,{recursive:true});
+  const built=new Set();
   for(const name of readdirSync(gamesOut).filter(f=>f.endsWith('.js')).sort()){
     const code=readFileSync(join(gamesOut,name),'utf8').replace(/from ['"]\.\/([a-z0-9-]+)\.js['"]/g,"from './$1.mjs'");
-    writeFileSync(join(gamesDir,name.replace(/\.js$/,'.mjs')),code);
+    const file=name.replace(/\.js$/,'.mjs');
+    built.add(file);
+    put(join(gamesDir,file),code);
   }
+  // Modules of games that are gone.
+  for(const name of readdirSync(gamesDir))if(name.endsWith('.mjs')&&!built.has(name))rmSync(join(gamesDir,name),{force:true});
   process.stdout.write('Generated MiniGolfRound, shared WebGLCourse and ten-game arcade modules from source.\n');
 } finally {rmSync(tmp,{recursive:true,force:true});}

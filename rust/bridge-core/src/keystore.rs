@@ -1,6 +1,6 @@
 //! A [`KeyProvider`] whose account keys live in the operating system's
-//! credential store: Secret Service (GNOME Keyring, KWallet) on Linux, and
-//! the Windows Credential Manager on Windows (DPAPI-protected for the signed-in
+//! credential store: Secret Service (GNOME Keyring, KWallet) on Linux, the
+//! login keychain on macOS (items that are not synchronized to iCloud), and the Windows Credential Manager on Windows (DPAPI-protected for the signed-in
 //! user, persisted `CRED_PERSIST_LOCAL_MACHINE` through `win-cred-local`, so a
 //! key never roams off the device with a roaming profile).
 //!
@@ -140,7 +140,10 @@ impl KeyProvider for KeystoreKeyProvider {
 }
 
 /// The platform credential stores (`os-keystore` feature).
-#[cfg(all(feature = "os-keystore", any(target_os = "linux", windows)))]
+#[cfg(all(
+    feature = "os-keystore",
+    any(target_os = "linux", target_os = "macos", windows)
+))]
 pub mod os {
     use super::*;
 
@@ -244,6 +247,46 @@ pub mod os {
         }
     }
 
+    /// The person's login keychain. Items written this way are not marked
+    /// synchronizable, so a key never leaves the Mac through iCloud.
+    #[cfg(target_os = "macos")]
+    mod platform {
+        use super::*;
+        use security_framework::{base::Error as KeychainError, passwords};
+
+        pub(super) const KIND: &str = "macos-keychain";
+        const ITEM_NOT_FOUND: i32 = -25300;
+
+        pub(super) fn unavailable(error: KeychainError) -> Error {
+            unavailable_because(match error.code() {
+                // errSecUserCanceled, errSecAuthFailed, errSecInteractionNotAllowed
+                -128 | -25293 | -25308 => "access denied or locked",
+                // errSecNotAvailable, errSecNoSuchKeychain, errSecNoDefaultKeychain
+                -25291 | -25294 | -25307 => "no keychain",
+                _ => "platform failure",
+            })
+        }
+
+        pub(super) fn get(account: &str) -> Result<Option<Zeroizing<Vec<u8>>>> {
+            match passwords::get_generic_password(KEYSTORE_SERVICE, account) {
+                Ok(secret) => Ok(Some(Zeroizing::new(secret))),
+                Err(error) if error.code() == ITEM_NOT_FOUND => Ok(None),
+                Err(error) => Err(unavailable(error)),
+            }
+        }
+
+        pub(super) fn set(account: &str, secret: &[u8]) -> Result<()> {
+            passwords::set_generic_password(KEYSTORE_SERVICE, account, secret).map_err(unavailable)
+        }
+
+        pub(super) fn delete(account: &str) -> Result<()> {
+            match passwords::delete_generic_password(KEYSTORE_SERVICE, account) {
+                Err(error) if error.code() != ITEM_NOT_FOUND => Err(unavailable(error)),
+                _ => Ok(()),
+            }
+        }
+    }
+
     impl SecretStore for OsSecretStore {
         fn kind(&self) -> &str {
             platform::KIND
@@ -316,6 +359,27 @@ pub mod os {
                 credential_manager_error(win_cred_local::read("t").unwrap_err()).message(),
                 "OS keystore unavailable (not supported on this platform)"
             );
+        }
+
+        #[cfg(target_os = "macos")]
+        #[test]
+        fn keychain_failures_have_fixed_reasons() {
+            use security_framework::base::Error as KeychainError;
+
+            assert_eq!(OsSecretStore.kind(), "macos-keychain");
+            for (code, reason) in [
+                (-128, "access denied or locked"),
+                (-25308, "access denied or locked"),
+                (-25307, "no keychain"),
+                (-50, "platform failure"),
+            ] {
+                let mapped = platform::unavailable(KeychainError::from_code(code));
+                assert_eq!(mapped.kind(), ErrorKind::Backend);
+                assert_eq!(
+                    mapped.message(),
+                    format!("OS keystore unavailable ({reason})")
+                );
+            }
         }
 
         #[cfg(target_os = "linux")]

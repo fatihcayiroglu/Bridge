@@ -11,6 +11,8 @@
 //! * Attachments: multipart `POST /upload` field `file` → `{url, fileName, fileType, size}`;
 //!   `GET <url>` with the bearer token (`middleware/uploadAuthz.ts`).
 
+use std::time::Duration;
+
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
@@ -464,6 +466,21 @@ fn retry_delay_ms(attempt: u32, hint: Option<u64>) -> u64 {
     })
 }
 
+/// A connection that says nothing for this long is taken for broken.
+const QUIET: Duration = if cfg!(test) {
+    Duration::from_millis(500)
+} else {
+    Duration::from_secs(30)
+};
+/// The slowest connection a file still goes through on, in bytes per second. The time limit of a
+/// request follows the size of what it carries: with one limit of 30 s for everything, nobody below
+/// about 2 Mbit/s could send or fetch a large file, however often it was tried again.
+const SLOWEST: u64 = 16 * 1024;
+
+fn time_for(bytes: u64) -> Duration {
+    QUIET + Duration::from_secs(bytes / SLOWEST)
+}
+
 impl Api {
     /// A request whose status and full body the caller interprets itself.
     async fn raw(
@@ -509,16 +526,35 @@ impl Api {
                     req.body(bytes)
                 }
             };
-            let res = req
-                .send()
+            let carried = match &body {
+                RawBody::Bytes { bytes, .. } | RawBody::BytesWithHeaders { bytes, .. } => {
+                    bytes.len() as u64
+                }
+                RawBody::None | RawBody::Json(_) => 0,
+            };
+            // How large a download is, is not known before it answers.
+            let answered = if path.starts_with("/uploads/") {
+                CHUNK_BYTES * MAX_TOTAL_CHUNKS
+            } else {
+                0
+            };
+            let transport = |e: reqwest::Error| ApiError::Transport(e.to_string());
+            let quiet = |_| ApiError::Transport("the server stopped answering".into());
+            let sending = req.timeout(time_for(carried + answered)).send();
+            let mut res = tokio::time::timeout(time_for(carried), sending)
                 .await
-                .map_err(|e| ApiError::Transport(e.to_string()))?;
+                .map_err(quiet)?
+                .map_err(transport)?;
             let status = res.status();
             let headers = res.headers().clone();
-            let bytes = res
-                .bytes()
+            let mut bytes = Vec::new();
+            while let Some(piece) = tokio::time::timeout(QUIET, res.chunk())
                 .await
-                .map_err(|e| ApiError::Transport(e.to_string()))?;
+                .map_err(quiet)?
+                .map_err(transport)?
+            {
+                bytes.extend_from_slice(&piece);
+            }
             if attempt == 0
                 && method != Method::GET
                 && status == StatusCode::FORBIDDEN
@@ -527,7 +563,7 @@ impl Api {
                 self.invalidate_csrf(token);
                 continue;
             }
-            return Ok((status, headers, bytes.to_vec()));
+            return Ok((status, headers, bytes));
         }
         unreachable!("attempt 0 always returns or falls through to attempt 1")
     }
@@ -1180,6 +1216,46 @@ pub fn dm_id(a: &str, b: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Answers one download with `pieces` bytes, one every 100 ms, and then keeps still.
+    async fn slow_download(pieces: usize, announced: usize) -> Result<(String, Vec<u8>)> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let _ = stream.read(&mut [0; 4096]).await;
+            let head = format!("HTTP/1.1 200 OK\r\ncontent-length: {announced}\r\n\r\n");
+            stream.write_all(head.as_bytes()).await.unwrap();
+            for _ in 0..pieces {
+                stream.write_all(b"x").await.unwrap();
+                stream.flush().await.unwrap();
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            std::future::pending::<()>().await;
+        });
+        let api = Api::new(&base).unwrap();
+        let got = api.download("token", "/uploads/a.txt").await;
+        server.abort();
+        got
+    }
+
+    #[tokio::test]
+    async fn a_slow_file_arrives_and_a_silent_server_is_given_up() {
+        // Twice as long as the server may be silent: only silence ends it.
+        assert_eq!(slow_download(10, 10).await.unwrap().1, b"xxxxxxxxxx");
+        let began = std::time::Instant::now();
+        let cut = slow_download(2, 10).await;
+        assert!(matches!(cut, Err(ApiError::Transport(_))), "{cut:?}");
+        assert!(began.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn the_time_limit_follows_the_size() {
+        assert_eq!(time_for(0), QUIET);
+        // One part at 150 kbit/s.
+        assert!(time_for(CHUNK_BYTES) > Duration::from_secs(8 * 1024 * 8 / 150));
+    }
 
     #[test]
     fn upload_preflight_mirrors_server_order() {

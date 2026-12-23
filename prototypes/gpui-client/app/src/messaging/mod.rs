@@ -12,6 +12,9 @@
 pub mod inbox;
 pub mod list_plan;
 pub mod mentions;
+pub mod report;
+
+pub use report::ReportDraft;
 
 use std::sync::Arc;
 
@@ -150,6 +153,13 @@ pub enum Cmd {
         message_id: String,
         nonce: String,
     },
+    /// `POST /messages/:id/report`, or the thread's own route for a reply.
+    Report {
+        message_id: String,
+        thread_id: Option<String>,
+        reason: report::Reason,
+        detail: String,
+    },
     /// `POST /threads` then `thread:join` then the first page.
     OpenThread {
         parent_message_id: String,
@@ -229,6 +239,16 @@ pub enum Event {
         what: String,
         error: String,
     },
+    /// The moderators have a report; not `created`: they already had one from this user.
+    Reported {
+        message_id: String,
+        created: bool,
+    },
+    /// `refused`: this message cannot be reported, so that trying again is no use.
+    ReportFailed {
+        message_id: String,
+        refused: bool,
+    },
     ThreadOpened(Thread),
     ThreadOpenFailed {
         parent_message_id: String,
@@ -306,6 +326,7 @@ pub struct Inbox {
     pub selected: Option<ConvKey>,
     pub thread: Option<ThreadPane>,
     pub editing: Option<EditDraft>,
+    pub report: Option<ReportDraft>,
     pub target: ComposerTarget,
     pub attachments: std::collections::HashMap<String, AttachmentState>,
     /// User id → display name, learned from conversations and authors (for `<@id>` mentions).

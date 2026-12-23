@@ -20,6 +20,8 @@
            UpgradeCode="5D0F6E2A-8C1B-4E37-9A5D-0B7C2E1F4A63" Scope="perUser" Compressed="yes">
     <MajorUpgrade DowngradeErrorMessage="A newer version of Bridge is already installed." />
     <MediaTemplate EmbedCab="yes" />
+    <Icon Id="BridgeIcon.ico" SourceFile="$(sys.SOURCEFILEDIR)..\..\assets\icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="BridgeIcon.ico" />
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsDir" Name="Programs">
@@ -33,7 +35,7 @@
     <StandardDirectory Id="ProgramMenuFolder" />
 
     <ComponentGroup Id="Bridge">
-      <Component Directory="INSTALLDIR" Guid="*">
+      <Component Directory="INSTALLDIR" Guid="8F2B7C54-1D3E-4A96-B0C7-6E5A9D42F318">
         <File Id="Launcher" Source="$(var.SourceDir)\bridge-launcher.exe" KeyPath="no" />
         <RegistryValue Root="HKCU" Key="Software\Bridge\Desktop" Name="InstallDir" Type="string" Value="[INSTALLDIR]" KeyPath="yes" />
         <!-- bridge:// for this user, same values as Electron's setAsDefaultProtocolClient
@@ -48,7 +50,7 @@
         <File Id="App" Source="$(var.SourceDir)\bridge-gpui.exe" KeyPath="yes" />
       </Component>
       <Component Directory="ProgramMenuFolder" Guid="*">
-        <Shortcut Id="StartMenu" Name="Bridge" Target="[INSTALLDIR]bridge-launcher.exe" WorkingDirectory="INSTALLDIR" />
+        <Shortcut Id="StartMenu" Name="Bridge" Target="[INSTALLDIR]bridge-launcher.exe" WorkingDirectory="INSTALLDIR" Icon="BridgeIcon.ico" />
         <RegistryValue Root="HKCU" Key="Software\Bridge\Desktop" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </ComponentGroup>
@@ -57,11 +59,16 @@
       <ComponentGroupRef Id="Bridge" />
     </Feature>
 
-    <!-- Records the installed version (refuses to overwrite an existing install-state.json). -->
+    <!-- Records the installed version; refused if Bridge has updated itself to a newer one. -->
     <CustomAction Id="InitInstallState" Directory="INSTALLDIR" Execute="deferred" Impersonate="yes" Return="check"
                   ExeCommand="&quot;[INSTALLDIR]bridge-launcher.exe&quot; --bridge-shell-init $(var.Version) bridge-gpui.exe" />
+    <!-- The versions Bridge installed itself, which this package does not know. Refused while one of
+         them runs. Not when a newer package replaces this one. -->
+    <CustomAction Id="RemoveVersionsAdded" Directory="INSTALLDIR" Execute="deferred" Impersonate="yes" Return="check"
+                  ExeCommand="&quot;[INSTALLDIR]bridge-launcher.exe&quot; --bridge-shell-remove" />
     <InstallExecuteSequence>
       <Custom Action="InitInstallState" After="InstallFiles" Condition="NOT Installed" />
+      <Custom Action="RemoveVersionsAdded" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
   </Package>
 </Wix>

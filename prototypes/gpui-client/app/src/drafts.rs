@@ -69,7 +69,7 @@ impl Drafts {
     }
 
     /// The production store: SQLite at `database`, keys in the OS credential store.
-    #[cfg(any(target_os = "linux", windows))]
+    #[cfg(any(target_os = "linux", target_os = "macos", windows))]
     pub fn durable(user_id: &str, database: &Path) -> bridge_core::Result<Self> {
         Self::durable_with(
             user_id,
@@ -81,7 +81,7 @@ impl Drafts {
     /// An opener for [`Self::durable`] under `dir` (one database for every account on this
     /// device; records are account-scoped and encrypted under per-account keys). A failure is
     /// reported without content and leaves the session without drafts: never a plaintext fallback.
-    #[cfg(any(target_os = "linux", windows))]
+    #[cfg(any(target_os = "linux", target_os = "macos", windows))]
     pub fn durable_opener(dir: std::path::PathBuf) -> DraftOpener {
         Arc::new(move |user_id: &str| {
             let opened = std::fs::create_dir_all(&dir)

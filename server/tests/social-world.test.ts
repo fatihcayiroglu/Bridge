@@ -5,7 +5,14 @@ jest.mock('../lib/logger', () => {
   return { __esModule: true, default: logger, createLogger: () => logger };
 });
 const mockAudit = jest.fn(async (_row: Record<string, unknown>) => undefined);
+const mockAccounts = new Map<string, { worldAppearance?: unknown }>();
+let mockAccountsDown = false;
+const mockAccount = (id: string) => { if (mockAccountsDown) throw new Error('down'); return mockAccounts.get(id) ?? null; };
 jest.mock('../db/repositories', () => ({
+  Users: {
+    findById: async (id: string) => mockAccount(id),
+    update: async (id: string, fields: object) => { mockAccounts.set(id, { ...mockAccount(id), ...fields }); },
+  },
   Auth: { insertAuditLog: (row: Record<string, unknown>) => mockAudit(row) },
   Channels: { findById: async (id: string) => (id.startsWith('ch-') ? { _id: id, serverId: 'srv' } : null) },
 }));
@@ -88,6 +95,8 @@ beforeEach(() => {
   process.env.SOCIAL_WORLD_ENABLED = 'true';
   mockPerms.clear();
   mockAudit.mockReset();
+  mockAccounts.clear();
+  mockAccountsDown = false;
   now += 10_000_000;
   jest.spyOn(Date, 'now').mockImplementation(() => now);
 });
@@ -122,6 +131,48 @@ describe('shared definitions', () => {
     expect(parseAppearance(LOOK)).toEqual(LOOK);
     for (const bad of [null, [], 'x', {}, { ...LOOK, extra: 1 }, { ...LOOK, hat: 6 }, { ...LOOK, hat: -1 }, { ...LOOK, hat: 1.5 },
       { ...LOOK, hat: '1' }, { ...LOOK, hat: NaN }, Object.create(LOOK)]) expect(parseAppearance(bad)).toBeNull();
+  });
+});
+
+describe('the look of an account', () => {
+  const OTHER = { ...LOOK, hat: 3 };
+  const seen = (s: { last: (event: string) => Payload | undefined }) => (s.last('state')!.avatars as Payload[])[0]!.appearance;
+  const enter = async (payload: Payload) => {
+    const s = world().connect('ada');
+    await s.send('join', payload);
+    return s;
+  };
+
+  it('is the first one chosen, on every device, until the person changes it', async () => {
+    const first = await enter({ appearance: LOOK, account: true });
+    expect(seen(first)).toEqual(LOOK);
+    expect(seen(await enter({ appearance: OTHER, account: true }))).toEqual(LOOK);
+    await first.send('appearance', { appearance: OTHER });
+    expect(mockAccounts.get('ada')).toEqual({ worldAppearance: OTHER });
+    expect(seen(await enter({ appearance: LOOK, account: true }))).toEqual(OTHER);
+  });
+
+  it('is left alone by a client that does not ask for it, and by a refused change', async () => {
+    mockAccounts.set('ada', { worldAppearance: LOOK });
+    const old = await enter({ appearance: OTHER });
+    expect(seen(old)).toEqual(OTHER);
+    await old.send('appearance', { appearance: { ...LOOK, hat: 99 } });
+    const outside = world().connect('ada');
+    await outside.send('appearance', { appearance: OTHER });
+    expect(outside.code()).toBe('NOT_IN_WORLD');
+    expect(mockAccounts.get('ada')).toEqual({ worldAppearance: LOOK });
+  });
+
+  it('never keeps anyone out: a broken or unreadable one gives way to the chosen one', async () => {
+    mockAccounts.set('ada', { worldAppearance: { skin: 'x' } });
+    expect(seen(await enter({ appearance: OTHER, account: true }))).toEqual(OTHER);
+    mockAccountsDown = true;
+    const s = await enter({ appearance: LOOK, account: true });
+    expect(seen(s)).toEqual(LOOK);
+    await s.send('appearance', { appearance: OTHER });
+    expect(s.last('avatar')!.avatar).toMatchObject({ appearance: OTHER });
+    mockAccountsDown = false;
+    expect(mockAccounts.get('ada')).toEqual({ worldAppearance: OTHER });
   });
 });
 

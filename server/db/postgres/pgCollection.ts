@@ -6,6 +6,8 @@ import type { QueryingPool, QueryingClient, QueryResultLike } from './pool-contr
 import { v4 as uuidv4 } from 'uuid';
 
 const JSONB_COLS = new Set([
+  // `worldAppearance` on users: the avatar of the social world (migration 107).
+  'worldAppearance',
   // `readAt` dm_conversations üzerinde JSONB'dir (userId → zaman damgası
   // eşlemesi). Listede olmadığı için nesne olarak serialize EDİLMİYORDU.
   'readAt',
@@ -198,6 +200,8 @@ const ALLOWED_COLUMNS = new Set([
   'supportUrl', 'targetActorUrl', 'targetUserId', 'text', 'title', 'tool', 'transports', 'ts',
   'updated_at', 'user_agent', 'user_id', 'vanityUrl', 'verificationChannelId', 'verificationLevel', 'verificationRoleId', 'webhookUrl',
   'welcomeChannelId', 'welcomeMessage',
+  // Migration 107 (users).
+  'worldAppearance',
 
   // -- Sema kaymasi duzeltmesi (v1.123) --------------------------
   // Asagidaki 6 ad `information_schema.columns` icinde GERCEKTEN vardir

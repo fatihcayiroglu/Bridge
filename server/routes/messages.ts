@@ -154,6 +154,11 @@ async function requireChannelVisible(userId: string, channelId: string, res: Res
 }
 
 const router: Router = express.Router();
+/**
+ * Routes that name a message and no channel. Clients and the API document call them under
+ * `/messages`; the rest of this file is served under `/channels`. `router` includes them.
+ */
+export const messageItemRouter: Router = express.Router();
 
 // GET /api/channels/:cid/messages
 /**
@@ -607,7 +612,7 @@ router.patch('/:id', authMiddleware, limits.messages(), validateBody(schemas['me
 // POST /api/messages/:id/report
 // User-facing community report flow. Missing and inaccessible messages share
 // the same 404 response so this endpoint cannot be used as an existence oracle.
-router.post('/:id/report', authMiddleware, limits.moderation(), async (req: Request, res: Response) => {
+messageItemRouter.post('/:id/report', authMiddleware, limits.moderation(), async (req: Request, res: Response) => {
   const _u = castAuthed(req).user;
   const messageId = String(req.params.id ?? '').trim();
   const body = parseReportRequest(req.body);
@@ -663,7 +668,7 @@ router.post('/:id/report', authMiddleware, limits.moderation(), async (req: Requ
  *               type: array
  *               items: { type: object }
  */
-router.get('/:id/history', authMiddleware, async (req: Request, res: Response) => {
+messageItemRouter.get('/:id/history', authMiddleware, async (req: Request, res: Response) => {
   const _u = castAuthed(req).user;
   const msg = await Messages.findById(String(req.params.id ?? ''));
   if (!msg) return void res.status(404).json({ error: 'Message not found' });
@@ -746,9 +751,11 @@ router.post('/:id/react', authMiddleware, limits.react(), async (req: Request, r
   res.json(await Messages.findById(String(req.params.id ?? '')));
 });
 
- 
+router.use(messageItemRouter);
+
 export default router;
 
 // CommonJS compatibility for legacy Jest/supertest suites.
 module.exports = router;
 module.exports.default = router;
+module.exports.messageItemRouter = messageItemRouter;

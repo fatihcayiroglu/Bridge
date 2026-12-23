@@ -6,14 +6,14 @@
 //!   already has the same text, the entry names the web key and must carry the web's exact translations.
 //!   `prototypes/gpui-spikes/a11y/scripts/check-i18n-web-parity.mjs` checks that. Entries without a web key
 //!   are GPUI-only. Their non-Turkish/English texts still need translator review (WORKSTREAM-G4.md).
-//! * Selection: `BRIDGE_LOCALE`, then the POSIX `LC_ALL`, `LC_MESSAGES` and `LANG`, then Turkish. [`set_locale`]
-//!   overrides at run time. Windows has no POSIX locale variables, so until the client reads the Windows
-//!   user locale (request in WORKSTREAM-G4.md), Windows uses `BRIDGE_LOCALE` or the fallback.
+//! * Selection: `BRIDGE_LOCALE`, then the POSIX `LC_ALL`, `LC_MESSAGES` and `LANG`, then on Windows and
+//!   macOS the language the person chose for the system, then Turkish. [`set_locale`] overrides at run
+//!   time. The tests expect Turkish; `.cargo/config.toml` sees to that on every system.
 //! * None of the web locales is right-to-left. Message and composer *content* can be (Arabic, Hebrew, …), so
 //!   [`base_direction`] implements the UAX #9 paragraph-level rules P2/P3, and [`isolate`] wraps user text
 //!   for display inside a localised template.
 
-mod catalog;
+pub(crate) mod catalog;
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -102,20 +102,35 @@ const UNSET: u8 = u8::MAX;
 static CURRENT: AtomicU8 = AtomicU8::new(UNSET);
 
 /// Locale from the environment: `BRIDGE_LOCALE`, `LC_ALL`, `LC_MESSAGES`, `LANG` (first that names a supported
-/// language; `C`/`POSIX` and unsupported languages are skipped), else Turkish.
-pub fn detect_locale(var: impl Fn(&str) -> Option<String>) -> Locale {
+/// language; `C`/`POSIX` and unsupported languages are skipped), then from the `system`, else Turkish.
+pub fn detect_locale(
+    var: impl Fn(&str) -> Option<String>,
+    system: impl FnOnce() -> Option<String>,
+) -> Locale {
     ["BRIDGE_LOCALE", "LC_ALL", "LC_MESSAGES", "LANG"]
         .into_iter()
         .filter_map(var)
         .find_map(|v| Locale::parse(&v))
+        .or_else(|| system().and_then(|v| Locale::parse(&v)))
         .unwrap_or(Locale::FALLBACK)
+}
+
+/// The language of the desktop. Linux says it in the environment.
+fn system_language() -> Option<String> {
+    #[cfg(any(windows, target_os = "macos"))]
+    return sys_locale::get_locale();
+    #[cfg(not(any(windows, target_os = "macos")))]
+    None
 }
 
 /// The active locale (detected from the process environment on first use).
 pub fn locale() -> Locale {
     match CURRENT.load(Ordering::Relaxed) {
         UNSET => {
-            let l = detect_locale(|k| std::env::var(k).ok().filter(|v| !v.is_empty()));
+            let l = detect_locale(
+                |k| std::env::var(k).ok().filter(|v| !v.is_empty()),
+                system_language,
+            );
             CURRENT.store(l as u8, Ordering::Relaxed);
             l
         }
@@ -173,6 +188,11 @@ pub fn fill(template: &str, args: &[(&str, &str)]) -> String {
 /// [`t`] then [`fill`].
 pub fn tf(msg: Msg, args: &[(&str, &str)]) -> String {
     fill(t(msg), args)
+}
+
+/// "What: why": an error under the name of what it happened to.
+pub fn labeled(label: Msg, error: &str) -> String {
+    tf(Msg::LabeledError, &[("label", t(label)), ("error", error)])
 }
 
 /// [`text`] then [`fill`] (explicit locale; used by tests and by callers that render several locales).
@@ -283,21 +303,41 @@ mod tests {
 
     #[test]
     fn detection_order_and_fallback() {
-        assert_eq!(detect_locale(env(&[])), Locale::Tr);
-        assert_eq!(detect_locale(env(&[("LANG", "fr_FR.UTF-8")])), Locale::Fr);
+        assert_eq!(detect_locale(env(&[]), || None), Locale::Tr);
         assert_eq!(
-            detect_locale(env(&[("LANG", "fr_FR.UTF-8"), ("LC_ALL", "ko_KR.UTF-8")])),
+            detect_locale(env(&[("LANG", "fr_FR.UTF-8")]), || None),
+            Locale::Fr
+        );
+        assert_eq!(
+            detect_locale(
+                env(&[("LANG", "fr_FR.UTF-8"), ("LC_ALL", "ko_KR.UTF-8")]),
+                || None
+            ),
             Locale::Ko
         );
         assert_eq!(
-            detect_locale(env(&[("LC_ALL", "C.UTF-8"), ("LANG", "ru_RU.UTF-8")])),
+            detect_locale(
+                env(&[("LC_ALL", "C.UTF-8"), ("LANG", "ru_RU.UTF-8")]),
+                || None
+            ),
             Locale::Ru
         );
         assert_eq!(
-            detect_locale(env(&[("LC_ALL", "ko_KR"), ("BRIDGE_LOCALE", "en")])),
+            detect_locale(env(&[("LC_ALL", "ko_KR"), ("BRIDGE_LOCALE", "en")]), || {
+                None
+            }),
             Locale::En
         );
-        assert_eq!(detect_locale(env(&[("BRIDGE_LOCALE", "ar")])), Locale::Tr);
+        assert_eq!(
+            detect_locale(env(&[("BRIDGE_LOCALE", "ar")]), || None),
+            Locale::Tr
+        );
+        let german = || Some("de-DE".to_string());
+        assert_eq!(detect_locale(env(&[]), german), Locale::De);
+        assert_eq!(detect_locale(env(&[("LANG", "C")]), german), Locale::De);
+        assert_eq!(detect_locale(env(&[("LANG", "fr_FR")]), german), Locale::Fr);
+        let arabic = || Some("ar-SA".to_string());
+        assert_eq!(detect_locale(env(&[]), arabic), Locale::Tr);
     }
 
     #[test]

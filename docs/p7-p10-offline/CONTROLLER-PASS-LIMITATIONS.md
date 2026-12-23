@@ -45,6 +45,7 @@ Tests in this repository do not count as either.
 - Keys are sent by letter, not by position. With different keyboard layouts on the two sides, WASD may land elsewhere.
 - While the host is in a fullscreen game, only the client window shows who is in control; there is no system notification or overlay.
 - The live test against a real server and mediasoup is run by hand, not in CI.
+- If the client is killed outright (crash, `kill -9`, power cut) while the controller holds a key, no code of ours runs to release it. Pressing that key once on the host's keyboard does. A lost connection, a vanished controller and a normal exit do release it (`rust/bridge-game-input/tests/x11.rs`).
 - Eight of the ten translations were not reviewed by a native speaker.
 
 ## Before enabling it

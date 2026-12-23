@@ -164,6 +164,9 @@ pub(crate) fn rect(b: &Bounds<Pixels>) -> Rect {
 
 pub enum Intent {
     Form(forms::Intent),
+    Press(crate::press::Intent),
+    /// The keyboard goes to this message, of the thread when true.
+    FocusRow(bool, usize),
     FocusControl(usize),
     ActivateControl(usize),
     FocusControlPad,
@@ -213,6 +216,9 @@ pub fn interpret(req: &ActionRequest, v: &ClientView) -> Intent {
     if v.state.sign_in != SignIn::SignedIn {
         return Intent::None; // Nothing else is on screen.
     }
+    if let Some(intent) = v.interpret_press(req.target_node, req.action) {
+        return Intent::Press(intent);
+    }
     match req.action {
         action @ (Action::Click | Action::Focus)
             if v.state.confirm_action.is_some()
@@ -229,6 +235,18 @@ pub fn interpret(req: &ActionRequest, v: &ClientView) -> Intent {
         Action::Focus if req.target_node == CHANNELS => Intent::FocusChannels,
         Action::Focus if req.target_node == MESSAGES => Intent::FocusMessages,
         Action::Focus if req.target_node == THREAD_LIST => Intent::FocusThread,
+        Action::Focus
+            if n.checked_sub(THREAD_MESSAGE_BASE)
+                .is_some_and(|at| (at as usize) < v.rows(true).len()) =>
+        {
+            Intent::FocusRow(true, (n - THREAD_MESSAGE_BASE) as usize)
+        }
+        Action::Focus
+            if n.checked_sub(MESSAGE_BASE)
+                .is_some_and(|at| (at as usize) < v.rows(false).len()) =>
+        {
+            Intent::FocusRow(false, (n - MESSAGE_BASE) as usize)
+        }
         Action::ScrollIntoView if n >= THREAD_MESSAGE_BASE => {
             let index = (n - THREAD_MESSAGE_BASE) as usize;
             let row_count = v
@@ -404,6 +422,37 @@ fn position_for_offset(text: &str, offset: usize) -> TextPosition {
 /// (left-to-right in every supported locale) applies.
 pub fn direction_of(text: &str) -> Option<TextDirection> {
     i18n::is_rtl(text).then_some(TextDirection::RightToLeft)
+}
+
+/// What the voice line says about the connection, on screen and to assistive technology.
+pub(crate) fn voice_phase(
+    l: Locale,
+    s: &crate::state::AppState,
+    v: &crate::state::VoiceUi,
+) -> String {
+    match &v.phase {
+        crate::state::VoicePhase::Joining => i18n::text(l, Msg::ConnConnecting).to_string(),
+        crate::state::VoicePhase::Connected => i18n::textf(
+            l,
+            Msg::VoiceConnectedDetail,
+            &[
+                ("frames", &v.sent_frames.to_string()),
+                ("peers", &v.peers.to_string()),
+                ("rtp", &v.received_rtp.to_string()),
+                ("mic", &s.audio_levels.mic.to_string()),
+                (
+                    "speaking",
+                    if s.audio_levels.transmitting {
+                        i18n::text(l, Msg::Speaking)
+                    } else {
+                        i18n::text(l, Msg::Silent)
+                    },
+                ),
+                ("speaker", &s.audio_levels.speaker.to_string()),
+            ],
+        ),
+        crate::state::VoicePhase::Failed(e) => i18n::textf(l, Msg::VoiceFailed, &[("error", e)]),
+    }
 }
 
 /// Accessible label of a message row in locale `l`: "{author}: {content}", plus the delivery state.
@@ -629,6 +678,9 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         }
     }
     root_children.extend([STATUS, ANNOUNCE]);
+    let presses = v.press_nodes(None);
+    root_children.extend(presses.iter().map(|(id, _)| *id));
+    nodes.extend(presses);
     root.set_children(root_children);
     nodes.push((ROOT, root));
 
@@ -731,31 +783,7 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
             .channel(&v.channel_id)
             .map(|c| c.name.clone())
             .unwrap_or_else(|| v.channel_id.clone());
-        let phase = match &v.phase {
-            crate::state::VoicePhase::Joining => tx(Msg::ConnConnecting).to_string(),
-            crate::state::VoicePhase::Connected => i18n::textf(
-                l,
-                Msg::VoiceConnectedDetail,
-                &[
-                    ("frames", &v.sent_frames.to_string()),
-                    ("peers", &v.peers.to_string()),
-                    ("rtp", &v.received_rtp.to_string()),
-                    ("mic", &s.audio_levels.mic.to_string()),
-                    (
-                        "speaking",
-                        if s.audio_levels.transmitting {
-                            tx(Msg::Speaking)
-                        } else {
-                            tx(Msg::Silent)
-                        },
-                    ),
-                    ("speaker", &s.audio_levels.speaker.to_string()),
-                ],
-            ),
-            crate::state::VoicePhase::Failed(e) => {
-                i18n::textf(l, Msg::VoiceFailed, &[("error", e)])
-            }
-        };
+        let phase = voice_phase(l, s, v);
         let mut status = Node::new(Role::Status);
         status.set_live(Live::Polite);
         let mut label = i18n::textf(
@@ -1078,6 +1106,10 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         let mut item = Node::new(Role::ListItem);
         item.set_label(message_label(l, row));
         item.add_action(Action::ScrollIntoView);
+        item.add_action(Action::Focus);
+        let buttons = v.press_nodes(Some((false, &row.id)));
+        item.set_children(buttons.iter().map(|(id, _)| *id).collect::<Vec<_>>());
+        nodes.extend(buttons);
         if let Some(d) = direction_of(&row.content) {
             item.set_text_direction(d)
         }
@@ -1120,6 +1152,10 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
             let mut item = Node::new(Role::ListItem);
             item.set_label(message_label(l, row));
             item.add_action(Action::ScrollIntoView);
+            item.add_action(Action::Focus);
+            let buttons = v.press_nodes(Some((true, &row.id)));
+            item.set_children(buttons.iter().map(|(id, _)| *id).collect::<Vec<_>>());
+            nodes.extend(buttons);
             if let Some(d) = direction_of(&row.content) {
                 item.set_text_direction(d)
             }
@@ -1271,7 +1307,11 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
             .map(|i| NodeId(channel_id(i)))
             .unwrap_or(CHANNELS)
     } else if v.messages_focus.is_focused(window) {
-        MESSAGES
+        v.cursor_node(false).unwrap_or(MESSAGES)
+    } else if v.thread_focus.is_focused(window) && s.inbox.thread.is_some() {
+        v.cursor_node(true).unwrap_or(THREAD_LIST)
+    } else if let Some(id) = v.focused_press(window) {
+        id
     } else if v.chess_board_focus.is_focused(window)
         && chess.is_some_and(|chess| chess.game.is_some())
     {

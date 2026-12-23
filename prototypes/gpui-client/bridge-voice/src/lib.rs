@@ -18,6 +18,8 @@ pub mod devices;
 #[cfg(feature = "devices")]
 #[doc(hidden)]
 pub mod host_pause;
+#[cfg(feature = "devices")]
+mod keep_time;
 pub mod sdp;
 mod session;
 pub mod video;

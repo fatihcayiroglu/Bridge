@@ -661,6 +661,13 @@ pub enum ConnState {
     Offline,
 }
 
+/// The world, and the match in it, that a lost connection ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct WorldReturn {
+    channel_id: String,
+    game: Option<&'static str>,
+}
+
 /// Experimental features that are off on a server unless it announces them (`features:experimental`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Features {
@@ -990,6 +997,10 @@ pub struct AppState {
     pub channel_unread: BTreeMap<String, u32>,
     pub logs: HashMap<String, ChannelLog>,
     pub last_error: Option<String>,
+    /// An installed version of Bridge that starts with the next launch.
+    pub update_ready: Option<String>,
+    /// This person asked for that launch now.
+    pub restart_wanted: bool,
     pub voice: Option<VoiceUi>,
     voice_attempt: u64,
     local_talk_held: bool,
@@ -1031,6 +1042,8 @@ pub struct AppState {
     pub world_joining: bool,
     /// Why this person is not in the world.
     pub world_notice: Option<WorldNotice>,
+    /// Where a lost connection took this person from; they go back as soon as they can.
+    world_return: Option<WorldReturn>,
     /// This person's own avatar.
     pub world_look: Appearance,
     /// People this person does not want to see in any world.
@@ -1129,6 +1142,7 @@ impl AppState {
             return vec![];
         }
         self.voice_attempt += 1;
+        self.world_return = None;
         self.clear_talk_keys();
         self.clear_voice_activity();
         self.capture_status = CaptureStatus::default();
@@ -1149,6 +1163,7 @@ impl AppState {
 
     pub fn leave_voice(&mut self) -> Vec<Command> {
         if self.voice.take().is_some() {
+            self.world_return = None;
             self.clear_talk_keys();
             self.clear_voice_activity();
             self.audio_levels = AudioLevels::default();
@@ -1239,15 +1254,28 @@ impl AppState {
         self.world_command(WorldCommand::Join(self.world_look))
     }
 
+    /// Back into the world, and to the match there, after a lost connection. Voice and the
+    /// server's announcement both have to be there again, in whichever order.
+    fn return_to_world(&mut self) -> Vec<Command> {
+        let voice = self.voice.as_ref().map(|v| v.channel_id.as_str());
+        let back = self.world_return.as_ref();
+        if back.is_some_and(|back| Some(back.channel_id.as_str()) == voice) {
+            self.enter_world()
+        } else {
+            vec![]
+        }
+    }
+
     pub fn leave_world(&mut self) -> Vec<Command> {
+        self.world_return = None;
         self.close_world(None);
         self.world_command(WorldCommand::Leave)
     }
 
-    fn apply_world(&mut self, channel_id: String, event: WorldEvent) {
+    fn apply_world(&mut self, channel_id: String, event: WorldEvent) -> Vec<Command> {
         let voice = self.voice.as_ref().filter(|_| self.voice_connected());
         if voice.is_none_or(|voice| voice.channel_id != channel_id) {
-            return;
+            return vec![];
         }
         match event {
             WorldEvent::State {
@@ -1258,15 +1286,25 @@ impl AppState {
             } => {
                 // An answer that comes after this person changed their mind.
                 if !self.world_joining {
-                    return;
+                    return vec![];
                 }
                 let world = WorldUi::new(channel_id, you, revision, can_remove, avatars);
                 let notice = world.is_none().then_some(WorldNotice::Failed);
                 self.close_world(notice);
                 self.world = world;
+                if let Some(own) = self.world.as_ref().and_then(WorldUi::own) {
+                    self.world_look = own.look;
+                }
+                // The seat in a match waits a while for its player.
+                self.world_return = self.world_return.take().filter(|_| self.world.is_some());
+                match self.world_return.as_ref().and_then(|back| back.game) {
+                    Some(game) => return self.world_command(WorldCommand::Portal(game)),
+                    None => self.world_return = None,
+                }
             }
             WorldEvent::Refused { op, code, .. } if op == "join" => {
                 if self.world_joining {
+                    self.world_return = None;
                     self.close_world(Some(match code.as_str() {
                         "FULL" => WorldNotice::Full,
                         "REMOVED" => WorldNotice::Removed,
@@ -1275,7 +1313,14 @@ impl AppState {
                     }));
                 }
             }
+            // The match went on without this person or is over: they are in the world, and that is all.
+            WorldEvent::Refused { op, .. } if op == "portal" && self.world_return.is_some() => {
+                self.world_return = None;
+            }
             event => {
+                if matches!(event, WorldEvent::Game(_)) {
+                    self.world_return = None;
+                }
                 if let Some(world) = &mut self.world
                     && let Outcome::Out(notice) = world.apply(event)
                 {
@@ -1283,6 +1328,7 @@ impl AppState {
                 }
             }
         }
+        vec![]
     }
 
     fn clear_draw_activity_panel(&mut self) {
@@ -2967,7 +3013,7 @@ impl AppState {
         id.as_ref()
             .and_then(|id| list.iter().find(|d| &d.id == id))
             .map(|d| d.name.clone())
-            .unwrap_or_else(|| "varsayılan".into())
+            .unwrap_or_else(|| crate::i18n::t(crate::i18n::Msg::DefaultDevice).into())
     }
 
     /// The log the message list shows: the open conversation, else the selected channel.
@@ -2996,7 +3042,7 @@ impl AppState {
         let username = username.trim();
         if username.is_empty() || password.is_empty() {
             self.sign_in = SignIn::Credentials {
-                error: Some("Kullanıcı adı ve şifre gerekli.".into()),
+                error: Some(crate::i18n::t(crate::i18n::Msg::SignInMissing).into()),
             };
             return None;
         }
@@ -3015,7 +3061,7 @@ impl AppState {
         let code = code.trim();
         if code.is_empty() {
             self.sign_in = SignIn::TwoFactor {
-                error: Some("Doğrulama kodu gerekli.".into()),
+                error: Some(crate::i18n::t(crate::i18n::Msg::CodeMissing).into()),
             };
             return None;
         }
@@ -3181,6 +3227,12 @@ impl AppState {
                 self.conn = Some(c);
                 if matches!(c, ConnState::Reconnecting | ConnState::Offline) {
                     self.features = Features::default();
+                    if let (Some(world), Some(voice)) = (&self.world, &self.voice) {
+                        self.world_return = Some(WorldReturn {
+                            channel_id: voice.channel_id.clone(),
+                            game: world.game.as_ref().map(|game| game.state.info.id),
+                        });
+                    }
                     self.clear_talk_keys();
                     self.clear_voice_activity();
                     self.quarantine_channel_access();
@@ -3296,12 +3348,9 @@ impl AppState {
             }
             NetEvent::Features(features) => {
                 self.features = features;
-                vec![]
+                self.return_to_world()
             }
-            NetEvent::World { channel_id, event } => {
-                self.apply_world(channel_id, event);
-                vec![]
-            }
+            NetEvent::World { channel_id, event } => self.apply_world(channel_id, event),
             NetEvent::Control { attempt, mut ui } => {
                 if !self.features.controller_pass {
                     ui.can_ask.clear();
@@ -3350,7 +3399,9 @@ impl AppState {
                     }
                     self.voice = Some(status);
                     if connected {
-                        return self.load_voice_activity();
+                        let mut commands = self.load_voice_activity();
+                        commands.extend(self.return_to_world());
+                        return commands;
                     }
                 }
                 vec![]
@@ -3519,7 +3570,7 @@ impl AppState {
         };
         let code = std::mem::take(code);
         request.stage = DeepLinkStage::RedeemingInvite;
-        self.inbox.notice = Some("Davet kodu kullanılıyor…".into());
+        self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::InviteUsing).into());
         vec![Command::UseInvite {
             generation: request.generation,
             code,
@@ -3553,10 +3604,13 @@ impl AppState {
         }
         match result {
             Ok(id) => {
-                self.inbox.notice = Some("Sunucuya katıldınız.".into());
+                self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::ServerJoined).into());
                 self.load_link_servers(generation, DeepLink::Server { id })
             }
-            Err(error) => self.fail_deep_link(format!("Davet katılımı başarısız: {error}")),
+            Err(error) => self.fail_deep_link(crate::i18n::tf(
+                crate::i18n::Msg::InviteFailed,
+                &[("error", &error)],
+            )),
         }
     }
 
@@ -3584,7 +3638,9 @@ impl AppState {
                 commands.extend(self.refresh_stale_listings());
                 commands
             }
-            Err(_) => self.fail_deep_link("Sunucu listesi alınamadı.".into()),
+            Err(_) => {
+                self.fail_deep_link(crate::i18n::t(crate::i18n::Msg::ServerListFailed).into())
+            }
         }
     }
 
@@ -3594,7 +3650,7 @@ impl AppState {
                 if self.servers.iter().any(|server| server.id == id) {
                     self.select_server(&id)
                 } else {
-                    self.fail_deep_link("Bu sunucu artık kullanılamıyor.".into())
+                    self.fail_deep_link(crate::i18n::t(crate::i18n::Msg::ServerGone).into())
                 }
             }
             DeepLink::Channel { id } => {
@@ -3648,9 +3704,9 @@ impl AppState {
     ) -> Vec<Command> {
         let Some(server_id) = remaining.pop_front() else {
             let message = if incomplete {
-                "Kanal doğrulanamadı."
+                crate::i18n::t(crate::i18n::Msg::ChannelUnverified)
             } else {
-                "Bu kanal artık kullanılamıyor."
+                crate::i18n::t(crate::i18n::Msg::ChannelGone)
             };
             return self.fail_deep_link(message.into());
         };
@@ -3806,7 +3862,8 @@ impl AppState {
         // `/ara <query>` — native message search (workstream G7) on the selected server.
         if let Some(rest) = text.strip_prefix("/ara ") {
             let Some(sid) = self.selected_server.clone() else {
-                self.inbox.notice = Some("Bir sunucu seçin önce.".into());
+                self.inbox.notice =
+                    Some(crate::i18n::t(crate::i18n::Msg::ChooseServerFirst).into());
                 return vec![];
             };
             return self.start_search(&sid, rest);
@@ -3815,12 +3872,13 @@ impl AppState {
         // Replaces the watch-word set with the given word(s), space-separated.
         if let Some(rest) = text.strip_prefix("/izle ") {
             let Some(sid) = self.selected_server.clone() else {
-                self.inbox.notice = Some("Bir sunucu seçin önce.".into());
+                self.inbox.notice =
+                    Some(crate::i18n::t(crate::i18n::Msg::ChooseServerFirst).into());
                 return vec![];
             };
             let words: Vec<String> = rest.split_whitespace().map(|w| w.to_string()).collect();
             if words.is_empty() {
-                self.inbox.notice = Some("Kelime girin: /izle <kelime> [kelime]…".into());
+                self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::WatchUsage).into());
                 return vec![];
             }
             return self.put_watch_words(&sid, words).0;
@@ -3828,11 +3886,13 @@ impl AppState {
         // `/sessiz` — toggle channel mute on the selected channel (workstream G7).
         if text.trim() == "/sessiz" {
             if self.selected_server.is_none() {
-                self.inbox.notice = Some("Bir sunucu seçin önce.".into());
+                self.inbox.notice =
+                    Some(crate::i18n::t(crate::i18n::Msg::ChooseServerFirst).into());
                 return vec![];
             };
             let Some(cid) = self.selected_channel.clone() else {
-                self.inbox.notice = Some("Bir kanal seçin önce.".into());
+                self.inbox.notice =
+                    Some(crate::i18n::t(crate::i18n::Msg::ChooseChannelFirst).into());
                 return vec![];
             };
             let current = self
@@ -3885,12 +3945,21 @@ impl AppState {
     /// through to the text path, which would send the "📎 name" placeholder as a message.
     pub fn retry(&mut self, ack_id: &str) -> Vec<Command> {
         if let Some(up) = self.pending_uploads.get(ack_id).cloned() {
+            // Channel access is set aside until the server confirms it again: the reason to give
+            // is the missing connection, not a missing right.
+            if matches!(
+                self.conn,
+                Some(ConnState::Reconnecting | ConnState::Offline)
+            ) {
+                self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::ConnOffline).into());
+                return vec![];
+            }
             // Revalidate at retry time (permissions/account may have changed since the
             // session was queued or recovered): a resume is a new send in effect.
             if self.me.is_none() || !self.channel_is_accessible(&up.channel_id) {
-                self.inbox.notice = Some(format!(
-                    "{}: kanal erişimi yok, yükleme sürdürülemiyor",
-                    up.file_name
+                self.inbox.notice = Some(crate::i18n::tf(
+                    crate::i18n::Msg::UploadNoAccess,
+                    &[("file", &up.file_name)],
                 ));
                 return vec![];
             }

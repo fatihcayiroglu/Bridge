@@ -266,7 +266,10 @@ impl LocalDevice {
     }
 
     /// The production device: account keys in the OS credential store.
-    #[cfg(all(feature = "os-keystore", any(target_os = "linux", windows)))]
+    #[cfg(all(
+        feature = "os-keystore",
+        any(target_os = "linux", target_os = "macos", windows)
+    ))]
     pub fn open_with_os_keystore(database: &Path) -> Result<Self> {
         Self::open(database, Arc::new(crate::keystore::os::os_key_provider()))
     }

@@ -900,6 +900,8 @@ const EXTRA_TABLES: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS uniq_personal_data_requests_open ON personal_data_requests("userId") WHERE status = 'received'`,
   // Migration 102 — opt-in friend suggestions.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "friendSuggestions" BOOLEAN NOT NULL DEFAULT FALSE`,
+  // Migration 107 — the account's avatar in the social world.
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "worldAppearance" JSONB`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,

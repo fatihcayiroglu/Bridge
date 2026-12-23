@@ -7,9 +7,12 @@
 //! Env fallbacks: BRIDGE_URL, BRIDGE_USER, BRIDGE_PASSWORD (a password field with masking is a
 //! known gap of the prototype, so credentials come from the command line or environment).
 
+// A release opens no console window on Windows; a development build keeps its output.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 use std::{cell::RefCell, path::Path, process::ExitCode, rc::Rc, time::Duration};
 
-use bridge_gpui_client::{backend, desktop, spawn_event_pump, state::Command, ui, video};
+use bridge_gpui_client::{backend, desktop, spawn_event_pump, state::Command, ui, updates, video};
 use bridge_shell::global_hotkeys;
 use bridge_shell::shortcuts::Platform;
 use bridge_shell::single_instance::{self, Instance};
@@ -178,14 +181,31 @@ fn main() -> ExitCode {
                 });
             })
             .unwrap();
+        let installed = Rc::new(updates::Installed::this());
+        let releases = match updates::watch() {
+            Ok(releases) => Some(releases),
+            Err(why) => {
+                eprintln!("no automatic updates: {why}");
+                None
+            }
+        };
+        let loop_installed = installed.clone();
         let loop_desktop = desktop.clone();
         let loop_tray = tray.clone();
         let loop_hotkeys = hotkeys.clone();
         cx.spawn(async move |cx| {
+            let opened = std::time::Instant::now();
+            let mut unproven = true;
             loop {
                 cx.background_executor()
                     .timer(Duration::from_millis(250))
                     .await;
+                if unproven && opened.elapsed() >= updates::HEALTHY_AFTER {
+                    unproven = false;
+                    if let Some(installed) = loop_installed.as_ref() {
+                        installed.works();
+                    }
+                }
                 let mut activate = false;
                 let mut links = Vec::new();
                 for launch in activation.incoming.try_iter().take(32) {
@@ -198,6 +218,10 @@ fn main() -> ExitCode {
                     }
                 }
                 let updated = window.update(cx, |view, window, cx| {
+                    if let Some(version) = releases.as_ref().and_then(|r| r.try_iter().last()) {
+                        view.state.update_ready = Some(version);
+                        cx.notify();
+                    }
                     if let Some(active) = loop_hotkeys.borrow_mut().as_mut() {
                         for event in active.poll() {
                             let commands = view.state.apply_global_hotkey(event);
@@ -247,10 +271,19 @@ fn main() -> ExitCode {
                 let _ = window.update(cx, |_, window, cx| save_placement(&desktop, window, cx));
             }
             // Quitting with push-to-talk held must not leave the backend transmitting.
-            let _ = quit_view.update(cx, |view, cx| {
+            let restart = quit_view.update(cx, |view, cx| {
                 let release = view.state.release_talk();
                 view.dispatch(release, cx);
+                view.state.restart_wanted
             });
+            if let Some(installed) = installed.as_ref() {
+                installed.works();
+            }
+            if restart.unwrap_or(false)
+                && let Err(error) = updates::restart_after_exit()
+            {
+                eprintln!("Bridge has to be opened again by hand: {error}");
+            }
             tray.borrow_mut().shutdown();
             let _ = commands.send(Command::Shutdown);
             async {}

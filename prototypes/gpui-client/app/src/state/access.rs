@@ -312,7 +312,7 @@ impl AppState {
         };
         if stale {
             self.pending_deep_link = None;
-            self.inbox.notice = Some("Bağlantı hedefi yeniden doğrulanmalı.".into());
+            self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::LinkStale).into());
         }
     }
 

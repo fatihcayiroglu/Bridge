@@ -13,6 +13,7 @@ import { getMemberPerms, hasPermission, canActOn, PERMS } from './roles';
 import { limits } from '../middleware/rateLimit';
 // Sprint 121 FIX 12: permCache invalidation — kick/ban/timeout sonrası izin cache'ini temizle
 import { invalidatePerms } from '../lib/permCache';
+import { kickMember } from '../lib/memberKick';
 import { v4 as uuidv4 } from 'uuid';
 import { emitPermsUpdated, sendPermLogMessage, writePermAudit } from './channelPerms/helpers';
 import { evictUserFromServerRooms, evictSocketsWithoutChannelAccessBestEffort } from '../lib/liveMembership';
@@ -705,14 +706,14 @@ router.post('/members/:userId/kick', authMiddleware, limits.moderation(), async 
   // `moderation-burst` proof is needed; ordinary moderation is never asked.
   if (!(await enforceStepUp(req, res, _u.id, 'moderation.kick'))) return;
 
-  const removal = await Members.removeMember(userId, serverId);
-  if (removal?.deleted !== 1) {
-    return res.status(409).json({ error: 'Üyelik işlem sırasında değişti' });
-  }
-  await writeAudit(serverId, _u, 'kick', userId, target.username, reason || '');
-  // Sprint 121 FIX 12: Kick sonrası permCache temizle — kullanıcı eski izinleriyle erişemez
-  invalidatePerms(serverId, userId);
-  await evictUserFromServerRooms(req.app.get('io'), userId, serverId);
+  const kicked = await kickMember({
+    io: req.app.get('io'),
+    serverId,
+    actor: { id: _u._id || _u.id, name: _u.displayName || _u.username },
+    target: { id: userId, name: target.username },
+    reason: reason ?? '',
+  });
+  if (!kicked) return res.status(409).json({ error: 'Üyelik işlem sırasında değişti' });
 
   res.json({ ok: true });
 });
@@ -792,7 +793,13 @@ router.get('/bans', authMiddleware, async (req, res) => {
     return res.status(403).json({ error: 'No permission' });
   }
   const bans = await Members.getBans(serverId);
-  res.json(bans);
+  // A membership row knows only the id; whoever reviews bans needs to see who it is.
+  const users = bans.length ? await Users.findByIds(bans.map(ban => String(ban.userId))) : [];
+  const names = new Map(users.map(user => [String(user._id), user]));
+  res.json(bans.map(ban => {
+    const user = names.get(String(ban.userId));
+    return user ? { ...ban, username: user.username, displayName: user.displayName ?? null } : ban;
+  }));
 });
 
 /**

@@ -1,0 +1,718 @@
+//! The games behind the portals, played by three native clients on a REAL Bridge server: everybody walks to a portal,
+//! sits down, and plays through the same keys the window has until the server says the round is over. Mini Golf is
+//! in `live_world.rs`. Run explicitly like that one, with
+//! `--test-threads=3`: every test is a room of three, and the audio fixture has room for nine clients.
+//!
+//! The players below only know what their own client was sent, so a rule or a view that does not reach the client
+//! fails here.
+
+use std::{
+    collections::BTreeMap,
+    f64::consts::{PI, TAU},
+    time::{Duration, Instant},
+};
+
+use bridge_game_core::{
+    avatar::Appearance,
+    escape,
+    games::View,
+    kart::{TRACK, track_distance},
+    kit::Vec2,
+    lastone::tile_at,
+    parkour::{COURSE, platform_offset},
+    protocol::Target,
+    world::PORTALS,
+};
+use bridge_gpui_client::{
+    i18n::Locale,
+    state::ConnState,
+    world::{
+        WorldCommand,
+        game::{GameUi, Phase, Press},
+    },
+};
+
+mod cable;
+mod world_lab;
+use cable::Cable;
+use world_lab::{Client, Lab, direct, towards, voice_room};
+
+/// What a player does now: the direction held, and at most one press.
+type Move = (Vec2, Option<Press>);
+const REST: Move = (Vec2 { x: 0.0, z: 0.0 }, None);
+
+fn game(c: &Client) -> Option<&GameUi> {
+    c.state.world.as_ref()?.game.as_ref()
+}
+
+fn view(c: &Client) -> Option<&View> {
+    game(c)?.state.view.as_ref()
+}
+
+fn at(x: f64, z: f64) -> Vec2 {
+    Vec2::new(x, z)
+}
+
+/// Straight to `to`; still when there.
+fn go(from: Vec2, to: Vec2) -> Vec2 {
+    let way = to - from;
+    if way.len() < 0.2 {
+        at(0.0, 0.0)
+    } else {
+        way.norm()
+    }
+}
+
+/// The first of `players` sit at `id`, start and play as `player` says until `done`; what they saw is left to look at.
+fn play(
+    lab: &mut Lab<3>,
+    id: &'static str,
+    players: usize,
+    secs: u64,
+    mut player: impl FnMut(usize, &mut GameUi) -> Move,
+    done: impl Fn(&[Client]) -> bool,
+) {
+    let portal = PORTALS.iter().find(|p| p.game == id).unwrap();
+    let door = at(portal.x, portal.z);
+    let there = |c: &Client| {
+        let world = c.state.world.as_ref();
+        world.and_then(|w| w.portal()).map(|info| info.id) == Some(id)
+    };
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while !lab.clients[..players].iter().all(there) {
+        let places = lab.clients.each_ref().map(Client::place);
+        assert!(Instant::now() < deadline, "on the way to {id}: {places:?}");
+        for (client, place) in lab.clients[..players].iter_mut().zip(places) {
+            client.walking = towards(place.unwrap(), door);
+        }
+        lab.step();
+    }
+    for client in &mut lab.clients {
+        client.walking = at(0.0, 0.0);
+    }
+    for client in &lab.clients[..players] {
+        client.act(WorldCommand::Portal(id));
+    }
+    let seated = |c: &Client| game(c).is_some_and(|g| g.state.players.len() == players);
+    lab.wait(&format!("{id}: all sit at one match"), |c| {
+        c[..players].iter().all(seated)
+    });
+    let hosts = |c: &Client| game(c).is_some_and(GameUi::can_start);
+    let host = lab.clients.iter().position(hosts).expect("a host");
+    lab.clients[host].act(WorldCommand::GameStart);
+    lab.wait(&format!("{id}: the round starts for all"), |c| {
+        let on = |c: &Client| game(c).is_some_and(|g| g.state.phase == Phase::Playing);
+        c[..players].iter().all(on)
+    });
+    let begun = Instant::now();
+    while !done(&lab.clients[..players]) {
+        assert!(
+            begun.elapsed() < Duration::from_secs(secs),
+            "{id} is not over: {:?}",
+            lab.clients[..players]
+                .iter()
+                .map(|c| game(c).map(|g| g.hud(Locale::En)))
+                .collect::<Vec<_>>()
+        );
+        for (i, client) in lab.clients[..players].iter_mut().enumerate() {
+            let world = client.state.world.as_mut().expect("still in the world");
+            let ui = world.game.as_mut().expect("still in the game");
+            let (dir, press) = player(i, ui);
+            if let Some(press) = press {
+                ui.press(press);
+            }
+            client.walking = dir;
+        }
+        lab.step();
+    }
+    println!("GAME_PASS {id} in {:.1} s", begun.elapsed().as_secs_f64());
+}
+
+/// The server ended the round and everyone was told the same.
+fn finished(clients: &[Client]) -> bool {
+    clients
+        .iter()
+        .all(|c| game(c).is_some_and(|g| g.state.phase == Phase::Finished))
+}
+
+fn winners(lab: &Lab<3>, players: usize) -> Vec<String> {
+    let of = |c: &Client| {
+        let mut ids = game(c)?.state.result.clone()?.winners;
+        ids.sort();
+        Some(ids)
+    };
+    let all: Vec<_> = lab.clients[..players].iter().map(of).collect();
+    assert!(all.iter().all(|w| w == &all[0]), "{all:?}");
+    all[0].clone().expect("a result")
+}
+
+fn leave(lab: &mut Lab<3>) {
+    for client in &lab.clients {
+        if game(client).is_some() {
+            client.act(WorldCommand::GameLeave);
+        }
+    }
+    for client in &mut lab.clients {
+        client.walking = at(0.0, 0.0);
+    }
+    lab.wait("all are back in the world", |c| {
+        c.iter().all(|c| game(c).is_none())
+    });
+}
+
+/// Lets a press through about three times a second: a key has to come up before it goes down again.
+#[derive(Default)]
+struct Keys(BTreeMap<usize, Instant>);
+
+impl Keys {
+    fn tap(&mut self, player: usize, press: Press) -> Option<Press> {
+        let last = self.0.get(&player);
+        if last.is_some_and(|t| t.elapsed() < Duration::from_millis(320)) {
+            return None;
+        }
+        self.0.insert(player, Instant::now());
+        Some(press)
+    }
+}
+
+fn world() -> Lab<3> {
+    let mut lab = voice_room(direct);
+    enter(&mut lab);
+    lab
+}
+
+fn enter(lab: &mut Lab<3>) {
+    for (client, seed) in lab.clients.iter_mut().zip(1..) {
+        client.state.world_look = Appearance::random(seed);
+        let enter = client.state.enter_world();
+        client.send(enter);
+    }
+    lab.wait("all three are in the world", |c| {
+        let all = |c: &Client| c.other().is_some() && c.state.world.as_ref().unwrap().count() == 3;
+        c.iter().all(all)
+    });
+}
+
+fn close(lab: Lab<3>) {
+    for client in lab.clients {
+        client.runtime.shutdown().expect("clean shutdown");
+    }
+}
+
+fn drive(ui: &GameUi) -> Move {
+    let Some(View::Kart(v)) = &ui.state.view else {
+        return REST;
+    };
+    let me = v.karts.iter().find(|k| k.id == v.viewer).unwrap();
+    let here = at(me.x, me.z);
+    let (_, seg) = track_distance(here);
+    let mut next = (seg + 1) % TRACK.len();
+    if here.dist(TRACK[next]) < 6.0 {
+        next = (next + 1) % TRACK.len();
+    }
+    let way = TRACK[next] - here;
+    let off = (way.z.atan2(way.x) - me.h + PI).rem_euclid(TAU) - PI;
+    let throttle = if off.abs() > 0.7 && me.speed > 7.0 {
+        0.6
+    } else {
+        -0.7
+    };
+    (at((off * 2.0).clamp(-0.7, 0.7), throttle), None)
+}
+
+/// `last` is the platform this player stood on last.
+fn run_the_course(ui: &GameUi, last: &mut usize) -> Move {
+    let Some(View::Parkour(v)) = &ui.state.view else {
+        return REST;
+    };
+    let me = v.runners.iter().find(|r| r.id == v.viewer).unwrap();
+    let here = at(me.x, me.z);
+    // Where to come down on platform `i`.
+    let landing = |i: usize, t: f64| {
+        let (p, o) = (&COURSE[i], platform_offset(&COURSE[i], t));
+        at(p.x + o.x + (p.w / 2.0).min(1.6), p.z + o.z + p.d / 2.0)
+    };
+    // Slower towards the end of a way, because what is seen is a moment old.
+    let glide = |to: Vec2| {
+        let (way, near) = (go(here, to), (here.dist(to) / 1.8).min(1.0));
+        at(way.x * near, way.z * near)
+    };
+    // Two ledges lie side by side; one of them is enough.
+    let after = |i: usize| if i == 10 { 12 } else { (i + 1).min(13) };
+    let stands = |i: &usize| {
+        let (p, o) = (&COURSE[*i], platform_offset(&COURSE[*i], v.time));
+        let inside = |v: f64, low: f64, size: f64| (low - 0.4..=low + size + 0.4).contains(&v);
+        (me.y - p.top).abs() < 0.05 && inside(me.x, p.x + o.x, p.w) && inside(me.z, p.z + o.z, p.d)
+    };
+    let Some(on) = (0..COURSE.len()).find(stands) else {
+        return (glide(landing(after(*last), v.time + 0.2)), None);
+    };
+    *last = on;
+    let next = after(on);
+    let (p, slid) = (&COURSE[on], platform_offset(&COURSE[on], v.time));
+    let to = landing(next, v.time + 0.65);
+    let edge = p.x + p.w + slid.x;
+    let (low, high) = (p.z + slid.z + p.d * 0.15, p.z + slid.z + p.d * 0.85);
+    let lane = to.z.clamp(low, high);
+    // A long way to the side is less far forward.
+    let (reach, stop) = if (to.z - lane).abs() > 1.5 {
+        (5.4, 0.7)
+    } else {
+        (5.6, 1.1)
+    };
+    let aligned = (to.z - me.z).abs() < 3.3 && here.dist(to) < reach;
+    // The view is a moment old and the key takes one more to arrive: slowly to a spot before the edge, then jump.
+    let spot = at(edge - stop, lane);
+    if me.x > edge - 1.6 && aligned {
+        return (go(here, to), Some(Press::Main));
+    }
+    (glide(spot), None)
+}
+
+#[test]
+fn karts_and_parkour() {
+    let mut lab = world();
+    play(
+        &mut lab,
+        "mini-kart-racing",
+        3,
+        200,
+        |_, ui| drive(ui),
+        finished,
+    );
+    let first = winners(&lab, 3);
+    assert_eq!(first.len(), 1);
+    for client in &lab.clients {
+        let Some(View::Kart(v)) = view(client) else {
+            panic!("a race");
+        };
+        assert_eq!(v.ranking[0], first[0], "the one who won leads");
+        let winner = v.karts.iter().find(|k| k.id == first[0]).unwrap();
+        assert!(
+            winner.finished.is_some_and(|t| t > 20.0),
+            "three whole laps"
+        );
+    }
+    leave(&mut lab);
+
+    let (mut keys, mut stood) = (Keys::default(), [0; 3]);
+    play(
+        &mut lab,
+        "parkour-party",
+        3,
+        235,
+        |i, ui| {
+            let (dir, press) = run_the_course(ui, &mut stood[i]);
+            (dir, press.and_then(|p| keys.tap(i, p)))
+        },
+        |c| {
+            let done =
+                |c: &Client| matches!(view(c), Some(View::Parkour(v)) if !v.podium.is_empty());
+            c.iter().all(done)
+        },
+    );
+    leave(&mut lab);
+    close(lab);
+}
+
+#[test]
+fn hiding_escaping_and_standing() {
+    let mut lab = world();
+
+    // One hider walks out of sight; the other one waits to be found.
+    let mut out_of_sight = false;
+    let mut keys = Keys::default();
+    let mut spot = None;
+    play(
+        &mut lab,
+        "hide-and-seek",
+        3,
+        170,
+        |i, ui| {
+            let Some(View::HideSeek(v)) = &ui.state.view else {
+                return REST;
+            };
+            let me = v.players.iter().find(|p| p.id == v.viewer).unwrap();
+            let here = at(me.x, me.z);
+            if me.seeker {
+                out_of_sight |= v.players.len() < 3;
+                let seen = v.players.iter().find(|p| !p.seeker);
+                // Around the wall in the middle, to where the hiders started.
+                let to = match seen {
+                    Some(p) => at(p.x, p.z),
+                    None if here.z < 18.0 && here.x < 25.0 => at(25.5, 16.0),
+                    None if here.z < 21.0 => at(25.5, 22.5),
+                    None => at(20.0, 23.0),
+                };
+                return (go(here, to), keys.tap(i, Press::Action));
+            }
+            let runs = spot.get_or_insert(i) == &i;
+            let to = if runs && v.time < 14.0 {
+                at(20.0, 31.0)
+            } else {
+                at(21.0, 23.0)
+            };
+            (go(here, to), None)
+        },
+        finished,
+    );
+    assert!(
+        out_of_sight,
+        "the server kept a hidden player from the seeker"
+    );
+    assert!(!winners(&lab, 3).is_empty());
+    leave(&mut lab);
+
+    escape_together(&mut lab);
+    leave(&mut lab);
+
+    // Two stand still until the floor gives way under them.
+    play(
+        &mut lab,
+        "last-one-standing",
+        3,
+        60,
+        |i, ui| {
+            let Some(View::LastOne(v)) = &ui.state.view else {
+                return REST;
+            };
+            let me = v.players.iter().find(|p| p.id == v.viewer).unwrap();
+            if i > 0 {
+                return REST;
+            }
+            let here = at(me.x, me.z);
+            let whole = |d: &Vec2| {
+                let near = tile_at(at(here.x + d.x * 1.6, here.z + d.z * 1.6));
+                near.is_some_and(|t| v.tiles[t] == 0.0)
+            };
+            let ways = (0..16).map(|k| {
+                let a = f64::from(k) * TAU / 16.0;
+                at(a.cos(), a.sin())
+            });
+            // The most open way: towards the middle when there is a choice.
+            let far = |d: &Vec2| (here.x + d.x * 3.0).hypot(here.z + d.z * 3.0);
+            let best = ways.filter(whole).min_by(|a, b| far(a).total_cmp(&far(b)));
+            (best.unwrap_or(at(1.0, 0.0)), None)
+        },
+        finished,
+    );
+    let me = game(&lab.clients[0]).unwrap().state.you.clone();
+    assert_eq!(winners(&lab, 3), [me], "the one who kept moving");
+    leave(&mut lab);
+    close(lab);
+}
+
+/// Nobody can do it alone: the clues are private, and the exit needs two on the plates.
+fn escape_together(lab: &mut Lab<3>) {
+    let stand = escape::position;
+    let mut keys = Keys::default();
+    // What was said aloud: position of the digit → digit, and which levers are up.
+    let mut code: BTreeMap<usize, u8> = BTreeMap::new();
+    let mut pattern: Option<Vec<bool>> = None;
+    let mut wrong = false;
+    let notes = [Target::Note1, Target::Note2, Target::Note3];
+    play(
+        lab,
+        "escape-room",
+        3,
+        150,
+        |i, ui| {
+            let Some(View::Escape(v)) = &ui.state.view else {
+                return REST;
+            };
+            for clue in &v.clues {
+                if let Some(levers) = clue.strip_prefix("Painting: levers ") {
+                    pattern = Some(levers.split(" · ").map(|l| l == "UP").collect());
+                } else {
+                    let roman = clue.split([' ', ':']).nth(1).unwrap();
+                    let digit = clue.bytes().last().unwrap() - b'0';
+                    code.insert(roman.len() - 1, digit);
+                }
+            }
+            let me = v.players.iter().find(|p| p.id == v.viewer).unwrap();
+            let here = at(me.x, me.z);
+            let missing = v.clues.iter().all(|c| !c.starts_with("Note"));
+            let through = |to: Vec2| {
+                // The door between the rooms is at z = 6.
+                if here.x < 16.5 && to.x > 16.0 {
+                    if here.x < 13.0 && (here.z - 6.0).abs() > 0.3 {
+                        at(12.5, 6.0)
+                    } else {
+                        at(17.0, 6.0)
+                    }
+                } else {
+                    to
+                }
+            };
+            let (to, use_it) = if !v.inner_open {
+                if missing {
+                    (stand(notes[i]), Some(notes[i]))
+                } else if i == 0 && pattern.is_none() {
+                    (stand(Target::Painting), Some(Target::Painting))
+                } else if i == 1 {
+                    (stand(Target::Keypad), Some(Target::Keypad))
+                } else {
+                    (at(9.0, 6.0), None)
+                }
+            } else if v.exit_open {
+                (
+                    at(
+                        if here.x > 28.0 && (here.z - 6.0).abs() < 0.4 {
+                            32.0
+                        } else {
+                            28.5
+                        },
+                        6.0,
+                    ),
+                    None,
+                )
+            } else if i < 2 {
+                (through(escape::PLATES[i]), None)
+            } else {
+                let levers = [
+                    Target::Lever1,
+                    Target::Lever2,
+                    Target::Lever3,
+                    Target::Lever4,
+                ];
+                let up = pattern.as_ref().expect("the painting was read first");
+                match (0..4).find(|l| v.levers[*l] != up[*l]) {
+                    Some(l) => (through(stand(levers[l])), Some(levers[l])),
+                    None => (at(24.0, 4.0), None),
+                }
+            };
+            let reached = use_it.is_some() && view_reach(ui) == use_it;
+            let near = reached && here.dist(to) < 1.0;
+            if !near {
+                return (go(here, to), None);
+            }
+            if use_it != Some(Target::Keypad) {
+                return (at(0.0, 0.0), keys.tap(i, Press::Action));
+            }
+            // First a wrong code: the pad must refuse it, and lock for a moment.
+            wrong |= v.cooldown > 0.0;
+            if v.cooldown > 0.0 || code.len() < 3 || pattern.is_none() {
+                return REST;
+            }
+            let digits: Vec<u8> = (0..3).map(|k| code[&k]).collect();
+            let digits = if wrong {
+                digits
+            } else {
+                vec![(digits[0] + 1) % 10, 0, 0]
+            };
+            let Some(press) = keys.tap(i, Press::Action) else {
+                return REST;
+            };
+            ui.digits.clear();
+            for d in digits {
+                ui.press(Press::Digit(d));
+            }
+            (at(0.0, 0.0), Some(press))
+        },
+        finished,
+    );
+    assert!(wrong, "a wrong code was refused");
+    assert_eq!(winners(lab, 3).len(), 3, "all escaped");
+}
+
+fn view_reach(ui: &GameUi) -> Option<Target> {
+    ui.state.view.as_ref()?.within_reach()
+}
+
+#[test]
+fn balls_and_blocks() {
+    let mut lab = world();
+
+    // Two play at pool, the third one stays in the world.
+    let mut shots = 0;
+    play(
+        &mut lab,
+        "eight-ball-pool",
+        2,
+        90,
+        |_, ui| {
+            if !ui.can_shoot() {
+                let place = ui.can_place().then_some(Press::Place);
+                return (at(0.0, 0.0), place);
+            }
+            let Some(View::Pool(v)) = &ui.state.view else {
+                return REST;
+            };
+            let find = |cue: bool| v.balls.iter().filter(move |b| (b.n == 0) == cue);
+            let cue = find(true).next().unwrap();
+            let far = |b: &&bridge_game_core::pool::ViewBall| (b.x - cue.x).hypot(b.z - cue.z);
+            let ball = find(false)
+                .min_by(|a, b| far(a).total_cmp(&far(b)))
+                .unwrap();
+            ui.angle = (ball.z - cue.z).atan2(ball.x - cue.x);
+            ui.power = 0.9;
+            shots += 1;
+            (at(0.0, 0.0), Some(Press::Main))
+        },
+        |c| {
+            let still = |c: &Client| match view(c) {
+                Some(View::Pool(v)) if !v.moving => {
+                    let spread = v.balls.iter().filter(|b| b.x < 10.0).count();
+                    (spread > 2).then(|| v.balls.clone())
+                }
+                _ => None,
+            };
+            still(&c[0]).is_some() && still(&c[0]) == still(&c[1])
+        },
+    );
+    leave(&mut lab);
+
+    let mut keys = Keys::default();
+    play(
+        &mut lab,
+        "tower-chaos",
+        3,
+        120,
+        |i, ui| {
+            let Some(View::Tower(v)) = &ui.state.view else {
+                return REST;
+            };
+            let top = v.stack.last().map_or(0.0, |b| b.x);
+            let over = (v.crane - top).abs() < 0.5;
+            (
+                at(0.0, 0.0),
+                over.then(|| keys.tap(i, Press::Main)).flatten(),
+            )
+        },
+        |c| {
+            let high = |c: &Client| matches!(view(c), Some(View::Tower(v)) if v.placed.iter().all(|p| *p > 1));
+            c.iter().all(high)
+        },
+    );
+    leave(&mut lab);
+
+    // One team plays, the other one stands there.
+    let mut keys = Keys::default();
+    play(
+        &mut lab,
+        "mini-football",
+        3,
+        100,
+        |i, ui| {
+            let Some(View::Football(v)) = &ui.state.view else {
+                return REST;
+            };
+            let me = v.players.iter().find(|p| p.id == v.viewer).unwrap();
+            if me.team == 1 {
+                return REST;
+            }
+            let (here, ball) = (at(me.x, me.z), v.ball);
+            let goal = at(16.0, 0.0);
+            let shot = (goal - ball).norm();
+            let behind = at(ball.x - shot.x * 1.1, ball.z - shot.z * 1.1);
+            if here.dist(behind) < 0.5 {
+                return (shot, keys.tap(i, Press::Action));
+            }
+            // Not through the ball on the way back.
+            let around = here.x > ball.x - 0.4 && (here.z - ball.z).abs() < 1.2;
+            let to = if around {
+                at(
+                    ball.x - 1.5,
+                    ball.z + if here.z > ball.z { 1.8 } else { -1.8 },
+                )
+            } else {
+                behind
+            };
+            (go(here, to), None)
+        },
+        |c| {
+            let goal = |c: &Client| matches!(view(c), Some(View::Football(v)) if v.score[0] > 0);
+            c.iter().all(goal)
+        },
+    );
+    leave(&mut lab);
+
+    let mut keys = Keys::default();
+    play(
+        &mut lab,
+        "dodgeball-arena",
+        3,
+        160,
+        |i, ui| {
+            let Some(View::Dodgeball(v)) = &ui.state.view else {
+                return REST;
+            };
+            let me = v.players.iter().find(|p| p.id == v.viewer).unwrap();
+            if me.team == 1 || me.out {
+                return REST;
+            }
+            let here = at(me.x, me.z);
+            if me.holding {
+                let Some(foe) = v.players.iter().find(|p| p.team == 1 && !p.out) else {
+                    return REST;
+                };
+                let line = at(-1.0, foe.z);
+                if here.dist(line) > 0.5 {
+                    return (go(here, line), None);
+                }
+                let way = at(foe.x, foe.z) - here;
+                return (way.norm(), keys.tap(i, Press::Action));
+            }
+            let mine = v.balls.iter().filter(|b| b.x < 0.3 && !b.held && !b.live);
+            let near = mine
+                .map(|b| at(b.x, b.z))
+                .min_by(|a, b| here.dist(*a).total_cmp(&here.dist(*b)));
+            match near {
+                Some(ball) if here.dist(ball) < 0.9 => (at(0.0, 0.0), keys.tap(i, Press::Action)),
+                Some(ball) => (go(here, ball), None),
+                None => REST,
+            }
+        },
+        |c| {
+            let hit = |c: &Client| matches!(view(c), Some(View::Dodgeball(v)) if v.players.iter().any(|p| p.team == 1 && p.out));
+            c.iter().all(hit)
+        },
+    );
+    leave(&mut lab);
+    close(lab);
+}
+
+/// The connection of one player breaks in the middle of a match. Without anybody pressing a button
+/// they are back in the world and on their own seat of the same round, and can play on.
+#[test]
+fn a_lost_connection_comes_back_to_the_running_match() {
+    let cable = Cable::default();
+    let mut lab: Lab<3> = voice_room(|i, server| match i {
+        0 => cable.to(server),
+        _ => direct(i, server),
+    });
+    enter(&mut lab);
+    let running = |_: &[Client]| true;
+    play(&mut lab, "mini-football", 2, 60, |_, _| REST, running);
+    let round = game(&lab.clients[0]).unwrap().state.round;
+    let me = game(&lab.clients[0]).unwrap().state.you.clone();
+    let seat = |c: &Client, me: &str| {
+        let players = &game(c)?.state.players;
+        players.iter().find(|p| p.id == me).map(|p| p.connected)
+    };
+    let place = |c: &Client, me: &str| match view(c) {
+        Some(View::Football(v)) => v.players.iter().find(|p| p.id == me).map(|p| at(p.x, p.z)),
+        _ => None,
+    };
+
+    cable.pull();
+    lab.wait("the client notices that it is alone", |c| {
+        c[0].state.conn != Some(ConnState::Online) && c[0].state.world.is_none()
+    });
+    lab.wait("the other one keeps playing, and the seat waits", |c| {
+        c[0].state.world.is_none() && game(&c[1]).is_some() && seat(&c[1], &me).is_some()
+    });
+    cable.plug_in();
+    lab.wait_for("back at the same match without a button", 30, |c| {
+        let same = |g: &GameUi| g.state.phase == Phase::Playing && g.state.round == round;
+        game(&c[0]).is_some_and(same) && seat(&c[1], &me) == Some(true)
+    });
+
+    let before = place(&lab.clients[1], &me).unwrap();
+    lab.clients[0].walking = at(0.0, if before.z > 0.0 { -1.0 } else { 1.0 });
+    lab.wait("the other one sees them play on", |c| {
+        place(&c[1], &me).is_some_and(|p| p.dist(before) > 1.0)
+    });
+    leave(&mut lab);
+    close(lab);
+}

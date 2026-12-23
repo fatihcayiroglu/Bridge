@@ -4,11 +4,12 @@
 import express, { Request, Response, Router } from 'express';
 import { authMiddleware} from '../middleware/auth';
 
-import { Channels, Members, Roles, Servers } from '../db/repositories';
+import { Channels, Members, Roles, Servers, Users } from '../db/repositories';
 import { PERMS, hasPermission, resolvePermissions, resolveRolePermissionResolution, actorRolePosition, canActOn, canManageRole, logAudit, validateBitmask } from '../lib/permissions';
 import { limits } from '../middleware/rateLimit';
 import { invalidatePerms } from '../lib/permCache';
-import { evictUserFromServerRooms, evictSocketsWithoutChannelAccessBestEffort } from '../lib/liveMembership';
+import { kickMember } from '../lib/memberKick';
+import { evictSocketsWithoutChannelAccessBestEffort } from '../lib/liveMembership';
 import { parsePermissionMask } from '../lib/permissionMaskInvariant';
 
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
@@ -622,6 +623,12 @@ router.delete('/:sid/members/:uid/roles/:rid', authMiddleware, limits.roles(), a
  */
 router.post('/:sid/members/:uid/kick', authMiddleware, limits.roles(), async (req: Request, res: Response) => {
   const _u = castAuthed(req).user;
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+    ? req.body as Record<string, unknown>
+    : {};
+  const reason = body.reason;
+  if (reason !== undefined && typeof reason !== 'string')
+    return void res.status(400).json({ error: 'reason must be a string' });
   const perms = await getMemberPerms(_u.id, String(req.params.sid ?? ''));
   if (!hasPermission(perms, PERMS.KICK_MEMBERS))
     return void res.status(403).json({ error: 'Missing permission: KICK_MEMBERS' });
@@ -640,9 +647,15 @@ router.post('/:sid/members/:uid/kick', authMiddleware, limits.roles(), async (re
   // P7 B2: past the moderation burst a `moderation-burst` proof is needed.
   if (!(await enforceStepUp(req, res, _u.id, 'moderation.kick'))) return;
 
-  await Members.remove(targetUserId, targetServerId);
-  invalidatePerms(targetServerId, targetUserId);
-  await evictUserFromServerRooms(req.app.get('io'), targetUserId, targetServerId);
+  const target = await Users.findById(targetUserId);
+  const kicked = await kickMember({
+    io: req.app.get('io'),
+    serverId: targetServerId,
+    actor: { id: _u.id, name: _u.displayName || _u.username },
+    target: { id: targetUserId, name: target?.username ?? '' },
+    reason: reason ?? '',
+  });
+  if (!kicked) return void res.status(409).json({ error: 'Membership changed meanwhile' });
   res.json({ kicked: true });
 });
 

@@ -225,11 +225,25 @@ describe('role authorization and persisted bitmask boundary', () => {
     instance.set('io', io);
     const res = await request(instance)
       .post(`/api/servers/${SID}/members/${LOW}/kick`)
-      .set('Authorization', `Bearer ${token(MANAGER)}`);
+      .set('Authorization', `Bearer ${token(MANAGER)}`)
+      .send({ reason: 'spam' });
     expect(res.status).toBe(200);
     expect(await db.members.findOne({ userId: LOW, serverId: SID })).toBeFalsy();
+    // This is the route a real server answers with: the kick has to be in its audit log.
+    expect(await db.auditLogs.find({ serverId: SID, action: 'kick' })).toEqual([
+      expect.objectContaining({ actorId: MANAGER, targetId: LOW, targetName: LOW, detail: 'spam' }),
+    ]);
     expect(invalidatePerms).toHaveBeenCalledWith(SID, LOW);
     expect(evictUserFromServerRooms).toHaveBeenCalledWith(io, LOW, SID);
+  });
+
+  it('refuses a reason that is not text and kicks nobody', async () => {
+    const res = await request(app())
+      .post(`/api/servers/${SID}/members/${LOW}/kick`)
+      .set('Authorization', `Bearer ${token(MANAGER)}`)
+      .send({ reason: ['no', 'text'] });
+    expect(res.status).toBe(400);
+    expect(await db.members.findOne({ userId: LOW, serverId: SID })).toBeTruthy();
   });
 
   it('returns 404 when kicking a user who is not a member', async () => {

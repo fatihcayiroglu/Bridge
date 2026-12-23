@@ -111,7 +111,7 @@ pub(crate) fn discover() -> CaptureChoices {
         CaptureChoices {
             choices: vec![CaptureChoice {
                 target: CaptureTarget::DesktopPortal,
-                name: "Ekran veya pencere seç…".into(),
+                name: crate::i18n::t(crate::i18n::Msg::ScreenPick).into(),
             }],
             errors: vec![],
         }

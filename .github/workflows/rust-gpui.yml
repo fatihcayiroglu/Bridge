@@ -67,6 +67,7 @@ jobs:
             scope: --workspace
             fmt: --all
             native: true
+            live: true
           # Only the text field: the rest of gpui-spikes are feasibility spikes, not shipped.
           - name: GPUI text field (prototypes/gpui-spikes/text-field)
             dir: prototypes/gpui-spikes
@@ -137,8 +138,20 @@ jobs:
       - name: Clippy
         run: cargo clippy --locked ${{ matrix.scope }} --all-targets -- -D warnings
 
+      # The tests that need a running server are run by hand; here they must at least keep compiling.
+      - name: Clippy (live tests)
+        if: matrix.live
+        run: cargo clippy --locked ${{ matrix.scope }} --test 'live*' -- -D warnings
+
       - name: Test
         run: cargo test --locked ${{ matrix.scope }} --no-fail-fast
+
+      # A private PipeWire with virtual devices. Only what does not depend on timing runs here.
+      - name: Audio server connections
+        if: matrix.live
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends pipewire pipewire-pulse wireplumber dbus
+          bash scripts/audio-fixture.sh cargo test --locked -p bridge-voice --test device_connections
 
   # The same game core for web clients: the module's pictures against the TypeScript ones, in V8.
   game-core-wasm:
@@ -194,3 +207,109 @@ jobs:
 
       - name: Injection into real windows
         run: cargo test --locked -p bridge-game-input --test windows -- --nocapture
+
+  # The installers, the launcher and the update path on each system, up to a rollback. The packages
+  # are unsigned and hold a stand-in for the app, so this job does not wait for the client to build.
+  installers:
+    name: Installers (${{ matrix.system }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Linux
+            os: ubuntu-24.04
+          - system: Windows
+            os: windows-2025
+          - system: macOS
+            os: macos-15
+    defaults:
+      run:
+        shell: bash
+        working-directory: prototypes/gpui-client
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+
+      - name: Install, update, roll back, uninstall
+        run: cargo test --locked -p bridge-shell --test update_flow
+
+      # WiX 5 is the last major version without a maintenance fee.
+      - name: MSI package
+        if: matrix.system == 'Windows'
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          $app = cargo test --locked -p bridge-shell --test update_flow --no-run --message-format json |
+            ConvertFrom-Json | Where-Object { $_.executable -and $_.target.name -eq 'update_flow' }
+          & shell/packaging/windows/test-msi.ps1 -Launcher target/debug/bridge-launcher.exe -App $app.executable
+
+      # In a keychain made for this run: a key written by one process is read by the next.
+      - name: Keychain
+        if: matrix.system == 'macOS'
+        working-directory: rust
+        run: |
+          security create-keychain -p '' "$RUNNER_TEMP/bridge.keychain-db"
+          security default-keychain -s "$RUNNER_TEMP/bridge.keychain-db"
+          security unlock-keychain -p '' "$RUNNER_TEMP/bridge.keychain-db"
+          mkdir "$RUNNER_TEMP/keystore"
+          export BRIDGE_OS_KEYSTORE_FIXTURE_DIR=$RUNNER_TEMP/keystore
+          export BRIDGE_OS_KEYSTORE_FIXTURE_ACCOUNT=bridge-core-fixture-ci-$GITHUB_RUN_ID
+          cargo test --locked -p bridge-core --features sqlite,os-keystore --test os_keystore -- --nocapture
+
+  # The client on the other two systems it is for. The Linux job says nothing about the code behind
+  # cfg(windows) and cfg(target_os = "macos"). No window, device or signature is involved.
+  gpui-client-native:
+    name: GPUI client (${{ matrix.system }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Windows
+            os: windows-2025
+          - system: macOS
+            os: macos-15
+    defaults:
+      run:
+        shell: bash
+        working-directory: prototypes/gpui-client
+    env:
+      # The bundled libopus asks for a CMake older than 3.5, which CMake 4 no longer imitates.
+      CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy
+          rustup default "$RUST_TOOLCHAIN"
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            prototypes/gpui-client/target
+          key: rust-gpui-client-${{ matrix.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('prototypes/gpui-client/Cargo.lock') }}
+          restore-keys: rust-gpui-client-${{ matrix.os }}-${{ env.RUST_TOOLCHAIN }}-
+
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked --workspace --exclude bridge-voice --no-fail-fast
+
+      # These measure real time and the runners have few virtual cores: one after another. Run side by
+      # side, they kept the audio threads and the independent probe waiting for up to 20 ms (Windows,
+      # run 51265566677).
+      - name: Test (audio)
+        if: '!cancelled()'
+        run: cargo test --locked -p bridge-voice --no-fail-fast -- --test-threads=1
