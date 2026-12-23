@@ -7,7 +7,7 @@ use std::{
     env,
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
     },
     thread,
     time::{Duration, Instant},
@@ -97,7 +97,11 @@ fn wait_all(clients: &mut [Client], what: &str, ready: impl Fn(&[Client]) -> boo
     // The news can be faster than the answer to the one who made the change.
     let busy = |c: &Client| {
         let s = &c.state.social;
-        s.servers.changing() || s.groups.changing() || s.assets.changing() || s.rules.list.loading
+        s.servers.changing()
+            || s.groups.changing()
+            || s.assets.changing()
+            || s.bots.changing()
+            || s.rules.list.loading
     };
     while clients.iter().any(busy) || !ready(clients) {
         if Instant::now() >= deadline {
@@ -124,13 +128,16 @@ fn wait_all(clients: &mut [Client], what: &str, ready: impl Fn(&[Client]) -> boo
     println!("PASS {what}");
 }
 
-/// Somebody who speaks into `device` until the end of the test.
+/// Somebody who speaks into `device` until the end of the test. The tests run at the same time and
+/// share devices: with one pitch for all, two speakers in opposite phase would be silence.
 fn speak(device: &'static str, over: Arc<AtomicBool>) -> thread::JoinHandle<()> {
+    static SPEAKERS: AtomicU32 = AtomicU32::new(0);
+    let pitch = 440.0 + 70.0 * SPEAKERS.fetch_add(1, Ordering::Relaxed) as f32;
     thread::spawn(move || {
         let id = format!("pulseaudio:{device}");
         let speaker = SpeakerSink::open(Some(&id), Arc::new(VoiceControls::default()));
         let speaker = speaker.expect("the virtual microphone");
-        let mut tone = ToneSource::new(440.0, 9000.0);
+        let mut tone = ToneSource::new(pitch, 9000.0);
         let mut pcm = [0; FRAME];
         let mut next = Instant::now();
         while !over.load(Ordering::Acquire) {
@@ -357,6 +364,7 @@ fn two_people_share_a_server_and_call_each_other() {
     voice_messages(both, &ids);
     assets(both);
     stage(both);
+    bots(both);
     settings(both, &password);
     profile(both);
     for client in clients {
@@ -458,6 +466,106 @@ fn wav() -> Vec<u8> {
 }
 
 /// Stickers, the pictures of the server and its owner, and the soundboard in a voice channel.
+/// What anything on the network can send to the server.
+fn post(method: &str, path: &str, token: &str, body: &str) -> String {
+    use std::io::{Read, Write};
+    let base = env::var("BRIDGE_G6_URL").unwrap();
+    let host = base.trim_start_matches("http://").trim_end_matches('/');
+    let mut stream = std::net::TcpStream::connect(host).unwrap();
+    let size = body.len();
+    let head = format!(
+        "{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\
+         Authorization: Bot {token}\r\nContent-Type: application/json\r\n\
+         Content-Length: {size}\r\n\r\n{body}"
+    );
+    stream.write_all(head.as_bytes()).unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).unwrap();
+    answer.lines().next().unwrap_or_default().to_string()
+}
+
+/// A bot is made and has a command, and a webhook writes into the channel.
+fn bots(both: &mut [Client; 2]) {
+    use bridge_gpui_client::social::{BotChange, BotWriting};
+    for client in both.iter_mut() {
+        client.state.toggle_panel(Panel::Bots);
+        client.act(|s| s.open_bots(1_000_000));
+    }
+    let page = |c: &Client| {
+        let list = &c.state.social.bots.list;
+        list.items.clone().filter(|_| !list.loading)
+    };
+    wait(both, "the bots are read", |a, b| {
+        page(a).is_some() && page(b).is_some()
+    });
+    let secret = |c: &Client| {
+        let secret = c.state.social.bots.secret.as_ref();
+        secret.map(|s| s.expose().to_string())
+    };
+    both[0].state.write_bot(Some(BotWriting::Bot));
+    both[0].act(|s| s.submit_bot("Zar botu", "zar atar"));
+    wait(both, "a bot is made and has a token", |a, _| {
+        secret(a).is_some() && page(a).is_some_and(|p| p.own.len() == 1)
+    });
+    let token = secret(&both[0]).unwrap();
+    let command = r#"{"commands":[{"name":"zar","description":"Zar at","usage":"6"}]}"#;
+    let path = "/api/v1/bots/me/slash-commands";
+    let answer = post("PATCH", path, &token, command);
+    assert!(answer.contains(" 200 "), "{answer}");
+    both[0].act(|s| s.open_bots(2_000_000));
+    wait(both, "its command is listed", |a, _| {
+        page(a).is_some_and(|p| p.commands.len() == 1 && p.commands[0].name == "zar")
+    });
+    let other = page(&both[1]).unwrap();
+    assert!(other.own.is_empty() && other.commands.is_empty(), "no role");
+
+    let id = page(&both[0]).unwrap().own[0].id.clone();
+    let renew = BotChange::NewToken(id.clone());
+    assert!(both[0].state.change_bots(renew.clone()).is_empty(), "asked");
+    both[0].act(|s| s.change_bots(renew));
+    wait(both, "it has another token", |a, _| {
+        secret(a).is_some_and(|now| now != token)
+    });
+    let answer = post("PATCH", path, &token, command);
+    assert!(answer.contains(" 401 "), "the last one: {answer}");
+    let publish = BotChange::Publish {
+        id: id.clone(),
+        on: true,
+    };
+    both[0].act(|s| s.change_bots(publish));
+    wait(both, "it is public", |a, _| {
+        page(a).is_some_and(|p| p.own[0].public)
+    });
+
+    both[0].state.write_bot(Some(BotWriting::Hook));
+    both[0].act(|s| s.submit_bot("Derleme", ""));
+    wait(both, "a webhook is made", |a, _| {
+        secret(a).is_some_and(|s| s.contains("/webhooks/"))
+            && page(a).is_some_and(|p| p.hooks.len() == 1)
+    });
+    let address = secret(&both[0]).unwrap();
+    let at = address.find("/api/").unwrap();
+    let answer = post("POST", &address[at..], "", r#"{"content":"derleme bitti"}"#);
+    assert!(answer.contains(" 200 "), "{answer}");
+    wait(both, "its message is there for both", |a, b| {
+        [a, b].into_iter().all(|c| {
+            let row = c.state.current_log().and_then(|log| log.rows.last());
+            row.is_some_and(|row| row.content == "derleme bitti" && row.author == "Derleme")
+        })
+    });
+    let hook = page(&both[0]).unwrap().hooks[0].id.clone();
+    for gone in [BotChange::DeleteHook(hook), BotChange::Delete(id)] {
+        assert!(both[0].state.change_bots(gone.clone()).is_empty(), "asked");
+        both[0].act(|s| s.change_bots(gone));
+        wait(both, "one is deleted", |a, _| page(a).is_some());
+    }
+    let left = page(&both[0]).unwrap();
+    assert!(left.own.is_empty() && left.hooks.is_empty());
+    for client in both.iter_mut() {
+        client.state.toggle_panel(Panel::Bots);
+    }
+}
+
 /// The first one speaks to the second, who listens without a microphone until called up.
 fn stage(both: &mut [Client; 2]) {
     use bridge_gpui_client::stage::Act;

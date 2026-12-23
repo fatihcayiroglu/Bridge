@@ -23,6 +23,7 @@
 //! returned `JoinHandle`s / channel receivers from GPUI's executor (both are runtime-agnostic).
 
 mod assets;
+mod bots;
 mod calls;
 pub mod events;
 pub mod forum;
@@ -67,6 +68,7 @@ pub use assets::{
     PICTURE_BYTES, PictureOf, SOUND_BYTES, STICKER_BYTES, STICKERS_AT_ONCE, Sound, SoundPage,
     SoundView, StickerItem, StickerPack,
 };
+pub use bots::{BOT_NAME_MAX, BotCommand, ListedBot, ServerBot, Webhook};
 pub use calls::{IceConfig, IceServer};
 pub use polls::{
     NewPoll, POLL_OPTION_MAX, POLL_OPTIONS, POLL_QUESTION_MAX, Poll, PollOption,

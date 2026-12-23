@@ -1005,6 +1005,7 @@ pub enum Panel {
     Profile,
     Stickers,
     Sounds,
+    Bots,
 }
 
 /// A destructive moderation request is bound to its originating identity and scope.

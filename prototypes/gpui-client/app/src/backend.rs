@@ -2571,6 +2571,60 @@ async fn change_stickers(
     }
 }
 
+/// What the change says only once, if it says something.
+async fn change_bots(
+    api: &Api,
+    token: &str,
+    scope: &social::BotScope,
+    change: &social::BotChange,
+) -> bridge_net::Result<Option<Secret>> {
+    use social::BotChange;
+    let server = &scope.server;
+    let channel = || scope.channel.as_deref().unwrap_or_default();
+    let said = match change {
+        BotChange::Create { name, about } => api.new_bot(token, server, name, about).await?,
+        BotChange::NewToken(id) => api.new_bot_token(token, server, id).await?,
+        BotChange::CreateHook(name) => api.new_webhook(token, channel(), name).await?,
+        silent => {
+            match silent {
+                BotChange::Publish { id, on } => api.publish_bot(token, server, id, *on).await,
+                BotChange::Delete(id) => api.delete_bot(token, server, id).await,
+                BotChange::Install { id, scopes } => {
+                    api.install_bot(token, server, id, scopes).await
+                }
+                BotChange::Uninstall(id) => api.uninstall_bot(token, server, id).await,
+                BotChange::DeleteHook(id) => api.delete_webhook(token, channel(), id).await,
+                _ => Ok(()),
+            }?;
+            return Ok(None);
+        }
+    };
+    Ok(Some(Secret::new(said)))
+}
+
+async fn bot_page(
+    api: &Api,
+    token: &str,
+    scope: &social::BotScope,
+) -> bridge_net::Result<social::BotPage> {
+    let server = &scope.server;
+    let mut page = social::BotPage::default();
+    if scope.commands {
+        page.commands = api.bot_commands(token, server).await?;
+    }
+    if scope.manage {
+        (page.own, page.listed, page.installed) = tokio::try_join!(
+            api.server_bots(token, server),
+            api.listed_bots(token, ""),
+            api.installed_bots(token, server),
+        )?;
+    }
+    if let Some(channel) = &scope.channel {
+        page.hooks = api.webhooks(token, channel).await?;
+    }
+    Ok(page)
+}
+
 async fn change_sounds(
     api: &Api,
     token: &str,
@@ -2984,6 +3038,22 @@ async fn social_exec(
                 generation,
                 change,
                 result: made.map_err(|e| err_text(&e)),
+            }
+        }
+        Cmd::Bots {
+            generation,
+            scope,
+            change,
+        } => {
+            let made = match &change {
+                None => Ok(None),
+                Some(change) => change_bots(api, token, &scope, change).await,
+            };
+            let page = bot_page(api, token, &scope).await;
+            Event::Bots {
+                generation,
+                made: made.map_err(|e| err_text(&e)),
+                result: page.map_err(|e| err_text(&e)),
             }
         }
         Cmd::Stickers {

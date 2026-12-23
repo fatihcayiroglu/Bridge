@@ -110,7 +110,13 @@ fn sounds_path(server: &str) -> String {
 
 impl Api {
     /// For answers that have no body, or none that matters.
-    async fn finish(&self, method: Method, path: &str, token: &str, body: RawBody) -> Result<()> {
+    pub(crate) async fn finish(
+        &self,
+        method: Method,
+        path: &str,
+        token: &str,
+        body: RawBody,
+    ) -> Result<()> {
         let (status, _, body) = self.raw(method, path, token, body).await?;
         if status.is_success() {
             Ok(())

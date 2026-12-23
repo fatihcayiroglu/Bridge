@@ -6,6 +6,8 @@
 
 mod asset_view;
 mod assets;
+mod bot_view;
+mod bots;
 mod channels;
 mod events;
 mod forum;
@@ -19,6 +21,7 @@ pub(crate) mod view;
 pub use assets::{
     Assets, LOUDNESS, Loudness, Naming, STICKER_NAME_MAX, SoundChange, StickerChange,
 };
+pub use bots::{BotChange, BotPage, BotScope, BotWriting, Bots};
 pub use channels::{BITRATES, CategoryChange, Rules, heading_above};
 pub use events::{EventChange, EventPage, EventRef, EventWriting, Events, event_ref};
 pub use forum::{Forum, ForumChange};
@@ -41,7 +44,7 @@ use bridge_net::{
 
 use crate::i18n::{self, Msg};
 use crate::messaging::ConvKey;
-use crate::state::{AppState, Command, ConnState, Delivery, Panel};
+use crate::state::{AppState, Command, ConnState, Delivery, Panel, Secret};
 pub(crate) use view::channel_name;
 use view::when;
 
@@ -134,6 +137,12 @@ pub enum Cmd {
         change: Option<ProfileChange>,
     },
     /// Make the change, if any, then read the packs.
+    /// Make the change, if any, then read what the scope says.
+    Bots {
+        generation: u64,
+        scope: BotScope,
+        change: Option<BotChange>,
+    },
     Stickers {
         generation: u64,
         server_id: String,
@@ -263,6 +272,12 @@ pub enum Event {
         refused: Option<String>,
         me: Option<User>,
     },
+    Bots {
+        generation: u64,
+        /// What the server says only once, when the change made something.
+        made: Result<Option<Secret>, String>,
+        result: Result<BotPage, String>,
+    },
     Stickers {
         generation: u64,
         refused: Option<String>,
@@ -366,6 +381,7 @@ pub struct Social {
     pub groups: Groups,
     pub profile: Profile,
     pub assets: Assets,
+    pub bots: Bots,
     /// Counts on when the account changes, so that no answer to the last one fits.
     generation: u64,
 }
@@ -389,6 +405,7 @@ impl Social {
         self.servers = Servers::of_another_account();
         self.profile = Profile::of_another_account();
         self.assets = Assets::of_another_account();
+        self.bots = Bots::of_another_account();
     }
 
     /// What is known stays on screen until the new answer is there.
@@ -410,6 +427,7 @@ impl Social {
         self.groups.interrupted();
         self.profile.interrupted();
         self.assets.interrupted();
+        self.bots.interrupted();
         self.permissions = None;
         self.permissions_asked = None;
     }
@@ -662,6 +680,7 @@ impl AppState {
         due.extend(self.events_due(now));
         due.extend(self.later_due(now));
         due.extend(self.assets_due(now));
+        due.extend(self.bots_due(now));
         due
     }
 
@@ -769,6 +788,11 @@ impl AppState {
                 refused,
                 result,
             } => self.apply_sounds(generation, refused, result),
+            Event::Bots {
+                generation,
+                made,
+                result,
+            } => self.apply_bots(generation, made, result),
             Event::Failed(why) => self.inbox.notice = Some(why),
             Event::Kept(result) => {
                 self.say(match result {

@@ -1764,6 +1764,11 @@ impl ClientView {
             }
             self.event_guest.update(cx, |f, cx| f.set_text("", cx));
         }
+        if std::mem::take(&mut self.state.social.bots.clear_fields) {
+            for field in &self.bot_fields {
+                field.update(cx, |f, cx| f.set_text("", cx));
+            }
+        }
         if let Some(name) = self.state.social.assets.fill.take() {
             self.asset_name.update(cx, |f, cx| f.set_text(&name, cx));
         }

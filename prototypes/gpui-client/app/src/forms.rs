@@ -63,6 +63,8 @@ pub enum Field {
     EventGuest,
     AssetName,
     StageTopic,
+    BotName,
+    BotAbout,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,10 +117,12 @@ pub enum Button {
     CancelAsset,
     SaveTopic,
     CancelTopic,
+    SaveBot,
+    CancelBot,
 }
 
 impl Field {
-    pub const ALL: [Field; 33] = [
+    pub const ALL: [Field; 35] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -152,6 +156,8 @@ impl Field {
         Field::EventGuest,
         Field::AssetName,
         Field::StageTopic,
+        Field::BotName,
+        Field::BotAbout,
     ];
 
     pub fn id(self) -> NodeId {
@@ -191,14 +197,15 @@ impl Field {
             Field::EventEnd => Msg::EventEnd,
             Field::EventTimes => Msg::EventTimes,
             Field::EventGuest => Msg::EventGuest,
-            Field::AssetName => Msg::AssetName,
+            Field::AssetName | Field::BotName => Msg::AssetName,
+            Field::BotAbout => Msg::EventAbout,
             Field::StageTopic => Msg::ChannelTopic,
         }
     }
 }
 
 impl Button {
-    pub const ALL: [Button; 48] = [
+    pub const ALL: [Button; 50] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -247,6 +254,8 @@ impl Button {
         Button::CancelAsset,
         Button::SaveTopic,
         Button::CancelTopic,
+        Button::SaveBot,
+        Button::CancelBot,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -301,7 +310,8 @@ impl Button {
             | Button::CancelGroup
             | Button::CancelEvent
             | Button::CancelAsset
-            | Button::CancelTopic => Msg::ModerationCancel,
+            | Button::CancelTopic
+            | Button::CancelBot => Msg::ModerationCancel,
             Button::ChooseStickers => Msg::AssetChooseFiles,
             Button::EventOnce => Msg::EventOnce,
             Button::EventDaily => Msg::EventDaily,
@@ -323,7 +333,8 @@ impl Button {
             | Button::SaveGroup
             | Button::SaveEvent
             | Button::SaveAsset
-            | Button::SaveTopic => Msg::Save,
+            | Button::SaveTopic
+            | Button::SaveBot => Msg::Save,
             Button::SaveStatus => Msg::ProfileStatusSave,
             Button::CreatePoll => Msg::PollCreate,
             Button::SendLater => Msg::LaterAdd,
@@ -379,6 +390,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
             let Some(prompt) = moderation.and_then(|m| m.step_up_prompt.as_ref()) else {
                 return report(l, state)
                     .or_else(|| stage(l, state))
+                    .or_else(|| bot(l, state))
                     .or_else(|| friend(l, state))
                     .or_else(|| poll(l, state))
                     .or_else(|| later(l, state))
@@ -610,6 +622,32 @@ pub fn event(l: Locale, state: &AppState) -> Option<Form> {
     Some(form)
 }
 
+/// A new bot, or a new webhook of the open channel.
+pub fn bot(l: Locale, state: &AppState) -> Option<Form> {
+    let bots = &state.social.bots;
+    let writing = bots.writing?;
+    if !state.is_panel_open(Panel::Bots) || covered(state) {
+        return None;
+    }
+    let (title, hint) = match writing {
+        crate::social::BotWriting::Bot => (Msg::BotNew, Msg::BotNewHint),
+        crate::social::BotWriting::Hook => (Msg::WebhookNew, Msg::WebhookNewHint),
+    };
+    let hook = writing == crate::social::BotWriting::Hook;
+    let fields = [Field::BotName, Field::BotAbout];
+    let buttons = [Button::SaveBot, Button::CancelBot];
+    Some(Form {
+        title: i18n::text(l, title).into(),
+        hint: Some(i18n::text(l, hint).into()),
+        choices: vec![],
+        chosen: None,
+        fields: fields[..2 - usize::from(hook)].to_vec(),
+        // Nothing to send twice while the server answers.
+        buttons: buttons[usize::from(bots.changing())..].to_vec(),
+        error: bots.refused.clone(),
+    })
+}
+
 /// The topic of the stage this person is at.
 pub fn stage(l: Locale, state: &AppState) -> Option<Form> {
     let stage = state.stage.as_ref();
@@ -803,6 +841,8 @@ impl ClientView {
             Field::EventGuest => &self.event_guest,
             Field::AssetName => &self.asset_name,
             Field::StageTopic => &self.stage_topic,
+            Field::BotName => &self.bot_fields[0],
+            Field::BotAbout => &self.bot_fields[1],
             Field::ChannelTopic => &self.topic_field,
             Field::DisplayName => &self.profile_fields[0],
             Field::Bio => &self.profile_fields[1],
@@ -864,6 +904,8 @@ impl ClientView {
             }
             Button::ChooseStickers | Button::SaveAsset => self.submit_asset(cx),
             Button::CancelAsset => self.cancel_asset(cx),
+            Button::SaveBot => self.submit_bot(cx),
+            Button::CancelBot => self.write_bot(None, cx),
             Button::SaveTopic => self.submit_stage_topic(cx),
             Button::CancelTopic => self.write_stage_topic(false, cx),
             Button::SaveProfile => self.save_profile(cx),

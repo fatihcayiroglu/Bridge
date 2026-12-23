@@ -2984,6 +2984,76 @@ mod presses {
     }
 
     #[gpui::test]
+    fn bots_are_managed_without_a_mouse(cx: &mut TestAppContext) {
+        use bridge_gpui_client::social::{BotChange, BotPage};
+        let mut h = with_messages(cx);
+        h.feed(NetEvent::Social(SocialEvent::Permissions {
+            server_id: "s1".into(),
+            bits: Some(1 << 30),
+        }));
+        h.view.update(h.cx, |v, cx| v.toggle_panel(Panel::Bots, cx));
+        let asked = |h: &mut Harness| match social(h.drain()) {
+            SocialCmd::Bots {
+                generation, change, ..
+            } => (generation, change),
+            other => panic!("{other:?}"),
+        };
+        let answer = |h: &mut Harness, generation, secret: Option<&str>| {
+            let listed = json!([{"id": "l1", "name": "Müzik", "installable": true,
+                "requestedScopes": ["commands", "messages:reply"]}]);
+            let page = BotPage {
+                commands: serde_json::from_value(json!([{"name": "zar", "botName": "Z"}])).unwrap(),
+                listed: serde_json::from_value(listed).unwrap(),
+                ..BotPage::default()
+            };
+            h.feed(NetEvent::Social(SocialEvent::Bots {
+                generation,
+                made: Ok(secret.map(Secret::new)),
+                result: Ok(page),
+            }));
+        };
+        let (generation, _) = asked(&mut h);
+        answer(&mut h, generation, None);
+        let new = h.button("Bot oluştur").unwrap();
+        h.ask(new, Action::Click);
+        let name = field(&mut h, "Ad").unwrap();
+        h.ask(name, Action::Focus);
+        h.cx.simulate_input("Zar");
+        let save = h.button("Kaydet").unwrap();
+        h.ask(save, Action::Click);
+        let (generation, change) = asked(&mut h);
+        assert!(matches!(change, Some(BotChange::Create { name, .. }) if name == "Zar"));
+        answer(&mut h, generation, Some("çok-gizli"));
+        let shown = h.nodes().0;
+        let told = shown
+            .iter()
+            .any(|(_, n)| format!("{n:?}").contains("çok-gizli"));
+        assert!(!told, "the token stays off the screen");
+        let copy = h.button("Gizli değeri kopyala").unwrap();
+        h.ask(copy, Action::Click);
+        let copied = h.cx.read_from_clipboard().and_then(|c| c.text());
+        assert_eq!(copied.as_deref(), Some("çok-gizli"));
+        let done = h.button("Kapat").unwrap();
+        h.ask(done, Action::Click);
+        assert!(h.button("Gizli değeri kopyala").is_none());
+
+        let add = h.button_like("Sunucuya ekle: Müzik").unwrap();
+        h.ask(add, Action::Click);
+        assert!(h.drain().is_empty(), "asked first");
+        let add = h.button("Sunucuya ekle: Müzik").unwrap();
+        h.ask(add, Action::Click);
+        assert!(
+            matches!(asked(&mut h).1, Some(BotChange::Install { scopes, .. }) if scopes.len() == 2)
+        );
+        let write = h.button("/zar komutunu yaz").unwrap();
+        h.ask(write, Action::Click);
+        let text = h
+            .view
+            .read_with(h.cx, |v, cx| v.composer.read(cx).text().to_string());
+        assert_eq!(text, "/zar ");
+    }
+
+    #[gpui::test]
     fn stickers_and_sounds_are_used_without_a_mouse(cx: &mut TestAppContext) {
         use bridge_gpui_client::{notes, social::StickerChange};
         let mut h = with_messages(cx);

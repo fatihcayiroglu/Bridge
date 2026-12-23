@@ -378,6 +378,8 @@ pub struct ClientView {
     pub event_guest: Entity<TextField>,
     pub asset_name: Entity<TextField>,
     pub stage_topic: Entity<TextField>,
+    /// Name and description.
+    pub bot_fields: [Entity<TextField>; 2],
     pub server_field: Entity<TextField>,
     pub topic_field: Entity<TextField>,
     /// Name, about, pronouns, the words of the status.
@@ -602,6 +604,15 @@ impl ClientView {
             }
         })
         .detach();
+        let bot_fields = [bridge_net::BOT_NAME_MAX, 500].map(|most| cx.new(single_line("", most)));
+        for field in &bot_fields {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_bot(cx);
+                }
+            })
+            .detach();
+        }
         let stage_topic = cx.new(single_line("", crate::stage::TOPIC_MAX));
         cx.subscribe(&stage_topic, |this, _, ev: &TextFieldEvent, cx| {
             if let TextFieldEvent::Submitted(_) = ev {
@@ -834,6 +845,7 @@ impl ClientView {
             event_guest,
             asset_name,
             stage_topic,
+            bot_fields,
             server_field,
             topic_field,
             profile_fields,
@@ -6410,6 +6422,11 @@ impl ClientView {
                     self.fill_now(cx);
                     commands
                 }
+                Panel::Bots => {
+                    let commands = self.state.open_bots(now_ms() as i64);
+                    self.fill_now(cx);
+                    commands
+                }
                 Panel::Events => {
                     self.write_event(None, cx);
                     self.state.open_events(now_ms() as i64)
@@ -6443,6 +6460,7 @@ impl ClientView {
             (Panel::Events, "📅", Msg::Events),
             (Panel::Stickers, "🧩", Msg::Stickers),
             (Panel::Sounds, "📯", Msg::Soundboard),
+            (Panel::Bots, "🧰", Msg::Bots),
             (Panel::Groups, "👪", Msg::Groups),
             (Panel::Servers, "➕", Msg::ServerAdd),
             (Panel::Profile, "👤", Msg::Profile),
@@ -7870,6 +7888,9 @@ impl ClientView {
                     })
                     .when(self.state.is_panel_open(Panel::Stickers), |d| {
                         d.child(self.stickers_panel(cx))
+                    })
+                    .when(self.state.is_panel_open(Panel::Bots), |d| {
+                        d.child(self.bots_panel(cx))
                     })
                     .when(self.state.is_panel_open(Panel::Sounds), |d| {
                         d.child(self.sounds_panel(cx))
