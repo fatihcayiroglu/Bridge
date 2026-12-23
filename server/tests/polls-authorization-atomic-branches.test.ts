@@ -401,3 +401,28 @@ describe('düzenleme doğrulaması', () => {
     expect(res.body.error).toBe('allowVoteChange must be a boolean');
   });
 });
+
+describe('an expired channel', () => {
+  it('has no polls to read, vote in, change or add to, also for their creator', async () => {
+    const p = poll();
+    await db.polls.insert(p);
+    const as = <T extends request.Test>(req: T): T => req.set('Authorization', `Bearer ${token(OWNER)}`);
+    const list = `/api/channels/${OPEN_CH}/polls`;
+    const one = `/api/polls/${p._id}`;
+    expect((await as(request(app).get(one))).status).toBe(200);
+
+    await db.channels.update({ _id: OPEN_CH }, { $set: { expiresAt: Date.now() - 1, expiryVersion: 1 } });
+    const answers = [
+      await as(request(app).get(list)),
+      await as(request(app).post(list)).send({ question: 'Yeni?', options: ['a', 'b'] }),
+      await as(request(app).get(one)),
+      await as(request(app).post(`${one}/vote`)).send({ optionIds: ['0'] }),
+      await as(request(app).delete(`${one}/vote`)),
+      await as(request(app).post(`${one}/close`)),
+      await as(request(app).patch(one)).send({ question: 'Başka?' }),
+      await as(request(app).delete(one)),
+    ];
+    expect(answers.map(a => a.status)).toEqual(Array(8).fill(404));
+    expect(await db.polls.find({})).toEqual([p]);
+  });
+});

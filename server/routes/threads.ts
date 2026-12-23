@@ -13,6 +13,7 @@ import { checkMessageContent, contentRefusalHttp, type MessageContentRefusal } f
 import logger from '../lib/logger';
 import { isMemberTimedOut, parseMemberTimeoutUntil } from '../lib/memberTimeout';
 import { channelContentAvailability } from '../lib/channelContentAvailability';
+import { requireLiveChannelContent } from '../lib/requireLiveChannelContent';
 import { captureReportEvidence } from '../lib/reportEvidence';
 import { parseReportRequest } from '../lib/reportRequest';
 import { invalidateChannelMessages } from '../lib/messageCache';
@@ -36,17 +37,6 @@ function sendContentRefusal(res: express.Response, refusal: MessageContentRefusa
 async function canReadThread(userId: string, thread: { serverId: string; channelId: string }): Promise<boolean> {
   const perms = await channelPermissions(userId, thread.serverId, thread.channelId);
   return hasPermission(perms, PERMS.VIEW_CHANNELS) && hasPermission(perms, PERMS.READ_HISTORY);
-}
-
-async function requireLiveChannelContent(channelId: string, serverId: string, res: express.Response): Promise<boolean> {
-  const availability = await channelContentAvailability(channelId, serverId);
-  if (availability === 'live') return true;
-  if (availability === 'unavailable') {
-    res.status(503).json({ error: 'Channel availability could not be verified' });
-  } else {
-    res.status(404).json({ error: 'Channel not found' });
-  }
-  return false;
 }
 
 /** Tags as stored: PostgreSQL returns the JSONB column as an array, older rows and tests hold JSON text. */
