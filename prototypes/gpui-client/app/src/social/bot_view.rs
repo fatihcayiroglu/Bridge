@@ -1,6 +1,6 @@
 //! The panel of bots, their commands, the catalog, and webhooks.
 
-use bridge_net::{BotCommand, ListedBot, ServerBot, Webhook};
+use bridge_net::{BotCommand, FEED_EVENTS, Feed, FeedDraft, ListedBot, ServerBot, Webhook};
 use gpui::{AnyElement, Context, Focusable, IntoElement, div, prelude::*, px, rgb};
 
 use super::view::{GREY, RED, heading, line, panel, row, state_of};
@@ -16,8 +16,16 @@ impl ClientView {
     }
 
     pub(crate) fn submit_bot(&mut self, cx: &mut Context<Self>) {
-        let [name, about] = [0, 1].map(|i| self.bot_fields[i].read(cx).text().to_string());
-        self.act(|s| s.submit_bot(&name, &about), cx);
+        let texts = [0, 1, 2, 3].map(|i| self.bot_fields[i].read(cx).text().to_string());
+        let [name, about, address, secret] = texts;
+        let feed = matches!(self.state.social.bots.writing, Some(BotWriting::Feed(_)));
+        self.act(
+            |s| match feed {
+                true => s.submit_feed(&name, &address, &secret),
+                false => s.submit_bot(&name, &about),
+            },
+            cx,
+        );
         cx.notify();
     }
 
@@ -73,18 +81,20 @@ impl ClientView {
         let new = [
             (manage, BotWriting::Bot, "bot-new", Msg::BotNew),
             (hooks, BotWriting::Hook, "webhook-new", Msg::WebhookNew),
+            (manage, BotWriting::Feed(None), "feed-new", Msg::FeedNew),
         ];
         let new = new
             .into_iter()
             .filter(|(may, ..)| *may && form.is_none())
             .map(|(_, writing, key, label)| {
                 self.small(key.into(), label, "", cx, move |v, cx| {
-                    v.write_bot(Some(writing), cx)
+                    v.write_bot(Some(writing.clone()), cx)
                 })
             });
         let mut view = panel("bots-panel", Msg::Bots)
             .child(row().children(new))
             .children(form.map(|form| self.form_view(&form, cx)))
+            .children(self.feed_events(cx))
             .children(self.bot_secret(cx))
             .children(state_of(
                 &bots.list,
@@ -117,6 +127,11 @@ impl ClientView {
                 let here = page.installed.contains(&bot.id);
                 self.listed_bot(bot, here, cx)
             }));
+        }
+        if manage {
+            view = view
+                .child(heading(t(Msg::Feeds)))
+                .children(page.feeds.iter().map(|feed| self.feed(feed, cx)));
         }
         if hooks {
             view = view
@@ -268,4 +283,97 @@ impl ClientView {
         );
         row().child(line(hook.name.clone(), 0xf2f3f5)).child(delete)
     }
+
+    /// Chosen under the form of a program that is told about them.
+    fn feed_events(&self, cx: &Context<Self>) -> Option<gpui::Div> {
+        let bots = &self.state.social.bots;
+        let form = crate::forms::bot(i18n::locale(), &self.state);
+        let shown = form.is_some() && matches!(bots.writing, Some(BotWriting::Feed(_)));
+        let events = FEED_EVENTS.iter().map(|event| {
+            let on = bots.feed_events.iter().any(|chosen| chosen == event);
+            let name = event_name(event);
+            let mark = if on { "☑" } else { "☐" };
+            let look = div().px_1().child(format!("{mark} {name}"));
+            let press = Press::new(format!("feed-event-{event}"), name);
+            self.press(look, press.on(on), cx, move |v, _, cx| {
+                v.state.toggle_feed_event(event);
+                cx.notify();
+            })
+        });
+        shown.then(|| row().children(events))
+    }
+
+    fn feed(&self, feed: &Feed, cx: &Context<Self>) -> gpui::Div {
+        let (id, name) = (&feed.id, feed.name.as_str());
+        let turn = BotChange::Feed {
+            id: Some(id.clone()),
+            draft: FeedDraft {
+                enabled: Some(!feed.enabled),
+                ..FeedDraft::default()
+            },
+        };
+        let on = {
+            let label = format!("{}: {name}", t(Msg::FeedOn));
+            let press = Press::new(format!("feed-on-{id}"), label).on(feed.enabled);
+            let mark = if feed.enabled { "☑" } else { "☐" };
+            let look = div().px_1().child(format!("{mark} {}", t(Msg::FeedOn)));
+            self.press(look, press, cx, move |v, _, cx| {
+                v.act(|s| s.change_bots(turn.clone()), cx);
+                cx.notify();
+            })
+        };
+        let edit = self.small(format!("feed-edit-{id}"), Msg::Edit, name, cx, {
+            let writing = BotWriting::Feed(Some(id.clone()));
+            move |v, cx| v.write_bot(Some(writing.clone()), cx)
+        });
+        let try_it = self.bot_button(
+            &format!("feed-try-{id}"),
+            Msg::FeedTry,
+            name,
+            BotChange::TryFeed(id.clone()),
+            cx,
+        );
+        let delete = self.bot_ask(
+            &format!("feed-delete-{id}"),
+            (Msg::Delete, name),
+            None,
+            BotChange::DeleteFeed(id.clone()),
+            cx,
+        );
+        let events: Vec<_> = feed.events.iter().map(|event| event_name(event)).collect();
+        let status = feed.last_status.filter(|status| *status > 0);
+        let last = match (&feed.last_error, status) {
+            (Some(why), _) if feed.consecutive_failures > 0 => {
+                Some(line(i18n::tf(Msg::FeedFailed, &[("why", why)]), RED))
+            }
+            (_, Some(status)) => {
+                let status = format!("HTTP {status}");
+                let said = i18n::tf(Msg::FeedDelivered, &[("status", &status)]);
+                Some(line(said, GREY))
+            }
+            _ => None,
+        };
+        div()
+            .child(row().child(line(name.to_string(), 0xf2f3f5)).child(line(
+                format!("{} · {}", feed.host(), events.join(", ")),
+                GREY,
+            )))
+            .children(last)
+            .child(row().child(on).child(edit).child(try_it).child(delete))
+    }
+}
+
+/// An event this version does not know is shown as the server writes it.
+fn event_name(event: &str) -> String {
+    let known = [
+        Msg::FeedAll,
+        Msg::FeedMessage,
+        Msg::FeedMessageGone,
+        Msg::FeedJoin,
+        Msg::FeedLeave,
+        Msg::FeedChannel,
+        Msg::FeedChannelGone,
+    ];
+    let at = FEED_EVENTS.iter().position(|one| *one == event);
+    at.map_or(event.to_string(), |at| t(known[at]).to_string())
 }

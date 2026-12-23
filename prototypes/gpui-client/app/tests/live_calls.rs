@@ -334,7 +334,7 @@ fn managed(all: &mut [Client], ids: &[String; 3]) {
             .map(|g| (g.name.clone(), g.members.len()))
     };
     all[0].state.write_group(Some(GroupWriting::Rename));
-    all[0].act(|s| s.submit_group("Takım"));
+    all[0].act(|s| s.submit_group("Takım", "🎲"));
     wait_all(all, "everybody sees the new name", |all| {
         all.iter().all(|c| title(c) == Some(("Takım".into(), 3)))
     });
@@ -695,6 +695,38 @@ fn bots(both: &mut [Client; 2]) {
         })
     });
     let hook = page(&both[0]).unwrap().hooks[0].id.clone();
+
+    // Another program is told about events; nothing is sent to it here.
+    both[0].state.write_bot(Some(BotWriting::Feed(None)));
+    both[0].state.toggle_feed_event("message:new");
+    both[0].state.toggle_feed_event("channel:deleted");
+    both[0].act(|s| s.submit_feed("CI", "http://127.0.0.1:1/x", ""));
+    wait(both, "an inner address is refused", |a, _| {
+        a.state.social.bots.refused.is_some() && page(a).is_some()
+    });
+    both[0].act(|s| s.submit_feed("CI", "https://example.com/gizli", "anahtar"));
+    wait(both, "a program is told", |a, _| {
+        page(a).is_some_and(|p| p.feeds.len() == 1 && p.feeds[0].enabled)
+    });
+    let feed = page(&both[0]).unwrap().feeds[0].clone();
+    assert_eq!(feed.events, ["channel:deleted"]);
+    let off = BotChange::Feed {
+        id: Some(feed.id.clone()),
+        draft: bridge_net::FeedDraft {
+            enabled: Some(false),
+            ..Default::default()
+        },
+    };
+    both[0].act(|s| s.change_bots(off));
+    wait(both, "it is off", |a, _| {
+        page(a).is_some_and(|p| !p.feeds[0].enabled)
+    });
+    let gone = BotChange::DeleteFeed(feed.id);
+    assert!(both[0].state.change_bots(gone.clone()).is_empty(), "asked");
+    both[0].act(|s| s.change_bots(gone));
+    wait(both, "it is gone", |a, _| {
+        page(a).is_some_and(|p| p.feeds.is_empty())
+    });
     for gone in [BotChange::DeleteHook(hook), BotChange::Delete(id)] {
         assert!(both[0].state.change_bots(gone.clone()).is_empty(), "asked");
         both[0].act(|s| s.change_bots(gone));

@@ -16,11 +16,13 @@ pub const GROUP_MOST: usize = 20;
 pub enum GroupChange {
     Create {
         name: String,
+        icon: String,
         members: Vec<String>,
     },
     Rename {
         group_id: String,
         name: String,
+        icon: String,
     },
     Add {
         group_id: String,
@@ -86,6 +88,11 @@ impl AppState {
         }
     }
 
+    pub fn group_icon(&self, id: &str) -> &str {
+        let icon = self.inbox.groups.get(id).and_then(|g| g.icon.as_deref());
+        icon.unwrap_or("👥")
+    }
+
     pub fn owns_group(&self) -> bool {
         let owner = self.open_group().and_then(|g| g.owner_id.as_deref());
         owner.is_some() && owner == self.me_id()
@@ -99,17 +106,17 @@ impl AppState {
     pub fn write_group(&mut self, writing: Option<GroupWriting>) {
         let owner = self.owns_group();
         let writing = writing.filter(|w| *w == GroupWriting::New || owner);
-        let name = match writing {
-            Some(GroupWriting::Rename) => self.open_group().map(|group| group.name.clone()),
-            _ => None,
-        };
+        let group = self
+            .open_group()
+            .filter(|_| writing == Some(GroupWriting::Rename));
+        let texts = group.map(|group| [group.name.clone(), group.icon.clone().unwrap_or_default()]);
         let groups = &mut self.social.groups;
         groups.writing = writing;
         groups.refused = None;
         groups.asking = None;
         groups.picked.clear();
         // One name is written at a time, in one field.
-        self.social.servers.fill = Some([name.unwrap_or_default(), String::new()]);
+        self.social.servers.fill = Some(texts.unwrap_or_default());
     }
 
     /// The friends who can still be put into the open group, or into the new one.
@@ -144,8 +151,8 @@ impl AppState {
         s(Cmd::Group { generation, change })
     }
 
-    pub fn submit_group(&mut self, name: &str) -> Vec<Command> {
-        let name = name.trim().to_string();
+    pub fn submit_group(&mut self, name: &str, icon: &str) -> Vec<Command> {
+        let [name, icon] = [name, icon].map(|text| text.trim().to_string());
         let groups = &self.social.groups;
         let members: Vec<String> = groups.picked.iter().cloned().collect();
         let open = self.open_group().map(|group| group.id.clone());
@@ -154,10 +161,18 @@ impl AppState {
             Some(_) if name.is_empty() => Msg::GroupNameNeeded,
             Some(GroupWriting::New) if members.is_empty() => Msg::GroupNobody,
             Some(GroupWriting::New) => {
-                return self.change_group(GroupChange::Create { name, members });
+                return self.change_group(GroupChange::Create {
+                    name,
+                    icon,
+                    members,
+                });
             }
             Some(GroupWriting::Rename) => {
-                let change = open.map(|group_id| GroupChange::Rename { group_id, name });
+                let change = open.map(|group_id| GroupChange::Rename {
+                    group_id,
+                    name,
+                    icon,
+                });
                 return change.map_or(vec![], |change| self.change_group(change));
             }
         };
@@ -302,8 +317,8 @@ mod tests {
     fn a_group_is_made_out_of_friends_and_opens() {
         let mut s = state();
         s.write_group(Some(GroupWriting::New));
-        assert!(s.submit_group(" ").is_empty());
-        assert!(s.submit_group("Ekip").is_empty(), "nobody is in it");
+        assert!(s.submit_group(" ", "").is_empty());
+        assert!(s.submit_group("Ekip", "").is_empty(), "nobody is in it");
         assert_eq!(
             s.social.groups.refused.as_deref(),
             Some(i18n::t(Msg::GroupNobody))
@@ -312,16 +327,23 @@ mod tests {
         for id in ["u2", "u3", "u3"] {
             s.pick_for_group(id);
         }
-        let sent = s.submit_group(" Ekip ");
+        let sent = s.submit_group(" Ekip ", " 🎲 ");
         let (_, made) = change(&sent);
         let members = vec!["u2".to_string()];
-        let name = "Ekip".to_string();
-        assert_eq!(made, GroupChange::Create { name, members });
-        assert!(s.submit_group("Ekip").is_empty(), "once");
+        let [name, icon] = ["Ekip", "🎲"].map(str::to_string);
+        assert_eq!(
+            made,
+            GroupChange::Create {
+                name,
+                icon,
+                members,
+            }
+        );
+        assert!(s.submit_group("Ekip", "").is_empty(), "once");
         answer(&mut s, &sent, Err("dolu".into()));
         assert_eq!(s.social.groups.refused.as_deref(), Some("dolu"));
         assert_eq!(s.social.groups.picked.len(), 1, "nothing is lost");
-        let sent = s.submit_group("Ekip");
+        let sent = s.submit_group("Ekip", "");
         answer(&mut s, &sent, Ok(Some(group("u1", &["u1", "u2"]))));
         assert_eq!(s.social.groups.writing, None);
         assert_eq!(s.open_group().unwrap().name, "Ekip");

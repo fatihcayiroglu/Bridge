@@ -3129,6 +3129,7 @@ mod presses {
             let page = BotPage {
                 commands: serde_json::from_value(json!([{"name": "zar", "botName": "Z"}])).unwrap(),
                 listed: serde_json::from_value(listed).unwrap(),
+                feeds: serde_json::from_value(json!([{"_id": "f1", "name": "CI"}])).unwrap(),
                 ..BotPage::default()
             };
             h.feed(NetEvent::Social(SocialEvent::Bots {
@@ -3161,6 +3162,31 @@ mod presses {
         let done = h.button("Kapat").unwrap();
         h.ask(done, Action::Click);
         assert!(h.button("Gizli değeri kopyala").is_none());
+
+        let new = h.button("Olayları başka programa bildir").unwrap();
+        h.ask(new, Action::Click);
+        for (label, text) in [("Ad", "CI"), ("Adres", "https://ci.example/gizli")] {
+            let field = field(&mut h, label).unwrap();
+            h.ask(field, Action::Focus);
+            h.cx.simulate_input(text);
+        }
+        assert!(field(&mut h, "İmza anahtarı (isteğe bağlı)").is_some());
+        let join = h.button("Katılan üye").unwrap();
+        h.ask(join, Action::Click);
+        let save = h.button("Kaydet").unwrap();
+        h.ask(save, Action::Click);
+        let (generation, change) = asked(&mut h);
+        let Some(BotChange::Feed { id: None, draft }) = change else {
+            panic!("{change:?}")
+        };
+        assert_eq!(draft.url.as_deref(), Some("https://ci.example/gizli"));
+        assert_eq!(draft.events.unwrap(), ["message:new", "member:join"]);
+        answer(&mut h, generation, None);
+        let button = h.button_like("Dene: CI").unwrap();
+        h.ask(button, Action::Click);
+        let (generation, change) = asked(&mut h);
+        assert!(matches!(change, Some(BotChange::TryFeed(id)) if id == "f1"));
+        answer(&mut h, generation, None);
 
         let add = h.button_like("Sunucuya ekle: Müzik").unwrap();
         h.ask(add, Action::Click);
@@ -3387,6 +3413,7 @@ mod presses {
         };
         let made = GroupChange::Create {
             name: "Ekip".into(),
+            icon: String::new(),
             members: vec!["u2".into()],
         };
         assert_eq!(change, made);

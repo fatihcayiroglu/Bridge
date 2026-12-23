@@ -1,4 +1,5 @@
 // server/routes/servers/core.ts — Server CRUD routes
+import { shortIcon } from '../../lib/shortIcon';
 import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { safeCastAuthed as castAuthed } from '../../lib/authSafe';
@@ -874,7 +875,7 @@ router.post('/', authMiddleware, limits.servers(), async (req, res) => {
   // Yalnızca tek emoji veya boş string kabul edilir; uzun string veya HTML reddedilir.
   let safeIcon = '🌐';
   if (icon && typeof icon === 'string') {
-    const trimmed = icon.trim().slice(0, 10); // Unicode emoji max 2 codepoint = 8 byte
+    const trimmed = shortIcon(icon, 10);
     // HTML/script içeriyorsa reddet
     if (/<|>|javascript:|on\w+\s*=/i.test(trimmed)) {
       return res.status(400).json({ error: 'Invalid icon value' });
@@ -980,7 +981,7 @@ router.patch('/:sid', authMiddleware, limits.servers(), async (req, res) => {
     if (/<|>|javascript:|on\w+\s*=/i.test(icon.trim())) {
       return res.status(400).json({ error: 'Invalid icon value' });
     }
-    updates.icon = icon.trim().slice(0, 10);
+    updates.icon = shortIcon(icon, 10);
   }
   // Sprint 121 FIX 15: mfaLevel — sadece sunucu sahibi ayarlayabilir (0/1/2)
   if (mfaLevel !== undefined) {

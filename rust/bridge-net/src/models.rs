@@ -58,6 +58,7 @@ lenient!(User {
 lenient!(Server {
     name: String = |m| str_field(m, &["name"]).unwrap_or_default(),
     owner_id: Option<String> = |m| str_field(m, &["ownerId", "owner"]),
+    icon: Option<String> = |m| str_field(m, &["icon"]),
     icon_url: Option<String> = |m| str_field(m, &["iconUrl"]),
 });
 
@@ -227,6 +228,7 @@ lenient!(DmConversation {
 
 lenient!(GroupDm {
     name: String = |m| str_field(m, &["name"]).unwrap_or_default(),
+    icon: Option<String> = |m| str_field(m, &["icon"]),
     owner_id: Option<String> = |m| str_field(m, &["ownerId"]),
     members: Vec<User> = |m| m.get("members").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect()).unwrap_or_default(),
     unread_count: u64 = |m| num_field(m, &["unreadCount"]).map(|n| n.max(0.0) as u64).unwrap_or(0),

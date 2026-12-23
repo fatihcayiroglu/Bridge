@@ -1,7 +1,7 @@
 //! The bots of the open server and their commands, the catalog of published bots, and the webhooks
-//! of the open channel.
+//! of the open channel, and the programs told what happens on the server.
 
-use bridge_net::{BotCommand, ListedBot, ServerBot, Webhook};
+use bridge_net::{BotCommand, Feed, FeedDraft, ListedBot, ServerBot, Webhook};
 
 use super::{Cmd, Listing, MANAGE_SERVER, s};
 use crate::i18n::{self, Msg};
@@ -30,18 +30,35 @@ pub struct BotPage {
     /// Ids of the listed ones this server has.
     pub installed: Vec<String>,
     pub hooks: Vec<Webhook>,
+    pub feeds: Vec<Feed>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BotChange {
-    Create { name: String, about: String },
+    Create {
+        name: String,
+        about: String,
+    },
     NewToken(String),
-    Publish { id: String, on: bool },
+    Publish {
+        id: String,
+        on: bool,
+    },
     Delete(String),
-    Install { id: String, scopes: Vec<String> },
+    Install {
+        id: String,
+        scopes: Vec<String>,
+    },
     Uninstall(String),
     CreateHook(String),
     DeleteHook(String),
+    /// A new one without an id.
+    Feed {
+        id: Option<String>,
+        draft: FeedDraft,
+    },
+    TryFeed(String),
+    DeleteFeed(String),
 }
 
 impl BotChange {
@@ -54,14 +71,17 @@ impl BotChange {
                 | Self::Install { .. }
                 | Self::Uninstall(_)
                 | Self::DeleteHook(_)
+                | Self::DeleteFeed(_)
         )
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BotWriting {
     Bot,
     Hook,
+    /// A new one, or the one with this id.
+    Feed(Option<String>),
 }
 
 #[derive(Debug, Default)]
@@ -70,11 +90,15 @@ pub struct Bots {
     asked_at: i64,
     pub list: Listing<BotPage>,
     pub writing: Option<BotWriting>,
+    /// What the program being written about is told of.
+    pub feed_events: Vec<String>,
     pub refused: Option<String>,
     pub asking: Option<BotChange>,
     /// A token or an address the server says only once, until it is put away.
     pub secret: Option<Secret>,
     pub(crate) clear_fields: bool,
+    /// Name and address of the one being changed.
+    pub(crate) fill: Option<[String; 2]>,
 }
 
 impl Bots {
@@ -190,7 +214,54 @@ impl AppState {
     pub fn write_bot(&mut self, writing: Option<BotWriting>) {
         let bots = &mut self.social.bots;
         (bots.writing, bots.refused) = (writing, None);
-        bots.clear_fields = true;
+        (bots.clear_fields, bots.fill) = (true, None);
+        bots.feed_events = vec!["message:new".into()];
+        let Some(BotWriting::Feed(Some(id))) = &bots.writing else {
+            return;
+        };
+        let feeds = bots.list.items.iter().flat_map(|page| &page.feeds);
+        match feeds.into_iter().find(|feed| &feed.id == id) {
+            Some(feed) => {
+                bots.fill = Some([feed.name.clone(), feed.url.clone()]);
+                bots.feed_events = feed.events.clone();
+            }
+            None => bots.writing = None,
+        }
+    }
+
+    pub fn toggle_feed_event(&mut self, event: &str) {
+        let chosen = &mut self.social.bots.feed_events;
+        match chosen.iter().position(|one| one == event) {
+            Some(at) => drop(chosen.remove(at)),
+            None => chosen.push(event.into()),
+        }
+    }
+
+    /// An empty `secret` leaves the one there is.
+    pub fn submit_feed(&mut self, name: &str, url: &str, secret: &str) -> Vec<Command> {
+        let bots = &mut self.social.bots;
+        let Some(BotWriting::Feed(id)) = bots.writing.clone() else {
+            return vec![];
+        };
+        let [name, url, secret] = [name, url, secret].map(|text| text.trim().to_string());
+        let wrong = if name.is_empty() {
+            Msg::AssetNameNeeded
+        } else if !url.starts_with("https://") && !url.starts_with("http://") {
+            Msg::FeedAddressNeeded
+        } else if bots.feed_events.is_empty() {
+            Msg::FeedEventNeeded
+        } else {
+            let draft = FeedDraft {
+                name: Some(name),
+                url: Some(url),
+                events: Some(bots.feed_events.clone()),
+                secret: (!secret.is_empty()).then_some(secret),
+                enabled: None,
+            };
+            return self.change_bots(BotChange::Feed { id, draft });
+        };
+        bots.refused = Some(i18n::t(wrong).into());
+        vec![]
     }
 
     pub fn submit_bot(&mut self, name: &str, about: &str) -> Vec<Command> {
@@ -202,7 +273,7 @@ impl AppState {
         match self.social.bots.writing {
             Some(BotWriting::Bot) => self.change_bots(BotChange::Create { name, about }),
             Some(BotWriting::Hook) => self.change_bots(BotChange::CreateHook(name)),
-            None => vec![],
+            Some(BotWriting::Feed(_)) | None => vec![],
         }
     }
 
@@ -289,6 +360,50 @@ mod tests {
         s.toggle_panel(Panel::Bots);
         s.bots_due(2_000);
         assert!(s.social.bots.secret.is_none());
+    }
+
+    #[test]
+    fn another_program_is_told_what_was_chosen() {
+        let (mut s, _) = open(MANAGE_SERVER);
+        let feed = json!({"_id": "f", "name": "CI", "url": "https://ci.example/x", "enabled": true,
+            "events": ["*"]});
+        s.apply_social(Event::Bots {
+            generation: s.social.bots.list.generation,
+            made: Ok(None),
+            result: Ok(BotPage {
+                feeds: vec![serde_json::from_value(feed).unwrap()],
+                ..BotPage::default()
+            }),
+        });
+        s.write_bot(Some(BotWriting::Feed(None)));
+        assert!(s.submit_feed("CI", "ci.example", "").is_empty());
+        s.toggle_feed_event("message:new");
+        assert!(s.submit_feed("CI", "https://ci.example", "").is_empty());
+        assert!(s.social.bots.refused.is_some(), "about nothing");
+        s.toggle_feed_event("member:join");
+        let sent = s.submit_feed("CI", "https://ci.example", " ");
+        let [Command::Social(Cmd::Bots { change, .. })] = &sent[..] else {
+            panic!("{sent:?}")
+        };
+        let Some(BotChange::Feed { id: None, draft }) = change else {
+            panic!("{change:?}")
+        };
+        assert_eq!(draft.events.as_deref().unwrap(), ["member:join"]);
+        assert!(draft.secret.is_none());
+        s.apply_social(Event::Bots {
+            generation: s.social.bots.list.generation,
+            made: Err("olmaz".into()),
+            result: Err("yok".into()),
+        });
+        assert_eq!(s.social.bots.refused.as_deref(), Some("olmaz"));
+        s.write_bot(Some(BotWriting::Feed(Some("f".into()))));
+        assert_eq!(
+            s.social.bots.fill.as_ref().unwrap()[1],
+            "https://ci.example/x"
+        );
+        assert_eq!(s.social.bots.feed_events, ["*"]);
+        s.write_bot(Some(BotWriting::Feed(Some("gone".into()))));
+        assert!(s.social.bots.writing.is_none());
     }
 
     #[test]

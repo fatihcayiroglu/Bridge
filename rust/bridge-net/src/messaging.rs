@@ -625,13 +625,14 @@ impl Api {
         &self,
         token: &str,
         name: &str,
+        icon: &str,
         member_ids: &[String],
     ) -> Result<GroupDm> {
         self.mutate(
             Method::POST,
             "/gdm",
             token,
-            json!({ "name": name, "memberIds": member_ids }),
+            json!({ "name": name, "icon": icon, "memberIds": member_ids }),
         )
         .await
     }
@@ -641,10 +642,17 @@ impl Api {
         self.get(&path, token).await
     }
 
-    pub async fn gdm_rename(&self, token: &str, group_id: &str, name: &str) -> Result<()> {
+    /// No icon is written as an empty one.
+    pub async fn gdm_rename(
+        &self,
+        token: &str,
+        group_id: &str,
+        name: &str,
+        icon: &str,
+    ) -> Result<()> {
         let path = format!("/gdm/{}", crate::rest::url_encode(group_id));
-        let done =
-            self.mutate::<serde_json::Value>(Method::PATCH, &path, token, json!({ "name": name }));
+        let body = json!({ "name": name, "icon": icon });
+        let done = self.mutate::<serde_json::Value>(Method::PATCH, &path, token, body);
         done.await.map(drop)
     }
 

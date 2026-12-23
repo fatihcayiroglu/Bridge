@@ -16,7 +16,7 @@ use bridge_text_field::TextField;
 use crate::a11y;
 use crate::i18n::{self, Locale, Msg};
 use crate::messaging::report::Reason;
-use crate::social::{ChannelKind, EventWriting, GroupWriting, Naming, Writing};
+use crate::social::{BotWriting, ChannelKind, EventWriting, GroupWriting, Naming, Writing};
 use crate::state::{AppState, Panel, SignIn};
 use crate::ui::ClientView;
 
@@ -73,6 +73,9 @@ pub enum Field {
     ProofCode,
     EmailAddress,
     PasskeyName,
+    Icon,
+    FeedAddress,
+    FeedSecret,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,7 +137,7 @@ pub enum Button {
 }
 
 impl Field {
-    pub const ALL: [Field; 43] = [
+    pub const ALL: [Field; 46] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -178,6 +181,9 @@ impl Field {
         Field::ProofCode,
         Field::EmailAddress,
         Field::PasskeyName,
+        Field::Icon,
+        Field::FeedAddress,
+        Field::FeedSecret,
     ];
 
     pub fn id(self) -> NodeId {
@@ -227,6 +233,9 @@ impl Field {
             Field::ProofCode => Msg::TwoFactorCode,
             Field::EmailAddress => Msg::EmailField,
             Field::PasskeyName => Msg::AssetName,
+            Field::Icon => Msg::IconField,
+            Field::FeedAddress => Msg::FeedAddress,
+            Field::FeedSecret => Msg::FeedSecret,
         }
     }
 }
@@ -589,6 +598,9 @@ pub fn server(l: Locale, state: &AppState) -> Option<Form> {
     if writing == Writing::Edit {
         form.fields.push(Field::ChannelTopic);
     }
+    if writing == Writing::Rename {
+        form.fields.push(Field::Icon);
+    }
     // Nothing to send twice while the server answers.
     if servers.changing() {
         form.choices.clear();
@@ -616,7 +628,7 @@ pub fn group(l: Locale, state: &AppState) -> Option<Form> {
         hint: None,
         choices: vec![],
         chosen: None,
-        fields: vec![Field::GroupName],
+        fields: vec![Field::GroupName, Field::Icon],
         buttons,
         error: groups.refused.clone(),
     })
@@ -753,23 +765,26 @@ pub fn security(l: Locale, state: &AppState) -> Option<Form> {
 /// A new bot, or a new webhook of the open channel.
 pub fn bot(l: Locale, state: &AppState) -> Option<Form> {
     let bots = &state.social.bots;
-    let writing = bots.writing?;
+    let writing = bots.writing.as_ref()?;
     if !state.is_panel_open(Panel::Bots) || covered(state) {
         return None;
     }
-    let (title, hint) = match writing {
-        crate::social::BotWriting::Bot => (Msg::BotNew, Msg::BotNewHint),
-        crate::social::BotWriting::Hook => (Msg::WebhookNew, Msg::WebhookNewHint),
+    let (title, hint, more) = match writing {
+        BotWriting::Bot => (Msg::BotNew, Msg::BotNewHint, &[Field::BotAbout][..]),
+        BotWriting::Hook => (Msg::WebhookNew, Msg::WebhookNewHint, &[][..]),
+        BotWriting::Feed(_) => (
+            Msg::FeedNew,
+            Msg::FeedHint,
+            &[Field::FeedAddress, Field::FeedSecret][..],
+        ),
     };
-    let hook = writing == crate::social::BotWriting::Hook;
-    let fields = [Field::BotName, Field::BotAbout];
     let buttons = [Button::SaveBot, Button::CancelBot];
     Some(Form {
         title: i18n::text(l, title).into(),
         hint: Some(i18n::text(l, hint).into()),
         choices: vec![],
         chosen: None,
-        fields: fields[..2 - usize::from(hook)].to_vec(),
+        fields: [&[Field::BotName][..], more].concat(),
         // Nothing to send twice while the server answers.
         buttons: buttons[usize::from(bots.changing())..].to_vec(),
         error: bots.refused.clone(),
@@ -973,6 +988,8 @@ impl ClientView {
             Field::StageTopic => &self.stage_topic,
             Field::BotName => &self.bot_fields[0],
             Field::BotAbout => &self.bot_fields[1],
+            Field::FeedAddress => &self.bot_fields[2],
+            Field::FeedSecret => &self.bot_fields[3],
             Field::RoleName => &self.role_name_text_field,
             Field::RoleColor => &self.role_color_text_field,
             Field::AccountPassword => &self.security_fields[0],
@@ -980,7 +997,7 @@ impl ClientView {
             Field::RepeatPassword => &self.security_fields[2],
             Field::ProofCode => &self.security_fields[3],
             Field::EmailAddress | Field::PasskeyName => &self.security_fields[4],
-            Field::ChannelTopic => &self.topic_field,
+            Field::ChannelTopic | Field::Icon => &self.topic_field,
             Field::DisplayName => &self.profile_fields[0],
             Field::Bio => &self.profile_fields[1],
             Field::Pronouns => &self.profile_fields[2],

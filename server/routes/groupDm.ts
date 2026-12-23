@@ -3,6 +3,7 @@
 // zamaninda `(0, auth_2.sanitizeUser) is not a function` -> GRUP DM
 // OLUSTURMA her seferinde 500. Kanonik kaynak: lib/userUtils (auth.ts:55
 // zaten bunu soyluyor, friends.ts de boyle kullaniyor).
+import { shortIcon } from '../lib/shortIcon';
 import { sanitizeUser } from '../lib/userUtils';
 // server/routes/groupDm.ts
 import express, { Request, Response, Router } from 'express';
@@ -217,7 +218,7 @@ router.post('/', authMiddleware, async (req: Request, res: Response) => {
     group = await GroupDms.createAtomic({
       group: {
         _id: uuidv4(), name: name.trim().slice(0, 64), ownerId: _u.id,
-        icon: typeof icon === 'string' ? (icon.slice(0, 4) || null) : null, createdAt: now, lastMessageAt: now,
+        icon: typeof icon === 'string' ? (shortIcon(icon, 4) || null) : null, createdAt: now, lastMessageAt: now,
       },
       memberIds: uniqueIds,
       systemMessage: {
@@ -310,7 +311,7 @@ router.patch('/:gid', authMiddleware, async (req: Request, res: Response) => {
   }
   if (body.icon != null) {
     if (typeof body.icon !== 'string') return void res.status(400).json({ error: 'icon string olmalı' });
-    patch['icon'] = body.icon.slice(0, 4) || null;
+    patch['icon'] = shortIcon(body.icon, 4) || null;
   }
   if (!Object.keys(patch).length) return void res.status(400).json({ error: 'Güncellenecek alan yok' });
 

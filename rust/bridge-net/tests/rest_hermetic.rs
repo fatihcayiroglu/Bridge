@@ -712,7 +712,7 @@ async fn forum_posts_use_the_servers_contract() {
 async fn settings_are_changed_and_deleting_asks_for_the_password() {
     let (base, log) = stub().await;
     let api = Api::new(&base).unwrap();
-    let server = api.rename_server("t", "s1", "Yeni").await.unwrap();
+    let server = api.rename_server("t", "s1", "Yeni", "🎲").await.unwrap();
     assert_eq!(server.name, "Yeni");
     let channel = api.edit_channel("t", "s1", "c1", "sohbet", "her şey").await;
     assert_eq!(channel.unwrap().topic.as_deref(), Some("her şey"));

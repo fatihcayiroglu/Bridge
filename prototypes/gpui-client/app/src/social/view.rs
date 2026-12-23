@@ -1399,7 +1399,8 @@ impl ClientView {
 
     pub(crate) fn submit_group(&mut self, cx: &mut Context<Self>) {
         let name = self.server_field.read(cx).text().to_string();
-        self.act(|s| s.submit_group(&name), cx);
+        let icon = self.topic_field.read(cx).text().to_string();
+        self.act(|s| s.submit_group(&name, &icon), cx);
         cx.notify();
     }
 
@@ -1776,8 +1777,12 @@ impl ClientView {
         }
         if std::mem::take(&mut self.state.social.bots.clear_fields) {
             for field in &self.bot_fields {
-                field.update(cx, |f, cx| f.set_text("", cx));
+                field.update(cx, |f, cx| f.clear_submitted_text(cx));
             }
+        }
+        if let Some([name, address]) = self.state.social.bots.fill.take() {
+            self.bot_fields[0].update(cx, |f, cx| f.set_text(&name, cx));
+            self.bot_fields[2].update(cx, |f, cx| f.set_text(&address, cx));
         }
         if let Some(name) = self.state.social.assets.fill.take() {
             self.asset_name.update(cx, |f, cx| f.set_text(&name, cx));

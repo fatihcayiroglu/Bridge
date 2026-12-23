@@ -67,8 +67,15 @@ pub struct ChannelRules {
 
 impl Api {
     /// Only its owner may.
-    pub async fn rename_server(&self, token: &str, server: &str, name: &str) -> Result<Server> {
-        let body = json!({ "name": name });
+    /// The server keeps the icon it has when an empty one is written.
+    pub async fn rename_server(
+        &self,
+        token: &str,
+        server: &str,
+        name: &str,
+        icon: &str,
+    ) -> Result<Server> {
+        let body = json!({ "name": name, "icon": icon });
         self.mutate(Method::PATCH, &server_path(server), token, body)
             .await
     }

@@ -379,8 +379,8 @@ pub struct ClientView {
     pub event_guest: Entity<TextField>,
     pub asset_name: Entity<TextField>,
     pub stage_topic: Entity<TextField>,
-    /// Name and description.
-    pub bot_fields: [Entity<TextField>; 2],
+    /// Name, description, an address, and what signs the deliveries to it.
+    pub bot_fields: [Entity<TextField>; 4],
     /// The password, a new one twice, a code, and an address or a name.
     pub security_fields: [Entity<TextField>; 5],
     pub server_field: Entity<TextField>,
@@ -607,15 +607,6 @@ impl ClientView {
             }
         })
         .detach();
-        let bot_fields = [bridge_net::BOT_NAME_MAX, 500].map(|most| cx.new(single_line("", most)));
-        for field in &bot_fields {
-            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
-                if let TextFieldEvent::Submitted(_) = ev {
-                    this.submit_bot(cx);
-                }
-            })
-            .detach();
-        }
         let masked = |label: Msg| {
             move |cx: &mut Context<TextField>| {
                 let mut f = TextField::masked(cx);
@@ -625,6 +616,20 @@ impl ClientView {
                 f
             }
         };
+        let bot_fields = [
+            cx.new(single_line("", bridge_net::BOT_NAME_MAX)),
+            cx.new(single_line("", 500)),
+            cx.new(single_line("https://…", 2048)),
+            cx.new(masked(Msg::FeedSecret)),
+        ];
+        for field in &bot_fields {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_bot(cx);
+                }
+            })
+            .detach();
+        }
         let security_fields = [
             cx.new(masked(Msg::StepUpPassword)),
             cx.new(masked(Msg::PasswordNew)),
@@ -664,6 +669,10 @@ impl ClientView {
         for field in [&server_field, &topic_field] {
             cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
                 if let TextFieldEvent::Submitted(_) = ev {
+                    // Name and icon of a group are written in the same fields.
+                    if this.state.social.groups.writing.is_some() {
+                        return this.submit_group(cx);
+                    }
                     this.submit_server(cx);
                 }
             })
@@ -6661,9 +6670,9 @@ impl ClientView {
         let messages_focused = self.messages_focus.is_focused(window);
         let thread_focused = self.thread_focus.is_focused(window);
         let channel_title = match self.state.selected_conversation() {
-            Some(c) => match c.key {
+            Some(c) => match &c.key {
                 ConvKey::Dm(_) => format!("@ {}", c.title),
-                ConvKey::Group(_) => format!("👥 {}", c.title),
+                ConvKey::Group(id) => format!("{} {}", self.state.group_icon(id), c.title),
             },
             None => sel_channel
                 .as_ref()
@@ -6706,6 +6715,7 @@ impl ClientView {
             {
                 let name = s.name.clone();
                 let picture = s.icon_url.as_ref().and_then(|url| self.images.get(url));
+                let sign = s.icon.clone().filter(|_| picture.is_none());
                 let picture = picture.map(|p| img(p.clone()).size(px(20.)).rounded(px(4.)));
                 self.press(
                     div()
@@ -6717,6 +6727,7 @@ impl ClientView {
                         .rounded(px(4.))
                         .when(selected, |d| d.bg(rgb(0x404249)))
                         .children(picture)
+                        .children(sign)
                         .child(name.clone()),
                     Press::new(format!("server-{i}"), name.clone()).node(a11y::server_id(i)),
                     cx,
@@ -6920,9 +6931,9 @@ impl ClientView {
         let conv_items = self.state.inbox.convs.iter().enumerate().map(|(i, c)| {
             let key = c.key.clone();
             let selected = sel_conv.as_ref() == Some(&c.key);
-            let icon = match c.key {
+            let icon = match &c.key {
                 ConvKey::Dm(_) => "@",
-                ConvKey::Group(_) => "👥",
+                ConvKey::Group(id) => self.state.group_icon(id),
             };
             {
                 let name = format!("{icon} {}", c.title);

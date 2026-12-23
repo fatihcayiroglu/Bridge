@@ -85,6 +85,7 @@ pub enum ServerChange {
     Rename {
         server_id: String,
         name: String,
+        icon: String,
     },
     /// `None` takes the picture away.
     Picture {
@@ -198,9 +199,11 @@ impl AppState {
 
     pub fn rename_server(&mut self) {
         let server = self.open_server().filter(|_| self.owns_selected_server());
-        if let Some(name) = server.map(|server| server.name.clone()) {
+        let texts =
+            server.map(|server| [server.name.clone(), server.icon.clone().unwrap_or_default()]);
+        if let Some(texts) = texts {
             self.write_server(Some(Writing::Rename));
-            self.social.servers.fill = Some([name, String::new()]);
+            self.social.servers.fill = Some(texts);
         }
     }
 
@@ -265,7 +268,11 @@ impl AppState {
             }
             Writing::Rename => {
                 return match selected.filter(|_| self.owns_selected_server()) {
-                    Some(server_id) => self.change_server(ServerChange::Rename { server_id, name }),
+                    Some(server_id) => self.change_server(ServerChange::Rename {
+                        server_id,
+                        name,
+                        icon: topic.trim().into(),
+                    }),
                     None => vec![],
                 };
             }

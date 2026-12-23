@@ -2209,7 +2209,7 @@ async fn messaging_exec(
             Err(e) => fail(crate::i18n::t(crate::i18n::Msg::OpDm), &e),
         },
         MsgCmd::CreateGroup { name, member_ids } => {
-            match api.gdm_create(token, &name, &member_ids).await {
+            match api.gdm_create(token, &name, "", &member_ids).await {
                 Ok(g) => {
                     let _ = rt.gdm_join(&g.id).await;
                     send(MsgEvent::GroupCreated(g));
@@ -2746,6 +2746,11 @@ async fn change_bots(
                 }
                 BotChange::Uninstall(id) => api.uninstall_bot(token, server, id).await,
                 BotChange::DeleteHook(id) => api.delete_webhook(token, channel(), id).await,
+                BotChange::Feed { id, draft } => {
+                    api.write_feed(token, server, id.as_deref(), draft).await
+                }
+                BotChange::TryFeed(id) => api.try_feed(token, server, id).await,
+                BotChange::DeleteFeed(id) => api.delete_feed(token, server, id).await,
                 _ => Ok(()),
             }?;
             return Ok(None);
@@ -2765,10 +2770,11 @@ async fn bot_page(
         page.commands = api.bot_commands(token, server).await?;
     }
     if scope.manage {
-        (page.own, page.listed, page.installed) = tokio::try_join!(
+        (page.own, page.listed, page.installed, page.feeds) = tokio::try_join!(
             api.server_bots(token, server),
             api.listed_bots(token, ""),
             api.installed_bots(token, server),
+            api.feeds(token, server),
         )?;
     }
     if let Some(channel) = &scope.channel {
@@ -3098,8 +3104,12 @@ async fn social_exec(
                     let code = api.create_invite(token, server_id).await;
                     code.map(|code| format!("{}/invite/{code}", api.base()))
                 }
-                ServerChange::Rename { server_id, name } => {
-                    let renamed = api.rename_server(token, server_id, name).await;
+                ServerChange::Rename {
+                    server_id,
+                    name,
+                    icon,
+                } => {
+                    let renamed = api.rename_server(token, server_id, name, icon).await;
                     renamed.map(|server| server.name)
                 }
                 ServerChange::Picture { server_id, file } => {
@@ -3199,8 +3209,12 @@ async fn social_exec(
         Cmd::Group { generation, change } => {
             use social::GroupChange;
             let made = match &change {
-                GroupChange::Create { name, members } => {
-                    let made = api.gdm_create(token, name, members).await;
+                GroupChange::Create {
+                    name,
+                    icon,
+                    members,
+                } => {
+                    let made = api.gdm_create(token, name, icon, members).await;
                     if let Ok(group) = &made {
                         let _ = rt.gdm_join(&group.id).await;
                     }
@@ -3217,8 +3231,8 @@ async fn social_exec(
                 | GroupChange::Add { group_id, .. }
                 | GroupChange::Remove { group_id, .. } => {
                     let done = match &change {
-                        GroupChange::Rename { name, .. } => {
-                            api.gdm_rename(token, group_id, name).await
+                        GroupChange::Rename { name, icon, .. } => {
+                            api.gdm_rename(token, group_id, name, icon).await
                         }
                         GroupChange::Add { user_id, .. } => {
                             api.gdm_add(token, group_id, user_id).await
