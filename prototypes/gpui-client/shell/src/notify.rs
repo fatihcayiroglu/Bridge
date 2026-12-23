@@ -321,13 +321,30 @@ mod system {
         command
     }
 
+    /// What is on screen stays there, so nothing goes there that was withdrawn or replaced while it
+    /// waited.
+    pub(super) fn current(waiting: impl Iterator<Item = Msg>) -> Vec<Notice> {
+        let mut notices: Vec<Notice> = vec![];
+        for msg in waiting {
+            let tag = match &msg {
+                Msg::Show(notice) => &notice.tag,
+                Msg::Withdraw(tag) => tag,
+            };
+            notices.retain(|notice| &notice.tag != tag);
+            if let Msg::Show(notice) = msg {
+                notices.push(notice);
+            }
+        }
+        notices
+    }
+
     pub(super) fn run(
         _: Option<String>,
         work: &Receiver<Msg>,
         _click: Sender<String>,
     ) -> Result<(), String> {
         for msg in work {
-            if let Msg::Show(notice) = msg {
+            for notice in current([msg].into_iter().chain(work.try_iter())) {
                 let status = command(&notice).status().map_err(|e| e.to_string())?;
                 if !status.success() {
                     eprintln!("a notice could not be shown: {status}");
@@ -364,6 +381,22 @@ mod tests {
         assert!(!xml.contains("<image"), "{xml}");
         let document = windows::Data::Xml::Dom::XmlDocument::new().unwrap();
         document.LoadXml(&xml.as_str().into()).expect("valid XML");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_call_that_stopped_ringing_is_not_shown_late() {
+        let of = |tag: &str, body| Notice {
+            tag: tag.into(),
+            ..notice(body)
+        };
+        let waiting = [
+            Msg::Show(of("call", "1")),
+            Msg::Show(of("dm", "2")),
+            Msg::Withdraw("call".into()),
+            Msg::Show(of("dm", "3")),
+        ];
+        assert_eq!(system::current(waiting.into_iter()), [of("dm", "3")]);
     }
 
     #[cfg(target_os = "macos")]

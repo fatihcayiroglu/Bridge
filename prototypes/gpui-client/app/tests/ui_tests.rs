@@ -2988,13 +2988,17 @@ mod presses {
         });
         h.cx.run_until_parked();
         h.drain();
-        let start = h.button("Ekip ile görüntülü arama başlat").unwrap();
+        // Without a codec for pictures only a call with sound is offered.
+        let video = bridge_voice::video::VIDEO_CODEC_BUILT;
+        let pictures = h.button("Ekip ile görüntülü arama başlat");
+        assert_eq!(pictures.is_some(), video);
+        let start = pictures.or_else(|| h.button("Ekip kişisini ara")).unwrap();
         h.ask(start, Action::Click);
         let whom = Whom::Group {
             id: "g1".into(),
             name: "Ekip".into(),
         };
-        let start = CallCmd::Start { whom, video: true };
+        let start = CallCmd::Start { whom, video };
         assert_eq!(h.drain(), vec![Command::Call(start)]);
 
         let now = |names: &[&str], showing| {
@@ -3010,7 +3014,7 @@ mod presses {
                 user_id: "u1".into(),
                 name: "Ekip".into(),
                 incoming: false,
-                video: true,
+                video,
                 phase: Phase::Active,
                 showing,
                 group: Some(Group {
@@ -3031,13 +3035,15 @@ mod presses {
         h.feed(now(&["Can", "Ece"], None));
         assert_eq!(status(&mut h), "Ekip grup araması · Can, Ece");
         let show = |target| vec![Command::Call(CallCmd::Show { number: 1, target })];
-        let camera = h.button("Kamera").unwrap();
-        h.ask(camera, Action::Click);
-        assert_eq!(h.drain(), show(Some(CaptureTarget::AnyCamera)));
-        h.feed(now(&["Can"], Some(VideoKind::Camera)));
-        let camera = h.button("Kamerayı kapat").unwrap();
-        h.ask(camera, Action::Click);
-        assert_eq!(h.drain(), show(None));
+        assert_eq!(h.button("Kamera").is_some(), video);
+        if let Some(camera) = h.button("Kamera") {
+            h.ask(camera, Action::Click);
+            assert_eq!(h.drain(), show(Some(CaptureTarget::AnyCamera)));
+            h.feed(now(&["Can"], Some(VideoKind::Camera)));
+            let camera = h.button("Kamerayı kapat").unwrap();
+            h.ask(camera, Action::Click);
+            assert_eq!(h.drain(), show(None));
+        }
         h.feed(NetEvent::Call(CallEvent::NoPictures("kamera yok".into())));
         assert!(
             h.view
