@@ -5,6 +5,8 @@ use bridge_voice::video::{VideoKind, VideoSource};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CaptureTarget {
+    /// The camera that the system gives first.
+    AnyCamera,
     #[cfg(target_os = "windows")]
     Camera(bridge_voice::video::windows::CameraSelection),
     #[cfg(target_os = "windows")]
@@ -24,8 +26,7 @@ impl CaptureTarget {
             Self::Monitor(_) | Self::Window(_) => VideoKind::Screen,
             #[cfg(target_os = "linux")]
             Self::DesktopPortal => VideoKind::Screen,
-            #[cfg(not(any(target_os = "linux", target_os = "windows")))]
-            _ => unreachable!("this platform has no capture targets"),
+            Self::AnyCamera => VideoKind::Camera,
         }
     }
 }
@@ -108,11 +109,18 @@ pub(crate) fn discover() -> CaptureChoices {
     }
     #[cfg(target_os = "linux")]
     {
+        use crate::i18n::{Msg, t};
+        // The desktop asks which one, and whether.
+        let camera = bridge_voice::video::portal::camera_present().then_some(CaptureChoice {
+            target: CaptureTarget::AnyCamera,
+            name: t(Msg::SystemCamera).into(),
+        });
+        let screen = CaptureChoice {
+            target: CaptureTarget::DesktopPortal,
+            name: t(Msg::ScreenPick).into(),
+        };
         CaptureChoices {
-            choices: vec![CaptureChoice {
-                target: CaptureTarget::DesktopPortal,
-                name: crate::i18n::t(crate::i18n::Msg::ScreenPick).into(),
-            }],
+            choices: camera.into_iter().chain([screen]).collect(),
             errors: vec![],
         }
     }
@@ -129,8 +137,16 @@ pub(crate) fn open(
     }
     #[cfg(target_os = "windows")]
     {
-        use bridge_voice::video::windows::{MfCameraSource, WgcSource};
+        use bridge_voice::video::windows::{MfCameraSource, WgcSource, list_cameras};
         match target {
+            CaptureTarget::AnyCamera => {
+                let first = list_cameras()?.into_iter().next();
+                let first = first.ok_or(crate::i18n::t(crate::i18n::Msg::NoCamera))?;
+                Ok(Box::new(MfCameraSource::open_selected(
+                    &first.selection,
+                    30,
+                )?))
+            }
             CaptureTarget::Camera(id) => Ok(Box::new(MfCameraSource::open_selected(&id, 30)?)),
             CaptureTarget::Monitor(id) => Ok(Box::new(WgcSource::monitor(&id, 15)?)),
             CaptureTarget::Window(id) => Ok(Box::new(WgcSource::window(&id, 15)?)),
@@ -140,9 +156,14 @@ pub(crate) fn open(
     {
         use bridge_voice::video::{
             pipewire::PipeWireSource,
-            portal::{PortalSession, SourceTypes},
+            portal::{PortalSession, SourceTypes, camera_until},
         };
         match target {
+            CaptureTarget::AnyCamera => {
+                let camera = camera_until(&cancelled).map_err(|error| error.to_string())?;
+                let source = PipeWireSource::open(camera, 30, "Camera");
+                Ok(Box::new(source.map_err(|error| error.to_string())?))
+            }
             CaptureTarget::DesktopPortal => {
                 let portal = PortalSession::start_until(SourceTypes::Any, &cancelled)
                     .map_err(|error| error.to_string())?;
@@ -157,7 +178,9 @@ pub(crate) fn open(
         }
     }
     #[cfg(not(any(target_os = "linux", target_os = "windows")))]
-    match target {}
+    match target {
+        CaptureTarget::AnyCamera => Err(crate::i18n::t(crate::i18n::Msg::NoCamera).into()),
+    }
 }
 
 #[cfg(target_os = "linux")]

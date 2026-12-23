@@ -5168,7 +5168,12 @@ impl ClientView {
     }
 
     fn media_controls(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
-        if self.state.voice.as_ref()?.phase != crate::state::VoicePhase::Connected {
+        let in_room =
+            |voice: &crate::state::VoiceUi| voice.phase == crate::state::VoicePhase::Connected;
+        let in_call = |call: &crate::calls::Call| call.phase != crate::calls::Phase::Incoming;
+        if !self.state.voice.as_ref().is_some_and(in_room)
+            && !self.state.call.as_ref().is_some_and(in_call)
+        {
             return None;
         }
         let control = |label: String| {
@@ -5287,9 +5292,8 @@ impl ClientView {
             }
             choices = choices.child(list);
         }
-        if bridge_voice::video::VIDEO_CODEC_BUILT {
-            // Elsewhere there is nothing to capture with yet: a target cannot exist.
-            #[cfg(any(windows, target_os = "linux"))]
+        let pictures = self.state.call.is_none() || self.state.call_has_pictures();
+        if bridge_voice::video::VIDEO_CODEC_BUILT && pictures {
             for (index, choice) in self.state.capture_targets.choices.iter().enumerate() {
                 let target = choice.target.clone();
                 if self.state.capture_status.active(target.kind()) {
@@ -7574,7 +7578,7 @@ impl ClientView {
                                     .flex()
                                     .gap_2()
                                     .child(channel_title)
-                                    .children(self.call_button(cx)),
+                                    .children(self.call_buttons(cx)),
                             )
                             .child(self.panel_buttons(cx)),
                     )

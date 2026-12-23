@@ -2884,6 +2884,9 @@ impl AppState {
     }
 
     pub fn start_capture(&mut self, target: CaptureTarget) -> Vec<Command> {
+        if self.call.is_some() {
+            return self.show_in_call(Some(target));
+        }
         if !self.voice_connected()
             || self.capture_status.active(target.kind())
             || !self
@@ -2902,6 +2905,9 @@ impl AppState {
     }
 
     pub fn stop_capture(&mut self, kind: VideoKind) -> Vec<Command> {
+        if self.call.is_some() {
+            return self.show_in_call(None);
+        }
         if !self.voice_connected() || !self.capture_status.active(kind) {
             return vec![];
         }

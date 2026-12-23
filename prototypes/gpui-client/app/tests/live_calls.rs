@@ -17,6 +17,7 @@ use bridge_gpui_client::{
     backend::{BackendLink, Credentials, NetworkRuntime, start_network},
     calls::Phase,
     i18n::{self, Msg},
+    media::CaptureTarget,
     social::{Ask, ChannelKind, Writing},
     state::{AppState, Command, ConnState},
     video::VideoTiles,
@@ -26,12 +27,14 @@ use bridge_voice::{
     AudioSink, AudioSource, ToneSource,
     audio::FRAME,
     devices::{SpeakerSink, VoiceControls},
+    video::VideoKind,
 };
 
 struct Client {
     state: AppState,
     link: BackendLink,
     runtime: NetworkRuntime,
+    tiles: VideoTiles,
 }
 
 impl Client {
@@ -42,11 +45,13 @@ impl Client {
             password: password.to_owned(),
         };
         let (tiles, _) = VideoTiles::new();
-        let (link, runtime) = start_network(credentials, tiles).expect("start native network");
+        let (link, runtime) =
+            start_network(credentials, tiles.clone()).expect("start native network");
         Self {
             state: AppState::default(),
             link,
             runtime,
+            tiles,
         }
     }
 
@@ -83,13 +88,18 @@ impl Client {
 }
 
 fn wait(clients: &mut [Client; 2], what: &str, ready: impl Fn(&Client, &Client) -> bool) {
+    wait_all(clients, what, |all| ready(&all[0], &all[1]));
+}
+
+fn wait_all(clients: &mut [Client], what: &str, ready: impl Fn(&[Client]) -> bool) {
     let deadline = Instant::now() + Duration::from_secs(15);
     // The news can be faster than the answer to the one who made the change.
     let busy = |c: &Client| c.state.social.servers.changing();
-    while clients.iter().any(busy) || !ready(&clients[0], &clients[1]) {
+    while clients.iter().any(busy) || !ready(clients) {
         if Instant::now() >= deadline {
             for Client { state: s, .. } in clients.iter() {
                 eprintln!("{:?} {:?} {:?}", s.call, s.inbox.notice, s.last_error);
+                eprintln!("  {:?} {:?}", s.capture_error, s.capture_status);
                 eprintln!("  {:?} {:?}", s.audio_levels, s.social.servers);
                 let channels = s.channels.values().flatten();
                 let channels: Vec<_> = channels.map(|c| (&c.name, &c.topic)).collect();
@@ -139,35 +149,162 @@ fn choose(client: &mut Client, input: bool, name: &str) {
     client.act(|s| s.choose_audio_device(input, Some(id)));
 }
 
-#[test]
-fn two_people_share_a_server_and_call_each_other() {
+/// Accounts with these names, and a client for each.
+fn people<const N: usize>(names: [&str; N]) -> ([Client; N], [String; N], String) {
     let base = env::var("BRIDGE_G6_URL").expect("disposable loopback lab URL");
     assert!(base.starts_with("http://127.0.0.1:") || base.starts_with("http://localhost:"));
     let password = random_id("C1test!");
     let unique = random_id("c1");
-    let names = ["c1a", "c1b"].map(|prefix| format!("{prefix}{}", &unique[3..13]));
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .unwrap();
-    let ids = runtime.block_on(async {
-        let api = Api::new(&base).unwrap();
-        let mut ids = vec![];
-        for (name, shown) in names.iter().zip(["Arayan", "Aranan"]) {
-            let session = api.register(name, &password, shown).await.unwrap();
-            ids.push(session.user.id);
-        }
-        ids
+    let api = Api::new(&base).unwrap();
+    let mut index = 0;
+    let made = names.map(|shown| {
+        let user = format!("c{index}{}", &unique[3..13]);
+        index += 1;
+        let session = runtime.block_on(api.register(&user, &password, shown));
+        (user, session.unwrap().user.id)
     });
-    let mut clients = names
+    let clients = made
         .each_ref()
-        .map(|name| Client::connect(&base, name, &password));
-    let both = &mut clients;
-    wait(both, "both are online", |a, b| {
-        [a, b].iter().all(|c| {
-            c.state.conn == Some(ConnState::Online) && !c.state.audio_devices.inputs.is_empty()
+        .map(|(user, _)| Client::connect(&base, user, &password));
+    (clients, made.map(|(_, id)| id), password)
+}
+
+fn online(all: &[Client]) -> bool {
+    all.iter().all(|c| {
+        c.state.conn == Some(ConnState::Online) && !c.state.audio_devices.inputs.is_empty()
+    })
+}
+
+/// Pictures that came from somebody else.
+fn pictures(client: &Client) -> u64 {
+    let all = client.tiles.producers().into_iter();
+    let theirs = all.filter(|(id, ..)| !id.starts_with('~'));
+    theirs.map(|(.., count)| count).sum()
+}
+
+fn in_call(client: &Client) -> usize {
+    let call = client.state.call.as_ref();
+    let call = call.filter(|call| call.phase == Phase::Active);
+    let group = call.and_then(|call| call.group.as_ref());
+    let people = group.into_iter().flat_map(|group| &group.people);
+    people.filter(|person| person.connected).count()
+}
+
+/// The camera is virtual as well (`BRIDGE_FIXTURE_CAMERA=1`).
+#[test]
+fn three_people_see_and_hear_each_other_in_a_group() {
+    let (mut clients, ids, _) = people(["Bir", "İki", "Üç"]);
+    let all = &mut clients[..];
+    wait_all(all, "three are online", online);
+    for client in all.iter_mut() {
+        choose(client, true, "bridge_mic_b");
+        choose(client, false, "bridge_spk_b");
+    }
+    choose(&mut all[0], true, "bridge_mic_a");
+    let over = Arc::new(AtomicBool::new(false));
+    let speaking = speak("bridge_mic_a", over.clone());
+    all[0].act(|s| s.create_group("Ekip", &ids[1..]));
+    wait_all(all, "all of them have the group", |all| {
+        all.iter().all(|c| {
+            let mut convs = c.state.inbox.convs.iter();
+            convs.any(|conv| conv.title == "Ekip")
         })
     });
+    for client in all.iter_mut() {
+        let convs = &client.state.inbox.convs;
+        let key = convs
+            .iter()
+            .find(|c| c.title == "Ekip")
+            .unwrap()
+            .key
+            .clone();
+        // It is open already for the one who made it.
+        let open = client.state.select_conversation(&key);
+        client.send(open);
+    }
+
+    all[0].act(|s| s.start_call(true));
+    wait_all(all, "it rings for the others", |all| {
+        let rings = |c: &Client| c.phase() == Some(Phase::Incoming);
+        all[0].phase() == Some(Phase::Active) && all[1..].iter().all(rings)
+    });
+    let group = all[1].state.call.as_ref().unwrap().group.as_ref();
+    assert_eq!(group.unwrap().name, "Ekip");
+    all[1].act(|s| s.accept_call());
+    wait_all(all, "two are connected", |all| {
+        in_call(&all[0]) == 1 && in_call(&all[1]) == 1
+    });
+    all[2].act(|s| s.accept_call());
+    wait_all(all, "everybody with everybody", |all| {
+        all.iter().all(|c| in_call(c) == 2)
+    });
+    wait_all(all, "who called is heard and seen by both", |all| {
+        let there = |c: &Client| c.state.audio_levels.speaker > 5 && pictures(c) > 10;
+        all[0].state.capture_status.camera && all[1..].iter().all(there)
+    });
+    let shown = all[1].tiles.producers();
+    assert_eq!((shown[0].1, shown[0].2), (VideoKind::Camera, (640, 480)));
+    let own = all[0].tiles.producers();
+    assert!(own.iter().any(|(id, ..)| id.starts_with('~')), "a preview");
+    assert!(!all[1].state.capture_status.camera, "nobody else is shown");
+    assert_eq!(pictures(&all[0]), 0);
+
+    all[1].act(|s| s.show_in_call(Some(CaptureTarget::AnyCamera)));
+    wait_all(all, "another one is seen too", |all| pictures(&all[0]) > 10);
+    all[0].act(|s| s.show_in_call(None));
+    wait_all(all, "the first camera is off", |all| {
+        let own = all[0].tiles.producers();
+        !all[0].state.capture_status.camera && !own.iter().any(|(id, ..)| id.starts_with('~'))
+    });
+
+    all[0].act(|s| s.toggle_push_to_talk());
+    let heard = |c: &Client| c.state.audio_levels.speaker > 5;
+    wait_all(all, "push to talk: silent until the key", |all| {
+        all[1..].iter().all(|c| c.state.audio_levels.speaker == 0)
+    });
+    all[0].act(|s| s.talk_key(true));
+    wait_all(all, "the key is held: heard", |all| {
+        all[1..].iter().all(heard)
+    });
+    all[0].act(|s| s.talk_key(false));
+    wait_all(all, "let go: silent", |all| {
+        all[1..].iter().all(|c| c.state.audio_levels.speaker == 0)
+    });
+
+    all[0].act(|s| s.end_call());
+    wait_all(all, "the others go on without the first", |all| {
+        all[0].phase().is_none() && all[1..].iter().all(|c| in_call(c) == 1)
+    });
+    let before = pictures(&all[2]);
+    wait_all(all, "and still see each other", |all| {
+        pictures(&all[2]) > before + 10
+    });
+    all[0].act(|s| s.start_call(false));
+    wait_all(all, "calling again joins the same call", |all| {
+        all.iter().all(|c| in_call(c) == 2)
+    });
+    for client in all.iter_mut() {
+        client.act(|s| s.end_call());
+    }
+    wait_all(all, "all have left", |all| {
+        all.iter().all(|c| c.phase().is_none())
+    });
+    over.store(true, Ordering::Release);
+    speaking.join().unwrap();
+    for client in clients {
+        client.runtime.shutdown().expect("clean shutdown");
+    }
+}
+
+#[test]
+fn two_people_share_a_server_and_call_each_other() {
+    let (mut clients, ids, password) = people(["Arayan", "Aranan"]);
+    let both = &mut clients;
+    wait_all(both, "both are online", online);
     servers(both);
     calls(both, &ids[1]);
     settings(both, &password);
@@ -230,7 +367,7 @@ fn calls(both: &mut [Client; 2], other: &str) {
         a.state.callable().is_some()
     });
 
-    both[0].act(|s| s.start_call());
+    both[0].act(|s| s.start_call(false));
     wait(both, "it rings on both sides", |a, b| {
         a.phase() == Some(Phase::Ringing) && b.phase() == Some(Phase::Incoming)
     });
@@ -240,7 +377,7 @@ fn calls(both: &mut [Client; 2], other: &str) {
         a.phase().is_none() && b.phase().is_none() && a.noticed(Msg::CallDeclined)
     });
 
-    both[0].act(|s| s.start_call());
+    both[0].act(|s| s.start_call(false));
     wait(both, "it rings again", |_, b| {
         b.phase() == Some(Phase::Incoming)
     });
@@ -269,7 +406,7 @@ fn calls(both: &mut [Client; 2], other: &str) {
     });
 
     // Given up before it is answered.
-    both[0].act(|s| s.start_call());
+    both[0].act(|s| s.start_call(false));
     wait(both, "it rings a third time", |_, b| {
         b.phase() == Some(Phase::Incoming)
     });

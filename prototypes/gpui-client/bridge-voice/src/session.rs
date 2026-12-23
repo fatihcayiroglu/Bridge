@@ -176,7 +176,7 @@ pub(crate) fn opus_capability() -> RTCRtpCodecCapability {
     }
 }
 
-fn vp8_capability() -> RTCRtpCodecCapability {
+pub(crate) fn vp8_capability() -> RTCRtpCodecCapability {
     RTCRtpCodecCapability {
         mime_type: MIME_TYPE_VP8.to_owned(),
         clock_rate: 90000,
@@ -955,7 +955,8 @@ impl VoiceSession {
             stop: stop.clone(),
             rtcp,
         });
-        spawn_video_sender(
+        // It ends with `stop`.
+        drop(spawn_video_sender(
             kind,
             producer_id.clone(),
             source,
@@ -963,7 +964,7 @@ impl VoiceSession {
             force_keyframe,
             self.stats.clone(),
             stop,
-        );
+        ));
         Ok(Some(producer_id))
     }
 

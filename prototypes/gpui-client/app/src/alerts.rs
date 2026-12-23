@@ -126,14 +126,18 @@ impl AppState {
 
     pub(crate) fn alert_call(&mut self) {
         let incoming = self.call.as_ref().filter(|c| c.phase == Phase::Incoming);
-        let now = incoming.map(|call| (call.number, call.name.clone()));
-        if self.alerts.ringing == now.as_ref().map(|(number, _)| *number) {
+        let now = incoming.map(|call| {
+            let group = call.group.as_ref().map(|group| group.name.clone());
+            (call.number, call.name.clone(), group)
+        });
+        if self.alerts.ringing == now.as_ref().map(|(number, ..)| *number) {
             return;
         }
         match now {
-            Some((number, name)) => {
+            Some((number, name, group)) => {
                 self.alerts.ringing = Some(number);
-                self.alert(CALL.into(), name, i18n::t(Msg::CallIncoming).into());
+                let title = i18n::tf(Msg::CallIncoming, &[("name", &name)]);
+                self.alert(CALL.into(), title, group.unwrap_or_default());
             }
             None => {
                 self.alerts.ringing = None;
@@ -215,6 +219,8 @@ mod tests {
             incoming: true,
             video: false,
             phase,
+            showing: None,
+            group: None,
         })))
     }
 

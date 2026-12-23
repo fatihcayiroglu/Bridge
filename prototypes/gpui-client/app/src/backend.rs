@@ -695,6 +695,7 @@ async fn run(
     };
     let token = session.token.clone();
     let my_id = session.user.id.clone();
+    let me = my_id.clone();
     send(NetEvent::LoggedIn { user: session.user });
     let mut attempt = 0;
     let (rt, mut rt_events) = loop {
@@ -754,6 +755,7 @@ async fn run(
         },
         ev.clone(),
     ));
+    let call_tiles = video_tiles.clone();
     let driver = NativeVoice {
         realtime: rt.clone(),
         controls: controls.clone(),
@@ -778,6 +780,8 @@ async fn run(
             controls: controls.clone(),
             talk: talk_control.clone(),
             devices: device_choice.clone(),
+            tiles: call_tiles,
+            me,
         },
         call_events,
         ev.clone(),
@@ -1024,7 +1028,7 @@ async fn run(
                         });
                     } else if event == "features:experimental" {
                         let _ = fwd.send(NetEvent::Features(Features::from_json(&payload)));
-                    } else if event.starts_with("dm:call:") {
+                    } else if event.starts_with("dm:call:") || event.starts_with("gdm:call:") {
                         let _ = pump_calls.send(calls::Input::Socket { event, payload });
                     } else if event.starts_with("world:") {
                         if let Some((channel_id, event)) = WorldEvent::from_json(&event, &payload) {

@@ -6,14 +6,14 @@
 //! presented from the atlas. Unpresented frames can be dropped immediately.
 
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
 };
 
-use bridge_voice::video::{I420Frame, VideoKind, VideoSink};
+use bridge_voice::video::{I420Frame, VideoKind, VideoSink, VideoSource};
 use gpui::{ObjectFit, RenderImage, Window, div, img, prelude::*, px, rgb};
 
 /// The newest picture of one remote producer.
@@ -28,6 +28,8 @@ pub struct Tile {
 struct Shared {
     generation: u64,
     tiles: BTreeMap<String, Tile>,
+    /// Who it is, where that is known.
+    names: HashMap<String, String>,
     ended: HashSet<String>,
 }
 
@@ -57,6 +59,7 @@ impl VideoTiles {
         shared.generation = shared.generation.wrapping_add(1);
         let had_tiles = !shared.tiles.is_empty();
         shared.tiles.clear();
+        shared.names.clear();
         shared.ended.clear();
         let generation = shared.generation;
         drop(shared);
@@ -103,6 +106,17 @@ pub(crate) struct VideoSessionSink {
 }
 
 impl VideoSessionSink {
+    /// Whose pictures these are.
+    pub(crate) fn name(&self, id: &str, name: &str) {
+        let mut shared = self.tiles.shared.lock().unwrap();
+        let known = shared.names.get(id).is_some_and(|known| known == name);
+        if shared.generation == self.generation && !known {
+            shared.names.insert(id.into(), name.into());
+            drop(shared);
+            self.tiles.mark_dirty();
+        }
+    }
+
     pub(crate) fn close(&self) {
         let mut shared = self.tiles.shared.lock().unwrap();
         if shared.generation != self.generation {
@@ -158,6 +172,58 @@ impl VideoSink for VideoSessionSink {
     }
 }
 
+/// What this person shows, next to what the others show. It ends with the source.
+pub(crate) struct Preview {
+    source: Box<dyn VideoSource>,
+    to: Arc<VideoSessionSink>,
+    id: String,
+    kind: VideoKind,
+    pictures: u64,
+}
+
+impl Preview {
+    pub(crate) fn new(
+        source: Box<dyn VideoSource>,
+        to: Arc<VideoSessionSink>,
+        kind: VideoKind,
+    ) -> Self {
+        // A picture that has ended does not come back under the same name. '~' sorts after the
+        // names that the server gives.
+        static SHOWN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        Self {
+            source,
+            to,
+            id: format!("~me-{}", SHOWN.fetch_add(1, Ordering::Relaxed)),
+            kind,
+            pictures: 0,
+        }
+    }
+}
+
+impl VideoSource for Preview {
+    fn next_frame(&mut self) -> Option<I420Frame> {
+        let frame = self.source.next_frame()?;
+        // A third of them is enough to see oneself.
+        if self.pictures.is_multiple_of(3) {
+            self.to.on_video_frame(&self.id, self.kind, &frame);
+        }
+        self.pictures += 1;
+        Some(frame)
+    }
+    fn fps(&self) -> u32 {
+        self.source.fps()
+    }
+    fn size(&self) -> (u32, u32) {
+        self.source.size()
+    }
+}
+
+impl Drop for Preview {
+    fn drop(&mut self) {
+        self.to.on_video_ended(&self.id);
+    }
+}
+
 /// Grid of remote video tiles.
 pub struct VideoGrid {
     tiles: VideoTiles,
@@ -194,15 +260,21 @@ impl Render for VideoGrid {
             shared
                 .tiles
                 .iter()
-                .map(|(producer, tile)| (producer.clone(), tile.kind, tile.image.clone()))
+                .map(|(producer, tile)| {
+                    let name = match producer.starts_with('~') {
+                        true => Some(crate::i18n::t(crate::i18n::Msg::PictureOfYou).to_string()),
+                        false => shared.names.get(producer).cloned(),
+                    };
+                    (producer.clone(), tile.kind, tile.image.clone(), name)
+                })
                 .collect()
         };
-        tiles.sort_by(|(a, ak, _), (b, bk, _)| {
+        tiles.sort_by(|(a, ak, ..), (b, bk, ..)| {
             (ak != &VideoKind::Screen, a).cmp(&(bk != &VideoKind::Screen, b))
         });
         let next = tiles
             .iter()
-            .map(|(producer, _, image)| (producer.clone(), image.clone()))
+            .map(|(producer, _, image, _)| (producer.clone(), image.clone()))
             .collect::<BTreeMap<_, _>>();
         for (producer, image) in std::mem::replace(&mut self.painted, next) {
             if !self
@@ -221,7 +293,7 @@ impl Render for VideoGrid {
                     .flex_none()
                     .overflow_y_scroll()
                     .child(div().flex().flex_wrap().gap(px(6.)).p(px(6.)).children(
-                        tiles.into_iter().map(|(producer, kind, image)| {
+                        tiles.into_iter().map(|(producer, kind, image, name)| {
                             let (w, h) = if kind == VideoKind::Screen {
                                 (px(384.), px(216.))
                             } else {
@@ -232,7 +304,19 @@ impl Render for VideoGrid {
                                 .w(w)
                                 .h(h)
                                 .bg(rgb(0x000000))
+                                .relative()
                                 .child(img(image).size_full().object_fit(ObjectFit::Contain))
+                                .children(name.map(|name| {
+                                    div()
+                                        .absolute()
+                                        .left_1()
+                                        .bottom_1()
+                                        .px_1()
+                                        .rounded(px(3.))
+                                        .bg(gpui::rgba(0x000000b0))
+                                        .text_size(px(12.))
+                                        .child(name)
+                                }))
                         }),
                     ))
             })

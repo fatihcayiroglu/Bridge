@@ -716,6 +716,15 @@ pub enum Msg {
     TrayOpen,
     TrayQuit,
     TrayUnread,
+    GroupCallIncoming,
+    GroupCallActive,
+    GroupCallAlone,
+    GroupCallRemoved,
+    CallStartVideo,
+    CallCamera,
+    SystemCamera,
+    NoCamera,
+    PictureOfYou,
 }
 
 pub struct Entry {
@@ -731,7 +740,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 701] = [
+pub static CATALOG: [Entry; 710] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -11852,6 +11861,150 @@ pub static CATALOG: [Entry; 701] = [
             "Bridge — {count} non lus",
         ],
     ),
+    e(
+        Msg::GroupCallIncoming,
+        None,
+        [
+            "{name}, {group} grubunu arıyor…",
+            "{name} is calling the group {group}…",
+            "{name} está llamando al grupo {group}…",
+            "{name} звонит группе {group}…",
+            "{name}さんがグループ {group} に発信しています…",
+            "{name}님이 {group} 그룹에 전화하고 있습니다…",
+            "{name} 正在呼叫群组 {group}…",
+            "{name} está a ligar para o grupo {group}…",
+            "{name} ruft die Gruppe {group} an…",
+            "{name} appelle le groupe {group}…",
+        ],
+    ),
+    e(
+        Msg::GroupCallActive,
+        None,
+        [
+            "{name} grup araması",
+            "Group call: {name}",
+            "Llamada de grupo: {name}",
+            "Групповой звонок: {name}",
+            "グループ通話: {name}",
+            "그룹 통화: {name}",
+            "群组通话：{name}",
+            "Chamada de grupo: {name}",
+            "Gruppenanruf: {name}",
+            "Appel de groupe : {name}",
+        ],
+    ),
+    e(
+        Msg::GroupCallAlone,
+        None,
+        [
+            "Henüz kimse katılmadı",
+            "Nobody has joined yet",
+            "Nadie se ha unido todavía",
+            "Пока никто не присоединился",
+            "まだ誰も参加していません",
+            "아직 아무도 참여하지 않았습니다",
+            "还没有人加入",
+            "Ainda ninguém entrou",
+            "Noch ist niemand dabei",
+            "Personne n’a encore rejoint",
+        ],
+    ),
+    e(
+        Msg::GroupCallRemoved,
+        None,
+        [
+            "Gruptan çıkarıldın; arama sona erdi",
+            "You were removed from the group; the call has ended",
+            "Te han eliminado del grupo; la llamada ha terminado",
+            "Вас удалили из группы; звонок завершён",
+            "グループから削除されたため、通話が終了しました",
+            "그룹에서 제외되어 통화가 끝났습니다",
+            "你已被移出群组，通话已结束",
+            "Foste removido do grupo; a chamada terminou",
+            "Du wurdest aus der Gruppe entfernt; der Anruf ist beendet",
+            "Vous avez été retiré du groupe ; l’appel est terminé",
+        ],
+    ),
+    e(
+        Msg::CallStartVideo,
+        None,
+        [
+            "{name} ile görüntülü arama başlat",
+            "Start a video call with {name}",
+            "Iniciar videollamada con {name}",
+            "Начать видеозвонок: {name}",
+            "{name} とビデオ通話を開始",
+            "{name} 영상 통화 시작",
+            "与 {name} 进行视频通话",
+            "Iniciar videochamada com {name}",
+            "Videoanruf mit {name} starten",
+            "Démarrer un appel vidéo avec {name}",
+        ],
+    ),
+    e(
+        Msg::CallCamera,
+        None,
+        [
+            "Kamera",
+            "Camera",
+            "Cámara",
+            "Камера",
+            "カメラ",
+            "카메라",
+            "摄像头",
+            "Câmara",
+            "Kamera",
+            "Caméra",
+        ],
+    ),
+    e(
+        Msg::SystemCamera,
+        None,
+        [
+            "Sistem kamerası",
+            "System camera",
+            "Cámara del sistema",
+            "Системная камера",
+            "システムのカメラ",
+            "시스템 카메라",
+            "系统摄像头",
+            "Câmara do sistema",
+            "Systemkamera",
+            "Caméra du système",
+        ],
+    ),
+    e(
+        Msg::NoCamera,
+        None,
+        [
+            "Kamera bulunamadı",
+            "No camera was found",
+            "No se encontró ninguna cámara",
+            "Камера не найдена",
+            "カメラが見つかりません",
+            "카메라를 찾을 수 없습니다",
+            "未找到摄像头",
+            "Nenhuma câmara encontrada",
+            "Keine Kamera gefunden",
+            "Aucune caméra trouvée",
+        ],
+    ),
+    e(
+        Msg::PictureOfYou,
+        None,
+        [
+            "Sen",
+            "You",
+            "Tú",
+            "Вы",
+            "あなた",
+            "나",
+            "你",
+            "Tu",
+            "Du",
+            "Vous",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -11878,7 +12031,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::TrayUnread as usize + 1,
+            Msg::PictureOfYou as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

@@ -20,10 +20,11 @@ Started 2026-12-23. One row per open requirement of the native client, the games
 | Roles and channel permissions | partial | unit, CI, live | no | permissions of one channel | — |
 | Own profile, status, who may write | full | unit, CI, live | no | picture | — |
 | Account security: password, second factor, sessions, sign out everywhere | none | — | no | all | — |
-| Direct calls with sound | full | unit, CI, live, Chromium | no | push-to-talk in a call | TURN server on another network |
-| Direct calls with picture | none | — | no | all; the picture of the other side is received, not shown | cameras |
-| Calls in groups | none | — | no | all | — |
-| System notification for an incoming call | none | — | no | all | desktops with a real notification service |
+| Direct calls with sound | full | unit, CI, live (push-to-talk too), Chromium; through a TURN relay alone in a test | no | — | TURN server on another network |
+| Direct calls with picture | Linux and Windows | unit, live with a virtual camera, Chromium both ways | no | macOS has no picture codec; Windows needs the `windows-vp8` feature | cameras |
+| Calls in groups | full | unit, live with three people | no | — | people, devices |
+| Making and managing a group | partial | unit, live | no | a screen for it: only `/grup name:ids` exists; changes by others are not seen | — |
+| System notifications: calls, messages, mentions | full | unit; Linux against a service on a private bus | no | — | desktops with a real notification service |
 | Server events | none | — | no | all | — |
 | Stickers, soundboard | none | — | no | all | — |
 | Voice messages | none | — | no | all | — |

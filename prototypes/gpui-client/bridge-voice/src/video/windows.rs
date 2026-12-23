@@ -1040,7 +1040,7 @@ impl CameraReader {
                             .and_then(|offset| (len as usize).checked_sub(offset))
                             .and_then(|remaining| nv12_len(w, h, pitch, remaining))
                             .map(|bytes| {
-                                nv12_to_i420(
+                                I420Frame::from_nv12(
                                     w,
                                     h,
                                     std::slice::from_raw_parts(scan0, bytes),
@@ -1065,7 +1065,7 @@ impl CameraReader {
                 let f = nv12_len(w, h, w as usize, len as usize)
                     .filter(|_| !data.is_null())
                     .map(|bytes| {
-                        nv12_to_i420(
+                        I420Frame::from_nv12(
                             w,
                             h,
                             std::slice::from_raw_parts(data, bytes),
@@ -1178,34 +1178,6 @@ unsafe fn best_native_type(
     best.map(|(i, d, ..)| (i, d))
 }
 
-/// NV12 (Y plane, then interleaved UV at half resolution, same pitch) → packed I420.
-pub fn nv12_to_i420(
-    width: u32,
-    height: u32,
-    src: &[u8],
-    pitch: usize,
-    captured: Instant,
-) -> I420Frame {
-    let (w, h) = ((width & !1) as usize, (height & !1) as usize);
-    let (cw, ch) = (w / 2, h / 2);
-    let mut u = vec![0u8; cw * ch];
-    let mut v = vec![0u8; cw * ch];
-    let uv = &src[pitch * height as usize..];
-    for row in 0..ch {
-        let line = &uv[row * pitch..row * pitch + w];
-        for col in 0..cw {
-            u[row * cw + col] = line[col * 2];
-            v[row * cw + col] = line[col * 2 + 1];
-        }
-    }
-    I420Frame::from_planes(
-        w as u32,
-        h as u32,
-        [(src, pitch), (&u, cw), (&v, cw)],
-        captured,
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1310,7 +1282,7 @@ mod tests {
         src[..4].copy_from_slice(&[10, 11, 12, 13]);
         src[pitch..pitch + 4].copy_from_slice(&[20, 21, 22, 23]);
         src[2 * pitch..2 * pitch + 4].copy_from_slice(&[100, 200, 101, 201]);
-        let f = nv12_to_i420(4, 2, &src, pitch, Instant::now());
+        let f = I420Frame::from_nv12(4, 2, &src, pitch, Instant::now());
         assert_eq!((f.width, f.height), (4, 2));
         assert_eq!(f.y(), &[10, 11, 12, 13, 20, 21, 22, 23]);
         assert_eq!(f.u(), &[100, 101]);

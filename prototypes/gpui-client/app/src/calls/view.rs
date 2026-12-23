@@ -5,19 +5,42 @@ use gpui::{AnyElement, Context, IntoElement, div, prelude::*, px, rgb};
 use super::{Call, Phase};
 use crate::a11y;
 use crate::i18n::{self, Locale, Msg, t};
+use crate::media::CaptureTarget;
 use crate::press::Press;
 use crate::ui::ClientView;
 
 /// What is said about a call. The time is left out: it would be read aloud every second.
 pub(crate) fn status(l: Locale, call: &Call) -> String {
     let name = [("name", call.name.as_str())];
+    if let Some(group) = &call.group {
+        let name = [("name", group.name.as_str())];
+        let who = [("name", call.name.as_str()), ("group", group.name.as_str())];
+        let here = || {
+            let names: Vec<&str> = group.people.iter().map(|p| p.name.as_str()).collect();
+            match names.is_empty() {
+                true => i18n::text(l, Msg::GroupCallAlone).to_string(),
+                false => names.join(", "),
+            }
+        };
+        return match call.phase {
+            Phase::Incoming => i18n::textf(l, Msg::GroupCallIncoming, &who),
+            Phase::Active => {
+                format!(
+                    "{} · {}",
+                    i18n::textf(l, Msg::GroupCallActive, &name),
+                    here()
+                )
+            }
+            _ => format!("{}: {}", group.name, i18n::text(l, Msg::CallConnecting)),
+        };
+    }
     let mut text = match call.phase {
         Phase::Starting | Phase::Ringing => i18n::textf(l, Msg::CallRinging, &name),
         Phase::Incoming => i18n::textf(l, Msg::CallIncoming, &name),
         Phase::Connecting => format!("{}: {}", call.name, i18n::text(l, Msg::CallConnecting)),
         Phase::Active => i18n::textf(l, Msg::CallActive, &name),
     };
-    if call.video {
+    if call.video && !bridge_voice::video::VIDEO_CODEC_BUILT {
         text = format!("{text} · {}", i18n::text(l, Msg::CallSoundOnly));
     }
     text
@@ -32,14 +55,25 @@ fn clock(seconds: u64) -> String {
 }
 
 impl ClientView {
-    /// Next to the name of an open direct conversation.
-    pub(crate) fn call_button(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let (_, name) = self.state.callable()?;
-        let label = i18n::tf(Msg::CallStart, &[("name", &name)]);
-        let look = div().px_1().rounded(px(4.)).bg(rgb(0x248046)).child("📞");
-        let press = Press::new("call-start", label);
-        let call = self.press(look, press, cx, |v, _, cx| v.act(|s| s.start_call(), cx));
-        Some(call.into_any_element())
+    /// Next to the name of an open conversation.
+    pub(crate) fn call_buttons(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let Some(whom) = self.state.callable() else {
+            return vec![];
+        };
+        let button = |id: &'static str, sign: &'static str, msg, video| {
+            let label = i18n::tf(msg, &[("name", whom.name())]);
+            let look = div().px_1().rounded(px(4.)).bg(rgb(0x248046)).child(sign);
+            let start = move |v: &mut Self, _: &mut gpui::Window, cx: &mut Context<Self>| {
+                v.act(|s| s.start_call(video), cx)
+            };
+            let press = self.press(look, Press::new(id, label), cx, start);
+            press.into_any_element()
+        };
+        let mut buttons = vec![button("call-start", "📞", Msg::CallStart, false)];
+        if bridge_voice::video::VIDEO_CODEC_BUILT {
+            buttons.push(button("call-video", "📹", Msg::CallStartVideo, true));
+        }
+        buttons
     }
 
     /// Above whatever else is on screen, so that nobody has to look for it.
@@ -75,6 +109,19 @@ impl ClientView {
             let (look, press) = button("call-mute", msg, if muted { 0xda373c } else { 0x404249 });
             bar = bar.child(self.press(look, press.on(muted), cx, |v, _, cx| {
                 v.act(|s| s.toggle_mute(), cx)
+            }));
+        }
+        if self.state.call_has_pictures() {
+            let on = call.showing.is_some();
+            let msg = if on { Msg::CameraStop } else { Msg::CallCamera };
+            let msg = match call.showing {
+                Some(bridge_voice::video::VideoKind::Screen) => Msg::ShareStop,
+                _ => msg,
+            };
+            let (look, press) = button("call-camera", msg, if on { 0x5865f2 } else { 0x404249 });
+            bar = bar.child(self.press(look, press.on(on), cx, move |v, _, cx| {
+                let target = (!on).then_some(CaptureTarget::AnyCamera);
+                v.act(|s| s.show_in_call(target), cx)
             }));
         }
         let end = if call.phase == Phase::Incoming {

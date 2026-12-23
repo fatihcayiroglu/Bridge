@@ -15,7 +15,7 @@ use bridge_core::{
 use bridge_gpui_client::{
     a11y,
     backend::{BackendPeer, link},
-    calls::{Call, Cmd as CallCmd, Event as CallEvent, Phase},
+    calls::{Call, Cmd as CallCmd, Event as CallEvent, Group, Person, Phase, Whom},
     drafts::{DraftOpener, Drafts},
     social::{
         Cmd as SocialCmd, Event as SocialEvent, ForumChange, FriendChange, FriendLists,
@@ -25,6 +25,7 @@ use bridge_gpui_client::{
     state::{Command, ConnState, Delivery, NetEvent, Panel, Secret, SignIn},
     ui::{self, ClientView},
 };
+use bridge_voice::video::VideoKind;
 use gpui::{
     Entity, Focusable, TestAppContext, VisualTestContext,
     accessibility::accesskit::{Action, ActionRequest, Live, Role, TreeId},
@@ -2726,6 +2727,8 @@ mod presses {
                 incoming: true,
                 video: false,
                 phase,
+                showing: None,
+                group: None,
             })))
         };
         let status = |h: &mut Harness| {
@@ -2781,10 +2784,96 @@ mod presses {
         let start = h.button("Can kişisini ara").unwrap();
         h.ask(start, Action::Click);
         let to = CallCmd::Start {
-            user_id: "u2".into(),
-            name: "Can".into(),
+            whom: Whom::Person {
+                user_id: "u2".into(),
+                name: "Can".into(),
+            },
+            video: false,
         };
         assert_eq!(h.drain(), call(to));
+    }
+
+    #[gpui::test]
+    fn a_group_is_called_with_pictures_without_a_mouse(cx: &mut TestAppContext) {
+        use bridge_gpui_client::media::CaptureTarget;
+        use bridge_gpui_client::messaging::{ConvKey, ConvSummary};
+        let mut h = with_messages(cx);
+        h.view.update(h.cx, |v, cx| {
+            let key = ConvKey::Group("g1".into());
+            v.state.inbox.convs = vec![ConvSummary {
+                key: key.clone(),
+                title: "Ekip".into(),
+                peer_id: None,
+                unread: 0,
+                last_at: 1.0,
+            }];
+            v.state.select_conversation(&key);
+            cx.notify();
+        });
+        h.cx.run_until_parked();
+        h.drain();
+        let start = h.button("Ekip ile görüntülü arama başlat").unwrap();
+        h.ask(start, Action::Click);
+        let whom = Whom::Group {
+            id: "g1".into(),
+            name: "Ekip".into(),
+        };
+        let start = CallCmd::Start { whom, video: true };
+        assert_eq!(h.drain(), vec![Command::Call(start)]);
+
+        let now = |names: &[&str], showing| {
+            let people = names.iter().map(|name| Person {
+                id: format!("s-{name}"),
+                user_id: name.to_string(),
+                name: name.to_string(),
+                connected: true,
+                muted: false,
+            });
+            NetEvent::Call(CallEvent::Now(Some(Call {
+                number: 1,
+                user_id: "u1".into(),
+                name: "Ekip".into(),
+                incoming: false,
+                video: true,
+                phase: Phase::Active,
+                showing,
+                group: Some(Group {
+                    id: "g1".into(),
+                    name: String::new(),
+                    people: people.collect(),
+                }),
+            })))
+        };
+        let status = |h: &mut Harness| {
+            let (nodes, _) = h.nodes();
+            let call = nodes.iter().find(|(id, _)| *id == a11y::CALL_STATUS);
+            call.unwrap().1.label().unwrap().to_string()
+        };
+        h.feed(now(&[], None));
+        assert_eq!(status(&mut h), "Ekip grup araması · Henüz kimse katılmadı");
+        assert!(h.button("Ekip kişisini ara").is_none(), "one at a time");
+        h.feed(now(&["Can", "Ece"], None));
+        assert_eq!(status(&mut h), "Ekip grup araması · Can, Ece");
+        let show = |target| vec![Command::Call(CallCmd::Show { number: 1, target })];
+        let camera = h.button("Kamera").unwrap();
+        h.ask(camera, Action::Click);
+        assert_eq!(h.drain(), show(Some(CaptureTarget::AnyCamera)));
+        h.feed(now(&["Can"], Some(VideoKind::Camera)));
+        let camera = h.button("Kamerayı kapat").unwrap();
+        h.ask(camera, Action::Click);
+        assert_eq!(h.drain(), show(None));
+        h.feed(NetEvent::Call(CallEvent::NoPictures("kamera yok".into())));
+        assert!(
+            h.view
+                .read_with(h.cx, |v, _| v.state.capture_error.is_some())
+        );
+        // The microphone can be chosen in a call as well.
+        assert!(h.button("Medya aygıtları").is_some());
+        h.feed(NetEvent::Call(CallEvent::Now(None)));
+        assert!(
+            h.view
+                .read_with(h.cx, |v, _| v.state.capture_error.is_none())
+        );
     }
 
     #[gpui::test]

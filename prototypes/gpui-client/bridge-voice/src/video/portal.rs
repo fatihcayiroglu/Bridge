@@ -1,4 +1,6 @@
-//! xdg-desktop-portal ScreenCast (Linux): CreateSession → SelectSources → Start (the desktop shows
+//! xdg-desktop-portal (Linux). The camera: AccessCamera (the desktop asks once) → OpenPipeWireRemote.
+//!
+//! ScreenCast: CreateSession → SelectSources → Start (the desktop shows
 //! its "share your screen" dialog) → OpenPipeWireRemote. Spoken over the `dbus` crate bridge-voice
 //! already uses for RTKit; not ashpd, whose tokio feature must not unify with GPUI's async-io ashpd
 //! (GPUI-CAPABILITY-SPIKES, spike 4).
@@ -29,6 +31,7 @@ use crate::{Result, VoiceError};
 const DEST: &str = "org.freedesktop.portal.Desktop";
 const PATH: &str = "/org/freedesktop/portal/desktop";
 const IFACE: &str = "org.freedesktop.portal.ScreenCast";
+const CAMERA: &str = "org.freedesktop.portal.Camera";
 const SESSION_IFACE: &str = "org.freedesktop.portal.Session";
 const DBUS: &str = "org.freedesktop.DBus";
 const CALL: Duration = Duration::from_secs(10);
@@ -55,7 +58,7 @@ pub struct PortalSession {
 }
 
 fn err(what: &str, e: impl std::fmt::Display) -> VoiceError {
-    VoiceError::Video(format!("screencast portal {what}: {e}"))
+    VoiceError::Video(format!("desktop portal {what}: {e}"))
 }
 
 fn token() -> String {
@@ -66,9 +69,11 @@ fn token() -> String {
 }
 
 /// Call a portal method that answers through an org.freedesktop.portal.Request `Response` signal.
+#[allow(clippy::too_many_arguments, reason = "one call of the portal")]
 fn request(
     conn: &Connection,
     owner: &BusName<'static>,
+    iface: &str,
     method: &str,
     args: impl dbus::arg::AppendAll,
     handle_token: &str,
@@ -76,7 +81,7 @@ fn request(
     cancelled: &impl Fn() -> bool,
 ) -> Result<PropMap> {
     if cancelled() {
-        return Err(VoiceError::Video("screen share cancelled".into()));
+        return Err(VoiceError::Video("cancelled".into()));
     }
     let sender = conn.unique_name().to_string();
     let path = format!(
@@ -98,7 +103,7 @@ fn request(
         .map_err(|e| err("subscribe", e))?;
     let proxy = conn.with_proxy(owner.clone(), PATH, CALL);
     let result: std::result::Result<(dbus::Path<'static>,), _> =
-        proxy.method_call(IFACE, method, args);
+        proxy.method_call(iface, method, args);
     let actual = match result {
         Ok((actual,)) => actual,
         Err(e) => {
@@ -120,14 +125,14 @@ fn request(
     let message = loop {
         if cancelled() {
             close_request();
-            break Err(VoiceError::Video("screen share cancelled".into()));
+            break Err(VoiceError::Video("cancelled".into()));
         }
         if let Some(message) = got.lock().unwrap().take() {
             break message.map_err(|e| err("copy response", e));
         }
         if Instant::now() >= deadline {
             close_request();
-            break Err(VoiceError::Timeout(format!("screencast portal {method}")));
+            break Err(VoiceError::Timeout(format!("desktop portal {method}")));
         }
         if let Err(error) = conn.process(Duration::from_millis(200)) {
             close_request();
@@ -139,9 +144,7 @@ fn request(
         message?.read2().map_err(|e| err("decode response", e))?;
     match code {
         0 => Ok(results),
-        1 => Err(VoiceError::Video(
-            "screen share cancelled by the user".into(),
-        )),
+        1 => Err(VoiceError::Video("cancelled by the user".into())),
         n => Err(err(method, format!("response code {n}"))),
     }
 }
@@ -183,6 +186,63 @@ fn source_options(
     Ok(options)
 }
 
+fn portal_owner(conn: &Connection) -> Result<BusName<'static>> {
+    let bus = conn.with_proxy(DBUS, "/org/freedesktop/DBus", CALL);
+    let (owner,): (String,) = bus
+        .method_call(DBUS, "GetNameOwner", (DEST,))
+        .map_err(|e| err("owner", e))?;
+    BusName::new(owner).map_err(|e| err("owner", e))
+}
+
+/// Whether there is a camera to offer.
+pub fn camera_present() -> bool {
+    let conn = Connection::new_session().ok();
+    let known = conn.and_then(|conn| present_on(&conn));
+    known.unwrap_or_else(|| std::path::Path::new("/dev/video0").exists())
+}
+
+/// What the desktop says. Nothing when it has no portal for cameras: then no one there grants them
+/// to a program one by one.
+fn present_on(conn: &Connection) -> Option<bool> {
+    let desktop = conn.with_proxy(DEST, PATH, CALL);
+    desktop.get(CAMERA, "IsCameraPresent").ok()
+}
+
+/// The camera, once the user allowed it. Blocks until they answer (up to two minutes).
+pub fn camera_until(cancelled: impl Fn() -> bool) -> Result<Target> {
+    let conn = Connection::new_session().ok();
+    let known = conn.and_then(|conn| Some((present_on(&conn)?, conn)));
+    match known {
+        None => Ok(Target::Camera(None)),
+        Some((false, _)) => Err(VoiceError::Video("there is no camera".into())),
+        Some((true, conn)) => camera_on(&conn, &cancelled),
+    }
+}
+
+fn camera_on(conn: &Connection, cancelled: &impl Fn() -> bool) -> Result<Target> {
+    let owner = portal_owner(conn)?;
+    let t = token();
+    let options = opts(vec![("handle_token", Box::new(t.clone()))]);
+    let args = (options,);
+    request(
+        conn,
+        &owner,
+        CAMERA,
+        "AccessCamera",
+        args,
+        &t,
+        DIALOG,
+        cancelled,
+    )?;
+    let proxy = conn.with_proxy(owner, PATH, CALL);
+    let (fd,): (dbus::arg::OwnedFd,) = proxy
+        .method_call(CAMERA, "OpenPipeWireRemote", (PropMap::new(),))
+        .map_err(|e| err("OpenPipeWireRemote", e))?;
+    // SAFETY: `into_fd` hands over sole ownership of a valid descriptor received over D-Bus.
+    let fd = unsafe { OwnedFd::from_raw_fd(fd.into_fd()) };
+    Ok(Target::Camera(Some(fd)))
+}
+
 impl PortalSession {
     /// Ask the user to pick a screen or window. Blocks until they answer (up to two minutes).
     pub fn start(types: SourceTypes) -> Result<Self> {
@@ -192,7 +252,7 @@ impl PortalSession {
     /// Cancel an outstanding portal request when the voice session changes.
     pub fn start_until(types: SourceTypes, cancelled: impl Fn() -> bool) -> Result<Self> {
         if cancelled() {
-            return Err(VoiceError::Video("screen share cancelled".into()));
+            return Err(VoiceError::Video("cancelled".into()));
         }
         let conn = Connection::new_session().map_err(|e| err("session bus", e))?;
         let desktop = conn.with_proxy(DEST, PATH, CALL);
@@ -204,15 +264,12 @@ impl PortalSession {
             .unwrap_or_default();
         let t = token();
         let selection = source_options(types, available, cursor_modes, t.clone())?;
-        let bus = conn.with_proxy(DBUS, "/org/freedesktop/DBus", CALL);
-        let (owner,): (String,) = bus
-            .method_call(DBUS, "GetNameOwner", (DEST,))
-            .map_err(|e| err("portal owner", e))?;
-        let owner = BusName::new(owner).map_err(|e| err("portal owner", e))?;
+        let owner = portal_owner(&conn)?;
         let create_token = token();
         let created = request(
             &conn,
             &owner,
+            IFACE,
             "CreateSession",
             (opts(vec![
                 ("handle_token", Box::new(create_token.clone())),
@@ -242,6 +299,7 @@ impl PortalSession {
         request(
             &portal.conn,
             &portal.owner,
+            IFACE,
             "SelectSources",
             (portal.session.clone(), selection),
             &t,
@@ -252,6 +310,7 @@ impl PortalSession {
         let started = request(
             &portal.conn,
             &portal.owner,
+            IFACE,
             "Start",
             (
                 portal.session.clone(),
@@ -387,7 +446,7 @@ mod tests {
     fn a_cancelled_request_never_connects_to_the_portal() {
         assert!(matches!(
             PortalSession::start_until(SourceTypes::Any, || true),
-            Err(VoiceError::Video(error)) if error == "screen share cancelled",
+            Err(VoiceError::Video(error)) if error == "cancelled",
         ));
     }
 
@@ -401,5 +460,116 @@ mod tests {
         assert_eq!(monitor["types"].0.as_u64(), Some(1));
         assert_eq!(monitor["cursor_mode"].0.as_u64(), Some(2));
         assert!(source_options(SourceTypes::Window, 1, 2, token).is_err());
+    }
+
+    /// A desktop portal with a camera, on a bus of its own. `answer`: what the person says.
+    struct Desktop {
+        bus: std::process::Child,
+        address: String,
+        stop: Arc<AtomicBool>,
+        portal: Option<std::thread::JoinHandle<()>>,
+    }
+
+    fn connect(address: &str) -> Connection {
+        let mut channel = dbus::channel::Channel::open_private(address).unwrap();
+        channel.register().unwrap();
+        Connection::from(channel)
+    }
+
+    impl Desktop {
+        fn start(answer: Option<u32>) -> Self {
+            use dbus::{channel::MatchingReceiver, channel::Sender, message::Message};
+            use std::{io::BufRead, os::fd::IntoRawFd};
+            let mut bus = std::process::Command::new("dbus-daemon")
+                .args(["--session", "--nofork", "--print-address"])
+                .stdout(std::process::Stdio::piped())
+                .spawn()
+                .expect("dbus-daemon");
+            let mut address = String::new();
+            let out = bus.stdout.take().unwrap();
+            std::io::BufReader::new(out)
+                .read_line(&mut address)
+                .unwrap();
+            let address = address.trim().to_owned();
+            let conn = connect(&address);
+            conn.request_name(DEST, false, true, false).unwrap();
+            let on_call = move |msg: Message, conn: &Connection| {
+                let member = msg.member().unwrap().to_string();
+                match member.as_str() {
+                    "Get" => {
+                        let there = msg.method_return().append1(Variant(true));
+                        conn.send(there).unwrap();
+                    }
+                    "AccessCamera" => {
+                        let options: PropMap = msg.read1().unwrap();
+                        let token = options["handle_token"].0.as_str().unwrap().to_owned();
+                        let sender = msg.sender().unwrap().to_string();
+                        let sender = sender.trim_start_matches(':').replace('.', "_");
+                        let path = format!("{PATH}/request/{sender}/{token}");
+                        let path = dbus::Path::new(path).unwrap();
+                        conn.send(msg.method_return().append1(path.clone()))
+                            .unwrap();
+                        if let Some(answer) = answer {
+                            let request = "org.freedesktop.portal.Request";
+                            let said =
+                                Message::new_signal(path.to_string(), request, "Response").unwrap();
+                            conn.send(said.append2(answer, PropMap::new())).unwrap();
+                        }
+                    }
+                    "OpenPipeWireRemote" => {
+                        let (ours, _) = std::os::unix::net::UnixStream::pair().unwrap();
+                        // SAFETY: the number of an open socket that nothing else owns.
+                        let fd = unsafe { dbus::arg::OwnedFd::new(ours.into_raw_fd()) };
+                        conn.send(msg.method_return().append1(fd)).unwrap();
+                    }
+                    "Close" => {
+                        conn.send(msg.method_return()).unwrap();
+                    }
+                    _ => {}
+                }
+                true
+            };
+            conn.start_receive(MatchRule::new_method_call(), Box::new(on_call));
+            let stop = Arc::new(AtomicBool::new(false));
+            let over = stop.clone();
+            let portal = std::thread::spawn(move || {
+                while !over.load(Ordering::Acquire) {
+                    conn.process(Duration::from_millis(50)).unwrap();
+                }
+            });
+            Self {
+                bus,
+                address,
+                stop,
+                portal: Some(portal),
+            }
+        }
+    }
+
+    impl Drop for Desktop {
+        fn drop(&mut self) {
+            self.stop.store(true, Ordering::Release);
+            let _ = self.portal.take().unwrap().join();
+            let _ = self.bus.kill();
+            let _ = self.bus.wait();
+        }
+    }
+
+    #[test]
+    fn the_camera_is_given_only_when_the_person_allows_it() {
+        let yes = Desktop::start(Some(0));
+        let conn = connect(&yes.address);
+        assert_eq!(present_on(&conn), Some(true));
+        let camera = camera_on(&conn, &|| false).unwrap();
+        assert!(matches!(camera, Target::Camera(Some(_))));
+        let no = Desktop::start(Some(1));
+        let refused = camera_on(&connect(&no.address), &|| false);
+        assert!(matches!(refused, Err(VoiceError::Video(why)) if why.contains("by the user")));
+        // No answer: the call may be over before.
+        let silent = Desktop::start(None);
+        let begin = Instant::now();
+        let given_up = || begin.elapsed() > Duration::from_millis(300);
+        assert!(camera_on(&connect(&silent.address), &given_up).is_err());
+        assert!(begin.elapsed() < Duration::from_secs(5));
     }
 }

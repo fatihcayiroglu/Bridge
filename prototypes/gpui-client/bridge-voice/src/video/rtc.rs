@@ -79,7 +79,8 @@ impl Drop for VideoSenderExit {
     }
 }
 
-/// Capture → VP8 → RTP for one producer. The capture source paces the thread.
+/// Capture → VP8 → RTP for one producer. The capture source paces the thread. Gives back the task
+/// that writes what was encoded.
 pub(crate) fn spawn_video_sender(
     kind: VideoKind,
     producer_id: String,
@@ -88,7 +89,7 @@ pub(crate) fn spawn_video_sender(
     force_keyframe: Arc<AtomicBool>,
     stats: Arc<Mutex<VoiceStats>>,
     stop: Arc<AtomicBool>,
-) {
+) -> tokio::task::JoinHandle<()> {
     let (tx, mut rx) = tokio::sync::mpsc::channel::<EncodedFrame>(VIDEO_QUEUE);
     let fps = source.fps().max(1);
     let key = kind.producer_key();
@@ -188,7 +189,7 @@ pub(crate) fn spawn_video_sender(
                 }
             }
         }
-    });
+    })
 }
 
 /// Receive one remote VP8 track until it ends or the session stops.

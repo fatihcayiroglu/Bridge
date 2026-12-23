@@ -78,6 +78,61 @@ impl I420Frame {
         }
     }
 
+    /// YUY2 (what most cameras give without compression) → I420: the colour of two rows is averaged.
+    /// `src` holds `height` rows of `stride` bytes; the last one may end after its pixels.
+    pub fn from_yuy2(
+        width: u32,
+        height: u32,
+        src: &[u8],
+        stride: usize,
+        captured: Instant,
+    ) -> Self {
+        let mut frame = Self::blank(width & !1, height & !1);
+        frame.captured = captured;
+        let (w, h) = (frame.width as usize, frame.height as usize);
+        let (luma, chroma) = frame.data.split_at_mut(w * h);
+        let (u, v) = chroma.split_at_mut(w / 2 * (h / 2));
+        for (row, out) in luma.chunks_exact_mut(w).enumerate() {
+            let line = &src[row * stride..row * stride + w * 2];
+            for (y, pair) in out.iter_mut().zip(line.as_chunks::<2>().0) {
+                *y = pair[0];
+            }
+        }
+        let mean = |a: u8, b: u8| (u16::from(a) + u16::from(b)).div_ceil(2) as u8;
+        for row in 0..h / 2 {
+            let upper = &src[row * 2 * stride..row * 2 * stride + w * 2];
+            let lower = &src[(row * 2 + 1) * stride..(row * 2 + 1) * stride + w * 2];
+            let pairs = upper
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(lower.as_chunks::<4>().0);
+            for (col, (a, b)) in pairs.enumerate() {
+                u[row * (w / 2) + col] = mean(a[1], b[1]);
+                v[row * (w / 2) + col] = mean(a[3], b[3]);
+            }
+        }
+        frame
+    }
+
+    /// NV12 (Y, then U and V taking turns, both with rows of `pitch` bytes) → I420.
+    pub fn from_nv12(width: u32, height: u32, src: &[u8], pitch: usize, captured: Instant) -> Self {
+        let (w, h) = ((width & !1) as usize, (height & !1) as usize);
+        let (cw, ch) = (w / 2, h / 2);
+        let mut u = vec![0u8; cw * ch];
+        let mut v = vec![0u8; cw * ch];
+        let uv = &src[pitch * height as usize..];
+        for row in 0..ch {
+            let line = &uv[row * pitch..row * pitch + w];
+            for col in 0..cw {
+                u[row * cw + col] = line[col * 2];
+                v[row * cw + col] = line[col * 2 + 1];
+            }
+        }
+        let planes = [(src, pitch), (&u[..], cw), (&v[..], cw)];
+        Self::from_planes(w as u32, h as u32, planes, captured)
+    }
+
     /// BT.601 limited-range YUV → BGRA (alpha 255), into `out` (resized to w×h×4).
     pub fn to_bgra(&self, out: &mut Vec<u8>) {
         let (w, h) = (self.width as usize, self.height as usize);
@@ -211,5 +266,27 @@ mod tests {
         let f = I420Frame::from_bgrx(5, 3, &src, 20, Instant::now());
         assert_eq!((f.width, f.height), (4, 2));
         assert_eq!(f.data.len(), I420Frame::byte_len(4, 2));
+    }
+
+    #[test]
+    fn a_camera_picture_keeps_brightness_and_colour() {
+        // Two pixels a group: Y U Y V. Four rows of two groups, each row with two bytes to skip.
+        let row = |y: u8, u, v| [y, u, y + 1, v, y + 2, u, y + 3, v, 9, 9];
+        let rows = [
+            row(20, 100, 200),
+            row(40, 110, 210),
+            row(60, 50, 60),
+            row(80, 50, 60),
+        ];
+        let mut src = rows.concat();
+        src.truncate(src.len() - 2);
+        let f = I420Frame::from_yuy2(4, 4, &src, 10, Instant::now());
+        assert_eq!(f.y()[..8], [20, 21, 22, 23, 40, 41, 42, 43]);
+        assert_eq!(
+            (f.u(), f.v()),
+            (&[105, 105, 50, 50][..], &[205, 205, 60, 60][..])
+        );
+        let odd = I420Frame::from_yuy2(5, 3, &[16; 40], 12, Instant::now());
+        assert_eq!((odd.width, odd.height), (4, 2));
     }
 }
