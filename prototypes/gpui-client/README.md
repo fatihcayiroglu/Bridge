@@ -43,11 +43,11 @@ Targets live in `/mnt/d/bridge-build/gpui/target-client`; sources are mirrored t
 
 Audited against the code on 2026-12-22: see
 [`docs/p7-p10-offline/GPUI-ROADMAP-AUDIT-20261222.md`](../../docs/p7-p10-offline/GPUI-ROADMAP-AUDIT-20261222.md).
-The text surfaces, friends, pinned, saved and scheduled messages, forums and polls were run by two native clients
-against a real server; that test is run by hand. Voice, camera and screen share need a run on
+The text surfaces, friends, pinned, saved and scheduled messages, forums, polls, direct calls and making and joining servers were run by two native clients
+against a real server; those tests are run by hand. Voice, camera and screen share need a run on
 devices.
 
-- Server events, stickers, the soundboard, stage channels, voice messages, calls in direct conversations, server and account settings, themes and bots are missing here.
+- Server events, stickers, the soundboard, stage channels, voice messages, video in direct calls, calls in groups, server, channel and account settings, themes and bots are missing here.
 - Sign-in happens in the app (masked password, then the TOTP or backup code for accounts with
   two-factor authentication); `--user/--password` or `BRIDGE_USER/BRIDGE_PASSWORD` still sign in
   by themselves.
