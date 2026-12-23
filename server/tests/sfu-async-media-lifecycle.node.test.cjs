@@ -67,7 +67,7 @@ function fixture() {
     '../../../lib/logger':{info(){},warn(){},error(){}},
     '../../handlerIsolation':{isolateSocketHandler:(_s,_n,fn)=>fn},
     '../stage':{async isStageParticipant(){return true},async isStageSpeaker(){return true}},
-    './authority':{async authorizeChannelMediaRoom(){return allowed?{serverId:'server-1',isGroup:false,channelType:'voice'}:null}},
+    './estimateWatch': { watchEstimate() {} }, './authority':{async authorizeChannelMediaRoom(){return allowed?{serverId:'server-1',isGroup:false,channelType:'voice'}:null}},
     '../../mediaExpiryEviction':{async armMediaExpiryEviction(){}},
     '../../activityDetach':{async detachActivitiesForVoiceChannel(){}},
   };

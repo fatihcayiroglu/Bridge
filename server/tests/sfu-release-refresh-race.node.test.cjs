@@ -73,6 +73,8 @@ function fixture({ standalone = false } = {}) {
       if (id === './logger') return { __esModule: true, default: { info() {}, warn() {}, error() {} } };
       if (id === './_optional-require') return { tryRequire: () => ({ createClient: () => redis }) };
       if (id === './envNumbers') return { envSafeInt: (_, fallback) => fallback };
+      // As the module answers without REDIS_SENTINELS; following a master has its own suite.
+      if (id === './redisSentinel') return { followMaster: () => ({}), leaveSilentMaster() {} };
       throw Error('unexpected require: ' + id);
     },
     process: { env: { INSTANCE_ID: 'node-test', ...(standalone ? {} : { REDIS_URL: 'redis://fake' }) }, pid: 201 },

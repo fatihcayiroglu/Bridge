@@ -78,6 +78,8 @@ function fixture() {
     if (id === './logger') return { __esModule: true, default: log };
     if (id === './_optional-require') return { tryRequire: () => ({ createClient: () => redis }) };
     if (id === './envNumbers') return { envSafeInt: (_key, fallback) => fallback };
+    // As the module answers without REDIS_SENTINELS; following a master has its own suite.
+    if (id === './redisSentinel') return { followMaster: () => ({}), leaveSilentMaster() {} };
     throw Error('unexpected registry dependency ' + id);
   });
   const worker = {

@@ -81,7 +81,7 @@ function fixture() {
     '../../../lib/logger':{info(){},warn(){},error(){}},
     '../../handlerIsolation':{isolateSocketHandler:(_s,_n,fn)=>fn},
     '../stage':{async isStageParticipant(){return stageParticipantGate?.promise ?? true},async isStageSpeaker(){return true}},
-    './authority':{async authorizeChannelMediaRoom(){const call=++authCalls;const gate=authGates.shift();if(gate)await gate.promise;if(call===failAuthCall)throw new Error('authority backend unavailable');return allowed?{serverId:'server-1',isGroup:false,channelType:stageParticipantGate ? 'stage' : 'voice'}:null}},
+    './estimateWatch': { watchEstimate() {} }, './authority':{async authorizeChannelMediaRoom(){const call=++authCalls;const gate=authGates.shift();if(gate)await gate.promise;if(call===failAuthCall)throw new Error('authority backend unavailable');return allowed?{serverId:'server-1',isGroup:false,channelType:stageParticipantGate ? 'stage' : 'voice'}:null}},
     '../../mediaExpiryEviction':{async armMediaExpiryEviction(){if(failExpiry)throw new Error('expiry scheduler unavailable')}},
     '../../activityDetach':{async detachActivitiesForVoiceChannel(){}},
   };

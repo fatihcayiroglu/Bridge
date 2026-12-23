@@ -70,7 +70,7 @@ function fixture({ currentOwner = 'dead-node', ownerAlive = false, claimError = 
     '../../../lib/logger': { info() {}, warn() {}, error() {} },
     '../../handlerIsolation': { isolateSocketHandler: (_socket, _name, fn) => fn },
     '../stage': { isStageParticipant: () => true, isStageSpeaker: () => true },
-    './authority': { authorizeChannelMediaRoom: async () => allowed
+    './estimateWatch': { watchEstimate() {} }, './authority': { authorizeChannelMediaRoom: async () => allowed
       ? { serverId: 'srv-1', isGroup: false, channelType: 'voice' } : null },
     '../../mediaExpiryEviction': { async armMediaExpiryEviction() {} },
     '../../activityDetach': { async detachActivitiesForVoiceChannel() {} },

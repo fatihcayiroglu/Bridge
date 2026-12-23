@@ -76,6 +76,8 @@ function harness() {
         if (id === './logger') return { __esModule: true, default: { warn() {}, error() {}, info() {} } };
         if (id === './_optional-require') return { tryRequire: () => ({ createClient: () => client }) };
         if (id === './envNumbers') return { envSafeInt: (_, fallback) => fallback };
+        // As the module answers without REDIS_SENTINELS; following a master has its own suite.
+        if (id === './redisSentinel') return { followMaster: () => ({}), leaveSilentMaster() {} };
         throw Error('unknown dependency ' + id);
       },
       setTimeout, clearTimeout, setInterval, clearInterval, AbortController, Date, Promise, Error,
