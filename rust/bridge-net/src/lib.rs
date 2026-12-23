@@ -63,7 +63,6 @@ pub use rest::{
     validate_portable_identity,
 };
 
-pub use stage::{StagePerson, StageRoom};
 pub use assets::{
     PICTURE_BYTES, PictureOf, SOUND_BYTES, STICKER_BYTES, STICKERS_AT_ONCE, Sound, SoundPage,
     SoundView, StickerItem, StickerPack,
@@ -75,6 +74,7 @@ pub use polls::{
 };
 pub use settings::{ChannelPlace, ChannelRule, ChannelRules, ChannelSetting, EVERYONE};
 pub use social::{BlockedUser, FriendRequest, SavedDestination, SavedItem, SavedKind};
+pub use stage::{StagePerson, StageRoom};
 pub use voice_messages::{FormFile, VoiceInfo, VoiceTo};
 
 #[derive(Debug, thiserror::Error)]

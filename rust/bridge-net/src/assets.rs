@@ -175,7 +175,10 @@ impl Api {
 
     /// It is called what its file is called, as far as the server allows, until it is renamed.
     pub async fn new_sound(&self, token: &str, server: &str, sound: FormFile<'_>) -> Result<()> {
-        let name = sound.name.rsplit_once('.').map_or(sound.name, |(name, _)| name);
+        let name = sound
+            .name
+            .rsplit_once('.')
+            .map_or(sound.name, |(name, _)| name);
         let name: String = name.chars().take(SOUND_NAME_MAX).collect();
         let body = form(&[("name", &name)], &[sound]);
         self.finish(Method::POST, &sounds_path(server), token, body)
