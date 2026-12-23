@@ -562,11 +562,22 @@ test('threads are production-reachable through the safe Svelte owner with retry-
   assert.match(list, /openThread/);
 
   assert.match(route, /clientNonce\.length < 8 \|\| clientNonce\.length > 128/);
-  assert.match(route, /insertMessageIdempotent/);
+  // The reply and its counters are one transaction of the repository; the route has the rest.
+  assert.match(route, /await Threads\.appendReplyAtomic\(/);
+  assert.doesNotMatch(route, /Threads\.(?:recordReply|insertMessage)/,
+    'a route that counts on its own could count a retry twice');
   const duplicateReturn = route.indexOf('if (!inserted.created) return res.status(200).json(msg);');
-  const recordReply = route.indexOf('await Threads.recordReply');
-  assert.ok(duplicateReturn >= 0 && recordReply > duplicateReturn,
-    'duplicate retry must return before counters/notifications/realtime side effects');
+  assert.ok(duplicateReturn >= 0, 'a duplicate retry answers with the stored reply');
+  for (const effect of ["emit('thread:message:new'", "emit('notification:thread_reply'", 'await processNotifications(']) {
+    assert.ok(route.indexOf(effect) > duplicateReturn,
+      `duplicate retry must return before notifications/realtime side effects: ${effect}`);
+  }
+  const append = repo.slice(repo.indexOf('async appendReplyAtomic('), repo.indexOf('async removeMessages('));
+  const storedReturn = append.indexOf('if (stored) return { message: stored, created: false };');
+  const stored = append.indexOf('client.query(INSERT_REPLY');
+  const counted = append.indexOf('UPDATE threads SET "messageCount"');
+  assert.ok(storedReturn >= 0 && stored > storedReturn && counted > stored,
+    'duplicate retry must return before the reply is stored or counted');
   assert.match(repo, /async insertMessageIdempotent\(/);
   assert.match(repo, /findMessageByClientNonce/);
   assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS/);
