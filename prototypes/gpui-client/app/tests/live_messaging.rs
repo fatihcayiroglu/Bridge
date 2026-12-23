@@ -19,7 +19,7 @@ use bridge_gpui_client::{
     state::{AppState, ChannelLog, Command, ConnState, Delivery, Panel, Row},
     video::VideoTiles,
 };
-use bridge_net::{Api, LoginOutcome, random_id};
+use bridge_net::{Api, LoginOutcome, PostFlag, random_id};
 use cable::Cable;
 
 fn now_ms() -> f64 {
@@ -140,7 +140,8 @@ impl Lab {
     }
 }
 
-fn fixture(base: &str, names: &[String; 2], password: &str) -> (String, String) {
+/// The server, its text channel and its forum.
+fn fixture(base: &str, names: &[String; 2], password: &str) -> [String; 3] {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -152,10 +153,12 @@ fn fixture(base: &str, names: &[String; 2], password: &str) -> (String, String) 
         let server = server.unwrap();
         let channel = api.create_channel(&owner.token, &server.id, "text-room");
         let channel = channel.await.unwrap();
+        let forum = api.create_channel_of_kind(&owner.token, &server.id, "forum-room", "forum");
+        let forum = forum.await.unwrap();
         let member = api.register(&names[1], password, "Member").await.unwrap();
         let invite = api.create_invite(&owner.token, &server.id).await.unwrap();
         api.use_invite(&member.token, &invite).await.unwrap();
-        (server.id, channel.id)
+        [server.id, channel.id, forum.id]
     })
 }
 
@@ -174,7 +177,7 @@ fn two_native_clients_talk() {
     let unique = random_id("m1");
     let names = ["m1a", "m1b"].map(|prefix| format!("{prefix}{}", &unique[3..13]));
     let password = random_id("M1test!");
-    let (server, channel) = fixture(&base, &names, &password);
+    let [server, channel, forum] = fixture(&base, &names, &password);
     let connect = |name: &String| Client::connect(&base, name, &password);
     let mut lab = Lab(names.each_ref().map(connect));
     lab.wait("both see the channel", |a, b| {
@@ -205,6 +208,7 @@ fn two_native_clients_talk() {
     search_and_notifications(&mut lab, &server, &ids);
     pins_and_saved(&mut lab, &channel);
     friends(&mut lab, &names, &ids);
+    forum_posts(&mut lab, &channel, &forum);
     reports(&mut lab, &server);
     moderation(&mut lab, &server, &ids[1], &password);
     // Long enough for an unanswered request to give up: none may have been.
@@ -555,6 +559,115 @@ fn pins_and_saved(lab: &mut Lab, channel: &str) {
 }
 
 /// Asked, declined, asked again, accepted, removed, blocked, unblocked.
+fn forum_posts(lab: &mut Lab, channel: &str, forum: &str) {
+    let list = |c: &Client| -> Vec<bridge_net::Thread> {
+        let items = c.state.social.forum.posts.items.as_ref();
+        items.map_or(vec![], |l| l.posts.clone())
+    };
+    // The window asks for what is due after every event; here nobody else does.
+    let wait = |lab: &mut Lab, phase: &str, ready: &dyn Fn(&Client, &Client) -> bool| {
+        let end = Instant::now() + Duration::from_secs(15);
+        loop {
+            for c in &mut lab.0 {
+                c.pump();
+                let due = c.state.social_due();
+                c.send(due);
+            }
+            if ready(&lab.0[0], &lab.0[1]) {
+                return println!("MESSAGING_PHASE_PASS {phase}");
+            }
+            let seen = [&lab.0[0], &lab.0[1]].map(|c| (list(c), c.state.inbox.notice.clone()));
+            assert!(Instant::now() < end, "timed out: {phase}: {seen:?}");
+            thread::sleep(Duration::from_millis(20));
+        }
+    };
+    for c in &mut lab.0 {
+        c.act(|s| s.select_channel(forum));
+    }
+    let empty = |c: &Client| {
+        let items = c.state.social.forum.posts.items.as_ref();
+        items.is_some_and(|l| l.posts.is_empty())
+    };
+    wait(lab, "an empty forum", &|a, b| empty(a) && empty(b));
+    let manage = |c: &Client| {
+        c.state
+            .social
+            .forum
+            .posts
+            .items
+            .as_ref()
+            .unwrap()
+            .can_manage
+    };
+    assert!(manage(&lab.0[0]) && !manage(&lab.0[1]));
+
+    lab.0[1].state.write_post(true);
+    lab.0[1].act(|s| s.create_post("Öneri", "ilk mesaj", "fikir, hata"));
+    let opened = |c: &Client, text: &str| {
+        let log = c.thread();
+        log.is_some_and(|l| l.rows.iter().any(|r| r.content == text))
+    };
+    wait(
+        lab,
+        "a post is created, opens, and the other one sees it",
+        &|a, b| opened(b, "ilk mesaj") && list(a).len() == 1 && list(b).len() == 1,
+    );
+    let post = list(&lab.0[0]).remove(0);
+    assert_eq!(
+        (post.name.as_str(), post.first_message.as_str()),
+        ("Öneri", "ilk mesaj")
+    );
+    assert_eq!(post.tags, ["fikir", "hata"]);
+    lab.0[0].act(|s| s.open_post(&post.id));
+    wait(lab, "the other one opens it", &|a, _| {
+        opened(a, "ilk mesaj")
+    });
+    lab.0[0].act(|s| s.submit("yanıt", now_ms()));
+    wait(lab, "an answer in the post", &|a, b| {
+        opened(a, "yanıt") && opened(b, "yanıt")
+    });
+
+    lab.0[0].act(|s| s.create_post("İkinci", "", ""));
+    wait(lab, "the newest comes first", &|a, b| {
+        [a, b].iter().all(|c| {
+            let l = list(c);
+            l.len() == 2 && l[0].name == "İkinci"
+        })
+    });
+    lab.0[0].act(|s| s.flag_post(&post.id, PostFlag::Pinned, true));
+    wait(lab, "a pinned one before it, for both", &|a, b| {
+        [a, b]
+            .iter()
+            .all(|c| list(c)[0].id == post.id && list(c)[0].pinned)
+    });
+    lab.0[0].act(|s| s.flag_post(&post.id, PostFlag::Locked, true));
+    wait(lab, "and locked", &|_, b| list(b)[0].locked);
+    lab.0[1].act(|s| s.submit("artık olmaz", now_ms()));
+    wait(lab, "a locked post takes no answer", &|_, b| {
+        let mut rows = b.thread().unwrap().rows.iter();
+        rows.any(|r| r.content == "artık olmaz" && matches!(r.delivery, Delivery::Failed { .. }))
+    });
+    lab.0[1].act(|s| s.flag_post(&post.id, PostFlag::Locked, false));
+    wait(lab, "only a moderator may unlock", &|_, b| {
+        !b.state.social.forum.changing() && b.state.inbox.notice.is_some()
+    });
+    assert!(list(&lab.0[1])[0].locked);
+
+    lab.0[1].act(|s| s.filter_forum("hata"));
+    wait(lab, "one tag", &|_, b| list(b).len() == 1);
+    lab.0[1].act(|s| s.filter_forum(""));
+    wait(lab, "all tags", &|_, b| list(b).len() == 2);
+    lab.0[1].act(|s| s.search_forum("ikinci"));
+    wait(lab, "a search", &|_, b| !b.state.social.forum.posts.loading);
+    lab.0[1].act(|s| s.search_forum(""));
+    for c in &mut lab.0 {
+        c.act(|s| s.select_channel(channel));
+    }
+    wait(lab, "the post closes with its forum", &|a, b| {
+        a.state.inbox.thread.is_none() && b.state.inbox.thread.is_none()
+    });
+}
+
 fn friends(lab: &mut Lab, names: &[String; 2], ids: &[String; 2]) {
     let lists = |c: &Client| {
         let l = c.state.social.friends.items.as_ref();
@@ -763,7 +876,7 @@ fn the_panels_work_on_a_real_server() {
     let unique = random_id("m2");
     let names = ["m2a", "m2b"].map(|prefix| format!("{prefix}{}", &unique[3..13]));
     let password = random_id("M2test!");
-    let (server, channel) = fixture(&base, &names, &password);
+    let [server, channel, _] = fixture(&base, &names, &password);
     let second_invite = {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
@@ -1001,7 +1114,7 @@ fn an_interrupted_upload_goes_on_where_it_stopped() {
     let unique = random_id("u1");
     let names = ["u1a", "u1b"].map(|prefix| format!("{prefix}{}", &unique[3..13]));
     let password = random_id("U1test!");
-    let (_, channel) = fixture(&base, &names, &password);
+    let [_, channel, _] = fixture(&base, &names, &password);
     let cable = Cable::default();
     let addresses = [cable.to(&base), base.clone()];
     let connect = |i: usize| Client::connect(&addresses[i], &names[i], &password);

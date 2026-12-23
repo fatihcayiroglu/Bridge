@@ -16,7 +16,9 @@ use bridge_gpui_client::{
     a11y,
     backend::{BackendPeer, link},
     drafts::{DraftOpener, Drafts},
-    social::{Cmd as SocialCmd, Event as SocialEvent, FriendChange, FriendLists, SavedChange},
+    social::{
+        Cmd as SocialCmd, Event as SocialEvent, ForumChange, FriendChange, FriendLists, SavedChange,
+    },
     spawn_event_pump,
     state::{Command, ConnState, Delivery, NetEvent, Panel, Secret, SignIn},
     ui::{self, ClientView},
@@ -2474,6 +2476,128 @@ mod presses {
             Ok([Command::Social(cmd)]) => cmd,
             other => panic!("{other:?}"),
         }
+    }
+
+    #[gpui::test]
+    fn a_forum_is_used_without_a_mouse(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        h.feed(NetEvent::Connection(ConnState::Reconnecting));
+        h.drain();
+        h.feed(NetEvent::Connection(ConnState::Online));
+        let servers = h.drain();
+        h.feed(servers_reply(&servers, vec![server("s1")]));
+        let forum = json!({"_id": "f1", "name": "öneriler", "type": "forum"});
+        let forum = serde_json::from_value(forum).unwrap();
+        let channels = h.drain();
+        h.feed(channels_reply(
+            &channels,
+            "s1",
+            vec![channel("c1", "genel"), forum],
+        ));
+        h.drain();
+        h.view.update(h.cx, |v, cx| v.select_channel("f1", cx));
+        h.cx.run_until_parked();
+        let asked = |commands: Vec<Command>| {
+            let mut commands = commands.into_iter();
+            commands.find_map(|c| match c {
+                Command::Social(SocialCmd::Forum {
+                    generation, change, ..
+                }) => Some((generation, change)),
+                _ => None,
+            })
+        };
+        let (generation, _) = asked(h.drain()).expect("the posts are asked for");
+        let post = json!({"_id": "t1", "channelId": "f1", "name": "Koyu tema", "tags": ["fikir"],
+            "firstMessage": "lütfen", "messageCount": 2, "pinned": 1, "locked": 0});
+        let answer = |generation, refused: Option<&str>| {
+            NetEvent::Social(SocialEvent::Forum {
+                generation,
+                created: None,
+                refused: refused.map(str::to_string),
+                result: Ok(bridge_net::ForumPosts {
+                    posts: vec![serde_json::from_value(post.clone()).unwrap()],
+                    can_manage: true,
+                }),
+            })
+        };
+        h.feed(answer(generation, None));
+        let labels = |h: &mut Harness| {
+            let (nodes, _) = h.nodes();
+            let label = |(_, n): &(_, Node)| n.label().unwrap_or_default().to_string();
+            nodes.iter().map(label).collect::<Vec<_>>()
+        };
+        let row = labels(&mut h);
+        let row = row.iter().find(|l| l.starts_with("Koyu tema, "));
+        let row = row.expect("a post is one button").clone();
+        assert!(
+            row.starts_with("Koyu tema, Sabitlenmiş, lütfen, fikir, 2 yanıt"),
+            "{row}"
+        );
+
+        // Writing: the form takes the place of the search, and keeps the text when refused.
+        let write = h.button("Yeni ileti").unwrap();
+        h.ask(write, Action::Click);
+        let field = |h: &mut Harness, label: &str| {
+            let (nodes, _) = h.nodes();
+            let mut fields = nodes.iter().filter(|(_, n)| n.role() == Role::TextInput);
+            fields.find(|(_, n)| n.label() == Some(label)).map(|n| n.0)
+        };
+        assert!(field(&mut h, "Forumda ara").is_none());
+        let title = field(&mut h, "İleti başlığı").expect("in the tree");
+        h.ask(title, Action::Focus);
+        h.cx.simulate_input("Yeni");
+        h.keys("enter");
+        let (generation, change) = asked(h.drain()).unwrap();
+        assert!(
+            matches!(&change, Some(ForumChange::Create(new)) if new.title == "Yeni"),
+            "{change:?}"
+        );
+        h.feed(answer(generation, Some("yavaşla")));
+        let typed = |h: &Harness| {
+            let v = h.view.clone();
+            v.read_with(h.cx, |v, cx| v.post_fields[0].read(cx).text().to_string())
+        };
+        assert_eq!(typed(&h), "Yeni");
+        assert!(labels(&mut h).contains(&"yavaşla".to_string()));
+        let cancel = h.button("İptal").unwrap();
+        h.ask(cancel, Action::Focus);
+        h.ask(cancel, Action::Click);
+        let search = field(&mut h, "Forumda ara").expect("the search is back");
+        assert_ne!(h.focused(), "", "the keyboard is not lost with the form");
+        h.ask(search, Action::Focus);
+
+        let unpin = h.button("Sabitlemeyi Kaldır: Koyu tema").unwrap();
+        h.ask(unpin, Action::Click);
+        let (_, change) = asked(h.drain()).unwrap();
+        assert!(matches!(change, Some(ForumChange::Flag { on: false, .. })));
+        // Enough posts to need the page keys.
+        let many = (0..60).map(|i| {
+            let mut post = post.clone();
+            post["_id"] = json!(format!("t{i}"));
+            serde_json::from_value(post).unwrap()
+        });
+        h.view.update(h.cx, |v, cx| {
+            let list = v.state.social.forum.posts.items.as_mut().unwrap();
+            list.posts = many.collect();
+            cx.notify();
+        });
+        h.cx.run_until_parked();
+        let at = |h: &Harness| {
+            let v = h.view.clone();
+            v.read_with(h.cx, |v, _| v.forum_scroll.offset().y)
+        };
+        h.keys("pagedown");
+        assert!(at(&h) < gpui::px(0.));
+        h.keys("pageup pageup");
+        assert_eq!(at(&h), gpui::px(0.));
+
+        let open = h.button(&row).unwrap();
+        h.ask(open, Action::Click);
+        assert!(h.drain().contains(&Command::Messaging(
+            bridge_gpui_client::messaging::Cmd::OpenPost {
+                thread_id: "t0".into()
+            }
+        )));
     }
 
     #[gpui::test]

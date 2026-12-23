@@ -4,10 +4,14 @@
 //! After every change the list is read again: what is shown is what the server has. An answer to
 //! anything but the newest request is dropped.
 
+mod forum;
 mod view;
 
+pub use forum::{Forum, ForumChange};
+
 use bridge_net::{
-    BlockedUser, FriendRequest, Message, SavedDestination, SavedItem, SavedKind, User,
+    BlockedUser, ForumPosts, ForumQuery, FriendRequest, Message, SavedDestination, SavedItem,
+    SavedKind, Thread, User,
 };
 
 use crate::i18n::{self, Msg};
@@ -47,6 +51,13 @@ pub enum Cmd {
     },
     Permissions {
         server_id: String,
+    },
+    /// Make the change, if any, then read the posts.
+    Forum {
+        generation: u64,
+        channel_id: String,
+        query: ForumQuery,
+        change: Option<ForumChange>,
     },
 }
 
@@ -92,6 +103,13 @@ pub enum Event {
         server_id: String,
         /// `None`: not known, asked again after the next connection.
         bits: Option<u64>,
+    },
+    Forum {
+        generation: u64,
+        created: Option<Thread>,
+        /// Why the change was refused.
+        refused: Option<String>,
+        result: Result<ForumPosts, String>,
     },
 }
 
@@ -175,6 +193,7 @@ pub struct Social {
     /// The caller's permission bits, by server.
     permissions: Option<(String, u64)>,
     permissions_asked: Option<String>,
+    pub forum: Forum,
     /// Counts on when the account changes, so that no answer to the last one fits.
     generation: u64,
 }
@@ -198,6 +217,7 @@ impl Social {
     pub(crate) fn interrupted(&mut self) {
         self.friends.changing = false;
         self.saved.changing = false;
+        self.forum.interrupted();
         self.permissions = None;
         self.permissions_asked = None;
     }
@@ -430,6 +450,7 @@ impl AppState {
         if self.is_panel_open(Panel::Pins) && self.selected_channel != self.social.pins_of {
             due.extend(self.load_pins());
         }
+        due.extend(self.forum_due());
         due
     }
 
@@ -460,6 +481,12 @@ impl AppState {
                 self.social.pins.answer(generation, result);
             }
             Event::PinRefused => self.say(Msg::ActionFailed),
+            Event::Forum {
+                generation,
+                created,
+                refused,
+                result,
+            } => return self.apply_forum(generation, created, refused, result),
             Event::Saved {
                 generation,
                 refused,

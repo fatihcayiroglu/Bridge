@@ -2,7 +2,7 @@
 
 use gpui::{AnyElement, Context, FontWeight, IntoElement, div, prelude::*, px, rgb};
 
-use bridge_net::{SavedItem, User};
+use bridge_net::{ForumSort, PostFlag, SavedItem, Thread, User};
 
 use super::{Confirm, FriendChange, Listing};
 use crate::i18n::{self, Msg, t};
@@ -381,6 +381,194 @@ impl ClientView {
             buttons.push(button("block-author", Msg::BlockUser, RED, Box::new(run)));
         }
         buttons
+    }
+
+    /// A small button that is on or off.
+    fn chip(
+        &self,
+        key: String,
+        label: &str,
+        on: bool,
+        cx: &Context<Self>,
+        run: impl Fn(&mut Self, &mut Context<Self>) + 'static,
+    ) -> AnyElement {
+        let look = div()
+            .px_2()
+            .rounded(px(4.))
+            .bg(rgb(if on { 0x5865f2 } else { 0x404249 }))
+            .child(label.to_string());
+        let press = Press::new(key, label).on(on);
+        self.press(look, press, cx, move |v, _, cx| run(v, cx))
+            .into_any_element()
+    }
+
+    /// The posts of the open forum, in the place of the messages.
+    pub(crate) fn forum_view(&self, cx: &Context<Self>) -> AnyElement {
+        let forum = &self.state.social.forum;
+        let list = forum.posts.items.as_ref();
+        let posts = list.map_or(&[][..], |l| &l.posts);
+        let can_manage = list.is_some_and(|l| l.can_manage);
+        let sorts = [
+            (ForumSort::Latest, "latest", Msg::ForumSortLatest),
+            (ForumSort::New, "new", Msg::ForumSortNew),
+            (ForumSort::Top, "top", Msg::ForumSortTop),
+        ];
+        let sorts = sorts.map(|(sort, key, label)| {
+            let key = format!("forum-sort-{key}");
+            let on = forum.query.sort == sort;
+            self.chip(key, t(label), on, cx, move |v, cx| {
+                v.act(|s| s.sort_forum(sort), cx)
+            })
+        });
+        let tag = |tag: &str, label: &str| {
+            let on = forum.query.tag == tag;
+            let tag = tag.to_string();
+            self.chip(format!("forum-tag-{tag}"), label, on, cx, move |v, cx| {
+                v.act(|s| s.filter_forum(&tag), cx)
+            })
+        };
+        let form = crate::forms::forum(i18n::locale(), &self.state);
+        let mut tags = row();
+        if !forum.tags.is_empty() {
+            tags = tags
+                .child(tag("", t(Msg::ForumAllTags)))
+                .children(forum.tags.iter().map(|t| tag(t, t)));
+        }
+        div()
+            .id("forum")
+            .track_scroll(&self.forum_scroll)
+            .size_full()
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .px_4()
+            .py_2()
+            .text_size(px(13.))
+            .children((!forum.writing).then(|| {
+                let key = "forum-write".to_string();
+                row().child(self.small(key, Msg::ForumNewPost, "", cx, |v, cx| {
+                    v.state.write_post(true);
+                    cx.notify();
+                }))
+            }))
+            .children(form.map(|form| self.form_view(&form, cx)))
+            .child(row().children(sorts))
+            .child(tags)
+            .children(state_of(
+                &forum.posts,
+                posts.is_empty(),
+                Msg::ForumLoadFailed,
+                Msg::ForumEmpty,
+            ))
+            .children(posts.iter().map(|p| self.post_row(p, can_manage, cx)))
+            .into_any_element()
+    }
+
+    fn post_row(&self, post: &Thread, can_manage: bool, cx: &Context<Self>) -> AnyElement {
+        let count = post.message_count.to_string();
+        let replies = i18n::tf(Msg::ForumReplies, &[("count", &count)]);
+        let active = when(post.last_message_at as i64);
+        // Read aloud, the signs are words.
+        let mut said = vec![post.name.clone()];
+        let mut title = String::new();
+        for (on, sign, word) in [
+            (post.pinned, "📌 ", Msg::ForumPinned),
+            (post.locked, "🔒 ", Msg::ForumLocked),
+        ] {
+            if on {
+                title.push_str(sign);
+                said.push(t(word).into());
+            }
+        }
+        title.push_str(&post.name);
+        said.push(post.first_message.clone());
+        said.extend(post.tags.iter().cloned());
+        said.extend([replies.clone(), active.clone()]);
+        said.retain(|s| !s.is_empty());
+        let look = div()
+            .py_1()
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+            .children((!post.first_message.is_empty()).then(|| post.first_message.clone()))
+            .child(line(
+                [post.tags.join(" · "), replies, active]
+                    .into_iter()
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" — "),
+                GREY,
+            ));
+        let id = post.id.clone();
+        let open = self.press(
+            look,
+            Press::new(format!("post-{id}"), said.join(", ")),
+            cx,
+            move |v, _, cx| v.act(|s| s.open_post(&id), cx),
+        );
+        let flag = |what: &str, label, flag, on| {
+            let id = post.id.clone();
+            let key = format!("post-{what}-{id}");
+            self.small(key, label, &post.name, cx, move |v, cx| {
+                v.act(|s| s.flag_post(&id, flag, on), cx)
+            })
+        };
+        let pin = if post.pinned { Msg::Unpin } else { Msg::Pin };
+        let lock = if post.locked {
+            Msg::ForumUnlock
+        } else {
+            Msg::ForumLock
+        };
+        div()
+            .p_2()
+            .rounded(px(6.))
+            .bg(rgb(0x2b2d31))
+            .child(open)
+            .children(can_manage.then(|| {
+                row()
+                    .child(flag("pin", pin, PostFlag::Pinned, !post.pinned))
+                    .child(flag("lock", lock, PostFlag::Locked, !post.locked))
+            }))
+            .into_any_element()
+    }
+
+    /// A page up or down in what the middle of the window shows.
+    pub(crate) fn scroll_main(&mut self, by: f32, cx: &mut Context<Self>) {
+        if self.state.forum_channel().is_some() {
+            let scroll = &self.forum_scroll;
+            let mut at = scroll.offset();
+            at.y = (at.y - px(by)).clamp(-scroll.max_offset().height, px(0.));
+            scroll.set_offset(at);
+        } else {
+            self.list_state.scroll_by(px(by));
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn submit_post(&mut self, cx: &mut Context<Self>) {
+        let [title, text, tags] =
+            (self.post_fields.each_ref()).map(|field| field.read(cx).text().to_string());
+        self.act(|s| s.create_post(&title, &text, &tags), cx);
+        cx.notify();
+    }
+
+    pub(crate) fn submit_forum_search(&mut self, cx: &mut Context<Self>) {
+        let text = self.forum_search.read(cx).text().to_string();
+        self.act(|s| s.search_forum(&text), cx);
+        cx.notify();
+    }
+
+    /// Another forum is open, or the post was created.
+    pub(crate) fn clear_forum_fields(&mut self, cx: &mut Context<Self>) {
+        if !std::mem::take(&mut self.state.social.forum.clear_fields) {
+            return;
+        }
+        for field in &self.post_fields {
+            field.update(cx, |f, cx| f.set_text("", cx));
+        }
+        self.forum_scroll.set_offset(gpui::Point::default());
+        if self.state.social.forum.query.search.is_empty() {
+            self.forum_search.update(cx, |f, cx| f.set_text("", cx));
+        }
     }
 
     pub(crate) fn submit_friend(&mut self, cx: &mut Context<Self>) {

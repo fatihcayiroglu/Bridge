@@ -3933,6 +3933,10 @@ impl AppState {
         if content.is_empty() {
             return vec![];
         }
+        if self.forum_channel().is_some() {
+            self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::ForumChoosePost).into());
+            return vec![];
+        }
         let ack_id = bridge_net::random_id("gpui");
         let author = self
             .me

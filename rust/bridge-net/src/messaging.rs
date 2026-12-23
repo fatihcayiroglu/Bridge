@@ -270,7 +270,7 @@ impl BeforeCursor {
 }
 
 #[derive(Clone)]
-enum RawBody {
+pub(crate) enum RawBody {
     None,
     Json(Value),
     Bytes {
@@ -285,7 +285,7 @@ enum RawBody {
     },
 }
 
-type RawResponse = (StatusCode, reqwest::header::HeaderMap, Vec<u8>);
+pub(crate) type RawResponse = (StatusCode, reqwest::header::HeaderMap, Vec<u8>);
 
 /// Server-held state of one chunked-upload session (see [`Api::chunk_resume_state`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -483,7 +483,7 @@ fn time_for(bytes: u64) -> Duration {
 
 impl Api {
     /// A request whose status and full body the caller interprets itself.
-    async fn raw(
+    pub(crate) async fn raw(
         &self,
         method: Method,
         path: &str,
@@ -568,7 +568,7 @@ impl Api {
         unreachable!("attempt 0 always returns or falls through to attempt 1")
     }
 
-    fn http_error(status: StatusCode, body: &[u8]) -> ApiError {
+    pub(crate) fn http_error(status: StatusCode, body: &[u8]) -> ApiError {
         ApiError::Http {
             status: status.as_u16(),
             body: String::from_utf8_lossy(body).chars().take(500).collect(),
@@ -1166,6 +1166,8 @@ pub enum MessagingEvent {
     },
     /// `thread:message:new { threadId, msg }`.
     ThreadMessage { thread_id: String, message: Message },
+    /// `forum:thread:{created,updated,deleted}`: the posts of the joined channel changed.
+    ForumChanged { deleted: Option<String> },
     /// `gdm:created` (full group).
     GroupCreated(GroupDm),
     /// `gdm:deleted { groupId }`: the group is gone or the user was removed.
@@ -1200,6 +1202,12 @@ pub fn classify(event: &str, v: &Value) -> Option<MessagingEvent> {
         "thread:message:new" => MessagingEvent::ThreadMessage {
             thread_id: s("threadId")?,
             message: msg(v.get("msg")?)?,
+        },
+        "forum:thread:created" | "forum:thread:updated" => {
+            MessagingEvent::ForumChanged { deleted: None }
+        }
+        "forum:thread:deleted" => MessagingEvent::ForumChanged {
+            deleted: Some(s("threadId")?),
         },
         "gdm:created" => MessagingEvent::GroupCreated(serde_json::from_value(v.clone()).ok()?),
         "gdm:deleted" => MessagingEvent::GroupRemoved {

@@ -166,6 +166,9 @@ pub enum Cmd {
     OpenThread {
         parent_message_id: String,
     },
+    OpenPost {
+        thread_id: String,
+    },
     LoadThread {
         thread_id: String,
         before: Option<BeforeCursor>,
@@ -253,7 +256,7 @@ pub enum Event {
     },
     ThreadOpened(Thread),
     ThreadOpenFailed {
-        parent_message_id: String,
+        root_id: String,
         error: String,
     },
     ThreadHistory {
@@ -295,7 +298,8 @@ pub enum AttachmentState {
 /// The thread side panel.
 #[derive(Debug, Default)]
 pub struct ThreadPane {
-    pub parent_message_id: String,
+    /// The message the thread hangs on, or the thread itself when it is a forum post.
+    pub root_id: String,
     pub channel_id: String,
     pub thread: Option<Thread>,
     pub log: ChannelLog,

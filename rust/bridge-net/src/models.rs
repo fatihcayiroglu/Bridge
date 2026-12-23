@@ -162,8 +162,30 @@ lenient!(Thread {
     parent_message_id: Option<String> = |m| str_field(m, &["parentMessageId"]),
     name: String = |m| str_field(m, &["name"]).unwrap_or_default(),
     message_count: u64 = |m| num_field(m, &["messageCount"]).map(|n| n.max(0.0) as u64).unwrap_or(0),
-    locked: bool = |m| m.get("locked").is_some_and(|v| v.as_bool() == Some(true) || v.as_i64() == Some(1)),
+    locked: bool = |m| flag(m, "locked"),
+    pinned: bool = |m| flag(m, "pinned"),
+    first_message: String = |m| str_field(m, &["firstMessage"]).unwrap_or_default(),
+    tags: Vec<String> = |m| tags_from(m.get("tags")),
+    last_message_at: f64 = |m| num_field(m, &["lastMessageAt", "createdAt"]).unwrap_or(0.0),
 });
+
+/// Booleans of threads are stored as 0 and 1.
+fn flag(m: &Map<String, Value>, name: &str) -> bool {
+    m.get(name)
+        .is_some_and(|v| v.as_bool() == Some(true) || v.as_i64() == Some(1))
+}
+
+/// A list of the forum has them as an array, a single thread as the stored JSON text.
+fn tags_from(v: Option<&Value>) -> Vec<String> {
+    match v {
+        Some(Value::String(s)) => serde_json::from_str(s).unwrap_or_default(),
+        Some(Value::Array(a)) => a
+            .iter()
+            .filter_map(|t| t.as_str().map(str::to_string))
+            .collect(),
+        _ => vec![],
+    }
+}
 
 /// `POST /upload` answer (`routes/upload.ts`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -186,6 +208,11 @@ impl Message {
 impl Channel {
     pub fn is_text(&self) -> bool {
         matches!(self.kind.as_str(), "text" | "announcement" | "forum")
+    }
+
+    /// Has posts, each with its own thread, instead of messages.
+    pub fn is_forum(&self) -> bool {
+        self.kind == "forum"
     }
 }
 

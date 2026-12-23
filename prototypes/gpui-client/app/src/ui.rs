@@ -220,6 +220,8 @@ actions!(
 pub const CTX_ROOT: &str = "BridgeClient";
 pub const CTX_CHANNELS: &str = "BridgeChannelList";
 pub const CTX_MESSAGES: &str = "BridgeMessageList";
+/// In the place of the message list. It holds text fields, so no letter may be a shortcut here.
+pub const CTX_FORUM: &str = "BridgeForum";
 pub const CTX_THREAD: &str = "BridgeThreadList";
 pub const CTX_SEARCH: &str = "BridgeSearchList";
 
@@ -246,6 +248,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("pagedown", ListPageDown, Some(CTX_MESSAGES)),
         KeyBinding::new("home", ListHome, Some(CTX_MESSAGES)),
         KeyBinding::new("end", ListEnd, Some(CTX_MESSAGES)),
+        KeyBinding::new("pageup", ListPageUp, Some(CTX_FORUM)),
+        KeyBinding::new("pagedown", ListPageDown, Some(CTX_FORUM)),
         KeyBinding::new("up", ListUp, Some(CTX_THREAD)),
         KeyBinding::new("down", ListDown, Some(CTX_THREAD)),
         KeyBinding::new("pageup", ListPageUp, Some(CTX_THREAD)),
@@ -329,6 +333,10 @@ pub struct ClientView {
     pub step_up_password: Entity<TextField>,
     pub report_detail: Entity<TextField>,
     pub friend_name: Entity<TextField>,
+    /// Title, first message and tags of a new forum post.
+    pub post_fields: [Entity<TextField>; 3],
+    pub forum_search: Entity<TextField>,
+    pub forum_scroll: gpui::ScrollHandle,
     pub(crate) report_shown: bool,
     /// Sign-in form: username, masked password, and the second-factor code.
     pub sign_in_user: Entity<TextField>,
@@ -495,6 +503,36 @@ impl ClientView {
         };
         let report_detail = cx.new(single_line(i18n::t(Msg::ReportDetail), DETAIL_MAX));
         let friend_name = cx.new(single_line(i18n::t(Msg::FriendName), 64));
+        let post_text = cx.new(|cx| {
+            let mut f = TextField::new(cx);
+            f.placeholder = i18n::t(Msg::ForumFirstMessage).into();
+            f.model.max_chars = Some(bridge_net::POST_TEXT_MAX);
+            f.defer_submit_clear = true;
+            f
+        });
+        let post_fields = [
+            cx.new(single_line(
+                i18n::t(Msg::ForumPostTitle),
+                bridge_net::POST_TITLE_MAX,
+            )),
+            post_text,
+            cx.new(single_line(i18n::t(Msg::ForumTags), 120)),
+        ];
+        let forum_search = cx.new(single_line(i18n::t(Msg::ForumSearch), 100));
+        for field in &post_fields {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_post(cx);
+                }
+            })
+            .detach();
+        }
+        cx.subscribe(&forum_search, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_forum_search(cx);
+            }
+        })
+        .detach();
         let sign_in_user = cx.new(single_line(i18n::t(Msg::SignInUser), 64));
         let sign_in_password = cx.new(|cx| {
             let mut f = TextField::masked(cx);
@@ -638,6 +676,9 @@ impl ClientView {
             step_up_password,
             report_detail,
             friend_name,
+            post_fields,
+            forum_search,
+            forum_scroll: gpui::ScrollHandle::new(),
             report_shown: false,
             sign_in_user,
             sign_in_password,
@@ -5385,6 +5426,7 @@ impl ClientView {
         if std::mem::take(&mut self.state.social.name_sent) {
             self.friend_name.update(cx, |f, cx| f.set_text("", cx));
         }
+        self.clear_forum_fields(cx);
         self.sync_world(cx);
         if became_online {
             self.start_outbox_replay(cx);
@@ -5795,7 +5837,7 @@ impl ClientView {
         let tkey = pane.map(|p| {
             format!(
                 "th:{}:{}",
-                p.parent_message_id,
+                p.root_id,
                 p.thread.as_ref().map(|t| t.id.as_str()).unwrap_or("")
             )
         });
@@ -5933,6 +5975,7 @@ impl ClientView {
         self.dispatch(cmds, cx);
         let due = self.state.social_due();
         self.dispatch(due, cx);
+        self.clear_forum_fields(cx);
     }
 
     pub(crate) fn open_saved(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -7052,7 +7095,8 @@ impl ClientView {
                 })
         });
         let editing = self.state.inbox.editing.is_some();
-        let can_attach = !in_conv && sel_channel.is_some();
+        let in_forum = self.state.forum_channel().is_some();
+        let can_attach = !in_conv && !in_forum && sel_channel.is_some();
 
         div()
             .key_context(CTX_ROOT)
@@ -7423,7 +7467,7 @@ impl ClientView {
                     .child(
                         div()
                             .id("message-list")
-                            .key_context(CTX_MESSAGES)
+                            .key_context(if in_forum { CTX_FORUM } else { CTX_MESSAGES })
                             .track_focus(&self.messages_focus)
                             .relative()
                             .flex_1()
@@ -7443,12 +7487,10 @@ impl ClientView {
                             .on_action(cx.listener(|v, _: &RowRight, _, cx| v.move_button(1, cx)))
                             .on_action(cx.listener(|v, _: &ListActivate, w, cx| v.enter_row(w, cx)))
                             .on_action(cx.listener(|v, _: &ListPageUp, _, cx| {
-                                v.list_state.scroll_by(px(-400.));
-                                cx.notify();
+                                v.scroll_main(-400., cx);
                             }))
                             .on_action(cx.listener(|v, _: &ListPageDown, _, cx| {
-                                v.list_state.scroll_by(px(400.));
-                                cx.notify();
+                                v.scroll_main(400., cx);
                             }))
                             .on_action(cx.listener(|v, _: &ListHome, _, cx| {
                                 v.list_state.scroll_to_reveal_item(0);
@@ -7462,7 +7504,13 @@ impl ClientView {
                                 }
                                 cx.notify();
                             }))
-                            .child(render_list.size_full())
+                            .map(|d| {
+                                if in_forum {
+                                    d.child(self.forum_view(cx))
+                                } else {
+                                    d.child(render_list.size_full())
+                                }
+                            })
                             .child(a11y::track(a11y::MESSAGES.0, &map)),
                     )
                     .children(notice.map(|n| {
@@ -7628,6 +7676,7 @@ impl Render for ClientView {
             return self.sign_in_view(window, cx);
         }
         self.keep_report_focus(window, cx);
+        self.keep_form_focus(window, cx);
         self.begin_presses();
         self.main_view(window, cx).into_any_element()
     }

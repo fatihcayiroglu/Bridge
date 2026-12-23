@@ -22,6 +22,7 @@
 //! Every call is async on tokio. A GPUI shell runs [`Runtime`] on its own thread and awaits the
 //! returned `JoinHandle`s / channel receivers from GPUI's executor (both are runtime-agnostic).
 
+pub mod forum;
 pub mod g7;
 pub mod messaging;
 pub mod models;
@@ -30,6 +31,10 @@ pub mod release;
 pub mod rest;
 pub mod social;
 
+pub use forum::{
+    ForumPosts, ForumQuery, ForumSort, NewPost, POST_TAG_LEN, POST_TAGS_MAX, POST_TEXT_MAX,
+    POST_TITLE_MAX, PostFlag,
+};
 pub use g7::{
     ChannelPref, InboxCounts, InboxDestination, InboxItem, InboxResponse, InboxSender,
     NotificationPrefs, SearchChannel, SearchMessage, SearchQuery, SearchResults,

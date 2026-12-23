@@ -34,6 +34,10 @@ pub enum Field {
     StepUpPassword,
     ReportDetail,
     FriendName,
+    PostTitle,
+    PostText,
+    PostTags,
+    ForumSearch,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,16 +56,23 @@ pub enum Button {
     SendReport,
     CancelReport,
     AddFriend,
+    CreatePost,
+    CancelPost,
+    SearchForum,
 }
 
 impl Field {
-    pub const ALL: [Field; 6] = [
+    pub const ALL: [Field; 10] = [
         Field::User,
         Field::Password,
         Field::Code,
         Field::StepUpPassword,
         Field::ReportDetail,
         Field::FriendName,
+        Field::PostTitle,
+        Field::PostText,
+        Field::PostTags,
+        Field::ForumSearch,
     ];
 
     pub fn id(self) -> NodeId {
@@ -76,12 +87,16 @@ impl Field {
             Field::StepUpPassword => Msg::StepUpPassword,
             Field::ReportDetail => Msg::ReportDetail,
             Field::FriendName => Msg::FriendName,
+            Field::PostTitle => Msg::ForumPostTitle,
+            Field::PostText => Msg::ForumFirstMessage,
+            Field::PostTags => Msg::ForumTags,
+            Field::ForumSearch => Msg::ForumSearch,
         }
     }
 }
 
 impl Button {
-    pub const ALL: [Button; 14] = [
+    pub const ALL: [Button; 17] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -96,6 +111,9 @@ impl Button {
         Button::SendReport,
         Button::CancelReport,
         Button::AddFriend,
+        Button::CreatePost,
+        Button::CancelPost,
+        Button::SearchForum,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -126,7 +144,11 @@ impl Button {
             Button::Verify => Msg::TwoFactorVerify,
             Button::Back => Msg::TwoFactorBack,
             Button::StepUp => Msg::StepUpContinue,
-            Button::CancelStepUp | Button::CancelReport => Msg::ModerationCancel,
+            Button::CancelStepUp | Button::CancelReport | Button::CancelPost => {
+                Msg::ModerationCancel
+            }
+            Button::CreatePost => Msg::ForumCreatePost,
+            Button::SearchForum => Msg::ForumSearch,
             Button::SendReport => Msg::ReportMessage,
             Button::AddFriend => Msg::FriendRequestSend,
             _ => self.reason().map_or(Msg::ReportOther, Reason::label),
@@ -175,7 +197,9 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
         SignIn::SignedIn => {
             let moderation = state.moderation.as_ref();
             let Some(prompt) = moderation.and_then(|m| m.step_up_prompt.as_ref()) else {
-                return report(l, state).or_else(|| friend(l, state));
+                return report(l, state)
+                    .or_else(|| friend(l, state))
+                    .or_else(|| forum(l, state));
             };
             let all = [Button::StepUp, Button::CancelStepUp];
             Form {
@@ -244,6 +268,40 @@ pub fn friend(l: Locale, state: &AppState) -> Option<Form> {
     })
 }
 
+/// The new post of an open forum, or the search in it. The forms of `current` before it go first.
+pub fn forum(l: Locale, state: &AppState) -> Option<Form> {
+    let step_up = (state.moderation.as_ref()).is_some_and(|m| m.step_up_prompt.is_some());
+    let other = state.is_panel_open(Panel::Friends) || state.inbox.report.is_some() || step_up;
+    if other || state.forum_channel().is_none() {
+        return None;
+    }
+    let forum = &state.social.forum;
+    let form = |title, fields: &[Field], buttons: &[Button]| Form {
+        title: i18n::text(l, title).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: fields.to_vec(),
+        buttons: buttons.to_vec(),
+        error: forum.refused.clone(),
+    };
+    Some(if !forum.writing {
+        form(
+            Msg::ForumSearch,
+            &[Field::ForumSearch],
+            &[Button::SearchForum],
+        )
+    } else {
+        let all = [Button::CreatePost, Button::CancelPost];
+        form(
+            Msg::ForumNewPost,
+            &[Field::PostTitle, Field::PostText, Field::PostTags],
+            // Nothing to send twice while the server answers.
+            &all[usize::from(forum.changing())..],
+        )
+    })
+}
+
 /// What an assistive technology asked a form for.
 pub enum Intent {
     FocusField(Field),
@@ -290,6 +348,10 @@ impl ClientView {
             Field::StepUpPassword => &self.step_up_password,
             Field::ReportDetail => &self.report_detail,
             Field::FriendName => &self.friend_name,
+            Field::PostTitle => &self.post_fields[0],
+            Field::PostText => &self.post_fields[1],
+            Field::PostTags => &self.post_fields[2],
+            Field::ForumSearch => &self.forum_search,
         }
     }
 
@@ -321,6 +383,12 @@ impl ClientView {
             }
             Button::SendReport => self.submit_report(cx),
             Button::AddFriend => self.submit_friend(cx),
+            Button::CreatePost => self.submit_post(cx),
+            Button::SearchForum => self.submit_forum_search(cx),
+            Button::CancelPost => {
+                self.state.write_post(false);
+                cx.notify();
+            }
             Button::CancelReport => {
                 self.state.cancel_report();
                 cx.notify();
@@ -375,6 +443,27 @@ impl ClientView {
             Some(_) if lost => window.focus(&self.form_focus[Button::CancelReport as usize]),
             None if lost => window.focus(&self.composer.read(cx).focus_handle(cx)),
             _ => {}
+        }
+    }
+
+    /// The keyboard does not stay on a part of the friends or forum form that is gone.
+    pub(crate) fn keep_form_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let form = current(i18n::locale(), &self.state);
+        let has = |f: Field| form.as_ref().is_some_and(|form| form.fields.contains(&f));
+        let offers = |b: Button| form.as_ref().is_some_and(|form| form.buttons.contains(&b));
+        let field_gone = Field::ALL[Field::FriendName as usize..].iter().any(|f| {
+            let focus = self.form_field(*f).read(cx).focus_handle(cx);
+            !has(*f) && focus.is_focused(window)
+        });
+        let button_gone = Button::ALL[Button::AddFriend as usize..]
+            .iter()
+            .any(|b| !offers(*b) && self.form_focus[*b as usize].is_focused(window));
+        if !field_gone && !button_gone {
+            return;
+        }
+        match form.as_ref().and_then(|form| form.buttons.first()) {
+            Some(button) => window.focus(&self.form_focus[*button as usize]),
+            None => window.focus(&self.composer.read(cx).focus_handle(cx)),
         }
     }
 

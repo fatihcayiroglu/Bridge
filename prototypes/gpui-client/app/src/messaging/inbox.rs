@@ -595,7 +595,7 @@ impl AppState {
         }
         let mut cmds = self.close_thread();
         self.inbox.thread = Some(ThreadPane {
-            parent_message_id: row_id.to_string(),
+            root_id: row_id.to_string(),
             channel_id: cid,
             ..ThreadPane::default()
         });
@@ -661,6 +661,10 @@ impl AppState {
         };
         if self.inbox.selected.is_some() {
             self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::FilesOnlyInChannels).into());
+            return vec![];
+        }
+        if self.forum_channel().is_some() {
+            self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::ForumChoosePost).into());
             return vec![];
         }
         let Some(mime) = mime_for_file_name(file_name) else {
@@ -990,10 +994,12 @@ impl AppState {
                 vec![]
             }
             Event::ThreadOpened(t) => {
-                let Some(pane) = self.inbox.thread.as_mut().filter(|p| {
-                    p.parent_message_id.as_str()
-                        == t.parent_message_id.as_deref().unwrap_or_default()
-                }) else {
+                let Some(pane) = self
+                    .inbox
+                    .thread
+                    .as_mut()
+                    .filter(|p| p.root_id == *t.parent_message_id.as_ref().unwrap_or(&t.id))
+                else {
                     // The pane was closed or moved on while the request ran: leave the room.
                     return vec![m(Cmd::LeaveThread { thread_id: t.id })];
                 };
@@ -1001,16 +1007,8 @@ impl AppState {
                 pane.error = None;
                 vec![]
             }
-            Event::ThreadOpenFailed {
-                parent_message_id,
-                error,
-            } => {
-                if let Some(p) = self
-                    .inbox
-                    .thread
-                    .as_mut()
-                    .filter(|p| p.parent_message_id == parent_message_id)
-                {
+            Event::ThreadOpenFailed { root_id, error } => {
+                if let Some(p) = self.inbox.thread.as_mut().filter(|p| p.root_id == root_id) {
                     p.error = Some(error);
                 }
                 vec![]
@@ -1100,7 +1098,7 @@ impl AppState {
         let fresh = !pane.log.meta.contains_key(&msg.id);
         pane.log.upsert_message(msg);
         if fresh {
-            let (cid, parent) = (pane.channel_id.clone(), pane.parent_message_id.clone());
+            let (cid, parent) = (pane.channel_id.clone(), pane.root_id.clone());
             if let Some(meta) = self
                 .logs
                 .get_mut(&cid)
@@ -1108,6 +1106,7 @@ impl AppState {
             {
                 meta.thread_count += 1;
             }
+            self.count_reply(thread_id);
         }
     }
 
@@ -1135,12 +1134,7 @@ impl AppState {
                 {
                     self.inbox.editing = None;
                 }
-                if self
-                    .inbox
-                    .thread
-                    .as_ref()
-                    .is_some_and(|p| p.parent_message_id == id)
-                {
+                if self.inbox.thread.as_ref().is_some_and(|p| p.root_id == id) {
                     return self.close_thread();
                 }
                 vec![]
@@ -1154,6 +1148,7 @@ impl AppState {
                 }
                 vec![]
             }
+            MessagingEvent::ForumChanged { deleted } => self.forum_changed(deleted.as_deref()),
             MessagingEvent::Pinned { message_id, pinned } => self.pin_changed(&message_id, pinned),
             MessagingEvent::DmReaction {
                 dm_id,

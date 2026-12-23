@@ -2081,21 +2081,27 @@ async fn messaging_exec(
                 fail(crate::i18n::t(crate::i18n::Msg::OpDelete), &e);
             }
         }
-        MsgCmd::OpenThread { parent_message_id } => {
-            let thread = match api.thread_open(token, &parent_message_id).await {
+        cmd @ (MsgCmd::OpenThread { .. } | MsgCmd::OpenPost { .. }) => {
+            let (opened, root_id) = match cmd {
+                MsgCmd::OpenThread { parent_message_id } => (
+                    api.thread_open(token, &parent_message_id).await,
+                    parent_message_id,
+                ),
+                MsgCmd::OpenPost { thread_id } => (api.thread(token, &thread_id).await, thread_id),
+                _ => return,
+            };
+            let failed = |e| {
+                send(MsgEvent::ThreadOpenFailed {
+                    root_id: root_id.clone(),
+                    error: err_text(&e),
+                })
+            };
+            let thread = match opened {
                 Ok(t) => t,
-                Err(e) => {
-                    return send(MsgEvent::ThreadOpenFailed {
-                        parent_message_id,
-                        error: err_text(&e),
-                    });
-                }
+                Err(e) => return failed(e),
             };
             if let Err(e) = rt.thread_join(&thread.id, T).await {
-                return send(MsgEvent::ThreadOpenFailed {
-                    parent_message_id,
-                    error: err_text(&e),
-                });
+                return failed(e);
             }
             let thread_id = thread.id.clone();
             send(MsgEvent::ThreadOpened(thread));
@@ -2425,6 +2431,39 @@ async fn social_exec(
                 .save_message(token, kind, &destination_id, &message_id)
                 .await;
             Event::Kept(saved.map_err(|e| err_text(&e)))
+        }
+        Cmd::Forum {
+            generation,
+            channel_id,
+            query,
+            change,
+        } => {
+            use social::ForumChange;
+            let made = match &change {
+                None => Ok(None),
+                Some(ForumChange::Create(post)) => {
+                    api.forum_post(token, &channel_id, post).await.map(Some)
+                }
+                Some(ForumChange::Flag {
+                    thread_id,
+                    flag,
+                    on,
+                }) => {
+                    let set = api.forum_flag(token, thread_id, *flag, *on).await;
+                    set.map(|()| None)
+                }
+            };
+            let posts = api.forum_posts(token, &channel_id, &query).await;
+            let (created, refused) = match made {
+                Ok(created) => (created, None),
+                Err(e) => (None, Some(err_text(&e))),
+            };
+            Event::Forum {
+                generation,
+                created,
+                refused,
+                result: posts.map_err(|e| err_text(&e)),
+            }
         }
         Cmd::Permissions { server_id } => {
             let bits = api.my_permissions(token, &server_id).await.ok();

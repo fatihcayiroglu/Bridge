@@ -165,6 +165,23 @@ fn route(request: &Request) -> Reply {
             "onlineCount": 1, "channelCount": 2, "createdAt": 1, "featured": false,
             "featuredAt": null,
         }])),
+        ("GET", "/api/v1/threads/channel/f1") => (
+            200,
+            vec![("X-Bridge-Forum-Can-Manage", "1".into())],
+            json!([{"_id": "t1", "channelId": "f1", "serverId": "s1", "name": "Öneri",
+                "parentMessageId": null, "firstMessage": "ilk", "tags": ["a"], "pinned": 1,
+                "locked": 0, "messageCount": 2, "createdAt": 1, "lastMessageAt": 9}])
+            .to_string(),
+        ),
+        ("POST", "/api/v1/threads") if csrf_ok && request.body.get("channelId").is_some() => (
+            201,
+            vec![],
+            json!({"thread": {"_id": "t2", "channelId": "f1", "name": "Yeni", "tags": "[\"a\"]"}})
+                .to_string(),
+        ),
+        ("PATCH", "/api/v1/threads/t1/pin" | "/api/v1/threads/t1/lock") if csrf_ok => {
+            ok(json!({"ok": true}))
+        }
         ("GET", "/api/v1/friends") => {
             ok(json!([{"_id": "u2", "username": "zeynep", "displayName": "Zeynep"}]))
         }
@@ -550,6 +567,57 @@ async fn roles_automod_and_community_follow_the_routes_of_the_server() {
     assert_eq!((rules[0].id.as_str(), rules[0].enabled), ("a1", true));
     let servers = api.discover("acc-1").await.unwrap();
     assert_eq!((servers[0].id.as_str(), servers[0].member_count), ("s1", 3));
+}
+
+#[tokio::test]
+async fn forum_posts_use_the_servers_contract() {
+    use bridge_net::{ForumQuery, ForumSort, NewPost, PostFlag};
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let query = ForumQuery {
+        sort: ForumSort::Top,
+        tag: "a&b".into(),
+        search: "ö".into(),
+    };
+    let list = api.forum_posts("t", "f1", &query).await.unwrap();
+    assert!(list.can_manage);
+    let post = &list.posts[0];
+    assert!(post.pinned && !post.locked && post.parent_message_id.is_none());
+    assert_eq!(
+        (post.first_message.as_str(), &post.tags[..]),
+        ("ilk", &["a".to_string()][..])
+    );
+    let asked = requests_to(&log, "/api/v1/threads/channel/f1");
+    assert!(
+        asked[0]
+            .target
+            .ends_with("?sort=top&tag=a%26b&search=%C3%B6"),
+        "{}",
+        asked[0].target
+    );
+    let refused = api.forum_posts("t", "gone", &query).await;
+    assert!(matches!(refused, Err(ApiError::Http { status: 404, .. })));
+
+    let new = NewPost {
+        title: "Yeni".into(),
+        text: String::new(),
+        tags: vec!["a".into()],
+    };
+    let created = api.forum_post("t", "f1", &new).await.unwrap();
+    assert_eq!((created.id.as_str(), &created.tags), ("t2", &new.tags));
+    api.forum_flag("t", "t1", PostFlag::Pinned, true)
+        .await
+        .unwrap();
+    api.forum_flag("t", "t1", PostFlag::Locked, false)
+        .await
+        .unwrap();
+    let body = |path: &str| requests_to(&log, path).pop().unwrap().body;
+    assert_eq!(
+        body("/api/v1/threads"),
+        json!({"channelId": "f1", "name": "Yeni", "firstMessage": "", "tags": ["a"]})
+    );
+    assert_eq!(body("/api/v1/threads/t1/pin"), json!({"pinned": true}));
+    assert_eq!(body("/api/v1/threads/t1/lock"), json!({"locked": false}));
 }
 
 #[tokio::test]
