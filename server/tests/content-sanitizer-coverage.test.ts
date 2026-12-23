@@ -38,6 +38,19 @@ describe('content sanitizer security behavior', () => {
     expect(clean).toContain('noreferrer');
   });
 
+  // GHSA-8g6g-w2rq-xcmc: an extra colon in attributeName hid a javascript: target from the library.
+  it.each(['href', 'xlink:href', 'xlink:href:x', 'x:xlink:href'])(
+    'drops SVG animations that rewrite a link through attributeName="%s"',
+    (attribute) => {
+      const markup = `<svg><a><animate attributeName="${attribute}" values="javascript:alert(1)"/>`
+        + `<set attributeName="${attribute}" to="javascript:alert(1)"/><text>click</text></a></svg>`;
+      for (const clean of [sanitizeMessageContent(markup), sanitizeActivityPubContent(markup)]) {
+        expect(clean).toContain('click');
+        expect(clean).not.toMatch(/<svg|<animate|<set|attributeName|javascript:/i);
+      }
+    },
+  );
+
   it('sanitizes after truncating oversized messages instead of returning raw HTML', () => {
     const dangerous = '<script>alert(1)</script>' + 'a'.repeat(10_100);
     const clean = sanitizeMessageContent(dangerous);

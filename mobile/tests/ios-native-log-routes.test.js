@@ -91,7 +91,7 @@ function routeShapeProblems({ jsSwift, delegationSwift }) {
   // R2: either the reviewed shipped form (bounded to 512 chars) or the redacted form applied by
   // the iOS overlay (redact-ios-rejection-log.js) when the installed SDK has been synced.
   if (!jsSwift.includes('CAPLog.print("ERROR MESSAGE: ", payload.prefix(512))')
-    && !jsSwift.includes('CAPLog.print("ERROR MESSAGE: [payload redacted]", call.pluginId, call.method, self.errorCode ?? "none")')) problems.push('R2 rejection log no longer bounded to 512 chars');
+    && !jsSwift.includes('CAPLog.print("ERROR MESSAGE: [payload redacted] \\(call.pluginId) \\(call.method) \\(self.errorCode ?? "none")")')) problems.push('R2 rejection log no longer bounded to 512 chars');
   if (!delegationSwift.includes('CAPLog.print("⚡️  To Native -> ", pluginId, method, callbackId)')) problems.push('R3 call log changed (may now carry options)');
   return problems;
 }
