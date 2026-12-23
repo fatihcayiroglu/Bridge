@@ -15,6 +15,7 @@ import { cache } from '../../lib/redisAdapter';
 // soket baglanisinda tum node'u indirebilirdi.
 import logger from '../../lib/logger';
 import { evaluateDmAccess, isDmBlocked } from '../../lib/dmAccessPolicy';
+import { announceCallOver, fetchSocketsInRoom } from '../../lib/groupCall';
 import { claimNewDmConversation } from '../../lib/abusePolicy';
 import { deliverDmPushBatched } from '../../lib/dmPush';
 import { isolateSocketHandler } from '../handlerIsolation';
@@ -30,15 +31,6 @@ const REDIS_CONFIGURED = Boolean(process.env.REDIS_URL);
 // In-memory fallback (Redis yoksa)
 const _dmRateWindows = new Map<string, number[]>();
 const _gdmRateWindows = new Map<string, number[]>();
-
-type RoomFetchSocket = { id: string; data?: Record<string, unknown>; leave?: (room: string) => void };
-
-async function fetchSocketsInRoom(io: { in?: (room: string) => unknown }, room: string): Promise<RoomFetchSocket[]> {
-  const scope = typeof io.in === 'function' ? await Promise.resolve(io.in(room)) : null;
-  const fetchSockets = (scope as { fetchSockets?: unknown } | null)?.fetchSockets;
-  if (typeof fetchSockets !== 'function') return [];
-  return await (fetchSockets as () => Promise<RoomFetchSocket[]>)();
-}
 
 async function socketMessageRate(
   kind: 'dm' | 'gdm', userId: string, max: number, windowMs: number, fallback: Map<string, number[]>,
@@ -679,6 +671,13 @@ function registerGroupDmHandlers(socket: HandlerSocket, io: HandlerServer, user:
     const member = await GroupDms.findMember(groupId, user._id);
     if (!member) return;
 
+    // Somebody else started it in the meantime: two calls side by side in one room would hear
+    // nothing of each other.
+    if ((await fetchSocketsInRoom(io, `gdm:voice:${groupId}`)).some(s => s.id !== socket.id)) {
+      await joinCall(groupId, type);
+      return;
+    }
+
     // Join the voice room
     socket.join(`gdm:voice:${groupId}`);
 
@@ -695,12 +694,7 @@ function registerGroupDmHandlers(socket: HandlerSocket, io: HandlerServer, user:
     socket.emit('gdm:call:started', { groupId, type });
   }));
 
-  socket.on('gdm:call:join', isolateSocketHandler(socket, 'gdm:call:join', async (payload) => {
-    if (!validateSocketPayload(payload, socketSchemas.gdmCallStart).valid) return;
-    const { groupId, type = 'voice' } = payload as { groupId: string; type?: string };
-    const member = await GroupDms.findMember(groupId, user._id);
-    if (!member) return;
-
+  async function joinCall(groupId: string, type: string): Promise<void> {
     socket.join(`gdm:voice:${groupId}`);
 
     // Tell everyone already in the voice room that a new peer joined
@@ -720,6 +714,14 @@ function registerGroupDmHandlers(socket: HandlerSocket, io: HandlerServer, user:
     socket.emit('gdm:call:existing:peers', { groupId, peers: existingPeers });
 
     socket.emit('gdm:call:joined', { groupId, type });
+  }
+
+  socket.on('gdm:call:join', isolateSocketHandler(socket, 'gdm:call:join', async (payload) => {
+    if (!validateSocketPayload(payload, socketSchemas.gdmCallStart).valid) return;
+    const { groupId, type = 'voice' } = payload as { groupId: string; type?: string };
+    const member = await GroupDms.findMember(groupId, user._id);
+    if (!member) return;
+    await joinCall(groupId, type);
   }));
 
   socket.on('gdm:call:leave', isolateSocketHandler(socket, 'gdm:call:leave', async (payload) => {
@@ -739,6 +741,7 @@ function registerGroupDmHandlers(socket: HandlerSocket, io: HandlerServer, user:
       socketId: socket.id,
     });
     socket.emit('gdm:call:left', { groupId });
+    await announceCallOver(io, groupId, socket.id);
   }));
 
   // Socket.IO removes room membership automatically on disconnect, but peers
@@ -748,7 +751,8 @@ function registerGroupDmHandlers(socket: HandlerSocket, io: HandlerServer, user:
   // No DB lookup is performed here: admission to this room was already gated
   // by group membership in start/join, and disconnect cleanup must keep working
   // even if PostgreSQL is temporarily unavailable.
-  socket.on('disconnecting', isolateSocketHandler(socket, 'gdm:call:disconnecting', () => {
+  socket.on('disconnecting', isolateSocketHandler(socket, 'gdm:call:disconnecting', async () => {
+    const left: string[] = [];
     for (const room of [...socket.rooms]) {
       if (!room.startsWith('gdm:voice:')) continue;
       const groupId = room.slice('gdm:voice:'.length);
@@ -759,7 +763,9 @@ function registerGroupDmHandlers(socket: HandlerSocket, io: HandlerServer, user:
         socketId: socket.id,
         reason: 'disconnect',
       });
+      left.push(groupId);
     }
+    for (const groupId of left) await announceCallOver(io, groupId, socket.id);
   }));
 
   socket.on('gdm:call:end', isolateSocketHandler(socket, 'gdm:call:end', async (payload) => {
@@ -779,6 +785,7 @@ function registerGroupDmHandlers(socket: HandlerSocket, io: HandlerServer, user:
     // who never joined the active call cannot terminate everybody else's call.
     if (!socket.rooms.has(`gdm:voice:${groupId}`)) return;
     io.to(`gdm:voice:${groupId}`).emit('gdm:call:ended', { groupId, byUserId: user._id });
+    io.to(`gdm:${groupId}`).emit('gdm:call:over', { groupId });
     // Force all sockets in the voice room to leave it
     const roomSockets = await fetchSocketsInRoom(io, `gdm:voice:${groupId}`);
     for (const s of roomSockets) { if (typeof s.leave === 'function') s.leave(`gdm:voice:${groupId}`); }

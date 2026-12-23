@@ -66,6 +66,7 @@ let _videoEnabled = false;
 let _callStartedAt = 0;
 let _timer: ReturnType<typeof setInterval> | null = null;
 let _incomingTimer: ReturnType<typeof setTimeout> | null = null;
+let _incomingGroupId: string | null = null;
 const _peers = new Map<string, PeerState>();
 const _earlyIce = new Map<string, RTCIceCandidateInit[]>();
 
@@ -300,6 +301,7 @@ function showIncomingCall(payload: IncomingPayload): void {
   }, true));
   popup.appendChild(actions);
   document.body.appendChild(popup);
+  _incomingGroupId = payload.groupId;
 
   _incomingTimer = setTimeout(() => {
     popup.remove();
@@ -447,6 +449,13 @@ const handlers: Record<string, SocketHandler> = {
     renderCallUi();
   },
   'gdm:call:incoming': payload => showIncomingCall((payload ?? {}) as IncomingPayload),
+  // Everybody has left: nobody would be there to answer.
+  'gdm:call:over': payload => {
+    const p = (payload ?? {}) as Record<string, unknown>;
+    if (_activeGroupId || p.groupId !== _incomingGroupId) return;
+    removeCallUi();
+    _incomingGroupId = null;
+  },
   'gdm:call:joined': payload => {
     const p = (payload ?? {}) as Record<string, unknown>;
     if (!validId(p.groupId) || p.groupId !== _activeGroupId) return;

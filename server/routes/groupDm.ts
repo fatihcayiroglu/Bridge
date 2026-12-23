@@ -16,6 +16,7 @@ import { limits } from '../middleware/rateLimit';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 import { createLogger } from '../lib/logger';
 import { isDmBlocked } from '../lib/dmAccessPolicy';
+import { removeFromCall } from '../lib/groupCall';
 import { parseBoundedPositiveIntQuery, parseNonNegativeSafeIntQuery } from '../lib/queryNumbers';
 import { parsePersistedEpochMillis } from '../lib/persistedEpoch';
 const logger = createLogger('groupDm');
@@ -460,6 +461,8 @@ router.delete('/:gid/members/:uid', authMiddleware, async (req: Request, res: Re
   if (io) {
     // GÜVENLİK: ÖNCE odadan çıkar, SONRA haber ver. Sıra önemlidir — arada
     // yayınlanan bir mesaj çıkarılan üyeye ulaşmamalıdır.
+    // The others are told while the member is still in the call: their connections go straight to them.
+    await removeFromCall(io, targetId, String(req.params.gid ?? ''));
     forceLeaveGroupRoom(io, targetId, String(req.params.gid ?? ''));
     io.to(`user:${targetId}`).emit('gdm:deleted', { groupId: String(req.params.gid ?? '') });
     if (remaining > 0) {

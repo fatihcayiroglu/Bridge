@@ -175,6 +175,21 @@ describe('grup sesli görüşmesi — başlatma ve katılma', () => {
     expect(socket.broadcast[0]).toMatchObject({ event: 'gdm:call:incoming', room: `gdm:${GROUP}` });
   });
 
+  it('süren bir görüşmeyi başlatmak ona katılmaktır: iki kişi aynı odada birbirini duyar', async () => {
+    const io = makeIo();
+    io.roomSockets.set(`gdm:voice:${GROUP}`, [{ id: 'sock-2', data: { userId: 'u2', displayName: 'İkinci' } }]);
+    const socket = makeSocket('sock-1');
+    registerGroup(socket, io);
+
+    await socket.trigger('gdm:call:start', { groupId: GROUP, type: 'voice' });
+
+    expect(socket.rooms.has(`gdm:voice:${GROUP}`)).toBe(true);
+    expect(requireEmitted(socket.self, 'gdm:call:existing:peers')!.payload).toMatchObject({
+      peers: [{ socketId: 'sock-2', userId: 'u2' }],
+    });
+    expect(socket.broadcast.map((b) => b.event)).toEqual(['gdm:call:peer:joined']);
+  });
+
   it('üye olmayan görüşme başlatamaz ve odaya giremez', async () => {
     groupDms.findMember.mockResolvedValue(null);
     const socket = makeSocket();
