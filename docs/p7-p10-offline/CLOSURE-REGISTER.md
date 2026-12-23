@@ -14,24 +14,25 @@ Started 2026-12-23. One row per open requirement of the native client, the games
 | Requirement | Code | Tested | Physical | Open work | Blocked by |
 |---|---|---|---|---|---|
 | Messages, threads, attachments, direct messages, search, moderation | full | unit, CI, live | no | — | people, devices |
-| Friends, pins, saved, forums, polls, scheduled messages | partial | unit, CI, live | no | edit and delete a forum post; say when the server gives up on a scheduled message | — |
+| Friends, pins, saved, forums, polls, scheduled messages | full | unit, CI, live | no | — | — |
 | Servers and channels: make, join, leave, rename, delete, topic, slow mode | full | unit, CI, live | no | — | — |
 | Channel categories, order, age limit, sound quality | full | unit, live with two people | no | a changed sound quality counts from the next join; sound quality not measured | — |
-| Server icon and banner | none | — | no | all | — |
-| Roles and channel permissions | full | unit, CI, live | no | permissions of a whole role are still written as a number | — |
-| Own profile, status, who may write | full | unit, CI, live | no | picture | — |
-| Account security: password, second factor, sessions, sign out everywhere | none | — | no | all | — |
+| Server and group icons, own and server picture | full | unit, live | no | the banner of a server is not set or shown natively | — |
+| Roles and channel permissions, by name | full | unit, CI, live | no | — | — |
+| Own profile, picture, status, who may write | full | unit, CI, live | no | — | — |
+| Account security: password, second factor, backup codes, sessions, sign out everywhere, deletion, session renewal | full | unit, CI, live (tokens of 12 s) | no | a passkey is named and removed, but not added or used to sign in; an account without a password changes its security on the web; e-mail change and passkey rename not tried live | — |
 | Direct calls with sound | full | unit, CI, live (push-to-talk too), Chromium; through a TURN relay alone in a test | no | — | TURN server on another network |
 | Direct calls with picture | Linux and Windows | unit, live with a virtual camera, Chromium both ways | no | macOS has no picture codec; Windows needs the `windows-vp8` feature | cameras |
 | Calls in groups | full | unit, live with three people | no | — | people, devices |
-| Making and managing a group: name, people, leaving, deleting | full | unit, live with three people | no | the picture (icon) of a group | — |
+| Making and managing a group: name, icon, people, leaving, deleting | full | unit, live with three people | no | — | — |
 | System notifications: calls, messages, mentions | full | unit; Linux against a service on a private bus | no | — | desktops with a real notification service |
 | Server events: plan, repeat, answer, invite, one date off, calendar file | full | unit, live with two people | no | cover picture and scheduled activity (chess, watching together) are shown only on the web | — |
-| Stickers, soundboard | none | — | no | all | — |
-| Voice messages | none | — | no | all | — |
-| Stage channels | none | — | no | all | — |
-| Bots and their commands | none | — | no | all | — |
-| Themes, onboarding | none | — | no | all | — |
+| Stickers, soundboard | full | unit, CI, live | no | the server does not say whether `sticker` comes back from the history: not checked | — |
+| Voice messages in channels | full | unit, CI, live | no | forums, groups and threads have no server route for them; Safari's own format not tried | real microphones |
+| Stage channels | full | unit, CI, live with two people | no | the list of people shows the first 50 | — |
+| Bots, their commands, the catalog, webhooks in and out | full | unit, CI, live | no | installing from the catalog, its search and rating, and the test delivery not tried live | — |
+| Themes, onboarding | none | — | no | themes; the web has no onboarding screen either | — |
+| Chosen devices, push to talk and loudness are kept | full | unit | no | — | — |
 | Screen readers | partial | unit, CI | no | — | NVDA, Orca, VoiceOver |
 | Signed installers and updates | full | unit, CI (unsigned) | no | — | certificates, signing key, feed address |
 
@@ -42,7 +43,7 @@ Started 2026-12-23. One row per open requirement of the native client, the games
 | Ten games and the four districts, native and web | full | unit, CI, live | no | — | people |
 | Shared Rust rules, identical to TypeScript | full | unit, CI | no | the server still runs the TypeScript rules | — |
 | WebAssembly module in the web pages | partial | unit, CI | no | — | owner: `'wasm-unsafe-eval'` in the security header |
-| Sixteen players in one match over the network | partial | unit; live with two | no | a live run with sixteen clients | — |
+| Sixteen players in one match over the network | full | unit, live with sixteen clients on one machine (13 of 17 runs under heavy load; three of the other four failed for causes fixed below; one match stood still, probably because the clock was set back) | no | the same runs again after the fixes | — |
 | Drawing on the graphics card | full | unit, CI (software card) | no | — | a real graphics card, a Mac |
 
 ## Controller Pass (off by default)
@@ -51,7 +52,8 @@ Started 2026-12-23. One row per open requirement of the native client, the games
 |---|---|---|---|---|---|
 | Encrypted input through the media server, consent, revocation, emergency stop | full | unit, CI, live | no | — | independent review |
 | Input on Windows and X11 | full | unit, CI | no | — | two people in a real game |
-| Input on Wayland and macOS | none | — | no | the official routes: RemoteDesktop portal, `CGEventPost` with the Accessibility permission | a Wayland desktop, a Mac |
+| Input on Wayland (games that run through XWayland) | full | unit, live under sway | no | native Wayland games: only through the RemoteDesktop portal, which cannot say which window gets the input | a Wayland desktop |
+| Input on macOS | full | unit; compiled for the target | no | the CI job on a Mac has not run yet | a Mac |
 
 ## Media
 
@@ -85,3 +87,14 @@ P7 is open; its decisions D1, D2, D4–D13 and M7–M9 are in `docs/P7_OWNER_DEC
 | 2026-12-23 | A removed member stayed in the group's call; who joined was not told who was there | `socket.data` is filled at connect (`server/socket/index.ts`) |
 | 2026-12-23 | A live message without content (an event invitation) was lost in the native client | `rust/bridge-net/src/realtime.rs` |
 | 2026-12-23 | Description, place and end of an event could not be removed again, on the web too: the old ones silently stayed | `serverEvents.ts`, `ServerEventsPanel.svelte` |
+| 2026-12-23 | A connection was cut when its access token ran out, on the web too: a call ended after 15 minutes | `socketTokenLifetime.ts`, `socket-token-renewal.ts`, `bridge_net::session` |
+| 2026-12-23 | Thirty people behind one address signed in at once: 24 were refused, and the whole server stood still for 2.7 s | `server/lib/passwordHash.ts` (worker threads); all thirty get in |
+| 2026-12-23 | A scheduled message the server gave up on just never appeared | `scheduled:failed`, listed until taken away |
+| 2026-12-23 | Who joined or left a group was seen only after opening it again | `gdm:message` for the system message |
+| 2026-12-23 | Every vote made every open client read all polls again | at most once in two seconds |
+| 2026-12-23 | An icon could be cut into half a character | `server/lib/shortIcon.ts` |
+| 2026-12-23 | Many people moving at once in one world: whoever asked for the lock again and again could wait past its limit | callers of one process queue in order (`redisAdapter.ts`); coming and going wait up to 10 s |
+| 2026-12-23 | A match ran on the time of day: set back, it stood still for everybody; set forward, everybody lost the seat. A person could not walk either | `game-host.ts` uses a steady clock; `social-world.ts` |
+| 2026-12-23 | A step the server could not take left the avatar on the way for good | `app/src/world/mod.rs` |
+| 2026-12-23 | A read on a connection the server had just closed failed, and a list that did not come was never asked for again | `bridge_net::rest` (one resend of a read), `state/access.rs` |
+| 2026-12-23 | Sixteen players ended a round of Last One Standing in 2–3 s | the floor grows with the players: 6–11 s |
