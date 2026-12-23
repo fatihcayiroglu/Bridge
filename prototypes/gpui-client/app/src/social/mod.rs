@@ -1,0 +1,493 @@
+//! Friends and blocking, the pinned messages of the open channel, and saved messages with
+//! reminders. Pure reducer + backend commands, like `messaging`; the panels are in `view`.
+//!
+//! After every change the list is read again: what is shown is what the server has. An answer to
+//! anything but the newest request is dropped.
+
+mod view;
+
+use bridge_net::{
+    BlockedUser, FriendRequest, Message, SavedDestination, SavedItem, SavedKind, User,
+};
+
+use crate::i18n::{self, Msg};
+use crate::messaging::ConvKey;
+use crate::state::{AppState, Command, ConnState, Delivery, Panel};
+
+const ADMINISTRATOR: u64 = 1 << 30;
+const MANAGE_MESSAGES: u64 = 1 << 9;
+
+/// Backend work (wrapped in `state::Command::Social`).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Cmd {
+    /// Make the change, if any, then read the lists.
+    Friends {
+        generation: u64,
+        change: Option<FriendChange>,
+    },
+    Pins {
+        generation: u64,
+        channel_id: String,
+    },
+    SetPin {
+        server_id: String,
+        channel_id: String,
+        message_id: String,
+        pinned: bool,
+    },
+    /// Make the change, if any, then read the list.
+    Saved {
+        generation: u64,
+        change: Option<SavedChange>,
+    },
+    Save {
+        kind: SavedKind,
+        destination_id: String,
+        message_id: String,
+    },
+    Permissions {
+        server_id: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FriendChange {
+    Request { username: String },
+    Answer { request_id: String, accept: bool },
+    Remove { user_id: String },
+    Block { user_id: String },
+    Unblock { user_id: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SavedChange {
+    Remove { id: String },
+    Remind { id: String, at: Option<i64> },
+}
+
+/// Backend → state (wrapped in `state::NetEvent::Social`).
+#[derive(Debug, Clone)]
+pub enum Event {
+    Friends {
+        generation: u64,
+        /// The change that was made.
+        done: Option<FriendChange>,
+        /// Why the change was refused.
+        refused: Option<String>,
+        lists: Result<FriendLists, String>,
+    },
+    Pins {
+        generation: u64,
+        result: Result<Vec<Message>, String>,
+    },
+    PinRefused,
+    Saved {
+        generation: u64,
+        refused: bool,
+        result: Result<Vec<SavedItem>, String>,
+    },
+    /// Whether it was new, or that it could not be saved.
+    Kept(Result<bool, String>),
+    Permissions {
+        server_id: String,
+        /// `None`: not known, asked again after the next connection.
+        bits: Option<u64>,
+    },
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FriendLists {
+    pub friends: Vec<User>,
+    pub requests: Vec<FriendRequest>,
+    pub blocked: Vec<BlockedUser>,
+}
+
+/// A list read from the server. The last one stays while it is read again, or cannot be.
+#[derive(Debug)]
+pub struct Listing<T> {
+    pub items: Option<T>,
+    pub loading: bool,
+    pub error: Option<String>,
+    generation: u64,
+    /// A change is on its way. Its answer carries the list as it is afterwards; a second request
+    /// could overtake it and show the list from before.
+    changing: bool,
+}
+
+impl<T> Default for Listing<T> {
+    fn default() -> Self {
+        Listing {
+            items: None,
+            loading: false,
+            error: None,
+            generation: 0,
+            changing: false,
+        }
+    }
+}
+
+impl<T> Listing<T> {
+    /// False when nothing may be asked now.
+    pub(crate) fn ask(&mut self, generation: u64, change: bool) -> bool {
+        if self.changing {
+            return false;
+        }
+        self.loading = true;
+        self.changing = change;
+        self.generation = generation;
+        true
+    }
+
+    /// False for an answer to an older request.
+    fn answer(&mut self, generation: u64, result: Result<T, String>) -> bool {
+        if generation != self.generation {
+            return false;
+        }
+        self.loading = false;
+        self.changing = false;
+        match result {
+            Ok(items) => {
+                self.items = Some(items);
+                self.error = None;
+            }
+            Err(e) => self.error = Some(e),
+        }
+        true
+    }
+}
+
+/// A change that is asked about before it is made.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Confirm {
+    pub change: FriendChange,
+    pub name: String,
+}
+
+#[derive(Debug, Default)]
+pub struct Social {
+    pub friends: Listing<FriendLists>,
+    pub confirm: Option<Confirm>,
+    /// The name in the field was used.
+    pub(crate) name_sent: bool,
+    pub pins: Listing<Vec<Message>>,
+    pins_of: Option<String>,
+    pub saved: Listing<Vec<SavedItem>>,
+    /// The caller's permission bits, by server.
+    permissions: Option<(String, u64)>,
+    permissions_asked: Option<String>,
+    /// Counts on when the account changes, so that no answer to the last one fits.
+    generation: u64,
+}
+
+impl Social {
+    fn next(&mut self) -> u64 {
+        self.generation += 1;
+        self.generation
+    }
+
+    /// Another account, or none.
+    pub(crate) fn reset(&mut self) {
+        *self = Social {
+            generation: self.generation,
+            ..Social::default()
+        };
+    }
+
+    /// The connection was lost, or the account's access changed. Permissions are asked for again,
+    /// and no change is waited for any longer.
+    pub(crate) fn interrupted(&mut self) {
+        self.friends.changing = false;
+        self.saved.changing = false;
+        self.permissions = None;
+        self.permissions_asked = None;
+    }
+}
+
+fn s(cmd: Cmd) -> Vec<Command> {
+    vec![Command::Social(cmd)]
+}
+
+impl AppState {
+    fn say(&mut self, msg: Msg) {
+        self.inbox.notice = Some(i18n::t(msg).into());
+    }
+
+    pub fn load_friends(&mut self) -> Vec<Command> {
+        self.change_friends(None)
+    }
+
+    fn change_friends(&mut self, change: Option<FriendChange>) -> Vec<Command> {
+        let generation = self.social.next();
+        if !self.social.friends.ask(generation, change.is_some()) {
+            return vec![];
+        }
+        s(Cmd::Friends { generation, change })
+    }
+
+    pub fn request_friend(&mut self, username: &str) -> Vec<Command> {
+        let username = username.trim().trim_start_matches('@');
+        if username.is_empty() || self.social.friends.loading {
+            return vec![];
+        }
+        self.change_friends(Some(FriendChange::Request {
+            username: username.into(),
+        }))
+    }
+
+    pub fn answer_friend(&mut self, request_id: &str, accept: bool) -> Vec<Command> {
+        self.change_friends(Some(FriendChange::Answer {
+            request_id: request_id.into(),
+            accept,
+        }))
+    }
+
+    pub fn unblock(&mut self, user_id: &str) -> Vec<Command> {
+        self.change_friends(Some(FriendChange::Unblock {
+            user_id: user_id.into(),
+        }))
+    }
+
+    /// Ask before a friend is removed or somebody is blocked. The question is in the friends
+    /// panel, which opens for it.
+    pub fn ask_friend_change(&mut self, change: FriendChange, name: &str) -> Vec<Command> {
+        self.social.confirm = Some(Confirm {
+            change,
+            name: name.into(),
+        });
+        if self.is_panel_open(Panel::Friends) {
+            return vec![];
+        }
+        self.toggle_panel(Panel::Friends);
+        self.load_friends()
+    }
+
+    pub fn confirm_friend_change(&mut self) -> Vec<Command> {
+        let Some(change) = self.social.confirm.as_ref().map(|c| c.change.clone()) else {
+            return vec![];
+        };
+        let commands = self.change_friends(Some(change));
+        // The question stays while another change is on its way.
+        if !commands.is_empty() {
+            self.social.confirm = None;
+        }
+        commands
+    }
+
+    pub fn cancel_friend_change(&mut self) {
+        self.social.confirm = None;
+    }
+
+    /// The other person of the open direct conversation, when `row_id` is theirs.
+    pub fn blockable(&self, row_id: &str) -> Option<(String, String)> {
+        if !matches!(self.inbox.selected, Some(ConvKey::Dm(_))) || self.is_own(row_id) {
+            return None;
+        }
+        let log = self.current_log()?;
+        let user = log.meta.get(row_id)?.author_id.clone()?;
+        let row = log.rows.iter().find(|r| r.id == row_id)?;
+        Some((user, row.author.clone()))
+    }
+
+    pub fn load_pins(&mut self) -> Vec<Command> {
+        let Some(channel_id) = self.selected_channel.clone() else {
+            return vec![];
+        };
+        if self.social.pins_of.as_ref() != Some(&channel_id) {
+            self.social.pins = Listing::default();
+            self.social.pins_of = Some(channel_id.clone());
+        }
+        let generation = self.social.next();
+        self.social.pins.ask(generation, false);
+        s(Cmd::Pins {
+            generation,
+            channel_id,
+        })
+    }
+
+    /// The server decides; this only keeps a button that cannot work off the screen.
+    pub fn can_pin(&self) -> bool {
+        let known = self.social.permissions.as_ref();
+        self.inbox.selected.is_none()
+            && known.is_some_and(|(server, bits)| {
+                Some(server) == self.selected_server.as_ref()
+                    && bits & (ADMINISTRATOR | MANAGE_MESSAGES) != 0
+            })
+    }
+
+    pub fn set_pin(&mut self, message_id: &str, pinned: bool) -> Vec<Command> {
+        let (true, Some(server_id), Some(channel_id)) = (
+            self.can_pin(),
+            self.selected_server.clone(),
+            self.selected_channel.clone(),
+        ) else {
+            return vec![];
+        };
+        s(Cmd::SetPin {
+            server_id,
+            channel_id,
+            message_id: message_id.into(),
+            pinned,
+        })
+    }
+
+    /// `message:pinned`. It does not name its channel: only what is on screen changes.
+    pub(crate) fn pin_changed(&mut self, message_id: &str, pinned: bool) -> Vec<Command> {
+        let mut here = false;
+        if let Some(log) = self
+            .selected_channel
+            .as_ref()
+            .and_then(|c| self.logs.get_mut(c))
+            && let Some(meta) = log.meta.get_mut(message_id)
+        {
+            meta.pinned = pinned;
+            here = true;
+        }
+        let listed = self.social.pins.items.as_ref();
+        let listed = listed.is_some_and(|pins| pins.iter().any(|m| m.id == message_id));
+        if self.is_panel_open(Panel::Pins) && (here || listed || pinned) {
+            return self.load_pins();
+        }
+        vec![]
+    }
+
+    pub fn load_saved(&mut self) -> Vec<Command> {
+        self.change_saved(None)
+    }
+
+    fn change_saved(&mut self, change: Option<SavedChange>) -> Vec<Command> {
+        let generation = self.social.next();
+        if !self.social.saved.ask(generation, change.is_some()) {
+            return vec![];
+        }
+        s(Cmd::Saved { generation, change })
+    }
+
+    pub fn remove_saved(&mut self, id: &str) -> Vec<Command> {
+        self.change_saved(Some(SavedChange::Remove { id: id.into() }))
+    }
+
+    pub fn remind_saved(&mut self, id: &str, at: Option<i64>) -> Vec<Command> {
+        self.change_saved(Some(SavedChange::Remind { id: id.into(), at }))
+    }
+
+    /// Save a message of the open channel or conversation.
+    pub fn save_row(&mut self, row_id: &str) -> Vec<Command> {
+        let sent = self.current_log().is_some_and(|log| {
+            let row = log.rows.iter().find(|r| r.id == row_id);
+            row.is_some_and(|r| r.delivery == Delivery::Sent)
+        });
+        let (kind, destination_id) = match (&self.inbox.selected, &self.selected_channel) {
+            (Some(ConvKey::Dm(id)), _) => (SavedKind::Dm, id.clone()),
+            (Some(ConvKey::Group(id)), _) => (SavedKind::Group, id.clone()),
+            (None, Some(id)) => (SavedKind::Channel, id.clone()),
+            (None, None) => return vec![],
+        };
+        if !sent {
+            return vec![];
+        }
+        s(Cmd::Save {
+            kind,
+            destination_id,
+            message_id: row_id.into(),
+        })
+    }
+
+    /// Go to the channel or the conversation a saved message is in.
+    pub fn open_saved(&mut self, id: &str) -> Vec<Command> {
+        let mut saved = self.social.saved.items.iter().flatten();
+        let destination = saved
+            .find(|i| i.id == id)
+            .and_then(|i| i.destination.clone());
+        match destination {
+            Some(SavedDestination::Channel { channel_id }) => {
+                self.offer_deep_link(&bridge_shell::deeplink::DeepLink::Channel { id: channel_id })
+            }
+            Some(SavedDestination::Dm { user }) => self.open_dm(&user.id),
+            Some(SavedDestination::Gdm { group_id }) => {
+                self.select_conversation(&ConvKey::Group(group_id))
+            }
+            Some(SavedDestination::Unknown) | None => vec![],
+        }
+    }
+
+    /// What the open channel needs and nobody asked for yet: the permissions in the open server, and the
+    /// pins of the open channel while they are shown.
+    pub fn social_due(&mut self) -> Vec<Command> {
+        let online = self.conn == Some(ConnState::Online) && self.me.is_some();
+        let channel = self.selected_channel.as_deref();
+        // After a reconnection the channel stays selected before access to it is known again.
+        if !online || !channel.is_some_and(|c| self.channel_is_accessible(c)) {
+            return vec![];
+        }
+        let mut due = vec![];
+        if let Some(server) = self.selected_server.clone()
+            && self.social.permissions_asked.as_ref() != Some(&server)
+        {
+            self.social.permissions = None;
+            self.social.permissions_asked = Some(server.clone());
+            due.extend(s(Cmd::Permissions { server_id: server }));
+        }
+        if self.is_panel_open(Panel::Pins) && self.selected_channel != self.social.pins_of {
+            due.extend(self.load_pins());
+        }
+        due
+    }
+
+    pub(crate) fn apply_social(&mut self, ev: Event) -> Vec<Command> {
+        match ev {
+            Event::Friends {
+                generation,
+                done,
+                refused,
+                lists,
+            } => {
+                if !self.social.friends.answer(generation, lists) {
+                    return vec![];
+                }
+                match done {
+                    Some(FriendChange::Request { .. }) => {
+                        self.social.name_sent = true;
+                        self.say(Msg::FriendRequestSent);
+                    }
+                    Some(FriendChange::Block { .. }) => self.say(Msg::UserBlocked),
+                    _ => {}
+                }
+                if refused.is_some() {
+                    self.social.friends.error = refused;
+                }
+            }
+            Event::Pins { generation, result } => {
+                self.social.pins.answer(generation, result);
+            }
+            Event::PinRefused => self.say(Msg::ActionFailed),
+            Event::Saved {
+                generation,
+                refused,
+                result,
+            } => {
+                if self.social.saved.answer(generation, result) && refused {
+                    self.say(Msg::ActionFailed);
+                }
+            }
+            Event::Kept(result) => {
+                self.say(match result {
+                    Ok(true) => Msg::SavedAdded,
+                    Ok(false) => Msg::SavedAlready,
+                    Err(_) => Msg::ActionFailed,
+                });
+                if result.is_ok() && self.is_panel_open(Panel::Saved) {
+                    return self.load_saved();
+                }
+            }
+            Event::Permissions { server_id, bits } => {
+                if self.social.permissions_asked.as_ref() == Some(&server_id) {
+                    self.social.permissions = bits.map(|bits| (server_id, bits));
+                }
+            }
+        }
+        vec![]
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -165,6 +165,39 @@ fn route(request: &Request) -> Reply {
             "onlineCount": 1, "channelCount": 2, "createdAt": 1, "featured": false,
             "featuredAt": null,
         }])),
+        ("GET", "/api/v1/friends") => {
+            ok(json!([{"_id": "u2", "username": "zeynep", "displayName": "Zeynep"}]))
+        }
+        ("GET", "/api/v1/friends/pending") => {
+            ok(json!([{"_id": "f1", "userId": "u3", "friendId": "u1",
+            "status": "pending", "sender": {"_id": "u3", "username": "can"}}]))
+        }
+        ("GET", "/api/v1/friends/blocks") => {
+            ok(json!({"blocks": [{"userId": "u9", "createdAt": 1, "user": null}]}))
+        }
+        ("GET", "/api/v1/servers/s1/me/permissions") => ok(json!({"permissions": 1u64 << 30})),
+        ("GET", "/api/v1/channels/c1/pins") => {
+            ok(json!([{"_id": "m1", "channelId": "c1", "content": "duyuru", "pinned": true}]))
+        }
+        ("GET", "/api/v1/saved") => ok(json!({"count": 3, "items": [
+            {"id": "v1", "savedAt": 1, "unavailable": false, "remindAt": 9, "remindedAt": null, "preview": "selam",
+             "sender": {"_id": "u2", "displayName": "Zeynep"},
+             "destination": {"type": "dm", "messageId": "d1", "dmId": "u1_u2", "user": {"_id": "u2", "username": "zeynep"}}},
+            {"id": "v2", "destination": {"type": "later"}},
+            {"id": "v3", "savedAt": 1, "unavailable": true, "remindAt": null, "remindedAt": 7},
+        ]})),
+        ("POST", "/api/v1/saved") if csrf_ok => (
+            201,
+            vec![],
+            json!({"id": "v1", "saved": true, "created": true}).to_string(),
+        ),
+        ("DELETE", "/api/v1/saved/v1") if csrf_ok => (204, vec![], String::new()),
+        ("PUT", "/api/v1/saved/v1/reminder")
+        | ("POST", "/api/v1/friends/request" | "/api/v1/friends/f%2F1/decline")
+            if csrf_ok =>
+        {
+            ok(json!({"ok": true}))
+        }
         _ => (404, vec![], format!("no route {path}")),
     }
 }
@@ -517,4 +550,62 @@ async fn roles_automod_and_community_follow_the_routes_of_the_server() {
     assert_eq!((rules[0].id.as_str(), rules[0].enabled), ("a1", true));
     let servers = api.discover("acc-1").await.unwrap();
     assert_eq!((servers[0].id.as_str(), servers[0].member_count), ("s1", 3));
+}
+
+#[tokio::test]
+async fn friends_pins_and_saved_messages_use_the_servers_contract() {
+    use bridge_net::{SavedDestination, SavedKind};
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    assert_eq!(api.friends("t").await.unwrap()[0].display_name, "Zeynep");
+    let requests = api.friend_requests("t").await.unwrap();
+    assert_eq!(
+        (requests[0].id.as_str(), requests[0].user_id.as_str()),
+        ("f1", "u3")
+    );
+    let blocked = api.blocked_users("t").await.unwrap();
+    assert!(blocked[0].user.is_none(), "an account that is gone");
+    assert_eq!(api.my_permissions("t", "s1").await.unwrap(), 1 << 30);
+    assert_eq!(api.pinned_messages("t", "c1").await.unwrap()[0].id, "m1");
+
+    let saved = api.saved_messages("t").await.unwrap();
+    assert!(
+        matches!(&saved[0].destination, Some(SavedDestination::Dm { user }) if user.id == "u2")
+    );
+    assert!(matches!(
+        &saved[1].destination,
+        Some(SavedDestination::Unknown)
+    ));
+    assert!(saved[2].unavailable && saved[2].destination.is_none());
+    assert_eq!(saved[2].reminded_at, Some(7));
+
+    assert!(
+        api.save_message("t", SavedKind::Group, "g1", "m1")
+            .await
+            .unwrap()
+    );
+    api.friend_request("t", "zeynep").await.unwrap();
+    api.friend_answer("t", "f/1", false).await.unwrap();
+    api.saved_remind("t", "v1", None).await.unwrap();
+    api.saved_remove("t", "v1").await.unwrap(); // 204 without a body
+    let body = |path: &str| requests_to(&log, path).pop().unwrap().body;
+    assert_eq!(
+        body("/api/v1/saved"),
+        json!({"destinationType": "gdm", "destinationId": "g1", "messageId": "m1"})
+    );
+    assert_eq!(
+        body("/api/v1/friends/request"),
+        json!({"username": "zeynep"})
+    );
+    assert_eq!(
+        requests_to(&log, "/api/v1/friends/f%2F1/decline")[0].method,
+        "POST"
+    );
+    assert_eq!(
+        body("/api/v1/saved/v1/reminder"),
+        json!({"remindAt": null}),
+        "null takes the reminder away; a missing field would be refused"
+    );
+    let removed = &requests_to(&log, "/api/v1/saved/v1")[0];
+    assert_eq!(removed.header("x-csrf-token"), Some("csrf-1"));
 }

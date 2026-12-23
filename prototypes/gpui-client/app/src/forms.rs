@@ -15,7 +15,7 @@ use bridge_text_field::TextField;
 use crate::a11y;
 use crate::i18n::{self, Locale, Msg};
 use crate::messaging::report::Reason;
-use crate::state::{AppState, SignIn};
+use crate::state::{AppState, Panel, SignIn};
 use crate::ui::ClientView;
 
 const BASE: u64 = 9_000_300;
@@ -33,6 +33,7 @@ pub enum Field {
     Code,
     StepUpPassword,
     ReportDetail,
+    FriendName,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,15 +51,17 @@ pub enum Button {
     ReasonOther,
     SendReport,
     CancelReport,
+    AddFriend,
 }
 
 impl Field {
-    pub const ALL: [Field; 5] = [
+    pub const ALL: [Field; 6] = [
         Field::User,
         Field::Password,
         Field::Code,
         Field::StepUpPassword,
         Field::ReportDetail,
+        Field::FriendName,
     ];
 
     pub fn id(self) -> NodeId {
@@ -72,12 +75,13 @@ impl Field {
             Field::Code => Msg::TwoFactorCode,
             Field::StepUpPassword => Msg::StepUpPassword,
             Field::ReportDetail => Msg::ReportDetail,
+            Field::FriendName => Msg::FriendName,
         }
     }
 }
 
 impl Button {
-    pub const ALL: [Button; 13] = [
+    pub const ALL: [Button; 14] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -91,6 +95,7 @@ impl Button {
         Button::ReasonOther,
         Button::SendReport,
         Button::CancelReport,
+        Button::AddFriend,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -123,6 +128,7 @@ impl Button {
             Button::StepUp => Msg::StepUpContinue,
             Button::CancelStepUp | Button::CancelReport => Msg::ModerationCancel,
             Button::SendReport => Msg::ReportMessage,
+            Button::AddFriend => Msg::FriendRequestSend,
             _ => self.reason().map_or(Msg::ReportOther, Reason::label),
         }
     }
@@ -169,7 +175,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
         SignIn::SignedIn => {
             let moderation = state.moderation.as_ref();
             let Some(prompt) = moderation.and_then(|m| m.step_up_prompt.as_ref()) else {
-                return report(l, state);
+                return report(l, state).or_else(|| friend(l, state));
             };
             let all = [Button::StepUp, Button::CancelStepUp];
             Form {
@@ -212,6 +218,29 @@ fn report(l: Locale, state: &AppState) -> Option<Form> {
         fields,
         buttons,
         error: draft.error.clone(),
+    })
+}
+
+/// Asking somebody to be a friend, in the friends panel. A report being written goes before it.
+pub fn friend(l: Locale, state: &AppState) -> Option<Form> {
+    let step_up = (state.moderation.as_ref()).is_some_and(|m| m.step_up_prompt.is_some());
+    if !state.is_panel_open(Panel::Friends) || state.inbox.report.is_some() || step_up {
+        return None;
+    }
+    let friends = &state.social.friends;
+    Some(Form {
+        title: i18n::text(l, Msg::AddFriend).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![Field::FriendName],
+        // Nothing to send twice while the server answers.
+        buttons: if friends.loading {
+            vec![]
+        } else {
+            vec![Button::AddFriend]
+        },
+        error: friends.error.clone(),
     })
 }
 
@@ -260,6 +289,7 @@ impl ClientView {
             Field::Code => &self.sign_in_code,
             Field::StepUpPassword => &self.step_up_password,
             Field::ReportDetail => &self.report_detail,
+            Field::FriendName => &self.friend_name,
         }
     }
 
@@ -290,6 +320,7 @@ impl ClientView {
                 cx.notify();
             }
             Button::SendReport => self.submit_report(cx),
+            Button::AddFriend => self.submit_friend(cx),
             Button::CancelReport => {
                 self.state.cancel_report();
                 cx.notify();
@@ -328,7 +359,8 @@ impl ClientView {
             let shown = form.iter().flat_map(|f| f.choices.iter().chain(&f.buttons));
             shown.into_iter().any(|s| s == b)
         };
-        let of_report = Button::ALL[Button::ReasonSpam as usize..].iter();
+        let of_report =
+            Button::ALL[Button::ReasonSpam as usize..=Button::CancelReport as usize].iter();
         let mut gone = of_report.filter(|b| !offered(b));
         let detail = self.report_detail.read(cx).focus_handle(cx);
         let detail_gone = form.as_ref().is_none_or(|f| f.fields.is_empty());

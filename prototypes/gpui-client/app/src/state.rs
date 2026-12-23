@@ -18,6 +18,7 @@ use crate::messaging::{self, Inbox, RowMeta};
 use crate::moderation;
 use crate::notifications;
 use crate::search;
+use crate::social;
 use crate::world::{Outcome, WorldCommand, WorldEvent, WorldNotice, WorldUi};
 use bridge_game_core::avatar::Appearance;
 
@@ -136,6 +137,8 @@ pub enum Command {
     Notifications(notifications::Cmd),
     /// Moderation: reports, audit log, timeout, kick, ban (workstream G7, `moderation`).
     Moderation(moderation::Cmd),
+    /// Friends, pinned and saved messages (`social`).
+    Social(social::Cmd),
     /// `POST /servers/invites/<code>/use` for a `bridge://invite/<code>` deep link.
     UseInvite {
         generation: u64,
@@ -798,6 +801,8 @@ pub enum NetEvent {
     Notifications(notifications::Event),
     /// Moderation events (workstream G7).
     Moderation(moderation::Event),
+    /// Friends, pinned and saved messages.
+    Social(social::Event),
     InviteResult {
         generation: u64,
         result: Result<String, String>,
@@ -964,6 +969,9 @@ pub enum Panel {
     AutoMod,
     Community,
     Portability,
+    Friends,
+    Pins,
+    Saved,
 }
 
 /// A destructive moderation request is bound to its originating identity and scope.
@@ -1059,6 +1067,8 @@ pub struct AppState {
     pub notifications: Option<notifications::Notifications>,
     /// Moderation state: reports, audit log, bans (workstream G7).
     pub moderation: Option<moderation::Moderation>,
+    /// Friends, pinned and saved messages.
+    pub social: social::Social,
     /// In-flight/failed file uploads by ack_id, so a failed row's retry resumes the same
     /// chunk session instead of re-sending the "📎 name" row as text. Cleared on SendAcked.
     pub pending_uploads: HashMap<String, PendingUpload>,
@@ -3093,6 +3103,10 @@ impl AppState {
                 )
         ) {
             self.invalidate_moderation_scope();
+            self.social.interrupted();
+        }
+        if matches!(ev, NetEvent::LoggedIn { .. } | NetEvent::LoginFailed(_)) {
+            self.social.reset();
         }
         let prev_conn = self.conn;
         let is_online = matches!(ev, NetEvent::Connection(ConnState::Online));
@@ -3103,6 +3117,7 @@ impl AppState {
             NetEvent::Search(ev) => self.apply_search(ev),
             NetEvent::Notifications(ev) => self.apply_notifications(ev),
             NetEvent::Moderation(ev) => self.apply_moderation(ev),
+            NetEvent::Social(ev) => self.apply_social(ev),
             ev => self.apply_core(ev),
         };
         if self.selected_server != prev_server {
@@ -3178,6 +3193,7 @@ impl AppState {
             NetEvent::Search(_) => vec![],
             NetEvent::Notifications(_) => vec![],
             NetEvent::Moderation(_) => vec![],
+            NetEvent::Social(_) => vec![],
             NetEvent::SignInNeeded => {
                 // After a failure the form is there already, and says what went wrong.
                 if !matches!(self.sign_in, SignIn::Credentials { .. }) {

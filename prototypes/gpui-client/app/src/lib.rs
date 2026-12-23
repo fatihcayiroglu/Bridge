@@ -18,6 +18,7 @@ pub mod notifications;
 pub mod outbox;
 pub mod press;
 pub mod search;
+pub mod social;
 pub mod state;
 pub mod ui;
 pub mod updates;

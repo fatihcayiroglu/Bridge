@@ -34,6 +34,7 @@ use bridge_core::{
 use bridge_gpui_client::{
     backend::{BackendPeer, link},
     drafts::{DraftOpener, Drafts},
+    social::Cmd as SocialCmd,
     spawn_event_pump,
     state::{Command, ConnState, Delivery, NetEvent},
     ui::{self, ClientView},
@@ -161,18 +162,21 @@ fn setup_as<'a>(
         "s1",
         vec![channel("c1", "genel"), channel("c2", "oyun")],
     ));
-    assert_eq!(
-        h.drain(),
-        vec![
-            Command::JoinChannel {
-                channel_id: "c1".into()
-            },
-            Command::LoadHistory {
-                channel_id: "c1".into(),
-                cursor: None
-            },
-        ]
-    );
+    let mut expected = vec![
+        Command::JoinChannel {
+            channel_id: "c1".into(),
+        },
+        Command::LoadHistory {
+            channel_id: "c1".into(),
+            cursor: None,
+        },
+    ];
+    if online {
+        expected.push(Command::Social(SocialCmd::Permissions {
+            server_id: "s1".into(),
+        }));
+    }
+    assert_eq!(h.drain(), expected);
     h
 }
 

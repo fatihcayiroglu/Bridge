@@ -1154,6 +1154,7 @@ impl AppState {
                 }
                 vec![]
             }
+            MessagingEvent::Pinned { message_id, pinned } => self.pin_changed(&message_id, pinned),
             MessagingEvent::DmReaction {
                 dm_id,
                 message_id,

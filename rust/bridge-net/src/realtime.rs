@@ -776,6 +776,28 @@ impl Realtime {
         .map(|_| ())
     }
 
+    /// `message:pin` with the desired state (MANAGE_MESSAGES). It has no nonce and refuses
+    /// silently, so the confirmation is the channel's `message:pinned` for this message.
+    pub async fn pin_message(
+        &self,
+        server_id: &str,
+        channel_id: &str,
+        message_id: &str,
+        pinned: bool,
+        timeout: Duration,
+    ) -> Result<()> {
+        self.match_request(
+            "message:pin",
+            json!({ "messageId": message_id, "channelId": channel_id, "serverId": server_id, "pinned": pinned }),
+            "message:pinned",
+            "messageId",
+            message_id,
+            timeout,
+        )
+        .await
+        .map(|_| ())
+    }
+
     /// `message:react` with the desired state (idempotent). Resolves with the message's reactions.
     pub async fn react(
         &self,

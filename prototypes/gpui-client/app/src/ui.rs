@@ -328,6 +328,7 @@ pub struct ClientView {
     /// Step-up password field (single line; cleared after each submit/cancel).
     pub step_up_password: Entity<TextField>,
     pub report_detail: Entity<TextField>,
+    pub friend_name: Entity<TextField>,
     pub(crate) report_shown: bool,
     /// Sign-in form: username, masked password, and the second-factor code.
     pub sign_in_user: Entity<TextField>,
@@ -493,6 +494,7 @@ impl ClientView {
             }
         };
         let report_detail = cx.new(single_line(i18n::t(Msg::ReportDetail), DETAIL_MAX));
+        let friend_name = cx.new(single_line(i18n::t(Msg::FriendName), 64));
         let sign_in_user = cx.new(single_line(i18n::t(Msg::SignInUser), 64));
         let sign_in_password = cx.new(|cx| {
             let mut f = TextField::masked(cx);
@@ -528,6 +530,12 @@ impl ClientView {
         cx.subscribe(&step_up_password, |this, _, ev: &TextFieldEvent, cx| {
             if let TextFieldEvent::Submitted(_) = ev {
                 this.submit_step_up(cx);
+            }
+        })
+        .detach();
+        cx.subscribe(&friend_name, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_friend(cx);
             }
         })
         .detach();
@@ -629,6 +637,7 @@ impl ClientView {
             automod_enabled_text_field,
             step_up_password,
             report_detail,
+            friend_name,
             report_shown: false,
             sign_in_user,
             sign_in_password,
@@ -5371,6 +5380,11 @@ impl ClientView {
             self.restore_draft(cx);
         }
         self.dispatch(cmds, cx);
+        let due = self.state.social_due();
+        self.dispatch(due, cx);
+        if std::mem::take(&mut self.state.social.name_sent) {
+            self.friend_name.update(cx, |f, cx| f.set_text("", cx));
+        }
         self.sync_world(cx);
         if became_online {
             self.start_outbox_replay(cx);
@@ -5874,7 +5888,11 @@ impl ClientView {
         cx.notify();
     }
 
-    fn act(&mut self, f: impl FnOnce(&mut AppState) -> Vec<Command>, cx: &mut Context<Self>) {
+    pub(crate) fn act(
+        &mut self,
+        f: impl FnOnce(&mut AppState) -> Vec<Command>,
+        cx: &mut Context<Self>,
+    ) {
         let cmds = f(&mut self.state);
         let cmds = self.retry_channel_sends(cmds);
         self.dispatch(cmds, cx);
@@ -5913,6 +5931,13 @@ impl ClientView {
             self.restore_draft(cx);
         }
         self.dispatch(cmds, cx);
+        let due = self.state.social_due();
+        self.dispatch(due, cx);
+    }
+
+    pub(crate) fn open_saved(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.navigate(|s| s.open_saved(id), cx);
+        cx.notify();
     }
 
     pub fn select_channel(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -6144,6 +6169,9 @@ impl ClientView {
                 Panel::AutoMod => self.state.load_automod(&server),
                 Panel::Community => self.state.load_community(),
                 Panel::Portability => self.state.load_portability(),
+                Panel::Friends => self.state.load_friends(),
+                Panel::Pins => self.state.load_pins(),
+                Panel::Saved => self.state.load_saved(),
             };
             self.dispatch(cmds, cx);
         }
@@ -6161,6 +6189,9 @@ impl ClientView {
             (Panel::AutoMod, "🤖", Msg::AutoMod),
             (Panel::Community, "🌍", Msg::Community),
             (Panel::Portability, "📦", Msg::Portability),
+            (Panel::Friends, "👥", Msg::Friends),
+            (Panel::Pins, "📌", Msg::PinnedMessages),
+            (Panel::Saved, "🔖", Msg::Saved),
         ];
         div()
             .flex()
@@ -6356,6 +6387,12 @@ impl ClientView {
                     });
                 }
             }
+        }
+        if sent
+            && main
+            && let Some(meta) = meta
+        {
+            actions = actions.children(self.keep_buttons(&row.id, meta.pinned, cx));
         }
         if self.state.can_report(&row.id, !main) {
             let rid = row_id.clone();
@@ -7516,6 +7553,15 @@ impl ClientView {
                     })
                     .when(self.state.is_panel_open(Panel::Portability), |d| {
                         d.children(self.portability_panel(window, cx))
+                    })
+                    .when(self.state.is_panel_open(Panel::Friends), |d| {
+                        d.child(self.friends_panel(cx))
+                    })
+                    .when(self.state.is_panel_open(Panel::Pins), |d| {
+                        d.child(self.pins_panel(cx))
+                    })
+                    .when(self.state.is_panel_open(Panel::Saved), |d| {
+                        d.child(self.saved_panel(cx))
                     })
                     .when(self.state.is_panel_open(Panel::Search), |d| {
                         d.children(self.search_panel(window, cx))

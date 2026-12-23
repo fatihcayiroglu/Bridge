@@ -16,6 +16,7 @@ use bridge_gpui_client::{
     a11y,
     backend::{BackendPeer, link},
     drafts::{DraftOpener, Drafts},
+    social::{Cmd as SocialCmd, Event as SocialEvent, FriendChange, FriendLists, SavedChange},
     spawn_event_pump,
     state::{Command, ConnState, Delivery, NetEvent, Panel, Secret, SignIn},
     ui::{self, ClientView},
@@ -103,6 +104,9 @@ fn setup_with(cx: &mut TestAppContext, drafts: Option<DraftOpener>) -> Harness<'
                 channel_id: "c1".into(),
                 cursor: None
             },
+            Command::Social(SocialCmd::Permissions {
+                server_id: "s1".into()
+            }),
         ]
     );
     h
@@ -634,10 +638,16 @@ fn accessibility_tree_reflects_state_and_maps_actions(cx: &mut TestAppContext) {
     ));
     assert_eq!(
         h.drain(),
-        vec![Command::LoadHistory {
-            channel_id: "c1".into(),
-            cursor: None
-        }]
+        vec![
+            Command::LoadHistory {
+                channel_id: "c1".into(),
+                cursor: None
+            },
+            // They may have changed while the connection was lost.
+            Command::Social(SocialCmd::Permissions {
+                server_id: "s1".into()
+            }),
+        ]
     );
     let view = h.view.clone();
     h.cx.update(|_, cx| {
@@ -917,10 +927,16 @@ fn voice_shortcuts_toggle_mute_deafen_and_push_to_talk_with_f8(cx: &mut TestAppC
     ));
     assert_eq!(
         h.drain(),
-        vec![Command::LoadHistory {
-            channel_id: "c1".into(),
-            cursor: None
-        }]
+        vec![
+            Command::LoadHistory {
+                channel_id: "c1".into(),
+                cursor: None
+            },
+            // They may have changed while the connection was lost.
+            Command::Social(SocialCmd::Permissions {
+                server_id: "s1".into()
+            }),
+        ]
     );
     h.view.update(h.cx, |view, cx| {
         let commands = view.state.join_voice("v1");
@@ -995,10 +1011,16 @@ fn chess_board_routes_keyboard_moves_and_exposes_the_current_seat_to_accesskit(
     ));
     assert_eq!(
         h.drain(),
-        vec![Command::LoadHistory {
-            channel_id: "c1".into(),
-            cursor: None
-        }]
+        vec![
+            Command::LoadHistory {
+                channel_id: "c1".into(),
+                cursor: None
+            },
+            // They may have changed while the connection was lost.
+            Command::Social(SocialCmd::Permissions {
+                server_id: "s1".into()
+            }),
+        ]
     );
     h.view.update(h.cx, |view, cx| {
         let commands = view.state.join_voice("v1");
@@ -2402,7 +2424,9 @@ mod presses {
         h.keys("left");
         assert_eq!(h.focused(), "Ayşe: sonuncu");
         h.keys("up right right right right right right right right right");
-        assert_eq!(h.focused(), "Sil", "the last button stays chosen");
+        assert_eq!(h.focused(), "Sonra oku", "the last button stays chosen");
+        h.keys("left");
+        assert_eq!(h.focused(), "Sil");
         h.keys("left");
         assert_eq!(h.focused(), "Düzenle");
         h.keys("enter");
@@ -2445,6 +2469,164 @@ mod presses {
         assert_eq!(h.focused(), "Ayşe: sonuncu", "the one that took its place");
     }
 
+    fn social(commands: Vec<Command>) -> SocialCmd {
+        match <[Command; 1]>::try_from(commands) {
+            Ok([Command::Social(cmd)]) => cmd,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[gpui::test]
+    fn friends_are_managed_without_a_mouse(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Friends, cx));
+        h.cx.run_until_parked();
+        let SocialCmd::Friends { generation, .. } = social(h.drain()) else {
+            panic!()
+        };
+        let person = |id: &str, name: &str| json!({"_id": id, "username": id, "displayName": name});
+        let lists = |friends: serde_json::Value| FriendLists {
+            friends: serde_json::from_value(friends).unwrap(),
+            requests: serde_json::from_value(
+                json!([{"_id": "f1", "userId": "u3", "sender": person("u3", "Can")}]),
+            )
+            .unwrap(),
+            blocked: serde_json::from_value(json!([{"userId": "u4", "user": null}])).unwrap(),
+        };
+        let answer = |generation, done, refused| {
+            NetEvent::Social(SocialEvent::Friends {
+                generation,
+                done,
+                refused,
+                lists: Ok(lists(json!([person("u2", "Zeynep")]))),
+            })
+        };
+        h.feed(answer(generation, None, None));
+
+        // The name is typed into a field that assistive technology knows.
+        let (nodes, _) = h.nodes();
+        let field = nodes
+            .iter()
+            .find(|(_, n)| n.role() == Role::TextInput && n.label() == Some("Kullanıcı adı"));
+        let field = field.expect("the field is in the tree").0;
+        h.ask(field, Action::Focus);
+        assert_eq!(h.focused(), "Kullanıcı adı");
+        h.cx.simulate_input("yeni");
+        h.keys("enter");
+        let SocialCmd::Friends { generation, change } = social(h.drain()) else {
+            panic!()
+        };
+        let sent = FriendChange::Request {
+            username: "yeni".into(),
+        };
+        assert_eq!(change, Some(sent.clone()));
+        h.feed(answer(generation, None, Some("böyle biri yok".into())));
+        let name = |h: &Harness| {
+            let v = h.view.clone();
+            v.read_with(h.cx, |v, cx| v.friend_name.read(cx).text().to_string())
+        };
+        assert_eq!(name(&h), "yeni", "kept, to be corrected");
+        let (nodes, _) = h.nodes();
+        let mut alerts = nodes.iter().filter(|(_, n)| n.role() == Role::Alert);
+        assert!(alerts.any(|(_, n)| n.label() == Some("böyle biri yok")));
+        h.keys("enter");
+        let SocialCmd::Friends { generation, .. } = social(h.drain()) else {
+            panic!()
+        };
+        h.feed(answer(generation, Some(sent), None));
+        assert_eq!(name(&h), "", "sent");
+
+        let accept = h.button("Kabul: Can").expect("a request can be accepted");
+        h.ask(accept, Action::Click);
+        assert!(
+            matches!(social(h.drain()), SocialCmd::Friends { change: Some(FriendChange::Answer { accept: true, request_id }), .. } if request_id == "f1")
+        );
+        assert!(h.button("Engeli kaldır: Bilinmeyen").is_some());
+
+        // Removing somebody is asked about first.
+        let remove = h.button("Arkadaşlıktan çıkar: Zeynep").unwrap();
+        h.ask(remove, Action::Click);
+        assert_eq!(h.drain(), vec![], "nothing yet");
+        let cancel = h.button("İptal").expect("the question can be refused");
+        h.ask(cancel, Action::Click);
+        assert_eq!(h.drain(), vec![]);
+        assert!(h.button("İptal").is_none());
+    }
+
+    #[gpui::test]
+    fn a_message_is_pinned_only_by_whoever_may(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        assert!(h.button("Sabitle").is_none());
+        h.feed(NetEvent::Social(SocialEvent::Permissions {
+            server_id: "s1".into(),
+            bits: Some(1 << 9),
+        }));
+        h.view.update_in(h.cx, |v, window, cx| {
+            assert!(v.press_named("pin-m1", window, cx));
+        });
+        h.cx.run_until_parked();
+        assert!(
+            matches!(social(h.drain()), SocialCmd::SetPin { pinned: true, message_id, .. } if message_id == "m1")
+        );
+
+        h.view.update(h.cx, |v, cx| v.toggle_panel(Panel::Pins, cx));
+        h.cx.run_until_parked();
+        let SocialCmd::Pins { generation, .. } = social(h.drain()) else {
+            panic!()
+        };
+        h.feed(NetEvent::Social(SocialEvent::Pins {
+            generation,
+            result: Ok(vec![
+                msg("m1", "c1", 1.0, "merhaba"),
+                msg("old", "c1", 0.0, "eski"),
+            ]),
+        }));
+        assert!(h.button("Sabitlemeyi Kaldır: Ayşe: merhaba").is_some());
+        let old = h.button("Ayşe: eski").expect("a pin can be gone to");
+        h.ask(old, Action::Click);
+        let notice = h.view.read_with(h.cx, |v, _| v.state.inbox.notice.clone());
+        assert!(notice.unwrap().contains("daha eski"), "said, not ignored");
+    }
+
+    #[gpui::test]
+    fn a_saved_message_can_be_reminded_of(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Saved, cx));
+        h.cx.run_until_parked();
+        let SocialCmd::Saved { generation, .. } = social(h.drain()) else {
+            panic!()
+        };
+        let items = json!([
+            {"id": "v1", "preview": "selam", "sender": {"displayName": "Zeynep"},
+             "destination": {"type": "dm", "user": {"_id": "u2"}}},
+            {"id": "v2", "unavailable": true, "remindAt": 1}]);
+        h.feed(NetEvent::Social(SocialEvent::Saved {
+            generation,
+            refused: false,
+            result: Ok(serde_json::from_value(items).unwrap()),
+        }));
+        let before = ui::now_ms() as i64;
+        let hour = h.button("1 saat: Zeynep: selam").expect("a reminder");
+        h.ask(hour, Action::Click);
+        let SocialCmd::Saved {
+            change: Some(SavedChange::Remind { id, at: Some(at) }),
+            ..
+        } = social(h.drain())
+        else {
+            panic!()
+        };
+        let ahead = at - before;
+        assert!(
+            id == "v1" && (3_600_000..3_660_000).contains(&ahead),
+            "{ahead}"
+        );
+        let gone = "Artık erişilemeyen kaydedilmiş mesaj";
+        assert!(h.button(&format!("1 saat: {gone}")).is_none());
+        assert!(h.button(&format!("Hatırlatıcıyı kaldır: {gone}")).is_some());
+    }
+
     #[gpui::test]
     fn tab_reaches_every_button_of_every_panel(cx: &mut TestAppContext) {
         let mut h = with_messages(cx);
@@ -2457,6 +2639,9 @@ mod presses {
             Panel::AutoMod,
             Panel::Community,
             Panel::Portability,
+            Panel::Friends,
+            Panel::Pins,
+            Panel::Saved,
         ] {
             h.view.update(h.cx, |v, cx| v.toggle_panel(panel, cx));
             h.cx.run_until_parked();

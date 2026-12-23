@@ -1156,6 +1156,8 @@ pub enum MessagingEvent {
         message_id: String,
         reactions: Reactions,
     },
+    /// `message:pinned { messageId, pinned }`.
+    Pinned { message_id: String, pinned: bool },
     /// `dm:reaction { messageId, dmId, reactions }`.
     DmReaction {
         dm_id: String,
@@ -1185,6 +1187,10 @@ pub fn classify(event: &str, v: &Value) -> Option<MessagingEvent> {
         "message:reaction" => MessagingEvent::Reaction {
             message_id: s("messageId")?,
             reactions: reactions_from(v.get("reactions")),
+        },
+        "message:pinned" => MessagingEvent::Pinned {
+            message_id: s("messageId")?,
+            pinned: v.get("pinned")?.as_bool()?,
         },
         "dm:reaction" => MessagingEvent::DmReaction {
             dm_id: s("dmId")?,

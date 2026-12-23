@@ -28,6 +28,7 @@ pub mod models;
 pub mod realtime;
 pub mod release;
 pub mod rest;
+pub mod social;
 
 pub use g7::{
     ChannelPref, InboxCounts, InboxDestination, InboxItem, InboxResponse, InboxSender,
@@ -45,6 +46,8 @@ pub use rest::{
     validate_community_attested_pair, validate_community_structure, validate_personal_export,
     validate_portable_identity,
 };
+
+pub use social::{BlockedUser, FriendRequest, SavedDestination, SavedItem, SavedKind};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {

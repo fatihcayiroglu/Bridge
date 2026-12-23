@@ -69,6 +69,7 @@ pub struct RowMeta {
     pub version: f64,
     pub thread_count: u32,
     pub kind: String,
+    pub pinned: bool,
 }
 
 impl RowMeta {
@@ -81,6 +82,7 @@ impl RowMeta {
             version: m.version(),
             thread_count: m.thread_count,
             kind: m.kind.clone(),
+            pinned: m.extra.get("pinned").and_then(|p| p.as_bool()) == Some(true),
         }
     }
 }

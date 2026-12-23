@@ -31,6 +31,7 @@ use crate::{
     moderation::{self, Cmd as ModerationCmd},
     notifications,
     search::{self, Cmd as SearchCmd},
+    social,
     state::{
         AccessChange, AudioDevices, CanvasEvent, ChessEvent, ChessPromotion, ChessState, Command,
         ConnState, DeviceChoice, Features, NetEvent, Secret, VoicePrefs,
@@ -1569,6 +1570,9 @@ async fn run(
             Command::Moderation(cmd) => {
                 sends.spawn(async move { moderation_exec(&api, &token, cmd, &ev).await });
             }
+            Command::Social(cmd) => {
+                sends.spawn(async move { social_exec(&api, &rt, &token, cmd, &ev).await });
+            }
             // In order: a step sent before another must arrive before it.
             Command::World {
                 channel_id,
@@ -1764,6 +1768,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             | Command::Search(_)
             | Command::Notifications(_)
             | Command::Moderation(_)
+            | Command::Social(_)
             | Command::Shutdown
             | Command::SignIn { .. }
             | Command::TwoFactorCode { .. }
@@ -2335,6 +2340,100 @@ async fn search_exec(
 
 /// `GET /api/v1/inbox` and `GET /api/v1/notification-prefs`: re-authorized attention
 /// items and per-server preferences; every route re-authorizes server-side.
+async fn social_exec(
+    api: &Api,
+    rt: &Realtime,
+    token: &str,
+    cmd: social::Cmd,
+    ev: &mpsc::UnboundedSender<NetEvent>,
+) {
+    use social::{Cmd, Event, FriendChange, SavedChange};
+    let event = match cmd {
+        Cmd::Friends { generation, change } => {
+            let made = match &change {
+                None => Ok(()),
+                Some(FriendChange::Request { username }) => {
+                    api.friend_request(token, username).await
+                }
+                Some(FriendChange::Answer { request_id, accept }) => {
+                    api.friend_answer(token, request_id, *accept).await
+                }
+                Some(FriendChange::Remove { user_id }) => api.friend_remove(token, user_id).await,
+                Some(FriendChange::Block { user_id }) => api.block_user(token, user_id).await,
+                Some(FriendChange::Unblock { user_id }) => api.unblock_user(token, user_id).await,
+            };
+            let lists = tokio::try_join!(
+                api.friends(token),
+                api.friend_requests(token),
+                api.blocked_users(token)
+            );
+            Event::Friends {
+                generation,
+                done: change.filter(|_| made.is_ok()),
+                refused: made.err().map(|e| err_text(&e)),
+                lists: lists
+                    .map(|(friends, requests, blocked)| social::FriendLists {
+                        friends,
+                        requests,
+                        blocked,
+                    })
+                    .map_err(|e| err_text(&e)),
+            }
+        }
+        Cmd::Pins {
+            generation,
+            channel_id,
+        } => {
+            let pins = api.pinned_messages(token, &channel_id).await;
+            Event::Pins {
+                generation,
+                result: pins.map_err(|e| err_text(&e)),
+            }
+        }
+        Cmd::SetPin {
+            server_id,
+            channel_id,
+            message_id,
+            pinned,
+        } => {
+            let pin = rt.pin_message(&server_id, &channel_id, &message_id, pinned, MUTATION_T);
+            match pin.await {
+                // The change itself arrives like everybody else's.
+                Ok(()) => return,
+                Err(_) => Event::PinRefused,
+            }
+        }
+        Cmd::Saved { generation, change } => {
+            let made = match &change {
+                None => Ok(()),
+                Some(SavedChange::Remove { id }) => api.saved_remove(token, id).await,
+                Some(SavedChange::Remind { id, at }) => api.saved_remind(token, id, *at).await,
+            };
+            let saved = api.saved_messages(token).await;
+            Event::Saved {
+                generation,
+                refused: made.is_err(),
+                result: saved.map_err(|e| err_text(&e)),
+            }
+        }
+        Cmd::Save {
+            kind,
+            destination_id,
+            message_id,
+        } => {
+            let saved = api
+                .save_message(token, kind, &destination_id, &message_id)
+                .await;
+            Event::Kept(saved.map_err(|e| err_text(&e)))
+        }
+        Cmd::Permissions { server_id } => {
+            let bits = api.my_permissions(token, &server_id).await.ok();
+            Event::Permissions { server_id, bits }
+        }
+    };
+    let _ = ev.send(NetEvent::Social(event));
+}
+
 async fn notifications_exec(
     api: &bridge_net::Api,
     token: &str,

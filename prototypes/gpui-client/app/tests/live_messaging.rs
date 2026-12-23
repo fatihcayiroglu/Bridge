@@ -12,10 +12,11 @@ use std::{
 
 use bridge_gpui_client::{
     backend::{BackendLink, Credentials, NetworkRuntime, start_network},
-    i18n::Locale,
+    i18n::{self, Locale, Msg},
     messaging::{ConvKey, report::Reason},
     search::Hit,
-    state::{AppState, ChannelLog, Command, ConnState, Delivery, Row},
+    social::{self, FriendChange},
+    state::{AppState, ChannelLog, Command, ConnState, Delivery, Panel, Row},
     video::VideoTiles,
 };
 use bridge_net::{Api, LoginOutcome, random_id};
@@ -202,6 +203,8 @@ fn two_native_clients_talk() {
     lab.0[0].act(|s| s.select_channel(&channel));
     lab.0[1].act(|s| s.select_channel(&channel));
     search_and_notifications(&mut lab, &server, &ids);
+    pins_and_saved(&mut lab, &channel);
+    friends(&mut lab, &names, &ids);
     reports(&mut lab, &server);
     moderation(&mut lab, &server, &ids[1], &password);
     // Long enough for an unanswered request to give up: none may have been.
@@ -445,6 +448,180 @@ fn search_and_notifications(lab: &mut Lab, server: &str, ids: &[String; 2]) {
     lab.wait("a channel is muted", |_, b| muted(b));
     lab.0[1].act(|s| s.submit("/sessiz", now_ms()));
     lab.wait("and heard again", |_, b| !muted(b));
+}
+
+/// What the window asks for by itself after each event.
+fn due(lab: &mut Lab) {
+    for c in &mut lab.0 {
+        let commands = c.state.social_due();
+        c.send(commands);
+    }
+}
+
+/// The owner pins for everybody, the member may not; each keeps messages for themselves.
+fn pins_and_saved(lab: &mut Lab, channel: &str) {
+    due(lab);
+    lab.wait("the owner may pin", |a, _| a.state.can_pin());
+    let id = lab.0[0].sent("merhaba yine").unwrap();
+    assert!(!lab.0[1].state.can_pin());
+    assert!(lab.0[1].state.set_pin(&id, true).is_empty());
+    let pinned = |c: &Client| c.state.row_meta(&id).is_some_and(|m| m.pinned);
+    lab.0[0].act(|s| s.set_pin(&id, true));
+    lab.wait("a pinned message is seen by both", |a, b| {
+        pinned(a) && pinned(b)
+    });
+    let listed = |c: &Client| {
+        let pins = c.state.social.pins.items.as_ref()?;
+        Some(pins.iter().map(|m| m.content.clone()).collect::<Vec<_>>())
+    };
+    lab.0[1].act(AppState::load_pins);
+    lab.wait("and is in the list", |_, b| {
+        listed(b).is_some_and(|l| l == ["merhaba yine"])
+    });
+    lab.0[0].act(|s| s.set_pin(&id, false));
+    lab.wait("until it is unpinned", |a, b| !pinned(a) && !pinned(b));
+    lab.0[1].act(AppState::load_pins);
+    lab.wait("then the list is empty", |_, b| {
+        listed(b).is_some_and(|l| l.is_empty())
+    });
+    // A refusal is said, though the server says nothing: the server name is not the message's.
+    lab.0[0].state.inbox.notice = None;
+    let forged = social::Cmd::SetPin {
+        server_id: "elsewhere".into(),
+        channel_id: channel.into(),
+        message_id: id.clone(),
+        pinned: true,
+    };
+    lab.0[0].send(vec![Command::Social(forged)]);
+    lab.wait("a refused pin is not kept quiet", |a, _| {
+        a.state.inbox.notice.is_some()
+    });
+
+    for again in [false, true] {
+        lab.0[1].state.inbox.notice = None;
+        lab.0[1].act(|s| s.save_row(&id));
+        let said = if again {
+            Msg::SavedAlready
+        } else {
+            Msg::SavedAdded
+        };
+        lab.wait("a message is saved once", |_, b| {
+            b.state.inbox.notice.as_deref() == Some(i18n::t(said))
+        });
+    }
+    let conversation = lab.0[1].state.inbox.convs.iter();
+    let mut keys = conversation.map(|c| c.key.clone());
+    let dm = keys.find(|k| matches!(k, ConvKey::Dm(_))).unwrap();
+    lab.0[1].act(|s| s.select_conversation(&dm));
+    lab.wait("the direct conversation is open", |_, b| {
+        b.sent("özel merhaba").is_some()
+    });
+    let private = lab.0[1].sent("özel merhaba").unwrap();
+    lab.0[1].act(|s| s.save_row(&private));
+    lab.0[1].act(AppState::load_saved);
+    let items = |c: &Client| c.state.social.saved.items.clone().unwrap_or_default();
+    lab.wait("one from a direct conversation too", |_, b| {
+        !b.state.social.saved.loading
+    });
+    if items(&lab.0[1]).len() < 2 {
+        // The list was read before the second one was stored.
+        lab.0[1].act(AppState::load_saved);
+        lab.wait("both are listed", |_, b| items(b).len() == 2);
+    }
+    let saved = items(&lab.0[1]);
+    let find = |text: &str| saved.iter().find(|i| i.preview == text).unwrap().id.clone();
+    let (public, private) = (find("merhaba yine"), find("özel merhaba"));
+    assert!(items(&lab.0[0]).is_empty());
+
+    let at = now_ms() as i64 + 3_600_000;
+    lab.0[1].act(|s| s.remind_saved(&public, Some(at)));
+    let reminder = |c: &Client| items(c).iter().find(|i| i.id == public)?.remind_at;
+    lab.wait("a reminder is set", |_, b| reminder(b) == Some(at));
+    lab.0[1].act(|s| s.remind_saved(&public, None));
+    lab.wait("and taken away", |_, b| {
+        !b.state.social.saved.loading && reminder(b).is_none()
+    });
+    lab.0[1].act(|s| s.open_saved(&public));
+    lab.wait("a saved message leads to its channel", |_, b| {
+        b.state.inbox.selected.is_none() && b.state.selected_channel.as_deref() == Some(channel)
+    });
+    lab.0[1].act(|s| s.open_saved(&private));
+    lab.wait("or to its conversation", |_, b| {
+        b.state.inbox.selected.as_ref() == Some(&dm)
+    });
+    lab.0[1].act(|s| s.remove_saved(&private));
+    lab.wait("one is removed", |_, b| items(b).len() == 1);
+    lab.0[1].act(|s| s.select_channel(channel));
+}
+
+/// Asked, declined, asked again, accepted, removed, blocked, unblocked.
+fn friends(lab: &mut Lab, names: &[String; 2], ids: &[String; 2]) {
+    let lists = |c: &Client| {
+        let l = c.state.social.friends.items.as_ref();
+        l.map_or([0; 3], |l| {
+            [l.friends.len(), l.requests.len(), l.blocked.len()]
+        })
+    };
+    let settle = |lab: &mut Lab, phase: &str, want: [[usize; 3]; 2]| {
+        for c in &mut lab.0 {
+            c.act(AppState::load_friends);
+        }
+        lab.wait(phase, |a, b| {
+            let loading = |c: &Client| c.state.social.friends.loading;
+            !loading(a) && !loading(b) && [lists(a), lists(b)] == want
+        });
+    };
+    let ask = |lab: &mut Lab, by: usize, name: &str| {
+        lab.0[by].act(|s| s.request_friend(name));
+        lab.wait("the server answered", |a, b| {
+            !a.state.social.friends.loading && !b.state.social.friends.loading
+        });
+        lab.0[by].state.social.friends.error.clone()
+    };
+    assert!(ask(lab, 0, "nobody-of-this-name").is_some());
+    assert_eq!(ask(lab, 0, &names[1]), None);
+    assert!(ask(lab, 0, &names[1]).is_some(), "asked already");
+    let answer = |lab: &mut Lab, accept: bool| {
+        settle(lab, "the request is there", [[0; 3], [0, 1, 0]]);
+        let lists = lab.0[1].state.social.friends.items.as_ref().unwrap();
+        let request = lists.requests[0].clone();
+        assert_eq!(request.sender.unwrap().display_name, "Owner");
+        lab.0[1].act(|s| s.answer_friend(&request.id, accept));
+        lab.wait("it is answered", |_, b| !b.state.social.friends.loading);
+    };
+    answer(lab, false);
+    settle(lab, "declined: no friends", [[0; 3]; 2]);
+    assert_eq!(ask(lab, 0, &names[1]), None, "may ask again");
+    answer(lab, true);
+    settle(lab, "accepted: friends", [[1, 0, 0]; 2]);
+
+    let change = |lab: &mut Lab, by: usize, change: FriendChange| {
+        lab.0[by].state.active_panel = Some(Panel::Friends);
+        assert!(lab.0[by].state.ask_friend_change(change, "x").is_empty());
+        lab.0[by].act(AppState::confirm_friend_change);
+        lab.wait("it is done", |a, b| {
+            !a.state.social.friends.loading && !b.state.social.friends.loading
+        });
+        assert_eq!(lab.0[by].state.social.friends.error, None);
+        lab.0[by].state.active_panel = None;
+    };
+    let user_id = ids[0].clone();
+    change(lab, 1, FriendChange::Remove { user_id });
+    settle(lab, "removed for both", [[0; 3]; 2]);
+    assert_eq!(ask(lab, 0, &names[1]), None);
+    answer(lab, true);
+    let user_id = ids[0].clone();
+    change(lab, 1, FriendChange::Block { user_id });
+    settle(lab, "blocking ends the friendship", [[0; 3], [0, 0, 1]]);
+    assert!(
+        ask(lab, 0, &names[1]).is_some(),
+        "a blocked person cannot ask"
+    );
+    lab.0[1].act(|s| s.unblock(&ids[0]));
+    lab.wait("the block is taken back", |_, b| {
+        !b.state.social.friends.loading
+    });
+    settle(lab, "unblocked", [[0; 3]; 2]);
 }
 
 /// The owner reports what the member wrote, sees what was reported even though the member
