@@ -64,7 +64,8 @@ class SocialRepository {
       // correctness does not depend on this in-memory lock.
       return this.serializeFallback('friendship', async () => {
         const existing = await this.findFriendship(userId, friendId);
-        if (existing) return existing;
+        if (existing && existing.status !== 'declined') return existing;
+        if (existing) await this.removeFriendship(existing._id);
         return this.insertFriendship(userId, friendId, 'pending');
       });
     }
@@ -80,12 +81,24 @@ class SocialRepository {
         `SELECT * FROM friendships
           WHERE ("userId"=$1 AND "friendId"=$2)
              OR ("userId"=$2 AND "friendId"=$1)
+          ORDER BY (status = 'declined')
           LIMIT 1`,
         [userId, friendId],
       );
-      if (existing.rows[0]) {
+      if (existing.rows[0] && existing.rows[0].status !== 'declined') {
         await client.query('COMMIT');
         return existing.rows[0];
+      }
+      if (existing.rows[0]) {
+        // A declined request may be made again, by either side. Before, the old
+        // row was returned: the sender was told the request was sent, and the
+        // other person never saw one.
+        await client.query(
+          `DELETE FROM friendships
+            WHERE status='declined'
+              AND (("userId"=$1 AND "friendId"=$2) OR ("userId"=$2 AND "friendId"=$1))`,
+          [userId, friendId],
+        );
       }
 
       const createdAt = Date.now();
