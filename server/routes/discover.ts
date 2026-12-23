@@ -15,6 +15,7 @@ import { Servers, Members, Channels } from '../db/repositories';
 import { authMiddleware} from '../middleware/auth';
 import { databaseAdminOnly } from '../lib/adminAuthority';
 import { joinDiscoverableServer } from '../lib/serverMembership';
+import { admitToServerRoom } from '../lib/serverRoom';
 import { limits } from '../middleware/rateLimit';
 import { isUserOnline } from '../lib/presenceCache';
 import { cache } from '../lib/redisAdapter';
@@ -343,6 +344,7 @@ router.post('/:serverId/join', authMiddleware, limits.write(), async (req: Reque
       mfaLevel: result.mfaLevel,
     });
   }
+  await admitToServerRoom(req.app.get('io'), _u.id, serverId);
   return res.status(201).json({ ok: true });
 });
 

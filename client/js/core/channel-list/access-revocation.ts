@@ -18,7 +18,7 @@
 // `channels:changed` (server id only) follows any channel or category create/update/delete by
 // another member or device; the list reloads through the permission-filtered endpoint.
 export type AccessEvent = 'membership:revoked' | 'channel:access-revoked' | 'permissions:updated' | 'channel:expired'
-  | 'channels:changed';
+  | 'channels:changed' | 'server:changed';
 
 export interface AccessContext {
   /** Server the user is looking at right now (null on home / DMs). */
@@ -53,6 +53,9 @@ export function decideAccessReaction(event: AccessEvent, payload: unknown, conte
     // when they were actually inside it.
     return { reloadServers: true, reloadChannelsOf: null, notice: looking ? 'server-access-lost' : null };
   }
+
+  // Another name, icon or setting: the rail shows it wherever the user is.
+  if (event === 'server:changed') return { reloadServers: true, reloadChannelsOf: null, notice: null };
 
   // Channel-level changes only matter for the server on screen; other servers reload their
   // list when the user switches to them.

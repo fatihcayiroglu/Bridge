@@ -538,7 +538,7 @@
   // gizlediğinde `channel:access-revoked`, her kanal yetkisi yazımında
   // `permissions:updated` yayar. Hiçbirini dinleyen istemci kodu YOKTU.
   type AccessSocket = { on?(e: string, h: (p: unknown) => void): unknown; off?(e: string, h: (p: unknown) => void): unknown };
-  const ACCESS_EVENTS: AccessEvent[] = ['membership:revoked', 'channel:access-revoked', 'permissions:updated', 'channel:expired', 'channels:changed'];
+  const ACCESS_EVENTS: AccessEvent[] = ['membership:revoked', 'channel:access-revoked', 'permissions:updated', 'channel:expired', 'channels:changed', 'server:changed'];
   const accessHandlers = new Map<AccessEvent, (payload: unknown) => void>(
     ACCESS_EVENTS.map(event => [event, (payload: unknown) => onAccessEvent(event, payload)]),
   );

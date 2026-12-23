@@ -25,6 +25,7 @@ import { limits } from '../middleware/rateLimit';
 import { authMiddleware} from '../middleware/auth';
 import logger from '../lib/logger';
 import { envSafeInt } from '../lib/envNumbers';
+import { admitToServerRoom } from '../lib/serverRoom';
 
 // ── Yerleşik şablonlar (seed verisi) ──────────────────────────
 const SEED_TEMPLATES = [
@@ -623,6 +624,7 @@ router.post('/:id/apply', authMiddleware, limits.write(), async (req, res) => {
     });
   }
 
+  await admitToServerRoom(req.app.get('io'), _u.id, server._id);
   res.json({ server, template: { id: template._id, name: template.name } });
 });
 

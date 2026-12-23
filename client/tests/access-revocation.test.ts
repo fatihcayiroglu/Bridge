@@ -25,6 +25,15 @@ describe('membership:revoked', () => {
   });
 });
 
+describe('server:changed', () => {
+  it('reloads the server rail wherever the user is, without a notice', () => {
+    for (const currentServerId of ['s1', 's2', null]) {
+      expect(decideAccessReaction('server:changed', { serverId: 's1' }, { currentServerId, activeChannelId: null }))
+        .toEqual({ reloadServers: true, reloadChannelsOf: null, notice: null });
+    }
+  });
+});
+
 describe('channel:access-revoked', () => {
   it('reloads the channel list and explains when the OPEN channel was the one revoked', () => {
     expect(decideAccessReaction('channel:access-revoked', { serverId: 's1', channelId: 'c1' }, onServer('c1'))).toEqual({

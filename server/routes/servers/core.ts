@@ -13,6 +13,7 @@ import { invalidateMemberships } from '../../lib/presenceCache';
 import { invalidatePerms } from '../../lib/permCache';
 import { invalidateMemberCount } from '../discover';
 import { evictUserFromServerRooms } from '../../lib/liveMembership';
+import { admitToServerRoom, announceServerChanged, announceServerDeleted } from '../../lib/serverRoom';
 import { recheckLiveAccess } from '../../lib/liveAccessRecheck';
 import { envSafeInt } from '../../lib/envNumbers';
 import { joinDiscoverableServer, afterMemberJoined } from '../../lib/serverMembership';
@@ -901,6 +902,7 @@ router.post('/', authMiddleware, limits.servers(), async (req, res) => {
     { id: _u.id, username: _u.username, displayName: _u.displayName },
     serverId,
   );
+  await admitToServerRoom(req.app.get('io'), _u.id, serverId);
   return res.json(created.server);
 });
 
@@ -992,6 +994,7 @@ router.patch('/:sid', authMiddleware, limits.servers(), async (req, res) => {
 
   await Servers.update(String(req.params.sid ?? ''), updates);
   const updated = await Servers.findById(String(req.params.sid ?? ''));
+  announceServerChanged(req.app.get('io'), String(req.params.sid ?? ''));
   res.json(updated);
 });
 
@@ -1199,6 +1202,7 @@ router.delete('/:sid', authMiddleware, limits.servers(), async (req, res) => {
   if (result === 'not_found') return res.status(404).json({ error: 'Server not found' });
   if (result === 'owner_mismatch') return res.status(403).json({ error: 'Only the current server owner can delete it' });
   recheckLiveAccess(sid, { deletedChannelIds });
+  announceServerDeleted(req.app.get('io'), sid, _u.id);
   res.json({ deleted: true });
 });
 
@@ -1245,6 +1249,7 @@ router.post('/:sid/join', authMiddleware, limits.servers(), async (req, res) => 
     });
   }
 
+  await admitToServerRoom(req.app.get('io'), _u.id, sid);
   return res.json(result.server);
 });
 
