@@ -141,11 +141,15 @@ fn said(device: &Device) -> Vec<String> {
 }
 
 fn pair() -> (Server, Home, Device, Home, Device) {
-    let (ada_home, bora_home) = (Home::new("ada"), Home::new("bora"));
+    pair_of(["ada", "bora"])
+}
+
+fn pair_of(names: [&'static str; 2]) -> (Server, Home, Device, Home, Device) {
+    let (ada_home, bora_home) = (Home::new(names[0]), Home::new(names[1]));
     let (mut ada, mut bora) = (ada_home.open(), bora_home.open());
     let mut server = Server::default();
-    ada.begin(ROOM, PAIR).unwrap();
-    add(&mut server, &mut ada, &mut bora, PAIR);
+    ada.begin(ROOM, Some(&names)).unwrap();
+    add(&mut server, &mut ada, &mut bora, Some(&names));
     (server, ada_home, ada, bora_home, bora)
 }
 
@@ -155,7 +159,10 @@ fn contains(all: &[u8], part: &[u8]) -> bool {
 
 #[test]
 fn two_people_talk_and_the_server_reads_nothing() {
-    let (mut server, home, mut ada, _b, mut bora) = pair();
+    // Names that nothing random can spell: the id of a conversation is public and hexadecimal, and one in
+    // 140 of them has "ada" in it.
+    const NAMES: [&str; 2] = ["ada-lovelace-1815", "bora-yildiz-1990"];
+    let (mut server, home, mut ada, _b, mut bora) = pair_of(NAMES);
     ada.send(ROOM, Payload::text("gizli bir söz")).unwrap();
     server.take(&mut ada);
     server.give(&mut bora);
@@ -166,14 +173,16 @@ fn two_people_talk_and_the_server_reads_nothing() {
     for device in [&ada, &bora] {
         assert_eq!(said(device), ["gizli bir söz", "anladım"]);
     }
-    for part in ["gizli", "anlad", "kind", "ada", "bora"] {
+    for part in [
+        "gizli", "anlad", "kind", "lovelace", "bora-", NAMES[0], NAMES[1],
+    ] {
         let seen = server.log.iter().any(|m| contains(m, part.as_bytes()));
         // The names stand in the first message only if it were not encrypted; it is.
         assert!(!seen, "{part} is readable on the server");
     }
     // Nor does the disk show it, not even that it is about these people.
     drop(ada);
-    for part in ["gizli", "bora", ROOM, "SignatureKeyPair"] {
+    for part in ["gizli", "lovelace", "bora-", ROOM, "SignatureKeyPair"] {
         assert!(!contains(&home.raw(), part.as_bytes()), "{part}");
     }
     assert!(ada_waits_for_nothing(&home));
