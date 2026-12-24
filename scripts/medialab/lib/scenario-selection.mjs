@@ -11,7 +11,7 @@ export const DEFAULT_SCENARIOS = Object.freeze([
 // Each entry must have a corresponding scripts/medialab/scenarios/<name>.mjs.
 export const ALLOWED_SCENARIOS = Object.freeze([
   ...DEFAULT_SCENARIOS,
-  'congestion', 'congestion-trace', 'imp04diag', 'media11', 'signaling-resume',
+  'audio-cost', 'congestion', 'congestion-trace', 'imp04diag', 'media11', 'signaling-resume',
 ]);
 const ALLOWED = new Set(ALLOWED_SCENARIOS);
 const OPTIONS = new Set(['--scenarios', '--work', '--out']);
