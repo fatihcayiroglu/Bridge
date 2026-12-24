@@ -44,7 +44,7 @@ Started 2026-12-23. One row per open requirement of the native client, the games
 | Ten games and the four districts, native and web | full | unit, CI, live | no | — | people |
 | Shared Rust rules, identical to TypeScript | full | unit, CI | no | the server still runs the TypeScript rules | — |
 | WebAssembly module in the web pages | partial | unit, CI | no | — | owner: `'wasm-unsafe-eval'` in the security header |
-| Sixteen players in one match over the network | full | unit, live with sixteen clients on one machine (13 of 17 runs under heavy load; three of the other four failed for causes fixed below; one match stood still, probably because the clock was set back) | no | the same runs again after the fixes | — |
+| Sixteen players in one match over the network | full | unit, live with sixteen clients on one machine: 6 of 6 with the processor overloaded on purpose, two of them rounds of 12–13 s, ten views a second, longest gap 181 ms (before the two fixes of 2026-12-24 below: 13 of 17, then 5 of 8, stopped to repair it) | no | sixteen people on sixteen machines | — |
 | Drawing on the graphics card | full | unit, CI (software card) | no | — | a real graphics card, a Mac |
 
 ## Controller Pass (off by default)
@@ -106,4 +106,7 @@ P7 is open; its decisions D1, D2, D4–D13 and M7–M9 are in `docs/P7_OWNER_DEC
 | 2026-12-24 | A click on a system notification right after it was shown was lost, or a gone one was replaced (Linux) | `shell/src/notify.rs` |
 | 2026-12-24 | On X11 a new window could stay empty until something happened to it | vendored GPUI, `x11/client.rs` |
 | 2026-12-24 | On X11 the refresh rate was that of the first screen in the list | the same file; tried with one screen only |
+| 2026-12-24 | A round of Last One Standing stood still on every native screen ten seconds after the first fall: who fell went on falling, to heights the client refuses to draw, and it refused every further view. The clock, blamed before, was not it | `lastone.ts`, `lastone.rs`: the fall ends out of sight |
+| 2026-12-24 | A round of Last One Standing could end without a winner when the last ones fell in the same step | they share it |
+| 2026-12-24 | Without a graphics card the window was drawn again at full speed for a second after every input | the setting Automatic behaves like Balanced there: 105 s of processor time became 29 s for the same work |
 | 2026-12-24 | The sign-in form did not say which server gets the password, nor that the line is open | `forms.rs`, `which_server` |

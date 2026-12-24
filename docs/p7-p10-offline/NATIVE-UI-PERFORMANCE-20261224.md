@@ -33,3 +33,20 @@ Read plainly:
 - The targets "under 100 MB" and "under 16 ms" are **not** shown. Resident memory is above 100 MB here; most of it is
   shared or file-backed, and how much of that belongs to the software renderer was not separated.
 - Several screens with different refresh rates were not tried: the virtual X server has one.
+
+## How fast the window is drawn: the setting
+
+Same machine and same script (rest, typing, scrolling, opening the command palette). `7f15f717`, two rounds each;
+the last row three rounds. Processor time is that of the whole client over the busy part, on all threads, with the
+picture drawn in software. **With a graphics card the differences will be other ones; none was measured.**
+
+| Setting | Processor time | Frames drawn for the palette |
+|---|---|---|
+| Performance (full speed for a second after input) | 104.8–104.9 s | 56–57 |
+| Automatic, before it knew about missing graphics cards | 104.6–107.1 s | 50–53 |
+| Balanced (only what changed) | 29.3–29.8 s | 41 |
+| Battery saver (30 a second at most, no movement) | 20.6–21.2 s | 11 |
+| **Automatic now, without a graphics card** | **28.6–30.0 s** | 39–46 |
+
+At rest no setting draws anything. No setting caps the rate unless it is asked to: a rate of one's own goes from 30
+to 480. That a screen above 60 Hz is really served at its rate was not tried on such a screen.

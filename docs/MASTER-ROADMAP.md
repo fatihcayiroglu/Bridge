@@ -68,8 +68,8 @@ Priorities guide; work that can go on does not wait for work that is blocked.
 
 | Row | State | Next | Needs |
 |---|---|---|---|
-| B1 Drawing at the refresh rate of the screen, modes, no drawing while idle | partial: nothing is drawn at rest; follows the screen the window is on; measured in software only (`p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md`) | modes | a real graphics card and fast screens |
-| B2 Adaptive performance: budgets, pressure, battery | none | read memory, processor and battery; profiles | B1, A7 |
+| B1 Drawing at the refresh rate of the screen, modes, no drawing while idle | tested: nothing is drawn at rest; follows the screen the window is on; five modes, no cap unless asked for; measured in software only (`p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md`) | measure on hardware | a real graphics card and fast screens |
+| B2 Adaptive performance: budgets, pressure, battery | partial: battery and drawing without a graphics card slow the window down (battery read on Linux only so far; Windows and macOS code not run on a laptop) | read memory and processor load; profiles | B1, A7 |
 | B3 Control Center: performance, security, privacy, storage | partial (sessions, devices, exports exist as panels) | one screen | B2 |
 | B4 Resilience: safe start, last good settings, crash recovery, database check | partial (atomic settings, drafts, outbox, update rollback tests) | safe start and last good settings with A3; then faults on purpose | — |
 | B5 Network: modes, metered links, priorities | partial (reconnect, resend, dedupe, simulcast) | network modes | — |
