@@ -20,6 +20,7 @@ use gpui::{
 use crate::theme;
 use crate::{
     a11y,
+    appearance::{self, Pick},
     control::Person,
     control_ui::{Tone, who},
     i18n::{self, Locale, Msg},
@@ -40,6 +41,8 @@ pub const CTX_WORLD: &str = "World";
 const LEAVE_KEY: &str = "Tab";
 const PLACE_KEY: &str = "P";
 const FRAME_EVERY: Duration = Duration::from_millis(33);
+/// To spare the battery or a busy processor.
+const FRAME_SPARING: Duration = Duration::from_millis(66);
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Act {
@@ -452,7 +455,9 @@ impl ClientView {
         self.world_view.running = Some(cx.spawn(async move |view, cx| {
             let start = cx.background_executor().now();
             loop {
-                cx.background_executor().timer(FRAME_EVERY).await;
+                let sparing = appearance::strained() || appearance::picked(Pick::PACE) == "saver";
+                let every = if sparing { FRAME_SPARING } else { FRAME_EVERY };
+                cx.background_executor().timer(every).await;
                 let now = 1.0 + (cx.background_executor().now() - start).as_secs_f64();
                 if view.update(cx, |v, cx| v.world_frame(now, cx)).is_err() {
                     return;

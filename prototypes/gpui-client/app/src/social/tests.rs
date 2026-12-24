@@ -317,3 +317,30 @@ fn a_failed_reading_keeps_the_last_list() {
     assert_eq!(saved.error.as_deref(), Some("503"));
     assert_eq!(s.inbox.notice.as_deref(), Some(i18n::t(Msg::ActionFailed)));
 }
+
+#[test]
+fn channels_out_of_sight_let_go_of_their_messages() {
+    let mut s = open();
+    let log = |delivery: Option<Delivery>| {
+        let mut log = ChannelLog::default();
+        log.upsert_message(&message("m2", "u2", false));
+        if let Some(delivery) = delivery {
+            log.rows[0].delivery = delivery;
+        }
+        log
+    };
+    s.logs.insert("c2".into(), log(None));
+    let ack_id = "a1".into();
+    s.logs
+        .insert("c3".into(), log(Some(Delivery::Sending { ack_id })));
+    s.forget_quiet_channels();
+    let mut left: Vec<_> = s.logs.keys().map(String::as_str).collect();
+    left.sort_unstable();
+    assert_eq!(left, ["c1", "c3"], "the open one, and what is not sent yet");
+    let again = s.select_channel("c2");
+    assert!(
+        again
+            .iter()
+            .any(|c| matches!(c, Command::LoadHistory { .. }))
+    );
+}

@@ -1203,6 +1203,15 @@ impl AppState {
         self.social.reset();
     }
 
+    /// Let go of the messages of channels that are not shown; opening one loads them again. A
+    /// message that is not sent yet keeps its channel.
+    pub(crate) fn forget_quiet_channels(&mut self) {
+        let shown = self.selected_channel.as_deref();
+        let sent = |log: &ChannelLog| log.rows.iter().all(|r| r.delivery == Delivery::Sent);
+        self.logs
+            .retain(|id, log| Some(id.as_str()) == shown || !sent(log) || log.loading_older);
+    }
+
     pub fn channel(&self, id: &str) -> Option<&Channel> {
         self.servers
             .iter()

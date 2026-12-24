@@ -1252,6 +1252,12 @@ pub enum Msg {
     PacePerformanceHint,
     PaceBalancedHint,
     PaceSaverHint,
+    ThisComputer,
+    LoadMemory,
+    LoadProcessor,
+    LoadOwn,
+    StrainProcessor,
+    StrainMemory,
 }
 
 pub struct Entry {
@@ -1267,7 +1273,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1237] = [
+pub static CATALOG: [Entry; 1243] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -20947,6 +20953,102 @@ pub static CATALOG: [Entry; 1237] = [
             "Affiche au plus 30 fois par seconde et réduit les animations.",
         ],
     ),
+    e(
+        Msg::ThisComputer,
+        None,
+        [
+            "Bu bilgisayar",
+            "This computer",
+            "Este equipo",
+            "Этот компьютер",
+            "このPC",
+            "이 컴퓨터",
+            "本机",
+            "Este computador",
+            "Dieser Computer",
+            "Cet ordinateur",
+        ],
+    ),
+    e(
+        Msg::LoadMemory,
+        None,
+        [
+            "Boş bellek: {free} / {all} GB",
+            "Free memory: {free} of {all} GB",
+            "Memoria libre: {free} de {all} GB",
+            "Свободная память: {free} из {all} ГБ",
+            "空きメモリ: {free} / {all} GB",
+            "여유 메모리: {free} / {all} GB",
+            "可用内存：{free} / {all} GB",
+            "Memória livre: {free} de {all} GB",
+            "Freier Speicher: {free} von {all} GB",
+            "Mémoire libre : {free} sur {all} Go",
+        ],
+    ),
+    e(
+        Msg::LoadProcessor,
+        None,
+        [
+            "İşlemci: %{percent}",
+            "Processor: {percent} %",
+            "Procesador: {percent} %",
+            "Процессор: {percent} %",
+            "プロセッサ: {percent}%",
+            "프로세서: {percent}%",
+            "处理器：{percent}%",
+            "Processador: {percent} %",
+            "Prozessor: {percent} %",
+            "Processeur : {percent} %",
+        ],
+    ),
+    e(
+        Msg::LoadOwn,
+        None,
+        [
+            "Bridge: {own} MB, bunun {pictures} MB’ı resimler",
+            "Bridge: {own} MB, of which pictures {pictures} MB",
+            "Bridge: {own} MB, de ellos {pictures} MB en imágenes",
+            "Bridge: {own} МБ, из них картинки {pictures} МБ",
+            "Bridge: {own} MB（うち画像 {pictures} MB）",
+            "Bridge: {own} MB, 그중 그림 {pictures} MB",
+            "Bridge：{own} MB，其中图片 {pictures} MB",
+            "Bridge: {own} MB, dos quais imagens {pictures} MB",
+            "Bridge: {own} MB, davon Bilder {pictures} MB",
+            "Bridge : {own} Mo, dont images {pictures} Mo",
+        ],
+    ),
+    e(
+        Msg::StrainProcessor,
+        None,
+        [
+            "İşlemci yoğun. Bridge hareketleri kapattı ve daha seyrek çiziyor.",
+            "The processor is busy. Bridge stopped its movements and draws less often.",
+            "El procesador está ocupado. Bridge detuvo sus animaciones y dibuja con menos frecuencia.",
+            "Процессор загружен. Bridge отключил анимацию и рисует реже.",
+            "プロセッサが混み合っています。Bridgeは動きを止め、描画回数を減らしています。",
+            "프로세서가 바쁩니다. Bridge가 움직임을 멈추고 덜 자주 그립니다.",
+            "处理器繁忙。Bridge 已停止动画并降低绘制频率。",
+            "O processador está ocupado. O Bridge parou as animações e desenha com menos frequência.",
+            "Der Prozessor ist ausgelastet. Bridge bewegt nichts mehr und zeichnet seltener.",
+            "Le processeur est chargé. Bridge a arrêté ses animations et dessine moins souvent.",
+        ],
+    ),
+    e(
+        Msg::StrainMemory,
+        None,
+        [
+            "Bellek az. Görünmeyen resimler ve kanallar bırakıldı; açınca yeniden yüklenir.",
+            "Memory is low. Pictures and channels out of sight were let go and load again when opened.",
+            "Queda poca memoria. Se soltaron imágenes y canales que no se ven; se cargan de nuevo al abrirlos.",
+            "Мало памяти. Невидимые картинки и каналы выгружены и загрузятся снова при открытии.",
+            "メモリが不足しています。表示していない画像とチャンネルは解放され、開くと再び読み込まれます。",
+            "메모리가 부족합니다. 보이지 않는 그림과 채널을 내려놓았으며 열면 다시 불러옵니다.",
+            "内存不足。已释放未显示的图片和频道，打开时会重新加载。",
+            "Há pouca memória. Imagens e canais fora de vista foram libertados e voltam a carregar ao abrir.",
+            "Der Speicher ist knapp. Bilder und Kanäle außer Sicht wurden freigegeben und laden beim Öffnen neu.",
+            "La mémoire est faible. Les images et salons hors de vue ont été libérés et se rechargent à l’ouverture.",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -20973,7 +21075,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::PaceSaverHint as usize + 1,
+            Msg::StrainMemory as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

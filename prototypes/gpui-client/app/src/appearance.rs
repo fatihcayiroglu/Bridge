@@ -811,12 +811,28 @@ impl Looks {
 // The window is drawn by one thread; every test has its own.
 thread_local! {
     static WORN: RefCell<Rc<Look>> = RefCell::new(Rc::new(Look::default()));
+    static STRAINED: Cell<bool> = const { Cell::new(false) };
     static THROUGH: Cell<f32> = const { Cell::new(1.) };
 }
 
 /// The look that is drawn.
 pub fn worn() -> Rc<Look> {
     WORN.with_borrow(Rc::clone)
+}
+
+/// Whether the window has to do with less than the look asks for: the computer is busy, and the
+/// person left it to the program how fast to draw.
+pub fn strained() -> bool {
+    STRAINED.get() && picked(Pick::PACE) == "auto"
+}
+
+pub(crate) fn set_strained(strained: bool) {
+    STRAINED.set(strained);
+}
+
+/// Nothing moves that does not have to.
+pub fn calm() -> bool {
+    worn().calm() || strained()
 }
 
 pub fn dial(dial: Dial) -> f32 {

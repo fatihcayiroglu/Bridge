@@ -26,9 +26,9 @@ use bridge_net::InboxDestination;
 use bridge_text_field::{TextField, TextFieldEvent};
 use bridge_voice::video::VideoKind;
 use gpui::{
-    App, Bounds, Context, Entity, FocusHandle, Focusable, FontWeight, Image, ImageFormat,
-    KeyBinding, ListAlignment, ListState, MouseButton, PathPromptOptions, Pixels, SharedString,
-    Window, actions, canvas, div, img, list, prelude::*, px,
+    App, Bounds, Context, Entity, FocusHandle, Focusable, FontWeight, KeyBinding, ListAlignment,
+    ListState, MouseButton, PathPromptOptions, Pixels, SharedString, Window, actions, canvas, div,
+    img, list, prelude::*, px,
 };
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -36,6 +36,7 @@ use crate::appearance::{self, Pick};
 use crate::icons::Icon;
 use crate::kit;
 use crate::notes::Notes;
+use crate::pictures::Pictures;
 use crate::press::{self, Press, Presses, RowCursor};
 use crate::theme;
 use crate::{
@@ -127,16 +128,16 @@ impl SyncedList {
 fn fingerprint(
     log: &ChannelLog,
     ix: usize,
-    images: &HashMap<String, Arc<Image>>,
+    images: &Pictures,
     notes: &Notes,
     fresh: Option<&str>,
 ) -> Rendered {
     let r = &log.rows[ix];
     let meta = log.meta.get(&r.id);
-    let image = meta.and_then(picture).map(|url| images.contains_key(url));
+    let image = meta.and_then(picture).map(|url| images.knows(url));
     let face = meta.map(|m| {
         let picture = m.face.picture.as_ref();
-        (picture.map(|url| images.contains_key(url)), m.face.color)
+        (picture.map(|url| images.knows(url)), m.face.color)
     });
     let voice = meta.and_then(|m| {
         let sound = m.attachment.as_ref().filter(|a| a.is_sound());
@@ -444,7 +445,7 @@ pub struct ClientView {
     room_part: Option<room::Part>,
     pub(crate) watch_video: Entity<TextField>,
     /// Decoded inline images by attachment URL (built once per URL).
-    pub(crate) images: HashMap<String, Arc<Image>>,
+    pub(crate) images: Pictures,
     pub channels_focus: FocusHandle,
     pub messages_focus: FocusHandle,
     pub thread_focus: FocusHandle,
@@ -971,7 +972,7 @@ impl ClientView {
             video_grid: None,
             room_part: None,
             watch_video,
-            images: HashMap::new(),
+            images: Pictures::default(),
             channels_focus: cx.focus_handle().tab_index(1).tab_stop(true),
             messages_focus: cx.focus_handle().tab_index(2).tab_stop(true),
             chess_board_focus: cx.focus_handle().tab_index(5).tab_stop(true),
@@ -1319,6 +1320,7 @@ impl ClientView {
                 outbox.mark_queued(&ack_id);
             }
         }
+        self.take_pictures(cx);
         self.sync_list();
         cx.notify();
     }
@@ -1493,6 +1495,7 @@ impl ClientView {
             control.set_admission(None);
         }
         self.save_draft(cx);
+        self.forget_pictures(cx);
         self.invalidate_outbox();
         self.composer.update(cx, |field, cx| {
             field.model.reset("");
@@ -1810,19 +1813,7 @@ impl ClientView {
     /// Keep the virtual lists in step with the logs without losing the scroll anchor: only rows
     /// that were added, removed or changed (edit, reaction, delivery, image) are spliced; a reset
     /// happens only when another channel or conversation is shown (`messaging::list_plan`).
-    fn sync_list(&mut self) {
-        // Decode newly fetched images once.
-        for (url, st) in &self.state.inbox.attachments {
-            if let crate::messaging::AttachmentState::Loaded { mime, bytes } = st
-                && !self.images.contains_key(url)
-                && let Some(format) = ImageFormat::from_mime_type(mime)
-            {
-                self.images.insert(
-                    url.clone(),
-                    Arc::new(Image::from_bytes(format, bytes.as_ref().clone())),
-                );
-            }
-        }
+    pub(crate) fn sync_list(&mut self) {
         let key = match &self.state.inbox.selected {
             Some(ConvKey::Dm(id)) => Some(format!("dm:{id}")),
             Some(ConvKey::Group(id)) => Some(format!("gdm:{id}")),
@@ -3138,6 +3129,7 @@ impl Render for ClientView {
         self.keep_report_focus(window, cx);
         self.keep_form_focus(window, cx);
         self.begin_presses();
+        self.begin_pictures(cx);
         self.main_view(window, cx).into_any_element()
     }
 }

@@ -39,3 +39,8 @@ When bringing in a GPUI security update, compare its window APIs with the Bridge
 - `xattr/src/sys/linux_macos/macos.rs`: `u32` in place of the alias `libc::uint32_t`, which libc deprecated.
 - `gpui/src/platform/test/window.rs`: a test window answers `HandleError::Unavailable` when asked for its system
   handle, and no longer panics. The accessibility adapter of Windows and macOS asks for it.
+
+## Drawings (2026-12-24)
+
+- `gpui/src/svg_renderer.rs`: an SVG larger than 4096 × 4096 points in area is refused. The size comes from the file,
+  so a few bytes sent by somebody else could ask for any amount of memory.

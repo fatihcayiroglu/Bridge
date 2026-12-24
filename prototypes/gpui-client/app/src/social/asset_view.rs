@@ -136,7 +136,7 @@ impl ClientView {
 
     fn sticker_pack(&self, pack: &StickerPack, manage: bool, cx: &Context<Self>) -> gpui::Div {
         let stickers = pack.stickers.iter().map(|sticker| {
-            let picture = self.images.get(&sticker.url).cloned();
+            let picture = self.images.get(&sticker.url);
             let look = div()
                 .p_1()
                 .rounded(px(4.))
@@ -301,7 +301,7 @@ impl ClientView {
         cx: &Context<Self>,
         change: fn(&mut AppState, Option<PathBuf>) -> Vec<Command>,
     ) -> gpui::Div {
-        let picture = url.and_then(|url| self.images.get(url)).cloned();
+        let picture = url.and_then(|url| self.images.get(url));
         let choose = self.small(
             format!("{key}-picture"),
             Msg::PictureChange,

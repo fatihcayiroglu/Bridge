@@ -10,11 +10,15 @@ use gpui::{
     linear_gradient, relative,
 };
 
+use bridge_shell::battery;
+use bridge_shell::load::{Load, Meter, Strain};
+
 use super::*;
 use crate::appearance::{self, Dial, FONTS, HEADER, LAYOUTS, Look, Page, Pick, Rule, When};
 use crate::forms;
 use crate::icons::{Icon, icon};
 use crate::kit;
+use crate::pictures;
 use crate::theme::{Accent, Paint, Theme, Tint};
 
 /// Where the picture of the arrangement is; not a node of the accessibility tree.
@@ -26,7 +30,9 @@ const PICTURE_BYTES: u64 = 40 * 1024 * 1024;
 const PICTURE_WIDTH: u32 = 1920;
 /// The look was drawn this long without harm.
 const PROVEN: std::time::Duration = std::time::Duration::from_secs(10);
-const LOOK_AT_THE_CLOCK: std::time::Duration = std::time::Duration::from_secs(30);
+const LOOK_AROUND: std::time::Duration = std::time::Duration::from_secs(10);
+/// The battery is asked every so many times.
+const BATTERY_EVERY: u32 = 3;
 
 /// The numbers a colour is made of: red, green, blue, then hue, saturation, lightness.
 const CHANNELS: [(&str, Msg, f32); 6] = [
@@ -53,6 +59,8 @@ pub(super) enum Grab {
 pub(crate) struct Studio {
     /// The computer runs on its battery, or draws without a graphics card.
     sparing: bool,
+    load: Option<Load>,
+    strain: Strain,
     pub colour: Entity<TextField>,
     pub font: Entity<TextField>,
     pub name: Entity<TextField>,
@@ -113,6 +121,8 @@ impl Studio {
         }
         Studio {
             sparing: false,
+            load: None,
+            strain: Strain::default(),
             colour,
             font,
             name,
@@ -220,15 +230,25 @@ impl ClientView {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(PROVEN).await;
             let _ = this.update(cx, |v, _| v.state.looks_are_good());
-            while this.update(cx, |v, cx| v.follow_rules(cx)).is_ok() {
-                let power = cx.background_executor();
-                let power = power.spawn(async { bridge_shell::battery::on_battery() });
-                let on_battery = power.await.unwrap_or(false);
+            let (mut meter, mut on_battery) = (Meter::default(), false);
+            for turn in 0u32.. {
+                if this.update(cx, |v, cx| v.follow_rules(cx)).is_err() {
+                    return;
+                }
+                let look = cx.background_executor().spawn(async move {
+                    if turn.is_multiple_of(BATTERY_EVERY) {
+                        on_battery = battery::on_battery().unwrap_or(false);
+                    }
+                    let load = meter.read();
+                    (on_battery, load, meter)
+                });
+                let load;
+                (on_battery, load, meter) = look.await;
                 let _ = this.update(cx, |v, cx| {
                     v.studio.sparing = on_battery || drawn_by_the_processor(cx);
-                    v.set_pace();
+                    v.feel(load, cx);
                 });
-                cx.background_executor().timer(LOOK_AT_THE_CLOCK).await;
+                cx.background_executor().timer(LOOK_AROUND).await;
             }
         })
         .detach();
@@ -244,8 +264,30 @@ impl ClientView {
         cx.notify();
     }
 
+    /// Do with less while the computer is short of something.
+    pub(crate) fn feel(&mut self, load: Option<Load>, cx: &mut Context<Self>) {
+        let before = self.studio.strain;
+        let strain = load.map_or(Strain::default(), |load| before.after(&load));
+        self.studio.load = load;
+        self.studio.strain = strain;
+        appearance::set_strained(strain.processor);
+        self.set_pace();
+        if let Some(load) = load {
+            self.images.budget = pictures::budget(load.memory, strain.memory);
+            self.fit_pictures(cx);
+        }
+        if strain.memory && !before.memory {
+            self.state.forget_quiet_channels();
+        }
+        let changed = (strain.memory, strain.processor) != (before.memory, before.processor);
+        if changed || self.state.is_panel_open(Panel::Appearance) {
+            cx.notify();
+        }
+    }
+
     fn set_pace(&self) {
-        let (rate, hold) = appearance::worn().pace(self.studio.sparing);
+        let sparing = self.studio.sparing || self.studio.strain.processor;
+        let (rate, hold) = appearance::worn().pace(sparing);
         gpui::set_frame_pace(rate, hold);
     }
 
@@ -1489,6 +1531,31 @@ impl ClientView {
         self.pick_view(Pick::PACE, cx)
             .children(hint.map(|hint| note(i18n::t(hint), theme::MUTED)))
             .when(hint.is_none(), |d| d.child(self.dial_view(Dial::RATE, cx)))
+            .children(self.load_view())
+    }
+
+    /// How busy the computer is, and what Bridge does about it.
+    fn load_view(&self) -> Option<gpui::Div> {
+        let load = self.studio.load?;
+        let gb = |bytes: u64| format!("{:.1}", bytes as f64 / f64::from(1 << 30));
+        let mb = |bytes: u64| (bytes >> 20).to_string();
+        let (free, all) = (gb(load.memory_free), gb(load.memory));
+        let (own, pictures) = (mb(load.own_memory), mb(self.images.bytes() as u64));
+        let percent = format!("{:.0}", load.processor);
+        let memory = i18n::tf(Msg::LoadMemory, &[("free", &free), ("all", &all)]);
+        let processor = i18n::tf(Msg::LoadProcessor, &[("percent", &percent)]);
+        let own = i18n::tf(Msg::LoadOwn, &[("own", &own), ("pictures", &pictures)]);
+        let strain = self.studio.strain;
+        let busy = appearance::strained().then_some(Msg::StrainProcessor);
+        let short = strain.memory.then_some(Msg::StrainMemory);
+        let light = [busy, short].into_iter().flatten();
+        let lines = [memory, processor, own];
+        Some(
+            div()
+                .child(overline(Msg::ThisComputer))
+                .children(lines.map(|line| note(line, theme::MUTED)))
+                .children(light.map(|why| note(i18n::t(why), theme::TEXT))),
+        )
     }
 
     fn profiles_page(&self, cx: &Context<Self>) -> gpui::Div {
@@ -1711,6 +1778,42 @@ mod tests {
     fn page(view: &Entity<ClientView>, cx: &mut VisualTestContext, page: Page) {
         view.update(cx, |v, cx| v.go_to(page, cx));
         cx.run_until_parked();
+    }
+
+    #[gpui::test]
+    fn a_busy_computer_is_given_less_to_do(cx: &mut TestAppContext) {
+        const GIB: u64 = 1 << 30;
+        let (view, _peer, cx) = open(cx);
+        view.update(cx, |v, _| v.state.studio.advanced = false);
+        let read = |cx: &mut VisualTestContext, free: u64, processor: f32| {
+            let load = Load {
+                memory: 8 * GIB,
+                memory_free: free,
+                own_memory: GIB / 8,
+                processor,
+            };
+            view.update(cx, |v, cx| v.feel(Some(load), cx));
+            cx.run_until_parked();
+            view.read_with(cx, |v, _| {
+                (
+                    appearance::strained(),
+                    v.studio.strain.memory,
+                    v.images.budget,
+                )
+            })
+        };
+        let mib = 1 << 20;
+        assert_eq!(read(cx, 4 * GIB, 99.), (false, false, 128 * mib));
+        assert_eq!(read(cx, 4 * GIB, 99.), (true, false, 128 * mib));
+        assert_eq!(read(cx, GIB / 4, 99.), (true, true, 16 * mib));
+        // Whoever asked for speed has it.
+        press(&view, cx, "pace-performance");
+        assert!(!appearance::strained());
+        press(&view, cx, "pace-auto");
+        assert!(appearance::strained());
+        // The system no longer says: nothing is held back for it.
+        view.update(cx, |v, cx| v.feel(None, cx));
+        assert!(!appearance::strained());
     }
 
     #[gpui::test]

@@ -276,7 +276,7 @@ impl ClientView {
         let look = div().flex_none().size(px(size));
         let picture = face.and_then(|f| f.picture.as_ref());
         if let Some(picture) = picture.and_then(|url| self.images.get(url)) {
-            let picture = img(picture.clone()).size_full().rounded(round);
+            let picture = img(picture).size_full().rounded(round);
             return look.child(picture.object_fit(gpui::ObjectFit::Cover));
         }
         let color = (face.and_then(|f| f.color)).unwrap_or_else(|| color_of(name));
@@ -391,11 +391,9 @@ impl ClientView {
             let picture = s.icon_url.as_ref().and_then(|url| self.images.get(url));
             let look = tile(on).bg(ground(on));
             let look = match picture {
-                Some(picture) => look.child(
-                    img(picture.clone())
-                        .size_full()
-                        .object_fit(gpui::ObjectFit::Cover),
-                ),
+                Some(picture) => {
+                    look.child(img(picture).size_full().object_fit(gpui::ObjectFit::Cover))
+                }
                 None => {
                     // Everybody who has not chosen one has the globe: initials say more.
                     let mark = s.icon.clone().filter(|mark| mark != "🌐");

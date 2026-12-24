@@ -317,7 +317,7 @@ pub fn nothing(sign: Icon, title: impl Into<SharedString>, hint: impl Into<Share
 
 /// Comes into sight, unless the person wants things to stay calm.
 pub fn appear(what: Div, id: &'static str) -> AnyElement {
-    if appearance::worn().calm() {
+    if appearance::calm() {
         return what.into_any_element();
     }
     let length = 0.11 / (appearance::dial(Dial::SPEED) / 100.);

@@ -31,6 +31,8 @@ serde_json = "1"
 zeroize = "1"
 # Decodes the embedded tray icon (same major as tray-icon's).
 png = "0.18"
+# Memory and processor load (same version the lock file already has).
+sysinfo = { version = "0.31.4", default-features = false, features = ["system"] }
 
 # Linux tray: StatusNotifierItem + dbusmenu over D-Bus, no GTK.
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]

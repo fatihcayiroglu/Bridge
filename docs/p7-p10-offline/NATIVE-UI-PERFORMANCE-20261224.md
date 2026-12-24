@@ -50,3 +50,24 @@ picture drawn in software. **With a graphics card the differences will be other 
 
 At rest no setting draws anything. No setting caps the rate unless it is asked to: a rate of one's own goes from 30
 to 480. That a screen above 60 Hz is really served at its rate was not tried on such a screen.
+
+## A channel full of photos
+
+Twenty PNG files of 4000 × 3000 (3 MB each) in one channel of a real server; the window is opened at 1300 × 820, then
+the channel is scrolled up and down twice. Drawn in software, where a texture is ordinary memory, so with a graphics
+card part of the older numbers would be video memory. One round each.
+
+| Client | Resident, opened | Resident, scrolled | Private (anonymous) | Highest resident |
+|---|---|---|---|---|
+| `7f15f717`: each picture kept as file, copy, full-size pixels and texture | 1846 MB | 2453 MB | 1082 MB | 2453 MB |
+| Shown size only, all decoded at the same time | 271 MB | 316 MB | 141 MB | 722 MB |
+| **Shown size only, two decoded at a time** | **294 MB** | **317 MB** | **143 MB** | **363 MB** |
+
+The busy part of the usual script takes as long as before (29.5–29.8 s of processor time) and a resting window still
+draws nothing; it takes 3–4 ticks of 10 ms in six seconds, with the load read every ten seconds.
+
+## A busy computer
+
+Sixteen endless loops on sixteen threads: the Appearance page said that the processor is busy and movement was off;
+after the loops ended both went back by themselves. Short memory was only tried with made-up readings in tests, not on
+a computer that was short of it.

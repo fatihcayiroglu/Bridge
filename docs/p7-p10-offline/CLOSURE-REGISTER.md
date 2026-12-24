@@ -110,3 +110,5 @@ P7 is open; its decisions D1, D2, D4–D13 and M7–M9 are in `docs/P7_OWNER_DEC
 | 2026-12-24 | A round of Last One Standing could end without a winner when the last ones fell in the same step | they share it |
 | 2026-12-24 | Without a graphics card the window was drawn again at full speed for a second after every input | the setting Automatic behaves like Balanced there: 105 s of processor time became 29 s for the same work |
 | 2026-12-24 | The sign-in form did not say which server gets the password, nor that the line is open | `forms.rs`, `which_server` |
+| 2026-12-24 | Every picture stayed in memory for good, four times over and in full size: twenty photos took 2.4 GB | `app/src/pictures.rs`: the size shown, within a budget, two decoded at a time: 363 MB at most |
+| 2026-12-24 | A small SVG sent by anybody could ask for any amount of memory | vendored GPUI, `svg_renderer.rs`; huge pictures of other kinds are refused by `pictures.rs` |

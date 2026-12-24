@@ -23,6 +23,7 @@ pub mod moderation;
 pub mod notes;
 pub mod notifications;
 pub mod outbox;
+mod pictures;
 pub mod press;
 pub mod search;
 pub mod social;

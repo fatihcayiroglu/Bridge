@@ -439,7 +439,7 @@ impl ClientView {
             if file.is_sound() {
                 parts.push(self.note_player(row, meta, !main, cx).into_any_element());
             }
-            let picture = self.images.get(&file.url).cloned();
+            let picture = self.message_picture(&file.url, (420., IMAGE_MAX_H));
             let state = match self.state.inbox.attachments.get(&file.url) {
                 Some(AttachmentState::Loading) => Some(i18n::t(Msg::Loading).to_string()),
                 Some(AttachmentState::Failed(e)) => {
@@ -458,12 +458,6 @@ impl ClientView {
                     move |v, _, cx| v.act(|s| s.save_attachment(&rid), cx),
                 )
                 .size(px(28.));
-            let picture = picture.map(|p| {
-                img(p)
-                    .max_h(px(IMAGE_MAX_H))
-                    .max_w(px(420.))
-                    .rounded(kit::corner(kit::ROUND))
-            });
             let card = div()
                 .flex()
                 .items_center()
@@ -496,9 +490,8 @@ impl ClientView {
             parts.push(part.children(picture).child(card).into_any_element());
         }
         if let Some(sticker) = &meta.sticker {
-            let picture = self.images.get(&sticker.url).cloned();
+            let picture = self.message_picture(&sticker.url, (STICKER, STICKER));
             let name = i18n::tf(Msg::StickerNamed, &[("name", &sticker.name)]);
-            let picture = picture.map(|p| img(p).max_h(px(STICKER)).max_w(px(STICKER)));
             let part = div()
                 .flex()
                 .when(picture.is_none(), |d| d.child(name))
@@ -506,6 +499,26 @@ impl ClientView {
             parts.push(part.into_any_element());
         }
         parts
+    }
+
+    /// A picture with the size it is shown in. One that had to go keeps its place until it is back.
+    fn message_picture(&self, url: &str, most: (f32, f32)) -> Option<AnyElement> {
+        let (wide, tall) = self.images.size(url)?;
+        let scale = (most.0 / wide).min(most.1 / tall).min(1.);
+        let (wide, tall) = (px(wide * scale), px(tall * scale));
+        let round = kit::corner(kit::ROUND);
+        Some(match self.images.get(url) {
+            Some(picture) => img(picture)
+                .w(wide)
+                .h(tall)
+                .rounded(round)
+                .into_any_element(),
+            None => {
+                let ground = theme::rgb(theme::RAISED);
+                let place = div().w(wide).h(tall).rounded(round).bg(ground);
+                place.into_any_element()
+            }
+        })
     }
 
     /// What was added to the message, and what became of sending it.
