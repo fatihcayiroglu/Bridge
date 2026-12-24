@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::i18n::{self, Msg};
 use crate::social::{LOUDNESS, Loudness};
@@ -20,9 +20,7 @@ pub struct SoundPrefs {
 impl AppState {
     /// Take what `file` says, and keep later choices in it.
     pub fn keep_sound_in(&mut self, file: PathBuf) -> Vec<Command> {
-        let kept = std::fs::read(&file).ok();
-        let kept: Option<Value> = kept.and_then(|text| serde_json::from_slice(&text).ok());
-        let kept = kept.unwrap_or_default();
+        let kept = crate::kept::settings(&file).unwrap_or_default();
         let device = |key: &str| Some(kept[key].as_str()?.to_string());
         self.sound = SoundPrefs {
             file: Some(file),

@@ -113,3 +113,7 @@ P7 is open; its decisions D1, D2, D4–D13 and M7–M9 are in `docs/P7_OWNER_DEC
 | 2026-12-24 | Every picture stayed in memory for good, four times over and in full size: twenty photos took 2.4 GB | `app/src/pictures.rs`: the size shown, within a budget, two decoded at a time: 363 MB at most |
 | 2026-12-24 | A small SVG sent by anybody could ask for any amount of memory | vendored GPUI, `svg_renderer.rs`; huge pictures of other kinds are refused by `pictures.rs` |
 | 2026-12-24 | Every background picture ever tried stayed on the disk for good | the Control Center shows the copies no look has and deletes them when asked (`app/src/storage.rs`) |
+| 2026-12-24 | A damaged draft database, a full disk or a missing key store kept every channel message from being sent, with no way out | `app/src/ui/keeping.rs`, `app/src/kept.rs`; `rust/bridge-core/src/device.rs`, `repair`: the marks of erased accounts move along, or no record does |
+| 2026-12-24 | Records written under a lost key kept the send queue shut for good | `store.rs`, `unreadable` and `drop_unreadable`, only after a repair, which leaves a copy |
+| 2026-12-24 | A damaged settings file was overwritten at the next change; the avatar was not written atomically | `kept::settings` puts it aside as `.broken` |
+| 2026-12-24 | With a full disk the window placement was written twice a second | `desktop.rs`, `ASK_AGAIN` |

@@ -60,6 +60,7 @@ use crate::{
     video::VideoGrid,
 };
 
+mod keeping;
 mod manage;
 mod menu;
 mod message;
@@ -481,6 +482,8 @@ pub struct ClientView {
     /// in-memory by default and in headless tests).
     draft_opener: DraftOpener,
     draft_read_failed: bool,
+    drafts_file: Option<std::path::PathBuf>,
+    unkept: Option<keeping::Unkept>,
     /// The signed-in account's encrypted channel outbox, when enabled for the
     /// connected backend (G8 offline messaging; durable like the drafts).
     outbox: Option<ChannelOutbox>,
@@ -1003,6 +1006,8 @@ impl ClientView {
             drafts: None,
             draft_opener: Drafts::in_memory_opener(),
             draft_read_failed: false,
+            drafts_file: None,
+            unkept: None,
             outbox: None,
             outbox_base: None,
             upload_sessions: None,
@@ -1333,10 +1338,7 @@ impl ClientView {
                 self.leave_account(cx);
                 self.state.forget_account();
             }
-            self.drafts = (self.draft_opener)(&user.id);
-            if self.outbox_base.is_some() {
-                self.open_channel_outbox(&user.id);
-            }
+            self.open_drafts(&user.id);
         }
         // The encrypted outbox tracks the send lifecycle durably (G8): ACK
         // removes the entry, a final failure records it, and a reconnect
@@ -1536,6 +1538,7 @@ impl ClientView {
             // again and is replayed with the SAME ackId (idempotent).
             if let Err(error) = outbox.restore_after_restart() {
                 eprintln!("{error}");
+                self.not_kept();
             }
         }
     }
@@ -1553,7 +1556,7 @@ impl ClientView {
     /// Returns the commands to keep and whether a send was refused (storage).
     fn queue_channel_sends(&mut self, cmds: Vec<Command>, submitted: &str) -> (Vec<Command>, bool) {
         let online = self.state.conn == Some(ConnState::Online);
-        let mut refused = false;
+        let (mut refused, mut failed) = (false, false);
         let mut kept = Vec::with_capacity(cmds.len());
         for cmd in cmds {
             let Command::Send {
@@ -1599,11 +1602,16 @@ impl ClientView {
                     }
                     Err(error) => {
                         eprintln!("{error}");
+                        failed = true;
                         self.state.fail_send(ack_id, &Self::outbox_refused());
                         refused = true;
                     }
                 },
             }
+        }
+        // A queue that is merely full reads well.
+        if failed && self.outbox.as_ref().is_some_and(|o| o.read().is_err()) {
+            self.not_kept();
         }
         (kept, refused)
     }
@@ -1765,14 +1773,15 @@ impl ClientView {
         self.save_draft_for(&ids, cx);
     }
 
-    fn save_draft_for(&self, ids: &(Option<String>, Option<String>), cx: &mut Context<Self>) {
+    fn save_draft_for(&mut self, ids: &(Option<String>, Option<String>), cx: &mut Context<Self>) {
         if let (Some(d), (Some(s), Some(c))) = (&self.drafts, ids) {
             let text = self.composer.read(cx).text().to_string();
             if self.draft_read_failed && text.is_empty() {
                 return;
             }
-            if d.save(s, c, &text, now_ms()).is_err() {
-                eprintln!("draft not saved");
+            match d.save(s, c, &text, now_ms()) {
+                Ok(()) => self.kept_again(),
+                Err(_) => self.not_kept(),
             }
         }
     }
@@ -2629,6 +2638,7 @@ impl ClientView {
             .child(self.header(window, cx))
             .children(update)
             .children(self.trouble())
+            .children(self.unkept_bar(cx))
             .children(self.call_bar(cx))
             .children(call_media)
             .children(voice)

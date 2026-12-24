@@ -63,6 +63,9 @@ fn main() -> ExitCode {
     let safe_look = std::env::args().any(|a| a == "--safe-appearance");
     let dump = arg("--dump", "BRIDGE_DUMP");
     let data_dir = profile.or_else(default_data_dir);
+    if let Some(dir) = &data_dir {
+        bridge_gpui_client::kept::Fault::watch(dir.clone());
+    }
     // Remembered main-window placement (`window-state.json` in the profile/data directory).
     let desktop = desktop::Desktop::load(data_dir.as_deref());
     // Opt-in system-wide hotkeys (`global-hotkeys.json`); off unless the user enables them.
@@ -123,9 +126,7 @@ fn main() -> ExitCode {
                                     if safe_look {
                                         view.safe_look(cx);
                                     }
-                                    view.set_draft_opener(
-                                        bridge_gpui_client::drafts::Drafts::durable_opener(dir),
-                                    );
+                                    view.keep_drafts_in(dir);
                                     // Durable encrypted channel sends (G8): queue
                                     // before dispatch, replay after restart with the
                                     // same ackIds, scoped to this backend.

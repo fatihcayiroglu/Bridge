@@ -170,8 +170,7 @@ impl AppState {
 
     /// Read what was chosen on this computer, and keep it there.
     pub fn keep_alerts_in(&mut self, file: PathBuf) {
-        let kept = std::fs::read(&file).ok();
-        let kept: Option<Value> = kept.and_then(|bytes| serde_json::from_slice(&bytes).ok());
+        let kept = crate::kept::settings(&file);
         self.alerts.off = kept.is_some_and(|kept| kept["systemNotices"] == false);
         self.alerts.file = Some(file);
     }

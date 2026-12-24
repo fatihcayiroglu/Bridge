@@ -6,7 +6,7 @@ use gpui::AnyElement;
 use super::*;
 use crate::forms::{self, Line};
 use crate::icons::{Icon, icon};
-use crate::social::view::{line, part, row};
+use crate::social::view::{line, part, row, when};
 use crate::storage::{self, Pile};
 
 /// Something that is so, and whether that is good.
@@ -36,19 +36,21 @@ impl ClientView {
     }
 
     /// See what is kept on this computer; with `clear`, first take away what nobody needs.
-    fn measure_storage(&mut self, clear: bool, cx: &mut Context<Self>) {
+    pub(super) fn measure_storage(&mut self, clear: bool, cx: &mut Context<Self>) {
         let Some(dir) = self.studio.data_dir() else {
             return;
         };
         let used = self.state.looks.pictures();
         let seen = cx.background_spawn(async move {
             let cleared = !clear || storage::clear(&dir, &used).is_ok();
-            (cleared, storage::measure(&dir, &used))
+            let fault = crate::kept::Fault::last(&dir);
+            (cleared, storage::measure(&dir, &used), fault)
         });
         cx.spawn(async move |this, cx| {
-            let (cleared, stored) = seen.await;
+            let (cleared, stored, fault) = seen.await;
             let _ = this.update(cx, |v, cx| {
                 v.studio.stored = Some(stored);
+                v.studio.fault = fault;
                 if !cleared {
                     v.state.inbox.notice = Some(i18n::t(Msg::ActionFailed).into());
                 }
@@ -149,7 +151,9 @@ impl ClientView {
             let drafts = if kept {
                 fact(Some(true), words(Msg::DraftsKept, stored.drafts))
             } else {
-                fact(None, i18n::t(Msg::DraftsNotKept))
+                let why = self.unkept.map_or(Msg::DraftsNotKept, |u| u.why.words());
+                buttons = buttons.children(self.mend_button("center-mend", cx));
+                fact(Some(false), i18n::t(why))
             };
             card = card
                 .child(drafts)
@@ -167,6 +171,11 @@ impl ClientView {
             }
         } else {
             card = card.child(line(i18n::t(Msg::Loading), theme::MUTED));
+        }
+        if let Some(fault) = &self.studio.fault {
+            let words = [("when", when(fault.at)), ("place", fault.place.clone())];
+            let words = words.each_ref().map(|(name, word)| (*name, word.as_str()));
+            card = card.child(fact(None, i18n::tf(Msg::LastFault, &words)));
         }
         let show = Msg::StoredShow;
         let show = self.small("center-folder".into(), show, "", cx, move |_, cx| {

@@ -658,3 +658,125 @@ fn outbox_entries_are_scoped_to_the_signed_in_account(cx: &mut TestAppContext) {
     assert_eq!(users, ["u1", "u2"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A view whose drafts live in `file`, reopened with `keys` as often as is asked.
+fn setup_in<'a>(
+    cx: &'a mut TestAppContext,
+    file: &std::path::Path,
+    keys: &Arc<dyn KeyProvider>,
+    room: &Arc<std::sync::atomic::AtomicBool>,
+) -> Harness<'a> {
+    let (path, keys, room) = (file.to_path_buf(), keys.clone(), room.clone());
+    let opener: DraftOpener = Arc::new(move |user: &str| {
+        let room = room.load(std::sync::atomic::Ordering::SeqCst);
+        room.then(|| Drafts::durable_with(user, &path, keys.clone()).ok())?
+    });
+    let mut h = setup_as(cx, opener.clone(), "u1", true);
+    let file = file.to_path_buf();
+    h.view
+        .update(h.cx, |v, _| v.keep_drafts_with(file, opener.clone()));
+    let me = json!({"_id": "u1", "username": "ben", "displayName": "Ben"});
+    h.feed(NetEvent::LoggedIn {
+        user: serde_json::from_value(me).unwrap(),
+    });
+    h.drain();
+    h
+}
+
+impl Harness<'_> {
+    fn press(&mut self, key: &str) -> bool {
+        self.cx.run_until_parked();
+        let done = self
+            .view
+            .update_in(self.cx, |v, window, cx| v.press_named(key, window, cx));
+        self.cx.run_until_parked();
+        done
+    }
+    fn send(&mut self, text: &str) -> Vec<Command> {
+        self.cx.simulate_input(text);
+        self.cx.simulate_keystrokes("enter");
+        self.drain_sends()
+    }
+}
+
+fn test_keys() -> Arc<dyn KeyProvider> {
+    Arc::new(PersistentTestKeys(MemoryKeyProvider::new()))
+}
+
+#[gpui::test]
+fn a_damaged_store_is_repaired_on_request_and_never_deleted(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("drafts.sqlite");
+    let room = Arc::new(true.into());
+    std::fs::write(&file, vec![9; 9000]).unwrap();
+    let mut h = setup_in(cx, &file, &test_keys(), &room);
+    assert!(h.send("önce").is_empty(), "nothing leaves without a choice");
+    assert_eq!(std::fs::read(&file).unwrap(), vec![9; 9000], "untouched");
+
+    assert!(h.press("keep-mend"));
+    assert!(!h.press("keep-mend"), "the bar is gone");
+    let aside: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.to_string_lossy().contains(".damaged-"))
+        .collect();
+    assert_eq!(aside.len(), 1);
+    assert_eq!(std::fs::read(&aside[0]).unwrap(), vec![9; 9000]);
+    assert_eq!(h.composer_text(), "önce", "what was written is still there");
+    h.cx.simulate_keystrokes("enter");
+    assert_eq!(h.drain_sends().len(), 1);
+    assert!(
+        h.view
+            .read_with(h.cx, |v, _| v.channel_outbox().unwrap().durable())
+    );
+}
+
+#[gpui::test]
+fn going_on_without_saving_is_a_choice_and_moves_along_later(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("drafts.sqlite");
+    let room = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let mut h = setup_in(cx, &file, &test_keys(), &room);
+    assert!(h.send("bir").is_empty());
+    assert!(h.press("keep-mend"), "tried again, and still no place");
+    h.cx.simulate_keystrokes("enter");
+    assert!(h.drain_sends().is_empty(), "trying again is no consent");
+
+    assert!(h.press("keep-nothing"));
+    assert!(!h.press("keep-nothing"), "asked once");
+    assert!(!file.exists(), "nothing is written in plain text either");
+    h.cx.simulate_keystrokes("enter");
+    let ack = Harness::ack_of(&h.drain_sends());
+    assert_eq!(h.outbox_entries().len(), 1);
+
+    // There is room again: what waits is taken along, and not sent twice.
+    room.store(true, std::sync::atomic::Ordering::SeqCst);
+    h.view.update(h.cx, |v, cx| v.keep_after_all(cx));
+    h.cx.run_until_parked();
+    assert!(
+        h.view
+            .read_with(h.cx, |v, _| v.channel_outbox().unwrap().durable())
+    );
+    let entries = h.outbox_entries();
+    assert_eq!(entries[0].ack_id(), ack);
+    assert_eq!(entries[0].state(), OutboxState::Sending);
+    assert!(h.drain_sends().is_empty(), "already on its way");
+}
+
+#[gpui::test]
+fn entries_of_a_lost_key_do_not_stop_sending_for_good(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("drafts.sqlite");
+    let room = Arc::new(true.into());
+    {
+        let old = Drafts::durable_with("u1", &file, test_keys()).unwrap();
+        bridge_gpui_client::outbox::ChannelOutbox::new(old.shared_store(), "u1", BASE)
+            .queue_send("s1", "c1", "eski", "ack-old", 1.0)
+            .unwrap();
+    }
+    let mut h = setup_in(cx, &file, &test_keys(), &room);
+    assert!(h.send("yeni").is_empty());
+    assert!(h.press("keep-mend"));
+    h.cx.simulate_keystrokes("enter");
+    assert_eq!(h.drain_sends().len(), 1);
+}

@@ -188,6 +188,31 @@ impl SqliteRecordBackend {
     }
 }
 
+/// Copy what can still be read of `from`. Reading stops where the file is broken, so it is read
+/// from both ends. Rows that are no records are left behind.
+pub(crate) fn salvage(from: &Connection, to: &SqliteRecordBackend) -> Result<usize> {
+    let mut kept = std::collections::HashSet::new();
+    for order in ["ASC", "DESC"] {
+        let query = format!(
+            "SELECT id, user_id, namespace, record_id, v, envelope, updated_at \
+             FROM {SQLITE_RECORD_TABLE} ORDER BY rowid {order}"
+        );
+        let Ok(mut statement) = from.prepare(&query) else {
+            break;
+        };
+        let Ok(rows) = statement.query_map([], record_from_row) else {
+            break;
+        };
+        for record in rows.map_while(std::result::Result::ok).flatten() {
+            if !kept.contains(&record.id) {
+                to.put(&record, None)?;
+                kept.insert(record.id);
+            }
+        }
+    }
+    Ok(kept.len())
+}
+
 impl RecordBackend for SqliteRecordBackend {
     fn kind(&self) -> &str {
         "sqlite"

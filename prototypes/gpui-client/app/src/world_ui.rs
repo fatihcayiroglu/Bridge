@@ -365,8 +365,7 @@ impl WorldView {
 impl ClientView {
     /// Reads the saved avatar and saves later changes there.
     pub fn set_avatar_file(&mut self, path: PathBuf) {
-        let saved = std::fs::read(&path).ok();
-        let look = saved.and_then(|bytes| serde_json::from_slice(&bytes).ok());
+        let look = crate::kept::settings(&path);
         if let Some(look) = look.as_ref().and_then(look_from_json) {
             self.state.world_look = look;
         }
@@ -375,7 +374,8 @@ impl ClientView {
 
     fn save_look(&self, look: &Appearance) {
         if let Some(path) = &self.world_view.look_file
-            && let Err(e) = std::fs::write(path, look_json(look).to_string())
+            && let Err(e) =
+                bridge_shell::fsutil::write_atomic(path, look_json(look).to_string().as_bytes())
         {
             eprintln!("the avatar could not be saved: {e}");
         }

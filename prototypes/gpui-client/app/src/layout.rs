@@ -41,9 +41,7 @@ fn within((least, usual, most): (f32, f32, f32), kept: &Value) -> f32 {
 impl AppState {
     /// Take what `file` says, and keep later changes in it.
     pub fn keep_layout_in(&mut self, file: PathBuf) {
-        let kept = std::fs::read(&file).ok();
-        let kept: Option<Value> = kept.and_then(|text| serde_json::from_slice(&text).ok());
-        let kept = kept.unwrap_or_default();
+        let kept = crate::kept::settings(&file).unwrap_or_default();
         let folded = kept["folded"].as_array();
         let folded = folded.into_iter().flatten().filter_map(Value::as_str);
         self.layout = Layout {

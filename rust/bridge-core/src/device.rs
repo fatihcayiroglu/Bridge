@@ -19,9 +19,10 @@
 //! are pending wipes and are compacted through the same startup path.
 
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use rusqlite::types::Value as SqlValue;
 use rusqlite::{Connection, TransactionBehavior, params};
 
 use crate::crypto::hmac_sha256;
@@ -29,7 +30,7 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::jscompat::utf16_len;
 use crate::record::local_user_prefix;
 use crate::service::{CoreService, Session, random_nonce};
-use crate::sqlite::{BUSY_TIMEOUT, SqliteRecordBackend};
+use crate::sqlite::{BUSY_TIMEOUT, SqliteRecordBackend, salvage};
 use crate::store::{EncryptedLocalStore, ErasureRegistry, KeyProvider, RecordBackend, lock};
 
 const MAX_ID_UTF16: usize = 256;
@@ -243,6 +244,118 @@ impl std::fmt::Debug for LocalDevice {
     }
 }
 
+/// What came of [`repair`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Repaired {
+    /// Records that could be saved.
+    pub kept: usize,
+    /// The broken database, which is never deleted.
+    pub aside: PathBuf,
+}
+
+/// Whether SQLite itself finds `database` broken. A missing one is not.
+pub fn is_damaged(database: &Path) -> bool {
+    use rusqlite::ErrorCode::{DatabaseCorrupt, NotADatabase};
+    if !std::fs::metadata(database).is_ok_and(|about| about.len() > 0) {
+        return false;
+    }
+    let found = Connection::open(database).and_then(|conn| {
+        conn.busy_timeout(BUSY_TIMEOUT)?;
+        conn.query_row("PRAGMA quick_check(1)", [], |row| row.get::<_, String>(0))
+    });
+    match found {
+        Ok(found) => found != "ok",
+        Err(e) => matches!(e.sqlite_error_code(), Some(DatabaseCorrupt | NotADatabase)),
+    }
+}
+
+fn beside(database: &Path, suffix: &str) -> PathBuf {
+    let mut name = database.file_name().unwrap_or_default().to_os_string();
+    name.push(suffix);
+    database.with_file_name(name)
+}
+
+/// The marks of erased accounts, as they stand in the database.
+fn read_marks(conn: &Connection) -> rusqlite::Result<Vec<(SqlValue, i64)>> {
+    let query = "SELECT user_id, marked_seq FROM local_first_erased_accounts";
+    let mut statement = conn.prepare(query)?;
+    let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    rows.collect()
+}
+
+/// A repair that was interrupted between its last two steps: the old database is aside, and the
+/// new one, which is complete, not yet in its place.
+fn finish_repair(database: &Path) -> Result<()> {
+    let fresh = beside(database, ".rebuilt");
+    if database.exists() || !fresh.exists() {
+        return Ok(());
+    }
+    std::fs::rename(&fresh, database).map_err(|e| {
+        let why = format!("Local database repair could not finish: {}", e.kind());
+        Error::new(ErrorKind::Backend, why)
+    })
+}
+
+/// Put a broken database aside and start one with what can still be read of it. Nobody may have
+/// it open. Until the new one is complete, nothing changes.
+///
+/// When the marks of erased accounts cannot be read, no record is taken over: it could be one of
+/// an account that was erased here.
+pub fn repair(database: &Path) -> Result<Repaired> {
+    let failed = |e: std::io::Error| {
+        let why = format!("Local database could not be repaired: {}", e.kind());
+        Error::new(ErrorKind::Backend, why)
+    };
+    let fresh = beside(database, ".rebuilt");
+    // Left by a repair that was interrupted; the database was still in its place then.
+    match std::fs::remove_file(&fresh) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(failed(e)),
+        _ => {}
+    }
+    let kept = {
+        let old = Connection::open(database).map_err(registry_error)?;
+        old.busy_timeout(BUSY_TIMEOUT).map_err(registry_error)?;
+        let new = SqliteRecordBackend::open(&fresh)?;
+        let kept = match read_marks(&old) {
+            Ok(marks) => {
+                let conn = Connection::open(&fresh).map_err(registry_error)?;
+                conn.execute(sql::CREATE_TABLE, [])
+                    .map_err(registry_error)?;
+                for (user_id, seq) in marks {
+                    let insert = "INSERT INTO local_first_erased_accounts VALUES (?1, ?2)";
+                    conn.execute(insert, params![user_id, seq])
+                        .map_err(registry_error)?;
+                }
+                salvage(&old, &new)?
+            }
+            Err(_) => 0,
+        };
+        // Refuses marks that do not belong together.
+        SqliteErasureRegistry::open(&fresh)?;
+        kept
+    };
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    let now = now.map_or(0, |now| now.as_millis());
+    let aside = beside(database, &format!(".damaged-{now}"));
+    // The database goes last: while it is in its place, the new one does not count.
+    let mut moved = Vec::new();
+    for part in ["-journal", "-wal", "-shm", ""] {
+        let (from, to) = (beside(database, part), beside(&aside, part));
+        match std::fs::rename(&from, &to) {
+            Ok(()) => moved.push((from, to)),
+            Err(e) if part.is_empty() || e.kind() != std::io::ErrorKind::NotFound => {
+                for (from, to) in moved {
+                    let _ = std::fs::rename(to, from);
+                }
+                return Err(failed(e));
+            }
+            Err(_) => {}
+        }
+    }
+    std::fs::rename(&fresh, database).map_err(failed)?;
+    Ok(Repaired { kept, aside })
+}
+
 impl LocalDevice {
     /// Open `database` with account keys from `keys`, which must be durable,
     /// and finish every interrupted erasure.
@@ -253,6 +366,7 @@ impl LocalDevice {
                 "A durable key provider is required for device storage",
             ));
         }
+        finish_repair(database)?;
         let backend = Arc::new(SqliteRecordBackend::open(database)?);
         let erasure = Arc::new(SqliteErasureRegistry::open(database)?);
         let mut device = Self {
@@ -894,5 +1008,136 @@ mod tests {
                 .message()
                 .starts_with("Erased-account registry failed")
         );
+    }
+
+    fn files(dir: &tempfile::TempDir) -> Vec<String> {
+        let entries = std::fs::read_dir(dir.path()).unwrap();
+        let mut names: Vec<_> = entries
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort_unstable();
+        names
+    }
+
+    /// Overwrite one page in the middle of the records.
+    fn break_a_page(dir: &tempfile::TempDir) {
+        use std::io::{Seek, SeekFrom, Write};
+        let path = database(dir);
+        let conn = Connection::open(&path).unwrap();
+        let ask = |query: &str| conn.query_row(query, [], |r| r.get::<_, u64>(0)).unwrap();
+        let (size, count) = (ask("PRAGMA page_size"), ask("PRAGMA page_count"));
+        drop(conn);
+        assert!(count > 12, "{count}");
+        let mut file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+        file.seek(SeekFrom::Start(size * (count / 2))).unwrap();
+        file.write_all(&vec![0xA5; size as usize]).unwrap();
+    }
+
+    #[test]
+    fn what_can_be_read_of_a_broken_database_is_saved() {
+        let (dir, secrets) = (tempfile::tempdir().unwrap(), Secrets::new());
+        {
+            let device = device(&dir, &secrets);
+            let store = device.account("ayse").unwrap();
+            for n in 0..60 {
+                let value = json!({ "text": "x".repeat(900), "n": n });
+                store
+                    .put_json(Namespace::Draft, &format!("d{n:02}"), &value, 1.0, None)
+                    .unwrap();
+            }
+            let service = signed_in(&device, "gone");
+            device.erase_session(&service).unwrap();
+        }
+        assert!(!is_damaged(&database(&dir)));
+        break_a_page(&dir);
+        assert!(is_damaged(&database(&dir)));
+        let broken = std::fs::read(database(&dir)).unwrap();
+
+        let repaired = repair(&database(&dir)).unwrap();
+        assert!((30..60).contains(&repaired.kept), "{repaired:?}");
+        assert!(!is_damaged(&database(&dir)));
+        assert_eq!(std::fs::read(&repaired.aside).unwrap(), broken);
+        let device = device(&dir, &secrets);
+        let kept = device.account("ayse").unwrap().list(Namespace::Draft);
+        assert_eq!(kept.unwrap().len(), repaired.kept);
+        let gone = device.account("gone").unwrap_err();
+        assert_eq!(gone.kind(), ErrorKind::Erased, "still erased");
+    }
+
+    #[test]
+    fn a_repair_that_was_interrupted_is_finished() {
+        let (dir, secrets) = (tempfile::tempdir().unwrap(), Secrets::new());
+        write_draft(&device(&dir, &secrets).account("ayse").unwrap(), "x").unwrap();
+        std::fs::rename(database(&dir), beside(&database(&dir), ".rebuilt")).unwrap();
+        assert_eq!(read_draft(&device(&dir, &secrets), "ayse")["text"], "x");
+        assert_eq!(files(&dir), ["device.sqlite"]);
+    }
+
+    #[test]
+    fn a_file_that_is_no_database_makes_room_for_one() {
+        let (dir, secrets) = (tempfile::tempdir().unwrap(), Secrets::new());
+        assert!(!is_damaged(&database(&dir)), "there is none yet");
+        std::fs::write(database(&dir), vec![7; 9000]).unwrap();
+        assert!(is_damaged(&database(&dir)));
+        let repaired = repair(&database(&dir)).unwrap();
+        assert_eq!(repaired.kept, 0);
+        assert_eq!(std::fs::read(&repaired.aside).unwrap(), vec![7; 9000]);
+        assert_eq!(files(&dir).len(), 2, "nothing else is left behind");
+        write_draft(&device(&dir, &secrets).account("ayse").unwrap(), "yeni").unwrap();
+    }
+
+    #[test]
+    fn without_the_marks_of_erased_accounts_no_record_is_taken_over() {
+        let (dir, secrets) = (tempfile::tempdir().unwrap(), Secrets::new());
+        write_draft(&device(&dir, &secrets).account("ayse").unwrap(), "x").unwrap();
+        let conn = Connection::open(database(&dir)).unwrap();
+        conn.execute("DROP TABLE local_first_erased_accounts", [])
+            .unwrap();
+        drop(conn);
+        assert_eq!(repair(&database(&dir)).unwrap().kept, 0);
+        assert_eq!(records(&dir, "ayse"), 0);
+    }
+
+    #[test]
+    fn marks_that_do_not_belong_together_stop_the_repair() {
+        let (dir, secrets) = (tempfile::tempdir().unwrap(), Secrets::new());
+        {
+            let device = device(&dir, &secrets);
+            let service = signed_in(&device, "gone");
+            device.erase_session(&service).unwrap();
+        }
+        let conn = Connection::open(database(&dir)).unwrap();
+        conn.execute(
+            "DELETE FROM local_first_erased_accounts WHERE marked_seq = 0",
+            [],
+        )
+        .unwrap();
+        drop(conn);
+        let before = std::fs::read(database(&dir)).unwrap();
+        assert!(repair(&database(&dir)).is_err());
+        assert_eq!(std::fs::read(database(&dir)).unwrap(), before);
+    }
+
+    #[test]
+    fn records_of_a_lost_key_do_not_block_the_others() {
+        let (dir, secrets) = (tempfile::tempdir().unwrap(), Secrets::new());
+        let write = |secrets: &Arc<Secrets>, id: &str| {
+            let store = device(&dir, secrets).account("ayse").unwrap();
+            store
+                .put_json(Namespace::Draft, id, &json!({ "text": id }), 1.0, None)
+                .unwrap();
+            store
+        };
+        write(&secrets, "old");
+        let lost = device(&dir, &Secrets::new()).account("ayse").unwrap();
+        assert_eq!(
+            lost.unreadable().unwrap().len(),
+            1,
+            "there is no key at all"
+        );
+        let store = write(&Secrets::new(), "new");
+        assert!(store.list(Namespace::Draft).is_err());
+        assert_eq!(store.drop_unreadable().unwrap(), 1);
+        assert_eq!(store.list(Namespace::Draft).unwrap().len(), 1);
     }
 }

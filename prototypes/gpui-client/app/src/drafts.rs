@@ -24,6 +24,9 @@ use bridge_core::{
     },
 };
 
+/// The database, in the directory of this computer's data.
+pub const FILE: &str = "drafts.sqlite";
+
 pub struct Drafts {
     store: Arc<EncryptedLocalStore>,
     user_id: String,
@@ -87,7 +90,10 @@ impl Drafts {
             let opened = std::fs::create_dir_all(&dir)
                 .map_err(|e| e.kind().to_string())
                 .and_then(|()| {
-                    Self::durable(user_id, &dir.join("drafts.sqlite"))
+                    let keys = Arc::new(bridge_core::keystore::os::os_key_provider());
+                    // Without the key store nothing could be written: better known now.
+                    keys.get_existing(user_id)
+                        .and_then(|_| Self::durable_with(user_id, &dir.join(FILE), keys))
                         .map_err(|e| format!("{:?}", e.kind()))
                 });
             match opened {
@@ -100,6 +106,13 @@ impl Drafts {
                 }
             }
         })
+    }
+
+    /// Whether the key store of this computer can be used.
+    #[cfg(any(target_os = "linux", target_os = "macos", windows))]
+    pub fn keys_answer() -> bool {
+        let keys = bridge_core::keystore::os::os_key_provider();
+        keys.get_existing("bridge").is_ok()
     }
 
     pub fn in_memory_opener() -> DraftOpener {
@@ -172,6 +185,16 @@ impl Drafts {
 
     pub fn clear(&self, server_id: &str, channel_id: &str) -> bridge_core::Result<()> {
         EncryptedDraftRepository::new(&self.store).clear(&self.identity(server_id, channel_id))
+    }
+
+    /// Whether something in here is broken, or written under a key that is gone.
+    pub fn unreadable(&self) -> bool {
+        self.store.unreadable().is_ok_and(|found| !found.is_empty())
+    }
+
+    /// After a repair, which leaves a copy of everything behind.
+    pub fn drop_unreadable(&self) -> bridge_core::Result<usize> {
+        self.store.drop_unreadable()
     }
 
     pub fn is_durable(&self) -> bool {

@@ -13,6 +13,7 @@ pub mod draw_ui;
 pub mod forms;
 pub mod i18n;
 pub mod icons;
+pub mod kept;
 #[cfg(feature = "key-log")]
 pub mod keylog;
 pub mod kit;

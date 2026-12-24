@@ -1274,6 +1274,12 @@ pub enum Msg {
     StoredLeft,
     StoredClear,
     StoredShow,
+    DraftsDamaged,
+    DraftsNoPlace,
+    Repair,
+    DraftsWithout,
+    DraftsRepaired,
+    LastFault,
 }
 
 pub struct Entry {
@@ -1289,7 +1295,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1259] = [
+pub static CATALOG: [Entry; 1265] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -21229,16 +21235,16 @@ pub static CATALOG: [Entry; 1259] = [
         Msg::DraftsNotKept,
         None,
         [
-            "Taslaklar saklanmıyor: bu bilgisayarda güvenli anahtar deposu kullanılamadı.",
-            "Drafts are not kept: this computer’s safe place for keys could not be used.",
-            "Los borradores no se guardan: no se pudo usar el almacén de claves del equipo.",
-            "Черновики не сохраняются: хранилище ключей компьютера недоступно.",
-            "下書きは保存されません。このPCのキー保管庫を利用できませんでした。",
-            "초안이 저장되지 않습니다. 이 컴퓨터의 키 저장소를 사용할 수 없습니다.",
-            "草稿不会保存：无法使用本机的密钥存储。",
-            "Os rascunhos não são guardados: não foi possível usar o cofre de chaves do computador.",
-            "Entwürfe werden nicht gespeichert: Der Schlüsselspeicher war nicht nutzbar.",
-            "Les brouillons ne sont pas conservés : le magasin de clés est inutilisable.",
+            "Taslaklar ve bekleyen mesajlar saklanamıyor: bu bilgisayarın güvenli anahtar deposu kullanılamadı.",
+            "Drafts and waiting messages cannot be kept: this computer’s safe place for keys could not be used.",
+            "No se pueden guardar los borradores ni los mensajes pendientes: no se pudo usar el almacén de claves del equipo.",
+            "Черновики и ожидающие сообщения не сохраняются: хранилище ключей компьютера недоступно.",
+            "下書きと待機中のメッセージを保存できません。このPCのキー保管庫を利用できませんでした。",
+            "초안과 대기 중인 메시지를 저장할 수 없습니다. 이 컴퓨터의 키 저장소를 사용할 수 없습니다.",
+            "无法保存草稿和等待中的消息：无法使用本机的密钥存储。",
+            "Não é possível guardar os rascunhos nem as mensagens em espera: não foi possível usar o cofre de chaves do computador.",
+            "Entwürfe und wartende Nachrichten können nicht gespeichert werden: Der Schlüsselspeicher war nicht nutzbar.",
+            "Impossible de conserver les brouillons et les messages en attente : le magasin de clés est inutilisable.",
         ],
     ),
     e(
@@ -21321,6 +21327,102 @@ pub static CATALOG: [Entry; 1259] = [
             "Afficher le dossier",
         ],
     ),
+    e(
+        Msg::DraftsDamaged,
+        None,
+        [
+            "Taslaklar ve bekleyen mesajlar okunamıyor: bu bilgisayardaki dosya bozulmuş.",
+            "Drafts and waiting messages cannot be read: the file on this computer is damaged.",
+            "No se pueden leer los borradores ni los mensajes pendientes: el archivo de este equipo está dañado.",
+            "Черновики и ожидающие сообщения не читаются: файл на этом компьютере повреждён.",
+            "下書きと待機中のメッセージを読み込めません。このPCのファイルが壊れています。",
+            "초안과 대기 중인 메시지를 읽을 수 없습니다. 이 컴퓨터의 파일이 손상되었습니다.",
+            "无法读取草稿和等待中的消息：本机上的文件已损坏。",
+            "Não é possível ler os rascunhos nem as mensagens em espera: o ficheiro neste computador está danificado.",
+            "Entwürfe und wartende Nachrichten sind nicht lesbar: Die Datei auf diesem Computer ist beschädigt.",
+            "Les brouillons et les messages en attente sont illisibles : le fichier sur cet ordinateur est endommagé.",
+        ],
+    ),
+    e(
+        Msg::DraftsNoPlace,
+        None,
+        [
+            "Taslaklar ve bekleyen mesajlar bu bilgisayara yazılamıyor. Diskte yer olup olmadığına bakın.",
+            "Drafts and waiting messages cannot be written to this computer. Check that the disk has room.",
+            "No se pueden guardar los borradores ni los mensajes pendientes en este equipo. Comprueba si hay espacio en el disco.",
+            "Черновики и ожидающие сообщения не записываются на этот компьютер. Проверьте, есть ли место на диске.",
+            "下書きと待機中のメッセージをこのPCに保存できません。ディスクの空き容量を確認してください。",
+            "초안과 대기 중인 메시지를 이 컴퓨터에 저장할 수 없습니다. 디스크 여유 공간을 확인하세요.",
+            "无法将草稿和等待中的消息写入本机。请检查磁盘是否有空间。",
+            "Não é possível guardar os rascunhos nem as mensagens em espera neste computador. Verifique se há espaço no disco.",
+            "Entwürfe und wartende Nachrichten können nicht gespeichert werden. Prüfe, ob auf der Festplatte Platz ist.",
+            "Impossible d’enregistrer les brouillons et les messages en attente sur cet ordinateur. Vérifiez l’espace disque.",
+        ],
+    ),
+    e(
+        Msg::Repair,
+        None,
+        [
+            "Onar",
+            "Repair",
+            "Reparar",
+            "Исправить",
+            "修復",
+            "복구",
+            "修复",
+            "Reparar",
+            "Reparieren",
+            "Réparer",
+        ],
+    ),
+    e(
+        Msg::DraftsWithout,
+        None,
+        [
+            "Kaydetmeden devam et",
+            "Go on without saving",
+            "Seguir sin guardar",
+            "Продолжить без сохранения",
+            "保存せずに続ける",
+            "저장하지 않고 계속",
+            "不保存并继续",
+            "Continuar sem guardar",
+            "Ohne Speichern fortfahren",
+            "Continuer sans enregistrer",
+        ],
+    ),
+    e(
+        Msg::DraftsRepaired,
+        None,
+        [
+            "Onarıldı. Kurtarılan kayıt: {n}. Bozuk dosya silinmedi, yanına kaldırıldı.",
+            "Repaired. Records saved: {n}. The damaged file was not deleted, only put aside.",
+            "Reparado. Registros recuperados: {n}. El archivo dañado no se borró, solo se apartó.",
+            "Исправлено. Спасено записей: {n}. Повреждённый файл не удалён, а отложен.",
+            "修復しました。復元した記録: {n}。壊れたファイルは削除せず、別に保管しました。",
+            "복구했습니다. 되살린 기록: {n}. 손상된 파일은 삭제하지 않고 따로 두었습니다.",
+            "已修复。恢复的记录：{n}。损坏的文件未删除，已另行保存。",
+            "Reparado. Registos recuperados: {n}. O ficheiro danificado não foi apagado, só posto de lado.",
+            "Repariert. Gerettete Einträge: {n}. Die beschädigte Datei wurde nicht gelöscht, nur beiseitegelegt.",
+            "Réparé. Entrées récupérées : {n}. Le fichier endommagé n’a pas été supprimé, seulement mis de côté.",
+        ],
+    ),
+    e(
+        Msg::LastFault,
+        None,
+        [
+            "Son iç hata: {when} ({place}). Bu not bilgisayarınızda kalır.",
+            "Last internal error: {when} ({place}). This note stays on your computer.",
+            "Último error interno: {when} ({place}). Esta nota se queda en tu equipo.",
+            "Последняя внутренняя ошибка: {when} ({place}). Заметка остаётся на вашем компьютере.",
+            "最後の内部エラー: {when} ({place})。この記録はPC内にのみ残ります。",
+            "마지막 내부 오류: {when} ({place}). 이 기록은 컴퓨터에만 남습니다.",
+            "上次内部错误：{when}（{place}）。此记录仅保留在本机。",
+            "Último erro interno: {when} ({place}). Esta nota fica no seu computador.",
+            "Letzter interner Fehler: {when} ({place}). Diese Notiz bleibt auf deinem Computer.",
+            "Dernière erreur interne : {when} ({place}). Cette note reste sur votre ordinateur.",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -21347,7 +21449,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::StoredShow as usize + 1,
+            Msg::LastFault as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

@@ -64,6 +64,7 @@ pub(crate) struct Studio {
     strain: Strain,
     /// What is kept on this computer, as last seen by the control center.
     pub(super) stored: Option<Storage>,
+    pub(super) fault: Option<crate::kept::Fault>,
     pub colour: Entity<TextField>,
     pub font: Entity<TextField>,
     pub name: Entity<TextField>,
@@ -132,6 +133,7 @@ impl Studio {
             load: None,
             strain: Strain::default(),
             stored: None,
+            fault: None,
             colour,
             font,
             name,
