@@ -180,7 +180,10 @@ mod system {
                 Msg::Show(notice) => &notice.tag,
                 Msg::Withdraw(tag) => tag,
             };
-            let old = shown.lock().unwrap().iter().find_map(|(id, of)| {
+            // Held until the answer is noted: a click that follows the answer at once waits here,
+            // instead of being lost, or undone by the note.
+            let mut shown = shown.lock().unwrap();
+            let old = shown.iter().find_map(|(id, of)| {
                 let same = of == tag;
                 same.then_some(*id)
             });
@@ -195,13 +198,13 @@ mod system {
                     });
                     match show(&bus, notice, markup, old.unwrap_or(0)) {
                         Ok(id) => {
-                            shown.lock().unwrap().insert(id, notice.tag.clone());
+                            shown.insert(id, notice.tag.clone());
                         }
                         Err(why) => eprintln!("a notice could not be shown: {why}"),
                     }
                 }
                 (Msg::Withdraw(_), Some(id)) => {
-                    shown.lock().unwrap().remove(&id);
+                    shown.remove(&id);
                     let args = &(id,);
                     let _ =
                         bus.call_method(Some(NAME), PATH, Some(NAME), "CloseNotification", args);
@@ -506,12 +509,12 @@ mod tests {
                     )
                     .unwrap();
             };
-            // The answer with the id may still be on its way.
+            // Once, and at once: the answer with the id may still be on its way.
+            click("default");
             let until = Instant::now() + limit;
             let mut clicked = vec![];
             while clicked.is_empty() && Instant::now() < until {
-                click("default");
-                std::thread::sleep(Duration::from_millis(20));
+                std::thread::sleep(Duration::from_millis(5));
                 clicked = notifier.clicked();
             }
             assert_eq!(clicked, ["call"]);
