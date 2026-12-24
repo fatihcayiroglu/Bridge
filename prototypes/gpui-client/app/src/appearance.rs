@@ -94,6 +94,7 @@ dials! {
     ANGLE "gradientAngle" 0. 160. 360. 10. "°" GradientAngle;
     PICTURE "pictureOpacity" 5. 35. 60. 5. " %" PictureOpacity;
     BLUR "pictureBlur" 0. 0. 40. 2. " px" PictureBlur;
+    RATE "frameRate" 30. 60. 480. 5. "" PaceRate;
 }
 
 picks! {
@@ -112,6 +113,7 @@ picks! {
     GROUND "background" Background ["solid" BackSolid, "gradient" BackGradient, "picture" BackPicture];
     FIT "pictureFit" PictureFit ["cover" FitCover, "whole" FitWhole];
     MOTION "motion" MotionLabel ["usual" MotionUsual, "calm" ReduceMotion];
+    PACE "pace" PaceLabel ["auto" PaceAuto, "performance" PacePerformance, "balanced" PaceBalanced, "saver" PaceSaver, "custom" PaceCustom];
 }
 
 impl Dial {
@@ -268,7 +270,25 @@ impl Look {
     }
 
     pub fn calm(&self) -> bool {
-        self.pick(Pick::MOTION) != "usual"
+        self.pick(Pick::MOTION) != "usual" || self.pick(Pick::PACE) == "saver"
+    }
+
+    /// How often the window is drawn is a matter of the computer. It does not come with a look
+    /// that somebody else made.
+    pub fn pace_like(&mut self, other: &Look) {
+        self.choose(Pick::PACE, other.pick(Pick::PACE));
+        self.turn(Dial::RATE, other.dial(Dial::RATE));
+    }
+
+    /// The most pictures in a second, and whether the screen is kept fast after input.
+    pub fn pace(&self, sparing: bool) -> (Option<u32>, bool) {
+        match self.pick(Pick::PACE) {
+            "performance" => (None, true),
+            "balanced" => (None, false),
+            "saver" => (Some(30), false),
+            "custom" => (Some(self.dial(Dial::RATE) as u32), true),
+            _ => (None, !sparing),
+        }
     }
 
     /// Only what differs from the usual is written, so that the usual can become better later.
@@ -521,7 +541,7 @@ impl Look {
             return;
         };
         let usual = Look::default();
-        let kept = [Pick::MOTION, Pick::GROUND, Pick::FIT];
+        let kept = [Pick::MOTION, Pick::PACE, Pick::GROUND, Pick::FIT];
         for pick in Pick::all().filter(|p| !kept.contains(p)) {
             self.choose(pick, usual.pick(pick));
         }
@@ -532,6 +552,7 @@ impl Look {
             Dial::ANGLE,
             Dial::PICTURE,
             Dial::BLUR,
+            Dial::RATE,
         ];
         for dial in Dial::all().filter(|d| !kept.contains(d)) {
             self.turn(dial, dial.info().usual);
@@ -1185,6 +1206,27 @@ mod tests {
             look.turn(dial, dial.info().least);
         }
         look
+    }
+
+    #[test]
+    fn the_pace_is_the_one_asked_for() {
+        let mut look = Look::default();
+        assert_eq!(look.pace(false), (None, true));
+        assert_eq!(look.pace(true), (None, false));
+        look.choose(Pick::PACE, "performance");
+        assert_eq!(look.pace(true), (None, true));
+        look.choose(Pick::PACE, "custom");
+        look.turn(Dial::RATE, 165.);
+        assert_eq!(look.pace(false).0, Some(165));
+        look.turn(Dial::RATE, 1.);
+        assert_eq!(look.pace(false).0, Some(30));
+        assert!(!look.calm());
+        look.choose(Pick::PACE, "saver");
+        assert_eq!(look.pace(false), (Some(30), false));
+        assert!(look.calm());
+        // An arrangement of the window says nothing about it.
+        look.arrange_like("gaming");
+        assert_eq!(look.pick(Pick::PACE), "saver");
     }
 
     #[test]

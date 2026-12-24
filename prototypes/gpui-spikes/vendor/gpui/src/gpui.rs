@@ -23,6 +23,8 @@ mod element;
 mod elements;
 mod executor;
 mod frame_stats;
+mod pace;
+pub use pace::set_frame_pace;
 mod geometry;
 mod global;
 mod input;

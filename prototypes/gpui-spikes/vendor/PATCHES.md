@@ -21,6 +21,11 @@ The spike-2 accessibility changes compile with the `accesskit` feature.
 
 When bringing in a GPUI security update, compare its window APIs with the Bridge-local G5 changes and reapply the behaviors still needed. Verify the locked Windows build and tray regressions, then check hide and restore on an interactive Windows desktop and saved geometry under X11.
 
+## Pace (2026-12-24)
+
+- `gpui/src/pace.rs` (new), `gpui.rs`, `window.rs`: `gpui::set_frame_pace` limits how often windows draw and whether
+  the last picture is presented again for a second after input. Without a call nothing changes.
+
 ## X11 (2026-12-24)
 
 - `gpui/src/platform/linux/x11/client.rs`, `run`: events that a synchronous request had already read from the socket

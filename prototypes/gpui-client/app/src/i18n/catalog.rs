@@ -1241,6 +1241,17 @@ pub enum Msg {
     SignInOpenLine,
     ComposerInThread,
     GroupsNone,
+    PaceLabel,
+    PaceAuto,
+    PacePerformance,
+    PaceBalanced,
+    PaceSaver,
+    PaceCustom,
+    PaceRate,
+    PaceAutoHint,
+    PacePerformanceHint,
+    PaceBalancedHint,
+    PaceSaverHint,
 }
 
 pub struct Entry {
@@ -1256,7 +1267,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1226] = [
+pub static CATALOG: [Entry; 1237] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -20760,6 +20771,182 @@ pub static CATALOG: [Entry; 1226] = [
             "Vous n’êtes encore dans aucun groupe.",
         ],
     ),
+    e(
+        Msg::PaceLabel,
+        None,
+        [
+            "Çizim hızı",
+            "Drawing speed",
+            "Velocidad de dibujo",
+            "Скорость отрисовки",
+            "描画速度",
+            "그리기 속도",
+            "绘制速度",
+            "Velocidade de desenho",
+            "Zeichentempo",
+            "Vitesse d’affichage",
+        ],
+    ),
+    e(
+        Msg::PaceAuto,
+        None,
+        [
+            "Otomatik",
+            "Automatic",
+            "Automática",
+            "Автоматически",
+            "自動",
+            "자동",
+            "自动",
+            "Automática",
+            "Automatisch",
+            "Automatique",
+        ],
+    ),
+    e(
+        Msg::PacePerformance,
+        None,
+        [
+            "Performans",
+            "Performance",
+            "Rendimiento",
+            "Производительность",
+            "パフォーマンス",
+            "성능",
+            "性能",
+            "Desempenho",
+            "Leistung",
+            "Performance",
+        ],
+    ),
+    e(
+        Msg::PaceBalanced,
+        None,
+        [
+            "Dengeli",
+            "Balanced",
+            "Equilibrada",
+            "Сбалансированно",
+            "バランス",
+            "균형",
+            "均衡",
+            "Equilibrada",
+            "Ausgewogen",
+            "Équilibrée",
+        ],
+    ),
+    e(
+        Msg::PaceSaver,
+        None,
+        [
+            "Pil tasarrufu",
+            "Battery saver",
+            "Ahorro de batería",
+            "Экономия заряда",
+            "バッテリー節約",
+            "배터리 절약",
+            "省电",
+            "Economia de bateria",
+            "Akku sparen",
+            "Économie de batterie",
+        ],
+    ),
+    e(
+        Msg::PaceCustom,
+        None,
+        [
+            "Özel",
+            "Custom",
+            "Personalizada",
+            "Своя",
+            "カスタム",
+            "사용자 지정",
+            "自定义",
+            "Personalizada",
+            "Eigenes",
+            "Personnalisée",
+        ],
+    ),
+    e(
+        Msg::PaceRate,
+        None,
+        [
+            "Saniyede en çok resim",
+            "Most pictures per second",
+            "Máximo de imágenes por segundo",
+            "Максимум кадров в секунду",
+            "1秒あたりの最大フレーム数",
+            "초당 최대 프레임 수",
+            "每秒最多帧数",
+            "Máximo de imagens por segundo",
+            "Höchstens Bilder pro Sekunde",
+            "Images par seconde au maximum",
+        ],
+    ),
+    e(
+        Msg::PaceAutoHint,
+        None,
+        [
+            "Ekranın hızında çizer. Pille çalışırken ya da ekran kartı yoksa Dengeli gibi davranır.",
+            "Draws at the speed of the screen. On battery or without a graphics card it behaves like Balanced.",
+            "Dibuja a la velocidad de la pantalla. Con batería o sin tarjeta gráfica se comporta como Equilibrada.",
+            "Рисует с частотой экрана. От батареи или без видеокарты работает как «Сбалансированно».",
+            "画面の速度で描画します。バッテリー使用時やグラフィックスカードがない場合は「バランス」と同じ動作をします。",
+            "화면 속도로 그립니다. 배터리 사용 중이거나 그래픽 카드가 없으면 '균형'처럼 동작합니다.",
+            "按屏幕速度绘制。使用电池或没有显卡时与“均衡”相同。",
+            "Desenha na velocidade da tela. Na bateria ou sem placa de vídeo, funciona como Equilibrada.",
+            "Zeichnet im Tempo des Bildschirms. Im Akkubetrieb oder ohne Grafikkarte wie „Ausgewogen“.",
+            "Affiche à la vitesse de l’écran. Sur batterie ou sans carte graphique, se comporte comme Équilibrée.",
+        ],
+    ),
+    e(
+        Msg::PacePerformanceHint,
+        None,
+        [
+            "Ekranın hızında çizer ve ekranı girdiden sonra bir saniye hızlı tutar.",
+            "Draws at the speed of the screen and keeps the screen fast for a second after input.",
+            "Dibuja a la velocidad de la pantalla y la mantiene rápida un segundo tras cada entrada.",
+            "Рисует с частотой экрана и секунду после ввода не даёт ему замедлиться.",
+            "画面の速度で描画し、入力後1秒間は画面を高速に保ちます。",
+            "화면 속도로 그리고, 입력 후 1초 동안 화면을 빠르게 유지합니다.",
+            "按屏幕速度绘制，并在输入后一秒内保持屏幕高速。",
+            "Desenha na velocidade da tela e a mantém rápida por um segundo após cada entrada.",
+            "Zeichnet im Tempo des Bildschirms und hält ihn nach einer Eingabe eine Sekunde lang schnell.",
+            "Affiche à la vitesse de l’écran et le garde rapide une seconde après une saisie.",
+        ],
+    ),
+    e(
+        Msg::PaceBalancedHint,
+        None,
+        [
+            "Ekranın hızında, ama yalnızca bir şey değişince çizer.",
+            "Draws at the speed of the screen, but only when something changes.",
+            "Dibuja a la velocidad de la pantalla, pero solo cuando algo cambia.",
+            "Рисует с частотой экрана, но только когда что-то меняется.",
+            "画面の速度で描画しますが、変化があったときだけです。",
+            "화면 속도로 그리지만 변경이 있을 때만 그립니다.",
+            "按屏幕速度绘制，但仅在有变化时。",
+            "Desenha na velocidade da tela, mas só quando algo muda.",
+            "Zeichnet im Tempo des Bildschirms, aber nur, wenn sich etwas ändert.",
+            "Affiche à la vitesse de l’écran, mais seulement quand quelque chose change.",
+        ],
+    ),
+    e(
+        Msg::PaceSaverHint,
+        None,
+        [
+            "Saniyede en çok 30 kez çizer ve hareketleri azaltır.",
+            "Draws at most 30 times a second and reduces motion.",
+            "Dibuja como máximo 30 veces por segundo y reduce el movimiento.",
+            "Рисует не чаще 30 раз в секунду и уменьшает движение.",
+            "最大で毎秒30回描画し、動きを減らします。",
+            "초당 최대 30번 그리고 움직임을 줄입니다.",
+            "每秒最多绘制 30 次，并减少动态效果。",
+            "Desenha no máximo 30 vezes por segundo e reduz o movimento.",
+            "Zeichnet höchstens 30-mal pro Sekunde und verringert Bewegung.",
+            "Affiche au plus 30 fois par seconde et réduit les animations.",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -20786,7 +20973,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::GroupsNone as usize + 1,
+            Msg::PaceSaverHint as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

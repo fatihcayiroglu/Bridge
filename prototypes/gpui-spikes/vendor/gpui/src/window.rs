@@ -1028,7 +1028,16 @@ impl Window {
             let needs_present = needs_present.clone();
             let next_frame_callbacks = next_frame_callbacks.clone();
             let last_input_timestamp = last_input_timestamp.clone();
+            let mut last_frame: Option<Instant> = None;
             move |request_frame_options| {
+                let must = request_frame_options.require_presentation
+                    || request_frame_options.force_render;
+                if !must && last_frame.is_some_and(|at| crate::pace::too_soon(at.elapsed())) {
+                    handle
+                        .update(&mut cx, |_, window, _| window.complete_frame())
+                        .log_err();
+                    return;
+                }
                 let next_frame_callbacks = next_frame_callbacks.take();
                 if !next_frame_callbacks.is_empty() {
                     handle
@@ -1044,9 +1053,13 @@ impl Window {
                 // last input to prevent the display from underclocking the refresh rate.
                 let needs_present = request_frame_options.require_presentation
                     || needs_present.get()
-                    || (active.get()
+                    || (crate::pace::holds()
+                        && active.get()
                         && last_input_timestamp.get().elapsed() < Duration::from_secs(1));
 
+                if invalidator.is_dirty() || needs_present || request_frame_options.force_render {
+                    last_frame = Some(Instant::now());
+                }
                 if invalidator.is_dirty() || request_frame_options.force_render {
                     measure("frame duration", || {
                         handle

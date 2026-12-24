@@ -51,6 +51,8 @@ pub(super) enum Grab {
 }
 
 pub(crate) struct Studio {
+    /// The computer runs on its battery, or draws without a graphics card.
+    sparing: bool,
     pub colour: Entity<TextField>,
     pub font: Entity<TextField>,
     pub name: Entity<TextField>,
@@ -110,6 +112,7 @@ impl Studio {
             .detach();
         }
         Studio {
+            sparing: false,
             colour,
             font,
             name,
@@ -191,6 +194,14 @@ fn show_picture(dir: &Path, name: &str, blur: u32) -> Option<RenderImage> {
     Some(RenderImage::new([image::Frame::new(picture)]))
 }
 
+/// Without a graphics card every picture costs the processor.
+fn drawn_by_the_processor(cx: &mut App) -> bool {
+    cx.windows().into_iter().any(|window| {
+        let specs = window.update(cx, |_, window, _| window.gpu_specs());
+        specs.is_ok_and(|specs| specs.is_some_and(|specs| specs.is_software_emulated))
+    })
+}
+
 impl ClientView {
     // ── the looks and the window ──
 
@@ -210,6 +221,13 @@ impl ClientView {
             cx.background_executor().timer(PROVEN).await;
             let _ = this.update(cx, |v, _| v.state.looks_are_good());
             while this.update(cx, |v, cx| v.follow_rules(cx)).is_ok() {
+                let power = cx.background_executor();
+                let power = power.spawn(async { bridge_shell::battery::on_battery() });
+                let on_battery = power.await.unwrap_or(false);
+                let _ = this.update(cx, |v, cx| {
+                    v.studio.sparing = on_battery || drawn_by_the_processor(cx);
+                    v.set_pace();
+                });
                 cx.background_executor().timer(LOOK_AT_THE_CLOCK).await;
             }
         })
@@ -220,9 +238,15 @@ impl ClientView {
     /// Everything is drawn again in the look of now.
     fn look_changed(&mut self, cx: &mut Context<Self>) {
         theme::apply(cx);
+        self.set_pace();
         self.measure_again();
         self.fetch_picture(cx);
         cx.notify();
+    }
+
+    fn set_pace(&self) {
+        let (rate, hold) = appearance::worn().pace(self.studio.sparing);
+        gpui::set_frame_pace(rate, hold);
     }
 
     pub(super) fn follow_rules(&mut self, cx: &mut Context<Self>) {
@@ -608,8 +632,9 @@ impl ClientView {
     /// Show the look in a file, without keeping it.
     pub fn offer_look(&mut self, text: &[u8], cx: &mut Context<Self>) {
         match Look::read(text) {
-            Ok((look, unknown)) => {
+            Ok((mut look, unknown)) => {
                 self.state.cancel_look();
+                look.pace_like(self.state.looks.edited());
                 self.try_look("", |on_trial| *on_trial = look, cx);
                 self.state.studio.offered = Some(unknown);
             }
@@ -811,6 +836,7 @@ impl ClientView {
             .child(self.pick_view(Pick::STYLE, cx))
             .child(self.dial_view(Dial::TEXT, cx))
             .child(self.pick_view(Pick::MOTION, cx))
+            .child(self.pace_view(cx))
             .child(note(i18n::t(Msg::SafeLookHint), theme::MUTED).pt_4())
     }
 
@@ -1447,6 +1473,22 @@ impl ClientView {
             .child(self.dial_view(Dial::STROKE, cx))
             .child(self.pick_view(Pick::MOTION, cx))
             .when(!look.calm(), |d| d.child(self.dial_view(Dial::SPEED, cx)))
+            .child(self.pace_view(cx))
+    }
+
+    /// How often the window is drawn, and what that means.
+    fn pace_view(&self, cx: &Context<Self>) -> gpui::Div {
+        let look = self.state.looks.edited();
+        let hint = match look.pick(Pick::PACE) {
+            "performance" => Some(Msg::PacePerformanceHint),
+            "balanced" => Some(Msg::PaceBalancedHint),
+            "saver" => Some(Msg::PaceSaverHint),
+            "custom" => None,
+            _ => Some(Msg::PaceAutoHint),
+        };
+        self.pick_view(Pick::PACE, cx)
+            .children(hint.map(|hint| note(i18n::t(hint), theme::MUTED)))
+            .when(hint.is_none(), |d| d.child(self.dial_view(Dial::RATE, cx)))
     }
 
     fn profiles_page(&self, cx: &Context<Self>) -> gpui::Div {
@@ -1756,12 +1798,14 @@ mod tests {
         let mut other = Look::default();
         other.name = "Deniz".into();
         other.arrange_like("gaming");
+        other.choose(Pick::PACE, "saver");
         view.update(cx, |v, cx| v.offer_look(other.export().as_bytes(), cx));
         cx.run_until_parked();
         let count =
             |cx: &mut VisualTestContext| view.read_with(cx, |v, _| v.state.looks.profiles().len());
         assert_eq!(count(cx), 1);
         assert_eq!(look(&view, cx).name, "Deniz");
+        assert_eq!(look(&view, cx).pick(Pick::PACE), "auto");
         press(&view, cx, "look-add");
         assert_eq!(count(cx), 2);
         view.update(cx, |v, cx| {

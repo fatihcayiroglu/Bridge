@@ -8,7 +8,7 @@ use gpui::{
     SharedString, Stateful, Window, div, hsla, point, prelude::*, px,
 };
 
-use crate::appearance::{self, Dial, Pick};
+use crate::appearance::{self, Dial};
 use crate::icons::{Icon, icon};
 use crate::press::Press;
 use crate::theme::{self, Paint};
@@ -317,7 +317,7 @@ pub fn nothing(sign: Icon, title: impl Into<SharedString>, hint: impl Into<Share
 
 /// Comes into sight, unless the person wants things to stay calm.
 pub fn appear(what: Div, id: &'static str) -> AnyElement {
-    if appearance::picked(Pick::MOTION) == "calm" {
+    if appearance::worn().calm() {
         return what.into_any_element();
     }
     let length = 0.11 / (appearance::dial(Dial::SPEED) / 100.);
