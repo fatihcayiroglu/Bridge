@@ -45,6 +45,14 @@ When bringing in a GPUI security update, compare its window APIs with the Bridge
 - `gpui/src/svg_renderer.rs`: an SVG larger than 4096 × 4096 points in area is refused. The size comes from the file,
   so a few bytes sent by somebody else could ask for any amount of memory.
 
+## Windows (2026-12-24)
+
+- `gpui/src/platform.rs`, `window.rs`, `platform/windows/window.rs`: `PlatformWindow::show_first`. A window is created
+  hidden and shown once its accessibility adapter is there. Without this the program ended at every start on Windows:
+  the adapter refuses a window that can already be seen.
+- `gpui/src/awake.rs` (new), `gpui.rs`, `window.rs`, `platform/windows/platform.rs`: the thread that follows the screen
+  rests while nothing is to be drawn, in place of waking 144 times a second on a screen of 144 Hz.
+
 ## Measurements (2026-12-24)
 
 - `gpui/src/pulse.rs` (new), `gpui.rs`, `window.rs`: `gpui::take_frame_pulse` counts the pictures shown since the last call and

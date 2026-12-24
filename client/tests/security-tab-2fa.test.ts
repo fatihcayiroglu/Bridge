@@ -523,6 +523,73 @@ describe('oturumlar', () => {
     expect(el('sec-sessions-end-others')).toBeNull();
   });
 
+  async function openWith(sessions: () => Yanit) {
+    yonlendir = (url) => (url.includes('/api/me/sessions') ? sessions() : yanit(200, { enabled: false }));
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    instance = mount(SecurityTab, { target: host, props: { store: sahteStore } });
+    await bekle();
+  }
+
+  it('sunucu söylemezse ya da tuhaf bir şey söylerse liste yoktur, sekme çalışmayı sürdürür', async () => {
+    const answers: Array<() => Yanit> = [
+      () => yanit(500, {}), () => yanit(200, { sessions: 'yok', activity: {} }), () => { throw new Error('ağ yok'); },
+    ];
+    for (const answer of answers) {
+      await openWith(answer);
+      expect(el('sec-session-list')).toBeNull();
+      expect(el('sec-activity')).toBeNull();
+      expect(host.querySelectorAll('.sec-section').length).toBeGreaterThan(0);
+      unmount(instance!);
+      instance = null;
+      host.remove();
+    }
+  });
+
+  it('adını ya da zamanını bilmediği oturumu uydurmaz', async () => {
+    await openWith(() => yanit(200, { sessions: [
+      { id: 'a', client: null, startedAt: null, usedAt: null, current: false },
+      { id: 'b', client: 'yeni-uygulama/yeni-sistem', startedAt: 1, usedAt: 2, current: false },
+      { id: 'c', client: 'safari', startedAt: 1, usedAt: 2, current: true },
+    ], activity: [] }));
+    const rows = [...el('sec-session-list')!.querySelectorAll('li')].map((row) => row.textContent!);
+    expect(rows[0]).toMatch(/Bilinmeyen uygulama/);
+    expect(rows[0]).toMatch(/Açılış: — · Son kullanım: —/);
+    expect(rows[1]).toMatch(/Bilinmeyen uygulama/);
+    expect(rows[1]).not.toMatch(/yeni-/);
+    expect(rows[2]).toMatch(/Safari/);
+    expect(rows[2]).not.toMatch(/Safari ·/);
+  });
+
+  it('her güvenlik olayının bir adı vardır', async () => {
+    const kinds = ['sign_in', 'session_ended', 'other_sessions_ended', 'signed_out_everywhere', 'password_changed',
+      'two_factor_on', 'two_factor_off', 'backup_codes_new', 'passkey_added', 'passkey_removed'];
+    await openWith(() => yanit(200, { sessions: [], activity: kinds.map((kind) => ({ kind, client: 'edge/windows', createdAt: 5 })) }));
+    const rows = [...el('sec-activity')!.querySelectorAll('li')].map((row) => row.textContent!);
+    expect(new Set(rows).size).toBe(kinds.length);
+    for (const row of rows) {
+      expect(row).toMatch(/Edge · Windows/);
+      expect(row).not.toMatch(/_/);
+    }
+  });
+
+  it('ikinci tıklama aynı oturumu bir daha kapatmaya çalışmaz; önceden kapanmış oturum hata değildir', async () => {
+    await openTab();
+    const before = yonlendir;
+    yonlendir = (url, init) => {
+      if (init?.method !== 'DELETE') return before(url, init);
+      open = [laptop];
+      return yanit(404, {});
+    };
+    const button = el('sec-session-end')!;
+    button.click();
+    button.click();
+    await bekle();
+    expect(cagrilar.filter((c) => c.init?.method === 'DELETE' && c.url.endsWith('s%202'))).toHaveLength(1);
+    expect(el('sec-sessions-error')).toBeNull();
+    expect(el('sec-session-end')).toBeNull();
+  });
+
   it('diğerleri birlikte kapatılır', async () => {
     await openTab();
     tikla('sec-sessions-end-others');

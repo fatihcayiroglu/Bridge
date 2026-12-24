@@ -16,10 +16,13 @@
 //!
 //! [`pipe`] holds the second, separately documented FFI module: the owner-only security
 //! descriptor for the sidecar named pipe (token user SID, SDDL, pipe creation).
+//! `usage` is the third: how much of the computer this program takes.
 
 use std::fmt;
 
 pub mod pipe;
+#[cfg(all(windows, feature = "usage"))]
+pub mod usage;
 
 use zeroize::Zeroizing;
 

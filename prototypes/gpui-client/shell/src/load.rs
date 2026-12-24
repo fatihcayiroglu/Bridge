@@ -1,6 +1,8 @@
 //! How busy the computer is: its memory and its processor. Read on this computer and kept there.
 
-use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+use sysinfo::System;
+#[cfg(not(windows))]
+use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate};
 
 const MIB: u64 = 1024 * 1024;
 
@@ -20,8 +22,12 @@ pub struct Load {
 #[derive(Debug)]
 pub struct Meter {
     system: System,
+    #[cfg(not(windows))]
     own: Pid,
+    #[cfg(not(windows))]
     read: bool,
+    #[cfg(windows)]
+    used: Option<win_cred_local::usage::Usage>,
     #[cfg(unix)]
     worked: Option<(std::time::Instant, std::time::Duration)>,
 }
@@ -30,8 +36,12 @@ impl Default for Meter {
     fn default() -> Self {
         Self {
             system: System::new(),
+            #[cfg(not(windows))]
             own: Pid::from_u32(std::process::id()),
+            #[cfg(not(windows))]
             read: false,
+            #[cfg(windows)]
+            used: None,
             #[cfg(unix)]
             worked: None,
         }
@@ -43,6 +53,31 @@ impl Meter {
     /// the first one has nothing about it.
     pub fn read(&mut self) -> Option<Load> {
         self.system.refresh_memory();
+        let (own_memory, own_processor, processor) = self.used()?;
+        let load = Load {
+            memory: self.system.total_memory(),
+            memory_free: self.system.available_memory(),
+            own_memory,
+            own_processor,
+            processor,
+        };
+        (load.memory > 0 && load.memory_free > 0).then_some(load)
+    }
+
+    /// The memory of this program, and what it and everything together took of the processors.
+    #[cfg(windows)]
+    fn used(&mut self) -> Option<(u64, f32, f32)> {
+        let now = win_cred_local::usage::read()?;
+        let before = self.used.replace(now).unwrap_or(now);
+        let all = now.all.saturating_sub(before.all);
+        let of_all = |part: u64| part.min(all) as f32 * 100. / all.max(1) as f32;
+        let idle = now.idle.saturating_sub(before.idle);
+        let own = now.own.saturating_sub(before.own);
+        Some((now.memory, of_all(own), of_all(all.saturating_sub(idle))))
+    }
+
+    #[cfg(not(windows))]
+    fn used(&mut self) -> Option<(u64, f32, f32)> {
         self.system.refresh_cpu_usage();
         self.system.refresh_processes_specifics(
             ProcessesToUpdate::Some(&[self.own]),
@@ -57,20 +92,7 @@ impl Meter {
         } else {
             (0., 0.)
         };
-        let load = Load {
-            memory: self.system.total_memory(),
-            memory_free: self.system.available_memory(),
-            own_memory: own.map_or(0, |p| p.memory()),
-            own_processor,
-            processor,
-        };
-        (load.memory > 0 && load.memory_free > 0).then_some(load)
-    }
-
-    #[cfg(not(unix))]
-    fn own_processor(&mut self) -> f32 {
-        let own = self.system.process(self.own);
-        own.map_or(0., |p| p.cpu_usage())
+        Some((own.map_or(0, |p| p.memory()), own_processor, processor))
     }
 
     /// `sysinfo` works this out only when it reads every program there is.

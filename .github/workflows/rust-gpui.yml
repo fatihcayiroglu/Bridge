@@ -293,7 +293,7 @@ jobs:
           cargo test --locked -p bridge-core --features sqlite,os-keystore --test os_keystore -- --nocapture
 
   # The client on the other two systems it is for. The Linux job says nothing about the code behind
-  # cfg(windows) and cfg(target_os = "macos"). No window, device or signature is involved.
+  # cfg(windows) and cfg(target_os = "macos"). One window is opened at the end; no device or signature.
   gpui-client-native:
     name: GPUI client (${{ matrix.system }})
     runs-on: ${{ matrix.os }}
@@ -336,6 +336,20 @@ jobs:
 
       - name: Test
         run: cargo test --locked --workspace --exclude bridge-voice --no-fail-fast
+
+      # Everything above passed on Windows while the program ended at every start there. It has to open
+      # its window, draw, and leave by itself. Nobody signs in, so nothing goes into a key store.
+      - name: Starts and draws
+        if: '!cancelled()'
+        timeout-minutes: 25
+        run: |
+          mkdir "$RUNNER_TEMP/first-start"
+          export GPUI_FRAME_STATS="$RUNNER_TEMP/first-start/frames.csv"
+          cargo run --locked -p bridge-gpui-client --bin bridge-gpui -- \
+            --data-dir "$RUNNER_TEMP/first-start/data" --url http://127.0.0.1:9 --exit-after 10
+          drawn=$(grep -c ',d,' "$GPUI_FRAME_STATS" || true)
+          echo "pictures drawn: $drawn"
+          test "$drawn" -ge 1
 
       # These measure real time and the runners have few virtual cores: one after another. Run side by
       # side, they kept the audio threads and the independent probe waiting for up to 20 ms (Windows,

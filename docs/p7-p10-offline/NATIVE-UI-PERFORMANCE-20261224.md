@@ -71,3 +71,36 @@ draws nothing; it takes 3–4 ticks of 10 ms in six seconds, with the load read 
 Sixteen endless loops on sixteen threads: the Appearance page said that the processor is busy and movement was off;
 after the loops ended both went back by themselves. Short memory was only tried with made-up readings in tests, not on
 a computer that was short of it.
+
+## The first run on a real computer (Windows, 2026-12-24)
+
+Everything above was drawn in software under Linux. This was measured on a laptop: Windows 11, Ryzen with
+its own AMD graphics (the program chose that one), 1920 × 1080 at 144 Hz, 125 % scaling, mains power, release build, window of
+1294 × 838, signed in to a server on the same computer, one text channel open.
+
+**Until this day the program could not start on Windows at all.** It compiled there and its tests passed in CI, but
+the window was made visible before the accessibility adapter was attached, and the adapter ends the program
+then. It is fixed, and CI now starts the program on Windows and macOS and counts the pictures it draws.
+
+| | before | now |
+|---|---|---|
+| Starts | no | yes, with code 0 when it leaves |
+| Window there (first run, later runs) | – | 1.1 s, 0.5 s |
+| Memory shown by the task manager's sources: working set / private / committed | 85–103 / 35–47 / 96–108 MB | 78 / 30 / 90 MB |
+| Graphics memory: dedicated / shared | 11 / 28 MB | 11 / 28 MB |
+| Processor time in 10 s of doing nothing | 250 ms | 31–62 ms |
+| Processor time of the first look at the load, 10 s after the start | 830 ms | 31 ms |
+| One picture while turning the wheel: made / handed over, middle | 4.2 / 0.4 ms | 4.0 / 0.4 ms |
+| The same, the slowest 5 % | 4.9 / 1.0 ms | 5.4 / 0.6 ms |
+| Between two pictures, middle / slowest 5 % | – | 7.0 / 8.8 ms (the screen shows one every 6.9 ms) |
+
+"Before" is the same day's build with only the start repaired. What changed:
+
+- The thread that follows the screen woke the program 144 times a second for as long as it was open. It now rests when
+  nothing moves (`vendor/gpui/src/awake.rs`).
+- The load of the computer was read through Windows' performance counters, whose first use loads every counter library there is.
+  It is asked directly now (`rust/win-cred-local/src/usage.rs`).
+
+What this does not say: nothing about channels full of pictures, a call, a long session, a computer with 4 GB, the NVIDIA
+card, Linux or macOS on a real card, or how it feels to a person: the wheel was turned by messages to the window, and "between
+two pictures" is when the program handed them over, not when the glass lit up.

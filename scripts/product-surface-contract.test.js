@@ -341,7 +341,9 @@ test('backup and restore workflow is checksum-backed and restore is explicitly g
   const backup = read('backup/backup.sh');
   const verify = read('backup/verify-backup.sh');
   const restore = read('backup/restore.sh');
-  assert.match(backup, /gzip -t "\$DUMP_FILE"/);
+  // The dump is read back before it gets its name: a run that was cut off must not look like a backup.
+  assert.match(backup, /gzip -t "\$DUMP_FILE\.partial"\n(?:#.*\n)*mv "\$DUMP_FILE\.partial" "\$DUMP_FILE"\n/);
+  assert.doesNotMatch(backup, /> "\$DUMP_FILE"/);
   // Final21 Faz 19: the sidecar must name the dump RELATIVELY — verify-backup.sh runs
   // `sha256sum -c` inside the dump's own directory, so an absolute path failed for every copied
   // or downloaded backup.

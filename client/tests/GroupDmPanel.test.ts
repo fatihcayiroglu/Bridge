@@ -217,6 +217,9 @@ describe('GroupDmPanel — grup açma', () => {
     await new Promise(r => setTimeout(r, 20));
     await fireEvent.click(container.querySelector('.gdm-item') as HTMLElement);
     await new Promise(r => setTimeout(r, 20));
+    for (const other of [{ conversationId: 'başka grup' }, {}, null]) handlers.get('e2ee:log')!(other);
+    flushSync();
+    expect(container.querySelector('.gdm-encrypted')).toBeNull();
     handlers.get('e2ee:log')!({ conversationId: 'g1', position: 1 });
     handlers.get('gdm:updated')!({ ...mockGroups[0], name: 'Yeni ad' });
     flushSync();

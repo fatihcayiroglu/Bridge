@@ -118,6 +118,7 @@ impl WindowInvalidator {
         inner.dirty_views.insert(entity);
         if inner.draw_phase == DrawPhase::None {
             inner.dirty = true;
+            crate::awake::want();
             cx.push_effect(Effect::Notify { emitter: entity });
             true
         } else {
@@ -130,6 +131,9 @@ impl WindowInvalidator {
     }
 
     pub fn set_dirty(&self, dirty: bool) {
+        if dirty {
+            crate::awake::want();
+        }
         self.inner.borrow_mut().dirty = dirty
     }
 
@@ -976,6 +980,7 @@ impl Window {
 
         #[cfg(feature = "accesskit")]
         let accessibility = crate::accessibility::WindowAccessibility::new(&*platform_window);
+        platform_window.show_first();
 
         let tab_bar_visible = platform_window.tab_bar_visible();
         SystemWindowTabController::init_visible(cx, tab_bar_visible);
@@ -1033,6 +1038,9 @@ impl Window {
                 let must = request_frame_options.require_presentation
                     || request_frame_options.force_render;
                 if !must && last_frame.is_some_and(|at| crate::pace::too_soon(at.elapsed())) {
+                    if invalidator.is_dirty() {
+                        crate::awake::want();
+                    }
                     handle
                         .update(&mut cx, |_, window, _| window.complete_frame())
                         .log_err();
@@ -1675,6 +1683,7 @@ impl Window {
 
     /// Schedule the given closure to be run directly after the current frame is rendered.
     pub fn on_next_frame(&self, callback: impl FnOnce(&mut Window, &mut App) + 'static) {
+        crate::awake::want();
         RefCell::borrow_mut(&self.next_frame_callbacks).push(Box::new(callback));
     }
 
@@ -2012,6 +2021,7 @@ impl Window {
         self.reset_cursor_style(cx);
         self.refreshing = false;
         self.invalidator.set_phase(DrawPhase::None);
+        crate::awake::want();
         self.needs_present.set(true);
 
         ArenaClearNeeded
@@ -3619,6 +3629,7 @@ impl Window {
     /// Dispatch a mouse or keyboard event on the window.
     #[profiling::function]
     pub fn dispatch_event(&mut self, event: PlatformInput, cx: &mut App) -> DispatchEventResult {
+        crate::awake::want();
         self.last_input_timestamp.set(Instant::now());
         // Handlers may set this to false by calling `stop_propagation`.
         cx.propagate_event = true;

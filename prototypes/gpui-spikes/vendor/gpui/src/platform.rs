@@ -544,6 +544,9 @@ pub(crate) trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     }
     fn request_decorations(&self, _decorations: WindowDecorations) {}
     fn show_window_menu(&self, _position: Point<Pixels>) {}
+    /// Bridge fork: make a window that asked for `show` visible. Windows creates it hidden, because
+    /// the accessibility adapter must be there before anybody can see the window (it panics otherwise).
+    fn show_first(&self) {}
     fn start_window_move(&self) {}
     fn start_window_resize(&self, _edge: ResizeEdge) {}
     fn window_decorations(&self) -> Decorations {

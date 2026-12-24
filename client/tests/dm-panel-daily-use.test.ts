@@ -397,9 +397,11 @@ describe('şifreli konuşma', () => {
 
   it('açıkken şifrelenirse yazma alanı kalkar; başka konuşmanınki kalkmaz', async () => {
     await openConversation();
-    socket.fire('e2ee:log', { conversationId: 'dm-b', position: 1 });
-    await flush();
-    expect(composer()).not.toBeNull();
+    for (const other of [{ conversationId: 'dm-b', position: 1 }, {}, null]) {
+      socket.fire('e2ee:log', other);
+      await flush();
+      expect(composer()).not.toBeNull();
+    }
     socket.fire('e2ee:log', { conversationId: 'dm-a', position: 1 });
     await flush();
     expect(composer()).toBeNull();
