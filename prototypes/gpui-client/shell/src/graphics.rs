@@ -62,7 +62,8 @@ mod tests {
     fn a_client_counts_once_however_many_files_it_has() {
         let amd = "pos:\t0\ndrm-driver:\tamdgpu\ndrm-client-id:\t7\n\
                    drm-memory-vram:\t2048 KiB\ndrm-resident-vram:\t2048 KiB\ndrm-memory-gtt:\t99 KiB\n";
-        let intel = "drm-client-id:\t9\ndrm-resident-local0:\t1 MiB\ndrm-resident-system0:\t5 MiB\n";
+        let intel =
+            "drm-client-id:\t9\ndrm-resident-local0:\t1 MiB\ndrm-resident-system0:\t5 MiB\n";
         let files = [amd, amd, intel, "pos:\t0\n"].map(String::from);
         assert_eq!(held(files.into_iter()), Some(3 << 20));
     }

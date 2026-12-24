@@ -22,8 +22,8 @@ pub struct Meter {
     system: System,
     own: Pid,
     read: bool,
-    #[cfg(target_os = "linux")]
-    worked: Option<(std::time::Instant, u64)>,
+    #[cfg(unix)]
+    worked: Option<(std::time::Instant, std::time::Duration)>,
 }
 
 impl Default for Meter {
@@ -32,7 +32,7 @@ impl Default for Meter {
             system: System::new(),
             own: Pid::from_u32(std::process::id()),
             read: false,
-            #[cfg(target_os = "linux")]
+            #[cfg(unix)]
             worked: None,
         }
     }
@@ -67,35 +67,25 @@ impl Meter {
         (load.memory > 0 && load.memory_free > 0).then_some(load)
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(unix))]
     fn own_processor(&mut self) -> f32 {
         let own = self.system.process(self.own);
         own.map_or(0., |p| p.cpu_usage())
     }
 
     /// `sysinfo` works this out only when it reads every program there is.
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     fn own_processor(&mut self) -> f32 {
+        use rustix::time::{ClockId, clock_gettime};
         let now = std::time::Instant::now();
-        let stat = std::fs::read_to_string("/proc/self/stat");
-        let Some(ticks) = stat.ok().and_then(|stat| ticks(&stat)) else {
+        let worked = clock_gettime(ClockId::ProcessCPUTime);
+        let worked = worked.try_into().unwrap_or_default();
+        let Some((then, before)) = self.worked.replace((now, worked)) else {
             return 0.;
         };
-        let Some((then, before)) = self.worked.replace((now, ticks)) else {
-            return 0.;
-        };
-        // The kernel tells it in hundredths of a second (`USER_HZ`), whatever it counts in.
         let took = (now - then).as_secs_f32().max(0.001);
-        ticks.saturating_sub(before) as f32 / took
+        worked.saturating_sub(before).as_secs_f32() * 100. / took
     }
-}
-
-/// Time in the program and in the kernel for it. The name before may contain anything.
-#[cfg(target_os = "linux")]
-fn ticks(stat: &str) -> Option<u64> {
-    let mut fields = stat.rsplit_once(')')?.1.split_whitespace().skip(11);
-    let mut next = || fields.next()?.parse::<u64>().ok();
-    Some(next()? + next()?)
 }
 
 /// What the computer is short of. It takes two readings in a row to say so of the processor, and
@@ -167,14 +157,6 @@ mod tests {
             strain = strain.after(&load(free, 0.));
             assert_eq!(strain.memory, short, "{free}");
         }
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn a_strange_name_moves_nothing() {
-        let stat = "7 (a) b (c) S 1 7 7 0 -1 4194560 1 0 0 0 250 31 0 0 20 0 1 0 100";
-        assert_eq!(ticks(stat), Some(281));
-        assert_eq!(ticks("7 (a"), None);
     }
 
     #[test]

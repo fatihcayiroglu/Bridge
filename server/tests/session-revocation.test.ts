@@ -1,4 +1,7 @@
-import { disconnectUserSockets } from '../lib/sessionRevocation';
+import { disconnectLiveSession, disconnectLiveUserSessions, disconnectUserSockets } from '../lib/sessionRevocation';
+
+const mockGetIo = jest.fn();
+jest.mock('../socket', () => ({ getIo: () => mockGetIo() }));
 
 describe('live session socket revocation', () => {
   it('emits revocation and disconnects every socket in the canonical user room', async () => {
@@ -29,5 +32,27 @@ describe('live session socket revocation', () => {
     expect(io.in.mock.calls).toEqual([['user:u1'], ['user:u1'], ['user:u1']]);
     expect(emit).toHaveBeenCalledWith('auth:revoked', { reason: 'password_changed' });
     expect(disconnectSockets).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('live connections of one session', () => {
+  const socket = { emit: jest.fn(), disconnect: jest.fn() };
+  const room = { emit: jest.fn(), disconnectSockets: jest.fn(), fetchSockets: jest.fn(async () => [socket]) };
+  const io = { in: jest.fn((_room: string) => room) };
+
+  it('are closed without touching the other sessions of the person', async () => {
+    mockGetIo.mockReturnValue(io);
+    await expect(disconnectLiveSession('sid-1', 'session_ended')).resolves.toBe(1);
+    expect(io.in.mock.calls).toEqual([['session:sid-1']]);
+    expect(socket.disconnect).toHaveBeenCalledWith(true);
+    io.in.mockClear();
+    await expect(disconnectLiveUserSessions('u1', 'logout_all')).resolves.toBe(1);
+    expect(io.in.mock.calls).toEqual([['user:u1']]);
+  });
+
+  it('that could not be closed are not reported as closed', async () => {
+    mockGetIo.mockImplementation(() => { throw new Error('no socket server'); });
+    await expect(disconnectLiveSession('sid-1', 'session_ended')).rejects.toThrow('no socket server');
+    await expect(disconnectLiveUserSessions('u1', 'logout_all')).rejects.toThrow('no socket server');
   });
 });

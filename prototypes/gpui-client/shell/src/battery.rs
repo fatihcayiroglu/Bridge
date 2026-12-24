@@ -35,7 +35,9 @@ fn left() -> Option<u8> {
 #[cfg(any(test, target_os = "macos"))]
 fn percent(said: &str) -> Option<u8> {
     let before = said.split_once('%')?.0;
-    let start = before.rfind(|c: char| !c.is_ascii_digit()).map_or(0, |i| i + 1);
+    let start = before
+        .rfind(|c: char| !c.is_ascii_digit())
+        .map_or(0, |i| i + 1);
     before[start..].parse().ok()
 }
 
@@ -45,10 +47,7 @@ fn left() -> Option<u8> {
     if PowerManager::BatteryStatus().ok()? == BatteryStatus::NotPresent {
         return None;
     }
-    PowerManager::RemainingChargePercent()
-        .ok()?
-        .try_into()
-        .ok()
+    PowerManager::RemainingChargePercent().ok()?.try_into().ok()
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]

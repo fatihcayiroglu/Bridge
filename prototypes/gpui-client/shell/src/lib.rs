@@ -7,10 +7,10 @@
 #![forbid(unsafe_code)]
 
 pub mod battery;
-pub mod graphics;
 pub mod deeplink;
 pub mod fsutil;
 pub mod global_hotkeys;
+pub mod graphics;
 pub mod load;
 pub mod notify;
 pub mod ptt;

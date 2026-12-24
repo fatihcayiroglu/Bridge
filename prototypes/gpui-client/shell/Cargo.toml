@@ -34,6 +34,10 @@ png = "0.18"
 # Memory and processor load (same version the lock file already has).
 sysinfo = { version = "0.31.4", default-features = false, features = ["system"] }
 
+# The time this program has worked (same version the lock file already has).
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "time"] }
+
 # Linux tray: StatusNotifierItem + dbusmenu over D-Bus, no GTK.
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 ksni = { version = "0.3.8", default-features = false, features = ["blocking", "async-io"] }
