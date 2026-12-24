@@ -230,6 +230,19 @@ impl Api {
         &self.base
     }
 
+    /// How long the server takes to answer over the connection that everything else uses.
+    pub async fn round_trip(&self) -> Result<std::time::Duration> {
+        let url = format!("{}/api/health/live", self.base);
+        let start = std::time::Instant::now();
+        let sent = self.http.get(url).send().await;
+        let answer = sent.map_err(|e| ApiError::Transport(e.to_string()))?;
+        if !answer.status().is_success() {
+            let (status, body) = (answer.status().as_u16(), String::new());
+            return Err(ApiError::Http { status, body });
+        }
+        Ok(start.elapsed())
+    }
+
     /// Sends a request. One that only reads is sent once more when the connection broke before any
     /// answer: the server may close an idle one at the very moment it is used again.
     pub(crate) async fn deliver(

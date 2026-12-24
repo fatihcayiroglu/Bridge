@@ -25,6 +25,8 @@ mod executor;
 mod frame_stats;
 mod pace;
 pub use pace::set_frame_pace;
+mod pulse;
+pub use pulse::{FramePulse, take_frame_pulse};
 mod geometry;
 mod global;
 mod input;

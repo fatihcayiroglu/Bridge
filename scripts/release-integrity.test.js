@@ -661,6 +661,7 @@ test('tenant-isolation inventory: every room a socket can join is evicted on mem
   assert.ok(rows.some((r) => r.file === 'socket/handlers/activities/draw-together.ts' && r.prefix === 'draw'));
   assert.ok(rows.some((r) => r.file === 'socket/handlers/canvas.ts' && r.prefix === 'canvas'));
   assert.ok(rows.some((r) => r.file === 'routes/groupDm.ts' && r.prefix === 'gdm'));
+  assert.ok(rows.some((r) => r.file === 'socket/index.ts' && r.prefix === 'session'), 'a helper from another file');
 });
 
 test('room-join inventory negative controls: a new community room, an unresolvable join and a dropped eviction prefix are reported', async () => {
@@ -669,16 +670,19 @@ test('room-join inventory negative controls: a new community room, an unresolvab
   const file = path.join(dir, 'newroom.ts');
   fs.writeFileSync(file, [
     "socket.join(`secret-feed:${channelId}`);",
+    "import { hidden as far } from './far';",
     'socket.join(someRoomVariable);',
+    'socket.join(far(channelId));',
     "path.join(UPLOAD_DIR, 'x'); ['a'].join(',');",
     "socket.join(`wt:${channelId}`);",
   ].join('\n'));
+  fs.writeFileSync(path.join(dir, 'far.ts'), 'export const hidden = (id: string): string => `far-feed:${id}`;');
   try {
     const full = evictedRoomPrefixes();
     assert.deepEqual(roomJoinInventory([file], full).map((r) => [r.prefix, r.status]),
-      [['secret-feed', 'OPEN'], [null, 'UNRESOLVED'], ['wt', 'evicted']]);
+      [['secret-feed', 'OPEN'], [null, 'UNRESOLVED'], ['far-feed', 'OPEN'], ['wt', 'evicted']]);
     const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'lib', 'liveMembership.ts'), 'utf8').replace(", 'wt'", '');
-    assert.equal(roomJoinInventory([file], evictedRoomPrefixes(src))[2].status, 'OPEN');
+    assert.equal(roomJoinInventory([file], evictedRoomPrefixes(src))[3].status, 'OPEN');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

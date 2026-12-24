@@ -207,6 +207,7 @@ fn voice_status(attempt: u64, channel_id: &str, phase: VoicePhase) -> NetEvent {
             sent_frames: 70,
             peers: 1,
             received_rtp: 64,
+            lost_rtp: 0,
         },
     }
 }
@@ -709,6 +710,7 @@ fn audio_levels_apply_only_while_connected_and_reset_on_leave() {
             sent_frames: 1,
             peers: 0,
             received_rtp: 0,
+            lost_rtp: 0,
         },
     });
     s.apply(NetEvent::AudioLevels(levels));

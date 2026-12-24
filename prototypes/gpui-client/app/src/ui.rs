@@ -70,6 +70,7 @@ mod shell;
 pub(crate) use shell::{in_settings, panel_title};
 mod center;
 mod studio;
+mod vitals;
 
 /// Quick reactions offered on every row that has a reaction contract.
 const QUICK_REACTIONS: [&str; 3] = ["👍", "❤️", "😂"];
@@ -488,6 +489,7 @@ pub struct ClientView {
     /// The signed-in account's encrypted channel outbox, when enabled for the
     /// connected backend (G8 offline messaging; durable like the drafts).
     outbox: Option<ChannelOutbox>,
+    vitals: vitals::Vitals,
     /// Backend the channel outbox was enabled for (`outbox` stays bound to it).
     outbox_base: Option<String>,
     /// Durable chunked-upload sessions for the signed-in account+endpoint (G2), opened
@@ -1018,6 +1020,7 @@ impl ClientView {
             drafts_file: None,
             unkept: None,
             outbox: None,
+            vitals: vitals::Vitals::default(),
             outbox_base: None,
             upload_sessions: None,
             outbox_replaying: false,

@@ -1811,6 +1811,7 @@ mod tests {
                 memory: 8 * GIB,
                 memory_free: free,
                 own_memory: GIB / 8,
+                own_processor: 0.,
                 processor,
             };
             view.update(cx, |v, cx| v.feel(Some(load), cx));

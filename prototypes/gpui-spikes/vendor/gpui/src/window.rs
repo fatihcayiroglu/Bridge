@@ -1061,6 +1061,7 @@ impl Window {
                     last_frame = Some(Instant::now());
                 }
                 if invalidator.is_dirty() || request_frame_options.force_render {
+                    let measured = Instant::now();
                     measure("frame duration", || {
                         handle
                             .update(&mut cx, |_, window, cx| {
@@ -1074,11 +1075,13 @@ impl Window {
                             })
                             .log_err();
                     });
+                    crate::pulse::presented(Some(measured.elapsed()));
                     crate::frame_stats::finish(true);
                 } else if needs_present {
                     handle
                         .update(&mut cx, |_, window, _| window.present())
                         .log_err();
+                    crate::pulse::presented(None);
                     crate::frame_stats::finish(false);
                 }
 
@@ -4428,6 +4431,12 @@ impl Window {
     /// Currently returns None on Mac and Windows.
     pub fn gpu_specs(&self) -> Option<GpuSpecs> {
         self.platform_window.gpu_specs()
+    }
+
+    /// Bridge fork: memory of the graphics card that this process holds, in bytes, where the
+    /// graphics interface of the system tells it.
+    pub fn graphics_memory(&self) -> Option<u64> {
+        self.platform_window.graphics_memory()
     }
 
     /// Perform titlebar double-click action.

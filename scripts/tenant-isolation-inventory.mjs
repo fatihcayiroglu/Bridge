@@ -335,6 +335,7 @@ const NOT_SERVER_OWNED = new Map([
   ['dm', 'direct conversation: participants only, joined after a participant check'],
   ['gdm', 'group DM: removed with socketsLeave when the member leaves the group (routes/groupDm.ts)'],
   ['gdm:voice', 'group DM call: same lifecycle as gdm'],
+  ['session', 'one signed-in session of the account: only for closing its sockets when it is ended (lib/sessionRevocation.ts)'],
   ['bot', 'one bot connection, its own identity'],
   ['discover', 'public discovery feed: public data only'],
 ]);
@@ -368,6 +369,28 @@ const CONST_ROOM = new RegExp(String.raw`(?:const|let)\s+(\w+)\s*=\s*` + QUOTE +
 const LITERAL_ROOM = new RegExp('^' + QUOTE + PREFIX);
 const JOIN_SITE = /(?:\b(\w+)|\))\??\.(join|socketsJoin)\??\.?\(\s*([^)]{0,80})/g;
 
+const IMPORT_SITE = /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*['"](\.[^'"]*)['"]/g;
+
+function helperRooms(src) {
+  return [...src.matchAll(HELPER_ROOM)].map((m) => [m[1] || m[2], m[3]]);
+}
+
+// A room-building helper may live in another file of the server: follow the import to where it is written.
+function importedHelperRooms(src, file) {
+  const out = [];
+  for (const [, names, from] of src.matchAll(IMPORT_SITE)) {
+    const base = path.resolve(path.dirname(file), from);
+    const source = [`${base}.ts`, path.join(base, 'index.ts')].find((f) => fs.existsSync(f));
+    if (!source) continue;
+    const there = new Map(helperRooms(stripComments(fs.readFileSync(source, 'utf8'))));
+    for (const name of names.split(',')) {
+      const [original, local = original] = name.trim().split(/\s+as\s+/);
+      if (there.has(original)) out.push([local, there.get(original)]);
+    }
+  }
+  return out;
+}
+
 export function roomJoinInventory(
   files = ['socket', 'routes', 'lib', 'app'].map((d) => path.join(root, 'server', d)).filter((d) => fs.existsSync(d)).flatMap(serverSourceFiles),
   evicted = evictedRoomPrefixes(),
@@ -376,7 +399,7 @@ export function roomJoinInventory(
   for (const file of files) {
     const src = stripComments(fs.readFileSync(file, 'utf8'));
     const rel = path.relative(path.join(root, 'server'), file).split(path.sep).join('/');
-    const helpers = new Map([...src.matchAll(HELPER_ROOM)].map((m) => [m[1] || m[2], m[3]]));
+    const helpers = new Map([...importedHelperRooms(src, file), ...helperRooms(src)]);
     const consts = new Map([...src.matchAll(CONST_ROOM)].map((m) => [m[1], m[2]]));
     for (const m of src.matchAll(JOIN_SITE)) {
       if (m[2] === 'join' && !/socket$|^s$/i.test(m[1] ?? '')) continue; // path.join, array.join

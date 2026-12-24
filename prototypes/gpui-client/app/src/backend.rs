@@ -1796,6 +1796,13 @@ async fn session(
             Command::Note(cmd) => {
                 let _ = note_commands.send(cmd);
             }
+            Command::Reach => {
+                sends.spawn(async move {
+                    if let Ok(took) = api.round_trip().await {
+                        let _ = ev.send(NetEvent::Reached(took));
+                    }
+                });
+            }
             Command::Stage(cmd) => {
                 let _ = stage_commands.send(cmd);
             }
@@ -2066,6 +2073,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             | Command::Social(_)
             | Command::Call(_)
             | Command::Note(_)
+            | Command::Reach
             | Command::Stage(_)
             | Command::Sealed(_)
             | Command::Shutdown

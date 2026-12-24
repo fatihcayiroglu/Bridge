@@ -643,8 +643,13 @@ pub(super) fn reveal_path_internal(
                     .activation_token(activation_token.map(ashpd::ActivationToken::from))
                     .send(&dir.as_fd())
                     .await
+                    .and_then(|request| request.response())
                 {
-                    Ok(_) => return,
+                    // Somebody who closed the question does not want it asked another way.
+                    Ok(())
+                    | Err(ashpd::Error::Response(ashpd::desktop::ResponseError::Cancelled)) => {
+                        return;
+                    }
                     Err(e) => log::error!("Failed to open with dbus: {}", e),
                 }
                 if path.is_dir() {

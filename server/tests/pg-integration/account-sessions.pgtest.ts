@@ -25,7 +25,7 @@ describe('real PostgreSQL: account sessions', () => {
     const token = await makeRefreshToken(user, { sid: 'pgt-sid-1', client: clientLabel('Firefox/1 Linux') });
     const [before] = await Auth.listSessions(ID);
     const renewed = await rotateRefreshToken(token);
-    expect(renewed?.sid).toBe('pgt-sid-1');
+    expect(renewed).toMatchObject({ sid: 'pgt-sid-1' });
     const after = await Auth.listSessions(ID);
     expect(after).toHaveLength(1);
     expect(after[0]).toMatchObject({ id: 'pgt-sid-1', client: 'firefox/linux', startedAt: before?.startedAt });

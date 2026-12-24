@@ -487,6 +487,7 @@ mod tests {
             sent_frames: 0,
             peers: 1,
             received_rtp: 0,
+            lost_rtp: 0,
         });
         for n in 0..PLAYS as i64 {
             assert_eq!(s.play_sound("pop", n).len(), 2);

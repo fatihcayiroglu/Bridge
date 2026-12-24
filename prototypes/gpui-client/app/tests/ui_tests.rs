@@ -962,6 +962,7 @@ fn voice_shortcuts_toggle_mute_deafen_and_push_to_talk_with_f8(cx: &mut TestAppC
             sent_frames: 0,
             peers: 0,
             received_rtp: 0,
+            lost_rtp: 0,
         },
     });
     assert!(matches!(
@@ -1047,6 +1048,7 @@ fn chess_board_routes_keyboard_moves_and_exposes_the_current_seat_to_accesskit(
             sent_frames: 0,
             peers: 0,
             received_rtp: 0,
+            lost_rtp: 0,
         },
     });
     assert!(matches!(
@@ -1576,6 +1578,7 @@ mod control {
                     sent_frames: 0,
                     peers: 1,
                     received_rtp: 0,
+                    lost_rtp: 0,
                 },
             });
             self.feed(NetEvent::Features(Features {
@@ -1914,6 +1917,7 @@ mod world {
                     sent_frames: 0,
                     peers: 1,
                     received_rtp: 0,
+                    lost_rtp: 0,
                 },
             });
             self.feed(NetEvent::Features(features));
@@ -2123,6 +2127,7 @@ mod world {
                 sent_frames: 0,
                 peers: 1,
                 received_rtp: 0,
+                lost_rtp: 0,
             },
         };
         let lose = |h: &mut Harness| {
@@ -3201,6 +3206,7 @@ mod presses {
                 sent_frames: 41,
                 peers: 1,
                 received_rtp: 0,
+                lost_rtp: 0,
             },
         });
         let asked = h.drain();
@@ -3281,6 +3287,7 @@ mod presses {
                 sent_frames: 0,
                 peers: 0,
                 received_rtp: 0,
+                lost_rtp: 0,
             },
         });
         h.drain();

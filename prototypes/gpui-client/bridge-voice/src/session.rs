@@ -69,6 +69,8 @@ pub struct VoiceStats {
     pub sent_frames: u64,
     /// producerId → RTP packets received for that producer's consumer.
     pub received_rtp: HashMap<String, u64>,
+    /// producerId → sound packets of it that never came.
+    pub lost_rtp: HashMap<String, u64>,
     pub consumers: usize,
     pub send_state: String,
     pub recv_state: String,
@@ -1258,6 +1260,28 @@ async fn leave_signaling(rt: &Realtime, generation: u32, channel_id: &str) {
     }
 }
 
+/// Counts the packets of one track that are missing between the ones that came.
+#[derive(Debug, Default)]
+struct Gaps {
+    /// The first and the highest number so far, counted on past 65535.
+    span: Option<(i64, i64)>,
+    came: u64,
+}
+
+impl Gaps {
+    /// Returns how many are missing so far. One that comes late is no longer missing.
+    fn after(&mut self, number: u16) -> u64 {
+        self.came += 1;
+        let (first, high) = self
+            .span
+            .get_or_insert((i64::from(number), i64::from(number)));
+        let step = number.wrapping_sub(*high as u16) as i16;
+        *high = (*high).max(*high + i64::from(step));
+        let sent = high.abs_diff(*first) + 1;
+        sent.saturating_sub(self.came)
+    }
+}
+
 /// Decodes what `track` sends into `sink` until `stop`, counted under `producer`.
 pub(crate) async fn receive_audio(
     track: Arc<TrackRemote>,
@@ -1280,15 +1304,16 @@ pub(crate) async fn receive_audio(
             }
         }
     });
+    let mut gaps = Gaps::default();
     while !stop.load(Ordering::Relaxed) {
         match track.read_rtp().await {
             Ok((pkt, _)) => {
-                *stats
-                    .lock()
-                    .unwrap()
-                    .received_rtp
-                    .entry(producer.clone())
-                    .or_default() += 1;
+                let lost = gaps.after(pkt.header.sequence_number);
+                {
+                    let mut stats = stats.lock().unwrap();
+                    *stats.received_rtp.entry(producer.clone()).or_default() += 1;
+                    stats.lost_rtp.insert(producer.clone(), lost);
+                }
                 if matches!(
                     tx.try_send(pkt.payload),
                     Err(std::sync::mpsc::TrySendError::Disconnected(_))
@@ -1567,5 +1592,24 @@ mod settling_tests {
         );
         assert!(!in_flight.get());
         assert!(start.elapsed() <= GENERATION_CHECK_INTERVAL);
+    }
+}
+
+#[cfg(test)]
+mod gaps_tests {
+    use super::Gaps;
+
+    fn lost(numbers: &[u16]) -> u64 {
+        let mut gaps = Gaps::default();
+        numbers.iter().fold(0, |_, number| gaps.after(*number))
+    }
+
+    #[test]
+    fn only_what_never_came_is_lost() {
+        assert_eq!(lost(&[7]), 0);
+        assert_eq!(lost(&[7, 8, 11]), 2);
+        assert_eq!(lost(&[7, 9, 8]), 0, "late");
+        assert_eq!(lost(&[65534, 65535, 1, 2]), 1, "the numbers begin anew");
+        assert_eq!(lost(&[7, 7, 8]), 0, "twice");
     }
 }

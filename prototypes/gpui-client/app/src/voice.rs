@@ -498,6 +498,7 @@ fn publish(
             sent_frames: stats.sent_frames,
             peers: stats.consumers,
             received_rtp: stats.received_rtp.values().sum(),
+            lost_rtp: stats.lost_rtp.values().sum(),
         },
     });
 }

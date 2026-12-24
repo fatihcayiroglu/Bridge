@@ -32,6 +32,7 @@ fn fact(good: Option<bool>, words: impl Into<String>) -> gpui::Div {
 impl ClientView {
     pub(super) fn open_center(&mut self, cx: &mut Context<Self>) -> Vec<Command> {
         self.measure_storage(false, cx);
+        self.watch_vitals(cx);
         self.state.open_security(now_ms() as i64)
     }
 
@@ -71,6 +72,7 @@ impl ClientView {
             .gap_3()
             .child(self.safety_part(cx))
             .child(self.privacy_part(cx))
+            .children(self.vitals_part())
             .child(self.speed_part(cx))
             .children(self.storage_part(cx))
             .into_any_element()

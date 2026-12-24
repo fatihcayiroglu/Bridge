@@ -73,6 +73,8 @@ pub enum SignIn {
 /// Work for the backend (network). The UI never talks to the network directly.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
+    /// See how long the server takes to answer.
+    Reach,
     /// A decision or an input event for Controller Pass.
     Control(ControlCommand),
     /// Something this person does in the 3D world of `channel_id`.
@@ -668,6 +670,8 @@ pub struct VoiceUi {
     /// Remote audio producers currently consumed.
     pub peers: usize,
     pub received_rtp: u64,
+    /// Sound packets that never came.
+    pub lost_rtp: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -706,6 +710,8 @@ impl Features {
 /// Network → UI.
 #[derive(Debug, Clone)]
 pub enum NetEvent {
+    /// How long the server took to answer.
+    Reached(std::time::Duration),
     /// Sent by the server after each connection.
     Features(Features),
     /// News from the 3D world of `channel_id`.
@@ -1069,6 +1075,8 @@ pub struct AppState {
     pub voice: Option<VoiceUi>,
     pub stage: Option<stage::Stage>,
     pub sealed: sealed::Sealed,
+    /// How long the server took to answer the last [`Command::Reach`].
+    pub(crate) reach: Option<std::time::Duration>,
     /// The call with another person, ringing or not.
     pub call: Option<calls::Call>,
     pub notes: notes::Notes,
@@ -1287,6 +1295,7 @@ impl AppState {
             sent_frames: 0,
             peers: 0,
             received_rtp: 0,
+            lost_rtp: 0,
         });
         let bitrate = self.channel(channel_id).and_then(Channel::bitrate);
         vec![Command::JoinVoice {
@@ -3306,6 +3315,10 @@ impl AppState {
                 })
             }
             NetEvent::Stage(ev) => self.apply_stage(ev),
+            NetEvent::Reached(took) => {
+                self.reach = Some(took);
+                vec![]
+            }
             NetEvent::Sealed(ev) => self.apply_sealed(ev),
             NetEvent::Connection(now) => {
                 let mut cmds = self.apply_core(NetEvent::Connection(now));
@@ -3388,6 +3401,7 @@ impl AppState {
             NetEvent::Social(_)
             | NetEvent::Call(_)
             | NetEvent::Note(_)
+            | NetEvent::Reached(_)
             | NetEvent::Stage(_)
             | NetEvent::Sealed(_)
             | NetEvent::Attention(_) => vec![],
@@ -3464,6 +3478,7 @@ impl AppState {
                     voice.sent_frames = 0;
                     voice.peers = 0;
                     voice.received_rtp = 0;
+                    voice.lost_rtp = 0;
                 }
                 if c == ConnState::Online {
                     self.start_waiting_invite()
@@ -4253,6 +4268,14 @@ impl AppState {
     /// Open this panel, or none.
     pub fn show_panel(&mut self, panel: Panel) {
         self.active_panel = (panel != Panel::None).then_some(panel);
+    }
+
+    /// Messages that have not got through yet, and are still tried.
+    pub(crate) fn waiting_to_send(&self) -> usize {
+        let logs = self.logs.values().chain(self.inbox.logs.values());
+        let rows = logs.flat_map(|log| &log.rows);
+        rows.filter(|r| matches!(r.delivery, Delivery::Sending { .. }))
+            .count()
     }
 
     pub(crate) fn is_panel_open(&self, panel: Panel) -> bool {

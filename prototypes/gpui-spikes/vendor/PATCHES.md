@@ -44,3 +44,12 @@ When bringing in a GPUI security update, compare its window APIs with the Bridge
 
 - `gpui/src/svg_renderer.rs`: an SVG larger than 4096 × 4096 points in area is refused. The size comes from the file,
   so a few bytes sent by somebody else could ask for any amount of memory.
+
+## Measurements (2026-12-24)
+
+- `gpui/src/pulse.rs` (new), `gpui.rs`, `window.rs`: `gpui::take_frame_pulse` counts the pictures shown since the last call and
+  the time they took to make.
+- `gpui/src/platform.rs`, `platform/windows/{window,directx_renderer}.rs`: `Window::graphics_memory`, what the program holds
+  on the graphics card. Only Windows answers here.
+- `gpui/src/platform/linux/platform.rs`, `reveal_path_internal`: an answer of the portal that it could not open the folder
+  counted as success. The ordinary way is now tried after it, unless the person closed the question.

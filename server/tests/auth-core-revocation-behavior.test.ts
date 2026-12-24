@@ -167,7 +167,7 @@ describe('refresh rotation fails closed on abnormal rows (in-memory fallback)', 
 
 describe('PostgreSQL atomic rotation result mapping', () => {
   test('an atomic "ok" returns the stored user with a fresh opaque token', async () => {
-    const spy = jest.spyOn(Auth, 'rotateRefreshTokenAtomic').mockResolvedValue({ status: 'ok', user: { _id: 'pg-user', username: 'pg-user' } });
+    const spy = jest.spyOn(Auth, 'rotateRefreshTokenAtomic').mockResolvedValue({ status: 'ok', user: { _id: 'pg-user', username: 'pg-user' }, family: 'pg-family' });
     const result = await rotateRefreshToken('presented-token') as { user: { _id: string }; newToken: string };
     expect(result.user._id).toBe('pg-user');
     expect(result.newToken).toMatch(/^[0-9a-f]{96}$/);
