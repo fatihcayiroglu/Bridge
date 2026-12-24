@@ -238,6 +238,8 @@ const ALLOWED_COLUMNS = new Set([
   // P7 D2 x B5 migration 090: recorded visibility of a gone channel's reports
   // (written by raw SQL in lib/reportChannelVisibility.ts; read with the row).
   'channelVisibility',
+  // Migration 110: appeals against moderation (AppealRepository uses its own SQL).
+  'decisionId', 'appellantId', 'originalActorId', 'statement', 'appealState', 'decidedAt', 'submittedAt', 'reasonCode', 'answer',
 ]);
 
 /**

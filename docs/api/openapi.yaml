@@ -1062,6 +1062,170 @@ paths:
         '404':
           description: Kullanıcı bulunamadı
       operationId: get_federation_actor_username
+  /appeals:
+    get:
+      tags:
+      - Moderation
+      summary: Hakkımda verilen yasaklama, susturma ve atma kararları ile itirazlarım
+      operationId: listMyAppeals
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Son 30 günün kararları ve itirazlar; kararı verenin adı yoktur
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - Moderation
+      summary: Bir karara itiraz et
+      operationId: createAppeal
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - decisionId
+              - statement
+              properties:
+                decisionId:
+                  type: string
+                statement:
+                  type: string
+                  maxLength: 2000
+      responses:
+        '201':
+          description: İtiraz alındı
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '400':
+          description: INVALID_APPEAL
+        '404':
+          description: DECISION_NOT_FOUND
+        '409':
+          description: ALREADY_APPEALED ya da APPEAL_WINDOW_CLOSED
+  /appeals/against-owners:
+    get:
+      tags:
+      - Moderation
+      summary: Sunucu sahiplerinin kararlarına itirazlar (kurulum yöneticileri)
+      operationId: listAppealsAgainstOwners
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Bekleyen itirazlar
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: ADMIN_REQUIRED
+  /appeals/{id}/withdraw:
+    post:
+      tags:
+      - Moderation
+      summary: İtirazımı geri çek
+      operationId: withdrawAppeal
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Geri çekildi
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: APPEAL_NOT_FOUND
+        '409':
+          description: APPEAL_ENDED
+  /servers/{serverId}/appeals:
+    get:
+      tags:
+      - Moderation
+      summary: Sunucuda bekleyen itirazlar
+      operationId: listServerAppeals
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: serverId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: İnceleyebileceklerim ve başkasını bekleyenlerin sayısı
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: MISSING_PERMISSION
+  /servers/{serverId}/appeals/{id}/decision:
+    post:
+      tags:
+      - Moderation
+      summary: Bir itirazı karara bağla (ilk kararı veren yapamaz)
+      operationId: decideAppeal
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: serverId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - outcome
+              - reasonCode
+              properties:
+                outcome:
+                  type: string
+                  enum:
+                  - upheld
+                  - overturned
+                reasonCode:
+                  type: string
+                  enum:
+                  - decision_correct
+                  - mistaken
+                  - disproportionate
+                  - new_information
+                answer:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 1000
+      responses:
+        '200':
+          description: Karar kaydedildi; undone, önlemin kaldırılıp kaldırılmadığını söyler
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '400':
+          description: INVALID_DECISION
+        '403':
+          description: MISSING_PERMISSION ya da NOT_THIS_REVIEWER
+        '404':
+          description: APPEAL_NOT_FOUND
+        '409':
+          description: APPEAL_ENDED
   /e2ee/devices/{id}:
     put:
       tags:

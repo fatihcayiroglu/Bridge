@@ -629,6 +629,25 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   "createdAt" BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_audit_server ON audit_logs("serverId");
+CREATE TABLE IF NOT EXISTS moderation_appeals (
+  _id TEXT PRIMARY KEY,
+  "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+  "decisionId" TEXT NOT NULL,
+  action TEXT NOT NULL,
+  "appellantId" TEXT NOT NULL,
+  "originalActorId" TEXT,
+  statement TEXT NOT NULL,
+  "appealState" TEXT NOT NULL,
+  "decidedAt" BIGINT NOT NULL,
+  "submittedAt" BIGINT NOT NULL,
+  "reviewerId" TEXT,
+  "resolvedAt" BIGINT,
+  "reasonCode" TEXT,
+  answer TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_moderation_appeals_once ON moderation_appeals("decisionId");
+CREATE INDEX IF NOT EXISTS idx_moderation_appeals_server ON moderation_appeals("serverId", "appealState", "submittedAt");
+CREATE INDEX IF NOT EXISTS idx_moderation_appeals_appellant ON moderation_appeals("appellantId");
 
 CREATE TABLE IF NOT EXISTS voice_messages (
   _id TEXT PRIMARY KEY,

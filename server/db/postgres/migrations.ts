@@ -971,6 +971,27 @@ const EXTRA_TABLES: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_e2ee_files_conversation ON e2ee_files("conversationId")`,
   `CREATE INDEX IF NOT EXISTS idx_e2ee_files_sender ON e2ee_files("senderUser")`,
   `CREATE INDEX IF NOT EXISTS idx_e2ee_files_age ON e2ee_files("createdAt")`,
+  // Migration 110 — appeals against moderation. (audit_logs."targetId" is added above.)
+  `CREATE TABLE IF NOT EXISTS moderation_appeals (
+  _id TEXT PRIMARY KEY,
+  "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,
+  "decisionId" TEXT NOT NULL,
+  action TEXT NOT NULL,
+  "appellantId" TEXT NOT NULL,
+  "originalActorId" TEXT,
+  statement TEXT NOT NULL,
+  "appealState" TEXT NOT NULL,
+  "decidedAt" BIGINT NOT NULL,
+  "submittedAt" BIGINT NOT NULL,
+  "reviewerId" TEXT,
+  "resolvedAt" BIGINT,
+  "reasonCode" TEXT,
+  answer TEXT
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_moderation_appeals_once ON moderation_appeals("decisionId")`,
+  `CREATE INDEX IF NOT EXISTS idx_moderation_appeals_server ON moderation_appeals("serverId", "appealState", "submittedAt")`,
+  `CREATE INDEX IF NOT EXISTS idx_moderation_appeals_appellant ON moderation_appeals("appellantId")`,
+  `CREATE INDEX IF NOT EXISTS idx_audit_target ON audit_logs("targetId", "createdAt" DESC)`,
   // Migration 107 — the account's avatar in the social world.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "worldAppearance" JSONB`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).

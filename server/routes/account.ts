@@ -145,6 +145,10 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   // The person's own access requests (migration 106), without the operator who closed them.
   { key: 'personalDataRequests', table: 'personal_data_requests', column: 'userId',
     columns: ['_id', 'categories', 'status', 'resolution', 'createdAt', 'dueAt', 'closedAt'] },
+  // Appeals against moderation, without who decided them.
+  { key: 'moderationAppeals',  table: 'moderation_appeals', column: 'appellantId',
+    columns: ['_id', 'serverId', 'decisionId', 'action', 'statement', 'appealState', 'decidedAt', 'submittedAt', 'resolvedAt',
+              'reasonCode', 'answer'] },
   // Encrypted conversations: when and where the person wrote. Only their own devices can read what.
   { key: 'encryptionDevices',  table: 'e2ee_devices',       column: 'userId',
     columns: ['_id', 'client', 'createdAt'] },

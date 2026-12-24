@@ -18,6 +18,7 @@ import Roles             from './RoleRepository';
 import Dms               from './DmRepository';
 import GroupDms          from './GroupDmRepository';
 import E2ee              from './E2eeRepository';
+import Appeals           from './AppealRepository';
 import Bots              from './BotRepository';
 import Threads           from './ThreadRepository';
 import Automod           from './AutomodRepository';
@@ -55,6 +56,7 @@ export {
   Dms,
   GroupDms,
   E2ee,
+  Appeals,
   Threads,
   ScheduledMessages,
   Polls,

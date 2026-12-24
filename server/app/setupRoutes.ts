@@ -54,6 +54,7 @@ import { adminPersonalDataRequestsRouter }  from '../routes/personalDataRequests
 import interactionsRouter                   from '../routes/interactions';
 import channelPermsRouter                   from '../routes/channelPerms';
 import e2eeRouter                           from '../routes/e2ee';
+import { appealsRouter, serverAppealsRouter } from '../routes/appeals';
 import groupDmRouter                        from '../routes/groupDm';
 import automodRouter                        from '../routes/automod';
 import userConnectionsRouter                from '../routes/userConnections';
@@ -194,6 +195,8 @@ export function setupRoutes(app: Application): void {
   mountApi('/channels/:channelId/webhooks', webhooksRouter);
   mountApi('/gdm', groupDmRouter);
   mountApi('/e2ee', e2eeRouter);
+  mountApi('/appeals', appealsRouter);
+  mountApi('/servers/:serverId/appeals', serverAppealsRouter);
   mountApi('/servers/:sid/automod', automodRouter);
   mountApi('', userConnectionsRouter);
   mountApi('/servers', outgoingWebhooksRouter);

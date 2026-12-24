@@ -8,12 +8,13 @@
 process.env.NODE_ENV = 'test';
 
 const messageReports = { scrubEvidenceResolvedBefore: jest.fn() };
+const appeals = { forgetWordsBefore: jest.fn() };
 const info = jest.fn();
 const error = jest.fn();
 const warn = jest.fn();
 const runScheduledJob = jest.fn();
 
-jest.mock('../db/repositories', () => ({ MessageReports: messageReports }));
+jest.mock('../db/repositories', () => ({ Appeals: appeals, MessageReports: messageReports }));
 jest.mock('../lib/leasedJob', () => ({
   jobLeasesEnabled: () => process.env.BRIDGE_JOB_LEASES === '1',
   runScheduledJob,
@@ -24,6 +25,7 @@ jest.mock('../lib/logger', () => {
 });
 
 import {
+  forgetAppealWords,
   runReportEvidenceRetentionTick,
   startReportEvidenceRetentionJob,
   stopReportEvidenceRetentionJob,
@@ -42,6 +44,17 @@ beforeEach(() => {
   delete process.env.REDIS_URL;
   delete process.env.MESSAGE_REPORT_EVIDENCE_RETENTION_DAYS;
   messageReports.scrubEvidenceResolvedBefore.mockResolvedValue(0);
+  appeals.forgetWordsBefore.mockResolvedValue(0);
+});
+
+it('clears the words of ended appeals after the same time, and says when it cannot', async () => {
+  appeals.forgetWordsBefore.mockResolvedValueOnce(2);
+  expect(await forgetAppealWords(NOW)).toBe(2);
+  expect(appeals.forgetWordsBefore).toHaveBeenCalledWith(NOW - 90 * DAY);
+  expect(info).toHaveBeenCalledWith(expect.objectContaining({ event: 'moderation.appeals.scrubbed', count: 2 }), expect.any(String));
+  appeals.forgetWordsBefore.mockRejectedValueOnce(new Error('down'));
+  expect(await forgetAppealWords(NOW)).toBe(0);
+  expect(error).toHaveBeenCalledWith(expect.objectContaining({ event: 'moderation.appeals.scrub_failed' }), expect.any(String));
 });
 
 afterEach(() => {
@@ -153,6 +166,7 @@ it('start runs once immediately, then hourly; start twice keeps one timer; stop 
   expect(messageReports.scrubEvidenceResolvedBefore).toHaveBeenCalledTimes(1);
   await jest.advanceTimersByTimeAsync(60 * 60 * 1000);
   expect(messageReports.scrubEvidenceResolvedBefore).toHaveBeenCalledTimes(2);
+  expect(appeals.forgetWordsBefore).toHaveBeenCalledTimes(2);
   stopReportEvidenceRetentionJob();
   await jest.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
   expect(messageReports.scrubEvidenceResolvedBefore).toHaveBeenCalledTimes(2);
