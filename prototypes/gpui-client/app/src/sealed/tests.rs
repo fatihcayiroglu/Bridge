@@ -15,8 +15,10 @@ use tempfile::TempDir;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use super::courier::{Courier, Post};
+use super::files::Vault;
 use super::*;
-use crate::messaging::ConvSummary;
+use crate::messaging::{ConvSummary, UploadSource};
+use crate::notes;
 use crate::state::{NetEvent, Panel};
 
 type Answer<T> = Result<T, ApiError>;
@@ -41,6 +43,8 @@ struct Room {
 struct Hub {
     seats: Vec<Seat>,
     rooms: HashMap<String, Room>,
+    /// Sealed files, by what this server calls them.
+    files: HashMap<String, Vec<u8>>,
     offline: bool,
     blocked: bool,
     /// This many answers about a conversation are from before it was encrypted.
@@ -221,6 +225,19 @@ impl Post for Wire {
         room.lines.push((name, line));
         Ok(position)
     }
+    async fn keep_file(&self, _: &str, sealed: Vec<u8>) -> Answer<String> {
+        let mut hub = self.hub()?;
+        if hub.blocked {
+            return refused(413, "QUOTA");
+        }
+        let id = format!("{:032x}", hub.files.len() + 1);
+        hub.files.insert(id.clone(), sealed);
+        Ok(id)
+    }
+    async fn drop_file(&self, _: &str, file: &str) -> Answer<()> {
+        self.hub()?.files.remove(file);
+        Ok(())
+    }
 }
 
 /// A person at a computer: the screen and the courier of one device.
@@ -231,6 +248,7 @@ struct Peer {
     /// What went to the server the usual way.
     readable: Vec<messaging::Cmd>,
     device: String,
+    vault: Vault,
     dir: TempDir,
 }
 
@@ -247,7 +265,8 @@ impl Peer {
             device: id.clone(),
         };
         let (out, events) = unbounded_channel();
-        let mut courier = Courier::new(device, wire, out, dir.path().into());
+        let vault = Vault::default();
+        let mut courier = Courier::new(device, wire, out, dir.path().into(), vault.clone());
         assert!(courier.register().await);
         let mut state = AppState::default();
         let me = json!({ "id": user, "username": user, "displayName": user });
@@ -269,6 +288,7 @@ impl Peer {
             events,
             readable: vec![],
             device: id,
+            vault,
             dir,
         };
         let commands = peer.state.apply(NetEvent::Sealed(Event::On { code }));
@@ -313,6 +333,25 @@ impl Peer {
         self.go(commands).await;
     }
 
+    async fn attaches(&mut self, name: &str, bytes: &[u8]) {
+        let commands = self.state.attach_file(name, bytes.to_vec(), 5.0);
+        self.carries(commands).await;
+    }
+
+    async fn carries(&mut self, commands: Vec<Command>) {
+        self.go(commands).await;
+        self.courier.finish_files().await;
+        self.go(vec![]).await;
+    }
+
+    /// The file of the newest message, opened with what came inside it.
+    fn opens(&self, hub: &Arc<Mutex<Hub>>) -> Option<Vec<u8>> {
+        let log = &self.state.inbox.logs[&dm()];
+        let meta = &log.meta[&self.last().id];
+        let (.., key) = self.vault.find(&meta.attachment.as_ref()?.url)?;
+        key.open(hub.lock().unwrap().files.get(&key.id)?).ok()
+    }
+
     async fn begins(&mut self) {
         let commands = self.state.begin_sealing();
         self.go(commands).await;
@@ -327,6 +366,13 @@ impl Peer {
         let said = |r: &&Row| log.meta.get(&r.id).is_none_or(|m| m.kind == "normal");
         let rows = log.rows.iter().filter(said);
         rows.map(|r| r.content.as_str()).collect()
+    }
+
+    /// How many lines somebody said, words and files.
+    fn said(&self) -> usize {
+        let log = &self.state.inbox.logs[&dm()];
+        let note = |r: &&Row| log.meta.get(&r.id).is_none_or(|m| m.kind != NOTE);
+        log.rows.iter().filter(note).count()
     }
 
     fn last(&self) -> &Row {
@@ -409,6 +455,122 @@ async fn one_s_own_message_is_edited_and_deleted_for_both() {
         matches!(c, Delete { .. } | Edit { .. } | SendConv { .. })
     };
     assert!(!a.readable.iter().chain(&b.readable).any(altered));
+}
+
+#[tokio::test]
+async fn a_file_is_opened_by_the_other_and_not_by_the_server() {
+    let (hub, mut a, mut b) = encrypted().await;
+    a.attaches("tax-return.pdf", b"%PDF the-secret-sum").await;
+    assert!(matches!(a.last().delivery, Delivery::Sent));
+    assert_eq!(a.said(), 1);
+    b.hears().await;
+    for peer in [&a, &b] {
+        assert_eq!(peer.opens(&hub).unwrap(), b"%PDF the-secret-sum");
+        let log = &peer.state.inbox.logs[&dm()];
+        let meta = &log.meta[&peer.last().id];
+        let file = meta.attachment.as_ref().unwrap();
+        assert_eq!((&*file.file_name, &*meta.kind), ("tax-return.pdf", "file"));
+    }
+    {
+        let hub = hub.lock().unwrap();
+        let file = hub.files.values().next().unwrap();
+        let has = |words: &[u8]| file.windows(words.len()).any(|w| w == words);
+        assert!(!has(b"secret") && !has(b"tax") && !hub.says("tax"));
+    }
+    // Nothing of it can be reworded; it can be taken back, and then it is nowhere.
+    let (own, theirs) = (a.last().id.clone(), b.last().id.clone());
+    assert_eq!(a.state.begin_edit(&own), None);
+    assert!(a.state.can_delete_sealed(&own) && !b.state.can_delete_sealed(&theirs));
+    let commands = a.state.delete_row(&own, 9.0);
+    a.go(commands).await;
+    b.hears().await;
+    assert_eq!((a.said(), b.said()), (0, 0));
+    assert!(hub.lock().unwrap().files.is_empty());
+}
+
+#[tokio::test]
+async fn a_file_that_did_not_get_there_is_sent_again_as_a_file() {
+    let (hub, mut a, mut b) = encrypted().await;
+    hub.lock().unwrap().offline = true;
+    a.attaches("notes.txt", b"words").await;
+    let Delivery::Failed { ack_id, .. } = a.last().delivery.clone() else {
+        panic!()
+    };
+    hub.lock().unwrap().offline = false;
+    // Other things are said meanwhile.
+    a.says("before").await;
+    let commands = a.state.retry_messaging(&ack_id);
+    a.carries(commands).await;
+    b.hears().await;
+    assert_eq!(b.opens(&hub).unwrap(), b"words");
+    assert_eq!((a.said(), b.said()), (2, 2));
+    hub.lock().unwrap().blocked = true;
+    a.attaches("more.txt", b"words").await;
+    let Delivery::Failed { error, .. } = &a.last().delivery else {
+        panic!()
+    };
+    assert_eq!(error, i18n::t(Msg::SealedFilesFull));
+}
+
+#[tokio::test]
+async fn a_picture_goes_without_the_place_it_was_taken_at() {
+    let (hub, mut a, _b) = encrypted().await;
+    let mut png = std::io::Cursor::new(vec![]);
+    let picture = image::DynamicImage::new_rgb8(2, 2);
+    picture.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let clean = png.into_inner();
+    let end = clean.len() - 12;
+    let place = [&[0, 0, 0, 9][..], b"tEXtHere\0home", &[0; 4]].concat();
+    let told = [&clean[..end], &place, &clean[end..]].concat();
+    a.attaches("me.png", &told).await;
+    assert_eq!(a.opens(&hub).unwrap(), clean);
+    // One that cannot be looked through stays here.
+    a.attaches("me.png", &told[..end]).await;
+    let Delivery::Failed { error, .. } = &a.last().delivery else {
+        panic!()
+    };
+    assert_eq!(error, i18n::t(Msg::SealedPictureBad));
+    assert_eq!(hub.lock().unwrap().files.len(), 1);
+}
+
+#[tokio::test]
+async fn a_recording_is_sealed_with_its_length_and_shape() {
+    let (hub, mut a, mut b) = encrypted().await;
+    a.state.conn = Some(crate::state::ConnState::Online);
+    let (to, _) = a.state.voice_message_to().unwrap();
+    assert_eq!(to, notes::To::Sealed(dm()));
+    let voice = bridge_net::VoiceInfo {
+        seconds: 7,
+        bars: vec![1, 200, 3],
+    };
+    let file = files::Attached {
+        name: "voice.ogg".into(),
+        mime: "audio/ogg".into(),
+        source: UploadSource::Bytes(b"OggS sound".to_vec()),
+        voice: Some(voice.clone()),
+    };
+    let ready = notes::Event::Ready { to: dm(), file };
+    let commands = a.state.apply(NetEvent::Note(ready));
+    a.carries(commands).await;
+    b.hears().await;
+    let log = &b.state.inbox.logs[&dm()];
+    let meta = &log.meta[&b.last().id];
+    assert_eq!(meta.kind, "voice_message");
+    let heard = meta.voice.as_ref().unwrap();
+    assert_eq!((heard.seconds, &heard.bars), (7, &voice.bars));
+    assert_eq!(b.opens(&hub).unwrap(), b"OggS sound");
+}
+
+#[tokio::test]
+async fn files_wait_for_encryption_and_have_a_largest_size() {
+    let (hub, mut a, _b) = two().await;
+    assert!(a.state.attach_file("x.txt", vec![1], 5.0).is_empty());
+    assert_eq!(a.notice(), Some(i18n::t(Msg::FilesOnlyInChannels)));
+    a.begins().await;
+    let large = vec![1; files::LARGEST as usize + 1];
+    assert!(a.state.attach_file("x.txt", large, 5.0).is_empty());
+    assert_eq!(a.notice(), Some(&*files::too_large()));
+    assert!(hub.lock().unwrap().files.is_empty());
 }
 
 #[tokio::test]

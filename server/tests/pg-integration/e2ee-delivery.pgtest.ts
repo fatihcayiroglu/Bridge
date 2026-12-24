@@ -3,7 +3,7 @@ import express from 'express';
 import request from 'supertest';
 import { Auth, Dms, E2ee, GroupDms, Social } from '../../db/repositories';
 import { makeRefreshToken, makeToken } from '../../middleware/auth';
-import router from '../../routes/e2ee';
+import router, { MAX_SEALED_FILE } from '../../routes/e2ee';
 import { errorHandler } from '../../middleware/errorHandler';
 
 const db = require('../../db/loader').default;
@@ -175,9 +175,51 @@ describe('real PostgreSQL: delivery of encrypted conversations', () => {
     expect((await message(c4, 1, 'after-leaving', GROUP)).status).toBe(404);
   });
 
+  it('keeps sealed files for the people of an encrypted conversation', async () => {
+    const sealed = Buffer.concat([Buffer.from('bridge-sealed-1\n'), Buffer.from([0, 255, 1, 2])]);
+    const bring = (from: Device, bytes: Buffer, conversation = DM) =>
+      ask(from, 'post', `/conversations/${conversation}/files`).set('Content-Type', 'application/octet-stream').send(bytes);
+    const fetch = (from: Device, id: string) => ask(from, 'get', `/conversations/${DM}/files/${id}`);
+    expect((await bring(a1, sealed)).body.code).toBe('NOT_ENCRYPTED');
+    await change(a1, 0, 'begin', [b2]);
+    // Readable bytes, an empty file and one that is too large are not taken; nor is one of a stranger.
+    expect((await bring(a1, Buffer.from('%PDF-1.7 readable'))).body.code).toBe('NOT_SEALED');
+    expect((await bring(a1, sealed.subarray(0, 16))).body.code).toBe('NOT_SEALED');
+    expect((await bring(a1, Buffer.alloc(MAX_SEALED_FILE + 1))).body.code).toBe('TOO_LARGE');
+    expect((await bring(c4, sealed)).status).toBe(404);
+    const { body } = await bring(a1, sealed);
+    const got = await fetch(b2, body.id);
+    expect(got.body).toEqual(sealed);
+    expect(got.headers).toMatchObject({
+      'content-type': 'application/octet-stream', 'content-disposition': 'attachment',
+      'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store',
+    });
+    expect((await fetch(c4, body.id)).status).toBe(404);
+    expect((await fetch({ ...b2, id: a1.id }, body.id)).body.code).toBe('UNKNOWN_DEVICE');
+    // Only who brought it takes it back.
+    await ask(b2, 'delete', `/conversations/${DM}/files/${body.id}`);
+    expect((await fetch(b2, body.id)).status).toBe(200);
+    await ask(a1, 'delete', `/conversations/${DM}/files/${body.id}`);
+    expect((await fetch(b2, body.id)).body.code).toBe('FILE_GONE');
+  });
+
+  it('gives a person no more room for files than there is, and forgets them with time', async () => {
+    await change(a1, 0, 'begin', [b2]);
+    const keep = (n: number) => E2ee.keepFile({
+      id: `${n}`.repeat(32), conversationId: DM, userId: A, bytes: Buffer.alloc(40), quota: 100,
+    });
+    expect((await Promise.all([1, 2, 3].map(keep))).sort()).toEqual(['full', 'ok', 'ok']);
+    await q('UPDATE e2ee_files SET "createdAt" = 5 WHERE "conversationId" = $1', [DM]);
+    await E2ee.removeBefore(10);
+    expect(await keep(4)).toBe('ok');
+    await Social.insertBlock(B, A);
+    expect((await ask(a1, 'post', `/conversations/${DM}/files`)).body.code).toBe('BLOCKED');
+    await Social.removeBlock(B, A);
+  });
+
   it('forgets old messages and says so to a device that needed them', async () => {
     await change(a1, 0, 'begin', [b2]);
-    await message(a1, 1, 'old');
+    expect((await message(a1, 1, 'old')).body).toEqual({ position: 2 });
     await q('UPDATE e2ee_log SET "createdAt" = 5 WHERE "conversationId" = $1', [DM]);
     await message(a1, 1, 'new');
     await E2ee.removeBefore(10);

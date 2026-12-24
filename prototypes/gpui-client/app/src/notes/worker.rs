@@ -10,9 +10,11 @@ use bridge_voice::{
 };
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
-use super::{Cmd, Event};
+use super::{Cmd, Event, To};
 use crate::backend::err_text;
 use crate::i18n::{Msg, t};
+use crate::messaging::UploadSource;
+use crate::sealed::files::{Attached, Vault};
 use crate::state::NetEvent;
 use crate::voice::DeviceChoice;
 
@@ -40,6 +42,7 @@ pub(crate) struct Worker {
     pub token: String,
     pub devices: Arc<Mutex<DeviceChoice>>,
     pub ev: UnboundedSender<NetEvent>,
+    pub vault: Vault,
 }
 
 #[derive(Default)]
@@ -162,6 +165,19 @@ impl Worker {
                 let Some((note, key)) = bench.finished.clone() else {
                     return self.say(Event::Lost(t(Msg::NoteSilent).into()));
                 };
+                let to = match to {
+                    To::Server(to) => to,
+                    To::Sealed(to) => {
+                        bench.finished = None;
+                        let file = Attached {
+                            name: "voice.ogg".into(),
+                            mime: "audio/ogg".into(),
+                            source: UploadSource::Bytes(note.file.clone()),
+                            voice: Some(info_of(&note)),
+                        };
+                        return self.say(Event::Ready { to, file });
+                    }
+                };
                 let (api, token, done) = (self.api.clone(), self.token.clone(), done.clone());
                 tasks.spawn(async move {
                     let sent = send(&api, &token, &to, &note, &key).await;
@@ -183,10 +199,11 @@ impl Worker {
                     return self.done(loaded, bench).await;
                 }
                 let (api, token, done) = (self.api.clone(), self.token.clone(), done.clone());
+                let vault = self.vault.clone();
                 tasks.spawn(async move {
-                    let sound = match api.download(&token, &url).await {
+                    let sound = match vault.fetch(&api, &token, &url).await {
                         Ok((_, file)) => blocking(move || decode(file)).await.map(Arc::new),
-                        Err(e) => Err(err_text(&e)),
+                        Err(why) => Err(why),
                     };
                     let _ = done.send(Done::Loaded {
                         message,
@@ -328,6 +345,13 @@ fn tones(name: &str) -> Option<Vec<i16>> {
     Some((0..tones.len() * EACH).map(sample).collect())
 }
 
+fn info_of(note: &Recording) -> VoiceInfo {
+    VoiceInfo {
+        seconds: note.length.as_secs_f32().round() as u32,
+        bars: note.bars.clone(),
+    }
+}
+
 const ATTEMPTS: u32 = 3;
 
 /// Tries again where that can help; the key keeps it from being posted twice.
@@ -338,10 +362,7 @@ async fn send(
     note: &Recording,
     key: &str,
 ) -> bridge_net::Result<()> {
-    let info = VoiceInfo {
-        seconds: note.length.as_secs_f32().round() as u32,
-        bars: note.bars.clone(),
-    };
+    let info = info_of(note);
     let mut attempt = 1;
     loop {
         let error = match api.send_voice(token, to, &note.file, &info, key).await {

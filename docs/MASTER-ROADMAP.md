@@ -113,7 +113,7 @@ Priorities guide; work that can go on does not wait for work that is blocked.
 
 | Row | State | Next | Needs |
 |---|---|---|---|
-| F1 End-to-end encryption of direct and group messages, attachments, private channels | none: old server scaffolding only, off (`P7_E2EE_SECURITY_BOUNDARY.md`) | an established protocol (MLS, RFC 9420, or Signal) through an established library; device identity, verification, key rotation, revocation, backup; nothing falls back to plain text | independent review before it is called ready |
+| F1 End-to-end encryption of direct and group messages, attachments, private channels | live on Linux between native clients over a real server and PostgreSQL: messages, files, pictures, voice messages, several devices, sign-out, groups; nothing readable in database or log. MLS through OpenMLS ([ADR-0016](ADR-0016-end-to-end-encryption-mls.md)) | web and phone clients; real key stores of Windows, macOS, GNOME; private channels need a decision | independent review before it is called ready |
 | F2 Sessions one by one, recent security activity | live on Linux, native and web (web in tests only), tested against a real PostgreSQL: a token names its session and counts only while that session is open, asked at every request; ending one ends its API, media, live connection and pushes | trusted devices (with F1) | — |
 | F3 Control Center measurements: processor, graphics, frames, network, modules | partial (B3) | per-process measurements and graphs | — |
 | F4 Memory of the native client below 100 MB | partial: about 178 MB measured in software drawing | where it goes, then less of it | a real graphics card for the final number |

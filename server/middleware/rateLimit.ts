@@ -64,6 +64,8 @@ const DEFAULTS: Record<string, LimitConfig> = {
   twoFactor:      { max: envSafeInt('RL_2FA_MAX', 5),   windowMs: envSafeInt('RL_2FA_WIN', 300_000) },
   webauthn:       { max: envSafeInt('RL_WEBAUTHN_MAX', 20), windowMs: envSafeInt('RL_WEBAUTHN_WIN', 300_000) },
   dm:             { max: envSafeInt('RL_DM_MAX', 20),  windowMs: envSafeInt('RL_DM_WIN', 60_000)  },
+  // As fast as readable direct messages over the socket (`dm:send`, 10 in 10 seconds).
+  e2ee:           { max: envSafeInt('RL_E2EE_MAX', 60), windowMs: envSafeInt('RL_E2EE_WIN', 60_000) },
   global:         { max: envSafeInt('RL_GLOBAL_MAX', RL_GLOBAL_MAX_DEFAULT), windowMs: envSafeInt('RL_GLOBAL_WIN', 60_000)  },
   friends:        { max: envSafeInt('RL_FRIENDS_MAX', 20),  windowMs: envSafeInt('RL_FRIENDS_WIN', 60_000)  },
   servers:        { max: envSafeInt('RL_SERVERS_MAX', 10),  windowMs: envSafeInt('RL_SERVERS_WIN', 60_000)  },
@@ -570,6 +572,7 @@ export const limits = {
   react:          _u('react'),
   settings:       _u('settings'),
   dm:             _u('dm'),
+  e2ee:           _u('e2ee'),
   ai:             _uip('ai'),
   'ai.stream':    _uip('ai.stream'),
   write:          _u('write'),

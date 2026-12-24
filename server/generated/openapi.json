@@ -1714,6 +1714,609 @@
         "operationId": "get_federation_actor_username"
       }
     },
+    "/e2ee/devices/{id}": {
+      "put": {
+        "tags": [
+          "E2EE"
+        ],
+        "summary": "Bu cihazı şifreli konuşmalar için kaydet ve anahtar paketlerini ver",
+        "operationId": "registerSealedDevice",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "packages"
+                ],
+                "properties": {
+                  "packages": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "lastResort": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sunucuda duran paket sayısı"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "description": "DEVICE_TAKEN; kimlik başka hesaba ait"
+          }
+        }
+      }
+    },
+    "/e2ee/invitations": {
+      "get": {
+        "tags": [
+          "E2EE"
+        ],
+        "summary": "Bu cihazı bekleyen davetler (MLS Welcome)",
+        "operationId": "listSealedInvitations",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Bridge-Device",
+            "in": "header",
+            "required": true,
+            "description": "Bu oturuma kayıtlı cihazın kimliği",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Davetler"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "UNKNOWN_DEVICE; cihaz bu oturuma kayıtlı değil. BLOCKED; kişiyle yazışılamaz"
+          }
+        }
+      }
+    },
+    "/e2ee/invitations/{id}": {
+      "delete": {
+        "tags": [
+          "E2EE"
+        ],
+        "summary": "Kullanılan daveti kaldır",
+        "operationId": "removeSealedInvitation",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Bridge-Device",
+            "in": "header",
+            "required": true,
+            "description": "Bu oturuma kayıtlı cihazın kimliği",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kaldırıldı"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "UNKNOWN_DEVICE; cihaz bu oturuma kayıtlı değil. BLOCKED; kişiyle yazışılamaz"
+          }
+        }
+      }
+    },
+    "/e2ee/conversations/{id}": {
+      "get": {
+        "tags": [
+          "E2EE"
+        ],
+        "summary": "Konuşmanın şifreleme durumu ve katılabilecek cihazlar",
+        "operationId": "getSealedConversation",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "state, participants, devices"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Konuşma yok ya da kişi onda değil"
+          }
+        }
+      }
+    },
+    "/e2ee/conversations/{id}/packages": {
+      "post": {
+        "tags": [
+          "E2EE"
+        ],
+        "summary": "Cihazlardan birer anahtar paketi al (paket kullanılınca biter)",
+        "operationId": "takeSealedPackages",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Bridge-Device",
+            "in": "header",
+            "required": true,
+            "description": "Bu oturuma kayıtlı cihazın kimliği",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "devices"
+                ],
+                "properties": {
+                  "devices": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paketler"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "UNKNOWN_DEVICE; cihaz bu oturuma kayıtlı değil. BLOCKED; kişiyle yazışılamaz"
+          },
+          "404": {
+            "description": "Konuşma yok ya da kişi onda değil"
+          },
+          "409": {
+            "description": "DEVICE_GONE; cihazın oturumu kapanmış"
+          }
+        }
+      }
+    },
+    "/e2ee/conversations/{id}/log": {
+      "get": {
+        "tags": [
+          "E2EE"
+        ],
+        "summary": "Şifreli iletileri sırayla oku",
+        "operationId": "readSealedLog",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "X-Bridge-Device",
+            "in": "header",
+            "required": true,
+            "description": "Bu oturuma kayıtlı cihazın kimliği",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "En çok 100 satır ve durum"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "UNKNOWN_DEVICE; cihaz bu oturuma kayıtlı değil. BLOCKED; kişiyle yazışılamaz"
+          },
+          "404": {
+            "description": "Konuşma yok ya da kişi onda değil"
+          },
+          "410": {
+            "description": "TOO_FAR_BEHIND; gereken iletiler artık tutulmuyor (90 gün)"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "E2EE"
+        ],
+        "summary": "Şifreli ileti ya da üye değişikliği ekle",
+        "operationId": "appendSealed",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Bridge-Device",
+            "in": "header",
+            "required": true,
+            "description": "Bu oturuma kayıtlı cihazın kimliği",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "group",
+                  "epoch",
+                  "id",
+                  "bytes",
+                  "change"
+                ],
+                "properties": {
+                  "group": {
+                    "type": "string"
+                  },
+                  "epoch": {
+                    "type": "integer"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "bytes": {
+                    "type": "string",
+                    "description": "Base64 şifreli metin"
+                  },
+                  "change": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "description": "İleti için açıkça null; üye değişikliğinde welcome, devices, replaces"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Satırın yeri"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "UNKNOWN_DEVICE; cihaz bu oturuma kayıtlı değil. BLOCKED; kişiyle yazışılamaz"
+          },
+          "404": {
+            "description": "Konuşma yok ya da kişi onda değil"
+          },
+          "409": {
+            "description": "STALE; konuşma ilerledi (state döner). DEVICE_GONE"
+          }
+        }
+      }
+    },
+    "/e2ee/conversations/{id}/files": {
+      "post": {
+        "tags": [
+          "E2EE"
+        ],
+        "summary": "İstemcide mühürlenmiş dosya yükle (en çok 12 MB)",
+        "operationId": "keepSealedFile",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Bridge-Device",
+            "in": "header",
+            "required": true,
+            "description": "Bu oturuma kayıtlı cihazın kimliği",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Dosyanın kimliği"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "UNKNOWN_DEVICE; cihaz bu oturuma kayıtlı değil. BLOCKED; kişiyle yazışılamaz"
+          },
+          "404": {
+            "description": "Konuşma yok ya da kişi onda değil"
+          },
+          "409": {
+            "description": "NOT_ENCRYPTED; konuşma şifreli değil"
+          },
+          "413": {
+            "description": "TOO_LARGE ya da QUOTA"
+          }
+        }
+      }
+    },
+    "/e2ee/conversations/{id}/files/{file}": {
+      "get": {
+        "tags": [
+          "E2EE"
+        ],
+        "summary": "Mühürlü dosyayı indir",
+        "operationId": "getSealedFile",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Bridge-Device",
+            "in": "header",
+            "required": true,
+            "description": "Bu oturuma kayıtlı cihazın kimliği",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mühürlü baytlar",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "UNKNOWN_DEVICE; cihaz bu oturuma kayıtlı değil. BLOCKED; kişiyle yazışılamaz"
+          },
+          "404": {
+            "description": "FILE_GONE; dosya artık tutulmuyor"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "E2EE"
+        ],
+        "summary": "Kendi gönderdiği mühürlü dosyayı geri al",
+        "operationId": "removeSealedFile",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Bridge-Device",
+            "in": "header",
+            "required": true,
+            "description": "Bu oturuma kayıtlı cihazın kimliği",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kaldırıldı"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "UNKNOWN_DEVICE; cihaz bu oturuma kayıtlı değil. BLOCKED; kişiyle yazışılamaz"
+          },
+          "404": {
+            "description": "Konuşma yok ya da kişi onda değil"
+          }
+        }
+      }
+    },
     "/health/e2ee": {
       "get": {
         "tags": [

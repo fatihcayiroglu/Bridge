@@ -3296,8 +3296,14 @@ impl AppState {
                 cmds
             }
             NetEvent::Note(ev) => {
+                let ready = match &ev {
+                    crate::notes::Event::Ready { to, file } => Some((to.clone(), file.clone())),
+                    _ => None,
+                };
                 self.apply_note(ev);
-                vec![]
+                ready.map_or_else(Vec::new, |(to, file)| {
+                    self.attach_sealed(to, file, crate::ui::now_ms())
+                })
             }
             NetEvent::Stage(ev) => self.apply_stage(ev),
             NetEvent::Sealed(ev) => self.apply_sealed(ev),

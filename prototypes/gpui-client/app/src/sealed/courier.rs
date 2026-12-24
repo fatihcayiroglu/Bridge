@@ -9,18 +9,20 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bridge_core::store::KeyProvider;
-use bridge_e2ee::files::{open_backup, seal_backup};
+use bridge_e2ee::files::{FileKey, open_backup, seal_backup};
 use bridge_e2ee::{
     Change, Conversation, Device, DeviceId, Entry, EntryState, Error, Invitation, Outgoing,
     Payload, valid_id,
 };
 use bridge_net::{
     Api, ApiError, Message, MessagingEvent, Sealed, SealedAppend, SealedChange, SealedConversation,
-    SealedInvitation, SealedLog, refusal,
+    SealedInvitation, SealedLog, VoiceInfo, refusal,
 };
 use serde_json::json;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+use tokio::task::JoinSet;
 
+use super::files::{Attached, Vault, carry};
 use super::{Cmd, Event, Input, Line, Off, OwnDevice, Person, RowId, Standing, Trouble, View};
 use crate::i18n::{self, Msg};
 use crate::messaging::{self, ConvKey};
@@ -97,6 +99,12 @@ pub trait Post: Send + Sync + 'static {
         conversation: &str,
         what: SealedAppend,
     ) -> impl Future<Output = Answer<i64>> + Send;
+    fn keep_file(
+        &self,
+        conversation: &str,
+        sealed: Vec<u8>,
+    ) -> impl Future<Output = Answer<String>> + Send;
+    fn drop_file(&self, conversation: &str, file: &str) -> impl Future<Output = Answer<()>> + Send;
 }
 
 pub struct ServerPost {
@@ -139,6 +147,16 @@ impl Post for ServerPost {
             .sealed_append(&self.token, &self.device, conversation, &what)
             .await
     }
+    async fn keep_file(&self, conversation: &str, sealed: Vec<u8>) -> Answer<String> {
+        self.api
+            .sealed_keep_file(&self.token, &self.device, conversation, sealed)
+            .await
+    }
+    async fn drop_file(&self, conversation: &str, file: &str) -> Answer<()> {
+        self.api
+            .sealed_drop_file(&self.token, &self.device, conversation, file)
+            .await
+    }
 }
 
 /// Why a conversation could not be brought up to date.
@@ -169,7 +187,7 @@ pub(super) enum Tone {
 
 pub(super) struct Courier<P> {
     device: Device,
-    post: P,
+    post: Arc<P>,
     out: UnboundedSender<NetEvent>,
     /// Where a backup is put.
     downloads: PathBuf,
@@ -186,7 +204,15 @@ pub(super) struct Courier<P> {
     /// Conversations the user chose to begin anew.
     anew: HashSet<String>,
     refreshed: HashMap<String, Instant>,
+    vault: Vault,
+    /// Files take their time; everything else goes on meanwhile.
+    carrying: JoinSet<Carried>,
+    /// The rows of those files.
+    carried: HashSet<String>,
 }
+
+/// The conversation, the row, and what opens the file, or why it did not get there.
+type Carried = (ConvKey, String, Result<FileKey, String>);
 
 /// The two people a direct conversation is between, as its id says. The server does not choose them.
 fn pair(key: &ConvKey) -> Option<Vec<&str>> {
@@ -212,10 +238,12 @@ impl<P: Post> Courier<P> {
         post: P,
         out: UnboundedSender<NetEvent>,
         downloads: PathBuf,
+        vault: Vault,
     ) -> Self {
+        vault.belongs_to(&device.id().device);
         Self {
             device,
-            post,
+            post: Arc::new(post),
             out,
             downloads,
             rooms: BTreeMap::new(),
@@ -226,6 +254,9 @@ impl<P: Post> Courier<P> {
             admitted: HashMap::new(),
             anew: HashSet::new(),
             refreshed: HashMap::new(),
+            vault,
+            carrying: JoinSet::new(),
+            carried: HashSet::new(),
         }
     }
 
@@ -255,6 +286,7 @@ impl<P: Post> Courier<P> {
                     }
                     None => return,
                 },
+                Some(done) = self.carrying.join_next() => self.arrived(done).await,
                 _ = again.tick() => {
                     if !registered {
                         registered = self.register().await;
@@ -357,13 +389,22 @@ impl<P: Post> Courier<P> {
                 text,
                 nonce,
             } => self.send(key, to_user_id, text, nonce).await,
+            Cmd::Attach { key, file, nonce } => self.attach(key, file, nonce).await,
             Cmd::Edit { row, text } => {
                 let target = row.message;
                 self.alter(row.key, Payload::Edit { target, text }).await;
             }
             Cmd::Delete { row } => {
+                let file = self.file_of(&row);
                 let target = row.message;
-                self.alter(row.key, Payload::Delete { target }).await;
+                self.alter(row.key.clone(), Payload::Delete { target })
+                    .await;
+                // Nobody can ask for it any more; at the latest it goes with time.
+                if let Some(file) = file
+                    && let Err(why) = self.post.drop_file(row.key.id(), &file.id).await
+                {
+                    eprintln!("a file of a deleted message stays until it is old: {why}");
+                }
             }
             Cmd::Verify { key, user, code } => {
                 let done = self.device.verify(key.id(), &user, &code);
@@ -829,7 +870,11 @@ impl<P: Post> Courier<P> {
                 Err(why) => return self.failed(&key, nonce, &refused_text(&why)),
             }
         }
-        match self.device.send(id, Payload::text(text)) {
+        self.say(key, Payload::text(text), nonce).await;
+    }
+
+    async fn say(&mut self, key: ConvKey, payload: Payload, nonce: String) {
+        match self.device.send(key.id(), payload) {
             Ok(message) => {
                 self.nonces.insert(message, nonce);
                 self.settle(&key, Tone::Quiet).await;
@@ -841,6 +886,57 @@ impl<P: Post> Courier<P> {
                 };
                 self.failed(&key, nonce, i18n::t(why));
             }
+        }
+    }
+
+    async fn attach(&mut self, key: ConvKey, file: Attached, nonce: String) {
+        if !self.carried.insert(nonce.clone()) {
+            return;
+        }
+        if !self.is_here(key.id()) {
+            self.settle(&key, Tone::Quiet).await;
+        }
+        if !self.is_here(key.id()) {
+            self.carried.remove(&nonce);
+            return self.failed(&key, nonce, i18n::t(Msg::SealedNotOpen));
+        }
+        let (post, id) = (self.post.clone(), key.id().to_string());
+        self.carrying
+            .spawn(async move { (key, nonce, carry(post, id, file).await) });
+    }
+
+    async fn arrived(&mut self, done: Result<Carried, tokio::task::JoinError>) {
+        let Ok((key, nonce, done)) = done else {
+            return;
+        };
+        self.carried.remove(&nonce);
+        match done {
+            Ok(file) => {
+                let payload = Payload::Text {
+                    text: String::new(),
+                    reply_to: None,
+                    files: vec![file],
+                };
+                self.say(key, payload, nonce).await;
+            }
+            Err(why) => self.failed(&key, nonce, &why),
+        }
+    }
+
+    /// Every file that is on its way is there, or was refused.
+    #[cfg(test)]
+    pub(super) async fn finish_files(&mut self) {
+        while let Some(done) = self.carrying.join_next().await {
+            self.arrived(done).await;
+        }
+    }
+
+    fn file_of(&self, row: &RowId) -> Option<FileKey> {
+        let before = Some(row.position + 1);
+        let entries = self.device.entries(row.key.id(), before, 1).ok()?;
+        match &entries.first()?.1.state {
+            EntryState::Said { files, .. } => files.first().cloned(),
+            _ => None,
         }
     }
 
@@ -958,11 +1054,25 @@ impl<P: Post> Courier<P> {
             user: user.into(),
             message: entry.id.clone(),
         };
+        let mut file = None;
         let (text, edited, kind) = match &entry.state {
             EntryState::Deleted => return Line::Gone(row.to_string()),
-            EntryState::Said { text, edited, .. } => (text.clone(), *edited, "normal"),
-            EntryState::Unreadable => (i18n::t(Msg::SealedUnreadable).into(), false, "sealed-note"),
-            EntryState::Members { changes } => (self.told(changes), false, "sealed-note"),
+            EntryState::Said {
+                text,
+                edited,
+                files,
+                ..
+            } => {
+                file = files.first();
+                let kind = match file {
+                    Some(FileKey { voice: Some(_), .. }) => "voice_message",
+                    Some(_) => "file",
+                    None => "normal",
+                };
+                (text.clone(), *edited, kind)
+            }
+            EntryState::Unreadable => (i18n::t(Msg::SealedUnreadable).into(), false, super::NOTE),
+            EntryState::Members { changes } => (self.told(changes), false, super::NOTE),
         };
         let nonce =
             (user == self.me()).then(|| self.nonces.remove(&entry.id).unwrap_or(entry.id.clone()));
@@ -970,7 +1080,7 @@ impl<P: Post> Courier<P> {
             ConvKey::Dm(_) => "dmId",
             ConvKey::Group(_) => "groupId",
         };
-        let note = kind != "normal";
+        let note = kind == super::NOTE;
         let mut json = json!({
             "_id": row.to_string(),
             "userId": (!note).then_some(user),
@@ -982,8 +1092,19 @@ impl<P: Post> Courier<P> {
             "clientNonce": nonce,
         });
         json[place] = json!(key.id());
-        serde_json::from_value::<Message>(json)
-            .map_or_else(|_| Line::Gone(row.to_string()), |m| Line::Put(Box::new(m)))
+        if let Some(file) = file {
+            json["fileUrl"] = json!(self.vault.learn(key.id(), file));
+            json["fileName"] = json!(file.name);
+            json["fileType"] = json!(file.mime);
+        }
+        let Ok(mut message) = serde_json::from_value::<Message>(json) else {
+            return Line::Gone(row.to_string());
+        };
+        message.voice = file.and_then(|f| f.voice.as_ref()).map(|v| VoiceInfo {
+            seconds: v.seconds,
+            bars: v.bars.clone(),
+        });
+        Line::Put(Box::new(message))
     }
 
     fn told(&self, changes: &[Change]) -> String {
@@ -1059,7 +1180,10 @@ impl<P: Post> Courier<P> {
             .filter(|(id, _)| !self.nonces.contains_key(id));
         let rows: Vec<(String, String)> = unseen
             .filter_map(|(id, payload)| match payload {
-                Payload::Text { text, .. } => Some((id, text)),
+                Payload::Text { text, files, .. } => {
+                    let file = files.first().map(|f| format!("📎 {}", f.name));
+                    Some((id, file.unwrap_or(text)))
+                }
                 _ => None,
             })
             .collect();
@@ -1130,6 +1254,7 @@ pub async fn run(
     user: String,
     inputs: UnboundedReceiver<Input>,
     out: UnboundedSender<NetEvent>,
+    vault: Vault,
 ) {
     let Some(home) = home else { return };
     // The key store may ask the person for a password, and takes its time.
@@ -1147,7 +1272,9 @@ pub async fn run(
         device: device.id().device.clone(),
     };
     let downloads = crate::backend::downloads_dir();
-    Courier::new(device, post, out, downloads).run(inputs).await;
+    Courier::new(device, post, out, downloads, vault)
+        .run(inputs)
+        .await;
 }
 
 fn refused_text(why: &ApiError) -> String {

@@ -21,6 +21,7 @@
 mod device;
 pub mod files;
 mod identity;
+pub mod photos;
 mod store;
 
 pub use device::{

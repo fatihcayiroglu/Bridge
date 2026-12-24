@@ -10,8 +10,10 @@ use bridge_net::Message;
 use crate::i18n::{self, Msg};
 use crate::messaging::{self, ConvKey};
 use crate::state::{AppState, Command, Delivery, Row, Secret};
+use files::Attached;
 
 pub mod courier;
+pub mod files;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -26,6 +28,8 @@ pub struct RowId {
 }
 
 const MARK: &str = "sealed";
+/// The kind of a line that nobody said.
+const NOTE: &str = "sealed-note";
 
 impl std::fmt::Display for RowId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -77,6 +81,11 @@ pub enum Cmd {
         key: ConvKey,
         to_user_id: Option<String>,
         text: String,
+        nonce: String,
+    },
+    Attach {
+        key: ConvKey,
+        file: Attached,
         nonce: String,
     },
     Edit {
@@ -251,6 +260,8 @@ pub struct Sealed {
     /// Where the last backup was put, and what opens it. Shown until it is dismissed.
     pub backup: Option<(String, Secret)>,
     pub asking: Option<Asking>,
+    /// Files that are on their way, or did not get through, by the nonce of their row.
+    attached: HashMap<String, Attached>,
 }
 
 /// What the panel waits for the person to say.
@@ -312,6 +323,9 @@ impl AppState {
         nonce: String,
     ) -> Vec<Command> {
         if self.sealed.code.is_some() {
+            if let Some(file) = self.sealed.attached.get(&nonce).cloned() {
+                return vec![sealed(Cmd::Attach { key, file, nonce })];
+            }
             return vec![sealed(Cmd::Send {
                 key,
                 to_user_id,
@@ -331,6 +345,27 @@ impl AppState {
             content,
             nonce,
         })]
+    }
+
+    /// A file for an encrypted conversation.
+    pub(crate) fn attach_sealed(
+        &mut self,
+        key: ConvKey,
+        file: Attached,
+        now_ms: f64,
+    ) -> Vec<Command> {
+        if !self.is_sealed(&key) || self.sealed.code.is_none() {
+            self.inbox.notice = Some(i18n::t(Msg::SealedNotOpen).into());
+            return vec![];
+        }
+        self.inbox.notice = None;
+        let nonce = self.next_nonce(now_ms);
+        let mut row = self.local_row(&nonce, &file.label(), now_ms);
+        row.id = format!("local:{nonce}");
+        let log = self.inbox.logs.entry(key.clone()).or_default();
+        log.rows.push(row);
+        self.sealed.attached.insert(nonce.clone(), file.clone());
+        vec![sealed(Cmd::Attach { key, file, nonce })]
     }
 
     /// The commands that show the newest messages of a conversation.
@@ -405,22 +440,31 @@ impl AppState {
         vec![sealed(Cmd::Restore { bytes, key })]
     }
 
-    /// One's own encrypted line, with its text, when it can be altered.
+    /// One's own encrypted line, with its text, when it can be taken back.
     fn own_sealed(&self, row_id: &str) -> Option<(RowId, String)> {
         let row = RowId::parse(self.inbox.selected.as_ref()?, row_id)?;
         let log = self.current_log()?;
         let line = log.rows.iter().find(|r| r.id == row_id)?;
-        let said = log.meta.get(row_id)?.kind == "normal" && line.delivery == Delivery::Sent;
+        let kind = log.meta.get(row_id)?.kind.as_str();
+        let said = kind != NOTE && line.delivery == Delivery::Sent;
         (said && self.is_own(row_id)).then(|| (row, line.content.clone()))
     }
 
-    pub fn can_alter_sealed(&self, row_id: &str) -> bool {
+    pub fn can_delete_sealed(&self, row_id: &str) -> bool {
         self.own_sealed(row_id).is_some()
+    }
+
+    /// Words can be altered, a file only taken back.
+    pub fn can_alter_sealed(&self, row_id: &str) -> bool {
+        let meta = self.current_log().and_then(|log| log.meta.get(row_id));
+        self.can_delete_sealed(row_id) && meta.is_some_and(|m| m.attachment.is_none())
     }
 
     /// Put an own encrypted message into the composer.
     pub(crate) fn begin_sealed_edit(&mut self, row_id: &str) -> Option<String> {
-        let (row, text) = self.own_sealed(row_id)?;
+        let (row, text) = self
+            .own_sealed(row_id)
+            .filter(|_| self.can_alter_sealed(row_id))?;
         self.inbox.target = messaging::ComposerTarget::Main;
         self.inbox.editing = Some(messaging::EditDraft {
             channel_id: row.key.id().into(),
@@ -449,7 +493,12 @@ impl AppState {
         let log = self.inbox.logs.entry(key.clone()).or_default();
         for line in lines {
             match line {
-                Line::Put(message) => log.upsert_message(&message),
+                Line::Put(message) => {
+                    if let Some(nonce) = &message.client_nonce {
+                        self.sealed.attached.remove(nonce);
+                    }
+                    log.upsert_message(&message);
+                }
                 Line::Gone(id) => {
                     log.remove_message(&id);
                 }

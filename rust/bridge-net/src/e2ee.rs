@@ -135,6 +135,15 @@ pub fn refusal(error: &ApiError) -> Option<String> {
     body.get("code")?.as_str().map(str::to_string)
 }
 
+enum Body {
+    None,
+    Json(Value),
+    File(Vec<u8>),
+}
+
+/// More than the largest file is on its way for, before it is given up.
+const FILE_TIME: std::time::Duration = std::time::Duration::from_secs(600);
+
 impl Api {
     async fn sealed<T: serde::de::DeserializeOwned>(
         &self,
@@ -144,6 +153,19 @@ impl Api {
         device: &str,
         body: Option<Value>,
     ) -> Result<T> {
+        let body = body.map_or(Body::None, Body::Json);
+        let bytes = self.sealed_raw(method, path, token, device, body).await?;
+        serde_json::from_slice(&bytes).map_err(|e| ApiError::Decode(format!("{path}: {e}")))
+    }
+
+    async fn sealed_raw(
+        &self,
+        method: Method,
+        path: &str,
+        token: &str,
+        device: &str,
+        body: Body,
+    ) -> Result<Vec<u8>> {
         let url = format!("{}/api/v1/e2ee{path}", self.base());
         let mut bearer = self.in_use(token);
         let (mut renewed, mut proved) = (false, false);
@@ -156,17 +178,24 @@ impl Api {
             if method != Method::GET {
                 ask = ask.header("X-CSRF-Token", self.csrf_token(token).await?);
             }
-            if let Some(body) = &body {
-                ask = ask.json(body);
+            ask = match &body {
+                Body::None => ask,
+                Body::Json(body) => ask.json(body),
+                Body::File(bytes) => ask
+                    .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
+                    .body(bytes.clone()),
+            };
+            if path.contains("/files") {
+                ask = ask.timeout(FILE_TIME);
             }
             let broken = |e: reqwest::Error| ApiError::Transport(e.to_string());
             let answer = Self::deliver(ask).await.map_err(broken)?;
             let status = answer.status();
-            let text = answer.text().await.map_err(broken)?;
+            let bytes = answer.bytes().await.map_err(broken)?;
             if status.is_success() {
-                return serde_json::from_str(&text)
-                    .map_err(|e| ApiError::Decode(format!("{path}: {e}")));
+                return Ok(bytes.into());
             }
+            let text = String::from_utf8_lossy(&bytes);
             if status == StatusCode::UNAUTHORIZED && !renewed {
                 renewed = true;
                 bearer = self.renew(token, &bearer).await?;
@@ -294,6 +323,56 @@ impl Api {
             .sealed(Method::POST, &path, token, device, Some(body))
             .await?;
         Ok(answer.position)
+    }
+
+    /// Hand in a file that was sealed. Returns the name the server gave it.
+    pub async fn sealed_keep_file(
+        &self,
+        token: &str,
+        device: &str,
+        conversation: &str,
+        sealed: Vec<u8>,
+    ) -> Result<String> {
+        #[derive(Deserialize)]
+        struct Answer {
+            id: String,
+        }
+        let path = format!("/conversations/{}/files", url_encode(conversation));
+        let body = Body::File(sealed);
+        let answer = self
+            .sealed_raw(Method::POST, &path, token, device, body)
+            .await?;
+        let answer: Answer =
+            serde_json::from_slice(&answer).map_err(|e| ApiError::Decode(e.to_string()))?;
+        Ok(answer.id)
+    }
+
+    pub async fn sealed_file(
+        &self,
+        token: &str,
+        device: &str,
+        conversation: &str,
+        file: &str,
+    ) -> Result<Vec<u8>> {
+        let (conversation, file) = (url_encode(conversation), url_encode(file));
+        let path = format!("/conversations/{conversation}/files/{file}");
+        self.sealed_raw(Method::GET, &path, token, device, Body::None)
+            .await
+    }
+
+    /// Take back a file of one's own.
+    pub async fn sealed_drop_file(
+        &self,
+        token: &str,
+        device: &str,
+        conversation: &str,
+        file: &str,
+    ) -> Result<()> {
+        let (conversation, file) = (url_encode(conversation), url_encode(file));
+        let path = format!("/conversations/{conversation}/files/{file}");
+        self.sealed_raw(Method::DELETE, &path, token, device, Body::None)
+            .await
+            .map(drop)
     }
 }
 

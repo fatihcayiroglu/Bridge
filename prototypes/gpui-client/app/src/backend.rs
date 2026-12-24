@@ -828,12 +828,14 @@ async fn session(
     };
     send(NetEvent::Connection(ConnState::Online));
     let rt = Arc::new(rt);
+    let vault = sealed::files::Vault::default();
     // Conversations are listed once online (and the selected one refetched after reconnects).
     {
         let (api, rt, token, ev) = (api.clone(), rt.clone(), token.clone(), ev.clone());
-        tokio::spawn(
-            async move { messaging_exec(&api, &rt, &token, MsgCmd::LoadInbox, &ev).await },
-        );
+        let vault = vault.clone();
+        tokio::spawn(async move {
+            messaging_exec(&api, &rt, &token, MsgCmd::LoadInbox, &ev, &vault).await
+        });
     }
     let (voice_control, voice_state) = watch::channel(VoiceControl {
         generation: rt.generation(),
@@ -910,6 +912,7 @@ async fn session(
         me.clone(),
         sealed_requests,
         ev.clone(),
+        vault.clone(),
     ));
     let (note_commands, note_requests) = mpsc::unbounded_channel();
     let note_worker = notes::worker::Worker {
@@ -917,6 +920,7 @@ async fn session(
         token: token.clone(),
         devices: device_choice.clone(),
         ev: ev.clone(),
+        vault: vault.clone(),
     };
     let note_worker = tokio::spawn(note_worker.run(note_requests));
     list_devices(ev.clone());
@@ -928,6 +932,7 @@ async fn session(
     let pump_talk = talk_control.clone();
     let pump_calls = call_inputs.clone();
     let pump_sealed = sealed_inputs.clone();
+    let pump_vault = vault.clone();
     let (pump_api, pump_rt, pump_token) = (api.clone(), rt.clone(), token.clone());
     let pump_ended = session_ended.clone();
     let pump = tokio::spawn(async move {
@@ -950,8 +955,9 @@ async fn session(
                         pump_token.clone(),
                         fwd.clone(),
                     );
+                    let vault = pump_vault.clone();
                     tokio::spawn(async move {
-                        messaging_exec(&api, &rt, &token, MsgCmd::LoadInbox, &ev).await
+                        messaging_exec(&api, &rt, &token, MsgCmd::LoadInbox, &ev, &vault).await
                     });
                     continue;
                 }
@@ -1770,7 +1776,10 @@ async fn session(
             }
             // Messaging requests run concurrently, like sends: none may block navigation.
             Command::Messaging(cmd) => {
-                sends.spawn(async move { messaging_exec(&api, &rt, &token, cmd, &ev).await });
+                let vault = vault.clone();
+                sends.spawn(
+                    async move { messaging_exec(&api, &rt, &token, cmd, &ev, &vault).await },
+                );
             }
             Command::Search(cmd) => {
                 sends.spawn(async move { search_exec(&api, &rt, &token, cmd, &ev).await });
@@ -2271,6 +2280,7 @@ async fn messaging_exec(
     token: &str,
     cmd: MsgCmd,
     ev: &UnboundedSender<NetEvent>,
+    vault: &sealed::files::Vault,
 ) {
     let send = |e: MsgEvent| {
         let _ = ev.send(NetEvent::Messaging(e));
@@ -2593,16 +2603,13 @@ async fn messaging_exec(
                 error: last,
             });
         }
-        MsgCmd::FetchAttachment { url } => match api.download(token, &url).await {
+        MsgCmd::FetchAttachment { url } => match vault.fetch(api, token, &url).await {
             Ok((mime, bytes)) => send(MsgEvent::Attachment {
                 url,
                 mime,
                 bytes: Arc::new(bytes),
             }),
-            Err(e) => send(MsgEvent::AttachmentFailed {
-                url,
-                error: err_text(&e),
-            }),
+            Err(error) => send(MsgEvent::AttachmentFailed { url, error }),
         },
         MsgCmd::Report {
             message_id,
@@ -2629,7 +2636,7 @@ async fn messaging_exec(
                 },
             });
         }
-        MsgCmd::SaveAttachment { url, file_name } => match api.download(token, &url).await {
+        MsgCmd::SaveAttachment { url, file_name } => match vault.fetch(api, token, &url).await {
             Ok((_, bytes)) => {
                 let path = save_path(&downloads_dir(), &file_name);
                 match tokio::task::spawn_blocking({
@@ -2651,7 +2658,10 @@ async fn messaging_exec(
                     ),
                 }
             }
-            Err(e) => fail(crate::i18n::t(crate::i18n::Msg::OpDownload), &e),
+            Err(error) => send(MsgEvent::MutationFailed {
+                what: crate::i18n::t(crate::i18n::Msg::OpDownload).into(),
+                error,
+            }),
         },
         MsgCmd::MarkChannelRead {
             channel_id,

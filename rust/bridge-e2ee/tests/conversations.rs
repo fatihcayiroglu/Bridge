@@ -645,16 +645,21 @@ fn files_and_backups_open_with_their_key_alone() {
     let plain = vec![7u8; 5000];
     let (sealed, mut key) = seal_file("rapor.pdf", "application/pdf", &plain).unwrap();
     assert!(!contains(&sealed, &plain[..64]) && !contains(&sealed, b"rapor"));
-    key.url = "/uploads/x.bin".into();
-    ada.send(
-        ROOM,
-        Payload::Text {
-            text: "ek".into(),
-            reply_to: None,
-            files: vec![key.clone()],
-        },
-    )
-    .unwrap();
+    let with = |files| Payload::Text {
+        text: "ek".into(),
+        reply_to: None,
+        files,
+    };
+    // Without what the server calls it, or with an address of one's own choice, it goes nowhere.
+    assert!(ada.send(ROOM, with(vec![key.clone()])).is_err());
+    key.id = "../uploads/other-file-0123456789".into();
+    assert!(ada.send(ROOM, with(vec![key.clone()])).is_err());
+    key.id = "0123456789abcdef".repeat(2);
+    assert!(
+        ada.send(ROOM, with(vec![key.clone(), key.clone()]))
+            .is_err()
+    );
+    ada.send(ROOM, with(vec![key.clone()])).unwrap();
     server.take(&mut ada);
     server.give(&mut bora);
     let entries = bora.entries(ROOM, None, 100).unwrap();

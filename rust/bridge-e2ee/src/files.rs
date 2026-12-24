@@ -21,13 +21,24 @@ const MAGIC: &[u8] = b"bridge-sealed-1\n";
 /// What is needed to fetch and open a file.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileKey {
-    /// Where the server keeps the sealed bytes.
-    pub url: String,
+    /// What the server calls the sealed bytes.
+    pub id: String,
     pub name: String,
     pub mime: String,
     pub size: u64,
+    /// Set for a voice message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice: Option<Voice>,
     key: Vec<u8>,
     digest: Vec<u8>,
+}
+
+/// What is shown of a voice message before it is heard.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Voice {
+    pub seconds: u32,
+    /// How loud it is, from 0 to 255.
+    pub bars: Vec<u8>,
 }
 
 impl std::fmt::Debug for FileKey {
@@ -86,14 +97,15 @@ fn open(sealed: &[u8], key: &[u8], purpose: &str) -> Result<Vec<u8>> {
 }
 
 /// Seal a file. The bytes go to the server under a name that says nothing; the key goes into the
-/// message once [`FileKey::url`] is set.
+/// message once [`FileKey::id`] is set.
 pub fn seal_file(name: &str, mime: &str, plain: &[u8]) -> Result<(Vec<u8>, FileKey)> {
     let (sealed, key) = seal(plain, "file")?;
     let key = FileKey {
-        url: String::new(),
+        id: String::new(),
         name: name.into(),
         mime: mime.into(),
         size: plain.len() as u64,
+        voice: None,
         key,
         digest: Sha256::digest(&sealed).to_vec(),
     };
@@ -101,6 +113,14 @@ pub fn seal_file(name: &str, mime: &str, plain: &[u8]) -> Result<(Vec<u8>, FileK
 }
 
 impl FileKey {
+    /// Somebody else chose these: nothing in them may be longer or other than it is used for.
+    pub(crate) fn has_good_shape(&self) -> bool {
+        let id = self.id.len() == 32 && self.id.bytes().all(|b| b.is_ascii_hexdigit());
+        let name = !self.name.is_empty() && self.name.len() <= 1024;
+        let bars = self.voice.as_ref().map_or(0, |voice| voice.bars.len());
+        id && name && self.mime.len() <= 128 && self.key.len() == KEY && bars <= 1024
+    }
+
     /// The file, if these are the bytes that were sealed.
     pub fn open(&self, sealed: &[u8]) -> Result<Vec<u8>> {
         if Sha256::digest(sealed).as_slice() != self.digest {

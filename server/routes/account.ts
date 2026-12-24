@@ -145,6 +145,13 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   // The person's own access requests (migration 106), without the operator who closed them.
   { key: 'personalDataRequests', table: 'personal_data_requests', column: 'userId',
     columns: ['_id', 'categories', 'status', 'resolution', 'createdAt', 'dueAt', 'closedAt'] },
+  // Encrypted conversations: when and where the person wrote. Only their own devices can read what.
+  { key: 'encryptionDevices',  table: 'e2ee_devices',       column: 'userId',
+    columns: ['_id', 'client', 'createdAt'] },
+  { key: 'encryptedMessages',  table: 'e2ee_log',           column: 'senderUser',
+    columns: ['conversationId', 'position', 'change', 'createdAt'] },
+  { key: 'encryptedFiles',     table: 'e2ee_files',         column: 'senderUser',
+    columns: ['_id', 'conversationId', 'createdAt'] },
   // P7 B5: an allowlist. A report's evidence snapshot (migration 085) is the
   // REPORTED author's message and name — another person's data, shown only to
   // the channel's moderators — so it is not part of the reporter's export.
@@ -377,6 +384,8 @@ router.get('/export', authMiddleware, limits.write(), requireStepUp('account.exp
         ],
         scope: 'Only data belonging to the requesting user is included.',
         withheld: ACCESS_REQUEST_NOTE,
+        encrypted: 'What was said in encrypted conversations is not here: the server cannot read it. '
+          + 'The desktop app makes a backup of it on a device that can.',
         ...(activityNote ? { activity: activityNote } : {}),
       },
     });

@@ -96,7 +96,13 @@ impl Payload {
             Self::Edit { target, text } => (text.as_str(), Some(target.as_str())),
             Self::Delete { target } => ("", Some(target.as_str())),
         };
-        if text.len() > MAX_TEXT || id.is_some_and(|id| !valid_id(id)) {
+        let files = match self {
+            Self::Text { files, .. } => &files[..],
+            _ => &[],
+        };
+        // One file each: a second one would be there and not be seen.
+        let wrong = files.len() > 1 || !files.iter().all(FileKey::has_good_shape);
+        if text.len() > MAX_TEXT || id.is_some_and(|id| !valid_id(id)) || wrong {
             return Err(Error::Refused("a message that is too long or misshapen"));
         }
         Ok(())

@@ -1344,6 +1344,11 @@ pub enum Msg {
     SealedNoKeys,
     SealedBroken,
     SealedWrite,
+    SealedFileGone,
+    SealedFileBad,
+    SealedFileTooLarge,
+    SealedPictureBad,
+    SealedFilesFull,
 }
 
 pub struct Entry {
@@ -1359,7 +1364,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1329] = [
+pub static CATALOG: [Entry; 1334] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -2746,16 +2751,16 @@ pub static CATALOG: [Entry; 1329] = [
         Msg::FilesOnlyInChannels,
         None,
         [
-            "Dosyalar yalnızca kanallara gönderilebilir.",
-            "Files can only be sent to channels.",
-            "Los archivos solo se pueden enviar a canales.",
-            "Файлы можно отправлять только в каналы.",
-            "ファイルはチャンネルにのみ送信できます。",
-            "파일은 채널에만 보낼 수 있습니다.",
-            "文件只能发送到频道。",
-            "Arquivos só podem ser enviados para canais.",
-            "Dateien können nur in Kanäle gesendet werden.",
-            "Les fichiers ne peuvent être envoyés que dans des salons.",
+            "Dosyalar yalnızca kanallara ve şifreli konuşmalara gönderilebilir.",
+            "Files can only be sent to channels and encrypted conversations.",
+            "Los archivos solo se pueden enviar a canales y conversaciones cifradas.",
+            "Файлы можно отправлять только в каналы и зашифрованные беседы.",
+            "ファイルはチャンネルと暗号化された会話にのみ送信できます。",
+            "파일은 채널과 암호화된 대화에만 보낼 수 있습니다.",
+            "文件只能发送到频道和加密对话。",
+            "Arquivos só podem ser enviados para canais e conversas cifradas.",
+            "Dateien können nur in Kanäle und verschlüsselte Unterhaltungen gesendet werden.",
+            "Les fichiers ne peuvent être envoyés que dans des salons et des conversations chiffrées.",
         ],
     ),
     e(
@@ -22511,6 +22516,86 @@ pub static CATALOG: [Entry; 1329] = [
             "Message chiffré",
         ],
     ),
+    e(
+        Msg::SealedFileGone,
+        None,
+        [
+            "Dosya artık sunucuda yok. Şifreli dosyalar 90 gün saklanır.",
+            "The file is no longer on the server. Encrypted files are kept for 90 days.",
+            "El archivo ya no está en el servidor. Los archivos cifrados se guardan 90 días.",
+            "Файла больше нет на сервере. Зашифрованные файлы хранятся 90 дней.",
+            "ファイルはもうサーバーにありません。暗号化されたファイルは90日間保存されます。",
+            "파일이 더 이상 서버에 없습니다. 암호화된 파일은 90일 동안 보관됩니다.",
+            "文件已不在服务器上。加密文件保留90天。",
+            "O arquivo não está mais no servidor. Arquivos cifrados são guardados por 90 dias.",
+            "Die Datei ist nicht mehr auf dem Server. Verschlüsselte Dateien werden 90 Tage aufbewahrt.",
+            "Le fichier n’est plus sur le serveur. Les fichiers chiffrés sont conservés 90 jours.",
+        ],
+    ),
+    e(
+        Msg::SealedFileBad,
+        None,
+        [
+            "Dosya değiştirilmiş ya da bozuk; açılmadı.",
+            "The file was altered or is damaged; it was not opened.",
+            "El archivo fue alterado o está dañado; no se abrió.",
+            "Файл изменён или повреждён; он не был открыт.",
+            "ファイルが改変されたか破損しているため、開きませんでした。",
+            "파일이 변경되었거나 손상되어 열지 않았습니다.",
+            "文件被改动或已损坏，未打开。",
+            "O arquivo foi alterado ou está danificado; não foi aberto.",
+            "Die Datei wurde verändert oder ist beschädigt; sie wurde nicht geöffnet.",
+            "Le fichier a été modifié ou est endommagé ; il n’a pas été ouvert.",
+        ],
+    ),
+    e(
+        Msg::SealedFileTooLarge,
+        None,
+        [
+            "Şifreli konuşmada bir dosya en çok {size} MB olabilir.",
+            "A file in an encrypted conversation can be {size} MB at most.",
+            "En una conversación cifrada, un archivo puede tener como máximo {size} MB.",
+            "Файл в зашифрованной беседе может быть не больше {size} МБ.",
+            "暗号化された会話で送れるファイルは最大{size} MBです。",
+            "암호화된 대화에서 파일은 최대 {size}MB입니다.",
+            "加密对话中的文件最大为 {size} MB。",
+            "Em uma conversa cifrada, um arquivo pode ter no máximo {size} MB.",
+            "In einer verschlüsselten Unterhaltung darf eine Datei höchstens {size} MB groß sein.",
+            "Dans une conversation chiffrée, un fichier peut faire {size} Mo au maximum.",
+        ],
+    ),
+    e(
+        Msg::SealedPictureBad,
+        None,
+        [
+            "Resim okunamadı. İçindeki konum ve cihaz bilgisi silinemediği için gönderilmedi.",
+            "The picture could not be read. It was not sent, because the place and device in it could not be removed.",
+            "No se pudo leer la imagen. No se envió porque no se pudieron quitar el lugar y el dispositivo que contiene.",
+            "Не удалось прочитать изображение. Оно не отправлено, потому что нельзя удалить из него место и устройство.",
+            "画像を読み取れませんでした。含まれる位置情報と機器情報を削除できないため、送信しませんでした。",
+            "사진을 읽을 수 없습니다. 안에 든 위치와 기기 정보를 지울 수 없어 보내지 않았습니다.",
+            "无法读取图片。由于无法删除其中的位置和设备信息，图片未发送。",
+            "Não foi possível ler a imagem. Ela não foi enviada porque o local e o dispositivo nela não puderam ser removidos.",
+            "Das Bild konnte nicht gelesen werden. Es wurde nicht gesendet, weil Ort und Gerät darin nicht entfernt werden konnten.",
+            "L’image n’a pas pu être lue. Elle n’a pas été envoyée, car le lieu et l’appareil qu’elle contient n’ont pas pu être retirés.",
+        ],
+    ),
+    e(
+        Msg::SealedFilesFull,
+        None,
+        [
+            "Şifreli dosyalarınız için yer kalmadı. Eskilerini silin ya da sürelerinin dolmasını bekleyin.",
+            "There is no room left for your encrypted files. Delete old ones or wait until they expire.",
+            "No queda espacio para tus archivos cifrados. Elimina los antiguos o espera a que caduquen.",
+            "Для ваших зашифрованных файлов не осталось места. Удалите старые или дождитесь, когда истечёт их срок.",
+            "暗号化されたファイルの空き容量がありません。古いものを削除するか、期限切れを待ってください。",
+            "암호화된 파일을 위한 공간이 없습니다. 오래된 파일을 삭제하거나 만료될 때까지 기다리세요.",
+            "没有空间存放你的加密文件。请删除旧文件或等待其过期。",
+            "Não há mais espaço para seus arquivos cifrados. Exclua os antigos ou espere que expirem.",
+            "Für deine verschlüsselten Dateien ist kein Platz mehr. Lösche alte oder warte, bis sie ablaufen.",
+            "Il n’y a plus de place pour vos fichiers chiffrés. Supprimez les anciens ou attendez leur expiration.",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -22537,7 +22622,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::SealedWrite as usize + 1,
+            Msg::SealedFilesFull as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

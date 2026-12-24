@@ -2804,7 +2804,7 @@ mod presses {
 
     #[gpui::test]
     fn a_voice_message_is_made_and_heard_without_a_mouse(cx: &mut TestAppContext) {
-        use bridge_gpui_client::notes::{Cmd, Event};
+        use bridge_gpui_client::notes::{Cmd, Event, To};
         use std::time::Duration;
         let mut h = with_messages(cx);
         let note = |event| NetEvent::Note(event);
@@ -2832,8 +2832,11 @@ mod presses {
         }));
         assert_eq!(status(&mut h).unwrap(), "#genel · Kaydediliyor");
         let sent = press(&mut h, "Kaydı gönder");
-        let [Command::Note(Cmd::Send(VoiceTo::Channel { channel_id, .. }))] = &sent[..] else {
+        let [Command::Note(Cmd::Send(To::Server(to)))] = &sent[..] else {
             panic!("{sent:?}")
+        };
+        let VoiceTo::Channel { channel_id, .. } = to else {
+            panic!("{to:?}")
         };
         assert_eq!(channel_id, "c1");
         assert!(h.button("Kaydı sil").is_none(), "it is on its way");

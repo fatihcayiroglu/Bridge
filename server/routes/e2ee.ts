@@ -1,4 +1,5 @@
 // server/routes/e2ee.ts — delivery of end-to-end encrypted conversations (lib/e2eeDelivery.ts).
+import { randomBytes } from 'node:crypto';
 import express, { type Request, type Response } from 'express';
 import type { Server as IoServer } from 'socket.io';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
@@ -17,6 +18,13 @@ export const MAX_PACKAGES = 100;
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 const HEX = /^[0-9a-f]{32}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/** What the client puts before every sealed file (rust/bridge-e2ee/src/files.rs). Anything else was not sealed. */
+const SEAL = Buffer.from('bridge-sealed-1\n');
+/** Of one file, with what sealing adds, and of all files of one person. */
+export const MAX_SEALED_FILE = 12 * 1024 * 1024;
+export const SEALED_FILES_QUOTA = 512 * 1024 * 1024;
+const rawBytes = express.raw({ type: 'application/octet-stream', limit: MAX_SEALED_FILE });
 
 const matches = (value: unknown, shape: RegExp): value is string => typeof value === 'string' && shape.test(value);
 /** Base64 of at most `kib` KiB. */
@@ -150,7 +158,7 @@ router.get('/conversations/:id/log', async (req, res) => {
   res.json({ lines, state });
 });
 
-router.post('/conversations/:id/log', limits.dm(), async (req, res) => {
+router.post('/conversations/:id/log', limits.e2ee(), async (req, res) => {
   const body = parseAppend(req.body);
   if (!body) return refuse(res, 400, 'INVALID', 'Invalid message');
   const device = await askingDevice(req, res);
@@ -177,6 +185,53 @@ router.post('/conversations/:id/log', limits.dm(), async (req, res) => {
     await announce(req.app.get('io') as IoServer | undefined, conversationId, room, user.id, appended.position, !change);
   }
   res.json({ position: appended.position });
+});
+
+const readBytes: express.RequestHandler = (req, res, next) => rawBytes(req, res, (err?: unknown) => {
+  if (!err) return next();
+  if (fields(err).status === 413) return refuse(res, 413, 'TOO_LARGE', 'The file is too large');
+  refuse(res, 400, 'INVALID', 'The file did not arrive whole');
+});
+
+/** Whoever asks for a file, or brings one, is known before a byte of it is read. */
+const fileRoom: express.RequestHandler = async (req, res, next) => {
+  if (!await askingDevice(req, res)) return;
+  const asked = await askedRoom(req, res);
+  if (!asked) return;
+  if (req.method === 'POST' && !await mayWrite(asked.room, castAuthed(req).user.id)) {
+    return refuse(res, 403, 'BLOCKED', 'Not possible with this person');
+  }
+  next();
+};
+
+router.post('/conversations/:id/files', limits.upload(), fileRoom, readBytes, async (req, res) => {
+  const bytes: unknown = req.body;
+  if (!Buffer.isBuffer(bytes) || bytes.length <= SEAL.length || !bytes.subarray(0, SEAL.length).equals(SEAL)) {
+    return refuse(res, 400, 'NOT_SEALED', 'Only encrypted files are taken here');
+  }
+  const id = randomBytes(16).toString('hex');
+  const kept = await E2ee.keepFile({
+    id, conversationId: String(req.params.id), userId: castAuthed(req).user.id, bytes, quota: SEALED_FILES_QUOTA,
+  });
+  if (kept === 'plain') return refuse(res, 409, 'NOT_ENCRYPTED', 'This conversation is not encrypted');
+  if (kept === 'full') return refuse(res, 413, 'QUOTA', 'Your encrypted files take all the space there is for them');
+  res.json({ id });
+});
+
+router.get('/conversations/:id/files/:file', fileRoom, async (req, res) => {
+  const file = req.params.file;
+  const bytes = matches(file, HEX) ? await E2ee.findFile(file, String(req.params.id)) : null;
+  if (!bytes) return refuse(res, 404, 'FILE_GONE', 'This file is no longer kept');
+  res.set({
+    'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment',
+    'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store',
+  }).send(bytes);
+});
+
+router.delete('/conversations/:id/files/:file', fileRoom, async (req, res) => {
+  const file = req.params.file;
+  if (matches(file, HEX)) await E2ee.removeFile(file, String(req.params.id), castAuthed(req).user.id);
+  res.json({ ok: true });
 });
 
 export default router;

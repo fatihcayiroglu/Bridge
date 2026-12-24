@@ -52,6 +52,8 @@ export const LIFECYCLE: LifecycleRule[] = [
     why: 'Şifreli konuşma cihazları; anahtar paketleri ve davetler onlarla gider.' },
   { table: 'e2ee_log',              columns: ['senderUser'], disposition: 'ANONYMIZE',
     why: 'Şifreli iletiler sırayla okunur; satır silinirse karşı tarafın konuşması kopar. İçerik sunucuda okunamaz.' },
+  { table: 'e2ee_files',            columns: ['senderUser'], disposition: 'DELETE',
+    why: 'Şifreli konuşmaya gönderilen dosyalar; anahtarı yalnız alıcılarda, içeriği sunucuda okunamaz.' },
   { table: 'account_activity',      columns: ['userId'],   disposition: 'DELETE',
     why: 'Hesabın son güvenlik olayları; yalnız sahibine gösterilir.' },
   { table: 'oauth_tokens',          columns: ['userId'],   disposition: 'DELETE',

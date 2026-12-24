@@ -785,7 +785,7 @@ impl ClientView {
             items.push(Item::new(key("block-author"), Icon::Close, label, run).bad());
         }
         let may_delete = self.state.is_own(id) || self.state.owns_selected_server();
-        let sealed = main && self.state.can_alter_sealed(id);
+        let sealed = main && self.state.can_delete_sealed(id);
         if sent && (sealed || self.can_answer(main) && may_delete) {
             let rid = rid();
             let name = i18n::t(Msg::Delete);

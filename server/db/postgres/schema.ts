@@ -181,6 +181,16 @@ CREATE TABLE IF NOT EXISTS e2ee_welcomes (
   PRIMARY KEY ("conversationId", "deviceId")
 );
 CREATE INDEX IF NOT EXISTS idx_e2ee_welcomes_device ON e2ee_welcomes("deviceId");
+CREATE TABLE IF NOT EXISTS e2ee_files (
+  _id TEXT PRIMARY KEY,
+  "conversationId" TEXT NOT NULL REFERENCES e2ee_conversations(_id) ON DELETE CASCADE,
+  "senderUser" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  bytes BYTEA NOT NULL,
+  "createdAt" BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_e2ee_files_conversation ON e2ee_files("conversationId");
+CREATE INDEX IF NOT EXISTS idx_e2ee_files_sender ON e2ee_files("senderUser");
+CREATE INDEX IF NOT EXISTS idx_e2ee_files_age ON e2ee_files("createdAt");
 CREATE INDEX IF NOT EXISTS idx_rt_userId  ON refresh_tokens("userId");
 CREATE INDEX IF NOT EXISTS idx_rt_expires ON refresh_tokens("expiresAt");
 -- Sprint 10: revokeByFamily. KISMI indeks -- migrations_pg/002 ve 016 ile AYNI.

@@ -40,6 +40,8 @@ export class EncryptedConversationError extends Error {
   constructor() { super('This conversation is end-to-end encrypted'); }
 }
 
+export type E2eeFileKept = 'ok' | 'plain' | 'full';
+
 class E2eeRepository {
   /**
    * Bind a device to the session it runs in. False when the id belongs to somebody else. A client signs in anew
@@ -193,6 +195,38 @@ class E2eeRepository {
     await pool.query('DELETE FROM e2ee_welcomes WHERE "deviceId" = $1 AND "conversationId" = $2', [deviceId, conversationId]);
   }
 
+  /** Keep a sealed file. Only for a conversation that is encrypted, and no more of one person than `quota` bytes. */
+  async keepFile(input: {
+    id: string; conversationId: string; userId: string; bytes: Buffer; quota: number;
+  }): Promise<E2eeFileKept> {
+    return withTransaction(async (client) => {
+      // Two files of one person at once: the second counts the first.
+      await client.query('SELECT 1 FROM users WHERE _id = $1 FOR UPDATE', [input.userId]);
+      const room = await client.query('SELECT 1 FROM e2ee_conversations WHERE _id = $1', [input.conversationId]);
+      if (!room.rowCount) return 'plain';
+      const { rows } = await client.query<{ n: string }>(
+        'SELECT coalesce(sum(octet_length(bytes)), 0) AS n FROM e2ee_files WHERE "senderUser" = $1', [input.userId]);
+      if (Number(rows[0]?.n ?? 0) + input.bytes.length > input.quota) return 'full';
+      await client.query(
+        `INSERT INTO e2ee_files (_id, "conversationId", "senderUser", bytes, "createdAt")
+         VALUES ($1, $2, $3, $4, $5)`,
+        [input.id, input.conversationId, input.userId, input.bytes, Date.now()]);
+      return 'ok';
+    });
+  }
+
+  async findFile(id: string, conversationId: string): Promise<Buffer | null> {
+    const { rows } = await pool.query<{ bytes: Buffer }>(
+      'SELECT bytes FROM e2ee_files WHERE _id = $1 AND "conversationId" = $2', [id, conversationId]);
+    return rows[0]?.bytes ?? null;
+  }
+
+  /** A person takes back a file of their own. */
+  async removeFile(id: string, conversationId: string, userId: string): Promise<void> {
+    await pool.query('DELETE FROM e2ee_files WHERE _id = $1 AND "conversationId" = $2 AND "senderUser" = $3',
+      [id, conversationId, userId]);
+  }
+
   /** Messages of others after `readAt`. Changes of the members are not something to read. */
   async countUnread(conversationId: string, userId: string, readAt = 0): Promise<number> {
     return db.e2eeLog.count({
@@ -200,9 +234,10 @@ class E2eeRepository {
     });
   }
 
-  /** What nobody will ask for any more: old messages, and devices whose session ended long ago. */
+  /** What nobody will ask for any more: old messages and files, and devices whose session ended long ago. */
   async removeBefore(time: number): Promise<void> {
     await pool.query('DELETE FROM e2ee_log WHERE "createdAt" < $1', [time]);
+    await pool.query('DELETE FROM e2ee_files WHERE "createdAt" < $1', [time]);
     await pool.query('DELETE FROM e2ee_welcomes WHERE "createdAt" < $1', [time]);
     await pool.query(
       `DELETE FROM e2ee_devices d WHERE d."createdAt" < $1 AND NOT EXISTS (

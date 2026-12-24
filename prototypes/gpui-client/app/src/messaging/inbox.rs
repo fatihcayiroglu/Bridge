@@ -414,7 +414,7 @@ impl AppState {
         None
     }
 
-    fn local_row(&self, nonce: &str, content: &str, now_ms: f64) -> Row {
+    pub(crate) fn local_row(&self, nonce: &str, content: &str, now_ms: f64) -> Row {
         Row {
             id: format!("local:{nonce}"),
             author: self
@@ -642,7 +642,7 @@ impl AppState {
     }
 
     /// Attach a file to the selected channel: the local pre-flight (size, type), a pending row,
-    /// then upload + `message:send` type `file`. Conversations have no file contract.
+    /// then upload + `message:send` type `file`. Of conversations only encrypted ones take files.
     pub fn attach_file(&mut self, file_name: &str, bytes: Vec<u8>, now_ms: f64) -> Vec<Command> {
         let size = bytes.len() as u64;
         self.attach_source(file_name, super::UploadSource::Bytes(bytes), size, now_ms)
@@ -668,15 +668,12 @@ impl AppState {
         size: u64,
         now_ms: f64,
     ) -> Vec<Command> {
-        let (Some(sid), Some(cid)) = (self.selected_server.clone(), self.selected_channel.clone())
-        else {
-            return vec![];
-        };
-        if self.inbox.selected.is_some() {
+        let private = self.inbox.selected.clone();
+        if private.as_ref().is_some_and(|key| !self.is_sealed(key)) {
             self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::FilesOnlyInChannels).into());
             return vec![];
         }
-        if self.forum_channel().is_some() {
+        if private.is_none() && self.forum_channel().is_some() {
             self.inbox.notice = Some(crate::i18n::t(crate::i18n::Msg::ForumChoosePost).into());
             return vec![];
         }
@@ -691,6 +688,23 @@ impl AppState {
             self.inbox.notice = Some(format!("{file_name}: {e}"));
             return vec![];
         }
+        if let Some(key) = private {
+            if size > crate::sealed::files::LARGEST {
+                self.inbox.notice = Some(crate::sealed::files::too_large());
+                return vec![];
+            }
+            let file = crate::sealed::files::Attached {
+                name: file_name.into(),
+                mime: mime.into(),
+                source,
+                voice: None,
+            };
+            return self.attach_sealed(key, file, now_ms);
+        }
+        let (Some(sid), Some(cid)) = (self.selected_server.clone(), self.selected_channel.clone())
+        else {
+            return vec![];
+        };
         let ack_id = self.next_nonce(now_ms);
         let upload_id = bridge_net::random_id("up");
         let mut row = self.local_row(&ack_id, &format!("📎 {file_name}"), now_ms);

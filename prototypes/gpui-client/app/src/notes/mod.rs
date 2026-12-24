@@ -11,7 +11,8 @@ use std::time::Duration;
 use bridge_net::{VoiceInfo, VoiceTo};
 
 use crate::i18n::{Msg, t};
-use crate::messaging::{ComposerTarget, RowMeta};
+use crate::messaging::{ComposerTarget, ConvKey, RowMeta};
+use crate::sealed::files::Attached;
 use crate::state::{AppState, Command, ConnState};
 
 /// How far one press moves in a message.
@@ -31,10 +32,17 @@ pub enum Stage {
     Failed(String),
 }
 
+/// Where a recording goes: to the server, or sealed into an encrypted conversation.
+#[derive(Debug, Clone, PartialEq)]
+pub enum To {
+    Server(VoiceTo),
+    Sealed(ConvKey),
+}
+
 /// The one being made.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Draft {
-    pub to: VoiceTo,
+    pub to: To,
     /// Of the channel or person.
     pub name: String,
     pub stage: Stage,
@@ -64,7 +72,7 @@ pub struct Notes {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Cmd {
     Record,
-    Send(VoiceTo),
+    Send(To),
     Discard,
     Play {
         message: String,
@@ -91,6 +99,11 @@ pub enum Event {
     /// Nothing is kept: the microphone did not open, or gave no sound.
     Lost(String),
     Sent,
+    /// Finished, for an encrypted conversation.
+    Ready {
+        to: ConvKey,
+        file: Attached,
+    },
     /// It is kept.
     Failed(String),
     Playing {
@@ -137,18 +150,20 @@ impl Notes {
 
 impl AppState {
     /// Where a voice message would go now, and what that is called.
-    pub fn voice_message_to(&self) -> Option<(VoiceTo, String)> {
+    pub fn voice_message_to(&self) -> Option<(To, String)> {
         if self.conn != Some(ConnState::Online) {
             return None;
         }
         if self.inbox.selected.is_some() {
             let conversation = self.selected_conversation()?;
-            // A recording is not encrypted yet, so none goes where everything else is.
             if self.is_sealed(&conversation.key) {
-                return None;
+                self.sealed.code.as_ref()?;
+                let to = To::Sealed(conversation.key.clone());
+                return Some((to, conversation.title.clone()));
             }
             let person = conversation.peer_id.clone()?;
-            return Some((VoiceTo::Person(person), conversation.title.clone()));
+            let to = To::Server(VoiceTo::Person(person));
+            return Some((to, conversation.title.clone()));
         }
         // A thread takes words only.
         if self.inbox.target == ComposerTarget::Thread {
@@ -164,7 +179,7 @@ impl AppState {
             server_id: self.selected_server.clone()?,
             channel_id,
         };
-        Some((to, name))
+        Some((To::Server(to), name))
     }
 
     pub fn record_note(&mut self) -> Vec<Command> {
@@ -286,7 +301,7 @@ impl AppState {
                     self.inbox.notice = Some(format!("{}: {error}", t(Msg::NoteRecord)));
                 }
             }
-            Event::Sent => notes.draft = None,
+            Event::Sent | Event::Ready { .. } => notes.draft = None,
             Event::Failed(error) => {
                 if let Some(draft) = &mut notes.draft {
                     draft.stage = Stage::Failed(error);

@@ -961,6 +961,16 @@ const EXTRA_TABLES: string[] = [
   PRIMARY KEY ("conversationId", "deviceId")
 )`,
   `CREATE INDEX IF NOT EXISTS idx_e2ee_welcomes_device ON e2ee_welcomes("deviceId")`,
+  `CREATE TABLE IF NOT EXISTS e2ee_files (
+  _id TEXT PRIMARY KEY,
+  "conversationId" TEXT NOT NULL REFERENCES e2ee_conversations(_id) ON DELETE CASCADE,
+  "senderUser" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  bytes BYTEA NOT NULL,
+  "createdAt" BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_e2ee_files_conversation ON e2ee_files("conversationId")`,
+  `CREATE INDEX IF NOT EXISTS idx_e2ee_files_sender ON e2ee_files("senderUser")`,
+  `CREATE INDEX IF NOT EXISTS idx_e2ee_files_age ON e2ee_files("createdAt")`,
   // Migration 107 — the account's avatar in the social world.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "worldAppearance" JSONB`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).

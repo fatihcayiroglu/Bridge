@@ -15,12 +15,13 @@ use std::{
 use bridge_core::{crypto::LocalKey, store::KeyProvider};
 use bridge_gpui_client::{
     backend::{BackendLink, Credentials, NetworkRuntime, start_network_with},
-    messaging::{Cmd as MsgCmd, ConvKey},
-    sealed::{Standing, View, courier::Home},
-    state::{AppState, Command, Delivery},
+    messaging::{AttachmentState, Cmd as MsgCmd, ConvKey, UploadSource},
+    notes,
+    sealed::{Standing, View, courier::Home, files::Attached},
+    state::{AppState, Command, Delivery, NetEvent},
     video::VideoTiles,
 };
-use bridge_net::{Api, random_id};
+use bridge_net::{Api, VoiceInfo, random_id};
 
 const OPEN: &str = "readable-marker-7f3a";
 const SECRET: &str = "sealed-marker-91cc";
@@ -120,6 +121,22 @@ impl Client {
 
     fn active(&self) -> bool {
         self.view().is_some_and(|v| v.standing == Standing::Active)
+    }
+
+    /// The newest message, if it has got through and came with a file.
+    fn file(&self) -> Option<(&str, &str)> {
+        let log = self.state.current_log()?;
+        let row = log.rows.last().filter(|r| r.delivery == Delivery::Sent)?;
+        let meta = log.meta.get(&row.id)?;
+        Some((&meta.attachment.as_ref()?.url, &meta.kind))
+    }
+
+    fn picture(&self) -> Option<&[u8]> {
+        match self.state.inbox.attachments.get(self.file()?.0)? {
+            AttachmentState::Loaded { bytes, .. } => Some(bytes),
+            AttachmentState::Loading => None,
+            AttachmentState::Failed(why) => panic!("{why}"),
+        }
     }
 
     /// The code that both have to see, once the other is in it.
@@ -228,6 +245,7 @@ fn encrypted_conversations_work_over_a_real_server() {
 
     alter(&mut a, &mut b, &answer);
     refuse_readable(&mut a, &key);
+    files(&mut a, &mut b, &key);
 
     // Away, and back with what was kept on that computer.
     b.runtime.shutdown().unwrap();
@@ -286,6 +304,67 @@ fn refuse_readable(a: &mut Client, key: &ConvKey) {
     wait(&mut [a], "nothing readable is taken", |all| {
         assert_eq!(all[0].count(text), 0);
         Instant::now() > until
+    });
+}
+
+fn files(a: &mut Client, b: &mut Client, key: &ConvKey) {
+    let mut png = std::io::Cursor::new(vec![]);
+    let picture = image::DynamicImage::new_rgb8(3, 3);
+    picture.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let clean = png.into_inner();
+    let end = clean.len() - 12;
+    // What a camera writes, and the server takes out of other pictures.
+    let place = [&[0, 0, 0, 9][..], b"tEXtHere\0home", &[0; 4]].concat();
+    let told = [&clean[..end], &place, &clean[end..]].concat();
+    let name = format!("{SECRET}.png");
+    a.act(|s| s.attach_file(&name, told, 1.0));
+    wait(&mut [a, b], "a picture is seen by both", |all| {
+        all.iter().all(|c| c.picture() == Some(&clean[..]))
+    });
+
+    // Two megabytes from the disk, saved on the other side.
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(format!("{SECRET}.txt"));
+    let text = SECRET.repeat(2_000_000 / SECRET.len());
+    std::fs::write(&path, &text).unwrap();
+    a.act(|s| s.attach_file_path("long.txt", path, text.len() as u64, 1.0));
+    wait(&mut [a, b], "a file from the disk", |all| {
+        all.iter().all(|c| c.file().is_some_and(|f| f.1 == "file")) && all[1].picture().is_none()
+    });
+    let url = b.file().unwrap().0.to_string();
+    let file_name = "long.txt".into();
+    b.send(vec![Command::Messaging(MsgCmd::SaveAttachment {
+        url,
+        file_name,
+    })]);
+    let saved = PathBuf::from(env::var("HOME").unwrap()).join("Downloads/long.txt");
+    wait(&mut [b], "saved, and the same", |_| {
+        std::fs::read_to_string(&saved).is_ok_and(|kept| kept == text)
+    });
+
+    let voice = VoiceInfo {
+        seconds: 4,
+        bars: vec![9, 90, 200],
+    };
+    let ready = notes::Event::Ready {
+        to: key.clone(),
+        file: Attached {
+            name: "voice.ogg".into(),
+            mime: "audio/ogg".into(),
+            source: UploadSource::Bytes(SECRET.into()),
+            voice: Some(voice),
+        },
+    };
+    a.act(|s| s.apply(NetEvent::Note(ready)));
+    wait(&mut [a, b], "a voice message", |all| {
+        all.iter()
+            .all(|c| c.file().is_some_and(|f| f.1 == "voice_message"))
+    });
+    let row = a.state.current_log().unwrap().rows.last().unwrap();
+    let row = row.id.clone();
+    a.act(|s| s.delete_row(&row, 1.0));
+    wait(&mut [a, b], "and its deletion", |all| {
+        all.iter().all(|c| c.file().is_some_and(|f| f.1 == "file"))
     });
 }
 
