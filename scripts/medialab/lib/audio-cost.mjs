@@ -32,6 +32,12 @@ export function heard(samples) {
   };
 }
 
+/** Concealed sound of every second in percent, to lay beside the log of the server; null where nothing can be said. */
+export const eachSecond = (samples) => samples.slice(1).map((now, i) => {
+  const [concealed, all] = [now.concealed - samples[i].concealed, now.samples - samples[i].samples];
+  return concealed >= 0 && all > 0 ? round(per(concealed, all), 0) : null;
+});
+
 export const median = (list) => {
   const s = list.filter(Number.isFinite).sort((a, b) => a - b);
   return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null;

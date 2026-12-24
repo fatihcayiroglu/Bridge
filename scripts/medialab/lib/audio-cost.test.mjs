@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chance, compare, heard, median } from './audio-cost.mjs';
+import { chance, compare, eachSecond, heard, median } from './audio-cost.mjs';
 
 const at = (t, more) => ({ t: t * 1000, concealed: 0, samples: t * 48_000, audioBytes: t * 5_000, lost: 0, packets: t * 50, probe: 0, ...more });
 
@@ -31,4 +31,9 @@ test('compares runs, and refuses a report of the other kind', () => {
   assert.deepEqual([row.on, row.off], [4, 2]);
   assert.throws(() => compare([report('off', 3)], [report('off', 1)]), /made otherwise/);
   assert.throws(() => compare([{}], [report('off', 1)]), /no audio-cost windows/);
+});
+
+test('every second of its own, and nothing where a stream was replaced', () => {
+  const at = (concealed, samples) => ({ concealed, samples });
+  assert.deepEqual(eachSecond([at(0, 0), at(0, 48_000), at(12_000, 96_000), at(0, 100)]), [0, 25, null]);
 });

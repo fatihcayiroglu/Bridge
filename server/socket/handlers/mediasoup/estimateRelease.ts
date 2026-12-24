@@ -15,7 +15,10 @@
  *   · the link is clean: a short round trip and no new loss.
  *
  * A link that really is that narrow must not be disturbed again and again: when raising the estimate made things worse,
- * the next try comes later each time. A long congestion that ends is news, so then it may be tried at once.
+ * the next try comes later each time, and it is a small one. Doubling costs the sound of a narrow link a second or two
+ * (measured: 447 to 894 kbit/s on a link of 500). An estimate as high as the one that failed proves nothing, because it
+ * was lifted there; so steps stay small, and each is judged before the next, until nothing is held back any more or a
+ * long congestion ends. That is news, so then it may be tried at once and in full.
  */
 
 export interface EstimateSample {
@@ -43,6 +46,8 @@ const QUEUE_MS = 60;
 const LONG_ROUND_TRIP_MS = 400;
 const USUAL_WINDOW_MS = 60_000;
 const FIRST_STEP = 300_000;
+const BOLD = 2;
+const CAREFUL = 1.25;
 /** How long a step gets before the next one, and before it is judged. */
 const STEP_MS = 2_500;
 /** Trouble this soon after a step was caused by it. */
@@ -62,6 +67,8 @@ export class EstimateRelease {
   private lossAt = -Infinity;
   private step: { at: number; judged: boolean } | null = null;
   private failures = 0;
+  /** A lift made things worse: small steps from here on. */
+  private careful = false;
   private notBefore = -Infinity;
   private lastAt = -Infinity;
 
@@ -75,12 +82,13 @@ export class EstimateRelease {
       this.stillFrom = { at, available };
     }
     this.judge(at);
+    if (available >= sample.enough) this.careful = false;
     if (!sample.waiting || available <= 0 || available >= sample.enough) return null;
     if (this.cleanSince === null || at - this.cleanSince < CLEAN_MS || at - this.stillFrom.at < STILL_MS || at < this.notBefore) return null;
     this.step = { at, judged: false };
-    this.notBefore = at + STEP_MS;
+    this.notBefore = at + (this.careful ? BLAME_MS : STEP_MS);
     this.stillFrom = null;
-    return Math.round(Math.min(sample.enough, Math.max(available * 2, FIRST_STEP)));
+    return Math.round(Math.min(sample.enough, this.careful ? available * CAREFUL : Math.max(available * BOLD, FIRST_STEP)));
   }
 
   private lookAtLink({ at, roundTripMs, lost }: EstimateSample): void {
@@ -94,6 +102,7 @@ export class EstimateRelease {
     if (short && at - this.lossAt >= LOSS_QUIET_MS) {
       if (this.dirtySince !== null && at - this.dirtySince >= EPISODE_MS) {
         this.failures = 0;
+        this.careful = false;
         this.notBefore = -Infinity;
       }
       this.dirtySince = null;
@@ -107,12 +116,12 @@ export class EstimateRelease {
   private judge(at: number): void {
     if (!this.step || this.step.judged) return;
     if (this.dirtySince !== null) {
-      this.step.judged = true;
+      this.step.judged = this.careful = true;
       this.notBefore = at + WAITS_MS[Math.min(this.failures, WAITS_MS.length - 1)]!;
       this.failures++;
     } else if (at - this.step.at >= BLAME_MS) {
       this.step.judged = true;
-      this.failures = 0;
+      if (!this.careful) this.failures = 0;
     }
   }
 }

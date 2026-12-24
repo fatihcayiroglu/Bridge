@@ -59,6 +59,28 @@ describe('when to lift', () => {
     expect(lifts.length).toBeLessThan(12);
   });
 
+  it('after a lift that made things worse the steps are small and each is judged before the next', () => {
+    const run = watching();
+    // A link of 500 kbit/s: 447 is lifted to 894, the queue fills.
+    expect(run(2, { available: 447_000 })).toEqual([[1, 894_000]]);
+    expect(run(2, { available: 447_000, roundTripMs: 350 })).toEqual([]);
+    expect(run(14, { available: 447_000 })).toEqual([[17, 558_750]]);
+    // An estimate that is high again was lifted there, which proves nothing.
+    expect(run(12, { available: 900_000 })).toEqual([[23, 1_125_000], [29, 1_125_000]]);
+    // Nothing is held back: what was learnt is done with.
+    expect(run(2, { available: 2_000_000 })).toEqual([]);
+    expect(run(4, { available: 447_000 })).toEqual([[35, 894_000]]);
+  });
+
+  it('a small step that fails keeps the next ones small and later', () => {
+    const run = watching();
+    const queue = { available: 447_000, roundTripMs: 350 };
+    run(2, { available: 447_000 }); run(2, queue);
+    expect(run(14, { available: 447_000 })).toEqual([[17, 558_750]]);
+    run(2, queue);
+    expect(run(33, { available: 447_000 }).slice(0, 1)).toEqual([[48, 558_750]]);
+  });
+
   it('the end of a long congestion is news: it is tried at once, whatever failed before', () => {
     const run = watching();
     expect(run(2, {})).toHaveLength(1);

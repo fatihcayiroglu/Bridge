@@ -3,9 +3,10 @@
 // What the estimate release (MEDIA-11, estimateRelease.ts) costs the sound. On a narrow link its probes compete with the
 // audio, and they come 15, 30, 60… seconds apart, so every link is held for a minute and a half and sampled each second.
 // A measurement, not a gate: run it with SFU_ESTIMATE_RELEASE=on and =off, several times each, and compare the reports
-// with lib/audio-cost.mjs. Environment: AUDIO_COST_ROUNDS (3), AUDIO_COST_SECONDS (90).
+// with lib/audio-cost.mjs. Environment: AUDIO_COST_ROUNDS (3), AUDIO_COST_SECONDS (90),
+// AUDIO_COST_LINKS (all, or names separated by commas).
 import { rtp } from '../lib/analysis.mjs';
-import { heard } from '../lib/audio-cost.mjs';
+import { eachSecond, heard } from '../lib/audio-cost.mjs';
 import { sleep, waitAudible } from '../lib/util.mjs';
 
 const sym = (p) => ({ up: p, down: p });
@@ -27,8 +28,10 @@ const look = (sample) => {
 export async function run({ lab, record, measure }) {
   const rounds = Number(process.env.AUDIO_COST_ROUNDS ?? 3);
   const seconds = Number(process.env.AUDIO_COST_SECONDS ?? 90);
+  const wanted = process.env.AUDIO_COST_LINKS?.split(',');
+  const links = LINKS.filter(([name]) => !wanted || wanted.includes(name));
   const release = process.env.SFU_ESTIMATE_RELEASE === 'off' ? 'off' : 'on';
-  if (!Number.isInteger(rounds) || rounds < 1 || rounds > 20 || !Number.isInteger(seconds) || seconds < 10 || seconds > 600) {
+  if (!Number.isInteger(rounds) || rounds < 1 || rounds > 20 || !Number.isInteger(seconds) || seconds < 10 || seconds > 600 || links.length !== (wanted ?? LINKS).length) {
     record('AC-CFG', 'valid plan', 'FAIL', `rounds=${rounds} seconds=${seconds}`);
     return;
   }
@@ -45,12 +48,12 @@ export async function run({ lab, record, measure }) {
   }
   await A.toggleVideo();
   await B.toggleVideo();
-  measure('audiocost.plan', { rounds, seconds, release, links: LINKS.map(([name]) => name) }, 'parameters');
+  measure('audiocost.plan', { rounds, seconds, release, links: links.map(([name]) => name) }, 'parameters');
 
   const workers = () => Object.values(lab.serverProbe()).flatMap((n) => n.workers ?? []).reduce((n, w) => n + w.cpuTicks, 0);
   const rows = [];
   for (let round = 1; round <= rounds; round++) {
-    for (const [profile, link] of LINKS) {
+    for (const [profile, link] of links) {
       await lab.net.impair(1, sym({}));
       await sleep(20_000);
       if (profile === 'after-64k') {
@@ -65,12 +68,12 @@ export async function run({ lab, record, measure }) {
         atA.push(look(a)); atB.push(look(b));
         await sleep(Math.max(0, next - Date.now()));
       }
-      rows.push({ round, profile, release, AtoB: heard(atB), BtoA: heard(atA), workerCpuTicksPerS: Math.round(((workers() - cpu) / seconds) * 100) / 100 });
+      rows.push({ round, profile, release, started, AtoB: heard(atB), BtoA: heard(atA), concealedEachSecond: { AtoB: eachSecond(atB), BtoA: eachSecond(atA) }, workerCpuTicksPerS: Math.round(((workers() - cpu) / seconds) * 100) / 100 });
     }
   }
   await lab.net.impair(1, sym({}));
   measure('audiocost.windows', rows, `sound of both directions, B's link impaired, release ${release}`);
-  const complete = rows.length === rounds * LINKS.length && rows.every((r) => r.AtoB.seconds >= seconds * 0.8 && r.BtoA.seconds >= seconds * 0.8);
+  const complete = rows.length === rounds * links.length && rows.every((r) => r.AtoB.seconds >= seconds * 0.8 && r.BtoA.seconds >= seconds * 0.8);
   record('AC-01', 'every window was measured (the cost itself is judged by comparing runs)', complete ? 'PASS' : 'FAIL',
     rows.map((r) => `#${r.round} ${r.profile} ${r.AtoB.seconds}/${r.BtoA.seconds} s`).join(', '));
   record('AC-02', `concealed sound with the release ${release}`, 'INFO',
