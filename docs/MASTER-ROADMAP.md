@@ -7,6 +7,9 @@ reliability and performance gaps, and production readiness. Where they ask for t
 same thing it is listed once. Detail and evidence stay in their own documents;
 this page says what comes next and why.
 
+Requirements by name: [`MASTER-REQUIREMENTS-MATRIX.md`](MASTER-REQUIREMENTS-MATRIX.md). The directives themselves:
+[`MASTER-DIRECTIVES.md`](MASTER-DIRECTIVES.md). Where the work stands: [`DEVELOPMENT-HANDOFF.md`](DEVELOPMENT-HANDOFF.md).
+
 Related: `p7-p10-offline/CLOSURE-REGISTER.md` (native client, games, media),
 `p7-p10-offline/REQUIREMENTS-MATRIX-P8-P10.md` (P8–P10 rows),
 `P7_CLOSURE_REGISTER.md`, `p7-p10-offline/ARCHITECTURE-DECISIONS-PENDING.md`
@@ -117,7 +120,7 @@ Priorities guide; work that can go on does not wait for work that is blocked.
 | F2 Sessions one by one, recent security activity | live on Linux, native and web (web in tests only), tested against a real PostgreSQL: a token names its session and counts only while that session is open, asked at every request; ending one ends its API, media, live connection and pushes | trusted devices (with F1) | — |
 | F3 Control Center measurements: processor, graphics, frames, network, modules | tested, live (Linux, software drawing) | processor and memory of the program itself, time per picture, answer time of the server, with graphs of two minutes; graphics card and its memory where the system tells; lost sound packets in a voice channel; battery; which parts run; messages waiting. Measured only while the page is open, neither kept nor sent. "Show folder" was tried against a portal that succeeds, one that fails and one where the person cancels: after a failure it now opens the folder the ordinary way | how many bytes go over the network is not measured, and no processor time per part; graphics memory only on Linux with a real card and on Windows, seen on neither; macOS says nothing about it |
 | F4 Memory of the native client below 100 MB | physical on one Windows laptop, one text channel open: 78 MB, 30 of it private, and 39 MB on the graphics card; window in 0.5 s, 144 pictures a second on its 144 Hz screen, next to no processor while nothing moves ([figures](p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md)). The program could not start on Windows before this day | the same with channels full of pictures, in a call and after hours; a computer with 4 GB | Linux and macOS on a real card: hardware |
-| F5 Recovery of the server's database, interrupted migrations and updates | live on one machine: killed database and server, first installation killed at three points (a real bug found and fixed), a rotten page, back to a moment (`scripts/selfhost`, scenarios `crash migrate corrupt pitr`) | an upgrade between releases killed half way; the same under Docker Compose | a real power cut: hardware |
+| F5 Recovery of the server's database, interrupted migrations and updates | live on one machine: killed database and server, first installation killed at three points (a real bug found and fixed), a rotten page, back to a moment, and an upgrade from the previous release killed inside the first, a middle and the last new migration, by a dead server and by a dead database (`scripts/selfhost`, scenarios `crash migrate upgradecut corrupt pitr`; three more defects found and fixed) | the same under Docker Compose | a real power cut: hardware |
 
 ### G. Production readiness
 

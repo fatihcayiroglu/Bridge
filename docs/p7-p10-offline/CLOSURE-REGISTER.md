@@ -117,3 +117,7 @@ P7 is open; its decisions D1, D2, D4–D13 and M7–M9 are in `docs/P7_OWNER_DEC
 | 2026-12-24 | Records written under a lost key kept the send queue shut for good | `store.rs`, `unreadable` and `drop_unreadable`, only after a repair, which leaves a copy |
 | 2026-12-24 | A damaged settings file was overwritten at the next change; the avatar was not written atomically | `kept::settings` puts it aside as `.broken` |
 | 2026-12-24 | With a full disk the window placement was written twice a second | `desktop.rs`, `ASK_AGAIN` |
+| 2026-12-24 | `migrate-postgres up` next to a starting server, or run twice, failed: it took no lock | `db/postgres/schemaLock.ts` |
+| 2026-12-24 | After a server was killed, the next one changed the schema while PostgreSQL still worked on a statement of the dead one | all of it runs on the session that has the lock (`db/postgres/index.ts`) |
+| 2026-12-24 | 19 migrations and 34 of their way back committed before they were recorded: cut off there, a rolled back migration stayed "applied" for good | `withoutOwnTransaction` (`versionedMigrations.ts`) |
+| 2026-12-24 | On 64-bit ARM the TypeScript rules of pool, kart racing and Last One Standing gave another match than on x86 and in the Rust core | `activities/games/trig.ts` |
