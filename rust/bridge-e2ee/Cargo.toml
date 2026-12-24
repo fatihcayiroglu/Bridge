@@ -1,0 +1,26 @@
+[package]
+name = "bridge-e2ee"
+version = "0.1.0"
+description = "End-to-end encrypted conversations of Bridge: MLS (RFC 9420) by OpenMLS, with its state kept sealed on the device"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bridge-core = { path = "../bridge-core" }
+# Independently audited (SRLabs, for the Sovereign Tech Agency). Nothing here implements a cipher,
+# a key agreement or a protocol message of its own.
+openmls = "0.10.0"
+openmls_basic_credential = "0.7.0"
+openmls_rust_crypto = "0.7.0"
+openmls_traits = "0.7.0"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
