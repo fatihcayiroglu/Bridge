@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 
-use bridge_net::Realtime;
+use bridge_net::{Realtime, RealtimeEvent};
 use bridge_voice::{
     VoiceSession, VoiceStats,
     devices::{MicSource, SpeakerSink, VoiceControls},
@@ -103,6 +103,10 @@ pub(crate) trait VoiceDriver: Send + Sync {
         async {}
     }
     fn stats(&self, session: &Self::Session) -> VoiceStats;
+    /// The room is gone although the usual connection stands: it has to be entered again.
+    fn lost(&self, _session: &Self::Session) -> bool {
+        false
+    }
     fn set_talk_admission(&self, _attempt: Option<u64>) {}
     /// Who is here and whether this client shares its screen; `None` once the room is left.
     fn set_room(&self, _room: Option<Room>) {}
@@ -138,9 +142,55 @@ fn open_speaker(
         .map_err(|e| crate::i18n::labeled(crate::i18n::Msg::OutputDevice, &e.to_string()))
 }
 
+/// How often a room may turn out to be somewhere else before the join is given up.
+const MOVES: usize = 2;
+const NODE_LIMIT: Duration = Duration::from_secs(10);
+/// Before a room whose own connection was lost is entered again.
+const LOST_PAUSE: Duration = Duration::from_secs(1);
+
+/// The connection a room is negotiated on: the usual one, or one of its own to the server that has
+/// the room. Media goes where the room is either way.
+#[derive(Clone)]
+pub(crate) struct MediaSocket {
+    usual: Arc<Realtime>,
+    own: Arc<Mutex<Option<Arc<Realtime>>>>,
+}
+
+impl MediaSocket {
+    pub fn new(usual: Arc<Realtime>) -> Self {
+        let own = Arc::default();
+        Self { usual, own }
+    }
+
+    pub fn now(&self) -> Arc<Realtime> {
+        let own = self.own.lock().unwrap().clone();
+        own.unwrap_or_else(|| self.usual.clone())
+    }
+}
+
+/// A connection to the server that has the room. It ends with this.
+struct NodeSocket {
+    rt: Arc<Realtime>,
+    lost: Arc<AtomicBool>,
+    tasks: [tokio::task::JoinHandle<()>; 2],
+}
+
+impl Drop for NodeSocket {
+    fn drop(&mut self) {
+        for task in &self.tasks {
+            task.abort();
+        }
+    }
+}
+
 /// The real driver: OS microphone and speaker (cpal) on a Bridge SFU session.
 pub(crate) struct NativeVoice {
-    pub realtime: Arc<Realtime>,
+    pub media: MediaSocket,
+    /// Hands a connection its next tokens for as long as it runs.
+    pub keep: Box<dyn Fn(Arc<Realtime>) -> tokio::task::JoinHandle<()> + Send + Sync>,
+    /// Where the events of a room on another server go.
+    pub producers: mpsc::Sender<ProducerEvent>,
+    pub control: mpsc::UnboundedSender<(String, Value)>,
     pub controls: Arc<VoiceControls>,
     pub talk_control: TalkControl,
     pub devices: Arc<Mutex<DeviceChoice>>,
@@ -151,6 +201,68 @@ pub(crate) struct NativeVoice {
 pub(crate) struct NativeSession {
     voice: Arc<VoiceSession>,
     video: Option<Arc<VideoSessionSink>>,
+    node: Option<NodeSocket>,
+}
+
+impl NativeVoice {
+    /// Connect to the server that has the room, and pass on what it says about it.
+    async fn go_to(
+        &self,
+        node: &str,
+        request: &JoinVoice,
+        generation: u32,
+    ) -> Result<NodeSocket, String> {
+        let opened = self.media.usual.to_node(node, NODE_LIMIT).await;
+        let (rt, mut events) = opened.map_err(|error| error.to_string())?;
+        let rt = Arc::new(rt);
+        let lost = Arc::new(AtomicBool::new(false));
+        let (attempt, gone) = (request.attempt, lost.clone());
+        let (producers, control) = (self.producers.clone(), self.control.clone());
+        let pump = tokio::spawn(async move {
+            while let Some(event) = events.recv().await {
+                match event {
+                    RealtimeEvent::Authenticated { generation: 1 } => {}
+                    RealtimeEvent::Other { event, payload } if is_room_event(&event) => {
+                        let _ = producers.try_send(ProducerEvent {
+                            attempt,
+                            generation,
+                            name: event,
+                            payload,
+                        });
+                    }
+                    RealtimeEvent::Other { event, payload }
+                        if event.starts_with("controlpass:") =>
+                    {
+                        let _ = control.send((event, payload));
+                    }
+                    // A new connection is a stranger to the room.
+                    RealtimeEvent::Authenticated { .. }
+                    | RealtimeEvent::Disconnected { .. }
+                    | RealtimeEvent::SessionEnded => break,
+                    _ => {}
+                }
+            }
+            gone.store(true, Ordering::Release);
+        });
+        let tasks = [pump, (self.keep)(rt.clone())];
+        *self.media.own.lock().unwrap() = Some(rt.clone());
+        Ok(NodeSocket { rt, lost, tasks })
+    }
+
+    async fn leave_node(&self, node: Option<NodeSocket>) {
+        if let Some(node) = node {
+            *self.media.own.lock().unwrap() = None;
+            let _ = tokio::time::timeout(LOST_PAUSE, node.rt.disconnect()).await;
+        }
+    }
+}
+
+/// What a room says about who is there and what they send.
+pub(crate) fn is_room_event(event: &str) -> bool {
+    matches!(
+        event,
+        "sfu:new-producer" | "sfu:producer-closed" | "sfu:peer-joined" | "sfu:peer-left"
+    )
 }
 
 struct CaptureCancellation(Arc<AtomicBool>);
@@ -170,29 +282,66 @@ impl VoiceDriver for NativeVoice {
         generation: u32,
         cancelled: impl Future<Output = ()> + Send,
     ) -> Result<Self::Session, String> {
-        let choice = self.devices.lock().unwrap().clone();
-        let controls = self.controls.clone();
-        // Opening devices can block (server round trips): keep it off the async workers. A
-        // missing or failing device fails the join visibly; there is no silent stand-in.
-        let listen = request.listen;
-        let opening = tokio::task::spawn_blocking(move || {
-            if listen {
-                return Ok((None, open_speaker(&choice, controls)?));
+        let mut cancelled = std::pin::pin!(cancelled);
+        let mut node: Option<NodeSocket> = None;
+        let mut moves = 0;
+        let joined = loop {
+            let choice = self.devices.lock().unwrap().clone();
+            let controls = self.controls.clone();
+            // Opening devices can block (server round trips): keep it off the async workers. A
+            // missing or failing device fails the join visibly; there is no silent stand-in.
+            let listen = request.listen;
+            let opening = tokio::task::spawn_blocking(move || {
+                if listen {
+                    return Ok((None, open_speaker(&choice, controls)?));
+                }
+                open_devices(&choice, controls).map(|(mic, speaker)| (Some(mic), speaker))
+            });
+            let opened = opening.await.map_err(|e| e.to_string()).flatten();
+            let (mic, speaker) = match opened {
+                Ok(devices) => devices,
+                Err(error) => break Err(error),
+            };
+            let (rt, at) = match &node {
+                Some(node) => (node.rt.clone(), node.rt.generation()),
+                None => (self.media.usual.clone(), generation),
+            };
+            let result = VoiceSession::join_for_generation_until(
+                rt,
+                at,
+                &request.channel_id,
+                Some(&request.server_id),
+                mic.map(|mic| Box::new(mic) as _),
+                speaker,
+                cancelled.as_mut(),
+            )
+            .await;
+            let error = match result {
+                Ok(voice) => break Ok(voice),
+                Err(error) => error,
+            };
+            let Some(owner) = error.room_is_on().filter(|_| moves < MOVES) else {
+                break Err(error.to_string());
+            };
+            moves += 1;
+            self.leave_node(node.take()).await;
+            let opened = tokio::select! {
+                biased;
+                () = &mut cancelled => break Err(error.to_string()),
+                opened = self.go_to(owner, request, generation) => opened,
+            };
+            match opened {
+                Ok(opened) => node = Some(opened),
+                Err(error) => break Err(error),
             }
-            open_devices(&choice, controls).map(|(mic, speaker)| (Some(mic), speaker))
-        });
-        let (mic, speaker) = opening.await.map_err(|e| e.to_string())??;
-        let voice = VoiceSession::join_for_generation_until(
-            self.realtime.clone(),
-            generation,
-            &request.channel_id,
-            Some(&request.server_id),
-            mic.map(|mic| Box::new(mic) as _),
-            speaker,
-            cancelled,
-        )
-        .await
-        .map_err(|error| error.to_string())?;
+        };
+        let voice = match joined {
+            Ok(voice) => voice,
+            Err(error) => {
+                self.leave_node(node).await;
+                return Err(error);
+            }
+        };
         if let Some(bits) = request.bitrate {
             voice.set_audio_bitrate(bits);
         }
@@ -205,7 +354,7 @@ impl VoiceDriver for NativeVoice {
         } else {
             None
         };
-        Ok(NativeSession { voice, video })
+        Ok(NativeSession { voice, video, node })
     }
 
     fn set_talk_admission(&self, attempt: Option<u64>) {
@@ -233,11 +382,18 @@ impl VoiceDriver for NativeVoice {
         if let Some(video) = session.video {
             video.close();
         }
-        if generation == Some(self.realtime.generation()) {
+        // A connection of its own does not care what happened to the usual one.
+        if session.node.is_some() || generation == Some(self.media.usual.generation()) {
             session.voice.leave().await;
         } else {
             session.voice.close_local().await;
         }
+        self.leave_node(session.node).await;
+    }
+
+    fn lost(&self, session: &Self::Session) -> bool {
+        let node = session.node.as_ref();
+        node.is_some_and(|node| node.lost.load(Ordering::Acquire))
     }
 
     async fn producer(
@@ -424,6 +580,7 @@ pub(crate) async fn run_voice<D: VoiceDriver>(
             let still_current = *control.borrow() == current && control.has_changed().is_ok();
             match result {
                 Ok(session) => {
+                    let mut lost = false;
                     if still_current {
                         let stats = driver.stats(&session);
                         let room = room_of(request, current.generation, &stats);
@@ -437,7 +594,7 @@ pub(crate) async fn run_voice<D: VoiceDriver>(
                         );
                         // After "connected", or the view would drop what follows from it.
                         driver.set_room(Some(room));
-                        poll_session(
+                        lost = poll_session(
                             &driver,
                             &session,
                             request,
@@ -456,6 +613,15 @@ pub(crate) async fn run_voice<D: VoiceDriver>(
                     let generation = (next.online && next.generation == current.generation)
                         .then_some(current.generation);
                     driver.release(session, generation).await;
+                    if lost {
+                        last_attempt = None;
+                        publish(&ui, request, VoicePhase::Joining, VoiceStats::default());
+                        tokio::select! {
+                            biased;
+                            _ = control.changed() => control.mark_changed(),
+                            () = tokio::time::sleep(LOST_PAUSE) => {}
+                        }
+                    }
                 }
                 Err(error) if still_current => {
                     publish(
@@ -480,6 +646,7 @@ struct PendingCapture<'a> {
     cancel_open: Option<watch::Sender<bool>>,
 }
 
+/// Until the room is to be left. `true`: it was lost, and is still wanted.
 #[allow(clippy::too_many_arguments)]
 async fn poll_session<D: VoiceDriver>(
     driver: &D,
@@ -490,7 +657,7 @@ async fn poll_session<D: VoiceDriver>(
     signals: &mut mpsc::Receiver<ProducerEvent>,
     captures: &mut mpsc::UnboundedReceiver<CaptureCommand>,
     ui: &mpsc::UnboundedSender<NetEvent>,
-) {
+) -> bool {
     let mut tick =
         tokio::time::interval_at(tokio::time::Instant::now() + STATS_INTERVAL, STATS_INTERVAL);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -508,9 +675,9 @@ async fn poll_session<D: VoiceDriver>(
         }
         tokio::select! {
             biased;
-            _ = control.changed() => return,
+            _ = control.changed() => return false,
             command = captures.recv() => {
-                let Some(command) = command else { return };
+                let Some(command) = command else { return false };
                 if command.attempt != request.attempt || command.generation != generation {
                     continue;
                 }
@@ -547,10 +714,13 @@ async fn poll_session<D: VoiceDriver>(
                 }
             }
             _ = tick.tick() => {
+                if driver.lost(session) {
+                    return true;
+                }
                 if capture.is_none() {
                     tokio::select! {
                         biased;
-                        _ = control.changed() => return,
+                        _ = control.changed() => return false,
                         _ = driver.reap_capture(session) => {}
                     }
                 }
@@ -571,7 +741,7 @@ async fn poll_session<D: VoiceDriver>(
                 producer = None;
             }
             signal = signals.recv(), if producer.is_none() => {
-                let Some(signal) = signal else { return };
+                let Some(signal) = signal else { return false };
                 if signal.attempt != request.attempt || signal.generation != generation {
                     continue;
                 }
@@ -591,6 +761,8 @@ mod tests {
     use tokio::sync::oneshot;
 
     type TestResult = Result<u64, String>;
+    /// A session whose own connection is gone.
+    const LOST_SESSION: u64 = 404;
 
     enum Call {
         Join(JoinVoice, u32, oneshot::Sender<TestResult>),
@@ -708,6 +880,10 @@ mod tests {
 
         fn set_room(&self, room: Option<Room>) {
             self.room.send_replace(room);
+        }
+
+        fn lost(&self, session: &Self::Session) -> bool {
+            *session == LOST_SESSION
         }
     }
 
@@ -1234,5 +1410,27 @@ mod tests {
         scenario.stop();
         scenario.runner.await.unwrap();
         assert!(scenario.calls.try_recv().is_err());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_room_whose_own_connection_is_gone_is_entered_again() {
+        let mut scenario = Scenario::new();
+        scenario.request(1);
+        scenario.connected(1, LOST_SESSION).await;
+        let released = scenario.release(LOST_SESSION, Some(1)).await;
+        assert!(scenario.room.borrow().is_none(), "control ends with it");
+        released.send(()).unwrap();
+        assert_eq!(scenario.status(1).await.phase, VoicePhase::Joining);
+        scenario.connected(1, 2).await;
+        // Leaving in the pause before the next attempt is not forgotten.
+        scenario.request(2);
+        scenario.release(2, Some(1)).await.send(()).unwrap();
+        scenario.connected(2, LOST_SESSION).await;
+        let released = scenario.release(LOST_SESSION, Some(1)).await;
+        scenario.control.send_modify(|c| c.requested = None);
+        released.send(()).unwrap();
+        scenario.settle().await;
+        assert!(scenario.calls.try_recv().is_err());
+        scenario.stop();
     }
 }

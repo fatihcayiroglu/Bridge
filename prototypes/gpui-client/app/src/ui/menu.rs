@@ -296,6 +296,23 @@ impl ClientView {
                 offer(Item::panel(entry));
             }
         }
+        for (i, s) in self.state.servers.iter().enumerate() {
+            for channel in self.state.voice_channels(&s.id) {
+                let (server, id) = (s.id.clone(), channel.id.clone());
+                let sign = shell::channel_sign(&channel.kind);
+                let go = move |v: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
+                    v.shell.home = false;
+                    v.select_server(&server, cx);
+                    v.act(|s| s.join_voice(&id), cx);
+                };
+                let name = crate::social::channel_name(channel);
+                let key = format!("go-voice-{i}-{}", channel.id);
+                offer(Item::new(key, sign, name, go).detail(&s.name));
+            }
+        }
+        for item in self.room_items() {
+            offer(item);
+        }
         let prefs = &self.state.voice_prefs;
         let (mic, sign) = if prefs.muted {
             (Msg::Unmute, Icon::Mic)

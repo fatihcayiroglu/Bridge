@@ -151,7 +151,7 @@ impl Party {
             commands: requests,
         };
         let id = account.user.id.clone();
-        let net = Arc::new(SfuNet(rt));
+        let net = Arc::new(SfuNet(crate::voice::MediaSocket::new(rt)));
         tokio::spawn(run_control(net, ThisMachine, id.clone(), inputs, ui_tx));
         Self {
             id,

@@ -1,10 +1,12 @@
 //! The call on screen: who, how far, and what can be done.
 
-use gpui::{AnyElement, Context, IntoElement, div, prelude::*, px};
+use gpui::{AnyElement, Context, FontWeight, IntoElement, div, prelude::*, px};
 
 use super::{Call, Phase};
 use crate::a11y;
 use crate::i18n::{self, Locale, Msg, t};
+use crate::icons::{Icon, icon};
+use crate::kit::{self, Look};
 use crate::media::CaptureTarget;
 use crate::press::Press;
 use crate::theme;
@@ -61,22 +63,17 @@ impl ClientView {
         let Some(whom) = self.state.callable() else {
             return vec![];
         };
-        let button = |id: &'static str, sign: &'static str, msg, video| {
+        let button = |id: &'static str, sign, msg, video| {
             let label = i18n::tf(msg, &[("name", whom.name())]);
-            let look = div()
-                .px_1()
-                .rounded(px(4.))
-                .bg(theme::rgb(theme::GO))
-                .child(sign);
             let start = move |v: &mut Self, _: &mut gpui::Window, cx: &mut Context<Self>| {
                 v.act(|s| s.start_call(video), cx)
             };
-            let press = self.press(look, Press::new(id, label), cx, start);
-            press.into_any_element()
+            self.icon_button(Press::new(id, label), sign, false, cx, start)
+                .into_any_element()
         };
-        let mut buttons = vec![button("call-start", "📞", Msg::CallStart, false)];
+        let mut buttons = vec![button("call-start", Icon::Phone, Msg::CallStart, false)];
         if bridge_voice::video::VIDEO_CODEC_BUILT {
-            buttons.push(button("call-video", "📹", Msg::CallStartVideo, true));
+            buttons.push(button("call-video", Icon::Video, Msg::CallStartVideo, true));
         }
         buttons
     }
@@ -84,33 +81,46 @@ impl ClientView {
     /// Above whatever else is on screen, so that nobody has to look for it.
     pub(crate) fn call_bar(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let call = self.state.call.as_ref()?;
-        let button = |key: &'static str, msg, color| {
-            let look = div()
-                .px_2()
-                .rounded(px(4.))
-                .bg(theme::rgb(color))
-                .child(t(msg));
-            (look, Press::new(key, t(msg)))
-        };
+        let button =
+            |key: &'static str, msg, look| (kit::button(t(msg), look), Press::new(key, t(msg)));
+        let ringing = call.phase == Phase::Incoming;
         let mut bar = div()
             .relative()
             .flex()
             .flex_wrap()
             .items_center()
             .gap_2()
-            .px_4()
+            .mx_4()
+            .mt_2()
+            .px_3()
             .py_2()
+            .rounded(kit::corner(kit::CARD))
             .bg(theme::rgb(theme::GOOD_BACK))
-            .child(format!("📞 {}", status(i18n::locale(), call)))
+            .child(icon(Icon::Phone, 18., theme::rgb(theme::GOOD)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(120.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(status(i18n::locale(), call)),
+            )
             .child(a11y::track(a11y::CALL_STATUS.0, &self.bounds));
         if call.phase == Phase::Active {
             let levels = self.state.audio_levels;
+            let level = |sign, n: u8| {
+                let words = div()
+                    .text_size(kit::text(kit::LABEL))
+                    .child(format!("{n}%"));
+                let sign = icon(sign, 15., theme::rgb(theme::MUTED));
+                div().flex().items_center().gap_1().child(sign).child(words)
+            };
             bar = bar
                 .child(clock(self.state.call_seconds))
-                .child(format!("🎙 {}%  🔈 {}%", levels.mic, levels.speaker));
+                .child(level(Icon::Mic, levels.mic))
+                .child(level(Icon::Speaker, levels.speaker));
         }
-        if call.phase == Phase::Incoming {
-            let (look, press) = button("call-accept", Msg::CallAccept, theme::GO);
+        if ringing {
+            let (look, press) = button("call-accept", Msg::CallAccept, Look::Go);
             bar = bar.child(self.press(look, press, cx, |v, _, cx| v.act(|s| s.accept_call(), cx)));
         } else {
             let muted = self.state.voice_prefs.muted;
@@ -118,7 +128,7 @@ impl ClientView {
             let (look, press) = button(
                 "call-mute",
                 msg,
-                if muted { theme::STOP } else { theme::BUTTON },
+                if muted { Look::Danger } else { Look::Soft },
             );
             bar = bar.child(self.press(look, press.on(muted), cx, |v, _, cx| {
                 v.act(|s| s.toggle_mute(), cx)
@@ -134,19 +144,19 @@ impl ClientView {
             let (look, press) = button(
                 "call-camera",
                 msg,
-                if on { theme::CHOSEN } else { theme::BUTTON },
+                if on { Look::Primary } else { Look::Soft },
             );
             bar = bar.child(self.press(look, press.on(on), cx, move |v, _, cx| {
                 let target = (!on).then_some(CaptureTarget::AnyCamera);
                 v.act(|s| s.show_in_call(target), cx)
             }));
         }
-        let end = if call.phase == Phase::Incoming {
+        let end = if ringing {
             Msg::CallDecline
         } else {
             Msg::CallEnd
         };
-        let (look, press) = button("call-end", end, theme::STOP);
+        let (look, press) = button("call-end", end, Look::Danger);
         let end = self.press(look, press, cx, |v, _, cx| v.act(|s| s.end_call(), cx));
         Some(bar.child(end).into_any_element())
     }

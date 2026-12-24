@@ -1054,7 +1054,14 @@ fn chess_board_routes_keyboard_moves_and_exposes_the_current_seat_to_accesskit(
         [Command::LoadVoiceActivity { .. }]
     ));
 
-    h.cx.simulate_keystrokes("tab tab tab enter");
+    // The room offers it among its activities; `presses` does the same with the keyboard.
+    for key in ["room-activities", "activity-chess"] {
+        let there = h
+            .view
+            .update_in(h.cx, |v, window, cx| v.press_named(key, window, cx));
+        assert!(there, "{key}");
+        h.cx.run_until_parked();
+    }
     assert_eq!(
         h.drain(),
         vec![Command::ChessStart {
@@ -2429,6 +2436,14 @@ mod presses {
         fn keys(&mut self, keys: &str) {
             self.cx.simulate_keystrokes(keys);
         }
+
+        /// Enter on a button, which acts when the key is let go.
+        fn enter_on(&mut self) {
+            self.keys("enter");
+            self.cx.simulate_event(gpui::KeyUpEvent {
+                keystroke: gpui::Keystroke::parse("enter").unwrap(),
+            });
+        }
     }
 
     fn with_messages(cx: &mut TestAppContext) -> Harness<'_> {
@@ -3057,6 +3072,229 @@ mod presses {
                 None,
             )),
         }));
+    }
+
+    /// In the voice channel `v1`, with nothing going on.
+    fn in_a_room(
+        cx: &mut TestAppContext,
+        now: Option<bridge_net::ActivitySession>,
+    ) -> (Harness<'_>, u64) {
+        use bridge_gpui_client::state::{VoicePhase, VoiceUi};
+        let mut h = with_messages(cx);
+        let voice = serde_json::from_value(json!({
+            "_id": "v1", "serverId": "s1", "name": "Ses", "type": "voice"
+        }))
+        .unwrap();
+        h.feed(NetEvent::AccessChanged(
+            bridge_gpui_client::state::AccessChange::PermissionsChanged {
+                server_id: "s1".into(),
+            },
+        ));
+        let refresh = h.drain();
+        h.feed(channels_reply(
+            &refresh,
+            "s1",
+            vec![channel("c1", "genel"), voice],
+        ));
+        let commands = h.view.update(h.cx, |v, _| v.state.join_voice("v1"));
+        let Some(Command::JoinVoice { attempt, .. }) = commands.first() else {
+            panic!("{commands:?}")
+        };
+        let attempt = *attempt;
+        h.feed(NetEvent::Voice {
+            attempt,
+            status: VoiceUi {
+                channel_id: "v1".into(),
+                phase: VoicePhase::Connected,
+                sent_frames: 41,
+                peers: 1,
+                received_rtp: 0,
+            },
+        });
+        let asked = h.drain();
+        let [.., Command::LoadVoiceActivity { query, .. }] = asked.as_slice() else {
+            panic!("{asked:?}")
+        };
+        h.feed(NetEvent::VoiceActivity {
+            attempt,
+            query: *query,
+            channel_id: "v1".into(),
+            result: Ok(now),
+        });
+        (h, attempt)
+    }
+
+    #[gpui::test]
+    fn a_room_offers_its_activities_and_devices_without_a_mouse(cx: &mut TestAppContext) {
+        let (mut h, _) = in_a_room(cx, None);
+        let status = |h: &mut Harness| {
+            let (nodes, _) = h.nodes();
+            let status = nodes.iter().find(|(id, _)| *id == a11y::VOICE_STATUS);
+            status.unwrap().1.label().unwrap().to_string()
+        };
+        assert!(status(&mut h).contains("Sese bağlı"));
+        assert!(
+            !status(&mut h).contains("41"),
+            "figures are not for everybody"
+        );
+        assert!(h.button("Satranç Başlat").is_none(), "one step further");
+        let activities = h.button("Etkinlikler").unwrap();
+        h.ask(activities, Action::Focus);
+        assert_eq!(h.focused(), "Etkinlikler");
+        h.enter_on();
+        assert!(h.button("Satranç Başlat").is_some());
+        h.keys("tab");
+        assert_eq!(h.focused(), "Medya aygıtları");
+        h.keys("tab");
+        assert_eq!(h.focused(), "Satranç Başlat");
+        h.enter_on();
+        assert!(
+            matches!(&h.drain()[..], [Command::ChessStart { channel_id }] if channel_id == "v1")
+        );
+        let devices = h.button("Medya aygıtları").unwrap();
+        h.ask(devices, Action::Click);
+        assert_eq!(h.drain(), vec![Command::ListAudioDevices]);
+        assert!(h.button("Varsayılan").is_some());
+        assert!(h.button("Satranç Başlat").is_none(), "one at a time");
+        h.ask(devices, Action::Click);
+        assert!(h.button("Varsayılan").is_none());
+    }
+
+    #[gpui::test]
+    fn the_palette_begins_an_activity_or_says_what_it_needs(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        h.keys("secondary-k");
+        h.cx.simulate_input("satranç");
+        h.keys("enter");
+        assert!(h.drain().is_empty());
+        let notice = h.view.read_with(h.cx, |v, _| v.state.inbox.notice.clone());
+        assert!(notice.unwrap().contains("ses kanalına"));
+        let (mut h, _) = in_a_room(cx, None);
+        h.keys("secondary-k");
+        h.cx.simulate_input("satranç");
+        h.keys("enter");
+        assert!(matches!(&h.drain()[..], [Command::ChessStart { .. }]));
+    }
+
+    #[gpui::test]
+    fn a_room_that_could_not_be_entered_can_be_tried_again(cx: &mut TestAppContext) {
+        use bridge_gpui_client::state::{VoicePhase, VoiceUi};
+        let (mut h, attempt) = in_a_room(cx, None);
+        assert!(h.button("Yeniden dene").is_none());
+        h.feed(NetEvent::Voice {
+            attempt,
+            status: VoiceUi {
+                channel_id: "v1".into(),
+                phase: VoicePhase::Failed("timed out".into()),
+                sent_frames: 0,
+                peers: 0,
+                received_rtp: 0,
+            },
+        });
+        h.drain();
+        let again = h.button("Yeniden dene").unwrap();
+        h.ask(again, Action::Click);
+        assert!(matches!(&h.drain()[..],
+            [Command::JoinVoice { channel_id, .. }] if channel_id == "v1"));
+    }
+
+    #[gpui::test]
+    fn a_line_and_a_word_are_drawn_without_a_mouse(cx: &mut TestAppContext) {
+        use bridge_gpui_client::state::DrawActivityEvent;
+        let session = bridge_net::ActivitySession {
+            activity_id: "draw-together".into(),
+            channel_id: "v1".into(),
+            server_id: "s1".into(),
+            session_id: "sheet".into(),
+            host_user_id: "u1".into(),
+            participants: vec!["u1".into()],
+        };
+        let (mut h, attempt) = in_a_room(cx, Some(session));
+        let join = h.button("Birlikte Çiz'e katıl").unwrap();
+        h.ask(join, Action::Click);
+        h.feed(NetEvent::DrawActivity {
+            attempt,
+            channel_id: "v1".into(),
+            session_id: Some("sheet".into()),
+            event: DrawActivityEvent::State {
+                session_id: "sheet".into(),
+                strokes: vec![],
+                participants: vec![],
+            },
+        });
+        h.drain();
+        h.ask(a11y::DRAW_ACTIVITY_BOARD, Action::Focus);
+        h.keys("right up enter right right down enter");
+        let sent = h.drain();
+        let Some(Command::DrawStrokeStart { points, .. }) = sent.first() else {
+            panic!("{sent:?}")
+        };
+        assert_eq!((points[0].x, points[0].y), (328, 232));
+        let Some(Command::DrawStrokeEnd { points, .. }) = sent.last() else {
+            panic!("{sent:?}")
+        };
+        let at: Vec<_> = points.iter().map(|p| (p.x, p.y)).collect();
+        assert_eq!(at, [(328, 232), (336, 232), (344, 232), (344, 240)]);
+        h.keys("left");
+        assert!(h.drain().is_empty(), "the pen is up");
+        h.keys("t");
+        h.drain();
+        h.keys("a space shift-b enter");
+        assert!(matches!(&h.drain()[..],
+            [Command::DrawStrokeStart { text: Some(text), .. }, ..] if text == "a B"));
+    }
+
+    #[gpui::test]
+    fn a_film_is_chosen_by_its_link_without_a_mouse(cx: &mut TestAppContext) {
+        use bridge_gpui_client::state::WatchEvent;
+        let film = bridge_net::ActivitySession {
+            activity_id: "watch-together".into(),
+            channel_id: "v1".into(),
+            server_id: "s1".into(),
+            session_id: "film".into(),
+            host_user_id: "u1".into(),
+            participants: vec!["u1".into()],
+        };
+        let (mut h, attempt) = in_a_room(cx, Some(film));
+        let join = h.button("Birlikte İzle'ye katıl").unwrap();
+        h.ask(join, Action::Click);
+        let state = |video: Option<&str>| NetEvent::Watch {
+            attempt,
+            channel_id: "v1".into(),
+            session_id: Some("film".into()),
+            event: WatchEvent::State {
+                session_id: "film".into(),
+                video_id: video.map(String::from),
+                playing: false,
+                position_ms: 0,
+                updated_at: 1,
+                revision: 1,
+                participants: vec!["u1".into()],
+                host_user_id: Some("u1".into()),
+            },
+        };
+        h.feed(state(None));
+        h.drain();
+        // A panel with a form of its own does not take the field away.
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Friends, cx));
+        h.drain();
+        let link = field(&mut h, "YouTube bağlantısı ya da video kimliği").expect("in the tree");
+        h.ask(link, Action::Focus);
+        assert_eq!(h.focused(), "YouTube bağlantısı ya da video kimliği");
+        h.cx.simulate_input("kedi");
+        h.keys("enter");
+        assert!(h.drain().is_empty(), "no film");
+        h.keys("secondary-a");
+        h.cx.simulate_input("https://youtu.be/dQw4w9WgXcQ?si=1");
+        h.keys("enter");
+        assert!(matches!(&h.drain()[..],
+            [Command::WatchLoad { video_id, .. }] if video_id == "dQw4w9WgXcQ"));
+        h.feed(state(Some("dQw4w9WgXcQ")));
+        assert!(h.button("Duraklat").is_none(), "it stands still");
+        let play = h.button("Oynat").unwrap();
+        h.ask(play, Action::Click);
+        assert!(matches!(&h.drain()[..], [Command::WatchPlay { .. }]));
     }
 
     #[gpui::test]

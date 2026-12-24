@@ -27,7 +27,17 @@ impl Peer {
     /// Accept, send the Engine.IO open packet, read the Socket.IO CONNECT (with `auth`) and
     /// acknowledge it.
     async fn accept(listener: &TcpListener) -> (Self, Value) {
+        let (peer, auth, _) = Self::accept_at(listener).await;
+        (peer, auth)
+    }
+
+    /// The same, with the address that was asked for.
+    async fn accept_at(listener: &TcpListener) -> (Self, Value, String) {
         let (tcp, _) = listener.accept().await.unwrap();
+        let mut head = [0; 1024];
+        let read = tcp.peek(&mut head).await.unwrap();
+        let head = String::from_utf8_lossy(&head[..read]);
+        let at = head.split(' ').nth(1).unwrap_or_default().to_string();
         let mut ws = accept_async(tcp).await.unwrap();
         ws.send(Frame::Text(
             r#"0{"sid":"eio-1","upgrades":[],"pingInterval":25000,"pingTimeout":60000,"maxPayload":1000000}"#
@@ -42,7 +52,7 @@ impl Peer {
             .map(|rest| serde_json::from_str(rest).unwrap_or(Value::Null))
             .unwrap_or_else(|| panic!("expected a CONNECT packet, got {connect}"));
         peer.send(r#"40{"sid":"sio-1"}"#).await;
-        (peer, auth)
+        (peer, auth, at)
     }
 
     async fn send(&mut self, text: &str) {
@@ -383,6 +393,41 @@ async fn voice_activity_list_correlates_empty_replies_and_checks_channel_scope()
     assert_eq!(realtime.pending_requests(), 0);
     let _peer = server.await.unwrap();
     realtime.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_room_on_another_server_is_reached_over_a_connection_to_it() {
+    let (listener, base) = bind().await;
+    let server = tokio::spawn(async move {
+        let (mut first, _, at) = Peer::accept_at(&listener).await;
+        assert!(!at.contains("bridgeNode"), "{at}");
+        first.emit("userAuthenticated", &[json!({})]).await;
+        let (_, request) = first.event().await;
+        let moved = json!({"requestId": request["requestId"], "ownerNodeId": "bridge-2"});
+        first.emit("sfu:redirect", &[moved]).await;
+        let (mut second, auth, at) = Peer::accept_at(&listener).await;
+        assert_eq!(auth, json!({"token": "tok"}));
+        assert!(at.starts_with("/socket.io/?"), "{at}");
+        assert_eq!(at.matches("bridgeNode=bridge-2").count(), 1, "{at}");
+        second.emit("userAuthenticated", &[json!({})]).await;
+        (first, second)
+    });
+    let (usual, _events) = Realtime::connect(&base, "tok", T).await.unwrap();
+    let ask = "sfu:get-rtp-capabilities";
+    let asked = usual.request(ask, json!({}), "sfu:rtp-capabilities", T);
+    let refused = asked.await.unwrap_err();
+    let ApiError::Refused { event, payload } = &refused else {
+        panic!("{refused:?}")
+    };
+    assert_eq!(event, "sfu:redirect");
+    let node = payload["ownerNodeId"].as_str().unwrap();
+    let (there, _events) = usual.to_node(node, T).await.unwrap();
+    assert_eq!((there.generation(), usual.generation()), (1, 1));
+    // A name is not a way to write into the address.
+    for name in ["", "a&token=b", "a b", &"n".repeat(65)] {
+        assert!(usual.to_node(name, T).await.is_err(), "{name}");
+    }
+    drop(server.await.unwrap());
 }
 
 #[tokio::test(flavor = "multi_thread")]

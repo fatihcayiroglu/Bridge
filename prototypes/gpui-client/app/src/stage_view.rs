@@ -3,6 +3,8 @@
 use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px};
 
 use crate::i18n::{self, Msg, t};
+use crate::icons::{Icon, icon};
+use crate::kit;
 use crate::social::view::{GREY, RED, heading, line, row};
 use crate::stage::{Act, Person, Stage};
 use crate::theme;
@@ -30,11 +32,17 @@ impl ClientView {
         let stage = self.state.stage.as_ref()?;
         let channel = self.state.channel(&stage.channel_id);
         let name = channel.map_or(stage.channel_id.as_str(), |c| c.name.as_str());
-        let live = if stage.room.live {
-            format!(" · 🔴 {}", t(Msg::StageLive))
-        } else {
-            String::new()
-        };
+        let live = stage.room.live.then(|| {
+            div()
+                .px_2()
+                .rounded(px(9.))
+                .bg(theme::rgb(theme::BADGE))
+                .text_color(theme::rgb(theme::ON_BADGE))
+                .text_size(kit::text(kit::CAPTION))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(t(Msg::StageLive))
+                .into_any_element()
+        });
         let waiting = !stage.entered && stage.refused.is_none();
         let leave = self.small("stage-leave".into(), Msg::StageLeave, name, cx, |v, cx| {
             v.act(|s| s.leave_voice(), cx);
@@ -42,22 +50,7 @@ impl ClientView {
         });
         let form = crate::forms::stage(i18n::locale(), &self.state);
         Some(
-            div()
-                .id("stage")
-                .max_h(px(280.))
-                .overflow_y_scroll()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .px_4()
-                .py_2()
-                .bg(theme::rgb(theme::PANEL))
-                .text_size(crate::kit::text(12.))
-                .child(
-                    div()
-                        .font_weight(FontWeight::BOLD)
-                        .child(format!("🎙 {name}{live}")),
-                )
+            kit::scene("stage", Icon::Stage, name.to_string(), live)
                 .children((!stage.room.topic.is_empty()).then(|| line(&stage.room.topic, GREY)))
                 .children(stage.refused.as_ref().map(|why| line(why, RED)))
                 .children(waiting.then(|| line(t(Msg::Loading), GREY)))
@@ -117,7 +110,7 @@ impl ClientView {
             let rows = rows.map(|p| self.stage_person(p, speakers, stage.manages, cx));
             div()
                 .child(heading(format!("{} ({count})", t(label))))
-                .children(rows)
+                .child(div().flex().flex_wrap().gap_2().children(rows))
         };
         div()
             .child(part(Msg::StageSpeakers, &stage.room.speakers, true))
@@ -132,11 +125,12 @@ impl ClientView {
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
         let mark = match (speaker, person.muted, person.speaking) {
-            (true, true, _) => "🔇 ",
-            (true, false, true) => "🔊 ",
-            _ if person.hand_raised => "✋ ",
-            _ => "",
+            (true, true, _) => Some((Icon::MicOff, theme::BAD)),
+            (true, false, true) => Some((Icon::Speaker, theme::GOOD)),
+            (true, false, false) => Some((Icon::Mic, theme::MUTED)),
+            _ => None,
         };
+        let speaks = speaker && person.speaking && !person.muted;
         let name = &person.display_name;
         let id = person.user_id.clone();
         let button = match speaker {
@@ -145,7 +139,16 @@ impl ClientView {
         };
         let own = self.state.me_id() == Some(&id);
         row()
-            .child(format!("{mark}{name}"))
+            .gap_2()
+            .p_2()
+            .rounded(kit::corner(kit::ROUND))
+            .bg(theme::rgb(theme::RAISED))
+            .border_2()
+            .border_color(theme::rgb(if speaks { theme::LIVE } else { theme::RAISED }))
+            .child(self.face(name, None, 32.))
+            .child(name.clone())
+            .children(mark.map(|(sign, color)| icon(sign, 16., theme::rgb(color))))
+            .children(person.hand_raised.then_some("✋"))
             .children((manages && !own).then(|| {
                 let (key, label, act) = button;
                 self.stage_act(format!("{key}-{id}"), label, name, act, cx)

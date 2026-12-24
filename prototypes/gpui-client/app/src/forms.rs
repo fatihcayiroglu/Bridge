@@ -90,6 +90,8 @@ pub enum Field {
     /// These two are drawn by the panels themselves.
     MemberMeant,
     ActionReason,
+    /// The film of Watch Together: it belongs to no form.
+    WatchVideo,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,7 +166,7 @@ impl Field {
         matches!(self, Field::MemberMeant | Field::ActionReason)
     }
 
-    pub const ALL: [Field; 59] = [
+    pub const ALL: [Field; 60] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -224,6 +226,7 @@ impl Field {
         Field::RuleMinutes,
         Field::MemberMeant,
         Field::ActionReason,
+        Field::WatchVideo,
     ];
 
     pub fn id(self) -> NodeId {
@@ -289,11 +292,33 @@ impl Field {
             Field::RuleMinutes => Msg::RuleMinutes,
             Field::MemberMeant => Msg::MemberNameOrId,
             Field::ActionReason => Msg::ModerationReason,
+            Field::WatchVideo => Msg::WatchLink,
         }
     }
 }
 
 impl Button {
+    /// Goes back without doing anything.
+    fn leaves(self) -> bool {
+        matches!(
+            self,
+            Button::Back
+                | Button::CancelStepUp
+                | Button::CancelReport
+                | Button::CancelPost
+                | Button::CancelPoll
+                | Button::CancelServer
+                | Button::CancelGroup
+                | Button::CancelEvent
+                | Button::CancelAsset
+                | Button::CancelTopic
+                | Button::CancelBot
+                | Button::CancelRole
+                | Button::CancelSecurity
+                | Button::CancelRule
+        )
+    }
+
     pub const ALL: [Button; 62] = [
         Button::SignIn,
         Button::Verify,
@@ -1116,6 +1141,22 @@ pub enum Intent {
     Press(Button),
 }
 
+/// Fields on screen that belong to no form.
+pub fn loose(state: &AppState) -> Vec<Field> {
+    let me = state.me_id().unwrap_or_default();
+    let host = state.watch.as_ref().is_some_and(|w| w.is_host(me));
+    let shown = host && state.sign_in == SignIn::SignedIn;
+    shown.then_some(Field::WatchVideo).into_iter().collect()
+}
+
+fn of_field(field: Field, action: Action, value: Option<String>) -> Option<Intent> {
+    match action {
+        Action::Focus | Action::Click => Some(Intent::FocusField(field)),
+        Action::SetValue => value.map(|text| Intent::Fill(field, text)),
+        _ => None,
+    }
+}
+
 /// `None` when `node` is not part of the form on screen or cannot do that.
 pub fn interpret(
     state: &AppState,
@@ -1123,13 +1164,12 @@ pub fn interpret(
     action: Action,
     value: Option<String>,
 ) -> Option<Intent> {
+    if let Some(field) = loose(state).into_iter().find(|f| f.id() == node) {
+        return of_field(field, action, value);
+    }
     let form = current(i18n::locale(), state)?;
     if let Some(field) = form.fields.iter().find(|f| f.id() == node) {
-        return match action {
-            Action::Focus | Action::Click => Some(Intent::FocusField(*field)),
-            Action::SetValue => value.map(|text| Intent::Fill(*field, text)),
-            _ => None,
-        };
+        return of_field(*field, action, value);
     }
     let mut buttons = form.choices.iter().chain(&form.buttons);
     let button = *buttons.find(|b| b.id() == node)?;
@@ -1194,6 +1234,7 @@ impl ClientView {
             Field::RuleMinutes => &self.rule_minutes,
             Field::MemberMeant => &self.moderation_target,
             Field::ActionReason => &self.moderation_reason,
+            Field::WatchVideo => &self.watch_video,
             Field::RoleName => &self.role_name_text_field,
             Field::RoleColor => &self.role_color_text_field,
             Field::AccountPassword => &self.security_fields[0],
@@ -1363,9 +1404,8 @@ impl ClientView {
                 .focus_handle(cx)
                 .is_focused(window)
         };
-        let has = form
-            .as_ref()
-            .is_some_and(|form| form.fields.iter().any(on_field));
+        let of_form = form.iter().flat_map(|form| &form.fields);
+        let has = of_form.chain(&loose(&self.state)).any(on_field);
         let offers = |b: Button| {
             let shown = form.iter().flat_map(|f| f.choices.iter().chain(&f.buttons));
             shown.into_iter().any(|s| *s == b)
@@ -1467,6 +1507,8 @@ impl ClientView {
         let button = |button: Button| {
             let at = button as usize;
             let chosen = form.chosen == Some(button);
+            // The thing to do here; beside it, the way back.
+            let first = form.buttons.first() == Some(&button) && !button.leaves();
             div()
                 .id(("form-button", at))
                 .relative()
@@ -1475,7 +1517,7 @@ impl ClientView {
                 .rounded(crate::kit::corner(crate::kit::SMALL))
                 .border_1()
                 .border_color(theme::rgb(theme::EDGE))
-                .bg(theme::rgb(if chosen {
+                .bg(theme::rgb(if chosen || first {
                     theme::CHOSEN
                 } else {
                     theme::BUTTON
@@ -1531,6 +1573,26 @@ impl ClientView {
             .into_any_element()
     }
 
+    pub(crate) fn field_node(&self, field: Field, l: Locale, cx: &gpui::App) -> (NodeId, Node) {
+        let input = self.form_field(field).read(cx);
+        // The value of a masked field stays in the field: not even its length is told.
+        let mut node = Node::new(if input.is_masked() {
+            Role::PasswordInput
+        } else {
+            Role::TextInput
+        });
+        if !input.is_masked() {
+            node.set_value(input.text().to_string());
+        }
+        node.set_label(i18n::text(l, field.label()));
+        node.add_action(Action::Focus);
+        node.add_action(Action::SetValue);
+        if let Some(b) = self.bounds.borrow().get(&field.id().0) {
+            node.set_bounds(a11y::rect(b));
+        }
+        (field.id(), node)
+    }
+
     /// The nodes of `form`; the first one holds the others.
     pub(crate) fn form_nodes(&self, form: &Form, l: Locale, cx: &gpui::App) -> Vec<(NodeId, Node)> {
         let bounds = self.bounds.borrow();
@@ -1567,23 +1629,7 @@ impl ClientView {
             (button.id(), node)
         };
         nodes.extend(form.choices.iter().map(press));
-        for field in &form.fields {
-            let input = self.form_field(*field).read(cx);
-            // The value of a masked field stays in the field: not even its length is told.
-            let mut node = Node::new(if input.is_masked() {
-                Role::PasswordInput
-            } else {
-                Role::TextInput
-            });
-            if !input.is_masked() {
-                node.set_value(input.text().to_string());
-            }
-            node.set_label(i18n::text(l, field.label()));
-            node.add_action(Action::Focus);
-            node.add_action(Action::SetValue);
-            place(field.id(), &mut node);
-            nodes.push((field.id(), node));
-        }
+        nodes.extend(form.fields.iter().map(|f| self.field_node(*f, l, cx)));
         let mut error = Node::new(Role::Alert);
         error.set_live(Live::Assertive);
         if let Some(text) = &form.error {

@@ -23,6 +23,8 @@ use crate::{
     control::Person,
     control_ui::{Tone, who},
     i18n::{self, Locale, Msg},
+    icons::Icon,
+    kit,
     state::AppState,
     ui::ClientView,
     world::{
@@ -499,25 +501,11 @@ impl ClientView {
     fn world_button(&self, item: &Item, cx: &Context<Self>) -> gpui::AnyElement {
         let slot = item.slot;
         let chosen = item.tone == Tone::Chosen;
-        div()
+        kit::plate(item.tone.look())
             .id(("world", slot))
             .relative()
-            .flex()
-            .items_center()
-            .gap_1()
-            .px_2()
-            .py_1()
-            .rounded(px(4.))
             .border_1()
-            .border_color(theme::rgb(if chosen {
-                theme::CHOSEN_EDGE
-            } else {
-                theme::EDGE
-            }))
-            .bg(theme::rgb(match item.tone {
-                Tone::Danger => theme::DANGER,
-                _ => theme::BUTTON,
-            }))
+            .border_color(gpui::transparent_black())
             .track_focus(&self.world_focus[slot])
             .focus(|d| d.border_color(theme::rgb(theme::STRONG)))
             .children(self.swatch(&item.act))
@@ -609,6 +597,14 @@ impl ClientView {
             .into_any_element()
     }
 
+    /// The way in, while this person is outside.
+    pub(crate) fn world_door(&self, cx: &Context<Self>) -> Option<gpui::AnyElement> {
+        let outside = self.state.world.is_none();
+        let items = outside.then(|| items(i18n::locale(), &self.state));
+        let door = items?.into_iter().find(|i| i.slot == DOOR)?;
+        Some(self.world_button(&door, cx))
+    }
+
     /// Nothing while the server does not offer the world here and there is nothing to say.
     pub(crate) fn world_panel(
         &mut self,
@@ -620,6 +616,10 @@ impl ClientView {
         }
         let l = i18n::locale();
         if !self.state.world_shown() {
+            return None;
+        }
+        // Outside, the door is on the card of the room.
+        if self.state.world.is_none() && lines(l, &self.state).is_empty() {
             return None;
         }
         let items = items(l, &self.state);
@@ -634,20 +634,8 @@ impl ClientView {
             .relative()
             .child(lines(l, &self.state).join(" · "))
             .child(a11y::track(a11y::WORLD_STATUS.0, &self.bounds));
-        let mut panel = div()
-            .id("world-panel")
-            .flex()
-            .flex_col()
-            .gap_1()
-            .mx_4()
-            .my_1()
-            .p_2()
-            .rounded(px(4.))
-            .bg(theme::rgb(theme::PANEL))
-            .border_1()
-            .border_color(theme::rgb(theme::EDGE))
-            .child(i18n::text(l, Msg::WorldTitle))
-            .child(status);
+        let title = i18n::text(l, Msg::WorldTitle);
+        let mut panel = kit::scene("world-panel", Icon::Cube, title, None).child(status);
         if self.state.world.is_some() {
             let focused = self.world_walk_focus.is_focused(window);
             panel = panel
@@ -659,6 +647,9 @@ impl ClientView {
                     focused,
                 )))
                 .child(row(GAME..SLOTS));
+        }
+        if self.state.world.is_none() {
+            return Some(panel.into_any_element());
         }
         Some(
             panel

@@ -592,8 +592,6 @@ pub struct WatchUi {
     pub participants: Vec<String>,
     pub host_user_id: Option<String>,
     pub notice: Option<String>,
-    /// Draft video id typed in the panel (validated on load).
-    pub video_draft: String,
 }
 
 pub const WATCH_MAX_POSITION_MS: u64 = 86_400_000;
@@ -1769,7 +1767,6 @@ impl AppState {
             participants: Vec::new(),
             host_user_id: Some(host_user_id),
             notice: None,
-            video_draft: String::new(),
         });
         self.watch_join_pending = true;
         vec![
@@ -2570,7 +2567,6 @@ impl AppState {
                         participants: Vec::new(),
                         host_user_id: None,
                         notice: None,
-                        video_draft: String::new(),
                     });
                 }
                 if let Some(panel) = self.watch.as_mut() {
@@ -2805,7 +2801,6 @@ impl AppState {
                                 participants: Vec::new(),
                                 host_user_id: Some(host_user_id.clone()),
                                 notice: None,
-                                video_draft: String::new(),
                             });
                             self.watch_join_pending = true;
                             return vec![

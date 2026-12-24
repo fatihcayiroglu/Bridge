@@ -48,6 +48,20 @@ pub enum VoiceError {
     Video(String),
 }
 
+impl VoiceError {
+    /// The server that has the room, when it is not the one that was asked.
+    pub fn room_is_on(&self) -> Option<&str> {
+        match self {
+            VoiceError::Api(bridge_net::ApiError::Refused { event, payload })
+                if event == "sfu:redirect" =>
+            {
+                payload["ownerNodeId"].as_str()
+            }
+            _ => None,
+        }
+    }
+}
+
 impl From<webrtc::Error> for VoiceError {
     fn from(e: webrtc::Error) -> Self {
         VoiceError::WebRtc(e.to_string())

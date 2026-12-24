@@ -66,7 +66,7 @@ const REFUSAL_EVENTS: &[&str] = &[
 ];
 
 /// Events that refuse a `request()` by its `requestId`.
-const REQUEST_FAILURES: &[&str] = &["sfu:error", "controlpass:input-refused"];
+const REQUEST_FAILURES: &[&str] = &["sfu:error", "sfu:redirect", "controlpass:input-refused"];
 
 struct Waiter {
     ticket: Arc<()>,
@@ -110,6 +110,8 @@ struct Shared {
     session: Option<(Api, String)>,
     generation: AtomicU32,
     auth_tx: watch::Sender<u32>,
+    /// Address and first token, for a second connection beside this one.
+    origin: (String, String),
 }
 
 pub struct Realtime {
@@ -360,6 +362,27 @@ impl Realtime {
         Self::open(base, token, None, timeout).await
     }
 
+    /// A second connection as the same person, to the server called `node`: a voice room lives on
+    /// one server, and the others answer `sfu:redirect` with its name.
+    pub async fn to_node(
+        &self,
+        node: &str,
+        timeout: Duration,
+    ) -> Result<(Self, mpsc::UnboundedReceiver<RealtimeEvent>)> {
+        let plain = |c: char| c.is_ascii_alphanumeric() || "._-".contains(c);
+        if node.is_empty() || node.len() > 64 || !node.chars().all(plain) {
+            return Err(ApiError::Socket("the server has no usable name".into()));
+        }
+        let (base, first) = &self.shared.origin;
+        let base = format!("{}/?bridgeNode={node}", base.trim_end_matches('/'));
+        let session = self.shared.session.clone();
+        let token = match &session {
+            Some((api, session)) => api.fresh(session).await?,
+            None => first.clone(),
+        };
+        Self::open(&base, &token, session, timeout).await
+    }
+
     async fn open(
         base: &str,
         token: &str,
@@ -379,6 +402,10 @@ impl Realtime {
             session: session.clone(),
             generation: AtomicU32::new(0),
             auth_tx,
+            origin: (
+                base.split('?').next().unwrap_or(base).to_string(),
+                token.to_string(),
+            ),
         });
         let (s_any, s_close, s_err) = (shared.clone(), shared.clone(), shared.clone());
         let mut client = ClientBuilder::new(base.trim_end_matches('/'))

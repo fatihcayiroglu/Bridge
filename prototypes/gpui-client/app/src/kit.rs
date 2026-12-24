@@ -56,6 +56,8 @@ pub enum Look {
     Soft,
     /// The thing to do here.
     Primary,
+    /// Begins a conversation.
+    Go,
     /// Cannot be undone.
     Danger,
 }
@@ -70,9 +72,15 @@ pub fn headline(el: Div) -> Div {
 
 /// The body of a button with words. Give it to `ClientView::press`.
 pub fn button(label: impl Into<SharedString>, look: Look) -> Div {
+    plate(look).child(label.into())
+}
+
+/// The same without its words.
+pub fn plate(look: Look) -> Div {
     let (ground, over) = match look {
         Look::Soft => (theme::BUTTON, theme::EDGE),
         Look::Primary => (theme::CHOSEN, theme::MARKED),
+        Look::Go => (theme::GO, theme::GOOD_BACK),
         Look::Danger => (theme::STOP, theme::DANGER),
     };
     div()
@@ -88,7 +96,6 @@ pub fn button(label: impl Into<SharedString>, look: Look) -> Div {
         .hover(|d| d.bg(theme::rgb(over)))
         .text_size(text(LABEL))
         .font_weight(FontWeight::MEDIUM)
-        .child(label.into())
 }
 
 /// One of several choices, or something that is on or off.
@@ -147,6 +154,43 @@ pub fn overline(words: impl Into<SharedString>) -> Div {
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(theme::rgb(theme::MUTED))
         .child(words.into())
+}
+
+/// Something people do together, above the conversation. `end` stands at the end of its title.
+pub fn scene(
+    id: &'static str,
+    sign: Icon,
+    title: impl Into<SharedString>,
+    end: Option<AnyElement>,
+) -> Stateful<Div> {
+    let words = div()
+        .flex_1()
+        .min_w_0()
+        .truncate()
+        .text_size(text(TITLE))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(title.into());
+    let head = div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .child(icon(sign, 20., theme::rgb(theme::SIGN)))
+        .child(headline(words))
+        .children(end);
+    div()
+        .id(id)
+        .flex()
+        .flex_col()
+        .gap_2()
+        .mx_4()
+        .my_2()
+        .p_3()
+        .rounded(corner(CARD))
+        .bg(theme::rgb(theme::PANEL))
+        .border(line().max(px(1.)))
+        .border_color(theme::rgb(theme::EDGE))
+        .text_size(text(13.))
+        .child(head)
 }
 
 /// What lies above everything else: menus, dialogs.

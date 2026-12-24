@@ -5,8 +5,8 @@
 
 use bridge_controller_pass::{GameInput, GameTarget};
 use gpui::{
-    Context, KeyDownEvent, KeyUpEvent, ModifiersChangedEvent, MouseButton, Pixels, Point, Window,
-    div, prelude::*, px,
+    Context, FontWeight, KeyDownEvent, KeyUpEvent, ModifiersChangedEvent, MouseButton, Pixels,
+    Point, Window, div, prelude::*, px,
 };
 
 use crate::theme;
@@ -17,6 +17,8 @@ use crate::{
         key_code, mouse_button, program_name,
     },
     i18n::{self, Locale, Msg, isolate},
+    icons::Icon,
+    kit,
     state::{AppState, Command},
     ui::ClientView,
 };
@@ -79,6 +81,16 @@ pub enum Tone {
     Plain,
     Chosen,
     Danger,
+}
+
+impl Tone {
+    pub(crate) fn look(self) -> kit::Look {
+        match self {
+            Tone::Plain => kit::Look::Soft,
+            Tone::Chosen => kit::Look::Primary,
+            Tone::Danger => kit::Look::Danger,
+        }
+    }
 }
 
 /// One button. `slot` names its focus handle and accessibility node.
@@ -403,21 +415,11 @@ impl ClientView {
     fn control_button(&self, item: &Item, cx: &Context<Self>) -> gpui::AnyElement {
         let slot = item.slot;
         let focus = &self.control_focus[slot];
-        div()
+        kit::plate(item.tone.look())
             .id(("control-pass", slot))
             .relative()
-            .px_2()
-            .py_1()
-            .rounded(px(4.))
             .border_1()
-            .border_color(theme::rgb(match item.tone {
-                Tone::Chosen => theme::CHOSEN_EDGE,
-                _ => theme::EDGE,
-            }))
-            .bg(theme::rgb(match item.tone {
-                Tone::Danger => theme::DANGER,
-                _ => theme::BUTTON,
-            }))
+            .border_color(gpui::transparent_black())
             .track_focus(focus)
             .focus(|d| d.border_color(theme::rgb(theme::STRONG)))
             .child(if item.tone == Tone::Chosen {
@@ -531,25 +533,19 @@ impl ClientView {
         };
         let mut status = div().relative().flex().flex_col().gap_1();
         for line in lines(l, ui) {
-            status = status.child(line);
+            // The code is read to somebody else.
+            let code = line.chars().all(|c| c.is_ascii_digit() || c == ' ');
+            status = status.child(div().child(line).when(code, |d| {
+                d.text_size(kit::text(kit::HEADLINE))
+                    .font_weight(FontWeight::BOLD)
+            }));
         }
-        let mut panel = div()
-            .id("control-pass-panel")
-            .flex()
-            .flex_col()
-            .gap_1()
-            .mx_4()
-            .my_1()
-            .p_2()
-            .rounded(px(4.))
-            .bg(theme::rgb(theme::PANEL))
-            .border_1()
-            .border_color(theme::rgb(match ui.host {
-                // Someone else acts on this computer.
-                HostUi::Active { .. } => theme::STOP,
-                _ => theme::EDGE,
-            }))
-            .child(i18n::text(l, Msg::ControlTitle))
+        let title = i18n::text(l, Msg::ControlTitle);
+        let mut panel = kit::scene("control-pass-panel", Icon::Gamepad, title, None)
+            // Someone else acts on this computer.
+            .when(matches!(ui.host, HostUi::Active { .. }), |d| {
+                d.border_2().border_color(theme::rgb(theme::STOP))
+            })
             .child(status.child(a11y::track(a11y::CONTROL_STATUS.0, &self.bounds)));
         if let Some(left) = time_left(l, ui) {
             panel = panel.child(left);

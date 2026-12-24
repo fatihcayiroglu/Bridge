@@ -60,8 +60,6 @@ pub const VOICE_LEAVE: NodeId = NodeId(9);
 pub const VOICE_MUTE: NodeId = NodeId(10);
 pub const VOICE_DEAFEN: NodeId = NodeId(11);
 pub const VOICE_PTT: NodeId = NodeId(12);
-pub const VOICE_INPUT: NodeId = NodeId(13);
-pub const VOICE_OUTPUT: NodeId = NodeId(14);
 pub const ANNOUNCE: NodeId = NodeId(15);
 pub const CHESS_STATUS: NodeId = NodeId(16);
 pub const CHESS_BOARD: NodeId = NodeId(17);
@@ -92,7 +90,6 @@ pub fn moderation_confirm_id(confirm: bool) -> NodeId {
         MODERATION_CANCEL
     }
 }
-const ACTIVITY_CONTROL_BASE: u64 = 7_000_000;
 const THREAD_MESSAGE_BASE: u64 = 8_000_000;
 const SERVER_BASE: u64 = 1_000_000;
 const CHANNEL_BASE: u64 = 2_000_000;
@@ -133,10 +130,6 @@ pub fn control_pass_id(slot: usize) -> NodeId {
 
 pub fn world_id(slot: usize) -> NodeId {
     NodeId(WORLD_BASE + slot as u64)
-}
-
-pub fn activity_control_id(index: usize) -> NodeId {
-    NodeId(ACTIVITY_CONTROL_BASE + index as u64)
 }
 
 pub fn chess_square_id(index: usize) -> NodeId {
@@ -191,8 +184,6 @@ pub enum Intent {
     ToggleMute,
     ToggleDeafen,
     TogglePushToTalk,
-    CycleInputDevice,
-    CycleOutputDevice,
     SetComposerText(String),
     InsertComposerText(String),
     FocusChessSquare(usize),
@@ -200,9 +191,6 @@ pub enum Intent {
     ActivateChessSquare(usize),
     ActivateChessControl(ChessControl),
     FocusDrawActivity,
-    FocusWatchPanel,
-    FocusActivityButton(crate::draw_ui::ActivityButton),
-    ActivateActivityButton(crate::draw_ui::ActivityButton),
     FocusModerationConfirm(bool),
     ActivateModerationConfirm(bool),
     None,
@@ -280,8 +268,6 @@ pub fn interpret(req: &ActionRequest, v: &ClientView) -> Intent {
         Action::Click if req.target_node == VOICE_MUTE => Intent::ToggleMute,
         Action::Click if req.target_node == VOICE_DEAFEN => Intent::ToggleDeafen,
         Action::Click if req.target_node == VOICE_PTT => Intent::TogglePushToTalk,
-        Action::Click if req.target_node == VOICE_INPUT => Intent::CycleInputDevice,
-        Action::Click if req.target_node == VOICE_OUTPUT => Intent::CycleOutputDevice,
         Action::Focus
             if req.target_node == CHESS_BOARD
                 && v.state
@@ -343,21 +329,6 @@ pub fn interpret(req: &ActionRequest, v: &ClientView) -> Intent {
             if req.target_node == DRAW_ACTIVITY_BOARD && v.state.draw_activity.is_some() =>
         {
             Intent::FocusDrawActivity
-        }
-        Action::Focus if req.target_node == WATCH_PANEL_STATUS && v.state.watch.is_some() => {
-            Intent::FocusWatchPanel
-        }
-        action @ (Action::Click | Action::Focus)
-            if (ACTIVITY_CONTROL_BASE..ACTIVITY_CONTROL_BASE + 6).contains(&n) =>
-        {
-            let button = crate::draw_ui::ActivityButton::ALL[(n - ACTIVITY_CONTROL_BASE) as usize];
-            if !button.visible(&v.state) {
-                Intent::None
-            } else if action == Action::Focus {
-                Intent::FocusActivityButton(button)
-            } else {
-                Intent::ActivateActivityButton(button)
-            }
         }
         action @ (Action::Click | Action::Focus)
             if (CHESS_SQUARE_BASE..CHESS_ROW_BASE).contains(&n) =>
@@ -430,34 +401,37 @@ pub fn direction_of(text: &str) -> Option<TextDirection> {
 }
 
 /// What the voice line says about the connection, on screen and to assistive technology.
-pub(crate) fn voice_phase(
+pub(crate) fn voice_phase(l: Locale, v: &crate::state::VoiceUi) -> String {
+    match &v.phase {
+        crate::state::VoicePhase::Joining => i18n::text(l, Msg::ConnConnecting).to_string(),
+        crate::state::VoicePhase::Connected => i18n::text(l, Msg::VoiceOn).to_string(),
+        crate::state::VoicePhase::Failed(e) => i18n::textf(l, Msg::VoiceFailed, &[("error", e)]),
+    }
+}
+
+/// The figures of the connection, for whoever looks for a fault.
+pub(crate) fn voice_detail(
     l: Locale,
     s: &crate::state::AppState,
     v: &crate::state::VoiceUi,
-) -> String {
-    match &v.phase {
-        crate::state::VoicePhase::Joining => i18n::text(l, Msg::ConnConnecting).to_string(),
-        crate::state::VoicePhase::Connected => i18n::textf(
-            l,
-            Msg::VoiceConnectedDetail,
-            &[
-                ("frames", &v.sent_frames.to_string()),
-                ("peers", &v.peers.to_string()),
-                ("rtp", &v.received_rtp.to_string()),
-                ("mic", &s.audio_levels.mic.to_string()),
-                (
-                    "speaking",
-                    if s.audio_levels.transmitting {
-                        i18n::text(l, Msg::Speaking)
-                    } else {
-                        i18n::text(l, Msg::Silent)
-                    },
-                ),
-                ("speaker", &s.audio_levels.speaker.to_string()),
-            ],
-        ),
-        crate::state::VoicePhase::Failed(e) => i18n::textf(l, Msg::VoiceFailed, &[("error", e)]),
-    }
+) -> Option<String> {
+    let speaking = match s.audio_levels.transmitting {
+        true => Msg::Speaking,
+        false => Msg::Silent,
+    };
+    let words = i18n::textf(
+        l,
+        Msg::VoiceConnectedDetail,
+        &[
+            ("frames", &v.sent_frames.to_string()),
+            ("peers", &v.peers.to_string()),
+            ("rtp", &v.received_rtp.to_string()),
+            ("mic", &s.audio_levels.mic.to_string()),
+            ("speaking", i18n::text(l, speaking)),
+            ("speaker", &s.audio_levels.speaker.to_string()),
+        ],
+    );
+    (v.phase == crate::state::VoicePhase::Connected).then_some(words)
 }
 
 /// What a message says, or what it is when it has no words.
@@ -610,6 +584,13 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
     if form.is_some() {
         root_children.push(forms::FORM);
     }
+    let loose = forms::loose(s);
+    let on_field = |f: &&forms::Field| v.form_field(**f).focus_handle(cx).is_focused(window);
+    let form_focus = form_focus.or_else(|| loose.iter().find(on_field).map(|f| f.id()));
+    for field in &loose {
+        root_children.push(field.id());
+        nodes.push(v.field_node(*field, l, cx));
+    }
     if let Some(call) = &s.call {
         root_children.push(CALL_STATUS);
         let mut status = Node::new(Role::Status);
@@ -638,13 +619,7 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
     if s.voice.is_some() {
         root_children.push(VOICE_STATUS);
         root_children.push(VOICE_LEAVE);
-        root_children.extend([
-            VOICE_MUTE,
-            VOICE_DEAFEN,
-            VOICE_PTT,
-            VOICE_INPUT,
-            VOICE_OUTPUT,
-        ]);
+        root_children.extend([VOICE_MUTE, VOICE_DEAFEN, VOICE_PTT]);
     }
     let chess = s.chess.as_ref();
     let chess_notice = chess
@@ -652,7 +627,8 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         .or(s.chess_notice.as_deref());
     let chess_controls: Vec<_> = ChessControl::ALL
         .into_iter()
-        .filter(|control| control.visible(s))
+        // Beginning a game is an ordinary button of the room.
+        .filter(|control| *control != ChessControl::Start && control.visible(s))
         .collect();
     if chess.is_some() || chess_notice.is_some() {
         root_children.push(CHESS_STATUS);
@@ -677,10 +653,6 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         root_children.push(WORLD_WALK);
     }
     root_children.extend(world_items.iter().map(|i| world_id(i.slot)));
-    let activity_buttons: Vec<_> = crate::draw_ui::ActivityButton::ALL
-        .into_iter()
-        .filter(|button| button.visible(s))
-        .collect();
     if s.draw_activity.is_some() {
         root_children.push(DRAW_ACTIVITY_STATUS);
     }
@@ -690,11 +662,6 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
     if s.watch.is_some() {
         root_children.push(WATCH_PANEL_STATUS);
     }
-    root_children.extend(
-        activity_buttons
-            .iter()
-            .map(|b| activity_control_id(*b as usize)),
-    );
     if s.inbox.thread.is_some() {
         root_children.push(THREAD_LIST);
     }
@@ -853,7 +820,7 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
             .channel(&v.channel_id)
             .map(|c| c.name.clone())
             .unwrap_or_else(|| v.channel_id.clone());
-        let phase = voice_phase(l, s, v);
+        let phase = voice_phase(l, v);
         let mut status = Node::new(Role::Status);
         status.set_live(Live::Polite);
         let mut label = i18n::textf(
@@ -916,32 +883,6 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
                 t.set_bounds(r)
             }
             nodes.push((id, t));
-        }
-        let d = &s.audio_devices;
-        for (id, what, list, chosen) in [
-            (VOICE_INPUT, Msg::InputDevice, &d.inputs, &p.input_device),
-            (
-                VOICE_OUTPUT,
-                Msg::OutputDevice,
-                &d.outputs,
-                &p.output_device,
-            ),
-        ] {
-            let mut button = Node::new(Role::Button);
-            button.set_label(i18n::textf(
-                l,
-                Msg::DeviceButton,
-                &[
-                    ("kind", tx(what)),
-                    ("device", &crate::state::AppState::device_name(list, chosen)),
-                    ("count", &list.len().to_string()),
-                ],
-            ));
-            button.add_action(Action::Click);
-            if let Some(r) = b(id.0) {
-                button.set_bounds(r)
-            }
-            nodes.push((id, button));
         }
     }
 
@@ -1087,7 +1028,7 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         node.set_live(Live::Polite);
         let video = panel.video_id.as_deref().unwrap_or("");
         node.set_label(format!(
-            "{} · {} · {} {} · r{}",
+            "{} · {} · {} {}",
             tx(Msg::WatchTogetherActivity),
             if video.is_empty() {
                 tx(Msg::WatchNoVideo).to_string()
@@ -1096,23 +1037,11 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
             },
             tx(Msg::DrawParticipants),
             panel.participants.len(),
-            panel.revision,
         ));
         if let Some(r) = b(WATCH_PANEL_STATUS.0) {
             node.set_bounds(r)
         }
         nodes.push((WATCH_PANEL_STATUS, node));
-    }
-    for &button in &activity_buttons {
-        let id = activity_control_id(button as usize);
-        let mut node = Node::new(Role::Button);
-        node.set_label(tx(button.label()));
-        node.add_action(Action::Click);
-        node.add_action(Action::Focus);
-        if let Some(r) = b(id.0) {
-            node.set_bounds(r)
-        }
-        nodes.push((id, node));
     }
     if let Some((chess, game)) =
         chess.and_then(|chess| chess.game.as_ref().map(|game| (chess, game)))

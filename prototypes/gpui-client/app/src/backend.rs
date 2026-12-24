@@ -43,7 +43,10 @@ use crate::{
         ConnState, DeviceChoice, Features, NetEvent, Secret, VoicePrefs,
     },
     video::VideoTiles,
-    voice::{self, CaptureCommand, JoinVoice, NativeVoice, ProducerEvent, VoiceControl, run_voice},
+    voice::{
+        self, CaptureCommand, JoinVoice, MediaSocket, NativeVoice, ProducerEvent, VoiceControl,
+        is_room_event, run_voice,
+    },
     world::WorldEvent,
 };
 
@@ -830,8 +833,10 @@ async fn session(
     let (voice_room, control_room) = watch::channel(None);
     let (control_commands, control_requests) = mpsc::unbounded_channel();
     let (control_events, control_signals) = mpsc::unbounded_channel();
+    let (session_ended, mut ended) = mpsc::unbounded_channel::<()>();
+    let media = MediaSocket::new(rt.clone());
     let control_worker = tokio::spawn(run_control(
-        Arc::new(SfuNet(rt.clone())),
+        Arc::new(SfuNet(media.clone())),
         ThisMachine,
         my_id,
         control_worker::Inputs {
@@ -843,7 +848,16 @@ async fn session(
     ));
     let call_tiles = video_tiles.clone();
     let driver = NativeVoice {
-        realtime: rt.clone(),
+        media,
+        keep: {
+            let (api, token, ended) = (api.clone(), token.clone(), session_ended.clone());
+            Box::new(move |rt| {
+                let kept = keep_signed_in(api.clone(), rt, token.clone(), ended.clone());
+                tokio::spawn(kept)
+            })
+        },
+        producers: voice_events.clone(),
+        control: control_events.clone(),
         controls: controls.clone(),
         talk_control: talk_control.clone(),
         devices: device_choice.clone(),
@@ -891,7 +905,6 @@ async fn session(
     let pump_talk = talk_control.clone();
     let pump_calls = call_inputs.clone();
     let (pump_api, pump_rt, pump_token) = (api.clone(), rt.clone(), token.clone());
-    let (session_ended, mut ended) = mpsc::unbounded_channel::<()>();
     let pump_ended = session_ended.clone();
     let pump = tokio::spawn(async move {
         while let Some(e) = rt_events.recv().await {
@@ -1156,13 +1169,7 @@ async fn session(
                         }
                     } else if event.starts_with("controlpass:") {
                         let _ = control_events.send((event, payload));
-                    } else if matches!(
-                        event.as_str(),
-                        "sfu:new-producer"
-                            | "sfu:producer-closed"
-                            | "sfu:peer-joined"
-                            | "sfu:peer-left"
-                    ) {
+                    } else if is_room_event(&event) {
                         let voice = pump_voice.borrow();
                         if let Some(request) = voice
                             .requested
