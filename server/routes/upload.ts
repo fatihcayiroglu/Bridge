@@ -833,6 +833,13 @@ router.post('/chunk', authMiddleware, limits.uploadChunk(), async (req, res) => 
     }
   }
 
+  // The client may have left during one of the waits above. `aborted` and `close` have then already fired, so nothing
+  // below would ever end the write stream: the file would stay, and stay open.
+  if (req.destroyed) {
+    refundLease();
+    return;
+  }
+
   // Write into a unique temporary path first. Only a complete request body is
   // atomically committed to the canonical chunk name, so aborts and concurrent
   // retries cannot leave a partially-overwritten committed chunk.

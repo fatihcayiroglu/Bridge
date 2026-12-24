@@ -97,7 +97,7 @@ const router = require('../routes/upload').default;
 const { chunkSessionKey, chunkFileName } = require('../lib/chunkUploadSafety') as typeof import('../lib/chunkUploadSafety');
 // Chunk quota state (sessions/bytes per user) is module-level; each test here
 // exercises finalization, not the quota, so every test starts from zero.
-const { _resetChunkQuotaForTest } = require('../lib/chunkUploadQuota') as typeof import('../lib/chunkUploadQuota');
+const { _resetChunkQuotaForTest, _chunkQuotaFieldsForTest } = require('../lib/chunkUploadQuota') as typeof import('../lib/chunkUploadQuota');
 
 function buildApp() {
   const app = express();
@@ -535,6 +535,47 @@ describe('chunk route resumability and finalization', () => {
       });
       expect(status).toBe(411);
     } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('opens no temp file and holds no bytes for a client that left before the body was read', async () => {
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let reached = (): void => undefined;
+    const waiting = new Promise<void>((resolve) => { reached = resolve; });
+    mockGetHighestActiveTier.mockImplementationOnce(async () => { reached(); await held; return 3; });
+    const opened = jest.spyOn(fs, 'createWriteStream');
+    let left: Promise<unknown> = Promise.resolve();
+    const server = http.createServer((req, res) => {
+      left = new Promise((resolve) => { res.once('close', () => resolve(undefined)); });
+      app(req, res);
+    }).listen(0);
+    try {
+      const req = http.request({
+        port: (server.address() as AddressInfo).port,
+        method: 'POST',
+        path: '/api/upload/chunk',
+        headers: {
+          Authorization: auth(), 'Content-Type': 'application/octet-stream', 'Content-Length': String(1024 * 1024),
+          'x-upload-id': 'left-early', 'x-chunk-index': '0', 'x-total-chunks': '2', 'x-file-name': 'file.txt', 'x-file-type': 'text/plain',
+        },
+      });
+      req.on('error', () => undefined);
+      // Little enough that the socket keeps being read, and the server sees at once that the client is gone.
+      req.write(Buffer.alloc(1024, 0x61));
+      await waiting;
+      req.destroy();
+      await left;
+      release();
+      const held1MiB = (): boolean => Object.values(_chunkQuotaFieldsForTest('u1')).some((value) => value.includes(String(1024 * 1024)));
+      const deadline = Date.now() + 5_000;
+      while (Date.now() < deadline && !fs.existsSync(path.join(ROOT, '_chunks', chunkSessionKey('u1', 'left-early')))) await new Promise((r) => setTimeout(r, 10));
+      while (Date.now() < deadline && held1MiB()) await new Promise((r) => setTimeout(r, 10));
+      expect(opened).not.toHaveBeenCalled();
+      expect(held1MiB()).toBe(false);
+    } finally {
+      opened.mockRestore();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
