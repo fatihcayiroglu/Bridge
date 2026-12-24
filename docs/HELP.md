@@ -21,7 +21,7 @@ with its key, or read them on the old device.
 
 **The web version does not show an encrypted conversation.** Only the desktop client can read them for now.
 
-**I was banned, removed or silenced, and it was a mistake.** Desktop client: settings, *Decisions and appeals*, within 30 days, once for
+**I was banned, removed or silenced, and it was a mistake.** Settings, *Decisions and appeals* (on the web under *Privacy*), within 30 days, once for
 each decision. Somebody else than the first time decides, and the answer arrives there.
 
 **Somebody troubles me.** Block them; report the message from its menu; choose in the profile who may write to you.
@@ -53,4 +53,3 @@ messages of others.
 - Translations other than Turkish and English were not checked by native speakers.
 - Bridge was not checked for accessibility by an independent party, nor with screen readers on every system.
 - Voice messages work in channels and direct messages, not in forums, groups and threads.
-- Web and mobile show no appeals yet.

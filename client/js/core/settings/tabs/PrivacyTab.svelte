@@ -14,6 +14,7 @@
   let gameActivityOpen = $state(false);
   let listeningActivityOpen = $state(false);
   let gameSdkOpen = $state(false);
+  let appealsOpen = $state(false);
   import { logout, readToken, showAuthMsg, updateUserPanel } from '../../auth-compat.js';
   let { store }: { store: SettingsStore } = $props();
 
@@ -658,6 +659,12 @@
     {#await import('../ListeningActivityControl.svelte') then mod}<mod.default />{/await}
   {:else}
     <button type="button" class="btn btn--secondary" data-testid="listening-activity-open" onclick={() => { listeningActivityOpen = true; }}>{t('listening_activity_title', 'Dinleme etkinliği')}</button>
+  {/if}
+  <!-- What moderators decided about this account, and appeals against it. -->
+  {#if appealsOpen}
+    {#await import('../AppealsControl.svelte') then mod}<mod.default />{/await}
+  {:else}
+    <button type="button" class="btn btn--secondary" data-testid="appeals-open" onclick={() => { appealsOpen = true; }}>{t('appeals_title')}</button>
   {/if}
   <!-- X-P8-D: game SDK grants (tokens a game holds). Same lazy pattern; renders nothing when the flag is off. -->
   {#if gameSdkOpen}

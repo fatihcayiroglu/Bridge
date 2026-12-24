@@ -421,6 +421,10 @@
     unbindSocketEvents();                 // bayat nesneden çöz
     boundSocket = socket;
 
+    bindOne(socket, 'appeal:decided', () => {
+      BridgeRegistry.call('toast', t('appeal_decided_notice'), 'info');
+    });
+
     bindOne(socket, 'scheduled:failed', () => {
       BridgeRegistry.call('toast', t('schedule_failed_notice'), 'error');
     });

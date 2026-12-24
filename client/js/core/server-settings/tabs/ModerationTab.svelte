@@ -520,6 +520,12 @@
       </section>
     {/if}
 
+    {#if canBan || canKick || canTimeout}
+      <section class="mod-section" aria-label={t('appeals_waiting')}>
+        {#await import('../../settings/AppealsControl.svelte') then mod}<mod.default {serverId} />{/await}
+      </section>
+    {/if}
+
     {#if canBan}
       <section class="mod-section" aria-labelledby="mod-bans-title">
         <h3 id="mod-bans-title">{t('mod_banned', 'Yasaklılar')} <span class="mod-count">{bans.length}</span></h3>

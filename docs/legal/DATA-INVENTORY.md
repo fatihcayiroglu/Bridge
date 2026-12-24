@@ -55,7 +55,7 @@ of the desktop client; the desktop client encrypts what it keeps.
 | Copy of one's data | account settings: export; request to the operator |
 | Deletion | account settings; communities one owns are handed over first |
 | Correction | profile and account settings |
-| Objection to a decision of moderators | *Decisions and appeals* in the desktop client |
+| Objection to a decision of moderators | settings, *Decisions and appeals* |
 
 ## Known gaps
 
@@ -63,4 +63,3 @@ of the desktop client; the desktop client encrypts what it keeps.
 - No question about age and no protection that depends on it.
 - Error messages of the client may contain what somebody typed.
 - The operator's log, and how long it is kept, is outside of Bridge.
-- Web and mobile show no appeals yet.
