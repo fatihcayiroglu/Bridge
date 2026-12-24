@@ -2958,6 +2958,7 @@ mod presses {
                 peer_id: Some("u2".into()),
                 unread: 0,
                 last_at: 1.0,
+                encrypted: false,
             }];
             v.state.select_conversation(&key);
             cx.notify();
@@ -2974,6 +2975,82 @@ mod presses {
             video: false,
         };
         assert_eq!(h.drain(), call(to));
+    }
+
+    #[gpui::test]
+    fn a_conversation_is_encrypted_without_a_mouse(cx: &mut TestAppContext) {
+        use bridge_e2ee::Trust;
+        use bridge_gpui_client::messaging::ConvSummary;
+        use bridge_gpui_client::sealed::{Cmd, Event, Person, Standing, View};
+        let mut h = with_messages(cx);
+        let key = ConvKey::Dm("u1_u2".into());
+        h.view.update(h.cx, |v, cx| {
+            v.state.inbox.convs = vec![ConvSummary {
+                key: key.clone(),
+                title: "Can".into(),
+                peer_id: Some("u2".into()),
+                unread: 0,
+                last_at: 1.0,
+                encrypted: false,
+            }];
+            v.state.inbox.names.insert("u2".into(), "Can".into());
+            v.state.select_conversation(&key);
+            cx.notify();
+        });
+        h.feed(NetEvent::Sealed(Event::On {
+            code: "11111 22222 33333 44444 55555 66666".into(),
+        }));
+        let state = |standing, people| {
+            NetEvent::Sealed(Event::State {
+                key: key.clone(),
+                view: View {
+                    standing,
+                    ready: true,
+                    people,
+                    devices: vec![],
+                },
+            })
+        };
+        h.feed(state(Standing::Plain, vec![]));
+        h.drain();
+        // The button says how the conversation stands, not only what it opens.
+        let plain = "Uçtan uca şifreleme: Şifreli değil: sunucu bu mesajları okuyabilir";
+        let lock = h.button(plain).unwrap();
+        h.ask(lock, Action::Click);
+        assert_eq!(h.drain(), [Command::Sealed(Cmd::Open(key.clone()))]);
+        let begin = h.button("Şifrelemeyi aç").unwrap();
+        h.ask(begin, Action::Click);
+        assert!(h.drain().is_empty(), "it cannot be undone and is asked for");
+        let yes = h.button("Kalıcı olarak aç").unwrap();
+        h.ask(yes, Action::Click);
+        assert_eq!(h.drain(), [Command::Sealed(Cmd::Begin(key.clone()))]);
+
+        let person = |trust| Person {
+            user: "u2".into(),
+            trust,
+            code: "12345".into(),
+        };
+        let written = |h: &mut Harness| {
+            let view = &h.view;
+            h.cx.read(|cx| view.read(cx).composer.read(cx).placeholder.to_string())
+        };
+        assert_eq!(written(&mut h), "Mesaj gönder");
+        h.feed(state(Standing::Active, vec![person(Trust::Changed)]));
+        assert_eq!(written(&mut h), "Şifreli mesaj gönder");
+        assert!(h.button("Şifrelemeyi aç").is_none());
+        let same = h.button("Kodlar aynı: Can").unwrap();
+        assert!(h.button("Karşılaştırmadan devam et: Can").is_some());
+        h.ask(same, Action::Click);
+        let verify = Cmd::Verify {
+            key: key.clone(),
+            user: "u2".into(),
+            code: "12345".into(),
+        };
+        assert_eq!(h.drain(), [Command::Sealed(verify)]);
+        h.feed(state(Standing::Active, vec![person(Trust::Verified)]));
+        assert!(h.button("Kodlar aynı: Can").is_none());
+        let on = "Uçtan uca şifreleme: Yeni mesajlar uçtan uca şifreli";
+        assert!(h.button(on).is_some());
     }
 
     #[gpui::test]
@@ -3910,6 +3987,7 @@ mod presses {
                 peer_id: None,
                 unread: 0,
                 last_at: 1.0,
+                encrypted: false,
             }];
             v.state.select_conversation(&key);
             cx.notify();

@@ -53,6 +53,7 @@ import accountRouter                        from '../routes/account';
 import { adminPersonalDataRequestsRouter }  from '../routes/personalDataRequests';
 import interactionsRouter                   from '../routes/interactions';
 import channelPermsRouter                   from '../routes/channelPerms';
+import e2eeRouter                           from '../routes/e2ee';
 import groupDmRouter                        from '../routes/groupDm';
 import automodRouter                        from '../routes/automod';
 import userConnectionsRouter                from '../routes/userConnections';
@@ -192,6 +193,7 @@ export function setupRoutes(app: Application): void {
   // OpenAPI aynı yolu ilan eder ve tests/webhooks.test.ts da onu kullanır.
   mountApi('/channels/:channelId/webhooks', webhooksRouter);
   mountApi('/gdm', groupDmRouter);
+  mountApi('/e2ee', e2eeRouter);
   mountApi('/servers/:sid/automod', automodRouter);
   mountApi('', userConnectionsRouter);
   mountApi('/servers', outgoingWebhooksRouter);

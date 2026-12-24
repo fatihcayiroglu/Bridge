@@ -1891,6 +1891,7 @@ const translations: Record<string, string> = {
   "delivery_group_forbidden": "你已无法访问此群组对话。",
   "delivery_rate_limit": "发送消息过快。请稍后重试。",
   "delivery_too_many_mentions": "一条消息中提及的人过多。请减少提及人数后重新发送。",
+  "dm_encrypted_here": "此对话已端到端加密。无法在此处阅读或撰写新消息，请使用 Bridge 桌面应用。",
   "delivery_dm_new_limit": "短时间内发起的新对话过多。请几分钟后重试。",
   "delivery_idempotency_failed": "无法安全复用此次发送。请重新发送消息。",
   "delivery_invalid_request": "消息发送请求无效。请重试。",

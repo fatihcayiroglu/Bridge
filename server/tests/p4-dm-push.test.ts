@@ -28,7 +28,7 @@ const groupDms = {
 };
 const users = { findById: jest.fn() };
 const dmAccess = { evaluateDmAccess: jest.fn(), isDmBlocked: jest.fn() };
-jest.mock('../db/repositories', () => ({ Dms: dms, GroupDms: groupDms, Users: users }));
+jest.mock('../db/repositories', () => ({ Dms: dms, E2ee: { findState: async () => null }, GroupDms: groupDms, Users: users }));
 jest.mock('../lib/dmAccessPolicy', () => dmAccess);
 jest.mock('../lib/redisAdapter', () => ({ cache: { slidingWindowCount: jest.fn(async () => 1) } }));
 jest.mock('../socket/handlers/dm-call-store', () => ({ dmCallStore: { get: jest.fn(), set: jest.fn(), del: jest.fn(), withLock: jest.fn() } }));

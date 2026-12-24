@@ -427,6 +427,7 @@ pub struct ClientView {
     pub bot_fields: [Entity<TextField>; 4],
     /// The password, a new one twice, a code, and an address or a name.
     pub security_fields: [Entity<TextField>; 5],
+    pub sealed_field: Entity<TextField>,
     pub server_field: Entity<TextField>,
     pub topic_field: Entity<TextField>,
     /// Name, about, pronouns, the words of the status.
@@ -675,6 +676,13 @@ impl ClientView {
             })
             .detach();
         }
+        let sealed_field = cx.new(single_line("", 100));
+        cx.subscribe(&sealed_field, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_sealed(cx);
+            }
+        })
+        .detach();
         let stage_topic = cx.new(single_line("", crate::stage::TOPIC_MAX));
         let watch_video = cx.new(single_line("", 200));
         cx.subscribe(
@@ -953,6 +961,7 @@ impl ClientView {
             stage_topic,
             bot_fields,
             security_fields,
+            sealed_field,
             server_field,
             topic_field,
             profile_fields,
@@ -2239,6 +2248,10 @@ impl ClientView {
                 Panel::Portability => self.state.load_portability(),
                 Panel::Friends => self.state.load_friends(),
                 Panel::Pins => self.state.load_pins(),
+                Panel::Sealed => {
+                    self.ask_sealed(None, cx);
+                    self.state.refresh_sealed()
+                }
                 Panel::Saved => self.state.load_saved(),
                 Panel::Polls => self.state.open_polls(now_ms() as i64),
                 Panel::Servers => {
@@ -2638,6 +2651,7 @@ impl ClientView {
             .child(self.header(window, cx))
             .children(update)
             .children(self.trouble())
+            .children(self.sealed_strip(cx))
             .children(self.unkept_bar(cx))
             .children(self.call_bar(cx))
             .children(call_media)
@@ -3140,6 +3154,7 @@ impl Render for ClientView {
         }
         self.keep_report_focus(window, cx);
         self.keep_form_focus(window, cx);
+        self.name_composer(cx);
         self.begin_presses();
         self.begin_pictures(cx);
         self.main_view(window, cx).into_any_element()

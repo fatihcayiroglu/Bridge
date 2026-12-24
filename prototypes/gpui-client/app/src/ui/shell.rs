@@ -164,7 +164,9 @@ pub(crate) fn panel_title(panel: Panel) -> Option<Msg> {
 }
 
 pub(super) fn panels() -> impl Iterator<Item = Entry> {
-    BESIDE.into_iter().chain(ACCOUNT).chain(SERVER)
+    let own = (Panel::Sealed, Icon::Lock, Msg::SealedTitle);
+    let all = BESIDE.into_iter().chain(ACCOUNT).chain(SERVER);
+    all.chain([own])
 }
 
 /// The studio stands beside the conversation: the window itself is its preview.
@@ -1130,6 +1132,7 @@ impl ClientView {
             .flex_none()
             .items_center()
             .gap_0p5()
+            .children(self.sealed_button(cx))
             .children(self.call_buttons(cx))
             .children(chosen)
             .child(self.icon_button(
@@ -1232,6 +1235,7 @@ impl ClientView {
             Panel::Stickers => Some(self.stickers_panel(cx)),
             Panel::Bots => Some(self.bots_panel(cx)),
             Panel::Security => Some(self.security_panel(cx)),
+            Panel::Sealed => Some(self.sealed_panel(cx)),
             Panel::Sounds => Some(self.sounds_panel(cx)),
             Panel::Servers => Some(self.servers_panel(cx)),
         }
@@ -1510,6 +1514,6 @@ mod tests {
         for (i, panel) in all.iter().enumerate() {
             assert!(!all[..i].contains(panel), "{panel:?}");
         }
-        assert_eq!(all.len(), 24);
+        assert_eq!(all.len(), 25);
     }
 }

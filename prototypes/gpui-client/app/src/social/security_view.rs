@@ -17,7 +17,7 @@ use crate::ui::ClientView;
 const ACTIVITY_SHOWN: usize = 10;
 
 /// `firefox/linux` as a person says it.
-fn client_name(label: Option<&str>) -> String {
+pub(crate) fn client_name(label: Option<&str>) -> String {
     let (app, system) = label.and_then(|l| l.split_once('/')).unwrap_or_default();
     let app = match app {
         "desktop" => t(Msg::SessionDesktop),

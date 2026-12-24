@@ -35,7 +35,7 @@ use crate::{
     media,
     messaging::{self, Cmd as MsgCmd, Event as MsgEvent},
     moderation::{self, Cmd as ModerationCmd},
-    notes, notifications,
+    notes, notifications, sealed,
     search::{self, Cmd as SearchCmd},
     social, stage,
     state::{
@@ -544,6 +544,15 @@ pub fn start_network(
     creds: Credentials,
     video_tiles: VideoTiles,
 ) -> std::io::Result<(BackendLink, NetworkRuntime)> {
+    start_network_with(creds, video_tiles, None)
+}
+
+/// The same, with encrypted conversations kept in `sealed_home`. Without a place there are none.
+pub fn start_network_with(
+    creds: Credentials,
+    video_tiles: VideoTiles,
+    sealed_home: Option<sealed::courier::Home>,
+) -> std::io::Result<(BackendLink, NetworkRuntime)> {
     let runtime = Runtime::new()?;
     let (ui, peer) = link();
     let (stop, shutdown) = oneshot::channel();
@@ -554,6 +563,7 @@ pub fn start_network(
         shutdown,
         video_tiles,
         talk_control.clone(),
+        sealed_home,
     ));
     Ok((
         ui,
@@ -688,6 +698,7 @@ struct Machine {
     video_tiles: VideoTiles,
     talk_control: TalkControl,
     device_choice: Arc<std::sync::Mutex<voice::DeviceChoice>>,
+    sealed_home: Option<sealed::courier::Home>,
 }
 
 /// One session after another: each has its own connection, cookies and events, so nothing of one
@@ -698,12 +709,14 @@ async fn run(
     mut shutdown: oneshot::Receiver<()>,
     video_tiles: VideoTiles,
     talk_control: TalkControl,
+    sealed_home: Option<sealed::courier::Home>,
 ) -> io::Result<()> {
     let ui = peer.events.clone();
     let machine = Machine {
         video_tiles,
         talk_control,
         device_choice: Arc::default(),
+        sealed_home,
     };
     let mut first = true;
     loop {
@@ -764,6 +777,7 @@ async fn session(
         video_tiles,
         talk_control,
         device_choice,
+        sealed_home,
     } = machine;
     let send = |e: NetEvent| {
         let _ = ev.send(e);
@@ -881,13 +895,22 @@ async fn session(
             talk: talk_control.clone(),
             devices: device_choice.clone(),
             tiles: call_tiles,
-            me,
+            me: me.clone(),
         },
         call_events,
         ev.clone(),
     ));
     let (stage_commands, stage_requests) = mpsc::unbounded_channel();
     let stage_worker = tokio::spawn(stage::run(rt.clone(), stage_requests, ev.clone()));
+    let (sealed_inputs, sealed_requests) = mpsc::unbounded_channel();
+    let sealed_worker = tokio::spawn(sealed::courier::run(
+        sealed_home,
+        api.clone(),
+        token.clone(),
+        me.clone(),
+        sealed_requests,
+        ev.clone(),
+    ));
     let (note_commands, note_requests) = mpsc::unbounded_channel();
     let note_worker = notes::worker::Worker {
         api: api.clone(),
@@ -904,6 +927,7 @@ async fn session(
     let pump_voice = voice_control.clone();
     let pump_talk = talk_control.clone();
     let pump_calls = call_inputs.clone();
+    let pump_sealed = sealed_inputs.clone();
     let (pump_api, pump_rt, pump_token) = (api.clone(), rt.clone(), token.clone());
     let pump_ended = session_ended.clone();
     let pump = tokio::spawn(async move {
@@ -918,6 +942,7 @@ async fn session(
                         let _ = fwd.send(NetEvent::Connection(ConnState::Online));
                     });
                     let _ = pump_calls.send(calls::Input::Online);
+                    let _ = pump_sealed.send(sealed::Input::Online);
                     // Conversations may have changed while offline (the open one is reloaded by the reducer).
                     let (api, rt, token, ev) = (
                         pump_api.clone(),
@@ -1154,6 +1179,11 @@ async fn session(
                             }
                             false
                         });
+                    } else if event == "e2ee:log" {
+                        if let Some(id) = json_str(&payload, "conversationId") {
+                            let conversation = id.to_string();
+                            let _ = pump_sealed.send(sealed::Input::Log { conversation });
+                        }
                     } else if event == "scheduled:failed" {
                         let channel_id = payload["channelId"].as_str().unwrap_or_default();
                         let _ = fwd.send(NetEvent::Social(social::Event::LaterFailed {
@@ -1760,6 +1790,9 @@ async fn session(
             Command::Stage(cmd) => {
                 let _ = stage_commands.send(cmd);
             }
+            Command::Sealed(cmd) => {
+                let _ = sealed_inputs.send(sealed::Input::Cmd(cmd));
+            }
             Command::Social(cmd) => {
                 sends.spawn(async move { social_exec(&api, &rt, &token, cmd, &ev).await });
             }
@@ -1875,6 +1908,16 @@ async fn session(
     let voice_cleanup = voice_worker.await.map_err(io::Error::other);
     pump.abort();
     let _ = pump.await;
+    // What is on its way may still arrive; what is not is kept on this computer.
+    drop(sealed_inputs);
+    let mut sealed_worker = sealed_worker;
+    if tokio::time::timeout(SOCKET_CLOSE_LIMIT, &mut sealed_worker)
+        .await
+        .is_err()
+    {
+        sealed_worker.abort();
+        let _ = sealed_worker.await;
+    }
     keeper.abort();
     let _ = keeper.await;
     if matches!(over, Over::SignedOut(_)) {
@@ -2015,6 +2058,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             | Command::Call(_)
             | Command::Note(_)
             | Command::Stage(_)
+            | Command::Sealed(_)
             | Command::Shutdown
             | Command::SignOut
             | Command::SignIn { .. }
@@ -2184,7 +2228,7 @@ async fn change_event(
 }
 
 /// Where downloaded attachments go: the user's Downloads folder (falls back to the home folder).
-fn downloads_dir() -> std::path::PathBuf {
+pub(crate) fn downloads_dir() -> std::path::PathBuf {
     let home = std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
         .map(std::path::PathBuf::from)
@@ -2194,7 +2238,7 @@ fn downloads_dir() -> std::path::PathBuf {
 }
 
 /// A file name that cannot leave the target folder, and a free path for it.
-fn save_path(dir: &std::path::Path, file_name: &str) -> std::path::PathBuf {
+pub(crate) fn save_path(dir: &std::path::Path, file_name: &str) -> std::path::PathBuf {
     let clean: String = file_name
         .chars()
         .map(|c| {

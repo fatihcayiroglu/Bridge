@@ -57,6 +57,8 @@ pub struct ConvSummary {
     pub peer_id: Option<String>,
     pub unread: u64,
     pub last_at: f64,
+    /// The server says that nothing readable is sent into it any more.
+    pub encrypted: bool,
 }
 
 /// What stands next to the name of somebody.

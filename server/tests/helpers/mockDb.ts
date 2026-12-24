@@ -94,6 +94,8 @@ const ALL_COLLECTIONS: readonly string[] = [
   // Sticker paketleri (migrations_pg/021). camelCase takma adlar db/loader
   // anahtarlarıyla, snake_case adlar TABLE_MAP hedefleriyle eşleşir.
   'sticker_packs', 'sticker_pack_items', 'stickerPacks', 'stickerPackItems',
+  // Encrypted conversations (migration 109)
+  'e2ee_conversations', 'e2ee_log',
 ] as const;
 
 // ── Sorgu motoru ──────────────────────────────────────────────────────────────
@@ -600,6 +602,8 @@ function buildMockDb(store: Store, withPgPool: boolean): MockDb {
     webauthnCredentials:    makeCol(store, 'webauthn_credentials'),
     stickerPacks:           makeCol(store, 'sticker_packs'),
     stickerPackItems:       makeCol(store, 'sticker_pack_items'),
+    e2eeConversations:      makeCol(store, 'e2ee_conversations'),
+    e2eeLog:                makeCol(store, 'e2ee_log'),
     _ftsSearch: async (): Promise<Array<Record<string, unknown>>> => [],
     _sqlite: {
       transaction: (fn: () => void) => () => fn(),

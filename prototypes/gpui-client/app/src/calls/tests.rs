@@ -255,6 +255,7 @@ fn at_a_conversation() -> AppState {
         peer_id: Some("u2".into()),
         unread: 0,
         last_at: 1.0,
+        encrypted: false,
     }];
     s.select_conversation(&ConvKey::Dm("u1_u2".into()));
     s

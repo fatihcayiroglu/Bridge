@@ -381,3 +381,28 @@ describe('gönderim zamanı', () => {
     expect(document.querySelector('[data-id="c-1"] time.dm-time')).not.toBeNull();
   });
 });
+
+describe('şifreli konuşma', () => {
+  const composer = () => document.querySelector('.dm-composer');
+  const note = () => document.querySelector('.dm-encrypted');
+
+  it('burada yazılamaz ve nedenini söyler', async () => {
+    conversations[0]!.encrypted = true;
+    render(DmPanel);
+    await waitFor(() => expect(BridgeRegistry.call<unknown[]>('getDmConversations')).toHaveLength(2));
+    BridgeRegistry.call('openDm', 'user-a');
+    await waitFor(() => expect(note()).not.toBeNull());
+    expect(composer()).toBeNull();
+  });
+
+  it('açıkken şifrelenirse yazma alanı kalkar; başka konuşmanınki kalkmaz', async () => {
+    await openConversation();
+    socket.fire('e2ee:log', { conversationId: 'dm-b', position: 1 });
+    await flush();
+    expect(composer()).not.toBeNull();
+    socket.fire('e2ee:log', { conversationId: 'dm-a', position: 1 });
+    await flush();
+    expect(composer()).toBeNull();
+    expect(note()).not.toBeNull();
+  });
+});

@@ -21,6 +21,7 @@ use crate::messaging::{self, Inbox, RowMeta};
 use crate::moderation;
 use crate::notes;
 use crate::notifications;
+use crate::sealed;
 use crate::search;
 use crate::social;
 use crate::stage;
@@ -151,6 +152,8 @@ pub enum Command {
     Call(calls::Cmd),
     Note(notes::Cmd),
     Stage(stage::Cmd),
+    /// Encrypted conversations.
+    Sealed(sealed::Cmd),
     /// `POST /servers/invites/<code>/use` for a `bridge://invite/<code>` deep link.
     UseInvite {
         generation: u64,
@@ -822,6 +825,7 @@ pub enum NetEvent {
     Call(calls::Event),
     Note(notes::Event),
     Stage(stage::Event),
+    Sealed(sealed::Event),
     /// Somebody mentioned this person or answered them in a channel.
     Attention(crate::alerts::Attention),
     InviteResult {
@@ -1017,6 +1021,8 @@ pub enum Panel {
     Bots,
     Security,
     Members,
+    /// How the open conversation is encrypted.
+    Sealed,
 }
 
 /// A destructive moderation request is bound to its originating identity and scope.
@@ -1062,6 +1068,7 @@ pub struct AppState {
     pub restart_wanted: bool,
     pub voice: Option<VoiceUi>,
     pub stage: Option<stage::Stage>,
+    pub sealed: sealed::Sealed,
     /// The call with another person, ringing or not.
     pub call: Option<calls::Call>,
     pub notes: notes::Notes,
@@ -3293,6 +3300,7 @@ impl AppState {
                 vec![]
             }
             NetEvent::Stage(ev) => self.apply_stage(ev),
+            NetEvent::Sealed(ev) => self.apply_sealed(ev),
             NetEvent::Connection(now) => {
                 let mut cmds = self.apply_core(NetEvent::Connection(now));
                 cmds.extend(self.stage_connection(now));
@@ -3338,13 +3346,10 @@ impl AppState {
         cmds
     }
 
-    pub(crate) fn refresh_open_history(&self) -> Vec<Command> {
+    pub(crate) fn refresh_open_history(&mut self) -> Vec<Command> {
         let mut cmds = Vec::new();
         if let Some(key) = self.inbox.selected.clone() {
-            cmds.push(Command::Messaging(messaging::Cmd::LoadConv {
-                key,
-                before: None,
-            }));
+            cmds.extend(self.load_conversation(&key));
         } else if let Some(channel_id) = &self.selected_channel
             && self.channel_is_accessible(channel_id)
         {
@@ -3378,6 +3383,7 @@ impl AppState {
             | NetEvent::Call(_)
             | NetEvent::Note(_)
             | NetEvent::Stage(_)
+            | NetEvent::Sealed(_)
             | NetEvent::Attention(_) => vec![],
             NetEvent::SignInNeeded => {
                 // After a failure the form is there already, and says what went wrong.

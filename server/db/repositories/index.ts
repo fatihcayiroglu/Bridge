@@ -17,6 +17,7 @@ import Invites           from './InviteRepository';
 import Roles             from './RoleRepository';
 import Dms               from './DmRepository';
 import GroupDms          from './GroupDmRepository';
+import E2ee              from './E2eeRepository';
 import Bots              from './BotRepository';
 import Threads           from './ThreadRepository';
 import Automod           from './AutomodRepository';
@@ -53,6 +54,7 @@ export {
   Roles,
   Dms,
   GroupDms,
+  E2ee,
   Threads,
   ScheduledMessages,
   Polls,

@@ -8,7 +8,7 @@ import type { PgCollection, DbRecord } from './postgres/pgCollection';
 import type {
   User, Server, Member, Channel, ChannelCategory, ChannelOverride, Message,
   Invite, Role, DmConversation, DmMessage, GroupDm, GroupDmMessage,
-  Thread, ThreadMessage, Bot, RefreshToken, AccountActivity, WebAuthnCredential,
+  Thread, ThreadMessage, Bot, RefreshToken, AccountActivity, E2eeConversationRow, E2eeLogRow, WebAuthnCredential,
   NotificationPref, Friendship, Block, UserConnection, FederationActivity,
   FederationPeer, Poll, ScheduledMessage, AutomodRule, ReactionRole,
   OutgoingWebhook, ChannelWebhook, CustomEmoji, ServerGif, SoundboardSound, SoundboardUserStat,
@@ -45,6 +45,8 @@ export interface DbInstance {
   // Auth / security
   refreshTokens:          PgCollection<RefreshToken>;
   accountActivity:        PgCollection<AccountActivity>;
+  e2eeConversations:      PgCollection<E2eeConversationRow>;
+  e2eeLog:                PgCollection<E2eeLogRow>;
   webauthnCredentials:    PgCollection<WebAuthnCredential>;
   auditLogs:              PgCollection<DbRecord>;
   adminLogs:              PgCollection<DbRecord>;

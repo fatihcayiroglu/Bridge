@@ -209,6 +209,22 @@ describe('GroupDmPanel — grup açma', () => {
     expect(container.querySelector('#dm-input')).toBeTruthy();
   });
 
+  it('şifreli grupta yazma alanı yerine nedeni durur ve ad değişince de öyle kalır', async () => {
+    const handlers = new Map<string, (payload: unknown) => void>();
+    mockRegistry['socket'] = { emit: vi.fn(), on: (event: string, fn: (payload: unknown) => void) => handlers.set(event, fn) };
+    const { container } = renderOpen();
+    mockFetchMessages();
+    await new Promise(r => setTimeout(r, 20));
+    await fireEvent.click(container.querySelector('.gdm-item') as HTMLElement);
+    await new Promise(r => setTimeout(r, 20));
+    handlers.get('e2ee:log')!({ conversationId: 'g1', position: 1 });
+    handlers.get('gdm:updated')!({ ...mockGroups[0], name: 'Yeni ad' });
+    flushSync();
+    expect(container.innerHTML).toContain('Yeni ad');
+    expect(container.querySelector('#dm-input')).toBeNull();
+    expect(container.querySelector('.gdm-encrypted')).toBeTruthy();
+  });
+
   it('mesajlar render edilir', async () => {
     const { container } = renderOpen();
     mockFetchMessages();

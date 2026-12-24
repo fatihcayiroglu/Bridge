@@ -90,6 +90,7 @@ DATABASE_URL=postgresql://... node -r ts-node/register db/migrate-postgres.ts do
 | 106 | personal_data_requests | Personal-data access requests for information the portability export withholds (fixed categories/resolutions, one open request per person). 099–105 are described in their own file headers. |
 | 107 | user_world_appearance | Nullable `users.worldAppearance` (JSONB): the account's avatar in the social world |
 | 108 | account_sessions | `refresh_tokens.client`/`startedAt`, `sessionId` on push targets, `account_activity`: sessions one by one and recent security activity |
+| 109 | e2ee_delivery | `e2ee_*`: devices, key packages, ordered log and invitations of end-to-end encrypted conversations; public keys and ciphertext only |
 
 > 085 is taken by B5 #345 (`085_message_report_evidence`); D2 was renumbered to
 > 086/087 so the two branches merge in either order. Every number must be unique

@@ -18,7 +18,7 @@ mod members;
 mod polls;
 mod profile;
 mod security;
-mod security_view;
+pub(crate) mod security_view;
 mod servers;
 pub(crate) mod view;
 

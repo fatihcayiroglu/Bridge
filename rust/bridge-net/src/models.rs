@@ -224,6 +224,7 @@ lenient!(DmConversation {
     participants: Vec<String> = |m| m.get("participants").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default(),
     unread_count: u64 = |m| num_field(m, &["unreadCount"]).map(|n| n.max(0.0) as u64).unwrap_or(0),
     last_message_at: f64 = |m| num_field(m, &["lastMessageAt", "createdAt"]).unwrap_or(0.0),
+    encrypted: bool = |m| m.get("encrypted").and_then(Value::as_bool) == Some(true),
 });
 
 lenient!(GroupDm {
@@ -233,6 +234,7 @@ lenient!(GroupDm {
     members: Vec<User> = |m| m.get("members").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect()).unwrap_or_default(),
     unread_count: u64 = |m| num_field(m, &["unreadCount"]).map(|n| n.max(0.0) as u64).unwrap_or(0),
     last_message_at: f64 = |m| num_field(m, &["lastMessageAt", "createdAt"]).unwrap_or(0.0),
+    encrypted: bool = |m| m.get("encrypted").and_then(Value::as_bool) == Some(true),
 });
 
 lenient!(Thread {

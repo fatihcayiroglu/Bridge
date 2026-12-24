@@ -523,9 +523,11 @@
   function _onGdmUpdate(raw: unknown): void {
     const group = normalizeGdmGroup(raw, cssColor);
     if (!group) return;
-    // The news does not say what this person has not read yet.
-    groups = groups.map(g => g._id === group._id ? { ...group, unreadCount: g.unreadCount } : g);
-    if (currentGroup?._id === group._id) currentGroup = group;
+    // The news does not say what this person has not read yet, nor whether the group is encrypted.
+    const { _id: id } = group;
+    const news = (known: GdmGroup): GdmGroup => ({ ...group, unreadCount: known.unreadCount, encrypted: known.encrypted });
+    groups = groups.map(g => g._id === id ? news(g) : g);
+    if (currentGroup?._id === id) currentGroup = news(currentGroup);
   }
 
   /**
@@ -562,8 +564,17 @@
     boundSocket.off?.('gdm:deleted', _onGdmAccessRevoked);
     boundSocket.off?.('error:message', onGdmSendError);
     boundSocket.off?.('error:gdm_rate', onGdmSendError);
+    boundSocket.off?.('e2ee:log', _onGdmEncrypted);
     boundSocket.off?.('disconnect', onSocketDisconnect);
     boundSocket = null;
+  }
+
+  /** Only an encrypted conversation has such a log, and there is no way back from it. */
+  function _onGdmEncrypted(payload: unknown): void {
+    const id = String((payload as { conversationId?: unknown } | null)?.conversationId ?? '');
+    const mark = (group: GdmGroup): GdmGroup => (group._id === id ? { ...group, encrypted: true } : group);
+    groups = groups.map(mark);
+    if (currentGroup) currentGroup = mark(currentGroup);
   }
 
   function syncSocketBinding(): void {
@@ -578,6 +589,7 @@
     sock.on?.('gdm:deleted', _onGdmAccessRevoked);
     sock.on?.('error:message', onGdmSendError);
     sock.on?.('error:gdm_rate', onGdmSendError);
+    sock.on?.('e2ee:log', _onGdmEncrypted);
     sock.on?.('disconnect', onSocketDisconnect);
     boundSocket = sock;
   }
@@ -1034,6 +1046,9 @@
       </div>
 
       <!-- Input -->
+      {#if currentGroup.encrypted}
+      <p class="gdm-encrypted" role="note">{t('dm_encrypted_here', 'Bu konuşma uçtan uca şifreli. Yeni mesajlar burada okunamaz ve yazılamaz; Bridge masaüstü uygulamasını kullanın.')}</p>
+      {:else}
       <div id="dm-input-area" class="gdm-input-area">
         <input
           type="text"
@@ -1047,6 +1062,7 @@
         />
         <button class="btn btn-primary" onclick={sendGroupDm}>{t('gdm_send', 'Gönder')}</button>
       </div>
+      {/if}
     {/if}
   </div>
 </div>
@@ -1238,6 +1254,7 @@
   .gdm-load-older:disabled { opacity: .6; cursor: default; }
   .gdm-system-msg { text-align: center; color: var(--text-muted); font-size: 12px; font-style: italic; padding: 4px 0; }
   .gdm-input-area { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
+  .gdm-encrypted { margin: 0; padding: 14px 16px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 13px; }
   .gdm-input { flex: 1; background: var(--bg-3); border: none; border-radius: 4px; padding: 8px 12px; color: var(--text); font-size: 14px; }
   .gdm-input:focus { outline: 2px solid var(--brand); }
   /* auth.css'in genel `.btn-primary { width: 100% }` kuralı (giriş formu için)

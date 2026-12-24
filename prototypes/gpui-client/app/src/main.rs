@@ -77,9 +77,12 @@ fn main() -> ExitCode {
         None => Err(global_hotkeys::StartError::Unsupported),
     };
     let base_url = creds.base_url.clone();
+    let sealed_home = data_dir
+        .clone()
+        .map(bridge_gpui_client::sealed::courier::Home::on_this_computer);
     let (video_tiles, video_wake) = video::VideoTiles::new();
-    let (link, runtime) =
-        backend::start_network(creds, video_tiles.clone()).expect("network runtime");
+    let (link, runtime) = backend::start_network_with(creds, video_tiles.clone(), sealed_home)
+        .expect("network runtime");
     let backend::BackendLink { commands, events } = link;
     let talk_control = runtime.talk_control();
 

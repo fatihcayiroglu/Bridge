@@ -12,7 +12,7 @@ const PREFIX: &str = "bridge-device-1";
 
 /// An id that can stand in a credential: it holds no separator.
 pub fn valid_id(id: &str) -> bool {
-    (1..=64).contains(&id.len())
+    (1..=128).contains(&id.len())
         && id
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')

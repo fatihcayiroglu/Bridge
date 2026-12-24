@@ -2,7 +2,7 @@
 import express from 'express';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 const router     = express.Router();
-import { Dms, Users } from '../db/repositories';
+import { Dms, E2ee, Users } from '../db/repositories';
 import { authMiddleware} from '../middleware/auth';
 import { sanitizeUser } from '../lib/userUtils';
 import { limits } from '../middleware/rateLimit';
@@ -99,8 +99,8 @@ router.get('/', authMiddleware, async (req, res) => {
   // eklenmedi.
   const result = await Promise.all(visible.map(async ({ conv, other }) => {
     const readAt = (conv.readAt as Record<string, number> | undefined)?.[_u.id];
-    const unreadCount = await Dms.countUnread(conv._id, _u.id, readAt);
-    return { ...conv, other: sanitizeUser(other), unreadCount };
+    const [unreadCount, state] = await Promise.all([Dms.countUnread(conv._id, _u.id, readAt), E2ee.findState(conv._id)]);
+    return { ...conv, other: sanitizeUser(other), unreadCount, encrypted: Boolean(state) };
   }));
 
   res.json(result);

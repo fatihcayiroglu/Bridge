@@ -25,6 +25,7 @@
 mod assets;
 mod bots;
 mod calls;
+mod e2ee;
 pub mod events;
 pub mod forum;
 pub mod g7;
@@ -41,6 +42,10 @@ pub mod social;
 mod stage;
 mod voice_messages;
 
+pub use e2ee::{
+    Sealed, SealedAppend, SealedChange, SealedConversation, SealedDevice, SealedInvitation,
+    SealedLine, SealedLog, SealedState, refusal,
+};
 pub use events::{
     Coming, EVENT_ABOUT_MAX, EVENT_PLACE_MAX, EVENT_TIMES, EVENT_TITLE_MAX, EventDraft,
     EventPerson, EventScope, Repeat, ServerEvent,

@@ -90,6 +90,8 @@ pub enum Field {
     /// These two are drawn by the panels themselves.
     MemberMeant,
     ActionReason,
+    SealedCode,
+    SealedKey,
     /// The film of Watch Together: it belongs to no form.
     WatchVideo,
     WatchWords,
@@ -151,6 +153,8 @@ pub enum Button {
     CancelRole,
     DoSecurity,
     CancelSecurity,
+    DoSealed,
+    CancelSealed,
     SavePost,
     RenameLook,
     AddHours,
@@ -167,7 +171,7 @@ impl Field {
         matches!(self, Field::MemberMeant | Field::ActionReason)
     }
 
-    pub const ALL: [Field; 61] = [
+    pub const ALL: [Field; 63] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -227,6 +231,8 @@ impl Field {
         Field::RuleMinutes,
         Field::MemberMeant,
         Field::ActionReason,
+        Field::SealedCode,
+        Field::SealedKey,
         Field::WatchVideo,
         Field::WatchWords,
     ];
@@ -294,6 +300,8 @@ impl Field {
             Field::RuleMinutes => Msg::RuleMinutes,
             Field::MemberMeant => Msg::MemberNameOrId,
             Field::ActionReason => Msg::ModerationReason,
+            Field::SealedCode => Msg::SealedAdmitAbout,
+            Field::SealedKey => Msg::SealedRestoreKey,
             Field::WatchVideo => Msg::WatchLink,
             Field::WatchWords => Msg::WatchWords,
         }
@@ -318,11 +326,12 @@ impl Button {
                 | Button::CancelBot
                 | Button::CancelRole
                 | Button::CancelSecurity
+                | Button::CancelSealed
                 | Button::CancelRule
         )
     }
 
-    pub const ALL: [Button; 62] = [
+    pub const ALL: [Button; 64] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -377,6 +386,8 @@ impl Button {
         Button::CancelRole,
         Button::DoSecurity,
         Button::CancelSecurity,
+        Button::DoSealed,
+        Button::CancelSealed,
         Button::SavePost,
         Button::RenameLook,
         Button::AddHours,
@@ -430,7 +441,7 @@ impl Button {
             Button::SignIn => Msg::SignIn,
             Button::Verify => Msg::TwoFactorVerify,
             Button::Back => Msg::TwoFactorBack,
-            Button::StepUp | Button::DoSecurity => Msg::StepUpContinue,
+            Button::StepUp | Button::DoSecurity | Button::DoSealed => Msg::StepUpContinue,
             Button::CancelStepUp
             | Button::CancelReport
             | Button::CancelPost
@@ -442,7 +453,8 @@ impl Button {
             | Button::CancelTopic
             | Button::CancelBot
             | Button::CancelRole
-            | Button::CancelSecurity => Msg::ModerationCancel,
+            | Button::CancelSecurity
+            | Button::CancelSealed => Msg::ModerationCancel,
             Button::ChooseStickers => Msg::AssetChooseFiles,
             Button::EventOnce => Msg::EventOnce,
             Button::EventDaily => Msg::EventDaily,
@@ -577,6 +589,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                 return report(l, state)
                     .or_else(|| stage(l, state))
                     .or_else(|| bot(l, state))
+                    .or_else(|| sealed(l, state))
                     .or_else(|| role(l, state))
                     .or_else(|| security(l, state))
                     .or_else(|| friend(l, state))
@@ -907,6 +920,28 @@ pub fn security(l: Locale, state: &AppState) -> Option<Form> {
             buttons.into_iter().rev().collect()
         },
         error: security.refused.clone(),
+    })
+}
+
+/// What encrypted conversations wait for: the code of another device, or the key of a backup.
+pub fn sealed(l: Locale, state: &AppState) -> Option<Form> {
+    use crate::sealed::Asking;
+    let (title, field) = match state.sealed.asking.as_ref()? {
+        Asking::Begin(_) => return None,
+        Asking::Admit => (Msg::SealedAdmit, Field::SealedCode),
+        Asking::Restore(_) => (Msg::SealedRestore, Field::SealedKey),
+    };
+    if !state.is_panel_open(Panel::Sealed) || covered(state) {
+        return None;
+    }
+    Some(Form {
+        title: i18n::text(l, title).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![field],
+        buttons: vec![Button::DoSealed, Button::CancelSealed],
+        error: None,
     })
 }
 
@@ -1296,6 +1331,7 @@ impl ClientView {
             Field::RepeatPassword => &self.security_fields[2],
             Field::ProofCode => &self.security_fields[3],
             Field::EmailAddress | Field::PasskeyName => &self.security_fields[4],
+            Field::SealedCode | Field::SealedKey => &self.sealed_field,
             Field::ChannelTopic | Field::Icon => &self.topic_field,
             Field::DisplayName => &self.profile_fields[0],
             Field::Bio => &self.profile_fields[1],
@@ -1373,6 +1409,8 @@ impl ClientView {
             Button::CancelRole => self.write_role(None, cx),
             Button::DoSecurity => self.submit_security(cx),
             Button::CancelSecurity => self.step_security(None, cx),
+            Button::DoSealed => self.submit_sealed(cx),
+            Button::CancelSealed => self.ask_sealed(None, cx),
             Button::SaveBot => self.submit_bot(cx),
             Button::CancelBot => self.write_bot(None, cx),
             Button::SaveTopic => self.submit_stage_topic(cx),

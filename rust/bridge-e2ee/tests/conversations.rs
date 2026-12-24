@@ -36,6 +36,7 @@ impl Server {
                 bytes,
                 welcome,
                 welcomed,
+                ..
             } => {
                 if epoch != self.epoch {
                     return false;

@@ -691,6 +691,9 @@ impl ClientView {
 
     fn can_edit(&self, id: &str, meta: &RowMeta, main: bool) -> bool {
         let plain = meta.kind == "normal" || meta.kind == "text";
+        if main && self.state.can_alter_sealed(id) {
+            return true;
+        }
         self.can_answer(main) && self.state.is_own(id) && plain
     }
 
@@ -749,14 +752,17 @@ impl ClientView {
                     v.act(|s| s.set_pin(&rid, !pinned), cx)
                 }));
             }
-            let rid = rid();
-            let name = i18n::t(Msg::SaveForLater);
-            items.push(Item::new(
-                key("save"),
-                Icon::Bookmark,
-                name,
-                move |v, _, cx| v.act(|s| s.save_row(&rid), cx),
-            ));
+            // What is kept for later is kept by the server, which has nothing of it.
+            if !crate::sealed::is_sealed_row(id) {
+                let rid = rid();
+                let name = i18n::t(Msg::SaveForLater);
+                items.push(Item::new(
+                    key("save"),
+                    Icon::Bookmark,
+                    name,
+                    move |v, _, cx| v.act(|s| s.save_row(&rid), cx),
+                ));
+            }
         }
         if self.state.can_report(id, in_thread) {
             let rid = rid();
@@ -779,7 +785,8 @@ impl ClientView {
             items.push(Item::new(key("block-author"), Icon::Close, label, run).bad());
         }
         let may_delete = self.state.is_own(id) || self.state.owns_selected_server();
-        if sent && self.can_answer(main) && may_delete {
+        let sealed = main && self.state.can_alter_sealed(id);
+        if sent && (sealed || self.can_answer(main) && may_delete) {
             let rid = rid();
             let name = i18n::t(Msg::Delete);
             let run = move |v: &mut Self, _: &mut Window, cx: &mut Context<Self>| {

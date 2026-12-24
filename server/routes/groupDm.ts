@@ -10,7 +10,7 @@ import express, { Request, Response, Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { authMiddleware} from '../middleware/auth';
 
-import { GroupDms, Users } from '../db/repositories';
+import { E2ee, GroupDms, Users } from '../db/repositories';
 
 import { limits } from '../middleware/rateLimit';
 
@@ -123,7 +123,8 @@ async function enrichGroup(group: GroupRow, userId?: string, knownMembership?: R
       unreadCount = await GroupDms.countUnread(group._id, userId, after);
     }
   }
-  return { ...group, members: users, memberCount: users.length, lastMessage: msgs[0] || null, unreadCount };
+  return { ...group, members: users, memberCount: users.length, lastMessage: msgs[0] || null, unreadCount,
+    encrypted: Boolean(await E2ee.findState(group._id)) };
 }
 
 const router: Router = express.Router();

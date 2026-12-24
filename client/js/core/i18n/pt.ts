@@ -1891,6 +1891,7 @@ const translations: Record<string, string> = {
   "delivery_group_forbidden": "Já não tem acesso a esta conversa de grupo.",
   "delivery_rate_limit": "Está a enviar mensagens demasiado depressa. Tente novamente em breve.",
   "delivery_too_many_mentions": "Mencionou demasiadas pessoas numa mensagem. Mencione menos pessoas e envie novamente.",
+  "dm_encrypted_here": "Esta conversa tem criptografia de ponta a ponta. Não é possível ler nem escrever novas mensagens aqui; use o aplicativo Bridge para computador.",
   "delivery_dm_new_limit": "Iniciou demasiadas conversas novas em pouco tempo. Tente novamente dentro de alguns minutos.",
   "delivery_idempotency_failed": "Não foi possível reutilizar este envio em segurança. Envie a mensagem novamente.",
   "delivery_invalid_request": "O pedido de envio da mensagem era inválido. Tente novamente.",

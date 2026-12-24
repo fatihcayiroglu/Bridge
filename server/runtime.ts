@@ -42,6 +42,7 @@ import { scheduleEmbedHistoryJob, cancelEmbedHistoryJob, scheduleEmbedSweep, can
 
 // ── App ──────────────────────────────────────────────────────────────────────
 import { authMiddleware, startAuthCleanup, stopAuthCleanup }     from './middleware/auth';
+import { startE2eeRetention, stopE2eeRetention } from './lib/e2eeDelivery';
 import { createApp }                            from './app/createApp';
 import { pluginRouterOf, setupRoutes }          from './app/setupRoutes';
 import { createSocketServer, setupSocketInfra } from './app/setupSocket';
@@ -103,6 +104,7 @@ async function bootstrap(): Promise<void> {
   startNodeLiveness();
   startRegistryMaintenance();
   startAuthCleanup();
+  startE2eeRetention();
   startScheduledJob(io);
   startAutoModerationJob(io);
   startEventReminderJob();
@@ -170,6 +172,7 @@ const gracefulShutdown = createGracefulShutdown({
   stopJobs: () => {
     void trackShutdownWork(stopWasmPlugins(pluginRouter));
     stopAuthCleanup();
+    stopE2eeRetention();
     stopEventReminderJob();
     stopSavedMessageReminderJob();
     stopChannelExpiryJob();

@@ -43,7 +43,7 @@ const users = { findById: jest.fn() };
 const dmAccess = { evaluateDmAccess: jest.fn(), isDmBlocked: jest.fn() };
 const slidingWindowCount = jest.fn();
 
-jest.mock('../db/repositories', () => ({ Dms: dms, GroupDms: groupDms, Users: users }));
+jest.mock('../db/repositories', () => ({ Dms: dms, E2ee: { findState: async () => null }, GroupDms: groupDms, Users: users }));
 jest.mock('../lib/dmAccessPolicy', () => dmAccess);
 jest.mock('../lib/redisAdapter', () => ({
   cache: { slidingWindowCount: (...args: unknown[]) => slidingWindowCount(...args) },

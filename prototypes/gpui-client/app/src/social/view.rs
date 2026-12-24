@@ -48,7 +48,7 @@ pub(crate) fn channel_name(channel: &Channel) -> String {
 }
 
 /// The content of a panel; its name stands above it already.
-pub(super) fn panel(id: &'static str) -> gpui::Stateful<gpui::Div> {
+pub(crate) fn panel(id: &'static str) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .size_full()

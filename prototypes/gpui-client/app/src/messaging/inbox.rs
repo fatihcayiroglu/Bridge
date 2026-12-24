@@ -12,7 +12,7 @@ use super::{
     AttachmentState, Cmd, ComposerTarget, ConvKey, ConvSummary, EditDraft, Event, ReactTarget,
     ThreadPane,
 };
-use crate::state::{AppState, ChannelLog, Command, Delivery, Row};
+use crate::state::{AppState, ChannelLog, Command, Delivery, Panel, Row};
 
 fn m(cmd: Cmd) -> Command {
     Command::Messaging(cmd)
@@ -43,6 +43,7 @@ fn dm_summary(c: &DmConversation, me: Option<&str>) -> ConvSummary {
         peer_id,
         unread: c.unread_count,
         last_at: c.last_message_at,
+        encrypted: c.encrypted,
     }
 }
 
@@ -57,6 +58,7 @@ fn group_summary(g: &GroupDm) -> ConvSummary {
         peer_id: None,
         unread: g.unread_count,
         last_at: g.last_message_at,
+        encrypted: g.encrypted,
     }
 }
 
@@ -215,13 +217,12 @@ impl AppState {
         if let Some(c) = self.inbox.convs.iter_mut().find(|c| &c.key == key) {
             c.unread = 0;
         }
-        vec![
-            m(Cmd::JoinConv(key.clone())),
-            m(Cmd::LoadConv {
-                key: key.clone(),
-                before: None,
-            }),
-        ]
+        let mut commands = vec![m(Cmd::JoinConv(key.clone()))];
+        commands.extend(self.load_conversation(key));
+        if self.is_panel_open(Panel::Sealed) {
+            commands.extend(self.refresh_sealed());
+        }
+        commands
     }
 
     /// Back to channels (called by channel/server selection).
@@ -294,6 +295,9 @@ impl AppState {
             return vec![];
         };
         log.loading_older = true;
+        if let Some(commands) = self.older_sealed(&key, &before.id) {
+            return commands;
+        }
         vec![m(Cmd::LoadConv {
             key,
             before: Some(before),
@@ -329,6 +333,9 @@ impl AppState {
         if let Some(edit) = self.inbox.editing.take() {
             if content.is_empty() || content == edit.original.trim() {
                 return Some(vec![]);
+            }
+            if let Some(commands) = self.submit_sealed_edit(&edit.message_id, content) {
+                return Some(commands);
             }
             let nonce = self.next_nonce(now_ms);
             return Some(vec![m(Cmd::Edit {
@@ -373,12 +380,7 @@ impl AppState {
             .or_default()
             .rows
             .push(row);
-        Some(vec![m(Cmd::SendConv {
-            key,
-            to_user_id,
-            content: content.to_string(),
-            nonce,
-        })])
+        Some(self.send_to_conversation(key, to_user_id, content.to_string(), nonce))
     }
 
     /// Composer commands that open conversations (keeps the keyboard focus order unchanged):
@@ -452,12 +454,7 @@ impl AppState {
                         .and_then(|c| c.peer_id.clone()),
                     ConvKey::Group(_) => None,
                 };
-                return vec![m(Cmd::SendConv {
-                    key,
-                    to_user_id,
-                    content,
-                    nonce: nonce.to_string(),
-                })];
+                return self.send_to_conversation(key, to_user_id, content, nonce.to_string());
             }
         }
         if let Some(pane) = self.inbox.thread.as_mut()
@@ -488,6 +485,10 @@ impl AppState {
         let Some(meta) = self.row_meta(row_id) else {
             return vec![];
         };
+        // The server would have to know which message is meant and what is thought of it.
+        if crate::sealed::is_sealed_row(row_id) {
+            return vec![];
+        }
         let active = !meta.reactions.get(emoji).is_some_and(|u| u.contains(&me));
         let target = match &self.inbox.selected {
             None => match &self.selected_channel {
@@ -532,7 +533,10 @@ impl AppState {
     /// Edit: only own, delivered channel messages (the server's rule; DMs have no edit contract).
     /// Returns the text to put in the composer.
     pub fn begin_edit(&mut self, row_id: &str) -> Option<String> {
-        if self.inbox.selected.is_some() || !self.is_own(row_id) {
+        if self.inbox.selected.is_some() {
+            return self.begin_sealed_edit(row_id);
+        }
+        if !self.is_own(row_id) {
             return None;
         }
         let cid = self.selected_channel.clone()?;
@@ -561,7 +565,10 @@ impl AppState {
 
     /// Delete a channel row: own messages, or any as the server owner.
     pub fn delete_row(&mut self, row_id: &str, now_ms: f64) -> Vec<Command> {
-        if self.inbox.selected.is_some() || !(self.is_own(row_id) || self.owns_selected_server()) {
+        if self.inbox.selected.is_some() {
+            return self.delete_sealed(row_id);
+        }
+        if !(self.is_own(row_id) || self.owns_selected_server()) {
             return vec![];
         }
         let Some(cid) = self.selected_channel.clone() else {
@@ -930,7 +937,7 @@ impl AppState {
                 {
                     self.inbox.selected = None;
                 }
-                vec![]
+                self.sealed_rooms()
             }
             Event::DmOpened(c) => {
                 let s = dm_summary(&c, self.me_id());
@@ -946,7 +953,9 @@ impl AppState {
                     .map(|x| x.unread)
                     .unwrap_or(0);
                 self.upsert_summary(ConvSummary { unread, ..s });
-                self.select_conversation(&key)
+                let mut commands = self.sealed_rooms();
+                commands.extend(self.select_conversation(&key));
+                commands
             }
             Event::GroupCreated(g) => {
                 self.learn_names(
@@ -961,11 +970,13 @@ impl AppState {
                 self.inbox.groups.insert(g.id.clone(), g.clone());
                 // The creator opens it; for the others it just appears (and is joined for live
                 // messages, since the server joined group rooms at connect time).
+                let mut commands = self.sealed_rooms();
                 if g.owner_id.as_deref() == self.me_id() && !known {
-                    self.select_conversation(&key)
+                    commands.extend(self.select_conversation(&key));
                 } else {
-                    vec![m(Cmd::JoinConv(key))]
+                    commands.push(m(Cmd::JoinConv(key)));
                 }
+                commands
             }
             Event::History {
                 key,

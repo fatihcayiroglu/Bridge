@@ -26,6 +26,7 @@ pub mod notifications;
 pub mod outbox;
 mod pictures;
 pub mod press;
+pub mod sealed;
 pub mod search;
 pub mod social;
 mod sound_prefs;

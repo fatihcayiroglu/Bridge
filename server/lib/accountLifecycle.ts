@@ -48,6 +48,10 @@ export const LIFECYCLE: LifecycleRule[] = [
   // ── Kimlik ve oturum: KOŞULSUZ SİLİNİR ────────────────────────────────
   { table: 'refresh_tokens',        columns: ['userId'],   disposition: 'DELETE',
     why: 'Oturum sürdürme. Hesap gidince hiçbir anlamı yok.' },
+  { table: 'e2ee_devices',          columns: ['userId'],   disposition: 'DELETE',
+    why: 'Şifreli konuşma cihazları; anahtar paketleri ve davetler onlarla gider.' },
+  { table: 'e2ee_log',              columns: ['senderUser'], disposition: 'ANONYMIZE',
+    why: 'Şifreli iletiler sırayla okunur; satır silinirse karşı tarafın konuşması kopar. İçerik sunucuda okunamaz.' },
   { table: 'account_activity',      columns: ['userId'],   disposition: 'DELETE',
     why: 'Hesabın son güvenlik olayları; yalnız sahibine gösterilir.' },
   { table: 'oauth_tokens',          columns: ['userId'],   disposition: 'DELETE',

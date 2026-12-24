@@ -3,7 +3,7 @@ export type SocketUserMap = Map<string, { _id?: string; id?: string; username?: 
 
 // server/socket/handlers/dm.ts
 import { v4 as uuidv4 } from 'uuid';
-import { Dms, GroupDms, Users } from '../../db/repositories';
+import { Dms, E2ee, GroupDms, Users } from '../../db/repositories';
 import { validateSocketPayload, socketSchemas } from '../../middleware/validate';
 // Sprint 122 FIX 6: Redis-backed rate limiting (cluster-safe)
 import { cache } from '../../lib/redisAdapter';
@@ -366,6 +366,12 @@ function registerDmHandlers(socket: HandlerSocket, io: HandlerServer, user: { _i
       return;
     }
 
+    // The repository refuses it as well; here it is told apart from a failure, before anything is touched.
+    if (await E2ee.findState(Dms.buildDmId(user._id, toUserId))) {
+      reject('ENCRYPTED_CONVERSATION', 'Bu konuşma uçtan uca şifreli. Şifrelemeyi destekleyen bir uygulamadan yazın.');
+      return;
+    }
+
     // Conversation identity is deterministic and can be checked WITHOUT
     // creating/touching a conversation. Rejected nonce conflicts and pure
     // retries must be side-effect free.
@@ -560,6 +566,10 @@ function registerGroupDmHandlers(socket: HandlerSocket, io: HandlerServer, user:
     // Current membership remains the authorization authority even for retries.
     const member = await GroupDms.findMember(groupId, user._id);
     if (!member) { reject('NOT_A_MEMBER', 'Bu grup konuşmasına artık erişiminiz yok.'); return; }
+    if (await E2ee.findState(groupId)) {
+      reject('ENCRYPTED_CONVERSATION', 'Bu konuşma uçtan uca şifreli. Şifrelemeyi destekleyen bir uygulamadan yazın.');
+      return;
+    }
 
     if (clientNonce) {
       const existing = await GroupDms.findByClientNonce(user._id, clientNonce);

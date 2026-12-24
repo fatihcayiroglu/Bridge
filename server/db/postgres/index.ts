@@ -123,6 +123,8 @@ const TABLE_MAP: Record<string, string> = {
   channelBridges:         'channel_bridges',
   refreshTokens:          'refresh_tokens',
   accountActivity:        'account_activity',
+  e2eeConversations:      'e2ee_conversations',
+  e2eeLog:                'e2ee_log',
   serverEmojis:           'server_emojis',
   polls:                  'polls',
   soundboard:             'soundboard',

@@ -213,6 +213,8 @@ struct Room {
 pub enum Outgoing {
     /// A change of the members. The server lets one through for each epoch.
     Change {
+        /// The same as long as it is the same change, so that the server takes it once.
+        id: String,
         epoch: u64,
         bytes: Vec<u8>,
         welcome: Option<Vec<u8>>,
@@ -568,6 +570,20 @@ impl Device {
         })
     }
 
+    /// The server put the beginning of this conversation at `position`; what stands before it
+    /// belongs to a group that was given up.
+    pub fn begin_after(&mut self, conversation: &str, position: i64) -> Result<()> {
+        self.keep(|this, writes| {
+            let (mut room, group) = this.active(conversation)?;
+            if group.epoch().as_u64() != 0 {
+                return Err(Error::Refused("the conversation has gone on already"));
+            }
+            room.position = position;
+            writes.push(Write::record(room_key(conversation), &room)?);
+            Ok(())
+        })
+    }
+
     fn forget_group(&self, room: Option<&Room>) -> Result<()> {
         let Some(room) = room else { return Ok(()) };
         let id = GroupId::from_slice(room.group.as_bytes());
@@ -753,6 +769,7 @@ impl Device {
         let (room, group) = self.active(conversation)?;
         if let Some(planned) = room.planned {
             return Ok(vec![Outgoing::Change {
+                id: mark(&planned.bytes)[..32].to_string(),
                 epoch: planned.epoch,
                 bytes: planned.bytes,
                 welcome: planned.welcome,
@@ -1310,6 +1327,16 @@ impl Device {
             return Err(Error::Unavailable("not a member"));
         }
         Ok(all)
+    }
+
+    /// The code of a device as it is in a conversation, if it is there.
+    pub fn code_inside(&self, conversation: &str, of: &DeviceId) -> Result<Option<String>> {
+        let Some(room) = self.room(conversation)? else {
+            return Ok(None);
+        };
+        let all = seats(self.group(&room)?.members())?;
+        let seat = all.into_iter().find(|seat| seat.id == *of);
+        Ok(seat.map(|seat| Self::code_of(of, &seat.key)))
     }
 
     pub fn trust(&self, conversation: &str, user: &str) -> Result<Trust> {

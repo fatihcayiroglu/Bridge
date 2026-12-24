@@ -22,6 +22,8 @@ windows-vp8 = ["bridge-voice/windows-vp8"]
 [dependencies]
 gpui = { workspace = true, features = ["accesskit"] }
 bridge-net = { path = "../../../rust/bridge-net" }
+# End-to-end encrypted conversations (MLS), experimental until it is reviewed independently.
+bridge-e2ee = { path = "../../../rust/bridge-e2ee" }
 bridge-voice = { path = "../bridge-voice" }
 # Controller Pass: the encrypted permission session, and injection into the approved game.
 bridge-controller-pass = { path = "../../../rust/bridge-controller-pass" }
@@ -78,6 +80,11 @@ test = false
 [[test]]
 name = "live_messaging"
 path = "tests/live_messaging.rs"
+test = false
+
+[[test]]
+name = "live_sealed"
+path = "tests/live_sealed.rs"
 test = false
 
 [[test]]

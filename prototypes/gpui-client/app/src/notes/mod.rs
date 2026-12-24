@@ -143,6 +143,10 @@ impl AppState {
         }
         if self.inbox.selected.is_some() {
             let conversation = self.selected_conversation()?;
+            // A recording is not encrypted yet, so none goes where everything else is.
+            if self.is_sealed(&conversation.key) {
+                return None;
+            }
             let person = conversation.peer_id.clone()?;
             return Some((VoiceTo::Person(person), conversation.title.clone()));
         }

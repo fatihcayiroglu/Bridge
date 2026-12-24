@@ -664,6 +664,24 @@ export interface RefreshToken {
   startedAt?: Timestamp | null;
 }
 
+/** Migration 109. Rows of encrypted conversations; BIGINT columns arrive as text. */
+export interface E2eeConversationRow {
+  _id: UUID;
+  mlsGroup: string;
+  epoch: string | number;
+  head: string | number;
+  since: string | number;
+  createdAt: Timestamp;
+}
+
+export interface E2eeLogRow {
+  _id?: UUID;
+  conversationId: UUID;
+  senderUser: UUID | null;
+  change: boolean;
+  createdAt: Timestamp;
+}
+
 export interface AccountActivity {
   _id: UUID;
   userId: UUID;

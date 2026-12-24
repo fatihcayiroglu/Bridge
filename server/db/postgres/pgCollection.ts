@@ -202,6 +202,9 @@ const ALLOWED_COLUMNS = new Set([
   'welcomeChannelId', 'welcomeMessage',
   // Migration 108 (sessions).
   'client', 'startedAt', 'sessionId', 'kind',
+  // Migration 109 (encrypted conversations).
+  'mlsGroup', 'epoch', 'head', 'since', 'conversationId', 'senderUser', 'change',
+  'deviceId', 'package', 'lastResort', 'senderDevice', 'bytes',
   // Migration 107 (users).
   'worldAppearance',
 
