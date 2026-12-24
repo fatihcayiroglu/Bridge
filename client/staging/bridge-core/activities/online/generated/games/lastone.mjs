@@ -2,7 +2,7 @@
  * Last One Standing — a floating grid of tiles that crack and drop shortly
  * after anyone steps on them. Players run, jump short gaps and shove rivals.
  * Anyone standing on a missing tile falls and is eliminated; the last player
- * on the board wins. All tile and fall state is computed on the server.
+ * on the board wins, or the last ones if they fall together. All tile and fall state is computed on the server.
  */
 import { at, collideCircles, dist, norm, parseStick, round4, steer, sub } from './kit.mjs';
 import { avatar, box, colorFor } from './scene.mjs';
@@ -18,6 +18,8 @@ const SHOVE_RANGE = 1.5;
 const SHOVE_SPEED = 9;
 const SHOVE_COOLDOWN = 1;
 const TIME_LIMIT = 180;
+/** Out of sight below the board. Falling on for a whole round led to heights no client draws. */
+const GONE_BELOW = -40;
 /** Sixteen runners used up the hundred tiles of a small match in under three seconds. */
 export function sideFor(players) {
     return Math.min(GRID.max, Math.max(GRID.min, Math.ceil(Math.sqrt(players * GRID.each))));
@@ -42,7 +44,7 @@ export function stepLastOne(s, dt) {
     for (const p of s.players) {
         if (p.outAt !== null) {
             p.vy -= 20 * dt;
-            p.y += p.vy * dt;
+            p.y = Math.max(GONE_BELOW, p.y + p.vy * dt);
             continue;
         }
         p.jumpCd = Math.max(0, p.jumpCd - dt);
@@ -122,7 +124,10 @@ export const lastOneGame = {
         const scores = Object.fromEntries(s.players.map(p => [p.id, Math.round(p.outAt ?? s.time)]));
         if (!s.done)
             return { finished: false, winners: [], scores };
-        return { finished: true, winners: s.players.filter(p => p.outAt === null).map(p => p.id), scores, reason: 'survival' };
+        // Whoever stands has not fallen at all. If the last ones went down in the same step, they share it.
+        const fell = (p) => p.outAt ?? Infinity;
+        const last = Math.max(...s.players.map(fell));
+        return { finished: true, winners: s.players.filter(p => fell(p) === last).map(p => p.id), scores, reason: 'survival' };
     },
     view(s, viewer) {
         return { viewer, time: round4(s.time), limit: TIME_LIMIT, event: s.event, tiles: s.tiles.map(t => (t < 0 ? -1 : t > 0 ? 1 : 0)),

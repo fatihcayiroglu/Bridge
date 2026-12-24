@@ -291,3 +291,19 @@ fn names_replace_ids() {
     };
     assert_eq!(name, "Barış");
 }
+
+/// Every view after the first ten seconds of a fall used to be refused, so the round stood still on the screen.
+#[test]
+fn a_long_round_stays_drawable_for_who_fell() {
+    use bridge_game_core::lastone::LastOne;
+    let mut game = LastOne::new(&["a", "b", "c"], &mut Rng::new(13));
+    game.players[2].pos.x = 50.0;
+    for _ in 0..1200 {
+        for player in &mut game.players[..2] {
+            player.air = 1.0; // Still jumping.
+        }
+        game.tick(0.05);
+        assert!(drawable(&View::LastOne(game.view("c")).scene()));
+    }
+    assert!(!game.done && game.players[2].out_at.is_some());
+}

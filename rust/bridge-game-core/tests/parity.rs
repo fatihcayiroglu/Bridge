@@ -293,6 +293,20 @@ fn intents_reject_out_of_range_and_non_finite() {
 }
 
 #[test]
+fn the_last_ones_share_it_when_they_fall_in_the_same_step() {
+    let mut game = LastOne::new(&["a", "b", "c"], &mut Rng::new(13));
+    game.players[2].pos.x = 999.0;
+    while !game.done {
+        game.tick(0.05);
+    }
+    let mut stood: Vec<_> = game.players[..2].iter().map(|p| p.id.as_str()).collect();
+    let mut won = game.winners().expect("the round is over");
+    stood.sort_unstable();
+    won.sort_unstable();
+    assert_eq!(won, stood);
+}
+
+#[test]
 fn scene_contract_draws_board_and_avatars() {
     let game = LastOne::new(&["a", "b"], &mut Rng::new(3));
     let scene = lastone::scene(&game.view("a"));

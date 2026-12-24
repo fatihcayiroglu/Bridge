@@ -23,6 +23,8 @@ const SHOVE_RANGE: f64 = 1.5;
 const SHOVE_SPEED: f64 = 9.0;
 const SHOVE_COOLDOWN: f64 = 1.0;
 pub const TIME_LIMIT: f64 = 180.0;
+/// Out of sight below the board. Falling on for a whole round led to heights no client draws.
+const GONE_BELOW: f64 = -40.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct StickState {
@@ -198,7 +200,7 @@ impl LastOne {
             if self.players[k].out_at.is_some() {
                 let p = &mut self.players[k];
                 p.vy -= 20.0 * dt;
-                p.y += p.vy * dt;
+                p.y = (p.y + p.vy * dt).max(GONE_BELOW);
                 continue;
             }
             let shove;
@@ -290,7 +292,7 @@ impl LastOne {
     }
 
     /// Same as `lastOneGame.result`: seconds survived (rounded) per player, and
-    /// everyone still standing wins once the round is over.
+    /// [`winners`](Self::winners) once the round is over.
     pub fn result(&self) -> Outcome {
         let scores = self
             .players
@@ -308,14 +310,14 @@ impl LastOne {
         }
     }
 
-    /// Winners once finished: everyone still standing.
+    /// Winners once finished: everyone still standing, or, if the last ones went down in the same
+    /// step, those.
     pub fn winners(&self) -> Option<Vec<&str>> {
+        let fell = |p: &Player| p.out_at.unwrap_or(f64::INFINITY);
+        let last = self.players.iter().map(fell).fold(0.0, f64::max);
         self.done.then(|| {
-            self.players
-                .iter()
-                .filter(|p| p.out_at.is_none())
-                .map(|p| p.id.as_str())
-                .collect()
+            let last = self.players.iter().filter(|p| fell(p) >= last);
+            last.map(|p| p.id.as_str()).collect()
         })
     }
 

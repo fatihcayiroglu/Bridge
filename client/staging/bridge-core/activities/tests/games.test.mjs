@@ -363,6 +363,28 @@ test('last one standing: tiles crack then drop; standing still is fatal; survivo
   assert.deepEqual(lastOneGame.result(s).winners, [b.id]);
 });
 
+test('last one standing: the last ones share it when they fall in the same step', () => {
+  const s = lastOneGame.create(['a', 'b', 'c'], new Rng(13));
+  const [a, b, c] = s.players;
+  c.pos = { x: 999, z: 999 };
+  run(lastOneGame, s, 5);
+  assert.ok(c.outAt < a.outAt && a.outAt === b.outAt, 'nobody moved');
+  assert.deepEqual(lastOneGame.result(s).winners.sort(), ['a', 'b', 'c'].filter(id => id !== c.id));
+});
+
+test('last one standing: who fell stays within the picture for as long as the round lasts', () => {
+  const s = lastOneGame.create(['a', 'b', 'c'], new Rng(13));
+  const [a, b, c] = s.players;
+  c.pos = { x: 999, z: 999 };
+  for (let t = 0; t < 60; t += 0.05) {
+    a.air = b.air = 1; // Still jumping.
+    lastOneGame.tick(s, 0.05);
+  }
+  assert.ok(!lastOneGame.result(s).finished && a.outAt === null && c.outAt !== null);
+  const numbers = JSON.stringify(lastOneGame.view(s, 'a')).match(/-?[0-9][0-9.e+-]*/g).map(Number);
+  assert.ok(numbers.filter(n => n !== 999).every(n => Math.abs(n) < 500), `${Math.min(...numbers)}`);
+});
+
 test('16-player shared match: all seats join, send inputs and receive views', () => {
   const c = clock();
   const m = new GameMatch(lastOneGame, 'big', c.now, () => 99);
