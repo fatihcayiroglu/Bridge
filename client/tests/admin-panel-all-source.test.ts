@@ -57,7 +57,12 @@ const bans = [
   { ip: '2001:db8::1', bannedAt: 0, expiresAt: null },
   { ip: '198.51.100.8', reason: '', bannedAt: now, expiresAt: now - 1_000 },
 ];
-const logs = [{ ts: now, level: 'warn', msg: 'warning', event: 'evt' }, { ts: 0, level: 'info', msg: 'hello' }];
+// As GET /api/admin/logs answers (server/routes/admin/core.ts).
+const logs = [
+  { _id: 'l1', adminId: 'u2', adminUsername: 'root', action: 'ip_ban', target: '203.0.113.7', detail: '{"reason":"spam"}', createdAt: now, seq: 2, seal: 'b'.repeat(64) },
+  { _id: 'l2', adminId: 'u2', adminUsername: 'root', action: 'broadcast', target: null, detail: null, createdAt: 0 },
+];
+let logReport: Record<string, unknown>;
 const rules = [{ _id: 'rr1', serverId: 's1', channelId: 'c1', messageId: 'm1', emoji: '👍', roleId: 'r1' }];
 const bots = [
   { _id: 'b1', name: 'Helper', description: 'desc', isFeatured: false, createdAt: now },
@@ -78,6 +83,7 @@ function installApi(): void {
     if (url.startsWith('/api/admin/users?')) return okJson({ users, total: 61, pages: 3 });
     if (url === '/api/admin/servers' && !init) return okJson(servers);
     if (url === '/api/admin/ip-bans' && !init) return okJson(bans);
+    if (url === '/api/admin/logs/verify') return okJson(logReport);
     if (url.startsWith('/api/admin/logs')) return okJson(logs);
     if (url === '/api/admin/reaction-roles' && !init) return okJson(rules);
     if (url.startsWith('/api/admin/marketplace') && (!init || init.method === 'GET')) return okJson(bots);
@@ -254,13 +260,25 @@ describe('AdminPanel all-source behavior', () => {
       expect.stringContaining('203.0.113.7'), 'success'));
   });
 
-  it('logs supports level refresh and renders missing event/time fallbacks', async () => {
+  it('logs shows what the server sends: who did what to whom', async () => {
     render(AdminPanel); await tab('Loglar');
-    await waitFor(() => expect(document.body.textContent).toContain('warning'));
-    expect(document.body.textContent).toContain('evt');
-    const select = document.querySelector<HTMLSelectElement>('select.field-input')!;
-    await fireEvent.change(select, { target: { value: 'warn' } });
-    await waitFor(() => expect(apiFetch.mock.calls.some(([u]) => String(u) === '/api/admin/logs?level=warn')).toBe(true));
+    await waitFor(() => expect(document.body.textContent).toContain('ip_ban'));
+    const rows = [...document.querySelectorAll('.admin-table tbody tr')].map(r => [...r.querySelectorAll('td')].map(c => c.textContent));
+    expect(rows[0]!.slice(1)).toEqual(['root', 'ip_ban', '203.0.113.7', '{"reason":"spam"}']);
+    expect(rows[1]).toEqual(['—', 'root', 'broadcast', '—', '—']);
+  });
+
+  it('logs says whether the log was changed, and what the check cannot see', async () => {
+    const head = { seq: 2, seal: 'b'.repeat(64) };
+    logReport = { intact: true, sealed: 2, beforeSeals: 0, head, problems: [], problemCount: 0 };
+    render(AdminPanel); await tab('Loglar');
+    await waitFor(() => expect(document.querySelector('[data-testid="admin-log-check"]')).not.toBeNull());
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="admin-log-check"]')!);
+    await waitFor(() => expect(document.querySelector('.card[role="status"]')?.textContent).toContain(head.seal));
+    logReport = { intact: false, sealed: 2, beforeSeals: 3, head, problems: [{ problem: 'changed', seq: 1, id: 'l1' }], problemCount: 1 };
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="admin-log-check"]')!);
+    await waitFor(() => expect(document.querySelector('.card[role="alert"]')?.textContent).toContain('Bulunan sorun: 1'));
+    expect(document.querySelector('.card[role="alert"]')?.textContent).toContain('3 satır doğrulanamaz');
   });
 
   it('broadcast rejects blank text, sends trimmed content and clears successful input', async () => {

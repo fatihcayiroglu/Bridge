@@ -7,6 +7,13 @@ import { postgresPoolOrTestFallback } from './postgresInvariant';
 import { parseTokenVersion } from '../../lib/tokenVersion';
 import { parsePersistedEpochMillis } from '../../lib/persistedEpoch';
 import { parsePersistedNonNegativeInteger } from '../../lib/persistedInteger';
+import logger from '../../lib/logger';
+import {
+  AdminLogCheck, FIRST_SEAL, adminLogKey, sealOf,
+  type AdminLogHead, type AdminLogReport, type AdminLogRow, type SealedAdminLogRow,
+} from '../../lib/adminLogSeal';
+
+const ADMIN_LOG_LOCK = 0x6272_616c; // 'bral': one writer of the sealed log at a time, over all nodes
 
 class AuthRepository {
   private refreshStore() {
@@ -388,8 +395,79 @@ class AuthRepository {
 
   // ── Admin / Audit Logs ─────────────────────────────────────
 
+  private adminLogPool(operation: string) {
+    const raw = (db as unknown as { _pool?: import('pg').Pool })._pool;
+    return postgresPoolOrTestFallback(typeof raw?.connect === 'function' ? raw : null, operation);
+  }
+
+  /** Written together with a seal over it and the row before (lib/adminLogSeal.ts). */
   async insertAdminLog(data: Record<string, unknown>) {
-    return this.adminLogStore().insert({ _id: uuidv4(), createdAt: Date.now(), ...data });
+    const pool = this.adminLogPool('AuthRepository insertAdminLog');
+    if (!pool) return this.adminLogStore().insert({ _id: uuidv4(), createdAt: Date.now(), ...data });
+    const text = (value: unknown): string | null => (value === null || value === undefined
+      ? null : Buffer.from(String(value), 'utf8').toString('utf8')); // as the database will give it back
+    const row: AdminLogRow = {
+      _id: text(data._id) ?? uuidv4(), adminId: text(data.adminId) ?? '', action: text(data.action) ?? '',
+      target: text(data.target), detail: text(data.detail),
+      createdAt: typeof data.createdAt === 'number' ? data.createdAt : Date.now(),
+    };
+    const { key, id } = adminLogKey();
+    const client = await pool.connect();
+    let broken: Error | undefined;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock($1)', [ADMIN_LOG_LOCK]);
+      const last = (await client.query<AdminLogHead>('SELECT seq, seal FROM admin_logs WHERE seq IS NOT NULL ORDER BY seq DESC LIMIT 1')).rows[0];
+      const seq = (last?.seq ?? 0) + 1;
+      const seal = sealOf(key, row, seq, last?.seal ?? FIRST_SEAL);
+      await client.query(
+        `INSERT INTO admin_logs (_id, "adminId", action, target, detail, "createdAt", seq, seal, "sealKey")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [row._id, row.adminId, row.action, row.target, row.detail, row.createdAt, seq, seal, id],
+      );
+      await client.query('COMMIT');
+      // Outside the database: rows cut off at the end show against a head that was kept here.
+      logger.info({ event: 'admin.log.head', seq, seal }, 'Administration log sealed');
+      return { ...row, seq, seal, sealKey: id };
+    } catch (err) {
+      try { await client.query('ROLLBACK'); } catch (e) { broken = e as Error; }
+      throw err;
+    } finally {
+      client.release(broken);
+    }
+  }
+
+  /** Reads the whole log in one snapshot. `expected`: a head somebody kept, which must still be there. */
+  async verifyAdminLog(expected: AdminLogHead | null = null): Promise<AdminLogReport> {
+    const check = new AdminLogCheck(expected);
+    const pool = this.adminLogPool('AuthRepository verifyAdminLog');
+    if (!pool) return check.end(0, []);
+    const client = await pool.connect();
+    let broken: Error | undefined;
+    try {
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      let after = 0;
+      for (;;) {
+        const { rows } = await client.query<SealedAdminLogRow>(
+          `SELECT _id, "adminId", action, target, detail, "createdAt", seq, COALESCE(seal, '') AS seal, COALESCE("sealKey", '') AS "sealKey"
+           FROM admin_logs WHERE seq > $1 ORDER BY seq LIMIT 1000`, [after]);
+        check.read(rows);
+        if (rows.length < 1000) break;
+        after = rows[rows.length - 1]!.seq;
+      }
+      const first = `(SELECT "createdAt" FROM admin_logs WHERE seq IS NOT NULL ORDER BY seq LIMIT 1)`;
+      const unsealed = await client.query<{ _id: string }>(
+        `SELECT _id FROM admin_logs WHERE seq IS NULL AND "createdAt" > ${first} ORDER BY "createdAt" LIMIT 1000`);
+      const older = await client.query<{ n: number }>(
+        `SELECT COUNT(*)::int AS n FROM admin_logs WHERE seq IS NULL AND ("createdAt" > ${first}) IS NOT TRUE`);
+      await client.query('COMMIT');
+      return check.end(older.rows[0]?.n ?? 0, unsealed.rows);
+    } catch (err) {
+      try { await client.query('ROLLBACK'); } catch (e) { broken = e as Error; }
+      throw err;
+    } finally {
+      client.release(broken);
+    }
   }
 
   async findAdminLogs(query: Record<string, unknown> = {}, limit = 100) {

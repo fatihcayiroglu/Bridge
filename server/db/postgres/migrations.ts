@@ -992,6 +992,11 @@ const EXTRA_TABLES: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_moderation_appeals_server ON moderation_appeals("serverId", "appealState", "submittedAt")`,
   `CREATE INDEX IF NOT EXISTS idx_moderation_appeals_appellant ON moderation_appeals("appellantId")`,
   `CREATE INDEX IF NOT EXISTS idx_audit_target ON audit_logs("targetId", "createdAt" DESC)`,
+  // Migration 111 — the administration log shows when it was changed.
+  `ALTER TABLE admin_logs ADD COLUMN IF NOT EXISTS seq BIGINT`,
+  `ALTER TABLE admin_logs ADD COLUMN IF NOT EXISTS seal TEXT`,
+  `ALTER TABLE admin_logs ADD COLUMN IF NOT EXISTS "sealKey" TEXT`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_logs_seq ON admin_logs(seq) WHERE seq IS NOT NULL`,
   // Migration 107 — the account's avatar in the social world.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "worldAppearance" JSONB`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).

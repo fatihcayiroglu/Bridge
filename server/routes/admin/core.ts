@@ -22,6 +22,17 @@
  *       - { name: limit, in: query, schema: { type: integer, default: 50 } }
  *     responses:
  *       200: { description: Admin log listesi }
+ * /admin/logs/verify:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Admin eylem loglarının değiştirilmediğini doğrula
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { name: seq, in: query, schema: { type: integer, minimum: 1 } }
+ *       - { name: seal, in: query, schema: { type: string, pattern: '^[0-9a-f]{64}$' } }
+ *     responses:
+ *       200: { description: Doğrulama raporu }
+ *       400: { description: seq ve seal birlikte ve geçerli olmalıdır }
  * /admin/broadcast:
  *   post:
  *     tags: [Admin]
@@ -156,6 +167,19 @@ router.get('/logs', authMiddleware, adminOnly, async (req: Request, res: Respons
   res.json(enriched);
 });
 
+// ── GET /api/admin/logs/verify ─────────────────────────────────
+// Whether the log is still what was written. `seq` and `seal`: a head kept earlier, which must still be in it.
+router.get('/logs/verify', authMiddleware, limits.moderation(), adminOnly, async (req: Request, res: Response) => {
+  const { seq, seal } = req.query;
+  if ((seq === undefined) !== (seal === undefined)) return res.status(400).json({ error: 'seq and seal belong together' });
+  if (seq === undefined) return res.json(await Auth.verifyAdminLog());
+  const number = parseBoundedPositiveIntQuery(seq, 1, Number.MAX_SAFE_INTEGER);
+  if (number === null || typeof seal !== 'string' || !/^[0-9a-f]{64}$/.test(seal)) {
+    return res.status(400).json({ error: 'seq must be a positive integer and seal 64 hexadecimal digits' });
+  }
+  return res.json(await Auth.verifyAdminLog({ seq: number, seal }));
+});
+
 // ── POST /api/admin/broadcast ──────────────────────────────────
 router.post('/broadcast', authMiddleware, limits.moderation(), adminOnly, async (req: Request, res: Response) => {
   const _u = castAuthed(req).user;
@@ -203,6 +227,7 @@ router.post('/make-first-admin', limits.adminSetup(), async (req: Request, res: 
   if (!user) return res.status(404).json({ error: 'User not found' });
 
   await Users.update(user._id, { isAdmin: true });
+  await logAction(user._id, 'make_first_admin', user._id);
   res.json({ ok: true, message: `${user.username} is now admin` });
 });
 

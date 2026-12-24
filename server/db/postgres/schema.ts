@@ -815,6 +815,10 @@ CREATE TABLE IF NOT EXISTS admin_logs (
   "createdAt" BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_adminlogs_admin ON admin_logs("adminId");
+ALTER TABLE admin_logs ADD COLUMN IF NOT EXISTS seq BIGINT;
+ALTER TABLE admin_logs ADD COLUMN IF NOT EXISTS seal TEXT;
+ALTER TABLE admin_logs ADD COLUMN IF NOT EXISTS "sealKey" TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_logs_seq ON admin_logs(seq) WHERE seq IS NOT NULL;
 
 -- Full-Text Search (PostgreSQL native)
 CREATE EXTENSION IF NOT EXISTS unaccent;

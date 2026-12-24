@@ -206,6 +206,8 @@ const ALLOWED_COLUMNS = new Set([
   'mlsGroup', 'epoch', 'head', 'since', 'conversationId', 'senderUser', 'change',
   'deviceId', 'package', 'lastResort', 'senderDevice', 'bytes',
   // Migration 107 (users).
+  // admin_logs, migration 111: written by AuthRepository.insertAdminLog only.
+  'seal', 'sealKey',
   'worldAppearance',
 
   // -- Sema kaymasi duzeltmesi (v1.123) --------------------------

@@ -403,7 +403,9 @@ describe('a block also stops one side pulling the other into a group DM', () => 
   it('a block involving someone else changes nothing', async () => {
     await block(strangerId, uuidv4());
     expect((await create([strangerId])).status).toBe(201);
-    expect((await add(strangerId)).status).toBe(200);
+    // The body too: a refusal here has three possible reasons, and it was once seen under load (2026-12-24).
+    const { status, body } = await add(strangerId);
+    expect({ status, body }).toEqual({ status: 200, body: { ok: true } });
   });
 });
 

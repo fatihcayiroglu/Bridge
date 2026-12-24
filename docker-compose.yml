@@ -89,6 +89,8 @@ services:
       FEDERATION_SECRET: "${FEDERATION_SECRET:?FEDERATION_SECRET zorunlu - en az 32 karakter}"
       AP_ENCRYPTION_KEY: "${AP_ENCRYPTION_KEY:?AP_ENCRYPTION_KEY zorunlu - 64 hex karakter}"
       METRICS_SECRET: "${METRICS_SECRET:?METRICS_SECRET zorunlu - en az 16 karakter}"
+      AUDIT_LOG_KEY: "${AUDIT_LOG_KEY:-}"
+      AUDIT_LOG_PREVIOUS_KEYS: "${AUDIT_LOG_PREVIOUS_KEYS:-}"
 
       # Direct 3001 exposure is the default, so forwarded headers are not
       # trusted unless an operator explicitly enables the nginx profile and

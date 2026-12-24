@@ -60,7 +60,15 @@ covers the production-relevant ones; the rest are tuning knobs with safe default
 | `MAX_WS_PER_IP` (default 10) | Per-IP concurrent socket ceiling — **see §4, this has real NAT consequences**. |
 | `MAX_UNAUTH_WS_PER_IP` (default 3) | Pre-auth socket ceiling. |
 | `MAX_WS_PER_USER` | Per-account socket ceiling. |
+| `AUDIT_LOG_KEY` (optional, **secret**) | Seals the administration log. Without it the key comes from `JWT_SECRET`. Set it, and keep it away from the database and its backups: whoever has both can rewrite the log. |
+| `AUDIT_LOG_PREVIOUS_KEYS` (optional, **secret**) | Earlier values, separated by commas, so that older rows still verify. |
 | `OIDC_CLIENT_SECRET`, `SMTP_PASS`, `TURN_*`, `S3/B2/R2` keys, `HCAPTCHA_SECRET`, push keys (`APNS_*`, `VAPID_*`) | Provider credentials — all **secret**. Verify web push for one user with `cd server && npx ts-node scripts/test-push.ts <userId>`. |
+
+**The administration log.** `GET /api/admin/logs/verify` says whether the log is still what was written: `changed`,
+`missing`, `unsealed` (written after sealing began, but not by this version: by hand, or by an older node during a rolling
+upgrade), `other_key`. It cannot see by itself that the newest rows were cut off, or that every seal was taken away. For that, keep a
+head outside the database (each one is in the server's log as `admin.log.head`) and pass it: `?seq=…&seal=…`. Rows from before
+migration 111 are counted in `beforeSeals` and not vouched for.
 
 ### 2.3 Optional (feature degrades or is disabled)
 
@@ -104,7 +112,8 @@ deliberately left unchanged in source.
 
 | Secret | Rotation effect | Procedure |
 |---|---|---|
-| `JWT_SECRET` | All access tokens invalid immediately | Rotate during a maintenance window, or dual-accept old+new briefly. Users re-authenticate. |
+| `JWT_SECRET` | All access tokens invalid immediately | Rotate during a maintenance window, or dual-accept old+new briefly. Users re-authenticate. Without `AUDIT_LOG_KEY`, add the old value to `AUDIT_LOG_PREVIOUS_KEYS`. |
+| `AUDIT_LOG_KEY` | Rows sealed before are reported as `other_key` | Add the old value to `AUDIT_LOG_PREVIOUS_KEYS` in the same change; also when setting it for the first time (old value: `JWT_SECRET`). |
 | `REFRESH_SECRET` | All sessions invalid — every user logged out | Announce first. Highest user impact. |
 | `METRICS_SECRET` | `/metrics` scraper must be updated | Update Prometheus config in the same change. |
 | `AP_ENCRYPTION_KEY` | **Encrypts federation keys at rest — rotating without re-encrypting makes stored keys unreadable** | Follow `docs/AP_ENCRYPTION_KEY_ROTATION_RUNBOOK.md`. Never rotate ad hoc. |

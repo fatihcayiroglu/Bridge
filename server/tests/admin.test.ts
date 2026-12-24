@@ -295,6 +295,22 @@ describe('POST /api/admin/make-first-admin', () => {
   });
 });
 
+describe('the first administrator', () => {
+  it('is in the administration log like everything after', async () => {
+    const count = jest.spyOn(UserRepo, 'count').mockResolvedValue(0);
+    const find = jest.spyOn(UserRepo, 'findByUsername').mockResolvedValue(makeUser({ _id: 'first-1', username: 'first' }));
+    const update = jest.spyOn(UserRepo, 'update').mockResolvedValue(undefined as never);
+    const log = jest.spyOn(AuthRepo, 'insertAdminLog');
+    try {
+      const res = await request(app).post('/api/admin/make-first-admin').send({ secret: 'super-secret-setup', username: 'first' });
+      expect(res.status).toBe(200);
+      expect(log).toHaveBeenCalledWith(expect.objectContaining({ adminId: 'first-1', action: 'make_first_admin', target: 'first-1' }));
+    } finally {
+      for (const spy of [count, find, update, log]) spy.mockRestore();
+    }
+  });
+});
+
 // ── Captcha stats ─────────────────────────────────────────────
 
 describe('GET /api/admin/captcha-stats', () => {

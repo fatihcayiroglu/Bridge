@@ -86,9 +86,10 @@
   let banDuration  = $state('');
 
   // Logs
-  interface LogEntry { ts: number; level: string; msg: string; event?: string }
-  let logs     = $state<LogEntry[]>([]);
-  let logLevel = $state('');
+  interface LogEntry { _id: string; createdAt: number; adminUsername: string; action: string; target: string | null; detail: string | null }
+  interface LogReport { intact: boolean; sealed: number; beforeSeals: number; head: { seq: number; seal: string } | null; problemCount: number }
+  let logs      = $state<LogEntry[]>([]);
+  let logReport = $state<LogReport | null>(null);
 
   // Broadcast
   let broadcastMsg = $state('');
@@ -202,18 +203,33 @@
 
   async function fetchLogs(epoch = _sessionEpoch) {
     if (_expired(epoch)) return;
-    const params = logLevel ? `?level=${logLevel}` : '';
-    const r = await adminFetch(epoch, `${API}/api/admin/logs${params}`);
+    const r = await adminFetch(epoch, `${API}/api/admin/logs`);
     if (!r.ok) throw new ApiResponseError(r);
     const data = await r.json();
     if (_expired(epoch)) return;
     logs = data;
+    logReport = null;
+  }
+
+  /** Whether the log is still what was written (server/lib/adminLogSeal.ts). */
+  async function verifyLogs(epoch: number): Promise<void> {
+    logReport = null;
+    const r = await adminFetch(epoch, `${API}/api/admin/logs/verify`);
+    if (!r.ok) throw new ApiResponseError(r);
+    const data = await r.json();
+    if (_expired(epoch)) return;
+    logReport = data;
+  }
+
+  function checkLogs(): void {
+    const epoch = _sessionEpoch;
+    trackAsyncAdminLoad(verifyLogs(epoch), epoch);
   }
 
   /**
    * Log controls are DOM events, not session epochs. Passing `fetchLogs`
    * directly handed the Event to the `epoch` parameter, so `_expired(event)`
-   * was always true and level changes / refresh did nothing at all.
+   * was always true and refresh did nothing at all.
    */
   function reloadLogs(): void {
     const epoch = _sessionEpoch;
@@ -547,7 +563,7 @@
     stats = null;
     users = []; userTotal = 0; userPage = 1; userPages = 1; userQuery = ''; userSearchDraft = '';
     servers = []; bans = []; banIp = ''; banReason = ''; banDuration = '';
-    logs = []; logLevel = ''; broadcastMsg = '';
+    logs = []; logReport = null; broadcastMsg = '';
     reactionRules = []; rrServerId = rrChannelId = rrMessageId = rrEmoji = rrRoleId = '';
     bots = []; botQuery = ''; botSearchDraft = ''; newBotName = ''; newBotDesc = ''; newBotToken = '';
     loading = false; error = '';
@@ -830,29 +846,34 @@
         <!-- ── Logs ────────────────────────────────────────────── -->
         <h2 class="section-title">{t('markup_loglar_e75839f', "📋 Loglar")}</h2>
         <div style="display:flex;gap:12px;margin-bottom:18px;align-items:center">
-          <select class="field-input" style="max-width:180px" bind:value={logLevel}
-            onchange={reloadLogs}>
-            <option value="">{t('adm_all_levels', 'Tüm Seviyeler')}</option>
-            <option value="error">Error</option>
-            <option value="warn">Warn</option>
-            <option value="info">Info</option>
-            <option value="debug">Debug</option>
-          </select>
           <button class="btn-page" onclick={reloadLogs}>{t('markup_yenile_3e186b7', "🔄 Yenile")}</button>
+          <button class="btn-page" data-testid="admin-log-check" onclick={checkLogs}>{t('adm_log_check', 'Kaydı doğrula')}</button>
         </div>
+        {#if logReport}
+          <div class="card" style="margin-bottom:18px" role={logReport.intact ? 'status' : 'alert'}>
+            <p>{logReport.intact
+              ? t('adm_log_intact', '{count} mühürlü satırda değişiklik görülmedi.', { count: logReport.sealed })
+              : t('adm_log_broken', 'Kayıt yazıldığı gibi değil. Bulunan sorun: {count}', { count: logReport.problemCount })}</p>
+            {#if logReport.beforeSeals}
+              <p>{t('adm_log_before', 'Mühürlemeden önceki {count} satır doğrulanamaz.', { count: logReport.beforeSeals })}</p>
+            {/if}
+            {#if logReport.head}
+              <p style="overflow-wrap:anywhere">{t('adm_log_head', 'Son satırların silinip silinmediği buradan görülmez. Karşılaştırmak için saklayın: {seq} · {seal}', { ...logReport.head })}</p>
+            {/if}
+          </div>
+        {/if}
         {#if logs.length}
           <div class="table-wrap">
             <table class="admin-table">
-              <thead><tr><th>{t('markup_zaman_444dff3', "Zaman")}</th><th>{t('markup_seviye_9a0ffa2', "Seviye")}</th><th>Event</th><th>{t('message')}</th></tr></thead>
+              <thead><tr><th>{t('markup_zaman_444dff3', "Zaman")}</th><th>{t('adm_log_admin', 'Yönetici')}</th><th>{t('adm_action', 'İşlem')}</th><th>{t('adm_log_target', 'Hedef')}</th><th>{t('adm_log_detail', 'Ayrıntı')}</th></tr></thead>
               <tbody>
-                {#each logs as l}
+                {#each logs as l (l._id)}
                   <tr>
-                    <td class="muted nowrap mono" style="font-size:11px">{fmtTime(l.ts)}</td>
-                    <td>
-                      <span class="log-badge log-{l.level}">{l.level.toUpperCase()}</span>
-                    </td>
-                    <td class="muted mono" style="font-size:11px">{l.event || '—'}</td>
-                    <td style="font-size:13px;color:#ccc">{l.msg}</td>
+                    <td class="muted nowrap mono">{fmtTime(l.createdAt)}</td>
+                    <td>{l.adminUsername}</td>
+                    <td class="mono">{l.action}</td>
+                    <td class="mono">{l.target || '—'}</td>
+                    <td class="muted">{l.detail || '—'}</td>
                   </tr>
                 {/each}
               </tbody>
@@ -1103,11 +1124,4 @@
   .user-name { font-weight: 600; color: #d0d0f0; }
   .user-handle { color: #555; font-size: 11px; }
   .pagination { display: flex; gap: 8px; margin-top: 18px; justify-content: center; align-items: center; }
-
-  /* Log level badges */
-  .log-badge { border-radius: 4px; padding: 2px 7px; font-size: 10px; font-weight: 700; }
-  .log-error { background: #2a0f0f; color: #e55; }
-  .log-warn  { background: #2a1f0a; color: #faa61a; }
-  .log-info  { background: #0a1a2a; color: #57aaff; }
-  .log-debug { background: #1a1a2a; color: #888; }
 </style>

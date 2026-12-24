@@ -75,7 +75,7 @@ Bu belge, bağımsız güvenlik denetimi yapılmana kadar iç tehdit değerlendi
 
 | # | Tehdit | Etki | Olasılık | Mevcut Kontrol | Durum |
 |---|--------|------|----------|----------------|-------|
-| R1 | Admin işlem inkârı | Yüksek | Düşük | `audit_logs` tablosu, değiştirilemez log | ✅ Önlenmiş |
+| R1 | Admin işlem inkârı | Yüksek | Düşük | `admin_logs`: her satır öncekine anahtarlı mühürle bağlı, değişiklik `GET /api/admin/logs/verify` ile görülür. Sondan silme yalnızca dışarıda saklanan bir mühürle görülür; anahtarı bilen yeniden yazabilir. Topluluk moderasyon kaydı `audit_logs` mühürlü değildir | ⚠️ Kısmi |
 | R2 | Bot işlem inkârı | Orta | Düşük | Bot token + `admin_logs` | ✅ Önlenmiş |
 | **R3** | **Federation aktivite inkârı** | **Orta** | **Orta** | `ap_activities` log; dış doğrulama yok | ⚠️ Kısmi |
 

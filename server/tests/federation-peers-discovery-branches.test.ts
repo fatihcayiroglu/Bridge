@@ -24,6 +24,7 @@ process.env.INSTANCE_NAME = 'Bridge Testi';
 
 const repos = {
   Users: { findById: jest.fn(), count: jest.fn() },
+  Auth: { insertAdminLog: jest.fn() },
   Servers: { find: jest.fn(), count: jest.fn() },
   Members: { findByServer: jest.fn() },
   Channels: { findWhere: jest.fn() },
@@ -216,6 +217,9 @@ describe('POST /peers — eş ekleme', () => {
     expect(repos.Federation.insertPeer).toHaveBeenCalledWith(expect.objectContaining({
       url: 'https://peer.test', name: 'https://peer.test', desc: '', verified: true, publicKey: PEM,
     }));
+    expect(repos.Auth.insertAdminLog).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'federation_peer_add', detail: JSON.stringify({ url: 'https://peer.test' }),
+    }));
   });
 
   // P5 FED-04: this used to be the CONTRACT ("the remote's canonical url is
@@ -289,6 +293,7 @@ describe('DELETE /peers/:id ve GET /health', () => {
 
     expect(res.body).toEqual({ ok: true });
     expect(repos.Federation.removePeerById).toHaveBeenCalledWith('p1');
+    expect(repos.Auth.insertAdminLog).toHaveBeenCalledWith(expect.objectContaining({ action: 'federation_peer_remove', target: 'p1' }));
   });
 
   it('sağlık görünümü yalnız yöneticiye açıktır', async () => {

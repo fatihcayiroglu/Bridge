@@ -22,6 +22,8 @@ x-bridge-common-environment: &bridge-common-environment
   FEDERATION_SECRET: "${FEDERATION_SECRET:?FEDERATION_SECRET is required}"
   AP_ENCRYPTION_KEY: "${AP_ENCRYPTION_KEY:?AP_ENCRYPTION_KEY is required (64 hex chars)}"
   METRICS_SECRET: "${METRICS_SECRET:?METRICS_SECRET is required}"
+  AUDIT_LOG_KEY: "${AUDIT_LOG_KEY:-}"
+  AUDIT_LOG_PREVIOUS_KEYS: "${AUDIT_LOG_PREVIOUS_KEYS:-}"
   ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-http://localhost:8080}"
   # Exactly one trusted reverse-proxy hop: HAProxy. Its config overwrites the
   # forwarded client headers before any request reaches Bridge.

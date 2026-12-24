@@ -13,6 +13,7 @@ import { fetchT } from '../../lib/fetch';
 // Sprint 109: verifyFederationRequest (httpSignature) tamamen kaldırıldı; tüm rotalar federationAuth middleware'ini kullanıyor.
 import { federationAuth, federationAuthRsaRequired } from '../../middleware/federationAuth';
 import { getOrCreateFederationKeys, getFederationPublicKeyDoc } from '../../lib/federationKeys';
+import { logAction } from '../admin/middleware';
 import { normalizePeerBaseUrl } from '../../lib/httpSignatureV3';
 import pkg from '../../../package.json';
 const PKG_VERSION: string = (pkg as { version: string }).version;
@@ -309,6 +310,7 @@ router.post('/peers', authMiddleware, limits.federation(), async (req: import("e
     publicKey: publicKeyPem,
   };
   await Federation.insertPeer(peer);
+  await logAction(_u.id, 'federation_peer_add', peer._id, { url: peer.url });
   res.json({ ok: true, peer });
 });
 
@@ -318,6 +320,7 @@ router.delete('/peers/:id', authMiddleware, limits.federation(), async (req: imp
   const user = await Users.findById(_u.id);
   if (!user?.isAdmin) return res.status(403).json({ error: 'Admin only' });
   await Federation.removePeerById(String(req.params.id ?? ''));
+  await logAction(_u.id, 'federation_peer_remove', String(req.params.id ?? ''));
   res.json({ ok: true });
 });
 

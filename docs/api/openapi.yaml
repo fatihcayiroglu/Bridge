@@ -10200,6 +10200,32 @@ paths:
         200:
           description: Admin log listesi
       operationId: get_admin_logs
+  /admin/logs/verify:
+    get:
+      tags:
+      - Admin
+      summary: Admin eylem loglarının değiştirilmediğini doğrula
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: seq
+        in: query
+        description: Daha önce saklanan son kaydın numarası; seal ile birlikte verilir
+        schema:
+          type: integer
+          minimum: 1
+      - name: seal
+        in: query
+        description: O kaydın mührü
+        schema:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+      responses:
+        200:
+          description: Doğrulama raporu
+        400:
+          description: seq ve seal birlikte ve geçerli olmalıdır
+      operationId: get_admin_logs_verify
   /admin/make-first-admin:
     post:
       tags:
