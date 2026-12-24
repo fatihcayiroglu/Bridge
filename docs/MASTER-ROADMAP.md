@@ -61,14 +61,14 @@ Priorities guide; work that can go on does not wait for work that is blocked.
 | A3 Appearance Studio | tested; used by hand in the real client under Xwayland only: nine themes and the system's, 22 own colours with contrast checks, eight layouts, parts moved by drag or button, six message styles, fonts, pictures, icons, profiles with rules, trial with undo, import and export, recovery | code font, letter spacing (GPUI 0.2.2 has none), live blur behind panels, split view, separate windows, icon packs, rules by power or display, sync between devices; a physical Windows, Mac and Linux desktop | A1 |
 | A4 Native parity with the web | partial | closure register | — |
 | A5 P8–P10 rows that can go on | partial | requirements matrix | owner for some |
-| A6 MEDIA-11 | fix live in the local lab; open | hosted `media-evidence` | — |
+| A6 MEDIA-11 | live: 20 of 20 cycles on the hosted lab, both ways, thresholds unchanged | cost for the sound; real networks | owner closes it |
 | A7 Modules: what is not used is not started | partial (games and media start when opened) | one list of modules with switch, state and measured cost | A1 |
 
 ### B. Reliability and performance
 
 | Row | State | Next | Needs |
 |---|---|---|---|
-| B1 Drawing at the refresh rate of the screen, modes, no drawing while idle | partial | measure frames, then modes | A1 |
+| B1 Drawing at the refresh rate of the screen, modes, no drawing while idle | partial: nothing is drawn at rest; follows the screen the window is on; measured in software only (`p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md`) | modes | a real graphics card and fast screens |
 | B2 Adaptive performance: budgets, pressure, battery | none | read memory, processor and battery; profiles | B1, A7 |
 | B3 Control Center: performance, security, privacy, storage | partial (sessions, devices, exports exist as panels) | one screen | B2 |
 | B4 Resilience: safe start, last good settings, crash recovery, database check | partial (atomic settings, drafts, outbox, update rollback tests) | safe start and last good settings with A3; then faults on purpose | — |

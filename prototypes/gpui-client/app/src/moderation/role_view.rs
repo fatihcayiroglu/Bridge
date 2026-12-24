@@ -112,7 +112,7 @@ impl ClientView {
         cx.notify();
     }
 
-    pub(crate) fn role_form(&self, cx: &Context<Self>) -> Option<gpui::Div> {
+    pub(crate) fn role_form(&self, cx: &Context<Self>) -> Option<gpui::AnyElement> {
         let form = crate::forms::role(i18n::locale(), &self.state)?;
         let groups = PERMISSIONS.map(|(title, list)| {
             let boxes = list.iter().map(|&(bit, label)| {
@@ -129,16 +129,9 @@ impl ClientView {
                 .child(heading(t(title)))
                 .child(row().flex_wrap().children(boxes))
         });
-        Some(
-            div()
-                .flex_none()
-                .p_3()
-                .rounded(kit::corner(kit::ROUND))
-                .bg(crate::theme::rgb(crate::theme::RAISED))
-                .child(heading(t(Msg::Permissions)).pt_0())
-                .children(groups)
-                .child(div().pt_4().child(self.form_view(&form, cx))),
-        )
+        let may = heading(t(Msg::Permissions));
+        let may = div().pb_2().child(may).children(groups);
+        Some(self.form_card(&form, Some(may.into_any_element()), cx))
     }
 }
 

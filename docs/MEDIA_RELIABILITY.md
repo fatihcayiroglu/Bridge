@@ -517,11 +517,17 @@ and range of the three runs:
 The audio cost of the earlier prototypes on the 150 kbit/s link did not appear.
 Two single values were worse with the fix (B→A concealment 14.3 % in one
 jitter-severe run, A→B 4.3 % in one 500 kbit/s run); three runs are too few to
-call them noise or to rule out a cost. The hosted `media-evidence` run decides.
+call them noise or to rule out a cost.
+
+Hosted lab, four runs of the `media11` scenario: every one of 20 cycles met both
+gates (A→B 3.0–11.2 s, B→A 3.0–8.1 s; limit 15 s). Before: 2 and 6 of 10. Table
+and run numbers: `docs/MEDIASOUP_334_ADOPTION.md`. The full matrix with the fix
+(51445636508) had 77 PASS and no FAIL. Closing MEDIA-11 is the owner's decision.
 
 ## What is not proven
 
-- **Video recovery after heavy downlink congestion (MEDIA-11, open):** after a
+- **Video recovery after heavy downlink congestion (MEDIA-11; gates met on the
+  hosted lab on 2026-12-24, waiting for the owner):** without the fix, after a
   squeeze that drives the SFU's estimate towards a receiver to its floor, that
   receiver's video can stay off for good (audio is unaffected); see *Evidence*
   for the root cause, the unmerged prototypes and their measured audio cost.
@@ -529,7 +535,8 @@ call them noise or to rule out a cost. The hosted `media-evidence` run decides.
   build** (0 of 16). How often real bufferbloat or a cellular link reaches
   that floor is not measured. **2026-12-22, mediasoup 3.34.0 (adopted):** on
   the hosted media lab, A→B video resumed within 15 s in 2 of 10 cycles
-  (3.26.0 on the same lab code: 0 of 4). MEDIA-11 remains open; see
+  (3.26.0 on the same lab code: 0 of 4). With the fix 20 of 20. Real networks
+  and the cost for the sound are not measured; see
   `docs/MEDIASOUP_334_ADOPTION.md`.
 
 - **Human perceptual quality** (echo, noise suppression, loudness, lip sync):

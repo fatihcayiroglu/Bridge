@@ -54,13 +54,14 @@ Started 2026-12-23. One row per open requirement of the native client, the games
 | Encrypted input through the media server, consent, revocation, emergency stop | full | unit, CI, live | no | — | independent review |
 | Input on Windows and X11 | full | unit, CI | no | — | two people in a real game |
 | Input on Wayland (games that run through XWayland) | full | unit, live under sway | no | native Wayland games: only through the RemoteDesktop portal, which cannot say which window gets the input | a Wayland desktop |
-| Input on macOS | full | unit; compiled for the target | no | the CI job on a Mac has not run yet | a Mac |
+| Input on macOS | full | unit; compiled for the target | no | — | a Mac with somebody at it |
 
 ## Media
 
 | Requirement | Code | Tested | Physical | Open work | Blocked by |
 |---|---|---|---|---|---|
-| MEDIA-11 (video stops for a receiver) | open defect | thresholds unchanged, not passing | no | root cause | — |
+| MEDIA-11 (video stops for a receiver) | full: cause found, `estimateRelease.ts` | thresholds unchanged; hosted lab 20 of 20 cycles both ways (`../MEDIASOUP_334_ADOPTION.md`) | no | cost for the sound on a bad link | the owner closes it; real networks |
+| Voice in a server of several nodes, native client | full (`sfu:redirect`) | live with two servers | no | Controller Pass and the social world on a redirected room not tried | — |
 
 ## P7–P10
 
@@ -99,3 +100,10 @@ P7 is open; its decisions D1, D2, D4–D13 and M7–M9 are in `docs/P7_OWNER_DEC
 | 2026-12-23 | A step the server could not take left the avatar on the way for good | `app/src/world/mod.rs` |
 | 2026-12-23 | A read on a connection the server had just closed failed, and a list that did not come was never asked for again | `bridge_net::rest` (one resend of a read), `state/access.rs` |
 | 2026-12-23 | Sixteen players ended a round of Last One Standing in 2–3 s | the floor grows with the players: 6–11 s |
+| 2026-12-24 | "Reply" opened the thread while the composer still wrote to the channel | opening a thread aims the composer at it; what is sent before it is there waits (`messaging/inbox.rs`) |
+| 2026-12-24 | A click on a notification marked it read and led nowhere; a failure to mark it was not said | `ui/notices.rs` |
+| 2026-12-24 | `/izle` and the `w` key replaced all watched words with the ones just typed | words are added, changed and removed one by one |
+| 2026-12-24 | A click on a system notification right after it was shown was lost, or a gone one was replaced (Linux) | `shell/src/notify.rs` |
+| 2026-12-24 | On X11 a new window could stay empty until something happened to it | vendored GPUI, `x11/client.rs` |
+| 2026-12-24 | On X11 the refresh rate was that of the first screen in the list | the same file; tried with one screen only |
+| 2026-12-24 | The sign-in form did not say which server gets the password, nor that the line is open | `forms.rs`, `which_server` |
