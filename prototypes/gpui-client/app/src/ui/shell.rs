@@ -135,6 +135,28 @@ pub(super) const BESIDE: [Entry; 12] = [
     (Panel::Groups, Icon::Group, Msg::Groups),
 ];
 
+/// The sign and the title above a pane. What closes it comes after them.
+pub(super) fn pane_head(sign: Icon, title: impl Into<gpui::SharedString>) -> gpui::Div {
+    div()
+        .h(px(HEADER))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap_2()
+        .px_3()
+        .child(icon(sign, 18., theme::rgb(theme::MUTED)))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(kit::text(kit::TITLE))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(theme::rgb(theme::STRONG))
+                .child(title.into()),
+        )
+}
+
 /// Every panel with its picture and its name.
 pub(crate) fn panel_title(panel: Panel) -> Option<Msg> {
     panels().find(|(p, ..)| *p == panel).map(|(.., msg)| msg)
@@ -869,6 +891,10 @@ impl ClientView {
             let press = Press::new("mentions-badge", format!("@ {mentions}"));
             self.press(look, press, cx, |v, _, cx| {
                 v.state.clear_mentions();
+                if !v.state.is_panel_open(Panel::Notifications) {
+                    v.toggle_panel(Panel::Notifications, cx);
+                }
+                v.act(|s| s.load_inbox("mentions"), cx);
                 cx.notify();
             })
         });
@@ -932,23 +958,35 @@ impl ClientView {
             .into_any_element()
     }
 
-    /// Who is signed in, the microphone, the headphones and the settings: always in reach.
-    fn own_bar(&self, above: bool, cx: &Context<Self>) -> gpui::Div {
+    /// The person's own face, and whether others see them as there.
+    pub(crate) fn own_face(&self, size: f32) -> gpui::Div {
         let me = self.state.me.as_ref();
         let name = me.map(|u| u.display_name.clone()).unwrap_or_default();
         let face = me.map(|u| Face {
             picture: u.avatar_url.clone(),
             ..Face::of(&u.extra)
         });
+        let there = match self.state.conn {
+            Some(ConnState::Online) => self.state.own_presence(),
+            _ => "offline",
+        };
+        let dot = div().absolute().right(px(-2.)).bottom(px(-2.));
+        div()
+            .relative()
+            .flex_none()
+            .child(self.face(&name, face.as_ref(), size))
+            .child(dot.child(kit::presence(there)))
+    }
+
+    /// Who is signed in, the microphone, the headphones and the settings: always in reach.
+    fn own_bar(&self, above: bool, cx: &Context<Self>) -> gpui::Div {
+        let me = self.state.me.as_ref();
+        let name = me.map(|u| u.display_name.clone()).unwrap_or_default();
         let (words, color) = match self.state.conn {
             Some(ConnState::Online) => (Msg::ConnOnline, theme::MUTED),
             Some(ConnState::Reconnecting) => (Msg::ConnReconnecting, theme::WARN),
             Some(ConnState::Offline) => (Msg::ConnOffline, theme::BAD),
             Some(ConnState::Connecting) | None => (Msg::ConnConnecting, theme::WARN),
-        };
-        let there = match self.state.conn {
-            Some(ConnState::Online) => self.state.own_presence(),
-            _ => "offline",
         };
         let look = div()
             .flex()
@@ -957,18 +995,7 @@ impl ClientView {
             .p_1()
             .rounded(kit::corner(kit::SMALL))
             .hover(|d| d.bg(theme::rgb(theme::HERE)))
-            .child(
-                div()
-                    .relative()
-                    .child(self.face(&name, face.as_ref(), 32.))
-                    .child(
-                        div()
-                            .absolute()
-                            .right(px(-2.))
-                            .bottom(px(-2.))
-                            .child(kit::presence(there)),
-                    ),
-            )
+            .child(self.own_face(32.))
             .child(
                 div()
                     .min_w_0()
@@ -1181,17 +1208,12 @@ impl ClientView {
 
     // ── panels ──
 
-    fn panel_view(
-        &mut self,
-        panel: Panel,
-        window: &Window,
-        cx: &Context<Self>,
-    ) -> Option<AnyElement> {
+    fn panel_view(&mut self, panel: Panel, cx: &Context<Self>) -> Option<AnyElement> {
         match panel {
             Panel::None => None,
             Panel::Search => self.search_panel(cx),
-            Panel::Notifications => self.notifications_panel(window, cx),
-            Panel::NotificationPrefs => self.notification_prefs_panel(window, cx),
+            Panel::Notifications => self.notifications_panel(cx),
+            Panel::NotificationPrefs => self.notification_prefs_panel(cx),
             Panel::Moderation => self.moderation_panel(cx),
             Panel::Roles => self.roles_panel(cx),
             Panel::AutoMod => self.automod_panel(cx),
@@ -1222,25 +1244,7 @@ impl ClientView {
         let close = self.icon_button(close, Icon::Close, false, cx, |v, w, cx| {
             v.close_panel(w, cx)
         });
-        div()
-            .h(px(HEADER))
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap_2()
-            .px_3()
-            .child(icon(sign, 18., theme::rgb(theme::MUTED)))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_size(kit::text(kit::TITLE))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme::rgb(theme::STRONG))
-                    .child(title),
-            )
-            .child(close)
+        pane_head(sign, title).child(close)
     }
 
     /// The panel that stands beside the conversation.
@@ -1250,7 +1254,7 @@ impl ClientView {
         cx: &mut Context<Self>,
     ) -> Option<gpui::Stateful<gpui::Div>> {
         let panel = self.state.active_panel.filter(|p| !in_settings(*p))?;
-        let content = self.panel_view(panel, window, cx);
+        let content = self.panel_view(panel, cx);
         let head = self
             .panel_head(panel, cx)
             .border_b(kit::line())
@@ -1316,7 +1320,7 @@ impl ClientView {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let panel = self.state.active_panel.filter(|p| in_settings(*p))?;
-        let content = self.panel_view(panel, window, cx);
+        let content = self.panel_view(panel, cx);
         let room = window.viewport_size();
         let narrow = room.width < px(NARROW);
         let entry = |(target, sign, msg): Entry| {
@@ -1362,6 +1366,8 @@ impl ClientView {
             .flex_col()
             .gap(px(2.))
             .bg(theme::rgb(theme::ASIDE))
+            // Children are not cut at the round corners of the sheet.
+            .rounded_l(kit::corner(kit::CARD))
             .children(group(Msg::SettingsAccount))
             .children(ACCOUNT.into_iter().map(entry))
             .children(group(Msg::SettingsServer))

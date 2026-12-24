@@ -75,7 +75,7 @@ fn day_of(ms: f64) -> chrono::NaiveDate {
     at.with_timezone(&chrono::Local).date_naive()
 }
 
-fn day_name(day: chrono::NaiveDate) -> String {
+pub(super) fn day_name(day: chrono::NaiveDate) -> String {
     let today = chrono::Local::now().date_naive();
     match (today - day).num_days() {
         0 => i18n::t(Msg::Today).into(),

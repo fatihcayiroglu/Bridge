@@ -3492,30 +3492,19 @@ async fn notifications_exec(
 ) {
     match cmd {
         notifications::Cmd::LoadInbox { filter, generation } => {
-            match api.inbox(token, Some(&filter)).await {
-                Ok(response) => {
-                    let _ = ev.send(crate::state::NetEvent::Notifications(
-                        notifications::Event::Inbox {
-                            generation,
-                            response,
-                        },
-                    ));
-                }
-                Err(e) => {
-                    let _ = ev.send(crate::state::NetEvent::Notifications(
-                        notifications::Event::InboxFailed {
-                            generation,
-                            error: err_text(&e),
-                        },
-                    ));
-                }
-            }
+            read_inbox(api, token, Ok(()), &filter, generation, ev).await;
         }
-        notifications::Cmd::MarkRead { id } => {
-            let _ = api.inbox_mark_read(token, &id).await;
+        notifications::Cmd::MarkRead {
+            id,
+            filter,
+            generation,
+        } => {
+            let done = api.inbox_mark_read(token, &id).await.map(drop);
+            read_inbox(api, token, done, &filter, generation, ev).await;
         }
-        notifications::Cmd::MarkReadAll => {
-            let _ = api.inbox_read_all(token).await;
+        notifications::Cmd::MarkReadAll { filter, generation } => {
+            let done = api.inbox_read_all(token).await.map(drop);
+            read_inbox(api, token, done, &filter, generation, ev).await;
         }
         notifications::Cmd::LoadPrefs {
             server_id,
@@ -3575,6 +3564,31 @@ async fn notifications_exec(
             prefs_written(api, token, &server_id, generation, done.map(drop), ev).await;
         }
     }
+}
+
+/// The inbox as the server has it after `done`, or what went wrong.
+async fn read_inbox(
+    api: &Api,
+    token: &str,
+    done: Result<(), ApiError>,
+    filter: &str,
+    generation: u64,
+    ev: &mpsc::UnboundedSender<NetEvent>,
+) {
+    let inbox = match done {
+        Ok(()) => api.inbox(token, Some(filter)).await,
+        Err(e) => Err(e),
+    };
+    let _ = ev.send(NetEvent::Notifications(match inbox {
+        Ok(response) => notifications::Event::Inbox {
+            generation,
+            response,
+        },
+        Err(e) => notifications::Event::InboxFailed {
+            generation,
+            error: err_text(&e),
+        },
+    }));
 }
 
 /// After a write the server's preferences are read again: they, or the error, are what is shown.

@@ -1036,6 +1036,8 @@ pub struct AppState {
     pub(crate) refresh_history_on_restore: bool,
     pub me: Option<User>,
     pub sign_in: SignIn,
+    /// Of the server: `https://…`.
+    pub address: String,
     pub conn: Option<ConnState>,
     pub servers: Vec<Server>,
     /// In the order they are shown in.
@@ -3250,11 +3252,21 @@ impl AppState {
         let mut cmds = match ev {
             NetEvent::Messaging(ev) => {
                 self.alert_message(&ev);
-                self.apply_messaging(ev)
+                let private = matches!(
+                    &ev,
+                    messaging::Event::Live(
+                        bridge_net::MessagingEvent::Dm(_) | bridge_net::MessagingEvent::Group(_)
+                    )
+                );
+                let mut cmds = self.apply_messaging(ev);
+                if private {
+                    cmds.extend(self.inbox_grew());
+                }
+                cmds
             }
             NetEvent::Attention(attention) => {
                 self.alert_attention(attention);
-                vec![]
+                self.inbox_grew()
             }
             NetEvent::Search(ev) => self.apply_search(ev),
             NetEvent::Notifications(ev) => self.apply_notifications(ev),

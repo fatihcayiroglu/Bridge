@@ -50,7 +50,7 @@ pub use forum::{
     POST_TITLE_MAX, PostFlag,
 };
 pub use g7::{
-    ChannelPref, InboxCounts, InboxDestination, InboxItem, InboxResponse, InboxSender,
+    ChannelPref, InboxCounts, InboxDestination, InboxItem, InboxPlace, InboxResponse, InboxSender,
     NotificationPrefs, SearchChannel, SearchMessage, SearchQuery, SearchResults,
 };
 pub use messaging::{

@@ -83,6 +83,13 @@ pub struct InboxSender {
     pub avatar_url: Option<String>,
 }
 
+/// What a channel, a server or a group is called.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct InboxPlace {
+    #[serde(default)]
+    pub name: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum InboxDestination {
@@ -93,6 +100,10 @@ pub enum InboxDestination {
         channel_id: String,
         #[serde(rename = "serverId")]
         server_id: String,
+        #[serde(default)]
+        channel: Option<InboxPlace>,
+        #[serde(default)]
+        server: Option<InboxPlace>,
     },
     Dm {
         #[serde(rename = "dmId")]
@@ -101,6 +112,8 @@ pub enum InboxDestination {
     Gdm {
         #[serde(rename = "groupId")]
         group_id: String,
+        #[serde(default)]
+        group: Option<InboxPlace>,
     },
     Saved {
         #[serde(rename = "savedId")]

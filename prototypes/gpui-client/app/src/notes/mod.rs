@@ -11,7 +11,7 @@ use std::time::Duration;
 use bridge_net::{VoiceInfo, VoiceTo};
 
 use crate::i18n::{Msg, t};
-use crate::messaging::RowMeta;
+use crate::messaging::{ComposerTarget, RowMeta};
 use crate::state::{AppState, Command, ConnState};
 
 /// How far one press moves in a message.
@@ -145,6 +145,10 @@ impl AppState {
             let conversation = self.selected_conversation()?;
             let person = conversation.peer_id.clone()?;
             return Some((VoiceTo::Person(person), conversation.title.clone()));
+        }
+        // A thread takes words only.
+        if self.inbox.target == ComposerTarget::Thread {
+            return None;
         }
         let channel_id = self.selected_channel.clone()?;
         let channel = self.channel(&channel_id)?;

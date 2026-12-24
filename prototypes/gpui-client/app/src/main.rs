@@ -109,6 +109,7 @@ fn main() -> ExitCode {
                             cx.new(|cx| video::VideoGrid::new(video_tiles, video_wake, cx));
                         cx.new(|cx| {
                             let mut view = ui::ClientView::new(cmd, window, cx);
+                            view.state.address = base_url.clone();
                             view.set_talk_control(talk_control);
                             view.set_video_grid(video_grid);
                             match data_dir {

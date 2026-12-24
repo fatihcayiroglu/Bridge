@@ -340,7 +340,11 @@ impl AppState {
             })]);
         }
         if self.inbox.target == ComposerTarget::Thread {
-            let thread_id = self.inbox.thread.as_ref()?.thread.as_ref()?.id.clone();
+            let pane = self.inbox.thread.as_ref()?;
+            let Some(thread_id) = pane.thread.as_ref().map(|t| t.id.clone()) else {
+                // It is being opened. What was written stays, and does not go to the channel.
+                return Some(vec![]);
+            };
             if content.is_empty() {
                 return Some(vec![]);
             }
@@ -599,6 +603,8 @@ impl AppState {
             channel_id: cid,
             ..ThreadPane::default()
         });
+        // Whoever opens a thread means to answer in it.
+        self.inbox.target = ComposerTarget::Thread;
         cmds.push(m(Cmd::OpenThread {
             parent_message_id: row_id.to_string(),
         }));

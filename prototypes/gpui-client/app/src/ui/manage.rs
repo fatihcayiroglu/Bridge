@@ -5,7 +5,7 @@ use gpui::{AnyElement, Div, SharedString};
 
 use super::*;
 use crate::icons::Icon;
-use crate::kit::{self, Look};
+use crate::kit::{self, Look, card, quiet as small_words, strong};
 use crate::messaging::Face;
 use crate::moderation::automod::{self, ACTIONS, KINDS, RuleDraft};
 use crate::social::view::{heading, line, row};
@@ -13,7 +13,7 @@ use crate::social::view::{heading, line, row};
 const QUIET: theme::Paint = theme::MUTED;
 
 /// The inside of a panel: everything below everything, and it scrolls.
-fn page(id: &'static str) -> gpui::Stateful<Div> {
+pub(super) fn page(id: &'static str) -> gpui::Stateful<Div> {
     div()
         .id(id)
         .size_full()
@@ -26,35 +26,7 @@ fn page(id: &'static str) -> gpui::Stateful<Div> {
         .text_size(kit::text(13.))
 }
 
-/// One thing of a list.
-fn card() -> Div {
-    div()
-        .flex_none()
-        .p_3()
-        .flex()
-        .flex_col()
-        .gap_1p5()
-        .rounded(kit::corner(kit::ROUND))
-        .bg(theme::rgb(theme::RAISED))
-}
-
-fn strong(words: impl Into<SharedString>) -> Div {
-    div()
-        .min_w_0()
-        .truncate()
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(theme::rgb(theme::STRONG))
-        .child(words.into())
-}
-
-fn small_words(words: impl Into<SharedString>) -> Div {
-    div()
-        .text_size(kit::text(kit::LABEL))
-        .text_color(theme::rgb(QUIET))
-        .child(words.into())
-}
-
-fn failed(about: Msg, error: Option<&String>) -> Option<Div> {
+pub(super) fn failed(about: Msg, error: Option<&String>) -> Option<Div> {
     let error = error?;
     let words = i18n::tf(Msg::LabeledError, &[("label", i18n::t(about))]);
     Some(line(format!("{words}: {error}"), theme::WARN))

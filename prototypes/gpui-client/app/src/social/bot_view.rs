@@ -6,9 +6,45 @@ use gpui::{AnyElement, Context, Focusable, IntoElement, div, prelude::*, px};
 use super::view::{GREY, RED, heading, line, panel, row, state_of};
 use super::{BotChange, BotWriting};
 use crate::i18n::{self, Msg, t};
+use crate::icons::{Icon, icon};
+use crate::kit;
 use crate::press::Press;
 use crate::theme;
 use crate::ui::ClientView;
+
+/// Says that there is nothing under a heading.
+fn none(empty: bool, words: Msg) -> Option<gpui::Div> {
+    empty.then(|| kit::quiet(t(words)))
+}
+
+/// The sign and the name of a program, and what is said about it.
+fn program(sign: AnyElement, name: &str, about: String) -> gpui::Div {
+    let words = div()
+        .min_w_0()
+        .flex_1()
+        .child(kit::strong(name.to_string()))
+        .children((!about.is_empty()).then(|| kit::quiet(about)));
+    div()
+        .flex()
+        .items_center()
+        .gap_2p5()
+        .child(
+            div()
+                .flex_none()
+                .size(px(36.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(kit::corner(kit::SMALL))
+                .bg(theme::rgb(theme::BUTTON))
+                .child(sign),
+        )
+        .child(words)
+}
+
+fn drawn(sign: Icon) -> AnyElement {
+    icon(sign, 20., theme::rgb(theme::SIGN)).into_any_element()
+}
 
 impl ClientView {
     pub(crate) fn write_bot(&mut self, writing: Option<BotWriting>, cx: &mut Context<Self>) {
@@ -119,6 +155,7 @@ impl ClientView {
         if manage {
             view = view
                 .child(heading(t(Msg::BotsOwn)))
+                .children(none(page.own.is_empty(), Msg::BotsOwnNone))
                 .children(page.own.iter().map(|bot| self.own_bot(bot, cx)))
                 .child(heading(t(Msg::BotsListed)));
             if page.listed.is_empty() {
@@ -132,11 +169,13 @@ impl ClientView {
         if manage {
             view = view
                 .child(heading(t(Msg::Feeds)))
+                .children(none(page.feeds.is_empty(), Msg::FeedsNone))
                 .children(page.feeds.iter().map(|feed| self.feed(feed, cx)));
         }
         if hooks {
             view = view
                 .child(heading(t(Msg::Webhooks)))
+                .children(none(page.hooks.is_empty(), Msg::WebhooksNone))
                 .children(page.hooks.iter().map(|hook| self.webhook(hook, cx)));
         }
         view.into_any_element()
@@ -166,11 +205,7 @@ impl ClientView {
 
     fn bot_command(&self, command: &BotCommand, cx: &Context<Self>) -> gpui::Div {
         let written = format!("/{}", command.name);
-        let look = div()
-            .px_1()
-            .rounded(px(4.))
-            .bg(theme::rgb(theme::BUTTON))
-            .child(written.clone());
+        let look = kit::button(written.clone(), kit::Look::Soft);
         let label = i18n::tf(Msg::BotCommandWrite, &[("name", &written)]);
         let press = Press::new(format!("bot-command-{}-{written}", command.bot), label);
         let write = self.press(look, press, cx, move |v, window, cx| {
@@ -200,20 +235,15 @@ impl ClientView {
                 format!("bot-public-{id}"),
                 format!("{}: {name}", t(Msg::BotPublic)),
             );
-            let mark = if bot.public { "☑" } else { "☐" };
-            let look = div().px_1().child(format!("{mark} {}", t(Msg::BotPublic)));
+            let look = kit::tick(t(Msg::BotPublic), bot.public);
             self.press(look, press.on(bot.public), cx, move |v, _, cx| {
                 v.act(|s| s.change_bots(publish.clone()), cx);
                 cx.notify();
             })
         };
-        let about = bot.description.as_deref().unwrap_or_default();
-        div()
-            .child(
-                row()
-                    .child(line(name.to_string(), theme::STRONG))
-                    .child(line(about.to_string(), GREY)),
-            )
+        let about = bot.description.clone().unwrap_or_default();
+        kit::card()
+            .child(program(drawn(Icon::Bot), name, about))
             .child(
                 row()
                     .child(public)
@@ -264,13 +294,10 @@ impl ClientView {
                 self.bot_ask(&key, (Msg::BotAdd, name), Some(question), change, cx)
             })
         };
-        div()
-            .child(
-                row()
-                    .child(line(format!("{} {name}", bot.avatar), theme::STRONG))
-                    .child(line(bot.author.clone(), GREY)),
-            )
-            .child(line(bot.description.clone(), GREY))
+        let sign = div().text_size(kit::text(20.)).child(bot.avatar.clone());
+        kit::card()
+            .child(program(sign.into_any_element(), name, bot.author.clone()))
+            .child(div().child(bot.description.clone()))
             .children(button)
     }
 
@@ -282,8 +309,8 @@ impl ClientView {
             BotChange::DeleteHook(hook.id.clone()),
             cx,
         );
-        row()
-            .child(line(hook.name.clone(), theme::STRONG))
+        kit::card()
+            .child(program(drawn(Icon::Send), &hook.name, String::new()))
             .child(delete)
     }
 
@@ -295,8 +322,7 @@ impl ClientView {
         let events = FEED_EVENTS.iter().map(|event| {
             let on = bots.feed_events.iter().any(|chosen| chosen == event);
             let name = event_name(event);
-            let mark = if on { "☑" } else { "☐" };
-            let look = div().px_1().child(format!("{mark} {name}"));
+            let look = kit::tick(name.clone(), on);
             let press = Press::new(format!("feed-event-{event}"), name);
             self.press(look, press.on(on), cx, move |v, _, cx| {
                 v.state.toggle_feed_event(event);
@@ -318,8 +344,7 @@ impl ClientView {
         let on = {
             let label = format!("{}: {name}", t(Msg::FeedOn));
             let press = Press::new(format!("feed-on-{id}"), label).on(feed.enabled);
-            let mark = if feed.enabled { "☑" } else { "☐" };
-            let look = div().px_1().child(format!("{mark} {}", t(Msg::FeedOn)));
+            let look = kit::tick(t(Msg::FeedOn), feed.enabled);
             self.press(look, press, cx, move |v, _, cx| {
                 v.act(|s| s.change_bots(turn.clone()), cx);
                 cx.notify();
@@ -356,15 +381,9 @@ impl ClientView {
             }
             _ => None,
         };
-        div()
-            .child(
-                row()
-                    .child(line(name.to_string(), theme::STRONG))
-                    .child(line(
-                        format!("{} · {}", feed.host(), events.join(", ")),
-                        GREY,
-                    )),
-            )
+        let about = format!("{} · {}", feed.host(), events.join(", "));
+        kit::card()
+            .child(program(drawn(Icon::Globe), name, about))
             .children(last)
             .child(row().child(on).child(edit).child(try_it).child(delete))
     }

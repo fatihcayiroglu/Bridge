@@ -2371,9 +2371,11 @@ mod world {
 mod presses {
     use super::*;
     use bridge_gpui_client::{
-        messaging::{Cmd as MsgCmd, Event as MsgEvent},
+        messaging::{Cmd as MsgCmd, ConvKey, Event as MsgEvent},
+        notifications,
         state::Panel,
     };
+    use bridge_net::MessagingEvent;
     use gpui::accessibility::accesskit::{Action, ActionRequest, Node, NodeId, TreeId};
     use std::collections::BTreeSet;
 
@@ -2435,6 +2437,16 @@ mod presses {
 
         fn keys(&mut self, keys: &str) {
             self.cx.simulate_keystrokes(keys);
+        }
+
+        /// The button whose label begins like this, as assistive technology presses it.
+        fn press_button(&mut self, label: &str) {
+            let Some(id) = self.button_like(label) else {
+                let (nodes, _) = self.nodes();
+                let there: Vec<_> = nodes.iter().filter_map(|(_, n)| n.label()).collect();
+                panic!("no {label:?} among {there:?}");
+            };
+            self.ask(id, Action::Click);
         }
 
         /// Enter on a button, which acts when the key is let go.
@@ -4548,6 +4560,173 @@ mod presses {
         let gone = "Artık erişilemeyen kaydedilmiş mesaj";
         assert!(h.button(&format!("1 saat: {gone}")).is_none());
         assert!(h.button(&format!("Hatırlatıcıyı kaldır: {gone}")).is_some());
+    }
+
+    /// What the server says waits: a mention in `c1` and a private message.
+    fn notices(filter: &str) -> NetEvent {
+        let response = serde_json::from_value(json!({
+            "items": [
+                {"id": "n1", "kind": "mention", "unreadCount": 1, "createdAt": 5.0,
+                 "sender": {"_id": "u2", "displayName": "Ayşe"}, "preview": "bakar mısın",
+                 "destination": {"type": "channel", "messageId": "m1", "channelId": "c1",
+                    "serverId": "s1", "channel": {"_id": "c1", "name": "genel"},
+                    "server": {"_id": "s1", "name": "Ekip"}}},
+                {"id": "dm:d9", "kind": "dm", "unreadCount": 3, "createdAt": 4.0,
+                 "sender": {"_id": "u3", "displayName": "Mert"}, "preview": "selam",
+                 "destination": {"type": "dm", "dmId": "d9"}}
+            ],
+            "counts": {"all": 4, "mentions": 1, "dms": 3}, "filter": filter
+        }))
+        .unwrap();
+        NetEvent::Notifications(notifications::Event::Inbox {
+            generation: 1,
+            response,
+        })
+    }
+
+    #[gpui::test]
+    fn a_notice_leads_to_what_it_is_about(cx: &mut TestAppContext) {
+        use notifications::Cmd;
+        let mut h = with_messages(cx);
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Notifications, cx));
+        h.feed(notices("all"));
+        h.drain();
+        assert!(h.button("Tümü 4").is_some());
+
+        // Narrowed down: an answer to the earlier question comes too late.
+        h.press_button("Özel mesajlar 3");
+        let asked = h.drain();
+        assert!(
+            asked.iter().any(|c| matches!(
+                c,
+                Command::Notifications(Cmd::LoadInbox { filter, .. }) if filter == "dms"
+            )),
+            "{asked:?}"
+        );
+        h.feed(notices("mentions"));
+        h.view.read_with(h.cx, |v, _| {
+            assert!(v.state.notifications.as_ref().unwrap().loading);
+        });
+        h.feed(notices("dms"));
+
+        // A new one asks again while the list is on screen.
+        h.feed(NetEvent::Messaging(MsgEvent::Live(MessagingEvent::Dm(
+            serde_json::from_value(json!({
+                "_id": "x1", "dmId": "d9", "userId": "u3", "displayName": "Mert",
+                "content": "orada mısın", "createdAt": 6.0
+            }))
+            .unwrap(),
+        ))));
+        let asked = h.drain();
+        assert!(
+            asked
+                .iter()
+                .any(|c| matches!(c, Command::Notifications(Cmd::LoadInbox { .. }))),
+            "{asked:?}"
+        );
+        h.feed(notices("dms"));
+
+        let (nodes, _) = h.nodes();
+        let named = |start: &str| {
+            let names = nodes.iter().filter_map(|(_, n)| n.label());
+            let mut names = names.filter(|name| name.starts_with(start));
+            names.next().map(str::to_string).expect("shown")
+        };
+        let private = named("Mert mesaj gönderdi, selam");
+        let mention = named("Ayşe senden bahsetti, Ekip · #genel, bakar mısın");
+        h.press_button(&private);
+        let asked = h.drain();
+        assert!(
+            asked.iter().any(|c| matches!(
+                c,
+                Command::Notifications(Cmd::MarkRead { id, filter, .. })
+                    if id == "dm:d9" && filter == "dms"
+            )),
+            "{asked:?}"
+        );
+        h.view.read_with(h.cx, |v, _| {
+            assert_eq!(v.state.inbox.selected, Some(ConvKey::Dm("d9".into())));
+        });
+        h.press_button(&mention);
+        h.view.read_with(h.cx, |v, _| {
+            assert_eq!(v.state.inbox.selected, None);
+            assert_eq!(v.state.selected_channel.as_deref(), Some("c1"));
+        });
+        // Read without being opened.
+        h.drain();
+        h.press_button("Okundu say: Mert mesaj gönderdi");
+        assert!(matches!(
+            h.drain().as_slice(),
+            [Command::Notifications(Cmd::MarkRead { .. })]
+        ));
+    }
+
+    #[gpui::test]
+    fn a_channel_is_kept_silent_for_a_while(cx: &mut TestAppContext) {
+        use notifications::Cmd;
+        let mut h = with_messages(cx);
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::NotificationPrefs, cx));
+        let answer = |h: &mut Harness<'_>, prefs: serde_json::Value| {
+            let asked = h.drain();
+            let generation = asked.iter().find_map(|c| match c {
+                Command::Notifications(
+                    Cmd::LoadPrefs { generation, .. }
+                    | Cmd::PutChannelPref { generation, .. }
+                    | Cmd::PutWatchWords { generation, .. },
+                ) => Some(*generation),
+                _ => None,
+            });
+            h.feed(NetEvent::Notifications(notifications::Event::Prefs {
+                generation: generation.expect("asked"),
+                prefs: serde_json::from_value(prefs).unwrap(),
+            }));
+            asked
+        };
+        answer(
+            &mut h,
+            json!({"serverLevel": "default", "watchWords": ["köprü", "yayın"]}),
+        );
+        assert!(h.button("#genel kanalında bildir: 1 saat").is_none());
+        h.press_button("#genel kanalında bildir: Sessiz");
+        let silent = json!({"serverLevel": "default", "watchWords": ["köprü", "yayın"],
+            "channels": [{"channelId": "c1", "level": "mute", "muteUntil": null}]});
+        answer(&mut h, silent.clone());
+        let before = chrono::Utc::now().timestamp_millis() as u64;
+        h.press_button("#genel kanalında bildir: 1 saat");
+        let asked = answer(&mut h, silent);
+        let until = asked.iter().find_map(|c| match c {
+            Command::Notifications(Cmd::PutChannelPref {
+                channel_id,
+                level,
+                mute_until,
+                ..
+            }) if channel_id == "c1" && level == "mute" => *mute_until,
+            _ => None,
+        });
+        let ahead = until.expect("an end") - before;
+        assert!((3_600_000..3_660_000).contains(&ahead), "{ahead}");
+
+        // A watched word is corrected in place, with the keyboard.
+        h.press_button("Düzenle: yayın");
+        h.view.read_with(h.cx, |v, cx| {
+            assert_eq!(v.watch_words_text_field.read(cx).text(), "yayın");
+        });
+        h.view.update(h.cx, |v, cx| {
+            v.watch_words_text_field
+                .update(cx, |f, cx| f.set_text("sürüm", cx))
+        });
+        h.keys("enter");
+        let asked = h.drain();
+        assert!(
+            asked.iter().any(|c| matches!(
+                c,
+                Command::Notifications(Cmd::PutWatchWords { keywords, .. })
+                    if keywords == &["köprü", "sürüm"]
+            )),
+            "{asked:?}"
+        );
     }
 
     #[gpui::test]

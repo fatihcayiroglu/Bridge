@@ -98,7 +98,7 @@ pub(super) fn state_of<T>(
     }
 }
 
-pub(super) fn when(ms: i64) -> String {
+pub(crate) fn when(ms: i64) -> String {
     let at = chrono::DateTime::from_timestamp_millis(ms).unwrap_or_default();
     let here = at.with_timezone(&chrono::Local);
     here.format("%Y-%m-%d %H:%M").to_string()
@@ -1604,16 +1604,36 @@ impl ClientView {
     pub(crate) fn profile_panel(&self, cx: &Context<Self>) -> AnyElement {
         type Choices = &'static [(&'static str, Msg)];
         type Choose = fn(&mut AppState, &str) -> Vec<Command>;
-        let picture = self.state.me.as_ref().and_then(|me| me.avatar_url.as_ref());
-        let mut view = panel("profile-panel").child(self.picture_part(
-            "own",
-            "",
-            picture,
-            cx,
-            AppState::own_picture,
-        ));
+        let me = self.state.me.as_ref();
+        let picture = me.and_then(|me| me.avatar_url.as_ref());
+        let pictures = self.picture_part("own", "", picture, cx, AppState::own_picture);
+        // As it is being written; others see it once it is saved.
+        let [name, about, pronouns, words] =
+            (self.profile_fields.each_ref()).map(|field| field.read(cx).text().trim().to_string());
+        let username = me.map(|me| format!("@{}", me.username)).unwrap_or_default();
+        let shown = |words: String| (!words.is_empty()).then(|| line(words, theme::TEXT));
+        let who = [username, pronouns].into_iter().filter(|w| !w.is_empty());
+        let who = who.collect::<Vec<_>>().join(" · ");
+        let head = div()
+            .flex()
+            .items_center()
+            .gap_4()
+            .child(self.own_face(72.))
+            .child(
+                div()
+                    .min_w_0()
+                    .flex_1()
+                    .child(kit::headline(kit::strong(name)).text_size(kit::text(kit::TITLE)))
+                    .child(kit::quiet(who))
+                    .children(shown(words)),
+            );
+        let card = kit::card()
+            .child(head)
+            .children(shown(about))
+            .child(pictures);
+        let mut view = panel("profile-panel").gap_3().child(card);
         if let Some(form) = crate::forms::profile(i18n::locale(), &self.state) {
-            view = view.child(self.form_view(&form, cx));
+            view = view.child(kit::card().child(self.form_view(&form, cx)));
         }
         let groups: [(Msg, Choices, &str, Choose); 2] = [
             (
@@ -1629,33 +1649,27 @@ impl ClientView {
                 AppState::choose_dm_from,
             ),
         ];
-        let choice = |key: String, label: &str, name: String, on: bool| {
-            let look = div()
-                .px_2()
-                .rounded(px(4.))
-                .bg(theme::rgb(if on { theme::CHOSEN } else { theme::BUTTON }))
-                .child(label.to_string());
-            (look, Press::new(key, name).on(on))
-        };
         for (title, choices, now, choose) in groups {
-            let mut buttons = row();
-            for &(value, label) in choices {
+            let buttons = choices.iter().map(|&(value, label)| {
+                let on = value == now;
                 let name = format!("{}: {}", t(title), t(label));
-                let (look, press) =
-                    choice(format!("profile-{value}"), t(label), name, value == now);
-                buttons = buttons.child(self.press(look, press, cx, move |v, _, cx| {
+                let press = Press::new(format!("profile-{value}"), name).on(on);
+                let dot = (title == Msg::PresenceStatus).then(|| kit::presence(value));
+                let look = kit::chip(t(label), on).gap_1p5().children(dot);
+                self.press(look, press, cx, move |v, _, cx| {
                     v.act(|s| choose(s, value), cx)
-                }));
-            }
-            view = view.child(heading(t(title))).child(buttons);
+                })
+            });
+            let card = kit::card().child(kit::title(t(title)));
+            view = view.child(card.child(row().children(buttons)));
         }
         let label = t(Msg::ProfileHidden);
         let hidden = self.state.own_presence_hidden();
-        let (look, press) = choice("profile-hidden".into(), label, label.into(), hidden);
-        let hide = self.press(look, press, cx, |v, _, cx| {
+        let press = Press::new("profile-hidden", label).on(hidden);
+        let hide = self.press(kit::tick(label, hidden), press, cx, |v, _, cx| {
             v.act(|s| s.toggle_presence_hidden(), cx)
         });
-        view.child(row().pt_2().child(hide)).into_any_element()
+        view.child(kit::card().child(hide)).into_any_element()
     }
 
     pub(crate) fn save_profile(&mut self, cx: &mut Context<Self>) {

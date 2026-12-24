@@ -22,6 +22,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use bridge_net::InboxDestination;
 use bridge_text_field::{TextField, TextFieldEvent};
 use bridge_voice::video::VideoKind;
 use gpui::{
@@ -45,6 +46,7 @@ use crate::{
     drafts::{DraftOpener, Drafts},
     forms,
     i18n::{self, Msg},
+    icons,
     messaging::{
         ComposerTarget, ConvKey,
         list_plan::{self, ListPlan, Rendered},
@@ -60,6 +62,7 @@ use crate::{
 mod manage;
 mod menu;
 mod message;
+mod notices;
 mod room;
 mod shell;
 pub(crate) use shell::{in_settings, panel_title};
@@ -680,6 +683,15 @@ impl ClientView {
         }
         let stage_topic = cx.new(single_line("", crate::stage::TOPIC_MAX));
         let watch_video = cx.new(single_line("", 200));
+        cx.subscribe(
+            &watch_words_text_field,
+            |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.submit_watch_words(cx);
+                }
+            },
+        )
+        .detach();
         cx.subscribe(&watch_video, |this, _, ev: &TextFieldEvent, cx| {
             if let TextFieldEvent::Submitted(_) = ev {
                 this.submit_watch(cx);
@@ -1054,610 +1066,6 @@ impl ClientView {
         let commands = self.state.chess_click(index / 8, index % 8);
         self.dispatch(commands, cx);
         cx.notify();
-    }
-
-    /// Native notifications panel (workstream G7): attention inbox entries with mark-read.
-    fn notifications_panel(
-        &self,
-        _window: &Window,
-        cx: &Context<Self>,
-    ) -> Option<gpui::AnyElement> {
-        let notifications = self.state.notifications.as_ref()?;
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let mut panel = div()
-            .id("notifications-panel")
-            .w_full()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(theme::rgb(theme::PANEL));
-        if notifications.loading {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::MUTED))
-                    .child(tx(Msg::Loading)),
-            );
-        } else if let Some(e) = notifications.error.as_deref() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::WARN))
-                    .child(format!(
-                        "{}: {e}",
-                        tx(Msg::LabeledError).replace("{label}", &tx(Msg::Notifications))
-                    )),
-            );
-        } else if notifications.items.is_empty() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::MUTED))
-                    .child(tx(Msg::SearchNoResults)),
-            );
-        } else {
-            let counts = &notifications.counts;
-            let total = counts.all;
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_1()
-                    .text_size(kit::text(11.))
-                    .text_color(theme::rgb(theme::MUTED))
-                    .child(i18n::tf(Msg::SearchResults, &[("n", &total.to_string())])),
-            );
-            let items: Vec<_> = notifications
-                .items
-                .iter()
-                .enumerate()
-                .map(|(ix, item)| {
-                    let label = match item.kind.as_str() {
-                        "mention" => format!(
-                            "@{}",
-                            item.sender
-                                .as_ref()
-                                .map(|s| s.display_name.clone())
-                                .unwrap_or_default()
-                        ),
-                        "reply" => item
-                            .sender
-                            .as_ref()
-                            .map(|s| s.display_name.clone())
-                            .unwrap_or_default(),
-                        "watch" => item
-                            .sender
-                            .as_ref()
-                            .map(|s| s.display_name.clone())
-                            .unwrap_or_default(),
-                        "dm" => format!(
-                            "DM: {}",
-                            item.sender
-                                .as_ref()
-                                .map(|s| s.display_name.clone())
-                                .unwrap_or_default()
-                        ),
-                        "gdm" => format!(
-                            "GDM: {}",
-                            item.sender
-                                .as_ref()
-                                .map(|s| s.display_name.clone())
-                                .unwrap_or_default()
-                        ),
-                        "reminder" => i18n::t(Msg::ReminderItem).to_string(),
-                        _ => item.kind.clone(),
-                    };
-                    let preview = item.preview.as_deref().unwrap_or("");
-                    let item_id = item.id.clone();
-                    {
-                        let name = format!("{label}: {preview}");
-                        self.press(
-                            div()
-                                .px_2()
-                                .py_1()
-                                .border_b(kit::line())
-                                .border_color(theme::rgb(theme::LINE))
-                                .text_size(kit::text(12.))
-                                .child(name.clone()),
-                            Press::new(format!("notification-item-{}", ix), name.clone()),
-                            cx,
-                            move |v, _, cx| {
-                                let cmds = v.state.mark_inbox_read(&item_id);
-                                v.dispatch(cmds, cx);
-                                cx.notify();
-                            },
-                        )
-                    }
-                })
-                .collect();
-            panel = panel.child(div().flex_1().children(items));
-            panel = panel.child({
-                let name = tx(Msg::OpReadReceipt).to_string();
-                self.press(
-                    div()
-                        .px_3()
-                        .py_1()
-                        .text_size(kit::text(12.))
-                        .text_color(theme::rgb(theme::MUTED))
-                        .child(name.clone()),
-                    Press::new("notifications-read-all", name.clone()),
-                    cx,
-                    move |v, _, cx| {
-                        let cmds = v.state.mark_inbox_read_all();
-                        v.dispatch(cmds, cx);
-                        cx.notify();
-                    },
-                )
-            });
-        }
-        Some(panel.into_any_element())
-    }
-
-    /// Native notification preferences panel (workstream G7): channel/server mute levels
-    /// and watch words.
-    fn notification_prefs_panel(
-        &self,
-        _window: &Window,
-        cx: &Context<Self>,
-    ) -> Option<gpui::AnyElement> {
-        let notifications = self.state.notifications.as_ref()?;
-        let locale = i18n::locale();
-        let tx = |msg: Msg| i18n::text(locale, msg).to_string();
-        let mut panel = div()
-            .id("notification-prefs-panel")
-            .w_full()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(theme::rgb(theme::PANEL));
-        let label = tx(Msg::SystemNotices);
-        let on = self.state.alerts.on();
-        let look = div()
-            .m_3()
-            .px_2()
-            .rounded(px(4.))
-            .bg(theme::rgb(if on { theme::CHOSEN } else { theme::BUTTON }))
-            .child(label.clone());
-        let press = Press::new("system-notices", label).on(on);
-        panel = panel.child(self.press(look, press, cx, |v, _, cx| {
-            v.state.toggle_alerts();
-            cx.notify();
-        }));
-        if notifications.prefs_loading {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::MUTED))
-                    .child(tx(Msg::Loading)),
-            );
-            return Some(panel.into_any_element());
-        }
-        if let Some(e) = notifications.prefs_error.as_deref() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::WARN))
-                    .child(format!(
-                        "{}: {e}",
-                        tx(Msg::LabeledError).replace("{label}", &tx(Msg::ServerPref))
-                    )),
-            );
-            return Some(panel.into_any_element());
-        }
-        let prefs = notifications.prefs.as_ref();
-        let level = prefs.map(|p| p.server_level.as_str()).unwrap_or("all");
-        let mute_until = prefs.and_then(|p| p.server_mute_until);
-        let muted = mute_until.is_some_and(|t| t > 0.0);
-        let level_el = div()
-            .text_size(kit::text(12.))
-            .text_color(theme::rgb(theme::TEXT))
-            .child(format!("{}: {}", tx(Msg::MuteServer), level));
-        let status_el = div()
-            .text_size(kit::text(11.))
-            .text_color(theme::rgb(theme::MUTED))
-            .child(if muted {
-                format!("{} {}", tx(Msg::MuteServer), mute_until.unwrap_or(0.0))
-            } else {
-                tx(Msg::UnmuteServer).to_string()
-            });
-        let mute_btn = {
-            let name = tx(Msg::MuteServer);
-            self.press(
-                kit::button(name.clone(), kit::Look::Soft),
-                Press::new("mute-server-btn", name.clone()),
-                cx,
-                move |v, _, cx| {
-                    let server_id = v.state.selected_server.clone().unwrap_or_default();
-                    let cmds = v.state.put_server_pref(&server_id, "mute", None);
-                    v.dispatch(cmds, cx);
-                    cx.notify();
-                },
-            )
-        };
-        let unmute_btn = {
-            let name = tx(Msg::UnmuteServer);
-            self.press(
-                kit::button(name.clone(), kit::Look::Soft),
-                Press::new("unmute-server-btn", name.clone()),
-                cx,
-                move |v, _, cx| {
-                    let server_id = v.state.selected_server.clone().unwrap_or_default();
-                    let cmds = v.state.put_server_pref(&server_id, "all", None);
-                    v.dispatch(cmds, cx);
-                    cx.notify();
-                },
-            )
-        };
-        let prefs_section = div()
-            .px_3()
-            .py_2()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(level_el)
-            .child(status_el)
-            .child(mute_btn)
-            .child(unmute_btn);
-        panel = panel.child(prefs_section);
-        // Channel mute section
-        let channel_id = self.state.selected_channel.clone().unwrap_or_default();
-        let channel_pref = notifications
-            .prefs
-            .as_ref()
-            .and_then(|p| p.channels.iter().find(|cp| cp.channel_id == channel_id));
-        let channel_level = channel_pref.map(|cp| cp.level.as_str()).unwrap_or("all");
-        let channel_mute_until = channel_pref.and_then(|cp| cp.mute_until);
-        let channel_muted = channel_mute_until.is_some_and(|t| t > 0.0);
-        let channel_level_el = div()
-            .text_size(kit::text(12.))
-            .text_color(theme::rgb(theme::TEXT))
-            .child(format!("{}: {}", tx(Msg::MuteChannel), channel_level));
-        let channel_status_el = div()
-            .text_size(kit::text(11.))
-            .text_color(theme::rgb(theme::MUTED))
-            .child(if channel_muted {
-                format!(
-                    "{} {}",
-                    tx(Msg::MuteChannel),
-                    channel_mute_until.unwrap_or(0.0)
-                )
-            } else {
-                tx(Msg::UnmuteChannel).to_string()
-            });
-        let channel_mute_btn = {
-            let name = tx(Msg::MuteChannel);
-            self.press(
-                kit::button(name.clone(), kit::Look::Soft),
-                Press::new("mute-channel-btn", name.clone()),
-                cx,
-                move |v, _, cx| {
-                    let cid = v.state.selected_channel.clone().unwrap_or_default();
-                    let cmds = v.state.put_channel_pref(&cid, "mute", None);
-                    v.dispatch(cmds, cx);
-                    cx.notify();
-                },
-            )
-        };
-        let channel_unmute_btn = {
-            let name = tx(Msg::UnmuteChannel);
-            self.press(
-                kit::button(name.clone(), kit::Look::Soft),
-                Press::new("unmute-channel-btn", name.clone()),
-                cx,
-                move |v, _, cx| {
-                    let cid = v.state.selected_channel.clone().unwrap_or_default();
-                    let cmds = v.state.put_channel_pref(&cid, "all", None);
-                    v.dispatch(cmds, cx);
-                    cx.notify();
-                },
-            )
-        };
-        let channel_prefs_section = div()
-            .px_3()
-            .py_2()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(channel_level_el)
-            .child(channel_status_el)
-            .child(channel_mute_btn)
-            .child(channel_unmute_btn);
-        panel = panel.child(channel_prefs_section);
-        // Watch words section
-        let watch_words: Vec<String> = notifications
-            .prefs
-            .as_ref()
-            .map(|p| p.watch_words.clone())
-            .unwrap_or_default();
-        let watch_header = div()
-            .px_3()
-            .py_2()
-            .border_t(kit::line())
-            .border_color(theme::rgb(theme::LINE))
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .font_weight(FontWeight::BOLD)
-                    .child(tx(Msg::WatchWords)),
-            );
-        panel = panel.child(watch_header);
-        // Check if we're currently editing a word (needs to be available in outer scope)
-        let editing_idx = notifications.editing_watch_word_idx;
-        let editing_original = notifications.editing_watch_word_original.as_ref();
-
-        if watch_words.is_empty() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_size(kit::text(12.))
-                    .text_color(theme::rgb(theme::MUTED))
-                    .child(i18n::text(i18n::locale(), Msg::WatchWordsPlaceholder).to_string()),
-            );
-        } else {
-            // Clone watch_words for the map closure
-            let watch_words_for_map = watch_words.clone();
-            let words_el: Vec<_> = watch_words_for_map
-                .iter()
-                .enumerate()
-                .map(|(idx, w)| {
-                    let word = w.clone();
-                    let is_editing = editing_idx == Some(idx);
-
-                    if is_editing {
-                        // Editing mode: show input field with Save/Cancel buttons
-                        let original = editing_original.cloned().unwrap_or_default();
-                        div()
-                            .px_2()
-                            .py_1()
-                            .rounded(kit::corner(kit::SMALL))
-                            .border_1()
-                            .border_color(theme::rgb(theme::EDGE))
-                            .bg(theme::rgb(theme::RAISED))
-                            .text_size(kit::text(11.))
-                            .flex()
-                            .items_center()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .px_2()
-                                    .py_1()
-                                    .rounded(kit::corner(kit::SMALL))
-                                    .border_1()
-                                    .border_color(theme::rgb(theme::EDGE))
-                                    .bg(theme::rgb(theme::RAISED))
-                                    .text_size(kit::text(11.))
-                                    .child(self.watch_words_text_field.clone()),
-                            )
-                            .child({
-                                let name = tx(Msg::SaveRole);
-                                self.press(
-                                    kit::button(name.clone(), kit::Look::Soft),
-                                    Press::new(format!("watch-word-save-{idx}"), name.clone()),
-                                    cx,
-                                    move |v, _, cx| {
-                                        let server_id =
-                                            v.state.selected_server.clone().unwrap_or_default();
-                                        let new_word = v
-                                            .watch_words_text_field
-                                            .read(cx)
-                                            .text()
-                                            .trim()
-                                            .to_string();
-                                        let current_words = v
-                                            .state
-                                            .notifications
-                                            .as_ref()
-                                            .and_then(|n| n.prefs.as_ref())
-                                            .map(|p| p.watch_words.clone())
-                                            .unwrap_or_default();
-                                        if idx < current_words.len() && !new_word.is_empty() {
-                                            let mut words = current_words;
-                                            words[idx] = new_word;
-                                            // Deduplicate and limit to 10
-                                            words.sort();
-                                            words.dedup();
-                                            words.truncate(10);
-                                            // Do NOT clear editing state here - server response will handle it
-                                            let cmds = v.state.put_watch_words(&server_id, words).0;
-                                            v.dispatch(cmds, cx);
-                                        }
-                                        cx.notify();
-                                    },
-                                )
-                            })
-                            .child({
-                                let name = tx(Msg::ModerationCancel);
-                                self.press(
-                                    kit::button(name.clone(), kit::Look::Soft)
-                                        .text_color(theme::rgb(theme::BAD)),
-                                    Press::new(format!("watch-word-cancel-{idx}"), name.clone()),
-                                    cx,
-                                    move |v, _, cx| {
-                                        // Cancel: restore original word in input, clear editing state
-                                        v.watch_words_text_field
-                                            .update(cx, |f, cx| f.set_text(&original, cx));
-                                        if let Some(n) = v.state.notifications.as_mut() {
-                                            n.editing_watch_word_idx = None;
-                                            n.editing_watch_word_original = None;
-                                        }
-                                        cx.notify();
-                                    },
-                                )
-                            })
-                    } else {
-                        // Normal mode: show word with Edit/Remove buttons
-                        div()
-                            .px_2()
-                            .py_1()
-                            .rounded(kit::corner(kit::SMALL))
-                            .border_1()
-                            .border_color(theme::rgb(theme::EDGE))
-                            .bg(theme::rgb(theme::RAISED))
-                            .text_size(kit::text(11.))
-                            .flex()
-                            .items_center()
-                            .gap_1()
-                            .child(word.clone())
-                            .child({
-                                let name = tx(Msg::EditWatchWord);
-                                self.press(
-                                    kit::button(name.clone(), kit::Look::Soft),
-                                    Press::new(
-                                        format!("watch-word-edit-{idx}"),
-                                        format!("{}: {word}", tx(Msg::EditWatchWord)),
-                                    ),
-                                    cx,
-                                    move |v, _, cx| {
-                                        let current_words = v
-                                            .state
-                                            .notifications
-                                            .as_ref()
-                                            .and_then(|n| n.prefs.as_ref())
-                                            .map(|p| p.watch_words.clone())
-                                            .unwrap_or_default();
-                                        if idx < current_words.len() {
-                                            // Enter editing mode: pre-fill input, set editing state
-                                            v.watch_words_text_field.update(cx, |f, cx| {
-                                                f.set_text(&current_words[idx], cx)
-                                            });
-                                            if let Some(n) = v.state.notifications.as_mut() {
-                                                n.editing_watch_word_idx = Some(idx);
-                                                n.editing_watch_word_original =
-                                                    Some(current_words[idx].clone());
-                                            }
-                                        }
-                                        cx.notify();
-                                    },
-                                )
-                            })
-                            .child({
-                                let name = tx(Msg::RemoveWatchWord);
-                                self.press(
-                                    kit::button(name.clone(), kit::Look::Soft)
-                                        .text_color(theme::rgb(theme::BAD)),
-                                    Press::new(
-                                        format!("watch-word-remove-{idx}"),
-                                        format!("{}: {word}", tx(Msg::RemoveWatchWord)),
-                                    ),
-                                    cx,
-                                    move |v, _, cx| {
-                                        let server_id =
-                                            v.state.selected_server.clone().unwrap_or_default();
-                                        let current_words = v
-                                            .state
-                                            .notifications
-                                            .as_ref()
-                                            .and_then(|n| n.prefs.as_ref())
-                                            .map(|p| p.watch_words.clone())
-                                            .unwrap_or_default();
-                                        if idx < current_words.len() {
-                                            let mut words = current_words;
-                                            words.remove(idx);
-                                            let cmds = v.state.put_watch_words(&server_id, words).0;
-                                            v.dispatch(cmds, cx);
-                                        }
-                                        cx.notify();
-                                    },
-                                )
-                            })
-                    }
-                })
-                .collect();
-            panel = panel.child(div().flex().flex_wrap().gap_1().children(words_el));
-            // Clear all button (disabled while editing)
-            if editing_idx.is_none() {
-                panel = panel.child(div().px_3().py_1().child({
-                    let name = tx(Msg::ClearWatchWords);
-                    self.press(
-                        kit::button(name.clone(), kit::Look::Soft)
-                            .text_color(theme::rgb(theme::BAD)),
-                        Press::new("watch-words-clear", name.clone()),
-                        cx,
-                        move |v, _, cx| {
-                            let server_id = v.state.selected_server.clone().unwrap_or_default();
-                            let cmds = v.state.put_watch_words(&server_id, vec![]).0;
-                            v.dispatch(cmds, cx);
-                            cx.notify();
-                        },
-                    )
-                }));
-            }
-        }
-        // Watch words input (only for adding new words, not when editing)
-        if editing_idx.is_none() {
-            panel = panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .flex()
-                    .gap_1()
-                    .child(
-                        div()
-                            .flex_1()
-                            .px_2()
-                            .py_1()
-                            .rounded(kit::corner(kit::SMALL))
-                            .border_1()
-                            .border_color(theme::rgb(theme::EDGE))
-                            .bg(theme::rgb(theme::RAISED))
-                            .text_size(kit::text(11.))
-                            .child(self.watch_words_text_field.clone()),
-                    )
-                    .child({
-                        let name = i18n::t(Msg::Add);
-                        self.press(
-                            kit::button(name, kit::Look::Soft),
-                            Press::new("watch-words-add", name),
-                            cx,
-                            move |v, _, cx| {
-                                let server_id = v.state.selected_server.clone().unwrap_or_default();
-                                let watch_words_text =
-                                    v.watch_words_text_field.read(cx).text().trim().to_string();
-                                let new_words: Vec<String> = watch_words_text
-                                    .split_whitespace()
-                                    .map(|w| w.to_string())
-                                    .collect();
-                                if !new_words.is_empty() {
-                                    let current_words = v
-                                        .state
-                                        .notifications
-                                        .as_ref()
-                                        .and_then(|n| n.prefs.as_ref())
-                                        .map(|p| p.watch_words.clone())
-                                        .unwrap_or_default();
-                                    let mut all_words = current_words;
-                                    all_words.extend(new_words);
-                                    // Deduplicate and limit to 10
-                                    all_words.sort();
-                                    all_words.dedup();
-                                    all_words.truncate(10);
-                                    let cmds = v.state.put_watch_words(&server_id, all_words).0;
-                                    v.dispatch(cmds, cx);
-                                    // Clear input after adding
-                                    v.watch_words_text_field
-                                        .update(cx, |f, cx| f.set_text("", cx));
-                                }
-                                cx.notify();
-                            },
-                        )
-                    }),
-            );
-        }
-        Some(panel.into_any_element())
     }
 
     /// Native moderation panel (workstream G7): reports, audit log, member actions.
@@ -2961,14 +2369,37 @@ impl ClientView {
             .on_action(cx.listener(|v, _: &SafeLook, _, cx| v.safe_look(cx)))
             .child(
                 div()
-                    .w(px(360.))
-                    .p_4()
+                    .w(px(380.))
+                    .max_w(gpui::relative(0.94))
+                    .p_6()
                     .flex()
                     .flex_col()
-                    .gap_3()
+                    .gap_4()
                     .bg(theme::rgb(theme::PANEL))
-                    .rounded(px(8.))
-                    .child(div().text_size(kit::text(20.)).child("Bridge"))
+                    .border(kit::line().max(px(1.)))
+                    .border_color(theme::rgb(theme::EDGE))
+                    .rounded(kit::corner(kit::CARD))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_3()
+                            .child(
+                                div()
+                                    .size(px(40.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(kit::corner(kit::ROUND))
+                                    .bg(theme::rgb(theme::CHOSEN))
+                                    .child(icons::icon(
+                                        Icon::Message,
+                                        22.,
+                                        theme::rgb(theme::STRONG),
+                                    )),
+                            )
+                            .child(kit::headline(kit::title("Bridge")).text_size(kit::text(20.))),
+                    )
                     .children(form.map(|f| self.form_view(&f, cx))),
             )
             .child(publish_tree(this))
@@ -3028,14 +2459,8 @@ impl ClientView {
         let thread_pane = self.state.inbox.thread.as_ref().map(|p| {
             let title = match (&p.thread, &p.error) {
                 (_, Some(e)) => i18n::tf(Msg::ThreadOpenFailed, &[("error", e)]),
-                (Some(t), None) => format!(
-                    "🧵 {}",
-                    if t.name.is_empty() {
-                        i18n::t(Msg::ThreadTitle)
-                    } else {
-                        t.name.as_str()
-                    }
-                ),
+                (Some(t), None) if t.name.is_empty() => i18n::t(Msg::ThreadTitle).to_string(),
+                (Some(t), None) => t.name.clone(),
                 (None, None) => i18n::t(Msg::ThreadOpening).to_string(),
             };
             let target_thread = self.state.inbox.target == ComposerTarget::Thread;
@@ -3054,22 +2479,16 @@ impl ClientView {
                 .border_color(theme::rgb(theme::LINE))
                 .bg(kit::ground(theme::CHAT))
                 .child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .flex()
-                        .justify_between()
-                        .font_weight(FontWeight::BOLD)
-                        .child(title)
-                        .child({
-                            let name = "✕";
-                            self.press(
-                                div().px_1().child(name),
-                                Press::new("thread-close", i18n::t(Msg::Close)),
-                                cx,
-                                move |v, _, cx| v.act(|s| s.close_thread(), cx),
-                            )
-                        }),
+                    shell::pane_head(Icon::Message, title)
+                        .child(self.icon_button(
+                            Press::new("thread-close", i18n::t(Msg::Close)),
+                            Icon::Close,
+                            false,
+                            cx,
+                            |v, _, cx| v.act(|s| s.close_thread(), cx),
+                        ))
+                        .border_b(kit::line())
+                        .border_color(theme::rgb(theme::LINE)),
                 )
                 .child(
                     div()
@@ -3116,33 +2535,21 @@ impl ClientView {
                         .child(thread_list.size_full())
                         .child(a11y::track(a11y::THREAD_LIST.0, &self.bounds)),
                 )
-                .child({
-                    let name = if target_thread {
-                        i18n::t(Msg::ComposerTargetThread)
-                    } else {
-                        i18n::t(Msg::ComposerTargetChannel)
-                    };
-                    self.press(
-                        div()
-                            .mx_3()
-                            .mb_2()
-                            .px_2()
-                            .rounded(px(4.))
-                            .bg(theme::rgb(if target_thread {
-                                theme::MARKED
-                            } else {
-                                theme::PANEL
-                            }))
-                            .text_size(kit::text(12.))
-                            .child(name),
-                        Press::new("thread-target", name),
+                .children((!target_thread).then(|| {
+                    let name = i18n::t(Msg::ComposerTargetThread);
+                    let press = Press::new("thread-target", name);
+                    let look = kit::button(name, kit::Look::Soft);
+                    div().p_3().flex().justify_center().child(self.press(
+                        look,
+                        press,
                         cx,
-                        move |v, _, cx| {
-                            v.state.set_composer_target(!target_thread);
+                        |v, window, cx| {
+                            v.state.set_composer_target(true);
+                            window.focus(&v.composer.focus_handle(cx));
                             cx.notify();
                         },
-                    )
-                })
+                    ))
+                }))
         });
         let in_forum = self.state.forum_channel().is_some();
         let render_list = messages;
@@ -3386,26 +2793,64 @@ impl ClientView {
                 (add.map(|add| group().child(add)), after)
             }
         };
-        div().flex_none().px_4().pb_4().child(
+        div()
+            .flex_none()
+            .px_4()
+            .pb_4()
+            .children(self.where_it_goes(cx))
+            .child(
+                div()
+                    .flex()
+                    .items_end()
+                    .gap_1()
+                    .p_1()
+                    .rounded(kit::corner(kit::CARD))
+                    .border_1()
+                    .border_color(theme::rgb(theme::LINE))
+                    .bg(theme::rgb(theme::COMPOSER))
+                    .children(before)
+                    .child(
+                        div()
+                            .relative()
+                            .flex_1()
+                            .min_w_0()
+                            .child(self.composer.clone())
+                            .child(a11y::track(a11y::COMPOSER.0, &self.bounds)),
+                    )
+                    .child(after),
+            )
+    }
+
+    /// Said above the composer while it does not write to what is in the middle of the window.
+    fn where_it_goes(&self, cx: &Context<Self>) -> Option<gpui::Div> {
+        let pane = self.state.inbox.thread.as_ref()?;
+        let forum = self.state.forum_channel().is_some();
+        if self.state.inbox.target != ComposerTarget::Thread || forum {
+            return None;
+        }
+        let name = pane.thread.as_ref().map(|t| t.name.as_str());
+        let name = name.filter(|name| !name.is_empty());
+        let name = name.unwrap_or(i18n::t(Msg::ThreadTitle));
+        let words = i18n::tf(Msg::ComposerInThread, &[("name", name)]);
+        let back = i18n::t(Msg::ComposerTargetChannel);
+        let press = Press::new("thread-target", back);
+        let look = kit::button(back, kit::Look::Soft).min_h(px(24.));
+        let back = self.press(look, press, cx, |v, window, cx| {
+            v.state.set_composer_target(false);
+            window.focus(&v.composer.focus_handle(cx));
+            cx.notify();
+        });
+        let words = kit::quiet(words).flex_1().min_w_0().truncate();
+        Some(
             div()
                 .flex()
-                .items_end()
-                .gap_1()
-                .p_1()
-                .rounded(kit::corner(kit::CARD))
-                .border_1()
-                .border_color(theme::rgb(theme::LINE))
-                .bg(theme::rgb(theme::COMPOSER))
-                .children(before)
-                .child(
-                    div()
-                        .relative()
-                        .flex_1()
-                        .min_w_0()
-                        .child(self.composer.clone())
-                        .child(a11y::track(a11y::COMPOSER.0, &self.bounds)),
-                )
-                .child(after),
+                .items_center()
+                .gap_2()
+                .px_2()
+                .pb_1()
+                .child(icons::icon(Icon::Reply, 15., theme::rgb(theme::MENTION)))
+                .child(words)
+                .child(back),
         )
     }
 
@@ -3533,19 +2978,7 @@ impl ClientView {
                 v.dispatch(cmds, cx);
                 cx.notify();
             }))
-            .on_action(cx.listener(|v, _: &PutWatchWords, _, cx| {
-                let server_id = v.state.selected_server.clone().unwrap_or_default();
-                let watch_words_text = v.watch_words_text_field.read(cx).text().trim().to_string();
-                let words: Vec<String> = watch_words_text
-                    .split_whitespace()
-                    .map(|w| w.to_string())
-                    .collect();
-                if !words.is_empty() {
-                    let cmds = v.state.put_watch_words(&server_id, words).0;
-                    v.dispatch(cmds, cx);
-                }
-                cx.notify();
-            }))
+            .on_action(cx.listener(|v, _: &PutWatchWords, _, cx| v.submit_watch_words(cx)))
             .on_action(cx.listener(|v, _: &LoadRoles, _, cx| {
                 let server_id = v.state.selected_server.clone().unwrap_or_default();
                 let cmds = v.state.load_roles(&server_id);

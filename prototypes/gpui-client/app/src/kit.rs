@@ -156,6 +156,75 @@ pub fn overline(words: impl Into<SharedString>) -> Div {
         .child(words.into())
 }
 
+/// One thing of a list, or what belongs together in a panel.
+pub fn card() -> Div {
+    div()
+        .flex_none()
+        .p_3()
+        .flex()
+        .flex_col()
+        .gap_1p5()
+        .rounded(corner(ROUND))
+        .bg(theme::rgb(theme::RAISED))
+}
+
+/// The name of something.
+pub fn strong(words: impl Into<SharedString>) -> Div {
+    div()
+        .min_w_0()
+        .truncate()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(theme::rgb(theme::STRONG))
+        .child(words.into())
+}
+
+/// The name of a card, on a line of its own.
+pub fn title(words: impl Into<SharedString>) -> Div {
+    div()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(theme::rgb(theme::STRONG))
+        .child(words.into())
+}
+
+/// What is said about it.
+pub fn quiet(words: impl Into<SharedString>) -> Div {
+    div()
+        .text_size(text(LABEL))
+        .text_color(theme::rgb(theme::MUTED))
+        .child(words.into())
+}
+
+/// Something that is on or off, with its name.
+pub fn tick(label: impl Into<SharedString>, on: bool) -> Div {
+    let mark = div()
+        .flex_none()
+        .size(px(18.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(corner(SMALL).min(px(6.)))
+        .border(line().max(px(1.)))
+        .border_color(theme::rgb(if on {
+            theme::CHOSEN_EDGE
+        } else {
+            theme::MUTED
+        }))
+        .when(on, |d| {
+            d.bg(theme::rgb(theme::CHOSEN))
+                .child(icon(Icon::Check, 13., theme::rgb(theme::STRONG)))
+        });
+    div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .min_h(px(28.))
+        .px_1()
+        .rounded(corner(SMALL))
+        .hover(|d| d.bg(theme::rgb(theme::BUTTON)))
+        .child(mark)
+        .child(label.into())
+}
+
 /// Something people do together, above the conversation. `end` stands at the end of its title.
 pub fn scene(
     id: &'static str,

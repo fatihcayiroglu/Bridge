@@ -4,12 +4,26 @@ use std::sync::Arc;
 
 use gpui::{AnyElement, Context, Image, ImageFormat, IntoElement, div, img, prelude::*, px};
 
-use super::view::{GREY, RED, heading, line, panel, row, state_of};
+use super::view::{GREY, RED, line, panel, row, state_of};
 use super::{SecurityStep, SecurityWords};
 use crate::i18n::{self, Msg, t, tf};
+use crate::icons::{Icon, icon};
+use crate::kit;
+use crate::press::Press;
 use crate::state::Command;
 use crate::theme;
 use crate::ui::ClientView;
+
+/// One concern of the panel.
+fn part(sign: Icon, paint: theme::Paint, title: Msg) -> gpui::Div {
+    let head = div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .child(icon(sign, 18., theme::rgb(paint)))
+        .child(kit::strong(t(title)));
+    kit::card().child(head)
+}
 
 impl ClientView {
     pub(crate) fn step_security(&mut self, step: Option<SecurityStep>, cx: &mut Context<Self>) {
@@ -47,6 +61,7 @@ impl ClientView {
     pub(crate) fn security_panel(&self, cx: &Context<Self>) -> AnyElement {
         let security = &self.state.social.security;
         let mut view = panel("security-panel")
+            .gap_3()
             .children(
                 crate::forms::security(i18n::locale(), &self.state)
                     .map(|form| self.form_view(&form, cx)),
@@ -97,27 +112,33 @@ impl ClientView {
                     cx,
                 ));
             }
-            view = view
-                .child(heading(t(Msg::TwoFactor)))
-                .child(line(two, GREY))
-                .child(buttons)
-                .child(heading(t(Msg::Passkeys)));
-            if page.passkeys.is_empty() {
-                view = view.child(line(t(Msg::PasskeysNone), GREY));
-            }
-            view = view.children(page.passkeys.iter().map(|key| {
+            let sign = if on { Icon::ShieldCheck } else { Icon::Shield };
+            let paint = if on { theme::GOOD } else { theme::WARN };
+            view = view.child(
+                part(sign, paint, Msg::TwoFactor)
+                    .child(line(two, GREY))
+                    .child(buttons),
+            );
+            let none = page.passkeys.is_empty();
+            let none = none.then(|| line(t(Msg::PasskeysNone), GREY));
+            let keys = page.passkeys.iter().map(|key| {
                 let id = &key.id;
                 let name = SecurityStep::PasskeyName(id.clone());
                 let gone = SecurityStep::PasskeyDelete(id.clone());
                 let rename = format!("passkey-name-{id}");
                 let delete = format!("passkey-delete-{id}");
                 row()
-                    .child(key.name.clone())
+                    .child(kit::strong(key.name.clone()).flex_1())
                     .child(self.step_button(&rename, Msg::AssetRename, &key.name, name, cx))
                     .when(own, |row| {
                         row.child(self.step_button(&delete, Msg::Delete, &key.name, gone, cx))
                     })
-            }));
+            });
+            view = view.child(
+                part(Icon::Lock, theme::SIGN, Msg::Passkeys)
+                    .children(none)
+                    .children(keys),
+            );
         }
         let email = match self.state.own_email() {
             None => t(Msg::EmailNone).to_string(),
@@ -145,23 +166,30 @@ impl ClientView {
         });
         let all = SecurityStep::Everywhere;
         let end = SecurityStep::DeleteAccount;
-        view.child(heading(t(Msg::AccountEmail)))
-            .child(line(email, GREY))
-            .child(email_buttons)
-            .child(heading(t(Msg::Sessions)))
-            .child(
-                row()
-                    .when(own, |row| {
-                        let step = SecurityStep::Password;
-                        row.child(self.step_button("password", Msg::PasswordChange, "", step, cx))
-                    })
-                    .child(out)
-                    .child(self.step_button("everywhere", Msg::SignOutEverywhere, "", all, cx))
-                    .when(own, |row| {
-                        row.child(self.step_button("delete", Msg::AccountDelete, "", end, cx))
-                    }),
-            )
-            .into_any_element()
+        let sessions = row()
+            .when(own, |row| {
+                let step = SecurityStep::Password;
+                row.child(self.step_button("password", Msg::PasswordChange, "", step, cx))
+            })
+            .child(out)
+            .child(self.step_button("everywhere", Msg::SignOutEverywhere, "", all, cx));
+        let gone = own.then(|| {
+            let name = t(Msg::AccountDelete);
+            let look = kit::button(name, kit::Look::Danger);
+            let press = Press::new("security-delete", name);
+            let button = self.press(look, press, cx, move |v, _, cx| {
+                v.step_security(Some(end.clone()), cx)
+            });
+            part(Icon::Warning, theme::BAD, Msg::AccountDelete).child(row().child(button))
+        });
+        view.child(
+            part(Icon::Message, theme::SIGN, Msg::AccountEmail)
+                .child(line(email, GREY))
+                .child(email_buttons),
+        )
+        .child(part(Icon::User, theme::SIGN, Msg::Sessions).child(sessions))
+        .children(gone)
+        .into_any_element()
     }
 
     /// The key as a picture to be photographed by the authenticator app. Its letters stand in the

@@ -792,6 +792,8 @@ fn threads_open_reply_and_count_each_reply_once() {
             parent_message_id: "a1".into()
         })]
     );
+    // The thread is on its way: an answer written meanwhile waits, and does not go to the channel.
+    assert!(s.submit("yanıt", 9.0).is_empty());
     let thread: Thread = de!(
         json!({"_id": "t1", "channelId": "c1", "serverId": "s1", "parentMessageId": "a1", "name": "merhaba"})
     );
@@ -804,7 +806,6 @@ fn threads_open_reply_and_count_each_reply_once() {
         messages: vec![],
         older: false,
     }));
-    s.set_composer_target(true);
     let cmds = s.submit("yanıt", 10.0);
     let nonce = nonce_of(&cmds);
     assert_eq!(

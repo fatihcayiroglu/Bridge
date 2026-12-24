@@ -68,6 +68,17 @@ pub struct Face {
 }
 
 impl Face {
+    /// From who caused a notice.
+    pub fn of_sender(sender: &bridge_net::InboxSender) -> Self {
+        let color = sender.avatar_color.as_deref();
+        let color = color.and_then(|c| c.strip_prefix('#'));
+        let color = color.filter(|c| c.len() == 6);
+        Self {
+            picture: sender.avatar_url.clone().filter(|url| !url.is_empty()),
+            color: color.and_then(|c| u32::from_str_radix(c, 16).ok()),
+        }
+    }
+
     /// From anything the server describes a person in.
     pub fn of(fields: &serde_json::Map<String, serde_json::Value>) -> Self {
         let text = |key| fields.get(key).and_then(|v| v.as_str());

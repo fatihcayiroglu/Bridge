@@ -322,7 +322,12 @@ impl ClientView {
             )
         });
         row()
-            .children(picture.map(|p| img(p).max_w(px(PICTURE)).max_h(px(PICTURE))))
+            .children(
+                (key != "own")
+                    .then_some(picture)
+                    .flatten()
+                    .map(|p| img(p).max_w(px(PICTURE)).max_h(px(PICTURE))),
+            )
             .child(choose)
             .children(remove)
     }

@@ -234,6 +234,10 @@ impl ClientView {
     pub(super) fn compose_items(&self) -> Vec<Item> {
         let mut items = vec![];
         let forum = self.state.forum_channel().is_some();
+        // A thread takes words only; these would all go to the channel.
+        if self.state.inbox.target == ComposerTarget::Thread {
+            return items;
+        }
         if self.state.channel_on_screen().is_some() && !forum {
             items.push(Item::new(
                 "attach",

@@ -92,6 +92,7 @@ pub enum Field {
     ActionReason,
     /// The film of Watch Together: it belongs to no form.
     WatchVideo,
+    WatchWords,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -166,7 +167,7 @@ impl Field {
         matches!(self, Field::MemberMeant | Field::ActionReason)
     }
 
-    pub const ALL: [Field; 60] = [
+    pub const ALL: [Field; 61] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -227,6 +228,7 @@ impl Field {
         Field::MemberMeant,
         Field::ActionReason,
         Field::WatchVideo,
+        Field::WatchWords,
     ];
 
     pub fn id(self) -> NodeId {
@@ -293,6 +295,7 @@ impl Field {
             Field::MemberMeant => Msg::MemberNameOrId,
             Field::ActionReason => Msg::ModerationReason,
             Field::WatchVideo => Msg::WatchLink,
+            Field::WatchWords => Msg::WatchWords,
         }
     }
 }
@@ -496,6 +499,29 @@ pub struct Form {
     pub error: Option<String>,
 }
 
+/// Whether `host`, with its port, is this very computer.
+fn on_this_computer(host: &str) -> bool {
+    let host = host.split('/').next().unwrap_or_default();
+    let name = match host.strip_prefix('[') {
+        Some(rest) => rest.split(']').next().unwrap_or_default(),
+        None => host.split(':').next().unwrap_or_default(),
+    };
+    let address = name.parse::<std::net::IpAddr>();
+    name == "localhost" || address.is_ok_and(|address| address.is_loopback())
+}
+
+/// The server a password is about to be given to, and whether others can read it on the way.
+fn which_server(l: Locale, address: &str) -> Option<String> {
+    let (scheme, host) = address.split_once("://")?;
+    let host = host.trim_end_matches('/').rsplit('@').next()?;
+    let server = i18n::text(l, Msg::SignInServer).replace("{server}", host);
+    if scheme == "https" || on_this_computer(host) {
+        return Some(server);
+    }
+    let open = i18n::text(l, Msg::SignInOpenLine);
+    Some(format!("{server}\n⚠ {open}"))
+}
+
 /// The form on screen now, if any.
 pub fn current(l: Locale, state: &AppState) -> Option<Form> {
     let tx = |m| i18n::text(l, m).to_string();
@@ -511,7 +537,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
     Some(match &state.sign_in {
         SignIn::Pending => form(Some(tx(Msg::SignInPending)), &[], &[], &None),
         SignIn::Credentials { error } => form(
-            None,
+            which_server(l, &state.address),
             &[Field::User, Field::Password],
             &[Button::SignIn],
             error,
@@ -1145,8 +1171,12 @@ pub enum Intent {
 pub fn loose(state: &AppState) -> Vec<Field> {
     let me = state.me_id().unwrap_or_default();
     let host = state.watch.as_ref().is_some_and(|w| w.is_host(me));
-    let shown = host && state.sign_in == SignIn::SignedIn;
-    shown.then_some(Field::WatchVideo).into_iter().collect()
+    let signed_in = state.sign_in == SignIn::SignedIn;
+    let prefs = state.notifications.as_ref().and_then(|n| n.prefs.as_ref());
+    let words = state.is_panel_open(Panel::NotificationPrefs) && prefs.is_some();
+    let film = (host && signed_in).then_some(Field::WatchVideo);
+    let words = (words && signed_in && !covered(state)).then_some(Field::WatchWords);
+    film.into_iter().chain(words).collect()
 }
 
 fn of_field(field: Field, action: Action, value: Option<String>) -> Option<Intent> {
@@ -1235,6 +1265,7 @@ impl ClientView {
             Field::MemberMeant => &self.moderation_target,
             Field::ActionReason => &self.moderation_reason,
             Field::WatchVideo => &self.watch_video,
+            Field::WatchWords => &self.watch_words_text_field,
             Field::RoleName => &self.role_name_text_field,
             Field::RoleColor => &self.role_color_text_field,
             Field::AccountPassword => &self.security_fields[0],
@@ -1649,6 +1680,32 @@ impl ClientView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_password_that_others_could_read_is_warned_about() {
+        let said = |address: &str| which_server(Locale::En, address);
+        assert_eq!(said(""), None);
+        assert_eq!(
+            said("https://bridge.example/"),
+            Some("Server: bridge.example".into())
+        );
+        for here in [
+            "http://localhost:3901",
+            "http://127.0.0.1:3901",
+            "http://[::1]:3901",
+        ] {
+            assert!(!said(here).unwrap().contains('⚠'), "{here}");
+        }
+        for open in [
+            "http://bridge.example",
+            "http://192.168.1.4:3901",
+            "http://localhost.example",
+            "http://localhost@bridge.example",
+            "http://[2001:db8::1]:3901",
+        ] {
+            assert!(said(open).unwrap().contains('⚠'), "{open}");
+        }
+    }
 
     #[test]
     fn ids_do_not_overlap() {
