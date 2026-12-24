@@ -152,6 +152,7 @@ describe('PostgreSQL migration runner executable contract', () => {
   it('refuses legacy source before creating the ledger or running an UP file', async () => {
     mockClient.query.mockImplementation(async (sql: unknown, params?: unknown[]) => {
       const text = String(sql);
+      if (text.includes('pg_try_advisory_lock')) return { rows: [{ taken: true }] };
       // Not one of our own installations that was cut off either.
       if (params?.[0] === 'bridge_first_installation') return { rows: [{ there: false }] };
       if (text.includes('to_regclass(format')) {
@@ -165,13 +166,31 @@ describe('PostgreSQL migration runner executable contract', () => {
     run('up');
     await settleUntil(() => exitSpy.mock.calls.length > 0);
 
-    expect(mockClient.query).toHaveBeenCalledTimes(2);
+    expect(mockClient.query).toHaveBeenCalledTimes(3);
     for (const [sql] of mockClient.query.mock.calls) expect(String(sql).trim()).toMatch(/^SELECT\s/i);
     expect(mockFs.readFileSync).not.toHaveBeenCalled();
     expect(stderr.mock.calls.map(c => String(c[0])).join(''))
       .toContain('BRIDGE_UPGRADE_SOURCE_UNVERIFIED');
     expect(mockClient.end).toHaveBeenCalledTimes(1);
     expect(exitSpy).toHaveBeenCalledWith(1);
+  });
+
+  it.each(['up', 'down', 'rollback'])('%s waits for the schema lock before it looks at the database', async (command) => {
+    baseQuery(['001_first.sql', '002_second.sql']);
+    run(command, command === 'rollback' ? '1' : undefined);
+    await settleUntil(() => mockClient.end.mock.calls.length === 1);
+    // The answer of the mock says that somebody else has the lock.
+    const sqls = mockClient.query.mock.calls.map(c => String(c[0]));
+    expect(sqls[0]).toContain('pg_try_advisory_lock');
+    expect(sqls[1]).toBe('SELECT pg_advisory_lock($1)');
+    expect(stdout.mock.calls.map(c => String(c[0])).join('')).toContain('sıra bekleniyor');
+  });
+
+  it('status does not wait for the lock', async () => {
+    baseQuery(['001_first.sql']);
+    run('status');
+    await settleUntil(() => mockClient.end.mock.calls.length === 1);
+    expect(mockClient.query.mock.calls.some(c => String(c[0]).includes('advisory'))).toBe(false);
   });
 
   it('reports a no-op cleanly when all migrations are already applied', async () => {

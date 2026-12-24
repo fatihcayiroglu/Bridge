@@ -103,7 +103,8 @@ function pgUserHome() {
 }
 
 export function runPg(cmd, args, opts = {}) {
-  if (!PG_USER) return run(cmd, args, opts);
+  // Without a locale PostgreSQL refuses to start on macOS ("postmaster became multithreaded during startup").
+  if (!PG_USER) return run(cmd, args, { env: { ...process.env, LC_ALL: process.env.LC_ALL || 'C' }, ...opts });
   const dIdx = args.indexOf('-D');
   if (dIdx >= 0) ensureTraversable(path.dirname(args[dIdx + 1]));
   return run('runuser', ['-u', PG_USER, '--', cmd, ...args], opts);

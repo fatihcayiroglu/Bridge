@@ -10,7 +10,7 @@
 //   4. Ek TypeScript sabitleri gerekiyorsa migrations_pg/NNN_..._inline.ts yaz
 //      ve import'u bu dosyanın BAŞINA ekle (diğer import'larla birlikte).
 
-import { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import logger from '../../lib/logger';
 import { BOT_MARKETPLACE_TABLES } from '../migrations_pg/010_bot_marketplace_inline';
 import {
@@ -1620,10 +1620,10 @@ function classifyMigrationError(msg: string): 'expected' | 'legacy' | 'defect' {
   return 'defect';
 }
 
-async function runMigrationList(pool: Pool, sqls: string[], label: string): Promise<void> {
+async function runMigrationList(db: Pool | PoolClient, sqls: string[], label: string): Promise<void> {
   for (const sql of sqls) {
     try {
-      await pool.query(sql);
+      await db.query(sql);
     } catch (e) {
       const msg = (e as Error).message;
       const kind = classifyMigrationError(msg);
@@ -1650,9 +1650,10 @@ async function runMigrationList(pool: Pool, sqls: string[], label: string): Prom
   }
 }
 
-export async function runInlineMigrations(pool: Pool): Promise<void> {
-  await runMigrationList(pool, COLUMN_MIGRATIONS, 'column-migration');
-  await runMigrationList(pool, EXTRA_TABLES, 'extra-table');
+/** Boot passes the session that holds the schema lock (schemaLock.ts), never the pool. */
+export async function runInlineMigrations(db: Pool | PoolClient): Promise<void> {
+  await runMigrationList(db, COLUMN_MIGRATIONS, 'column-migration');
+  await runMigrationList(db, EXTRA_TABLES, 'extra-table');
   // P5 FED-01: COLUMN_MIGRATIONS also alters tables that EXTRA_TABLES creates
   // (ap_follows "accepted"/"actorInbox", the messages FTS index). On a fresh
   // database those statements ran before the tables existed, were skipped as
@@ -1660,7 +1661,7 @@ export async function runInlineMigrations(pool: Pool): Promise<void> {
   // ActivityPub Follow failed with 500 until the process happened to restart.
   // The list is idempotent (IF NOT EXISTS), so a second pass makes the first
   // boot's schema identical to every later boot's.
-  await runMigrationList(pool, COLUMN_MIGRATIONS, 'column-migration');
+  await runMigrationList(db, COLUMN_MIGRATIONS, 'column-migration');
   // FK'ler EN SON: hedef tablolarin var oldugundan emin olunur.
-  await runMigrationList(pool, USER_FK_MIGRATIONS, 'user-fk');
+  await runMigrationList(db, USER_FK_MIGRATIONS, 'user-fk');
 }

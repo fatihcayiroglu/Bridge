@@ -2,7 +2,7 @@
 // scripts/selfhost/run.mjs — self-hosting evidence against real processes.
 //
 //   node scripts/selfhost/run.mjs [--scenarios fresh,smoke,restart,config,upgrade,backup,
-//                                              crash,migrate,corrupt,pitr,egress]
+//                                              crash,migrate,upgradecut,corrupt,pitr,egress]
 //                                 [--previous DIR] [--work DIR] [--out DIR]
 //
 // Every check is PASS / FAIL / BLOCKED / SKIPPED / MEASURED. Only PASS passes.
@@ -22,7 +22,7 @@ import * as faults from './lib/faults.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : d; };
-const ALL = ['fresh', 'smoke', 'restart', 'config', 'upgrade', 'backup', 'crash', 'migrate', 'corrupt', 'pitr', 'egress'];
+const ALL = ['fresh', 'smoke', 'restart', 'config', 'upgrade', 'backup', 'crash', 'migrate', 'upgradecut', 'corrupt', 'pitr', 'egress'];
 const selected = opt('scenarios', ALL.join(',')).split(',').map((s) => s.trim()).filter(Boolean);
 const workDir = opt('work', fs.mkdtempSync(path.join(os.tmpdir(), 'bridge-selfhost-')));
 const outDir = opt('out', path.join(workDir, 'report'));
@@ -47,6 +47,8 @@ function errorLinesMentioningMissingSchema(logFile) {
     try { return JSON.parse(l).level >= 40; } catch { return false; }
   });
 }
+
+const previousBuilt = () => Boolean(previousDir) && fs.existsSync(path.join(previousDir, 'server/dist/index.js'));
 
 const instances = [];
 // Linux's default ephemeral ports often include 56100..56199. Using those
@@ -154,7 +156,7 @@ const scenarios = {
   },
 
   async upgrade() {
-    if (!previousDir || !fs.existsSync(path.join(previousDir, 'server/dist/index.js'))) {
+    if (!previousBuilt()) {
       record('upgrade', 'SH-UPGRADE-00', 'previous release available (built checkout)', 'BLOCKED', 'pass --previous DIR (a built checkout of the previous release)');
       return;
     }
@@ -282,6 +284,10 @@ const scenarios = {
 
   crash: () => faults.crash({ newInstance, record }),
   migrate: () => faults.migrate({ newInstance, record, migrations: MIGRATION_FILES }),
+  async upgradecut() {
+    if (!previousBuilt()) { record('upgradecut', 'SH-UPCUT-00', 'previous release available (built checkout)', 'BLOCKED', 'pass --previous DIR (a built checkout of the previous release)'); return; }
+    await faults.upgradeCut({ newInstance, record, migrations: MIGRATION_FILES, previousDir });
+  },
   corrupt: () => faults.corrupt({ newInstance, record, workDir }),
   pitr: () => faults.pitr({ newInstance, record, workDir }),
 

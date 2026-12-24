@@ -8,7 +8,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { REPO, sleep, waitFor } from './instance.mjs';
 import { runPg } from '../../multinode/lib/cluster.mjs';
 import { connectSocket, login, makeServer, register, request, sendMessage } from '../../multinode/lib/client.mjs';
@@ -110,6 +110,21 @@ export async function crash({ newInstance, record }) {
   await inst.destroy();
 }
 
+/**
+ * Holds whoever applies `file` inside its transaction, until `release`. It waits inside the database for the list
+ * of migrations to appear: asked for from outside, a quick machine is through before the answer is there.
+ */
+function hold(inst, file) {
+  const sql = `DO $hold$ BEGIN
+    WHILE NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = 'schema_migrations' AND relkind = 'r') LOOP PERFORM pg_sleep(0.002); END LOOP;
+    CREATE FUNCTION hold_here() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(3); RETURN NEW; END $$;
+    CREATE TRIGGER hold_here BEFORE INSERT ON schema_migrations FOR EACH ROW WHEN (NEW.id = '${file}') EXECUTE FUNCTION hold_here();
+  END $hold$`;
+  spawn(path.join(inst.pgBin, 'psql'), ['-h', '127.0.0.1', '-p', String(inst.pgPort), '-U', 'bridge', '-d', 'bridge', '-qc', sql], { env: pgEnv(inst), stdio: 'ignore' });
+}
+const release = (inst) => inst.psql('bridge', 'DROP TRIGGER hold_here ON schema_migrations; DROP FUNCTION hold_here()');
+const insideStep = (inst) => count(inst, "SELECT count(*) FROM pg_stat_activity WHERE datname = 'bridge' AND state = 'active' AND wait_event = 'PgSleep' AND query LIKE 'INSERT INTO schema_migrations%'");
+
 export async function migrate({ newInstance, record, migrations }) {
   const say = (id, name, ok, detail) => record('migrate', id, name, ok ? 'PASS' : 'FAIL', detail);
   const inst = await started(newInstance, 'migrate');
@@ -123,15 +138,18 @@ export async function migrate({ newInstance, record, migrations }) {
   for (const [n, [what, at]] of [['server', 1], ['server', Math.floor(total / 3)], ['database', Math.floor(total * 0.7)]].entries()) {
     inst.psql('postgres', 'DROP DATABASE bridge WITH (FORCE)');
     inst.psql('postgres', 'CREATE DATABASE bridge OWNER bridge');
+    hold(inst, migrations[at]);
     const boot = inst.start({ tag: `cut-${n}`, readyTimeoutMs: 20_000 }).then(() => 'ready', () => 'gone');
-    while (done() < at && !inst.app.exited) await sleep(1);
+    await waitFor(() => insideStep(inst) > 0, { timeoutMs: 20_000, intervalMs: 5, label: `the server inside ${migrations[at]}` });
     if (what === 'database') kill9(inst);
     else inst.app.proc.kill('SIGKILL');
     const end = await boot;
     if (!inst.app.exited) await inst.stop({ signal: 'SIGKILL' });
     if (what === 'database') await pgBack(inst);
+    await waitFor(() => insideStep(inst) === 0, { timeoutMs: 10_000 });
     const left = done();
-    say(`SH-MIG-${n}A`, `${what} killed in the middle of the migrations`, left >= at && left < total && end !== 'ready', `${left} of ${total} applied; server: ${end}`);
+    release(inst);
+    say(`SH-MIG-${n}A`, `${what} killed in the middle of the migrations`, left === at && end !== 'ready', `${left} of ${total} applied; server: ${end}`);
     await inst.start({ tag: `on-${n}` });
     await inst.stop();
     const now = schemaOf(inst);
@@ -266,5 +284,123 @@ export async function pitr({ newInstance, record, workDir }) {
   let up = true;
   try { await inst.startPg(); } catch { up = false; }
   say('SH-PITR-04', 'a moment the archive does not reach is refused, not answered with less', !up, up ? 'it started' : 'PostgreSQL did not start');
+  await inst.destroy();
+}
+
+/** What people had, in the words of the database; compared between an undisturbed and a cut upgrade. */
+const HELD = ['users', 'servers', 'channels', 'members', 'messages'];
+const held = (inst) => HELD.map((t) => `${t} ${inst.psql('bridge', `SELECT count(*) || ' ' || md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) FROM ${t} t`)}`);
+
+/**
+ * An installation of the previous release with data in it, upgraded by this one, and cut off on the way.
+ * Where it is cut is not left to chance: a trigger on the list of applied migrations holds the server inside
+ * the transaction of the one that is wanted.
+ */
+export async function upgradeCut({ newInstance, record, migrations, previousDir }) {
+  const say = (id, name, ok, detail) => record('upgradecut', id, name, ok ? 'PASS' : 'FAIL', detail);
+  const inst = await started(newInstance, 'upgradecut');
+  await inst.start({ releaseDir: previousDir, tag: 'previous' });
+  const { a, serverId, channelId } = await people(inst, 'uc');
+  const socket = await connectSocket(inst.base, a.token);
+  const texts = [];
+  for (let n = 0; n < 12; n++) {
+    const content = `kept ${word()}`;
+    if (await sendMessage(socket, { channelId, serverId, content, ackId: `uc-${word()}` })) texts.push(content);
+    await sleep(150);
+  }
+  socket.close();
+  await inst.stop();
+  inst.psql('postgres', 'CREATE DATABASE previous TEMPLATE bridge OWNER bridge');
+  const again = () => {
+    inst.psql('postgres', 'DROP DATABASE bridge WITH (FORCE)');
+    inst.psql('postgres', 'CREATE DATABASE bridge TEMPLATE previous OWNER bridge');
+  };
+  const done = () => count(inst, 'SELECT count(*) FROM schema_migrations WHERE rolled_back = FALSE');
+  const had = done();
+  const applied = new Set(inst.psql('bridge', 'SELECT id FROM schema_migrations WHERE rolled_back = FALSE').split('\n'));
+  const pending = migrations.filter((f) => !applied.has(f));
+  if (!pending.length) {
+    record('upgradecut', 'SH-UPCUT-00', 'the previous build is older than this one', 'BLOCKED', `both have ${had} migrations; pass --previous with an older one`);
+    await inst.destroy();
+    return;
+  }
+  const upgrade = async (tag) => { await inst.start({ tag }); await inst.stop(); return { schema: schemaOf(inst), held: held(inst) }; };
+  const whole = await upgrade('whole');
+  const same = (now) => {
+    const other = now.schema.filter((l) => !whole.schema.includes(l)).concat(whole.schema.filter((l) => !now.schema.includes(l)));
+    const rows = now.held.filter((l, i) => l !== whole.held[i]);
+    const ok = done() === migrations.length && !other.length && now.schema.length === whole.schema.length && !rows.length;
+    return [ok, [...other.slice(0, 2), ...rows].join(' / ') || `${had} → ${done()} migrations, ${now.schema.length} lines of schema and ${HELD.join(', ')} the same`];
+  };
+
+  const waiting = (what) => waitFor(() => count(inst, `SELECT count(*) FROM pg_stat_activity WHERE datname = 'bridge' AND ${what}`) > 0, { timeoutMs: 30_000, intervalMs: 20, label: what });
+  const points = [...new Set([0, Math.floor(pending.length / 2), pending.length - 1])].flatMap((at) => [['server', at], ['database', at]]);
+  for (const [n, [what, at]] of points.entries()) {
+    again();
+    hold(inst, pending[at]);
+    await waitFor(() => count(inst, "SELECT count(*) FROM pg_trigger WHERE tgname = 'hold_here'") > 0, { label: 'the hold' });
+    const boot = inst.start({ tag: `cut-${n}`, readyTimeoutMs: 20_000 }).then(() => 'ready', () => 'gone');
+    await waitFor(() => insideStep(inst) > 0, { timeoutMs: 30_000, intervalMs: 5, label: `the server inside ${pending[at]}` });
+    if (what === 'database') kill9(inst);
+    else inst.app.proc.kill('SIGKILL');
+    const end = await boot;
+    if (!inst.app.exited) await inst.stop({ signal: 'SIGKILL' });
+    if (what === 'database') await pgBack(inst);
+    else await waitFor(() => insideStep(inst) === 0, { timeoutMs: 10_000 });
+    const left = done();
+    release(inst);
+    say(`SH-UPCUT-${n}A`, `${what} killed inside ${pending[at]}: that step is undone, the ones before it stay`, left === had + at && end !== 'ready', `${left} of ${migrations.length} applied; server: ${end}`);
+    const [ok, detail] = same(await upgrade(`on-${n}`));
+    say(`SH-UPCUT-${n}B`, 'the next start finishes the upgrade: schema and data are those of an undisturbed one', ok, detail);
+  }
+
+  // The server dies while PostgreSQL still works on one of its statements: PostgreSQL does not notice.
+  again();
+  const holder = spawn(path.join(inst.pgBin, 'psql'), ['-h', '127.0.0.1', '-p', String(inst.pgPort), '-U', 'bridge', '-d', 'bridge', '-qc', 'BEGIN; LOCK TABLE messages IN ACCESS SHARE MODE; SELECT pg_sleep(600)'], { env: pgEnv(inst), stdio: 'ignore' });
+  await waiting("wait_event = 'PgSleep'");
+  const first = inst.start({ tag: 'orphan', readyTimeoutMs: 20_000 }).catch(() => undefined);
+  await waiting("wait_event_type = 'Lock' AND wait_event = 'relation'");
+  const left = inst.psql('bridge', "SELECT pid FROM pg_stat_activity WHERE datname = 'bridge' AND wait_event = 'relation'").split('\n')[0];
+  inst.app.proc.kill('SIGKILL');
+  await first;
+  const second = inst.start({ tag: 'after-orphan' }).then(() => 'ready', (e) => e.message);
+  await sleep(3000);
+  const others = count(inst, `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted AND pid <> ${left} AND EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid = ${left} AND state = 'active')`);
+  holder.kill();
+  inst.psql('postgres', "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE wait_event = 'PgSleep'");
+  const came = await second;
+  say('SH-UPCUT-O1', 'a statement of a killed server that still runs keeps the next server out of the schema', others === 0, others ? 'the next one had the lock while it ran' : 'the next one waited');
+  await inst.stop();
+  const [fine, how] = same({ schema: schemaOf(inst), held: held(inst) });
+  say('SH-UPCUT-O2', 'and the next server then finishes the upgrade', came === 'ready' && fine, came === 'ready' ? how : came);
+
+  // The operator's command, several times at once and next to a starting server.
+  again();
+  const command = (n) => new Promise((resolve) => {
+    const p = spawn(process.execPath, ['server/dist/db/migrate-postgres.js', 'up'], { cwd: REPO, env: inst.env() });
+    let text = '';
+    p.stdout.on('data', (d) => { text += d; });
+    p.stderr.on('data', (d) => { text += d; });
+    p.on('exit', (code) => resolve({ n, code, text }));
+  });
+  const booted = inst.start({ tag: 'together' }).then(() => 'ready', (e) => e.message);
+  const ran = await Promise.all([1, 2, 3].map(command));
+  const up = await booted;
+  await inst.stop();
+  const log = fs.readFileSync(inst.logPath('together'), 'utf8').split('\n').filter((l) => l.includes('"db.migration.applied"'));
+  const by = (f) => ran.filter((r) => r.text.includes(`Applied: ${f}`)).length + log.filter((l) => l.includes(f)).length;
+  const twice = pending.filter((f) => by(f) !== 1);
+  const failed = ran.filter((r) => r.code !== 0);
+  say('SH-UPCUT-P1', 'three `migrate-postgres up` next to a starting server: none fails and every migration runs once', up === 'ready' && !failed.length && !twice.length,
+    failed.length ? `${failed.length} failed: ${failed[0].text.trim().split('\n').slice(-1)[0].slice(0, 160)}` : up !== 'ready' ? up : twice.map((f) => `${f} ×${by(f)}`).join(', ') || `${pending.length} migrations`);
+  if (up === 'ready') {
+    const [ok, detail] = same({ schema: schemaOf(inst), held: held(inst) });
+    say('SH-UPCUT-P2', 'the result is that of an undisturbed upgrade', ok, detail);
+  }
+
+  await inst.start({ tag: 'read-back' });
+  const r = await request(inst.base, 'GET', `/api/channels/${channelId}/messages`, { token: (await login(inst.base, a)).token });
+  const missing = texts.filter((t) => !JSON.stringify(r.body).includes(t));
+  say('SH-UPCUT-R', 'who wrote before the upgrade signs in and reads it all', r.status === 200 && texts.length > 5 && !missing.length, `${texts.length - missing.length} of ${texts.length} messages`);
   await inst.destroy();
 }

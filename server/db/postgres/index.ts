@@ -19,6 +19,7 @@ import { searchContext } from './search-context';
 import { withTransaction } from './transaction';
 import { runInlineMigrations } from './migrations';
 import { applyPendingMigrations, autoMigrateEnabled, pendingMigrations } from './versionedMigrations';
+import { releaseSchemaLock, takeSchemaLock } from './schemaLock';
 import { verifyUpgradeSource } from './upgradePreflight';
 import { forgetFirstInstallation, installationCutOff, noteFirstInstallation } from './firstInstallation';
 import { PGVECTOR_ENABLED, ensurePgvectorSchema } from '../../lib/pgvector';
@@ -51,7 +52,11 @@ import { PGVECTOR_ENABLED, ensurePgvectorSchema } from '../../lib/pgvector';
 // Kilidi ALAMAYAN ornek beklemez-gecmez; SIRAYA girer. Once bitiren semayi
 // kurar, sonraki ise zaten hazir bir sema uzerinde ayni `IF NOT EXISTS`
 // deyimlerini calistirir ve hizlica gecer.
-const SCHEMA_LOCK_KEY = 0x6272_6467;   // 'brdg' — Bridge sema kilidi
+//
+// Semayi degistiren HER deyim kilidi tutan oturumda (`client`) calisir. Havuzdan
+// baska bir oturumda calisirken olen sunucunun deyimi PostgreSQL'de surer ama kilit
+// birakilmis olurdu: sonraki sunucu ayni anda semaya girerdi (olculdu:
+// scripts/selfhost, SH-UPCUT-O1).
 
 async function initSchema(): Promise<void> {
   logger.info({ event: 'db.schema.init' }, '[DB] PostgreSQL schema başlatılıyor...');
@@ -60,7 +65,8 @@ async function initSchema(): Promise<void> {
   // ne olursa olsun ayni istemci uzerinde birakilir.
   const client = await pool.connect();
   try {
-    await client.query('SELECT pg_advisory_lock($1)', [SCHEMA_LOCK_KEY]);
+    await takeSchemaLock(client, () => logger.info(
+      { event: 'db.schema.lock_wait' }, '[DB] Şemayı başka bir sunucu ya da migrate-postgres değiştiriyor; sıra bekleniyor.'));
     try {
       // Reject unverified legacy/partial release databases before schema DDL.
       // The advisory lock serialises this decision across concurrent nodes.
@@ -70,8 +76,8 @@ async function initSchema(): Promise<void> {
         await verifyUpgradeSource(client);
         await noteFirstInstallation(client);
       }
-      await pool.query(SCHEMA);
-      await runInlineMigrations(pool);
+      await client.query(SCHEMA);
+      await runInlineMigrations(client);
       // P5 SH-01: the versioned chain belongs to boot too — before this, a fresh
       // install ran without it and still reported ready. Same lock, same session.
       if (autoMigrateEnabled()) {
@@ -84,7 +90,7 @@ async function initSchema(): Promise<void> {
           // oauth_tokens / server_boosts) were skipped before the chain existed
           // and only appeared on a SECOND boot. Every inline statement is
           // idempotent; one more pass makes this boot's schema the final one.
-          await runInlineMigrations(pool);
+          await runInlineMigrations(client);
         }
         await forgetFirstInstallation(client);
       } else {
@@ -98,13 +104,13 @@ async function initSchema(): Promise<void> {
         }
       }
       if (PGVECTOR_ENABLED) {
-        const pgvectorReady = await ensurePgvectorSchema(pool);
+        const pgvectorReady = await ensurePgvectorSchema(client);
         logger.info({ event: 'db.pgvector.schema', ready: pgvectorReady }, pgvectorReady ? '[DB] pgvector şeması hazır.' : '[DB] pgvector opsiyonel şeması kullanılamıyor; fallback aktif.');
       }
     } finally {
       // Birakma BASARISIZ olursa bile surec devam etmelidir: oturum
       // kapandiginda PostgreSQL kilidi zaten serbest birakir.
-      await client.query('SELECT pg_advisory_unlock($1)', [SCHEMA_LOCK_KEY])
+      await releaseSchemaLock(client)
         .catch(() => { /* oturum kapaninca otomatik birakilir */ });
     }
   } finally {

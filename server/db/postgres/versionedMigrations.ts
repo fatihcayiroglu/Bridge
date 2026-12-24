@@ -74,6 +74,31 @@ export async function pendingMigrations(
   return files.filter((f) => !applied.has(f));
 }
 
+const OWN_BEGIN = /^\s*BEGIN\s*;\s*(--.*)?$/i;
+const OWN_COMMIT = /^\s*COMMIT\s*;\s*(--.*)?$/i;
+
+/**
+ * The SQL of a migration file without a transaction of its own. Many older files, and most of the ones that
+ * undo them, begin and commit themselves; run inside ours, their COMMIT ended it before the list of applied
+ * migrations was written. Cut off right there, a change was made that the list did not know of, or, on the
+ * way back, was gone while the list still had it, and no later start repaired that. A file that commits
+ * anywhere but around everything it does is refused.
+ */
+export function withoutOwnTransaction(file: string, sql: string): string {
+  const lines = sql.split('\n');
+  const at = (what: RegExp) => lines.flatMap((line, i) => (what.test(line) ? [i] : []));
+  const begins = at(OWN_BEGIN);
+  const commits = at(OWN_COMMIT);
+  if (!begins.length && !commits.length) return sql;
+  const [begin, commit] = [begins[0] ?? -1, commits[0] ?? -1];
+  const says = (line: string) => line.trim() !== '' && !line.trim().startsWith('--');
+  if (begins.length !== 1 || commits.length !== 1 || begin > commit
+    || lines.slice(0, begin).some(says) || lines.slice(commit + 1).some(says)) {
+    throw new Error(`Migration ${file} commits in the middle of its work; it cannot be recorded together with it.`);
+  }
+  return lines.filter((_line, i) => i !== begin && i !== commit).join('\n');
+}
+
 /**
  * Applies every pending migration in order, each in its own transaction.
  * A failing migration is rolled back and rethrown with the file name; the ones
@@ -88,7 +113,7 @@ export async function applyPendingMigrations(
   const pending = await pendingMigrations(client, listMigrationFiles(dir));
   const applied: string[] = [];
   for (const file of pending) {
-    const sql = fs.readFileSync(path.join(dir, file), 'utf8');
+    const sql = withoutOwnTransaction(file, fs.readFileSync(path.join(dir, file), 'utf8'));
     await client.query('BEGIN');
     try {
       await client.query(sql);
