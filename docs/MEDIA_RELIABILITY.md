@@ -524,6 +524,32 @@ gates (A→B 3.0–11.2 s, B→A 3.0–8.1 s; limit 15 s). Before: 2 and 6 of 10
 and run numbers: `docs/MEDIASOUP_334_ADOPTION.md`. The full matrix with the fix
 (51445636508) had 77 PASS and no FAIL. Closing MEDIA-11 is the owner's decision.
 
+**What the release costs the sound (hosted lab, 2026-12-24).** Scenario
+`audio-cost`, both people's links narrowed while video is on. A first series of
+eight runs showed a cost: at 500 kbit/s 3.2 % of the sound was concealed with the
+release and 0.3 % without. `73e1d3fb` changed how it steps after a lift that
+filled the queue. With that change, four runs with the release (51598572995,
+51598583206, 51598592660, 51598602497) and four without (51604229431, 51604235025,
+51604240491, 51604247051). Sound concealed, median of four; *chance* is how often
+a random split of the eight runs differs as much (0.029 is the least possible):
+
+| Link | Direction | with release, % | without, % | chance |
+|---|---|---|---|---|
+| 500 kbit/s | A→B | 0.61 | 0.48 | 0.51 |
+| 500 kbit/s | B→A | 0.14 | 0.14 | 0.91 |
+| 300 kbit/s | A→B | 1.25 | 1.73 | 0.06 |
+| 300 kbit/s | B→A | 0.24 | 0.25 | 0.83 |
+| **150 kbit/s** | A→B | **3.3** | 1.3 | 0.11 |
+| **150 kbit/s** | B→A | **6.7** | 5.5 | 0.03 |
+| after 64 kbit/s, link free again | A→B | 0.11 | 0.08 | 0.46 |
+| after 64 kbit/s, link free again | B→A | 0.11 | 0.10 | 1.0 |
+
+At 300 kbit/s and above no cost was found. **At 150 kbit/s a cost remains.** Most
+of what is lost falls in the first ten seconds after the link narrows, with the
+release and without it. After those ten seconds A→B lost 0.8 % with the release and nothing without,
+B→A 4.3 % and 3.6 %. Four runs a side can miss a small difference. The two series
+ran one after the other, not in turns.
+
 ## What is not proven
 
 - **Video recovery after heavy downlink congestion (MEDIA-11; gates met on the
@@ -535,8 +561,9 @@ and run numbers: `docs/MEDIASOUP_334_ADOPTION.md`. The full matrix with the fix
   build** (0 of 16). How often real bufferbloat or a cellular link reaches
   that floor is not measured. **2026-12-22, mediasoup 3.34.0 (adopted):** on
   the hosted media lab, A→B video resumed within 15 s in 2 of 10 cycles
-  (3.26.0 on the same lab code: 0 of 4). With the fix 20 of 20. Real networks
-  and the cost for the sound are not measured; see
+  (3.26.0 on the same lab code: 0 of 4). With the fix 20 of 20, and 20 of 20
+  again after the change for the sound. The sound still pays on a link of
+  150 kbit/s (table above). Real networks are not measured; see
   `docs/MEDIASOUP_334_ADOPTION.md`.
 
 - **Human perceptual quality** (echo, noise suppression, loudness, lip sync):

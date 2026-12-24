@@ -45,7 +45,11 @@ The first probation packet reached the receiver 1.0–5.1 s after every clear; w
 
 The other scenarios ran once with it (51445636508, `e6746304`): 77 PASS, 0 FAIL, IMP-04 included.
 
-Not shown by this: real networks, phones, more than two people on a bad link, and what the probing costs the sound (three local runs are too few, see `docs/MEDIA_RELIABILITY.md`).
+`73e1d3fb` changed how the release steps after a lift that filled the queue, because the sound paid for it. Four more hosted runs with that change (51598578224, 51598587837, 51598597448, 51598607795): again **20 of 20** cycles both ways, A→B 3.0–10.1 s, B→A 4.0–9.2 s.
+
+What the probing costs the sound is measured in `docs/MEDIA_RELIABILITY.md`: nothing found at 300 kbit/s and above, a cost that remains at 150 kbit/s.
+
+Not shown by this: real networks, phones, more than two people on a bad link.
 
 ### Full scenario matrix (run 1 of each sequence)
 
