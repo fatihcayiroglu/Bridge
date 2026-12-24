@@ -739,6 +739,14 @@ impl Looks {
         self.trial.as_ref().map_or(self.kept(), |t| &t.look)
     }
 
+    /// The pictures that a look has, or gets back when a step is undone.
+    pub(crate) fn pictures(&self) -> std::collections::HashSet<String> {
+        let trial = self.trial.iter();
+        let tried = trial.flat_map(|t| t.undo.iter().chain(&t.redo).chain([&t.look]));
+        let all = self.profiles.iter().chain(tried);
+        all.filter_map(|look| look.picture.clone()).collect()
+    }
+
     pub fn trial(&self) -> Option<&Trial> {
         self.trial.as_ref()
     }

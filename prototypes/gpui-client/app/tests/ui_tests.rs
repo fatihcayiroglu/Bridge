@@ -4741,6 +4741,7 @@ mod presses {
             Panel::AutoMod,
             Panel::Community,
             Panel::Portability,
+            Panel::Center,
             Panel::Friends,
             Panel::Pins,
             Panel::Saved,

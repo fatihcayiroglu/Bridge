@@ -135,6 +135,8 @@ impl AppState {
 
     pub(super) fn security_due(&mut self, now: i64) -> Vec<Command> {
         let open = self.is_panel_open(Panel::Security);
+        // It shows how things are, and changes nothing.
+        let shown = self.is_panel_open(Panel::Center);
         let security = &mut self.social.security;
         if !open {
             // Keys and codes do not stay in memory behind a closed panel.
@@ -142,6 +144,8 @@ impl AppState {
             if security.step.take().is_some() {
                 security.clear_fields = true;
             }
+        }
+        if !open && !shown {
             return vec![];
         }
         let failed = security.list.error.is_some();
@@ -424,5 +428,19 @@ mod tests {
         let generation = s.social.security.list.generation;
         let over = s.apply_security(generation, Ok(SecurityDone::Over), None, Err("401".into()));
         assert_eq!(over, [Command::SignOut]);
+    }
+
+    #[test]
+    fn the_control_center_asks_and_leaves_no_secret_behind() {
+        let mut s = state(false);
+        s.step_security(Some(SecurityStep::Password));
+        s.social.security.codes = Some(vec![Secret::new("12345678")]);
+        s.toggle_panel(Panel::Center);
+        assert_eq!(s.open_security(0).len(), 1, "it shows how things are");
+        let security = &s.social.security;
+        assert!(security.step.is_none() && security.codes.is_none());
+        s.step_security(Some(SecurityStep::Password));
+        s.security_due(1);
+        assert!(s.social.security.step.is_none(), "nothing is changed there");
     }
 }

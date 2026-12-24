@@ -15,6 +15,7 @@ use super::{
     heading_above,
 };
 use crate::i18n::{self, Msg, t};
+use crate::icons::{Icon, icon};
 use crate::kit;
 use crate::messaging::ConvKey;
 use crate::press::Press;
@@ -66,6 +67,17 @@ pub(crate) fn line(text: impl Into<String>, color: Paint) -> gpui::Div {
 
 pub(crate) fn heading(text: impl Into<String>) -> gpui::Div {
     kit::overline(text.into()).pt_3().pb_0p5()
+}
+
+/// One concern of a panel.
+pub(crate) fn part(sign: Icon, paint: Paint, title: Msg) -> gpui::Div {
+    let head = div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .child(icon(sign, 18., theme::rgb(paint)))
+        .child(kit::strong(t(title)));
+    kit::card().child(head)
 }
 
 fn slow_label(seconds: u32) -> String {
@@ -1624,8 +1636,6 @@ impl ClientView {
 
     /// One's own name and words, and who sees and reaches one.
     pub(crate) fn profile_panel(&self, cx: &Context<Self>) -> AnyElement {
-        type Choices = &'static [(&'static str, Msg)];
-        type Choose = fn(&mut AppState, &str) -> Vec<Command>;
         let me = self.state.me.as_ref();
         let picture = me.and_then(|me| me.avatar_url.as_ref());
         let pictures = self.picture_part("own", "", picture, cx, AppState::own_picture);
@@ -1657,41 +1667,55 @@ impl ClientView {
         if let Some(form) = crate::forms::profile(i18n::locale(), &self.state) {
             view = view.child(kit::card().child(self.form_view(&form, cx)));
         }
-        let groups: [(Msg, Choices, &str, Choose); 2] = [
-            (
-                Msg::PresenceStatus,
-                &PRESENCES,
-                self.state.own_presence(),
-                AppState::choose_presence,
-            ),
-            (
-                Msg::DmFrom,
-                &DM_FROM,
-                self.state.own_dm_from(),
-                AppState::choose_dm_from,
-            ),
-        ];
-        for (title, choices, now, choose) in groups {
-            let buttons = choices.iter().map(|&(value, label)| {
-                let on = value == now;
-                let name = format!("{}: {}", t(title), t(label));
-                let press = Press::new(format!("profile-{value}"), name).on(on);
-                let dot = (title == Msg::PresenceStatus).then(|| kit::presence(value));
-                let look = kit::chip(t(label), on).gap_1p5().children(dot);
-                self.press(look, press, cx, move |v, _, cx| {
-                    v.act(|s| choose(s, value), cx)
-                })
-            });
-            let card = kit::card().child(kit::title(t(title)));
-            view = view.child(card.child(row().children(buttons)));
-        }
+        let presence = self.choices(
+            Msg::PresenceStatus,
+            &PRESENCES,
+            self.state.own_presence(),
+            AppState::choose_presence,
+            cx,
+        );
+        let part = |title| kit::card().child(kit::title(t(title)));
+        view.child(part(Msg::PresenceStatus).child(presence))
+            .child(part(Msg::DmFrom).child(self.dm_from_choices(cx)))
+            .child(kit::card().child(self.hidden_tick(cx)))
+            .into_any_element()
+    }
+
+    /// One of these is so; pressing another one changes it.
+    fn choices(
+        &self,
+        title: Msg,
+        choices: &'static [(&'static str, Msg)],
+        now: &str,
+        choose: fn(&mut AppState, &str) -> Vec<Command>,
+        cx: &Context<Self>,
+    ) -> gpui::Div {
+        let buttons = choices.iter().map(|&(value, label)| {
+            let on = value == now;
+            let name = format!("{}: {}", t(title), t(label));
+            let press = Press::new(format!("profile-{value}"), name).on(on);
+            let dot = (title == Msg::PresenceStatus).then(|| kit::presence(value));
+            let look = kit::chip(t(label), on).gap_1p5().children(dot);
+            self.press(look, press, cx, move |v, _, cx| {
+                v.act(|s| choose(s, value), cx)
+            })
+        });
+        row().children(buttons.collect::<Vec<_>>())
+    }
+
+    /// Who may write to this person.
+    pub(crate) fn dm_from_choices(&self, cx: &Context<Self>) -> gpui::Div {
+        let now = self.state.own_dm_from();
+        self.choices(Msg::DmFrom, &DM_FROM, now, AppState::choose_dm_from, cx)
+    }
+
+    pub(crate) fn hidden_tick(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let label = t(Msg::ProfileHidden);
         let hidden = self.state.own_presence_hidden();
         let press = Press::new("profile-hidden", label).on(hidden);
-        let hide = self.press(kit::tick(label, hidden), press, cx, |v, _, cx| {
+        self.press(kit::tick(label, hidden), press, cx, |v, _, cx| {
             v.act(|s| s.toggle_presence_hidden(), cx)
-        });
-        view.child(kit::card().child(hide)).into_any_element()
+        })
     }
 
     pub(crate) fn save_profile(&mut self, cx: &mut Context<Self>) {

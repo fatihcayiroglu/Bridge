@@ -31,6 +31,7 @@ mod sound_prefs;
 pub mod stage;
 mod stage_view;
 pub mod state;
+mod storage;
 pub mod theme;
 pub mod ui;
 pub mod updates;

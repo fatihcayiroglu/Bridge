@@ -4,26 +4,15 @@ use std::sync::Arc;
 
 use gpui::{AnyElement, Context, Image, ImageFormat, IntoElement, div, img, prelude::*, px};
 
-use super::view::{GREY, RED, line, panel, row, state_of};
+use super::view::{GREY, RED, line, panel, part, row, state_of};
 use super::{SecurityStep, SecurityWords};
 use crate::i18n::{self, Msg, t, tf};
-use crate::icons::{Icon, icon};
+use crate::icons::Icon;
 use crate::kit;
 use crate::press::Press;
 use crate::state::Command;
 use crate::theme;
 use crate::ui::ClientView;
-
-/// One concern of the panel.
-fn part(sign: Icon, paint: theme::Paint, title: Msg) -> gpui::Div {
-    let head = div()
-        .flex()
-        .items_center()
-        .gap_2()
-        .child(icon(sign, 18., theme::rgb(paint)))
-        .child(kit::strong(t(title)));
-    kit::card().child(head)
-}
 
 impl ClientView {
     pub(crate) fn step_security(&mut self, step: Option<SecurityStep>, cx: &mut Context<Self>) {

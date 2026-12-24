@@ -67,6 +67,7 @@ mod notices;
 mod room;
 mod shell;
 pub(crate) use shell::{in_settings, panel_title};
+mod center;
 mod studio;
 
 /// Quick reactions offered on every row that has a reaction contract.
@@ -2251,6 +2252,7 @@ impl ClientView {
                     self.fill_now(cx);
                     commands
                 }
+                Panel::Center => self.open_center(cx),
                 Panel::Security => {
                     let commands = self.state.open_security(now_ms() as i64);
                     self.fill_now(cx);

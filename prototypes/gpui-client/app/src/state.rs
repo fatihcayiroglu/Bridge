@@ -1010,6 +1010,8 @@ pub enum Panel {
     Groups,
     Profile,
     Appearance,
+    /// The control center.
+    Center,
     Stickers,
     Sounds,
     Bots,

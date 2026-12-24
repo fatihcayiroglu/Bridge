@@ -19,6 +19,7 @@ use crate::forms;
 use crate::icons::{Icon, icon};
 use crate::kit;
 use crate::pictures;
+use crate::storage::Storage;
 use crate::theme::{Accent, Paint, Theme, Tint};
 
 /// Where the picture of the arrangement is; not a node of the accessibility tree.
@@ -61,6 +62,8 @@ pub(crate) struct Studio {
     sparing: bool,
     load: Option<Load>,
     strain: Strain,
+    /// What is kept on this computer, as last seen by the control center.
+    pub(super) stored: Option<Storage>,
     pub colour: Entity<TextField>,
     pub font: Entity<TextField>,
     pub name: Entity<TextField>,
@@ -78,6 +81,11 @@ pub(crate) struct Studio {
 }
 
 impl Studio {
+    /// The folder of everything that is kept on this computer.
+    pub(super) fn data_dir(&self) -> Option<PathBuf> {
+        Some(self.dir.as_ref()?.parent()?.to_path_buf())
+    }
+
     pub(super) fn new(cx: &mut Context<ClientView>) -> Self {
         let field = |cx: &mut Context<ClientView>, most| {
             cx.new(|cx| {
@@ -123,6 +131,7 @@ impl Studio {
             sparing: false,
             load: None,
             strain: Strain::default(),
+            stored: None,
             colour,
             font,
             name,
@@ -280,7 +289,8 @@ impl ClientView {
             self.state.forget_quiet_channels();
         }
         let changed = (strain.memory, strain.processor) != (before.memory, before.processor);
-        if changed || self.state.is_panel_open(Panel::Appearance) {
+        let shown = [Panel::Appearance, Panel::Center];
+        if changed || shown.map(|p| self.state.is_panel_open(p)).contains(&true) {
             cx.notify();
         }
     }
@@ -1534,8 +1544,17 @@ impl ClientView {
             .children(self.load_view())
     }
 
+    /// How fast the window draws, in words.
+    pub(super) fn pace_words(&self) -> String {
+        let info = Pick::PACE.info();
+        let now = appearance::picked(Pick::PACE);
+        let chosen = info.options.iter().find(|(option, _)| *option == now);
+        let chosen = chosen.map_or("", |(_, msg)| i18n::t(*msg));
+        format!("{}: {chosen}", i18n::t(info.label))
+    }
+
     /// How busy the computer is, and what Bridge does about it.
-    fn load_view(&self) -> Option<gpui::Div> {
+    pub(super) fn load_view(&self) -> Option<gpui::Div> {
         let load = self.studio.load?;
         let gb = |bytes: u64| format!("{:.1}", bytes as f64 / f64::from(1 << 30));
         let mb = |bytes: u64| (bytes >> 20).to_string();

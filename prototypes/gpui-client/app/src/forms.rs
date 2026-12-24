@@ -510,12 +510,35 @@ fn on_this_computer(host: &str) -> bool {
     name == "localhost" || address.is_ok_and(|address| address.is_loopback())
 }
 
-/// The server a password is about to be given to, and whether others can read it on the way.
-fn which_server(l: Locale, address: &str) -> Option<String> {
+/// Whether others can read what goes to the server and comes from it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Line {
+    Closed,
+    /// It does not leave this computer.
+    Here,
+    Open,
+}
+
+fn way(address: &str) -> Option<(Line, &str)> {
     let (scheme, host) = address.split_once("://")?;
     let host = host.trim_end_matches('/').rsplit('@').next()?;
+    let line = match scheme {
+        "https" => Line::Closed,
+        _ if on_this_computer(host) => Line::Here,
+        _ => Line::Open,
+    };
+    Some((line, host))
+}
+
+pub(crate) fn line_to(address: &str) -> Option<Line> {
+    way(address).map(|(line, _)| line)
+}
+
+/// The server a password is about to be given to, and whether others can read it on the way.
+fn which_server(l: Locale, address: &str) -> Option<String> {
+    let (line, host) = way(address)?;
     let server = i18n::text(l, Msg::SignInServer).replace("{server}", host);
-    if scheme == "https" || on_this_computer(host) {
+    if line != Line::Open {
         return Some(server);
     }
     let open = i18n::text(l, Msg::SignInOpenLine);

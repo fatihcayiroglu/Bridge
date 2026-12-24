@@ -264,16 +264,21 @@ impl ClientView {
         cx.notify();
     }
 
+    /// Whether this computer says that something came.
+    pub(super) fn notices_tick(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let on = self.state.alerts.on();
+        let label = i18n::t(Msg::SystemNotices);
+        let press = Press::new("system-notices", label).on(on);
+        self.press(kit::tick(label, on), press, cx, |v, _, cx| {
+            v.state.toggle_alerts();
+            cx.notify();
+        })
+    }
+
     pub(super) fn notification_prefs_panel(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let notices = self.state.notifications.as_ref()?;
         let t = i18n::t;
-        let on = self.state.alerts.on();
-        let label = t(Msg::SystemNotices);
-        let press = Press::new("system-notices", label).on(on);
-        let system = self.press(kit::tick(label, on), press, cx, |v, _, cx| {
-            v.state.toggle_alerts();
-            cx.notify();
-        });
+        let system = self.notices_tick(cx);
         let state = match &notices.prefs_error {
             Some(_) => failed(Msg::NotificationSettings, notices.prefs_error.as_ref()),
             None => (notices.prefs_loading && notices.prefs.is_none())
