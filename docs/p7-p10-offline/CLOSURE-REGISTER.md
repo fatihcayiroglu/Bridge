@@ -60,7 +60,7 @@ Started 2026-12-23. One row per open requirement of the native client, the games
 
 | Requirement | Code | Tested | Physical | Open work | Blocked by |
 |---|---|---|---|---|---|
-| MEDIA-11 (video stops for a receiver) | full: cause found, `estimateRelease.ts` | thresholds unchanged; hosted lab 20 of 20 cycles both ways (`../MEDIASOUP_334_ADOPTION.md`) | no | cost for the sound on a bad link | the owner closes it; real networks |
+| MEDIA-11 (video stops for a receiver) | full: cause found, `estimateRelease.ts` | thresholds unchanged; hosted lab 20 of 20 cycles both ways (`../MEDIASOUP_334_ADOPTION.md`) | no | cost for the sound on a bad link | kept open by the owner (2026-12-24); real networks |
 | Voice in a server of several nodes, native client | full (`sfu:redirect`) | live with two servers | no | Controller Pass and the social world on a redirected room not tried | — |
 
 ## P7–P10

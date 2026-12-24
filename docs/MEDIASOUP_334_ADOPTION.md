@@ -1,7 +1,7 @@
 # mediasoup 3.34.0 adoption and MEDIA-11 status (2026-12-22)
 
 - **Decision (owner, 2026-12-22):** adopt mediasoup **3.34.0** (exact pin, `server/package.json`) with the `tar` override at **8.1.3**.
-- **Update, 2026-12-24:** with the estimate release (`e6746304`) the hosted gates were met in 20 of 20 cycles; see *With the estimate release* below. Whether MEDIA-11 is closed is for the owner to say. The rest of this page is the state of 2026-12-22, without it.
+- **Update, 2026-12-24:** with the estimate release (`e6746304`) the hosted gates were met in 20 of 20 cycles; see *With the estimate release* below. The owner decided the same day to keep MEDIA-11 **open**: its cost for the sound and real networks are not measured. The rest of this page is the state of 2026-12-22, without it.
 - **MEDIA-11 (2026-12-22):** **open, unresolved recovery defect.** 3.34.0 alone does not pass the MEDIA-11 acceptance gates on the hosted media lab. No threshold was changed and no MEDIA-11 gate is claimed as passing.
 - **Supersedes:** the 3.31.0 pin and `docs/MEDIASOUP_331_WORKER_ACQUISITION.md` (kept as history).
 
