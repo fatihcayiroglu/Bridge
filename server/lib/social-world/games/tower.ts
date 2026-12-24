@@ -9,6 +9,7 @@
 import { at, exactKeys, round4, Rng } from './kit';
 import type { GameModule, GameResult } from './match';
 import { type Prim, type Scene, box, colorFor, cyl } from './scene';
+import { sin } from './trig';
 
 const BLOCK_H = 0.8;
 const BASE_W = 4;
@@ -30,7 +31,7 @@ export function craneX(s: TowerState): number {
   const level = s.stack.length;
   const speed = 1.1 + level * 0.07;
   const amp = 3.5 + Math.min(level * 0.08, 2);
-  return Math.sin(s.time * speed) * amp;
+  return sin(s.time * speed) * amp;
 }
 
 /** Returns 'miss' if the block does not rest on the top, 'collapse' if the stack topples, else 'ok'. */

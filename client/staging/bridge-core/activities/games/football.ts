@@ -6,6 +6,7 @@
 import { at, type Vec2, collideCircles, containCircle, dist, len, norm, parseStick, round4, steer, sub, type StickInput, Rng } from './kit.ts';
 import type { GameModule, GameResult } from './match.ts';
 import { type Prim, type Scene, avatar, ball, box } from './scene.ts';
+import { atan2 } from './trig.ts';
 
 export const PITCH = Object.freeze({ hw: 15, hd: 9, goalHalf: 2.5, goalDepth: 1.6 });
 const PLAYER_R = 0.6;
@@ -39,7 +40,7 @@ export function stepFootball(s: FootballState, dt: number): void {
   for (const p of s.players) {
     p.cooldown = Math.max(0, p.cooldown - dt);
     steer(p.vel, { x: p.input.x, z: p.input.z }, RUN, ACCEL, dt);
-    if (Math.hypot(p.input.x, p.input.z) > 0.1) p.facing = Math.atan2(p.input.z, p.input.x);
+    if (Math.hypot(p.input.x, p.input.z) > 0.1) p.facing = atan2(p.input.z, p.input.x);
     p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt;
     containCircle(p.pos, p.vel, PLAYER_R, -PITCH.hw - 1, -PITCH.hd, PITCH.hw + 1, PITCH.hd, 0);
     if (p.input.action && p.cooldown === 0 && dist(p.pos, s.ball.pos) <= KICK_REACH) {

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const from = resolve(here, '..');
 const to = resolve(here, '../../../../../server/lib/social-world');
-const GAMES = ['kit', 'scene', 'match', 'golf', 'pool', 'tower', 'kart', 'parkour', 'football', 'hideseek', 'dodgeball', 'escape', 'lastone', 'index'];
+const GAMES = ['trig', 'kit', 'scene', 'match', 'golf', 'pool', 'tower', 'kart', 'parkour', 'football', 'hideseek', 'dodgeball', 'escape', 'lastone', 'index'];
 mkdirSync(join(to, 'games'), { recursive: true });
 for (const name of ['catalog.ts', 'world-map.ts', ...GAMES.map(g => `games/${g}.ts`)]) {
   const source = readFileSync(join(from, name), 'utf8').replace(/\r\n/g, '\n');

@@ -7,6 +7,7 @@
  */
 import { at, dist, lineOfSight, parseStick, resolveCircleBox, round4, steer } from './kit.mjs';
 import { avatar, box } from './scene.mjs';
+import { atan2, cos, sin } from './trig.mjs';
 export const ARENA = Object.freeze({ w: 40, d: 40 });
 export const WALLS = Object.freeze([
     { x: 6, z: 6, w: 10, d: 1 }, { x: 24, z: 6, w: 10, d: 1 }, { x: 6, z: 6, w: 1, d: 10 }, { x: 33, z: 6, w: 1, d: 10 },
@@ -29,7 +30,7 @@ export function visibleTo(s, viewer, other) {
 function move(p, speed, dt) {
     steer(p.vel, { x: p.input.x, z: p.input.z }, speed, 40, dt);
     if (Math.hypot(p.input.x, p.input.z) > 0.1)
-        p.facing = Math.atan2(p.input.z, p.input.x);
+        p.facing = atan2(p.input.z, p.input.x);
     p.pos.x += p.vel.x * dt;
     p.pos.z += p.vel.z * dt;
     for (const w of WALLS)
@@ -41,7 +42,7 @@ export const hideSeekGame = {
     id: 'hide-and-seek', title: 'Hide & Seek 3D', minPlayers: 3, maxPlayers: 12, realtime: true, maxInputsPerSecond: 30,
     create(players, rng) {
         const order = rng.shuffle([...players]);
-        const ps = order.map((id, i) => ({ id, seeker: i === 0, pos: { x: 20 + Math.cos(i) * 2, z: 23 + Math.sin(i) * 2 },
+        const ps = order.map((id, i) => ({ id, seeker: i === 0, pos: { x: 20 + cos(i) * 2, z: 23 + sin(i) * 2 },
             vel: { x: 0, z: 0 }, input: { kind: 'stick', x: 0, z: 0, jump: false, action: false }, facing: 0, taggedAt: null, tags: 0 }));
         at(ps, 0).pos = { x: 20, z: 10 };
         return { players: ps, time: 0, firstSeeker: at(order, 0), done: false, event: `${at(order, 0)} is seeking — hide!` };

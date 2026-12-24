@@ -1,3 +1,9 @@
+/**
+ * Bridge Activities V2 — shared, dependency-free game kit.
+ * Deterministic math, seeded randomness and collision helpers used by every
+ * server-authoritative mini-game. Nothing here trusts client input.
+ */
+import { cos, sin } from './trig.mjs';
 export const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 export function vec(x = 0, z = 0) { return { x, z }; }
 export function add(a, b) { return { x: a.x + b.x, z: a.z + b.z }; }
@@ -9,7 +15,7 @@ export function dist(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
 export function norm(a) { const l = len(a); return l > 1e-9 ? { x: a.x / l, z: a.z / l } : { x: 0, z: 0 }; }
 export function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 export function clampLen(a, max) { const l = len(a); return l > max ? scale(a, max / l) : a; }
-export function fromAngle(angle) { return { x: Math.cos(angle), z: Math.sin(angle) }; }
+export function fromAngle(angle) { return { x: cos(angle), z: sin(angle) }; }
 export function round4(v) { return Math.round(v * 10_000) / 10_000; }
 export function r2(a) { return { x: round4(a.x), z: round4(a.z) }; }
 export function at(list, key) {

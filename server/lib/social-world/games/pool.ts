@@ -8,6 +8,7 @@
 import { at, type Vec2, collideCircles, dist, exactKeys, finiteIn, len, round4, Rng } from './kit';
 import type { GameModule, GameResult } from './match';
 import { type Prim, type Rgb, type Scene, ball, box, cyl } from './scene';
+import { cos, sin } from './trig';
 
 export const TABLE = Object.freeze({ w: 20, d: 10, r: 0.26, pocketR: 0.55 });
 const POCKETS: readonly Vec2[] = Object.freeze([
@@ -36,7 +37,7 @@ export function rack(rng: Rng): PoolBall[] {
   const spacing = TABLE.r * 2.02;
   const slots: Vec2[] = [];
   for (let row = 0; row < 5; row++) for (let k = 0; k <= row; k++) {
-    slots.push({ x: 14 + row * spacing * Math.cos(Math.PI / 6), z: 5 + (k - row / 2) * spacing });
+    slots.push({ x: 14 + row * spacing * cos(Math.PI / 6), z: 5 + (k - row / 2) * spacing });
   }
   const order: number[] = [];
   let o = 0;
@@ -170,7 +171,7 @@ export const poolGame: GameModule<PoolState, PoolInput> = {
       return;
     }
     const speed = input.power * MAX_SPEED;
-    cue.vel = { x: Math.cos(input.angle) * speed, z: Math.sin(input.angle) * speed };
+    cue.vel = { x: cos(input.angle) * speed, z: sin(input.angle) * speed };
     s.ballInHand = false; s.moving = true; s.firstContact = null; s.pottedThisShot = []; s.railAfterContact = false;
   },
   tick(s, dt) {

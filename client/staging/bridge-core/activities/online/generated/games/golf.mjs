@@ -5,6 +5,7 @@
  */
 import { at, clamp, exactKeys, finiteIn, len, dist, reflect, resolveCircleBox, round4 } from './kit.mjs';
 import { ball, box, colorFor, cyl } from './scene.mjs';
+import { cos, sin } from './trig.mjs';
 export const HOLES = Object.freeze([
     { name: 'Lantern Lane', w: 24, d: 10, par: 2, tee: { x: 2, z: 5 }, cup: { x: 21.5, z: 5 },
         walls: [{ x: 9, z: 0, w: 1, d: 6 }, { x: 15, z: 4, w: 1, d: 6 }], slopes: [] },
@@ -116,7 +117,7 @@ export const golfGame = {
             throw new Error('wrong_turn');
         const b = s.balls.get(player);
         const speed = input.power * MAX_SPEED;
-        b.vel = { x: Math.cos(input.angle) * speed, z: Math.sin(input.angle) * speed };
+        b.vel = { x: cos(input.angle) * speed, z: sin(input.angle) * speed };
         b.strokes[s.hole] = at(b.strokes, s.hole) + 1;
         s.moving = player;
         s.lastEvent = `${player} shot`;

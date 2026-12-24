@@ -13,6 +13,7 @@
 import { at, type Box, type Vec2, dist, exactKeys, parseStick, resolveCircleBox, round4, steer, type StickInput, Rng } from './kit';
 import type { GameModule, GameResult } from './match';
 import { type Prim, type Scene, avatar, box, colorFor, cyl } from './scene';
+import { atan2 } from './trig';
 
 const R = 0.4;
 const RUN = 5;
@@ -101,7 +102,7 @@ export const escapeGame: GameModule<EscapeState, EscapeInput> = {
     const w = walls(s);
     for (const p of s.players) {
       steer(p.vel, { x: p.input.x, z: p.input.z }, RUN, 30, dt);
-      if (Math.hypot(p.input.x, p.input.z) > 0.1) p.facing = Math.atan2(p.input.z, p.input.x);
+      if (Math.hypot(p.input.x, p.input.z) > 0.1) p.facing = atan2(p.input.z, p.input.x);
       p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt;
       for (const b of w) resolveCircleBox(p.pos, R, b);
     }

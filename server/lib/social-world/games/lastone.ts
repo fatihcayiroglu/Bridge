@@ -8,6 +8,7 @@
 import { at, type Vec2, collideCircles, dist, norm, parseStick, round4, steer, sub, type StickInput, Rng } from './kit';
 import type { GameModule, GameResult } from './match';
 import { type Prim, type Scene, avatar, box, colorFor } from './scene';
+import { atan2, cos, sin } from './trig';
 
 /** Tiles along one side: at least `min`, and room for `each` tiles per player up to `max`. */
 export const GRID = Object.freeze({ min: 10, max: 20, each: 25, size: 2 });
@@ -53,7 +54,7 @@ export function stepLastOne(s: LastOneState, dt: number): void {
     if (p.outAt !== null) { p.vy -= 20 * dt; p.y = Math.max(GONE_BELOW, p.y + p.vy * dt); continue; }
     p.jumpCd = Math.max(0, p.jumpCd - dt); p.shoveCd = Math.max(0, p.shoveCd - dt);
     steer(p.vel, { x: p.input.x, z: p.input.z }, RUN, p.air > 0 ? 10 : 35, dt);
-    if (Math.hypot(p.input.x, p.input.z) > 0.1) p.facing = Math.atan2(p.input.z, p.input.x);
+    if (Math.hypot(p.input.x, p.input.z) > 0.1) p.facing = atan2(p.input.z, p.input.x);
     if (p.input.jump && !p.jumpHeld && p.air <= 0 && p.jumpCd === 0) { p.air = JUMP_TIME; p.jumpCd = JUMP_COOLDOWN; }
     p.jumpHeld = p.input.jump;
     const shove = p.input.action && !p.actionHeld && p.shoveCd === 0;
@@ -68,7 +69,7 @@ export function stepLastOne(s: LastOneState, dt: number): void {
       }
     }
     p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt;
-    if (p.air > 0) { p.air -= dt; p.y = Math.sin(Math.max(0, p.air) / JUMP_TIME * Math.PI) * 1.2; continue; }
+    if (p.air > 0) { p.air -= dt; p.y = sin(Math.max(0, p.air) / JUMP_TIME * Math.PI) * 1.2; continue; }
     p.y = 0;
     const t = tileAt(p.pos, side);
     if (t < 0 || at(s.tiles, t) < 0) { p.outAt = round4(s.time); p.vy = 0; s.event = `${p.id} fell!`; continue; }
@@ -90,7 +91,7 @@ export const lastOneGame: GameModule<LastOneState, StickInput> = {
     const radius = side * GRID.size * 0.32;
     const ps: LPlayer[] = ring.map((id, i) => {
       const a = (i / ring.length) * Math.PI * 2;
-      return { id, pos: { x: Math.cos(a) * radius, z: Math.sin(a) * radius }, vel: { x: 0, z: 0 }, input: { kind: 'stick', x: 0, z: 0, jump: false, action: false },
+      return { id, pos: { x: cos(a) * radius, z: sin(a) * radius }, vel: { x: 0, z: 0 }, input: { kind: 'stick', x: 0, z: 0, jump: false, action: false },
         facing: a + Math.PI, air: 0, jumpCd: 0, shoveCd: 0, y: 0, vy: 0, outAt: null, jumpHeld: false, actionHeld: false };
     });
     return { tiles: new Array(side * side).fill(0), players: ps, time: 0, done: false, event: 'keep moving!' };

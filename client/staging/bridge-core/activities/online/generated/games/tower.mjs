@@ -7,6 +7,7 @@
  */
 import { at, exactKeys, round4 } from './kit.mjs';
 import { box, colorFor, cyl } from './scene.mjs';
+import { sin } from './trig.mjs';
 const BLOCK_H = 0.8;
 const BASE_W = 4;
 const GRAVITY = 20;
@@ -18,7 +19,7 @@ export function craneX(s) {
     const level = s.stack.length;
     const speed = 1.1 + level * 0.07;
     const amp = 3.5 + Math.min(level * 0.08, 2);
-    return Math.sin(s.time * speed) * amp;
+    return sin(s.time * speed) * amp;
 }
 /** Returns 'miss' if the block does not rest on the top, 'collapse' if the stack topples, else 'ok'. */
 export function landBlock(stack, block) {

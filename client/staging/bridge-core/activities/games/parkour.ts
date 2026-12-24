@@ -6,6 +6,7 @@
 import { at, type Vec2, parseStick, round4, steer, type StickInput, collideCircles, Rng } from './kit.ts';
 import type { GameModule, GameResult } from './match.ts';
 import { type Prim, type Scene, avatar, box, colorFor } from './scene.ts';
+import { atan2, sin } from './trig.ts';
 
 export interface Platform { x: number; z: number; w: number; d: number; top: number; move?: { axis: 'x' | 'z'; amp: number; period: number }; checkpoint?: boolean; finish?: boolean }
 
@@ -38,7 +39,7 @@ const TIME_LIMIT = 240;
 
 export function platformOffset(p: Platform, t: number): Vec2 {
   if (!p.move) return { x: 0, z: 0 };
-  const o = Math.sin((t / p.move.period) * Math.PI * 2) * p.move.amp;
+  const o = sin((t / p.move.period) * Math.PI * 2) * p.move.amp;
   return p.move.axis === 'x' ? { x: o, z: 0 } : { x: 0, z: o };
 }
 
@@ -64,7 +65,7 @@ export function stepRunner(r: Runner, t: number, dt: number): void {
     r.pos.x += after.x - before.x; r.pos.z += after.z - before.z;
   }
   steer(r.vel, { x: r.input.x, z: r.input.z }, RUN_SPEED, r.ground !== null ? ACCEL : AIR_ACCEL, dt);
-  if (Math.hypot(r.input.x, r.input.z) > 0.1) r.facing = Math.atan2(r.input.z, r.input.x);
+  if (Math.hypot(r.input.x, r.input.z) > 0.1) r.facing = atan2(r.input.z, r.input.x);
   if (r.input.jump && !r.jumpHeld && r.ground !== null) { r.vy = JUMP_V; r.ground = null; }
   r.jumpHeld = r.input.jump;
   r.pos.x += r.vel.x * dt; r.pos.z += r.vel.z * dt;

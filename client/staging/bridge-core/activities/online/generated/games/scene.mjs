@@ -5,6 +5,7 @@
  * re-sent over the network, and the renderer never decides game rules.
  */
 import { at } from './kit.mjs';
+import { cos, sin } from './trig.mjs';
 export const PALETTE = Object.freeze([
     [0.95, 0.35, 0.30], [0.25, 0.55, 0.95], [0.30, 0.80, 0.40], [0.98, 0.78, 0.20],
     [0.70, 0.40, 0.90], [0.20, 0.80, 0.85], [0.98, 0.55, 0.15], [0.90, 0.45, 0.70],
@@ -28,6 +29,6 @@ export function avatar(x, y, z, facing, c, dim = false) {
     return [
         cyl(x, y + 0.55, z, 0.8, 1.1, col),
         ball(x, y + 1.35, z, 0.6, [0.96 * k, 0.86 * k, 0.74 * k]),
-        box(x + Math.cos(facing) * 0.35, y + 1.4, z + Math.sin(facing) * 0.35, 0.18, 0.12, 0.18, [0.1, 0.1, 0.12], -facing),
+        box(x + cos(facing) * 0.35, y + 1.4, z + sin(facing) * 0.35, 0.18, 0.12, 0.18, [0.1, 0.1, 0.12], -facing),
     ];
 }

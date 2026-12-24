@@ -6,6 +6,7 @@
 import { at, type Box, type Vec2, clamp, exactKeys, finiteIn, len, dist, reflect, resolveCircleBox, round4, Rng } from './kit.ts';
 import type { GameModule, GameResult } from './match.ts';
 import { type Prim, type Scene, ball, box, colorFor, cyl } from './scene.ts';
+import { cos, sin } from './trig.ts';
 
 export interface Hole {
   readonly name: string; readonly w: number; readonly d: number; readonly par: number;
@@ -100,7 +101,7 @@ export const golfGame: GameModule<GolfState, GolfInput> = {
     if (current(s) !== player) throw new Error('wrong_turn');
     const b = s.balls.get(player)!;
     const speed = input.power * MAX_SPEED;
-    b.vel = { x: Math.cos(input.angle) * speed, z: Math.sin(input.angle) * speed };
+    b.vel = { x: cos(input.angle) * speed, z: sin(input.angle) * speed };
     b.strokes[s.hole] = at(b.strokes, s.hole) + 1;
     s.moving = player; s.lastEvent = `${player} shot`;
   },

@@ -6,6 +6,7 @@
  */
 import { at, collideCircles, dist, exactKeys, finiteIn, len, round4 } from './kit.mjs';
 import { ball, box, cyl } from './scene.mjs';
+import { cos, sin } from './trig.mjs';
 export const TABLE = Object.freeze({ w: 20, d: 10, r: 0.26, pocketR: 0.55 });
 const POCKETS = Object.freeze([
     { x: 0, z: 0 }, { x: 10, z: -0.1 }, { x: 20, z: 0 }, { x: 0, z: 10 }, { x: 10, z: 10.1 }, { x: 20, z: 10 },
@@ -23,7 +24,7 @@ export function rack(rng) {
     const slots = [];
     for (let row = 0; row < 5; row++)
         for (let k = 0; k <= row; k++) {
-            slots.push({ x: 14 + row * spacing * Math.cos(Math.PI / 6), z: 5 + (k - row / 2) * spacing });
+            slots.push({ x: 14 + row * spacing * cos(Math.PI / 6), z: 5 + (k - row / 2) * spacing });
         }
     const order = [];
     let o = 0;
@@ -213,7 +214,7 @@ export const poolGame = {
             return;
         }
         const speed = input.power * MAX_SPEED;
-        cue.vel = { x: Math.cos(input.angle) * speed, z: Math.sin(input.angle) * speed };
+        cue.vel = { x: cos(input.angle) * speed, z: sin(input.angle) * speed };
         s.ballInHand = false;
         s.moving = true;
         s.firstContact = null;

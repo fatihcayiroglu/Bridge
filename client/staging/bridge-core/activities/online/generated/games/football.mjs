@@ -5,6 +5,7 @@
  */
 import { at, collideCircles, containCircle, dist, len, norm, parseStick, round4, steer, sub } from './kit.mjs';
 import { avatar, ball, box } from './scene.mjs';
+import { atan2 } from './trig.mjs';
 export const PITCH = Object.freeze({ hw: 15, hd: 9, goalHalf: 2.5, goalDepth: 1.6 });
 const PLAYER_R = 0.6;
 const BALL_R = 0.35;
@@ -37,7 +38,7 @@ export function stepFootball(s, dt) {
         p.cooldown = Math.max(0, p.cooldown - dt);
         steer(p.vel, { x: p.input.x, z: p.input.z }, RUN, ACCEL, dt);
         if (Math.hypot(p.input.x, p.input.z) > 0.1)
-            p.facing = Math.atan2(p.input.z, p.input.x);
+            p.facing = atan2(p.input.z, p.input.x);
         p.pos.x += p.vel.x * dt;
         p.pos.z += p.vel.z * dt;
         containCircle(p.pos, p.vel, PLAYER_R, -PITCH.hw - 1, -PITCH.hd, PITCH.hw + 1, PITCH.hd, 0);
