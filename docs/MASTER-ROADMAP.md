@@ -126,8 +126,8 @@ nothing is published, bought, paid for or promised to anybody without the owner.
 
 | Row | State | Next | Needs |
 |---|---|---|---|
-| G1 Privacy law: access, export, deletion, retention, consent | partial: export and access requests, erasure policy for every table, retention jobs, incident runbook | drafts: privacy policy, terms, community rules, cookies, retention, processors, transfers, breach procedure | lawyer (GDPR, KVKK, DSA) |
-| G2 Copyright notices and disputes | none | notice, counter-notice, repeat rules, on the report queue | lawyer |
+| G1 Privacy law: access, export, deletion, retention, consent | partial: export and access requests, erasure policy for every table, retention jobs, incident runbook; drafts and data inventory in `docs/legal/`, not checked by a lawyer | an end for the moderation log; a question about age | lawyer (GDPR, KVKK, DSA) |
+| G2 Copyright notices and disputes | partial: draft procedure (`docs/legal/COPYRIGHT-NOTICES.draft.md`) | notice, counter-notice, repeat rules, on the report queue | lawyer |
 | G3 Child safety | partial: who may write, blocking, reports, automod, join-burst protection | defaults by age group, unwanted contact, link warnings; no surveillance and no way around encryption | owner: age policy; lawyer |
 | G4 Appeals against moderation | live: a ban, a timeout or a kick is appealed and decided in the native client against a real server (`tests/live_appeals.rs`); table, routes, erasure and retention tested on PostgreSQL | web and mobile screens; an appeal against the operators themselves | owner: 30 days, one appeal each, reviewers, 90 days of keeping (N5) |
 | G5 Administration centre | partial: statistics, users, federation, broadcast, logs on the web | health, storage, incidents, reports across communities, emergency switches, roles instead of one `isAdmin`, log that shows tampering | — |
@@ -136,10 +136,10 @@ nothing is published, bought, paid for or promised to anybody without the owner.
 | G8 Replication, point-in-time recovery, regions | point-in-time recovery: scripts, off by default, tried on one machine (`docs/BACKUP-RESTORE.md` §7); replication and regions: none | replication tried between two local instances | second host: owner |
 | G9 Release stages | partial (`BETA-PLAN.md`, `ops/RELEASE_AND_ROLLBACK.md`) | entry and exit of all seven stages, for the native client too | people; owner for each release |
 | G10 Onboarding, feedback, crash reports by consent | partial: first steps on the web, client error reports without personal data | native crash report the person reads before sending | — |
-| G11 Cost model, 100 to 1,000,000 people | none | assumptions and arithmetic somebody can change; price sources named | owner for prices |
+| G11 Cost model, 100 to 1,000,000 people | implemented, tested: `scripts/cost-model`, `docs/COST-MODEL.md`; mostly guesses, marked as such | load test close to the limit instead of three guesses | owner for prices |
 | G12 Developer portal, SDKs, examples that compile | partial: OpenAPI, bot SDK, game SDK, webhooks, plugins | Rust SDK, versioning and compatibility policy, examples in CI | owner decisions for signing and the marketplace |
 | G13 Brand | partial: name, colour, one icon, sounds of the native client | logo variants, sounds, guidelines, as proposals; the present look stays the default | owner's choice |
-| G14 Help and support | partial: deployment and self-hosting guides, security reporting | help centre, questions, troubleshooting, known issues, migration guides | — |
+| G14 Help and support | partial: deployment and self-hosting guides, security reporting, questions, troubleshooting and known limits (`docs/HELP.md`) | migration guides, help inside the client | — |
 | G15 Independent audit and bug bounty | none | scope and rules prepared | owner, money |
 
 Essential privacy, security and accessibility never cost money. Administration never

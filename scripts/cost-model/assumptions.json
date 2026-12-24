@@ -1,0 +1,52 @@
+{
+  "currency": "USD",
+  "sizes": [100, 1000, 10000, 100000, 1000000],
+  "use": {
+    "dailyShare": { "value": 0.35, "basis": "guess", "about": "people who come on a given day, of those active in a month" },
+    "peakShare": { "value": 0.1, "basis": "guess", "about": "people connected at the busiest moment, of those active in a month" },
+    "messagesPerDay": { "value": 30, "basis": "guess", "about": "messages written per person and day of use" },
+    "peakFactor": { "value": 3, "basis": "guess", "about": "busiest hour against the average hour" },
+    "filesPerDay": { "value": 0.3, "basis": "guess", "about": "files uploaded per person and day of use" },
+    "fileMB": { "value": 1, "basis": "guess", "about": "size of a file" },
+    "viewsPerFile": { "value": 8, "basis": "guess", "about": "how often a file is fetched" },
+    "callMinutes": { "value": 15, "basis": "guess", "about": "minutes in calls per person and day of use" },
+    "callSize": { "value": 4, "basis": "guess", "about": "people in a call" },
+    "videoShare": { "value": 0.15, "basis": "guess", "about": "part of the people in a call whose picture is on" },
+    "relayShare": { "value": 0.15, "basis": "guess", "about": "part of the calls that need the relay (TURN)" },
+    "mailsPerMonth": { "value": 2, "basis": "guess", "about": "e-mails per person and month" },
+    "months": { "value": 12, "basis": "choice", "about": "months of messages and files already kept" }
+  },
+  "machine": {
+    "messageBytes": { "value": 620, "basis": "measured", "about": "a message with its indexes: 3.7 GB for 6 million (P7_D1_PARTITION_DECISION.md)" },
+    "audioKbps": { "value": 52, "basis": "measured", "about": "one voice to one listener (MEDIA_RELIABILITY.md, Multi-user)" },
+    "videoKbps": { "value": 600, "basis": "measured", "about": "one picture to one viewer on a good link of the lab; real cameras differ" },
+    "mbpsPerCore": { "value": 50, "basis": "extrapolated", "about": "3.1 % of a core carried 6 x 260 kbit/s of sound; never measured near full load" },
+    "peoplePerAppCore": { "value": 2000, "basis": "guess", "about": "connected people per core of the application; no load test yet" },
+    "queriesPerDbCore": { "value": 400, "basis": "guess", "about": "queries a second per database core; bare inserts reached about 1,000" },
+    "queriesPerMessage": { "value": 12, "basis": "guess", "about": "reads and writes behind one message" },
+    "fullness": { "value": 0.5, "basis": "choice", "about": "how full machines may be at the busiest moment" },
+    "backupCopies": { "value": 2, "basis": "choice", "about": "copies of the database kept elsewhere" }
+  },
+  "prices": {
+    "low-cost host": {
+      "corePerMonth": { "value": 19, "source": "reported for the 32-core dedicated plan after 2026-06-15: EUR 533.49 net a month; https://wz-it.com/en/blog/hetzner-price-increase-june-2026-cpx-ccx-alternatives/" },
+      "trafficPerGB": { "value": 0.0012, "source": "about EUR 1 per TB beyond what is included; from memory, to be checked with the host" },
+      "trafficIncludedGBPerServer": { "value": 20000, "source": "20 TB in Germany and Finland, about 1 TB in the USA; https://www.vpsbenchmarks.com/hosters/hetzner/plans/ccx13" },
+      "diskPerGB": { "value": 0.05, "source": "network volume, about EUR 0.04 to 0.05; from memory, to be checked with the host" },
+      "filesPerGB": { "value": 0.00695, "source": "https://www.backblaze.com/cloud-storage/pricing" },
+      "fileTrafficPerGB": { "value": 0.01, "source": "https://www.backblaze.com/cloud-storage/pricing" },
+      "fileTrafficFreeTimesStored": { "value": 3, "source": "https://www.backblaze.com/cloud-storage/pricing" },
+      "mailPer1000": { "value": 0.1, "source": "https://aws.amazon.com/ses/pricing/" }
+    },
+    "large cloud": {
+      "corePerMonth": { "value": 36, "source": "about USD 0.05 an hour for a general-purpose core; from memory, to be checked with the provider" },
+      "trafficPerGB": { "value": 0.07, "source": "USD 0.09 falling to 0.05 with the amount; https://aws.amazon.com/ec2/pricing/on-demand/" },
+      "trafficIncludedGBPerServer": { "value": 0, "source": "100 GB for the whole account, left out" },
+      "diskPerGB": { "value": 0.08, "source": "general-purpose volume; from memory, to be checked with the provider" },
+      "filesPerGB": { "value": 0.023, "source": "standard object storage; from memory, to be checked with the provider" },
+      "fileTrafficPerGB": { "value": 0.07, "source": "as other traffic" },
+      "fileTrafficFreeTimesStored": { "value": 0, "source": "none" },
+      "mailPer1000": { "value": 0.1, "source": "https://aws.amazon.com/ses/pricing/" }
+    }
+  }
+}
