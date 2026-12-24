@@ -4833,6 +4833,7 @@ mod presses {
             Panel::Friends,
             Panel::Pins,
             Panel::Saved,
+            Panel::Appeals,
         ] {
             h.view.update(h.cx, |v, cx| v.toggle_panel(panel, cx));
             h.cx.run_until_parked();
@@ -4855,6 +4856,72 @@ mod presses {
             }
             assert!(left.is_empty(), "{panel:?}, out of reach: {left:?}");
         }
+    }
+
+    #[gpui::test]
+    fn a_ban_is_appealed_and_the_appeal_of_somebody_else_decided(cx: &mut TestAppContext) {
+        use bridge_gpui_client::social::{AppealChange, AppealPage, Cmd, Event};
+        let sent = |h: &mut Harness| {
+            h.drain().into_iter().find_map(|c| match c {
+                Command::Social(Cmd::Appeals {
+                    generation, change, ..
+                }) => Some((generation, change)),
+                _ => None,
+            })
+        };
+        let mut h = with_messages(cx);
+        h.drain();
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Appeals, cx));
+        h.cx.run_until_parked();
+        let (generation, _) = sent(&mut h).expect("the list is asked for");
+        let far = 4_000_000_000_000_i64;
+        let decision = serde_json::json!({"id": "d1", "serverId": "s7", "serverName": "Bahçe",
+            "action": "ban", "reason": "spam", "at": 1, "until": far, "appeal": null});
+        let open = serde_json::json!({"id": "a1", "serverId": "s1", "serverName": "Orman",
+            "action": "timeout", "reason": "", "statement": "neden?", "appellantName": "Cem",
+            "decidedAt": 1});
+        let page = AppealPage {
+            mine: vec![serde_json::from_value(decision).unwrap()],
+            open: vec![serde_json::from_value(open).unwrap()],
+            for_others: 0,
+        };
+        let answer = |h: &mut Harness, generation, change, page: &AppealPage| {
+            h.feed(NetEvent::Social(Event::Appeals {
+                generation,
+                change,
+                refused: None,
+                result: Ok(page.clone()),
+            }));
+        };
+        answer(&mut h, generation, None, &page);
+
+        let write = h.button("İtiraz et: Yasaklama · Bahçe").unwrap();
+        h.ask(write, Action::Click);
+        let send = h.button("İtirazı gönder").expect("the form is there");
+        h.view.update(h.cx, |v, cx| {
+            v.appeal_field
+                .update(cx, |f, cx| f.set_text("Ben değildim.", cx))
+        });
+        h.ask(send, Action::Click);
+        let (generation, change) = sent(&mut h).unwrap();
+        let expected = AppealChange::Send {
+            decision_id: "d1".into(),
+            text: "Ben değildim.".into(),
+        };
+        assert_eq!(change, Some(expected));
+        answer(&mut h, generation, change, &page);
+
+        let review = h.button("İtirazı karara bağla: Cem · Susturma").unwrap();
+        h.ask(review, Action::Click);
+        let written = h
+            .view
+            .read_with(h.cx, |v, cx| v.appeal_field.read(cx).text().to_string());
+        assert_eq!(written, "", "the appeal is not the answer to another one");
+        let mistaken = h.button("Kararda hata var").unwrap();
+        h.ask(mistaken, Action::Click);
+        let (_, change) = sent(&mut h).unwrap();
+        assert!(matches!(change, Some(AppealChange::Decide { id, .. }) if id == "a1"));
     }
 
     #[gpui::test]

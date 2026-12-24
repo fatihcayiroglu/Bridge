@@ -428,6 +428,8 @@ pub struct ClientView {
     pub bot_fields: [Entity<TextField>; 4],
     /// The password, a new one twice, a code, and an address or a name.
     pub security_fields: [Entity<TextField>; 5],
+    /// An appeal, or the answer to one.
+    pub appeal_field: Entity<TextField>,
     pub sealed_field: Entity<TextField>,
     pub server_field: Entity<TextField>,
     pub topic_field: Entity<TextField>,
@@ -614,6 +616,7 @@ impl ClientView {
             cx.new(several_lines(bridge_net::SCHEDULED_TEXT_MAX)),
             cx.new(single_line("", 32)),
         ];
+        let appeal_field = cx.new(several_lines(bridge_net::APPEAL_TEXT_MAX));
         let event_fields = [
             cx.new(single_line("", bridge_net::EVENT_TITLE_MAX)),
             cx.new(several_lines(bridge_net::EVENT_ABOUT_MAX)),
@@ -963,6 +966,7 @@ impl ClientView {
             stage_topic,
             bot_fields,
             security_fields,
+            appeal_field,
             sealed_field,
             server_field,
             topic_field,
@@ -2278,6 +2282,11 @@ impl ClientView {
                     commands
                 }
                 Panel::Center => self.open_center(cx),
+                Panel::Appeals => {
+                    let commands = self.state.open_appeals(now_ms() as i64);
+                    self.fill_now(cx);
+                    commands
+                }
                 Panel::Security => {
                     let commands = self.state.open_security(now_ms() as i64);
                     self.fill_now(cx);

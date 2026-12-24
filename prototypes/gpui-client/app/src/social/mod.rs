@@ -4,6 +4,8 @@
 //! After every change the list is read again: what is shown is what the server has. An answer to
 //! anything but the newest request is dropped.
 
+mod appeal_view;
+mod appeals;
 mod asset_view;
 mod assets;
 mod bot_view;
@@ -22,6 +24,8 @@ pub(crate) mod security_view;
 mod servers;
 pub(crate) mod view;
 
+pub(crate) use appeals::refusal as appeal_refusal;
+pub use appeals::{AppealChange, AppealPage, AppealStep, Appeals};
 pub use assets::{
     Assets, LOUDNESS, Loudness, Naming, STICKER_NAME_MAX, SoundChange, StickerChange,
 };
@@ -115,6 +119,12 @@ pub enum Cmd {
     Later {
         generation: u64,
         change: Option<LaterChange>,
+    },
+    /// Make the change, if any, then read what was decided about this account and what waits for it.
+    Appeals {
+        generation: u64,
+        server_id: Option<String>,
+        change: Option<AppealChange>,
     },
     /// Make the change, if any, then read the events and who answered one of them.
     Events {
@@ -257,6 +267,15 @@ pub enum Event {
         refused: Option<String>,
         result: Result<Vec<ScheduledMessage>, String>,
     },
+    Appeals {
+        generation: u64,
+        change: Option<AppealChange>,
+        /// Why the change was refused.
+        refused: Option<String>,
+        result: Result<AppealPage, String>,
+    },
+    /// An appeal of this account came to an end.
+    AppealDecided,
     Events {
         generation: u64,
         change: Option<EventChange>,
@@ -419,6 +438,7 @@ pub struct Social {
     pub assets: Assets,
     pub bots: Bots,
     pub security: Security,
+    pub appeals: Appeals,
     /// Counts on when the account changes, so that no answer to the last one fits.
     generation: u64,
 }
@@ -444,6 +464,7 @@ impl Social {
         self.assets = Assets::of_another_account();
         self.bots = Bots::of_another_account();
         self.security = Security::of_another_account();
+        self.appeals = Appeals::of_another_account();
     }
 
     /// What is known stays on screen until the new answer is there.
@@ -460,6 +481,7 @@ impl Social {
         self.forum.interrupted();
         self.polls.interrupted();
         self.later.interrupted();
+        self.appeals.interrupted();
         self.events.interrupted();
         self.servers.interrupted();
         self.rules.interrupted();
@@ -701,6 +723,7 @@ impl AppState {
         let mut due = if online {
             let mut due = self.security_due(now);
             due.extend(self.lists_due(now));
+            due.extend(self.appeals_due(now));
             due
         } else {
             vec![]
@@ -783,6 +806,13 @@ impl AppState {
                 refused,
                 result,
             } => self.apply_later(generation, change, refused, result),
+            Event::Appeals {
+                generation,
+                change,
+                refused,
+                result,
+            } => self.apply_appeals(generation, change, refused, result),
+            Event::AppealDecided => self.appeal_decided(),
             Event::Events {
                 generation,
                 change,

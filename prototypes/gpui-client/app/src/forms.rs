@@ -9,13 +9,15 @@ use gpui::{
     prelude::*,
 };
 
-use bridge_net::Repeat;
+use bridge_net::{Repeat, Verdict};
 use bridge_text_field::TextField;
 
 use crate::a11y;
 use crate::i18n::{self, Locale, Msg};
 use crate::messaging::report::Reason;
-use crate::social::{BotWriting, ChannelKind, EventWriting, GroupWriting, Naming, Writing};
+use crate::social::{
+    AppealStep, BotWriting, ChannelKind, EventWriting, GroupWriting, Naming, Writing,
+};
 use crate::state::{AppState, Panel, SignIn};
 use crate::theme;
 use crate::ui::ClientView;
@@ -44,6 +46,8 @@ pub enum Field {
     PollOptions,
     LaterText,
     LaterTime,
+    AppealText,
+    AppealAnswer,
     ServerName,
     InviteCode,
     ChannelName,
@@ -163,6 +167,12 @@ pub enum Button {
     SearchEverywhere,
     SaveRule,
     CancelRule,
+    SendAppeal,
+    AppealMistaken,
+    AppealTooHarsh,
+    AppealNewInformation,
+    AppealCorrect,
+    CancelAppeal,
 }
 
 impl Field {
@@ -171,7 +181,7 @@ impl Field {
         matches!(self, Field::MemberMeant | Field::ActionReason)
     }
 
-    pub const ALL: [Field; 63] = [
+    pub const ALL: [Field; 65] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -186,6 +196,8 @@ impl Field {
         Field::PollOptions,
         Field::LaterText,
         Field::LaterTime,
+        Field::AppealText,
+        Field::AppealAnswer,
         Field::ServerName,
         Field::InviteCode,
         Field::ChannelName,
@@ -256,6 +268,8 @@ impl Field {
             Field::PollQuestion => Msg::PollQuestion,
             Field::PollOptions => Msg::PollOptionsField,
             Field::LaterText => Msg::LaterText,
+            Field::AppealText => Msg::AppealText,
+            Field::AppealAnswer => Msg::AppealAnswer,
             Field::LaterTime => Msg::LaterTime,
             Field::ServerName => Msg::ServerName,
             Field::InviteCode => Msg::InviteField,
@@ -331,7 +345,7 @@ impl Button {
         )
     }
 
-    pub const ALL: [Button; 64] = [
+    pub const ALL: [Button; 70] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -396,6 +410,12 @@ impl Button {
         Button::SearchEverywhere,
         Button::SaveRule,
         Button::CancelRule,
+        Button::SendAppeal,
+        Button::AppealMistaken,
+        Button::AppealTooHarsh,
+        Button::AppealNewInformation,
+        Button::AppealCorrect,
+        Button::CancelAppeal,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -454,7 +474,13 @@ impl Button {
             | Button::CancelBot
             | Button::CancelRole
             | Button::CancelSecurity
+            | Button::CancelAppeal
             | Button::CancelSealed => Msg::ModerationCancel,
+            Button::SendAppeal => Msg::AppealSend,
+            Button::AppealMistaken => Msg::AppealMistaken,
+            Button::AppealTooHarsh => Msg::AppealTooHarsh,
+            Button::AppealNewInformation => Msg::AppealNewInformation,
+            Button::AppealCorrect => Msg::AppealCorrect,
             Button::ChooseStickers => Msg::AssetChooseFiles,
             Button::EventOnce => Msg::EventOnce,
             Button::EventDaily => Msg::EventDaily,
@@ -595,6 +621,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                     .or_else(|| friend(l, state))
                     .or_else(|| poll(l, state))
                     .or_else(|| later(l, state))
+                    .or_else(|| appeal(l, state))
                     .or_else(|| server(l, state))
                     .or_else(|| group(l, state))
                     .or_else(|| event(l, state))
@@ -703,6 +730,43 @@ pub fn later(l: Locale, state: &AppState) -> Option<Form> {
             vec![Button::SendLater]
         },
         error: later.refused.clone(),
+    })
+}
+
+/// An appeal of this account, or the end of somebody else's.
+pub fn appeal(l: Locale, state: &AppState) -> Option<Form> {
+    let appeals = &state.social.appeals;
+    let step = appeals.step.as_ref();
+    let step = step.filter(|_| state.is_panel_open(Panel::Appeals) && !covered(state))?;
+    let (title, hint, field, buttons) = match step {
+        AppealStep::Write(_) => (
+            Msg::AppealWrite,
+            Msg::AppealHint,
+            Field::AppealText,
+            vec![Button::SendAppeal, Button::CancelAppeal],
+        ),
+        AppealStep::Decide(_) => (
+            Msg::AppealReview,
+            Msg::AppealReviewHint,
+            Field::AppealAnswer,
+            vec![
+                Button::AppealMistaken,
+                Button::AppealTooHarsh,
+                Button::AppealNewInformation,
+                Button::AppealCorrect,
+                Button::CancelAppeal,
+            ],
+        ),
+    };
+    Some(Form {
+        title: i18n::text(l, title).into(),
+        hint: Some(i18n::text(l, hint).into()),
+        choices: vec![],
+        chosen: None,
+        fields: vec![field],
+        // Nothing to send twice while the server answers.
+        buttons: if appeals.changing() { vec![] } else { buttons },
+        error: appeals.refused.clone(),
     })
 }
 
@@ -1291,6 +1355,8 @@ impl ClientView {
             Field::LaterText => &self.later_fields[0],
             Field::LaterTime => &self.later_fields[1],
             // One of them at a time.
+            Field::AppealText | Field::AppealAnswer => &self.appeal_field,
+            // One of them at a time.
             Field::ServerName
             | Field::InviteCode
             | Field::ChannelName
@@ -1376,6 +1442,12 @@ impl ClientView {
                 cx.notify();
             }
             Button::SendLater => self.submit_later(cx),
+            Button::SendAppeal => self.submit_appeal(cx),
+            Button::AppealCorrect => self.submit_verdict(Verdict::Correct, cx),
+            Button::AppealMistaken => self.submit_verdict(Verdict::Mistaken, cx),
+            Button::AppealTooHarsh => self.submit_verdict(Verdict::TooHarsh, cx),
+            Button::AppealNewInformation => self.submit_verdict(Verdict::NewInformation, cx),
+            Button::CancelAppeal => self.step_appeal(None, cx),
             Button::CreateServer
             | Button::JoinServer
             | Button::CreateChannel

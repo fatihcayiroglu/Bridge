@@ -22,6 +22,7 @@
 //! Every call is async on tokio. A GPUI shell runs [`Runtime`] on its own thread and awaits the
 //! returned `JoinHandle`s / channel receivers from GPUI's executor (both are runtime-agnostic).
 
+mod appeals;
 mod assets;
 mod bots;
 mod calls;
@@ -71,6 +72,9 @@ pub use rest::{
     validate_portable_identity,
 };
 
+pub use appeals::{
+    APPEAL_ANSWER_MAX, APPEAL_TEXT_MAX, Decision, OpenAppeal, OpenAppeals, OwnAppeal, Verdict,
+};
 pub use assets::{
     PICTURE_BYTES, PictureOf, SOUND_BYTES, STICKER_BYTES, STICKERS_AT_ONCE, Sound, SoundPage,
     SoundView, StickerItem, StickerPack,

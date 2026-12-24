@@ -1190,6 +1190,8 @@ async fn session(
                             let conversation = id.to_string();
                             let _ = pump_sealed.send(sealed::Input::Log { conversation });
                         }
+                    } else if event == "appeal:decided" {
+                        let _ = fwd.send(NetEvent::Social(social::Event::AppealDecided));
                     } else if event == "scheduled:failed" {
                         let channel_id = payload["channelId"].as_str().unwrap_or_default();
                         let _ = fwd.send(NetEvent::Social(social::Event::LaterFailed {
@@ -2927,6 +2929,38 @@ async fn all_sounds(
 
 /// `GET /api/v1/inbox` and `GET /api/v1/notification-prefs`: re-authorized attention
 /// items and per-server preferences; every route re-authorizes server-side.
+async fn read_appeals(
+    api: &Api,
+    token: &str,
+    server_id: Option<&str>,
+) -> bridge_net::Result<social::AppealPage> {
+    let here = async {
+        match server_id {
+            Some(id) => api.open_appeals(token, id).await,
+            None => Ok(None),
+        }
+    };
+    let (mine, here, owners) = tokio::try_join!(
+        api.decisions_about_me(token),
+        here,
+        api.appeals_against_owners(token)
+    )?;
+    let here = here.unwrap_or_default();
+    let mut open = here.appeals;
+    let owners = owners.unwrap_or_default().appeals;
+    // An operator who may moderate the open server too sees each only once.
+    let more = owners
+        .into_iter()
+        .filter(|a| open.iter().all(|b| b.id != a.id));
+    let more: Vec<_> = more.collect();
+    open.extend(more);
+    Ok(social::AppealPage {
+        mine,
+        open,
+        for_others: here.for_others,
+    })
+}
+
 async fn change_security(
     api: &Api,
     token: &str,
@@ -3173,6 +3207,41 @@ async fn social_exec(
                 change,
                 refused: made.err().map(|e| err_text(&e)),
                 result: api.scheduled(token).await.map_err(|e| err_text(&e)),
+            }
+        }
+        Cmd::Appeals {
+            generation,
+            server_id,
+            change,
+        } => {
+            use social::AppealChange;
+            let made = match &change {
+                None => Ok(()),
+                Some(AppealChange::Send { decision_id, text }) => {
+                    api.appeal(token, decision_id, text).await
+                }
+                Some(AppealChange::Withdraw(id)) => api.appeal_withdraw(token, id).await,
+                Some(AppealChange::Decide {
+                    server_id,
+                    id,
+                    verdict,
+                    answer,
+                }) => {
+                    api.appeal_decide(token, server_id, id, *verdict, answer)
+                        .await
+                }
+            };
+            let words = |e| match social::appeal_refusal(&e) {
+                Some(known) => crate::i18n::t(known).to_string(),
+                None => err_text(&e),
+            };
+            let refused = made.err().map(words);
+            let result = read_appeals(api, token, server_id.as_deref()).await;
+            Event::Appeals {
+                generation,
+                change,
+                refused,
+                result: result.map_err(|e| err_text(&e)),
             }
         }
         Cmd::Events {

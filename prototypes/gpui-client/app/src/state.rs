@@ -1026,6 +1026,8 @@ pub enum Panel {
     Sounds,
     Bots,
     Security,
+    /// What moderators decided about this account, and appeals.
+    Appeals,
     Members,
     /// How the open conversation is encrypted.
     Sealed,

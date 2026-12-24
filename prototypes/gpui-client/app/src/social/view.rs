@@ -32,7 +32,8 @@ fn coming_label(coming: Coming) -> Msg {
 }
 
 pub(crate) const GREY: Paint = theme::MUTED;
-const YELLOW: Paint = theme::WARN;
+pub(crate) const GREEN: Paint = theme::GOOD;
+pub(crate) const YELLOW: Paint = theme::WARN;
 pub(crate) const RED: Paint = theme::BAD;
 const HOUR_MS: i64 = 3_600_000;
 const QUARTER_MS: i64 = HOUR_MS / 4;
@@ -1793,6 +1794,9 @@ impl ClientView {
         if std::mem::take(&mut social.later.clear_fields) {
             self.later_fields[0].update(cx, |f, cx| f.set_text("", cx));
             self.set_later_time(QUARTER_MS, cx);
+        }
+        if std::mem::take(&mut self.state.social.appeals.clear_fields) {
+            self.appeal_field.update(cx, |f, cx| f.set_text("", cx));
         }
         if let Some([name, topic]) = self.state.social.servers.fill.take() {
             self.server_field.update(cx, |f, cx| f.set_text(&name, cx));

@@ -88,6 +88,11 @@ path = "tests/live_sealed.rs"
 test = false
 
 [[test]]
+name = "live_appeals"
+path = "tests/live_appeals.rs"
+test = false
+
+[[test]]
 name = "live_calls"
 path = "tests/live_calls.rs"
 test = false
