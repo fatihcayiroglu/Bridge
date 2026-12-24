@@ -568,11 +568,12 @@ impl ClientView {
         let step_up_password = cx.new(|cx| {
             // Masked: never drawn, copied, cut or put on PRIMARY in clear.
             let mut f = TextField::masked(cx);
-            f.placeholder = i18n::t(Msg::StepUpPassword).into();
+            f.placeholder = "".into();
             f.model.max_chars = Some(128);
             f.defer_submit_clear = true;
             f
         });
+        // What a field is for stands above it; an example is all it says itself.
         let single_line = |placeholder: &'static str, max: usize| {
             move |cx: &mut Context<TextField>| {
                 let mut f = TextField::new(cx);
@@ -583,41 +584,31 @@ impl ClientView {
                 f
             }
         };
-        let report_detail = cx.new(single_line(i18n::t(Msg::ReportDetail), DETAIL_MAX));
-        let friend_name = cx.new(single_line(i18n::t(Msg::FriendName), 64));
-        let several_lines = |placeholder: Msg, max: usize| {
+        let report_detail = cx.new(single_line("", DETAIL_MAX));
+        let friend_name = cx.new(single_line("", 64));
+        let several_lines = |max: usize| {
             move |cx: &mut Context<TextField>| {
                 let mut f = TextField::new(cx);
-                f.placeholder = i18n::t(placeholder).into();
+                f.placeholder = "".into();
                 f.model.max_chars = Some(max);
                 f.defer_submit_clear = true;
                 f
             }
         };
-        let post_text = cx.new(several_lines(
-            Msg::ForumFirstMessage,
-            bridge_net::POST_TEXT_MAX,
-        ));
+        let post_text = cx.new(several_lines(bridge_net::POST_TEXT_MAX));
         let poll_fields = [
-            cx.new(single_line(
-                i18n::t(Msg::PollQuestion),
-                bridge_net::POLL_QUESTION_MAX,
-            )),
+            cx.new(single_line("", bridge_net::POLL_QUESTION_MAX)),
             cx.new(several_lines(
-                Msg::PollOptionsField,
                 (bridge_net::POLL_OPTION_MAX + 1) * bridge_net::POLL_OPTIONS.end(),
             )),
         ];
         let later_fields = [
-            cx.new(several_lines(
-                Msg::LaterText,
-                bridge_net::SCHEDULED_TEXT_MAX,
-            )),
-            cx.new(single_line(i18n::t(Msg::LaterTime), 32)),
+            cx.new(several_lines(bridge_net::SCHEDULED_TEXT_MAX)),
+            cx.new(single_line("", 32)),
         ];
         let event_fields = [
             cx.new(single_line("", bridge_net::EVENT_TITLE_MAX)),
-            cx.new(several_lines(Msg::EventAbout, bridge_net::EVENT_ABOUT_MAX)),
+            cx.new(several_lines(bridge_net::EVENT_ABOUT_MAX)),
             cx.new(single_line("", bridge_net::EVENT_PLACE_MAX)),
             cx.new(single_line("", 32)),
             cx.new(single_line("", 32)),
@@ -638,20 +629,18 @@ impl ClientView {
             }
         })
         .detach();
-        let masked = |label: Msg| {
-            move |cx: &mut Context<TextField>| {
-                let mut f = TextField::masked(cx);
-                f.placeholder = i18n::t(label).into();
-                f.model.max_chars = Some(bridge_net::PASSWORD_MAX);
-                f.defer_submit_clear = true;
-                f
-            }
+        let masked = |cx: &mut Context<TextField>| {
+            let mut f = TextField::masked(cx);
+            f.placeholder = "".into();
+            f.model.max_chars = Some(bridge_net::PASSWORD_MAX);
+            f.defer_submit_clear = true;
+            f
         };
         let bot_fields = [
             cx.new(single_line("", bridge_net::BOT_NAME_MAX)),
             cx.new(single_line("", 500)),
             cx.new(single_line("https://…", 2048)),
-            cx.new(masked(Msg::FeedSecret)),
+            cx.new(masked),
         ];
         for field in &bot_fields {
             cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
@@ -662,10 +651,10 @@ impl ClientView {
             .detach();
         }
         let security_fields = [
-            cx.new(masked(Msg::StepUpPassword)),
-            cx.new(masked(Msg::PasswordNew)),
-            cx.new(masked(Msg::PasswordRepeat)),
-            cx.new(single_line(i18n::t(Msg::TwoFactorCode), 32)),
+            cx.new(masked),
+            cx.new(masked),
+            cx.new(masked),
+            cx.new(single_line("", 32)),
             cx.new(single_line("", 254)),
         ];
         for field in &security_fields {
@@ -760,12 +749,9 @@ impl ClientView {
             .detach();
         }
         let post_fields = [
-            cx.new(single_line(
-                i18n::t(Msg::ForumPostTitle),
-                bridge_net::POST_TITLE_MAX,
-            )),
+            cx.new(single_line("", bridge_net::POST_TITLE_MAX)),
             post_text,
-            cx.new(single_line(i18n::t(Msg::ForumTags), 120)),
+            cx.new(single_line("", 120)),
         ];
         let forum_search = cx.new(single_line(i18n::t(Msg::ForumSearch), 100));
         let [rule_words, rule_limit, rule_window, rule_minutes] =
@@ -806,16 +792,16 @@ impl ClientView {
             }
         })
         .detach();
-        let sign_in_user = cx.new(single_line(i18n::t(Msg::SignInUser), 64));
+        let sign_in_user = cx.new(single_line("", 64));
         let sign_in_password = cx.new(|cx| {
             let mut f = TextField::masked(cx);
-            f.placeholder = i18n::t(Msg::SignInPassword).into();
+            f.placeholder = "".into();
             f.model.max_chars = Some(128);
             f.defer_submit_clear = true;
             f
         });
         // TOTP or backup code; the server accepts at most 128 characters.
-        let sign_in_code = cx.new(single_line(i18n::t(Msg::TwoFactorCode), 128));
+        let sign_in_code = cx.new(single_line("", 128));
         cx.subscribe_in(
             &sign_in_user,
             window,
@@ -1976,7 +1962,7 @@ impl ClientView {
     }
 
     /// Open a conversation in the main list (the channel draft is saved first).
-    fn select_conversation(&mut self, key: ConvKey, cx: &mut Context<Self>) {
+    pub(crate) fn select_conversation(&mut self, key: ConvKey, cx: &mut Context<Self>) {
         let conversation = self.state.inbox.convs.iter().find(|c| c.key == key);
         let unread = conversation.map_or(0, |c| c.unread as usize);
         let list = match &key {

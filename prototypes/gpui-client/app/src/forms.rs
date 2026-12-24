@@ -1534,6 +1534,26 @@ impl ClientView {
     }
 
     pub(crate) fn form_view(&self, form: &Form, cx: &Context<Self>) -> gpui::AnyElement {
+        self.form_with(form, None, cx)
+    }
+
+    /// A form on a card. `more` is what else is chosen before the button is pressed.
+    pub(crate) fn form_card(
+        &self,
+        form: &Form,
+        more: Option<gpui::AnyElement>,
+        cx: &Context<Self>,
+    ) -> gpui::AnyElement {
+        let card = crate::kit::card().child(self.form_with(form, more, cx));
+        card.into_any_element()
+    }
+
+    fn form_with(
+        &self,
+        form: &Form,
+        more: Option<gpui::AnyElement>,
+        cx: &Context<Self>,
+    ) -> gpui::AnyElement {
         let map = &self.bounds;
         let button = |button: Button| {
             let at = button as usize;
@@ -1594,6 +1614,7 @@ impl ClientView {
             .children(form.hint.clone())
             .children((!form.choices.is_empty()).then(|| row(&form.choices)))
             .children(form.fields.iter().filter(|f| !f.stands_apart()).map(field))
+            .children(more)
             .children(form.error.as_ref().map(|e| {
                 div()
                     .text_color(theme::rgb(theme::BAD))

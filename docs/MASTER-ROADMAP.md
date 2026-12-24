@@ -57,7 +57,7 @@ Priorities guide; work that can go on does not wait for work that is blocked.
 | Row | State | Next | Needs |
 |---|---|---|---|
 | A1 Redesign of the native shell: rail, sidebar, header, menus, palette, messages, composer | tested, pictures looked at | — | — |
-| A2 Redesign of the remaining screens: sign-in, calls, stage, activities, world, games, Controller Pass | partial | each screen on the common parts | A1 |
+| A2 Redesign of the remaining screens: sign-in, voice room, activities, world, games, members, search, notifications, profile, security, bots, roles, moderation | tested, pictures looked at | cover pictures of events and the banner of a server (web only today) | A1 |
 | A3 Appearance Studio | tested; used by hand in the real client under Xwayland only: nine themes and the system's, 22 own colours with contrast checks, eight layouts, parts moved by drag or button, six message styles, fonts, pictures, icons, profiles with rules, trial with undo, import and export, recovery | code font, letter spacing (GPUI 0.2.2 has none), live blur behind panels, split view, separate windows, icon packs, rules by power or display, sync between devices; a physical Windows, Mac and Linux desktop | A1 |
 | A4 Native parity with the web | partial | closure register | — |
 | A5 P8–P10 rows that can go on | partial | requirements matrix | owner for some |

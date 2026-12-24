@@ -1240,6 +1240,7 @@ pub enum Msg {
     SignInServer,
     SignInOpenLine,
     ComposerInThread,
+    GroupsNone,
 }
 
 pub struct Entry {
@@ -1255,7 +1256,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1225] = [
+pub static CATALOG: [Entry; 1226] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -20743,6 +20744,22 @@ pub static CATALOG: [Entry; 1225] = [
             "Vous écrivez dans le fil : {name}",
         ],
     ),
+    e(
+        Msg::GroupsNone,
+        None,
+        [
+            "Henüz bir grupta değilsin.",
+            "You are not in a group yet.",
+            "Aún no estás en ningún grupo.",
+            "Вы пока не состоите ни в одной группе.",
+            "まだグループに参加していません。",
+            "아직 참여한 그룹이 없습니다.",
+            "你还没有加入任何群组。",
+            "Você ainda não está em nenhum grupo.",
+            "Du bist noch in keiner Gruppe.",
+            "Vous n’êtes encore dans aucun groupe.",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -20769,7 +20786,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::ComposerInThread as usize + 1,
+            Msg::GroupsNone as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

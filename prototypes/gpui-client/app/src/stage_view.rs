@@ -54,7 +54,7 @@ impl ClientView {
                 .children((!stage.room.topic.is_empty()).then(|| line(&stage.room.topic, GREY)))
                 .children(stage.refused.as_ref().map(|why| line(why, RED)))
                 .children(waiting.then(|| line(t(Msg::Loading), GREY)))
-                .children(form.map(|form| self.form_view(&form, cx)))
+                .children(form.map(|form| self.form_card(&form, None, cx)))
                 .children(stage.entered.then(|| self.stage_people(stage, cx)))
                 .child(row().children(self.stage_own(stage, cx)).child(leave))
                 .into_any_element(),

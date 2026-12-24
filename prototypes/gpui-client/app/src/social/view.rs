@@ -16,6 +16,7 @@ use super::{
 };
 use crate::i18n::{self, Msg, t};
 use crate::kit;
+use crate::messaging::ConvKey;
 use crate::press::Press;
 use crate::state::{AppState, Command};
 use crate::theme::{self, Paint};
@@ -452,7 +453,7 @@ impl ClientView {
                     cx.notify();
                 }))
             }))
-            .children(form.map(|form| self.form_view(&form, cx)))
+            .children(form.map(|form| self.form_card(&form, None, cx)))
             .child(row().children(sorts))
             .child(tags)
             .children(state_of(
@@ -576,9 +577,10 @@ impl ClientView {
         let polls = &self.state.social.polls;
         let items = polls.list.items.as_deref().unwrap_or_default();
         let view = match crate::forms::poll(i18n::locale(), &self.state) {
-            Some(form) => view
-                .child(self.poll_choices(cx))
-                .child(self.form_view(&form, cx)),
+            Some(form) => {
+                let choices = self.poll_choices(cx).into_any_element();
+                view.child(self.form_card(&form, Some(choices), cx))
+            }
             None if polls.writing => view,
             None => view.child(row().child(self.small(
                 "poll-write".into(),
@@ -792,12 +794,15 @@ impl ClientView {
         let empty = rows.clone().next().is_none();
         panel("events-panel")
             .children(plan.then(|| {
-                self.small("event-new".into(), Msg::EventNew, "", cx, |v, cx| {
+                let new = self.small("event-new".into(), Msg::EventNew, "", cx, |v, cx| {
                     v.write_event(Some(EventWriting::New), cx)
-                })
+                });
+                row().child(new)
             }))
-            .children(form.map(|form| self.form_view(&form, cx)))
-            .children(self.event_audience(cx))
+            .children(form.map(|form| {
+                let audience = self.event_audience(cx).map(|a| a.into_any_element());
+                self.form_card(&form, audience, cx)
+            }))
             .child(row().children(scopes))
             .children(state_of(
                 &events.list,
@@ -1024,11 +1029,10 @@ impl ClientView {
                         v.set_later_time(ms, cx)
                     })
                 };
-                view.child(self.form_view(&form, cx)).child(
-                    row()
-                        .child(after("hour", Msg::OneHour, HOUR_MS))
-                        .child(after("day", Msg::OneDay, 24 * HOUR_MS)),
-                )
+                let times = row()
+                    .child(after("hour", Msg::OneHour, HOUR_MS))
+                    .child(after("day", Msg::OneDay, 24 * HOUR_MS));
+                view.child(self.form_card(&form, Some(times.into_any_element()), cx))
             }
             None if self.state.later_channel().is_none() => {
                 view.child(line(t(Msg::OnlyInTextChannels), GREY))
@@ -1095,7 +1099,7 @@ impl ClientView {
         };
         let mut view = panel("servers-panel");
         if let Some(form) = crate::forms::server(i18n::locale(), &self.state) {
-            view = view.child(self.form_view(&form, cx));
+            view = view.child(self.form_card(&form, None, cx));
         } else if servers.writing.is_none() {
             view = view.child(
                 row()
@@ -1235,12 +1239,32 @@ impl ClientView {
         view.into_any_element()
     }
 
+    /// Who may be taken into the new group.
+    fn group_people(&self, cx: &Context<Self>) -> gpui::Div {
+        let picked = &self.state.social.groups.picked;
+        let people = self.state.group_candidates();
+        let none = people.is_empty();
+        let people = people.into_iter().map(|friend| {
+            let (id, name) = (friend.id.clone(), name_of(Some(friend)));
+            let on = picked.contains(&id);
+            self.chip(format!("group-pick-{id}"), &name, on, cx, move |v, cx| {
+                v.state.pick_for_group(&id);
+                cx.notify();
+            })
+        });
+        div()
+            .child(heading(t(Msg::GroupPick)))
+            .children(none.then(|| line(t(Msg::FriendsNone), GREY)))
+            .child(row().children(people))
+    }
+
     pub(crate) fn groups_panel(&self, cx: &Context<Self>) -> AnyElement {
         let groups = &self.state.social.groups;
         let making = groups.writing == Some(GroupWriting::New);
         let mut view = panel("groups-panel");
         if let Some(form) = crate::forms::group(i18n::locale(), &self.state) {
-            view = view.child(self.form_view(&form, cx));
+            let people = making.then(|| self.group_people(cx).into_any_element());
+            view = view.child(self.form_card(&form, people, cx));
         } else {
             view = view.children(groups.refused.clone().map(|why| line(why, YELLOW)));
         }
@@ -1248,32 +1272,29 @@ impl ClientView {
             let start = |v: &mut Self, cx: &mut Context<Self>| {
                 v.write_group(Some(GroupWriting::New), cx);
             };
-            view = view.child(self.small("group-new".into(), Msg::GroupNew, "", cx, start));
+            let new = self.small("group-new".into(), Msg::GroupNew, "", cx, start);
+            view = view.child(row().child(new));
         }
-        let candidates = self.state.group_candidates();
         if making {
-            view = view.child(heading(t(Msg::GroupPick)));
-            if candidates.is_empty() {
-                view = view.child(line(t(Msg::FriendsNone), GREY));
-            }
-            for friend in candidates {
-                let (id, name) = (friend.id.clone(), name_of(Some(friend)));
-                let on = groups.picked.contains(&id);
-                let look = div()
-                    .px_2()
-                    .rounded(px(4.))
-                    .bg(theme::rgb(if on { theme::CHOSEN } else { theme::BUTTON }))
-                    .child(name.clone());
-                let press = Press::new(format!("group-pick-{id}"), name).on(on);
-                view = view.child(self.press(look, press, cx, move |v, _, cx| {
-                    v.state.pick_for_group(&id);
-                    cx.notify();
-                }));
-            }
             return view.into_any_element();
         }
         let Some(group) = self.state.open_group() else {
-            return view.into_any_element();
+            let groups = self.state.inbox.convs.iter();
+            let groups = groups.filter(|c| matches!(c.key, ConvKey::Group(_)));
+            let rows: Vec<_> = groups
+                .map(|group| {
+                    let key = group.key.clone();
+                    let look = kit::card()
+                        .cursor_pointer()
+                        .child(kit::strong(group.title.clone()));
+                    let press = Press::new(format!("group-open-{key:?}"), group.title.clone());
+                    self.press(look, press, cx, move |v, _, cx| {
+                        v.select_conversation(key.clone(), cx)
+                    })
+                })
+                .collect();
+            let none = rows.is_empty().then(|| line(t(Msg::GroupsNone), GREY));
+            return view.children(none).children(rows).into_any_element();
         };
         let owner = self.state.owns_group();
         let ask = |key: String, label, about: &str, ask: GroupAsk| {
@@ -1328,6 +1349,7 @@ impl ClientView {
                 line
             });
         }
+        let candidates = self.state.group_candidates();
         if owner && !candidates.is_empty() {
             view = view.child(heading(t(Msg::GroupAdd)));
             for friend in candidates {

@@ -753,6 +753,9 @@ impl IntoElement for TextFieldElement {
 #[derive(Debug, Clone, Copy)]
 pub struct FieldColors {
     pub ground: Hsla,
+    /// Around a field, and around the one that is written in.
+    pub edge: Hsla,
+    pub focus: Hsla,
     pub text: Hsla,
     pub placeholder: Hsla,
 }
@@ -763,6 +766,8 @@ impl FieldColors {
     fn of(cx: &App) -> Self {
         cx.try_global().copied().unwrap_or(FieldColors {
             ground: rgb(0x383a40).into(),
+            edge: rgb(0x4e5058).into(),
+            focus: rgb(0x5865f2).into(),
             text: rgb(0xdbdee1).into(),
             placeholder: hsla(0., 0., 0.5, 0.6),
         })
@@ -1049,7 +1054,10 @@ impl Render for TextField {
             .w_full()
             .p(px(8.))
             .rounded(px(6.))
-            .when(!self.bare, |d| d.bg(colors.ground))
+            .when(!self.bare, |d| {
+                let edge = d.bg(colors.ground).border_1().border_color(colors.edge);
+                edge.focus(|d| d.border_color(colors.focus))
+            })
             .text_color(colors.text)
             .text_size(px(16.))
             .line_height(px(22.))

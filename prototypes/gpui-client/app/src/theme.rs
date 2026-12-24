@@ -484,6 +484,8 @@ pub fn rgb(paint: Paint) -> Rgba {
 pub fn apply(cx: &mut App) {
     cx.set_global(FieldColors {
         ground: rgb(FIELD).into(),
+        edge: rgb(EDGE).into(),
+        focus: rgb(CHOSEN_EDGE).into(),
         text: rgb(TEXT).into(),
         placeholder: rgb(MUTED).into(),
     });

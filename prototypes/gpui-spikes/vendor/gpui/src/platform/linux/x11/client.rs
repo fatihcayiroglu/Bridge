@@ -78,12 +78,17 @@ pub(crate) const XINPUT_ALL_DEVICE_GROUPS: xinput::DeviceId = 1;
 
 const GPUI_X11_SCALE_FACTOR_ENV: &str = "GPUI_X11_SCALE_FACTOR";
 
+/// How long a window rests before its screen is looked up.
+const SETTLED: Duration = Duration::from_millis(300);
+
 pub(crate) struct WindowRef {
     window: X11WindowStatePtr,
     refresh_state: Option<RefreshState>,
     expose_event_received: bool,
     last_visibility: Visibility,
     is_mapped: bool,
+    /// When it was last moved, until its screen has been looked up again.
+    moved: Option<Instant>,
 }
 
 impl WindowRef {
@@ -890,6 +895,9 @@ impl X11Client {
                         height: event.height.into(),
                     },
                 };
+                if let Some(window) = self.0.borrow_mut().windows.get_mut(&event.window) {
+                    window.moved = Some(Instant::now());
+                }
                 let window = self.get_window(event.window)?;
                 window
                     .set_bounds(bounds)
@@ -1491,6 +1499,7 @@ impl LinuxClient for X11Client {
             expose_event_received: false,
             last_visibility: Visibility::UNOBSCURED,
             is_mapped: false,
+            moved: None,
         };
 
         state.windows.insert(x_window, window_ref);
@@ -1604,7 +1613,17 @@ impl LinuxClient for X11Client {
             return;
         };
 
-        event_loop.run(None, &mut self.clone(), |_| {}).log_err();
+        // Bridge fork: waiting for the reply to a request also reads the events that came before
+        // it. They then lie in the connection's own queue, and its socket never wakes the loop for
+        // them: a new window stayed empty until something else happened. So look there before
+        // sleeping, the first time too.
+        let xcb_connection = self.0.borrow().xcb_connection.clone();
+        let read_queued = move |client: &mut Self| {
+            client.process_x11_events(&xcb_connection).log_err();
+        };
+        let mut client = self.clone();
+        read_queued(&mut client);
+        event_loop.run(None, &mut client, read_queued).log_err();
     }
 
     fn active_window(&self) -> Option<AnyWindowHandle> {
@@ -1722,47 +1741,17 @@ impl X11ClientState {
                 let Some(window_ref) = self.windows.get_mut(&x_window) else {
                     return;
                 };
+                window_ref.moved = Some(Instant::now());
                 window_ref.refresh_state = Some(RefreshState::PeriodicRefresh {
                     refresh_rate,
                     event_loop_token,
                 });
             }
             (true, None) => {
-                let Some(screen_resources) = get_reply(
-                    || "Failed to get screen resources",
-                    self.xcb_connection
-                        .randr_get_screen_resources_current(x_window),
-                )
-                .log_err() else {
-                    return;
-                };
-
-                // Ideally this would be re-queried when the window changes screens, but there
-                // doesn't seem to be an efficient / straightforward way to do this. Should also be
-                // updated when screen configurations change.
-                let mode_info = screen_resources.crtcs.iter().find_map(|crtc| {
-                    let crtc_info = self
-                        .xcb_connection
-                        .randr_get_crtc_info(*crtc, x11rb::CURRENT_TIME)
-                        .ok()?
-                        .reply()
-                        .ok()?;
-
-                    screen_resources
-                        .modes
-                        .iter()
-                        .find(|m| m.id == crtc_info.mode)
+                let refresh_rate = self.screen_refresh_rate(x_window).unwrap_or_else(|| {
+                    log::error!("no refresh rate from xrandr, using 60 Hz");
+                    Duration::from_micros(1_000_000 / 60)
                 });
-                let refresh_rate = match mode_info {
-                    Some(mode_info) => mode_refresh_rate(mode_info),
-                    None => {
-                        log::error!(
-                            "Failed to get screen mode info from xrandr, \
-                            defaulting to 60hz refresh rate."
-                        );
-                        Duration::from_micros(1_000_000 / 60)
-                    }
-                };
 
                 let event_loop_token = self.start_refresh_loop(x_window, refresh_rate);
                 let Some(window_ref) = self.windows.get_mut(&x_window) else {
@@ -1776,17 +1765,52 @@ impl X11ClientState {
         }
     }
 
+    /// The time of one picture on the screen that the middle of the window is on. A window between
+    /// screens, or on none, follows the fastest one.
+    fn screen_refresh_rate(&self, x_window: xproto::Window) -> Option<Duration> {
+        let connection = &self.xcb_connection;
+        let root = connection.setup().roots[self.x_root_index].root;
+        let size = connection.get_geometry(x_window).ok()?.reply().ok()?;
+        let (x, y) = (size.width / 2, size.height / 2);
+        let middle = connection.translate_coordinates(x_window, root, x as i16, y as i16);
+        let middle = middle.ok()?.reply().ok()?;
+        let middle = (middle.dst_x as i32, middle.dst_y as i32);
+        let screens = connection.randr_get_screen_resources_current(x_window);
+        let screens = screens.ok()?.reply().ok()?;
+        let mut rates = vec![];
+        for crtc in &screens.crtcs {
+            let info = connection.randr_get_crtc_info(*crtc, x11rb::CURRENT_TIME);
+            let Some(info) = info.ok().and_then(|info| info.reply().ok()) else {
+                continue;
+            };
+            if let Some(mode) = screens.modes.iter().find(|mode| mode.id == info.mode) {
+                let (left, top) = (info.x as i32, info.y as i32);
+                let here = (left..left + info.width as i32).contains(&middle.0)
+                    && (top..top + info.height as i32).contains(&middle.1);
+                rates.push((!here, mode_refresh_rate(mode)));
+            }
+        }
+        rates.into_iter().min().map(|(_, rate)| rate)
+    }
+
     #[must_use]
     fn start_refresh_loop(
         &self,
         x_window: xproto::Window,
-        refresh_rate: Duration,
+        mut refresh_rate: Duration,
     ) -> RegistrationToken {
         self.loop_handle
             .insert_source(calloop::timer::Timer::immediate(), {
                 move |mut instant, (), client| {
                     let xcb_connection = {
                         let mut state = client.0.borrow_mut();
+                        // Once it rests: asking takes a round trip or two to the server.
+                        if let Some(window) = state.windows.get_mut(&x_window)
+                            && window.moved.is_some_and(|at| at.elapsed() > SETTLED)
+                        {
+                            window.moved = None;
+                            refresh_rate = state.screen_refresh_rate(x_window).unwrap_or(refresh_rate);
+                        }
                         let xcb_connection = state.xcb_connection.clone();
                         if let Some(window) = state.windows.get_mut(&x_window) {
                             let expose_event_received = window.expose_event_received;

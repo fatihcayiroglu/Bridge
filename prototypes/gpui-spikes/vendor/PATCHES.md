@@ -21,6 +21,14 @@ The spike-2 accessibility changes compile with the `accesskit` feature.
 
 When bringing in a GPUI security update, compare its window APIs with the Bridge-local G5 changes and reapply the behaviors still needed. Verify the locked Windows build and tray regressions, then check hide and restore on an interactive Windows desktop and saved geometry under X11.
 
+## X11 (2026-12-24)
+
+- `gpui/src/platform/linux/x11/client.rs`, `run`: events that a synchronous request had already read from the socket
+  were not handled until another event came. A window without a window manager around it stayed empty for as long as
+  nobody touched it. The queue is now emptied before every wait.
+- The same file: the refresh rate was that of the first screen in the list, for good. It is now that of the screen the
+  middle of the window is on, asked again 300 ms after the window came to rest.
+
 ## Other systems (2026-12-23)
 
 - `xattr/src/sys/linux_macos/macos.rs`: `u32` in place of the alias `libc::uint32_t`, which libc deprecated.

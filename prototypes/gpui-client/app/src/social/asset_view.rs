@@ -117,11 +117,12 @@ impl ClientView {
         let nowhere = self.state.sticker_channel().is_none() && !packs.is_empty();
         panel("stickers-panel")
             .children(new.then(|| {
-                self.small("pack-new".into(), Msg::StickerPackNew, "", cx, |v, cx| {
+                let new = self.small("pack-new".into(), Msg::StickerPackNew, "", cx, |v, cx| {
                     v.name_asset(Some(Naming::Pack), cx)
-                })
+                });
+                row().child(new)
             }))
-            .children(form.map(|form| self.form_view(&form, cx)))
+            .children(form.map(|form| self.form_card(&form, None, cx)))
             .children(state_of(
                 &assets.packs,
                 packs.is_empty(),
@@ -225,7 +226,7 @@ impl ClientView {
                     .child(row().child(add))
                     .child(line(t(Msg::SoundNewHint), GREY))
             }))
-            .children(form.map(|form| self.form_view(&form, cx)))
+            .children(form.map(|form| self.form_card(&form, None, cx)))
             .children(alone.then(|| line(t(Msg::SoundPreview), GREY)))
             .child(row().children(views))
             .children(state_of(
