@@ -24,10 +24,6 @@ export type E2eeAppended =
   | { status: 'ok'; position: number; duplicate: boolean }
   | { status: 'stale'; state: E2eeState | null };
 
-/** A session is open while its family has a refresh token that can be used (AuthRepository.sessionIsOpen). */
-const OPEN = `EXISTS (SELECT 1 FROM refresh_tokens r WHERE r.family = d."sessionId" AND r."userId" = d."userId"
-  AND r.used = FALSE AND r."expiresAt" > $2)`;
-
 interface StateRow { mlsGroup: string; epoch: string | number; head: string | number; since: string | number }
 const stateOf = (row: StateRow): E2eeState => ({
   group: row.mlsGroup, epoch: Number(row.epoch), head: Number(row.head), since: Number(row.since),
@@ -95,7 +91,10 @@ class E2eeRepository {
   async listDevices(userIds: string[]): Promise<E2eeDevice[]> {
     const { rows } = await pool.query<{ _id: string; userId: string; client: string | null; createdAt: string }>(
       `SELECT d._id, d."userId", d.client, d."createdAt" FROM e2ee_devices d
-       WHERE d."userId" = ANY($1::text[]) AND ${OPEN} ORDER BY d."createdAt", d._id`, [userIds, Date.now()]);
+       WHERE d."userId" = ANY($1::text[])
+         AND EXISTS (SELECT 1 FROM refresh_tokens r WHERE r.family = d."sessionId" AND r."userId" = d."userId"
+           AND r.used = FALSE AND r."expiresAt" > $2)
+       ORDER BY d."createdAt", d._id`, [userIds, Date.now()]);
     return rows.map((row) => ({ id: row._id, userId: row.userId, client: row.client, createdAt: Number(row.createdAt) }));
   }
 
