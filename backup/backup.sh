@@ -26,8 +26,10 @@ echo "[$(date)] Backup başlıyor..."
 DUMP_FILE="$BACKUP_DIR/bridge_${TIMESTAMP}.sql.gz"
 PGPASSWORD="$POSTGRES_PASSWORD" pg_dump \
   -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-  | gzip > "$DUMP_FILE"
-gzip -t "$DUMP_FILE"
+  | gzip > "$DUMP_FILE.partial"
+gzip -t "$DUMP_FILE.partial"
+# A dump that stopped halfway (unreadable page, lost connection) never gets the name of a backup.
+mv "$DUMP_FILE.partial" "$DUMP_FILE"
 # Sağlama dosyası YALNIZCA dosya adını taşır (Final21 Faz 19). Mutlak yol yazılıyordu; oysa
 # verify-backup.sh dökümün kendi dizininde `sha256sum -c` çalıştırır: S3'ten indirilen ya da başka
 # bir diske kopyalanan HER yedek doğrulamada düşüyordu (ölçüldü, tools/p19-compose-prod-boot.sh).
@@ -42,7 +44,7 @@ rsync -a --no-owner --no-group --delete "$UPLOADS_DIR" "$UPLOADS_BACKUP/"
 echo "[$(date)] Uploads rsync tamamlandı"
 
 # Eski dump'ları temizle
-find "$BACKUP_DIR" \( -name "*.sql.gz" -o -name "*.sql.gz.sha256" \) -mtime "+${KEEP_DAYS}" -delete
+find "$BACKUP_DIR" \( -name "*.sql.gz" -o -name "*.sql.gz.sha256" -o -name "*.sql.gz.partial" \) -mtime "+${KEEP_DAYS}" -delete
 echo "[$(date)] ${KEEP_DAYS} günden eski dump'lar silindi"
 
 # S3 yükle (opsiyonel). Local backup başarısı remote kopyadan bağımsızdır,

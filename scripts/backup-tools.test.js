@@ -143,7 +143,7 @@ function assertBackupScriptModes(root) {
     assert.match(checkout.stderr, /not a git repository/);
     assert.ok(fs.lstatSync(path.join(root, 'RELEASE_MANIFEST.sha256')).isFile(), 'extracted release must have a manifest');
   }
-  for (const name of ['backup.sh', 'restore.sh', 'verify-backup.sh', 'scheduler.sh']) {
+  for (const name of ['backup.sh', 'restore.sh', 'verify-backup.sh', 'scheduler.sh', 'archive-wal.sh', 'base-backup.sh', 'restore-to-time.sh']) {
     const file = fs.lstatSync(path.join(root, 'backup', name));
     assert.ok(file.isFile(), `${name} must be a regular file`);
     assert.equal(file.mode & 0o7777, 0o755, `${name} must be 0755 on disk`);
@@ -177,6 +177,40 @@ test('the backup image ships restore and backup scripts preserve executable mode
   const chmod = spawnSync('git', ['update-index', '--chmod=-x', 'backup/restore.sh'], { cwd: fixture, encoding: 'utf8' });
   assert.equal(chmod.status, 0, chmod.stderr);
   assert.throws(() => assertBackupScriptModes(fixture), /restore.sh must be 100755 in git/);
+});
+
+test('archive-wal.sh keeps a segment once and never replaces it by another one', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bridge-wal-'));
+  try {
+    const wal = path.join(dir, 'archive');
+    const segment = path.join(dir, 'segment');
+    const run = (name) => spawnSync('sh', [path.join(REPO, 'backup/archive-wal.sh'), segment, name], { env: { ...process.env, WAL_ARCHIVE_DIR: wal }, encoding: 'utf8' });
+    fs.writeFileSync(segment, 'one');
+    assert.equal(run('000000010000000000000001').status, 0);
+    assert.equal(run('000000010000000000000001').status, 0, 'PostgreSQL asks again after a crash');
+    fs.writeFileSync(segment, 'two');
+    assert.equal(run('000000010000000000000001').status, 1);
+    assert.equal(fs.readFileSync(path.join(wal, '000000010000000000000001'), 'utf8'), 'one');
+    for (const name of ['../outside', '.hidden', '']) assert.equal(run(name).status, 64, name);
+    assert.deepEqual(fs.readdirSync(wal), ['000000010000000000000001'], 'nothing half written stays');
+    assert.equal(fs.statSync(path.join(wal, '000000010000000000000001')).mode & 0o077, 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('restore-to-time.sh refuses what could end up as a command or as another moment than meant', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bridge-moment-'));
+  try {
+    const base = path.join(dir, 'base');
+    fs.mkdirSync(base);
+    fs.writeFileSync(path.join(base, 'backup_manifest'), '{}');
+    const wal = path.join(dir, 'wal');
+    const odd = path.join(dir, "wal'; true");
+    for (const d of [wal, odd]) fs.mkdirSync(d);
+    const run = (archive, moment) => spawnSync('sh', [path.join(REPO, 'backup/restore-to-time.sh'), base, archive, moment, path.join(dir, 'new')], { encoding: 'utf8' });
+    for (const moment of ['', 'yesterday', "2026-12-24 13:05:00+00'", '2026-12-24 13:05:00']) assert.equal(run(wal, moment).status, 64, moment);
+    assert.equal(run(odd, '2026-12-24 13:05:00+00').status, 64);
+    assert.equal(fs.existsSync(path.join(dir, 'new')), false);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('backup.sh writes the database dump and its checksum readable by the owner only', () => {

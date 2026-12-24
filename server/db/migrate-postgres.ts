@@ -21,6 +21,7 @@ import {
   type MigrationQueryable,
 } from './postgres/versionedMigrations';
 import { verifyUpgradeSource } from './postgres/upgradePreflight';
+import { installationCutOff } from './postgres/firstInstallation';
 
 const COMMANDS = ['up', 'status', 'down', 'rollback'] as const;
 type Command = (typeof COMMANDS)[number];
@@ -51,7 +52,10 @@ async function main(): Promise<void> {
   // damaged legacy installation before a backed-up staged path is verified.
   // Run this read-only check before ensureMigrationsTable creates any object.
   try {
-    await verifyUpgradeSource(client as unknown as MigrationQueryable);
+    // A first installation of ours that was cut off, or that boot left to this command, goes on.
+    if (!(await installationCutOff(client as unknown as MigrationQueryable))) {
+      await verifyUpgradeSource(client as unknown as MigrationQueryable);
+    }
   } catch (err) {
     await client.end().catch(() => undefined);
     throw err;

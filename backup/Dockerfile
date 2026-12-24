@@ -20,7 +20,10 @@ COPY scheduler.sh /usr/local/bin/scheduler.sh
 #   docker compose exec backup restore.sh /backups/postgres/bridge_<ts>.sql.gz
 COPY restore.sh /usr/local/bin/restore.sh
 COPY verify-backup.sh /usr/local/bin/verify-backup.sh
-RUN chmod +x /usr/local/bin/backup.sh /usr/local/bin/scheduler.sh /usr/local/bin/restore.sh /usr/local/bin/verify-backup.sh
+# Bringing the database back to a moment (docs/BACKUP-RESTORE.md §7). The first two run next to PostgreSQL.
+COPY archive-wal.sh base-backup.sh restore-to-time.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/backup.sh /usr/local/bin/scheduler.sh /usr/local/bin/restore.sh /usr/local/bin/verify-backup.sh \
+  /usr/local/bin/archive-wal.sh /usr/local/bin/base-backup.sh /usr/local/bin/restore-to-time.sh
 
 # Her gece BACKUP_AT'te (varsayılan 02:30). Cron daemon'u KULLANILMAZ: üretim sertleştirmesinde
 # dcron "setpgid: Operation not permitted" döngüsüne girip hiçbir işi çalıştırmıyordu

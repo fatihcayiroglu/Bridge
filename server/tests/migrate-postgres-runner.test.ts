@@ -150,8 +150,10 @@ describe('PostgreSQL migration runner executable contract', () => {
   });
 
   it('refuses legacy source before creating the ledger or running an UP file', async () => {
-    mockClient.query.mockImplementation(async (sql: unknown) => {
+    mockClient.query.mockImplementation(async (sql: unknown, params?: unknown[]) => {
       const text = String(sql);
+      // Not one of our own installations that was cut off either.
+      if (params?.[0] === 'bridge_first_installation') return { rows: [{ there: false }] };
       if (text.includes('to_regclass(format')) {
         return { rows: [{
           hasUsers: true, hasMessages: true, hasMigrationsTable: false,
@@ -163,8 +165,8 @@ describe('PostgreSQL migration runner executable contract', () => {
     run('up');
     await settleUntil(() => exitSpy.mock.calls.length > 0);
 
-    expect(mockClient.query).toHaveBeenCalledTimes(1);
-    expect(String(mockClient.query.mock.calls[0]![0]).trim()).toMatch(/^SELECT\s/i);
+    expect(mockClient.query).toHaveBeenCalledTimes(2);
+    for (const [sql] of mockClient.query.mock.calls) expect(String(sql).trim()).toMatch(/^SELECT\s/i);
     expect(mockFs.readFileSync).not.toHaveBeenCalled();
     expect(stderr.mock.calls.map(c => String(c[0])).join(''))
       .toContain('BRIDGE_UPGRADE_SOURCE_UNVERIFIED');

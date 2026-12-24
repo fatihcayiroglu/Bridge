@@ -20,6 +20,7 @@ import { withTransaction } from './transaction';
 import { runInlineMigrations } from './migrations';
 import { applyPendingMigrations, autoMigrateEnabled, pendingMigrations } from './versionedMigrations';
 import { verifyUpgradeSource } from './upgradePreflight';
+import { forgetFirstInstallation, installationCutOff, noteFirstInstallation } from './firstInstallation';
 import { PGVECTOR_ENABLED, ensurePgvectorSchema } from '../../lib/pgvector';
 
 // ── SCHEMA BAŞLAT ─────────────────────────────────────────────
@@ -63,7 +64,12 @@ async function initSchema(): Promise<void> {
     try {
       // Reject unverified legacy/partial release databases before schema DDL.
       // The advisory lock serialises this decision across concurrent nodes.
-      await verifyUpgradeSource(client);
+      if (await installationCutOff(client)) {
+        logger.warn({ event: 'db.installation.continued' }, '[DB] Yarıda kalan ilk kurulum sürdürülüyor.');
+      } else {
+        await verifyUpgradeSource(client);
+        await noteFirstInstallation(client);
+      }
       await pool.query(SCHEMA);
       await runInlineMigrations(pool);
       // P5 SH-01: the versioned chain belongs to boot too — before this, a fresh
@@ -80,8 +86,10 @@ async function initSchema(): Promise<void> {
           // idempotent; one more pass makes this boot's schema the final one.
           await runInlineMigrations(pool);
         }
+        await forgetFirstInstallation(client);
       } else {
         const pending = await pendingMigrations(client);
+        if (!pending.length) await forgetFirstInstallation(client);
         if (pending.length) {
           logger.error(
             { event: 'db.migrations.pending', count: pending.length, first: pending[0] },
