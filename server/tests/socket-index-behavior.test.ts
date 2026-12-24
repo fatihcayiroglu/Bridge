@@ -50,6 +50,7 @@ const socketUsersRateProxy = (socket: any) => socket;
 jest.mock('../lib/logger', () => mockLogger);
 jest.mock('../middleware/auth', () => ({
   verifyToken: (...args: any[]) => mockVerifyToken(...args),
+  sessionStillOpen: async (token: any) => token.sid !== 'ended',
   _invalidateTokenCache: (...args: any[]) => mockInvalidateTokenCache(...args),
   // Faz 19: bağlantı sınırlayıcısı imzası doğrulanan jetondan kimlik alır. İkiz, JWT
   // ara katmanının `mockVerifyToken` sırasını TÜKETMEMEK için ayrı ve basittir.
@@ -321,6 +322,11 @@ describe('socket/index production connection state machine', () => {
     expect(mediaSocket.userId).toBeUndefined();
     expect(mockUsersFindById.mock.calls.length).toBe(lookupsBefore); // refused before any user lookup
     expect(mediaSocket._bridgeReleaseConnectionLimit).toHaveBeenCalledTimes(1);
+
+    // The version is current, but this one session was ended.
+    mockVerifyToken.mockReturnValueOnce({ id: 'u1', username: 'alice', sid: 'ended' });
+    mockUsersFindById.mockResolvedValueOnce({ _id: 'u1', tokenVersion: 0 });
+    expect(await invokeMiddleware(jwtMw, makeSocket())).toBeInstanceOf(Error);
 
     mockVerifyToken.mockReturnValueOnce({ id: 'u1', username: 'alice' });
     mockUsersFindById.mockResolvedValueOnce({ _id: 'u1', tokenVersion: 0 });

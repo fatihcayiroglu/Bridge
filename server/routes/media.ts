@@ -65,7 +65,7 @@ import { setMediaCookie } from '../lib/mediaCookie';
 router.post('/renew', authMiddleware, limits.refresh(), async (req, res) => {
   const user = await Users.findById(req.user.id);
   if (!user) return res.status(401).json({ error: 'User not found' });
-  setMediaCookie(res, user);
+  setMediaCookie(res, user, req.user.sid);
   return res.json({ ok: true });
 });
 

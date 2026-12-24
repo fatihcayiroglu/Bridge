@@ -351,14 +351,14 @@ class NotificationRepository {
   // row is removed first), a user may have several devices, and each user keeps
   // at most NATIVE_TOKENS_PER_USER rows (oldest first out) so abandoned
   // installations cannot grow the fan-out without bound.
-  async upsertNativeToken(userId: string, platform: string, token: string) {
+  async upsertNativeToken(userId: string, platform: string, token: string, sessionId: string | null = null) {
     const now = Date.now();
     await this.nativePushStore().remove({ token, userId: { $ne: userId } });
     const existing = await this.nativePushStore().findOne({ userId, token });
     if (existing) {
-      return this.nativePushStore().update({ _id: existing._id }, { $set: { platform, updatedAt: now } });
+      return this.nativePushStore().update({ _id: existing._id }, { $set: { platform, sessionId, updatedAt: now } });
     }
-    const inserted = await this.nativePushStore().insert({ _id: `npt_${uuidv4()}`, userId, platform, token, createdAt: now, updatedAt: now });
+    const inserted = await this.nativePushStore().insert({ _id: `npt_${uuidv4()}`, userId, platform, token, sessionId, createdAt: now, updatedAt: now });
     const rows = (await this.nativePushStore().find({ userId }) ?? []) as Array<{ _id: string; updatedAt?: number; createdAt?: number }>;
     if (rows.length > NATIVE_TOKENS_PER_USER) {
       const stale = rows
@@ -378,6 +378,12 @@ class NotificationRepository {
   /** Removes one installation's token, only if it belongs to `userId`. */
   async removeNativeTokenForUser(userId: string, token: string) {
     return this.nativePushStore().remove({ userId, token });
+  }
+
+  /** One session ended: what it registered stops receiving, the other installations go on. */
+  async removePushTargetsOfSession(userId: string, sessionId: string) {
+    await this.nativePushStore().remove({ userId, sessionId });
+    await this.pushStore().remove({ userId, sessionId });
   }
 
   /** Session end for every device (logout-all, password change): no installation keeps receiving. */

@@ -20,6 +20,7 @@
 
 
 import express from 'express';
+import { newSession, noteActivity } from '../lib/accountSessions';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 const router       = express.Router();
 import crypto from 'crypto';
@@ -364,9 +365,11 @@ async function findOrCreateSSOUser(
   return user;
 }
 
-async function issueTokens(user: Parameters<typeof makeToken>[0]) {
-  const accessToken  = makeToken(user);
-  const refreshToken = await makeRefreshToken(user);
+async function issueTokens(user: Parameters<typeof makeToken>[0], req: import('express').Request) {
+  const session = newSession(req);
+  const accessToken  = makeToken(user, session.sid);
+  const refreshToken = await makeRefreshToken(user, session);
+  await noteActivity(user._id, 'sign_in', session.client);
   // P7 B2: an SSO return is a fresh sign-in, but its assurance is not
   // demonstrated beyond level 1, so these grants never satisfy an account that
   // has 2FA enabled.
@@ -662,7 +665,7 @@ router.get('/oidc/callback', async (req: import('express').Request, res: import(
     logger.warn({ err: err instanceof Error ? err.message : String(err), event: 'sso.oidc.binding_rejected' }, 'OIDC account binding rejected');
     return res.status(403).json({ error: 'SSO identity does not match this account' });
   }
-  const tokens = await issueTokens(user);
+  const tokens = await issueTokens(user, req);
 
   // [FIX 1] HttpOnly cookie — URL'de token yok
   try { await setAuthCookiesAndRedirect(res, tokens.accessToken, tokens.refreshToken, tokens.stepUp); }
@@ -1176,7 +1179,7 @@ router.post('/saml/callback', express.urlencoded({ extended: false, limit: SAML_
     logger.warn({ event: 'sso.saml.binding_rejected', err: err instanceof Error ? err.message : String(err) }, 'SAML account binding rejected');
     return res.status(403).json({ error: 'SSO identity does not match this account' });
   }
-  const tokens = await issueTokens(user);
+  const tokens = await issueTokens(user, req);
   try { await setAuthCookiesAndRedirect(res, tokens.accessToken, tokens.refreshToken, tokens.stepUp); }
   catch (err) {
     logger.error({ event: 'sso.saml.handoff_store_failed', err: err instanceof Error ? err.message : String(err) }, 'SSO session handoff store unavailable');

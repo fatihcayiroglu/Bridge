@@ -2,6 +2,7 @@ import type { Response } from 'express';
 import { Auth, Users } from '../db/repositories';
 import { _invalidateTokenCache, makeRefreshToken, makeToken } from '../middleware/auth';
 import { setRefreshCookie } from './authCookies';
+import { newSession } from './accountSessions';
 import { setMediaCookie } from './mediaCookie';
 import { disconnectLiveUserSessions } from './sessionRevocation';
 
@@ -12,6 +13,7 @@ import { disconnectLiveUserSessions } from './sessionRevocation';
  * the caller receives one replacement browser session.
  */
 export async function rotateSecuritySession(userId: string, res: Response, reason: string) {
+  const session = newSession(res.req);
   await Users.incrementTokenVersion(userId);
   await Auth.revokeAllForUser(userId);
   _invalidateTokenCache(userId);
@@ -19,10 +21,10 @@ export async function rotateSecuritySession(userId: string, res: Response, reaso
   const updated = await Users.findById(userId);
   if (!updated) throw new Error('User disappeared during security session rotation');
 
-  const refreshToken = await makeRefreshToken(updated);
+  const refreshToken = await makeRefreshToken(updated, session);
   setRefreshCookie(res, refreshToken);
-  setMediaCookie(res, updated);
+  setMediaCookie(res, updated, session.sid);
   await disconnectLiveUserSessions(userId, reason);
 
-  return { token: makeToken(updated), user: updated };
+  return { token: makeToken(updated, session.sid), user: updated };
 }

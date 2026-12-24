@@ -61,6 +61,7 @@ const socketRateStore = new Map();
 jest.mock('../lib/logger', () => mockLogger);
 jest.mock('../middleware/auth', () => ({
   verifyToken: (...a: any[]) => mockVerifyToken(...a),
+  sessionStillOpen: async () => true,
   _invalidateTokenCache: jest.fn(),
 }));
 jest.mock('../middleware/botAuth', () => ({ resolveBotToken: (...a: any[]) => mockResolveBotToken(...a) }));

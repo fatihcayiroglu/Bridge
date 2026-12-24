@@ -119,8 +119,20 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
   "usedAt" BIGINT,
   family TEXT,
   "tokenVersion" INTEGER NOT NULL
-    CONSTRAINT refresh_tokens_token_version_nonnegative CHECK ("tokenVersion" >= 0)
+    CONSTRAINT refresh_tokens_token_version_nonnegative CHECK ("tokenVersion" >= 0),
+  -- Migration 108: what the owner recognises the sign-in by, and when it was.
+  client TEXT,
+  "startedAt" BIGINT
 );
+CREATE TABLE IF NOT EXISTS account_activity (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  client TEXT,
+  "createdAt" BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_account_activity_user ON account_activity("userId", "createdAt" DESC);
+CREATE INDEX IF NOT EXISTS idx_account_activity_age ON account_activity("createdAt");
 CREATE INDEX IF NOT EXISTS idx_rt_userId  ON refresh_tokens("userId");
 CREATE INDEX IF NOT EXISTS idx_rt_expires ON refresh_tokens("expiresAt");
 -- Sprint 10: revokeByFamily. KISMI indeks -- migrations_pg/002 ve 016 ile AYNI.
@@ -691,7 +703,8 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   endpoint TEXT UNIQUE NOT NULL,
   keys JSONB NOT NULL DEFAULT '{}',
   "createdAt" BIGINT NOT NULL,
-  "updatedAt" BIGINT
+  "updatedAt" BIGINT,
+  "sessionId" TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_push_user ON push_subscriptions("userId");
 
@@ -701,7 +714,8 @@ CREATE TABLE IF NOT EXISTS native_push_tokens (
   platform TEXT NOT NULL DEFAULT 'unknown',
   token TEXT UNIQUE NOT NULL,
   "createdAt" BIGINT NOT NULL,
-  "updatedAt" BIGINT
+  "updatedAt" BIGINT,
+  "sessionId" TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_nativepush_user ON native_push_tokens("userId");
 

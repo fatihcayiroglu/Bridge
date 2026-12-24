@@ -128,14 +128,13 @@ D/S/T/Tg publish accessibility programs and ship screen-reader-tested clients �
 G/R/E comparable — PARITY. Z — NC.
 
 ### Privacy
-Bridge: self-hostable (Docker/Helm), open code in the delivered artifact, per-channel E2EE
-toggle, 2FA, passkeys, SSO, account data export endpoint, ActivityPub federation, no
+Bridge: self-hostable (Docker/Helm), open code in the delivered artifact, 2FA, passkeys, SSO, account data export endpoint, ActivityPub federation, no
 third-party analytics in the client.
 D/S/T/Tg/Z are hosted services that cannot be self-hosted by an ordinary team — BETTER on the
 data-ownership axis (this is not a claim about their security engineering, which is not
 comparable from outside). G — BETTER (hosted, closed). R — PARITY (open source, self-hostable).
-E — BEHIND: Matrix ships E2EE **by default** with cross-signing and key backup; Bridge's E2EE
-is opt-in per channel and has not been independently audited.
+E — BEHIND: Matrix ships E2EE **by default** with cross-signing and key backup; Bridge has
+no end-to-end encryption that a person can use (corrected 2026-12-24; `P7_E2EE_SECURITY_BOUNDARY.md`).
 
 ### Mobile
 Bridge: responsive web and a Capacitor Android app. Phase 3 fixed the shell (deep links, native
@@ -211,7 +210,7 @@ Improvements made in Phase 15 are marked **FIXED** with the evidence; the rest c
 | Notifications: server push copy was Turkish only | Yes | **FIXED in Phase 16** — `users.locale` (migration 075) carries the reader language the client already knows, and the server writes push titles from its own 10-locale catalog. Live proof `p16-push-locale` 4/4 (a German reader gets "Bob hat dich erwähnt"; a reader who never reported one gets the default). Actual push DELIVERY stays EXTERNAL (needs VAPID + a real subscription). |
 | Onboarding: no guided member onboarding, no UI for server templates | Yes, but not here | Product design work; Phase 4 measured the existing flow and closed the friction that was measurable. |
 | Administration: no compliance exports, retention policies, SCIM | No | Enterprise scope; not a pre-launch item for a self-hosted product. |
-| Privacy: E2EE is opt-in per channel, not default; not independently audited | No | Default-on E2EE changes search, moderation and federation semantics. An external audit cannot be produced in-program. |
+| Privacy: no usable E2EE (corrected 2026-12-24) | No | E2EE changes search, moderation and federation semantics. An external audit cannot be produced in-program. |
 | Messaging: an announcement channel can publish, but configuring another channel to FOLLOW it is API-only | Yes, but not here | The publish path exists in the UI (crosspost); the follow side has no surface yet, so a publisher sees "no follower channels" unless someone called the API. Recorded rather than implied. |
 | Bots/ecosystem: small ecosystem, narrower API than D/S/T | No | Ecosystem size is earned after launch, not engineered before it. |
 | Realtime/Search/Moderation at Telegram-like scale | No | Bridge has no production fleet; no scale claim is made. |

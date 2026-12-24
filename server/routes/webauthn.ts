@@ -19,6 +19,7 @@ const router = express.Router();
 import { Users, Auth } from '../db/repositories';
 import { authMiddleware, makeToken, makeRefreshToken, castAuthed } from '../middleware/auth';
 import { limits } from '../middleware/rateLimit';
+import { newSession, noteActivity } from '../lib/accountSessions';
 import { cache } from '../lib/redisAdapter';
 import logger from '../lib/logger';
 import { setRefreshCookie } from '../lib/authCookies';
@@ -511,6 +512,7 @@ router.post('/register/complete', authMiddleware, limits.webauthn(), requireStep
     lastUsedAt:     credDoc.lastUsedAt,
     createdAt:      credDoc.createdAt,
   });
+  await noteActivity(_u.id, 'passkey_added');
 
   res.json({ ok: true, credentialId: credentialIdB64, name: credDoc.name, deviceType });
 });
@@ -699,10 +701,12 @@ router.post('/login/complete', limits.webauthn(), async (req: import("express").
   }
 
   // JWT ver — normal login gibi
-  const token        = makeToken(user);
-  const refreshToken = await makeRefreshToken(user);
+  const signIn = newSession(req);
+  const token        = makeToken(user, signIn.sid);
+  const refreshToken = await makeRefreshToken(user, signIn);
   setRefreshCookie(res, refreshToken);
-  setMediaCookie(res, user);
+  setMediaCookie(res, user, signIn.sid);
+  await noteActivity(user._id, 'sign_in', signIn.client);
 
   res.json({
     ok: true,
@@ -766,6 +770,7 @@ router.delete('/credentials/:id', authMiddleware, requireStepUp('passkey.remove'
   const cred = await Auth.findCredentialByDocId(String(req.params.id ?? ''), _u.id);
   if (!cred) return res.status(404).json({ error: 'Credential not found' });
   await Auth.deleteCredential(String(req.params.id ?? ''), _u.id);
+  await noteActivity(_u.id, 'passkey_removed');
   // No denormalized `webauthnEnabled` flag is persisted; enabled state is
   // derived from whether this canonical table contains credentials.
 

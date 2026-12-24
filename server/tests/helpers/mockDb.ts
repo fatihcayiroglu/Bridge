@@ -403,6 +403,7 @@ export interface MockDb {
   channels:           MockCollection;
   messages:           MockCollection;
   refreshTokens:      MockCollection;
+  accountActivity:    MockCollection;
   invites:            MockCollection;
   roles:              MockCollection;
   dmConversations:    MockCollection;
@@ -531,6 +532,7 @@ function buildMockDb(store: Store, withPgPool: boolean): MockDb {
     channels:          makeCol(store, 'channels'),
     messages:          makeCol(store, 'messages'),
     refreshTokens:     makeCol(store, 'refresh_tokens'),
+    accountActivity:   makeCol(store, 'account_activity'),
     invites:           makeCol(store, 'invites'),
     roles:             makeCol(store, 'roles'),
     dmConversations:   makeCol(store, 'dm_conversations'),

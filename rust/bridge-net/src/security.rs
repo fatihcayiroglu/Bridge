@@ -30,6 +30,34 @@ pub struct Passkey {
     pub name: String,
 }
 
+/// One sign-in of this account.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AccountSession {
+    pub id: String,
+    /// Such as `firefox/linux`; the server keeps nothing that tells more.
+    pub client: Option<String>,
+    pub started_at: Option<i64>,
+    pub used_at: Option<i64>,
+    pub current: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AccountActivity {
+    pub kind: String,
+    pub client: Option<String>,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct AccountSessions {
+    pub sessions: Vec<AccountSession>,
+    /// What happened lately, the newest first.
+    pub activity: Vec<AccountActivity>,
+}
+
 /// What an authenticator app needs. Whoever has it has the second factor.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Enrolment {
@@ -167,6 +195,29 @@ impl Api {
         self.prove(token, proof, ACCOUNT).await?;
         let path = format!("/webauthn/credentials/{}", url_encode(id));
         self.mutate_scoped::<Value>(Method::DELETE, &path, token, json!({}), Some(ACCOUNT))
+            .await
+            .map(drop)
+    }
+
+    /// `None` from a server that cannot tell the sessions apart yet.
+    pub async fn account_sessions(&self, token: &str) -> Result<Option<AccountSessions>> {
+        match self.get("/me/sessions", token).await {
+            Ok(sessions) => Ok(Some(sessions)),
+            Err(ApiError::Http { status: 404, .. }) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    pub async fn end_session(&self, token: &str, id: &str) -> Result<()> {
+        let path = format!("/me/sessions/{}", url_encode(id));
+        self.mutate::<Value>(Method::DELETE, &path, token, json!({}))
+            .await
+            .map(drop)
+    }
+
+    /// Every session but this one.
+    pub async fn end_other_sessions(&self, token: &str) -> Result<()> {
+        self.mutate::<Value>(Method::DELETE, "/me/sessions", token, json!({}))
             .await
             .map(drop)
     }

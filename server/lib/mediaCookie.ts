@@ -40,7 +40,7 @@ export function mediaTokenTtlMs(value = process.env.MEDIA_TOKEN_TTL || '7d'): nu
  * The token contains identity + tokenVersion only. File permission is resolved
  * again by uploadAuthz for every request; no role/admin claim is copied here.
  */
-export function setMediaCookie(res: Response, user: MediaCookieUser): void {
+export function setMediaCookie(res: Response, user: MediaCookieUser, sid?: string): void {
   const id = String(user._id ?? user.id ?? '');
   if (!id) return;
 
@@ -48,7 +48,7 @@ export function setMediaCookie(res: Response, user: MediaCookieUser): void {
     _id: id,
     username: String(user.username ?? ''),
     tokenVersion: user.tokenVersion,
-  });
+  }, sid);
 
   res.cookie('bridge_media', token, {
     httpOnly: true,

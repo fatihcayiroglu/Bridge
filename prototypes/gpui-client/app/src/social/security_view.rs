@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use gpui::{AnyElement, Context, Image, ImageFormat, IntoElement, div, img, prelude::*, px};
 
-use super::view::{GREY, RED, line, panel, part, row, state_of};
+use super::view::{GREY, RED, line, panel, part, row, state_of, when};
 use super::{SecurityStep, SecurityWords};
 use crate::i18n::{self, Msg, t, tf};
 use crate::icons::Icon;
@@ -13,6 +13,48 @@ use crate::press::Press;
 use crate::state::Command;
 use crate::theme;
 use crate::ui::ClientView;
+
+const ACTIVITY_SHOWN: usize = 10;
+
+/// `firefox/linux` as a person says it.
+fn client_name(label: Option<&str>) -> String {
+    let (app, system) = label.and_then(|l| l.split_once('/')).unwrap_or_default();
+    let app = match app {
+        "desktop" => t(Msg::SessionDesktop),
+        "chrome" => "Chrome",
+        "edge" => "Edge",
+        "firefox" => "Firefox",
+        "opera" => "Opera",
+        "safari" => "Safari",
+        _ => t(Msg::SessionUnknown),
+    };
+    let system = match system {
+        "android" => " · Android",
+        "ios" => " · iOS",
+        "linux" => " · Linux",
+        "macos" => " · macOS",
+        "windows" => " · Windows",
+        _ => "",
+    };
+    format!("{app}{system}")
+}
+
+/// `None` for what only a newer server knows.
+fn activity_name(kind: &str) -> Option<Msg> {
+    Some(match kind {
+        "sign_in" => Msg::ActivitySignIn,
+        "session_ended" => Msg::ActivitySessionEnded,
+        "other_sessions_ended" => Msg::ActivityOthersEnded,
+        "signed_out_everywhere" => Msg::ActivityEverywhere,
+        "password_changed" => Msg::ActivityPassword,
+        "two_factor_on" => Msg::ActivityTwoOn,
+        "two_factor_off" => Msg::ActivityTwoOff,
+        "backup_codes_new" => Msg::ActivityCodes,
+        "passkey_added" => Msg::ActivityKeyAdded,
+        "passkey_removed" => Msg::ActivityKeyRemoved,
+        _ => return None,
+    })
+}
 
 impl ClientView {
     pub(crate) fn step_security(&mut self, step: Option<SecurityStep>, cx: &mut Context<Self>) {
@@ -176,9 +218,71 @@ impl ClientView {
                 .child(line(email, GREY))
                 .child(email_buttons),
         )
-        .child(part(Icon::User, theme::SIGN, Msg::Sessions).child(sessions))
+        .child(
+            part(Icon::User, theme::SIGN, Msg::Sessions)
+                .child(sessions)
+                .children(self.session_rows(cx)),
+        )
+        .children(self.activity_rows())
         .children(gone)
         .into_any_element()
+    }
+
+    fn session_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let page = self.state.social.security.list.items.as_ref();
+        let Some(all) = page.and_then(|page| page.sessions.as_ref()) else {
+            return vec![];
+        };
+        let time = |at: Option<i64>| at.map_or_else(|| "—".to_string(), when);
+        let mut rows: Vec<AnyElement> = vec![line(t(Msg::SessionsUnsure), GREY).into_any_element()];
+        if all.sessions.iter().any(|session| !session.current) {
+            let key = "sessions-end-others".to_string();
+            let others = self.small(key, Msg::SessionsEndOthers, "", cx, |v, cx| {
+                v.act(|s| s.end_other_sessions(), cx)
+            });
+            rows.push(row().child(others).into_any_element());
+        }
+        rows.extend(all.sessions.iter().map(|session| {
+            let name = client_name(session.client.as_deref());
+            let (start, used) = (time(session.started_at), time(session.used_at));
+            let times = tf(Msg::SessionTimes, &[("start", &start), ("used", &used)]);
+            let id = session.id.clone();
+            let end = if session.current {
+                line(t(Msg::SessionThis), theme::GOOD).into_any_element()
+            } else {
+                let key = format!("session-end-{id}");
+                let about = format!("{name}, {times}");
+                self.small(key, Msg::SessionEnd, &about, cx, move |v, cx| {
+                    let id = id.clone();
+                    v.act(|s| s.end_session(id), cx)
+                })
+            };
+            let words = div().flex_1().child(kit::strong(name));
+            row()
+                .child(words.child(line(times, GREY)))
+                .child(end)
+                .into_any_element()
+        }));
+        rows
+    }
+
+    fn activity_rows(&self) -> Option<gpui::Div> {
+        let page = self.state.social.security.list.items.as_ref()?;
+        let activity = &page.sessions.as_ref()?.activity;
+        let rows: Vec<_> = activity
+            .iter()
+            .filter_map(|happened| {
+                let what = t(activity_name(&happened.kind)?);
+                let from = happened.client.as_deref();
+                let from =
+                    from.map_or_else(String::new, |c| format!(" · {}", client_name(Some(c))));
+                let words = format!("{} · {what}{from}", when(happened.created_at));
+                Some(line(words, GREY))
+            })
+            .take(ACTIVITY_SHOWN)
+            .collect();
+        let some = !rows.is_empty();
+        some.then(|| part(Icon::Shield, theme::SIGN, Msg::SecurityActivity).children(rows))
     }
 
     /// The key as a picture to be photographed by the authenticator app. Its letters stand in the

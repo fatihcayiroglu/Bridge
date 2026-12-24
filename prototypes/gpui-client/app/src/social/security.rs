@@ -1,7 +1,9 @@
 //! The security of one's own account: the password, the second factor, the address a forgotten
 //! password is reset with, passkeys, every session, and the end of the account.
 
-use bridge_net::{Enrolment, PASSWORD_MAX, PASSWORD_MIN, Passkey, Proof, TwoFactor, User};
+use bridge_net::{
+    AccountSessions, Enrolment, PASSWORD_MAX, PASSWORD_MIN, Passkey, Proof, TwoFactor, User,
+};
 
 use super::{Cmd, Listing, s};
 use crate::i18n::{self, Msg};
@@ -13,6 +15,8 @@ const RETRY_MS: i64 = 30_000;
 pub struct SecurityPage {
     pub two_factor: TwoFactor,
     pub passkeys: Vec<Passkey>,
+    /// `None` with a server that cannot tell them apart.
+    pub sessions: Option<AccountSessions>,
 }
 
 /// What is being done now, with the form it needs.
@@ -52,6 +56,8 @@ pub enum SecurityChange {
     ResendEmail,
     PasskeyName { id: String, name: String },
     PasskeyDelete { id: String, proof: Proof },
+    SessionEnd(String),
+    OtherSessionsEnd,
     Everywhere,
     DeleteAccount(Proof),
 }
@@ -181,6 +187,15 @@ impl AppState {
 
     pub fn resend_email(&mut self) -> Vec<Command> {
         self.security(Some(SecurityChange::ResendEmail))
+    }
+
+    /// End another sign-in of this account. The own one ends by signing out.
+    pub fn end_session(&mut self, id: String) -> Vec<Command> {
+        self.security(Some(SecurityChange::SessionEnd(id)))
+    }
+
+    pub fn end_other_sessions(&mut self) -> Vec<Command> {
+        self.security(Some(SecurityChange::OtherSessionsEnd))
     }
 
     pub fn submit_security(&mut self, words: SecurityWords) -> Vec<Command> {
@@ -442,5 +457,19 @@ mod tests {
         s.step_security(Some(SecurityStep::Password));
         s.security_due(1);
         assert!(s.social.security.step.is_none(), "nothing is changed there");
+    }
+
+    #[test]
+    fn a_session_is_ended_once_and_a_refusal_is_said() {
+        let mut s = state(false);
+        let commands = s.end_session("s2".into());
+        assert_eq!(sent(&commands), &SecurityChange::SessionEnd("s2".into()));
+        assert!(s.end_other_sessions().is_empty(), "one thing at a time");
+        let generation = s.social.security.list.generation;
+        let page = Ok(SecurityPage::default());
+        s.apply_security(generation, Err("gone".into()), None, page);
+        assert_eq!(s.inbox.notice.as_deref(), Some("gone"));
+        let commands = s.end_other_sessions();
+        assert_eq!(sent(&commands), &SecurityChange::OtherSessionsEnd);
     }
 }

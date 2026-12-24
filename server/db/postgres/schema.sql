@@ -57,7 +57,9 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
   used       SMALLINT NOT NULL DEFAULT 0,
   "usedAt"   BIGINT,
   family     TEXT,
-  "tokenVersion" INTEGER NOT NULL
+  "tokenVersion" INTEGER NOT NULL,
+  client     TEXT,
+  "startedAt" BIGINT
 );
 CREATE INDEX IF NOT EXISTS idx_rt_userId   ON refresh_tokens("userId");
 CREATE INDEX IF NOT EXISTS idx_rt_expires  ON refresh_tokens("expiresAt");

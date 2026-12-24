@@ -7,11 +7,11 @@
 
 import type { Socket } from 'socket.io';
 import { Users } from '../db/repositories';
-import { verifyToken } from '../middleware/auth';
+import { sessionStillOpen, verifyToken } from '../middleware/auth';
 import { parseTokenVersion } from '../lib/tokenVersion';
 import logger from '../lib/logger';
 
-type LiveSocket = Pick<Socket, 'emit' | 'disconnect'> & { tokenV?: number; tokenExp?: number };
+type LiveSocket = Pick<Socket, 'emit' | 'disconnect'> & { tokenV?: number; tokenExp?: number; sessionId?: string };
 type Renewal = { ok: true; expiresAt: number } | { ok: false; error: string };
 
 export class SocketTokenLifetime {
@@ -42,13 +42,15 @@ export class SocketTokenLifetime {
   /** A refusal leaves the connection as it was: it still ends with the token it has. */
   async renew(token: unknown): Promise<Renewal> {
     if (typeof token !== 'string' || token.length > 4096) return { ok: false, error: 'invalid' };
-    const decoded = verifyToken(token) as { id?: string; v?: number; exp?: number; purpose?: string } | null;
+    const decoded = verifyToken(token) as { id?: string; v?: number; exp?: number; sid?: string; purpose?: string } | null;
     if (!decoded || decoded.purpose === 'media' || decoded.id !== this.userId || !Number.isSafeInteger(decoded.exp)) {
       return { ok: false, error: 'invalid' };
     }
     try {
       const user = await Users.findById(this.userId);
-      if (!user || (decoded.v ?? 0) !== parseTokenVersion(user.tokenVersion)) return { ok: false, error: 'revoked' };
+      // Another session's token would leave this connection open after its own session has ended.
+      if (this.socket.sessionId && decoded.sid !== this.socket.sessionId) return { ok: false, error: 'invalid' };
+      if (!user || (decoded.v ?? 0) !== parseTokenVersion(user.tokenVersion) || !await sessionStillOpen(decoded)) return { ok: false, error: 'revoked' };
     } catch (err) {
       logger.warn({ userId: this.userId, err: (err as Error)?.message, event: 'socket.token_renewal_unavailable' },
         'A live connection could not check its next token.');

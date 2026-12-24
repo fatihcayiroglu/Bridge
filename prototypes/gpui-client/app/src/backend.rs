@@ -2902,6 +2902,14 @@ async fn change_security(
             api.delete_passkey(token, &proof, &id).await?;
             Done::Nothing
         }
+        Change::SessionEnd(id) => {
+            api.end_session(token, &id).await?;
+            Done::Nothing
+        }
+        Change::OtherSessionsEnd => {
+            api.end_other_sessions(token).await?;
+            Done::Nothing
+        }
         Change::Everywhere => {
             api.sign_out_everywhere(token).await?;
             Done::Over
@@ -3458,13 +3466,19 @@ async fn social_exec(
                 }));
                 return;
             }
-            let page = tokio::try_join!(api.me(token), api.two_factor(token), api.passkeys(token));
+            let page = tokio::try_join!(
+                api.me(token),
+                api.two_factor(token),
+                api.passkeys(token),
+                api.account_sessions(token)
+            );
             let (me, result) = match page {
-                Ok((me, two_factor, passkeys)) => (
+                Ok((me, two_factor, passkeys, sessions)) => (
                     Some(me),
                     Ok(social::SecurityPage {
                         two_factor,
                         passkeys,
+                        sessions,
                     }),
                 ),
                 Err(e) => (None, Err(err_text(&e))),

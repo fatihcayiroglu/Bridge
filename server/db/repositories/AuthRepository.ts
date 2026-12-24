@@ -69,6 +69,57 @@ class AuthRepository {
     return result;
   }
 
+  // ── Sessions: a refresh-token family is one sign-in ────────
+
+  /** Whether the session still has a refresh token that can be used. */
+  async sessionIsOpen(userId: string, sid: string): Promise<boolean> {
+    const row = await this.refreshStore().findOne({ family: sid, userId, used: false });
+    return Boolean(row) && (parsePersistedEpochMillis(row?.expiresAt) ?? 0) > Date.now();
+  }
+
+  /** Open sessions, the most recently used first. */
+  async listSessions(userId: string) {
+    const rows = await this.refreshStore().find({ userId, used: false });
+    if (!Array.isArray(rows)) throw new Error('Refresh-token store returned an invalid result');
+    const now = Date.now();
+    return rows.flatMap((row) => {
+      const usedAt = parsePersistedEpochMillis(row.createdAt);
+      if (!row.family || (parsePersistedEpochMillis(row.expiresAt) ?? 0) <= now) return [];
+      return [{
+        id: row.family,
+        client: row.client ?? null,
+        startedAt: parsePersistedEpochMillis(row.startedAt),
+        // A client renews its token about every quarter of an hour while it runs.
+        usedAt,
+      }];
+    }).sort((a, b) => Number(b.usedAt ?? 0) - Number(a.usedAt ?? 0));
+  }
+
+  async endSession(userId: string, sid: string): Promise<boolean> {
+    if (!sid) return false;
+    const open = await this.sessionIsOpen(userId, sid);
+    await this.refreshStore().remove({ family: sid, userId });
+    return open;
+  }
+
+  private activityStore() {
+    const store = db.accountActivity;
+    if (!store) throw new Error('Account-activity store is unavailable');
+    return store;
+  }
+
+  async insertActivity(userId: string, kind: string, client: string | null) {
+    return this.activityStore().insert({ _id: uuidv4(), userId, kind, client, createdAt: Date.now() });
+  }
+
+  async listActivity(userId: string, limit: number) {
+    return this.activityStore().find({ userId }).sort({ createdAt: -1 }).limit(limit);
+  }
+
+  async removeActivityBefore(time: number) {
+    return this.activityStore().remove({ createdAt: { $lt: time } });
+  }
+
   async updateRefreshTokenWhere(filter: Record<string, unknown>, modifier: Record<string, unknown>) {
     return this.refreshStore().update(filter, modifier);
   }
@@ -89,7 +140,7 @@ class AuthRepository {
     now: number;
     expiresAt: number;
   }): Promise<
-    | { status: 'ok'; user: Record<string, unknown> }
+    | { status: 'ok'; user: Record<string, unknown>; family: string }
     | { status: 'reuse' | 'expired' | 'not_found' | 'user_not_found' | 'revoked' }
     | null
   > {
@@ -111,8 +162,9 @@ class AuthRepository {
       await client.query('BEGIN');
       const selected = await client.query<{
         token: string; userId: string; expiresAt: number | string; used: boolean | number; family: string | null; tokenVersion: number | string;
+        client: string | null; startedAt: number | string | null;
       }>(
-        `SELECT token, "userId", "expiresAt", used, family, "tokenVersion"
+        `SELECT token, "userId", "expiresAt", used, family, "tokenVersion", client, "startedAt"
            FROM refresh_tokens
           WHERE token = $1
           FOR UPDATE`,
@@ -195,13 +247,13 @@ class AuthRepository {
       );
       await client.query(
         `INSERT INTO refresh_tokens
-           (token, "userId", "expiresAt", "createdAt", used, "usedAt", family, "tokenVersion")
-         VALUES ($1, $2, $3, $4, FALSE, NULL, $5, $6)`,
-        [input.newTokenHash, row.userId, input.expiresAt, input.now, family, currentVersion],
+           (token, "userId", "expiresAt", "createdAt", used, "usedAt", family, "tokenVersion", client, "startedAt")
+         VALUES ($1, $2, $3, $4, FALSE, NULL, $5, $6, $7, $8)`,
+        [input.newTokenHash, row.userId, input.expiresAt, input.now, family, currentVersion, row.client, row.startedAt],
       );
 
       await client.query('COMMIT');
-      return { status: 'ok', user };
+      return { status: 'ok', user, family };
     } catch (error) {
       try { await client.query('ROLLBACK'); } catch { /* preserve original error */ }
       throw error;

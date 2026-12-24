@@ -481,14 +481,14 @@ pushRouter.post('/subscribe', authMiddleware, async (req, res) => {
   const validated = validateWebPushSubscription(req.body?.subscription);
   if (!validated.ok) return res.status(400).json({ error: validated.error });
 
-  const user = (req as typeof req & { user: { id: string } }).user;
+  const user = (req as typeof req & { user: { id: string; sid?: string } }).user;
   const { endpoint, keys } = validated.subscription;
   try {
     const existing = await Notifications.findPushSubscriptionForUserEndpoint(user.id, endpoint);
     if (existing) {
       await Notifications.updatePushSubscription(
         { userId: user.id, endpoint },
-        { $set: { keys, updatedAt: Date.now() } },
+        { $set: { keys, sessionId: user.sid ?? null, updatedAt: Date.now() } },
       );
     } else {
       await Notifications.insertPushSubscription({
@@ -496,6 +496,7 @@ pushRouter.post('/subscribe', authMiddleware, async (req, res) => {
         userId: user.id,
         endpoint,
         keys,
+        sessionId: user.sid ?? null,
         createdAt: Date.now(),
       });
     }
@@ -524,14 +525,14 @@ pushRouter.get('/vapid-key', (_req, res) => {
 
 pushRouter.post('/register-native', authMiddleware, async (req, res) => {
   const { token, platform } = req.body as { token?: string; platform?: string };
-  const user = (req as typeof req & { user: { id: string } }).user;
+  const user = (req as typeof req & { user: { id: string; sid?: string } }).user;
 
   if (!token || typeof token !== 'string')
     return res.status(400).json({ error: 'token gerekli' });
 
   const plat = ['ios', 'android'].includes(platform || '') ? platform! : 'unknown';
   try {
-    await Notifications.upsertNativeToken(user.id, plat, token);
+    await Notifications.upsertNativeToken(user.id, plat, token, user.sid ?? null);
   } catch (err) {
     logger.error({ err, userId: user.id, platform: plat, event: 'push.native.storage_failed' }, 'Failed to persist native push token');
     return res.status(503).json({ error: 'Push token storage unavailable' });

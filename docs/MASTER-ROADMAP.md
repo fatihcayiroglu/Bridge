@@ -2,7 +2,8 @@
 
 The one place where the owner's directives of 2026-12-24 meet what exists: the
 master development directive, the redesign directive, Appearance Studio, advanced
-differentiation, and modular architecture and resilience. Where they ask for the
+differentiation, modular architecture and resilience, the remaining security,
+reliability and performance gaps, and production readiness. Where they ask for the
 same thing it is listed once. Detail and evidence stay in their own documents;
 this page says what comes next and why.
 
@@ -70,7 +71,7 @@ Priorities guide; work that can go on does not wait for work that is blocked.
 |---|---|---|---|
 | B1 Drawing at the refresh rate of the screen, modes, no drawing while idle | tested: nothing is drawn at rest; follows the screen the window is on; five modes, no cap unless asked for; measured in software only (`p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md`) | measure on hardware | a real graphics card and fast screens |
 | B2 Adaptive performance: budgets, pressure, battery | live on Linux, drawn in software: pictures are decoded two at a time to the size shown and kept within a budget; a busy processor stops movement and slows drawing (setting Automatic only); short memory lets go of pictures and channels out of sight; Appearance shows the load. Short memory was only made up in tests. Windows was compiled and not run, macOS neither; battery not run on a laptop | try on Windows, on a computer with 4 GB and on a laptop; ready-made profiles | B1, A7 |
-| B3 Control Center: performance, security, privacy, storage | live on Linux: one screen says whether the way to the server is encrypted, that messages are not end-to-end encrypted, the second factor and the address, who may write, notices, the load, and what is kept on the computer; copies of background pictures that no look has can be deleted. Windows was compiled and not run | list and end single sessions (needs a server route: today all of them end together); try on Windows | B2 |
+| B3 Control Center: performance, security, privacy, storage | live on Linux: one screen says whether the way to the server is encrypted, that messages are not end-to-end encrypted, the second factor and the address, who may write, notices, the load, and what is kept on the computer; copies of background pictures that no look has can be deleted. Windows was compiled and not run | measurements (F3); try on Windows | B2 |
 | B4 Resilience: safe start, last good settings, crash recovery, database check | live on Linux, with faults made on purpose: a damaged draft database, a full disk, no key store, and a client killed before the server answered. The person is told why nothing is kept and repairs, tries again, or goes on without saving; nothing is sent without durability unless they choose so. The repair takes over what can be read and keeps the damaged file; settings that make no sense are put aside; the place of the last internal error is noted on this computer, without its words. The damaged-database, full-disk and killed-client runs used a fixed test key, because the lab has no key store. Windows was compiled and not run | try with a real key store, on Windows and macOS; loss of power; the server's own database | — |
 | B5 Network: modes, metered links, priorities | partial (reconnect, resend, dedupe, simulcast) | network modes | — |
 | B6 Accessibility: keys, screen readers, captions, contrast | partial | own key bindings; captions | devices |
@@ -107,6 +108,42 @@ Priorities guide; work that can go on does not wait for work that is blocked.
 | E1 SDK, WASM plugins, marketplace foundations | partial | signing and permission manifests | owner decisions |
 | E2 Load tests 1 k → 1 M | partial (one machine) | larger steps | paid machines: owner |
 | E3 Usability with people, comparison with other products | none | tasks and method written down | people |
+
+### F. Security gaps that come before optional features
+
+| Row | State | Next | Needs |
+|---|---|---|---|
+| F1 End-to-end encryption of direct and group messages, attachments, private channels | none: old server scaffolding only, off (`P7_E2EE_SECURITY_BOUNDARY.md`) | an established protocol (MLS, RFC 9420, or Signal) through an established library; device identity, verification, key rotation, revocation, backup; nothing falls back to plain text | independent review before it is called ready |
+| F2 Sessions one by one, recent security activity | live on Linux, native and web (web in tests only), tested against a real PostgreSQL: a token names its session and counts only while that session is open, asked at every request; ending one ends its API, media, live connection and pushes | trusted devices (with F1) | — |
+| F3 Control Center measurements: processor, graphics, frames, network, modules | partial (B3) | per-process measurements and graphs | — |
+| F4 Memory of the native client below 100 MB | partial: about 178 MB measured in software drawing | where it goes, then less of it | a real graphics card for the final number |
+| F5 Recovery of the server's database, interrupted migrations and updates | partial (backup, restore and verify scripts, rollback files) | faults made on purpose; point-in-time recovery | — |
+
+### G. Production readiness
+
+Said by the owner on 2026-12-24. Legal texts are drafts until a lawyer has read them;
+nothing is published, bought, paid for or promised to anybody without the owner.
+
+| Row | State | Next | Needs |
+|---|---|---|---|
+| G1 Privacy law: access, export, deletion, retention, consent | partial: export and access requests, erasure policy for every table, retention jobs, incident runbook | drafts: privacy policy, terms, community rules, cookies, retention, processors, transfers, breach procedure | lawyer (GDPR, KVKK, DSA) |
+| G2 Copyright notices and disputes | none | notice, counter-notice, repeat rules, on the report queue | lawyer |
+| G3 Child safety | partial: who may write, blocking, reports, automod, join-burst protection | defaults by age group, unwanted contact, link warnings; no surveillance and no way around encryption | owner: age policy; lawyer |
+| G4 Appeals against moderation | partial: rules of the state machine, no table, route or screen | storage, routes, screens; decided by somebody else than the first time | owner: time limit, reviewers |
+| G5 Administration centre | partial: statistics, users, federation, broadcast, logs on the web | health, storage, incidents, reports across communities, emergency switches, roles instead of one `isAdmin`, log that shows tampering | — |
+| G6 Status and incidents | partial: health routes, uptime rules, incident runbook | status page that lives apart from the server, incident records, planned maintenance | a second host: owner |
+| G7 Abuse and overload | partial: shared rate limits, login lock, proof-of-work captcha, upload and connection limits, load and fault scripts for our own lab | credential-stuffing test, attachment scanning in operation | provider for volumetric attacks: owner |
+| G8 Replication, point-in-time recovery, regions | none beyond nightly backups | documented WAL archive, tried in the lab | second host: owner |
+| G9 Release stages | partial (`BETA-PLAN.md`, `ops/RELEASE_AND_ROLLBACK.md`) | entry and exit of all seven stages, for the native client too | people; owner for each release |
+| G10 Onboarding, feedback, crash reports by consent | partial: first steps on the web, client error reports without personal data | native crash report the person reads before sending | — |
+| G11 Cost model, 100 to 1,000,000 people | none | assumptions and arithmetic somebody can change; price sources named | owner for prices |
+| G12 Developer portal, SDKs, examples that compile | partial: OpenAPI, bot SDK, game SDK, webhooks, plugins | Rust SDK, versioning and compatibility policy, examples in CI | owner decisions for signing and the marketplace |
+| G13 Brand | partial: name, colour, one icon, sounds of the native client | logo variants, sounds, guidelines, as proposals; the present look stays the default | owner's choice |
+| G14 Help and support | partial: deployment and self-hosting guides, security reporting | help centre, questions, troubleshooting, known issues, migration guides | — |
+| G15 Independent audit and bug bounty | none | scope and rules prepared | owner, money |
+
+Essential privacy, security and accessibility never cost money. Administration never
+reads encrypted content.
 
 ## Rules for what is imported
 

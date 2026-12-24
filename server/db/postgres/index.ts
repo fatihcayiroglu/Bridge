@@ -122,6 +122,7 @@ const TABLE_MAP: Record<string, string> = {
   scheduledMsgs:          'scheduled_msgs',
   channelBridges:         'channel_bridges',
   refreshTokens:          'refresh_tokens',
+  accountActivity:        'account_activity',
   serverEmojis:           'server_emojis',
   polls:                  'polls',
   soundboard:             'soundboard',

@@ -43,7 +43,7 @@ router.post('/push/register', authMiddleware, limits.write(), async (req, res) =
   // "platform hic gonderilmedi" durumunu ayni kapiya sokar.
   if (platform !== 'ios' && platform !== 'android')
     return res.status(400).json({ error: 'platform must be ios or android' });
-  await Notifications.upsertNativeToken(userId, platform, token);
+  await Notifications.upsertNativeToken(userId, platform, token, req.user.sid ?? null);
   res.json({ ok: true });
 });
 
@@ -176,7 +176,7 @@ router.post('/push/register-native', authMiddleware, limits.write(), async (req,
     return res.status(400).json({ error: 'token is required' });
   const plat: 'ios' | 'android' | 'unknown' =
     platform === 'ios' || platform === 'android' ? platform : 'unknown';
-  await Notifications.upsertNativeToken(userId, plat, token);
+  await Notifications.upsertNativeToken(userId, plat, token, req.user.sid ?? null);
   res.json({ ok: true });
 });
 

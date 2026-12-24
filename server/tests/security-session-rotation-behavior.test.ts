@@ -32,16 +32,19 @@ describe('security-policy credential rotation', () => {
   it('increments tokenVersion, revokes refresh state, replaces cookies, and disconnects live sessions', async () => {
     const user = { _id: 'u-1', username: 'alice', tokenVersion: 4 };
     findById.mockResolvedValue(user);
-    const res = {} as any;
+    const res = { req: { headers: { 'user-agent': 'Firefox/140.0 (Linux)' } } } as any;
     await expect(rotateSecuritySession('u-1', res, 'mfa changed')).resolves.toEqual({ token: 'access-new', user });
     expect(incrementTokenVersion).toHaveBeenCalledWith('u-1');
     expect(revokeAllForUser).toHaveBeenCalledWith('u-1');
     expect(invalidateTokenCache).toHaveBeenCalledWith('u-1');
-    expect(makeRefreshToken).toHaveBeenCalledWith(user);
+    // One new session, and every credential made here belongs to it.
+    const session = { sid: expect.stringMatching(/^[0-9a-f-]{36}$/), client: 'firefox/linux' };
+    expect(makeRefreshToken).toHaveBeenCalledWith(user, session);
+    const { sid } = makeRefreshToken.mock.calls[0][1];
     expect(setRefreshCookie).toHaveBeenCalledWith(res, 'refresh-new');
-    expect(setMediaCookie).toHaveBeenCalledWith(res, user);
+    expect(setMediaCookie).toHaveBeenCalledWith(res, user, sid);
     expect(disconnectLiveUserSessions).toHaveBeenCalledWith('u-1', 'mfa changed');
-    expect(makeToken).toHaveBeenCalledWith(user);
+    expect(makeToken).toHaveBeenCalledWith(user, sid);
   });
 
   it('fails closed if the user disappears after revocation and does not mint replacement credentials', async () => {

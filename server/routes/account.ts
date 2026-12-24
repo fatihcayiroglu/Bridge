@@ -106,6 +106,7 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   { key: 'groupDmMessages',    table: 'group_dm_messages',  column: 'userId' },
   { key: 'threadMessages',     table: 'thread_messages',    column: 'userId' },
   { key: 'savedMessages',      table: 'saved_messages',     column: 'userId' },
+  { key: 'securityActivity',   table: 'account_activity',   column: 'userId' },
   { key: 'notificationPrefs',  table: 'notification_prefs', column: 'userId' },
   { key: 'notificationKeywords', table: 'notification_keywords', column: 'userId' },
   { key: 'channelReadPositions', table: 'channel_read_positions', column: 'userId' },

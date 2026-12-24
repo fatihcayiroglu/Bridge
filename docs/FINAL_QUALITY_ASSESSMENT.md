@@ -343,7 +343,7 @@ against feature-count parity.
 | Search across everything | ✅ | ✅ | ✅ — 4 stores, filters, **context previews** |
 | Permissions / roles / per-channel overrides | ✅ | partial | ✅ |
 | Moderation (ban/kick/timeout, audit log) | ✅ | ✅ | ✅ |
-| E2EE | ❌ | ❌ | ✅ (opt-in) |
+| E2EE | ❌ | ❌ | ❌ (corrected 2026-12-24: server scaffolding only) |
 | Federation (ActivityPub) | ❌ | ❌ | ✅ |
 | Self-hosting | ❌ | ❌ | ✅ |
 | Horizontal scale | ✅ | ✅ | ✅ — verified 2 instances |
@@ -354,7 +354,7 @@ against feature-count parity.
 | GIF search in composer | ✅ | ✅ | ❌ |
 | Push notifications (native) | ✅ | ✅ | ❌ **absent** |
 
-Bridge's genuine differentiators — E2EE, federation, self-hosting — are all
+Bridge's genuine differentiators — federation, self-hosting — are both
 present and reachable. Its gaps cluster in *engagement* features (analytics,
 boost, stage, GIFs) and *native platform* reach, not in core communication.
 

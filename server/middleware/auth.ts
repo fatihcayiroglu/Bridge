@@ -10,6 +10,7 @@ import logger from '../lib/logger';
 import { Auth, Users } from '../db/repositories';
 import { Request, Response, NextFunction } from 'express';
 import type { AuthedRequest as _AuthedRequest } from '../types/express.d';
+import type { NewSession } from '../lib/accountSessions';
 import { parseTokenVersion } from '../lib/tokenVersion';
 import { parsePersistedEpochMillis } from '../lib/persistedEpoch';
 
@@ -18,6 +19,8 @@ export interface JwtPayload {
   _id?: string;        // alias for id — some routes use _id
   username: string;
   v: number;
+  /** The session the token was made for; missing on tokens from before sessions had an id. */
+  sid?: string;
   isAdmin?: boolean;
   displayName?: string;
   avatarColor?: string;
@@ -170,7 +173,7 @@ export interface UserLike {
  */
 const MEDIA_TOKEN_TTL = (process.env.MEDIA_TOKEN_TTL || '7d') as import('jsonwebtoken').SignOptions['expiresIn'];
 
-export function makeMediaToken(user: UserLike): string {
+export function makeMediaToken(user: UserLike, sid?: string): string {
   return jwt.sign(
     {
       id: String(user._id ?? ''),
@@ -179,6 +182,7 @@ export function makeMediaToken(user: UserLike): string {
       // tum oturumlari iptal ettiginde (tokenVersion artar) medya jetonu da
       // GECERSIZ olur. Medya kolayligi ugruna iptal semantigi ZAYIFLATILMAZ.
       v: parseTokenVersion(user.tokenVersion),
+      ...(sid && { sid }),
       // Yetki iddiasi TASIMAZ: isAdmin/role/flags BILEREK yok.
       purpose: 'media',
     },
@@ -187,7 +191,7 @@ export function makeMediaToken(user: UserLike): string {
   );
 }
 
-export function makeToken(user: UserLike): string {
+export function makeToken(user: UserLike, sid?: string): string {
   const flags = Array.isArray(user.flags) ? user.flags : [];
   const adminByClaims = Boolean(user.isAdmin) || user.role === 'admin' || flags.includes('admin');
 
@@ -196,6 +200,7 @@ export function makeToken(user: UserLike): string {
       id: user._id,
       username: user.username,
       v: parseTokenVersion(user.tokenVersion),
+      ...(sid && { sid }),
       ...(adminByClaims && { isAdmin: true as const }),
       ...(user.role && { role: user.role }),
       ...(flags.length && { flags }),
@@ -208,11 +213,9 @@ export function makeToken(user: UserLike): string {
 // Each refresh token is a random opaque string stored in the DB
 // This allows true rotation: using a token once invalidates it.
 // family: her giriş oturumuna yeni bir UUID atanır — token zinciri izlenir.
-export async function makeRefreshToken(user: UserLike): Promise<string> {
+export async function makeRefreshToken(user: UserLike, session?: NewSession): Promise<string> {
   const token = crypto.randomBytes(48).toString('hex');
-  const family = crypto.randomUUID
-    ? crypto.randomUUID()
-    : crypto.randomBytes(16).toString('hex');
+  const family = session?.sid ?? crypto.randomUUID();
   const now = Date.now();
   await Auth.insertRefreshTokenRow({
     token: _hashRefreshToken(token),
@@ -222,6 +225,8 @@ export async function makeRefreshToken(user: UserLike): Promise<string> {
     used: false,
     family,
     tokenVersion: parseTokenVersion(user.tokenVersion),
+    client: session?.client ?? null,
+    startedAt: now,
   });
   return token;
 }
@@ -229,6 +234,8 @@ export async function makeRefreshToken(user: UserLike): Promise<string> {
 export interface RotateResult {
   user: UserLike;
   newToken: string;
+  /** The session, which stays the same. */
+  sid: string;
 }
 
 export type RotateError = 'reuse' | 'expired' | 'not_found' | 'user_not_found' | 'revoked';
@@ -274,7 +281,7 @@ export async function rotateRefreshToken(oldToken: string): Promise<RotateResult
   if (atomic) {
     // `rotateRefreshTokenAtomic` satiri `Record<string, unknown>` olarak
     // dondurur; dogrudan daraltma TS2352 verir (yeterli ortusme yok).
-    if (atomic.status === 'ok') return { user: atomic.user as unknown as UserLike, newToken };
+    if (atomic.status === 'ok') return { user: atomic.user as unknown as UserLike, newToken, sid: atomic.family };
     if (atomic.status === 'reuse') {
       logger.warn(
         { event: 'auth.refresh_token.reuse_detected' },
@@ -346,8 +353,10 @@ export async function rotateRefreshToken(oldToken: string): Promise<RotateResult
       used: false,
       family,
       tokenVersion: currentVersion,
+      client: row.client ?? null,
+      startedAt: row.startedAt ?? null,
     });
-    return { user, newToken };
+    return { user, newToken, sid: family };
   });
 }
 
@@ -378,6 +387,8 @@ export async function revokeAllRefreshTokens(userId: string): Promise<void> {
 // Artık yalnızca startAuthCleanup() çağrıldığında başlar — test ortamlarında
 // birden fazla import olursa birden fazla timer oluşmaz.
 // server/index.ts'te uygulama başlarken çağrılması gerekir.
+/** How long security activity is kept. */
+const ACTIVITY_KEPT_MS = 90 * 86_400_000;
 let _authCleanupTimer: ReturnType<typeof setInterval> | null = null;
 
 export function startAuthCleanup(): void {
@@ -386,6 +397,7 @@ export function startAuthCleanup(): void {
     try {
       const now = Date.now();
       await Auth.removeRefreshTokensWhere({ expiresAt: { $lt: now } });
+      await Auth.removeActivityBefore(now - ACTIVITY_KEPT_MS);
       await Auth.removeRefreshTokensWhere({ used: true, usedAt: { $lt: now - 5 * 60_000 } });
     } catch (error) {
       logger.warn({ event: 'auth.refresh_cleanup.failed', error }, 'Refresh-token cleanup failed');
@@ -527,6 +539,16 @@ async function _getTokenVersion(userId: string): Promise<number | null> {
 }
 
 /**
+ * Whether the session a token was made for is still open. This is asked every time: ending one session
+ * must work at once, on every node. Tokens from before sessions had an id end with their `v` or by age.
+ */
+export async function sessionStillOpen(token: { id?: unknown; sid?: unknown }): Promise<boolean> {
+  if (token.sid === undefined) return true;
+  if (typeof token.sid !== 'string' || typeof token.id !== 'string') return false;
+  return Auth.sessionIsOpen(token.id, token.sid);
+}
+
+/**
  * Optional authentication for routes without `authMiddleware` (public feeds that reveal more to members).
  * Accepts exactly what `authMiddleware` accepts: a correctly signed ACCESS token whose version is current.
  * `verifyToken` alone checks only the signature, so it also accepted the media token (scoped to /uploads)
@@ -538,6 +560,7 @@ export async function verifyAccessToken(token: string | null | undefined): Promi
   try {
     const currentVersion = await _getTokenVersion(decoded.id);
     if (currentVersion === null || (decoded.v ?? 0) !== currentVersion) return null;
+    if (!await sessionStillOpen(decoded)) return null;
   } catch {
     return null;
   }
@@ -580,7 +603,7 @@ export async function authMiddleware(
       res.status(401).json({ error: 'User not found' });
       return;
     }
-    if ((decoded.v ?? 0) !== currentVersion) {
+    if ((decoded.v ?? 0) !== currentVersion || !await sessionStillOpen(decoded)) {
       res.status(401).json({ error: 'Token revoked. Please log in again.' });
       return;
     }

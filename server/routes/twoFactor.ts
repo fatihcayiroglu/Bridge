@@ -3,6 +3,7 @@
 // RFC 6238 uyumlu — Google Authenticator, Authy, vb. ile çalışır
 
 import express from 'express';
+import { newSession, noteActivity } from '../lib/accountSessions';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 const router       = express.Router();
 import crypto from 'crypto';
@@ -293,6 +294,7 @@ router.post('/verify', authMiddleware, limits.twoFactor(), requireStepUp('two_fa
   );
   if (!enabled) return res.status(409).json({ error: '2FA setup was already completed or replaced' });
   const rotated = await rotateSecuritySession(user._id, res, 'two_factor_enabled');
+  await noteActivity(user._id, 'two_factor_on');
 
   res.json({ ok: true, token: rotated.token, backupCodes,
     message: 'Save these backup codes safely. They cannot be shown again.' });
@@ -381,10 +383,12 @@ router.post('/check', limits.twoFactor(), async (req, res) => {
   }
 
   await Users.setStatus(user._id, 'online');
-  const token = makeToken(user);
-  const refreshToken = await makeRefreshToken(user);
+  const session = newSession(req);
+  const token = makeToken(user, session.sid);
+  const refreshToken = await makeRefreshToken(user, session);
   setRefreshCookie(res, refreshToken);
-  setMediaCookie(res, user);
+  setMediaCookie(res, user, session.sid);
+  await noteActivity(user._id, 'sign_in', session.client);
 
   return res.json({
     ok: true,
@@ -505,6 +509,7 @@ router.post('/disable', authMiddleware, limits.twoFactor(), requireStepUp('two_f
 
   await Users.update(user._id, { twoFactorEnabled: 0, twoFactorSecret: null, twoFactorBackup: '[]', twoFactorLastUsedStep: null });
   const rotated = await rotateSecuritySession(user._id, res, 'two_factor_disabled');
+  await noteActivity(user._id, 'two_factor_off');
   return res.json({ ok: true, token: rotated.token, message: '2FA disabled' });
 });
 
@@ -570,6 +575,7 @@ router.post('/backup-codes/regenerate', authMiddleware, limits.twoFactor(), requ
     twoFactorBackup: JSON.stringify(backupCodes.map(hashBackupCode)),
   });
   const rotated = await rotateSecuritySession(user._id, res, 'two_factor_backup_codes_regenerated');
+  await noteActivity(user._id, 'backup_codes_new');
 
   return res.json({
     ok: true,
@@ -616,6 +622,7 @@ router.delete('/', authMiddleware, limits.twoFactor(), async (req, res) => {
 
   await Users.update(user._id, { twoFactorEnabled: 0, twoFactorSecret: null, twoFactorBackup: '[]', twoFactorLastUsedStep: null });
   const rotated = await rotateSecuritySession(user._id, res, 'two_factor_disabled');
+  await noteActivity(user._id, 'two_factor_off');
   res.json({ ok: true, token: rotated.token, message: '2FA disabled' });
 });
 

@@ -900,6 +900,20 @@ const EXTRA_TABLES: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS uniq_personal_data_requests_open ON personal_data_requests("userId") WHERE status = 'received'`,
   // Migration 102 — opt-in friend suggestions.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "friendSuggestions" BOOLEAN NOT NULL DEFAULT FALSE`,
+  // Migration 108 — the sessions of an account and its security activity.
+  `ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS client TEXT`,
+  `ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS "startedAt" BIGINT`,
+  `ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS "sessionId" TEXT`,
+  `ALTER TABLE native_push_tokens ADD COLUMN IF NOT EXISTS "sessionId" TEXT`,
+  `CREATE TABLE IF NOT EXISTS account_activity (
+  _id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  client TEXT,
+  "createdAt" BIGINT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_activity_user ON account_activity("userId", "createdAt" DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_activity_age ON account_activity("createdAt")`,
   // Migration 107 — the account's avatar in the social world.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "worldAppearance" JSONB`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).

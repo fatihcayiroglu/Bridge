@@ -8,10 +8,10 @@ Bu belge, kod tabanının teknik tamamlanma durumu ile gerçek bir üretim ürü
 
 | Boyut | Durum | Notlar |
 |-------|-------|--------|
-| Kaynak kod tamlığı | ✅ ~%85 | Tüm temel özellikler implement edilmiş |
+| Kaynak kod tamlığı | ⚠️ Kısmi | Satır satır durum: `MASTER-ROADMAP.md` |
 | Test coverage | ✅ Yüksek | Server global %90 (per-file ratchet debt açıkça envanterli), E2E suite |
 | Deployment altyapısı | ✅ Tam | Docker, K8s, Helm, CI/CD |
-| Güvenlik mekanizmaları | ✅ İyi | E2EE, JWT, WebAuthn, rate limiting |
+| Güvenlik mekanizmaları | ✅ İyi | JWT, WebAuthn, rate limiting. **Uçtan uca şifreleme YOK** (bkz. `P7_E2EE_SECURITY_BOUNDARY.md`) |
 | Dokümantasyon | ✅ Kapsamlı | README, OpenAPI, ADR'ler |
 | **Production yükü** | ⚠️ Test edilmedi | Yalnızca CI ortamında, 5 VU, localhost |
 | **Gerçek kullanıcı geri bildirimi** | ❌ Yok | Hiç son kullanıcı deneyimi geçirmemiş |

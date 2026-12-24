@@ -267,7 +267,7 @@ describe('atomic PostgreSQL repository owners — mocked SQL contract only', () 
 
       const out = await AuthRepository.rotateRefreshTokenAtomic(input);
 
-      expect(out).toEqual({ status: 'ok', user: { _id: 'u1', tokenVersion: 3 } });
+      expect(out).toEqual({ status: 'ok', user: { _id: 'u1', tokenVersion: 3 }, family: 'family-existing' });
       expect(client.query).toHaveBeenCalledWith(
         expect.stringMatching(/FROM refresh_tokens[\s\S]*FOR UPDATE/),
         ['old-hash'],

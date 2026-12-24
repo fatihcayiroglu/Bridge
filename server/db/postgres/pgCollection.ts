@@ -200,6 +200,8 @@ const ALLOWED_COLUMNS = new Set([
   'supportUrl', 'targetActorUrl', 'targetUserId', 'text', 'title', 'tool', 'transports', 'ts',
   'updated_at', 'user_agent', 'user_id', 'vanityUrl', 'verificationChannelId', 'verificationLevel', 'verificationRoleId', 'webhookUrl',
   'welcomeChannelId', 'welcomeMessage',
+  // Migration 108 (sessions).
+  'client', 'startedAt', 'sessionId', 'kind',
   // Migration 107 (users).
   'worldAppearance',
 

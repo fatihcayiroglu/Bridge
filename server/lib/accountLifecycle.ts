@@ -48,6 +48,8 @@ export const LIFECYCLE: LifecycleRule[] = [
   // ── Kimlik ve oturum: KOŞULSUZ SİLİNİR ────────────────────────────────
   { table: 'refresh_tokens',        columns: ['userId'],   disposition: 'DELETE',
     why: 'Oturum sürdürme. Hesap gidince hiçbir anlamı yok.' },
+  { table: 'account_activity',      columns: ['userId'],   disposition: 'DELETE',
+    why: 'Hesabın son güvenlik olayları; yalnız sahibine gösterilir.' },
   { table: 'oauth_tokens',          columns: ['userId'],   disposition: 'DELETE',
     why: 'Üçüncü taraf erişim jetonu — sır niteliğinde.' },
   { table: 'webauthn_credentials',  columns: ['userId'],   disposition: 'DELETE',

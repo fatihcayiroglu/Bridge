@@ -658,6 +658,18 @@ export interface RefreshToken {
   /** User tokenVersion at issuance; stale refresh tokens must never mint fresh access tokens. */
   tokenVersion: number;
   createdAt: Timestamp;
+  /** What the owner recognises the sign-in by, such as `firefox/linux`. */
+  client?: string | null;
+  /** When the person signed in; `createdAt` is the last renewal. */
+  startedAt?: Timestamp | null;
+}
+
+export interface AccountActivity {
+  _id: UUID;
+  userId: UUID;
+  kind: string;
+  client?: string | null;
+  createdAt: Timestamp;
 }
 
 export interface WebAuthnCredential {

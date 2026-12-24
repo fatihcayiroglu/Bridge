@@ -78,7 +78,10 @@ pub use polls::{
     NewPoll, POLL_OPTION_MAX, POLL_OPTIONS, POLL_QUESTION_MAX, Poll, PollOption,
     SCHEDULED_TEXT_MAX, ScheduledMessage,
 };
-pub use security::{Enrolment, PASSWORD_MAX, PASSWORD_MIN, Passkey, Proof, TwoFactor};
+pub use security::{
+    AccountActivity, AccountSession, AccountSessions, Enrolment, PASSWORD_MAX, PASSWORD_MIN,
+    Passkey, Proof, TwoFactor,
+};
 pub use settings::{ChannelPlace, ChannelRule, ChannelRules, ChannelSetting, EVERYONE};
 pub use social::{BlockedUser, FriendRequest, MemberPage, SavedDestination, SavedItem, SavedKind};
 pub use stage::{StagePerson, StageRoom};
@@ -135,12 +138,29 @@ impl ApiError {
 
 pub type Result<T> = std::result::Result<T, ApiError>;
 
+macro_rules! user_agent {
+    ($system:literal) => {
+        concat!(
+            "BridgeDesktop-GPUI/",
+            env!("CARGO_PKG_VERSION"),
+            " (native; ",
+            $system,
+            "; +prototype)"
+        )
+    };
+}
+
 /// Identification sent with every request. Honest: no browser impersonation.
-pub const USER_AGENT: &str = concat!(
-    "BridgeDesktop-GPUI/",
-    env!("CARGO_PKG_VERSION"),
-    " (native; +prototype)"
-);
+/// The system is named so that the owner recognises the session among theirs.
+pub const USER_AGENT: &str = if cfg!(target_os = "windows") {
+    user_agent!("windows")
+} else if cfg!(target_os = "macos") {
+    user_agent!("macos")
+} else if cfg!(target_os = "linux") {
+    user_agent!("linux")
+} else {
+    user_agent!("other")
+};
 
 /// A dedicated multi-thread tokio runtime for shells that are not tokio-based (GPUI).
 pub struct Runtime {

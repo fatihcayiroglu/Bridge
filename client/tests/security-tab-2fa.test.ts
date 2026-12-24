@@ -472,3 +472,62 @@ describe('kurtarma e-postası', () => {
     expect(el('sec-recovery-error')!.textContent).toMatch(/Çok fazla deneme/);
   });
 });
+
+describe('oturumlar', () => {
+  const laptop = { id: 's1', client: 'firefox/linux', startedAt: 1, usedAt: 2, current: true };
+  const phone = { id: 's 2', client: 'desktop/windows', startedAt: 1, usedAt: 2, current: false };
+  let open: unknown[];
+  let refuse: boolean;
+
+  async function openTab() {
+    open = [laptop, phone];
+    refuse = false;
+    yonlendir = (url, init) => {
+      if (!url.includes('/api/me/sessions')) return yanit(200, { enabled: false });
+      if (init?.method !== 'DELETE') {
+        return yanit(200, { sessions: open, activity: [{ kind: 'sign_in', client: null, createdAt: 3 }, { kind: 'from_the_future', client: null, createdAt: 4 }] });
+      }
+      if (refuse) return yanit(500, { error: 'internal detail' });
+      open = [laptop];
+      return yanit(200, {});
+    };
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    instance = mount(SecurityTab, { target: host, props: { store: sahteStore } });
+    await bekle();
+  }
+
+  it('tek tek görünür; kendi oturumunun kapatma düğmesi yoktur ve bilinmeyen olay gösterilmez', async () => {
+    await openTab();
+    const text = el('sec-session-list')!.textContent!;
+    expect(text).toMatch(/Firefox · Linux/);
+    expect(text).toMatch(/Bridge masaüstü · Windows/);
+    expect(host.querySelectorAll('[data-testid="sec-session-end"]')).toHaveLength(1);
+    expect(el('sec-activity')!.querySelectorAll('li')).toHaveLength(1);
+    expect(el('sec-activity')!.textContent).toMatch(/Giriş yapıldı/);
+  });
+
+  it('kapatılan oturum ancak sunucu onaylayınca listeden düşer', async () => {
+    await openTab();
+    refuse = true;
+    tikla('sec-session-end');
+    await bekle();
+    expect(el('sec-sessions-error')!.textContent).not.toMatch(/internal detail/);
+    expect(el('sec-session-end')).not.toBeNull();
+    refuse = false;
+    tikla('sec-session-end');
+    await bekle();
+    const last = cagrilar.filter((c) => c.init?.method === 'DELETE').at(-1)!;
+    expect(last.url).toBe('/api/me/sessions/s%202');
+    expect(el('sec-session-end')).toBeNull();
+    expect(el('sec-sessions-end-others')).toBeNull();
+  });
+
+  it('diğerleri birlikte kapatılır', async () => {
+    await openTab();
+    tikla('sec-sessions-end-others');
+    await bekle();
+    expect(cagrilar.some((c) => c.init?.method === 'DELETE' && c.url === '/api/me/sessions')).toBe(true);
+    expect(el('sec-session-end')).toBeNull();
+  });
+});

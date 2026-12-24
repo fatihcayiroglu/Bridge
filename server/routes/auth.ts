@@ -1,5 +1,6 @@
 // server/routes/auth.ts
 import express from 'express';
+import { clientLabel, endSession, newSession, noteActivity } from '../lib/accountSessions';
 import { normalizeServerLocale } from '../lib/serverLocale';
 import { checkAndAwardAutoBadges } from './badges';
 import * as bcrypt from '../lib/passwordHash';
@@ -34,7 +35,7 @@ function generateApKeyPair() {
   }
 }
 
-import { Users, Members, Notifications } from '../db/repositories';
+import { Auth, Users, Members, Notifications } from '../db/repositories';
 import { makeToken, makeRefreshToken, rotateRefreshToken, revokeRefreshSession, revokeAllRefreshTokens, authMiddleware, _invalidateTokenCache, } from '../middleware/auth';
 import type { RotateResultOrError } from '../middleware/auth';
 import { limits } from '../middleware/rateLimit';
@@ -206,9 +207,10 @@ router.post('/register',
 
   let token: string;
   let refreshToken: string;
+  const session = newSession(req);
   try {
-    token = makeToken(user);
-    refreshToken = await makeRefreshToken(user);
+    token = makeToken(user, session.sid);
+    refreshToken = await makeRefreshToken(user, session);
   } catch (error) {
     // The registration identity is durable, but it is not usable until the
     // initial session can be issued. Leaving the user row behind turns a
@@ -225,7 +227,8 @@ router.post('/register',
   }
   setRefreshCookie(res, refreshToken);
   // Ozel ek yetkilendirmesi icin medya cerezi (path=/uploads).
-  setMediaCookie(res, user);
+  setMediaCookie(res, user, session.sid);
+  await noteActivity(user._id, 'sign_in', session.client);
   checkAndAwardAutoBadges(user._id).catch(() => {});
   // The password was just set: a fresh credential proof (P7 B2 step-up, level 1).
   res.json({ token, user: sanitizeOwnUser(user), stepUp: mintSignInGrants(user, 'password') });
@@ -322,11 +325,13 @@ router.post('/login',
 
   await Users.setStatus(user._id, 'online');
 
-  const token        = makeToken(user);
-  const refreshToken = await makeRefreshToken(user);
+  const session = newSession(req);
+  const token        = makeToken(user, session.sid);
+  const refreshToken = await makeRefreshToken(user, session);
+  await noteActivity(user._id, 'sign_in', session.client);
   setRefreshCookie(res, refreshToken);
   // Ozel ek yetkilendirmesi icin medya cerezi (path=/uploads).
-  setMediaCookie(res, user);
+  setMediaCookie(res, user, session.sid);
   // Auto-rozet kontrolü (fire-and-forget — login flow'unu bloklama)
   checkAndAwardAutoBadges(user._id).catch(() => {});
   // A password sign-in is a fresh level-1 proof: one step-up grant per scope (P7 B2).
@@ -374,11 +379,11 @@ router.post('/refresh', limits.refresh(), async (req: import("express").Request,
     return res.status(401).json({ error: msg, reason });
   }
 
-  const { user, newToken } = result;
+  const { user, newToken, sid } = result;
   setRefreshCookie(res, newToken);
   // Ozel ek yetkilendirmesi icin medya cerezi (path=/uploads).
-  setMediaCookie(res, user);
-  res.json({ token: makeToken(user) });
+  setMediaCookie(res, user, sid);
+  res.json({ token: makeToken(user, sid) });
 });
 
 // POST /api/logout — httpOnly cookie'yi temizle
@@ -506,12 +511,14 @@ router.post('/change-password', authMiddleware, limits.changePassword(), validat
 
   const updated = await Users.findById(_u.id);
   if (!updated) return res.status(404).json({ error: 'User not found after update' });
-  const refreshToken = await makeRefreshToken(updated);
+  const session = newSession(req);
+  const refreshToken = await makeRefreshToken(updated, session);
   setRefreshCookie(res, refreshToken);
-  setMediaCookie(res, updated);
+  setMediaCookie(res, updated, session.sid);
+  await noteActivity(_u.id, 'password_changed', session.client);
   res.json({
     message: 'Password changed. All other sessions have been logged out.',
-    token: makeToken(updated),
+    token: makeToken(updated, session.sid),
   });
 });
 
@@ -536,7 +543,63 @@ router.post('/logout-all', authMiddleware, async (req: import("express").Request
   _invalidateTokenCache(_u.id);
   await disconnectLiveUserSessions(_u.id, 'logout_all');
   await endPushForAccount(_u.id, 'logout_all');
+  await noteActivity(_u.id, 'signed_out_everywhere', clientLabel(req.headers['user-agent']));
   res.json({ message: 'All sessions logged out.' });
+});
+
+// The places where this account is signed in, one by one
+/**
+ * @openapi
+ * /me/sessions:
+ *   get:
+ *     tags: [Auth]
+ *     summary: Open sessions and recent security activity of the caller
+ *     responses:
+ *       200: { description: Sessions (most recently used first) and activity }
+ *   delete:
+ *     tags: [Auth]
+ *     summary: End every session except the one that asks
+ *     responses:
+ *       200: { description: How many ended }
+ *       409: { description: The caller's token has no session id }
+ * /me/sessions/{id}:
+ *   delete:
+ *     tags: [Auth]
+ *     summary: End one session of the caller
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: Ended }
+ *       404: { description: No such open session of this account }
+ */
+router.get('/me/sessions', authMiddleware, async (req: import("express").Request, res: import("express").Response) => {
+  const { id, sid } = castAuthed(req).user;
+  const [sessions, activity] = await Promise.all([Auth.listSessions(id), Auth.listActivity(id, 30)]);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    sessions: sessions.map((s) => ({ ...s, current: s.id === sid })),
+    activity: activity.map((a) => ({ kind: a.kind, client: a.client ?? null, createdAt: Number(a.createdAt) })),
+  });
+});
+
+router.delete('/me/sessions', authMiddleware, limits.settings(), async (req: import("express").Request, res: import("express").Response) => {
+  const { id, sid } = castAuthed(req).user;
+  if (!sid) return res.status(409).json({ error: 'Sign in again to end the other sessions' });
+  let ended = 0;
+  for (const other of await Auth.listSessions(id)) {
+    if (other.id !== sid && await endSession(id, other.id, 'session_ended')) ended += 1;
+  }
+  if (ended) await noteActivity(id, 'other_sessions_ended', clientLabel(req.headers['user-agent']));
+  res.json({ ended });
+});
+
+router.delete('/me/sessions/:id', authMiddleware, limits.settings(), async (req: import("express").Request, res: import("express").Response) => {
+  const { id } = castAuthed(req).user;
+  const target = String(req.params.id ?? '');
+  const ended = target.length <= 256 && (await Auth.listSessions(id)).find((s) => s.id === target);
+  if (!ended || !await endSession(id, target, 'session_ended')) return res.status(404).json({ error: 'Session not found' });
+  await noteActivity(id, 'session_ended', ended.client);
+  res.json({ ok: true });
 });
 
 // GET /api/me

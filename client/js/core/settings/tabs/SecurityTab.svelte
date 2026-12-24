@@ -31,7 +31,7 @@
 
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { t } from '../../i18n/reactive.svelte.ts';
+  import { localeTag, t } from '../../i18n/reactive.svelte.ts';
   import type { SettingsStore } from '../stores/settingsStore';
   import { apiFetch } from '../../api-fetch.ts';
 import { logout, saveToken } from '../../auth-compat.ts';
@@ -270,6 +270,68 @@ import { logout, saveToken } from '../../auth-compat.ts';
     }
   }
 
+  // The places where this account is signed in, one by one. The server decides what is open and
+  // ends it; nothing disappears from this list before the server says so.
+  interface Session { id: string; client: string | null; startedAt: number | null; usedAt: number | null; current: boolean }
+  interface Activity { kind: string; client: string | null; createdAt: number }
+  let sessions      = $state<Session[]>([]);
+  let activity      = $state<Activity[]>([]);
+  let sessionsError = $state<string | null>(null);
+  let endingSession = $state(false);
+
+  async function loadSessions(): Promise<void> {
+    try {
+      const res = await apiFetch(`${API}/api/me/sessions`);
+      if (!res.ok) return;
+      const body = await govde(res as unknown as Response);
+      sessions = Array.isArray(body.sessions) ? (body.sessions as Session[]) : [];
+      activity = Array.isArray(body.activity) ? (body.activity as Activity[]) : [];
+    } catch { /* the part stays empty; the rest of the tab goes on */ }
+  }
+
+  async function endSessions(id?: string): Promise<void> {
+    if (endingSession) return;
+    endingSession = true;
+    sessionsError = null;
+    try {
+      const res = await apiFetch(`${API}/api/me/sessions${id ? `/${encodeURIComponent(id)}` : ''}`, { method: 'DELETE' });
+      // 404: it has ended meanwhile, and the new list shows that.
+      if (!res.ok && res.status !== 404) throw new Error(`HTTP ${res.status}`);
+      await loadSessions();
+    } catch {
+      sessionsError = t('sec_logout_all_failed', 'Diğer cihazlardaki oturumlar kapatılamadı. Tekrar dene.');
+    } finally { endingSession = false; }
+  }
+
+  const PRODUCTS: Record<string, string> = {
+    chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox', opera: 'Opera', safari: 'Safari',
+    android: 'Android', ios: 'iOS', linux: 'Linux', macos: 'macOS', windows: 'Windows',
+  };
+  function clientName(label: string | null): string {
+    const [app = '', system = ''] = (label ?? '').split('/');
+    const name = app === 'desktop' ? t('sec_session_desktop', 'Bridge masaüstü')
+      : PRODUCTS[app] ?? t('sec_session_unknown', 'Bilinmeyen uygulama');
+    return PRODUCTS[system] ? `${name} · ${PRODUCTS[system]}` : name;
+  }
+  const timeOf = (at: number | null): string =>
+    at ? new Date(at).toLocaleString(localeTag(), { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+  /** Empty for what only a newer server knows. */
+  function activityName(kind: string): string {
+    switch (kind) {
+      case 'sign_in': return t('sec_activity_sign_in', 'Giriş yapıldı');
+      case 'session_ended': return t('sec_activity_session_ended', 'Bir oturum kapatıldı');
+      case 'other_sessions_ended': return t('sec_activity_other_sessions_ended', 'Diğer oturumlar kapatıldı');
+      case 'signed_out_everywhere': return t('sec_activity_signed_out_everywhere', 'Tüm cihazlardan çıkıldı');
+      case 'password_changed': return t('sec_activity_password_changed', 'Parola değiştirildi');
+      case 'two_factor_on': return t('sec_activity_two_factor_on', 'İki adımlı doğrulama açıldı');
+      case 'two_factor_off': return t('sec_activity_two_factor_off', 'İki adımlı doğrulama kapatıldı');
+      case 'backup_codes_new': return t('sec_activity_backup_codes_new', 'Yedek kodlar yenilendi');
+      case 'passkey_added': return t('sec_activity_passkey_added', 'Geçiş anahtarı eklendi');
+      case 'passkey_removed': return t('sec_activity_passkey_removed', 'Geçiş anahtarı silindi');
+      default: return '';
+    }
+  }
+
   // ── Yasam dongusu ────────────────────────────────────────────────────────
   const cikisDinleyici = () => { hassasiTemizle(); enabled = false; asama = 'kapali'; };
 
@@ -277,6 +339,7 @@ import { logout, saveToken } from '../../auth-compat.ts';
     document.addEventListener('bridge:auth-logout', cikisDinleyici);
     void durumYukle();
     void epostaYukle();
+    void loadSessions();
   });
   onDestroy(() => {
     document.removeEventListener('bridge:auth-logout', cikisDinleyici);
@@ -288,7 +351,35 @@ import { logout, saveToken } from '../../auth-compat.ts';
   <section class="sec-section" data-testid="sec-sessions">
     <h3>{t('sec_sessions_title', 'Oturumlar')}</h3>
     <p class="sec-desc">{t('sec_sessions_desc', 'Tüm cihazlarda çıkış, bu hesabın diğer telefon ve tarayıcılardaki oturumlarını da sonlandırır ve oradaki bildirimleri durdurur.')}</p>
+    {#if sessions.length}
+      <p class="sec-desc">{t('sec_sessions_unsure', 'Tanımadığın bir oturum görürsen onu kapat ve parolanı değiştir.')}</p>
+      <ul class="sec-sessions" data-testid="sec-session-list">
+        {#each sessions as session (session.id)}
+          <li class="sec-row">
+            <span class="sec-grow">
+              <strong>{clientName(session.client)}</strong>
+              <small>{t('sec_session_times', 'Açılış: {start} · Son kullanım: {used}', { start: timeOf(session.startedAt), used: timeOf(session.usedAt) })}</small>
+            </span>
+            {#if session.current}
+              <span class="sec-state on">{t('sec_session_this', 'Bu oturum')}</span>
+            {:else}
+              <button class="sec-btn" onclick={() => void endSessions(session.id)} disabled={endingSession}
+                aria-label={`${t('sec_session_end', 'Oturumu kapat')}: ${clientName(session.client)}, ${timeOf(session.startedAt)}`}
+                data-testid="sec-session-end">
+                {t('sec_session_end', 'Oturumu kapat')}
+              </button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if sessionsError}<p class="sec-error" role="alert" data-testid="sec-sessions-error">{sessionsError}</p>{/if}
     <div class="sec-row sec-wrap">
+      {#if sessions.some((session) => !session.current)}
+        <button class="sec-btn" onclick={() => void endSessions()} disabled={endingSession} data-testid="sec-sessions-end-others">
+          {t('sec_sessions_end_others', 'Diğer oturumları kapat')}
+        </button>
+      {/if}
       <button class="sec-btn" onclick={() => logout()} data-testid="sec-logout">
         {t('settings_logout', 'Çıkış yap')}
       </button>
@@ -303,6 +394,17 @@ import { logout, saveToken } from '../../auth-compat.ts';
     </div>
     {#if herYerdeHata}<p class="sec-error" role="alert" data-testid="sec-logout-all-error">{herYerdeHata}</p>{/if}
   </section>
+
+  {#if activity.length}
+    <section class="sec-section" data-testid="sec-activity">
+      <h3>{t('sec_activity_title', 'Son güvenlik olayları')}</h3>
+      <ul class="sec-sessions">
+        {#each activity.filter((a) => activityName(a.kind)).slice(0, 10) as happened, i (i)}
+          <li>{timeOf(happened.createdAt)} · {activityName(happened.kind)}{happened.client ? ` · ${clientName(happened.client)}` : ''}</li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 
   <section class="sec-section" data-testid="sec-recovery">
     <h3>{t('sec_recovery_title', 'Kurtarma e-postası')}</h3>
@@ -462,6 +564,9 @@ import { logout, saveToken } from '../../auth-compat.ts';
     list-style: none; padding: 10px; margin: 0; background: var(--bridge-surface2);
     border-radius: 6px; font-family: monospace; }
   .sec-row { display: flex; gap: 8px; }
+  .sec-sessions { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+  .sec-sessions li { align-items: center; }
+  .sec-sessions small { display: block; color: var(--text-muted); }
   .sec-wrap { flex-wrap: wrap; }
   .sec-section { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; margin-bottom: 4px;
     border-bottom: 1px solid var(--bridge-surface4); }

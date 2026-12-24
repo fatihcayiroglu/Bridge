@@ -11,10 +11,11 @@
 //             Kullanıcı rate limiting → socket/socketRateLimit.ts
 // Sprint 108: join/leave/membership mantığı → handlers/members.ts
 
+import { sessionRoom } from '../lib/sessionRevocation';
 import logger from '../lib/logger';
 import { trackShutdownWork } from '../lib/shutdownDrain';
 
-import { verifyToken, verifiedTokenSubject, _invalidateTokenCache } from '../middleware/auth';
+import { sessionStillOpen, verifyToken, verifiedTokenSubject, _invalidateTokenCache } from '../middleware/auth';
 import { sanitizeUser, normalizePresenceVisibility, normalizePresenceStatus } from '../lib/userUtils';
 import { Members, Users } from '../db/repositories';
 import { resolveBotToken } from '../middleware/botAuth';
@@ -215,7 +216,7 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
         await releaseConnectionLimitReservation(socket);
         return next(new Error('Unauthorized'));
       }
-      if ((decoded.v ?? 0) !== parseTokenVersion(user.tokenVersion)) {
+      if ((decoded.v ?? 0) !== parseTokenVersion(user.tokenVersion) || !await sessionStillOpen(decoded)) {
         await releaseConnectionLimitReservation(socket);
         return next(new Error('Token revoked'));
       }
@@ -228,6 +229,7 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
     socket.username = decoded.username;
     socket.tokenV   = decoded.v ?? 0;
     socket.tokenExp = decoded.exp;
+    socket.sessionId = decoded.sid;
     // Connection-limit user accounting is a server-internal transition.
     // Never accept a client-originated `userAuthenticated` event as identity.
     try {
@@ -327,6 +329,7 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
     // Sira artik: odaya katil → HAZIR sinyalini yay. Sinyalin anlami boylece
     // dogrudur.
     socket.join(`user:${user._id}`);
+    if (socket.sessionId) socket.join(sessionRoom(socket.sessionId));
     socket.on('user:join-room', (uid) => { if (uid === user._id) socket.join(`user:${uid}`); });
 
     // Presence cache: kalıcı görünürlük tercihi ilk broadcast'ten ÖNCE
@@ -495,7 +498,8 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
       try {
         const freshUser = await Users.findById(user._id);
         if (!freshUser) { clearInterval(tokenCheckTimer); return socket.disconnect(true); }
-        if ((socket.tokenV ?? 0) !== parseTokenVersion(freshUser.tokenVersion)) {
+        if ((socket.tokenV ?? 0) !== parseTokenVersion(freshUser.tokenVersion)
+            || !await sessionStillOpen({ id: user._id, sid: socket.sessionId })) {
           clearInterval(tokenCheckTimer);
           socket.emit('auth:revoked', { reason: 'token_revoked' });
           socket.disconnect(true);

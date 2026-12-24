@@ -404,7 +404,9 @@ async fn login_sends_honest_headers_and_the_refresh_cookie_only_to_its_path() {
     );
     let login = &requests_to(&log, "/api/v1/login")[0];
     assert_eq!(login.header("user-agent"), Some(USER_AGENT));
-    assert_eq!(USER_AGENT, "BridgeDesktop-GPUI/0.1.0 (native; +prototype)");
+    let system = std::env::consts::OS;
+    let expected = format!("BridgeDesktop-GPUI/0.1.0 (native; {system}; +prototype)");
+    assert_eq!(USER_AGENT, expected);
     assert_eq!(
         login.header("accept"),
         Some("application/json, text/plain, */*")
