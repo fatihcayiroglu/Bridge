@@ -93,7 +93,7 @@ impl ClientView {
         };
         let phase = match &failed {
             Some(_) => i18n::t(Msg::VoiceNotJoined).to_string(),
-            None => a11y::voice_phase(l, voice),
+            None => a11y::voice_phase(l, &self.state, voice),
         };
         let retry = failed.is_some().then(|| {
             let name = i18n::t(Msg::Retry);
@@ -172,7 +172,7 @@ impl ClientView {
                 .rounded(kit::corner(kit::ROUND))
                 .bg(theme::rgb(theme::RAISED))
                 .child(head)
-                .children(failed.map(|why| quiet(why).text_size(kit::text(11.))))
+                .children(failed.map(|why| quiet(why).text_size(kit::text(kit::CAPTION))))
                 .children(retry)
                 .children(status)
                 .when(!offers.is_empty(), |d| {
@@ -428,7 +428,12 @@ impl ClientView {
             .child(list(Msg::InputDevice, true))
             .child(list(Msg::OutputDevice, false))
             .child(again)
-            .children(detail.map(|words| quiet(words).px_2().pt_1().text_size(kit::text(11.))))
+            .children(detail.map(|words| {
+                quiet(words)
+                    .px_2()
+                    .pt_1()
+                    .text_size(kit::text(kit::CAPTION))
+            }))
     }
 
     fn pictures_part(&self, cx: &Context<Self>) -> gpui::Div {
@@ -662,7 +667,7 @@ impl ClientView {
         let mut panel = kit::scene("chess-panel", Icon::Gamepad, title, None);
         let mut status = div()
             .relative()
-            .text_size(kit::text(12.))
+            .text_size(kit::text(kit::LABEL))
             .text_color(theme::rgb(theme::TEXT));
         if let Some(chess) = chess {
             status = status.child(chess_ui::status(locale, chess));
@@ -753,7 +758,11 @@ impl ClientView {
         if chess.pending_promotion.is_some() {
             panel = panel.child(i18n::text(locale, Msg::ChessPromotionChoose));
         }
-        let mut controls = div().flex().flex_wrap().gap_2().text_size(kit::text(12.));
+        let mut controls = div()
+            .flex()
+            .flex_wrap()
+            .gap_2()
+            .text_size(kit::text(kit::LABEL));
         for control in ChessControl::ALL
             .into_iter()
             .skip(2)
@@ -963,7 +972,11 @@ impl ClientView {
             .map(|u| u.id.clone())
             .unwrap_or_default();
         let is_host = panel.is_host(&me);
-        let mut toolbar = div().flex().flex_wrap().gap_1().text_size(kit::text(12.));
+        let mut toolbar = div()
+            .flex()
+            .flex_wrap()
+            .gap_1()
+            .text_size(kit::text(kit::LABEL));
         for (i, (tool, msg)) in tools.iter().enumerate() {
             let tool_name = tool.to_string();
             let label = tx(*msg);
@@ -1294,7 +1307,7 @@ impl ClientView {
                             },
                         )
                     })
-                    .child(div().text_size(kit::text(12.)).child(format!(
+                    .child(div().text_size(kit::text(kit::LABEL)).child(format!(
                         "{} {}",
                         tx(Msg::DrawSizeLabel),
                         active_size
@@ -1334,7 +1347,7 @@ impl ClientView {
                     .flex()
                     .flex_wrap()
                     .gap_1()
-                    .text_size(kit::text(12.))
+                    .text_size(kit::text(kit::LABEL))
                     .child({
                         let name = tx(Msg::DrawUndo);
                         self.press(
@@ -1366,14 +1379,14 @@ impl ClientView {
         if panel.active_tool == "text" {
             panel_el = panel_el.child(
                 div()
-                    .text_size(kit::text(12.))
+                    .text_size(kit::text(kit::LABEL))
                     .child(panel.text_draft.clone()),
             );
         }
         if let Some(notice) = panel.notice.as_ref() {
             panel_el = panel_el.child(
                 div()
-                    .text_size(kit::text(12.))
+                    .text_size(kit::text(kit::LABEL))
                     .text_color(theme::rgb(theme::WARN))
                     .child(notice.clone()),
             );
@@ -1615,7 +1628,7 @@ impl ClientView {
                     }, cx);
                     cx.notify();
                 })))
-            .child(div().text_size(kit::text(12.)).text_color(theme::rgb(theme::TEXT)).child(i18n::tf(Msg::DrawStrokes, &[("n", &draw.strokes.len().to_string())])))
+            .child(div().text_size(kit::text(kit::LABEL)).text_color(theme::rgb(theme::TEXT)).child(i18n::tf(Msg::DrawStrokes, &[("n", &draw.strokes.len().to_string())])))
             .child(div().flex().gap_2().child(
                 { let name = i18n::t(Msg::DrawUndo); self.press(kit::button(name, kit::Look::Soft), Press::new("draw-undo", name), cx, move |view, _, cx| {
                         view.act(|s| {

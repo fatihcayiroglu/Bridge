@@ -570,7 +570,7 @@ impl ClientView {
                             .px_1()
                             .rounded(px(3.))
                             .bg(theme::veil(theme::FIELD))
-                            .text_size(crate::kit::text(12.))
+                            .text_size(crate::kit::text(crate::kit::LABEL))
                             .truncate()
                             .child(name.clone()),
                     )
@@ -646,11 +646,11 @@ impl ClientView {
             panel = panel
                 .child(self.world_picture(window, cx))
                 .children(hud(l, &self.state))
-                .child(div().text_size(crate::kit::text(12.)).child(walk_label(
-                    l,
-                    &self.state,
-                    focused,
-                )))
+                .child(
+                    div()
+                        .text_size(crate::kit::text(crate::kit::LABEL))
+                        .child(walk_label(l, &self.state, focused)),
+                )
                 .child(row(GAME..SLOTS));
         }
         if self.state.world.is_none() {

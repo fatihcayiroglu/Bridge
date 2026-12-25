@@ -1771,7 +1771,7 @@ impl ClientView {
             .flex()
             .flex_col()
             .gap_2()
-            .text_size(crate::kit::text(13.))
+            .text_size(crate::kit::text(crate::kit::NOTE))
             .when(!self.panel_says(&form.title), |d| {
                 d.child(
                     div()

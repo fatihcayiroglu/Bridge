@@ -46,7 +46,9 @@ impl ClientView {
     /// Something could not be read or written. Why is looked up once.
     pub(super) fn not_kept(&mut self) {
         if self.unkept.is_none() {
-            let why = NotKept::find(self.drafts_file.as_deref(), self.drafts.as_ref());
+            let user = self.state.me.as_ref().map_or("", |me| me.id.as_str());
+            let user = if user.is_empty() { "bridge" } else { user };
+            let why = NotKept::find(self.drafts_file.as_deref(), self.drafts.as_ref(), user);
             self.unkept = Some(Unkept {
                 why,
                 accepted: false,

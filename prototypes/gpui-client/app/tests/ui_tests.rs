@@ -2961,6 +2961,7 @@ mod presses {
         h.view.update(h.cx, |v, cx| {
             let key = ConvKey::Dm("u1_u2".into());
             v.state.inbox.convs = vec![ConvSummary {
+                face: Default::default(),
                 key: key.clone(),
                 title: "Can".into(),
                 peer_id: Some("u2".into()),
@@ -2994,6 +2995,7 @@ mod presses {
         let key = ConvKey::Dm("u1_u2".into());
         h.view.update(h.cx, |v, cx| {
             v.state.inbox.convs = vec![ConvSummary {
+                face: Default::default(),
                 key: key.clone(),
                 title: "Can".into(),
                 peer_id: Some("u2".into()),
@@ -3992,6 +3994,7 @@ mod presses {
         h.view.update(h.cx, |v, cx| {
             let key = ConvKey::Group("g1".into());
             v.state.inbox.convs = vec![ConvSummary {
+                face: Default::default(),
                 key: key.clone(),
                 title: "Ekip".into(),
                 peer_id: None,

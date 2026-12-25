@@ -80,7 +80,13 @@ pub(super) fn day_name(day: chrono::NaiveDate) -> String {
     match (today - day).num_days() {
         0 => i18n::t(Msg::Today).into(),
         1 => i18n::t(Msg::Yesterday).into(),
-        _ => day.format("%Y-%m-%d").to_string(),
+        _ => {
+            let part = |form: &str| day.format(form).to_string();
+            let parts = [part("%d"), part("%m"), part("%Y")];
+            let [day, month, year] = &parts;
+            let parts = [("day", day.as_str()), ("month", month), ("year", year)];
+            i18n::tf(Msg::DayForm, &parts)
+        }
     }
 }
 
@@ -105,7 +111,9 @@ fn after(log: &ChannelLog, ix: usize, fresh: Option<&str>) -> Place {
     };
     let joined = before.is_some_and(|b| {
         let near = !known || (row.created_at - b.created_at).abs() < TOGETHER_MS;
-        near && whose(b) == whose(row)
+        // An answer begins anew, so that it is seen to be one.
+        let answers = log.meta.get(&row.id).is_some_and(|m| m.quote.is_some());
+        near && !answers && whose(b) == whose(row)
     });
     Place {
         day: new_day.then(|| day_name(day)),
@@ -169,7 +177,7 @@ impl ClientView {
         let main = pane == Pane::Main;
         let place = place(log, ix, self.fresh_row(pane));
         let automatic = meta.is_some_and(|m| m.automatic);
-        let at = (row.created_at > 0.0).then(|| time_of(row.created_at as i64));
+        let at = (row.created_at > 0.0).then(|| hour_of(row.created_at as i64));
         let small = |words: String| {
             div()
                 .text_size(kit::text(kit::CAPTION))
@@ -215,7 +223,7 @@ impl ClientView {
                         .px_1()
                         .rounded(px(4.))
                         .bg(theme::rgb(theme::CHOSEN))
-                        .text_size(kit::text(10.))
+                        .text_size(kit::text(kit::TINY))
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(i18n::t(Msg::BotBadge)),
                 )
@@ -260,6 +268,7 @@ impl ClientView {
                 false => d.flex_col().gap(px(2.)),
             })
             .when(!place.joined && !own, |d| d.child(name))
+            .children(self.quote(row, meta, main, cx))
             .when(!row.content.is_empty(), |d| {
                 d.child(
                     div()
@@ -315,7 +324,13 @@ impl ClientView {
             tools
                 .absolute()
                 .right(px(16.))
-                .top(px(-14.))
+                // Over the line with the name, whose right end is free, and not over the words of
+                // the message above.
+                .top(px(if place.joined || kit::original() {
+                    -14.
+                } else {
+                    -manner.gap.min(8.)
+                }))
                 .when(!here, |d| d.invisible())
                 .group_hover("message", |d| d.visible())
         });
@@ -347,7 +362,7 @@ impl ClientView {
                 d.bg(ground)
             })
             .when(!bubbles, |d| d.hover(|d| d.bg(theme::rgb(theme::HERE))))
-            .text_size(kit::text(15.))
+            .text_size(kit::text(kit::WORDS))
             .child(gutter)
             .child(body)
             .children(right)
@@ -377,6 +392,65 @@ impl ClientView {
             // The last one does not stick to the composer.
             .when(ix + 1 == log.rows.len(), |d| d.pb_3())
             .into_any_element()
+    }
+
+    /// The message this one answers: whose it was, how it began, and the way there.
+    fn quote(
+        &self,
+        row: &Row,
+        meta: Option<&RowMeta>,
+        main: bool,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let quote = meta?.quote.as_ref()?;
+        let words = match (quote.gone, quote.words.as_str()) {
+            (true, _) => i18n::t(Msg::QuoteGone),
+            (_, "") => i18n::t(Msg::QuoteFile),
+            (_, words) => words,
+        };
+        let look = div()
+            .max_w_full()
+            .flex()
+            .items_center()
+            .gap_1p5()
+            .pr_2()
+            .py_0p5()
+            .rounded(kit::corner(kit::SMALL))
+            .text_size(kit::text(kit::LABEL))
+            .text_color(theme::rgb(theme::MUTED))
+            .child(
+                div()
+                    .flex_none()
+                    .w(px(3.))
+                    .h(px(16.))
+                    .rounded(px(2.))
+                    .bg(theme::rgb(theme::CHOSEN_EDGE)),
+            )
+            .when(!quote.gone, |d| {
+                d.hover(|d| d.bg(theme::rgb(theme::BUTTON))).child(
+                    div()
+                        .flex_none()
+                        .max_w(px(160.))
+                        .truncate()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(theme::rgb(theme::TEXT))
+                        .child(quote.name.clone()),
+                )
+            })
+            .child(div().min_w_0().truncate().child(words.to_string()));
+        let line = div().max_w_full().flex();
+        if quote.gone || !main {
+            return Some(line.child(look).into_any_element());
+        }
+        let name = [("name", quote.name.as_str()), ("words", words)];
+        let press = Press::new(format!("quote-{}", row.id), i18n::tf(Msg::QuoteOf, &name));
+        let id = quote.id.clone();
+        let look = self.press(look, press.of_row(!main, &row.id), cx, move |v, _, cx| {
+            if let Some(channel) = v.state.selected_channel.clone() {
+                v.show_message(&channel, &id, cx)
+            }
+        });
+        Some(line.child(look.min_w_0()).into_any_element())
     }
 
     /// The first message that was new, in this list.
@@ -475,7 +549,7 @@ impl ClientView {
                         .child(
                             div()
                                 .truncate()
-                                .text_size(kit::text(13.))
+                                .text_size(kit::text(kit::NOTE))
                                 .child(file.file_name.clone()),
                         )
                         .children(state.map(|state| {
@@ -647,7 +721,7 @@ impl ClientView {
                     .justify_center()
                     .rounded(kit::corner(kit::SMALL))
                     .hover(|d| d.bg(theme::rgb(theme::BUTTON)))
-                    .text_size(crate::kit::text(15.))
+                    .text_size(crate::kit::text(crate::kit::WORDS))
                     .child(emoji);
                 let name = format!("{} {emoji}", i18n::t(Msg::AddReaction));
                 let press = Press::new(format!("quick-{}-{emoji}", row.id), name);

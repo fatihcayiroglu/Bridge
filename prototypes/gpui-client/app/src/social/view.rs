@@ -59,7 +59,7 @@ pub(crate) fn panel(id: &'static str) -> gpui::Stateful<gpui::Div> {
         .gap_1p5()
         .px_3()
         .py_3()
-        .text_size(kit::text(13.))
+        .text_size(kit::text(kit::NOTE))
 }
 
 pub(crate) fn line(text: impl Into<String>, color: Paint) -> gpui::Div {
@@ -458,7 +458,7 @@ impl ClientView {
             .gap_2()
             .px_4()
             .py_2()
-            .text_size(crate::kit::text(13.))
+            .text_size(crate::kit::text(crate::kit::NOTE))
             .children((!forum.writing).then(|| {
                 let key = "forum-write".to_string();
                 row().child(self.small(key, Msg::ForumNewPost, "", cx, |v, cx| {

@@ -24,6 +24,17 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `scripts/multinode/lib` (reads `/proc`), two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-25, later that night (Apple M2): directives 11 and 12, the look of the native client
+
+- **Directives 11 and 12** are in `MASTER-DIRECTIVES.md`, word for word, with rows `D11-…` and `D12-…` in the register.
+- **New usual look**: one scale of sizes (`kit.rs`), quieter focus line, header with groups that moves what does not fit into the menu,
+  community tiles that open into their panel, reply previews that lead to the message, two-toned faces. The look from before is the
+  layout "original" of the Appearance Studio, held by the test `the_look_from_before_can_be_had_again_to_the_pixel`.
+- **Findings, pictures before and after, measurements**: `visual/README.md`. Pictures: feature `shots`, `scripts/look-fixture.mjs`.
+- **Next**: navigation by modules (D12-04), voice and Control Center (D12-05, D12-06), marketplace in the native client, then all
+  themes, layouts and languages in pictures (D12-07). Open: grouping of members by role, outline of the web composer, answers sent as
+  replies from the native client, "SESLI" (the server writes category names in capitals without regard to the language).
+
 ## Batch of 2026-12-25, night (Apple M2): directive 10 and the server of the marketplace
 
 - **Directive 10** is in `MASTER-DIRECTIVES.md`, word for word. Each sentence and entry of the directives 9 and 10 has a name and a row in

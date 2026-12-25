@@ -2051,7 +2051,7 @@ impl Window {
     }
 
     #[profiling::function]
-    fn present(&self) {
+    pub(crate) fn present(&self) {
         let render_start = std::time::Instant::now();
         self.platform_window.draw(&self.rendered_frame.scene);
         let render = render_start.elapsed();

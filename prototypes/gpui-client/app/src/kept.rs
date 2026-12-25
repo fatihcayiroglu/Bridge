@@ -24,10 +24,10 @@ pub enum NotKept {
 
 impl NotKept {
     /// Slow for a large database: ask once, when something has failed.
-    pub fn find(file: Option<&Path>, drafts: Option<&Drafts>) -> Self {
+    pub fn find(file: Option<&Path>, drafts: Option<&Drafts>, user: &str) -> Self {
         if file.is_some_and(device::is_damaged) || drafts.is_some_and(Drafts::unreadable) {
             Self::Damaged
-        } else if file.is_some() && !Drafts::keys_answer() {
+        } else if file.is_some() && !Drafts::keys_answer(user) {
             Self::NoKeys
         } else {
             Self::NoPlace

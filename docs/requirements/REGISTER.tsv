@@ -1461,3 +1461,145 @@ D11-14-05	Development continuity	Save this directive in the master requirements 
 D11-14-06	Development continuity	Continue implementation in substantial, coherent batches without repeatedly requesting routine approval.	rule	MR-6U MR-6A			
 D11-14-07	Development continuity	Report actual changes, screenshots, performance measurements, test results and remaining issues in Turkish.	rule	MR-6U MR-6A			
 D11-14-08	Development continuity	The objective is an original, polished, accessible, highly customizable and exceptionally lightweight Bridge interface—not merely a visually modified Discord clone.	rule	MR-6U MR-6A			
+D12-01-01	Investigate observed issues / Review the latest actual application screenshots and investigate	Low contrast and excessive transparency in the light-theme overflow menu.	partial	MR-6U	prototypes/gpui-client/app/src/ui/menu.rs		fade of the picture, not of the menu; docs/visual/README.md; contrast of every theme still to be measured
+D12-01-02	Investigate observed issues / Review the latest actual application screenshots and investigate	Draft and pending-message storage failure warnings.	partial	MR-6U	prototypes/gpui-client/app/src/kept.rs prototypes/gpui-client/app/src/ui/keeping.rs		names the key store; why the keychain refuses is not proven; docs/visual/README.md
+D12-01-03	Investigate observed issues / Review the latest actual application screenshots and investigate	Whether storage warnings originate from intentional fault-injection tests or actual application failures.	implemented	MR-6U	prototypes/gpui-client/app/src/kept.rs		a real failure, not a test; docs/visual/README.md
+D12-01-04	Investigate observed issues / Review the latest actual application screenshots and investigate	Voice connection transitions between connecting, connected, reconnecting and disconnected.	tested	MR-6U	prototypes/gpui-client/app/src/state.rs prototypes/gpui-client/app/src/a11y.rs	prototypes/gpui-client/app/tests/state_tests.rs	by the state; not yet seen with a cut line
+D12-01-05	Investigate observed issues / Review the latest actual application screenshots and investigate	Message composer focus indicators.	implemented	MR-6U	prototypes/gpui-client/app/src/ui.rs prototypes/gpui-client/app/src/kit.rs		native; the web composer is open
+D12-01-06	Investigate observed issues / Review the latest actual application screenshots and investigate	Reply preview readability.	implemented	MR-6U	prototypes/gpui-client/app/src/ui/message.rs		docs/visual/README.md
+D12-01-07	Investigate observed issues / Review the latest actual application screenshots and investigate	Message action toolbar positioning.	implemented	MR-6U	prototypes/gpui-client/app/src/ui/message.rs		docs/visual/README.md
+D12-01-08	Investigate observed issues / Review the latest actual application screenshots and investigate	Text clipping and panel overflow.	partial	MR-6U	prototypes/gpui-spikes/vendor/gpui/src/elements/text.rs		shortening mended; long names in every panel still to be looked at
+D12-01-09	Investigate observed issues / Review the latest actual application screenshots and investigate	Narrow-window layout behavior.	partial	MR-6U	prototypes/gpui-client/app/src/ui/shell.rs		seen at 700 and 960 px for the community; other screens open
+D12-01-10	Investigate observed issues / Review the latest actual application screenshots and investigate	Magenta screenshot backgrounds: determine whether these are screenshot-composition artifacts or actual rendering defects.	implemented	MR-6U	docs/visual/README.md		from the script that lays pictures side by side
+D12-01-11	Investigate observed issues	Fix confirmed defects. Do not remove legitimate recovery warnings merely to improve appearance.	rule	MR-6U			
+D12-02-01	Strengthen Bridge's original identity	The current interface remains visually similar to Discord.	unchecked	MR-6U			
+D12-02-02	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Distinctive community navigation.	unchecked	MR-6U			
+D12-02-03	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Original iconography.	unchecked	MR-6U			
+D12-02-04	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Consistent brand colors.	unchecked	MR-6U			
+D12-02-05	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	More recognizable default avatars.	unchecked	MR-6U			
+D12-02-06	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Refined profile cards.	unchecked	MR-6U			
+D12-02-07	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Distinctive module navigation.	unchecked	MR-6U			
+D12-02-08	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Improved visual hierarchy.	unchecked	MR-6U			
+D12-02-09	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Consistent spacing and typography.	unchecked	MR-6U			
+D12-02-10	Strengthen Bridge's original identity / Develop a stronger original Bridge identity through	Original interaction patterns where they improve usability.	unchecked	MR-6U			
+D12-02-11	Strengthen Bridge's original identity	Do not sacrifice familiar navigation simply to appear different.	unchecked	MR-6U			
+D12-02-12	Strengthen Bridge's original identity	Preserve the existing Original Bridge layout as a selectable preset.	unchecked	MR-6U			
+D12-03-01	Extend the design across the entire product	Do not spend excessive development time repeatedly polishing only the messaging screen.	unchecked	MR-6U MR-7			
+D12-03-02	Extend the design across the entire product / Apply the same design quality to	Bridge Core.	unchecked	MR-6U MR-7			
+D12-03-03	Extend the design across the entire product / Apply the same design quality to	Direct messages and group conversations.	unchecked	MR-6U MR-7			
+D12-03-04	Extend the design across the entire product / Apply the same design quality to	Bridge World.	unchecked	MR-6U MR-7			
+D12-03-05	Extend the design across the entire product / Apply the same design quality to	Bridge Play and all ten approved games.	unchecked	MR-6U MR-7			
+D12-03-06	Extend the design across the entire product / Apply the same design quality to	Bridge Workspace.	unchecked	MR-6U MR-7			
+D12-03-07	Extend the design across the entire product / Apply the same design quality to	Bridge Knowledge.	unchecked	MR-6U MR-7			
+D12-03-08	Extend the design across the entire product / Apply the same design quality to	Bridge Intelligence.	unchecked	MR-6U MR-7			
+D12-03-09	Extend the design across the entire product / Apply the same design quality to	Bridge Discover.	unchecked	MR-6U MR-7			
+D12-03-10	Extend the design across the entire product / Apply the same design quality to	Bridge Automation.	unchecked	MR-6U MR-7			
+D12-03-11	Extend the design across the entire product / Apply the same design quality to	Bridge Spaces.	unchecked	MR-6U MR-7			
+D12-03-12	Extend the design across the entire product / Apply the same design quality to	Bridge Continuity.	unchecked	MR-6U MR-7			
+D12-03-13	Extend the design across the entire product / Apply the same design quality to	Bridge Studio.	unchecked	MR-6U MR-7			
+D12-03-14	Extend the design across the entire product / Apply the same design quality to	Bridge Connect.	unchecked	MR-6U MR-7			
+D12-03-15	Extend the design across the entire product / Apply the same design quality to	Bridge Creator.	unchecked	MR-6U MR-7			
+D12-03-16	Extend the design across the entire product / Apply the same design quality to	Bridge Media.	unchecked	MR-6U MR-7			
+D12-03-17	Extend the design across the entire product / Apply the same design quality to	Bridge Identity.	unchecked	MR-6U MR-7			
+D12-03-18	Extend the design across the entire product / Apply the same design quality to	Bridge Digital Wellbeing.	unchecked	MR-6U MR-7			
+D12-03-19	Extend the design across the entire product / Apply the same design quality to	Bridge Labs.	unchecked	MR-6U MR-7			
+D12-03-20	Extend the design across the entire product / Apply the same design quality to	Marketplace.	unchecked	MR-6U MR-7			
+D12-03-21	Extend the design across the entire product / Apply the same design quality to	Appearance Studio.	unchecked	MR-6U MR-7			
+D12-03-22	Extend the design across the entire product / Apply the same design quality to	Control Center.	unchecked	MR-6U MR-7			
+D12-03-23	Extend the design across the entire product / Apply the same design quality to	Administration.	unchecked	MR-6U MR-7			
+D12-03-24	Extend the design across the entire product / Apply the same design quality to	Moderation and appeals.	unchecked	MR-P7-09			
+D12-03-25	Extend the design across the entire product / Apply the same design quality to	Voice calls.	unchecked	MR-6U MR-7			
+D12-03-26	Extend the design across the entire product / Apply the same design quality to	Video calls.	unchecked	MR-6U MR-7			
+D12-03-27	Extend the design across the entire product / Apply the same design quality to	Screen sharing.	unchecked	MR-6U MR-7			
+D12-03-28	Extend the design across the entire product / Apply the same design quality to	Login, registration and onboarding.	unchecked	MR-6U MR-7			
+D12-03-29	Extend the design across the entire product	Preserve every existing feature and previously approved requirement.	unchecked	MR-6U MR-7			
+D12-04-01	Unified module navigation	Design a coherent navigation system that makes all Bridge modules easy to discover without overcrowding the interface.	unchecked	MR-6U MR-7			
+D12-04-02	Unified module navigation / Support	Configurable module navigation.	unchecked	MR-6U MR-7			
+D12-04-03	Unified module navigation / Support	Favorite modules.	unchecked	MR-6U MR-7			
+D12-04-04	Unified module navigation / Support	Recently used modules.	unchecked	MR-6U MR-7			
+D12-04-05	Unified module navigation / Support	Context-sensitive actions.	unchecked	MR-6U MR-7			
+D12-04-06	Unified module navigation / Support	Command palette integration.	unchecked	MR-6U MR-7			
+D12-04-07	Unified module navigation / Support	Keyboard shortcuts.	unchecked	MR-6U MR-7			
+D12-04-08	Unified module navigation / Support	Collapsible navigation.	unchecked	MR-6U MR-7			
+D12-04-09	Unified module navigation / Support	User-defined module ordering.	unchecked	MR-6U MR-7			
+D12-04-10	Unified module navigation / Support	Space-specific navigation.	unchecked	MR-6U MR-7			
+D12-04-11	Unified module navigation / Support	Responsive layouts.	unchecked	MR-6U MR-7			
+D12-04-12	Unified module navigation	Inactive modules must not consume unnecessary CPU, RAM or GPU resources.	unchecked	MR-6U MR-7			
+D12-05-01	Improve voice and video interfaces / Develop polished, accessible interfaces for	Individual and group calls.	unchecked	MR-6U MR-P8			
+D12-05-02	Improve voice and video interfaces / Develop polished, accessible interfaces for	Voice channels.	unchecked	MR-6U MR-P8			
+D12-05-03	Improve voice and video interfaces / Develop polished, accessible interfaces for	Video grids.	unchecked	MR-6U MR-P8			
+D12-05-04	Improve voice and video interfaces / Develop polished, accessible interfaces for	Active speaker indicators.	unchecked	MR-6U MR-P8			
+D12-05-05	Improve voice and video interfaces / Develop polished, accessible interfaces for	Screen-sharing previews.	unchecked	MR-6U MR-P8			
+D12-05-06	Improve voice and video interfaces / Develop polished, accessible interfaces for	Participant controls.	unchecked	MR-6U MR-P8			
+D12-05-07	Improve voice and video interfaces / Develop polished, accessible interfaces for	Microphone and camera settings.	unchecked	MR-6U MR-P8			
+D12-05-08	Improve voice and video interfaces / Develop polished, accessible interfaces for	Connection quality.	unchecked	MR-6U MR-P8			
+D12-05-09	Improve voice and video interfaces / Develop polished, accessible interfaces for	Reconnection.	unchecked	MR-6U MR-P8			
+D12-05-10	Improve voice and video interfaces / Develop polished, accessible interfaces for	Audio device selection.	unchecked	MR-6U MR-P8			
+D12-05-11	Improve voice and video interfaces / Develop polished, accessible interfaces for	Stream quality.	unchecked	MR-6U MR-P8			
+D12-05-12	Improve voice and video interfaces / Develop polished, accessible interfaces for	Picture-in-picture where supported.	unchecked	MR-6U MR-P8			
+D12-05-13	Improve voice and video interfaces	Preserve all media security requirements, existing acceptance thresholds and feature gates.	unchecked	MR-6U MR-P8			
+D12-05-14	Improve voice and video interfaces	MEDIA-11 remains open. Controller Pass remains disabled by default.	unchecked	MR-6U MR-P8			
+D12-06-01	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Performance.	unchecked	MR-9			
+D12-06-02	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	CPU, RAM, GPU and VRAM.	unchecked	MR-9			
+D12-06-03	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	FPS and frame timing.	unchecked	MR-9			
+D12-06-04	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Network quality.	unchecked	MR-9			
+D12-06-05	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Voice and video quality.	unchecked	MR-9-05			
+D12-06-06	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Battery and thermal conditions.	unchecked	MR-9			
+D12-06-07	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Running modules.	unchecked	MR-9			
+D12-06-08	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Storage and cache management.	unchecked	MR-9			
+D12-06-09	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Account security.	unchecked	MR-9			
+D12-06-10	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Trusted devices.	unchecked	MR-9			
+D12-06-11	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Active sessions.	unchecked	MR-9			
+D12-06-12	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Encryption.	unchecked	MR-9			
+D12-06-13	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Privacy.	unchecked	MR-9			
+D12-06-14	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Recovery.	unchecked	MR-9			
+D12-06-15	Improve Control Center	Use lightweight visualizations where they provide meaningful information.	unchecked	MR-9			
+D12-06-16	Improve Control Center	Clearly distinguish measured, estimated and unavailable metrics.	unchecked	MR-9			
+D12-06-17	Improve Control Center	Do not continuously collect expensive metrics when the dashboard is closed.	unchecked	MR-9			
+D12-07-01	Comprehensive visual testing / Test every relevant interface across	All ten approved themes.	unchecked	MR-6U MR-14R			
+D12-07-02	Comprehensive visual testing / Test every relevant interface across	All approved layouts.	unchecked	MR-6U MR-14R			
+D12-07-03	Comprehensive visual testing / Test every relevant interface across	All six message styles.	unchecked	MR-6U MR-14R			
+D12-07-04	Comprehensive visual testing / Test every relevant interface across	Narrow and wide windows.	unchecked	MR-6U MR-14R			
+D12-07-05	Comprehensive visual testing / Test every relevant interface across	High-DPI displays.	unchecked	MR-6U MR-14R			
+D12-07-06	Comprehensive visual testing / Test every relevant interface across	Different font sizes.	unchecked	MR-6U MR-14R			
+D12-07-07	Comprehensive visual testing / Test every relevant interface across	Different interface densities.	unchecked	MR-6U MR-14R			
+D12-07-08	Comprehensive visual testing / Test every relevant interface across	Long usernames.	unchecked	MR-6U MR-14R			
+D12-07-09	Comprehensive visual testing / Test every relevant interface across	Long channel names.	unchecked	MR-6U MR-14R			
+D12-07-10	Comprehensive visual testing / Test every relevant interface across	Large communities.	unchecked	MR-6U MR-14R			
+D12-07-11	Comprehensive visual testing / Test every relevant interface across	Long conversations.	unchecked	MR-6U MR-14R			
+D12-07-12	Comprehensive visual testing / Test every relevant interface across	Multilingual content.	unchecked	MR-6U MR-14R			
+D12-07-13	Comprehensive visual testing / Test every relevant interface across	RTL layouts.	unchecked	MR-6U MR-14R			
+D12-07-14	Comprehensive visual testing / Test every relevant interface across	Empty states.	unchecked	MR-6U MR-14R			
+D12-07-15	Comprehensive visual testing / Test every relevant interface across	Loading states.	unchecked	MR-6U MR-14R			
+D12-07-16	Comprehensive visual testing / Test every relevant interface across	Error states.	unchecked	MR-6U MR-14R			
+D12-07-17	Comprehensive visual testing / Test every relevant interface across	Offline states.	unchecked	MR-6U MR-14R			
+D12-07-18	Comprehensive visual testing / Test every relevant interface across	Reconnection states.	unchecked	MR-6U MR-14R			
+D12-07-19	Comprehensive visual testing / Test every relevant interface across	Storage failure states.	unchecked	MR-6U MR-14R			
+D12-07-20	Comprehensive visual testing / Test every relevant interface across	Accessibility configurations.	unchecked	MR-6U MR-14R			
+D12-07-21	Comprehensive visual testing	Capture actual screenshots and maintain reproducible visual regression evidence.	unchecked	MR-6U MR-14R			
+D12-07-22	Comprehensive visual testing	Do not confuse mockups or simulated states with verified live functionality.	unchecked	MR-6U MR-14R			
+D12-08-01	Preserve performance and architecture	Rust + GPUI remains the primary native desktop architecture.	unchecked	MR-3D MR-8			
+D12-08-02	Preserve performance and architecture	Do not introduce new Electron functionality or unnecessary WebViews.	unchecked	MR-3D MR-8			
+D12-08-03	Preserve performance and architecture / Preserve	Idle RAM below 100 MB.	unchecked	MR-3D MR-8			
+D12-08-04	Preserve performance and architecture / Preserve	Idle CPU below 0.5%.	unchecked	MR-3D MR-8			
+D12-08-05	Preserve performance and architecture / Preserve	Cold startup below one second.	unchecked	MR-8-03			
+D12-08-06	Preserve performance and architecture / Preserve	Local search below 50 ms.	unchecked	MR-3D MR-8			
+D12-08-07	Preserve performance and architecture / Preserve	Efficient frame presentation.	unchecked	MR-3D MR-8			
+D12-08-08	Preserve performance and architecture / Preserve	Adaptive refresh rates up to 480 Hz and higher where supported.	unchecked	MR-3D MR-8			
+D12-08-09	Preserve performance and architecture / Preserve	Zero unnecessary idle rendering.	unchecked	MR-3D MR-8			
+D12-08-10	Preserve performance and architecture / Preserve	Smooth operation on 4 GB RAM systems.	unchecked	MR-3D MR-8			
+D12-08-11	Preserve performance and architecture	Preserve existing Windows and macOS performance improvements.	unchecked	MR-3D MR-8			
+D12-08-12	Preserve performance and architecture	Measure before-and-after performance using equivalent workloads.	unchecked	MR-3D MR-8			
+D12-08-13	Preserve performance and architecture	Reject decorative effects that introduce unjustified resource consumption.	unchecked	MR-3D MR-8			
+D12-09-01	Accessibility and interaction quality	Verify keyboard navigation, focus indicators, screen readers, contrast, font scaling, reduced motion and high-contrast themes.	unchecked	MR-13			
+D12-09-02	Accessibility and interaction quality	Check all hover, pressed, selected, disabled, loading and error states.	unchecked	MR-13			
+D12-09-03	Accessibility and interaction quality	Never allow visual customization to hide security warnings, encryption indicators or emergency controls.	unchecked	MR-13			
+D12-10-01	Continue development	Save this supplementary directive in the existing master requirements documents.	unchecked	MR-6U MR-14R			
+D12-10-02	Continue development	Integrate it into the current roadmap without replacing previous directives.	unchecked	MR-6U MR-14R			
+D12-10-03	Continue development	Do not restart completed work.	unchecked	MR-6U MR-14R			
+D12-10-04	Continue development	Do not create competing development branches.	unchecked	MR-6U MR-14R			
+D12-10-05	Continue development	Do not pause security, E2EE, reliability, native parity or other approved development work.	unchecked	MR-6U MR-14R			
+D12-10-06	Continue development	Fix confirmed issues and continue in substantial development batches.	unchecked	MR-6U MR-14R			
+D12-10-07	Continue development	Do not repeatedly request routine approval.	unchecked	MR-6U MR-14R			
+D12-10-08	Continue development	Report actual implementation changes, before-and-after screenshots, performance measurements, test results, CI status and remaining issues in Turkish.	unchecked	MR-6U MR-14R			
+D12-10-09	Continue development	The objective is to make Bridge a visually distinctive, premium, accessible, highly customizable and exceptionally lightweight social operating platform, with consistent quality across every approved module.	unchecked	MR-6U MR-14R			

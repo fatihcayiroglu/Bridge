@@ -724,6 +724,25 @@ fn own_msg(id: &str, cid: &str, at: f64) -> Message {
 }
 
 #[test]
+fn voice_that_was_lost_comes_back_and_does_not_begin() {
+    let mut s = ready();
+    let attempt = voice_attempt(s.join_voice("v1"));
+    assert!(!s.voice_returns(), "joining for the first time");
+    s.apply(voice_status(attempt, "v1", VoicePhase::Connected));
+    assert!(!s.voice_returns());
+    s.apply(NetEvent::Connection(ConnState::Reconnecting));
+    assert!(s.voice_returns());
+    s.apply(NetEvent::Connection(ConnState::Online));
+    s.apply(voice_status(attempt, "v1", VoicePhase::Joining));
+    assert!(s.voice_returns());
+    s.apply(voice_status(attempt, "v1", VoicePhase::Connected));
+    assert!(!s.voice_returns());
+    s.leave_voice();
+    s.join_voice("v1");
+    assert!(!s.voice_returns(), "another time is a beginning again");
+}
+
+#[test]
 fn force_release_clears_both_talk_inputs() {
     let mut s = ready();
     assert!(s.talk_key(true).is_empty(), "open microphone ignores PTT");

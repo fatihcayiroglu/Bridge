@@ -15,6 +15,9 @@ const NARROW: f32 = 760.;
 /// Narrower than this the panel lies over the conversation instead of beside it.
 const MEDIUM: f32 = 1040.;
 const HEADER: f32 = 48.;
+/// Above the conversation: for its name with the fixed buttons, and for each of the others.
+const TITLE_ROOM: f32 = 330.;
+const BUTTON_ROOM: f32 = 38.;
 const RAIL: f32 = 68.;
 
 /// What is dragged to another width.
@@ -31,6 +34,8 @@ pub(crate) struct Shell {
     pub(super) drag: Option<Edge>,
     /// The sidebar was asked for in a narrow window.
     opened_narrow: bool,
+    /// How many buttons there was room for above the conversation when it was drawn last.
+    pub header_fits: std::cell::Cell<usize>,
     pub(super) overlay: Option<menu::Overlay>,
     pub(super) overlay_at: usize,
     /// What the menu hangs on.
@@ -64,6 +69,7 @@ impl Shell {
             home: false,
             drag: None,
             opened_narrow: false,
+            header_fits: std::cell::Cell::new(usize::MAX),
             overlay: None,
             overlay_at: 0,
             overlay_from: Default::default(),
@@ -284,11 +290,14 @@ impl ClientView {
             return look.child(picture.object_fit(gpui::ObjectFit::Cover));
         }
         let color = (face.and_then(|f| f.color)).unwrap_or_else(|| color_of(name));
+        let look = match kit::original() {
+            true => look.bg(gpui::rgb(color)),
+            false => look.bg(two_tones(name, color)),
+        };
         look.rounded(round)
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui::rgb(color))
             .text_color(theme::on(color))
             .text_size(px((size * 0.38).round()))
             .font_weight(FontWeight::SEMIBOLD)
@@ -326,13 +335,19 @@ impl ClientView {
         let across = side == "top" || side == "bottom";
         let home = self.at_home();
         let waiting: u64 = self.state.inbox.convs.iter().map(|c| c.unread).sum();
+        let original = kit::original();
+        let round = move |on: bool| match (original, on) {
+            (true, true) => px(14.),
+            (true, false) => px(22.),
+            _ => kit::corner(kit::CARD),
+        };
         let tile = |on: bool| {
             div()
                 .size(px(44.))
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(if on { 14. } else { 22. }))
+                .rounded(round(on))
                 .overflow_hidden()
                 .text_size(px(15.))
                 .font_weight(FontWeight::SEMIBOLD)
@@ -340,6 +355,28 @@ impl ClientView {
         };
         // Where one is, and where something is new.
         let slot = |on: bool, unread: bool| {
+            let slot = div()
+                .relative()
+                .when(!across, |d| d.w_full())
+                .flex()
+                .flex_none()
+                .justify_center();
+            if !original {
+                // The place one is in is open towards the rest of the window.
+                let round = kit::corner(16.);
+                let span = div().absolute().bg(kit::ground(theme::PANEL));
+                let span = match side {
+                    "left" => span.left(px(8.)).right_0().rounded_l(round),
+                    "right" => span.left_0().right(px(8.)).rounded_r(round),
+                    "top" => span.top(px(-4.)).bottom(px(-8.)).rounded_t(round),
+                    _ => span.top(px(-8.)).bottom(px(-4.)).rounded_b(round),
+                };
+                let span = match across {
+                    true => span.left(px(-4.)).right(px(-4.)),
+                    false => span.top(px(-4.)).bottom(px(-4.)),
+                };
+                return slot.when(on, |d| d.child(span));
+            }
             let height = if on { 32. } else { 8. };
             let from = px((44. - height) / 2.);
             let mark = div()
@@ -356,13 +393,21 @@ impl ClientView {
                 "top" => mark.top(px(-8.)),
                 _ => mark.bottom(px(-8.)),
             };
-            div()
-                .relative()
-                .when(!across, |d| d.w_full())
-                .flex()
-                .flex_none()
-                .justify_center()
-                .when(on || unread, |d| d.child(mark))
+            slot.when(on || unread, |d| d.child(mark))
+        };
+        // Something is new there. It lies above the tile.
+        let news = move |unread: bool| {
+            (unread && !original).then(|| {
+                div()
+                    .absolute()
+                    .top(px(-3.))
+                    .right(px(if across { -3. } else { 9. }))
+                    .size(px(13.))
+                    .rounded(px(7.))
+                    .border_2()
+                    .border_color(theme::rgb(theme::ASIDE))
+                    .bg(theme::rgb(theme::CHOSEN_EDGE))
+            })
         };
         let ground = |on: bool| theme::rgb(if on { theme::CHOSEN } else { theme::RAISED });
         let name = i18n::t(Msg::DirectMessages);
@@ -413,7 +458,7 @@ impl ClientView {
                     cx.notify();
                 })
                 .tooltip(move |_, cx| Hint::show(name.clone(), cx));
-            slot(on, unread).child(button)
+            slot(on, unread).child(button).children(news(unread && !on))
         });
         let add = i18n::t(Msg::ServerAdd);
         let look = tile(false).bg(theme::rgb(theme::PANEL)).child(icon(
@@ -611,7 +656,7 @@ impl ClientView {
             .rounded(kit::corner(kit::SMALL))
             .when(open, |d| d.bg(theme::rgb(theme::BUTTON)))
             .hover(|d| d.bg(theme::rgb(theme::HERE)))
-            .text_size(kit::text(15.))
+            .text_size(kit::text(kit::WORDS))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(theme::rgb(theme::STRONG))
             .child(div().min_w_0().truncate().child(server.clone()))
@@ -739,7 +784,7 @@ impl ClientView {
             .h(px(32.))
             .px_2()
             .rounded(kit::corner(kit::SMALL))
-            .when(on, |d| d.bg(theme::rgb(theme::BUTTON)))
+            .when(on, |d| d.bg(kit::chosen_line()))
             .when(!on, |d| d.hover(|d| d.bg(theme::rgb(theme::HERE))))
             .text_color(theme::rgb(words))
             .text_size(kit::text(kit::BODY))
@@ -747,7 +792,10 @@ impl ClientView {
             .child(icon(
                 channel_sign(&channel.kind),
                 17.,
-                theme::rgb(theme::MUTED),
+                theme::rgb(match on && !kit::original() {
+                    true => theme::STRONG,
+                    false => theme::MUTED,
+                }),
             ))
             .child(
                 div()
@@ -763,7 +811,7 @@ impl ClientView {
                         .rounded(px(4.))
                         .bg(theme::rgb(theme::BAD_BACK))
                         .text_color(theme::rgb(theme::BAD))
-                        .text_size(kit::text(10.))
+                        .text_size(kit::text(kit::TINY))
                         .child("18+"),
                 )
             })
@@ -835,7 +883,7 @@ impl ClientView {
                 .h(px(36.))
                 .px_2()
                 .rounded(kit::corner(kit::SMALL))
-                .when(on, |d| d.bg(theme::rgb(theme::BUTTON)))
+                .when(on, |d| d.bg(kit::chosen_line()))
                 .hover(|d| d.bg(theme::rgb(theme::HERE)))
                 .text_size(kit::text(kit::BODY))
                 .child(icon(sign, 18., theme::rgb(theme::MUTED)))
@@ -849,7 +897,10 @@ impl ClientView {
             let on = open == Some(&c.key);
             let bright = c.unread > 0 && !on;
             let (sign, name) = match &c.key {
-                ConvKey::Dm(_) => (self.face(&c.title, None, 30.), format!("@ {}", c.title)),
+                ConvKey::Dm(_) => (
+                    self.face(&c.title, Some(&c.face), 30.),
+                    format!("@ {}", c.title),
+                ),
                 ConvKey::Group(id) => {
                     let mark = self.state.group_icon(id);
                     let tile = div()
@@ -871,7 +922,7 @@ impl ClientView {
                 .h(px(42.))
                 .px_2()
                 .rounded(kit::corner(kit::SMALL))
-                .when(on, |d| d.bg(theme::rgb(theme::BUTTON)))
+                .when(on, |d| d.bg(kit::chosen_line()))
                 .when(!on, |d| d.hover(|d| d.bg(theme::rgb(theme::HERE))))
                 .text_size(kit::text(kit::BODY))
                 .when(on || bright, |d| d.text_color(theme::rgb(theme::STRONG)))
@@ -1004,7 +1055,7 @@ impl ClientView {
                     .child(
                         div()
                             .truncate()
-                            .text_size(kit::text(13.))
+                            .text_size(kit::text(kit::NOTE))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(theme::rgb(theme::STRONG))
                             .child(name.clone()),
@@ -1056,6 +1107,9 @@ impl ClientView {
             let c = v.state.toggle_deafen();
             v.dispatch(c, cx);
         });
+        // Nobody should talk for a while before noticing that nobody hears it.
+        let quiet = |off: bool| off && !kit::original();
+        let shut = |d: gpui::Stateful<gpui::Div>| d.bg(theme::rgb(theme::BAD_BACK));
         let on = self.state.active_panel.is_some_and(in_settings);
         let settings = Press::new("settings", i18n::t(Msg::SettingsTitle)).on(on);
         let settings = self.icon_button(settings, Icon::Settings, on, cx, |v, _, cx| {
@@ -1074,13 +1128,33 @@ impl ClientView {
             })
             .border_color(theme::rgb(theme::LINE))
             .child(own.flex_1().min_w_0())
-            .child(mic.size(px(30.)))
-            .child(ears.size(px(30.)))
+            .child(mic.size(px(30.)).when(quiet(prefs.muted), shut))
+            .child(ears.size(px(30.)).when(quiet(prefs.deafened), shut))
             .child(settings.size(px(30.)))
             .child(a11y::track(a11y::STATUS.0, &self.bounds))
     }
 
     // ── above the conversation ──
+
+    /// What the panels leave for the conversation.
+    fn conversation_width(&self, window: &Window) -> f32 {
+        let room = window.viewport_size().width;
+        let mut width = f32::from(room);
+        if matches!(appearance::picked(Pick::RAIL), "left" | "right") {
+            width -= RAIL;
+        }
+        if self.sidebar_shown(window) {
+            width -= self.state.layout.sidebar;
+        }
+        let aside = self.state.active_panel.is_some_and(|p| !in_settings(p));
+        if aside && room >= px(MEDIUM) && appearance::picked(Pick::ASIDE) != "float" {
+            width -= self.state.layout.aside;
+        }
+        if self.state.inbox.thread.is_some() {
+            width -= 340.;
+        }
+        width
+    }
 
     pub(super) fn header(&self, window: &Window, cx: &Context<Self>) -> gpui::Div {
         let channel = self.state.selected_channel.as_ref();
@@ -1117,16 +1191,32 @@ impl ClientView {
             v.toggle_sidebar(w, cx)
         });
         let chosen = header_buttons();
-        let first = if narrow {
-            chosen.len().saturating_sub(2)
-        } else {
-            0
+        // What does not fit goes into the menu next to it; the last ones stay longest.
+        let fits = ((self.conversation_width(window) - TITLE_ROOM) / BUTTON_ROOM).max(2.) as usize;
+        self.shell.header_fits.set(fits);
+        let first = chosen.len().saturating_sub(fits);
+        // Finding things and hearing of them is one group, what belongs to the place another.
+        let finds = |entry: &Entry| matches!(entry.0, Panel::Search | Panel::Notifications);
+        let apart = move || {
+            div()
+                .flex_none()
+                .mx_1()
+                .w(px(1.))
+                .h(px(20.))
+                .bg(theme::rgb(theme::LINE))
         };
-        let chosen = chosen.into_iter().skip(first).map(|entry| {
+        let shown: Vec<Entry> = chosen.into_iter().skip(first).collect();
+        let split = (1..shown.len()).find(|&i| finds(&shown[i]) && !finds(&shown[i - 1]));
+        let split = split.filter(|_| !kit::original());
+        let chosen = shown.into_iter().enumerate().map(|(i, entry)| {
             let count = (entry.0 == Panel::Notifications && waiting > 0)
                 .then(|| kit::count(waiting, theme::BADGE, theme::ON_BADGE));
             let count = count.map(|c| div().absolute().right(px(-2.)).top(px(-2.)).child(c));
-            div().relative().child(beside(entry)).children(count)
+            div()
+                .flex()
+                .items_center()
+                .children((split == Some(i)).then(apart))
+                .child(div().relative().child(beside(entry)).children(count))
         });
         let buttons = div()
             .flex()
@@ -1171,9 +1261,9 @@ impl ClientView {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_size(kit::text(13.))
+                    .text_size(kit::text(kit::NOTE))
                     .text_color(theme::rgb(theme::MUTED))
-                    .when(!narrow, |d| d.child(about)),
+                    .when(!narrow, |d| d.child(div().truncate().child(about))),
             )
             .child(buttons)
     }
@@ -1341,7 +1431,7 @@ impl ClientView {
                 .rounded(kit::corner(kit::SMALL))
                 .when(on, |d| d.bg(theme::rgb(theme::BUTTON)))
                 .when(!on, |d| d.hover(|d| d.bg(theme::rgb(theme::HERE))))
-                .text_size(kit::text(13.))
+                .text_size(kit::text(kit::NOTE))
                 .text_color(theme::rgb(if on { theme::STRONG } else { theme::TEXT }))
                 .child(icon(sign, 17., theme::rgb(theme::MUTED)))
                 .when(!narrow, |d| {
@@ -1455,6 +1545,26 @@ pub(super) fn header_buttons() -> Vec<Entry> {
     worn.header.iter().filter_map(entry).collect()
 }
 
+/// Two shores of one colour, met at an angle that belongs to the name: people who share a colour, or
+/// letters, are still told apart. The second is further from the letters, never nearer.
+fn two_tones(name: &str, color: u32) -> gpui::Background {
+    let away = match theme::luminance(color) > 0.179 {
+        true => 0xffffff,
+        false => 0,
+    };
+    let seed = name
+        .bytes()
+        .fold(7u32, |n, b| n.wrapping_mul(31).wrapping_add(u32::from(b)));
+    let angle = 25. + (seed >> 4) as f32 % 8. * 45.;
+    let at = 0.4 + (seed >> 9) as f32 % 3. * 0.1;
+    let other = theme::blend(away, color, 0.34);
+    gpui::linear_gradient(
+        angle,
+        gpui::linear_color_stop(gpui::rgb(color), at),
+        gpui::linear_color_stop(gpui::rgb(other), at + 0.02),
+    )
+}
+
 /// Darkens the window behind what has to be looked at.
 fn shade() -> gpui::Div {
     div()
@@ -1508,6 +1618,24 @@ mod tests {
         // What is new or open is not hidden.
         s.channel_unread.insert("b".into(), 2);
         assert_eq!(names(&s)[0], (one, Some(SideItem::Text(1))));
+    }
+
+    #[test]
+    fn letters_can_be_read_on_both_shores_of_a_face() {
+        for color in [
+            0x00aff4, 0xe05260, 0x1abc9c, 0xa67ee6, 0x7f7f7f, 0x000000, 0xffffff,
+        ] {
+            let words = if theme::luminance(color) > 0.179 {
+                0
+            } else {
+                0xffffff
+            };
+            let away = 0xffffff - words;
+            let other = theme::blend(away, color, 0.34);
+            let (one, two) = (theme::contrast(words, color), theme::contrast(words, other));
+            assert!(one >= 4.5 && two >= one, "{color:06x}: {one} {two}");
+        }
+        assert_eq!(two_tones("Ada", 0x336699), two_tones("Ada", 0x336699));
     }
 
     #[test]

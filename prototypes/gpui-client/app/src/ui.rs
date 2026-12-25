@@ -67,6 +67,8 @@ mod message;
 mod notices;
 mod room;
 mod shell;
+#[cfg(feature = "shots")]
+pub mod shots;
 pub(crate) use shell::{in_settings, panel_title};
 mod center;
 mod studio;
@@ -178,12 +180,20 @@ fn fingerprint(
 }
 
 /// When a message was written: the hour if it was today, otherwise the day too.
+fn hour_of(ms: i64) -> String {
+    let at = chrono::DateTime::from_timestamp_millis(ms).unwrap_or_default();
+    let at = at.with_timezone(&chrono::Local);
+    at.format("%H:%M").to_string()
+}
+
 fn time_of(ms: i64) -> String {
     let at = chrono::DateTime::from_timestamp_millis(ms).unwrap_or_default();
     let at = at.with_timezone(&chrono::Local);
-    let today = at.date_naive() == chrono::Local::now().date_naive();
-    let form = if today { "%H:%M" } else { "%Y-%m-%d %H:%M" };
-    at.format(form).to_string()
+    let hour = at.format("%H:%M").to_string();
+    match at.date_naive() == chrono::Local::now().date_naive() {
+        true => hour,
+        false => format!("{} {hour}", message::day_name(at.date_naive())),
+    }
 }
 
 /// Where the picture of a message is.
@@ -2415,7 +2425,10 @@ impl ClientView {
                                         theme::rgb(theme::STRONG),
                                     )),
                             )
-                            .child(kit::headline(kit::title("Bridge")).text_size(kit::text(20.))),
+                            .child(
+                                kit::headline(kit::title("Bridge"))
+                                    .text_size(kit::text(kit::EMOJI)),
+                            ),
                     )
                     .children(form.map(|f| self.form_view(&f, cx))),
             )
@@ -2680,7 +2693,7 @@ impl ClientView {
                 self.press(
                     div()
                         .px_4()
-                        .text_size(kit::text(12.))
+                        .text_size(kit::text(kit::LABEL))
                         .text_color(theme::rgb(theme::WARN))
                         .child(name.clone()),
                     Press::new("notice", name.clone()),
@@ -2696,10 +2709,17 @@ impl ClientView {
                     let name = i18n::t(Msg::EditingBanner);
                     self.press(
                         div()
-                            .px_4()
-                            .text_size(kit::text(12.))
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .mx_4()
+                            .px_2()
+                            .py_1()
+                            .text_size(kit::text(kit::LABEL))
                             .text_color(theme::rgb(theme::MUTED))
-                            .child(name),
+                            .child(icons::icon(Icon::Edit, 15., theme::rgb(theme::MENTION)))
+                            .child(div().flex_1().min_w_0().child(name))
+                            .child(icons::icon(Icon::Close, 13., theme::rgb(theme::MUTED))),
                         Press::new("edit-banner", name),
                         cx,
                         move |v, _, cx| {
@@ -2713,7 +2733,7 @@ impl ClientView {
             })
             .children(self.report_view(cx))
             .children(self.note_bar(cx))
-            .child(self.composer_bar(cx));
+            .child(self.composer_bar(window, cx));
         let place = appearance::picked;
         let root = self.root_keys(cx);
         let rail = |side: &str| (place(Pick::RAIL) == side).then(|| self.rail(cx));
@@ -2766,7 +2786,9 @@ impl ClientView {
     }
 
     /// Where one writes, with everything that can go into a message.
-    fn composer_bar(&self, cx: &Context<Self>) -> impl IntoElement {
+    fn composer_bar(&self, window: &Window, cx: &Context<Self>) -> impl IntoElement {
+        let original = kit::original();
+        let focused = self.composer.focus_handle(cx).is_focused(window) && !original;
         let can_record =
             self.state.voice_message_to().is_some() && self.state.notes.draft.is_none();
         let adding = self.shell.overlay == Some(menu::Overlay::Compose);
@@ -2786,15 +2808,16 @@ impl ClientView {
             })
         });
         let written = !self.composer.read(cx).text().trim().is_empty();
-        let color = if written {
-            theme::CHOSEN_EDGE
-        } else {
-            theme::FAINT
+        let color = match (written, original) {
+            (true, true) => theme::CHOSEN_EDGE,
+            (true, false) => theme::STRONG,
+            _ => theme::FAINT,
         };
         let send = Press::new("compose-send", i18n::t(Msg::SendNow));
         let send = self.signed_button(send, Icon::Send, color, false, cx, |v, _, cx| {
             v.composer.update(cx, |f, cx| f.request_submit(cx))
         });
+        let send = send.when(written && !original, |d| d.bg(theme::rgb(theme::CHOSEN)));
         let adds = !self.compose_items().is_empty();
         let group = || div().flex().gap_1().py(px(3.));
         let add = adds.then_some(add);
@@ -2825,7 +2848,10 @@ impl ClientView {
                     .p_1()
                     .rounded(kit::corner(kit::CARD))
                     .border_1()
-                    .border_color(theme::rgb(theme::LINE))
+                    .border_color(match focused {
+                        true => kit::focus_line(),
+                        false => theme::rgb(theme::LINE),
+                    })
                     .bg(theme::rgb(theme::COMPOSER))
                     .children(before)
                     .child(
@@ -2882,7 +2908,7 @@ impl ClientView {
             .flex_col()
             .bg(theme::rgb(theme::GROUND))
             .text_color(theme::rgb(theme::TEXT))
-            .text_size(kit::text(15.))
+            .text_size(kit::text(kit::WORDS))
             .when_some(appearance::worn().fonts[0].clone(), |d, font| {
                 d.font_family(font)
             })

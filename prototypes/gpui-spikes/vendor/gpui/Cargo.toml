@@ -45,6 +45,8 @@ inspector = ["gpui_macros/inspector"]
 # Bridge spike: AccessKit bridge (AT-SPI on Linux, UIA on Windows, NSAccessibility on macOS). See src/accessibility.rs.
 accesskit = ["dep:accesskit", "dep:accesskit_macos", "dep:accesskit_unix", "dep:accesskit_windows"]
 leak-detection = ["backtrace"]
+# Bridge fork: a window writes its next picture to a file. For verification builds; see src/shots.rs.
+shots = []
 macos-blade = [
     "blade-graphics",
     "blade-macros",

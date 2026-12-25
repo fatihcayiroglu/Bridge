@@ -252,6 +252,7 @@ fn at_a_conversation() -> AppState {
     s.inbox.convs = vec![ConvSummary {
         key: ConvKey::Dm("u1_u2".into()),
         title: "Can".into(),
+        face: Default::default(),
         peer_id: Some("u2".into()),
         unread: 0,
         last_at: 1.0,

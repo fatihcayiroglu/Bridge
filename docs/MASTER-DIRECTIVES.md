@@ -17,6 +17,7 @@ where the work stands is in [`DEVELOPMENT-HANDOFF.md`](DEVELOPMENT-HANDOFF.md).
 | 9 | Continuation, macOS Validation and Remaining Implementation Gaps | 2026-12-25 | below, unchanged |
 | 10 | Permanent Master Requirements Reminder and Zero-Loss Continuation | 2026-12-25 | below, unchanged; it adds to 1 to 9 and replaces none of them |
 | 11 | Native UI/UX Visual Refinement | 2026-12-25 | below, unchanged; it adds to 1 to 10 and replaces none of them |
+| 12 | Native UI/UX Audit, Refinement and Product-Wide Consistency | 2026-12-25 | below, unchanged; it adds to 1 to 11 and replaces none of them |
 
 The texts of 1 to 7 were given in conversations on another computer. No file, commit message or document here
 holds them, so they are not quoted or reconstructed. What was taken from them is the content of `MASTER-ROADMAP.md`,
@@ -2490,3 +2491,185 @@ neither of these two may be missing.
 > Continue implementation in substantial, coherent batches without repeatedly requesting routine approval.
 > Report actual changes, screenshots, performance measurements, test results and remaining issues in Turkish.
 > The objective is an original, polished, accessible, highly customizable and exceptionally lightweight Bridge interface—not merely a visually modified Discord clone.
+
+## 12. Native UI/UX Audit, Refinement and Product-Wide Consistency
+
+> BRIDGE — NATIVE UI/UX AUDIT, REFINEMENT AND PRODUCT-WIDE CONSISTENCY
+> Continue all previously approved Bridge directives, including the 51-section permanent requirements reminder and Directive 11 (Visual Refinement).
+> The latest screenshots demonstrate substantial visual progress. Do not restart the redesign. Audit, refine and extend the current implementation.
+> 1. Investigate observed issues
+> Review the latest actual application screenshots and investigate:
+>
+> * Low contrast and excessive transparency in the light-theme overflow menu.
+> * Draft and pending-message storage failure warnings.
+> * Whether storage warnings originate from intentional fault-injection tests or actual application failures.
+> * Voice connection transitions between connecting, connected, reconnecting and disconnected.
+> * Message composer focus indicators.
+> * Reply preview readability.
+> * Message action toolbar positioning.
+> * Text clipping and panel overflow.
+> * Narrow-window layout behavior.
+> * Magenta screenshot backgrounds: determine whether these are screenshot-composition artifacts or actual rendering defects.
+>
+> Fix confirmed defects. Do not remove legitimate recovery warnings merely to improve appearance.
+> 2. Strengthen Bridge's original identity
+> The current interface remains visually similar to Discord.
+> Develop a stronger original Bridge identity through:
+>
+> * Distinctive community navigation.
+> * Original iconography.
+> * Consistent brand colors.
+> * More recognizable default avatars.
+> * Refined profile cards.
+> * Distinctive module navigation.
+> * Improved visual hierarchy.
+> * Consistent spacing and typography.
+> * Original interaction patterns where they improve usability.
+>
+> Do not sacrifice familiar navigation simply to appear different.
+> Preserve the existing Original Bridge layout as a selectable preset.
+> 3. Extend the design across the entire product
+> Do not spend excessive development time repeatedly polishing only the messaging screen.
+> Apply the same design quality to:
+>
+> * Bridge Core.
+> * Direct messages and group conversations.
+> * Bridge World.
+> * Bridge Play and all ten approved games.
+> * Bridge Workspace.
+> * Bridge Knowledge.
+> * Bridge Intelligence.
+> * Bridge Discover.
+> * Bridge Automation.
+> * Bridge Spaces.
+> * Bridge Continuity.
+> * Bridge Studio.
+> * Bridge Connect.
+> * Bridge Creator.
+> * Bridge Media.
+> * Bridge Identity.
+> * Bridge Digital Wellbeing.
+> * Bridge Labs.
+> * Marketplace.
+> * Appearance Studio.
+> * Control Center.
+> * Administration.
+> * Moderation and appeals.
+> * Voice calls.
+> * Video calls.
+> * Screen sharing.
+> * Login, registration and onboarding.
+>
+> Preserve every existing feature and previously approved requirement.
+> 4. Unified module navigation
+> Design a coherent navigation system that makes all Bridge modules easy to discover without overcrowding the interface.
+> Support:
+>
+> * Configurable module navigation.
+> * Favorite modules.
+> * Recently used modules.
+> * Context-sensitive actions.
+> * Command palette integration.
+> * Keyboard shortcuts.
+> * Collapsible navigation.
+> * User-defined module ordering.
+> * Space-specific navigation.
+> * Responsive layouts.
+>
+> Inactive modules must not consume unnecessary CPU, RAM or GPU resources.
+> 5. Improve voice and video interfaces
+> Develop polished, accessible interfaces for:
+>
+> * Individual and group calls.
+> * Voice channels.
+> * Video grids.
+> * Active speaker indicators.
+> * Screen-sharing previews.
+> * Participant controls.
+> * Microphone and camera settings.
+> * Connection quality.
+> * Reconnection.
+> * Audio device selection.
+> * Stream quality.
+> * Picture-in-picture where supported.
+>
+> Preserve all media security requirements, existing acceptance thresholds and feature gates.
+> MEDIA-11 remains open. Controller Pass remains disabled by default.
+> 6. Improve Control Center
+> Develop a coherent dashboard with clearly organized sections for:
+>
+> * Performance.
+> * CPU, RAM, GPU and VRAM.
+> * FPS and frame timing.
+> * Network quality.
+> * Voice and video quality.
+> * Battery and thermal conditions.
+> * Running modules.
+> * Storage and cache management.
+> * Account security.
+> * Trusted devices.
+> * Active sessions.
+> * Encryption.
+> * Privacy.
+> * Recovery.
+>
+> Use lightweight visualizations where they provide meaningful information.
+> Clearly distinguish measured, estimated and unavailable metrics.
+> Do not continuously collect expensive metrics when the dashboard is closed.
+> 7. Comprehensive visual testing
+> Test every relevant interface across:
+>
+> * All ten approved themes.
+> * All approved layouts.
+> * All six message styles.
+> * Narrow and wide windows.
+> * High-DPI displays.
+> * Different font sizes.
+> * Different interface densities.
+> * Long usernames.
+> * Long channel names.
+> * Large communities.
+> * Long conversations.
+> * Multilingual content.
+> * RTL layouts.
+> * Empty states.
+> * Loading states.
+> * Error states.
+> * Offline states.
+> * Reconnection states.
+> * Storage failure states.
+> * Accessibility configurations.
+>
+> Capture actual screenshots and maintain reproducible visual regression evidence.
+> Do not confuse mockups or simulated states with verified live functionality.
+> 8. Preserve performance and architecture
+> Rust + GPUI remains the primary native desktop architecture.
+> Do not introduce new Electron functionality or unnecessary WebViews.
+> Preserve:
+>
+> * Idle RAM below 100 MB.
+> * Idle CPU below 0.5%.
+> * Cold startup below one second.
+> * Local search below 50 ms.
+> * Efficient frame presentation.
+> * Adaptive refresh rates up to 480 Hz and higher where supported.
+> * Zero unnecessary idle rendering.
+> * Smooth operation on 4 GB RAM systems.
+>
+> Preserve existing Windows and macOS performance improvements.
+> Measure before-and-after performance using equivalent workloads.
+> Reject decorative effects that introduce unjustified resource consumption.
+> 9. Accessibility and interaction quality
+> Verify keyboard navigation, focus indicators, screen readers, contrast, font scaling, reduced motion and high-contrast themes.
+> Check all hover, pressed, selected, disabled, loading and error states.
+> Never allow visual customization to hide security warnings, encryption indicators or emergency controls.
+> 10. Continue development
+> Save this supplementary directive in the existing master requirements documents.
+> Integrate it into the current roadmap without replacing previous directives.
+> Do not restart completed work.
+> Do not create competing development branches.
+> Do not pause security, E2EE, reliability, native parity or other approved development work.
+> Fix confirmed issues and continue in substantial development batches.
+> Do not repeatedly request routine approval.
+> Report actual implementation changes, before-and-after screenshots, performance measurements, test results, CI status and remaining issues in Turkish.
+> The objective is to make Bridge a visually distinctive, premium, accessible, highly customizable and exceptionally lightweight social operating platform, with consistent quality across every approved module.

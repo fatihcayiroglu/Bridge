@@ -61,3 +61,11 @@ When bringing in a GPUI security update, compare its window APIs with the Bridge
   on the graphics card. Only Windows answers here.
 - `gpui/src/platform/linux/platform.rs`, `reveal_path_internal`: an answer of the portal that it could not open the folder
   counted as success. The ordinary way is now tried after it, unless the person closed the question.
+
+## Text and pictures (2026-12-25)
+
+- `gpui/src/elements/text.rs`: the kept measurement of a text also remembers the width it was shortened to. A text that
+  was measured without a limit first was never shortened with "…", only cut off.
+- `gpui/src/shots.rs` (new), `Cargo.toml`, `gpui.rs`, `window.rs`, `platform/mac/metal_renderer.rs`: feature `shots`, off
+  by default: `Window::save_picture` draws the window into a picture of its own, also when it cannot be seen. The Metal
+  drawing takes the texture it draws into in place of the drawable; that part is there without the feature as well.

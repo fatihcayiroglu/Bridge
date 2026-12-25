@@ -1438,6 +1438,12 @@ pub enum Msg {
     AppealAlready,
     AppealGone,
     AppealNotYours,
+    LayoutBridge,
+    FrameStyle,
+    DayForm,
+    QuoteOf,
+    QuoteGone,
+    QuoteFile,
 }
 
 pub struct Entry {
@@ -1453,7 +1459,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1423] = [
+pub static CATALOG: [Entry; 1429] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -24109,6 +24115,94 @@ pub static CATALOG: [Entry; 1423] = [
             "Vous ne pouvez pas trancher ce recours.",
         ],
     ),
+    e(
+        Msg::LayoutBridge,
+        None,
+        [
+            "Bridge", "Bridge", "Bridge", "Bridge", "Bridge", "Bridge", "Bridge", "Bridge",
+            "Bridge", "Bridge",
+        ],
+    ),
+    e(
+        Msg::FrameStyle,
+        None,
+        [
+            "Pencere biçimi",
+            "Window style",
+            "Estilo de la ventana",
+            "Стиль окна",
+            "ウィンドウのスタイル",
+            "창 스타일",
+            "窗口样式",
+            "Estilo da janela",
+            "Fensterstil",
+            "Style de la fenêtre",
+        ],
+    ),
+    e(
+        Msg::DayForm,
+        None,
+        [
+            "{day}.{month}.{year}",
+            "{year}-{month}-{day}",
+            "{day}/{month}/{year}",
+            "{day}.{month}.{year}",
+            "{year}年{month}月{day}日",
+            "{year}년 {month}월 {day}일",
+            "{year}年{month}月{day}日",
+            "{day}/{month}/{year}",
+            "{day}.{month}.{year}",
+            "{day}/{month}/{year}",
+        ],
+    ),
+    e(
+        Msg::QuoteOf,
+        None,
+        [
+            "{name} adlı kişiye yanıt: {words}",
+            "Reply to {name}: {words}",
+            "Respuesta a {name}: {words}",
+            "Ответ {name}: {words}",
+            "{name} への返信: {words}",
+            "{name}님에게 답장: {words}",
+            "回复 {name}：{words}",
+            "Resposta a {name}: {words}",
+            "Antwort an {name}: {words}",
+            "Réponse à {name} : {words}",
+        ],
+    ),
+    e(
+        Msg::QuoteGone,
+        None,
+        [
+            "Yanıtlanan mesaj silindi",
+            "The original message was deleted",
+            "El mensaje original se eliminó",
+            "Исходное сообщение удалено",
+            "元のメッセージは削除されました",
+            "원본 메시지가 삭제되었습니다",
+            "原消息已删除",
+            "A mensagem original foi excluída",
+            "Die ursprüngliche Nachricht wurde gelöscht",
+            "Le message d’origine a été supprimé",
+        ],
+    ),
+    e(
+        Msg::QuoteFile,
+        None,
+        [
+            "Dosya veya çıkartma",
+            "A file or a sticker",
+            "Un archivo o un sticker",
+            "Файл или стикер",
+            "ファイルまたはスタンプ",
+            "파일 또는 스티커",
+            "文件或贴纸",
+            "Um arquivo ou figurinha",
+            "Eine Datei oder ein Sticker",
+            "Un fichier ou un autocollant",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -24135,7 +24229,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::AppealNotYours as usize + 1,
+            Msg::QuoteFile as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

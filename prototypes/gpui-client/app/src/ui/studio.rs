@@ -319,7 +319,12 @@ impl ClientView {
     }
 
     /// Change the look on trial; the same `name` again goes on with the same step.
-    fn try_look(&mut self, name: &str, change: impl FnOnce(&mut Look), cx: &mut Context<Self>) {
+    pub(super) fn try_look(
+        &mut self,
+        name: &str,
+        change: impl FnOnce(&mut Look),
+        cx: &mut Context<Self>,
+    ) {
         self.state.studio.error = None;
         self.state.try_look(name, change);
         self.look_changed(cx);
@@ -805,7 +810,7 @@ impl ClientView {
                 .px_3()
                 .py_1()
                 .bg(theme::rgb(theme::WARN_BACK))
-                .text_size(kit::text(13.))
+                .text_size(kit::text(kit::NOTE))
                 .child(icon(Icon::Palette, 16., theme::rgb(theme::WARN)))
                 .child(div().flex_1().min_w(px(120.)).child(words))
                 .when(trial.can_undo(), |d| {
@@ -875,7 +880,7 @@ impl ClientView {
             .overflow_y_scroll()
             .px_3()
             .pb_4()
-            .text_size(kit::text(13.))
+            .text_size(kit::text(kit::NOTE))
             .child(line().pt_3().children(modes))
             .when(studio.advanced, |d| d.child(line().pt_2().children(pages)))
             .children(error)
@@ -1243,6 +1248,7 @@ impl ClientView {
     fn layout_page(&self, cx: &Context<Self>) -> gpui::Div {
         let places = [
             Pick::RAIL,
+            Pick::FRAME,
             Pick::SIDEBAR,
             Pick::ASIDE,
             Pick::OWN_BAR,
@@ -1280,7 +1286,7 @@ impl ClientView {
                     false => theme::EDGE,
                 }))
                 .bg(theme::rgb(ground))
-                .text_size(kit::text(10.))
+                .text_size(kit::text(kit::TINY))
                 .cursor_grab()
                 .child(i18n::t(msg))
                 .on_mouse_down(
@@ -1321,7 +1327,7 @@ impl ClientView {
             .items_center()
             .justify_center()
             .overflow_hidden()
-            .text_size(kit::text(10.))
+            .text_size(kit::text(kit::TINY))
             .text_color(theme::rgb(theme::MUTED))
             .child(i18n::t(Msg::LayoutTalk));
         let middle = div()

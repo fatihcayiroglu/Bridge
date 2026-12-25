@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Every sentence and every list entry of the directives 9 to 11 under a name of its own (docs/requirements/REGISTER.tsv).
+// Every sentence and every list entry of the directives 9 to 12 under a name of its own (docs/requirements/REGISTER.tsv).
 //   node scripts/requirements-register.js            checks that none is missing, changed or used twice
 //   node scripts/requirements-register.js --write    adds the missing ones as "unchecked"; what is there stays as it is
 //   node scripts/requirements-register.js --count    how many are in which state
@@ -26,7 +26,10 @@ const GROUPS = {
 
 // The same for directive 11: it is about how Bridge looks (native screens, Appearance Studio), what that may cost and who can use it.
 const LOOKS = { 9: 'MR-6A', 11: 'MR-3D MR-8', 12: 'MR-13', 13: 'MR-6U MR-14R' };
-const groupOf = (one) => (one.number === 10 ? GROUPS[one.at] || '' : one.number === 11 ? LOOKS[one.at] || 'MR-6U MR-6A' : '');
+// And for directive 12: the same quality in every module, calls and the Control Center.
+const EVERYWHERE = { 3: 'MR-6U MR-7', 4: 'MR-6U MR-7', 5: 'MR-6U MR-P8', 6: 'MR-9', 7: 'MR-6U MR-14R', 8: 'MR-3D MR-8', 9: 'MR-13', 10: 'MR-6U MR-14R' };
+const PLACES = { 10: [GROUPS, ''], 11: [LOOKS, 'MR-6U MR-6A'], 12: [EVERYWHERE, 'MR-6U'] };
+const groupOf = (one) => { const [groups, otherwise] = PLACES[one.number] || [{}, '']; return groups[one.at] || otherwise; };
 
 /** The requirements of a directive in their order: `[{ id, section, text, entry }]`. */
 function requirements(markdown, number) {
@@ -69,7 +72,7 @@ function read(file = REGISTER) {
   if (head !== COLUMNS.join('\t')) throw new Error('The columns of the register are not the known ones');
   return rows.map((row) => { const cells = row.split('\t'); return Object.fromEntries(COLUMNS.map((name, i) => [name, cells[i] ?? ''])); });
 }
-const wanted = () => { const text = fs.readFileSync(DIRECTIVES, 'utf8'); return [9, 10, 11].flatMap((n) => requirements(text, n)); };
+const wanted = () => { const text = fs.readFileSync(DIRECTIVES, 'utf8'); return [9, 10, 11, 12].flatMap((n) => requirements(text, n)); };
 
 function write() {
   const there = new Map(read().map((row) => [row.id, row]));

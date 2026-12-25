@@ -108,6 +108,10 @@ fn main() -> ExitCode {
                             ..Default::default()
                         }),
                         app_id: Some("bridge-gpui-client".into()),
+                        #[cfg(feature = "shots")]
+                        show: !ui::shots::wanted(),
+                        #[cfg(feature = "shots")]
+                        focus: !ui::shots::wanted(),
                         ..Default::default()
                     },
                     move |window, cx| {
@@ -299,7 +303,13 @@ fn main() -> ExitCode {
                 }
             })
             .detach();
-            cx.activate(true);
+            #[cfg(feature = "shots")]
+            let shown = !ui::shots::wanted();
+            #[cfg(not(feature = "shots"))]
+            let shown = true;
+            if shown {
+                cx.activate(true);
+            }
             let commands = commands.clone();
             let quit_view = view.clone();
             cx.on_app_quit(move |cx| {
@@ -325,6 +335,8 @@ fn main() -> ExitCode {
                 async {}
             })
             .detach();
+            #[cfg(feature = "shots")]
+            ui::shots::run(window, cx);
             if let Some(secs) = exit_after {
                 cx.spawn(async move |cx| {
                     cx.background_executor()

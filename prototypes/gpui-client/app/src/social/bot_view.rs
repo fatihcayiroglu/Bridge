@@ -294,7 +294,9 @@ impl ClientView {
                 self.bot_ask(&key, (Msg::BotAdd, name), Some(question), change, cx)
             })
         };
-        let sign = div().text_size(kit::text(20.)).child(bot.avatar.clone());
+        let sign = div()
+            .text_size(kit::text(kit::EMOJI))
+            .child(bot.avatar.clone());
         kit::card()
             .child(program(sign.into_any_element(), name, bot.author.clone()))
             .child(div().child(bot.description.clone()))

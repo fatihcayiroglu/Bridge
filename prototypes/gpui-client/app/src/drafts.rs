@@ -108,11 +108,12 @@ impl Drafts {
         })
     }
 
-    /// Whether the key store of this computer can be used.
+    /// Whether the key store of this computer lets Bridge use the key of `user`. It may answer in
+    /// general and still refuse this one: a keychain asks for each entry.
     #[cfg(any(target_os = "linux", target_os = "macos", windows))]
-    pub fn keys_answer() -> bool {
+    pub fn keys_answer(user: &str) -> bool {
         let keys = bridge_core::keystore::os::os_key_provider();
-        keys.get_existing("bridge").is_ok()
+        keys.get_existing(user).is_ok()
     }
 
     pub fn in_memory_opener() -> DraftOpener {

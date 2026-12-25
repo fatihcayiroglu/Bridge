@@ -53,6 +53,7 @@ impl ConvKey {
 pub struct ConvSummary {
     pub key: ConvKey,
     pub title: String,
+    pub face: Face,
     /// The other participant of a DM (the `toUserId` of `dm:send`).
     pub peer_id: Option<String>,
     pub unread: u64,
@@ -129,6 +130,31 @@ pub struct RowMeta {
     /// What is said in a voice message.
     pub transcript: Option<String>,
     pub sticker: Option<Sticker>,
+    pub quote: Option<Quote>,
+}
+
+/// The message this one answers, as the server kept it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Quote {
+    pub id: String,
+    pub name: String,
+    /// The beginning of it, on one line. Nothing if it had no words.
+    pub words: String,
+    pub gone: bool,
+}
+
+impl Quote {
+    fn of(extra: &serde_json::Map<String, serde_json::Value>) -> Option<Self> {
+        let quote = extra.get("replyTo")?.as_object()?;
+        let text = |key: &str| quote.get(key).and_then(|v| v.as_str()).unwrap_or_default();
+        let words = text("content");
+        Some(Quote {
+            id: Some(text("_id")).filter(|id| !id.is_empty())?.to_string(),
+            name: text("displayName").to_string(),
+            words: words.split_whitespace().collect::<Vec<_>>().join(" "),
+            gone: quote.get("deleted").and_then(|d| d.as_bool()) == Some(true),
+        })
+    }
 }
 
 impl RowMeta {
@@ -147,6 +173,7 @@ impl RowMeta {
             voice: m.voice.clone(),
             transcript: m.transcript.clone(),
             sticker: m.sticker.clone(),
+            quote: Quote::of(&m.extra),
         }
     }
 }

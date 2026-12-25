@@ -438,6 +438,11 @@ pub fn current() -> Theme {
     of(WORN.with_borrow(|w| w.theme))
 }
 
+/// Whether everything has to be as plain as it can be.
+pub fn high_contrast() -> bool {
+    current() == Theme::Contrast
+}
+
 /// Draw with these from now on.
 pub fn wear(theme: Option<Theme>, tint: Tint, mixed: &Mixed) {
     let (palette, _) = mix(of(theme), tint, mixed);
@@ -529,7 +534,7 @@ pub fn contrast(a: u32, b: u32) -> f64 {
 }
 
 /// The relative luminance of WCAG.
-fn luminance(hex: u32) -> f64 {
+pub fn luminance(hex: u32) -> f64 {
     let part = |shift: u32| {
         let c = f64::from((hex >> shift) & 0xff) / 255.0;
         if c <= 0.04045 {

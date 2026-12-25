@@ -274,6 +274,7 @@ impl Peer {
         state.inbox.convs = vec![ConvSummary {
             key: ConvKey::Dm(DM.into()),
             title: "x".into(),
+            face: Default::default(),
             peer_id: Some(if user == "ada" { "bora" } else { "ada" }.into()),
             unread: 0,
             last_at: 1.0,

@@ -77,7 +77,7 @@ impl ClientView {
             .size_full()
             .flex()
             .flex_col()
-            .text_size(kit::text(13.))
+            .text_size(kit::text(kit::NOTE))
             .child(
                 div()
                     .px_3()

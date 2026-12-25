@@ -384,7 +384,7 @@ fn paint_of(paint: Paint) -> Paint {
 fn code(text: &str) -> gpui::Div {
     div()
         .font_family("monospace")
-        .text_size(kit::text(15.))
+        .text_size(kit::text(kit::WORDS))
         .text_color(theme::rgb(theme::STRONG))
         .child(text.to_string())
 }

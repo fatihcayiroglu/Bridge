@@ -23,7 +23,7 @@ pub(super) fn page(id: &'static str) -> gpui::Stateful<Div> {
         .gap_2()
         .px_3()
         .py_3()
-        .text_size(kit::text(13.))
+        .text_size(kit::text(kit::NOTE))
 }
 
 pub(super) fn failed(about: Msg, error: Option<&String>) -> Option<Div> {

@@ -8,7 +8,7 @@ use gpui::{
     SharedString, Stateful, Window, div, hsla, point, prelude::*, px,
 };
 
-use crate::appearance::{self, Dial};
+use crate::appearance::{self, Dial, Pick};
 use crate::icons::{Icon, icon};
 use crate::press::Press;
 use crate::theme::{self, Paint};
@@ -19,12 +19,22 @@ pub const SMALL: f32 = 6.;
 pub const ROUND: f32 = 8.;
 pub const CARD: f32 = 12.;
 
-// Sizes of text.
-pub const CAPTION: f32 = 11.;
-pub const LABEL: f32 = 12.;
-pub const BODY: f32 = 14.;
-pub const TITLE: f32 = 16.;
-pub const HEADLINE: f32 = 22.;
+// Sizes of text. At 95 % each of them is what it was before 2027, to the pixel: the arrangement
+// "original" is that.
+/// On a badge.
+pub const TINY: f32 = 11.;
+pub const CAPTION: f32 = 12.;
+pub const LABEL: f32 = 13.;
+/// In panels.
+pub const NOTE: f32 = 14.;
+/// In lists one goes through.
+pub const BODY: f32 = 15.;
+/// What people write.
+pub const WORDS: f32 = 16.;
+pub const TITLE: f32 = 17.;
+/// A face that is a sign of its own.
+pub const EMOJI: f32 = 21.;
+pub const HEADLINE: f32 = 23.;
 
 /// A size of text, as large as the person wants it.
 pub fn text(size: f32) -> Pixels {
@@ -47,6 +57,31 @@ pub fn ground(paint: Paint) -> Rgba {
         a: appearance::panels_alpha(),
         ..theme::rgb(paint)
     }
+}
+
+/// Whether the frame of the window is drawn as it was before there was another.
+pub fn original() -> bool {
+    appearance::picked(Pick::FRAME) == "original"
+}
+
+/// Under what is chosen in a list of places.
+pub fn chosen_line() -> Rgba {
+    match original() {
+        true => theme::rgb(theme::BUTTON),
+        false => Rgba {
+            a: 0.34,
+            ..theme::rgb(theme::CHOSEN)
+        },
+    }
+}
+
+/// Around where one writes. Seen, but not louder than what is written.
+pub fn focus_line() -> Rgba {
+    let mut color = theme::rgb(theme::CHOSEN_EDGE);
+    if !theme::high_contrast() {
+        color.a = 0.75;
+    }
+    color
 }
 
 /// How much a button wants to be seen.
@@ -258,7 +293,7 @@ pub fn scene(
         .bg(theme::rgb(theme::PANEL))
         .border(line().max(px(1.)))
         .border_color(theme::rgb(theme::EDGE))
-        .text_size(text(13.))
+        .text_size(text(NOTE))
         .child(head)
 }
 

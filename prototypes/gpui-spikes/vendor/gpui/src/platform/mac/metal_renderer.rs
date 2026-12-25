@@ -357,6 +357,10 @@ impl MetalRenderer {
             (viewport_size.width.ceil() as i32).into(),
             (viewport_size.height.ceil() as i32).into(),
         );
+        #[cfg(feature = "shots")]
+        if let Some(path) = crate::shots::wanted() {
+            return self.draw_to_file(scene, viewport_size, path);
+        }
         let drawable = if let Some(drawable) = layer.next_drawable() {
             drawable
         } else {
@@ -371,7 +375,7 @@ impl MetalRenderer {
             let mut instance_buffer = self.instance_buffer_pool.lock().acquire(&self.device);
 
             let command_buffer =
-                self.draw_primitives(scene, &mut instance_buffer, drawable, viewport_size);
+                self.draw_primitives(scene, &mut instance_buffer, drawable.texture(), viewport_size);
 
             match command_buffer {
                 Ok(command_buffer) => {
@@ -416,11 +420,61 @@ impl MetalRenderer {
         }
     }
 
+    /// The scene as it would be on the screen, whether or not the window can be seen there.
+    #[cfg(feature = "shots")]
+    fn draw_to_file(
+        &mut self,
+        scene: &Scene,
+        viewport_size: Size<DevicePixels>,
+        path: std::path::PathBuf,
+    ) {
+        let width = i32::from(viewport_size.width) as u64;
+        let height = i32::from(viewport_size.height) as u64;
+        let form = metal::TextureDescriptor::new();
+        form.set_width(width);
+        form.set_height(height);
+        form.set_pixel_format(MTLPixelFormat::BGRA8Unorm);
+        form.set_storage_mode(metal::MTLStorageMode::Private);
+        form.set_usage(metal::MTLTextureUsage::RenderTarget | metal::MTLTextureUsage::ShaderRead);
+        let texture = self.device.new_texture(&form);
+        let size = width * height * 4;
+        let shared = metal::MTLResourceOptions::StorageModeShared;
+        let buffer = self.device.new_buffer(size, shared);
+        let mut instances = self.instance_buffer_pool.lock().acquire(&self.device);
+        let drawn = self.draw_primitives(scene, &mut instances, &texture, viewport_size);
+        match drawn {
+            Ok(command_buffer) => {
+                let copy = command_buffer.new_blit_command_encoder();
+                copy.copy_from_texture_to_buffer(
+                    &texture,
+                    0,
+                    0,
+                    metal::MTLOrigin { x: 0, y: 0, z: 0 },
+                    metal::MTLSize::new(width, height, 1),
+                    &buffer,
+                    0,
+                    width * 4,
+                    size,
+                    metal::MTLBlitOption::empty(),
+                );
+                copy.end_encoding();
+                command_buffer.commit();
+                command_buffer.wait_until_completed();
+                let bytes = unsafe {
+                    std::slice::from_raw_parts(buffer.contents() as *const u8, size as usize)
+                };
+                crate::shots::save(path, width as u32, height as u32, bytes);
+            }
+            Err(error) => log::error!("no picture: {error}"),
+        }
+        self.instance_buffer_pool.lock().release(instances);
+    }
+
     fn draw_primitives(
         &mut self,
         scene: &Scene,
         instance_buffer: &mut InstanceBuffer,
-        drawable: &metal::MetalDrawableRef,
+        target: &metal::TextureRef,
         viewport_size: Size<DevicePixels>,
     ) -> Result<metal::CommandBuffer> {
         let command_queue = self.command_queue.clone();
@@ -430,7 +484,7 @@ impl MetalRenderer {
 
         let mut command_encoder = new_command_encoder(
             command_buffer,
-            drawable,
+            target,
             viewport_size,
             |color_attachment| {
                 color_attachment.set_load_action(metal::MTLLoadAction::Clear);
@@ -467,7 +521,7 @@ impl MetalRenderer {
 
                     command_encoder = new_command_encoder(
                         command_buffer,
-                        drawable,
+                        target,
                         viewport_size,
                         |color_attachment| {
                             color_attachment.set_load_action(metal::MTLLoadAction::Load);
@@ -1158,7 +1212,7 @@ impl MetalRenderer {
 
 fn new_command_encoder<'a>(
     command_buffer: &'a metal::CommandBufferRef,
-    drawable: &'a metal::MetalDrawableRef,
+    target: &'a metal::TextureRef,
     viewport_size: Size<DevicePixels>,
     configure_color_attachment: impl Fn(&RenderPassColorAttachmentDescriptorRef),
 ) -> &'a metal::RenderCommandEncoderRef {
@@ -1167,7 +1221,7 @@ fn new_command_encoder<'a>(
         .color_attachments()
         .object_at(0)
         .unwrap();
-    color_attachment.set_texture(Some(drawable.texture()));
+    color_attachment.set_texture(Some(target));
     color_attachment.set_store_action(metal::MTLStoreAction::Store);
     configure_color_attachment(color_attachment);
 

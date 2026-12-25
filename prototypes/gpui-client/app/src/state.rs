@@ -1084,6 +1084,8 @@ pub struct AppState {
     pub notes: notes::Notes,
     pub call_seconds: u64,
     voice_attempt: u64,
+    /// The attempt that was connected once: joining again in it is coming back.
+    voice_heard: Option<u64>,
     local_talk_held: bool,
     global_talk_held: bool,
     activity_query: u64,
@@ -1307,6 +1309,12 @@ impl AppState {
             bitrate,
             listen,
         }]
+    }
+
+    /// The voice channel was heard, and is being joined again after the connection was lost.
+    pub fn voice_returns(&self) -> bool {
+        self.voice_heard == Some(self.voice_attempt)
+            && (self.voice.as_ref()).is_some_and(|v| v.phase == VoicePhase::Joining)
     }
 
     pub fn leave_voice(&mut self) -> Vec<Command> {
@@ -3635,6 +3643,7 @@ impl AppState {
                     }
                     self.voice = Some(status);
                     if connected {
+                        self.voice_heard = Some(attempt);
                         let mut commands = self.load_voice_activity();
                         commands.extend(self.return_to_world());
                         return commands;

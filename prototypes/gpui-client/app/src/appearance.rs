@@ -80,7 +80,7 @@ dials! {
     TEXT "textSize" 80. 100. 160. 5. " %" TextSize;
     LINES "lineHeight" 120. 160. 200. 5. " %" LineHeight;
     WEIGHT "messageWeight" 300. 400. 700. 100. "" MessageWeight;
-    TIME "timeSize" 9. 11. 16. 1. " px" TimeSize;
+    TIME "timeSize" 9. 12. 16. 1. " px" TimeSize;
     AVATAR "avatarSize" 20. 36. 56. 2. " px" AvatarSize;
     GAP "messageGap" 0. 10. 28. 1. " px" MessageGap;
     BUBBLE "bubbleCorner" 0. 14. 24. 1. " px" BubbleCorner;
@@ -99,6 +99,7 @@ dials! {
 
 picks! {
     RAIL "rail" RailPlace ["left" SideLeft, "right" SideRight, "top" SideTop, "bottom" SideBottom];
+    FRAME "frame" FrameStyle ["bridge" LayoutBridge, "original" LayoutOriginal];
     SIDEBAR "sidebar" SidebarPlace ["left" SideLeft, "right" SideRight];
     ASIDE "aside" AsidePlace ["right" SideRight, "left" SideLeft, "float" SideFloat];
     OWN_BAR "ownBar" OwnBarPlace ["bottom" SideBottom, "top" SideTop];
@@ -203,14 +204,19 @@ pub struct Look {
 impl Default for Look {
     fn default() -> Self {
         Look {
-            name: "Bridge Original".into(),
+            name: "Bridge".into(),
             theme: None,
             tint: Tint::default(),
             mixed: Mixed::new(),
             dials: std::array::from_fn(|i| DIALS[i].usual),
             picks: [0; PICKS.len()],
             fonts: [const { None }; FONTS.len()],
-            header: HEADER[..3].iter().map(|(_, panel)| *panel).collect(),
+            header: vec![
+                Panel::Members,
+                Panel::Pins,
+                Panel::Search,
+                Panel::Notifications,
+            ],
             picture: None,
         }
     }
@@ -468,10 +474,21 @@ type Layout = (
     &'static [(Dial, f32)],
 );
 
+/// How large text is in the arrangement that looks as Bridge did before its scale was made larger.
+const ORIGINAL_TEXT: f32 = 95.;
+/// What had a button above the conversation then.
+const ORIGINAL_HEADER: [Panel; 3] = [Panel::Pins, Panel::Notifications, Panel::Search];
+
 /// Arrangements to begin with. What is not named is as usual; colours, the size of text and motion
 /// stay as they are.
-pub const LAYOUTS: [Layout; 8] = [
-    ("original", Msg::LayoutOriginal, &[], &[]),
+pub const LAYOUTS: [Layout; 9] = [
+    ("bridge", Msg::LayoutBridge, &[], &[]),
+    (
+        "original",
+        Msg::LayoutOriginal,
+        &[(Pick::FRAME, "original")],
+        &[(Dial::TEXT, ORIGINAL_TEXT)],
+    ),
     (
         "community",
         Msg::LayoutCommunity,
@@ -541,6 +558,10 @@ impl Look {
             return;
         };
         let usual = Look::default();
+        // Its size of text came with it, and goes with it.
+        if self.pick(Pick::FRAME) == "original" && self.dial(Dial::TEXT) == ORIGINAL_TEXT {
+            self.turn(Dial::TEXT, Dial::TEXT.info().usual);
+        }
         let kept = [Pick::MOTION, Pick::PACE, Pick::GROUND, Pick::FIT];
         for pick in Pick::all().filter(|p| !kept.contains(p)) {
             self.choose(pick, usual.pick(pick));
@@ -557,7 +578,10 @@ impl Look {
         for dial in Dial::all().filter(|d| !kept.contains(d)) {
             self.turn(dial, dial.info().usual);
         }
-        self.header = usual.header;
+        self.header = match layout {
+            "original" => ORIGINAL_HEADER.into(),
+            _ => usual.header,
+        };
         picks
             .iter()
             .for_each(|(pick, option)| self.choose(*pick, option));
@@ -773,21 +797,31 @@ impl Looks {
             profiles: vec![],
             ..Looks::default()
         };
+        // The profile everybody begins with had the name of what is now one of the arrangements.
+        let now = |name: &str| match name {
+            "Bridge Original" => "Bridge".to_string(),
+            name => name.to_string(),
+        };
         for look in kept.iter().take(MOST_PROFILES) {
-            let (look, _) = Look::from_json(look).ok()?;
+            let (mut look, _) = Look::from_json(look).ok()?;
+            look.name = now(&look.name);
             looks.add(look);
         }
         if looks.profiles.is_empty() {
             return None;
         }
-        let active = value["active"].as_str();
+        let active = value["active"].as_str().map(now);
         let active = looks
             .profiles
             .iter()
-            .position(|l| Some(l.name.as_str()) == active);
+            .position(|l| Some(&l.name) == active.as_ref());
         looks.active = active.unwrap_or(0);
         let rules = value["rules"].as_array().into_iter().flatten();
-        looks.rules = rules.filter_map(Rule::from_json).take(20).collect();
+        let rules = rules.filter_map(Rule::from_json).map(|rule| Rule {
+            profile: now(&rule.profile),
+            ..rule
+        });
+        looks.rules = rules.take(20).collect();
         Some(looks)
     }
 
@@ -1352,7 +1386,7 @@ mod tests {
         let names = |s: &AppState| -> Vec<String> {
             s.looks.profiles().iter().map(|l| l.name.clone()).collect()
         };
-        assert_eq!(names(&s), ["Bridge Original", "Gece", "Gece 2"]);
+        assert_eq!(names(&s), ["Bridge", "Gece", "Gece 2"]);
         assert_eq!(s.looks.active(), 2);
         s.set_look_rules(vec![Rule {
             when: When::SystemDark,
@@ -1364,11 +1398,11 @@ mod tests {
         s.remove_profile(1);
         assert_eq!(
             (names(&s), s.looks.active()),
-            (vec!["Bridge Original".into(), "Oyun".into()], 1)
+            (vec!["Bridge".into(), "Oyun".into()], 1)
         );
         s.remove_profile(1);
         s.remove_profile(0);
-        assert_eq!(names(&s), ["Bridge Original"]);
+        assert_eq!(names(&s), ["Bridge"]);
         assert!(s.looks.rules.is_empty());
         while s.add_profile(Look::default()) {}
         assert_eq!(s.looks.profiles().len(), MOST_PROFILES);
@@ -1388,7 +1422,7 @@ mod tests {
         assert_eq!(s.looks.kept().name, "Gece");
         s.wear_profile(0);
         assert!(!s.follow_rules(3 * 60), "still the same night");
-        assert_eq!(s.looks.kept().name, "Bridge Original");
+        assert_eq!(s.looks.kept().name, "Bridge");
         s.follow_rules(7 * 60);
         assert!(s.follow_rules(21 * 60), "the next night");
         assert_eq!(parse_clock(" 07:05 "), Some(425));
@@ -1483,6 +1517,41 @@ mod tests {
             assert!(!seen.contains(&look), "{name}");
             seen.push(look);
         }
+    }
+
+    #[test]
+    fn the_look_from_before_can_be_had_again_to_the_pixel() {
+        let mut look = Look::default();
+        look.arrange_like("original");
+        assert_eq!(look.header, ORIGINAL_HEADER);
+        assert_eq!(look.pick(Pick::FRAME), "original");
+        let size = |size: f32| (size * look.dial(Dial::TEXT) / 100.).round();
+        use crate::kit::{BODY, CAPTION, EMOJI, HEADLINE, LABEL, NOTE, TINY, TITLE, WORDS};
+        let sizes = [
+            TINY, CAPTION, LABEL, NOTE, BODY, WORDS, TITLE, EMOJI, HEADLINE,
+        ];
+        let before = [10., 11., 12., 13., 14., 15., 16., 20., 22.];
+        assert_eq!(sizes.map(size), before);
+        assert_eq!(size(look.dial(Dial::TIME)), 11.);
+        // And one leaves it as one came.
+        look.arrange_like("bridge");
+        assert_eq!(look, Look::default());
+        // Who chose a size of their own keeps it.
+        look.turn(Dial::TEXT, 130.);
+        look.arrange_like("compact");
+        assert_eq!(look.dial(Dial::TEXT), 130.);
+    }
+
+    #[test]
+    fn the_first_profile_has_a_new_name() {
+        let look =
+            json!({"format": FORMAT, "version": 1, "name": "Bridge Original", "accent": "rose"});
+        let rule = json!({"system": "dark", "profile": "Bridge Original"});
+        let kept = json!({"active": "Bridge Original", "profiles": [look], "rules": [rule]});
+        let looks = Looks::from_json(&kept).unwrap();
+        assert_eq!(looks.kept().name, "Bridge");
+        assert_eq!(looks.rules[0].profile, "Bridge");
+        assert_eq!(looks.kept().tint, Tint::Named(Accent::Rose));
     }
 
     #[test]

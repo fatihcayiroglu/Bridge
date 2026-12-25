@@ -401,8 +401,15 @@ pub fn direction_of(text: &str) -> Option<TextDirection> {
 }
 
 /// What the voice line says about the connection, on screen and to assistive technology.
-pub(crate) fn voice_phase(l: Locale, v: &crate::state::VoiceUi) -> String {
+pub(crate) fn voice_phase(
+    l: Locale,
+    s: &crate::state::AppState,
+    v: &crate::state::VoiceUi,
+) -> String {
     match &v.phase {
+        crate::state::VoicePhase::Joining if s.voice_returns() => {
+            i18n::text(l, Msg::ConnReconnecting).to_string()
+        }
         crate::state::VoicePhase::Joining => i18n::text(l, Msg::ConnConnecting).to_string(),
         crate::state::VoicePhase::Connected => i18n::text(l, Msg::VoiceOn).to_string(),
         crate::state::VoicePhase::Failed(e) => i18n::textf(l, Msg::VoiceFailed, &[("error", e)]),
@@ -820,7 +827,7 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
             .channel(&v.channel_id)
             .map(|c| c.name.clone())
             .unwrap_or_else(|| v.channel_id.clone());
-        let phase = voice_phase(l, v);
+        let phase = voice_phase(l, s, v);
         let mut status = Node::new(Role::Status);
         status.set_live(Live::Polite);
         let mut label = i18n::textf(

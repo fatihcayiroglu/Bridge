@@ -40,6 +40,12 @@ fn dm_summary(c: &DmConversation, me: Option<&str>) -> ConvSummary {
                 }
             })
             .unwrap_or_else(|| "?".into()),
+        face: peer
+            .map(|u| super::Face {
+                picture: u.avatar_url.clone(),
+                ..super::Face::of(&u.extra)
+            })
+            .unwrap_or_default(),
         peer_id,
         unread: c.unread_count,
         last_at: c.last_message_at,
@@ -55,6 +61,7 @@ fn group_summary(g: &GroupDm) -> ConvSummary {
         } else {
             g.name.clone()
         },
+        face: super::Face::default(),
         peer_id: None,
         unread: g.unread_count,
         last_at: g.last_message_at,

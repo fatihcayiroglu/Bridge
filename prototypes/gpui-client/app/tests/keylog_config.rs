@@ -25,6 +25,10 @@ fn key_log_is_not_a_default_feature() {
         .find(|l| l.trim_start().starts_with("default"))
         .expect("explicit default list");
     assert!(
+        !default.contains("shots"),
+        "nor may the pictures: {default}"
+    );
+    assert!(
         !default.contains("key-log"),
         "key-log must not be a default feature: {default}"
     );

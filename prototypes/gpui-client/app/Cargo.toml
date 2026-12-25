@@ -17,6 +17,8 @@ path = "src/main.rs"
 # (tests/keylog_config.rs enforces that it is not a default feature).
 default = []
 key-log = []
+# Pictures of the window for the documentation and for comparing (src/ui/shots.rs). Never in a release, like `key-log`.
+shots = ["gpui/shots"]
 windows-vp8 = ["bridge-voice/windows-vp8"]
 
 [dependencies]

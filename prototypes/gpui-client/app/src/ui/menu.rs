@@ -194,9 +194,9 @@ impl ClientView {
             None => vec![],
             Some(Overlay::Server) => shell::SERVER.into_iter().map(Item::panel).collect(),
             Some(Overlay::More) => {
-                // In a narrow window only the last two stand in the header.
                 let above = shell::header_buttons();
-                let above = &above[above.len().saturating_sub(2)..];
+                let fits = self.shell.header_fits.get();
+                let above = &above[above.len().saturating_sub(fits)..];
                 let items = shell::BESIDE.into_iter();
                 let items = items.filter(|e| !above.iter().any(|a| a.0 == e.0));
                 let mut items: Vec<Item> = items.map(Item::panel).collect();
@@ -427,7 +427,7 @@ impl ClientView {
             .rounded(kit::corner(kit::SMALL))
             .when(on, |d| d.bg(theme::rgb(theme::BUTTON)))
             .hover(|d| d.bg(theme::rgb(theme::BUTTON)))
-            .text_size(kit::text(13.))
+            .text_size(kit::text(kit::NOTE))
             .text_color(theme::rgb(words))
             .child(icon(item.sign, 17., theme::rgb(sign)))
             .child(
@@ -482,7 +482,7 @@ impl ClientView {
                     .rounded(kit::corner(kit::SMALL))
                     .when(on, |d| d.bg(theme::rgb(theme::BUTTON)))
                     .hover(|d| d.bg(theme::rgb(theme::BUTTON)))
-                    .text_size(crate::kit::text(20.))
+                    .text_size(crate::kit::text(crate::kit::EMOJI))
                     .child(item.label.clone());
                 let press = Press::new(item.key.clone(), item.label.clone());
                 self.press(look, press, cx, move |v, w, cx| v.run_overlay(i, w, cx))

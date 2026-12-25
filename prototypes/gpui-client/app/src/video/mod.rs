@@ -314,7 +314,7 @@ impl Render for VideoGrid {
                                         .px_1()
                                         .rounded(px(3.))
                                         .bg(gpui::rgba(0x000000b0))
-                                        .text_size(crate::kit::text(12.))
+                                        .text_size(crate::kit::text(crate::kit::LABEL))
                                         .child(name)
                                 }))
                         }),
