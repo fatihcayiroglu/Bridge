@@ -510,6 +510,7 @@ describe('sfu:join', () => {
     const io      = makeIo();
     registerSFUHandlers(socket1, io, makeUser({ _id: 'user-existing' }));
     await socket1._fire('sfu:join', { channelId: 'ch-peers', serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS });
+    await socket1._fire('voice:state-update', { channelId: 'ch-peers', muted: true, deafened: false, screensharing: false, video: false });
 
     // Yeni peer katıl
     const socket2 = makeSocket('sock-new');
@@ -519,6 +520,8 @@ describe('sfu:join', () => {
     const joined = socket2._getEmit('sfu:joined');
     expect((joined!.data as JoinPayload).existingPeers).toHaveLength(1);
     expect((joined!.data as JoinPayload).existingPeers[0].userId).toBe('user-existing');
+    // Sonradan giren, kimin mikrofonunun kapalı olduğunu da bilir.
+    expect((joined!.data as JoinPayload).existingPeers[0]).toMatchObject({ muted: true, deafened: false });
   });
 });
 

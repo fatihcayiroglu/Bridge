@@ -45,6 +45,10 @@ pub(crate) struct Shell {
     /// What had the keyboard before.
     pub(super) back_to: Option<FocusHandle>,
     pub(super) side: Vec<SideRow>,
+    /// The page of the control center.
+    pub(super) center: center::CenterPage,
+    /// The modules opened last.
+    pub(super) recent: Vec<modules::Module>,
 }
 
 impl Shell {
@@ -77,6 +81,8 @@ impl Shell {
             palette_field,
             back_to: None,
             side: vec![],
+            center: Default::default(),
+            recent: vec![],
         }
     }
 }
@@ -102,6 +108,8 @@ pub(super) struct Heading {
 pub(super) struct SideRow {
     pub heading: Option<Heading>,
     pub item: Option<SideItem>,
+    /// Who stands under it: the others in the voice channel, and this person.
+    pub people: usize,
 }
 
 type Entry = (Panel, Icon, Msg);
@@ -248,9 +256,15 @@ pub(super) fn side_rows(state: &AppState, server: &str) -> Vec<SideRow> {
         let mut heading = Some(heading);
         for (item, shown) in items {
             if shown || !folded {
+                let voice = match item {
+                    SideItem::Voice(at) => voice.get(at),
+                    SideItem::Text(_) => None,
+                };
+                let here = voice.filter(|c| state.voice_here(&c.id));
                 rows.push(SideRow {
                     heading: heading.take(),
                     item: Some(item),
+                    people: here.map_or(0, |c| state.people_in(&c.id).len() + 1),
                 });
             }
         }
@@ -258,6 +272,7 @@ pub(super) fn side_rows(state: &AppState, server: &str) -> Vec<SideRow> {
             rows.push(SideRow {
                 heading,
                 item: None,
+                people: 0,
             });
         }
     }
@@ -471,6 +486,31 @@ impl ClientView {
                 v.toggle_panel(Panel::Servers, cx)
             })
             .tooltip(move |_, cx| Hint::show(add, cx));
+        // The look from before has no modules on the rail.
+        let here = self.module_here();
+        let liked = appearance::worn().modules.clone();
+        let liked = liked.into_iter().filter(|_| !original).map(|module| {
+            let on = here == Some(module);
+            let name = i18n::t(module.title());
+            let sign = if on { theme::STRONG } else { theme::SIGN };
+            let look = tile(on)
+                .when(on, |d| d.bg(theme::rgb(theme::CHOSEN)))
+                .child(icon(module.sign(), 21., theme::rgb(sign)));
+            let press = Press::new(format!("rail-{}", module.key()), name).on(on);
+            self.press(look, press, cx, move |v, _, cx| v.open_module(module, cx))
+                .tooltip(move |_, cx| Hint::show(name, cx))
+        });
+        let liked: Vec<_> = liked.collect();
+        let all = (!original).then(|| {
+            let name = i18n::t(Msg::Modules);
+            let on = self.shell.overlay == Some(menu::Overlay::Modules);
+            let look = tile(on).child(icon(Icon::Grid, 21., theme::rgb(theme::SIGN)));
+            let press = Press::new("modules", name).on(on);
+            self.press(look, press, cx, |v, w, cx| {
+                v.open_menu(menu::Overlay::Modules, w, cx)
+            })
+            .tooltip(move |_, cx| Hint::show(name, cx))
+        });
         let apart = div().flex_none().bg(theme::rgb(theme::EDGE));
         let list = div()
             .id("rail-servers")
@@ -500,6 +540,8 @@ impl ClientView {
         rail.child(first)
             .child(apart)
             .child(list.children(servers).child(slot(false, false).child(add)))
+            .children(liked)
+            .children(all)
             .child(a11y::track(a11y::SERVERS.0, &self.bounds))
     }
 
@@ -868,7 +910,82 @@ impl ClientView {
             let commands = v.state.join_voice(&id);
             v.dispatch(commands, cx);
         });
-        Some(line.into_any_element())
+        if !self.state.voice_here(&channel.id) {
+            return Some(line.into_any_element());
+        }
+        let others = self.state.people_in(&channel.id).iter().map(|p| {
+            let face = Face {
+                picture: None,
+                color: p.color,
+            };
+            let face = self.face(&p.name, Some(&face), 24.);
+            self.voice_person(face, &p.name, (p.speaking, p.muted, p.deafened))
+        });
+        let own = self.state.me.as_ref().map(|me| {
+            let name = if me.display_name.is_empty() {
+                &me.username
+            } else {
+                &me.display_name
+            };
+            let sound = &self.state.voice_prefs;
+            let state = (self.state.speaks(), sound.muted, sound.deafened);
+            self.voice_person(self.own_face(24.), name, state)
+        });
+        let people = div()
+            .flex()
+            .flex_col()
+            .pl(px(22.))
+            .pb_1()
+            .children(own)
+            .children(others);
+        Some(div().child(line).child(people).into_any_element())
+    }
+
+    /// Somebody in a voice channel. Who speaks has a ring and a sign: a colour alone says it to few.
+    fn voice_person(
+        &self,
+        face: gpui::Div,
+        name: &str,
+        (speaks, muted, deafened): (bool, bool, bool),
+    ) -> gpui::Div {
+        let speaks = speaks && !muted;
+        let off = theme::rgb(theme::MUTED);
+        let ring = if speaks {
+            theme::rgb(theme::LIVE)
+        } else {
+            gpui::transparent_black().into()
+        };
+        div()
+            .h(px(32.))
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_1()
+            .child(
+                div()
+                    .flex_none()
+                    .p(px(1.))
+                    .rounded(px(16.))
+                    .border_2()
+                    .border_color(ring)
+                    .child(face),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(kit::text(kit::NOTE))
+                    .text_color(theme::rgb(if speaks {
+                        theme::STRONG
+                    } else {
+                        theme::MUTED
+                    }))
+                    .child(name.to_string()),
+            )
+            .children(speaks.then(|| icon(Icon::Speaker, 14., theme::rgb(theme::LIVE))))
+            .children(muted.then(|| icon(Icon::MicOff, 14., off)))
+            .children(deafened.then(|| icon(Icon::HeadphonesOff, 14., off)))
     }
 
     fn conversation_list(&self, cx: &Context<Self>) -> AnyElement {
@@ -1355,6 +1472,7 @@ impl ClientView {
             .panel_head(panel, cx)
             .border_b(kit::line())
             .border_color(theme::rgb(theme::LINE));
+        let tabs = self.module_tabs(panel, cx);
         let room = window.viewport_size().width;
         let over = room < px(MEDIUM);
         let floats = appearance::picked(Pick::ASIDE) == "float";
@@ -1396,6 +1514,7 @@ impl ClientView {
                     _ => d.h_full(),
                 })
                 .child(head)
+                .children(tabs)
                 .child(div().flex_1().min_h_0().children(content))
                 .child(self.edge(Edge::Aside, cx)),
         )

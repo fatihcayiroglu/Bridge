@@ -72,7 +72,7 @@ router.post('/'
   if (typeof name !== 'string' || !name.trim()) return res.status(400).json({ error: 'Name required' });
   const count = await Channels.countCategories(serverId);
   const cat = await Channels.insertCategory({
-    serverId, name: name.trim().toUpperCase(), position: count, collapsed: false,
+    serverId, name: name.trim(), position: count, collapsed: false,
   });
   announceChannelListChanged(req.app.get('io'), serverId);
   res.json(cat);
@@ -115,7 +115,7 @@ router.patch('/:catId'
   const $set: Record<string, unknown> = {};
   if (name !== undefined) {
     if (typeof name !== 'string' || !name.trim()) return res.status(400).json({ error: 'name must be a non-empty string' });
-    $set.name = name.trim().toUpperCase();
+    $set.name = name.trim();
   }
   if (position !== undefined) {
     const parsed = parseNonNegativeSafeIntValue(position, 0);

@@ -41,7 +41,7 @@ symphonia = { version = "0.6.1", optional = true, default-features = false, feat
 # VP8 through the system libvpx (native video); bindings generated against the installed
 # headers because the crate ships none for libvpx 1.14. Engine choice: WORKSTREAM-G3.md.
 # Windows uses vcpkg's libvpx through checked-in bindings instead (feature `windows-vp8`,
-# src/video/vpx_ffi_windows.rs); macOS (Homebrew) is remaining work in the ledger.
+# src/video/vpx_ffi_windows.rs), macOS a static libvpx (feature `macos-vp8`).
 env-libvpx-sys = { version = "=5.1.3", features = ["generate"] }
 pulseaudio = { version = "0.3.2", optional = true }
 futures = { version = "0.3.34", optional = true }
@@ -57,6 +57,8 @@ pipewire = "0.8.0"
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = { version = "0.2", optional = true }
 mach2 = { version = "0.6", optional = true }
+# VP8 as on Linux, only with the feature `macos-vp8`.
+env-libvpx-sys = { version = "=5.1.3", features = ["generate"], optional = true }
 
 # Windows camera (Media Foundation) and screen (Windows Graphics Capture) sources (video::windows).
 # Same `windows` 0.61 the vendored GPUI already locks; only features are added.
@@ -90,6 +92,9 @@ devices = ["dep:cpal", "dep:rtrb", "dep:pulseaudio", "dep:futures", "dep:libc", 
 # and VPX_VERSION at build time (build.rs). Off by default so a machine without libvpx still builds
 # the client, with video calls returning VoiceError::Video, as before.
 windows-vp8 = []
+# VP8 on macOS against a static libvpx (Homebrew's has one); needs VPX_LIB_DIR, VPX_INCLUDE_DIR,
+# VPX_VERSION and VPX_STATIC=1 (scripts/macos-vp8.sh sets them). Off by default for the same reason.
+macos-vp8 = ["dep:env-libvpx-sys"]
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

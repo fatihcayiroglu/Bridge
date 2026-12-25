@@ -8,7 +8,8 @@
 
 //!
 //! The VP8 codec (and so sending/decoding) is built where `cfg(vp8_codec)` is set (see build.rs):
-//! always on Linux, on Windows with the `windows-vp8` feature and vcpkg's libvpx. Elsewhere the
+//! always on Linux, on Windows with the `windows-vp8` feature and vcpkg's libvpx, on macOS with
+//! `macos-vp8` and a static libvpx. Elsewhere the
 //! session's video calls return `VoiceError::Video` (WORKSTREAM-G3.md, request R7 from G4).
 
 #[cfg(vp8_codec)]

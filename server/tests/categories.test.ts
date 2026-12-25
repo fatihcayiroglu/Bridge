@@ -73,7 +73,7 @@ describe('POST /api/servers/:serverId/categories', () => {
       .set('Authorization', `Bearer ${token()}`)
       .send({ name: 'general' });
     expect(res.status).toBe(200);
-    expect(res.body.name).toBe('GENERAL');  // toUpperCase
+    expect(res.body.name).toBe('general');  // as written: capitals depend on the language
     expect(res.body.serverId).toBe(SERVER_ID);
     expect(res.body.collapsed).toBe(false);
   });
@@ -135,14 +135,14 @@ describe('PATCH /api/servers/:serverId/categories/:catId', () => {
     catId = cats[0]?._id;
   });
 
-  it('renames a category (uppercased)', async () => {
+  it('renames a category (kept as written)', async () => {
     const res = await request(app)
       .patch(`/api/servers/${SERVER_ID}/categories/${catId}`)
       .set('Authorization', `Bearer ${token()}`)
       .send({ name: 'renamed' });
     expect(res.status).toBe(200);
     const updated = await requireDoc(mockDb.channelCategories, { _id: catId });
-    expect(updated.name).toBe('RENAMED');
+    expect(updated.name).toBe('renamed');
   });
 
   it('collapses a category', async () => {

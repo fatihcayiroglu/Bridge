@@ -69,3 +69,4 @@ When bringing in a GPUI security update, compare its window APIs with the Bridge
 - `gpui/src/shots.rs` (new), `Cargo.toml`, `gpui.rs`, `window.rs`, `platform/mac/metal_renderer.rs`: feature `shots`, off
   by default: `Window::save_picture` draws the window into a picture of its own, also when it cannot be seen. The Metal
   drawing takes the texture it draws into in place of the drawable; that part is there without the feature as well.
+- `platform/mac/{window,metal_renderer}.rs`: name of the graphics card and the memory held through Metal, in place of "unknown".

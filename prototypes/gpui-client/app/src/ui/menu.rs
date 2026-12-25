@@ -28,6 +28,8 @@ pub(crate) enum Overlay {
         id: String,
     },
     Palette,
+    /// The parts of Bridge.
+    Modules,
 }
 
 pub(super) type Run = Rc<dyn Fn(&mut ClientView, &mut Window, &mut Context<ClientView>)>;
@@ -98,6 +100,18 @@ fn panel_key(panel: Panel) -> &'static str {
     }
 }
 
+/// How `key` with the key for commands is written on this system.
+pub(super) fn keys(key: &str) -> String {
+    match cfg!(target_os = "macos") {
+        true => format!(
+            "{}⌘{}",
+            if key.starts_with("Shift+") { "⇧" } else { "" },
+            key.trim_start_matches("Shift+")
+        ),
+        false => format!("Ctrl+{key}"),
+    }
+}
+
 /// How many entries of the palette are shown.
 const PALETTE_ROWS: usize = 9;
 const EMOJI_COLUMNS: usize = 8;
@@ -149,6 +163,7 @@ impl ClientView {
             Overlay::Emoji => "compose-emoji".into(),
             Overlay::Row { id, .. } => format!("row-more-{id}"),
             Overlay::Palette => String::new(),
+            Overlay::Modules => "modules".into(),
         };
         // Where the button was drawn last: the next frame is not on screen yet.
         self.shell.overlay_from = self.press_bounds(&opener).unwrap_or_default();
@@ -202,15 +217,25 @@ impl ClientView {
                 let mut items: Vec<Item> = items.map(Item::panel).collect();
                 items.push(
                     Item::new(
+                        "all-modules",
+                        Icon::Grid,
+                        i18n::t(Msg::Modules),
+                        |v, w, cx| v.open_menu(Overlay::Modules, w, cx),
+                    )
+                    .detail(keys("J")),
+                );
+                items.push(
+                    Item::new(
                         "palette",
                         Icon::Keyboard,
                         i18n::t(Msg::PaletteTitle),
                         |v, w, cx| v.open_palette(w, cx),
                     )
-                    .detail("Ctrl+K"),
+                    .detail(keys("K")),
                 );
                 items
             }
+            Some(Overlay::Modules) => self.module_items(),
             Some(Overlay::Compose) => self.compose_items(),
             Some(Overlay::Emoji) => EMOJI
                 .into_iter()
@@ -293,6 +318,12 @@ impl ClientView {
             let place = i18n::t(Msg::SettingsServer);
             offer(Item::new(format!("go-server-{i}"), Icon::Globe, &s.name, go).detail(place));
         }
+        // A module of one panel is that panel.
+        for module in modules::Module::ALL {
+            if module.panels().len() != 1 {
+                offer(self.module_item(*module));
+            }
+        }
         let server = self.state.selected_server.is_some();
         for entry in shell::panels() {
             let of_server = shell::SERVER.iter().any(|(p, ..)| *p == entry.0);
@@ -327,7 +358,7 @@ impl ClientView {
             Item::new("do-mute", sign, i18n::t(mic), |v, _, cx| {
                 v.act(|s| s.toggle_mute(), cx)
             })
-            .detail("Ctrl+Shift+M"),
+            .detail(keys("Shift+M")),
         );
         let ears = if prefs.deafened {
             Msg::Undeafen
@@ -338,14 +369,14 @@ impl ClientView {
             Item::new("do-deafen", Icon::Headphones, i18n::t(ears), |v, _, cx| {
                 v.act(|s| s.toggle_deafen(), cx)
             })
-            .detail("Ctrl+Shift+D"),
+            .detail(keys("Shift+D")),
         );
         let sidebar = i18n::t(Msg::SidebarToggle);
         offer(
             Item::new("do-sidebar", Icon::Sidebar, sidebar, |v, w, cx| {
                 v.toggle_sidebar(w, cx)
             })
-            .detail("Ctrl+B"),
+            .detail(keys("B")),
         );
         for (theme, key, label) in theme::Theme::ALL {
             let label = format!("{}: {}", i18n::t(Msg::Theme), i18n::t(label));
@@ -408,7 +439,7 @@ impl ClientView {
         at.unwrap_or(self.shell.overlay_at)
     }
 
-    fn overlay_line(
+    pub(super) fn overlay_line(
         &self,
         at: usize,
         item: &Item,
@@ -440,7 +471,8 @@ impl ClientView {
             .when(!item.detail.is_empty(), |d| {
                 d.child(
                     div()
-                        .flex_none()
+                        .max_w(gpui::relative(0.6))
+                        .truncate()
                         .text_size(kit::text(kit::CAPTION))
                         .text_color(theme::rgb(theme::MUTED))
                         .child(item.detail.clone()),
@@ -457,11 +489,16 @@ impl ClientView {
         if *overlay == Overlay::Palette {
             return Some(self.palette_view(&items, window, cx));
         }
+        if *overlay == Overlay::Modules {
+            return Some(self.modules_view(&items, window, cx));
+        }
         let corner = match overlay {
             Overlay::Server => Corner::TopLeft,
             Overlay::Compose => Corner::BottomLeft,
             Overlay::Emoji => Corner::BottomRight,
-            Overlay::More | Overlay::Row { .. } | Overlay::Palette => Corner::TopRight,
+            Overlay::More | Overlay::Row { .. } | Overlay::Palette | Overlay::Modules => {
+                Corner::TopRight
+            }
         };
         let from = self.shell.overlay_from;
         let gap = px(6.);
@@ -515,7 +552,7 @@ impl ClientView {
         Some(deferred(place).with_priority(3).into_any_element())
     }
 
-    fn overlay_keys(
+    pub(super) fn overlay_keys(
         &self,
         el: gpui::Stateful<gpui::Div>,
         cx: &Context<Self>,

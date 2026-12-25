@@ -1,0 +1,361 @@
+//! The parts of Bridge by name, whatever they are made of: one place to find them, the ones a
+//! person likes on the rail, and the panels of a part side by side.
+//!
+//! A module is a way to panels that exist. It owns nothing, asks for nothing and draws nothing
+//! until it is opened.
+
+use gpui::{AnyElement, Corner, anchored, deferred, point};
+
+use super::*;
+use crate::appearance;
+use crate::icons::Icon;
+use crate::kit;
+
+/// How many are remembered as used, and how many have room on the rail.
+const RECENT: usize = 3;
+pub(crate) const LIKED: usize = 8;
+
+macro_rules! modules {
+    ($($name:ident $key:literal $sign:ident $msg:ident [$($panel:ident),*];)*) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum Module { $($name,)* }
+
+        impl Module {
+            pub const ALL: &'static [Module] = &[$(Module::$name,)*];
+
+            /// Its name in files. It never changes.
+            pub fn key(self) -> &'static str {
+                match self { $(Module::$name => $key,)* }
+            }
+
+            pub(super) fn sign(self) -> Icon {
+                match self { $(Module::$name => Icon::$sign,)* }
+            }
+
+            pub(super) fn title(self) -> Msg {
+                match self { $(Module::$name => Msg::$msg,)* }
+            }
+
+            /// The panels it is made of. The first is where it begins.
+            pub(super) fn panels(self) -> &'static [Panel] {
+                match self { $(Module::$name => &[$(Panel::$panel,)*],)* }
+            }
+        }
+    };
+}
+
+modules! {
+    Messages "messages" Message DirectMessages [Friends, Groups];
+    Discover "discover" Globe ModuleDiscover [Servers, Community];
+    Play "play" Gamepad ModulePlay [];
+    World "world" Cube WorldTitle [];
+    Workspace "workspace" Calendar ModuleWorkspace [Events, Polls, Later];
+    Knowledge "knowledge" Bookmark ModuleKnowledge [Saved, Pins, Search];
+    Media "media" Sound ModuleMedia [Sounds, Stickers];
+    Automation "automation" Bot ModuleAutomation [Bots, AutoMod];
+    Safety "safety" Shield Moderation [Moderation, Roles, Appeals];
+    Identity "identity" User ModuleIdentity [Profile, Security];
+    Connect "connect" Box Portability [Portability];
+    Studio "studio" Palette Appearance [Appearance];
+    Center "center" ShieldCheck ControlCenter [Center];
+}
+
+impl Module {
+    pub fn named(key: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|m| m.key() == key)
+    }
+
+    pub(super) fn of(panel: Panel) -> Option<Self> {
+        (Self::ALL.iter().copied()).find(|m| m.panels().contains(&panel))
+    }
+
+    /// It lives in a voice channel.
+    fn needs_voice(self) -> bool {
+        matches!(self, Module::Play | Module::World)
+    }
+}
+
+/// Why an entry stands where it stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Group {
+    Liked,
+    Recent,
+    Others,
+}
+
+/// All of them once: the liked ones in the person's order, the ones used last, the others.
+fn ordered(liked: &[Module], recent: &[Module]) -> Vec<(Group, Module)> {
+    let recent = recent.iter().filter(|m| !liked.contains(m)).take(RECENT);
+    let recent: Vec<Module> = recent.copied().collect();
+    let others = Module::ALL.iter().copied();
+    let others = others.filter(|m| !liked.contains(m) && !recent.contains(m));
+    let liked = liked.iter().map(|m| (Group::Liked, *m));
+    let both = liked.chain(recent.iter().map(|m| (Group::Recent, *m)));
+    both.chain(others.map(|m| (Group::Others, m))).collect()
+}
+
+impl ClientView {
+    /// What is offered here: without a community there is nothing to moderate or to plan.
+    fn module_offered(&self, module: Module) -> bool {
+        match module {
+            Module::Automation | Module::Safety | Module::Workspace => {
+                self.state.selected_server.is_some()
+            }
+            // Switched off on a server, or not said yet.
+            Module::World => self.state.world_shown() || !self.state.in_voice_room(),
+            _ => true,
+        }
+    }
+
+    pub(super) fn module_items(&self) -> Vec<menu::Item> {
+        let worn = appearance::worn();
+        let all = ordered(&worn.modules, &self.shell.recent);
+        let offered = all.into_iter().filter(|(_, m)| self.module_offered(*m));
+        offered.map(|(_, m)| self.module_item(m)).collect()
+    }
+
+    /// The entry that opens it, also for the palette.
+    pub(super) fn module_item(&self, module: Module) -> menu::Item {
+        let panels = module.panels().iter();
+        let parts = panels.filter_map(|p| shell::panel_title(*p));
+        let parts: Vec<&str> = parts.map(i18n::t).collect();
+        let voice = module.needs_voice() && !self.state.in_voice_room();
+        let detail = match (voice, parts.len()) {
+            (true, _) => i18n::t(Msg::ModuleInVoice).to_string(),
+            (_, 0 | 1) => String::new(),
+            _ => parts.join(" · "),
+        };
+        let key = format!("module-{}", module.key());
+        let name = i18n::t(module.title());
+        let open = move |v: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
+            v.open_module(module, cx);
+        };
+        menu::Item::new(key, module.sign(), name, open).detail(detail)
+    }
+
+    pub(super) fn open_module(&mut self, module: Module, cx: &mut Context<Self>) {
+        self.used(module);
+        match module {
+            Module::Messages => self.shell.home = true,
+            _ if module.needs_voice() => {
+                if !self.state.in_voice_room() {
+                    self.state.inbox.notice = Some(i18n::t(Msg::JoinVoiceFirst).into());
+                } else if self.room_part != Some(room::Part::Activities) {
+                    self.show_part(room::Part::Activities, cx);
+                }
+            }
+            _ => {
+                let first = module.panels()[0];
+                if !self.state.is_panel_open(first) {
+                    self.toggle_panel(first, cx);
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// Only while Bridge runs: what somebody opens is written nowhere.
+    pub(super) fn used(&mut self, module: Module) {
+        self.shell.recent.retain(|m| *m != module);
+        self.shell.recent.insert(0, module);
+        self.shell.recent.truncate(RECENT + LIKED);
+    }
+
+    fn like_module(&mut self, module: Module, cx: &mut Context<Self>) {
+        let change = move |look: &mut appearance::Look| {
+            if look.modules.contains(&module) {
+                look.modules.retain(|m| *m != module);
+            } else if look.modules.len() < LIKED {
+                look.modules.push(module);
+            }
+        };
+        self.change_look(change, cx);
+    }
+
+    fn move_module(&mut self, module: Module, cx: &mut Context<Self>) {
+        let change = move |look: &mut appearance::Look| {
+            let at = look.modules.iter().position(|m| *m == module);
+            if let Some(at) = at.filter(|at| at + 1 < look.modules.len()) {
+                look.modules.swap(at, at + 1);
+            }
+        };
+        self.change_look(change, cx);
+    }
+
+    /// The part of Bridge on the screen.
+    pub(super) fn module_here(&self) -> Option<Module> {
+        self.state.active_panel.and_then(Module::of)
+    }
+
+    /// The panels of the same module, above the one that is open.
+    pub(super) fn module_tabs(&self, panel: Panel, cx: &Context<Self>) -> Option<gpui::Div> {
+        let module = Module::of(panel)?;
+        let beside = module.panels().iter().copied();
+        let beside: Vec<Panel> = beside.filter(|p| !shell::in_settings(*p)).collect();
+        if beside.len() < 2 || kit::original() {
+            return None;
+        }
+        let tabs = beside.into_iter().map(|target| {
+            let on = target == panel;
+            let name = shell::panel_title(target).map_or("", i18n::t);
+            let look = div()
+                .flex_1()
+                .min_w_0()
+                .h(px(28.))
+                .px_1()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(kit::corner(kit::SMALL))
+                .when(on, |d| d.bg(theme::rgb(theme::CHAT)))
+                .when(!on, |d| d.hover(|d| d.bg(theme::rgb(theme::HERE))))
+                .text_size(kit::text(kit::LABEL))
+                .text_color(theme::rgb(if on { theme::STRONG } else { theme::MUTED }))
+                .when(on, |d| d.font_weight(FontWeight::SEMIBOLD))
+                .child(div().min_w_0().truncate().child(name));
+            let press = Press::new(format!("tab-{target:?}"), name).on(on);
+            self.press(look, press, cx, move |v, _, cx| {
+                if !v.state.is_panel_open(target) {
+                    v.toggle_panel(target, cx);
+                }
+            })
+        });
+        Some(
+            div()
+                .flex()
+                .flex_none()
+                .mx_2()
+                .mt_2()
+                .p(px(3.))
+                .gap(px(2.))
+                .rounded(kit::corner(kit::ROUND))
+                .bg(theme::rgb(theme::RAISED))
+                .children(tabs),
+        )
+    }
+
+    pub(super) fn modules_view(
+        &self,
+        items: &[menu::Item],
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let worn = appearance::worn();
+        let all = ordered(&worn.modules, &self.shell.recent);
+        let all = all.into_iter().filter(|(_, m)| self.module_offered(*m));
+        let mut lines: Vec<AnyElement> = vec![];
+        let mut above = None;
+        for (at, ((group, module), item)) in all.zip(items).enumerate() {
+            if above != Some(group) {
+                let title = match group {
+                    Group::Liked => Msg::ModulesLiked,
+                    Group::Recent => Msg::ModulesRecent,
+                    Group::Others => Msg::ModulesOthers,
+                };
+                let title = kit::overline(i18n::t(title)).px_2().pt_2().pb_1();
+                lines.push(title.into_any_element());
+                above = Some(group);
+            }
+            let liked = group == Group::Liked;
+            let name = i18n::t(module.title());
+            let said = if liked {
+                Msg::ModuleUnlike
+            } else {
+                Msg::ModuleLike
+            };
+            let press = |key: &str, msg| {
+                let key = format!("module-{key}-{}", module.key());
+                Press::new(key, i18n::tf(msg, &[("name", name)]))
+            };
+            let pin = self
+                .icon_button(press("like", said).on(liked), Icon::Pin, liked, cx, {
+                    move |v, _, cx| v.like_module(module, cx)
+                })
+                .size(px(26.));
+            let below = liked && worn.modules.last() != Some(&module);
+            let later = below.then(|| {
+                self.icon_button(press("later", Msg::MoveLater), Icon::Down, false, cx, {
+                    move |v, _, cx| v.move_module(module, cx)
+                })
+                .size(px(26.))
+            });
+            let line = div().flex_1().min_w_0();
+            let line = div()
+                .flex()
+                .items_center()
+                .gap_0p5()
+                .child(line.child(self.overlay_line(at, item, 38., cx)))
+                .children(later)
+                .child(pin);
+            lines.push(line.into_any_element());
+        }
+        let room = window.viewport_size();
+        let body = kit::raised()
+            .id("modules")
+            .p_1p5()
+            .w(px(430.).min(room.width - px(24.)))
+            .max_h(room.height - px(24.))
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .children(lines);
+        let holder = self
+            .overlay_keys(div().id("menu").track_focus(&self.shell.menu_focus), cx)
+            .occlude()
+            .child(kit::appear(div().child(body), "modules"));
+        let from = self.shell.overlay_from;
+        let (corner, at) = match appearance::picked(appearance::Pick::RAIL) {
+            "right" => (Corner::TopRight, point(from.left() - px(8.), from.top())),
+            "top" => (Corner::TopLeft, point(from.left(), from.bottom() + px(8.))),
+            "bottom" => (Corner::BottomLeft, point(from.left(), from.top() - px(8.))),
+            _ => (Corner::TopLeft, point(from.right() + px(8.), from.top())),
+        };
+        let place = anchored()
+            .anchor(corner)
+            .position(at)
+            .snap_to_window_with_margin(px(8.))
+            .child(holder);
+        deferred(place).with_priority(3).into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_panel_that_stands_for_itself_belongs_to_one_module() {
+        // These say something about the place one is in, or change how Bridge tells.
+        let apart = [
+            Panel::Notifications,
+            Panel::NotificationPrefs,
+            Panel::Members,
+            Panel::Sealed,
+        ];
+        for (panel, ..) in shell::panels() {
+            let owners = Module::ALL.iter().filter(|m| m.panels().contains(&panel));
+            let wanted = usize::from(!apart.contains(&panel));
+            assert_eq!(owners.count(), wanted, "{panel:?}");
+        }
+    }
+
+    #[test]
+    fn a_module_stands_once_and_the_liked_ones_first() {
+        let liked = [Module::Studio, Module::Messages];
+        let recent = [Module::Messages, Module::Media, Module::Center];
+        let all = ordered(&liked, &recent);
+        assert_eq!(all.len(), Module::ALL.len());
+        let wanted = [
+            (Group::Liked, Module::Studio),
+            (Group::Liked, Module::Messages),
+            (Group::Recent, Module::Media),
+            (Group::Recent, Module::Center),
+            (Group::Others, Module::Discover),
+        ];
+        assert_eq!(all[..5], wanted);
+        for module in Module::ALL {
+            assert_eq!(all.iter().filter(|(_, m)| m == module).count(), 1);
+            assert_eq!(Module::named(module.key()), Some(*module));
+        }
+    }
+}

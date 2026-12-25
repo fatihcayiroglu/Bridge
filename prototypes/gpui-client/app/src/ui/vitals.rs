@@ -4,6 +4,7 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
+use bridge_shell::heat::{self, Heat};
 use bridge_shell::{battery, graphics, load};
 use gpui::{FramePulse, GpuSpecs};
 
@@ -13,6 +14,8 @@ use crate::social::view::{line, part};
 use crate::state::VoicePhase;
 
 const PAUSE: Duration = Duration::from_secs(2);
+/// The battery is asked every ten seconds.
+const BATTERY_EVERY: u32 = 5;
 /// Two minutes.
 const KEPT: usize = 60;
 /// One processor takes some time of every hundred: below this, a graph would be all noise.
@@ -45,6 +48,7 @@ struct Machine {
     card: Option<u64>,
     charge: Option<u8>,
     draining: bool,
+    heat: Option<Heat>,
 }
 
 #[derive(Debug, Default)]
@@ -89,20 +93,66 @@ fn graph(key: &'static str, values: Vec<Option<f32>>, least: f32) -> gpui::State
         .children(bars.map(bar))
 }
 
-fn measure(name: Msg, value: String, graph: gpui::Stateful<gpui::Div>) -> gpui::Div {
-    div()
-        .flex()
-        .flex_wrap()
-        .items_end()
-        .justify_between()
-        .gap_2()
-        .child(
-            div()
-                .min_w_0()
-                .child(kit::overline(i18n::t(name)))
-                .child(line(value, theme::TEXT)),
-        )
-        .child(graph)
+fn named(name: Msg, words: &str) -> gpui::Div {
+    line(format!("{}: {words}", i18n::t(name)), theme::TEXT)
+}
+
+/// One figure with the way there.
+struct Gauge {
+    key: &'static str,
+    name: Msg,
+    /// `None`: the system does not tell.
+    value: Option<String>,
+    more: String,
+    past: Vec<Option<f32>>,
+    least: f32,
+}
+
+impl Gauge {
+    fn words(&self) -> String {
+        let value = self.value.clone();
+        value.unwrap_or_else(|| i18n::t(Msg::VitalUnknown).to_string())
+    }
+
+    fn line(self) -> gpui::Div {
+        let words = match self.more.is_empty() {
+            true => self.words(),
+            false => format!("{} · {}", self.words(), self.more),
+        };
+        div()
+            .flex()
+            .flex_wrap()
+            .items_end()
+            .justify_between()
+            .gap_2()
+            .child(
+                div()
+                    .min_w_0()
+                    .child(kit::overline(i18n::t(self.name)))
+                    .child(line(words, theme::TEXT)),
+            )
+            .child(graph(self.key, self.past, self.least))
+    }
+
+    fn tile(self) -> gpui::Div {
+        // A figure is large, a sentence is not.
+        let figure = |words: &str| words.starts_with(|c: char| c.is_ascii_digit());
+        let words = self.words();
+        let known = self.value.as_deref().is_some_and(figure);
+        kit::card()
+            .flex_1()
+            .min_w(px(240.))
+            .child(kit::overline(i18n::t(self.name)))
+            .child(match known {
+                true => div()
+                    .text_size(kit::text(kit::HEADLINE))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(theme::rgb(theme::STRONG))
+                    .child(words),
+                false => line(words, theme::MUTED),
+            })
+            .child(graph(self.key, self.past, self.least))
+    }
 }
 
 impl ClientView {
@@ -117,6 +167,8 @@ impl ClientView {
             let mut meter = load::Meter::default();
             // The first reading has nothing about the processor yet.
             meter.read();
+            // On a Mac another program has to be asked; the battery changes slowly.
+            let (mut power, mut turn) = ((None, false), 0u32);
             loop {
                 let open = this.update(cx, |v, cx| {
                     let open = v.state.is_panel_open(Panel::Center);
@@ -131,17 +183,23 @@ impl ClientView {
                     return;
                 }
                 cx.background_executor().timer(PAUSE).await;
+                let ask = turn.is_multiple_of(BATTERY_EVERY);
+                turn += 1;
                 let read = cx.background_executor().spawn(async move {
+                    if ask {
+                        power = (battery::charge(), battery::on_battery().unwrap_or(false));
+                    }
                     let machine = Machine {
                         load: meter.read(),
                         card: graphics::own_memory(),
-                        charge: battery::charge(),
-                        draining: battery::on_battery().unwrap_or(false),
+                        charge: power.0,
+                        draining: power.1,
+                        heat: heat::heat(),
                     };
-                    (machine, meter)
+                    (machine, meter, power)
                 });
                 let machine;
-                (machine, meter) = read.await;
+                (machine, meter, power) = read.await;
                 let _ = this.update(cx, |v, cx| v.take_vitals(machine, cx));
             }
         })
@@ -174,65 +232,135 @@ impl ClientView {
         cx.notify();
     }
 
-    pub(super) fn vitals_part(&self) -> Option<gpui::Div> {
+    /// What is measured, newest last. Nothing before the first measurement.
+    fn gauges(&self) -> Vec<Gauge> {
         let vitals = &self.vitals;
-        let now = vitals.looks.back()?;
+        let Some(now) = vitals.looks.back() else {
+            return vec![];
+        };
         let all = |value: fn(&Look) -> Option<f32>| vitals.looks.iter().map(value).collect();
         let one = |value: f32| format!("{value:.1}");
-        let unknown = || i18n::t(Msg::VitalUnknown).to_string();
-        let said = |known: bool, words: String| if known { words } else { unknown() };
-
         let known = vitals.machine.load.is_some();
-        let processor = said(known, format!("{} %", one(now.processor)));
-        let memory = said(known, format!("{:.0} MB", now.memory));
         let frames = match (now.frame(), now.frames.rate()) {
-            (None, _) => i18n::t(Msg::VitalStill).to_string(),
+            (None, _) => (i18n::t(Msg::VitalStill).to_string(), String::new()),
             (Some(each), rate) => {
                 let longest = one(now.frames.longest.as_secs_f32() * 1000.);
                 let words = [("each", one(each)), ("longest", longest)];
                 let words = words.each_ref().map(|(name, word)| (*name, word.as_str()));
                 let each = i18n::tf(Msg::VitalFrames, &words);
                 match rate {
-                    Some(rate) => format!("{rate:.0} fps · {each}"),
-                    None => each,
+                    Some(rate) => (format!("{rate:.0} fps"), each),
+                    None => (each, String::new()),
                 }
             }
         };
-        let reach = now.reach.map_or_else(unknown, |ms| format!("{ms:.0} ms"));
-        let card = part(Icon::Screen, theme::SIGN, Msg::CenterNow)
-            .child(measure(
-                Msg::VitalProcessor,
-                processor,
-                graph("processor", all(|l| Some(l.processor)), LEAST_PROCESSOR),
-            ))
-            .child(measure(
-                Msg::VitalMemory,
-                memory,
-                graph("memory", all(|l| Some(l.memory)), 1.),
-            ))
-            .child(measure(
-                Msg::VitalPictures,
-                frames,
-                graph("frames", all(Look::frame), LEAST_FRAME),
-            ))
-            .child(measure(
-                Msg::VitalServer,
-                reach,
-                graph("reach", all(|l| l.reach), 50.),
-            ));
+        vec![
+            Gauge {
+                key: "processor",
+                name: Msg::VitalProcessor,
+                value: known.then(|| format!("{} %", one(now.processor))),
+                more: String::new(),
+                past: all(|l| Some(l.processor)),
+                least: LEAST_PROCESSOR,
+            },
+            Gauge {
+                key: "memory",
+                name: Msg::VitalMemory,
+                value: known.then(|| format!("{:.0} MB", now.memory)),
+                more: String::new(),
+                past: all(|l| Some(l.memory)),
+                least: 1.,
+            },
+            Gauge {
+                key: "frames",
+                name: Msg::VitalPictures,
+                value: Some(frames.0),
+                more: frames.1,
+                past: all(Look::frame),
+                least: LEAST_FRAME,
+            },
+            Gauge {
+                key: "reach",
+                name: Msg::VitalServer,
+                value: now.reach.map(|ms| format!("{ms:.0} ms")),
+                more: String::new(),
+                past: all(|l| l.reach),
+                least: 50.,
+            },
+        ]
+    }
+
+    /// The four figures at a glance.
+    pub(super) fn gauge_tiles(&self) -> gpui::Div {
+        div()
+            .flex()
+            .flex_wrap()
+            .gap_2()
+            .children(self.gauges().into_iter().map(Gauge::tile))
+    }
+
+    /// What Bridge itself takes now.
+    pub(super) fn vitals_part(&self) -> Option<gpui::Div> {
+        let gauges = self.gauges();
+        if gauges.is_empty() {
+            return None;
+        }
+        let own = gauges.into_iter().filter(|g| g.key != "reach");
         Some(
-            card.children(self.vital_facts())
+            part(Icon::Screen, theme::SIGN, Msg::CenterNow)
+                .children(own.map(Gauge::line))
+                .children(self.card_facts())
                 .child(kit::overline(i18n::t(Msg::VitalParts)))
                 .children(self.running_parts())
                 .child(line(i18n::t(Msg::VitalPrivate), theme::MUTED)),
         )
     }
 
-    fn vital_facts(&self) -> Vec<gpui::Div> {
-        let machine = &self.vitals.machine;
+    /// How the way to the server and to the people in a room is.
+    pub(super) fn connection_part(&self) -> gpui::Div {
+        let reach = self.gauges().into_iter().filter(|g| g.key == "reach");
+        let mut card = part(Icon::Globe, theme::SIGN, Msg::CenterConnection)
+            .child(line(self.connection_words(), theme::TEXT))
+            .children(reach.map(Gauge::line));
+        let waiting = self.state.waiting_to_send();
+        if waiting > 0 {
+            let n = waiting.to_string();
+            card = card.child(line(i18n::tf(Msg::VitalWaiting, &[("n", &n)]), theme::TEXT));
+        }
+        card = card.child(kit::overline(i18n::t(Msg::VitalPartVoice)));
+        let Some(voice) = &self.state.voice else {
+            return card.child(line(i18n::t(Msg::VitalOff), theme::MUTED));
+        };
+        card = card.child(line(
+            a11y::voice_phase(i18n::locale(), &self.state, voice),
+            theme::TEXT,
+        ));
+        if voice.phase == VoicePhase::Connected {
+            let sent = voice.received_rtp + voice.lost_rtp;
+            // Without a packet nothing can be lost, and nothing is known.
+            let words = match sent {
+                0 => "—".to_string(),
+                _ => {
+                    let lost = voice.lost_rtp as f64 * 100. / sent as f64;
+                    format!("{lost:.1} % ({}/{sent})", voice.lost_rtp)
+                }
+            };
+            card = card.child(named(Msg::VitalLost, &words));
+        }
+        card
+    }
+
+    fn connection_words(&self) -> &'static str {
+        i18n::t(match self.state.conn {
+            Some(ConnState::Online) => Msg::ConnOnline,
+            Some(ConnState::Reconnecting) => Msg::ConnReconnecting,
+            Some(ConnState::Offline) => Msg::ConnOffline,
+            _ => Msg::ConnConnecting,
+        })
+    }
+
+    fn card_facts(&self) -> Vec<gpui::Div> {
         let mut facts = vec![];
-        let named =
-            |name: Msg, words: &str| line(format!("{}: {words}", i18n::t(name)), theme::TEXT);
         let screen = self.vitals.screen.as_ref();
         let drawn_by = match screen {
             None => i18n::t(Msg::VitalUnknown).to_string(),
@@ -242,28 +370,48 @@ impl ClientView {
         facts.push(named(Msg::VitalCard, &drawn_by));
         // What a processor draws lies in the memory above.
         if screen.is_none_or(|card| !card.is_software_emulated) {
-            let held = machine.card.map(|bytes| format!("{} MB", bytes >> 20));
+            let held = self.vitals.machine.card;
+            let held = held.map(|bytes| format!("{} MB", bytes >> 20));
             let held = held.unwrap_or_else(|| i18n::t(Msg::VitalUnknown).into());
             facts.push(named(Msg::VitalCardMemory, &held));
         }
-        if let Some(voice) = &self.state.voice
-            && voice.phase == VoicePhase::Connected
-        {
-            let sent = voice.received_rtp + voice.lost_rtp;
-            let lost = voice.lost_rtp as f64 * 100. / sent.max(1) as f64;
-            let words = format!("{lost:.1} % ({}/{sent})", voice.lost_rtp);
-            facts.push(named(Msg::VitalLost, &words));
-        }
-        if let Some(charge) = machine.charge {
-            let how = if machine.draining {
-                Msg::VitalDrains
-            } else {
-                Msg::VitalPlugged
-            };
-            let words = format!("{charge} % · {}", i18n::t(how));
-            facts.push(named(Msg::VitalBattery, &words));
-        }
         facts
+    }
+
+    /// Battery and warmth. Nothing before the system was asked.
+    pub(super) fn power_facts(&self) -> Vec<gpui::Div> {
+        let machine = &self.vitals.machine;
+        if self.vitals.looks.is_empty() {
+            return vec![];
+        }
+        let battery = match machine.charge {
+            None => i18n::t(Msg::VitalUnknown).to_string(),
+            Some(charge) => {
+                let how = match machine.draining {
+                    true => Msg::VitalDrains,
+                    false => Msg::VitalPlugged,
+                };
+                format!("{charge} % · {}", i18n::t(how))
+            }
+        };
+        let heat = i18n::t(match machine.heat {
+            None => Msg::VitalUnknown,
+            Some(Heat::Usual) => Msg::HeatUsual,
+            Some(Heat::Fair) => Msg::HeatFair,
+            Some(Heat::Serious) => Msg::HeatSerious,
+            Some(Heat::Critical) => Msg::HeatCritical,
+        });
+        vec![
+            named(Msg::VitalBattery, &battery),
+            named(Msg::VitalHeat, heat),
+        ]
+    }
+
+    pub(super) fn too_warm(&self) -> bool {
+        matches!(
+            self.vitals.machine.heat,
+            Some(Heat::Serious | Heat::Critical)
+        )
     }
 
     /// The parts of Bridge that run only when they are needed, and what waits to be sent.
@@ -277,20 +425,12 @@ impl ClientView {
             (Msg::VitalPartNote, s.notes.draft.is_some()),
             (Msg::VitalPartSealed, s.sealed.code.is_some()),
         ];
-        let mut lines: Vec<_> = parts
-            .into_iter()
-            .map(|(name, on)| {
-                let state = if on { Msg::VitalOn } else { Msg::VitalOff };
-                let paint = if on { theme::TEXT } else { theme::MUTED };
-                line(format!("{}: {}", i18n::t(name), i18n::t(state)), paint)
-            })
-            .collect();
-        let waiting = s.waiting_to_send();
-        if waiting > 0 {
-            let n = waiting.to_string();
-            lines.push(line(i18n::tf(Msg::VitalWaiting, &[("n", &n)]), theme::TEXT));
-        }
-        lines
+        let lines = parts.into_iter().map(|(name, on)| {
+            let state = if on { Msg::VitalOn } else { Msg::VitalOff };
+            let paint = if on { theme::TEXT } else { theme::MUTED };
+            line(format!("{}: {}", i18n::t(name), i18n::t(state)), paint)
+        });
+        lines.collect()
     }
 }
 

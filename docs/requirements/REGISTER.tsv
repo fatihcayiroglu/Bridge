@@ -1513,22 +1513,22 @@ D12-03-26	Extend the design across the entire product / Apply the same design qu
 D12-03-27	Extend the design across the entire product / Apply the same design quality to	Screen sharing.	unchecked	MR-6U MR-7			
 D12-03-28	Extend the design across the entire product / Apply the same design quality to	Login, registration and onboarding.	unchecked	MR-6U MR-7			
 D12-03-29	Extend the design across the entire product	Preserve every existing feature and previously approved requirement.	unchecked	MR-6U MR-7			
-D12-04-01	Unified module navigation	Design a coherent navigation system that makes all Bridge modules easy to discover without overcrowding the interface.	unchecked	MR-6U MR-7			
-D12-04-02	Unified module navigation / Support	Configurable module navigation.	unchecked	MR-6U MR-7			
-D12-04-03	Unified module navigation / Support	Favorite modules.	unchecked	MR-6U MR-7			
-D12-04-04	Unified module navigation / Support	Recently used modules.	unchecked	MR-6U MR-7			
+D12-04-01	Unified module navigation	Design a coherent navigation system that makes all Bridge modules easy to discover without overcrowding the interface.	live	MR-6U MR-7	prototypes/gpui-client/app/src/ui/modules.rs	prototypes/gpui-client/app/src/ui/modules.rs	13 modules that exist natively; missing ones are not shown
+D12-04-02	Unified module navigation / Support	Configurable module navigation.	tested	MR-6U MR-7	prototypes/gpui-client/app/src/ui/modules.rs	prototypes/gpui-client/app/src/ui/modules.rs	
+D12-04-03	Unified module navigation / Support	Favorite modules.	tested	MR-6U MR-7	prototypes/gpui-client/app/src/ui/modules.rs	prototypes/gpui-client/app/src/ui/modules.rs	
+D12-04-04	Unified module navigation / Support	Recently used modules.	implemented	MR-6U MR-7	prototypes/gpui-client/app/src/ui/modules.rs		
 D12-04-05	Unified module navigation / Support	Context-sensitive actions.	unchecked	MR-6U MR-7			
-D12-04-06	Unified module navigation / Support	Command palette integration.	unchecked	MR-6U MR-7			
-D12-04-07	Unified module navigation / Support	Keyboard shortcuts.	unchecked	MR-6U MR-7			
+D12-04-06	Unified module navigation / Support	Command palette integration.	implemented	MR-6U MR-7	prototypes/gpui-client/app/src/ui/menu.rs		
+D12-04-07	Unified module navigation / Support	Keyboard shortcuts.	partial	MR-6U MR-7	prototypes/gpui-client/app/src/ui.rs		one shortcut for the list, none for each module
 D12-04-08	Unified module navigation / Support	Collapsible navigation.	unchecked	MR-6U MR-7			
-D12-04-09	Unified module navigation / Support	User-defined module ordering.	unchecked	MR-6U MR-7			
+D12-04-09	Unified module navigation / Support	User-defined module ordering.	tested	MR-6U MR-7	prototypes/gpui-client/app/src/ui/modules.rs	prototypes/gpui-client/app/src/ui/modules.rs	
 D12-04-10	Unified module navigation / Support	Space-specific navigation.	unchecked	MR-6U MR-7			
 D12-04-11	Unified module navigation / Support	Responsive layouts.	unchecked	MR-6U MR-7			
 D12-04-12	Unified module navigation	Inactive modules must not consume unnecessary CPU, RAM or GPU resources.	unchecked	MR-6U MR-7			
 D12-05-01	Improve voice and video interfaces / Develop polished, accessible interfaces for	Individual and group calls.	unchecked	MR-6U MR-P8			
-D12-05-02	Improve voice and video interfaces / Develop polished, accessible interfaces for	Voice channels.	unchecked	MR-6U MR-P8			
-D12-05-03	Improve voice and video interfaces / Develop polished, accessible interfaces for	Video grids.	unchecked	MR-6U MR-P8			
-D12-05-04	Improve voice and video interfaces / Develop polished, accessible interfaces for	Active speaker indicators.	unchecked	MR-6U MR-P8			
+D12-05-02	Improve voice and video interfaces / Develop polished, accessible interfaces for	Voice channels.	live	MR-6U MR-P8	prototypes/gpui-client/app/src/ui/shell.rs	prototypes/gpui-client/app/tests/state_tests.rs	
+D12-05-03	Improve voice and video interfaces / Develop polished, accessible interfaces for	Video grids.	live	MR-6U MR-P8	prototypes/gpui-client/app/src/video/mod.rs	prototypes/gpui-client/app/src/video/mod.rs	test pictures through the SFU, no real camera
+D12-05-04	Improve voice and video interfaces / Develop polished, accessible interfaces for	Active speaker indicators.	live	MR-6U MR-P8	prototypes/gpui-client/app/src/voice.rs	prototypes/gpui-client/app/src/voice.rs	from the sound that arrives
 D12-05-05	Improve voice and video interfaces / Develop polished, accessible interfaces for	Screen-sharing previews.	unchecked	MR-6U MR-P8			
 D12-05-06	Improve voice and video interfaces / Develop polished, accessible interfaces for	Participant controls.	unchecked	MR-6U MR-P8			
 D12-05-07	Improve voice and video interfaces / Develop polished, accessible interfaces for	Microphone and camera settings.	unchecked	MR-6U MR-P8			
@@ -1539,13 +1539,13 @@ D12-05-11	Improve voice and video interfaces / Develop polished, accessible inte
 D12-05-12	Improve voice and video interfaces / Develop polished, accessible interfaces for	Picture-in-picture where supported.	unchecked	MR-6U MR-P8			
 D12-05-13	Improve voice and video interfaces	Preserve all media security requirements, existing acceptance thresholds and feature gates.	unchecked	MR-6U MR-P8			
 D12-05-14	Improve voice and video interfaces	MEDIA-11 remains open. Controller Pass remains disabled by default.	unchecked	MR-6U MR-P8			
-D12-06-01	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Performance.	unchecked	MR-9			
-D12-06-02	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	CPU, RAM, GPU and VRAM.	unchecked	MR-9			
-D12-06-03	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	FPS and frame timing.	unchecked	MR-9			
-D12-06-04	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Network quality.	unchecked	MR-9			
-D12-06-05	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Voice and video quality.	unchecked	MR-9-05			
-D12-06-06	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Battery and thermal conditions.	unchecked	MR-9			
-D12-06-07	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Running modules.	unchecked	MR-9			
+D12-06-01	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Performance.	live	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
+D12-06-02	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	CPU, RAM, GPU and VRAM.	partial	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	no load of the graphics card
+D12-06-03	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	FPS and frame timing.	live	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
+D12-06-04	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Network quality.	partial	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs		time of the answer only
+D12-06-05	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Voice and video quality.	partial	MR-9-05	prototypes/gpui-client/app/src/ui/vitals.rs		lost packets only
+D12-06-06	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Battery and thermal conditions.	implemented	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs prototypes/gpui-client/shell/src/heat.rs	prototypes/gpui-client/shell/src/heat.rs	heat on macOS only
+D12-06-07	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Running modules.	live	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
 D12-06-08	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Storage and cache management.	unchecked	MR-9			
 D12-06-09	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Account security.	unchecked	MR-9			
 D12-06-10	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Trusted devices.	unchecked	MR-9			
@@ -1554,8 +1554,8 @@ D12-06-12	Improve Control Center / Develop a coherent dashboard with clearly org
 D12-06-13	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Privacy.	unchecked	MR-9			
 D12-06-14	Improve Control Center / Develop a coherent dashboard with clearly organized sections for	Recovery.	unchecked	MR-9			
 D12-06-15	Improve Control Center	Use lightweight visualizations where they provide meaningful information.	unchecked	MR-9			
-D12-06-16	Improve Control Center	Clearly distinguish measured, estimated and unavailable metrics.	unchecked	MR-9			
-D12-06-17	Improve Control Center	Do not continuously collect expensive metrics when the dashboard is closed.	unchecked	MR-9			
+D12-06-16	Improve Control Center	Clearly distinguish measured, estimated and unavailable metrics.	implemented	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs		
+D12-06-17	Improve Control Center	Do not continuously collect expensive metrics when the dashboard is closed.	tested	MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
 D12-07-01	Comprehensive visual testing / Test every relevant interface across	All ten approved themes.	unchecked	MR-6U MR-14R			
 D12-07-02	Comprehensive visual testing / Test every relevant interface across	All approved layouts.	unchecked	MR-6U MR-14R			
 D12-07-03	Comprehensive visual testing / Test every relevant interface across	All six message styles.	unchecked	MR-6U MR-14R			
@@ -1603,3 +1603,219 @@ D12-10-06	Continue development	Fix confirmed issues and continue in substantial 
 D12-10-07	Continue development	Do not repeatedly request routine approval.	unchecked	MR-6U MR-14R			
 D12-10-08	Continue development	Report actual implementation changes, before-and-after screenshots, performance measurements, test results, CI status and remaining issues in Turkish.	unchecked	MR-6U MR-14R			
 D12-10-09	Continue development	The objective is to make Bridge a visually distinctive, premium, accessible, highly customizable and exceptionally lightweight social operating platform, with consistent quality across every approved module.	unchecked	MR-6U MR-14R			
+D13-01-01	Audit the current implementation	Review the latest screenshots and existing native media implementation.	context	MR-P8			
+D13-01-02	Audit the current implementation	The current interface displays multiple video streams, but the streams occupy excessive vertical space and the second stream appears disproportionately compressed.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		the layout before took the height from the shape of the picture
+D13-01-03	Audit the current implementation / Investigate and resolve	Incorrect video aspect ratios.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs	prototypes/gpui-client/app/src/video/mod.rs	the drawing library forces the shape of a picture on its place
+D13-01-04	Audit the current implementation / Investigate and resolve	Cropped or stretched video.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs	prototypes/gpui-client/app/src/video/mod.rs	
+D13-01-05	Audit the current implementation / Investigate and resolve	Excessive vertical space consumption.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		open: the modes of D13-02 so that the reader decides how much room the pictures get
+D13-01-06	Audit the current implementation / Investigate and resolve	Inconsistent stream dimensions.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs	prototypes/gpui-client/app/src/video/mod.rs	
+D13-01-07	Audit the current implementation / Investigate and resolve	Layout behavior when multiple users broadcast simultaneously.	unchecked	MR-P8			
+D13-01-08	Audit the current implementation / Investigate and resolve	Resizing behavior.	unchecked	MR-P8			
+D13-01-09	Audit the current implementation / Investigate and resolve	Rendering quality.	unchecked	MR-P8			
+D13-01-10	Audit the current implementation / Investigate and resolve	Frame synchronization.	unchecked	MR-P8			
+D13-01-11	Audit the current implementation / Investigate and resolve	Interaction between video streams and text conversations.	unchecked	MR-P8			
+D13-01-12	Audit the current implementation	Determine whether the current synthetic video frames are generated locally or transported through the actual media pipeline.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/examples/voice_company.rs		made in another process, sent as VP8 through the SFU of a lab on the same computer, decoded in the client; no real camera, no network
+D13-01-13	Audit the current implementation	Do not claim real media acceptance based solely on synthetic screenshots.	rule	MR-P8			
+D13-02-01	Advanced viewing modes / Grid Mode	Automatically arrange multiple video streams.	unchecked	MR-P8			
+D13-02-02	Advanced viewing modes / Grid Mode	Adapt the grid to participant count and window dimensions.	unchecked	MR-P8			
+D13-02-03	Advanced viewing modes / Grid Mode	Preserve each stream's aspect ratio.	unchecked	MR-P8			
+D13-02-04	Advanced viewing modes / Focus Mode	Enlarge the selected participant or screen share.	unchecked	MR-P8			
+D13-02-05	Advanced viewing modes / Focus Mode	Display other participants as smaller thumbnails.	unchecked	MR-P8			
+D13-02-06	Advanced viewing modes / Focus Mode	Allow manual selection and optional active-speaker switching.	unchecked	MR-P8			
+D13-02-07	Advanced viewing modes / Theater Mode	Allocate most available space to the selected stream.	unchecked	MR-P8			
+D13-02-08	Advanced viewing modes / Theater Mode	Keep conversation and participant panels accessible.	unchecked	MR-P8			
+D13-02-09	Advanced viewing modes / Picture-in-Picture Mode	Provide a movable and resizable video window.	unchecked	MR-P8			
+D13-02-10	Advanced viewing modes / Picture-in-Picture Mode	Support continued viewing while navigating other Bridge modules.	unchecked	MR-P8			
+D13-02-11	Advanced viewing modes / Picture-in-Picture Mode	Provide optional always-on-top behavior where supported.	unchecked	MR-P8			
+D13-02-12	Advanced viewing modes / Fullscreen Mode	Support individual streams and the complete video grid.	unchecked	MR-P8			
+D13-02-13	Advanced viewing modes / Fullscreen Mode	Support keyboard shortcuts and reliable exit behavior.	unchecked	MR-P8			
+D13-02-14	Advanced viewing modes / Fullscreen Mode	Support multiple monitors.	unchecked	MR-P8			
+D13-02-15	Advanced viewing modes / Compact Mode	Prioritize text conversations.	unchecked	MR-P8			
+D13-02-16	Advanced viewing modes / Compact Mode	Display small video previews.	unchecked	MR-P8			
+D13-02-17	Advanced viewing modes / Compact Mode	Allow previews to be expanded without leaving the conversation.	unchecked	MR-P8			
+D13-02-18	Advanced viewing modes	Remember user preferences locally and integrate them with Bridge Spaces and Appearance Studio.	unchecked	MR-P8			
+D13-03-01	Advanced participant controls / Implement or complete	Active speaker indicators.	live	MR-P8	prototypes/gpui-client/app/src/voice.rs	prototypes/gpui-client/app/src/voice.rs	
+D13-03-02	Advanced participant controls / Implement or complete	Microphone mute indicators.	live	MR-P8	prototypes/gpui-client/bridge-voice/src/session.rs	prototypes/gpui-client/bridge-voice/src/session.rs server/tests/mediasoup-handlers.test.ts	the native client also tells its own now
+D13-03-03	Advanced participant controls / Implement or complete	Speaker mute indicators.	tested	MR-P8	prototypes/gpui-client/bridge-voice/src/session.rs	prototypes/gpui-client/bridge-voice/src/session.rs	
+D13-03-04	Advanced participant controls / Implement or complete	Camera status.	unchecked	MR-P8			
+D13-03-05	Advanced participant controls / Implement or complete	Screen-sharing status.	unchecked	MR-P8			
+D13-03-06	Advanced participant controls / Implement or complete	Connection quality indicators.	unchecked	MR-P8			
+D13-03-07	Advanced participant controls / Implement or complete	Individual participant volume.	unchecked	MR-P8			
+D13-03-08	Advanced participant controls / Implement or complete	Individual video visibility.	unchecked	MR-P8			
+D13-03-09	Advanced participant controls / Implement or complete	Participant pinning.	unchecked	MR-P8			
+D13-03-10	Advanced participant controls / Implement or complete	Stream selection.	unchecked	MR-P8			
+D13-03-11	Advanced participant controls / Implement or complete	Stream enlargement.	unchecked	MR-P8			
+D13-03-12	Advanced participant controls / Implement or complete	Participant search.	unchecked	MR-P8			
+D13-03-13	Advanced participant controls / Implement or complete	Host and moderator controls.	unchecked	MR-P8			
+D13-03-14	Advanced participant controls / Implement or complete	Accessible participant context menus.	unchecked	MR-P8			
+D13-03-15	Advanced participant controls	Ensure all moderation actions remain permission-restricted.	unchecked	MR-P8			
+D13-04-01	Advanced screen sharing / Complete and verify	Entire display sharing.	unchecked	MR-P8			
+D13-04-02	Advanced screen sharing / Complete and verify	Individual window sharing.	unchecked	MR-P8			
+D13-04-03	Advanced screen sharing / Complete and verify	Application sharing.	unchecked	MR-P8			
+D13-04-04	Advanced screen sharing / Complete and verify	Multi-monitor selection.	unchecked	MR-P8			
+D13-04-05	Advanced screen sharing / Complete and verify	Screen-sharing previews.	unchecked	MR-P8			
+D13-04-06	Advanced screen sharing / Complete and verify	Optional system audio sharing.	unchecked	MR-P8			
+D13-04-07	Advanced screen sharing / Complete and verify	Configurable resolution.	unchecked	MR-P8			
+D13-04-08	Advanced screen sharing / Complete and verify	Configurable frame rate.	unchecked	MR-P8			
+D13-04-09	Advanced screen sharing / Complete and verify	Automatic quality selection.	unchecked	MR-P8			
+D13-04-10	Advanced screen sharing / Complete and verify	Manual quality selection.	unchecked	MR-P8			
+D13-04-11	Advanced screen sharing / Complete and verify	Pause and resume.	unchecked	MR-P8			
+D13-04-12	Advanced screen sharing / Complete and verify	Reliable stream termination.	unchecked	MR-P8			
+D13-04-13	Advanced screen sharing / Complete and verify	Recovery after display changes.	unchecked	MR-P8			
+D13-04-14	Advanced screen sharing / Complete and verify	Recovery after window closure.	unchecked	MR-P8			
+D13-04-15	Advanced screen sharing / Complete and verify	Multiple simultaneous screen shares.	unchecked	MR-P8			
+D13-04-16	Advanced screen sharing / Complete and verify	Clear recording and sharing indicators.	unchecked	MR-P8			
+D13-04-17	Advanced screen sharing	Support appropriate resolution and frame-rate combinations, including 720p, 1080p, 1440p and 4K, and 15, 30, 60 and higher FPS where hardware, codecs and network conditions permit.	unchecked	MR-P8			
+D13-04-18	Advanced screen sharing	Do not advertise unsupported combinations.	unchecked	MR-P8			
+D13-04-19	Advanced screen sharing	Respect operating-system permissions and prevent unauthorized capture.	unchecked	MR-P8			
+D13-05-01	Native GPU acceleration	Preserve Rust + GPUI as the primary native desktop architecture.	unchecked	MR-P8			
+D13-05-02	Native GPU acceleration	Evaluate and implement the best available media technologies using measured evidence.	unchecked	MR-P8			
+D13-05-03	Native GPU acceleration / Investigate	GPU-accelerated video rendering.	unchecked	MR-P8			
+D13-05-04	Native GPU acceleration / Investigate	Hardware video encoding.	unchecked	MR-P8			
+D13-05-05	Native GPU acceleration / Investigate	Hardware video decoding.	unchecked	MR-P8			
+D13-05-06	Native GPU acceleration / Investigate	Zero-copy or reduced-copy frame pipelines.	unchecked	MR-P8			
+D13-05-07	Native GPU acceleration / Investigate	Efficient GPU texture sharing.	unchecked	MR-P8			
+D13-05-08	Native GPU acceleration / Investigate	Frame-buffer reuse.	unchecked	MR-P8			
+D13-05-09	Native GPU acceleration / Investigate	Bounded frame queues.	unchecked	MR-P8			
+D13-05-10	Native GPU acceleration / Investigate	GPU color-space conversion.	unchecked	MR-P8			
+D13-05-11	Native GPU acceleration / Investigate	Efficient video scaling.	unchecked	MR-P8			
+D13-05-12	Native GPU acceleration / Investigate	Adaptive frame scheduling.	unchecked	MR-P8			
+D13-05-13	Native GPU acceleration / Evaluate platform-specific acceleration	Windows: Media Foundation, D3D11/D3D12 and supported hardware codec interfaces.	unchecked	MR-P8			
+D13-05-14	Native GPU acceleration / Evaluate platform-specific acceleration	macOS: VideoToolbox, Metal and ScreenCaptureKit.	unchecked	MR-P8			
+D13-05-15	Native GPU acceleration / Evaluate platform-specific acceleration	Linux: VA-API, PipeWire, Vulkan and supported hardware codec interfaces.	unchecked	MR-P8			
+D13-05-16	Native GPU acceleration / Evaluate platform-specific acceleration	NVIDIA, AMD, Intel and Apple Silicon capabilities.	unchecked	MR-P8			
+D13-05-17	Native GPU acceleration	Select technologies based on actual compatibility, performance, reliability and maintainability.	unchecked	MR-P8			
+D13-05-18	Native GPU acceleration	Do not introduce Electron or unnecessary WebViews.	unchecked	MR-P8			
+D13-05-19	Native GPU acceleration	Maintain a safe software fallback.	unchecked	MR-P8			
+D13-06-01	Multi-stream resource optimization	Optimize Bridge for simultaneous media streams.	unchecked	MR-P8			
+D13-06-02	Multi-stream resource optimization / Implement	Visibility-aware video subscriptions.	unchecked	MR-P8			
+D13-06-03	Multi-stream resource optimization / Implement	Adaptive per-stream resolution.	unchecked	MR-P8			
+D13-06-04	Multi-stream resource optimization / Implement	Adaptive per-stream frame rate.	unchecked	MR-P8			
+D13-06-05	Multi-stream resource optimization / Implement	Simulcast and SVC where appropriate.	unchecked	MR-P8			
+D13-06-06	Multi-stream resource optimization / Implement	Active-speaker prioritization.	unchecked	MR-P8			
+D13-06-07	Multi-stream resource optimization / Implement	Focused-stream prioritization.	unchecked	MR-P8			
+D13-06-08	Multi-stream resource optimization / Implement	Reduced processing for minimized or hidden streams.	unchecked	MR-P8			
+D13-06-09	Multi-stream resource optimization / Implement	Bounded memory usage.	unchecked	MR-P8			
+D13-06-10	Multi-stream resource optimization / Implement	Decoder resource management.	unchecked	MR-P8			
+D13-06-11	Multi-stream resource optimization / Implement	GPU resource reclamation.	unchecked	MR-P8			
+D13-06-12	Multi-stream resource optimization / Implement	Network bandwidth allocation.	unchecked	MR-P8			
+D13-06-13	Multi-stream resource optimization / Implement	Thermal and battery awareness.	unchecked	MR-P8			
+D13-06-14	Multi-stream resource optimization	Do not decode every hidden stream at maximum quality unnecessarily.	unchecked	MR-P8			
+D13-06-15	Multi-stream resource optimization	Ensure audio remains reliable when video workloads increase.	unchecked	MR-P8			
+D13-07-01	Media statistics and Control Center / Provide optional real-time statistics for	Resolution.	unchecked	MR-P8 MR-9			
+D13-07-02	Media statistics and Control Center / Provide optional real-time statistics for	Actual FPS.	unchecked	MR-P8 MR-9			
+D13-07-03	Media statistics and Control Center / Provide optional real-time statistics for	Codec.	unchecked	MR-P8 MR-9			
+D13-07-04	Media statistics and Control Center / Provide optional real-time statistics for	Encoding bitrate.	unchecked	MR-P8 MR-9			
+D13-07-05	Media statistics and Control Center / Provide optional real-time statistics for	Decoding bitrate.	unchecked	MR-P8 MR-9			
+D13-07-06	Media statistics and Control Center / Provide optional real-time statistics for	Network throughput.	unchecked	MR-P8 MR-9			
+D13-07-07	Media statistics and Control Center / Provide optional real-time statistics for	Round-trip latency.	unchecked	MR-P8 MR-9			
+D13-07-08	Media statistics and Control Center / Provide optional real-time statistics for	Jitter.	unchecked	MR-P8 MR-9			
+D13-07-09	Media statistics and Control Center / Provide optional real-time statistics for	Packet loss.	unchecked	MR-P8 MR-9			
+D13-07-10	Media statistics and Control Center / Provide optional real-time statistics for	Dropped frames.	unchecked	MR-P8 MR-9			
+D13-07-11	Media statistics and Control Center / Provide optional real-time statistics for	Decode time.	unchecked	MR-P8 MR-9			
+D13-07-12	Media statistics and Control Center / Provide optional real-time statistics for	Encode time.	unchecked	MR-P8 MR-9			
+D13-07-13	Media statistics and Control Center / Provide optional real-time statistics for	Rendering time.	unchecked	MR-P8 MR-9			
+D13-07-14	Media statistics and Control Center / Provide optional real-time statistics for	CPU usage.	unchecked	MR-P8 MR-9			
+D13-07-15	Media statistics and Control Center / Provide optional real-time statistics for	GPU usage.	unchecked	MR-P8 MR-9			
+D13-07-16	Media statistics and Control Center / Provide optional real-time statistics for	RAM usage.	unchecked	MR-P8 MR-9			
+D13-07-17	Media statistics and Control Center / Provide optional real-time statistics for	VRAM usage.	unchecked	MR-P8 MR-9			
+D13-07-18	Media statistics and Control Center / Provide optional real-time statistics for	Hardware acceleration status.	unchecked	MR-P8 MR-9			
+D13-07-19	Media statistics and Control Center	Integrate these metrics with Bridge Control Center.	unchecked	MR-P8 MR-9			
+D13-07-20	Media statistics and Control Center	Distinguish measured values, estimates and unavailable metrics.	unchecked	MR-P8 MR-9			
+D13-07-21	Media statistics and Control Center	Avoid expensive continuous monitoring when statistics are not visible.	unchecked	MR-P8 MR-9			
+D13-08-01	Network adaptation and audio protection / Preserve and improve	Adaptive bitrate.	unchecked	MR-P8			
+D13-08-02	Network adaptation and audio protection / Preserve and improve	Congestion control.	unchecked	MR-P8			
+D13-08-03	Network adaptation and audio protection / Preserve and improve	Jitter buffering.	unchecked	MR-P8			
+D13-08-04	Network adaptation and audio protection / Preserve and improve	Packet-loss recovery.	unchecked	MR-P8			
+D13-08-05	Network adaptation and audio protection / Preserve and improve	Network switching.	unchecked	MR-P8			
+D13-08-06	Network adaptation and audio protection / Preserve and improve	Reconnection.	unchecked	MR-P8			
+D13-08-07	Network adaptation and audio protection / Preserve and improve	Regional SFU routing.	unchecked	MR-P8			
+D13-08-08	Network adaptation and audio protection / Preserve and improve	Audio prioritization.	unchecked	MR-P8			
+D13-08-09	Network adaptation and audio protection / Preserve and improve	Video recovery.	unchecked	MR-P8			
+D13-08-10	Network adaptation and audio protection / Preserve and improve	Synchronization between audio and video.	unchecked	MR-P8			
+D13-08-11	Network adaptation and audio protection	Test constrained bandwidth, unstable connections, packet loss, high latency and temporary disconnections.	unchecked	MR-P8			
+D13-08-12	Network adaptation and audio protection	Prevent video recovery from degrading audio quality.	unchecked	MR-P8			
+D13-08-13	Network adaptation and audio protection	Preserve all existing security boundaries and media acceptance thresholds.	unchecked	MR-P8			
+D13-09-01	Media security	Preserve all previously approved communication security requirements.	unchecked	MR-P8			
+D13-09-02	Media security / Verify	Authorized stream access.	unchecked	MR-P8			
+D13-09-03	Media security / Verify	Participant identity.	unchecked	MR-P8			
+D13-09-04	Media security / Verify	Session authorization.	unchecked	MR-P8			
+D13-09-05	Media security / Verify	Encryption.	unchecked	MR-P8			
+D13-09-06	Media security / Verify	Permission revocation.	unchecked	MR-P8			
+D13-09-07	Media security / Verify	Unauthorized subscription prevention.	unchecked	MR-P8			
+D13-09-08	Media security / Verify	Stream isolation.	unchecked	MR-P8			
+D13-09-09	Media security / Verify	Recording consent.	unchecked	MR-P8			
+D13-09-10	Media security / Verify	Screen-sharing consent.	unchecked	MR-P8			
+D13-09-11	Media security / Verify	Secure reconnection.	unchecked	MR-P8			
+D13-09-12	Media security / Verify	Fail-closed behavior.	unchecked	MR-10E-17			
+D13-09-13	Media security	MEDIA-11 must remain open until all remaining evidence and owner-controlled acceptance requirements are satisfied.	unchecked	MR-P8			
+D13-09-14	Media security	Preserve mediasoup 3.34.0 and existing acceptance thresholds unless an alternative is explicitly approved based on evidence.	unchecked	MR-P8			
+D13-09-15	Media security	Controller Pass must remain disabled by default until its complete security and physical-device acceptance requirements are satisfied.	unchecked	MR-P8			
+D13-09-16	Media security	Never bypass these restrictions to simplify development.	unchecked	MR-P8			
+D13-10-01	Appearance Studio integration / Support customization of	Video grid spacing.	unchecked	MR-P8 MR-6A			
+D13-10-02	Appearance Studio integration / Support customization of	Participant tile sizes.	unchecked	MR-P8 MR-6A			
+D13-10-03	Appearance Studio integration / Support customization of	Corner radii.	unchecked	MR-P8 MR-6A			
+D13-10-04	Appearance Studio integration / Support customization of	Participant name placement.	unchecked	MR-P8 MR-6A			
+D13-10-05	Appearance Studio integration / Support customization of	Active-speaker highlighting.	unchecked	MR-P8 MR-6A			
+D13-10-06	Appearance Studio integration / Support customization of	Video background colors.	unchecked	MR-P8 MR-6A			
+D13-10-07	Appearance Studio integration / Support customization of	Control placement.	unchecked	MR-P8 MR-6A			
+D13-10-08	Appearance Studio integration / Support customization of	Compact and expanded layouts.	unchecked	MR-P8 MR-6A			
+D13-10-09	Appearance Studio integration / Support customization of	Overlay visibility.	unchecked	MR-P8 MR-6A			
+D13-10-10	Appearance Studio integration / Support customization of	Animation preferences.	unchecked	MR-P8 MR-6A			
+D13-10-11	Appearance Studio integration / Support customization of	Default viewing mode.	unchecked	MR-P8 MR-6A			
+D13-10-12	Appearance Studio integration	Support all previously approved themes and layouts.	unchecked	MR-P8 MR-6A			
+D13-10-13	Appearance Studio integration	Preserve accessibility and mandatory security indicators.	unchecked	MR-P8 MR-6A			
+D13-11-01	Real performance benchmarks / Measure equivalent workloads using	Audio-only calls.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-02	Real performance benchmarks / Measure equivalent workloads using	One video stream.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-03	Real performance benchmarks / Measure equivalent workloads using	Two simultaneous video streams.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-04	Real performance benchmarks / Measure equivalent workloads using	Four simultaneous video streams.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-05	Real performance benchmarks / Measure equivalent workloads using	Eight simultaneous video streams.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-06	Real performance benchmarks / Measure equivalent workloads using	Sixteen simultaneous video streams where supported.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-07	Real performance benchmarks / Measure equivalent workloads using	Multiple screen shares.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-08	Real performance benchmarks / Measure equivalent workloads using	Video calls combined with text messaging.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-09	Real performance benchmarks / Measure equivalent workloads using	Video calls combined with games.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-10	Real performance benchmarks / Measure equivalent workloads using	Extended media sessions.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-11	Real performance benchmarks / Measure	CPU.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-12	Real performance benchmarks / Measure	RAM.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-13	Real performance benchmarks / Measure	GPU.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-14	Real performance benchmarks / Measure	VRAM.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-15	Real performance benchmarks / Measure	FPS.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-16	Real performance benchmarks / Measure	Frame times.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-17	Real performance benchmarks / Measure	Network bandwidth.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-18	Real performance benchmarks / Measure	Audio latency.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-19	Real performance benchmarks / Measure	Video latency.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-20	Real performance benchmarks / Measure	Dropped frames.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-21	Real performance benchmarks / Measure	Battery consumption.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-22	Real performance benchmarks / Measure	Thermal behavior.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-23	Real performance benchmarks	Compare hardware acceleration and software fallback under equivalent conditions.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-24	Real performance benchmarks / Preserve existing idle performance targets	RAM below 100 MB.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-25	Real performance benchmarks / Preserve existing idle performance targets	CPU below 0.5%.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-26	Real performance benchmarks / Preserve existing idle performance targets	Cold startup below one second.	unchecked	MR-8-03			
+D13-11-27	Real performance benchmarks / Preserve existing idle performance targets	No unnecessary idle rendering.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-28	Real performance benchmarks	Define separate evidence-backed resource budgets for active media workloads.	unchecked	MR-P8 MR-3D MR-8			
+D13-11-29	Real performance benchmarks	Do not confuse idle performance targets with active video-call resource requirements.	unchecked	MR-P8 MR-3D MR-8			
+D13-12-01	Cross-platform acceptance / Verify actual functionality on	Windows.	unchecked	MR-P8			
+D13-12-02	Cross-platform acceptance / Verify actual functionality on	macOS ARM64.	unchecked	MR-P8			
+D13-12-03	Cross-platform acceptance / Verify actual functionality on	Linux X11.	unchecked	MR-P8			
+D13-12-04	Cross-platform acceptance / Verify actual functionality on	Linux Wayland.	unchecked	MR-P8			
+D13-12-05	Cross-platform acceptance / Verify actual functionality on	Android.	unchecked	MR-P8			
+D13-12-06	Cross-platform acceptance / Verify actual functionality on	iOS.	unchecked	MR-P8			
+D13-12-07	Cross-platform acceptance / Verify actual functionality on	Chromium.	unchecked	MR-P8			
+D13-12-08	Cross-platform acceptance / Verify actual functionality on	Firefox.	unchecked	MR-P8			
+D13-12-09	Cross-platform acceptance / Verify actual functionality on	WebKit.	unchecked	MR-P8			
+D13-12-10	Cross-platform acceptance	Use physical cameras, microphones, displays and GPUs where required.	unchecked	MR-P8			
+D13-12-11	Cross-platform acceptance	Test actual media transmission between independent devices.	unchecked	MR-P8			
+D13-12-12	Cross-platform acceptance	Synthetic video tests are useful for regression testing but cannot replace real camera, screen-sharing and network acceptance.	unchecked	MR-P8			
+D13-12-13	Cross-platform acceptance	Capture screenshots, raw measurements and reproducible test evidence.	unchecked	MR-P8			
+D13-12-14	Cross-platform acceptance	Record unavailable hardware as an explicit acceptance blocker and continue all independent work.	unchecked	MR-P8			
+D13-13-01	Development continuity	Save this directive in the existing master requirements documents.	unchecked	MR-P8 MR-14R			
+D13-13-02	Development continuity	Preserve all earlier Bridge requirements and architecture decisions.	unchecked	MR-P8 MR-14R			
+D13-13-03	Development continuity	Do not restart completed implementations.	unchecked	MR-P8 MR-14R			
+D13-13-04	Development continuity	Do not create competing development branches.	unchecked	MR-P8 MR-14R			
+D13-13-05	Development continuity	Do not weaken existing tests or acceptance thresholds.	unchecked	MR-P8 MR-14R			
+D13-13-06	Development continuity	Do not introduce unnecessary dependencies or paid services.	unchecked	MR-P8 MR-14R			
+D13-13-07	Development continuity	Continue security, E2EE, native parity, Marketplace and all remaining P7–P10 development alongside this work.	unchecked	MR-P8 MR-14R			
+D13-13-08	Development continuity	Implement improvements in substantial, coherent development batches.	unchecked	MR-P8 MR-14R			
+D13-13-09	Development continuity	Do not repeatedly request routine approval.	unchecked	MR-P8 MR-14R			
+D13-13-10	Development continuity	Report implementation changes, screenshots, actual performance measurements, test results, CI status and remaining limitations in Turkish.	unchecked	MR-P8 MR-14R			
+D13-13-11	Development continuity	The objective is a professional, highly customizable, secure and exceptionally resource-efficient native voice, video and screen-sharing experience that can compete with leading communication platforms through measured technical quality rather than unsupported claims.	unchecked	MR-P8 MR-14R			

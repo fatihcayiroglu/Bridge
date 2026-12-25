@@ -38,3 +38,12 @@ Both versions in turn against the same server, four rounds each, 30 s at rest (A
 
 **Open:** the processor at rest is over the goal of 0.5 % in most rounds, before as well as after. The first start of a
 new build takes 2.2 to 2.5 s, before as well as after; later ones about 0.3 s.
+
+### Modules, Control Center, voice room (same evening)
+
+- `dark-modules.png`: the list of all modules. Only those are in it that exist in the native client.
+- `dark-center.png`, `dark-center-speed.png`: the Control Center. Processor and memory were missing on a full Mac of 8 GB: the
+  library says no memory is free there, and the reading was thrown away. Fixed in `shell/src/load.rs`.
+- `dark-voice.png`: a voice channel with three others (`bridge-voice/examples/voice_company.rs`). **The pictures are a test pattern**, made in
+  another process, encoded as VP8, sent through the SFU of a lab on the same computer and decoded in the client. That shows the
+  way through the program. It is no proof with real cameras, screens, networks or several computers.

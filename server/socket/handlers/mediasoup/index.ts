@@ -425,6 +425,8 @@ export function registerSFUHandlers(
             userId:      p.userId,
             displayName: p.displayName,
             avatarColor: p.avatarColor,
+            muted:       p.muted,
+            deafened:    p.deafened,
             producers: [...p.producers.entries()].map(([kind, prod]) => ({ kind, producerId: prod.id })),
           });
         }
@@ -620,6 +622,8 @@ export function registerSFUHandlers(
           userId:      p.userId,
           displayName: p.displayName,
           avatarColor: p.avatarColor,
+          muted:       p.muted,
+          deafened:    p.deafened,
           producers: [...p.producers.entries()].map(([kind, prod]) => ({ kind, producerId: prod.id })),
         });
       }

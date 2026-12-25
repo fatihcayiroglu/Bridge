@@ -62,6 +62,15 @@ const SIGNAL_CLEANUP_LIMIT: Duration = Duration::from_secs(2);
 const LOCAL_CLEANUP_LIMIT: Duration = Duration::from_secs(6);
 const AUDIO_QUEUE_FRAMES: usize = 4;
 
+/// Somebody else in the room, as they or the server say.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct About {
+    /// `#rrggbb`, behind their initials.
+    pub color: Option<String>,
+    pub muted: bool,
+    pub deafened: bool,
+}
+
 /// Media-level counters (no audio content).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct VoiceStats {
@@ -92,6 +101,12 @@ pub struct VoiceStats {
     pub video_errors: Vec<String>,
     /// The other people in the room: user id → display name.
     pub people: HashMap<String, String>,
+    /// What is known of them besides the name.
+    pub about: HashMap<String, About>,
+    /// Everything the others send, sound and pictures: producer id → user id.
+    pub owners: HashMap<String, String>,
+    /// When something could last be heard in the sound of a producer.
+    pub heard: HashMap<String, Instant>,
     /// Remote screens this client can show: producer id → user id.
     pub remote_screens: HashMap<String, String>,
 }
@@ -642,12 +657,39 @@ impl VoiceSession {
             let name = peer["displayName"].as_str().unwrap_or_default();
             let mut stats = self.stats.lock().unwrap();
             stats.people.insert(id.to_owned(), name.to_owned());
+            let about = stats.about.entry(id.to_owned()).or_default();
+            about.color = peer["avatarColor"].as_str().map(str::to_owned);
+            about.hear(peer);
         }
+    }
+
+    /// Tells the others whether this person can be heard and hears them.
+    pub async fn tell_state(&self, muted: bool, deafened: bool) -> Result<()> {
+        if self.stop.load(Ordering::Acquire) || self.rt.generation() != self.signaling_generation {
+            return Ok(());
+        }
+        let sends = |kind: VideoKind| {
+            let stats = self.stats.lock().unwrap();
+            stats.video_producers.contains_key(kind.producer_key())
+        };
+        let state = json!({
+            "channelId": self.channel_id,
+            "muted": muted,
+            "deafened": deafened,
+            "screensharing": sends(VideoKind::Screen),
+            "video": sends(VideoKind::Camera),
+        });
+        let told = self.rt.emit("voice:state-update", state).await;
+        told.map_err(|error| VoiceError::Protocol(error.to_string()))
     }
 
     /// The server reports the end of a producer only to those who consume it, so a client that cannot
     /// show the screen would never learn of it.
     fn note_screen(&self, producer_id: &str, kind: &Value, user_id: &Value) {
+        if let Some(user) = user_id.as_str() {
+            let owners = &mut self.stats.lock().unwrap().owners;
+            owners.insert(producer_id.to_owned(), user.to_owned());
+        }
         if crate::video::VIDEO_CODEC_BUILT
             && let (Some("screen"), Some(user)) = (kind.as_str(), user_id.as_str())
         {
@@ -669,6 +711,12 @@ impl VoiceSession {
         {
             return Ok(());
         }
+        if event == "voice:peer-state"
+            && let Some(user) = payload["userId"].as_str()
+            && let Some(about) = self.stats.lock().unwrap().about.get_mut(user)
+        {
+            about.hear(payload);
+        }
         if event == "sfu:peer-joined" {
             self.note_person(payload);
         }
@@ -677,7 +725,11 @@ impl VoiceSession {
         {
             let mut stats = self.stats.lock().unwrap();
             stats.people.remove(user);
+            stats.about.remove(user);
             stats.remote_screens.retain(|_, u| u != user);
+            stats.owners.retain(|_, u| u != user);
+            let VoiceStats { owners, heard, .. } = &mut *stats;
+            heard.retain(|producer, _| owners.contains_key(producer));
         }
         if event == "sfu:new-producer"
             && let Some(pid) = payload["producerId"].as_str()
@@ -712,7 +764,12 @@ impl VoiceSession {
         if event == "sfu:producer-closed"
             && let Some(pid) = payload["producerId"].as_str()
         {
-            self.stats.lock().unwrap().remote_screens.remove(pid);
+            {
+                let mut stats = self.stats.lock().unwrap();
+                stats.remote_screens.remove(pid);
+                stats.owners.remove(pid);
+                stats.heard.remove(pid);
+            }
             let sink = {
                 let mut v = self.video_recv.lock().unwrap();
                 v.pending.retain(|(p, _)| p != pid);
@@ -1282,6 +1339,23 @@ impl Gaps {
     }
 }
 
+impl About {
+    /// What is not said stays as it was.
+    fn hear(&mut self, said: &Value) {
+        self.muted = said["muted"].as_bool().unwrap_or(self.muted);
+        self.deafened = said["deafened"].as_bool().unwrap_or(self.deafened);
+    }
+}
+
+const HEARD_EVERY: Duration = Duration::from_millis(100);
+
+/// Louder than a quiet room (-42 dB of the loudest there can be).
+fn audible(pcm: &[i16]) -> bool {
+    const LEAST: f32 = 260.;
+    let sum: f32 = pcm.iter().map(|s| f32::from(*s) * f32::from(*s)).sum();
+    !pcm.is_empty() && sum / pcm.len() as f32 > LEAST * LEAST
+}
+
 /// Decodes what `track` sends into `sink` until `stop`, counted under `producer`.
 pub(crate) async fn receive_audio(
     track: Arc<TrackRemote>,
@@ -1292,15 +1366,23 @@ pub(crate) async fn receive_audio(
 ) {
     // Decode on a plain thread: the Opus decoder is not used across await points.
     let (tx, rx) = std::sync::mpsc::sync_channel::<Bytes>(AUDIO_QUEUE_FRAMES);
-    let (p2, sink2) = (producer.clone(), sink);
+    let (p2, sink2, heard) = (producer.clone(), sink, stats.clone());
     std::thread::spawn(move || {
         let Ok(mut dec) = opus::Decoder::new(48_000, opus::Channels::Mono) else {
             return;
         };
         let mut pcm = vec![0i16; 5760];
+        let mut told: Option<Instant> = None;
         while let Ok(payload) = rx.recv() {
             if let Ok(n) = dec.decode(&payload, &mut pcm, false) {
                 sink2.on_frame(&p2, &pcm[..n]);
+                // Often enough to see who speaks, and seldom enough not to wait for the lock.
+                let due = told.is_none_or(|at| at.elapsed() >= HEARD_EVERY);
+                if due && audible(&pcm[..n]) {
+                    let now = Instant::now();
+                    told = Some(now);
+                    heard.lock().unwrap().heard.insert(p2.clone(), now);
+                }
             }
         }
     });
@@ -1611,5 +1693,28 @@ mod gaps_tests {
         assert_eq!(lost(&[7, 9, 8]), 0, "late");
         assert_eq!(lost(&[65534, 65535, 1, 2]), 1, "the numbers begin anew");
         assert_eq!(lost(&[7, 7, 8]), 0, "twice");
+    }
+}
+
+#[cfg(test)]
+mod heard_tests {
+    use super::{About, audible};
+    use serde_json::json;
+
+    #[test]
+    fn what_is_not_said_stays() {
+        let mut about = About::default();
+        about.hear(&json!({ "muted": true }));
+        about.hear(&json!({ "deafened": true }));
+        assert!(about.muted && about.deafened);
+        about.hear(&json!({ "muted": false, "deafened": "no" }));
+        assert!(!about.muted && about.deafened);
+    }
+
+    #[test]
+    fn a_quiet_room_is_not_speech() {
+        assert!(!audible(&[]));
+        assert!(!audible(&[60; 960]));
+        assert!(audible(&[2000; 960]));
     }
 }

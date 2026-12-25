@@ -95,5 +95,6 @@ if (database) {
   const done = spawnSync('psql', [database, '-q'], { input: rows, encoding: 'utf8' });
   if (done.status !== 0) throw new Error(done.stderr);
 }
-writeFileSync(out, JSON.stringify({ username: deniz.username, password: deniz.password, server }), { mode: 0o600 });
-if (process.argv.includes('--stay')) { console.log('people stay online; stop me with Ctrl+C'); } else { for (const one of Object.values(people)) one.socket.close(); }
+writeFileSync(out, JSON.stringify({ username: deniz.username, password: deniz.password, server, voice: channels['Kamp Ateşi'], people: Object.values(people).map(({ username, password, displayName }) => ({ username, password, displayName })) }), { mode: 0o600 });
+// The server takes ten connections from one address: the one who is photographed and those of `voice_company` come by themselves.
+if (process.argv.includes('--stay')) { for (const one of [deniz, mira, selin, bora]) one.socket.close(); console.log('people stay online; stop me with Ctrl+C'); } else { for (const one of Object.values(people)) one.socket.close(); }

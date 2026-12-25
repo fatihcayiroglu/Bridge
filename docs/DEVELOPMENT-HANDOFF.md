@@ -24,6 +24,22 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `scripts/multinode/lib` (reads `/proc`), two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-25, evening (Apple M2): modules, Control Center, people in voice rooms, video on macOS
+
+- **Directive 13** (voice, video, screen sharing) is in `MASTER-DIRECTIVES.md`, rows `D13-…`.
+- **Modules** (`ui/modules.rs`): list on `secondary-j`, favourites on the rail, last used, own order, saved in the look.
+- **Control Center** (`ui/center.rs`, `ui/vitals.rs`): pages, what needs attention, heat (macOS), name and memory of the graphics card.
+- **Voice rooms**: who is in the channel, who speaks (from the sound that arrives), who is muted. The native client now tells the
+  others when it mutes (it never did), and the server tells who enters who is muted (`sfu:joined`, `existingPeers`).
+- **Video on macOS**: feature `macos-vp8`, `scripts/macos-vp8.sh cargo build …` with `brew install libvpx`; linked statically. Receiving works;
+  **camera and screen of a Mac cannot be sent yet** (needs AVFoundation and ScreenCaptureKit). Not in a CI build yet.
+- **Server**: names of categories stay as they were written (`routes/categories.ts`); `routes/servers/channels.ts` still writes the old
+  `category` field in capitals.
+- **Pictures of a voice room**: `scripts/look-fixture.mjs … --stay`, then `voice_company URL FILE SECONDS`. The server takes ten connections
+  from one address.
+- **Next**: the six ways to watch (D13-02), controls for people (D13-03), no decoding of what nobody sees (D13-06), statistics
+  (D13-07), capture on macOS (D13-04), measurements with 1 to 16 pictures (D13-11); then the marketplace in the native client.
+
 ## Batch of 2026-12-25, later that night (Apple M2): directives 11 and 12, the look of the native client
 
 - **Directives 11 and 12** are in `MASTER-DIRECTIVES.md`, word for word, with rows `D11-…` and `D12-…` in the register.

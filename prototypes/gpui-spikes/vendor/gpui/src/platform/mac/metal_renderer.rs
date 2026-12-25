@@ -128,6 +128,15 @@ pub struct PathRasterizationVertex {
 }
 
 impl MetalRenderer {
+    pub fn device_name(&self) -> String {
+        self.device.name().to_string()
+    }
+
+    /// What this process holds through Metal. On Apple silicon it is part of the ordinary memory.
+    pub fn graphics_memory(&self) -> u64 {
+        self.device.current_allocated_size() as u64
+    }
+
     pub fn new(instance_buffer_pool: Arc<Mutex<InstanceBufferPool>>) -> Self {
         // Prefer low‐power integrated GPUs on Intel Mac. On Apple
         // Silicon, there is only ever one GPU, so this is equivalent to

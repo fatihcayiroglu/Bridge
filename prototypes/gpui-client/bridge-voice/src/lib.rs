@@ -28,7 +28,7 @@ mod session;
 pub mod video;
 
 pub use audio::{AudioSink, AudioSource, MeterSink, PeerLevel, SilenceSource, ToneSource};
-pub use session::{VoiceSession, VoiceStats, rtp_capabilities};
+pub use session::{About, VoiceSession, VoiceStats, rtp_capabilities};
 
 #[derive(Debug, thiserror::Error)]
 pub enum VoiceError {

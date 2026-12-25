@@ -8,7 +8,7 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use bridge_net::{Realtime, RealtimeEvent};
@@ -24,11 +24,13 @@ use crate::{
     backend::TalkControl,
     control::Room,
     media::{self, CaptureAction, CaptureStatus, CaptureTarget},
-    state::{AudioLevels, NetEvent, VoicePhase, VoiceUi},
+    state::{AudioLevels, NetEvent, VoicePerson, VoicePhase, VoiceUi},
     video::{VideoSessionSink, VideoTiles},
 };
 
 const STATS_INTERVAL: Duration = Duration::from_millis(500);
+/// How often it is looked who speaks.
+const LISTEN_EVERY: Duration = Duration::from_millis(150);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct JoinVoice {
@@ -100,6 +102,10 @@ pub(crate) trait VoiceDriver: Send + Sync {
         async { Ok(()) }
     }
     fn reap_capture(&self, _session: &Self::Session) -> impl Future<Output = ()> + Send {
+        async {}
+    }
+    /// Tell the others in the room when this person mutes or deafens themself.
+    fn tell_state(&self, _session: &Self::Session) -> impl Future<Output = ()> + Send {
         async {}
     }
     fn stats(&self, session: &Self::Session) -> VoiceStats;
@@ -202,7 +208,12 @@ pub(crate) struct NativeSession {
     voice: Arc<VoiceSession>,
     video: Option<Arc<VideoSessionSink>>,
     node: Option<NodeSocket>,
+    /// What the others were last told of this person, and to how many it was told.
+    told: Mutex<Option<Told>>,
 }
+
+/// Muted, deafened, shares a screen, shows a camera, and how many others there are.
+type Told = (bool, bool, bool, bool, usize);
 
 impl NativeVoice {
     /// Connect to the server that has the room, and pass on what it says about it.
@@ -261,7 +272,11 @@ impl NativeVoice {
 pub(crate) fn is_room_event(event: &str) -> bool {
     matches!(
         event,
-        "sfu:new-producer" | "sfu:producer-closed" | "sfu:peer-joined" | "sfu:peer-left"
+        "sfu:new-producer"
+            | "sfu:producer-closed"
+            | "sfu:peer-joined"
+            | "sfu:peer-left"
+            | "voice:peer-state"
     )
 }
 
@@ -354,7 +369,12 @@ impl VoiceDriver for NativeVoice {
         } else {
             None
         };
-        Ok(NativeSession { voice, video, node })
+        Ok(NativeSession {
+            voice,
+            video,
+            node,
+            told: Mutex::default(),
+        })
     }
 
     fn set_talk_admission(&self, attempt: Option<u64>) {
@@ -453,6 +473,23 @@ impl VoiceDriver for NativeVoice {
             .map_err(|error| error.to_string())
     }
 
+    async fn tell_state(&self, session: &Self::Session) {
+        let stats = session.voice.stats();
+        let sends = |key| stats.video_producers.contains_key(key);
+        let (muted, deafened) = (self.controls.muted(), self.controls.deafened());
+        // Who enters later has not heard it, so it is said again.
+        let now = (
+            muted,
+            deafened,
+            sends("screen"),
+            sends("video"),
+            stats.people.len(),
+        );
+        if session.told.lock().unwrap().replace(now) != Some(now) {
+            let _ = session.voice.tell_state(muted, deafened).await;
+        }
+    }
+
     async fn reap_capture(&self, session: &Self::Session) {
         let stats = session.voice.stats();
         for key in stats
@@ -467,7 +504,15 @@ impl VoiceDriver for NativeVoice {
     }
 
     fn stats(&self, session: &Self::Session) -> VoiceStats {
-        session.voice.stats()
+        let stats = session.voice.stats();
+        if let Some(video) = &session.video {
+            for (producer, user) in &stats.owners {
+                if let Some(name) = stats.people.get(user).filter(|name| !name.is_empty()) {
+                    video.name(producer, name);
+                }
+            }
+        }
+        stats
     }
 }
 
@@ -482,6 +527,35 @@ pub(crate) fn room_of(request: &JoinVoice, generation: u32, stats: &VoiceStats) 
         people: stats.people.clone().into_iter().collect(),
         screens: stats.remote_screens.values().cloned().collect(),
     }
+}
+
+/// Somebody is shown as speaking until this long after the last sound: words have gaps.
+const SPEAKS: Duration = Duration::from_millis(600);
+
+/// The others in the room by name, and who of them can be heard.
+fn people_of(stats: &VoiceStats) -> Vec<VoicePerson> {
+    let speaks = |id: &str| {
+        let lately = |at: &Instant| at.elapsed() < SPEAKS;
+        let mut heard = stats.heard.iter().filter(|(_, at)| lately(at));
+        heard.any(|(producer, _)| stats.owners.get(producer).is_some_and(|user| user == id))
+    };
+    let about = |id: &str| stats.about.get(id);
+    let color = |id: &str| {
+        let color = about(id)?.color.as_deref()?.strip_prefix('#')?;
+        (color.len() == 6).then(|| u32::from_str_radix(color, 16).ok())?
+    };
+    let mut people: Vec<_> = (stats.people.iter())
+        .map(|(id, name)| VoicePerson {
+            id: id.clone(),
+            name: name.clone(),
+            color: color(id),
+            muted: about(id).is_some_and(|about| about.muted),
+            deafened: about(id).is_some_and(|about| about.deafened),
+            speaking: speaks(id),
+        })
+        .collect();
+    people.sort_by(|a, b| (a.name.to_lowercase(), &a.id).cmp(&(b.name.to_lowercase(), &b.id)));
+    people
 }
 
 fn publish(
@@ -662,6 +736,9 @@ async fn poll_session<D: VoiceDriver>(
     let mut tick =
         tokio::time::interval_at(tokio::time::Instant::now() + STATS_INTERVAL, STATS_INTERVAL);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut listen = tokio::time::interval(LISTEN_EVERY);
+    listen.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut people: Vec<VoicePerson> = vec![];
     let mut capture: Option<PendingCapture<'_>> = None;
     let mut producer: Option<Pin<Box<dyn Future<Output = ()> + Send + '_>>> = None;
     let mut stops = VecDeque::new();
@@ -714,6 +791,20 @@ async fn poll_session<D: VoiceDriver>(
                     let _ = ui.send(NetEvent::CaptureError { attempt: request.attempt, error });
                 }
             }
+            // Said only when it changes: a silent room draws nothing.
+            _ = listen.tick() => {
+                let now = people_of(&driver.stats(session));
+                if people != now {
+                    let event = NetEvent::VoicePeople { attempt: request.attempt, people: now.clone() };
+                    let _ = ui.send(event);
+                    people = now;
+                }
+                tokio::select! {
+                    biased;
+                    _ = control.changed() => return false,
+                    _ = driver.tell_state(session) => {}
+                }
+            }
             _ = tick.tick() => {
                 if driver.lost(session) {
                     return true;
@@ -760,6 +851,29 @@ async fn poll_session<D: VoiceDriver>(
 mod tests {
     use super::*;
     use tokio::sync::oneshot;
+
+    #[test]
+    fn who_was_heard_lately_speaks() {
+        let mut stats = VoiceStats::default();
+        for (id, name) in [("u1", "Zoe"), ("u2", "ada"), ("u3", "Bora")] {
+            stats.people.insert(id.into(), name.into());
+        }
+        stats.owners.insert("p1".into(), "u1".into());
+        stats.owners.insert("p2".into(), "u2".into());
+        stats.heard.insert("p1".into(), Instant::now());
+        let long_ago = Instant::now().checked_sub(SPEAKS * 2).unwrap();
+        stats.heard.insert("p2".into(), long_ago);
+        let silent = bridge_voice::About {
+            color: Some("#1ac59e".into()),
+            muted: true,
+            deafened: false,
+        };
+        stats.about.insert("u3".into(), silent);
+        let people = people_of(&stats);
+        assert_eq!((people[1].color, people[1].muted), (Some(0x1ac59e), true));
+        let seen: Vec<_> = people.iter().map(|p| (&*p.name, p.speaking)).collect();
+        assert_eq!(seen, [("ada", false), ("Bora", false), ("Zoe", true)]);
+    }
 
     type TestResult = Result<u64, String>;
     /// A session whose own connection is gone.

@@ -8,7 +8,7 @@ use std::{ffi::c_void, mem::MaybeUninit, ptr, time::Instant};
 
 #[cfg(target_os = "windows")]
 use super::vpx_ffi_windows as vpx;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use vpx_sys as vpx; // crate env-libvpx-sys
 
 use super::frame::I420Frame;

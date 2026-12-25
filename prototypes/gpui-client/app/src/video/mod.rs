@@ -2,7 +2,7 @@
 //!
 //! Path per picture: the decode thread (bridge-voice) hands an I420 frame to [`VideoTiles`], which
 //! converts it ONCE to BGRA on that same thread and wraps it in an `Arc<RenderImage>`. The view
-//! draws the newest image with `img()`. It releases images it previously
+//! paints the newest image. It releases images it previously
 //! presented from the atlas. Unpresented frames can be dropped immediately.
 
 use std::{
@@ -14,7 +14,7 @@ use std::{
 };
 
 use bridge_voice::video::{I420Frame, VideoKind, VideoSink, VideoSource};
-use gpui::{ObjectFit, RenderImage, Window, div, img, prelude::*, px};
+use gpui::{ObjectFit, RenderImage, Window, div, prelude::*, px};
 
 /// The newest picture of one remote producer.
 pub struct Tile {
@@ -285,47 +285,122 @@ impl Render for VideoGrid {
                 let _ = window.drop_image(image);
             }
         }
+        // A screen is there to be read: it gets the room, faces stand below it.
+        let screens = tiles
+            .iter()
+            .filter(|(_, kind, ..)| *kind == VideoKind::Screen);
+        let screens = screens.count();
+        let faces = tiles.split_off(screens);
+        let room = f32::from(window.viewport_size().height);
+        let (large, small) = match (screens, faces.len()) {
+            (0, 0) => (0., 0.),
+            (0, _) => (0., room * 0.42),
+            (_, 0) => (room * 0.5, 0.),
+            _ => (room * 0.42, (room * 0.16).max(96.)),
+        };
+        let one_line = screens > 0;
         div()
             .id("remote-video-grid")
-            .when(!tiles.is_empty(), |grid| {
+            .when(large + small > 0., |grid| {
                 grid.w_full()
-                    .max_h(px(234.))
                     .flex_none()
-                    .overflow_y_scroll()
-                    .child(div().flex().flex_wrap().gap(px(6.)).p(px(6.)).children(
-                        tiles.into_iter().map(|(producer, kind, image, name)| {
-                            let (w, h) = if kind == VideoKind::Screen {
-                                (px(384.), px(216.))
-                            } else {
-                                (px(256.), px(144.))
-                            };
-                            div()
-                                .id(gpui::SharedString::from(format!("video-{producer}")))
-                                .w(w)
-                                .h(h)
-                                .bg(gpui::rgb(0x000000))
-                                .relative()
-                                .child(img(image).size_full().object_fit(ObjectFit::Contain))
-                                .children(name.map(|name| {
-                                    div()
-                                        .absolute()
-                                        .left_1()
-                                        .bottom_1()
-                                        .px_1()
-                                        .rounded(px(3.))
-                                        .bg(gpui::rgba(0x000000b0))
-                                        .text_size(crate::kit::text(crate::kit::LABEL))
-                                        .child(name)
-                                }))
-                        }),
-                    ))
+                    .flex()
+                    .flex_col()
+                    .gap(px(GAP))
+                    .p(px(GAP))
+                    .children((!tiles.is_empty()).then(|| lines(tiles, large, false)))
+                    .children((!faces.is_empty()).then(|| lines(faces, small, one_line)))
             })
     }
+}
+
+const GAP: f32 = 8.;
+
+type Shown = (String, VideoKind, Arc<RenderImage>, Option<String>);
+
+/// How many stand in a line, so that the pictures become as large as they can.
+fn columns(count: usize, one_line: bool) -> usize {
+    match count {
+        _ if one_line => count.max(1),
+        0 | 1 => 1,
+        n => (n as f32).sqrt().ceil() as usize,
+    }
+}
+
+/// Pictures in lines of the same length that share `height`.
+fn lines(tiles: Vec<Shown>, height: f32, one_line: bool) -> gpui::Div {
+    let across = columns(tiles.len(), one_line);
+    let down = tiles.len().div_ceil(across) as f32;
+    let high = ((height - GAP * (down - 1.)) / down).max(1.);
+    let mut left = tiles.into_iter().peekable();
+    let mut all = div().w_full().h(px(height)).flex().flex_col().gap(px(GAP));
+    while left.peek().is_some() {
+        let line = left.by_ref().take(across).map(|shown| tile(shown, high));
+        all = all.child(
+            div()
+                .flex_none()
+                .h(px(high))
+                .flex()
+                .gap(px(GAP))
+                .children(line.collect::<Vec<_>>()),
+        );
+    }
+    all
+}
+
+fn tile((producer, _, image, name): Shown, high: f32) -> impl IntoElement {
+    let round = crate::kit::corner(crate::kit::ROUND);
+    div()
+        .id(gpui::SharedString::from(format!("video-{producer}")))
+        .flex_1()
+        .min_w_0()
+        .h(px(high))
+        .rounded(round)
+        .overflow_hidden()
+        .bg(gpui::rgb(0x000000))
+        .relative()
+        .child(
+            // Not `img`: that takes the height of the picture's own shape and is cut off.
+            gpui::canvas(
+                |_, _, _| {},
+                move |bounds, _, window, _| {
+                    let whole = ObjectFit::Contain.get_bounds(bounds, image.size(0));
+                    let _ = window.paint_image(whole, gpui::Corners::default(), image, 0, false);
+                },
+            )
+            .size_full(),
+        )
+        .children(name.map(|name| {
+            div()
+                .absolute()
+                .left_2()
+                .bottom_2()
+                .max_w(gpui::relative(0.9))
+                .truncate()
+                .px_2()
+                .py_0p5()
+                .rounded(crate::kit::corner(crate::kit::SMALL))
+                .bg(gpui::rgba(0x000000c0))
+                .text_color(gpui::rgb(0xffffff))
+                .text_size(crate::kit::text(crate::kit::LABEL))
+                .child(name)
+        }))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pictures_share_the_room() {
+        let across = |n| super::columns(n, false);
+        assert_eq!([1, 2, 3, 4, 5, 9, 10].map(across), [1, 2, 2, 2, 3, 3, 4]);
+        assert_eq!(
+            super::columns(5, true),
+            5,
+            "faces below a screen stand in one line"
+        );
+    }
 
     #[test]
     fn tiles_drop_unpainted_pictures_as_soon_as_they_are_replaced() {

@@ -9,6 +9,29 @@ use crate::icons::{Icon, icon};
 use crate::social::view::{line, part, row, when};
 use crate::storage::{self, Pile};
 
+/// The pages of the control center.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum CenterPage {
+    #[default]
+    Overview,
+    Speed,
+    Connection,
+    Security,
+    Privacy,
+    Storage,
+}
+
+impl CenterPage {
+    const ALL: [(CenterPage, Icon, Msg); 6] = [
+        (CenterPage::Overview, Icon::Grid, Msg::CenterOverview),
+        (CenterPage::Speed, Icon::Screen, Msg::CenterSpeed),
+        (CenterPage::Connection, Icon::Globe, Msg::CenterConnection),
+        (CenterPage::Security, Icon::ShieldCheck, Msg::Security),
+        (CenterPage::Privacy, Icon::User, Msg::CenterPrivacy),
+        (CenterPage::Storage, Icon::Box, Msg::CenterStorage),
+    ];
+}
+
 /// Something that is so, and whether that is good.
 fn fact(good: Option<bool>, words: impl Into<String>) -> gpui::Div {
     let (sign, paint) = match good {
@@ -68,14 +91,109 @@ impl ClientView {
     }
 
     pub(super) fn center_panel(&self, cx: &Context<Self>) -> AnyElement {
-        super::manage::page("center-panel")
-            .gap_3()
-            .child(self.safety_part(cx))
-            .child(self.privacy_part(cx))
-            .children(self.vitals_part())
-            .child(self.speed_part(cx))
-            .children(self.storage_part(cx))
+        let open = self.shell.center;
+        let tabs = CenterPage::ALL.into_iter().map(|(page, sign, msg)| {
+            let (on, name) = (page == open, i18n::t(msg));
+            let color = theme::rgb(if on { theme::STRONG } else { theme::MUTED });
+            let look = kit::chip(name, on)
+                .gap_1p5()
+                .child(icon(sign, 15., color))
+                .flex_row_reverse();
+            let press = Press::new(format!("center-page-{page:?}"), name).on(on);
+            self.press(look, press, cx, move |v, _, cx| {
+                v.shell.center = page;
+                cx.notify();
+            })
+        });
+        let body = super::manage::page("center-panel").gap_3();
+        let body = match open {
+            CenterPage::Overview => body.child(self.attention(cx)).child(self.gauge_tiles()),
+            CenterPage::Speed => body.children(self.vitals_part()).child(self.speed_part(cx)),
+            CenterPage::Connection => body.child(self.connection_part()),
+            CenterPage::Security => body.child(self.safety_part(cx)),
+            CenterPage::Privacy => body.child(self.privacy_part(cx)),
+            CenterPage::Storage => body.children(self.storage_part(cx)),
+        };
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .flex_wrap()
+                    .gap_1()
+                    .px_3()
+                    .pt_1()
+                    .children(tabs),
+            )
+            .child(div().flex_1().min_h_0().child(body))
             .into_any_element()
+    }
+
+    /// What somebody should look at, and the way there. Nothing is invented to fill it.
+    fn attention(&self, cx: &Context<Self>) -> gpui::Div {
+        let t = i18n::t;
+        let mut found: Vec<(String, &'static str, CenterPage)> = vec![];
+        if forms::line_to(&self.state.address) == Some(Line::Open) {
+            found.push((t(Msg::LineOpen).into(), "line", CenterPage::Security));
+        }
+        let security = &self.state.social.security.list;
+        if security.items.is_some() && !self.state.social.security.two_factor() {
+            let words = format!("{}: {}", t(Msg::TwoFactor), t(Msg::TwoFactorIsOff));
+            found.push((words, "factor", CenterPage::Security));
+        }
+        if !self
+            .state
+            .own_email()
+            .is_some_and(|(_, confirmed)| confirmed)
+        {
+            let words = format!("{}: {}", t(Msg::AccountEmail), t(Msg::EmailNone));
+            let words = match self.state.own_email() {
+                Some((email, _)) => i18n::tf(Msg::EmailUnconfirmed, &[("email", email)]),
+                None => words,
+            };
+            found.push((words, "email", CenterPage::Security));
+        }
+        if let Some(unkept) = self.unkept {
+            let words = t(unkept.why.words()).into();
+            found.push((words, "drafts", CenterPage::Storage));
+        }
+        if self.too_warm() {
+            let words = format!("{}: {}", t(Msg::VitalHeat), t(Msg::HeatSerious));
+            found.push((words, "heat", CenterPage::Speed));
+        }
+        // An account that could not be read is not a safe one.
+        let unread = security.items.is_none();
+        let card = match found.is_empty() && !unread {
+            true => part(Icon::ShieldCheck, theme::GOOD, Msg::CenterAllGood),
+            false => part(Icon::Info, theme::SIGN, Msg::CenterAttention),
+        };
+        let unread = unread.then(|| {
+            let failed = security.error.is_some();
+            let words = if failed {
+                Msg::SecurityLoadFailed
+            } else {
+                Msg::Loading
+            };
+            fact(None, t(words))
+        });
+        let lines = found.into_iter().map(|(words, key, page)| {
+            let look = self.small(format!("center-see-{key}"), Msg::CenterSee, "", cx, {
+                move |v, cx| {
+                    v.shell.center = page;
+                    cx.notify();
+                }
+            });
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(fact(Some(false), words).flex_1().min_w_0())
+                .child(look)
+        });
+        card.children(unread).children(lines)
     }
 
     fn safety_part(&self, cx: &Context<Self>) -> gpui::Div {
@@ -115,11 +233,23 @@ impl ClientView {
                 )
             }
         };
+        let sessions = security.items.as_ref().and_then(|p| p.sessions.as_ref());
+        let sessions = sessions.map(|all| {
+            let n = all.sessions.len().to_string();
+            fact(None, i18n::tf(Msg::CenterSessions, &[("n", &n)]))
+        });
+        let own_keys = match (&self.state.sealed.code, self.state.sealed.off) {
+            (Some(_), _) => fact(Some(true), t(Msg::CenterKeysReady)),
+            (None, Some(_)) => fact(Some(false), t(Msg::CenterKeysMissing)),
+            (None, None) => fact(None, t(Msg::CenterKeysUnused)),
+        };
         part(Icon::ShieldCheck, theme::SIGN, Msg::Security)
             .children(way)
             .child(fact(None, t(Msg::ServerReads)))
             .child(second)
             .child(email)
+            .children(sessions)
+            .child(own_keys)
             .child(row().child(self.lead(Panel::Security, Msg::Security, cx)))
     }
 
@@ -136,6 +266,7 @@ impl ClientView {
     fn speed_part(&self, cx: &Context<Self>) -> gpui::Div {
         part(Icon::Screen, theme::SIGN, Msg::CenterSpeed)
             .child(line(self.pace_words(), theme::TEXT))
+            .children(self.power_facts())
             .children(self.load_view())
             .child(row().child(self.lead(Panel::Appearance, Msg::Appearance, cx)))
     }
@@ -233,6 +364,9 @@ mod tests {
         });
         cx.simulate_resize(gpui::size(px(1300.), px(1600.)));
         view.update(cx, |v, cx| v.toggle_panel(Panel::Center, cx));
+        assert!(there(&view, cx, "center-see-email"));
+        assert!(!there(&view, cx, "center-clear"));
+        press(&view, cx, "center-page-Storage");
         assert!(there(&view, cx, "center-clear"));
         press(&view, cx, "center-clear");
         assert!(!copy.exists());
@@ -241,6 +375,7 @@ mod tests {
 
         // What is chosen here is the same as in the profile.
         while peer.commands.try_recv().is_ok() {}
+        press(&view, cx, "center-page-Privacy");
         press(&view, cx, "profile-friends");
         let sent = std::iter::from_fn(|| peer.commands.try_recv().ok());
         let sent = format!("{:?}", sent.collect::<Vec<_>>());
@@ -250,7 +385,12 @@ mod tests {
         press(&view, cx, "system-notices");
         assert_eq!(view.read_with(cx, |v, _| v.state.alerts.on()), !on);
 
-        for panel in [Panel::Security, Panel::Portability, Panel::Appearance] {
+        for (page, panel) in [
+            (CenterPage::Security, Panel::Security),
+            (CenterPage::Privacy, Panel::Portability),
+            (CenterPage::Speed, Panel::Appearance),
+        ] {
+            press(&view, cx, &format!("center-page-{page:?}"));
             press(&view, cx, &format!("center-{panel:?}"));
             view.update(cx, |v, cx| {
                 assert!(v.state.is_panel_open(panel));

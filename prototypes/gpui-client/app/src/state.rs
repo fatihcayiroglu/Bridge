@@ -674,6 +674,18 @@ pub struct VoiceUi {
     pub lost_rtp: u64,
 }
 
+/// Somebody else in the voice channel this person is in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VoicePerson {
+    pub id: String,
+    pub name: String,
+    /// Behind their initials.
+    pub color: Option<u32>,
+    pub muted: bool,
+    pub deafened: bool,
+    pub speaking: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConnState {
     Connecting,
@@ -784,6 +796,11 @@ pub enum NetEvent {
     },
     AudioDevices(AudioDevices),
     AudioLevels(AudioLevels),
+    /// Who else is in the voice channel, and who of them speaks.
+    VoicePeople {
+        attempt: u64,
+        people: Vec<VoicePerson>,
+    },
     CaptureTargets(CaptureChoices),
     CaptureStatus {
         attempt: u64,
@@ -1084,6 +1101,8 @@ pub struct AppState {
     pub notes: notes::Notes,
     pub call_seconds: u64,
     voice_attempt: u64,
+    /// The others in the voice channel. Empty while it is not connected.
+    pub voice_people: Vec<VoicePerson>,
     /// The attempt that was connected once: joining again in it is coming back.
     voice_heard: Option<u64>,
     local_talk_held: bool,
@@ -1289,6 +1308,7 @@ impl AppState {
         };
         self.voice_attempt += 1;
         self.world_return = None;
+        self.voice_people.clear();
         self.clear_talk_keys();
         self.clear_voice_activity();
         self.capture_status = CaptureStatus::default();
@@ -1309,6 +1329,25 @@ impl AppState {
             bitrate,
             listen,
         }]
+    }
+
+    /// The others in the voice channel `id`, as far as this person can know: only while they are in it.
+    pub fn people_in(&self, id: &str) -> &[VoicePerson] {
+        if self.voice_here(id) {
+            &self.voice_people
+        } else {
+            &[]
+        }
+    }
+
+    pub fn voice_here(&self, id: &str) -> bool {
+        self.voice_connected() && (self.voice.as_ref()).is_some_and(|v| v.channel_id == id)
+    }
+
+    /// Whether what this person says goes out and can be heard.
+    pub fn speaks(&self) -> bool {
+        const LEAST: u8 = 4;
+        self.voice_connected() && self.audio_levels.transmitting && self.audio_levels.mic >= LEAST
     }
 
     /// The voice channel was heard, and is being joined again after the connection was lost.
@@ -3485,6 +3524,7 @@ impl AppState {
                     && voice.phase == VoicePhase::Connected
                 {
                     voice.phase = VoicePhase::Joining;
+                    self.voice_people.clear();
                     voice.sent_frames = 0;
                     voice.peers = 0;
                     voice.received_rtp = 0;
@@ -3619,6 +3659,12 @@ impl AppState {
                 }
                 vec![]
             }
+            NetEvent::VoicePeople { attempt, people } => {
+                if attempt == self.voice_attempt && self.voice_connected() {
+                    self.voice_people = people;
+                }
+                vec![]
+            }
             NetEvent::Voice { attempt, status } => {
                 // Same-channel rejoin still needs a new attempt ID. A queued event
                 // cannot revive a cleared call or overwrite another attempt.
@@ -3636,6 +3682,7 @@ impl AppState {
                     let connected =
                         status.phase == VoicePhase::Connected && !self.voice_connected();
                     if status.phase != VoicePhase::Connected {
+                        self.voice_people.clear();
                         self.clear_talk_keys();
                         self.clear_voice_activity();
                         self.capture_status = CaptureStatus::default();

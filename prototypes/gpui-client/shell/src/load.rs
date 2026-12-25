@@ -56,12 +56,23 @@ impl Meter {
         let (own_memory, own_processor, processor) = self.used()?;
         let load = Load {
             memory: self.system.total_memory(),
-            memory_free: self.system.available_memory(),
+            memory_free: self.free(),
             own_memory,
             own_processor,
             processor,
         };
         (load.memory > 0 && load.memory_free > 0).then_some(load)
+    }
+
+    /// What programs can still get.
+    fn free(&self) -> u64 {
+        if cfg!(target_os = "macos") {
+            // `available_memory` takes the compressed memory off what is free, though it is in use
+            // already: on a full Mac of 8 GB it says nothing is left.
+            let used = self.system.used_memory();
+            return self.system.total_memory().saturating_sub(used);
+        }
+        self.system.available_memory()
     }
 
     /// The memory of this program, and what it and everything together took of the processors.
@@ -186,7 +197,7 @@ mod tests {
         let mut meter = Meter::default();
         let first = meter.read().expect("a reading");
         assert_eq!(first.processor, 0.);
-        assert!(first.memory_free <= first.memory);
+        assert!(first.memory_free > 0 && first.memory_free <= first.memory);
         assert!(first.own_memory > 0 && first.own_memory < first.memory);
         // Work, for longer than the system takes between two looks at a program.
         let until = std::time::Instant::now() + 2 * sysinfo::MINIMUM_CPU_UPDATE_INTERVAL;

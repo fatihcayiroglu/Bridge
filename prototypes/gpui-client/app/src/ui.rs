@@ -64,6 +64,7 @@ mod keeping;
 mod manage;
 mod menu;
 mod message;
+pub mod modules;
 mod notices;
 mod room;
 mod shell;
@@ -267,6 +268,7 @@ actions!(
         ToggleSearch,
         OpenPalette,
         ToggleSidebar,
+        OpenModules,
         SafeLook,
         OverlayClose
     ]
@@ -324,6 +326,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("enter", SearchSelect, Some(CTX_SEARCH)),
         KeyBinding::new("escape", SearchClose, Some(CTX_SEARCH)),
         KeyBinding::new("secondary-k", OpenPalette, r),
+        KeyBinding::new("secondary-j", OpenModules, r),
         KeyBinding::new("secondary-b", ToggleSidebar, r),
         // The way out of a look nobody can read. It works on every keyboard and in every field.
         KeyBinding::new("secondary-shift-f9", SafeLook, None),
@@ -2239,6 +2242,9 @@ impl ClientView {
     pub fn toggle_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
         self.state.toggle_panel(panel);
         if self.state.is_panel_open(panel) {
+            if let Some(module) = modules::Module::of(panel) {
+                self.used(module);
+            }
             let server = self.state.selected_server.clone().unwrap_or_default();
             let cmds = match panel {
                 Panel::None | Panel::Search | Panel::Appearance => vec![],
@@ -3108,6 +3114,9 @@ impl ClientView {
             }))
             .on_action(cx.listener(|v, _: &PrevServer, _, cx| v.step_server(-1, cx)))
             .on_action(cx.listener(|v, _: &OpenPalette, w, cx| v.open_palette(w, cx)))
+            .on_action(
+                cx.listener(|v, _: &OpenModules, w, cx| v.open_menu(menu::Overlay::Modules, w, cx)),
+            )
             .on_action(cx.listener(|v, _: &ToggleSidebar, w, cx| v.toggle_sidebar(w, cx)))
             .on_action(cx.listener(|v, _: &SafeLook, _, cx| v.safe_look(cx)))
             .child(Self::drags(cx))

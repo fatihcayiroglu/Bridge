@@ -1,8 +1,8 @@
 //! Reducer rules: navigation, history paging, optimistic send / ack / retry, reconnection refresh.
 use bridge_gpui_client::state::{
     AccessChange, AppState, CanvasEvent, ChessEvent, ChessPromotion, ChessState, Command,
-    ConnState, Delivery, DrawActivityEvent, NetEvent, Secret, SignIn, VoicePhase, VoiceUi,
-    WatchEvent,
+    ConnState, Delivery, DrawActivityEvent, NetEvent, Secret, SignIn, VoicePerson, VoicePhase,
+    VoiceUi, WatchEvent,
 };
 use bridge_net::{Channel, ChannelList, Message, MessagePage, Server, User};
 use bridge_shell::deeplink::DeepLink;
@@ -740,6 +740,39 @@ fn voice_that_was_lost_comes_back_and_does_not_begin() {
     s.leave_voice();
     s.join_voice("v1");
     assert!(!s.voice_returns(), "another time is a beginning again");
+}
+
+#[test]
+fn who_is_in_the_voice_channel_is_known_only_inside() {
+    let mut s = ready();
+    let one = |speaking| VoicePerson {
+        id: "u2".into(),
+        name: "Ada".into(),
+        color: None,
+        muted: false,
+        deafened: false,
+        speaking,
+    };
+    let said = |attempt, speaking| NetEvent::VoicePeople {
+        attempt,
+        people: vec![one(speaking)],
+    };
+    let attempt = voice_attempt(s.join_voice("v1"));
+    s.apply(said(attempt, false));
+    assert!(s.people_in("v1").is_empty(), "not connected yet");
+    s.apply(voice_status(attempt, "v1", VoicePhase::Connected));
+    s.apply(said(attempt, true));
+    s.apply(said(attempt + 1, false));
+    assert_eq!(s.people_in("v1"), [one(true)]);
+    assert!(s.people_in("v2").is_empty());
+    s.apply(NetEvent::Connection(ConnState::Reconnecting));
+    assert!(s.people_in("v1").is_empty());
+    s.apply(NetEvent::Connection(ConnState::Online));
+    s.apply(voice_status(attempt, "v1", VoicePhase::Connected));
+    assert!(s.people_in("v1").is_empty(), "nobody from before");
+    s.apply(said(attempt, false));
+    s.leave_voice();
+    assert!(s.people_in("v1").is_empty());
 }
 
 #[test]

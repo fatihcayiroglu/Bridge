@@ -136,6 +136,7 @@ impl ClientView {
                 window.focus(&self.composer.read(cx).focus_handle(cx));
             }
             "more" => self.open_menu(menu::Overlay::More, window, cx),
+            "modules" => self.open_menu(menu::Overlay::Modules, window, cx),
             "palette" => self.open_palette(window, cx),
             "wait" => {}
             _ => eprintln!("no such step: {what}"),

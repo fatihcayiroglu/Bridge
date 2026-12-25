@@ -20,6 +20,7 @@ use serde_json::{Map, Value, json};
 use crate::i18n::{self, Msg};
 use crate::state::{AppState, Panel};
 use crate::theme::{self, Accent, Mixed, Paint, Theme, Tint};
+use crate::ui::modules::{LIKED, Module};
 
 pub const VERSION: u64 = 1;
 const FORMAT: &str = "bridge-appearance";
@@ -197,6 +198,8 @@ pub struct Look {
     picks: [u8; PICKS.len()],
     pub fonts: [Option<String>; FONTS.len()],
     pub header: Vec<Panel>,
+    /// The parts of Bridge that stand on the rail, in the order the person wants.
+    pub modules: Vec<Module>,
     /// The picture behind the window, by the name it was stored under.
     pub picture: Option<String>,
 }
@@ -217,6 +220,7 @@ impl Default for Look {
                 Panel::Search,
                 Panel::Notifications,
             ],
+            modules: vec![],
             picture: None,
         }
     }
@@ -336,6 +340,9 @@ impl Look {
             let name = |panel: &Panel| HEADER.iter().find(|(_, p)| p == panel).map(|(n, _)| *n);
             out["header"] = self.header.iter().filter_map(name).collect();
         }
+        if !self.modules.is_empty() {
+            out["modules"] = self.modules.iter().map(|m| m.key()).collect();
+        }
         if let Some(picture) = &self.picture {
             out["picture"] = picture.as_str().into();
         }
@@ -435,6 +442,18 @@ impl Look {
                         match panel {
                             Some((_, p)) if !look.header.contains(p) => look.header.push(*p),
                             _ => unknown.push(format!("header.{name}").chars().take(80).collect()),
+                        }
+                    }
+                    true
+                }),
+                "modules" => value.as_array().is_some_and(|names| {
+                    look.modules.clear();
+                    for name in names.iter().filter_map(Value::as_str) {
+                        match Module::named(name) {
+                            Some(m) if !look.modules.contains(&m) && look.modules.len() < LIKED => {
+                                look.modules.push(m)
+                            }
+                            _ => unknown.push(format!("modules.{name}").chars().take(80).collect()),
                         }
                     }
                     true
@@ -1252,6 +1271,7 @@ mod tests {
             theme: Some(Theme::Midnight),
             tint: Tint::Own(0x33aa77),
             header: vec![Panel::Search, Panel::Events],
+            modules: vec![Module::World, Module::Center],
             picture: Some("00ff00ff00ff00ff".into()),
             ..Look::default()
         };

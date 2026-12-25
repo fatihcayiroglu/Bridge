@@ -2673,3 +2673,298 @@ neither of these two may be missing.
 > Do not repeatedly request routine approval.
 > Report actual implementation changes, before-and-after screenshots, performance measurements, test results, CI status and remaining issues in Turkish.
 > The objective is to make Bridge a visually distinctive, premium, accessible, highly customizable and exceptionally lightweight social operating platform, with consistent quality across every approved module.
+
+## 13. Advanced native voice, video and screen sharing (2026-12-25)
+
+> BRIDGE — ADVANCED NATIVE VOICE, VIDEO AND SCREEN-SHARING EXPERIENCE
+> Continue all existing Bridge master directives and supplementary requirements. This directive extends the current media implementation without replacing previous requirements or restarting completed work.
+> 1. Audit the current implementation
+> Review the latest screenshots and existing native media implementation.
+> The current interface displays multiple video streams, but the streams occupy excessive vertical space and the second stream appears disproportionately compressed.
+> Investigate and resolve:
+>
+> * Incorrect video aspect ratios.
+> * Cropped or stretched video.
+> * Excessive vertical space consumption.
+> * Inconsistent stream dimensions.
+> * Layout behavior when multiple users broadcast simultaneously.
+> * Resizing behavior.
+> * Rendering quality.
+> * Frame synchronization.
+> * Interaction between video streams and text conversations.
+>
+> Determine whether the current synthetic video frames are generated locally or transported through the actual media pipeline.
+> Do not claim real media acceptance based solely on synthetic screenshots.
+> 2. Advanced viewing modes
+> Implement six selectable viewing modes:
+> Grid Mode
+>
+> * Automatically arrange multiple video streams.
+> * Adapt the grid to participant count and window dimensions.
+> * Preserve each stream's aspect ratio.
+>
+> Focus Mode
+>
+> * Enlarge the selected participant or screen share.
+> * Display other participants as smaller thumbnails.
+> * Allow manual selection and optional active-speaker switching.
+>
+> Theater Mode
+>
+> * Allocate most available space to the selected stream.
+> * Keep conversation and participant panels accessible.
+>
+> Picture-in-Picture Mode
+>
+> * Provide a movable and resizable video window.
+> * Support continued viewing while navigating other Bridge modules.
+> * Provide optional always-on-top behavior where supported.
+>
+> Fullscreen Mode
+>
+> * Support individual streams and the complete video grid.
+> * Support keyboard shortcuts and reliable exit behavior.
+> * Support multiple monitors.
+>
+> Compact Mode
+>
+> * Prioritize text conversations.
+> * Display small video previews.
+> * Allow previews to be expanded without leaving the conversation.
+>
+> Remember user preferences locally and integrate them with Bridge Spaces and Appearance Studio.
+> 3. Advanced participant controls
+> Implement or complete:
+>
+> * Active speaker indicators.
+> * Microphone mute indicators.
+> * Speaker mute indicators.
+> * Camera status.
+> * Screen-sharing status.
+> * Connection quality indicators.
+> * Individual participant volume.
+> * Individual video visibility.
+> * Participant pinning.
+> * Stream selection.
+> * Stream enlargement.
+> * Participant search.
+> * Host and moderator controls.
+> * Accessible participant context menus.
+>
+> Ensure all moderation actions remain permission-restricted.
+> 4. Advanced screen sharing
+> Complete and verify:
+>
+> * Entire display sharing.
+> * Individual window sharing.
+> * Application sharing.
+> * Multi-monitor selection.
+> * Screen-sharing previews.
+> * Optional system audio sharing.
+> * Configurable resolution.
+> * Configurable frame rate.
+> * Automatic quality selection.
+> * Manual quality selection.
+> * Pause and resume.
+> * Reliable stream termination.
+> * Recovery after display changes.
+> * Recovery after window closure.
+> * Multiple simultaneous screen shares.
+> * Clear recording and sharing indicators.
+>
+> Support appropriate resolution and frame-rate combinations, including 720p, 1080p, 1440p and 4K, and 15, 30, 60 and higher FPS where hardware, codecs and network conditions permit.
+> Do not advertise unsupported combinations.
+> Respect operating-system permissions and prevent unauthorized capture.
+> 5. Native GPU acceleration
+> Preserve Rust + GPUI as the primary native desktop architecture.
+> Evaluate and implement the best available media technologies using measured evidence.
+> Investigate:
+>
+> * GPU-accelerated video rendering.
+> * Hardware video encoding.
+> * Hardware video decoding.
+> * Zero-copy or reduced-copy frame pipelines.
+> * Efficient GPU texture sharing.
+> * Frame-buffer reuse.
+> * Bounded frame queues.
+> * GPU color-space conversion.
+> * Efficient video scaling.
+> * Adaptive frame scheduling.
+>
+> Evaluate platform-specific acceleration:
+>
+> * Windows: Media Foundation, D3D11/D3D12 and supported hardware codec interfaces.
+> * macOS: VideoToolbox, Metal and ScreenCaptureKit.
+> * Linux: VA-API, PipeWire, Vulkan and supported hardware codec interfaces.
+> * NVIDIA, AMD, Intel and Apple Silicon capabilities.
+>
+> Select technologies based on actual compatibility, performance, reliability and maintainability.
+> Do not introduce Electron or unnecessary WebViews.
+> Maintain a safe software fallback.
+> 6. Multi-stream resource optimization
+> Optimize Bridge for simultaneous media streams.
+> Implement:
+>
+> * Visibility-aware video subscriptions.
+> * Adaptive per-stream resolution.
+> * Adaptive per-stream frame rate.
+> * Simulcast and SVC where appropriate.
+> * Active-speaker prioritization.
+> * Focused-stream prioritization.
+> * Reduced processing for minimized or hidden streams.
+> * Bounded memory usage.
+> * Decoder resource management.
+> * GPU resource reclamation.
+> * Network bandwidth allocation.
+> * Thermal and battery awareness.
+>
+> Do not decode every hidden stream at maximum quality unnecessarily.
+> Ensure audio remains reliable when video workloads increase.
+> 7. Media statistics and Control Center
+> Provide optional real-time statistics for:
+>
+> * Resolution.
+> * Actual FPS.
+> * Codec.
+> * Encoding bitrate.
+> * Decoding bitrate.
+> * Network throughput.
+> * Round-trip latency.
+> * Jitter.
+> * Packet loss.
+> * Dropped frames.
+> * Decode time.
+> * Encode time.
+> * Rendering time.
+> * CPU usage.
+> * GPU usage.
+> * RAM usage.
+> * VRAM usage.
+> * Hardware acceleration status.
+>
+> Integrate these metrics with Bridge Control Center.
+> Distinguish measured values, estimates and unavailable metrics.
+> Avoid expensive continuous monitoring when statistics are not visible.
+> 8. Network adaptation and audio protection
+> Preserve and improve:
+>
+> * Adaptive bitrate.
+> * Congestion control.
+> * Jitter buffering.
+> * Packet-loss recovery.
+> * Network switching.
+> * Reconnection.
+> * Regional SFU routing.
+> * Audio prioritization.
+> * Video recovery.
+> * Synchronization between audio and video.
+>
+> Test constrained bandwidth, unstable connections, packet loss, high latency and temporary disconnections.
+> Prevent video recovery from degrading audio quality.
+> Preserve all existing security boundaries and media acceptance thresholds.
+> 9. Media security
+> Preserve all previously approved communication security requirements.
+> Verify:
+>
+> * Authorized stream access.
+> * Participant identity.
+> * Session authorization.
+> * Encryption.
+> * Permission revocation.
+> * Unauthorized subscription prevention.
+> * Stream isolation.
+> * Recording consent.
+> * Screen-sharing consent.
+> * Secure reconnection.
+> * Fail-closed behavior.
+>
+> MEDIA-11 must remain open until all remaining evidence and owner-controlled acceptance requirements are satisfied.
+> Preserve mediasoup 3.34.0 and existing acceptance thresholds unless an alternative is explicitly approved based on evidence.
+> Controller Pass must remain disabled by default until its complete security and physical-device acceptance requirements are satisfied.
+> Never bypass these restrictions to simplify development.
+> 10. Appearance Studio integration
+> Support customization of:
+>
+> * Video grid spacing.
+> * Participant tile sizes.
+> * Corner radii.
+> * Participant name placement.
+> * Active-speaker highlighting.
+> * Video background colors.
+> * Control placement.
+> * Compact and expanded layouts.
+> * Overlay visibility.
+> * Animation preferences.
+> * Default viewing mode.
+>
+> Support all previously approved themes and layouts.
+> Preserve accessibility and mandatory security indicators.
+> 11. Real performance benchmarks
+> Measure equivalent workloads using:
+>
+> * Audio-only calls.
+> * One video stream.
+> * Two simultaneous video streams.
+> * Four simultaneous video streams.
+> * Eight simultaneous video streams.
+> * Sixteen simultaneous video streams where supported.
+> * Multiple screen shares.
+> * Video calls combined with text messaging.
+> * Video calls combined with games.
+> * Extended media sessions.
+>
+> Measure:
+>
+> * CPU.
+> * RAM.
+> * GPU.
+> * VRAM.
+> * FPS.
+> * Frame times.
+> * Network bandwidth.
+> * Audio latency.
+> * Video latency.
+> * Dropped frames.
+> * Battery consumption.
+> * Thermal behavior.
+>
+> Compare hardware acceleration and software fallback under equivalent conditions.
+> Preserve existing idle performance targets:
+>
+> * RAM below 100 MB.
+> * CPU below 0.5%.
+> * Cold startup below one second.
+> * No unnecessary idle rendering.
+>
+> Define separate evidence-backed resource budgets for active media workloads.
+> Do not confuse idle performance targets with active video-call resource requirements.
+> 12. Cross-platform acceptance
+> Verify actual functionality on:
+>
+> * Windows.
+> * macOS ARM64.
+> * Linux X11.
+> * Linux Wayland.
+> * Android.
+> * iOS.
+> * Chromium.
+> * Firefox.
+> * WebKit.
+>
+> Use physical cameras, microphones, displays and GPUs where required.
+> Test actual media transmission between independent devices.
+> Synthetic video tests are useful for regression testing but cannot replace real camera, screen-sharing and network acceptance.
+> Capture screenshots, raw measurements and reproducible test evidence.
+> Record unavailable hardware as an explicit acceptance blocker and continue all independent work.
+> 13. Development continuity
+> Save this directive in the existing master requirements documents.
+> Preserve all earlier Bridge requirements and architecture decisions.
+> Do not restart completed implementations.
+> Do not create competing development branches.
+> Do not weaken existing tests or acceptance thresholds.
+> Do not introduce unnecessary dependencies or paid services.
+> Continue security, E2EE, native parity, Marketplace and all remaining P7–P10 development alongside this work.
+> Implement improvements in substantial, coherent development batches.
+> Do not repeatedly request routine approval.
+> Report implementation changes, screenshots, actual performance measurements, test results, CI status and remaining limitations in Turkish.
+> The objective is a professional, highly customizable, secure and exceptionally resource-efficient native voice, video and screen-sharing experience that can compete with leading communication platforms through measured technical quality rather than unsupported claims.
