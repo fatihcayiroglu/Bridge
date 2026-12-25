@@ -104,6 +104,13 @@ pub(crate) trait VoiceDriver: Send + Sync {
     /// Lets go of what is captured, and goes on when it is started again.
     fn pause_capture(&self, _session: &Self::Session, _kind: VideoKind) {}
     /// What is shared, and whether it rests.
+    /// How long it takes to the server and back.
+    fn round_trip(
+        &self,
+        _session: &Self::Session,
+    ) -> impl Future<Output = Option<Duration>> + Send {
+        std::future::ready(None)
+    }
     fn shared(&self, _session: &Self::Session) -> Vec<(Share, bool)> {
         vec![]
     }
@@ -613,6 +620,10 @@ impl VoiceDriver for NativeVoice {
         }
     }
 
+    async fn round_trip(&self, session: &Self::Session) -> Option<Duration> {
+        session.voice.round_trip().await
+    }
+
     fn stats(&self, session: &Self::Session) -> VoiceStats {
         let stats = session.voice.stats();
         self.controls.set_owners(&stats.owners);
@@ -633,6 +644,7 @@ type Sent = HashMap<String, (Instant, u64, u64)>;
 fn capture_status(
     stats: &VoiceStats,
     shared: Vec<(Share, bool)>,
+    round_trip: Option<Duration>,
     sent: &mut Sent,
 ) -> CaptureStatus {
     let producer = |kind: VideoKind| stats.video_producers.get(kind.producer_key());
@@ -649,6 +661,7 @@ fn capture_status(
                 size: flow.size,
                 fps: each(flow.frames, *frames).round() as u32,
                 kbps: (each(flow.bytes, *bytes) * 8. / 1000.).round() as u32,
+                round_trip,
             })
         });
         Some(Running {
@@ -664,6 +677,7 @@ fn capture_status(
         camera: producer(VideoKind::Camera).is_some(),
         screen: producer(VideoKind::Screen).is_some(),
         running,
+        most_kbps: stats.limits,
     }
 }
 
@@ -979,11 +993,16 @@ async fn poll_session<D: VoiceDriver>(
                 // Over a second, or the figures jump.
                 looks += 1;
                 if looks % 2 == 0 {
-                    status = capture_status(&stats, driver.shared(session), &mut sent);
+                    let shared = driver.shared(session);
+                    let trip = match shared.is_empty() {
+                        true => None,
+                        false => driver.round_trip(session).await,
+                    };
+                    status = capture_status(&stats, shared, trip, &mut sent);
                 } else {
                     let real = |kind| status.running(kind).and_then(|r| r.real);
                     let (screen, camera) = (real(VideoKind::Screen), real(VideoKind::Camera));
-                    status = capture_status(&stats, driver.shared(session), &mut sent.clone());
+                    status = capture_status(&stats, driver.shared(session), None, &mut sent.clone());
                     for one in &mut status.running {
                         one.real = match one.share.target.kind() {
                             VideoKind::Screen => screen,

@@ -3,6 +3,16 @@
 
 use std::time::Instant;
 
+/// No picture is larger, wherever it comes from: 8K, also a wide one, and nothing that would only
+/// fill the memory. Somebody else says how large what they send is.
+pub const MOST_SIDE: u32 = 8192;
+pub const MOST_AREA: u32 = 8192 * 4320;
+
+/// Whether a picture of this size is accepted.
+pub const fn fits(width: u32, height: u32) -> bool {
+    width <= MOST_SIDE && height <= MOST_SIDE && width as u64 * height as u64 <= MOST_AREA as u64
+}
+
 /// One I420 picture. `data` holds Y (w×h), then U and V ((w/2)×(h/2) each), with no padding.
 /// Width and height are even: chroma is subsampled 2×2 and libvpx's `vpx_img_wrap` with
 /// `stride_align = 1` assumes exactly this layout.
@@ -13,6 +23,32 @@ pub struct I420Frame {
     pub data: Vec<u8>,
     /// When the picture was captured (or produced by a synthetic source).
     pub captured: Instant,
+}
+
+/// One plane made smaller into `out`.
+fn shrink(plane: &[u8], from: (usize, usize), to: (usize, usize), out: &mut Vec<u8>) {
+    let edges: Vec<usize> = (0..=to.0).map(|n| n * from.0 / to.0).collect();
+    let mut sums = vec![0u32; to.0];
+    for row in 0..to.1 {
+        let rows = row * from.1 / to.1..(row + 1) * from.1 / to.1;
+        sums.fill(0);
+        for line in rows
+            .clone()
+            .map(|at| &plane[at * from.0..(at + 1) * from.0])
+        {
+            for (sum, edge) in sums.iter_mut().zip(edges.windows(2)) {
+                *sum += line[edge[0]..edge[1]]
+                    .iter()
+                    .map(|n| u32::from(*n))
+                    .sum::<u32>();
+            }
+        }
+        let high = rows.len() as u32;
+        out.extend(sums.iter().zip(edges.windows(2)).map(|(sum, edge)| {
+            let count = high * (edge[1] - edge[0]) as u32;
+            ((sum + count / 2) / count) as u8
+        }));
+    }
 }
 
 impl I420Frame {
@@ -44,6 +80,52 @@ impl I420Frame {
         luma.chunks_exact_mut(w).for_each(<[u8]>::reverse);
         chroma.chunks_exact_mut(w / 2).for_each(<[u8]>::reverse);
         self
+    }
+
+    /// Only this part of it: from the left, from the top, how wide, how high. What is outside is not
+    /// in the new picture at all.
+    pub fn cut(&self, [x, y, wide, high]: [u32; 4]) -> Self {
+        let (x, y) = (x.min(self.width - 2) & !1, y.min(self.height - 2) & !1);
+        let wide = wide.clamp(2, self.width - x) & !1;
+        let high = high.clamp(2, self.height - y) & !1;
+        let (full, at) = (self.width as usize, |x: u32, y: u32| {
+            (x as usize, y as usize)
+        });
+        let (from, half) = (at(x, y), at(x / 2, y / 2));
+        Self::from_planes(
+            wide,
+            high,
+            [
+                (&self.y()[from.1 * full + from.0..], full),
+                (&self.u()[half.1 * (full / 2) + half.0..], full / 2),
+                (&self.v()[half.1 * (full / 2) + half.0..], full / 2),
+            ],
+            self.captured,
+        )
+    }
+
+    /// Not larger than this, each point the mean of those it stands for.
+    pub fn smaller(self, wide: u32, high: u32) -> Self {
+        let (wide, high) = (wide.max(2) & !1, high.max(2) & !1);
+        if (wide >= self.width && high >= self.height) || wide > self.width || high > self.height {
+            return self;
+        }
+        let mut data = Vec::with_capacity(Self::byte_len(wide, high));
+        for (plane, half) in [(self.y(), 1), (self.u(), 2), (self.v(), 2)] {
+            let from = ((self.width / half) as usize, (self.height / half) as usize);
+            shrink(
+                plane,
+                from,
+                ((wide / half) as usize, (high / half) as usize),
+                &mut data,
+            );
+        }
+        Self {
+            width: wide,
+            height: high,
+            data,
+            captured: self.captured,
+        }
     }
 
     pub fn y(&self) -> &[u8] {
@@ -258,6 +340,33 @@ impl I420Frame {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_part_has_nothing_of_the_rest_and_a_smaller_one_is_the_mean() {
+        let mut f = I420Frame::blank(16, 8);
+        f.y_mut().fill(200);
+        for row in 2..6 {
+            f.y_mut()[row * 16 + 4..row * 16 + 12].fill(50);
+        }
+        let part = f.cut([4, 2, 8, 4]);
+        assert_eq!((part.width, part.height), (8, 4));
+        assert!(part.y().iter().all(|y| *y == 50));
+        assert_eq!(part.data.len(), I420Frame::byte_len(8, 4));
+        // Past the edge there is nothing to give.
+        assert_eq!(f.cut([15, 7, 900, 900]).width, 2);
+
+        let small = f.clone().smaller(8, 4);
+        assert_eq!(small.y()[..8], [200; 8]);
+        assert_eq!(small.y()[8..16], [200, 200, 50, 50, 50, 50, 200, 200]);
+        assert_eq!(small.data.len(), I420Frame::byte_len(8, 4));
+        assert_eq!(
+            f.clone().smaller(6, 2).data.len(),
+            I420Frame::byte_len(6, 2)
+        );
+        assert_eq!(f.clone().smaller(32, 16).width, 16, "never larger");
+        f.data.fill(255);
+        assert!(f.smaller(4, 4).data.iter().all(|n| *n == 255));
+    }
 
     #[test]
     fn nv12_planes_with_padding_and_an_odd_edge_become_i420() {

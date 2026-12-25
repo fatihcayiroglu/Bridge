@@ -11,7 +11,7 @@ use super::vpx_ffi_windows as vpx;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use vpx_sys as vpx; // crate env-libvpx-sys
 
-use super::frame::I420Frame;
+use super::frame::{I420Frame, fits};
 use crate::{Result, VoiceError};
 
 fn check(what: &str, err: vpx::vpx_codec_err_t) -> Result<()> {
@@ -28,6 +28,40 @@ pub fn libvpx_version() -> String {
     unsafe { std::ffi::CStr::from_ptr(vpx::vpx_codec_version_str()) }
         .to_string_lossy()
         .into_owned()
+}
+
+static SPEED: std::sync::OnceLock<Option<f64>> = std::sync::OnceLock::new();
+
+/// What `speed` has measured, without waiting for it.
+pub fn speed_known() -> Option<f64> {
+    SPEED.get().copied().flatten()
+}
+
+/// How many points a second this computer encodes, measured once in a few hundredths of a second.
+/// The time grows with the points, from 720p to 8K (examples/codec_probe.rs).
+pub fn speed() -> Option<f64> {
+    *SPEED.get_or_init(|| {
+        let config = EncoderConfig {
+            width: 1280,
+            height: 720,
+            fps: 30,
+            bitrate_kbps: 2500,
+        };
+        let source = super::PatternSource::new(config.width, config.height, config.fps);
+        let pictures = [0, 1, 2].map(|n| source.render(n));
+        let mut encoder = Vp8Encoder::new(config).ok()?;
+        let mut took = vec![];
+        for picture in pictures.iter().cycle().take(13) {
+            let began = Instant::now();
+            encoder.encode(picture, false).ok()?;
+            took.push(began.elapsed());
+        }
+        // The first one stands for itself and takes longer; and something else may have come between.
+        took.remove(0);
+        took.sort();
+        let middle = took[took.len() / 2].as_secs_f64().max(1e-6);
+        Some(f64::from(config.width * config.height) / middle)
+    })
 }
 
 /// One compressed VP8 frame.
@@ -67,6 +101,9 @@ impl Vp8Encoder {
                 "VP8 encoder needs even dimensions >= 16, got {}x{}",
                 cfg.width, cfg.height
             )));
+        }
+        if !fits(cfg.width, cfg.height) {
+            return Err(VoiceError::Video("the picture is too large".into()));
         }
         // SAFETY: vpx_codec_vp8_cx returns a static interface; enc_config_default fully
         // initialises `c` on success (checked); the zeroed ctx is the documented pre-init state.
@@ -221,6 +258,15 @@ impl Drop for Vp8Encoder {
     }
 }
 
+/// How large a picture that stands for itself says it is (RFC 6386, 9.1). `None` of the others.
+fn vp8_size(data: &[u8]) -> Option<(u32, u32)> {
+    let [first, _, _, 0x9d, 0x01, 0x2a, a, b, c, d, ..] = *data else {
+        return None;
+    };
+    let side = |low, high| u32::from(u16::from_le_bytes([low, high]) & 0x3fff);
+    (first & 1 == 0).then(|| (side(a, b), side(c, d)))
+}
+
 pub struct Vp8Decoder {
     ctx: Box<vpx::vpx_codec_ctx_t>,
 }
@@ -249,6 +295,10 @@ impl Vp8Decoder {
 
     /// Decode one complete VP8 frame; returns the pictures it produced (normally one).
     pub fn decode(&mut self, data: &[u8], captured: Instant) -> Result<Vec<I420Frame>> {
+        // Before libvpx makes room for it.
+        if vp8_size(data).is_some_and(|(w, h)| !fits(w, h)) {
+            return Err(VoiceError::Video("the picture is too large".into()));
+        }
         let mut out = Vec::new();
         // SAFETY: `data` outlives the call; frames from get_frame point into decoder-owned
         // buffers valid until the next decode call and are copied out immediately, using the
@@ -317,6 +367,32 @@ mod tests {
         let v = libvpx_version();
         eprintln!("libvpx runtime {v}");
         assert!(v.starts_with("v1.") || v.starts_with("1."), "{v}");
+    }
+
+    #[test]
+    fn a_picture_that_says_it_is_huge_is_not_even_begun() {
+        let config = EncoderConfig {
+            width: 320,
+            height: 180,
+            fps: 30,
+            bitrate_kbps: 500,
+        };
+        let picture = PatternSource::new(320, 180, 30).render(1);
+        let mut coded = Vp8Encoder::new(config)
+            .unwrap()
+            .encode(&picture, true)
+            .unwrap();
+        let data = &mut coded[0].data;
+        assert_eq!(vp8_size(data), Some((320, 180)));
+        data[6..10].copy_from_slice(&[0xff, 0x3f, 0xff, 0x3f]);
+        let told = Vp8Decoder::new().unwrap().decode(data, Instant::now());
+        assert!(told.unwrap_err().to_string().contains("too large"));
+        let far = EncoderConfig {
+            width: 8194,
+            ..config
+        };
+        assert!(Vp8Encoder::new(far).is_err());
+        assert!(fits(7680, 4320) && fits(8192, 2160) && !fits(8192, 8192));
     }
 
     /// The marker the pattern stamps into each picture survives VP8 encode→decode, frame after

@@ -17,6 +17,8 @@ import { detachActivitiesForVoiceChannel } from '../../activityDetach';
 import type { BridgeSocket, BridgeIO, BridgeUser, SfuPeer, RtpCapabilities, DtlsParameters, RtpParameters } from './types';
 // Sprint 120: A3 — Merkezi simulcast encoding config'den import
 import { normalizeProducerRtpParameters } from './encodings';
+import { announceVideoCodecs } from './codecs';
+import { SEND_LIMITS } from './config';
 // Channel rooms: ./authority (membership, permissions, lifecycle). Group-DM rooms: GroupDms.
 import { GroupDms } from '../../../db/repositories';
 
@@ -238,7 +240,7 @@ export function registerSFUHandlers(
       }
       const room = await getOrCreateRoom(channelId);
       if (!isMediaSocketConnected()) return;
-      socket.emit('sfu:rtp-capabilities', { requestId: boundedRequestId(requestId), rtpCapabilities: room.router.rtpCapabilities });
+      socket.emit('sfu:rtp-capabilities', { requestId: boundedRequestId(requestId), rtpCapabilities: room.router.rtpCapabilities, limits: SEND_LIMITS });
     } catch (e: unknown) {
       if (!isMediaSocketConnected()) return;
       // RTP capabilities are the FIRST SFU request a client makes. If another
@@ -636,6 +638,8 @@ export function registerSFUHandlers(
         channelId,
         resumeToken: nextToken,
         existingPeers,
+        // Told to the others as well when this one cannot receive what they could so far.
+        videoCodecs:        announceVideoCodecs(io, room),
         iceServers:         iceConfig.iceServers,
         iceTransportPolicy: iceConfig.iceTransportPolicy,
         ...(iceConfig.warning ? { warning: iceConfig.warning } : {}),

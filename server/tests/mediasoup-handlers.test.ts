@@ -291,6 +291,11 @@ describe('sfu:get-rtp-capabilities', () => {
     const ev = socket._getEmit('sfu:rtp-capabilities');
     expect(ev).toBeDefined();
     expect((ev!.data as RtpCapabilitiesPayload).rtpCapabilities).toBeDefined();
+    // What it says a client may send has to fit through the transport.
+    const { limits } = ev!.data as { limits: { video: number; screen: number } };
+    const { config } = require('../socket/handlers/mediasoup/config');
+    expect(limits.screen).toBeGreaterThan(0);
+    expect(config.webRtcTransport.maxIncomingBitrate).toBeGreaterThan((limits.video + limits.screen) * 1000);
   });
 
   it('oda başka node tarafından sahiplenilmişse capability isteğinde de redirect eder', async () => {

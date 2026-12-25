@@ -426,6 +426,13 @@ impl ClientView {
     }
 
     /// The chosen entry moves, and begins again at the end.
+    /// An arrow key goes to what has the keyboard: the part of a screen, a slider, or the entries.
+    fn arrow(&mut self, by: (i32, i32), row: isize, window: &Window, cx: &mut Context<Self>) {
+        if !self.step_part(by, false, window, cx) && !self.step_focused(by.0 - by.1, window, cx) {
+            self.step_overlay(row, cx);
+        }
+    }
+
     pub(super) fn step_overlay(&mut self, by: isize, cx: &mut Context<Self>) {
         let n = self.overlay_items(cx).len();
         if n > 0 {
@@ -599,14 +606,20 @@ impl ClientView {
             _ => 1,
         };
         el.key_context(CTX_OVERLAY)
-            .on_action(cx.listener(move |v, _: &ListUp, _, cx| v.step_overlay(-row, cx)))
-            .on_action(cx.listener(move |v, _: &ListDown, _, cx| v.step_overlay(row, cx)))
-            .on_action(cx.listener(|v, _: &RowLeft, _, cx| v.step_overlay(-1, cx)))
-            .on_action(cx.listener(|v, _: &RowRight, _, cx| v.step_overlay(1, cx)))
+            .on_action(cx.listener(move |v, _: &ListUp, w, cx| v.arrow((0, -1), -row, w, cx)))
+            .on_action(cx.listener(move |v, _: &ListDown, w, cx| v.arrow((0, 1), row, w, cx)))
+            .on_action(cx.listener(|v, _: &RowLeft, w, cx| v.arrow((-1, 0), -1, w, cx)))
+            .on_action(cx.listener(|v, _: &RowRight, w, cx| v.arrow((1, 0), 1, w, cx)))
             .on_action(cx.listener(|v, _: &ListActivate, w, cx| {
-                v.run_overlay(v.overlay_choice(w, cx), w, cx)
+                if !v.typed_number(true, w, cx) {
+                    v.run_overlay(v.overlay_choice(w, cx), w, cx)
+                }
             }))
-            .on_action(cx.listener(|v, _: &OverlayClose, w, cx| v.close_overlay(w, cx)))
+            .on_action(cx.listener(|v, _: &OverlayClose, w, cx| {
+                if !v.share_step_back(w, cx) {
+                    v.close_overlay(w, cx)
+                }
+            }))
             .on_mouse_down_out(cx.listener(|v, _, w, cx| v.close_overlay(w, cx)))
     }
 

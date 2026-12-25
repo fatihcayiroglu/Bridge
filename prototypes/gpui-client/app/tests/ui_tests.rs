@@ -4082,33 +4082,11 @@ mod presses {
         use bridge_gpui_client::media::{
             CaptureAction, CaptureChoice, CaptureChoices, CaptureTarget,
         };
-        use bridge_gpui_client::state::{VoicePhase, VoiceUi};
         if !bridge_voice::video::VIDEO_CODEC_BUILT {
             return;
         }
         let mut h = with_messages(cx);
-        let room = json!({"_id": "v1", "serverId": "s1", "name": "ses", "type": "voice"});
-        let room: Channel = serde_json::from_value(room).unwrap();
-        let joined = h.view.update(h.cx, |v, _| {
-            v.state.channels.get_mut("s1").unwrap().push(room);
-            v.state.join_voice("v1")
-        });
-        let attempt = joined.iter().find_map(|c| match c {
-            Command::JoinVoice { attempt, .. } => Some(*attempt),
-            _ => None,
-        });
-        let attempt = attempt.expect("there is a voice channel");
-        h.feed(NetEvent::Voice {
-            attempt,
-            status: VoiceUi {
-                channel_id: "v1".into(),
-                phase: VoicePhase::Connected,
-                sent_frames: 0,
-                peers: 1,
-                received_rtp: 0,
-                lost_rtp: 0,
-            },
-        });
+        let attempt = in_room(&mut h);
         let open = h.button("Kamera ve ekran").expect("the button");
         h.ask(open, Action::Click);
         let camera = CaptureChoice::new(CaptureTarget::AnyCamera, "Masa", None);
@@ -4116,7 +4094,51 @@ mod presses {
             choices: vec![camera],
             errors: vec![],
         }));
-        assert!(h.button("Paylaşmaya başla").is_none(), "nothing is chosen");
+        let start = h.button("Paylaşmaya başla").expect("always in sight");
+        let (nodes, _) = h.nodes();
+        let (_, node) = nodes.iter().find(|(id, _)| *id == start).unwrap();
+        assert!(
+            node.is_disabled() && node.description().is_some(),
+            "says why"
+        );
+        h.drain();
+        h.ask(start, Action::Click);
+        assert!(h.drain().is_empty(), "nothing is chosen");
+        assert!(h.button("Vazgeç").is_some());
+        // How it is shared is set before, and each on its own only where that is asked for.
+        assert!(h.button("1080p").is_none());
+        let advanced = h.button("Gelişmiş ayarlar").expect("the switch");
+        h.ask(advanced, Action::Click);
+        for name in ["1080p", "4320p", "Kaynak boyutu", "240", "Otomatik"] {
+            assert!(h.button(name).is_some(), "{name}");
+        }
+        let kbps = |h: &Harness| {
+            let v = h.view.clone();
+            v.read_with(h.cx, |v, _| v.state.share_how.screen.kbps)
+        };
+        let (nodes, _) = h.nodes();
+        let rate = nodes
+            .iter()
+            .find(|(_, n)| n.role() == Role::Slider && n.label() == Some("Bit hızı (Mbit/s): yaz"));
+        let rate = rate.expect("the number").0;
+        h.ask(rate, Action::Click);
+        h.keys("cmd-a 1 , 5 enter");
+        assert_eq!(kbps(&h), Some(1500), "it is typed");
+        assert!(h.button("Vazgeç").is_some(), "and nothing closes");
+        let auto = h.button("Otomatik").unwrap();
+        h.ask(auto, Action::Click);
+        assert_eq!(kbps(&h), None);
+        let advanced = h.button("Gelişmiş ayarlar").unwrap();
+        h.ask(advanced, Action::Click);
+        // Where there is little room the kinds stand in a list of their own.
+        h.cx.simulate_resize(gpui::size(gpui::px(560.), gpui::px(760.)));
+        h.cx.run_until_parked();
+        assert!(h.button("Kameralar (1)").is_none());
+        let kinds = h.button("Kaynak türü: Ekranlar").expect("the list");
+        h.ask(kinds, Action::Click);
+        assert!(h.button("Kameralar (1)").is_some());
+        h.cx.simulate_resize(gpui::size(gpui::px(1280.), gpui::px(800.)));
+        h.cx.run_until_parked();
         let cameras = h.button("Kameralar (1)").expect("the cameras");
         h.ask(cameras, Action::Click);
         h.keys("x y z");
@@ -4125,7 +4147,26 @@ mod presses {
             "it does not answer the search"
         );
         h.keys("backspace backspace backspace m a s");
+        // Where there is little room, what is chosen takes the place of the list, and back.
+        h.cx.simulate_resize(gpui::size(gpui::px(560.), gpui::px(760.)));
+        h.cx.run_until_parked();
         let camera = h.button("Masa, Kamera").expect("it answers the search");
+        h.ask(camera, Action::Click);
+        assert!(h.button("Masa, Kamera").is_none());
+        for name in ["Vazgeç", "Paylaşmaya başla", "Kameramı önizle"] {
+            assert!(h.button(name).is_some(), "{name}");
+        }
+        let large = h.button("Önizlemeyi büyüt").expect("the picture alone");
+        h.ask(large, Action::Click);
+        h.keys("escape");
+        assert!(h.button("Önizlemeyi büyüt").is_some(), "one step back");
+        let back = h.button("Kaynaklar").expect("the way back");
+        h.ask(back, Action::Click);
+        h.cx.simulate_resize(gpui::size(gpui::px(1280.), gpui::px(800.)));
+        h.cx.run_until_parked();
+        let cameras = h.button("Kameralar (1)").unwrap();
+        h.ask(cameras, Action::Click);
+        let camera = h.button("Masa, Kamera").expect("the choice is let go");
         h.drain();
         h.ask(camera, Action::Click);
         assert!(h.button("Kameramı önizle").is_some(), "it is still off");
@@ -4158,6 +4199,7 @@ mod presses {
                 camera: true,
                 screen: false,
                 running: vec![running],
+                most_kbps: None,
             },
         });
         assert!(h.button("Kaynağı veya kaliteyi değiştir").is_some());
@@ -4167,6 +4209,79 @@ mod presses {
         let kind = bridge_voice::video::VideoKind::Camera;
         let action = CaptureAction::Stop(kind);
         assert!(h.drain().contains(&Command::Capture { attempt, action }));
+    }
+
+    /// In a voice channel, connected.
+    fn in_room(h: &mut Harness) -> u64 {
+        use bridge_gpui_client::state::{VoicePhase, VoiceUi};
+        let room = json!({"_id": "v1", "serverId": "s1", "name": "ses", "type": "voice"});
+        let room: Channel = serde_json::from_value(room).unwrap();
+        let joined = h.view.update(h.cx, |v, _| {
+            v.state.channels.get_mut("s1").unwrap().push(room);
+            v.state.join_voice("v1")
+        });
+        let attempt = joined.iter().find_map(|c| match c {
+            Command::JoinVoice { attempt, .. } => Some(*attempt),
+            _ => None,
+        });
+        let attempt = attempt.expect("there is a voice channel");
+        h.feed(NetEvent::Voice {
+            attempt,
+            status: VoiceUi {
+                channel_id: "v1".into(),
+                phase: VoicePhase::Connected,
+                sent_frames: 0,
+                peers: 1,
+                received_rtp: 0,
+                lost_rtp: 0,
+            },
+        });
+        attempt
+    }
+
+    #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
+    #[gpui::test]
+    fn a_part_of_a_screen_is_chosen_moved_and_held_to_a_shape_without_a_mouse(
+        cx: &mut TestAppContext,
+    ) {
+        use bridge_gpui_client::media::{CaptureChoice, CaptureChoices, CaptureTarget};
+        use bridge_voice::video::macos::Which;
+        let mut h = with_messages(cx);
+        in_room(&mut h);
+        let open = h.button("Kamera ve ekran").expect("the button");
+        h.ask(open, Action::Click);
+        let mut screen =
+            CaptureChoice::new(CaptureTarget::MacScreen(Which::Display(9)), "Ekran 1", None);
+        screen.size = Some((2000, 1000));
+        h.feed(NetEvent::CaptureTargets(CaptureChoices {
+            choices: vec![screen],
+            errors: vec![],
+        }));
+        let screen = h.button_like("Ekran 1").expect("the screen");
+        h.ask(screen, Action::Click);
+        let left = h.button("Sol yarı").expect("the places");
+        h.ask(left, Action::Click);
+        let region = |h: &mut Harness| h.button_like("Bölge ").expect("the picture");
+        let says = |h: &mut Harness, size: &str| {
+            assert!(h.button_like(&format!("Bölge {size}.")).is_some(), "{size}");
+        };
+        says(&mut h, "1000×1000");
+        let picture = region(&mut h);
+        h.ask(picture, Action::Focus);
+        h.keys("shift-left shift-left shift-up alt-shift-left");
+        says(&mut h, "988×999");
+        let wide = h.button("En-boy oranı: 16:9").expect("the shapes");
+        h.ask(wide, Action::Click);
+        says(&mut h, "988×556");
+        let picture = region(&mut h);
+        h.ask(picture, Action::Focus);
+        h.keys("right right down");
+        says(&mut h, "988×556");
+        let middle = h.button("Ortala").expect("the middle");
+        h.ask(middle, Action::Click);
+        let reset = h.button("Sıfırla").expect("the way back");
+        h.ask(reset, Action::Click);
+        says(&mut h, "2000×1000");
     }
 
     #[gpui::test]

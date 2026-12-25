@@ -122,6 +122,8 @@ pub struct VoiceStats {
     /// Producer keys whose capture source ended (e.g. the user stopped the share in the OS).
     pub video_sources_ended: Vec<String>,
     pub video_errors: Vec<String>,
+    /// What the server lets a camera and a screen take, in kilobits a second, where it says so.
+    pub limits: Option<(u32, u32)>,
     /// The other people in the room: user id → display name.
     pub people: HashMap<String, String>,
     /// What is known of them besides the name.
@@ -478,7 +480,7 @@ impl VoiceSession {
             }
             rt.request(event, payload, response, budget).await
         };
-        request_room(deadline, &mut pending.last_settling, |budget| {
+        let said = request_room(deadline, &mut pending.last_settling, |budget| {
             request(
                 "sfu:get-rtp-capabilities",
                 json!({ "channelId": channel_id }),
@@ -519,6 +521,7 @@ impl VoiceSession {
         };
 
         let stats = Arc::new(Mutex::new(VoiceStats {
+            limits: limits(&said["limits"]),
             producer_id: sending.producer_id,
             send_state: if listen { "none" } else { "connected" }.into(),
             ..Default::default()
@@ -1371,6 +1374,15 @@ fn join_deadline_error(last_settling: Option<ApiError>) -> VoiceError {
     )
 }
 
+/// Older servers do not say it. Nonsense is not believed.
+fn limits(said: &Value) -> Option<(u32, u32)> {
+    let one = |key: &str| {
+        let kbps = u32::try_from(said[key].as_u64()?).ok()?;
+        (50..=100_000).contains(&kbps).then_some(kbps)
+    };
+    Some((one("video")?, one("screen")?))
+}
+
 async fn request_room<F>(
     deadline: JoinInstant,
     last_settling: &mut Option<ApiError>,
@@ -1613,6 +1625,16 @@ pub(crate) fn spawn_sender(
 mod settling_tests {
     use super::*;
     use std::{cell::Cell, future::ready};
+
+    #[test]
+    fn the_limits_of_the_server_are_taken_whole_or_not_at_all() {
+        let said = json!({ "video": 3000, "screen": 40_000 });
+        assert_eq!(limits(&said), Some((3000, 40_000)));
+        let nonsense = json!({ "video": 3000, "screen": 4e12 });
+        for said in [Value::Null, json!({ "video": 3000 }), nonsense] {
+            assert_eq!(limits(&said), None, "{said}");
+        }
+    }
 
     fn refusal(code: &str, hint: Option<Value>) -> ApiError {
         let mut payload = json!({ "code": code });

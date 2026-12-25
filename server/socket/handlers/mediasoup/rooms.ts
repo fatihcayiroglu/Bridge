@@ -7,6 +7,7 @@ import * as sfuRegistry from '../../../lib/sfuRegistry';
 import { trackShutdownWork } from '../../../lib/shutdownDrain';
 import { config } from './config';
 import { getNextWorkerWithIndex, incrementWorkerLoad, decrementWorkerLoad, isWorkerAvailableForRoom } from './workers';
+import { announceVideoCodecs } from './codecs';
 import type { SfuRoom, SfuPeer, MediasoupTransport, MediasoupRouter } from './types';
 
 export const sfuRooms  = new Map<string, SfuRoom>();
@@ -334,6 +335,7 @@ export async function cleanupPeer(
   if (room) {
     room.peers.delete(socketId);
     io.to(`voice:${ch}`).emit('sfu:peer-left', { socketId, userId: peer.userId });
+    announceVideoCodecs(io, room);
     if (sv) {
       io.to([`voice:${ch}`, `channel:${ch}`]).emit('voice:room-update', {
         channelId: ch,

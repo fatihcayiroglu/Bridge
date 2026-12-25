@@ -41,6 +41,8 @@ pub struct Press {
     row: Option<(bool, String)>,
     node: Option<u64>,
     slide: Option<Slide>,
+    cannot: Option<String>,
+    typed: bool,
 }
 
 impl Press {
@@ -53,6 +55,8 @@ impl Press {
             row: None,
             node: None,
             slide: None,
+            cannot: None,
+            typed: false,
         }
     }
 
@@ -76,6 +80,18 @@ impl Press {
     /// A button that is on or off.
     pub fn on(mut self, on: bool) -> Self {
         self.on = Some(on);
+        self
+    }
+
+    /// A slider that can be pressed too, to type its value.
+    pub fn typed(mut self) -> Self {
+        self.typed = true;
+        self
+    }
+
+    /// It is there and does nothing, for this reason. `None`: it works.
+    pub fn cannot(mut self, why: Option<String>) -> Self {
+        self.cannot = why;
         self
     }
 
@@ -178,7 +194,11 @@ impl ClientView {
         cx: &Context<Self>,
         run: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
     ) -> Stateful<Div> {
-        let run: Run = Rc::new(run);
+        let cannot = press.cannot.clone();
+        let run: Run = match cannot {
+            Some(_) => Rc::new(|_, _, _| {}),
+            None => Rc::new(run),
+        };
         let key = press.key.clone();
         let step = press.slide.as_ref().map(|s| s.step.clone());
         let chosen = self
@@ -212,6 +232,15 @@ impl ClientView {
                     cx.stop_propagation();
                     step(v, by, cx);
                 }))
+            })
+            .when_some(cannot, |d, why| {
+                let why = SharedString::from(why);
+                // Told apart by its edge too: paler words alone are hard to read.
+                d.opacity(theme::OFF as f32)
+                    .border_dashed()
+                    .border_color(theme::rgb(theme::MUTED))
+                    .cursor_default()
+                    .tooltip(move |_, cx| crate::ui::Hint::show(why.clone(), cx))
             })
             .child(a11y::track(id.0, &self.bounds))
     }
@@ -317,6 +346,10 @@ impl ClientView {
                 if let Some(on) = s.press.on {
                     node.set_toggled(if on { Toggled::True } else { Toggled::False });
                 }
+                if let Some(why) = &s.press.cannot {
+                    node.set_disabled();
+                    node.set_description(why.clone());
+                }
                 node.add_action(Action::Focus);
                 if let Some(slide) = &s.press.slide {
                     node.set_role(Role::Slider);
@@ -328,7 +361,8 @@ impl ClientView {
                     node.set_numeric_value_step(step);
                     node.add_action(Action::Increment);
                     node.add_action(Action::Decrement);
-                } else {
+                }
+                if s.press.slide.is_none() || s.press.typed {
                     node.add_action(Action::Click);
                 }
                 if let Some(b) = bounds.get(&s.id.0) {
@@ -344,6 +378,26 @@ impl ClientView {
         let presses = self.presses.borrow();
         let focused = |s: &&Shown| s.focus.as_ref().is_some_and(|f| f.is_focused(window));
         presses.shown.iter().find(focused).map(|s| s.id)
+    }
+
+    /// Steps the slider that has the keyboard. Whether one has.
+    pub(crate) fn step_focused(
+        &mut self,
+        by: i32,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let step = {
+            let presses = self.presses.borrow();
+            let focused = |s: &&Shown| s.focus.as_ref().is_some_and(|f| f.is_focused(window));
+            let slide = presses.shown.iter().find(focused);
+            slide.and_then(|s| Some(s.press.slide.as_ref()?.step.clone()))
+        };
+        let there = step.is_some();
+        if let Some(step) = step {
+            step(self, by, cx);
+        }
+        there
     }
 
     /// Where the keyboard is inside a message list that has it: a button or a message.

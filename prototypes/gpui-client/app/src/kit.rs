@@ -143,6 +143,8 @@ pub fn chip(label: impl Into<SharedString>, on: bool) -> Div {
         .rounded(corner(13.))
         .bg(theme::rgb(if on { theme::CHOSEN } else { theme::BUTTON }))
         .when(!on, |d| d.hover(|d| d.bg(theme::rgb(theme::EDGE))))
+        // Seen where it has an edge, as every button has.
+        .when(on, |d| d.border_color(theme::rgb(theme::CHOSEN_EDGE)))
         .text_size(text(LABEL))
         .child(label.into())
 }

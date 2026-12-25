@@ -7,27 +7,34 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
-use bridge_voice::video::VideoKind;
+use bridge_voice::video::{I420Frame, VideoKind};
 use gpui::RenderImage;
 
-use super::{CaptureTarget, How, Share, Size};
-use crate::video::render_image;
+use super::{CaptureTarget, How, Share, size::Size};
+use crate::{i18n::Msg, video::render_image};
 
 /// Between two rounds of small pictures: often enough to find a window, rare enough to cost little.
 const ROUND: Duration = Duration::from_millis(2500);
+/// A window that was not drawn for so long is behind others or put away: nothing is looked at for it.
+const AWAY: Duration = Duration::from_secs(6);
 /// How large the one that was chosen is shown, and how often.
-const LIVE: (Size, Size) = (Size { high: 360, fps: 10 }, Size { high: 540, fps: 15 });
+/// A part is chosen in it, and it can be made large.
+const LIVE: (Size, Size) = (Size::new(540, 10), Size::new(540, 15));
 
 #[derive(Default)]
 struct Pictures {
     small: HashMap<CaptureTarget, Arc<RenderImage>>,
     signs: HashMap<i32, Option<Arc<RenderImage>>>,
     live: Option<Result<Arc<RenderImage>, String>>,
+    /// What there is to say about that picture.
+    about: Option<Msg>,
     /// What there should be pictures of.
     wanted: Vec<CaptureTarget>,
+    /// When the window was drawn last.
+    drawn: Option<Instant>,
 }
 
 struct Inner {
@@ -53,6 +60,12 @@ impl Previews {
         let own = inner.clone();
         // It ends with the first round after the window was closed.
         std::thread::spawn(move || own.rounds());
+        // Asked for here, so that it is known when something is chosen.
+        let own = inner.clone();
+        std::thread::spawn(move || {
+            bridge_voice::video::speed();
+            let _ = own.wake.send(());
+        });
         (Self(inner), news)
     }
 
@@ -61,6 +74,7 @@ impl Previews {
         let mut pictures = self.0.pictures.lock().unwrap();
         pictures.small.retain(|target, _| wanted.contains(target));
         pictures.wanted = wanted;
+        pictures.drawn = Some(Instant::now());
     }
 
     pub fn small(&self, target: &CaptureTarget) -> Option<Arc<RenderImage>> {
@@ -79,6 +93,11 @@ impl Previews {
         self.0.pictures.lock().unwrap().live.clone()
     }
 
+    /// Why there may be nothing to see in it.
+    pub fn about(&self) -> Option<Msg> {
+        self.0.pictures.lock().unwrap().about
+    }
+
     /// Every picture there is, by name.
     pub fn all(&self) -> Vec<(String, Arc<RenderImage>)> {
         let pictures = self.0.pictures.lock().unwrap();
@@ -94,7 +113,9 @@ impl Previews {
     /// Shows this one as it moves; `None`: nothing any more, and a camera goes off.
     pub fn show(&self, share: Option<Share>) {
         let turn = self.0.turn.fetch_add(1, Ordering::AcqRel) + 1;
-        self.0.pictures.lock().unwrap().live = None;
+        let mut pictures = self.0.pictures.lock().unwrap();
+        (pictures.live, pictures.about) = (None, None);
+        drop(pictures);
         let Some(share) = share else { return };
         let inner = self.0.clone();
         std::thread::spawn(move || inner.play(turn, share));
@@ -107,14 +128,31 @@ impl Drop for Previews {
     }
 }
 
+/// Whether there is nothing but black in it. A few points are enough to say no.
+fn black(frame: &I420Frame) -> bool {
+    let dark = frame.y().iter().step_by(7).filter(|y| **y > 20).count();
+    // The mouse alone does not make it a picture.
+    dark * 1000 < frame.y().len() / 7
+}
+
 impl Inner {
     fn over(&self) -> bool {
         self.over.load(Ordering::Acquire)
     }
 
+    /// Whether the window is not drawn any more.
+    fn away(&self) -> bool {
+        let drawn = self.pictures.lock().unwrap().drawn;
+        drawn.is_some_and(|drawn| drawn.elapsed() > AWAY)
+    }
+
     fn rounds(&self) {
         let mut before = vec![];
         while !self.over() {
+            if self.away() {
+                std::thread::sleep(Duration::from_millis(200));
+                continue;
+            }
             let wanted = self.pictures.lock().unwrap().wanted.clone();
             let taken = super::stills(&wanted);
             let mut pictures = self.pictures.lock().unwrap();
@@ -150,26 +188,56 @@ impl Inner {
             part: None,
             ..share
         };
-        let tell = |picture| {
+        let guarded = super::guarded(&small.target);
+        let tell = |picture, black: bool| {
             let mut pictures = self.pictures.lock().unwrap();
             // Looked at under the lock: `show` clears what an older one left.
             if !past() {
                 pictures.live = Some(picture);
+                pictures.about = match black {
+                    true if guarded => Some(Msg::PreviewGuarded),
+                    true => Some(Msg::PreviewBlack),
+                    false => None,
+                };
                 let _ = self.wake.send(());
             }
         };
-        let mut source = match super::open(small, past) {
-            Ok(source) => source,
-            Err(why) => return tell(Err(why)),
-        };
         while !past() {
-            let Some(frame) = source.next_frame() else {
-                return tell(Err(crate::i18n::t(crate::i18n::Msg::CaptureGone).into()));
+            let mut source = match super::open(small.clone(), past) {
+                Ok(source) => source,
+                Err(why) => return tell(Err(why), false),
             };
-            let frame = if mirror { frame.mirrored() } else { frame };
-            if let Some(image) = render_image(&frame) {
-                tell(Ok(image));
+            while !past() && !self.away() {
+                let Some(frame) = source.next_frame() else {
+                    return tell(
+                        Err(crate::i18n::t(crate::i18n::Msg::CaptureGone).into()),
+                        false,
+                    );
+                };
+                let frame = if mirror { frame.mirrored() } else { frame };
+                if let Some(image) = render_image(&frame) {
+                    tell(Ok(image), black(&frame));
+                }
+            }
+            // Nobody sees it: what it was taken from is let go, also a camera, until it is drawn.
+            drop(source);
+            while !past() && self.away() {
+                std::thread::sleep(Duration::from_millis(200));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn black_is_told_from_a_dark_picture() {
+        let mut frame = I420Frame::blank(320, 200);
+        frame.y_mut().fill(16);
+        assert!(black(&frame));
+        frame.y_mut()[320 * 90..320 * 91].fill(200);
+        assert!(!black(&frame), "a line of text is something");
     }
 }

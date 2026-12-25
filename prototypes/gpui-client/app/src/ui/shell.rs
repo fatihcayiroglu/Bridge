@@ -43,6 +43,8 @@ pub(crate) struct Shell {
     pub(super) menu_focus: FocusHandle,
     pub(super) palette_field: Entity<TextField>,
     pub(super) share_field: Entity<TextField>,
+    /// For a number of a share that is typed.
+    pub(super) number_field: Entity<TextField>,
     pub(super) picker: Option<share::Picker>,
     /// What had the keyboard before.
     pub(super) back_to: Option<FocusHandle>,
@@ -73,6 +75,14 @@ impl Shell {
             f.defer_submit_clear = true;
             f
         });
+        let number_field = cx.new(|cx| {
+            let mut f = TextField::new(cx);
+            f.multiline = false;
+            f.bare = true;
+            f.model.max_chars = Some(8);
+            f.defer_submit_clear = true;
+            f
+        });
         cx.subscribe(&share_field, |v, _, event: &TextFieldEvent, cx| {
             if let TextFieldEvent::Changed = event {
                 v.shell.overlay_at = 0;
@@ -98,6 +108,7 @@ impl Shell {
             menu_focus: cx.focus_handle(),
             palette_field,
             share_field,
+            number_field,
             picker: None,
             back_to: None,
             side: vec![],

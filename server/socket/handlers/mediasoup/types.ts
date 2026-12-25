@@ -285,6 +285,8 @@ export interface SfuRoom {
   _workerIndex?:     number;
   /** Opaque ownership generation; a room must never release a later room's Redis lease. */
   _leaseToken:       string;
+  /** The video codecs everybody can receive, as the room was told last (codecs.ts). */
+  _videoCodecs?:     string;
 }
 
 export interface SfuPeer {

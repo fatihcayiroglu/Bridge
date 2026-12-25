@@ -6,11 +6,23 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::{I420Frame, VideoSource};
+use super::{
+    I420Frame, VideoSource,
+    frame::{MOST_AREA, MOST_SIDE},
+};
 
-type Found =
-    extern "C" fn(*mut c_void, c_int, u32, c_int, *const c_char, *const c_char, c_int, c_int);
-type Camera = extern "C" fn(*mut c_void, *const c_char, *const c_char);
+type Found = extern "C" fn(
+    *mut c_void,
+    c_int,
+    u32,
+    c_int,
+    *const c_char,
+    *const c_char,
+    c_int,
+    c_int,
+    c_int,
+);
+type Camera = extern "C" fn(*mut c_void, *const c_char, *const c_char, c_int, c_int, c_int);
 type Picture = extern "C" fn(*mut c_void, c_int, c_int, *const u8, usize, *const u8, usize);
 
 unsafe extern "C" {
@@ -48,12 +60,15 @@ unsafe extern "C" {
         tell: Picture,
     ) -> c_int;
     fn bridge_source_close(of: *mut c_void);
+    safe fn bridge_window_guarded(id: u32) -> c_int;
 }
 
 /// The error for a screen, window or camera that is not there any more.
 pub const GONE: &str = "gone";
 /// How long there is waited for the first picture of a source.
 const FIRST: Duration = Duration::from_secs(5);
+/// How often a display that changed is asked for again before it counts as gone, and how long between.
+const AGAIN: (u32, Duration) = (20, Duration::from_millis(250));
 /// A screen on which nothing moves is shown again this often, for who comes later.
 const STILL: Duration = Duration::from_millis(500);
 
@@ -62,8 +77,9 @@ const STILL: Duration = Duration::from_millis(500);
 struct RawWish {
     kind: c_int,
     id: u32,
-    most_wide: c_int,
-    most_high: c_int,
+    most_short: c_int,
+    most_long: c_int,
+    most_area: f64,
     fps: c_int,
     x: f64,
     y: f64,
@@ -77,7 +93,7 @@ struct RawWish {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Wish {
     pub which: Which,
-    /// Not larger than this; the shape is kept, and nothing is made larger than it is.
+    /// The short and the long side at most; the shape is kept, and nothing is made larger than it is.
     pub most: (u32, u32),
     pub fps: u32,
     /// Only this part of a display: from the left, from the top, how wide, how high, from 0 to 1.
@@ -109,8 +125,9 @@ impl Wish {
         RawWish {
             kind,
             id,
-            most_wide: self.most.0.max(2) as c_int,
-            most_high: self.most.1.max(2) as c_int,
+            most_short: self.most.0.clamp(2, MOST_SIDE) as c_int,
+            most_long: self.most.1.clamp(2, MOST_SIDE) as c_int,
+            most_area: f64::from(MOST_AREA),
             fps: self.fps.max(1) as c_int,
             x,
             y,
@@ -132,6 +149,8 @@ pub struct Screen {
     /// The process of that program; of a screen 0.
     pub pid: i32,
     pub size: (u32, u32),
+    /// Pictures a second, where the display says so.
+    pub fps: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -146,6 +165,9 @@ pub enum Which {
 pub struct CameraDevice {
     pub id: String,
     pub name: String,
+    /// The largest it gives, and the most a second. Not always both at once.
+    pub size: Option<(u32, u32)>,
+    pub fps: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -194,6 +216,11 @@ pub fn ask_screen() -> bool {
     bridge_screen_ask() != 0
 }
 
+/// Whether this window says that its content is not to be captured.
+pub fn guarded(which: Which) -> bool {
+    matches!(which, Which::Window(id) if bridge_window_guarded(id) != 0)
+}
+
 pub fn camera_allowed() -> Allowed {
     match bridge_camera_allowed() {
         1 => Allowed::Yes,
@@ -218,6 +245,7 @@ pub fn list_screens() -> Result<Vec<Screen>, String> {
         program: *const c_char,
         width: c_int,
         height: c_int,
+        fps: c_int,
     ) {
         // SAFETY: `to` is the list below, which nobody else holds while it is filled.
         let list = unsafe { &mut *to.cast::<Vec<Screen>>() };
@@ -231,6 +259,7 @@ pub fn list_screens() -> Result<Vec<Screen>, String> {
             program: unsafe { string(program) },
             pid,
             size: (width.max(0) as u32, height.max(0) as u32),
+            fps: (fps > 0).then_some(fps as u32),
         });
     }
     let (mut list, mut wrong) = (Vec::<Screen>::new(), Words::new());
@@ -286,13 +315,22 @@ pub fn icon(pid: i32, side: u32) -> Option<Vec<u8>> {
 
 /// The cameras there are. This needs no permission.
 pub fn list_cameras() -> Vec<CameraDevice> {
-    extern "C" fn found(to: *mut c_void, id: *const c_char, name: *const c_char) {
+    extern "C" fn found(
+        to: *mut c_void,
+        id: *const c_char,
+        name: *const c_char,
+        width: c_int,
+        height: c_int,
+        fps: c_int,
+    ) {
         // SAFETY: as in `list_screens`.
         let list = unsafe { &mut *to.cast::<Vec<CameraDevice>>() };
         list.push(CameraDevice {
             // SAFETY: both live through this call.
             id: unsafe { string(id) },
             name: unsafe { string(name) },
+            size: (width > 0 && height > 0).then_some((width as u32, height as u32)),
+            fps: (fps > 0).then_some(fps as u32),
         });
     }
     let mut list = Vec::new();
@@ -306,10 +344,24 @@ pub struct MacSource {
     handle: *mut c_void,
     fps: u32,
     size: (u32, u32),
-    /// A screen says nothing while nothing on it changes; a camera always has something to say.
-    screen: bool,
+    /// Of a screen, to begin again when it changes. A screen says nothing while nothing on it
+    /// changes; a camera always has something to say.
+    wish: Option<Wish>,
     last: Option<I420Frame>,
     due: Option<Instant>,
+}
+
+/// Why there are no more pictures.
+enum Over {
+    Ended,
+    /// The display or what is left out of it is not as it was.
+    Changed,
+}
+
+/// But for the rounding of its sides.
+fn same_shape(a: (u32, u32), b: (u32, u32)) -> bool {
+    let shape = |(w, h): (u32, u32)| f64::from(w) / f64::from(h.max(1));
+    (shape(a) / shape(b) - 1.).abs() < 0.01
 }
 
 // SAFETY: the object behind it guards what it shares with the threads of the system by a lock of
@@ -330,7 +382,7 @@ impl MacSource {
             )
         };
         let size = (width as u32, height as u32);
-        Self::begin(handle, wrong, wish.fps.max(1), size, true)
+        Self::begin(handle, wrong, wish.fps.max(1), size, Some(*wish))
     }
 
     /// The camera with this id, or the one the system prefers.
@@ -348,7 +400,7 @@ impl MacSource {
                 wrong.0.len(),
             )
         };
-        Self::begin(handle, wrong, fps, (0, 0), false)
+        Self::begin(handle, wrong, fps, (0, 0), None)
     }
 
     fn begin(
@@ -356,7 +408,7 @@ impl MacSource {
         wrong: Words,
         fps: u32,
         size: (u32, u32),
-        screen: bool,
+        wish: Option<Wish>,
     ) -> Result<Self, String> {
         if handle.is_null() {
             return Err(wrong.read());
@@ -365,7 +417,7 @@ impl MacSource {
             handle,
             fps,
             size,
-            screen,
+            wish,
             last: None,
             due: None,
         };
@@ -376,13 +428,31 @@ impl MacSource {
         Ok(source)
     }
 
-    /// `Err`: it has ended.
-    fn wait(&mut self, longest: Duration) -> Result<Option<I420Frame>, ()> {
+    /// The same display as it is now. `None`: it is gone, or it has another shape and only a part of
+    /// it was chosen: nobody knows what is there now.
+    fn again(&self) -> Option<Self> {
+        let wish = self.wish?;
+        for _ in 0..AGAIN.0 {
+            std::thread::sleep(AGAIN.1);
+            let Ok(now) = Self::screen(&wish) else {
+                continue;
+            };
+            return (wish.part.is_none() || same_shape(self.size, now.size)).then_some(now);
+        }
+        None
+    }
+
+    /// `Err`: it has ended, or changed.
+    fn wait(&mut self, longest: Duration) -> Result<Option<I420Frame>, Over> {
         let mut out: Option<I420Frame> = None;
         let longest = longest.as_millis() as c_int;
         // SAFETY: `handle` lives until the drop, `out` through the call.
         let came = unsafe { bridge_source_next(self.handle, longest, (&raw mut out).cast(), take) };
-        if came < 0 { Err(()) } else { Ok(out) }
+        match came {
+            -2 => Err(Over::Changed),
+            n if n < 0 => Err(Over::Ended),
+            _ => Ok(out),
+        }
     }
 }
 
@@ -442,7 +512,7 @@ impl VideoSource for MacSource {
     fn next_frame(&mut self) -> Option<I420Frame> {
         // Not faster than wanted: what came between is replaced by what is newer. The system keeps
         // the pace of a screen itself; waiting here as well would leave out every other picture.
-        if !self.screen {
+        if self.wish.is_none() {
             let now = Instant::now();
             let due = self.due.unwrap_or(now);
             if due > now {
@@ -450,15 +520,19 @@ impl VideoSource for MacSource {
             }
             self.due = Some(due.max(now) + Duration::from_secs(1) / self.fps);
         }
-        let longest = if self.screen { STILL } else { FIRST };
+        let longest = if self.wish.is_some() { STILL } else { FIRST };
         match self.wait(longest) {
-            Err(()) => None,
+            Err(Over::Ended) => None,
+            Err(Over::Changed) => {
+                *self = self.again()?;
+                self.last.clone()
+            }
             Ok(Some(frame)) => {
                 self.last = Some(frame.clone());
                 Some(frame)
             }
             // A camera that says nothing for so long has gone.
-            Ok(None) if !self.screen => None,
+            Ok(None) if self.wish.is_none() => None,
             Ok(None) => {
                 let mut again = self.last.clone()?;
                 again.captured = Instant::now();
@@ -480,5 +554,18 @@ impl Drop for MacSource {
     fn drop(&mut self) {
         // SAFETY: made by one of the two above and closed only here.
         unsafe { bridge_source_close(self.handle) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_turned_display_has_another_shape_and_a_finer_one_the_same() {
+        assert!(same_shape((3420, 2224), (1710, 1112)));
+        assert!(same_shape((1919, 1080), (1280, 720)));
+        assert!(!same_shape((1920, 1080), (1080, 1920)));
+        assert!(!same_shape((1920, 1080), (1920, 1200)));
     }
 }

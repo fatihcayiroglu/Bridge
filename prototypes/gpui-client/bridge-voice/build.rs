@@ -27,8 +27,10 @@ fn main() {
             }
             println!("cargo::rustc-cfg=vp8_codec");
             println!("cargo::rerun-if-changed=src/video/macos.m");
+            println!("cargo::rerun-if-changed=src/video/videotoolbox.m");
             cc::Build::new()
                 .file("src/video/macos.m")
+                .file("src/video/videotoolbox.m")
                 .flag("-fobjc-arc")
                 .flag("-Wall")
                 .flag("-Werror")
@@ -40,6 +42,7 @@ fn main() {
                 "CoreMedia",
                 "CoreVideo",
                 "Foundation",
+                "VideoToolbox",
             ] {
                 println!("cargo::rustc-link-lib=framework={framework}");
             }

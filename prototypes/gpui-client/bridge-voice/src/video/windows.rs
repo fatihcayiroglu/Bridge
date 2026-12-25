@@ -117,7 +117,7 @@ impl Drop for MtaLease {
 // ---------------------------------------------------------------- screen (WGC)
 
 /// A monitor selected by the caller. Display list order and friendly names are not identifiers.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct MonitorSelection {
     adapter: Vec<u16>,
     displays: Vec<Vec<u16>>,
@@ -139,7 +139,7 @@ pub struct ScreenInfo {
 }
 
 /// A window selected by the caller. Win32 window handles can be reused by another process or thread.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct WindowSelection {
     handle: usize,
     process: u32,
@@ -709,7 +709,7 @@ pub struct CameraInfo {
 }
 
 /// Media Foundation's persistent capture device link, kept opaque to callers and logs.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct CameraSelection(Vec<u16>);
 
 impl std::fmt::Debug for CameraSelection {

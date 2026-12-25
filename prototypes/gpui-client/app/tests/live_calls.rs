@@ -278,7 +278,7 @@ fn three_people_see_and_hear_each_other_in_a_group() {
     assert!(!all[1].state.capture_status.camera, "nobody else is shown");
     assert_eq!(pictures(&all[0]), 0);
 
-    all[1].act(|s| s.show_in_call(Some(CaptureTarget::AnyCamera)));
+    all[1].act(|s| s.show_in_call(Some(CaptureTarget::AnyCamera.into())));
     wait_all(all, "another one is seen too", |all| pictures(&all[0]) > 10);
     all[0].act(|s| s.show_in_call(None));
     wait_all(all, "the first camera is off", |all| {

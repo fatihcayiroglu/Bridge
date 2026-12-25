@@ -3106,6 +3106,7 @@ impl AppState {
             return vec![];
         };
         share.name.clone_from(&choice.name);
+        share.most_kbps = self.most_kbps(share.target.kind());
         self.capture_error = None;
         vec![Command::Capture {
             attempt: self.voice_attempt,
@@ -3126,6 +3127,15 @@ impl AppState {
             attempt: self.voice_attempt,
             action: CaptureAction::Stop(kind),
         }]
+    }
+
+    /// What the server plans for this, in kilobits a second, where it says so.
+    pub(crate) fn most_kbps(&self, kind: VideoKind) -> Option<u32> {
+        let (camera, screen) = self.capture_status.most_kbps?;
+        Some(match kind {
+            VideoKind::Camera => camera,
+            VideoKind::Screen => screen,
+        })
     }
 
     /// Nothing is captured until it goes on, and the others see that it rests.

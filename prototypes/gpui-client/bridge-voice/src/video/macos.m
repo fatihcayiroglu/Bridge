@@ -13,7 +13,7 @@
 #include <errno.h>
 #include <signal.h>
 
-typedef void (*bridge_found)(void *to, int window, uint32_t id, int pid, const char *name, const char *app, int width, int height);
+typedef void (*bridge_found)(void *to, int window, uint32_t id, int pid, const char *name, const char *app, int width, int height, int fps);
 
 // What is wanted of the screen. `Wish` in macos.rs is the same.
 enum { BRIDGE_DISPLAY, BRIDGE_WINDOW, BRIDGE_APP };
@@ -21,15 +21,19 @@ typedef struct {
     int kind;
     // Of a display or a window; of a program its process.
     uint32_t id;
-    int most_wide, most_high, fps;
+    // The short and the long side at most, and how many points in all.
+    int most_short, most_long;
+    double most_area;
+    int fps;
     // The part of a display, from 0 to 1. Without a width: all of it.
     double x, y, wide, high;
     // Leave out of a display: this program, and the notes the system shows.
     int without_us, without_notices;
 } bridge_wish;
-typedef void (*bridge_camera)(void *to, const char *id, const char *name);
+typedef void (*bridge_camera)(void *to, const char *id, const char *name, int width, int height, int fps);
 typedef void (*bridge_picture)(void *to, int width, int height, const uint8_t *y, size_t y_row, const uint8_t *uv, size_t uv_row);
 
+static NSString *const NOTES = @"com.apple.notificationcenterui";
 static const int64_t WAIT = 10 * NSEC_PER_SEC;
 
 static BOOL since(NSInteger major, NSInteger minor) {
@@ -59,6 +63,12 @@ static void say(char *out, size_t room, NSString *words) {
     BOOL ended;
     CGWindowID window;
     pid_t program;
+    // Of a display: which, how large it was when this began, and who shows the notes that are left
+    // out. When one of them changes, what is captured is not what was asked for any more.
+    CGDirectDisplayID display;
+    CGSize was;
+    pid_t notes;
+    BOOL seeks, changed;
     dispatch_queue_t queue;
     SCStream *stream;
     AVCaptureSession *session;
@@ -78,6 +88,13 @@ static void say(char *out, size_t room, NSString *words) {
 
 - (void)dealloc {
     if (newest) CVPixelBufferRelease(newest);
+}
+
+- (BOOL)stale {
+    if (!display) return NO;
+    if (!CGSizeEqualToSize(CGDisplayBounds(display).size, was)) return YES;
+    if (notes && kill(notes, 0) != 0 && errno == ESRCH) return YES;
+    return seeks && [NSRunningApplication runningApplicationsWithBundleIdentifier:NOTES].count;
 }
 
 - (void)take:(CVPixelBufferRef)picture {
@@ -105,7 +122,16 @@ static void say(char *out, size_t room, NSString *words) {
     NSString *const __unsafe_unretained *key = (NSString *const __unsafe_unretained *)dlsym(kit(), "SCStreamFrameInfoStatus");
     if (!key || [about[*key] integerValue] != SCFrameStatusComplete) return;
     CVPixelBufferRef picture = CMSampleBufferGetImageBuffer(sample);
-    if (picture) [self take:picture];
+    if (!picture) return;
+    if ([self stale]) {
+        // Not one picture of it: a part would show another place, a note would be seen.
+        [news lock];
+        changed = YES;
+        [news unlock];
+        [self end];
+        return;
+    }
+    [self take:picture];
 }
 
 - (void)stream:(SCStream *)from didStopWithError:(NSError *)why {
@@ -154,6 +180,13 @@ static double scale_of(CGDirectDisplayID display) {
     return scale;
 }
 
+// How many pictures a second it shows. 0: it does not say.
+static int rate_of(CGDirectDisplayID display) {
+    for (NSScreen *screen in NSScreen.screens)
+        if ([screen.deviceDescription[@"NSScreenNumber"] unsignedIntValue] == display) return (int)screen.maximumFramesPerSecond;
+    return 0;
+}
+
 static SCDisplay *display_under(SCShareableContent *content, CGRect frame) {
     CGPoint middle = {CGRectGetMidX(frame), CGRectGetMidY(frame)};
     for (SCDisplay *display in content.displays)
@@ -167,20 +200,22 @@ int bridge_screens(void *to, bridge_found tell, char *out, size_t room) {
         if (!content) return -1;
         for (SCDisplay *display in content.displays)
             tell(to, 0, display.displayID, 0, "", "",
-                 (int)(display.frame.size.width * scale_of(display.displayID)), (int)(display.frame.size.height * scale_of(display.displayID)));
+                 (int)(display.frame.size.width * scale_of(display.displayID)), (int)(display.frame.size.height * scale_of(display.displayID)), rate_of(display.displayID));
         for (SCWindow *window in content.windows) {
             // Menus, docks and the like are no windows somebody wants to show.
             if (window.windowLayer != 0 || !window.title.length || window.frame.size.width < 100 || window.frame.size.height < 80) continue;
             tell(to, 1, window.windowID, window.owningApplication.processID, window.title.UTF8String, window.owningApplication.applicationName.UTF8String ?: "",
                  (int)(window.frame.size.width * scale_of(display_under(content, window.frame).displayID)),
-                 (int)(window.frame.size.height * scale_of(display_under(content, window.frame).displayID)));
+                 (int)(window.frame.size.height * scale_of(display_under(content, window.frame).displayID)),
+                 rate_of(display_under(content, window.frame).displayID));
         }
         return 0;
     }
 }
 
 // What is to be seen, how large it is in pixels, and which part of a display. nil: it is gone.
-static SCContentFilter *filter_of(SCShareableContent *content, const bridge_wish *wish, CGSize *size, CGRect *part) {
+// `source`: is told what it has to watch.
+static SCContentFilter *filter_of(SCShareableContent *content, const bridge_wish *wish, CGSize *size, CGRect *part, BridgeSource *source) {
     *part = CGRectNull;
     if (wish->kind == BRIDGE_WINDOW) {
         for (SCWindow *window in content.windows)
@@ -206,23 +241,42 @@ static SCContentFilter *filter_of(SCShareableContent *content, const bridge_wish
             if (one.displayID == wish->id) display = one;
     }
     if (!display) return nil;
+    if (source) {
+        source->display = display.displayID;
+        source->was = CGDisplayBounds(display.displayID).size;
+        source->seeks = wish->without_notices && !program;
+    }
     double scale = scale_of(display.displayID);
     CGSize points = display.frame.size;
     if (wish->wide > 0 && wish->high > 0) {
-        *part = CGRectMake(wish->x * points.width, wish->y * points.height, wish->wide * points.width, wish->high * points.height);
+        // On whole pixels, and an even number of them: anything else is blurred by the system.
+        double wide = points.width * scale, high = points.height * scale;
+        double x = round(wish->x * wide), y = round(wish->y * high);
+        double w = MAX(2, 2 * round(wish->wide * wide / 2)), h = MAX(2, 2 * round(wish->high * high / 2));
+        if (x + w > wide) w -= 2;
+        if (y + h > high) h -= 2;
+        *part = CGRectMake(x / scale, y / scale, MAX(2, w) / scale, MAX(2, h) / scale);
         points = part->size;
     }
     *size = CGSizeMake(points.width * scale, points.height * scale);
     if (program) return [[of_kit(@"SCContentFilter") alloc] initWithDisplay:display includingApplications:@[ program ] exceptingWindows:@[]];
     NSMutableArray *without = [NSMutableArray new];
     for (SCRunningApplication *one in content.applications)
-        if ((wish->without_us && one.processID == getpid()) || (wish->without_notices && [one.bundleIdentifier isEqualToString:@"com.apple.notificationcenterui"]))
+        if (wish->without_us && one.processID == getpid()) {
             [without addObject:one];
+        } else if (wish->without_notices && [one.bundleIdentifier isEqualToString:NOTES]) {
+            [without addObject:one];
+            if (source) {
+                source->notes = one.processID;
+                source->seeks = NO;
+            }
+        }
     return [[of_kit(@"SCContentFilter") alloc] initWithDisplay:display excludingApplications:without exceptingWindows:@[]];
 }
 
 static SCStreamConfiguration *configuration_of(const bridge_wish *wish, CGSize size, CGRect part) {
-    double less = MIN(1, MIN(wish->most_wide / size.width, wish->most_high / size.height));
+    double less = MIN(1, MIN(wish->most_short / MIN(size.width, size.height), wish->most_long / MAX(size.width, size.height)));
+    less = MIN(less, sqrt(wish->most_area / (size.width * size.height)));
     SCStreamConfiguration *how = [of_kit(@"SCStreamConfiguration") new];
     how.width = MAX(2, (int)(size.width * less) & ~1);
     how.height = MAX(2, (int)(size.height * less) & ~1);
@@ -256,7 +310,7 @@ int bridge_screen_stills(const bridge_wish *wishes, int count, void *to, bridge_
         for (int at = 0; at < count; at++) @autoreleasepool {
             CGSize size;
             CGRect part;
-            SCContentFilter *filter = filter_of(content, &wishes[at], &size, &part);
+            SCContentFilter *filter = filter_of(content, &wishes[at], &size, &part, nil);
             __block CMSampleBufferRef sample = NULL;
             if (filter && size.width >= 2 && size.height >= 2) {
                 dispatch_semaphore_t done = dispatch_semaphore_create(0);
@@ -302,7 +356,8 @@ void *bridge_screen_open(const bridge_wish *wish, int *width, int *height, char 
         if (!content) return NULL;
         CGSize size = CGSizeZero;
         CGRect part;
-        SCContentFilter *filter = filter_of(content, wish, &size, &part);
+        BridgeSource *source = [BridgeSource new];
+        SCContentFilter *filter = filter_of(content, wish, &size, &part, source);
         if (!filter || size.width < 2 || size.height < 2) {
             say(out, room, @"gone");
             return NULL;
@@ -310,7 +365,6 @@ void *bridge_screen_open(const bridge_wish *wish, int *width, int *height, char 
         SCStreamConfiguration *how = configuration_of(wish, size, part);
         *width = (int)how.width;
         *height = (int)how.height;
-        BridgeSource *source = [BridgeSource new];
         source->window = wish->kind == BRIDGE_WINDOW ? wish->id : 0;
         source->program = wish->kind == BRIDGE_APP ? (pid_t)wish->id : 0;
         source->stream = [[of_kit(@"SCStream") alloc] initWithFilter:filter configuration:how delegate:source];
@@ -359,7 +413,16 @@ void bridge_cameras(void *to, bridge_camera tell) {
         if (since(14, 0)) [kinds addObjectsFromArray:@[ AVCaptureDeviceTypeExternal, AVCaptureDeviceTypeContinuityCamera ]];
         else [kinds addObject:@"AVCaptureDeviceTypeExternalUnknown"];
         AVCaptureDeviceDiscoverySession *all = [AVCaptureDeviceDiscoverySession discoverySessionWithDeviceTypes:kinds mediaType:AVMediaTypeVideo position:AVCaptureDevicePositionUnspecified];
-        for (AVCaptureDevice *device in all.devices) tell(to, device.uniqueID.UTF8String, device.localizedName.UTF8String);
+        for (AVCaptureDevice *device in all.devices) {
+            CMVideoDimensions most = {0, 0};
+            double fps = 0;
+            for (AVCaptureDeviceFormat *format in device.formats) {
+                CMVideoDimensions size = CMVideoFormatDescriptionGetDimensions(format.formatDescription);
+                if ((int64_t)size.width * size.height > (int64_t)most.width * most.height) most = size;
+                for (AVFrameRateRange *range in format.videoSupportedFrameRateRanges) fps = MAX(fps, range.maxFrameRate);
+            }
+            tell(to, device.uniqueID.UTF8String, device.localizedName.UTF8String, most.width, most.height, (int)(fps + 0.5));
+        }
     }
 }
 
@@ -375,14 +438,6 @@ void *bridge_camera_open(const char *which, int most_high, int fps, char *out, s
         BridgeSource *source = [BridgeSource new];
         AVCaptureSession *session = source->session = [AVCaptureSession new];
         [session beginConfiguration];
-        for (NSString *preset in most_high >= 1080 ? @[ AVCaptureSessionPreset1920x1080, AVCaptureSessionPreset1280x720, AVCaptureSessionPreset640x480 ]
-                               : most_high >= 720  ? @[ AVCaptureSessionPreset1280x720, AVCaptureSessionPreset640x480 ]
-                               : most_high >= 540  ? @[ AVCaptureSessionPreset960x540, AVCaptureSessionPreset640x480 ]
-                                                   : @[ AVCaptureSessionPreset640x480 ])
-            if ([session canSetSessionPreset:preset]) {
-                session.sessionPreset = preset;
-                break;
-            }
         AVCaptureVideoDataOutput *output = [AVCaptureVideoDataOutput new];
         output.videoSettings = @{(id)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)};
         output.alwaysDiscardsLateVideoFrames = YES;
@@ -392,8 +447,21 @@ void *bridge_camera_open(const char *which, int most_high, int fps, char *out, s
             [session addInput:input];
             [session addOutput:output];
         }
-        // The preset alone does not make the pictures smaller on every Mac: here they are asked for.
-        CMVideoDimensions full = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription);
+        // The smallest that is large enough and quick enough; else the quickest, else the largest.
+        AVCaptureDeviceFormat *best = nil;
+        AVFrameRateRange *pace = nil;
+        CMVideoDimensions full = {0, 0};
+        for (AVCaptureDeviceFormat *format in device.formats) {
+            CMVideoDimensions size = CMVideoFormatDescriptionGetDimensions(format.formatDescription);
+            for (AVFrameRateRange *range in format.videoSupportedFrameRateRanges) {
+                BOOL large = size.height >= most_high, was_large = full.height >= most_high;
+                BOOL quick = range.maxFrameRate + 0.5 >= fps, was_quick = pace && pace.maxFrameRate + 0.5 >= fps;
+                BOOL better = !best || (quick != was_quick ? quick : large != was_large ? large : large ? size.height < full.height : size.height > full.height);
+                // Of the same height the widest: a camera cuts the sides off for the others.
+                if (best && quick == was_quick && size.height == full.height) better = size.width > full.width;
+                if (better) best = format, pace = range, full = size;
+            }
+        }
         if (fits && full.height > most_high) {
             NSMutableDictionary *how = [output.videoSettings mutableCopy];
             how[(id)kCVPixelBufferWidthKey] = @((int)((double)full.width * most_high / full.height) & ~1);
@@ -405,19 +473,20 @@ void *bridge_camera_open(const char *which, int most_high, int fps, char *out, s
             say(out, room, @"busy");
             return NULL;
         }
-        // Not faster than wanted, where the camera can be told so.
-        for (AVFrameRateRange *range in device.activeFormat.videoSupportedFrameRateRanges)
-            if (range.minFrameRate <= fps && fps <= range.maxFrameRate && [device lockForConfiguration:nil]) {
-                device.activeVideoMinFrameDuration = CMTimeMake(1, fps);
-                [device unlockForConfiguration];
-                break;
-            }
         __weak BridgeSource *weak = source;
         void (^over)(NSNotification *) = ^(NSNotification *note) { (void)note; [weak end]; };
         NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
         [source->watched addObject:[center addObserverForName:AVCaptureDeviceWasDisconnectedNotification object:device queue:nil usingBlock:over]];
         [source->watched addObject:[center addObserverForName:AVCaptureSessionRuntimeErrorNotification object:session queue:nil usingBlock:over]];
+        // Held until it runs, or the session goes back to a format of its own.
+        BOOL held = best && [device lockForConfiguration:nil];
+        if (held) {
+            device.activeFormat = best;
+            CMTime each = pace.minFrameRate <= fps && fps <= pace.maxFrameRate ? CMTimeMake(1, fps) : pace.minFrameDuration;
+            device.activeVideoMinFrameDuration = each;
+        }
         [session startRunning];
+        if (held) [device unlockForConfiguration];
         if (!session.running) {
             for (id one in source->watched) [center removeObserver:one];
             say(out, room, @"busy");
@@ -430,6 +499,7 @@ void *bridge_camera_open(const char *which, int most_high, int fps, char *out, s
 // ── both ──
 
 // Gives the newest picture to `tell`. 1: given. 0: none in time. -1: there will be none any more.
+// -2: neither, but because the display or what is left out of it changed; it can be opened again.
 int bridge_source_next(void *of, int milliseconds, void *to, bridge_picture tell) {
     @autoreleasepool {
         BridgeSource *source = (__bridge BridgeSource *)of;
@@ -438,11 +508,15 @@ int bridge_source_next(void *of, int milliseconds, void *to, bridge_picture tell
         while (!source->newest && !source->ended && [source->news waitUntilDate:until]) {}
         CVPixelBufferRef picture = source->newest;
         source->newest = NULL;
-        BOOL ended = source->ended;
+        BOOL ended = source->ended, changed = source->changed;
         [source->news unlock];
         if (ended) {
             if (picture) CVPixelBufferRelease(picture);
-            return -1;
+            return changed ? -2 : -1;
+        }
+        if ([source stale]) {
+            if (picture) CVPixelBufferRelease(picture);
+            return -2;
         }
         if (!picture) {
             // Of a window that was closed, or a program that ended, nothing comes, without a word.
@@ -470,5 +544,14 @@ void bridge_source_close(void *of) {
         }
         // Whatever is on its way to it still.
         dispatch_sync(source->queue, ^{});
+    }
+}
+
+// Whether a window says that it is not to be captured. What it shows then is up to the system.
+int bridge_window_guarded(uint32_t id) {
+    @autoreleasepool {
+        NSArray *all = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionIncludingWindow, id));
+        NSNumber *shares = [all.firstObject objectForKey:(__bridge NSString *)kCGWindowSharingState];
+        return shares && shares.intValue == kCGWindowSharingNone;
     }
 }

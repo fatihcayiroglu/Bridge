@@ -144,6 +144,7 @@ fn a_share_that_ends_by_itself_is_told_and_one_that_was_ended_is_not() {
             camera,
             screen: false,
             running: if camera { vec![running] } else { vec![] },
+            most_kbps: None,
         };
         NetEvent::CaptureStatus { attempt, status }
     };
@@ -203,6 +204,7 @@ fn only_the_connected_attempt_can_start_or_report_capture() {
         attempt: old,
         status: CaptureStatus {
             running: vec![],
+            most_kbps: None,
             camera: true,
             screen: false,
         },
@@ -225,6 +227,7 @@ fn only_the_connected_attempt_can_start_or_report_capture() {
                 camera: true,
                 screen: false,
                 running: vec![running],
+                most_kbps: None,
             },
         });
         let (pause, resume) = (
@@ -265,6 +268,7 @@ fn only_the_connected_attempt_can_start_or_report_capture() {
         attempt: old,
         status: CaptureStatus {
             running: vec![],
+            most_kbps: None,
             camera: true,
             screen: false,
         },

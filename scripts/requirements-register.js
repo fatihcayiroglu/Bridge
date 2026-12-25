@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Every sentence and every list entry of the directives 9 to 17 under a name of its own (docs/requirements/REGISTER.tsv).
+// Every sentence and every list entry of the directives 9 to 20 under a name of its own (docs/requirements/REGISTER.tsv).
 //   node scripts/requirements-register.js            checks that none is missing, changed or used twice
 //   node scripts/requirements-register.js --write    adds the missing ones as "unchecked"; what is there stays as it is
 //   node scripts/requirements-register.js --count    how many are in which state
@@ -38,7 +38,13 @@ const CAPTURE_GROUPS = { 8: 'MR-P8 MR-9', 10: 'MR-P8 MR-13', 12: 'MR-P8 MR-8', 1
 const POLISH = { 9: 'MR-P8 MR-9', 10: 'MR-P8 MR-8', 11: 'MR-14R' };
 // And for directive 17: up to 8K, and the windows around it.
 const LARGE = { 8: 'MR-P8 MR-9', 9: 'MR-P8 MR-8', 10: 'MR-14R' };
-const PLACES = { 10: [GROUPS, ''], 11: [LOOKS, 'MR-6U MR-6A'], 12: [EVERYWHERE, 'MR-6U'], 13: [MEDIA, 'MR-P8'], 14: [FURTHER, 'MR-P8'], 15: [CAPTURE_GROUPS, 'MR-P8'], 16: [POLISH, 'MR-P8'], 17: [LARGE, 'MR-P8'] };
+// And for directive 18: the window for choosing, once more.
+const CHOOSING = { 7: 'MR-P8 MR-13 MR-9', 8: 'MR-14R' };
+// And for directive 19: the hardware, the sound and the measurements.
+const OPTIMAL = { 5: 'MR-P8 MR-6U', 6: 'MR-P8 MR-13', 8: 'MR-P8 MR-9', 9: 'MR-14R', 10: 'MR-14R' };
+// And for directive 20: what was left of the window, then the engine.
+const ENGINE = { 1: 'MR-P8 MR-6U', 3: 'MR-14R' };
+const PLACES = { 10: [GROUPS, ''], 11: [LOOKS, 'MR-6U MR-6A'], 12: [EVERYWHERE, 'MR-6U'], 13: [MEDIA, 'MR-P8'], 14: [FURTHER, 'MR-P8'], 15: [CAPTURE_GROUPS, 'MR-P8'], 16: [POLISH, 'MR-P8'], 17: [LARGE, 'MR-P8'], 18: [CHOOSING, 'MR-P8 MR-6U'], 19: [OPTIMAL, 'MR-P8'], 20: [ENGINE, 'MR-P8'] };
 const groupOf = (one) => { const [groups, otherwise] = PLACES[one.number] || [{}, '']; return groups[one.at] || otherwise; };
 
 /** The requirements of a directive in their order: `[{ id, section, text, entry }]`. */
@@ -83,7 +89,7 @@ function read(file = REGISTER) {
   if (head !== COLUMNS.join('\t')) throw new Error('The columns of the register are not the known ones');
   return rows.map((row) => { const cells = row.split('\t'); return Object.fromEntries(COLUMNS.map((name, i) => [name, cells[i] ?? ''])); });
 }
-const wanted = () => { const text = fs.readFileSync(DIRECTIVES, 'utf8'); return [9, 10, 11, 12, 13, 14, 15, 16, 17].flatMap((n) => requirements(text, n)); };
+const wanted = () => { const text = fs.readFileSync(DIRECTIVES, 'utf8'); return [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].flatMap((n) => requirements(text, n)); };
 
 function write() {
   const there = new Map(read().map((row) => [row.id, row]));

@@ -5,6 +5,8 @@ use bridge_voice::video::{I420Frame, VideoKind, VideoSource};
 
 pub(crate) mod previews;
 pub(crate) mod relay;
+pub(crate) mod size;
+pub use size::Size;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum CaptureTarget {
@@ -62,6 +64,8 @@ pub struct CaptureChoice {
     pub program: Option<(String, i32)>,
     /// In pixels, where it is known.
     pub size: Option<(u32, u32)>,
+    /// How many pictures a second it has at most, where it is known.
+    pub fps: Option<u32>,
 }
 
 impl CaptureChoice {
@@ -71,6 +75,7 @@ impl CaptureChoice {
             name: name.into(),
             program: None,
             size,
+            fps: None,
         }
     }
 
@@ -87,8 +92,16 @@ impl CaptureChoice {
         }
     }
 
-    /// Whether a part of it can be shared, and Bridge left out of it.
+    /// Whether a part of it can be shared.
     pub(crate) fn whole_screen(&self) -> bool {
+        #[cfg(target_os = "windows")]
+        return matches!(self.target, CaptureTarget::Monitor(_));
+        #[cfg(not(target_os = "windows"))]
+        self.leaves_out()
+    }
+
+    /// Whether Bridge and the notes of the system can be left out of it.
+    pub(crate) fn leaves_out(&self) -> bool {
         #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
         return matches!(
             self.target,
@@ -97,41 +110,12 @@ impl CaptureChoice {
         #[cfg(not(all(target_os = "macos", feature = "macos-vp8")))]
         false
     }
-}
 
-/// Whether this system makes the pictures as small as they are asked for. Elsewhere a screen or a
-/// camera is sent as large as it is.
-pub(crate) const SIZES: bool = cfg!(all(target_os = "macos", feature = "macos-vp8"));
-
-/// How high the pictures are at most, and how many a second.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Size {
-    pub high: u32,
-    pub fps: u32,
-}
-
-pub(crate) const HEIGHTS: [u32; 6] = [360, 480, 720, 1080, 1440, 2160];
-pub(crate) const RATES: [u32; 4] = [15, 24, 30, 60];
-
-impl Size {
-    /// What is sent of something this large: a picture is made smaller, never larger.
-    pub(crate) fn of(self, size: (u32, u32)) -> (u32, u32) {
-        let (wide, high) = (f64::from(size.0.max(2)), f64::from(size.1.max(2)));
-        let most = f64::from(self.high);
-        let less = if SIZES {
-            (most / high).min(most * 16. / 9. / wide).min(1.)
-        } else {
-            1.
-        };
-        let even = |n: f64| ((n * less) as u32).max(2) & !1;
-        (even(wide), even(high))
-    }
-
-    /// Enough for pictures of this size, and not more than the server plans for a screen
-    /// (`MEDIASOUP_SCREEN_BITRATE`).
-    pub(crate) fn kbps(self, size: (u32, u32)) -> u32 {
-        let points = f64::from(size.0) * f64::from(size.1) * f64::from(self.fps);
-        ((points * 0.048 / 1000.) as u32).clamp(300, 2500)
+    pub(crate) fn has(&self) -> size::Has {
+        size::Has {
+            size: self.size,
+            fps: self.fps,
+        }
     }
 }
 
@@ -145,19 +129,25 @@ pub struct How {
     pub without_notices: bool,
     /// Whether this person sees their own camera as in a mirror. The others never do.
     pub mirror: bool,
+    /// Whether size, rate and bandwidth are set one by one.
+    pub advanced: bool,
+    /// Which groups of them are shut, one bit each.
+    pub shut: u8,
+    /// A profile of their own, for screens.
+    pub mine: Option<Size>,
 }
 
 impl Default for How {
     fn default() -> Self {
         Self {
-            screen: Size {
-                high: 1080,
-                fps: 15,
-            },
-            camera: Size { high: 540, fps: 30 },
+            screen: Size::new(1080, 15),
+            camera: Size::new(540, 30),
             without_us: true,
             without_notices: true,
             mirror: true,
+            advanced: false,
+            shut: 0,
+            mine: None,
         }
     }
 }
@@ -171,13 +161,16 @@ impl How {
     }
 
     pub(crate) fn kept(&self) -> serde_json::Value {
-        let size = |size: Size| serde_json::json!([size.high, size.fps]);
+        let size = |size: Size| serde_json::json!([size.high, size.fps, size.kbps]);
         serde_json::json!({
             "screen": size(self.screen),
             "camera": size(self.camera),
             "withoutBridge": self.without_us,
             "withoutNotices": self.without_notices,
             "mirror": self.mirror,
+            "advanced": self.advanced,
+            "shut": self.shut,
+            "mine": self.mine.map(size),
         })
     }
 
@@ -185,14 +178,13 @@ impl How {
     pub(crate) fn from_kept(kept: &serde_json::Value) -> Self {
         let usual = Self::default();
         let size = |key: &str, usual: Size| {
-            let one = |at: usize, all: &[u32], usual: u32| {
-                let n = kept[key][at].as_u64().and_then(|n| u32::try_from(n).ok());
-                n.filter(|n| all.contains(n)).unwrap_or(usual)
-            };
-            let heights = [&HEIGHTS[..], &[540]].concat();
+            let one = |at: usize| kept[key][at].as_u64().and_then(|n| u32::try_from(n).ok());
+            let own = |(least, most): (u32, u32)| move |n: &u32| (least..=most).contains(n);
             Size {
-                high: one(0, &heights, usual.high),
-                fps: one(1, &RATES, usual.fps),
+                high: (one(0).filter(|n| *n == size::NATIVE || own(size::OWN_HIGH)(n)))
+                    .unwrap_or(usual.high),
+                fps: (one(1).filter(|n| size::RATES.contains(n))).unwrap_or(usual.fps),
+                kbps: one(2).filter(own(size::OWN_KBPS)),
             }
         };
         let flag = |key: &str| kept[key].as_bool().unwrap_or(true);
@@ -202,6 +194,9 @@ impl How {
             without_us: flag("withoutBridge"),
             without_notices: flag("withoutNotices"),
             mirror: flag("mirror"),
+            advanced: kept["advanced"] == true,
+            shut: kept["shut"].as_u64().unwrap_or(0) as u8,
+            mine: kept["mine"].is_array().then(|| size("mine", usual.screen)),
         }
     }
 }
@@ -219,6 +214,8 @@ pub struct Share {
     /// Only this part of a screen, in ten thousandths: from the left, from the top, how wide, how
     /// high.
     pub part: Option<[u16; 4]>,
+    /// More than this the server does not plan for it, where it says so.
+    pub most_kbps: Option<u32>,
 }
 
 impl From<CaptureTarget> for Share {
@@ -228,28 +225,47 @@ impl From<CaptureTarget> for Share {
             name: String::new(),
             how: How::default(),
             part: None,
+            most_kbps: None,
         }
     }
 }
 
-/// A source that says how much its pictures may take.
-struct Rated {
+/// A source whose pictures are as they were asked for, also where the system does not make them so,
+/// and which says how much they may take.
+struct Fitted {
     source: Box<dyn VideoSource>,
     size: Size,
+    most_kbps: Option<u32>,
+    /// What is left of each picture before anything else is done with it.
+    part: Option<[u16; 4]>,
 }
 
-impl VideoSource for Rated {
+impl Fitted {
+    fn cut(&self, size: (u32, u32)) -> [u32; 4] {
+        let of = |part: u16, all: u32| (u64::from(part) * u64::from(all) / u64::from(PART)) as u32;
+        let [x, y, w, h] = self.part.unwrap_or([0, 0, PART, PART]);
+        [of(x, size.0), of(y, size.1), of(w, size.0), of(h, size.1)]
+    }
+}
+
+impl VideoSource for Fitted {
     fn next_frame(&mut self) -> Option<I420Frame> {
-        self.source.next_frame()
+        let mut frame = self.source.next_frame()?;
+        if self.part.is_some() {
+            frame = frame.cut(self.cut((frame.width, frame.height)));
+        }
+        let (wide, high) = self.size.of((frame.width, frame.height));
+        Some(frame.smaller(wide, high))
     }
     fn fps(&self) -> u32 {
         self.source.fps()
     }
     fn size(&self) -> (u32, u32) {
-        self.source.size()
+        let [_, _, wide, high] = self.cut(self.source.size());
+        self.size.of((wide, high))
     }
     fn bitrate_kbps(&self) -> Option<u32> {
-        Some(self.size.kbps(self.source.size()))
+        Some(self.size.kbps(self.size(), self.most_kbps))
     }
 }
 
@@ -273,6 +289,8 @@ pub struct Real {
     pub size: (u32, u32),
     pub fps: u32,
     pub kbps: u32,
+    /// How long it takes to the server and back, where that is known.
+    pub round_trip: Option<std::time::Duration>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -289,6 +307,8 @@ pub struct CaptureStatus {
     pub screen: bool,
     /// What is known about them.
     pub running: Vec<Running>,
+    /// What the server plans for a camera and for a screen, in kilobits a second.
+    pub most_kbps: Option<(u32, u32)>,
 }
 
 impl CaptureStatus {
@@ -365,6 +385,16 @@ fn stills(targets: &[CaptureTarget]) -> Vec<Option<I420Frame>> {
     vec![None; targets.len()]
 }
 
+/// Whether a window says that it is not to be captured, where this system tells.
+fn guarded(target: &CaptureTarget) -> bool {
+    #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
+    if let CaptureTarget::MacScreen(which) = target {
+        return bridge_voice::video::macos::guarded(*which);
+    }
+    let _ = target;
+    false
+}
+
 /// The sign of a program, where this system gives it.
 fn sign(pid: i32) -> Option<std::sync::Arc<gpui::RenderImage>> {
     #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
@@ -383,9 +413,16 @@ pub(crate) fn open(
     if cancelled() {
         return Err("capture cancelled".into());
     }
-    let size = share.how.size(share.target.kind());
+    let (size, most_kbps) = (share.how.size(share.target.kind()), share.most_kbps);
+    // A Mac gives only this part to begin with.
+    let part = share.part.filter(|_| !cfg!(target_os = "macos"));
     let source = open_as_asked(share, cancelled)?;
-    Ok(Box::new(Rated { source, size }))
+    Ok(Box::new(Fitted {
+        source,
+        size,
+        most_kbps,
+        part,
+    }))
 }
 
 fn open_as_asked(
@@ -397,6 +434,8 @@ fn open_as_asked(
     #[cfg(target_os = "windows")]
     {
         use bridge_voice::video::windows::{MfCameraSource, WgcSource, list_cameras};
+        // Nothing is asked here that somebody could take long to answer.
+        let _ = cancelled;
         match target {
             CaptureTarget::AnyCamera => {
                 let first = list_cameras()?.into_iter().next();
@@ -486,14 +525,17 @@ mod mac {
     use crate::i18n::{Msg, t, tf};
 
     /// Small pictures while somebody chooses, and the signs of programs.
-    const SMALL: (u32, u32) = (320, 200);
+    const SMALL: (u32, u32) = (200, 320);
     const SIGN: u32 = 64;
 
     pub(super) fn discover() -> CaptureChoices {
         let cameras = macos::list_cameras().into_iter();
         let mut choices: Vec<_> = cameras
             .map(|camera| {
-                CaptureChoice::new(CaptureTarget::MacCamera(camera.id), camera.name, None)
+                let target = CaptureTarget::MacCamera(camera.id);
+                let mut choice = CaptureChoice::new(target, camera.name, camera.size);
+                choice.fps = camera.fps;
+                choice
             })
             .collect();
         // Whoever only wants the camera is not asked about the screen.
@@ -532,10 +574,12 @@ mod mac {
             let window = !matches!(screen.which, Which::Display(_));
             let target = CaptureTarget::MacScreen(screen.which);
             let mut choice = CaptureChoice::new(target, name, Some(screen.size));
+            choice.fps = screen.fps;
             if window {
                 let target = CaptureTarget::MacScreen(Which::App(program.1));
                 if !programs.iter().any(|p| p.target == target) {
                     let mut whole = CaptureChoice::new(target, program.0.clone(), None);
+                    whole.fps = screen.fps;
                     whole.program = Some(program.clone());
                     programs.push(whole);
                 }
@@ -597,7 +641,7 @@ mod mac {
                         .map(|part| part.map(|n| f64::from(n) / f64::from(PART))),
                     without_us: share.how.without_us,
                     without_notices: share.how.without_notices,
-                    ..Wish::new(which, (size.high * 16 / 9, size.high), size.fps)
+                    ..Wish::new(which, size.most(), size.fps)
                 })
             }
             CaptureTarget::AnyCamera | CaptureTarget::MacCamera(_) => {
@@ -620,7 +664,7 @@ mod mac {
                     CaptureTarget::MacCamera(id) => Some(id.as_str()),
                     _ => None,
                 };
-                MacSource::camera(id, size.high, size.fps)
+                MacSource::camera(id, size.most().0, size.fps)
             }
         };
         let source = source.map_err(said)?;
@@ -644,6 +688,7 @@ mod mac {
                 program: program.into(),
                 pid,
                 size: (800, 600),
+                fps: Some(60),
             };
             let list = named(vec![
                 one(Which::Display(7), "", "", 0),
@@ -683,26 +728,65 @@ mod tests {
 
     #[test]
     fn a_picture_is_never_made_larger_and_never_costs_more_than_planned() {
-        let size = |high, fps| Size { high, fps };
-        if SIZES {
-            assert_eq!(size(1080, 15).of((3420, 2224)), (1660, 1080));
-            assert_eq!(size(720, 15).of((5120, 1440)), (1280, 360));
-        }
+        let size = Size::new;
+        assert_eq!(size(1080, 15).of((3420, 2224)), (1660, 1080));
         assert_eq!(size(2160, 15).of((801, 601)), (800, 600));
-        assert_eq!(size(1080, 15).kbps((1920, 1080)), 1492);
-        assert_eq!(size(2160, 60).kbps((3840, 2160)), 2500);
-        assert_eq!(size(360, 15).kbps((200, 100)), 300);
+        assert_eq!(size(1080, 15).kbps((1920, 1080), None), 1492);
+        assert_eq!(size(2160, 60).kbps((3840, 2160), None), 2500);
+        assert_eq!(size(360, 15).kbps((200, 100), None), 300);
+    }
+
+    /// Every point says where it was.
+    struct Marked;
+
+    impl VideoSource for Marked {
+        fn next_frame(&mut self) -> Option<I420Frame> {
+            let mut frame = I420Frame::blank(400, 200);
+            for (at, y) in frame.y_mut().iter_mut().enumerate() {
+                let (x, row) = (at % 400, at / 400);
+                *y = if (200..400).contains(&x) && row < 100 {
+                    200
+                } else {
+                    20
+                };
+            }
+            Some(frame)
+        }
+        fn fps(&self) -> u32 {
+            30
+        }
+        fn size(&self) -> (u32, u32) {
+            (400, 200)
+        }
+    }
+
+    #[test]
+    fn nothing_outside_the_part_is_in_a_picture_also_where_it_is_made_smaller() {
+        for high in [size::NATIVE, 50, 34] {
+            let mut source = Fitted {
+                source: Box::new(Marked),
+                size: Size::new(high, 30),
+                most_kbps: None,
+                part: Some([PART / 2, 0, PART / 2, PART / 2]),
+            };
+            let frame = source.next_frame().unwrap();
+            assert_eq!((frame.width, frame.height), source.size());
+            assert!(frame.y().iter().all(|y| *y == 200), "{high}");
+        }
     }
 
     #[test]
     fn what_is_remembered_makes_sense_or_is_the_usual() {
         let screen = Size {
-            high: 1440,
-            fps: 60,
+            kbps: Some(8000),
+            ..Size::new(1200, 60)
         };
         let how = How {
             screen,
             without_us: false,
+            advanced: true,
+            shut: 2,
+            mine: Some(Size::new(2160, 120)),
             ..How::default()
         };
         assert_eq!(How::from_kept(&how.kept()), how);

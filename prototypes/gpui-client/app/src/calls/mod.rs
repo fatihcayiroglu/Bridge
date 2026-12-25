@@ -687,6 +687,7 @@ impl AppState {
                 if let Some(showing) = showing {
                     self.capture_status = CaptureStatus {
                         running: vec![],
+                        most_kbps: None,
                         camera: showing == Some(VideoKind::Camera),
                         screen: showing == Some(VideoKind::Screen),
                     };

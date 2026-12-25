@@ -622,6 +622,9 @@ pub fn blend(front: u32, back: u32, alpha: f32) -> u32 {
     })
 }
 
+/// How much there is left to see of what cannot be pressed.
+pub const OFF: f64 = 0.72;
+
 /// Lets a little of what is behind it through.
 pub fn veil(paint: Paint) -> Rgba {
     Rgba {
@@ -666,6 +669,30 @@ mod tests {
     #[test]
     fn every_theme_can_be_read() {
         assert_eq!(too_close(4.5, &read_together()), [""; 0]);
+    }
+
+    #[test]
+    fn what_is_chosen_and_what_cannot_be_is_seen_in_every_theme() {
+        for (theme, name, _) in Theme::ALL {
+            let palette = Palette::plain(theme, Tint::default(), &Mixed::new());
+            for back in [RAISED, BUTTON, CHOSEN] {
+                // The little pictures of places, drawn in the colour of letters.
+                assert!(palette.contrast((TEXT, back)) >= 4.5, "{name} {back:?}");
+            }
+            let edge = palette.contrast((CHOSEN_EDGE, RAISED));
+            assert!(edge >= 3., "{name}: {edge:.2}");
+            // Letters of a button that cannot be pressed.
+            let mix = |front: u32, back: u32, at: u32| {
+                let of = |n: u32| f64::from(n >> at & 255);
+                ((of(front) * OFF + of(back) * (1. - OFF)).round() as u32) << at
+            };
+            let pale =
+                |front, back| mix(front, back, 0) | mix(front, back, 8) | mix(front, back, 16);
+            let ground = palette.get(RAISED);
+            let button = pale(palette.get(BUTTON), ground);
+            let c = contrast(pale(palette.get(TEXT), ground), button);
+            assert!(c >= 4.5, "{name}: {c:.2}");
+        }
     }
 
     #[test]

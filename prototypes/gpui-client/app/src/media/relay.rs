@@ -86,23 +86,20 @@ impl Relay {
     }
 }
 
-/// The last picture, dark and with the sign for a pause.
-fn resting(mut frame: I420Frame) -> I420Frame {
+/// Dark, with the sign for a pause. Nothing of what was shared is in it.
+fn resting(size: (u32, u32)) -> I420Frame {
+    let mut frame = I420Frame::blank(size.0.max(2) & !1, size.1.max(2) & !1);
     let (wide, high) = (frame.width as usize, frame.height as usize);
     let (bar, tall) = ((high / 24).max(2), (high / 5).max(2));
     let bars = [wide / 2 - (2 * bar).min(wide / 2), wide / 2 + bar];
     let luma = frame.y_mut();
-    luma.iter_mut().for_each(|y| *y = 16 + (*y).max(16) / 6);
+    luma.fill(24);
     for row in (high - tall) / 2..(high + tall) / 2 {
         for left in bars {
             let end = (left + bar).min(wide);
             luma[row * wide + left.min(end)..row * wide + end].fill(220);
         }
     }
-    let size = wide * high;
-    // Hardly any colour is left as well.
-    let grey = |c: &mut u8| *c = (128 + (i16::from(*c) - 128) / 4) as u8;
-    frame.data[size..].iter_mut().for_each(grey);
     frame
 }
 
@@ -120,12 +117,8 @@ impl VideoSource for Relayed {
                 self.still = None;
             }
             if paused {
-                if let Some(mut last) = self.now.take() {
-                    let frame = last.next_frame();
-                    drop(last);
-                    let (wide, high) = self.size;
-                    let blank = || I420Frame::blank(wide.max(2) & !1, high.max(2) & !1);
-                    self.still = Some(resting(frame.unwrap_or_else(blank)));
+                if self.now.take().is_some() || self.still.is_none() {
+                    self.still = Some(resting(self.size));
                 } else {
                     let line = self.line.line();
                     let rests = |line: &mut Line| line.paused && line.next.is_none();
@@ -139,13 +132,12 @@ impl VideoSource for Relayed {
                 return Some(still);
             }
             let frame = self.now.as_mut()?.next_frame();
-            if frame.is_some() {
-                return frame;
-            }
-            // It ended because something else takes its place.
+            // While it was waited for, something else may have taken its place, or a pause: then
+            // this picture is of what is not shared any more, and is not sent. It may also have
+            // ended because of that.
             let line = self.line.line();
             if line.next.is_none() && !line.paused {
-                return None;
+                return frame;
             }
         }
     }
@@ -185,6 +177,47 @@ mod tests {
     impl Drop for Plain {
         fn drop(&mut self) {
             self.2.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    /// Waits with its picture until it is let go on, as a screen does on which nothing moves.
+    struct Slow(std::sync::mpsc::Receiver<()>);
+
+    impl VideoSource for Slow {
+        fn next_frame(&mut self) -> Option<I420Frame> {
+            self.0.recv().ok()?;
+            let mut frame = I420Frame::blank(500, 64);
+            frame.y_mut().fill(99);
+            Some(frame)
+        }
+        fn fps(&self) -> u32 {
+            1
+        }
+        fn size(&self) -> (u32, u32) {
+            (500, 64)
+        }
+    }
+
+    #[test]
+    fn a_picture_that_was_waited_for_is_not_sent_after_a_change_or_a_pause() {
+        for pause in [false, true] {
+            let ended = Arc::new(AtomicU32::new(0));
+            let share = || Share::from(CaptureTarget::AnyCamera);
+            let (go, waits) = std::sync::mpsc::channel();
+            let (relay, mut sent) = Relay::new(Box::new(Slow(waits)), share());
+            let next = std::thread::spawn(move || sent.next_frame().unwrap());
+            // Until it has been taken and is asked for its picture.
+            while relay.line().next.is_some() {
+                std::thread::yield_now();
+            }
+            match pause {
+                true => relay.pause(),
+                false => relay.change(Box::new(Plain(200, 1, ended)), share()),
+            }
+            go.send(()).unwrap();
+            let frame = next.join().unwrap();
+            assert!(!frame.y().contains(&99), "nothing of the one before");
+            assert_eq!(frame.width, if pause { 500 } else { 200 });
         }
     }
 

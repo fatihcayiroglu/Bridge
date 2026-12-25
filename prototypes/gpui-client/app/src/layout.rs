@@ -11,6 +11,12 @@ use crate::state::AppState;
 pub const SIDEBAR: (f32, f32, f32) = (200., 248., 380.);
 pub const ASIDE: (f32, f32, f32) = (280., 340., 560.);
 
+/// How high the voice card may be made, in percent of the window.
+pub const VOICE_HIGH: (f32, f32) = (15., 80.);
+
+/// How much of the window for choosing what to share the picture and the settings have, in percent.
+pub const SHARE_SIDE: (f32, f32) = (28., 72.);
+
 /// How somebody likes to watch.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Watch {
@@ -87,6 +93,9 @@ pub struct Layout {
     /// The floating picture: from the left, from the top, how wide.
     pub float: Option<(f32, f32, f32)>,
     pub watch: Watch,
+    pub share_side: Option<f32>,
+    /// How high the voice card may be, in percent of the window.
+    pub voice_high: Option<f32>,
     /// Categories whose channels are folded away, by server and category.
     pub folded: BTreeSet<String>,
 }
@@ -100,6 +109,8 @@ impl Default for Layout {
             sidebar_hidden: false,
             float: None,
             watch: Watch::default(),
+            share_side: None,
+            voice_high: None,
             folded: BTreeSet::new(),
         }
     }
@@ -108,6 +119,10 @@ impl Default for Layout {
 fn within((least, usual, most): (f32, f32, f32), kept: &Value) -> f32 {
     kept.as_f64()
         .map_or(usual, |v| (v as f32).clamp(least, most))
+}
+
+fn percent((least, most): (f32, f32), kept: &Value) -> Option<f32> {
+    kept.as_f64().map(|v| (v as f32).clamp(least, most))
 }
 
 /// Where it is and how large is made to fit when it is drawn.
@@ -129,6 +144,8 @@ impl AppState {
             sidebar_hidden: kept["sidebarHidden"] == true,
             float: float(&kept["float"]),
             watch: Watch::from_kept(&kept["watch"]),
+            share_side: percent(SHARE_SIDE, &kept["shareSide"]),
+            voice_high: percent(VOICE_HIGH, &kept["voiceHigh"]),
             folded: folded.map(str::to_string).collect(),
         };
     }
@@ -139,6 +156,9 @@ impl AppState {
         let layout = &mut self.layout;
         layout.sidebar = layout.sidebar.clamp(SIDEBAR.0, SIDEBAR.2);
         layout.aside = layout.aside.clamp(ASIDE.0, ASIDE.2);
+        let into = |n: Option<f32>, (least, most): (f32, f32)| n.map(|n| n.clamp(least, most));
+        layout.share_side = into(layout.share_side, SHARE_SIDE);
+        layout.voice_high = into(layout.voice_high, VOICE_HIGH);
         let Some(file) = &layout.file else {
             return;
         };
@@ -148,6 +168,8 @@ impl AppState {
             "sidebarHidden": layout.sidebar_hidden,
             "float": layout.float,
             "watch": layout.watch.kept(),
+            "shareSide": layout.share_side,
+            "voiceHigh": layout.voice_high,
             "folded": layout.folded,
         });
         if let Err(why) = bridge_shell::fsutil::write_atomic(file, kept.to_string().as_bytes()) {
@@ -175,10 +197,13 @@ mod tests {
             l.float = Some((10., 20., 400.));
             l.folded.insert("s1/c1".into());
             l.watch.room = Some(55.);
+            l.share_side = Some(900.);
+            l.voice_high = Some(40.);
             l.watch.first = Some("screens".into());
             l.watch.put("c", "a", &["a", "b", "c"]);
         });
         assert_eq!(s.layout.sidebar, SIDEBAR.2);
+        assert_eq!(s.layout.share_side, Some(SHARE_SIDE.1));
 
         let mut later = AppState::default();
         later.keep_layout_in(file.clone());

@@ -23,6 +23,8 @@ where the work stands is in [`DEVELOPMENT-HANDOFF.md`](DEVELOPMENT-HANDOFF.md).
 | 15 | Complete Native Media Experience and Capture Refinement | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 14 and replaces none of them |
 | 16 | Screen Sharing, Camera and Media Polish | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 15 and replaces none of them |
 | 17 | Advanced Screen Sharing, 8K Media and UI Refinement | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 16 and replaces none of them |
+| 18 | Screen Sharing Interface, Final Refinements | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 17 and replaces none of them |
+| 19 | Screen Sharing, Capture and Media Optimization | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 18 and replaces none of them |
 
 The texts of 1 to 7 were given in conversations on another computer. No file, commit message or document here
 holds them, so they are not quoted or reconstructed. What was taken from them is the content of `MASTER-ROADMAP.md`,
@@ -3640,3 +3642,280 @@ In Turkish, as it was given.
 > Bu paket tamamlandığında durma. Önceden verilen bütün Bridge geliştirme yönergelerine ve P7–P10 yol haritasına devam et.
 > Hedefimiz düşük donanımlı bilgisayarlarda verimli çalışan, güçlü donanımlarda ise 4K, 8K ve yüksek FPS yayın kapasitesinden yararlanabilen profesyonel bir iletişim platformudur.
 > İlerleme raporlarını Türkçe sun.
+
+## 18. Screen sharing interface, final refinements (2026-12-25)
+
+> Bridge — Ekran Paylaşımı Arayüzü Son İyileştirmeleri
+> Son ekran görüntülerini incele. Önceki bütün geliştirme yönergeleri geçerlidir. Tamamlanan özellikleri yeniden yazmadan aşağıdaki eksiklikleri gider.
+> 1. Dinamik panel yerleşimi
+>
+> * Tek ekran veya az sayıda kaynak bulunduğunda sol panelin gereksiz boş alan kaplamasını önle.
+> * Kaynak sayısına ve pencere genişliğine göre panel boyutlarını otomatik ayarla.
+> * Sol ve sağ panel arasındaki sınırı sürükleyerek değiştirme desteği ekle.
+> * Boş alanı daha büyük önizleme ve yayın ayarları için kullan.
+> * Dar pencerelerde kaynak kartlarının gereksiz büyümesini önle.
+>
+> 2. Bölge seçim arayüzü
+>
+> * Yarım ve çeyrek ekran seçeneklerini daha kompakt düzenle.
+> * Uzun düğme dizileri yerine görsel bir 3×3 bölge seçim kontrolü kullanmayı değerlendir.
+> * Mevcut sürükleme ve yeniden boyutlandırma özelliklerini koru.
+> * Piksel koordinatlarının klavyeyle doğrudan girilmesini sağla.
+> * Seçilen bölgenin çözünürlüğünü ve ekran oranını anlık göster.
+> * Büyütülmüş önizlemede Escape ile normal görünüme dönülebilsin.
+> * Bölge dışındaki görüntünün hiçbir koşulda karşı tarafa aktarılmadığını doğrula.
+>
+> 3. Kaydırma ve responsive tasarım
+>
+> * Yayın ayarlarına ulaşmak için gereken kaydırma miktarını azalt.
+> * Temel ayarları ilk görünümde erişilebilir tut.
+> * Gelişmiş ayarları açılır ve kapanır gruplara ayır.
+> * Gelişmiş ayarlar açıldığında pencere yerleşiminin bozulmasını önle.
+> * Dar ekranlarda kaynak seçimi, önizleme ve ayarları gerektiğinde aşamalı göster.
+> * Alt düğme çubuğunun içerikleri örtmesini engelle.
+> * Paylaşmaya başla ve Vazgeç düğmeleri her zaman erişilebilir olsun.
+> * Farklı DPI ve ekran ölçeklendirme değerlerinde doğrula.
+>
+> 4. Çözünürlük ve kalite seçenekleri
+>
+> * Pasif durumdaki 4K, 8K ve yüksek FPS seçeneklerinin neden kullanılamadığını açıkça göster.
+> * Kaynak çözünürlüğü, codec, GPU, işletim sistemi ve bağlantı sınırlarını birbirinden ayır.
+> * Kullanıcıya desteklenen en yüksek kaliteyi öner.
+> * Doğal çözünürlük ve özel çözünürlük seçeneklerini koru.
+> * Yapay olarak büyütülen görüntüleri gerçek 4K veya 8K olarak gösterme.
+> * Kaynak veya donanım kapasitesi değiştiğinde kullanılabilir seçenekleri yeniden hesapla.
+>
+> 5. Yayın öncesi özet
+> Paylaşmaya başla düğmesinin yakınında kompakt bir yayın özeti göster:
+>
+> * Seçilen ekran, uygulama veya pencere.
+> * Kaynak çözünürlüğü.
+> * Yayın çözünürlüğü.
+> * Hedef FPS.
+> * Kullanılacak codec veya otomatik codec seçimi.
+> * Tahmini bitrate ve bant genişliği.
+> * Donanımsal hızlandırma durumu.
+> * Sistem sesi paylaşımı.
+> * Bildirim ve gizlilik ayarları.
+>
+> Tahmini değerleri gerçek ölçüm gibi gösterme. Yayın başladıktan sonra ölçülen değerlerle güncelle.
+> 6. Görsel kalite ve kullanıcı deneyimi
+>
+> * Düğme boyutlarını, boşlukları, kenar çizgilerini ve yazı boyutlarını tutarlı hale getir.
+> * Seçili, pasif, üzerine gelinen ve odaklanılan bileşenleri belirginleştir.
+> * Uzun uygulama ve pencere isimlerinin düzgün gösterilmesini sağla.
+> * Gereksiz animasyonlardan ve performans kaybından kaçın.
+> * Klavye, fare ve dokunmatik ekran kullanımını destekle.
+> * Mevcut on tema ve on dil desteğini koru.
+> * Bridge'in mevcut tasarım kimliğini değiştirme.
+>
+> 7. Performans ve gizlilik
+>
+> * Kaynak önizlemelerinin gereksiz CPU, GPU ve RAM tüketmesini engelle.
+> * Görünmeyen kaynakların önizleme işlemlerini sınırlandır.
+> * Önizleme kapatıldığında ilgili kaynakları serbest bırak.
+> * Kullanıcı paylaşımı başlatmadan hiçbir görüntüyü veya sesi karşı tarafa gönderme.
+> * Kaynak değiştirme, bölge değiştirme ve kalite değiştirme sırasında istenmeyen görüntü sızıntısını önle.
+>
+> 8. Doğrulama ve çalışma kuralları
+>
+> * Rust + GPUI mimarisini koru.
+> * Electron veya gereksiz WebView bağımlılığı ekleme.
+> * Mevcut medya, güvenlik ve gizlilik mekanizmalarını zayıflatma.
+> * 4K, 8K ve yüksek FPS seçeneklerini yalnızca arayüz düzeyinde tamamlanmış sayma.
+> * Küçük, orta, büyük ve ultrawide pencere boyutlarında görsel regresyon testleri yap.
+> * Geliştirme sırasında hedefli testlerle ilerle.
+> * Her küçük değişiklik için kapsamlı CI başlatma.
+> * Mevcut büyük geliştirme paketinin sonunda kapsamlı CI ve regresyon testlerini gerçekleştir.
+> * Önceki ve sonraki ekran görüntülerini karşılaştırmalı olarak raporla.
+> * Sıfır hata, sıfır uyarı ve sıfır gerekçesiz test atlama hedefini koru.
+>
+> Sadece öneri sunma; kaynak kodunda gerekli değişiklikleri gerçekleştir. Bu iyileştirmeler tamamlandığında önceki P7–P10 yol haritasına kesintisiz devam et. Rutin kararlar için onay bekleme.
+
+## 19. Screen sharing, capture and media optimization (2026-12-25)
+
+> BRIDGE — SCREEN SHARING, CAPTURE AND MEDIA OPTIMIZATION
+> Mevcut ekran paylaşımı, kamera, kaynak seçimi ve yayın yönetimi sistemini koruyarak aşağıdaki geliştirmeleri tamamla. Bu yönerge önceki bütün Bridge geliştirme yönergelerine ek niteliğindedir; önceki gereksinimleri iptal etmez.
+> 1. Donanımsal hızlandırma
+>
+> * macOS VideoToolbox, Windows Media Foundation, NVENC, Intel Quick Sync, AMD AMF ve Linux VA-API gibi uygun donanımsal kodlama ve çözme seçeneklerini araştır, ölç ve desteklenenleri entegre et.
+> * H.264, H.265, VP8, VP9 ve AV1 codec seçeneklerini performans, kalite, gecikme, lisanslama ve istemci uyumluluğu açısından karşılaştır.
+> * Her cihaz için en uygun codec ve hızlandırma yöntemini otomatik seç.
+> * Donanımsal hızlandırma bulunmadığında güvenli yazılımsal fallback kullan.
+> * Mümkün olduğunda zero-copy, GPU üzerinde renk dönüşümü ve gereksiz bellek kopyalarının kaldırılmasını sağla.
+> * Rust ve GPUI mimarisini koru. Electron'a yeni özellik ekleme.
+>
+> 2. Sistem ve uygulama sesi paylaşımı
+>
+> * Tüm sistem sesini veya yalnızca seçilen uygulamanın sesini paylaşabilme desteği geliştir.
+> * Mikrofon, sistem sesi ve uygulama sesi bağımsız kontrol edilebilsin.
+> * Ses seviyesi, sessize alma, seviye göstergesi ve kırpılma önleme ekle.
+> * Yankı, ses döngüsü, çift ses ve ses-görüntü senkronizasyonu sorunlarını önle.
+> * macOS, Windows ve Linux için platforma uygun native yöntemleri kullan.
+> * Desteklenmeyen özellikleri çalışıyormuş gibi gösterme.
+>
+> 3. Adaptif yayın kalitesi
+> Mevcut kalite profillerini gerçek ölçümlerle destekle:
+>
+> * Az veri
+> * Performans
+> * Dengeli
+> * Yazı ve kod
+> * Film ve video
+> * Oyun ve düşük gecikme
+> * Yüksek yenileme hızı
+> * 4K profesyonel
+> * 8K ultra
+> * En yüksek kalite
+>
+> Çözünürlük, FPS, bitrate, codec ve keyframe aralığı; ağ kapasitesi, CPU/GPU yükü, kaynak özellikleri ve alıcı kapasitesine göre dinamik ayarlansın.
+> 360p–4320p ve 15–480 FPS aralığındaki uygun kombinasyonları araştır. Bunları zorunlu çalışma değerleri olarak değil, donanım ve kaynak desteklediğinde kullanılabilen seçenekler olarak değerlendir.
+> Gereksiz görüntü büyütme, sahte kare üretimi ve kaynak kapasitesini aşan yayın seçeneklerinden kaçın.
+> 4. Kaynak seçimi ve bölge düzenleme
+> Mevcut dokuz bölgeli seçim sistemini koru ve geliştir:
+>
+> * En-boy oranı kilitleme: 16:9, 16:10, 4:3, 1:1, 9:16 ve serbest.
+> * Seçimi sıfırlama ve ortalama.
+> * Klavyeyle piksel bazında hassas hareket.
+> * Sayısal alanlara doğrudan değer girme.
+> * Köşe ve kenarlardan yeniden boyutlandırma.
+> * Çoklu monitör, farklı DPI, Retina ve ekran döndürme desteği.
+> * Önizleme ile gerçek yayın bölgesinin piksel düzeyinde eşleşmesi.
+> * Kaynak kapandığında veya çözünürlüğü değiştiğinde güvenli davranış.
+>
+> 5. Arayüz ve kullanıcı deneyimi
+> Mevcut tasarımı baştan yazmadan iyileştir:
+>
+> * Dar pencerelerde gereksiz dikey kaydırmayı azalt.
+> * Kaynak seçimi ve yayın ayarları arasında daha verimli responsive düzen oluştur.
+> * Uzun uygulama ve pencere isimleri için tooltip ve uygun metin yerleşimi kullan.
+> * Gelişmiş ayarları kategorilere ayır ve gerektiğinde daralt.
+> * Önizleme alanının büyüklüğünü ayarlanabilir yap.
+> * Seçili kaynak, üzerine gelinen kaynak ve klavye odağını görsel olarak ayırt et.
+> * Yayın başlatma düğmesi ve yayın özeti her zaman erişilebilir olsun.
+> * Açık, koyu, AMOLED ve diğer mevcut temalarla uyumluluğu koru.
+> * Klavye navigasyonu, ekran okuyucu, yüksek kontrast ve mevcut 10 dil desteğini doğrula.
+> * Kaynak kartlarının önizlemelerini yalnızca gerektiğinde güncelle; gereksiz CPU/GPU tüketimini engelle.
+>
+> 6. Gizlilik ve güvenlik
+>
+> * Bridge'i gizleme ve sistem bildirimlerini gizleme seçeneklerinin gerçek yayın çıktısında çalıştığını doğrula.
+> * Gizlenmesi istenen içerik tek bir karede bile karşı tarafa sızmamalı.
+> * Platform güvenilir gizleme sağlayamıyorsa kullanıcıyı açıkça bilgilendir; gizlilik garantisi verme.
+> * Önizleme sırasında hiçbir görüntü veya ses karşı tarafa gönderilmemeli.
+> * Kamera ve ekran yakalama yalnızca açık kullanıcı onayıyla başlamalı.
+> * İzin reddedildiğinde veya geri çekildiğinde güvenli şekilde durmalı.
+> * Yayın sona erdiğinde bütün yakalama kaynakları, encoder'lar ve ilgili bellek serbest bırakılmalı.
+> * Mevcut E2EE ve güvenlik gereksinimlerini zayıflatma.
+>
+> 7. Canlı yayın yönetimi
+>
+> * Yayını kesmeden kaynak ve kalite değiştirme.
+> * Birden fazla eş zamanlı yayını destekleme.
+> * Sürükleyerek sıralama ve çoklu sabitleme.
+> * Izgara, odak, sinema, küçük görünüm, tam ekran ve yüzen pencere modlarını iyileştirme.
+> * Gizlenen veya izlenmeyen yayınların gereksiz ağ ve decode maliyetini önleme.
+> * Kullanıcı başına hassas ses seviyesi kontrolü.
+> * Bağlantı kesintilerinden otomatik ve güvenli kurtulma.
+> * Yayın sırasında çözünürlük, FPS, bitrate, codec, gecikme ve paket kaybını görüntüleme.
+>
+> 8. Gerçek performans ölçümleri
+> Windows, macOS ve Linux üzerinde mümkün olan gerçek donanım testlerini gerçekleştir.
+> Şunları ölç:
+>
+> * CPU, GPU, RAM ve VRAM kullanımı.
+> * Encode/decode gecikmesi.
+> * Gerçek yayın FPS'i ve düşürülen kareler.
+> * Uçtan uca görüntü gecikmesi.
+> * Ses-görüntü senkronizasyonu.
+> * Bant genişliği ve görüntü kalitesi.
+> * Pil ve enerji tüketimi.
+> * 1, 2, 4, 8 ve 16 eş zamanlı yayın senaryoları.
+> * Uzun süreli yayınlarda bellek sızıntısı ve kararlılık.
+> * Dar bant genişliği, paket kaybı, jitter ve bağlantı kesintileri.
+>
+> Kontrol Merkezi'nde tahmini değerlerle gerçek ölçümleri açıkça ayır. Ölçülmeyen değerleri uydurma.
+> 9. Test ve kabul koşulları
+>
+> * Sentetik test görüntüleriyle yetinme; gerçek ekran, pencere, uygulama ve izin verildiğinde gerçek kamera ile uçtan uca doğrulama yap.
+> * Yayının ayrı bir alıcı istemcide doğru görüntülendiğini kanıtla.
+> * Mevcut testleri, güvenlik eşiklerini ve MEDIA-11 gereksinimlerini gevşetme.
+> * MEDIA-11 bütün kabul koşulları karşılanana ve gerekli onay alınana kadar açık kalsın.
+> * Desteklenmeyen, simüle edilen, kısmen tamamlanan ve gerçek donanımda doğrulanan özellikleri ayrı raporla.
+> * İlgili testleri, CI kontrollerini ve tam regresyonu uygun kontrol noktalarında çalıştır.
+>
+> 10. Geliştirme ve devam kuralları
+>
+> * Tek aktif geliştirme dalı politikasını koru.
+> * Mevcut özellikleri kaldırma veya önceki geliştirmeleri bozma.
+> * En iyi teknolojiyi gerçek ölçümlere göre seç; sırf yeni veya popüler olduğu için teknoloji değiştirme.
+> * Geçici çözümleri kalıcı mimariye dönüştürme.
+> * Büyük, tutarlı geliştirme paketleriyle ilerle.
+> * Normal geliştirme, test, commit ve yetkilendirilmiş push işlemleri için tekrar tekrar izin isteme.
+> * Yalnızca işletim sistemi izinleri, ücretli işlemler, yıkıcı değişiklikler veya gerçekten gerekli güvenlik kararlarında bana danış.
+> * İzin gerektiren bir iş engellenirse diğer bağımsız geliştirmelere devam et.
+> * Bu yönergeyi ana gereksinim belgelerine eksiksiz kaydet.
+> * Yapılanları, ölçümleri, commitleri, test sonuçlarını ve kalan eksikleri Türkçe raporla.
+>
+> Bu paketi tamamladıktan sonra durma. Önceki bütün Bridge yönergelerine ve P7–P10 ana geliştirme yol haritasına devam et. Amacımız yalnızca güzel görünen bir arayüz değil; yüksek performanslı, güvenli, kaynakları verimli kullanan ve gerçek donanımda doğrulanmış bir native iletişim platformudur.
+>
+> 11. Added by the owner the same day
+>
+> Son ekran görüntülerinde tespit edilen responsive tasarım sorunlarını da gider:
+>
+> * Dar pencerelerde kaynak başlığı, geri dönüş düğmesi ve önizleme büyütme düğmesini çakışmayacak şekilde yerleştir.
+> * Kelimelerin ortadan bölünmesini önle.
+> * Dikey kaynakların önizleme yüksekliğini kullanılabilir pencere alanına göre sınırlandır. En-boy oranını koru ve gereksiz boşlukları kaldır.
+> * Yayın özeti alanındaki codec, çözünürlük, FPS, bitrate ve hızlandırma bilgilerinin kesilmesini engelle.
+> * Siyah önizlemelerde gerçek siyah görüntü, korumalı içerik, izin eksikliği ve yakalama hatası durumlarını mümkün olduğunda birbirinden ayır.
+> * Açık temada metin, seçili öğeler, pasif kontroller ve devre dışı seçeneklerin kontrastını iyileştir.
+> * Bölge seçim simgelerinin bütün temalarda anlaşılır ve tutarlı olmasını sağla.
+> * Farklı pencere boyutları, DPI değerleri, temalar ve dillerde görsel regresyon testleri gerçekleştir.
+> * Mevcut tasarımı ve çalışan özellikleri koru.
+>
+> Bu düzeltmeleri önceki kapsamlı medya geliştirme paketine dahil et. Yalnızca arayüz üzerinde takılı kalma; donanımsal hızlandırma, codec optimizasyonu, sistem sesi paylaşımı ve gerçek yayın performansına öncelik vererek ana yol haritasına devam et.
+
+## 20. Final capture UI fixes and media engine continuation (2026-12-25)
+
+> BRIDGE — FINAL CAPTURE UI FIXES AND MEDIA ENGINE CONTINUATION
+> Son ekran görüntülerindeki arayüz iyileştirmeleri başarılı görünüyor. Mevcut tasarımı ve çalışan özellikleri koru. Arayüzü yeniden tasarlama.
+> 1. Kalan tutarsızlıkları gider
+>
+> * 600×1300 boyutundaki kaynak için 600 piksel yüksekliğinde açıklaması gösteriliyor. Genişlik, yükseklik, kısa kenar ve uzun kenar hesaplamalarını denetle.
+> * Dikey, yatay, kare ve özel kırpılmış kaynaklarda çözünürlük sınırlamalarının doğru hesaplandığını doğrula.
+> * Önerilen profil 60 FPS gösterirken seçili Dengeli profil 15 FPS gösteriyor. Önerilen, seçilen, donanımın desteklediği ve gerçekten kullanılan FPS değerlerini birbirinden ayır.
+> * Kalite profilleri, gelişmiş ayarlar ve alt yayın özetinin aynı merkezi yapılandırma modelinden beslenmesini sağla.
+> * Siyah önizleme açıklamasını koru. Kesin olarak belirlenemeyen nedenleri kesinmiş gibi gösterme.
+> * En-boy oranı kilidi, ortalama, sıfırlama ve hassas bölge seçiminin gerçek yayın çıktısıyla eşleştiğini doğrula.
+>
+> 2. Teknik altyapıya öncelik ver
+> Bundan sonra geliştirme ağırlığını aşağıdaki alanlara kaydır:
+>
+> * Native donanımsal video kodlama ve çözme.
+> * GPU hızlandırması ve mümkün olduğunda zero-copy.
+> * H.264, H.265, VP8, VP9 ve AV1 performans karşılaştırmaları.
+> * Otomatik codec ve donanım seçimi.
+> * Sistem sesi ve uygulama sesi paylaşımı.
+> * Adaptif bitrate, çözünürlük ve FPS.
+> * Ses-görüntü senkronizasyonu.
+> * Düşük gecikmeli oyun ve ekran paylaşımı.
+> * Çoklu yayın performansı.
+> * CPU, GPU, RAM, VRAM ve enerji optimizasyonu.
+> * Bağlantı dayanıklılığı ve uzun süreli yayın testleri.
+> * Windows, macOS ve Linux üzerinde gerçek donanım doğrulaması.
+>
+> 3. Geliştirme kuralları
+>
+> * Rust ve GPUI mimarisini koru; Electron'a yeni özellik ekleme.
+> * Teknoloji seçimlerini ölçümlere göre yap.
+> * Arayüzde bulunan seçenekleri gerçek teknik destekle eşleştir.
+> * Simülasyonları gerçek donanım doğrulaması olarak raporlama.
+> * Önceki güvenlik, gizlilik ve performans gereksinimlerini koru.
+> * MEDIA-11'i bütün kabul koşulları karşılanmadan ve gerekli onay alınmadan kapatma.
+> * Mevcut geliştirmeleri ve önceki bütün yönergeleri koru.
+> * Normal geliştirme işlemlerinde tekrar izin istemeden ilerle.
+> * Büyük ve tutarlı geliştirme paketleriyle çalış.
+> * Sonuçları, ölçümleri, commitleri ve kalan eksikleri Türkçe raporla.
+>
+> Bu küçük arayüz düzeltmelerinden sonra görsel ayrıntılar üzerinde gereksiz zaman harcama. Medya motorunu geliştir ve ardından önceki bütün P7–P10 gereksinimlerine, Marketplace, native istemci, güvenlik, performans ve diğer Bridge modüllerine kesintisiz devam et.
+> Bu yönergeyi ana geliştirme belgelerine kaydet. Önceki hiçbir yönergeyi iptal etme.

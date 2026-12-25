@@ -79,11 +79,16 @@ impl Drop for VideoSenderExit {
     }
 }
 
-/// Capture → VP8 → RTP for one producer. The capture source paces the thread. Gives back the task
-/// that writes what was encoded.
+/// A picture of 8K that stands for itself takes thousands of packets, and none of it is of use before
+/// the last one is there. What is missing is waited for by time, so that a small picture does not
+/// stand still until thousands of others came.
+const MOST_PACKETS: u16 = 8192;
+const LATE: Duration = Duration::from_millis(600);
 /// Between two pictures; longer pauses are not told.
 const LONGEST: Duration = Duration::from_secs(5);
 
+/// Capture → VP8 → RTP for one producer. The capture source paces the thread. Gives back the task
+/// that writes what was encoded.
 pub(crate) fn spawn_video_sender(
     kind: VideoKind,
     producer_id: String,
@@ -281,7 +286,8 @@ pub(crate) async fn receive_video(
             })
             .expect("spawn video decoder thread");
     }
-    let mut builder = SampleBuilder::new(256, Vp8Packet::default(), 90_000);
+    let mut builder =
+        SampleBuilder::new(MOST_PACKETS, Vp8Packet::default(), 90_000).with_max_time_delay(LATE);
     let mut last_pli: Option<Instant> = None;
     let (mut gaps, mut jitter) = (Gaps::default(), Jitter::new(90_000));
     while !stop.load(Ordering::Relaxed) {

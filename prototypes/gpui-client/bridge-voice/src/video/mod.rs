@@ -25,6 +25,9 @@ pub mod pipewire;
 pub mod portal;
 #[cfg(vp8_codec)]
 pub(crate) mod rtc;
+/// H.264 and HEVC of a Mac.
+#[cfg(all(vp8_codec, target_os = "macos"))]
+pub mod videotoolbox;
 /// libvpx bindings for Windows (generated from vcpkg's libvpx headers; Linux uses env-libvpx-sys).
 #[cfg(all(vp8_codec, target_os = "windows"))]
 mod vpx_ffi_windows;
@@ -37,7 +40,17 @@ pub const VIDEO_CODEC_BUILT: bool = cfg!(vp8_codec);
 
 #[cfg(vp8_codec)]
 pub use codec::{EncodedFrame, EncoderConfig, Vp8Decoder, Vp8Encoder, libvpx_version};
+#[cfg(vp8_codec)]
+pub use codec::{speed, speed_known};
 pub use frame::I420Frame;
+#[cfg(not(vp8_codec))]
+pub fn speed() -> Option<f64> {
+    None
+}
+#[cfg(not(vp8_codec))]
+pub fn speed_known() -> Option<f64> {
+    None
+}
 pub use pattern::{PatternSource, read_marker};
 
 /// A capture source: a camera, a screen, or a synthetic pattern. `next_frame` blocks until the
