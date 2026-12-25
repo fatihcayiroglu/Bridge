@@ -1,7 +1,7 @@
 // server/lib/deleteMessageCascade.ts
 // Mesaj silme + thread cascade — messages-edit ve plugin actions ortak kullanımı.
 
-import { Messages, VoiceMessages } from '../db/repositories';
+import { Messages, ReactionRoles, VoiceMessages } from '../db/repositories';
 import Threads from '../db/repositories/ThreadRepository';
 import { tryRequire } from './_optional-require';
 import logger from './logger';
@@ -14,7 +14,10 @@ let _db: DbModule | null = null;
 let _dbResolved = false;
 function getDb(): DbModule | null {
   if (!_dbResolved) {
-    _db = tryRequire<DbModule>('../db/loader', require);
+    // The loader exports its database as `default`. Read as the module itself it had no `_transaction`, so every
+    // delete on PostgreSQL took the path meant for tests: not atomic, and unread counts stayed.
+    const loaded = tryRequire<DbModule & { default?: DbModule }>('../db/loader', require);
+    _db = loaded?.default ?? loaded;
     _dbResolved = true;
   }
   return _db;
@@ -59,6 +62,7 @@ export async function deleteMessageWithCascade(
           await client.query('DELETE FROM threads WHERE _id = $1', [msg.threadId]);
         }
         if (voiceUrl) await client.query('DELETE FROM voice_messages WHERE "channelId" = $1 AND url = $2', [channelId, voiceUrl]);
+        await client.query('DELETE FROM reaction_roles WHERE "messageId" = $1', [messageId]);
         // Canonical delete semantics are soft-delete across REST, Socket.IO and
         // plugin transports. Scrub every user-controlled payload field so a
         // deleted row cannot leak original plaintext/ciphertext/attachment data
@@ -107,6 +111,7 @@ export async function deleteMessageWithCascade(
         await Threads.delete(msg.threadId);
       }
       if (voiceUrl) await VoiceMessages.remove({ channelId, url: voiceUrl });
+      await ReactionRoles.deleteByMessage?.(messageId);
       await Messages.softDelete(messageId, deletedBy);
       // tx'siz yol (mock/in-memory): aynı işaretleme repository üzerinden.
       await Messages.markRepliesDeleted?.(msg.channelId, messageId);

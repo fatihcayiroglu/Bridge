@@ -46,7 +46,7 @@ test('health stats use identity/authority, never source-IP trust', () => {
   assert.ok(start >= 0);
   const block = s.slice(start, start + 900);
   assert.match(block, /authMiddleware/);
-  assert.match(block, /databaseAdminOnly/);
+  assert.match(block, /capabilityOnly\('infrastructure\.read'\)/);
   assert.doesNotMatch(block, /startsWith\(['\"](?:10\.|172\.)/);
 });
 

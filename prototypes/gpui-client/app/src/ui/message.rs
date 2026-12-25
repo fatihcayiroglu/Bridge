@@ -752,6 +752,16 @@ impl ClientView {
                     v.act(|s| s.set_pin(&rid, !pinned), cx)
                 }));
             }
+            if self.state.can_make_reaction_role() && !crate::sealed::is_sealed_row(id) {
+                let rid = rid();
+                let name = i18n::t(Msg::ReactionRoleNew);
+                items.push(Item::new(
+                    key("reaction-role"),
+                    Icon::Smile,
+                    name,
+                    move |v, _, cx| v.begin_reaction_role(&rid, cx),
+                ));
+            }
             // What is kept for later is kept by the server, which has nothing of it.
             if !crate::sealed::is_sealed_row(id) {
                 let rid = rid();

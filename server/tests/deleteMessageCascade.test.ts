@@ -103,6 +103,7 @@ describe('deleteMessageWithCascade — PG transaction path', () => {
     const softDelete = jest.fn();
     jest.doMock('../db/loader', () => ({ _reset: () => {} })); // mockDb sinyali
     jest.doMock('../db/repositories', () => ({
+      ReactionRoles: { deleteByMessage: jest.fn() },
       Messages: { softDelete, deleteByChannel: jest.fn(), markRepliesDeleted },
     }));
     jest.doMock('../db/repositories/ThreadRepository', () => ({

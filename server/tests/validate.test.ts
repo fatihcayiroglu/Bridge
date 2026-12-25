@@ -267,9 +267,9 @@ describe('socketSchemas.reactMessage', () => {
     expect(result.valid).toBe(true);
   });
 
-  it('emoji max 10 karakter aşılırsa → valid: false', () => {
+  it('emoji max 32 karakter aşılırsa → valid: false', () => {
     const result = validateSocketPayload(
-      { messageId: 'msg-1', channelId: 'ch-1', emoji: 'a'.repeat(11) },
+      { messageId: 'msg-1', channelId: 'ch-1', emoji: 'a'.repeat(33) },
       socketSchemas.reactMessage
     );
     expect(result.valid).toBe(false);

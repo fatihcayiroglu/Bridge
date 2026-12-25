@@ -474,7 +474,16 @@ class AuthRepository {
     return this.adminLogStore().find(query).sort({ createdAt: -1 }).limit(limit) ?? [];
   }
 
-  async insertAuditLog(data: Record<string, unknown>) {
+  /** `client`: the transaction the record belongs to, so that neither is there without the other. */
+  async insertAuditLog(data: Record<string, unknown>, client?: import('pg').PoolClient) {
+    if (client) {
+      const row: Record<string, unknown> = { _id: uuidv4(), createdAt: Date.now(), ...data };
+      const columns = Object.keys(row);
+      if (!columns.every((name) => /^[A-Za-z_]+$/.test(name))) throw new TypeError('Invalid audit column');
+      await client.query(`INSERT INTO audit_logs (${columns.map((name) => `"${name}"`).join(', ')})
+        VALUES (${columns.map((_, i) => `$${i + 1}`).join(', ')})`, Object.values(row));
+      return row;
+    }
     return this.auditLogStore().insert({ _id: uuidv4(), createdAt: Date.now(), ...data });
   }
 

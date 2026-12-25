@@ -394,7 +394,7 @@ describe('AutomationTab — AutoMod', () => {
 
 // ════════════════════════════════════════════════════════════════════════════
 describe('AutomationTab — reaction role', () => {
-  const inputs = () => [...articles()[1]!.querySelectorAll<HTMLInputElement>('.form input')];
+  const inputs = () => [...articles()[1]!.querySelectorAll<HTMLInputElement>('.form input:not([type=checkbox])')];
   const addButton = () => articles()[1]!.querySelector<HTMLButtonElement>('.form button')!;
 
   it.each([
@@ -453,10 +453,23 @@ describe('AutomationTab — reaction role', () => {
 
     const post = apiMock.mock.calls.find(call => (call[1] as RequestInit | undefined)?.method === 'POST')!;
     expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({
-      channelId: 'ch-1', messageId: 'm-42', emoji: '🎉', roleId: 'role-1',
+      channelId: 'ch-1', messageId: 'm-42', emoji: '🎉', roleId: 'role-1', exclusive: false,
     });
-    await waitFor(() => expect(inputs()[0]!.value).toBe(''));
+    // The next rule is usually for the same message.
+    await waitFor(() => expect(inputs()[1]!.value).toBe(''));
+    expect(inputs()[0]!.value.trim()).toBe('m-42');
     expect(noticeText()).toBe(t('ui_reaction_role_olusturuldu'));
+  });
+
+  it('tek seçimlik kutusu kuralı değiştirir; çalışmayan kural bunu söyler', async () => {
+    apiMock = defaultApi({ reaction: ok([{ _id: 'rr-1', emoji: '🎉', messageId: 'm', roleId: 'role-1', works: false }]) });
+    await mount();
+    expect(itemsIn(1)[0]!.textContent).toContain(t('rr_rests'));
+    apiMock.mockClear();
+    itemsIn(1)[0]!.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    await flush();
+    const patch = apiMock.mock.calls.find(call => (call[1] as RequestInit | undefined)?.method === 'PATCH')!;
+    expect([String(patch[0]).endsWith('/reaction-roles/rr-1'), JSON.parse(String((patch[1] as RequestInit).body))]).toEqual([true, { exclusive: true }]);
   });
 
   it('silme onayı iptal edilirse istek gitmez', async () => {

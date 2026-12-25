@@ -2122,23 +2122,52 @@ paths:
       operationId: post_admin_broadcast
   /admin/reaction-roles:
     get:
-      summary: Tüm reaction rol kurallarını listele
+      summary: Roles by reaction in every community (capability servers.read)
       tags:
       - Admin
       security:
       - bearerAuth: []
+      parameters:
+      - name: q
+        in: query
+        description: Part of a community's name, or the id of a community or message
+        schema:
+          type: string
+          maxLength: 100
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
       responses:
         '200':
-          description: Reaction rol kurallari listesi
+          description: One page, newest first
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ReactionRoleRule'
+                type: object
+                properties:
+                  rules:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReactionRoleRule'
+                  total:
+                    type: integer
+                  page:
+                    type: integer
+                  pages:
+                    type: integer
+        '403':
+          description: The capability is missing
       operationId: get_admin_reaction_roles
     post:
-      summary: Yeni reaction rol kuralı ekle
+      summary: Make a rule in any community (capability reaction_roles.manage); recorded there and in the administration log
       tags:
       - Admin
       security:
@@ -2151,17 +2180,23 @@ paths:
               $ref: '#/components/schemas/CreateReactionRoleRequest'
       responses:
         '201':
-          description: Reaction rol kurali olusturuldu
+          description: The rule
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReactionRoleRule'
         '400':
-          description: Geçersiz istek
+          description: Incomplete
+        '403':
+          description: The capability is missing, or the role has rights over others
+        '404':
+          description: Channel, message or role is not in this community
+        '409':
+          description: The rule exists, or the community has as many as it may have
       operationId: post_admin_reaction_roles
   /admin/reaction-roles/{ruleId}:
     delete:
-      summary: Reaction rol kuralı sil
+      summary: Remove a rule (capability reaction_roles.manage)
       tags:
       - Admin
       security:
@@ -2174,9 +2209,9 @@ paths:
           type: string
       responses:
         '204':
-          description: Silindi
+          description: Removed
         '404':
-          description: Kural bulunamadı
+          description: No such rule
       operationId: delete_admin_reaction_roles_ruleId
   /admin/marketplace:
     get:
@@ -3185,25 +3220,43 @@ paths:
         '200':
           description: Bridge deleted
       operationId: delete_bridges_id
-  /reaction-roles:
+  /servers/{sid}/reaction-roles:
     get:
       tags:
       - Roles
-      summary: Sunucunun reaction role listesi
+      summary: Roles by reaction in the channels the caller sees
       security:
       - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
       responses:
         200:
-          description: Reaction role listesi
-        401:
-          description: Kimlik doğrulaması gerekli
+          description: The rules; with works and needsAnotherRole for whoever has MANAGE_ROLES
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReactionRoleRule'
+        403:
+          description: Not a member
       operationId: get_reaction_roles
     post:
       tags:
       - Roles
-      summary: Yeni reaction role oluştur
+      summary: Give a role to whoever reacts to a message (MANAGE_ROLES, and the role below the caller's own)
       security:
       - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
       requestBody:
         required: true
         content:
@@ -3211,46 +3264,106 @@ paths:
             schema:
               type: object
               required:
+              - channelId
               - messageId
               - emoji
               - roleId
               properties:
+                channelId:
+                  type: string
                 messageId:
                   type: string
                 emoji:
                   type: string
+                  maxLength: 32
                 roleId:
                   type: string
-                channelId:
-                  type: string
+                exclusive:
+                  type: boolean
+                  default: false
       responses:
         201:
-          description: Reaction role oluşturuldu
+          description: The rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReactionRoleRule'
         400:
-          description: Geçersiz istek
+          description: Incomplete
         403:
-          description: Yetki yok
+          description: Not allowed, or the role has rights over others
+        404:
+          description: Channel, message or role is not in this community
+        409:
+          description: The rule exists, or there are 200 already
       operationId: post_reaction_roles
-  /reaction-roles/{rrId}:
-    delete:
+  /servers/{sid}/reaction-roles/{rrId}:
+    patch:
       tags:
       - Roles
-      summary: Reaction role sil
+      summary: Make it one of the exclusive roles of its message, or an ordinary one
       security:
       - bearerAuth: []
       parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: rrId
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - exclusive
+              properties:
+                exclusive:
+                  type: boolean
+      responses:
+        200:
+          description: The rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReactionRoleRule'
+        400:
+          description: exclusive must be boolean
+        403:
+          description: Not allowed
+        404:
+          description: No such rule
+      operationId: patch_reaction_roles_rrId
+    delete:
+      tags:
+      - Roles
+      summary: Remove a rule; roles already given stay
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
       - in: path
         name: rrId
         required: true
         schema:
           type: string
       responses:
-        204:
-          description: Silindi
+        200:
+          description: Removed
         403:
-          description: Yetki yok
+          description: Not allowed
         404:
-          description: Bulunamadı
+          description: No such rule
       operationId: delete_reaction_roles_rrId
   /soundboard:
     get:
@@ -12591,6 +12704,18 @@ components:
           type: string
         createdAt:
           type: integer
+        exclusive:
+          type: boolean
+          description: Of these a person has only one per message
+        byPlatform:
+          type: boolean
+          description: Made by the staff of the installation
+        works:
+          type: boolean
+          description: Only for whoever may change it; false while the rule gives nothing
+        needsAnotherRole:
+          type: boolean
+          description: Members without another role would lose access and do not get it
     CreateReactionRoleRequest:
       type: object
       required:
@@ -12610,6 +12735,9 @@ components:
           type: string
         roleId:
           type: string
+        exclusive:
+          type: boolean
+          default: false
     BotMarketplaceEntry:
       type: object
       properties:

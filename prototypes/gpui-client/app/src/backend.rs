@@ -3407,6 +3407,37 @@ async fn social_exec(
                 result: result.map_err(|e| err_text(&e)),
             }
         }
+        Cmd::ReactionRoles {
+            generation,
+            server_id,
+            change,
+        } => {
+            use social::ReactionRoleChange;
+            let made = match &change {
+                None => Ok(()),
+                Some(ReactionRoleChange::Create(rule)) => {
+                    api.reaction_role_create(token, &server_id, rule).await
+                }
+                Some(ReactionRoleChange::Exclusive { id, exclusive }) => {
+                    let set = api.reaction_role_exclusive(token, &server_id, id, *exclusive);
+                    set.await
+                }
+                Some(ReactionRoleChange::Delete(id)) => {
+                    api.reaction_role_delete(token, &server_id, id).await
+                }
+            };
+            let words = |e| match social::reaction_role_refusal(&e) {
+                Some(msg) => i18n::t(msg).to_string(),
+                None => err_text(&e),
+            };
+            let result = api.reaction_roles(token, &server_id).await;
+            Event::ReactionRoles {
+                generation,
+                change,
+                refused: made.err().map(words),
+                result: result.map_err(|e| err_text(&e)),
+            }
+        }
         Cmd::Group { generation, change } => {
             use social::GroupChange;
             let made = match &change {

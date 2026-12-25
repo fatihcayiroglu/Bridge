@@ -454,6 +454,10 @@ export interface ReactionRole {
   messageId: UUID;
   emoji: string;
   roleId: UUID;
+  /** Of these a person has only one per message (migration 113). */
+  exclusive?: boolean;
+  /** Made by the staff of the installation, not by the community. */
+  byPlatform?: boolean;
   count?: number;
   /**
    * Kurali OLUSTURAN kullanici. Sema'da `reaction_roles."createdBy" TEXT NOT

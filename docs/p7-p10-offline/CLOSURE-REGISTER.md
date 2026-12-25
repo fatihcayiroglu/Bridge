@@ -123,7 +123,9 @@ P7 is open; its decisions D1, D2, D4–D13 and M7–M9 are in `docs/P7_OWNER_DEC
 | 2026-12-24 | On 64-bit ARM the TypeScript rules of pool, kart racing and Last One Standing gave another match than on x86 and in the Rust core | `activities/games/trig.ts` |
 | 2026-12-25 | The log tab of the web administration panel failed as soon as there was one entry: it read `level`, which the server never sends; its test had made-up rows | real columns, test with the server's rows (`client/js/admin/AdminPanel.svelte`) |
 | 2026-12-25 | Making the first administrator, adding and removing a federation peer left nothing in the administration log | all three are logged |
-| 2026-12-25 | **Open.** The tabs “Reaction Rol” and “Marketplace” of the same panel call `/api/admin/reaction-roles` and `/api/admin/marketplace`, which are in `openapi.yaml` but not on the server | needs a decision, see `DEVELOPMENT-HANDOFF.md` |
+| 2026-12-25 | The tab “Reaction Rol” of the same panel had no server behind it: built, with rules in the web and native clients | `reaction-roles.pgtest.ts`, `live_messaging` (`reaction_roles`), see `DEVELOPMENT-HANDOFF.md` |
+| 2026-12-25 | On PostgreSQL the deletion of a message was not atomic and left unread counts as they were: the transaction of the database module was looked for in the wrong place | `deleteMessageCascade.test.ts` |
+| 2026-12-25 | **Open.** The tab “Marketplace” calls `/api/admin/marketplace`, which is in `openapi.yaml` but not on the server | to be built, directive 9 |
 | 2026-12-25 | Making somebody an administrator, taking that away and renewing the federation key asked for no fresh proof of identity | `admin.role.change`, `admin.federation.key` (`server/lib/stepUp.ts`) |
 | 2026-12-25 | The last administrator could be removed, and the installation then had none | refused (`refuseOwnerChange`), under one lock over all nodes |
 | 2026-12-25 | macOS: the core sidecar took a peer that had just closed its end for a failure, because `setsockopt` answers `EINVAL` there | `rust/bridge-core-sidecar/src/lib.rs` |

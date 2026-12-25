@@ -430,6 +430,7 @@ pub struct ClientView {
     pub security_fields: [Entity<TextField>; 5],
     /// An appeal, or the answer to one.
     pub appeal_field: Entity<TextField>,
+    pub reaction_role_field: Entity<TextField>,
     pub sealed_field: Entity<TextField>,
     pub server_field: Entity<TextField>,
     pub topic_field: Entity<TextField>,
@@ -617,6 +618,7 @@ impl ClientView {
             cx.new(single_line("", 32)),
         ];
         let appeal_field = cx.new(several_lines(bridge_net::APPEAL_TEXT_MAX));
+        let reaction_role_field = cx.new(single_line("", bridge_net::REACTION_MAX));
         let event_fields = [
             cx.new(single_line("", bridge_net::EVENT_TITLE_MAX)),
             cx.new(several_lines(bridge_net::EVENT_ABOUT_MAX)),
@@ -967,6 +969,7 @@ impl ClientView {
             bot_fields,
             security_fields,
             appeal_field,
+            reaction_role_field,
             sealed_field,
             server_field,
             topic_field,
@@ -1165,7 +1168,7 @@ impl ClientView {
             "assign_role" => Msg::ModerationAssignRole,
             "remove_role" => Msg::ModerationRemoveRole,
             "delete_role" => Msg::ModerationDeleteRole,
-            "delete_automod" => Msg::ModerationDeleteRule,
+            "delete_automod" | "delete_reaction_role" => Msg::ModerationDeleteRule,
             "resolve_report" => Msg::ResolveReport,
             "dismiss_report" => Msg::DismissReport,
             _ => return None,
@@ -2242,6 +2245,7 @@ impl ClientView {
                 Panel::Roles => {
                     self.write_role(None, cx);
                     let mut all = self.state.load_roles(&server);
+                    all.extend(self.state.load_reaction_roles());
                     all.extend(self.state.load_members());
                     all
                 }

@@ -8,10 +8,12 @@ const net = require('net');
 const vm = require('vm');
 
 const MARK = Symbol.for('bridge.test.loopbackOnly');
-if (process.platform === 'darwin' && !net.Server.prototype[MARK]) {
+/** @type {any} Neither the mark nor `_listen2` is in Node's types. */
+const server = net.Server.prototype;
+if (process.platform === 'darwin' && !server[MARK]) {
   // supertest reads the address in the same turn. listen() with an address looks it up first and answers later; the step
   // after that, which Node keeps under this old name, does not.
-  if (typeof net.Server.prototype._listen2 !== 'function') throw new Error('loopbackOnly.js: this Node has no net.Server._listen2');
+  if (typeof server._listen2 !== 'function') throw new Error('loopbackOnly.js: this Node has no net.Server._listen2');
   // `net` is shared by all suites of a worker: made in the outer context, the function does not keep the first suite alive.
   const wrap = vm.runInThisContext(`(listen) => function (...args) {
     if (args[0] !== 0 || typeof args[1] === 'string' || this.listening) return listen.apply(this, args);
@@ -20,6 +22,6 @@ if (process.platform === 'darwin' && !net.Server.prototype[MARK]) {
     this._listen2('127.0.0.1', 0, 4, typeof args[1] === 'number' ? args[1] : 511);
     return this;
   }`);
-  net.Server.prototype.listen = wrap(net.Server.prototype.listen);
-  Object.defineProperty(net.Server.prototype, MARK, { value: true });
+  server.listen = wrap(server.listen);
+  Object.defineProperty(server, MARK, { value: true });
 }

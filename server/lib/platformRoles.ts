@@ -23,6 +23,7 @@ export const CAPABILITIES = [
   'sso.read',
   'badges.award',
   'marketplace.moderate',
+  'reaction_roles.manage', // rules for roles by reaction in any community
   'data_requests.handle',  // requests of people for their own data
   'roles.read', 'roles.manage',
 ] as const;

@@ -5,6 +5,7 @@ import express from 'express';
 import { router as coreRouter } from './core';
 import { router as fedAclRouter, checkFederationACL } from './federation-acl';
 import { router as sfuRouter } from './sfu';
+import { adminReactionRolesRouter } from './reaction-roles';
 import { rolesRouter } from './roles';
 import federationKeysRouter from './federation-keys';
 
@@ -15,6 +16,7 @@ router.use('/', fedAclRouter);
 router.use('/', federationKeysRouter);
 router.use('/', sfuRouter);
 router.use('/', rolesRouter);
+router.use('/', adminReactionRolesRouter);
 
 export default router;
 export { checkFederationACL };

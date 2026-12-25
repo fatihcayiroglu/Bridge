@@ -25,7 +25,7 @@ describe('deleteMessageWithCascade — voice messages', () => {
     jest.doMock('../db/loader', () => (opts.tx ? txDb(queries) : { _reset: () => undefined }));
     jest.doMock('../db/repositories', () => ({
       Messages: { softDelete, findById, deleteByChannel: jest.fn(), markRepliesDeleted: jest.fn() },
-      VoiceMessages: { remove },
+      ReactionRoles: { deleteByMessage: jest.fn(async () => undefined) }, VoiceMessages: { remove },
     }));
     jest.doMock('../db/repositories/ThreadRepository', () => ({ __esModule: true, default: { delete: jest.fn() } }));
     // eslint-disable-next-line @typescript-eslint/no-require-imports

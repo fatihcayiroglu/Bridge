@@ -33,6 +33,7 @@ pub mod g7;
 pub mod messaging;
 pub mod models;
 pub mod polls;
+mod reaction_roles;
 pub mod realtime;
 pub mod release;
 pub mod rest;
@@ -87,6 +88,7 @@ pub use polls::{
     NewPoll, POLL_OPTION_MAX, POLL_OPTIONS, POLL_QUESTION_MAX, Poll, PollOption,
     SCHEDULED_TEXT_MAX, ScheduledMessage,
 };
+pub use reaction_roles::{NewReactionRule, REACTION_MAX, ReactionRule};
 pub use security::{
     AccountActivity, AccountSession, AccountSessions, Enrolment, PASSWORD_MAX, PASSWORD_MIN,
     Passkey, Proof, TwoFactor,

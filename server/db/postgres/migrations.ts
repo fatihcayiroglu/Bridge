@@ -1016,6 +1016,10 @@ const EXTRA_TABLES: string[] = [
   PRIMARY KEY ("userId", "roleId")
 )`,
   `CREATE INDEX IF NOT EXISTS idx_platform_role_grants_role ON platform_role_grants("roleId")`,
+  // Migration 113 — reaction roles of which a person has only one; rules of the installation's staff.
+  `ALTER TABLE reaction_roles ADD COLUMN IF NOT EXISTS exclusive BOOLEAN NOT NULL DEFAULT FALSE`,
+  `ALTER TABLE reaction_roles ADD COLUMN IF NOT EXISTS "byPlatform" BOOLEAN NOT NULL DEFAULT FALSE`,
+  `CREATE INDEX IF NOT EXISTS idx_rr_server ON reaction_roles("serverId")`,
   // Migration 107 — the account's avatar in the social world.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "worldAppearance" JSONB`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).

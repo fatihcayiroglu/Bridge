@@ -6,11 +6,12 @@ import { Messages, Channels, Members, Notifications, MessageReports } from '../d
 import { limits } from '../middleware/rateLimit';
 import { validateBody, schemas } from '../middleware/validate';
 import { cache } from '../lib/redisAdapter';
-import { channelMessagesGeneration, currentChannelPage, type CachedChannelPage } from '../lib/messageCache';
+import { channelMessagesGeneration, currentChannelPage, invalidateChannelMessages, type CachedChannelPage } from '../lib/messageCache';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 import { resolvePermissions, hasPermission, PERMS } from '../lib/permissions';
 import { deleteChannelMessage, editChannelMessage, type MutationFailureCode } from '../lib/messageMutations';
 import { clearUnread } from '../lib/notifications';
+import { applyReactionRoles, MAX_REACTION_EMOJI, tooManyRoleChanges } from '../lib/reactionRoles';
 import logger from '../lib/logger';
 import { enforceStepUp } from '../lib/stepUp';
 import db from '../db/loader';
@@ -707,7 +708,7 @@ messageItemRouter.get('/:id/history', authMiddleware, async (req: Request, res: 
 router.post('/:id/react', authMiddleware, limits.react(), async (req: Request, res: Response) => {
   const _u = castAuthed(req).user;
   const { emoji } = req.body as { emoji?: string };
-  if (!emoji || typeof emoji !== 'string' || emoji.length > 12)
+  if (!emoji || typeof emoji !== 'string' || emoji.length > MAX_REACTION_EMOJI)
     return void res.status(400).json({ error: 'Invalid emoji' });
 
   const msg = await Messages.findById(String(req.params.id ?? ''));
@@ -720,6 +721,18 @@ router.post('/:id/react', authMiddleware, limits.react(), async (req: Request, r
     return void res.status(403).json({ error: 'ADD_REACTIONS permission required' });
   }
 
+  const messageId = String(msg._id);
+  const target = { _id: messageId, serverId: String(msg.serverId), channelId: String(msg.channelId) };
+  if (await tooManyRoleChanges(target, emoji, _u.id)) return void res.status(429).json({ error: 'Too many role changes' });
+  // Same as over the socket: the roles that hang on the reaction, then everybody in the channel hears of it.
+  const settled = async (stored: Record<string, string[]>): Promise<void> => {
+    await invalidateChannelMessages(target.channelId);
+    const io = req.app.get('io');
+    const now = await applyReactionRoles(io, target, emoji, _u.id) ?? stored;
+    io?.to(`channel:${target.channelId}`).emit('message:reaction', { messageId, reactions: now });
+    res.json(await Messages.findById(messageId));
+  };
+
   const reactions: Record<string, string[]> = (msg.reactions ?? {}) as Record<string, string[]>;
 
   // ── ATOMIK YOL (KAYIP GUNCELLEME YARISI) ─────────────────────────────────
@@ -728,15 +741,12 @@ router.post('/:id/react', authMiddleware, limits.react(), async (req: Request, r
   // iki kullanici / iki emoji → 200,200 ama yalnizca 1 reaksiyon hayatta).
   // PostgreSQL'de degisim TEK ifadede yapilir; pencere kalmaz.
   const atomic = await Messages.toggleReactionAtomic(
-    String(req.params.id ?? ''), emoji, _u.id,
+    messageId, emoji, _u.id,
   );
   if (atomic === false) {
     return void res.status(400).json({ error: 'Max 20 unique reactions per message' });
   }
-  if (atomic !== null) {
-    res.json(await Messages.findById(String(req.params.id ?? '')));
-    return;
-  }
+  if (atomic !== null) return settled(atomic);
 
   // Yedek yol: atomik guncellemeyi desteklemeyen adaptorler (mock/SQLite).
   if (!reactions[emoji] && Object.keys(reactions).length >= 20) {
@@ -747,8 +757,8 @@ router.post('/:id/react', authMiddleware, limits.react(), async (req: Request, r
   if (idx === -1) users.push(_u.id); else users.splice(idx, 1);
   if (users.length === 0) delete reactions[emoji]; else reactions[emoji] = users;
 
-  await Messages.update(String(req.params.id ?? ''), { reactions });
-  res.json(await Messages.findById(String(req.params.id ?? '')));
+  await Messages.update(messageId, { reactions });
+  await settled(reactions);
 });
 
 router.use(messageItemRouter);

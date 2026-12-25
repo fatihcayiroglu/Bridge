@@ -8,6 +8,7 @@ import { v4 as uuidv4 } from 'uuid';
 const JSONB_COLS = new Set([
   // `worldAppearance` on users: the avatar of the social world (migration 107).
   'worldAppearance',
+  'capabilities', // platform_roles (migration 112)
   // `readAt` dm_conversations üzerinde JSONB'dir (userId → zaman damgası
   // eşlemesi). Listede olmadığı için nesne olarak serialize EDİLMİYORDU.
   'readAt',
@@ -243,6 +244,8 @@ const ALLOWED_COLUMNS = new Set([
   // Migration 110: appeals against moderation (AppealRepository uses its own SQL).
   // Migration 112: platform roles (PlatformRoleRepository uses its own SQL).
   'capabilities', 'grantedBy', 'grantedAt',
+  // Migration 113: reaction roles.
+  'exclusive', 'byPlatform',
   'decisionId', 'appellantId', 'originalActorId', 'statement', 'appealState', 'decidedAt', 'submittedAt', 'reasonCode', 'answer',
 ]);
 

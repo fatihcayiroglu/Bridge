@@ -1798,6 +1798,10 @@ impl ClientView {
         if std::mem::take(&mut self.state.social.appeals.clear_fields) {
             self.appeal_field.update(cx, |f, cx| f.set_text("", cx));
         }
+        if std::mem::take(&mut self.state.social.reaction_roles.clear_fields) {
+            self.reaction_role_field
+                .update(cx, |f, cx| f.set_text("", cx));
+        }
         if let Some([name, topic]) = self.state.social.servers.fill.take() {
             self.server_field.update(cx, |f, cx| f.set_text(&name, cx));
             self.topic_field.update(cx, |f, cx| f.set_text(&topic, cx));

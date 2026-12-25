@@ -225,12 +225,16 @@ impl ClientView {
         };
         let head = self.head(head, "load-roles-btn", cx, |s| {
             let server = s.selected_server.clone().unwrap_or_default();
-            s.load_roles(&server)
+            let mut all = s.load_roles(&server);
+            all.extend(s.load_reaction_roles());
+            all
         });
         let panel = page("roles-panel")
             .child(card().child(self.member_picker(cx)))
             .child(head)
             .children(roles)
+            .child(self.reaction_roles(cx))
+            .children(self.reaction_role_form(cx))
             .children(self.role_form(cx));
         Some(panel.into_any_element())
     }

@@ -3,13 +3,12 @@
 // Sprint 107: messages.ts (505 satır) modüler yapıya ayrıldı.
 
 import type { HandlerSocket, HandlerServer } from '../handler-contracts';
-import { canManageRole, canViewChannel } from '../../lib/permissions';
-import { Messages, Members, ReactionRoles, Roles } from '../../db/repositories';
+import { canViewChannel } from '../../lib/permissions';
+import { Messages, Members } from '../../db/repositories';
 import { hasPermission, PERMS, resolvePermissions } from '../../routes/roles';
-import { getCachedPerms, invalidatePerms } from '../../lib/permCache';
-import { recheckLiveAccess } from '../../lib/liveAccessRecheck';
+import { getCachedPerms } from '../../lib/permCache';
+import { applyReactionRoles, MAX_REACTION_EMOJI, tooManyRoleChanges } from '../../lib/reactionRoles';
 import { invalidateChannelMessages } from '../../lib/messageCache';
-import logger from '../../lib/logger';
 // Edit and delete rules live in ONE place, shared with the HTTP routes (Final21 Phase 16).
 import { deleteChannelMessage, editChannelMessage } from '../../lib/messageMutations';
 import { validateSocketPayload, socketSchemas } from '../../middleware/validate';
@@ -111,7 +110,7 @@ export function registerEditHandlers(
       });
     };
 
-    if (!emoji || typeof emoji !== 'string' || emoji.length > 10) {
+    if (!emoji || typeof emoji !== 'string' || emoji.length > MAX_REACTION_EMOJI) {
       rejectMutation();
       return;
     }
@@ -133,6 +132,12 @@ export function registerEditHandlers(
     }
     const reactionPerms = await resolvePermissions(user._id, String(msg.serverId), String(msg.channelId));
     if (!hasPermission(reactionPerms, PERMS.ADD_REACTIONS)) {
+      rejectMutation();
+      return;
+    }
+
+    const target = { _id: messageId, serverId: String(msg.serverId), channelId: String(msg.channelId) };
+    if (await tooManyRoleChanges(target, emoji, user._id)) {
       rejectMutation();
       return;
     }
@@ -175,55 +180,12 @@ export function registerEditHandlers(
       reactions = atomic;
     }
 
-    const added = (reactions[emoji] ?? []).includes(user._id);
-    await invalidateChannelMessages(String(msg.channelId));
-    io.to(`channel:${String(msg.channelId)}`).emit('message:reaction', {
+    await invalidateChannelMessages(target.channelId);
+    reactions = await applyReactionRoles(io, target, emoji, user._id) ?? reactions;
+    io.to(`channel:${target.channelId}`).emit('message:reaction', {
       messageId,
       reactions,
       ...(clientNonce ? { clientNonce } : {}),
     });
-
-    // Reaction Role
-    try {
-      const rules = await ReactionRoles.findByMessageAndEmoji(messageId, emoji);
-      for (const rule of rules) {
-        // Legacy/corrupt rules cannot cross tenant/channel/message boundaries.
-        if (String(rule.serverId) !== String(msg.serverId) ||
-            String(rule.channelId) !== String(msg.channelId) ||
-            String(rule.messageId) !== messageId) continue;
-        const [member, role] = await Promise.all([
-          Members.findOne(user._id, rule.serverId),
-          Roles.findByIdAndServer(rule.roleId, rule.serverId),
-        ]);
-        if (!member || !role) continue;
-
-        // Re-validate the authority that created the rule at execution time.
-        // A stale/corrupt legacy row (missing creator) or a moderator who was
-        // later demoted must not keep granting a role above their hierarchy.
-        const createdBy = String(rule.createdBy ?? '');
-        if (!createdBy || !await canManageRole(createdBy, String(rule.roleId), String(rule.serverId))) continue;
-
-        let roles = JSON.parse(typeof member.roles === 'string' ? member.roles : JSON.stringify(member.roles ?? []));
-        if (added) {
-          if (!roles.includes(rule.roleId)) {
-            roles.push(rule.roleId);
-            await Members.setRoles(user._id, rule.serverId, roles);
-            invalidatePerms(rule.serverId, user._id);
-            recheckLiveAccess(rule.serverId, { userId: user._id }); // A channel may deny the new role.
-            io.to(`user:${user._id}`).emit('role:granted', {
-              serverId: rule.serverId, roleId: rule.roleId, emoji,
-            });
-          }
-        } else if (roles.includes(rule.roleId)) {
-          roles = roles.filter((r: string) => r !== rule.roleId);
-          await Members.setRoles(user._id, rule.serverId, roles);
-          invalidatePerms(rule.serverId, user._id);
-          recheckLiveAccess(rule.serverId, { userId: user._id });
-          io.to(`user:${user._id}`).emit('role:revoked', {
-            serverId: rule.serverId, roleId: rule.roleId, emoji,
-          });
-        }
-      }
-    } catch (err) { logger.warn('[ReactionRole]', (err as Error).message); }
   }));
 }

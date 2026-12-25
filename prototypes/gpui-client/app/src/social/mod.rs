@@ -19,6 +19,8 @@ mod member_view;
 mod members;
 mod polls;
 mod profile;
+mod reaction_role_view;
+mod reaction_roles;
 mod security;
 pub(crate) mod security_view;
 mod servers;
@@ -40,6 +42,8 @@ pub use polls::{PollChange, Polls};
 pub use profile::{
     BIO_MAX, DM_FROM, NAME_MAX, PRESENCES, PRONOUNS_MAX, Profile, ProfileChange, STATUS_MAX,
 };
+pub(crate) use reaction_roles::refusal as reaction_role_refusal;
+pub use reaction_roles::{ReactionRoleChange, ReactionRoleDraft, ReactionRoles};
 pub use security::{
     Security, SecurityChange, SecurityDone, SecurityPage, SecurityStep, SecurityWords,
 };
@@ -50,8 +54,8 @@ pub use servers::{
 
 use bridge_net::{
     BlockedUser, ChannelRule, ChannelRules, EventScope, ForumPosts, ForumQuery, FriendRequest,
-    GroupDm, Message, Poll, SavedDestination, SavedItem, SavedKind, ScheduledMessage, Sound,
-    SoundView, StickerPack, Thread, User,
+    GroupDm, Message, Poll, ReactionRule, SavedDestination, SavedItem, SavedKind, ScheduledMessage,
+    Sound, SoundView, StickerPack, Thread, User,
 };
 
 use crate::i18n::{self, Msg};
@@ -149,6 +153,12 @@ pub enum Cmd {
         server_id: String,
         channel_id: String,
         change: Option<ChannelRule>,
+    },
+    /// Make the change, if any, then read the rules of the server.
+    ReactionRoles {
+        generation: u64,
+        server_id: String,
+        change: Option<ReactionRoleChange>,
     },
     /// Make the change, then read the group.
     Group {
@@ -273,6 +283,13 @@ pub enum Event {
         /// Why the change was refused.
         refused: Option<String>,
         result: Result<AppealPage, String>,
+    },
+    ReactionRoles {
+        generation: u64,
+        change: Option<ReactionRoleChange>,
+        /// Why the change was refused.
+        refused: Option<String>,
+        result: Result<Vec<ReactionRule>, String>,
     },
     /// An appeal of this account came to an end.
     AppealDecided,
@@ -439,6 +456,7 @@ pub struct Social {
     pub bots: Bots,
     pub security: Security,
     pub appeals: Appeals,
+    pub reaction_roles: ReactionRoles,
     /// Counts on when the account changes, so that no answer to the last one fits.
     generation: u64,
 }
@@ -465,6 +483,7 @@ impl Social {
         self.bots = Bots::of_another_account();
         self.security = Security::of_another_account();
         self.appeals = Appeals::of_another_account();
+        self.reaction_roles = ReactionRoles::of_another_account();
     }
 
     /// What is known stays on screen until the new answer is there.
@@ -482,6 +501,7 @@ impl Social {
         self.polls.interrupted();
         self.later.interrupted();
         self.appeals.interrupted();
+        self.reaction_roles.interrupted();
         self.events.interrupted();
         self.servers.interrupted();
         self.rules.interrupted();
@@ -812,6 +832,12 @@ impl AppState {
                 refused,
                 result,
             } => self.apply_appeals(generation, change, refused, result),
+            Event::ReactionRoles {
+                generation,
+                change,
+                refused,
+                result,
+            } => self.apply_reaction_roles(generation, change, refused, result),
             Event::AppealDecided => self.appeal_decided(),
             Event::Events {
                 generation,

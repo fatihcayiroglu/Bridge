@@ -36,6 +36,7 @@ const CAPABILITIES: Names = {
   'infrastructure.read': { labelKey: 'adm_cap_infrastructure_read' },
   'sso.read': { labelKey: 'adm_cap_sso_read' },
   'badges.award': { labelKey: 'adm_cap_badges_award' },
+  'reaction_roles.manage': { labelKey: 'adm_cap_reaction_roles_manage' },
   'marketplace.moderate': { labelKey: 'adm_cap_marketplace_moderate' },
   'data_requests.handle': { labelKey: 'adm_cap_data_requests_handle' },
   'roles.read': { labelKey: 'adm_cap_roles_read' },

@@ -495,12 +495,12 @@ describe('registerEditHandlers', () => {
       expect((evt!.data as { reactions: Record<string, string[]> }).reactions['👍']).toBeUndefined();
     });
 
-    it('geçersiz emoji (11+ karakter) → işlem yapılmaz', async () => {
+    it('geçersiz emoji (33+ karakter) → işlem yapılmaz', async () => {
       const msg = makeMessage(channel._id, server._id, owner._id);
       await mockDb.messages.insert(msg);
 
       await socket._trigger('message:react', {
-        messageId: msg._id, channelId: channel._id, emoji: 'x'.repeat(11),
+        messageId: msg._id, channelId: channel._id, emoji: 'x'.repeat(33),
       });
 
       expect(io._emitted).toHaveLength(0);

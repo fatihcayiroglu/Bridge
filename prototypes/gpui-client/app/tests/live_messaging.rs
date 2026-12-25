@@ -1302,6 +1302,7 @@ fn the_panels_work_on_a_real_server() {
     }
 
     roles(&mut lab, &server, &member);
+    reaction_roles(&mut lab, &base, &names[0], &password);
     automod(&mut lab, &server);
     preferences(&mut lab, &server, &channel);
     exports(&mut lab, &server, &password);
@@ -1350,6 +1351,82 @@ fn roles(lab: &mut Lab, server: &str, member: &str) {
     lab.wait("a role is deleted", |a, _| {
         role(a, "Yardımcı").is_none() && role(a, "Sahte").is_none()
     });
+}
+
+/// Two of which only one can be had: chosen by a reaction, seen in what the server says of the member.
+fn reaction_roles(lab: &mut Lab, base: &str, owner: &str, password: &str) {
+    let server = lab.0[0].state.selected_server.clone().unwrap();
+    let member = lab.0[1].me();
+    let all = 0x3_9D01; // what a new role starts with
+    for name in ["Kırmızı", "Mavi"] {
+        lab.0[0].act(|s| s.create_role(&server, name, "#5865f2", all));
+        lab.wait(name, |a, _| {
+            let m = a.state.moderation.as_ref().unwrap();
+            m.roles.iter().any(|role| role.name == name)
+        });
+    }
+    let role = |c: &Client, name: &str| {
+        let m = c.state.moderation.as_ref().unwrap();
+        let role = m.roles.iter().find(|role| role.name == name);
+        role.unwrap().id.clone()
+    };
+    let ids = ["Kırmızı", "Mavi"].map(|name| role(&lab.0[0], name));
+    lab.0[0].act(|s| s.submit("rengini seç", now_ms()));
+    lab.wait("the message to react to", |a, b| {
+        a.sent("rengini seç").is_some() && b.sent("rengini seç").is_some()
+    });
+    let message = lab.0[0].sent("rengini seç").unwrap();
+    lab.0[0].state.toggle_panel(Panel::Roles);
+    wait_due(lab, 15, "the owner may make a rule", |a, _| {
+        a.state.can_make_reaction_role()
+    });
+    for (emoji, id) in ["❤️", "💙"].iter().zip(&ids) {
+        assert!(lab.0[0].state.write_reaction_role(&message));
+        lab.0[0].state.edit_reaction_role(|draft| {
+            (draft.role_id, draft.exclusive) = (Some(id.clone()), true);
+        });
+        lab.0[0].act(|s| s.submit_reaction_role(emoji));
+        lab.wait("a rule is made and works", |a, _| {
+            let rules = &a.state.social.reaction_roles;
+            let mut of = rules.of(&server);
+            of.any(|rule| rule.role_id == *id && rule.exclusive && rule.works == Some(true))
+        });
+    }
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let api = Api::new(base).unwrap();
+    let login = runtime.block_on(api.login(owner, password)).unwrap();
+    let LoginOutcome::Authenticated(session) = login else {
+        panic!("no second factor here");
+    };
+    let has = || {
+        let roles = runtime.block_on(api.member_roles(&session.token, &server, &member));
+        let mut ids: Vec<_> = roles.unwrap().into_iter().map(|role| role.id).collect();
+        ids.sort();
+        ids
+    };
+    let [red, blue] = ids.clone();
+    // The first; then the other, which gives back the first with its reaction; then none.
+    for (emoji, left, then) in [
+        ("❤️", (1, 0), vec![red]),
+        ("💙", (0, 1), vec![blue]),
+        ("💙", (0, 0), vec![]),
+    ] {
+        lab.0[1].act(|s| s.toggle_reaction(&message, emoji, now_ms()));
+        lab.wait("a choice shows for both", |a, b| {
+            let seen = |c: &Client| (c.reactions(&message, "❤️"), c.reactions(&message, "💙"));
+            seen(a) == left && seen(b) == left
+        });
+        assert_eq!(has(), then, "{emoji}");
+    }
+    let rule = {
+        let rules = &lab.0[0].state.social.reaction_roles;
+        rules.of(&server).next().unwrap().id.clone()
+    };
+    lab.0[0].act(|s| s.delete_reaction_role(&rule));
+    lab.wait("a rule is deleted", |a, _| {
+        a.state.social.reaction_roles.of(&server).count() == 1
+    });
+    lab.0[0].state.toggle_panel(Panel::Roles);
 }
 
 fn automod(lab: &mut Lab, server: &str) {

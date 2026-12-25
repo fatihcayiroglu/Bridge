@@ -24,6 +24,36 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `scripts/multinode/lib` (reads `/proc`), two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-25, second half (Apple M2): roles by reaction
+
+- **Reaction Roles are built**, in the server, the web client, the administration panel and the native client. Migration 113
+  (`exclusive`, `byPlatform`). The decision is one pure function, `settle` in `server/lib/reactionRoles.ts`; it is
+  applied in one transaction under a lock on the member's row, for the socket and for `POST /messages/:id/react`.
+  - A rule may only give a role without rights over others (`openToAll`); this is looked at again when somebody reacts, so
+    a role that got such rights later is not given any more. The maker needs the right to manage roles and stand above the role.
+  - A first role takes the place of the default rights. One that would take away seeing, reading or reacting is not given; the
+    panels say “needs another role”.
+  - Per member 20 changes in a minute. Every rule and every role given or taken is in `audit_logs`.
+  - The administration panel needs the new right `reaction_roles.manage` to change, `servers.read` to look.
+  - In the native client a rule starts in the menu of a message; the list is in the panel of the roles.
+- **Repaired on the way:** `lib/deleteMessageCascade.ts` never saw the transaction of the database module, so on PostgreSQL the
+  deletion of a message was not atomic and unread counts were not reduced.
+- `prototypes/gpui-client/devserver/up-macos.sh` starts a disposable server on a Mac for the `live_*` tests.
+
+| Check (macOS, M2) | Result |
+| --- | --- |
+| Server suite | 15 155 of 15 158; the three were contracts over this batch, repaired, 361 of 361 in the rerun of the related files. The whole suite was not run again |
+| Web suite | 6 720 of 6 720 |
+| Migrations down and up, in order | passed |
+| `reaction-roles.pgtest.ts` on real PostgreSQL | 11 of 11 |
+| Native client: clippy without warnings, unit, state and interface tests | 608 of 608 |
+| Live, two native clients against a real server: `live_messaging`, `live_appeals`, `live_sealed`, `live_sign_in`, `live_outbox`, `live_outbox_transport` | passed. `live_messaging` 4 of 5 at first: this computer is fast enough to pass the 20 readings of events a minute that an account has. The limit is unchanged; `up-macos.sh` raises it for the lab |
+| `live_calls`, `live_games`, `live_world`, `live_chess`, `live_draw_watch`, `live_nodes` | **not run on macOS**: they need a virtual sound device (there is a fixture for PipeWire only) or two nodes |
+| Release integrity | 308 passed, 5 failed: `electron/node_modules` is not installed here |
+
+CI at `f4a7d93e`: Rust / GPUI and Self-host Evidence green, the Quality Gate red. Two causes, both from that push and repaired
+here: a contract that still asked for the old administrator check, and an untyped test helper.
+
 ## Batch of 2026-12-25 (same Apple M2)
 
 The administration log shows when it was changed (G5, MR-14A-12). Every row is sealed with a key together with the one before
@@ -100,9 +130,8 @@ batch above was ready. After a push dispatch `Bridge Quality Gate`, `Bridge Self
 3. End-to-end encryption in the web client: `rust/bridge-e2ee` as WebAssembly (F1). Needs the owner's answer on
    `'wasm-unsafe-eval'` in the security header, and a place for keys in a browser, which has no key store: an ADR first.
 4. Seal `audit_logs` of communities like `admin_logs`; roles in the native client.
-5. Two tabs of the web administration panel have no server behind them (reaction roles, marketplace). Either build the routes
-   or take the tabs and their entries in `openapi.yaml` out. Undecided: may an administrator set role rules in any community, and
-   should they type a bot's token there. `validate:openapi` does not notice such entries: it compares totals only.
+5. The tab “Marketplace” of the web administration panel has no server behind it. To be built (directive 9, section 1).
+   `validate:openapi` does not notice such entries: it compares totals only.
 6. `gdm-rest-security`, once failed without a reason: probably explained, see the batch of 2026-12-25. If it comes back, the test shows the body of the answer.
 
 ## Waits for the owner

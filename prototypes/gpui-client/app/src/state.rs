@@ -4367,6 +4367,14 @@ impl AppState {
                             .any(|r| r.id == target && r.server_id == server_id)
                     })
             }
+            "delete_reaction_role" => {
+                panel == Panel::Roles
+                    && self
+                        .social
+                        .reaction_roles
+                        .of(server_id)
+                        .any(|rule| rule.id == target)
+            }
             "resolve_report" | "dismiss_report" => {
                 panel == Panel::Moderation
                     && self.moderation.as_ref().is_some_and(|m| {
@@ -4414,6 +4422,7 @@ impl AppState {
             "remove_role" => self.remove_role(&server_id, &target, &details),
             "delete_role" => self.delete_role(&server_id, &target),
             "delete_automod" => self.delete_automod_rule(&server_id, &target),
+            "delete_reaction_role" => self.delete_reaction_role(&target),
             "resolve_report" => self.resolve_report(&server_id, &target, "resolved"),
             "dismiss_report" => self.resolve_report(&server_id, &target, "dismissed"),
             _ => vec![],

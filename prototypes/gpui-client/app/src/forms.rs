@@ -48,6 +48,7 @@ pub enum Field {
     LaterTime,
     AppealText,
     AppealAnswer,
+    ReactionEmoji,
     ServerName,
     InviteCode,
     ChannelName,
@@ -173,6 +174,8 @@ pub enum Button {
     AppealNewInformation,
     AppealCorrect,
     CancelAppeal,
+    SaveReactionRole,
+    CancelReactionRole,
 }
 
 impl Field {
@@ -181,7 +184,7 @@ impl Field {
         matches!(self, Field::MemberMeant | Field::ActionReason)
     }
 
-    pub const ALL: [Field; 65] = [
+    pub const ALL: [Field; 66] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -198,6 +201,7 @@ impl Field {
         Field::LaterTime,
         Field::AppealText,
         Field::AppealAnswer,
+        Field::ReactionEmoji,
         Field::ServerName,
         Field::InviteCode,
         Field::ChannelName,
@@ -270,6 +274,7 @@ impl Field {
             Field::LaterText => Msg::LaterText,
             Field::AppealText => Msg::AppealText,
             Field::AppealAnswer => Msg::AppealAnswer,
+            Field::ReactionEmoji => Msg::ReactionEmoji,
             Field::LaterTime => Msg::LaterTime,
             Field::ServerName => Msg::ServerName,
             Field::InviteCode => Msg::InviteField,
@@ -345,7 +350,7 @@ impl Button {
         )
     }
 
-    pub const ALL: [Button; 70] = [
+    pub const ALL: [Button; 72] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -416,6 +421,8 @@ impl Button {
         Button::AppealNewInformation,
         Button::AppealCorrect,
         Button::CancelAppeal,
+        Button::SaveReactionRole,
+        Button::CancelReactionRole,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -475,7 +482,9 @@ impl Button {
             | Button::CancelRole
             | Button::CancelSecurity
             | Button::CancelAppeal
+            | Button::CancelReactionRole
             | Button::CancelSealed => Msg::ModerationCancel,
+            Button::SaveReactionRole => Msg::ReactionRoleSave,
             Button::SendAppeal => Msg::AppealSend,
             Button::AppealMistaken => Msg::AppealMistaken,
             Button::AppealTooHarsh => Msg::AppealTooHarsh,
@@ -616,6 +625,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                     .or_else(|| stage(l, state))
                     .or_else(|| bot(l, state))
                     .or_else(|| sealed(l, state))
+                    .or_else(|| reaction_role(l, state))
                     .or_else(|| role(l, state))
                     .or_else(|| security(l, state))
                     .or_else(|| friend(l, state))
@@ -899,10 +909,28 @@ pub fn event(l: Locale, state: &AppState) -> Option<Form> {
     Some(form)
 }
 
+/// A role for a reaction to a message. Which role is chosen above.
+pub fn reaction_role(l: Locale, state: &AppState) -> Option<Form> {
+    state.reaction_role_draft().filter(|_| !covered(state))?;
+    let rules = &state.social.reaction_roles;
+    let buttons = vec![Button::SaveReactionRole, Button::CancelReactionRole];
+    Some(Form {
+        title: i18n::text(l, Msg::ReactionRoleNew).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![Field::ReactionEmoji],
+        buttons: if rules.changing() { vec![] } else { buttons },
+        error: rules.refused.clone(),
+    })
+}
+
 /// A new role, or the one that is changed. What it may do is chosen above.
 pub fn role(l: Locale, state: &AppState) -> Option<Form> {
     let moderation = state.moderation.as_ref()?;
-    if !state.is_panel_open(Panel::Roles) || covered(state) {
+    // One form at a time.
+    let another = state.reaction_role_draft().is_some();
+    if !state.is_panel_open(Panel::Roles) || another || covered(state) {
         return None;
     }
     let changing = moderation.editing_role_idx.is_some();
@@ -1356,6 +1384,7 @@ impl ClientView {
             Field::LaterTime => &self.later_fields[1],
             // One of them at a time.
             Field::AppealText | Field::AppealAnswer => &self.appeal_field,
+            Field::ReactionEmoji => &self.reaction_role_field,
             // One of them at a time.
             Field::ServerName
             | Field::InviteCode
@@ -1448,6 +1477,12 @@ impl ClientView {
             Button::AppealTooHarsh => self.submit_verdict(Verdict::TooHarsh, cx),
             Button::AppealNewInformation => self.submit_verdict(Verdict::NewInformation, cx),
             Button::CancelAppeal => self.step_appeal(None, cx),
+            Button::SaveReactionRole => self.submit_reaction_role(cx),
+            Button::CancelReactionRole => {
+                self.state.cancel_reaction_role();
+                self.fill_now(cx);
+                cx.notify();
+            }
             Button::CreateServer
             | Button::JoinServer
             | Button::CreateChannel

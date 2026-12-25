@@ -1499,7 +1499,9 @@ test('production admin moderation shell uses bounded errors, canonical confirmat
   assert.doesNotMatch(admin, /data\.error\s*\|\|/);
   assert.doesNotMatch(admin, /\bconfirm\s*\(/,
     'destructive admin operations must not use blocking native confirm dialogs');
-  assert.ok((admin.match(/confirmProductAction\s*\(/g) || []).length >= 5,
+  const flows = admin + read('client/js/admin/AdminReactionRoles.svelte');
+  assert.doesNotMatch(flows, /\bconfirm\s*\(/);
+  assert.ok((flows.match(/confirmProductAction\s*\(/g) || []).length >= 5,
     'all destructive admin flows should use the canonical themed confirmation owner');
   assert.match(admin, /use:focusTrap=\{\{ active: true, initialFocus: 'button\.admin-close-btn' \}\}/,
     'admin dialog must own keyboard focus and provide a safe initial escape action');
@@ -2072,7 +2074,7 @@ test('P2 automation surface wires AutoMod, reaction roles and outgoing webhooks 
     'automation UI must keep backend diagnostics bounded and text rendering safe');
   assert.match(automod, /hasPermission\(perms, PERMS\.MANAGE_SERVER\)/);
   assert.match(reaction, /hasPermission\(perms, PERMS\.MANAGE_ROLES\)/);
-  assert.match(reaction, /canManageRole\(_u\.id, roleId, sid\)/,
+  assert.match(reaction, /canManageRole\(_u\.id, input\.roleId, sid\)/,
     'reaction-role creation must remain hierarchy-enforced');
   assert.match(hooks, /hasPermission\(perms, PERMS\.MANAGE_SERVER\)/);
   assert.match(hooks, /checkOutboundUrl\(normalizedUrl\)/,

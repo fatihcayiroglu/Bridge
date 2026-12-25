@@ -282,6 +282,15 @@ impl AppState {
                 let kind = crate::moderation::automod::kind_of(&rule.rule_type)?;
                 Some(crate::i18n::t(kind.label).to_string())
             }),
+            "delete_reaction_role" => {
+                let rules = &self.social.reaction_roles;
+                let rule = rules.of(&pending.server_id).find(|rule| rule.id == target);
+                rule.map(|rule| {
+                    let id = &rule.role_id;
+                    let role = role(id).unwrap_or_else(|| id.clone());
+                    format!("{} {role}", rule.emoji)
+                })
+            }
             "resolve_report" | "dismiss_report" => moderation.and_then(|m| {
                 let report = m.reports.iter().find(|report| report.id == target)?;
                 Some(report.lines(crate::i18n::locale()).swap_remove(1))

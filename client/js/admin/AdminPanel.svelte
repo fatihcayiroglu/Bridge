@@ -2,7 +2,8 @@
   import { t, localeTag} from '../core/i18n/reactive.svelte.ts';
   // client/js/admin/AdminPanel.svelte
   // Sprint 118: Admin paneli vanilla TS (10 dosya) → tek Svelte 5 Runes bileşeni
-  // Kapsam: stats, users, servers, roles (AdminRoles.svelte), ip-bans, logs, broadcast, reaction-roles, marketplace
+  // Kapsam: stats, users, servers, roles (AdminRoles.svelte), ip-bans, logs, broadcast,
+  // reaction-roles (AdminReactionRoles.svelte), marketplace
   // ADR-0008: BridgeRegistry üzerinden servis erişimi
 
   import { onMount, onDestroy } from 'svelte';
@@ -12,6 +13,7 @@
   import { ApiResponseError, safeApiErrorMessage } from '../core/api-error.ts';
   import { confirmProductAction } from '../core/product-dialog.ts';
   import { focusTrap } from '../core/a11y/focusTrap.ts';
+  import AdminReactionRoles from './AdminReactionRoles.svelte';
   import AdminRoles from './AdminRoles.svelte';
   import { refusalText } from './role-names.ts';
 
@@ -100,15 +102,6 @@
   // Broadcast
   let broadcastMsg = $state('');
 
-  // Reaction Roles
-  interface ReactionRule { _id: string; serverId: string; channelId: string; messageId: string; emoji: string; roleId: string }
-  let reactionRules  = $state<ReactionRule[]>([]);
-  let rrServerId     = $state('');
-  let rrChannelId    = $state('');
-  let rrMessageId    = $state('');
-  let rrEmoji        = $state('');
-  let rrRoleId       = $state('');
-
   // Marketplace
   interface BotEntry { _id: string; name: string; description: string; isFeatured: boolean; createdAt: number }
   let bots       = $state<BotEntry[]>([]);
@@ -179,7 +172,6 @@
       if (tab === 'servers')         await fetchServers(epoch);
       if (tab === 'ip-bans')         await fetchBans(epoch);
       if (tab === 'logs')            await fetchLogs(epoch);
-      if (tab === 'reaction-roles')  await fetchReactionRoles(epoch);
       if (tab === 'marketplace')     await fetchBots(botQuery, epoch);
     } catch (e) {
       if (_expired(epoch) || e instanceof AdminSessionEnded) return;
@@ -263,15 +255,6 @@
   function reloadLogs(): void {
     const epoch = _sessionEpoch;
     trackAsyncAdminLoad(fetchLogs(epoch), epoch);
-  }
-
-  async function fetchReactionRoles(epoch = _sessionEpoch) {
-    if (_expired(epoch)) return;
-    const r = await adminFetch(epoch, `${API}/api/admin/reaction-roles`);
-    if (!r.ok) throw new ApiResponseError(r);
-    const data = await r.json();
-    if (_expired(epoch)) return;
-    reactionRules = data;
   }
 
   async function fetchBots(q = botQuery, epoch = _sessionEpoch) {
@@ -408,41 +391,6 @@
       });
       if (r.ok) { toast(t('adm_announced', '📢 Duyuru gönderildi'), 'success'); broadcastMsg = ''; }
       else toast(t('thr_send_failed', 'Gönderilemedi'), 'error');
-    }, epoch);
-  }
-
-  // ── Reaction roles ────────────────────────────────────────────
-  async function addReactionRole() {
-    const epoch = _sessionEpoch;
-    await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      if (!rrServerId || !rrChannelId || !rrMessageId || !rrEmoji || !rrRoleId)
-        return toast(t('adm_all_required', 'Tüm alanlar zorunlu'), 'error');
-      const r = await adminFetch(epoch, `${API}/api/admin/reaction-roles`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ serverId: rrServerId, channelId: rrChannelId,
-                               messageId: rrMessageId, emoji: rrEmoji, roleId: rrRoleId }),
-      });
-      if (r.ok) {
-        toast(t("ui_reaction_rol_eklendi", "⚡ Reaction rol eklendi"), 'success');
-        rrServerId = rrChannelId = rrMessageId = rrEmoji = rrRoleId = '';
-        await fetchReactionRoles(epoch);
-      } else toast(t('common_add_failed'), 'error');
-    }, epoch);
-  }
-
-  async function deleteReactionRule(ruleId: string) {
-    const epoch = _sessionEpoch;
-    await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      if (!await confirmProductAction({
-        title: t("ui_reaction_rol_kuralini_sil", "Reaction rol kuralını sil"),
-        message: t('adm_rr_delete_q', 'Bu reaction rol kuralı silinsin mi?'),
-        confirmLabel: t("adm_delete_rule", "Kuralı sil"),
-        tone: 'danger',
-      })) return;
-      if (_expired(epoch)) return;
-      const r = await adminFetch(epoch, `${API}/api/admin/reaction-roles/${ruleId}`, { method: 'DELETE' });
-      if (r.ok) { toast(t("ui_kural_silindi", "Kural silindi"), 'success'); await fetchReactionRoles(epoch); }
-      else toast(t('common_delete_failed'), 'error');
     }, epoch);
   }
 
@@ -594,7 +542,6 @@
     users = []; userTotal = 0; userPage = 1; userPages = 1; userQuery = ''; userSearchDraft = '';
     servers = []; bans = []; banIp = ''; banReason = ''; banDuration = '';
     logs = []; logReport = null; broadcastMsg = '';
-    reactionRules = []; rrServerId = rrChannelId = rrMessageId = rrEmoji = rrRoleId = '';
     bots = []; botQuery = ''; botSearchDraft = ''; newBotName = ''; newBotDesc = ''; newBotToken = '';
     loading = false; error = '';
   }
@@ -943,59 +890,9 @@
         </div>
 
       {:else if activeTab === 'reaction-roles'}
-        <!-- ── Reaction Roles ──────────────────────────────────── -->
         <h2 class="section-title">{t('markup_reaction_roller_97bd747', "⚡ Reaction Roller")}</h2>
-        <div class="card" style="margin-bottom:24px">
-          <div class="card-label">{t('markup_yeni_kural_ekle_25013b1', "➢ Yeni Kural Ekle")}</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px">
-            {#each [
-              { label: t("surface_sunucu_id_a89a4e"),  bind: 'rrServerId',  ph: 'server-id' },
-              { label: t("surface_kanal_id_fff445"),   bind: 'rrChannelId', ph: 'channel-id' },
-              { label: t("surface_mesaj_id_5d5520"),   bind: 'rrMessageId', ph: 'message-id' },
-              { label: 'Emoji *',      bind: 'rrEmoji',     ph: '👍 veya :thumbsup:' },
-              { label: t("surface_rol_id_460d56"),     bind: 'rrRoleId',    ph: 'role-id' },
-            ] as f}
-              <label class="field-label">
-                {f.label}
-                {#if f.bind === 'rrServerId'}
-                  <input class="field-input" bind:value={rrServerId} placeholder={f.ph} />
-                {:else if f.bind === 'rrChannelId'}
-                  <input class="field-input" bind:value={rrChannelId} placeholder={f.ph} />
-                {:else if f.bind === 'rrMessageId'}
-                  <input class="field-input" bind:value={rrMessageId} placeholder={f.ph} />
-                {:else if f.bind === 'rrEmoji'}
-                  <input class="field-input" bind:value={rrEmoji} placeholder={f.ph} />
-                {:else}
-                  <input class="field-input" bind:value={rrRoleId} placeholder={f.ph} />
-                {/if}
-              </label>
-            {/each}
-          </div>
-          <button class="btn-primary" onclick={addReactionRole}>{t('markup_kural_ekle_17e703b', "⚡ Kural Ekle")}</button>
-        </div>
-        {#if reactionRules.length}
-          <div class="table-wrap">
-            <table class="admin-table">
-              <thead><tr><th>{t('cp_category_server')}</th><th>{t('ui_kanal')}</th><th>{t('message')}</th><th>{t('emoji')}</th><th>{t('markup_rol_a73f134', "Rol")}</th><th>{t('adm_action', 'İşlem')}</th></tr></thead>
-              <tbody>
-                {#each reactionRules as rule}
-                  <tr>
-                    <td class="mono muted" style="font-size:11px">{rule.serverId}</td>
-                    <td class="mono muted" style="font-size:11px">{rule.channelId}</td>
-                    <td class="mono muted" style="font-size:11px">{rule.messageId}</td>
-                    <td style="font-size:20px;text-align:center">{rule.emoji}</td>
-                    <td class="mono muted" style="font-size:11px">{rule.roleId}</td>
-                    <td>
-                      <button class="btn-icon-danger" onclick={() => deleteReactionRule(rule._id)} aria-label={t('adm_delete_rule', 'Kuralı sil')}>🗑</button>
-                    </td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
-          </div>
-        {:else}
-          <div class="empty">{t('adm_no_reaction_roles', 'Reaction rol kuralı yok')}</div>
-        {/if}
+        <AdminReactionRoles request={rolesRequest} canManage={may('reaction_roles.manage')} notify={toast}
+          guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
 
       {:else if activeTab === 'marketplace'}
         <!-- ── Marketplace ─────────────────────────────────────── -->

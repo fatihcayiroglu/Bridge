@@ -39,7 +39,7 @@ import AdminPanel from '../js/admin/AdminPanel.svelte';
 const now = Date.now();
 const EVERYTHING = [
   'stats.read', 'users.read', 'users.email', 'users.delete', 'servers.read', 'servers.delete', 'network.read', 'network.ban',
-  'audit.read', 'audit.verify', 'broadcast.send', 'marketplace.moderate', 'roles.read', 'roles.manage',
+  'audit.read', 'audit.verify', 'broadcast.send', 'marketplace.moderate', 'reaction_roles.manage', 'roles.read', 'roles.manage',
 ];
 let me: { owner: boolean; roles: string[]; capabilities: string[] };
 const stats = {
@@ -80,7 +80,7 @@ const roleList = {
   ],
   grants: [{ userId: 'u1', username: 'alice', roleId: 'auditor', grantedBy: 'u2', grantedAt: now, expiresAt: now + 86_400_000 }],
 };
-const rules = [{ _id: 'rr1', serverId: 's1', channelId: 'c1', messageId: 'm1', emoji: '👍', roleId: 'r1' }];
+const rules = [{ _id: 'rr1', serverId: 's1', channelId: 'c1', messageId: 'm1', emoji: '👍', roleId: 'r1', serverName: 'Oyun', roleName: 'Parti', works: false, exclusive: true }];
 const bots = [
   { _id: 'b1', name: 'Helper', description: 'desc', isFeatured: false, createdAt: now },
   { _id: 'b2', name: 'Featured', description: '', isFeatured: true, createdAt: 0 },
@@ -103,7 +103,7 @@ function installApi(): void {
     if (url === '/api/admin/ip-bans' && !init) return okJson(bans);
     if (url === '/api/admin/logs/verify') return okJson(logReport);
     if (url.startsWith('/api/admin/logs')) return okJson(logs);
-    if (url === '/api/admin/reaction-roles' && !init) return okJson(rules);
+    if (url.startsWith('/api/admin/reaction-roles?')) return okJson({ rules, total: 1, page: 1, pages: 1 });
     if (url.startsWith('/api/admin/marketplace') && (!init || init.method === 'GET')) return okJson(bots);
     if (url === '/api/admin/ip-bans' && init?.method === 'POST') return okJson({ ban: bans[0] });
     return okJson({ displayName: 'ok' });
@@ -390,17 +390,21 @@ describe('AdminPanel all-source behavior', () => {
   it('reaction roles validates all fields, adds and confirmation-deletes rules', async () => {
     render(AdminPanel); await tab('Reaction Rol');
     await waitFor(() => expect(document.body.textContent).toContain('Reaction Roller'));
-    const add = [...document.querySelectorAll<HTMLButtonElement>('.btn-primary')].find(b => b.textContent?.includes('Kural Ekle'))!;
+    await waitFor(() => expect(document.querySelector('.rules li')?.textContent).toMatch(/Parti.*Oyun.*Tek seçimlik.*Çalışmıyor/s));
+    const add = document.querySelector<HTMLButtonElement>('.rules form:not(.search) button')!;
     await fireEvent.click(add);
-    expect(toast).toHaveBeenCalledWith('Tüm alanlar zorunlu', 'error');
-    const fields = [...document.querySelectorAll<HTMLInputElement>('input.field-input')];
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Tüm alanlar zorunlu', 'error'));
+    const fields = [...document.querySelectorAll<HTMLInputElement>('.rules input.field-input')];
     expect(fields).toHaveLength(5);
     for (const [field, value] of fields.map((field, index) => [field, ['s2', 'c2', 'm2', '🔥', 'r2'][index]] as const)) {
       await fireEvent.input(field, { target: { value } });
     }
     await fireEvent.click(add);
-    await waitFor(() => expect(apiFetch.mock.calls.some(([u, i]) => u === '/api/admin/reaction-roles' && (i as RequestInit)?.method === 'POST')).toBe(true));
+    await waitFor(() => expect(apiFetch.mock.calls.filter(([u, i]) => u === '/api/admin/reaction-roles' && (i as RequestInit)?.method === 'POST')
+      .map(([, i]) => JSON.parse((i as RequestInit).body as string))).toEqual([{ serverId: 's2', channelId: 'c2', messageId: 'm2', emoji: '🔥', roleId: 'r2', exclusive: false }]));
+    await waitFor(() => expect(fields.map((field) => field.value)).toEqual(['s2', 'c2', 'm2', '', '']));
     const del = document.querySelector<HTMLButtonElement>('[aria-label="Kuralı sil"]')!;
+    await waitFor(() => expect(del.disabled).toBe(false));
     await fireEvent.click(del);
     await resolveProductDialog(true);
     await waitFor(() => expect(apiFetch.mock.calls.some(([u, i]) => u === '/api/admin/reaction-roles/rr1' && (i as RequestInit)?.method === 'DELETE')).toBe(true));
@@ -447,6 +451,7 @@ describe('AdminPanel all-source behavior', () => {
     apiFetch.mockImplementation(async (url: string) => {
       if (url === '/api/admin/stats') return okJson(emptyStats);
       if (url.startsWith('/api/admin/users?')) return okJson({ users: [], total: 0, pages: 0 });
+      if (url.startsWith('/api/admin/reaction-roles?')) return okJson({ rules: [], total: 0, page: 1, pages: 1 });
       return okJson([]);
     });
 
@@ -489,7 +494,7 @@ describe('AdminPanel all-source behavior', () => {
       ['Sunucular', '/api/admin/servers'],
       ['IP Yasakları', '/api/admin/ip-bans'],
       ['Loglar', '/api/admin/logs'],
-      ['Reaction Rol', '/api/admin/reaction-roles'],
+      ['Reaction Rol', '/api/admin/reaction-roles?page=1&limit=50&q='],
       ['Marketplace', '/api/admin/marketplace'],
     ] as const) {
       failPrefix = path;
@@ -630,7 +635,7 @@ describe('AdminPanel all-source behavior', () => {
 
   it('reports failed reaction-role and marketplace mutations and honors delete cancellation', async () => {
     const base = apiFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
-    apiFetch.mockImplementation(async (url: string, init?: RequestInit) => init?.method ? errorJson() : base(url, init));
+    apiFetch.mockImplementation(async (url: string, init?: RequestInit) => init?.method ? errorJson({}, url.includes('reaction-roles') ? 409 : undefined) : base(url, init));
     render(AdminPanel);
 
     await tab('Reaction Rol');
@@ -639,14 +644,14 @@ describe('AdminPanel all-source behavior', () => {
     for (const [field, value] of fields.map((field, index) => [field, ['s2', 'c2', 'm2', '🔥', 'r2'][index]] as const)) {
       await fireEvent.input(field, { target: { value } });
     }
-    await fireEvent.click([...document.querySelectorAll<HTMLButtonElement>('.btn-primary')].find(button => button.textContent?.includes('Kural Ekle'))!);
-    await waitFor(() => expect(toast).toHaveBeenCalledWith('Eklenemedi', 'error'));
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('.rules form:not(.search) button')!);
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(t('rr_err_exists'), 'error'));
     const deleteRule = document.querySelector<HTMLButtonElement>('[aria-label="Kuralı sil"]')!;
     await fireEvent.click(deleteRule);
     await resolveProductDialog(false);
     await fireEvent.click(deleteRule);
     await resolveProductDialog(true);
-    await waitFor(() => expect(toast).toHaveBeenCalledWith('Silinemedi', 'error'));
+    await waitFor(() => expect(toast).toHaveBeenCalledTimes(2));
 
     await tab('Marketplace');
     await waitFor(() => expect(document.body.textContent).toContain('Helper'));

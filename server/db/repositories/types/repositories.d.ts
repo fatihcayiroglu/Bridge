@@ -319,7 +319,7 @@ export declare class AutomodRepository {
 
 export declare class ReactionRoleRepository {
   findByServer(serverId: UUID): Promise<ReactionRole[]>;
-  findByMessageAndEmoji(messageId: UUID, emoji: string): Promise<ReactionRole | null>;
+  findByMessage(messageId: UUID): Promise<ReactionRole[]>;
   findDuplicate(serverId: UUID, messageId: UUID, emoji: string, roleId: UUID): Promise<ReactionRole | null>;
   insert(data: Partial<ReactionRole>): Promise<ReactionRole>;
   delete(id: UUID, serverId: UUID): Promise<void>;
