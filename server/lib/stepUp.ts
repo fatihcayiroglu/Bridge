@@ -91,6 +91,7 @@ export const STEP_UP_ACTIONS = Object.freeze({
   'two_factor.disable': { scope: 'account-security', when: 'always', why: 'Turning off two-factor sign-in removes your second factor.' },
   'backup_codes.regenerate': { scope: 'account-security', when: 'always', why: 'New backup codes can be used instead of your second factor.' },
   'sdk.grant': { scope: 'account-security', when: 'always', why: 'A game token can act for you for up to 30 days, so creating one needs a fresh proof.' },
+  'marketplace.key': { scope: 'account-security', when: 'always', why: 'Whoever has your signing key can publish in your name.' },
   'account.export': { scope: 'sensitive-export', when: 'always', why: 'The export contains your whole account history.' },
   'account.import': { scope: 'account-security', when: 'always', why: 'Importing a profile changes account identity and requires explicit fresh proof.' },
   'account.delete': { scope: 'destructive-admin', when: 'always', why: 'Deleting your account cannot be undone.' },

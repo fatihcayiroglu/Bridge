@@ -108,6 +108,10 @@ export const LIFECYCLE: LifecycleRule[] = [
     why: 'Katılım beyanı; kişisel. FK zaten CASCADE.' },
   { table: 'game_sdk_grants',       columns: ['userId'],  disposition: 'DELETE',
     why: 'Kullanıcının oyunlara verdiği erişim izinleri (yalnızca jeton özeti). FK zaten CASCADE (migration 103).' },
+  { table: 'marketplace_installs',  columns: ['userId'],  disposition: 'DELETE',
+    why: 'Kişinin pazar yerinden kurdukları. FK zaten CASCADE (migration 115).' },
+  { table: 'marketplace_reports',   columns: ['reporterId'], disposition: 'DELETE',
+    why: 'Kişinin paket şikâyetleri; paketle ilgili karar yönetim kaydında kalır. FK zaten CASCADE (migration 115).' },
   { table: 'server_event_invitations', columns: ['user_id'], disposition: 'DELETE',
     why: 'Etkinlik davetinin alıcısı ve yanıtı (bekliyor/kabul/ret); kişisel. FK zaten CASCADE (migration 100).' },
   { table: 'channel_follows',       columns: ['followedByUserId'], disposition: 'DELETE',
@@ -234,6 +238,10 @@ export const LIFECYCLE: LifecycleRule[] = [
   { table: 'bot_marketplace',       columns: ['submittedBy'], disposition: 'ANONYMIZE',
     why: 'Pazar yerindeki bot listesi başkalarınca kuruluyor olabilir; '
        + 'liste kalır, gönderen kimliği kopar.' },
+  { table: 'marketplace_publishers', columns: ['userId'], disposition: 'ANONYMIZE',
+    why: 'Paketleri başkaları kullanıyor olabilir; yayıncının seçtiği herkese açık ad ve anahtar kalır, hesap bağı kopar.' },
+  { table: 'marketplace_versions',  columns: ['reviewedBy'], disposition: 'RETAIN',
+    why: 'Sürümü kimin incelediği moderasyon denetim izidir, bot_marketplace_reviews ile aynı gerekçe.' },
   { table: 'bot_marketplace_reviews', columns: ['reviewerId'], disposition: 'RETAIN',
     why: 'Yönetici onay/ret kaydı — moderasyon denetim izidir, '
        + 'audit_logs ile aynı gerekçeyle korunur.' },

@@ -44,6 +44,7 @@ export const EXPORT_EXCLUSIONS: readonly ExportExclusion[] = [
   { table: 'bot_marketplace', reason: 'COMMUNITY_OWNED', why: 'Public marketplace listing.' },
 
   { table: 'audit_logs', reason: 'MODERATION_RECORD', why: 'Server audit trail (retained on erasure).' },
+  { table: 'marketplace_versions', reason: 'MODERATION_RECORD', why: 'Who let a version of a package through or stopped it.' },
   { table: 'bot_marketplace_reviews', reason: 'MODERATION_RECORD', why: 'Administrator approval record.' },
 ];
 

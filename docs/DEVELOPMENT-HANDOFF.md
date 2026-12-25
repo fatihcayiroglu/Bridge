@@ -24,6 +24,15 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `scripts/multinode/lib` (reads `/proc`), two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-25, night (Apple M2): directive 10 and the server of the marketplace
+
+- **Directive 10** is in `MASTER-DIRECTIVES.md`, word for word. Each sentence and entry of the directives 9 and 10 has a name and a row in
+  `requirements/REGISTER.tsv`; `node scripts/requirements-register.js` checks it and counts the states. Most rows are
+  `unchecked`: compare them with the program section by section and write down what you find, never by guessing.
+- **Marketplace, server** (migration 115, `MARKETPLACE.md`): signed packages, publishers with proof of their key, review by somebody else, installation with
+  consent, plugins that run for one community only, revocation, reports, administration with the right `marketplace.moderate`. The old
+  paths that the web panel asks for (`GET /api/admin/marketplace` and others) never existed; the panel has to be moved to the new ones.
+
 ## Batch of 2026-12-25, evening (Apple M2): the logs of the communities are sealed
 
 - `audit_logs` is a chain for each community (migration 114). Everything that writes there goes through `insertSealedAudit` in

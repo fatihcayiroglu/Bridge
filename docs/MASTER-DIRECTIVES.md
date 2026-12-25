@@ -15,6 +15,7 @@ where the work stands is in [`DEVELOPMENT-HANDOFF.md`](DEVELOPMENT-HANDOFF.md).
 | 7 | Production Readiness and Product Launch | 2026-12-24 | **not in this repository** |
 | 8 | Master Development Continuation and Complete Project Takeover | 2026-12-24 | below, unchanged |
 | 9 | Continuation, macOS Validation and Remaining Implementation Gaps | 2026-12-25 | below, unchanged |
+| 10 | Permanent Master Requirements Reminder and Zero-Loss Continuation | 2026-12-25 | below, unchanged; it adds to 1 to 9 and replaces none of them |
 
 The texts of 1 to 7 were given in conversations on another computer. No file, commit message or document here
 holds them, so they are not quoted or reconstructed. What was taken from them is the content of `MASTER-ROADMAP.md`,
@@ -887,3 +888,1403 @@ neither of these two may be missing.
 > Report actual implementation progress, code changes, test results, CI links, measurements, unresolved issues and next steps in Turkish.
 > Begin by checking current CI results and continuing native macOS compilation. Complete the remaining administrator security, Reaction Roles, Marketplace and audit-log requirements in dependency-aware order.
 > Continue actual development rather than stopping after another planning report.
+
+## 10. Permanent Master Requirements Reminder and Zero-Loss Continuation
+
+> BRIDGE — PERMANENT MASTER REQUIREMENTS REMINDER AND ZERO-LOSS CONTINUATION DIRECTIVE
+> 1. Purpose
+> This is a permanent reminder and requirements-preservation directive for Bridge.
+> It does not replace the existing 20-section master continuation directive, supplementary macOS directive, original P7–P10 requirements, historical development directives or subsequent owner decisions.
+> All previously approved Bridge requirements remain active unless explicitly superseded by an owner-approved decision.
+> Do not interpret roadmap summarization as permission to remove requirements.
+> Continue current implementation without restarting completed work.
+> Repository: https://github.com/fatihcayiroglu/Bridge
+> Active branch: `feat/p7-p10-continuation`
+> 2. Mandatory historical requirements reconciliation
+> Recover and reconcile every available requirement from:
+>
+> * Original P7, P8, P9 and P10 specifications.
+> * Original 26 requirements and 28 expanded requirement areas.
+> * Master Development Directive.
+> * Production-Grade Native UI/UX Redesign.
+> * Appearance Studio Directive.
+> * Advanced Differentiation and Ecosystem Expansion Directive.
+> * Modular Architecture, Resilience and Next-Generation Social Experience Directive.
+> * Remaining Security, Reliability and Performance Gaps Directive.
+> * Production Readiness and Product Launch Directive.
+> * The 20-section Master Development Continuation Directive.
+> * Supplementary macOS Validation and Remaining Implementation Gaps Directive.
+> * All architecture decision records.
+> * Historical handoff documents.
+> * Owner decision registers.
+> * Acceptance registers.
+> * Previous implementation reports.
+> * Git history and relevant pull requests.
+> * Existing source code, tests and unfinished implementations.
+>
+> Maintain:
+>
+> * `docs/MASTER-DIRECTIVES.md`
+> * `docs/MASTER-REQUIREMENTS-MATRIX.md`
+> * `docs/MASTER-ROADMAP.md`
+> * `docs/DEVELOPMENT-HANDOFF.md`
+>
+> Assign a permanent identifier to every individual requirement, including subrequirements.
+> For each requirement record:
+>
+> * Original source.
+> * Exact requirement.
+> * Implementation status.
+> * Relevant source files.
+> * Dependencies.
+> * Acceptance criteria.
+> * Test evidence.
+> * Remaining work.
+> * External blockers.
+> * Owner decisions.
+> * Whether the requirement has been superseded.
+>
+> Do not silently merge distinct requirements into vague headings.
+> Do not invent unavailable historical directive texts.
+> Explicitly identify missing historical information and continue all recoverable work.
+> The goal is zero lost requirements.
+> 3. Technology and architectural decisions
+> Always select the best technology using measured evidence.
+> Evaluate performance, memory usage, security, reliability, maintainability, portability, developer productivity and long-term costs.
+> Mandatory decisions:
+>
+> * Rust + GPUI is the primary native desktop architecture.
+> * No new Electron product features.
+> * Electron remains only a temporary compatibility and rollback implementation.
+> * Remove Electron after verified native parity and acceptance on Windows, Linux and macOS.
+> * Avoid unnecessary WebViews and browser runtimes.
+> * Preserve Node.js/TypeScript server, Svelte web and Capacitor mobile unless evidence justifies a superior replacement.
+> * Prefer shared Rust implementations for performance-sensitive and security-sensitive components where appropriate.
+> * Evaluate wgpu, Rapier, WebAssembly and other technologies through actual benchmarks.
+> * Do not assume GPUI integrations work without verification.
+> * Avoid permanently duplicated game rules.
+> * Preserve deterministic behavior across ARM64, x86-64, Rust, TypeScript and WebAssembly.
+> * Maintain one coherent product architecture.
+> * Avoid unnecessary microservices, repositories and framework migrations.
+>
+> 4. Complete P7 — Trust and Social Foundation
+> Preserve and complete:
+>
+> * Local-first architecture.
+> * Encrypted SQLite storage.
+> * Offline messaging and synchronization.
+> * Offline communication capabilities within available network constraints.
+> * CRDT-based collaboration and synchronization.
+> * Reliable conflict resolution.
+> * Secure authentication.
+> * Passkeys.
+> * Hardware security keys.
+> * Two-factor authentication.
+> * Account recovery.
+> * Trusted devices.
+> * Individual session management and revocation.
+> * Risk-adaptive security.
+> * Anti-spam.
+> * Anti-raid.
+> * Abuse prevention.
+> * Privacy-preserving moderation.
+> * Moderation appeals.
+> * Metadata minimization.
+> * Data portability.
+> * Account deletion.
+> * Community portability.
+> * Secure export and import.
+> * PostgreSQL scalability.
+> * Data integrity.
+> * Full privacy and security acceptance.
+>
+> 5. Complete P8 — Next-Generation Communication
+> Preserve and complete:
+>
+> * QUIC and HTTP/3 evaluation.
+> * WebTransport.
+> * Transport abstraction.
+> * Secure transport fallback.
+> * Connection migration.
+> * Network switching.
+> * WebRTC.
+> * ICE, STUN and TURN.
+> * Secure SFU communication.
+> * Voice calls.
+> * Video calls.
+> * Group calls.
+> * Voice channels.
+> * Stage channels.
+> * Screen sharing.
+> * Window capture.
+> * Multi-monitor capture.
+> * Screen-sharing audio.
+> * Hardware encoding and decoding.
+> * AV1 and VP9.
+> * SVC and simulcast.
+> * Adaptive bitrate.
+> * Adaptive resolution.
+> * Adaptive frame rate.
+> * Congestion control.
+> * Jitter management.
+> * Packet-loss recovery.
+> * Noise suppression.
+> * Echo cancellation.
+> * Microphone and speaker selection.
+> * Push-to-talk.
+> * Voice activity detection.
+> * Voice messages.
+> * Audio waveforms.
+> * Optional transcription.
+> * Live captions.
+> * Positional and proximity voice.
+> * Game SDK.
+> * Safe game overlays.
+> * Controller Pass.
+> * WASM bot and plugin sandboxing.
+> * Secure resumable file transfers.
+> * Encrypted P2P file distribution.
+> * Community relay architecture.
+> * Matrix interoperability.
+> * IRC interoperability.
+> * Cross-platform communication parity.
+>
+> All transport optimizations must preserve security and privacy guarantees.
+> 6. Complete P9 — Global Scale and Reliability
+> Preserve and complete:
+>
+> * Multi-node architecture.
+> * Multi-region deployment.
+> * Regional routing.
+> * Regional failover.
+> * Distributed session management.
+> * Distributed presence.
+> * Distributed rate limiting.
+> * PostgreSQL optimization.
+> * Redis optimization.
+> * Replication.
+> * Partitioning where justified.
+> * Fenced leases.
+> * Reliable distributed queues.
+> * Backpressure.
+> * Circuit breakers.
+> * Retry budgets.
+> * Idempotency.
+> * Zero-downtime migrations where achievable.
+> * Backup and recovery.
+> * Point-in-time recovery.
+> * Disaster recovery.
+> * Privacy-safe observability.
+> * Capacity planning.
+> * Realistic load testing.
+> * Sustained soak testing.
+> * Cellular network verification.
+> * Real Android and iOS testing.
+> * Regional voice and media performance.
+> * Infrastructure cost modeling.
+> * Staged scalability from 100 to 1,000,000 users.
+>
+> Do not claim production scalability based only on isolated benchmarks or simulated connections.
+> 7. Complete P10 — Social Ecosystem
+> Preserve and complete:
+>
+> * Community discovery.
+> * Event discovery.
+> * Explainable recommendations.
+> * User-controlled social graph.
+> * Community Memory.
+> * Personal and community knowledge.
+> * Permission-aware indexing.
+> * Optional AI-assisted features.
+> * Shared playlists.
+> * Social listening.
+> * Synchronized media experiences.
+> * Creator tools.
+> * Community analytics.
+> * Moderation transparency.
+> * Appeals.
+> * Developer APIs.
+> * Plugin architecture.
+> * Marketplace.
+> * Federation.
+> * Interoperability.
+> * Portability.
+> * Privacy-preserving personalization.
+>
+> 8. Bridge Core
+> Complete every existing and approved core feature:
+>
+> * Registration and login.
+> * Account management.
+> * Friends and contacts.
+> * Direct messages.
+> * Group conversations.
+> * Communities and servers.
+> * Text and voice channels.
+> * Channel categories.
+> * Forums.
+> * Threads.
+> * Message editing and deletion.
+> * Reactions.
+> * Reaction Roles.
+> * Pins.
+> * Saved messages.
+> * Mentions.
+> * Typing indicators.
+> * Delivery and read states.
+> * Message search.
+> * Scheduled messages.
+> * Polls.
+> * Events.
+> * Notifications.
+> * Timed notification muting.
+> * Profiles.
+> * Avatars.
+> * Stickers.
+> * Soundboards.
+> * File sharing.
+> * Roles.
+> * Permission hierarchy.
+> * AutoMod.
+> * Bots.
+> * Slash commands.
+> * Webhooks.
+> * Moderation.
+> * Bans, kicks and timeouts.
+> * Appeals.
+> * Community audit records.
+>
+> Ordinary safe bot commands should be usable by ordinary members where appropriate. Administrative commands must remain permission-restricted.
+> Do not remove unfinished interfaces simply because their server implementation is incomplete.
+> 9. Bridge World
+> Preserve all previously approved World districts, rooms, mechanics and social experiences.
+> Complete:
+>
+> * Interactive social environments.
+> * Customizable rooms.
+> * Avatars.
+> * Movement.
+> * Spatial and proximity voice.
+> * Shared activities.
+> * Social events.
+> * Community-created environments.
+> * Authoritative multiplayer state.
+> * Permission-aware world access.
+> * World persistence.
+> * Reconnect and recovery.
+> * Capacity limits.
+> * Abuse protection.
+> * Safe customization.
+> * Resource-efficient rendering.
+> * Native and web integration.
+>
+> Recover the exact historical district and feature definitions from project records rather than replacing them with generic alternatives.
+> Preserve existing feature-gating and acceptance requirements.
+> 10. Bridge Play
+> Preserve and complete all ten previously approved games.
+> Recover their exact names, rules, mechanics and acceptance requirements from the repository and historical records.
+> Include:
+>
+> * Native and web implementations.
+> * Multiplayer.
+> * Matchmaking.
+> * Invitations.
+> * Private and public matches.
+> * Authoritative game state.
+> * Deterministic game rules.
+> * Rankings.
+> * Achievements.
+> * Tournaments.
+> * Spectators.
+> * Controller support.
+> * Reconnect and recovery.
+> * Match persistence where required.
+> * Shared Rust game core where justified.
+> * WebAssembly integration where appropriate.
+> * Game SDK.
+> * Game creation tools.
+> * Efficient 2D and 3D rendering.
+> * Hardware acceleration.
+> * Safe game integrations.
+>
+> Preserve existing Draw, Chess, Watch, Last One Standing and all other approved game implementations and their regression tests.
+> Do not silently replace or remove games.
+> Benchmark software rendering, wgpu and native GPU integration using equivalent workloads.
+> Do not confuse software Vulkan benchmarks with physical GPU acceleration.
+> 11. Bridge Workspace
+> Complete:
+>
+> * Collaborative documents.
+> * Personal and shared notes.
+> * Tasks.
+> * Kanban boards.
+> * Calendars.
+> * Meetings.
+> * Whiteboards.
+> * Shared files.
+> * Version history.
+> * Local-first collaboration.
+> * CRDT synchronization.
+> * Permission-aware sharing.
+> * Offline editing.
+> * Conflict resolution.
+> * Search.
+> * Integration with Knowledge and Automation.
+>
+> 12. Bridge Knowledge
+> Complete:
+>
+> * Personal knowledge spaces.
+> * Community wikis.
+> * Notes.
+> * Saved messages.
+> * Bookmarks.
+> * Tags.
+> * Backlinks.
+> * Knowledge graphs.
+> * Version history.
+> * Local-first storage.
+> * CRDT collaboration.
+> * Permission-aware indexing.
+> * Search.
+> * Optional AI-assisted retrieval.
+> * Derived-index deletion when source permissions or data change.
+>
+> Never expose private or deleted information through search indexes or AI retrieval.
+> 13. Bridge Intelligence
+> Complete Bridge's previously approved optional intelligence capabilities:
+>
+> * Provider-independent architecture.
+> * Local model support where appropriate.
+> * User-provided API credentials.
+> * Optional cloud providers.
+> * Explicit consent.
+> * Permission-aware context.
+> * Transparent processing.
+> * Privacy controls.
+> * Secure credential storage.
+> * User-controlled activation.
+> * Optional summarization.
+> * Knowledge assistance.
+> * Accessibility assistance.
+> * Moderation assistance with human review.
+>
+> Never send private messages, encrypted content, files or personal data to external providers without appropriate authorization.
+> AI must remain optional and must not be required for essential communication.
+> 14. Bridge Discover
+> Complete:
+>
+> * Community discovery.
+> * Event discovery.
+> * Creator discovery.
+> * Interest-based exploration.
+> * Explainable recommendations.
+> * User-controlled personalization.
+> * Opt-out.
+> * Privacy-preserving ranking.
+> * Abuse-resistant discovery.
+> * Safety and moderation controls.
+>
+> Avoid manipulative engagement optimization.
+> 15. Bridge Automation
+> Complete:
+>
+> * Visual workflow editor.
+> * Triggers.
+> * Conditions.
+> * Actions.
+> * Branching.
+> * Variables.
+> * Schedules.
+> * Delays.
+> * Templates.
+> * Execution history.
+> * Manual execution.
+> * Test mode.
+> * Pause and resume.
+> * Import and export.
+> * Versioning.
+> * Permission enforcement.
+> * Resource budgets.
+> * Loop protection.
+> * Rate limiting.
+> * Anti-spam protection.
+> * Safe error recovery.
+>
+> Do not allow unrestricted operating-system command execution through ordinary automation workflows.
+> 16. Bridge Spaces
+> Preserve:
+>
+> * Gaming spaces.
+> * Work spaces.
+> * Study spaces.
+> * Social spaces.
+> * Creator spaces.
+> * Streaming spaces.
+> * Focus spaces.
+> * Minimal spaces.
+> * Custom spaces.
+>
+> Each space should support independent:
+>
+> * Themes.
+> * Layouts.
+> * Widgets.
+> * Pinned locations.
+> * Module configuration.
+> * Notification rules.
+> * Presence settings.
+> * Audio settings.
+> * Performance profiles.
+> * Keyboard shortcuts.
+> * Workflows.
+>
+> Support drag-and-drop, resizing, snapping, local storage, optional synchronization and device-specific overrides.
+> 17. Bridge Continuity
+> Complete secure cross-device continuity for:
+>
+> * Drafts.
+> * Read positions.
+> * Voice calls.
+> * Video calls.
+> * Meetings.
+> * Games.
+> * Files.
+> * Links.
+> * Notifications.
+> * Optional clipboard synchronization.
+>
+> Clipboard synchronization must be disabled by default and must protect sensitive content.
+> Require trusted-device verification, encryption, replay protection, revocation and explicit consent.
+> Do not bypass existing SFU or communication security boundaries.
+> 18. Bridge Studio
+> Complete:
+>
+> * Broadcasting.
+> * Scene management.
+> * Screen capture.
+> * Window capture.
+> * Camera sources.
+> * Audio sources.
+> * Overlays.
+> * Stream health.
+> * Adaptive quality.
+> * Hardware encoding.
+> * Audio mixer.
+> * Audio filters.
+> * Recording.
+> * Multitrack recording where justified.
+> * Clips.
+> * Trimming.
+> * Captions.
+> * Stream chat.
+> * Moderation.
+> * Polls.
+> * Creator analytics.
+>
+> Respect recording consent, operating-system permissions, copyright and platform security boundaries.
+> 19. Bridge Connect
+> Complete approved integrations and interoperability:
+>
+> * Official data imports.
+> * Official exports.
+> * Contact imports.
+> * Community imports.
+> * Role imports.
+> * Calendar integrations.
+> * Document integrations.
+> * Media integrations.
+> * GitHub.
+> * GitLab.
+> * Google services.
+> * Microsoft 365.
+> * Notion.
+> * Trello.
+> * Jira.
+> * Matrix.
+> * IRC.
+> * ActivityPub.
+> * Webhooks.
+>
+> Use official APIs, scoped authorization, secure credential storage, revocation, conflict handling and transparent failure states.
+> Do not compromise E2EE or bypass third-party restrictions.
+> 20. Bridge Creator
+> Complete:
+>
+> * Visual bot creation.
+> * Visual game creation.
+> * World creation.
+> * Room creation.
+> * Theme creation.
+> * Form creation.
+> * Dashboard creation.
+> * Asset management.
+> * Undo and redo.
+> * Version history.
+> * Permission manifests.
+> * Safe sandboxing.
+> * WASM execution where appropriate.
+> * Package validation.
+> * Marketplace integration.
+>
+> Do not activate commercial publishing or real payments without owner approval.
+> 21. Bridge Media
+> Complete:
+>
+> * Watch Together.
+> * Shared music listening.
+> * Synchronized playback.
+> * Shared playlists.
+> * Albums.
+> * Media libraries.
+> * Bookmarks.
+> * Playback history.
+> * Queues.
+> * Clock-drift correction.
+> * Reconnect synchronization.
+> * Host transfer.
+> * Authorized media sources.
+>
+> Respect copyright, licensing, provider restrictions and DRM.
+> Do not implement unauthorized downloading or DRM circumvention.
+> 22. Bridge Identity and Presence
+> Complete:
+>
+> * Community-specific display names.
+> * Community-specific avatars.
+> * Community-specific biographies.
+> * Personal profiles.
+> * Professional profiles.
+> * Gaming profiles.
+> * Creator profiles.
+> * Pseudonymous profiles.
+> * Audience-specific visibility.
+> * Audience previews.
+> * Optional identity verification.
+> * Portable identity standards where justified.
+> * Stable internal identity.
+> * Custom presence.
+> * Social intentions.
+> * Presence expiration.
+> * Optional activity matching.
+>
+> Do not require blockchain, real-world identity disclosure or invasive tracking.
+> Prevent profile customization from enabling moderation or ban evasion.
+> 23. Bridge Digital Wellbeing
+> Complete:
+>
+> * Focus modes.
+> * Quiet hours.
+> * Notification summaries.
+> * Priority contacts.
+> * Optional local usage statistics.
+> * Break reminders.
+> * User-controlled availability.
+> * Reduced interruptions.
+>
+> Avoid dark patterns, addictive engagement mechanisms and unnecessary surveillance.
+> 24. Bridge Labs
+> Complete:
+>
+> * Stable feature channel.
+> * Beta feature channel.
+> * Experimental feature channel.
+> * Feature flags.
+> * Dependency validation.
+> * Safe migrations.
+> * Rollback.
+> * Kill switches.
+> * Signed configuration metadata where appropriate.
+> * Explicit experimental warnings.
+>
+> Experimental flags must never bypass security or acceptance requirements.
+> 25. Appearance Studio and native UI/UX
+> Preserve the original Bridge identity and develop a premium, original interface.
+> Complete all previously approved native screens, interactions and customization features.
+> Themes:
+>
+> * System.
+> * Dark.
+> * Light.
+> * AMOLED.
+> * Aurora.
+> * Midnight.
+> * High Contrast.
+> * Minimal.
+> * Glass.
+> * Classic.
+>
+> Layouts:
+>
+> * Original Bridge.
+> * Community.
+> * Messaging.
+> * Work.
+> * Gaming.
+> * Minimal.
+> * Compact.
+> * Comfortable.
+>
+> Message styles:
+>
+> * Grouped.
+> * Bubbles.
+> * Compact.
+> * Spacious.
+> * Minimal.
+> * Cards.
+>
+> Complete:
+>
+> * Semantic design tokens.
+> * Custom accent colors.
+> * Contrast validation.
+> * Custom typography.
+> * Font scaling.
+> * Background customization.
+> * Declarative icons.
+> * Drag-and-drop navigation.
+> * Resizable panels.
+> * Configurable sidebars.
+> * Contextual headers.
+> * Command palette.
+> * Message virtualization.
+> * Hover and focus states.
+> * Accessible controls.
+> * Loading states.
+> * Empty states.
+> * Error states.
+> * Reduced motion.
+> * Appearance profiles.
+> * Basic and Advanced modes.
+> * Live preview.
+> * Undo and redo.
+> * Apply and cancel.
+> * Reset.
+> * Safe appearance recovery.
+> * Import and export validation.
+> * Optional synchronization.
+> * Device-local performance overrides.
+>
+> Preserve the original Bridge appearance preset.
+> Never allow appearance customization to hide encryption warnings, consent dialogs, security indicators or emergency controls.
+> Use actual screenshots, live application tests and visual regression evidence.
+> 26. Modular architecture and resource lifecycle
+> The core must remain lightweight.
+> Optional domains must support:
+>
+> * Lazy initialization.
+> * On-demand loading.
+> * Explicit lifecycle management.
+> * Dependency declarations.
+> * Versioned interfaces.
+> * Capability-based permissions.
+> * Resource budgets.
+> * Cancellation.
+> * Bounded caches.
+> * Memory reclamation.
+> * Background-task management.
+> * Failure isolation.
+> * Safe disabling.
+> * Data preservation.
+> * Recovery.
+>
+> Provide a module manager showing resource usage, permissions, storage, dependencies and background activity.
+> Use process isolation where justified.
+> Do not introduce unsafe native unloading or unnecessary distributed services.
+> 27. Adaptive Performance Engine
+> Preserve the original performance targets:
+>
+> * Native idle RAM below 100 MB.
+> * Idle CPU below 0.5%.
+> * Cold startup below one second.
+> * Local search below 50 ms.
+> * Frame presentation below 16 ms where applicable.
+> * Smooth operation on 4 GB RAM systems.
+> * Adaptive refresh rates supporting 60, 120, 144, 165, 240, 360 and 480 Hz and higher where supported.
+> * No unnecessary rendering while idle.
+>
+> Preserve all recorded Windows and macOS performance evidence.
+> Do not treat one successful baseline as universal proof.
+> Implement:
+>
+> * Automatic mode.
+> * Performance mode.
+> * Balanced mode.
+> * Battery-saving mode.
+> * Custom mode.
+> * Previously approved additional quality profiles where applicable.
+> * CPU and GPU capability detection.
+> * RAM pressure adaptation.
+> * Display refresh detection.
+> * Battery awareness.
+> * Thermal awareness.
+> * Network awareness.
+> * Codec capability detection.
+> * Hysteresis to prevent constant mode switching.
+> * Priority-aware resource allocation.
+> * Bounded image caches.
+> * Background image decoding.
+> * Resource reclamation.
+>
+> Measure equivalent workloads across Windows, Linux and macOS.
+> Include idle usage, startup, long sessions, image-heavy channels, voice, video, games, multi-monitor setups, low-memory systems and physical GPUs.
+> Do not introduce unnecessary polling or hardware fingerprinting.
+> 28. Bridge Control Center
+> Complete unified monitoring and management of:
+>
+> * Bridge-specific CPU usage.
+> * System CPU usage.
+> * Bridge-specific RAM usage.
+> * System RAM usage.
+> * GPU usage.
+> * VRAM usage.
+> * FPS.
+> * Frame times.
+> * Network latency.
+> * Throughput.
+> * Packet loss.
+> * Voice quality.
+> * Video quality.
+> * Battery.
+> * Thermal conditions.
+> * Running modules.
+> * Background tasks.
+> * Storage usage.
+> * Cache usage.
+> * Safe cleanup.
+> * Local data directories.
+> * Trusted devices.
+> * Active sessions.
+> * Session revocation.
+> * Security activity.
+> * Passkeys.
+> * Encryption status.
+> * Privacy controls.
+> * Telemetry preferences.
+> * Data retention.
+> * AI permissions.
+> * External integrations.
+> * Plugin permissions.
+> * Export and deletion.
+> * Backup and recovery.
+>
+> Avoid continuous expensive measurements when the panel is closed.
+> Distinguish measured values, estimated values and unavailable platform metrics.
+> 29. Network Intelligence
+> Complete:
+>
+> * Adaptive bitrate.
+> * Adaptive resolution.
+> * Adaptive frame rates.
+> * Latency measurement.
+> * Jitter measurement.
+> * Packet-loss measurement.
+> * Congestion adaptation.
+> * Network handover.
+> * Retry management.
+> * Duplicate suppression.
+> * Regional selection.
+> * Failover.
+> * Reliable queues.
+> * Interrupted transfer recovery.
+> * QUIC and HTTP/3 evaluation.
+> * WebRTC optimization.
+> * ICE and TURN optimization.
+>
+> Preserve authorized relay requirements and all security boundaries.
+> Never bypass media security to improve benchmark results.
+> 30. End-to-end encryption and security
+> Continue the existing MLS/OpenMLS implementation and complete all approved security requirements:
+>
+> * E2EE direct messages.
+> * E2EE group conversations.
+> * Encrypted attachments.
+> * Encrypted pictures.
+> * Encrypted voice messages.
+> * Approved private-channel encryption.
+> * Multi-device encryption.
+> * Device verification.
+> * Security-number comparison.
+> * QR-based verification where appropriate.
+> * Key-change warnings.
+> * Forward secrecy.
+> * Post-compromise security.
+> * Key rotation.
+> * Device revocation.
+> * Encrypted backups.
+> * Recovery.
+> * Offline synchronization.
+> * Metadata minimization.
+> * Key-substitution protection.
+> * Operating-system key stores.
+> * Web encryption.
+> * Mobile encryption.
+> * Explicit encryption indicators.
+> * Safe migration of existing conversations.
+> * Fail-closed behavior.
+>
+> Never silently downgrade encryption.
+> Never introduce backdoors for administrators, moderators, search, AI or backups.
+> Evaluate standardized post-quantum and hybrid cryptography.
+> Do not invent custom cryptographic protocols.
+> Also preserve:
+>
+> * Supply-chain security.
+> * Dependency scanning.
+> * Signed installers.
+> * Signed updates.
+> * Reproducible builds where practical.
+> * Fuzz testing.
+> * Mutation testing.
+> * Secure secret handling.
+> * Privacy-safe logging.
+> * Independent security review.
+> * Vulnerability disclosure.
+> * Bug bounty preparation.
+>
+> Independent review remains mandatory before production-grade security claims.
+> 31. MEDIA-11
+> Preserve the explicit owner decision: MEDIA-11 remains open.
+>
+> * Keep mediasoup 3.34.0 unless an explicitly approved replacement is supported by evidence.
+> * Preserve all existing acceptance thresholds.
+> * Preserve raw timing evidence.
+> * Preserve previous hosted and local test results.
+> * Continue investigating audio cost under constrained bandwidth.
+> * Address remaining 150 kbit/s behavior.
+> * Verify realistic network conditions.
+> * Verify latency, jitter, packet loss and recovery.
+> * Preserve audio quality during video recovery.
+> * Distinguish infrastructure failures from product failures.
+>
+> Do not close MEDIA-11 merely because previous hosted cycles passed.
+> Do not weaken the acceptance criteria.
+> Final closure requires the remaining evidence and owner approval.
+> 32. Controller Pass
+> Preserve:
+>
+> * Authorized SFU-based transport.
+> * End-to-end encrypted input.
+> * Explicit consent.
+> * Trusted identity verification.
+> * Security-code comparison.
+> * Restricted application scope.
+> * Short-lived permissions.
+> * Pause.
+> * Revocation.
+> * Emergency stop.
+> * Replay protection.
+> * Fail-closed behavior.
+> * Default-disabled configuration.
+>
+> Complete physical-device verification, cross-platform acceptance and independent security review.
+> Do not bypass lock screens, privileged desktops, operating-system protections or anti-cheat mechanisms.
+> Do not enable unauthorized direct transport fallback.
+> 33. Resilience and recovery
+> Complete:
+>
+> * Crash recovery.
+> * Session recovery.
+> * Window-state recovery.
+> * Draft recovery.
+> * Atomic storage.
+> * Corruption detection.
+> * Safe configuration rollback.
+> * Full-disk handling.
+> * Key-store failure handling.
+> * Offline operation.
+> * Idempotent message delivery.
+> * Reconnect recovery.
+> * Interrupted upload recovery.
+> * Interrupted migration recovery.
+> * Backup and restoration.
+> * Point-in-time recovery.
+> * Signed update rollback.
+> * Component failure isolation.
+> * Power-loss recovery.
+> * Fault injection.
+> * Disaster recovery drills.
+>
+> Preserve damaged files for safe recovery when possible.
+> Never silently discard messages or fall back to insecure plaintext storage.
+> Do not roll back to known vulnerable releases.
+> 34. Accessibility Plus and internationalization
+> Complete:
+>
+> * Keyboard navigation.
+> * Accessible focus.
+> * Screen-reader support.
+> * NVDA.
+> * VoiceOver.
+> * Orca.
+> * High contrast.
+> * Scalable typography.
+> * Reduced motion.
+> * Speech-to-text.
+> * Text-to-speech.
+> * Live captions.
+> * Accessible notifications.
+> * Dyslexia-friendly presentation.
+> * Color-vision accessibility.
+> * One-handed interaction.
+> * Alternative input methods.
+> * Switch accessibility.
+> * Eye-tracking compatibility where feasible.
+> * Existing localization requirements.
+> * All previously approved languages.
+> * RTL support.
+>
+> Target WCAG 2.2 AA where applicable.
+> Verify native accessibility independently rather than relying solely on web accessibility tests.
+> 35. Administration and moderation security
+> Preserve and complete:
+>
+> * Granular administrator roles.
+> * Least-privilege authorization.
+> * Scoped and temporary permissions.
+> * Fresh authentication for sensitive actions.
+> * Step-up verification.
+> * Prevention of privilege escalation.
+> * Prevention of unauthorized delegation.
+> * Server-side permission enforcement.
+> * Independent moderation appeals.
+> * Tamper-evident administrator records.
+> * Tamper-evident community moderation records.
+> * Modification detection.
+> * Deletion detection.
+> * Reordering detection.
+> * Trusted external checkpoints.
+> * Secure audit-key storage.
+> * Key rotation.
+> * Audit verification tools.
+> * Privacy-preserving retention.
+>
+> Complete the administration center for users, communities, reports, appeals, infrastructure, incidents, resources, databases, regional status, feature flags and releases.
+> Administrators must never obtain an E2EE bypass.
+> 36. Reaction Roles and Marketplace
+> Preserve and complete Reaction Roles:
+>
+> * Persistent reaction-to-role mappings.
+> * Automatic assignment and removal.
+> * Role hierarchy enforcement.
+> * Exclusive and multiple-role configurations.
+> * Permission checks.
+> * Abuse protection.
+> * Idempotency.
+> * Audit records.
+> * Native and web configuration.
+> * Live integration tests.
+>
+> Complete Marketplace:
+>
+> * Themes.
+> * Plugins.
+> * Bots.
+> * Games.
+> * Community templates.
+> * Search.
+> * Categories.
+> * Filtering.
+> * Package metadata.
+> * Version management.
+> * Compatibility checks.
+> * Permission manifests.
+> * Integrity verification.
+> * Signature verification.
+> * Publisher verification.
+> * Safe installation.
+> * Safe updates.
+> * Safe removal.
+> * Reporting.
+> * Moderation.
+> * Malicious-package revocation.
+> * Sandboxed execution.
+>
+> Do not remove these features because their implementation is incomplete.
+> No real payments or commercial publishing without approval.
+> 37. Production readiness and legal requirements
+> Preserve and complete:
+>
+> * GDPR.
+> * KVKK.
+> * DSA.
+> * Applicable child privacy and safety requirements.
+> * Privacy policy.
+> * Terms of service.
+> * Community guidelines.
+> * Cookie policy.
+> * Data retention.
+> * Copyright procedures.
+> * Counter-notice procedures.
+> * Consent management.
+> * Data access.
+> * Data export.
+> * Data deletion.
+> * Processor documentation.
+> * International transfer documentation.
+> * Breach notification procedures.
+>
+> Legal documents remain drafts until qualified legal review.
+> Do not claim legal certification or regulatory compliance without appropriate verification.
+> 38. Trust and safety
+> Complete:
+>
+> * Child safety.
+> * Age-appropriate defaults.
+> * Unwanted contact protection.
+> * Grooming prevention.
+> * Blocking.
+> * Reporting.
+> * Anti-spam.
+> * Anti-raid.
+> * Harmful-link warnings.
+> * Abuse detection.
+> * Moderation accountability.
+> * Appeals.
+> * Human review.
+> * Applicable parental controls.
+> * Privacy-preserving safety mechanisms.
+>
+> Avoid invasive surveillance and encryption backdoors.
+> 39. Infrastructure and operations
+> Complete:
+>
+> * Independent public status page.
+> * Regional service status.
+> * Messaging health.
+> * Voice and video health.
+> * Media health.
+> * Maintenance announcements.
+> * Incident records.
+> * Incident subscriptions.
+> * Postmortems.
+> * Operational runbooks.
+> * Disaster recovery.
+> * DDoS protection preparation.
+> * Credential-stuffing protection.
+> * Bot-abuse protection.
+> * Distributed rate limiting.
+> * Resource-exhaustion protection.
+> * Regional failover.
+> * Replication.
+> * PITR.
+> * Safe deployment.
+> * Rollback.
+> * Supply-chain security.
+>
+> Perform load tests only against authorized environments.
+> 40. Developer ecosystem
+> Complete:
+>
+> * Public developer portal.
+> * Rust SDK.
+> * TypeScript SDK.
+> * Bot SDK.
+> * Game SDK.
+> * Plugin SDK.
+> * Webhooks.
+> * API documentation.
+> * API versioning.
+> * Permission scopes.
+> * Rate limits.
+> * Developer examples.
+> * Sandbox environments.
+> * Package signing.
+> * Revocation.
+> * Compatibility testing.
+> * Marketplace foundations.
+>
+> Maintain secure defaults and clear developer documentation.
+> 41. Economics and sustainability
+> Preserve adjustable cost models for:
+>
+> * 100 users.
+> * 1,000 users.
+> * 10,000 users.
+> * 100,000 users.
+> * 1,000,000 users.
+>
+> Include:
+>
+> * Compute.
+> * Databases.
+> * Storage.
+> * CDN.
+> * Voice.
+> * Video.
+> * TURN.
+> * SFU.
+> * Backups.
+> * Monitoring.
+> * Security.
+> * Optional AI.
+> * Support.
+> * Regional infrastructure.
+>
+> Distinguish measured costs from estimates.
+> Preserve free essential communication, security, privacy and accessibility.
+> Evaluate optional premium storage, cosmetics, creator tools, community features, workspace features and enterprise services.
+> No invasive advertising, personal-data sales or pay-to-win mechanisms.
+> Do not purchase or activate commercial services without owner approval.
+> 42. Branding and product identity
+> Complete original Bridge branding proposals:
+>
+> * Logo.
+> * Application icons.
+> * Light variants.
+> * Dark variants.
+> * Monochrome variants.
+> * Typography.
+> * Color palette.
+> * Brand guidelines.
+> * Empty-state design.
+> * Startup experience.
+> * Message sounds.
+> * Call sounds.
+> * Mention sounds.
+> * Connection sounds.
+> * Accessible sound alternatives.
+> * Licensing verification.
+>
+> Preserve the current default identity until owner approval.
+> Avoid copying competitor branding.
+> 43. Experience Lab and competitive evaluation
+> Preserve the previously approved Experience Lab scope:
+>
+> * Onboarding evaluation.
+> * Usability testing.
+> * Accessibility testing.
+> * Task-completion measurements.
+> * User feedback.
+> * Privacy-safe diagnostic collection.
+> * Feedback redaction.
+> * Competitive benchmarking.
+> * Documented hardware.
+> * Equivalent workloads.
+> * Reproducible measurements.
+>
+> Do not recruit external participants without approval.
+> Do not claim Bridge is superior to competing products without comparable evidence.
+> 44. Release and support preparation
+> Complete:
+>
+> * Internal testing.
+> * Closed alpha.
+> * Closed beta.
+> * Public beta.
+> * Release candidates.
+> * Stable release acceptance.
+> * Native installers.
+> * Upgrade.
+> * Repair.
+> * Uninstall.
+> * Signed distribution.
+> * Update integrity.
+> * Reproducible builds where practical.
+> * Platform acceptance.
+> * Onboarding.
+> * Help center.
+> * FAQ.
+> * Support tickets.
+> * Account recovery guidance.
+> * Troubleshooting.
+> * Migration guides.
+> * Self-hosting documentation.
+> * Changelog.
+> * Localization.
+> * Vulnerability disclosure.
+> * Independent audit preparation.
+>
+> Define explicit entry and exit criteria for every release stage.
+> Do not publish releases or recruit external users without approval.
+> 45. Complete cross-platform acceptance
+> Preserve full platform coverage:
+>
+> * Windows.
+> * Linux.
+> * macOS.
+> * Android.
+> * iOS.
+> * Chromium.
+> * Firefox.
+> * WebKit.
+> * X11.
+> * Wayland.
+> * ARM64.
+> * x86-64.
+>
+> Complete actual verification of:
+>
+> * Application startup.
+> * Rendering.
+> * GPU acceleration.
+> * Display refresh rates.
+> * Multi-monitor operation.
+> * Keyboard and mouse.
+> * Touch input.
+> * Accessibility.
+> * Operating-system key stores.
+> * Notifications.
+> * Messaging.
+> * E2EE.
+> * Voice.
+> * Video.
+> * Screen sharing.
+> * Games.
+> * File transfers.
+> * Recovery.
+> * Installers.
+> * Updates.
+> * Battery behavior.
+> * Thermal behavior.
+>
+> Compilation alone does not establish functional parity.
+> Use physical devices where required.
+> Continue all unblocked work while recording hardware-dependent acceptance gaps.
+> 46. Test and quality requirements
+> Preserve every existing quality gate and acceptance threshold.
+> Maintain:
+>
+> * Server coverage requirements, including the existing 91% threshold where applicable.
+> * Client coverage requirements, including the existing 90% threshold where applicable.
+> * Existing audio timing thresholds, including the documented 2 ms and 5 ms requirements.
+> * Existing MEDIA-11 acceptance thresholds.
+> * Existing security tests.
+> * Existing mutation tests.
+> * Existing integration tests.
+> * Existing platform acceptance requirements.
+> * Zero new warnings.
+> * Zero unjustified skipped tests.
+> * Zero hidden product failures.
+>
+> Never:
+>
+> * Delete tests to obtain green CI.
+> * Lower coverage requirements.
+> * Weaken assertions.
+> * Fabricate measurements.
+> * Hide failures.
+> * Replace required live tests with mocks.
+> * Treat infrastructure failures as successful product tests.
+> * Claim completion without evidence.
+>
+> Preserve raw timing data and distinguish host scheduling pauses from product behavior.
+> Use simulated-clock tests where appropriate without replacing required real-world measurements.
+> Distinguish:
+>
+> 1. Not implemented.
+> 2. Partially implemented.
+> 3. Implemented.
+> 4. Automated tests passed.
+> 5. Live integration verified.
+> 6. Physical hardware verified.
+> 7. Independently reviewed.
+> 8. Owner approval pending.
+> 9. External dependency blocked.
+> 10. Production accepted.
+>
+> Do not use unsupported completion percentages.
+> 47. Preserve all previous implementation work
+> Do not restart, rewrite or remove existing functionality without a demonstrated technical reason.
+> Inspect current implementation and test evidence before making changes.
+> Preserve:
+>
+> * Existing Rust and GPUI work.
+> * Existing native desktop interfaces.
+> * Existing server functionality.
+> * Existing web functionality.
+> * Existing mobile functionality.
+> * Existing game implementations.
+> * Existing E2EE implementation.
+> * Existing performance improvements.
+> * Existing database recovery improvements.
+> * Existing administrative security improvements.
+> * Existing Reaction Roles implementation.
+> * Existing moderation appeals.
+> * Existing audit-log protections.
+> * Existing architecture decisions.
+> * Existing documentation and historical evidence.
+>
+> Resolve regressions and unfinished integration instead of repeatedly rebuilding completed components.
+> 48. Development autonomy
+> Continue all previously approved engineering work independently.
+> Do not repeatedly ask for permission to:
+>
+> * Implement approved features.
+> * Fix bugs.
+> * Refactor justified components.
+> * Optimize performance.
+> * Install necessary free development dependencies from verified official sources within the existing authorization.
+> * Run tests.
+> * Run CI.
+> * Commit verified work.
+> * Push verified work to the active development branch.
+> * Update documentation.
+> * Continue to the next unfinished requirement.
+>
+> Use substantial, coherent development batches.
+> Run focused regression tests during implementation and comprehensive acceptance gates at appropriate checkpoints.
+> Do not stop after each minor task or planning report.
+> If one requirement is blocked, record the blocker and continue independent unblocked work.
+> 49. Authorization boundaries
+> Do not:
+>
+> * Merge into main without approval.
+> * Force-push.
+> * Delete unpreserved work.
+> * Overwrite another agent's changes.
+> * Create competing long-lived development branches.
+> * Purchase services.
+> * Create paid infrastructure.
+> * Publish applications.
+> * Activate real commercial payments.
+> * Change production credentials.
+> * Perform unauthorized external load tests.
+> * Weaken security controls.
+> * Bypass operating-system permission requirements.
+> * Enable security-sensitive experimental features without required acceptance.
+> * Close owner-controlled requirements without approval.
+>
+> Ask the owner only when a genuine authorization, irreversible action, security decision or external dependency requires intervention.
+> Preserve the existing development permissions and safety boundaries.
+> 50. Permanent development continuity
+> Maintain the current active development branch.
+> Regularly commit and push verified work.
+> For each significant development batch, record:
+>
+> * Requirement identifiers.
+> * Completed implementation.
+> * Changed components.
+> * Commit hash.
+> * Code changes.
+> * Tests.
+> * CI links.
+> * Performance measurements.
+> * Security evidence.
+> * Remaining work.
+> * Known failures.
+> * Hardware limitations.
+> * External blockers.
+> * Required owner decisions.
+> * Exact next development step.
+>
+> Update the master roadmap, requirements matrix, directives and handoff documents.
+> Ensure another computer or development agent can continue from the repository without relying on conversation history or memory plugins.
+> 51. Final mandatory reminder
+> This document is not a reduced replacement for earlier requirements.
+> Every previously approved Bridge requirement remains active, including requirements not explicitly repeated in this reminder.
+> If an older project document contains an additional approved requirement, preserve it and add it to the master requirements matrix.
+> Do not silently discard historical requirements.
+> Do not confuse missing historical text with a cancelled requirement.
+> Perform a requirement-by-requirement reconciliation against all available historical sources.
+> Report any genuinely unavailable historical requirements explicitly.
+> Save this complete reminder in the repository alongside the existing master and supplementary directives.
+> Continue the current implementation immediately.
+> Prioritize security, data integrity, failing tests, E2EE, native parity, MEDIA-11, reliability and performance before dependent expansion work.
+> Complete every remaining approved requirement in dependency-aware order.
+> Do not repeatedly stop for routine confirmation.
+> Do not restart completed development.
+> Do not introduce unrelated projects into Bridge.
+> Report all progress in Turkish.
+> The objective is complete, evidence-backed implementation of the entire previously approved Bridge development scope, with zero silently abandoned requirements.

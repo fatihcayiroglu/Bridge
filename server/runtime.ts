@@ -47,7 +47,8 @@ import { startE2eeRetention, stopE2eeRetention } from './lib/e2eeDelivery';
 import { createApp }                            from './app/createApp';
 import { pluginRouterOf, setupRoutes }          from './app/setupRoutes';
 import { createSocketServer, setupSocketInfra } from './app/setupSocket';
-import { loadPlugins, registerPluginListRoute, stopWasmPlugins } from './plugins/loader';
+import { hooks as pluginHooks, loadPlugins, registerPluginListRoute, stopWasmPlugins } from './plugins/loader';
+import { startInstalledPlugins, stopInstalledPlugins } from './plugins/installedPlugins';
 import { envSafeInt } from './lib/envNumbers';
 import { createGracefulShutdown, trackServerConnections } from './lib/gracefulShutdown';
 import { drainShutdownWork, trackShutdownWork } from './lib/shutdownDrain';
@@ -99,6 +100,7 @@ async function bootstrap(): Promise<void> {
   await seed();
   await seedMarketplace(); // idempotent marketplace catalog seed
   await loadPlugins(pluginRouter, db, io, authMiddleware);
+  await startInstalledPlugins(pluginHooks);
 
   startCleanupJob();
   startChunkSessionSweeper();
@@ -173,6 +175,7 @@ const gracefulShutdown = createGracefulShutdown({
   forceCloseConnections: serverConnections.destroyAll,
   stopJobs: () => {
     void trackShutdownWork(stopWasmPlugins(pluginRouter));
+    void trackShutdownWork(stopInstalledPlugins());
     stopAuthCleanup();
     stopE2eeRetention();
     stopEventReminderJob();

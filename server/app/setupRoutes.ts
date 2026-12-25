@@ -71,6 +71,7 @@ import onboardingRouter                     from '../routes/onboarding';
 import reactionRolesRouter                  from '../routes/reactionRoles';
 import semanticRouter                       from '../routes/semantic';
 import serverProfileRouter                  from '../routes/serverProfile';
+import marketplaceRouter                    from '../routes/marketplace';
 import serverTemplatesRouter                from '../routes/serverTemplates';
 import clientErrorRouter                    from '../routes/client-error';
 import podcastRouter                        from '../routes/podcast';
@@ -219,6 +220,7 @@ export function setupRoutes(app: Application): void {
   mountApi('/servers', serverProfileRouter);
   app.use('/s', serverProfileRouter);
   mountApi('/server-templates', serverTemplatesRouter);
+  mountApi('/marketplace', marketplaceRouter);
   mountApi('/client-error', clientErrorRouter);
   mountApi('/podcast', podcastRouter);
   mountApi('/link-preview', linkPreviewRouter);

@@ -14,6 +14,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const routesDir = path.join(root, 'server', 'routes');
 const CHECKS = [
   ['Members.findOne', /Members\.findOne\s*\(/],
+  ['mayManageCommunity', /mayManageCommunity\s*\(/], // routes/marketplace.ts: member, and MANAGE_SERVER or ADMIN
   ['resolvePermissions', /resolvePermissions\s*\(/],
   ['requireMember*', /require(Server)?Member\w*/],
   ['canView*', /canView\w*\s*\(/],

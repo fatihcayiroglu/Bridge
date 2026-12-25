@@ -25,6 +25,10 @@
   ],
   "tags": [
     {
+      "name": "Marketplace",
+      "description": "İmzalı paketler — temalar, eklentiler, oyunlar ve topluluk şablonları"
+    },
+    {
       "name": "AI",
       "description": "AI assist: summarize, translate, moderate and stream completions"
     },
@@ -9019,6 +9023,720 @@
         "operationId": "get_health_ice_config"
       }
     },
+    "/marketplace/categories": {
+      "get": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Paket türleri ve kategorileri; bu sunucuda kapalı olanlar",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Türler"
+          }
+        },
+        "operationId": "get_marketplace_categories"
+      }
+    },
+    "/marketplace/packages": {
+      "get": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Onaylanmış paketleri ara ve süz",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "theme",
+                "plugin",
+                "game",
+                "template"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "publisher",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "featured",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "newest",
+                "updated",
+                "name"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paketler ve toplam"
+          },
+          "400": {
+            "description": "Süzgeç geçersiz"
+          }
+        },
+        "operationId": "get_marketplace_packages"
+      },
+      "post": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "İmzalı paketi incelemeye gönder",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "package",
+                  "signature"
+                ],
+                "properties": {
+                  "package": {
+                    "type": "string"
+                  },
+                  "signature": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "İnceleme bekliyor"
+          },
+          "400": {
+            "description": "İmza ya da paket geçersiz"
+          },
+          "403": {
+            "description": "Yayıncı değil, askıda ya da başkasının adı"
+          },
+          "409": {
+            "description": "Sürüm daha yeni değil, tür değişmiş ya da sınır dolu"
+          }
+        },
+        "operationId": "post_marketplace_packages"
+      }
+    },
+    "/marketplace/packages/{id}": {
+      "get": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Paketin ayrıntıları ve sürümleri",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paket"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          }
+        },
+        "operationId": "get_marketplace_packages_id"
+      }
+    },
+    "/marketplace/packages/{id}/download": {
+      "get": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Son sürümün imzalanmış baytları",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paket, imza ve açık anahtar"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          }
+        },
+        "operationId": "get_marketplace_packages_id_download"
+      }
+    },
+    "/marketplace/packages/{id}/versions/{version}/download": {
+      "get": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Bir sürümün imzalanmış baytları",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paket, imza ve açık anahtar"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          }
+        },
+        "operationId": "get_marketplace_packages_id_versions_version_download"
+      }
+    },
+    "/marketplace/packages/{id}/use": {
+      "post": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Şablondan topluluk oluştur",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Topluluk oluşturuldu"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          },
+          "409": {
+            "description": "Kullanılamıyor ya da uyumsuz"
+          }
+        },
+        "operationId": "post_marketplace_packages_id_use"
+      }
+    },
+    "/marketplace/packages/{id}/report": {
+      "post": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Paketi bildir",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "malicious",
+                      "broken",
+                      "copied",
+                      "offensive",
+                      "misleading",
+                      "other"
+                    ]
+                  },
+                  "detail": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bu kişinin açık bildirimi zaten var"
+          },
+          "201": {
+            "description": "Bildirildi"
+          },
+          "400": {
+            "description": "Neden geçersiz"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          }
+        },
+        "operationId": "post_marketplace_packages_id_report"
+      }
+    },
+    "/marketplace/packages/{id}/withdraw": {
+      "post": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Kendi paketini katalogdan çek",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Çekildi"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          },
+          "409": {
+            "description": "Şu an mümkün değil"
+          }
+        },
+        "operationId": "post_marketplace_packages_id_withdraw"
+      }
+    },
+    "/marketplace/packages/{id}/relist": {
+      "post": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Çekilen paketi yeniden listele",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Listelendi"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          },
+          "409": {
+            "description": "Şu an mümkün değil"
+          }
+        },
+        "operationId": "post_marketplace_packages_id_relist"
+      }
+    },
+    "/marketplace/installs": {
+      "get": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Kendi kurulumların ya da bir topluluğunkiler",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "serverId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kurulumlar; durdurulmuş olanlar ve güncellemeler işaretli"
+          },
+          "403": {
+            "description": "Yetki yok"
+          }
+        },
+        "operationId": "get_marketplace_installs"
+      },
+      "post": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Kur ya da güncelle; izinler açıkça kabul edilir",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "packageId",
+                  "acceptedPermissions"
+                ],
+                "properties": {
+                  "packageId": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "serverId": {
+                    "type": "string"
+                  },
+                  "acceptedPermissions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "acceptedKey": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Güncellendi"
+          },
+          "201": {
+            "description": "Kuruldu"
+          },
+          "400": {
+            "description": "Onay gerekli ya da istek geçersiz"
+          },
+          "403": {
+            "description": "Yetki yok"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          },
+          "409": {
+            "description": "Kullanılamıyor, uyumsuz, daha eski ya da yayıncının anahtarı değişmiş"
+          }
+        },
+        "operationId": "post_marketplace_installs"
+      }
+    },
+    "/marketplace/installs/{id}": {
+      "delete": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Kaldır",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kaldırıldı"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          }
+        },
+        "operationId": "delete_marketplace_installs_id"
+      }
+    },
+    "/marketplace/publisher": {
+      "get": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Kendi yayıncı kaydın ve paketlerin",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Yayıncı ya da null"
+          }
+        },
+        "operationId": "get_marketplace_publisher"
+      },
+      "put": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Yayıncı ol ya da imza anahtarını değiştir",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "handle",
+                  "publicKey",
+                  "proof"
+                ],
+                "properties": {
+                  "handle": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "publicKey": {
+                    "type": "string"
+                  },
+                  "proof": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Anahtar değişti"
+          },
+          "201": {
+            "description": "Kayıt oluştu"
+          },
+          "400": {
+            "description": "Anahtar ya da kanıt geçersiz"
+          },
+          "403": {
+            "description": "Taze kimlik doğrulaması gerekli"
+          },
+          "409": {
+            "description": "Ad alınmış ya da değiştirilemez"
+          }
+        },
+        "operationId": "put_marketplace_publisher"
+      }
+    },
+    "/marketplace/publisher/verify": {
+      "post": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Alan adını anahtarla doğrula",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "domain"
+                ],
+                "properties": {
+                  "domain": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Doğrulandı"
+          },
+          "400": {
+            "description": "Alan adı geçersiz"
+          },
+          "404": {
+            "description": "Yayıncı değil"
+          },
+          "409": {
+            "description": "Anahtar alan adında bulunamadı"
+          }
+        },
+        "operationId": "post_marketplace_publisher_verify"
+      }
+    },
     "/server-templates": {
       "get": {
         "tags": [
@@ -16812,6 +17530,637 @@
           }
         },
         "operationId": "get_admin_me"
+      }
+    },
+    "/admin/marketplace/waiting": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "İnceleme bekleyen sürümler",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sürümler"
+          },
+          "403": {
+            "description": "Yetki yok"
+          }
+        },
+        "operationId": "get_admin_marketplace_waiting"
+      }
+    },
+    "/admin/marketplace/packages": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Bütün paketler",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paketler"
+          },
+          "403": {
+            "description": "Yetki yok"
+          }
+        },
+        "operationId": "get_admin_marketplace_packages"
+      }
+    },
+    "/admin/marketplace/publishers": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Yayıncılar",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Yayıncılar"
+          },
+          "403": {
+            "description": "Yetki yok"
+          }
+        },
+        "operationId": "get_admin_marketplace_publishers"
+      }
+    },
+    "/admin/marketplace/reports": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Açık bildirimler",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bildirimler"
+          },
+          "403": {
+            "description": "Yetki yok"
+          }
+        },
+        "operationId": "get_admin_marketplace_reports"
+      }
+    },
+    "/admin/marketplace/versions/{versionId}/review": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Sürümü onayla ya da geri çevir",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "decision",
+                  "digest"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ]
+                  },
+                  "digest": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Karar yazıldı"
+          },
+          "400": {
+            "description": "Karar ya da neden eksik"
+          },
+          "403": {
+            "description": "Yetki yok ya da kendi paketi"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          },
+          "409": {
+            "description": "Beklemiyor ya da incelenen bu değildi"
+          }
+        },
+        "operationId": "post_admin_marketplace_versions_versionId_review"
+      }
+    },
+    "/admin/marketplace/packages/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Paketi ya da bir sürümünü durdur",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Durduruldu"
+          },
+          "400": {
+            "description": "Neden gerekli"
+          },
+          "403": {
+            "description": "Yetki yok"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          }
+        },
+        "operationId": "post_admin_marketplace_packages_id_revoke"
+      }
+    },
+    "/admin/marketplace/packages/{id}/restore": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Durdurulan paketi geri aç",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Açıldı"
+          },
+          "403": {
+            "description": "Yetki yok"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          }
+        },
+        "operationId": "post_admin_marketplace_packages_id_restore"
+      }
+    },
+    "/admin/marketplace/packages/{id}/featured": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Öne çıkar",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "featured"
+                ],
+                "properties": {
+                  "featured": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Değişti"
+          },
+          "403": {
+            "description": "Yetki yok"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          }
+        },
+        "operationId": "put_admin_marketplace_packages_id_featured"
+      }
+    },
+    "/admin/marketplace/publishers/{id}/suspended": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Yayıncıyı askıya al ya da geri aç",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "suspended"
+                ],
+                "properties": {
+                  "suspended": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Değişti"
+          },
+          "400": {
+            "description": "Neden gerekli"
+          },
+          "403": {
+            "description": "Yetki yok"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          }
+        },
+        "operationId": "put_admin_marketplace_publishers_id_suspended"
+      }
+    },
+    "/admin/marketplace/reports/{id}/close": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Bildirimi kapat",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kapandı"
+          },
+          "403": {
+            "description": "Yetki yok"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          }
+        },
+        "operationId": "post_admin_marketplace_reports_id_close"
+      }
+    },
+    "/admin/marketplace/bots": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Katalogdaki botlar, onaysızlar önce",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Botlar"
+          },
+          "403": {
+            "description": "Yetki yok"
+          }
+        },
+        "operationId": "get_admin_marketplace_bots"
+      }
+    },
+    "/admin/marketplace/bots/{botId}": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Botu onayla, öne çıkar, doğrula ya da çalışan bota bağla",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "botId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "approved": {
+                    "type": "boolean"
+                  },
+                  "featured": {
+                    "type": "boolean"
+                  },
+                  "verified": {
+                    "type": "boolean"
+                  },
+                  "executableBotId": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Değişti"
+          },
+          "400": {
+            "description": "Değer geçersiz"
+          },
+          "403": {
+            "description": "Yetki yok"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          }
+        },
+        "operationId": "patch_admin_marketplace_bots_botId"
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Botu katalogdan sil",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "botId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Silindi"
+          },
+          "403": {
+            "description": "Yetki yok"
+          },
+          "404": {
+            "description": "Bulunamadı"
+          }
+        },
+        "operationId": "delete_admin_marketplace_bots_botId"
       }
     },
     "/admin/roles": {

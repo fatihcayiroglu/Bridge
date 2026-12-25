@@ -1,0 +1,1288 @@
+id	section	requirement	state	group	code	tests	note
+D9-01-01	Reaction Roles and Marketplace	Do not remove the Reaction Roles or Marketplace tabs.	unchecked				
+D9-01-02	Reaction Roles and Marketplace	Both features are part of Bridge's approved product scope. Complete their missing server-side functionality instead of removing the interfaces.	unchecked				
+D9-01-03	Reaction Roles and Marketplace	Reaction Roles	unchecked				
+D9-01-04	Reaction Roles and Marketplace / Implement	Persistent reaction-to-role mappings.	unchecked				
+D9-01-05	Reaction Roles and Marketplace / Implement	Native and web configuration interfaces.	unchecked				
+D9-01-06	Reaction Roles and Marketplace / Implement	Automatic role assignment and removal.	unchecked				
+D9-01-07	Reaction Roles and Marketplace / Implement	Permission and role hierarchy enforcement.	unchecked				
+D9-01-08	Reaction Roles and Marketplace / Implement	Protection against privilege escalation.	unchecked				
+D9-01-09	Reaction Roles and Marketplace / Implement	Multiple-role and exclusive-role configurations.	unchecked				
+D9-01-10	Reaction Roles and Marketplace / Implement	Idempotent operations.	unchecked				
+D9-01-11	Reaction Roles and Marketplace / Implement	Rate limiting and abuse protection.	unchecked				
+D9-01-12	Reaction Roles and Marketplace / Implement	Audit records.	unchecked				
+D9-01-13	Reaction Roles and Marketplace / Implement	Real PostgreSQL integration tests.	unchecked				
+D9-01-14	Reaction Roles and Marketplace / Implement	Live end-to-end verification.	unchecked				
+D9-01-15	Reaction Roles and Marketplace	Marketplace	unchecked				
+D9-01-16	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Themes, plugins, bots, games and community templates.	unchecked				
+D9-01-17	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Search, categories and filtering.	unchecked				
+D9-01-18	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Package metadata and version management.	unchecked				
+D9-01-19	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Compatibility checks.	unchecked				
+D9-01-20	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Permission manifests.	unchecked				
+D9-01-21	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Package integrity and signature verification.	unchecked				
+D9-01-22	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Safe installation, updating and removal.	unchecked				
+D9-01-23	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Publisher verification.	unchecked				
+D9-01-24	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Reporting and moderation.	unchecked				
+D9-01-25	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Malicious package revocation.	unchecked				
+D9-01-26	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Sandboxed execution where applicable.	unchecked				
+D9-01-27	Reaction Roles and Marketplace / Complete the existing marketplace foundation	Native and web integration.	unchecked				
+D9-01-28	Reaction Roles and Marketplace	Do not activate real payments, paid publishing or external commercial services without owner approval.	unchecked				
+D9-01-29	Reaction Roles and Marketplace	Do not use placeholder endpoints or simulated success responses as completed functionality.	unchecked				
+D9-02-01	Administrator security and role separation	Replace the overly broad administrator permission model with granular role-based access control.	unchecked				
+D9-02-02	Administrator security and role separation / Implement appropriate separation between	Platform owner.	unchecked				
+D9-02-03	Administrator security and role separation / Implement appropriate separation between	Infrastructure administrator.	unchecked				
+D9-02-04	Administrator security and role separation / Implement appropriate separation between	Security administrator.	unchecked				
+D9-02-05	Administrator security and role separation / Implement appropriate separation between	Trust and safety administrator.	unchecked				
+D9-02-06	Administrator security and role separation / Implement appropriate separation between	Moderator.	unchecked				
+D9-02-07	Administrator security and role separation / Implement appropriate separation between	Support operator.	unchecked				
+D9-02-08	Administrator security and role separation / Implement appropriate separation between	Read-only auditor.	unchecked				
+D9-02-09	Administrator security and role separation / Implement appropriate separation between	Custom scoped roles.	unchecked				
+D9-02-10	Administrator security and role separation	Enforce least privilege on the server, not only in the interface.	unchecked				
+D9-02-11	Administrator security and role separation	Require fresh authentication and appropriate step-up verification for sensitive operations, including administrator appointment, permission escalation, account deletion and critical security configuration changes.	unchecked				
+D9-02-12	Administrator security and role separation	Prevent self-escalation, unauthorized delegation and permission bypasses.	unchecked				
+D9-02-13	Administrator security and role separation	Preserve existing E2EE guarantees. Administrators must never gain access to encrypted private content through their administrative roles.	unchecked				
+D9-03-01	Tamper-evident audit records	Extend the existing keyed audit-log chain to community moderation and other relevant security-sensitive operations.	unchecked				
+D9-03-02	Tamper-evident audit records / Complete	Modification detection.	unchecked				
+D9-03-03	Tamper-evident audit records / Complete	Deletion detection.	unchecked				
+D9-03-04	Tamper-evident audit records / Complete	Insertion and reordering detection.	unchecked				
+D9-03-05	Tamper-evident audit records / Complete	External trusted checkpoints for detecting truncation of the newest records.	unchecked				
+D9-03-06	Tamper-evident audit records / Complete	Secure key storage separate from the database.	unchecked				
+D9-03-07	Tamper-evident audit records / Complete	Key rotation.	unchecked				
+D9-03-08	Tamper-evident audit records / Complete	Verification tools.	unchecked				
+D9-03-09	Tamper-evident audit records / Complete	Permission-controlled audit access.	unchecked				
+D9-03-10	Tamper-evident audit records / Complete	Privacy-preserving retention.	unchecked				
+D9-03-11	Tamper-evident audit records / Complete	Backup and recovery verification.	unchecked				
+D9-03-12	Tamper-evident audit records	Clearly document the limitations of tamper-evident logging. Do not claim that a keyed hash chain is tamper-proof.	unchecked				
+D9-03-13	Tamper-evident audit records	Verify the management panel in a running browser using real server responses.	unchecked				
+D9-04-01	Native macOS development	Rust 1.100.1 installation has been approved and completed.	unchecked				
+D9-04-02	Native macOS development	Continue native Rust + GPUI development on this Mac.	unchecked				
+D9-04-03	Native macOS development	You are authorized to install necessary free development dependencies, including CMake and required build tools, from verified official sources.	unchecked				
+D9-04-04	Native macOS development	Do not install unnecessary software, purchase services, weaken operating-system security or overwrite existing user data.	unchecked				
+D9-04-05	Native macOS development / Complete	Native ARM64 compilation.	unchecked				
+D9-04-06	Native macOS development / Complete	Rust core and GPUI tests.	unchecked				
+D9-04-07	Native macOS development / Complete	Real application startup.	unchecked				
+D9-04-08	Native macOS development / Complete	Login and messaging.	unchecked				
+D9-04-09	Native macOS development / Complete	Window rendering and resizing.	unchecked				
+D9-04-10	Native macOS development / Complete	Metal/GPU acceleration verification.	unchecked				
+D9-04-11	Native macOS development / Complete	Display refresh-rate detection.	unchecked				
+D9-04-12	Native macOS development / Complete	Keyboard and mouse interaction.	unchecked				
+D9-04-13	Native macOS development / Complete	macOS Keychain integration.	unchecked				
+D9-04-14	Native macOS development / Complete	E2EE functionality.	unchecked				
+D9-04-15	Native macOS development / Complete	Notifications.	unchecked	MR-6U-08			
+D9-04-16	Native macOS development / Complete	Voice and video functionality.	unchecked				
+D9-04-17	Native macOS development / Complete	Screen sharing with appropriate system permissions.	unchecked				
+D9-04-18	Native macOS development / Complete	File transfers.	unchecked				
+D9-04-19	Native macOS development / Complete	Games and shared game-core verification.	unchecked				
+D9-04-20	Native macOS development / Complete	Appearance Studio.	unchecked				
+D9-04-21	Native macOS development / Complete	Control Center.	unchecked				
+D9-04-22	Native macOS development / Complete	Accessibility and VoiceOver.	unchecked				
+D9-04-23	Native macOS development / Complete	Crash recovery.	unchecked	MR-12-01			
+D9-04-24	Native macOS development / Complete	Native application packaging.	unchecked				
+D9-04-25	Native macOS development / Measure actual performance on this Mac	Cold and warm startup.	unchecked				
+D9-04-26	Native macOS development / Measure actual performance on this Mac	Idle RAM and CPU.	unchecked				
+D9-04-27	Native macOS development / Measure actual performance on this Mac	GPU and VRAM usage where measurable.	unchecked				
+D9-04-28	Native macOS development / Measure actual performance on this Mac	Frame presentation times.	unchecked				
+D9-04-29	Native macOS development / Measure actual performance on this Mac	Display refresh rate.	unchecked				
+D9-04-30	Native macOS development / Measure actual performance on this Mac	Image-heavy conversations.	unchecked				
+D9-04-31	Native macOS development / Measure actual performance on this Mac	Voice and video calls.	unchecked				
+D9-04-32	Native macOS development / Measure actual performance on this Mac	Games.	unchecked				
+D9-04-33	Native macOS development / Measure actual performance on this Mac	Extended usage.	unchecked				
+D9-04-34	Native macOS development / Measure actual performance on this Mac	Battery and thermal behavior where measurable.	unchecked				
+D9-04-35	Native macOS development	Compare against the documented Windows baseline using equivalent workloads and measurement methods.	unchecked				
+D9-04-36	Native macOS development	Preserve our existing targets: below 100 MB idle RAM, below 0.5% idle CPU, below one-second cold startup, efficient frame presentation and adaptive refresh rates up to 480 Hz and beyond where supported.	unchecked				
+D9-04-37	Native macOS development	Do not claim hardware support that has not been verified.	unchecked				
+D9-05-01	Cross-platform correctness	Preserve the ARM64 and x86-64 deterministic game calculations.	unchecked				
+D9-05-02	Cross-platform correctness	Verify that Rust, TypeScript and WebAssembly implementations remain consistent wherever shared deterministic behavior is required.	unchecked				
+D9-05-03	Cross-platform correctness / Investigate remaining platform-specific test failures, including	macOS BSD versus GNU tooling differences.	unchecked				
+D9-05-04	Cross-platform correctness / Investigate remaining platform-specific test failures, including	Linux-specific multi-node tests.	unchecked				
+D9-05-05	Cross-platform correctness / Investigate remaining platform-specific test failures, including	Node.js SQLite typing.	unchecked				
+D9-05-06	Cross-platform correctness / Investigate remaining platform-specific test failures, including	Intermittent group-message failures.	unchecked				
+D9-05-07	Cross-platform correctness / Investigate remaining platform-specific test failures, including	Memory exhaustion during large test suites.	unchecked				
+D9-05-08	Cross-platform correctness	Do not weaken assertions or hide genuine failures.	unchecked				
+D9-05-09	Cross-platform correctness	Distinguish environment limitations from product defects.	unchecked				
+D9-05-10	Cross-platform correctness	Complete missing MinIO and pgvector integration verification using suitable isolated environments.	unchecked				
+D9-06-01	CI and regression verification	Check the latest Quality Gate, Rust/GPUI and Self-host Evidence results.	unchecked				
+D9-06-02	CI and regression verification	Investigate and fix genuine failures.	unchecked				
+D9-06-03	CI and regression verification	The previous full server test suite was not rerun after the final three corrections. Complete comprehensive regression verification at the next appropriate batch checkpoint.	unchecked				
+D9-06-04	CI and regression verification	Maintain existing coverage, security and acceptance thresholds.	unchecked				
+D9-06-05	CI and regression verification	Keep MEDIA-11 open according to the existing owner decision.	unchecked				
+D9-06-06	CI and regression verification	Preserve mediasoup 3.34.0 and continue investigating the remaining audio cost at 150 kbit/s and real-network verification.	unchecked				
+D9-06-07	CI and regression verification	Keep Controller Pass disabled by default until its required physical and independent security verification is complete.	unchecked				
+D9-07-01	Preserve all development instructions	Save the complete 20-section master continuation directive supplied in this conversation into `docs/MASTER-DIRECTIVES.md`, without summarizing away its requirements.	unchecked				
+D9-07-02	Preserve all development instructions	Also preserve this supplementary directive.	unchecked				
+D9-07-03	Preserve all development instructions / Maintain	`docs/MASTER-ROADMAP.md`	unchecked				
+D9-07-04	Preserve all development instructions / Maintain	`docs/MASTER-REQUIREMENTS-MATRIX.md`	unchecked				
+D9-07-05	Preserve all development instructions / Maintain	`docs/MASTER-DIRECTIVES.md`	unchecked				
+D9-07-06	Preserve all development instructions / Maintain	`docs/DEVELOPMENT-HANDOFF.md`	unchecked				
+D9-07-07	Preserve all development instructions	The original seven historical directives are currently unavailable in their complete original form. Preserve this fact explicitly and retain every recoverable requirement from the existing project records.	unchecked				
+D9-07-08	Preserve all development instructions	Do not invent missing historical instructions.	unchecked				
+D9-07-09	Preserve all development instructions	Ensure future development does not depend on Claude's conversation history or the currently unavailable claude-mem plugin.	unchecked				
+D9-08-01	Continuous development	Continue all unfinished requirements from the original P7–P10 scope and the master directive.	rule				
+D9-08-02	Continuous development	Do not limit development to the issues listed in this supplementary instruction.	rule				
+D9-08-03	Continuous development	Do not repeatedly stop to ask whether to implement already approved features. Continue authorized work independently.	rule				
+D9-08-04	Continuous development	Use substantial, coherent development batches. Run focused tests during implementation and comprehensive acceptance tests at appropriate checkpoints.	rule				
+D9-08-05	Continuous development	Regularly commit and push verified work to the active development branch.	rule				
+D9-08-06	Continuous development	Do not merge into main, force-push, delete existing work, create competing development branches or purchase services without approval.	rule				
+D9-08-07	Continuous development	Report actual implementation progress, code changes, test results, CI links, measurements, unresolved issues and next steps in Turkish.	rule				
+D9-08-08	Continuous development	Begin by checking current CI results and continuing native macOS compilation. Complete the remaining administrator security, Reaction Roles, Marketplace and audit-log requirements in dependency-aware order.	rule				
+D9-08-09	Continuous development	Continue actual development rather than stopping after another planning report.	rule				
+D10-01-01	Purpose	This is a permanent reminder and requirements-preservation directive for Bridge.	rule				
+D10-01-02	Purpose	It does not replace the existing 20-section master continuation directive, supplementary macOS directive, original P7–P10 requirements, historical development directives or subsequent owner decisions.	rule				
+D10-01-03	Purpose	All previously approved Bridge requirements remain active unless explicitly superseded by an owner-approved decision.	rule				
+D10-01-04	Purpose	Do not interpret roadmap summarization as permission to remove requirements.	rule				
+D10-01-05	Purpose	Continue current implementation without restarting completed work.	rule				
+D10-01-06	Purpose	Repository: https://github.com/fatihcayiroglu/Bridge	rule				
+D10-01-07	Purpose	Active branch: `feat/p7-p10-continuation`	rule				
+D10-02-01	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Original P7, P8, P9 and P10 specifications.	unchecked				
+D10-02-02	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Original 26 requirements and 28 expanded requirement areas.	unchecked				
+D10-02-03	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Master Development Directive.	unchecked				
+D10-02-04	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Production-Grade Native UI/UX Redesign.	unchecked				
+D10-02-05	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Appearance Studio Directive.	unchecked				
+D10-02-06	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Advanced Differentiation and Ecosystem Expansion Directive.	unchecked				
+D10-02-07	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Modular Architecture, Resilience and Next-Generation Social Experience Directive.	unchecked				
+D10-02-08	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Remaining Security, Reliability and Performance Gaps Directive.	unchecked				
+D10-02-09	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Production Readiness and Product Launch Directive.	unchecked				
+D10-02-10	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	The 20-section Master Development Continuation Directive.	unchecked				
+D10-02-11	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Supplementary macOS Validation and Remaining Implementation Gaps Directive.	unchecked				
+D10-02-12	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	All architecture decision records.	unchecked				
+D10-02-13	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Historical handoff documents.	unchecked				
+D10-02-14	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Owner decision registers.	unchecked				
+D10-02-15	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Acceptance registers.	unchecked				
+D10-02-16	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Previous implementation reports.	unchecked				
+D10-02-17	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Git history and relevant pull requests.	unchecked				
+D10-02-18	Mandatory historical requirements reconciliation / Recover and reconcile every available requirement from	Existing source code, tests and unfinished implementations.	unchecked				
+D10-02-19	Mandatory historical requirements reconciliation / Maintain	`docs/MASTER-DIRECTIVES.md`	unchecked				
+D10-02-20	Mandatory historical requirements reconciliation / Maintain	`docs/MASTER-REQUIREMENTS-MATRIX.md`	unchecked				
+D10-02-21	Mandatory historical requirements reconciliation / Maintain	`docs/MASTER-ROADMAP.md`	unchecked				
+D10-02-22	Mandatory historical requirements reconciliation / Maintain	`docs/DEVELOPMENT-HANDOFF.md`	unchecked				
+D10-02-23	Mandatory historical requirements reconciliation	Assign a permanent identifier to every individual requirement, including subrequirements.	unchecked				
+D10-02-24	Mandatory historical requirements reconciliation / For each requirement record	Original source.	unchecked				
+D10-02-25	Mandatory historical requirements reconciliation / For each requirement record	Exact requirement.	unchecked				
+D10-02-26	Mandatory historical requirements reconciliation / For each requirement record	Implementation status.	unchecked				
+D10-02-27	Mandatory historical requirements reconciliation / For each requirement record	Relevant source files.	unchecked				
+D10-02-28	Mandatory historical requirements reconciliation / For each requirement record	Dependencies.	unchecked				
+D10-02-29	Mandatory historical requirements reconciliation / For each requirement record	Acceptance criteria.	unchecked				
+D10-02-30	Mandatory historical requirements reconciliation / For each requirement record	Test evidence.	unchecked				
+D10-02-31	Mandatory historical requirements reconciliation / For each requirement record	Remaining work.	unchecked				
+D10-02-32	Mandatory historical requirements reconciliation / For each requirement record	External blockers.	unchecked				
+D10-02-33	Mandatory historical requirements reconciliation / For each requirement record	Owner decisions.	unchecked				
+D10-02-34	Mandatory historical requirements reconciliation / For each requirement record	Whether the requirement has been superseded.	unchecked				
+D10-02-35	Mandatory historical requirements reconciliation	Do not silently merge distinct requirements into vague headings.	unchecked				
+D10-02-36	Mandatory historical requirements reconciliation	Do not invent unavailable historical directive texts.	unchecked				
+D10-02-37	Mandatory historical requirements reconciliation	Explicitly identify missing historical information and continue all recoverable work.	unchecked				
+D10-02-38	Mandatory historical requirements reconciliation	The goal is zero lost requirements.	unchecked				
+D10-03-01	Technology and architectural decisions	Always select the best technology using measured evidence.	unchecked	MR-3D MR-3S			
+D10-03-02	Technology and architectural decisions	Evaluate performance, memory usage, security, reliability, maintainability, portability, developer productivity and long-term costs.	unchecked	MR-3D MR-3S			
+D10-03-03	Technology and architectural decisions / Mandatory decisions	Rust + GPUI is the primary native desktop architecture.	unchecked	MR-3D MR-3S			
+D10-03-04	Technology and architectural decisions / Mandatory decisions	No new Electron product features.	unchecked	MR-3D MR-3S			
+D10-03-05	Technology and architectural decisions / Mandatory decisions	Electron remains only a temporary compatibility and rollback implementation.	unchecked	MR-3D MR-3S			
+D10-03-06	Technology and architectural decisions / Mandatory decisions	Remove Electron after verified native parity and acceptance on Windows, Linux and macOS.	unchecked	MR-3D MR-3S			
+D10-03-07	Technology and architectural decisions / Mandatory decisions	Avoid unnecessary WebViews and browser runtimes.	unchecked	MR-3D MR-3S			
+D10-03-08	Technology and architectural decisions / Mandatory decisions	Preserve Node.js/TypeScript server, Svelte web and Capacitor mobile unless evidence justifies a superior replacement.	unchecked	MR-3D MR-3S			
+D10-03-09	Technology and architectural decisions / Mandatory decisions	Prefer shared Rust implementations for performance-sensitive and security-sensitive components where appropriate.	unchecked	MR-3D MR-3S			
+D10-03-10	Technology and architectural decisions / Mandatory decisions	Evaluate wgpu, Rapier, WebAssembly and other technologies through actual benchmarks.	unchecked	MR-3D MR-3S			
+D10-03-11	Technology and architectural decisions / Mandatory decisions	Do not assume GPUI integrations work without verification.	unchecked	MR-3D MR-3S			
+D10-03-12	Technology and architectural decisions / Mandatory decisions	Avoid permanently duplicated game rules.	unchecked	MR-3D MR-3S			
+D10-03-13	Technology and architectural decisions / Mandatory decisions	Preserve deterministic behavior across ARM64, x86-64, Rust, TypeScript and WebAssembly.	unchecked	MR-3D MR-3S			
+D10-03-14	Technology and architectural decisions / Mandatory decisions	Maintain one coherent product architecture.	unchecked	MR-3D MR-3S			
+D10-03-15	Technology and architectural decisions / Mandatory decisions	Avoid unnecessary microservices, repositories and framework migrations.	unchecked	MR-3D MR-3S			
+D10-04-01	Complete P7 — Trust and Social Foundation / Preserve and complete	Local-first architecture.	unchecked	MR-P7			
+D10-04-02	Complete P7 — Trust and Social Foundation / Preserve and complete	Encrypted SQLite storage.	unchecked	MR-P7			
+D10-04-03	Complete P7 — Trust and Social Foundation / Preserve and complete	Offline messaging and synchronization.	unchecked	MR-P7-02			
+D10-04-04	Complete P7 — Trust and Social Foundation / Preserve and complete	Offline communication capabilities within available network constraints.	unchecked	MR-P7			
+D10-04-05	Complete P7 — Trust and Social Foundation / Preserve and complete	CRDT-based collaboration and synchronization.	unchecked	MR-P7			
+D10-04-06	Complete P7 — Trust and Social Foundation / Preserve and complete	Reliable conflict resolution.	unchecked	MR-P7			
+D10-04-07	Complete P7 — Trust and Social Foundation / Preserve and complete	Secure authentication.	unchecked	MR-P7			
+D10-04-08	Complete P7 — Trust and Social Foundation / Preserve and complete	Passkeys.	unchecked	MR-P7			
+D10-04-09	Complete P7 — Trust and Social Foundation / Preserve and complete	Hardware security keys.	unchecked	MR-P7			
+D10-04-10	Complete P7 — Trust and Social Foundation / Preserve and complete	Two-factor authentication.	unchecked	MR-P7			
+D10-04-11	Complete P7 — Trust and Social Foundation / Preserve and complete	Account recovery.	unchecked	MR-P7			
+D10-04-12	Complete P7 — Trust and Social Foundation / Preserve and complete	Trusted devices.	unchecked	MR-P7			
+D10-04-13	Complete P7 — Trust and Social Foundation / Preserve and complete	Individual session management and revocation.	unchecked	MR-P7			
+D10-04-14	Complete P7 — Trust and Social Foundation / Preserve and complete	Risk-adaptive security.	unchecked	MR-P7-08			
+D10-04-15	Complete P7 — Trust and Social Foundation / Preserve and complete	Anti-spam.	unchecked	MR-P7			
+D10-04-16	Complete P7 — Trust and Social Foundation / Preserve and complete	Anti-raid.	unchecked	MR-P7			
+D10-04-17	Complete P7 — Trust and Social Foundation / Preserve and complete	Abuse prevention.	unchecked	MR-P7			
+D10-04-18	Complete P7 — Trust and Social Foundation / Preserve and complete	Privacy-preserving moderation.	unchecked	MR-P7			
+D10-04-19	Complete P7 — Trust and Social Foundation / Preserve and complete	Moderation appeals.	unchecked	MR-P7			
+D10-04-20	Complete P7 — Trust and Social Foundation / Preserve and complete	Metadata minimization.	unchecked	MR-P7-10 MR-10E-14			
+D10-04-21	Complete P7 — Trust and Social Foundation / Preserve and complete	Data portability.	unchecked	MR-P7			
+D10-04-22	Complete P7 — Trust and Social Foundation / Preserve and complete	Account deletion.	unchecked	MR-P7			
+D10-04-23	Complete P7 — Trust and Social Foundation / Preserve and complete	Community portability.	unchecked	MR-P7			
+D10-04-24	Complete P7 — Trust and Social Foundation / Preserve and complete	Secure export and import.	unchecked	MR-P7			
+D10-04-25	Complete P7 — Trust and Social Foundation / Preserve and complete	PostgreSQL scalability.	unchecked	MR-P7-11			
+D10-04-26	Complete P7 — Trust and Social Foundation / Preserve and complete	Data integrity.	unchecked	MR-P7			
+D10-04-27	Complete P7 — Trust and Social Foundation / Preserve and complete	Full privacy and security acceptance.	unchecked	MR-P7			
+D10-05-01	Complete P8 — Next-Generation Communication / Preserve and complete	QUIC and HTTP/3 evaluation.	unchecked	MR-P8			
+D10-05-02	Complete P8 — Next-Generation Communication / Preserve and complete	WebTransport.	unchecked	MR-P8			
+D10-05-03	Complete P8 — Next-Generation Communication / Preserve and complete	Transport abstraction.	unchecked	MR-P8			
+D10-05-04	Complete P8 — Next-Generation Communication / Preserve and complete	Secure transport fallback.	unchecked	MR-P8			
+D10-05-05	Complete P8 — Next-Generation Communication / Preserve and complete	Connection migration.	unchecked	MR-P8			
+D10-05-06	Complete P8 — Next-Generation Communication / Preserve and complete	Network switching.	unchecked	MR-P8			
+D10-05-07	Complete P8 — Next-Generation Communication / Preserve and complete	WebRTC.	unchecked	MR-P8			
+D10-05-08	Complete P8 — Next-Generation Communication / Preserve and complete	ICE, STUN and TURN.	unchecked	MR-P8			
+D10-05-09	Complete P8 — Next-Generation Communication / Preserve and complete	Secure SFU communication.	unchecked	MR-P8			
+D10-05-10	Complete P8 — Next-Generation Communication / Preserve and complete	Voice calls.	unchecked	MR-P8			
+D10-05-11	Complete P8 — Next-Generation Communication / Preserve and complete	Video calls.	unchecked	MR-P8			
+D10-05-12	Complete P8 — Next-Generation Communication / Preserve and complete	Group calls.	unchecked	MR-P8			
+D10-05-13	Complete P8 — Next-Generation Communication / Preserve and complete	Voice channels.	unchecked	MR-P8			
+D10-05-14	Complete P8 — Next-Generation Communication / Preserve and complete	Stage channels.	unchecked	MR-P8			
+D10-05-15	Complete P8 — Next-Generation Communication / Preserve and complete	Screen sharing.	unchecked	MR-P8			
+D10-05-16	Complete P8 — Next-Generation Communication / Preserve and complete	Window capture.	unchecked	MR-P8			
+D10-05-17	Complete P8 — Next-Generation Communication / Preserve and complete	Multi-monitor capture.	unchecked	MR-P8			
+D10-05-18	Complete P8 — Next-Generation Communication / Preserve and complete	Screen-sharing audio.	unchecked	MR-P8-10			
+D10-05-19	Complete P8 — Next-Generation Communication / Preserve and complete	Hardware encoding and decoding.	unchecked	MR-P8-07			
+D10-05-20	Complete P8 — Next-Generation Communication / Preserve and complete	AV1 and VP9.	unchecked	MR-P8			
+D10-05-21	Complete P8 — Next-Generation Communication / Preserve and complete	SVC and simulcast.	unchecked	MR-P8			
+D10-05-22	Complete P8 — Next-Generation Communication / Preserve and complete	Adaptive bitrate.	unchecked	MR-P8			
+D10-05-23	Complete P8 — Next-Generation Communication / Preserve and complete	Adaptive resolution.	unchecked	MR-P8			
+D10-05-24	Complete P8 — Next-Generation Communication / Preserve and complete	Adaptive frame rate.	unchecked	MR-P8			
+D10-05-25	Complete P8 — Next-Generation Communication / Preserve and complete	Congestion control.	unchecked	MR-P8			
+D10-05-26	Complete P8 — Next-Generation Communication / Preserve and complete	Jitter management.	unchecked	MR-P8			
+D10-05-27	Complete P8 — Next-Generation Communication / Preserve and complete	Packet-loss recovery.	unchecked	MR-P8			
+D10-05-28	Complete P8 — Next-Generation Communication / Preserve and complete	Noise suppression.	unchecked	MR-P8			
+D10-05-29	Complete P8 — Next-Generation Communication / Preserve and complete	Echo cancellation.	unchecked	MR-P8			
+D10-05-30	Complete P8 — Next-Generation Communication / Preserve and complete	Microphone and speaker selection.	unchecked	MR-P8			
+D10-05-31	Complete P8 — Next-Generation Communication / Preserve and complete	Push-to-talk.	unchecked	MR-P8			
+D10-05-32	Complete P8 — Next-Generation Communication / Preserve and complete	Voice activity detection.	unchecked	MR-P8			
+D10-05-33	Complete P8 — Next-Generation Communication / Preserve and complete	Voice messages.	unchecked	MR-P8			
+D10-05-34	Complete P8 — Next-Generation Communication / Preserve and complete	Audio waveforms.	unchecked	MR-P8			
+D10-05-35	Complete P8 — Next-Generation Communication / Preserve and complete	Optional transcription.	unchecked	MR-P8			
+D10-05-36	Complete P8 — Next-Generation Communication / Preserve and complete	Live captions.	unchecked	MR-P8			
+D10-05-37	Complete P8 — Next-Generation Communication / Preserve and complete	Positional and proximity voice.	unchecked	MR-P8			
+D10-05-38	Complete P8 — Next-Generation Communication / Preserve and complete	Game SDK.	unchecked	MR-5P-09 MR-15D-04			
+D10-05-39	Complete P8 — Next-Generation Communication / Preserve and complete	Safe game overlays.	unchecked	MR-P8			
+D10-05-40	Complete P8 — Next-Generation Communication / Preserve and complete	Controller Pass.	unchecked	MR-P8			
+D10-05-41	Complete P8 — Next-Generation Communication / Preserve and complete	WASM bot and plugin sandboxing.	unchecked	MR-P8-18			
+D10-05-42	Complete P8 — Next-Generation Communication / Preserve and complete	Secure resumable file transfers.	unchecked	MR-P8-19			
+D10-05-43	Complete P8 — Next-Generation Communication / Preserve and complete	Encrypted P2P file distribution.	unchecked	MR-P8			
+D10-05-44	Complete P8 — Next-Generation Communication / Preserve and complete	Community relay architecture.	unchecked	MR-P8-21			
+D10-05-45	Complete P8 — Next-Generation Communication / Preserve and complete	Matrix interoperability.	unchecked	MR-P8			
+D10-05-46	Complete P8 — Next-Generation Communication / Preserve and complete	IRC interoperability.	unchecked	MR-P8			
+D10-05-47	Complete P8 — Next-Generation Communication / Preserve and complete	Cross-platform communication parity.	unchecked	MR-P8			
+D10-05-48	Complete P8 — Next-Generation Communication	All transport optimizations must preserve security and privacy guarantees.	unchecked	MR-P8			
+D10-06-01	Complete P9 — Global Scale and Reliability / Preserve and complete	Multi-node architecture.	unchecked	MR-P9			
+D10-06-02	Complete P9 — Global Scale and Reliability / Preserve and complete	Multi-region deployment.	unchecked	MR-P9			
+D10-06-03	Complete P9 — Global Scale and Reliability / Preserve and complete	Regional routing.	unchecked	MR-P9			
+D10-06-04	Complete P9 — Global Scale and Reliability / Preserve and complete	Regional failover.	unchecked	MR-14I-08			
+D10-06-05	Complete P9 — Global Scale and Reliability / Preserve and complete	Distributed session management.	unchecked	MR-P9-03			
+D10-06-06	Complete P9 — Global Scale and Reliability / Preserve and complete	Distributed presence.	unchecked	MR-P9			
+D10-06-07	Complete P9 — Global Scale and Reliability / Preserve and complete	Distributed rate limiting.	unchecked	MR-14I-05			
+D10-06-08	Complete P9 — Global Scale and Reliability / Preserve and complete	PostgreSQL optimization.	unchecked	MR-P9			
+D10-06-09	Complete P9 — Global Scale and Reliability / Preserve and complete	Redis optimization.	unchecked	MR-P9			
+D10-06-10	Complete P9 — Global Scale and Reliability / Preserve and complete	Replication.	unchecked	MR-14I-09			
+D10-06-11	Complete P9 — Global Scale and Reliability / Preserve and complete	Partitioning where justified.	unchecked	MR-P9			
+D10-06-12	Complete P9 — Global Scale and Reliability / Preserve and complete	Fenced leases.	unchecked	MR-P9			
+D10-06-13	Complete P9 — Global Scale and Reliability / Preserve and complete	Reliable distributed queues.	unchecked	MR-P9			
+D10-06-14	Complete P9 — Global Scale and Reliability / Preserve and complete	Backpressure.	unchecked	MR-P9			
+D10-06-15	Complete P9 — Global Scale and Reliability / Preserve and complete	Circuit breakers.	unchecked	MR-P9			
+D10-06-16	Complete P9 — Global Scale and Reliability / Preserve and complete	Retry budgets.	unchecked	MR-P9			
+D10-06-17	Complete P9 — Global Scale and Reliability / Preserve and complete	Idempotency.	unchecked	MR-P9			
+D10-06-18	Complete P9 — Global Scale and Reliability / Preserve and complete	Zero-downtime migrations where achievable.	unchecked	MR-P9			
+D10-06-19	Complete P9 — Global Scale and Reliability / Preserve and complete	Backup and recovery.	unchecked	MR-9-18			
+D10-06-20	Complete P9 — Global Scale and Reliability / Preserve and complete	Point-in-time recovery.	unchecked	MR-12-14			
+D10-06-21	Complete P9 — Global Scale and Reliability / Preserve and complete	Disaster recovery.	unchecked	MR-P9			
+D10-06-22	Complete P9 — Global Scale and Reliability / Preserve and complete	Privacy-safe observability.	unchecked	MR-P9-11			
+D10-06-23	Complete P9 — Global Scale and Reliability / Preserve and complete	Capacity planning.	unchecked	MR-P9			
+D10-06-24	Complete P9 — Global Scale and Reliability / Preserve and complete	Realistic load testing.	unchecked	MR-P9			
+D10-06-25	Complete P9 — Global Scale and Reliability / Preserve and complete	Sustained soak testing.	unchecked	MR-P9			
+D10-06-26	Complete P9 — Global Scale and Reliability / Preserve and complete	Cellular network verification.	unchecked	MR-P9			
+D10-06-27	Complete P9 — Global Scale and Reliability / Preserve and complete	Real Android and iOS testing.	unchecked	MR-P9			
+D10-06-28	Complete P9 — Global Scale and Reliability / Preserve and complete	Regional voice and media performance.	unchecked	MR-P9			
+D10-06-29	Complete P9 — Global Scale and Reliability / Preserve and complete	Infrastructure cost modeling.	unchecked	MR-P9			
+D10-06-30	Complete P9 — Global Scale and Reliability / Preserve and complete	Staged scalability from 100 to 1,000,000 users.	unchecked	MR-P9			
+D10-06-31	Complete P9 — Global Scale and Reliability	Do not claim production scalability based only on isolated benchmarks or simulated connections.	unchecked	MR-P9			
+D10-07-01	Complete P10 — Social Ecosystem / Preserve and complete	Community discovery.	unchecked	MR-P10			
+D10-07-02	Complete P10 — Social Ecosystem / Preserve and complete	Event discovery.	unchecked	MR-P10			
+D10-07-03	Complete P10 — Social Ecosystem / Preserve and complete	Explainable recommendations.	unchecked	MR-P10			
+D10-07-04	Complete P10 — Social Ecosystem / Preserve and complete	User-controlled social graph.	unchecked	MR-P10-02			
+D10-07-05	Complete P10 — Social Ecosystem / Preserve and complete	Community Memory.	unchecked	MR-P10-03			
+D10-07-06	Complete P10 — Social Ecosystem / Preserve and complete	Personal and community knowledge.	unchecked	MR-P10			
+D10-07-07	Complete P10 — Social Ecosystem / Preserve and complete	Permission-aware indexing.	unchecked	MR-P10			
+D10-07-08	Complete P10 — Social Ecosystem / Preserve and complete	Optional AI-assisted features.	unchecked	MR-P10-05			
+D10-07-09	Complete P10 — Social Ecosystem / Preserve and complete	Shared playlists.	unchecked	MR-P10			
+D10-07-10	Complete P10 — Social Ecosystem / Preserve and complete	Social listening.	unchecked	MR-P10			
+D10-07-11	Complete P10 — Social Ecosystem / Preserve and complete	Synchronized media experiences.	unchecked	MR-P10			
+D10-07-12	Complete P10 — Social Ecosystem / Preserve and complete	Creator tools.	unchecked	MR-P10-07			
+D10-07-13	Complete P10 — Social Ecosystem / Preserve and complete	Community analytics.	unchecked	MR-P10-08			
+D10-07-14	Complete P10 — Social Ecosystem / Preserve and complete	Moderation transparency.	unchecked	MR-P10			
+D10-07-15	Complete P10 — Social Ecosystem / Preserve and complete	Appeals.	unchecked	MR-P10			
+D10-07-16	Complete P10 — Social Ecosystem / Preserve and complete	Developer APIs.	unchecked	MR-P10			
+D10-07-17	Complete P10 — Social Ecosystem / Preserve and complete	Plugin architecture.	unchecked	MR-P10			
+D10-07-18	Complete P10 — Social Ecosystem / Preserve and complete	Marketplace.	unchecked	MR-P10			
+D10-07-19	Complete P10 — Social Ecosystem / Preserve and complete	Federation.	unchecked	MR-P10			
+D10-07-20	Complete P10 — Social Ecosystem / Preserve and complete	Interoperability.	unchecked	MR-P10			
+D10-07-21	Complete P10 — Social Ecosystem / Preserve and complete	Portability.	unchecked	MR-P10			
+D10-07-22	Complete P10 — Social Ecosystem / Preserve and complete	Privacy-preserving personalization.	unchecked	MR-P10			
+D10-08-01	Bridge Core / Complete every existing and approved core feature	Registration and login.	live	MR-5O	server/routes/auth.ts	server/tests/auth.test.ts prototypes/gpui-client/app/tests/live_sign_in.rs	checked: server and its tests; not each client by hand
+D10-08-02	Bridge Core / Complete every existing and approved core feature	Account management.	tested	MR-5O	server/routes/account.ts	server/tests/account-route-behavior.test.ts server/tests/pg-integration/account-erasure.pgtest.ts	checked: server and its tests; not each client by hand
+D10-08-03	Bridge Core / Complete every existing and approved core feature	Friends and contacts.	tested	MR-5O	server/routes/friends.ts	server/tests/friends.test.ts server/tests/pg-integration/friend-request-again.pgtest.ts	checked: server and its tests; not each client by hand
+D10-08-04	Bridge Core / Complete every existing and approved core feature	Direct messages.	live	MR-6U-04	server/routes/dm.ts	server/tests/dm.test.ts prototypes/gpui-client/app/tests/live_messaging.rs	checked: server and its tests; not each client by hand
+D10-08-05	Bridge Core / Complete every existing and approved core feature	Group conversations.	tested	MR-5O	server/routes/groupDm.ts	server/tests/groupDm.test.ts	checked: server and its tests; not each client by hand
+D10-08-06	Bridge Core / Complete every existing and approved core feature	Communities and servers.	tested	MR-5O	server/routes/servers	server/tests/servers.test.ts	checked: server and its tests; not each client by hand
+D10-08-07	Bridge Core / Complete every existing and approved core feature	Text and voice channels.	live	MR-5O	server/routes/channels	server/tests/channels.test.ts prototypes/gpui-client/app/tests/live_calls.rs	checked: server and its tests; not each client by hand
+D10-08-08	Bridge Core / Complete every existing and approved core feature	Channel categories.	tested	MR-5O	server/routes/categories.ts	server/tests/categories.test.ts server/tests/pg-integration/channel-arrange.pgtest.ts	checked: server and its tests; not each client by hand
+D10-08-09	Bridge Core / Complete every existing and approved core feature	Forums.	tested	MR-5O	server/routes/threads.ts	server/tests/threads-forum-authorization-branches.test.ts	checked: server and its tests; not each client by hand
+D10-08-10	Bridge Core / Complete every existing and approved core feature	Threads.	tested	MR-5O	server/routes/threads.ts	server/tests/threads.test.ts server/tests/pg-integration/thread-writes-atomic.pgtest.ts	checked: server and its tests; not each client by hand
+D10-08-11	Bridge Core / Complete every existing and approved core feature	Message editing and deletion.	tested	MR-5O	server/routes/messages.ts	server/tests/messages-edit.test.ts server/tests/message-mutations.test.ts	checked: server and its tests; not each client by hand
+D10-08-12	Bridge Core / Complete every existing and approved core feature	Reactions.	tested	MR-5O	server/routes/messages.ts	server/tests/super-reactions.server.test.ts server/tests/reaction-atomic-cap-contract.test.ts	checked: server and its tests; not each client by hand
+D10-08-13	Bridge Core / Complete every existing and approved core feature	Reaction Roles.	live	MR-5O	server/routes/reactionRoles.ts	server/tests/pg-integration/reaction-roles.pgtest.ts rust/bridge-net/tests/live_messaging.rs	checked: server and its tests; not each client by hand
+D10-08-14	Bridge Core / Complete every existing and approved core feature	Pins.	tested	MR-5O	server/routes/pins.ts	server/tests/pins.test.ts	checked: server and its tests; not each client by hand
+D10-08-15	Bridge Core / Complete every existing and approved core feature	Saved messages.	tested	MR-5O	server/routes/saved.ts	server/tests/saved-message-repository-behavior.test.ts server/tests/pg-integration/saved-reminder-lifecycle.pgtest.ts	checked: server and its tests; not each client by hand
+D10-08-16	Bridge Core / Complete every existing and approved core feature	Mentions.	tested	MR-5O	server/routes/messages.ts	server/tests/messages-send-mentions-gate.test.ts server/tests/mention-ping-cap.test.ts	checked: server and its tests; not each client by hand
+D10-08-17	Bridge Core / Complete every existing and approved core feature	Typing indicators.	unchecked	MR-5O			
+D10-08-18	Bridge Core / Complete every existing and approved core feature	Delivery and read states.	tested	MR-5O	server/routes/inbox.ts	server/tests/dm-read-security.test.ts server/tests/pg-integration/dm-read-receipt.pgtest.ts	checked: server and its tests; not each client by hand
+D10-08-19	Bridge Core / Complete every existing and approved core feature	Message search.	tested	MR-5O	server/routes/search.ts	server/tests/search.test.ts server/tests/pg-integration/search-rank-window.pgtest.ts	checked: server and its tests; not each client by hand
+D10-08-20	Bridge Core / Complete every existing and approved core feature	Scheduled messages.	tested	MR-5O	server/routes/scheduled.ts	server/tests/scheduled.test.ts server/tests/pg-integration/scheduled-expiry-terminal.pgtest.ts	checked: server and its tests; not each client by hand
+D10-08-21	Bridge Core / Complete every existing and approved core feature	Polls.	tested	MR-5O	server/routes/polls.ts	server/tests/polls.test.ts	checked: server and its tests; not each client by hand
+D10-08-22	Bridge Core / Complete every existing and approved core feature	Events.	tested	MR-5O	server/routes/serverEvents.ts	server/tests/serverEvents.test.ts server/tests/pg-integration/event-reminders.pgtest.ts	checked: server and its tests; not each client by hand
+D10-08-23	Bridge Core / Complete every existing and approved core feature	Notifications.	tested	MR-6U-08	server/routes/notificationPrefs.ts	server/tests/notification-prefs-route.test.ts	checked: server and its tests; not each client by hand
+D10-08-24	Bridge Core / Complete every existing and approved core feature	Timed notification muting.	tested	MR-5O	server/routes/notificationPrefs.ts	server/tests/notification-mute.test.ts	checked: server and its tests; not each client by hand
+D10-08-25	Bridge Core / Complete every existing and approved core feature	Profiles.	tested	MR-5O	server/routes/users.ts	server/tests/auth-profile-presence-branches.test.ts	checked: server and its tests; not each client by hand
+D10-08-26	Bridge Core / Complete every existing and approved core feature	Avatars.	tested	MR-5O	server/routes/upload.ts	server/tests/avatar-banner-upload-security.test.ts	checked: server and its tests; not each client by hand
+D10-08-27	Bridge Core / Complete every existing and approved core feature	Stickers.	tested	MR-5O	server/routes/sticker-packs.ts	server/tests/sticker-packs.test.ts	checked: server and its tests; not each client by hand
+D10-08-28	Bridge Core / Complete every existing and approved core feature	Soundboards.	tested	MR-5O	server/routes/soundboard.ts	server/tests/soundboard.test.ts	checked: server and its tests; not each client by hand
+D10-08-29	Bridge Core / Complete every existing and approved core feature	File sharing.	tested	MR-5O	server/routes/upload.ts	server/tests/upload-authz.test.ts server/tests/chunk-upload-integrity.test.ts	checked: server and its tests; not each client by hand
+D10-08-30	Bridge Core / Complete every existing and approved core feature	Roles.	tested	MR-5O	server/routes/roles.ts	server/tests/roles.test.ts	checked: server and its tests; not each client by hand
+D10-08-31	Bridge Core / Complete every existing and approved core feature	Permission hierarchy.	tested	MR-5O	server/routes/roles.ts	server/tests/role-hierarchy-delegation.test.ts	checked: server and its tests; not each client by hand
+D10-08-32	Bridge Core / Complete every existing and approved core feature	AutoMod.	tested	MR-5O	server/routes/automod.ts	server/tests/automod.test.ts	checked: server and its tests; not each client by hand
+D10-08-33	Bridge Core / Complete every existing and approved core feature	Bots.	tested	MR-5O	server/routes/bots.ts	server/tests/bots.test.ts	checked: server and its tests; not each client by hand
+D10-08-34	Bridge Core / Complete every existing and approved core feature	Slash commands.	tested	MR-5O	server/routes/interactions.ts	server/tests/bot-command-dispatch.test.ts	checked: server and its tests; not each client by hand
+D10-08-35	Bridge Core / Complete every existing and approved core feature	Webhooks.	tested	MR-15D-06	server/routes/webhooks.ts	server/tests/outgoingWebhooks.test.ts	checked: server and its tests; not each client by hand
+D10-08-36	Bridge Core / Complete every existing and approved core feature	Moderation.	tested	MR-6U-11 MR-14A-03	server/routes/moderation.ts	server/tests/moderation.test.ts	checked: server and its tests; not each client by hand
+D10-08-37	Bridge Core / Complete every existing and approved core feature	Bans, kicks and timeouts.	tested	MR-5O	server/routes/moderation.ts	server/tests/moderation-undo-and-report-shapes.test.ts server/tests/member-timeout-policy.test.ts	checked: server and its tests; not each client by hand
+D10-08-38	Bridge Core / Complete every existing and approved core feature	Appeals.	live	MR-5O	server/routes/appeals.ts	server/tests/pg-integration/moderation-appeals.pgtest.ts prototypes/gpui-client/app/tests/live_appeals.rs	checked: server and its tests; not each client by hand
+D10-08-39	Bridge Core / Complete every existing and approved core feature	Community audit records.	live	MR-5O	server/routes/servers	server/tests/pg-integration/audit-log-seal.pgtest.ts rust/bridge-net/tests/live_messaging.rs	checked: server and its tests; not each client by hand
+D10-08-40	Bridge Core	Ordinary safe bot commands should be usable by ordinary members where appropriate. Administrative commands must remain permission-restricted.	unchecked	MR-5O			
+D10-08-41	Bridge Core	Do not remove unfinished interfaces simply because their server implementation is incomplete.	rule	MR-5O			
+D10-09-01	Bridge World	Preserve all previously approved World districts, rooms, mechanics and social experiences.	unchecked	MR-5W			
+D10-09-02	Bridge World / Complete	Interactive social environments.	unchecked	MR-5W			
+D10-09-03	Bridge World / Complete	Customizable rooms.	unchecked	MR-5W			
+D10-09-04	Bridge World / Complete	Avatars.	unchecked	MR-5W			
+D10-09-05	Bridge World / Complete	Movement.	unchecked	MR-5W			
+D10-09-06	Bridge World / Complete	Spatial and proximity voice.	unchecked	MR-5W			
+D10-09-07	Bridge World / Complete	Shared activities.	unchecked	MR-5W			
+D10-09-08	Bridge World / Complete	Social events.	unchecked	MR-5W			
+D10-09-09	Bridge World / Complete	Community-created environments.	unchecked	MR-5W			
+D10-09-10	Bridge World / Complete	Authoritative multiplayer state.	unchecked	MR-5W			
+D10-09-11	Bridge World / Complete	Permission-aware world access.	unchecked	MR-5W			
+D10-09-12	Bridge World / Complete	World persistence.	unchecked	MR-5W			
+D10-09-13	Bridge World / Complete	Reconnect and recovery.	unchecked	MR-5P-06			
+D10-09-14	Bridge World / Complete	Capacity limits.	unchecked	MR-5W			
+D10-09-15	Bridge World / Complete	Abuse protection.	unchecked	MR-10S-07			
+D10-09-16	Bridge World / Complete	Safe customization.	unchecked	MR-5W			
+D10-09-17	Bridge World / Complete	Resource-efficient rendering.	unchecked	MR-5P-10			
+D10-09-18	Bridge World / Complete	Native and web integration.	unchecked	MR-5W			
+D10-09-19	Bridge World	Recover the exact historical district and feature definitions from project records rather than replacing them with generic alternatives.	unchecked	MR-5W			
+D10-09-20	Bridge World	Preserve existing feature-gating and acceptance requirements.	unchecked	MR-5W			
+D10-10-01	Bridge Play	Preserve and complete all ten previously approved games.	unchecked	MR-5P			
+D10-10-02	Bridge Play	Recover their exact names, rules, mechanics and acceptance requirements from the repository and historical records.	unchecked	MR-5P			
+D10-10-03	Bridge Play / Include	Native and web implementations.	unchecked	MR-5P			
+D10-10-04	Bridge Play / Include	Multiplayer.	unchecked	MR-5P			
+D10-10-05	Bridge Play / Include	Matchmaking.	unchecked	MR-5P			
+D10-10-06	Bridge Play / Include	Invitations.	unchecked	MR-5P			
+D10-10-07	Bridge Play / Include	Private and public matches.	unchecked	MR-5P			
+D10-10-08	Bridge Play / Include	Authoritative game state.	unchecked	MR-5P-07			
+D10-10-09	Bridge Play / Include	Deterministic game rules.	unchecked	MR-5P			
+D10-10-10	Bridge Play / Include	Rankings.	unchecked	MR-5P			
+D10-10-11	Bridge Play / Include	Achievements.	unchecked	MR-5P			
+D10-10-12	Bridge Play / Include	Tournaments.	unchecked	MR-5P-03			
+D10-10-13	Bridge Play / Include	Spectators.	unchecked	MR-5P			
+D10-10-14	Bridge Play / Include	Controller support.	unchecked	MR-5P-05			
+D10-10-15	Bridge Play / Include	Reconnect and recovery.	unchecked	MR-5P-06			
+D10-10-16	Bridge Play / Include	Match persistence where required.	unchecked	MR-5P			
+D10-10-17	Bridge Play / Include	Shared Rust game core where justified.	unchecked	MR-5P			
+D10-10-18	Bridge Play / Include	WebAssembly integration where appropriate.	unchecked	MR-5P			
+D10-10-19	Bridge Play / Include	Game SDK.	unchecked	MR-5P-09 MR-15D-04			
+D10-10-20	Bridge Play / Include	Game creation tools.	unchecked	MR-5P			
+D10-10-21	Bridge Play / Include	Efficient 2D and 3D rendering.	unchecked	MR-5P			
+D10-10-22	Bridge Play / Include	Hardware acceleration.	unchecked	MR-5P			
+D10-10-23	Bridge Play / Include	Safe game integrations.	unchecked	MR-5P			
+D10-10-24	Bridge Play	Preserve existing Draw, Chess, Watch, Last One Standing and all other approved game implementations and their regression tests.	unchecked	MR-5P			
+D10-10-25	Bridge Play	Do not silently replace or remove games.	unchecked	MR-5P			
+D10-10-26	Bridge Play	Benchmark software rendering, wgpu and native GPU integration using equivalent workloads.	unchecked	MR-5P			
+D10-10-27	Bridge Play	Do not confuse software Vulkan benchmarks with physical GPU acceleration.	unchecked	MR-5P			
+D10-11-01	Bridge Workspace / Complete	Collaborative documents.	unchecked	MR-5S			
+D10-11-02	Bridge Workspace / Complete	Personal and shared notes.	unchecked	MR-5S			
+D10-11-03	Bridge Workspace / Complete	Tasks.	unchecked	MR-5S			
+D10-11-04	Bridge Workspace / Complete	Kanban boards.	unchecked	MR-5S			
+D10-11-05	Bridge Workspace / Complete	Calendars.	unchecked	MR-5S			
+D10-11-06	Bridge Workspace / Complete	Meetings.	unchecked	MR-5S			
+D10-11-07	Bridge Workspace / Complete	Whiteboards.	unchecked	MR-5S			
+D10-11-08	Bridge Workspace / Complete	Shared files.	unchecked	MR-5S			
+D10-11-09	Bridge Workspace / Complete	Version history.	unchecked	MR-5S			
+D10-11-10	Bridge Workspace / Complete	Local-first collaboration.	unchecked	MR-5S			
+D10-11-11	Bridge Workspace / Complete	CRDT synchronization.	unchecked	MR-5S			
+D10-11-12	Bridge Workspace / Complete	Permission-aware sharing.	unchecked	MR-5S			
+D10-11-13	Bridge Workspace / Complete	Offline editing.	unchecked	MR-5S			
+D10-11-14	Bridge Workspace / Complete	Conflict resolution.	unchecked	MR-5S			
+D10-11-15	Bridge Workspace / Complete	Search.	unchecked	MR-5S			
+D10-11-16	Bridge Workspace / Complete	Integration with Knowledge and Automation.	unchecked	MR-5S			
+D10-12-01	Bridge Knowledge / Complete	Personal knowledge spaces.	unchecked	MR-5K			
+D10-12-02	Bridge Knowledge / Complete	Community wikis.	unchecked	MR-5K			
+D10-12-03	Bridge Knowledge / Complete	Notes.	unchecked	MR-5K			
+D10-12-04	Bridge Knowledge / Complete	Saved messages.	unchecked	MR-5K			
+D10-12-05	Bridge Knowledge / Complete	Bookmarks.	unchecked	MR-5K			
+D10-12-06	Bridge Knowledge / Complete	Tags.	unchecked	MR-5K			
+D10-12-07	Bridge Knowledge / Complete	Backlinks.	unchecked	MR-5K			
+D10-12-08	Bridge Knowledge / Complete	Knowledge graphs.	unchecked	MR-5K			
+D10-12-09	Bridge Knowledge / Complete	Version history.	unchecked	MR-5K			
+D10-12-10	Bridge Knowledge / Complete	Local-first storage.	unchecked	MR-5K			
+D10-12-11	Bridge Knowledge / Complete	CRDT collaboration.	unchecked	MR-5K			
+D10-12-12	Bridge Knowledge / Complete	Permission-aware indexing.	unchecked	MR-5K			
+D10-12-13	Bridge Knowledge / Complete	Search.	unchecked	MR-5K			
+D10-12-14	Bridge Knowledge / Complete	Optional AI-assisted retrieval.	unchecked	MR-5K			
+D10-12-15	Bridge Knowledge / Complete	Derived-index deletion when source permissions or data change.	unchecked	MR-5K			
+D10-12-16	Bridge Knowledge	Never expose private or deleted information through search indexes or AI retrieval.	unchecked	MR-5K			
+D10-13-01	Bridge Intelligence / Complete Bridge's previously approved optional intelligence capabilities	Provider-independent architecture.	unchecked	MR-5I			
+D10-13-02	Bridge Intelligence / Complete Bridge's previously approved optional intelligence capabilities	Local model support where appropriate.	unchecked	MR-5I			
+D10-13-03	Bridge Intelligence / Complete Bridge's previously approved optional intelligence capabilities	User-provided API credentials.	unchecked	MR-5I			
+D10-13-04	Bridge Intelligence / Complete Bridge's previously approved optional intelligence capabilities	Optional cloud providers.	unchecked	MR-5I			
+D10-13-05	Bridge Intelligence / Complete Bridge's previously approved optional intelligence capabilities	Explicit consent.	unchecked	MR-5I			
+D10-13-06	Bridge Intelligence / Complete Bridge's previously approved optional intelligence capabilities	Permission-aware context.	unchecked	MR-5I			
+D10-13-07	Bridge Intelligence / Complete Bridge's previously approved optional intelligence capabilities	Transparent processing.	unchecked	MR-5I			
+D10-13-08	Bridge Intelligence / Complete Bridge's previously approved optional intelligence capabilities	Privacy controls.	unchecked	MR-5I			
+D10-13-09	Bridge Intelligence / Complete Bridge's previously approved optional intelligence capabilities	Secure credential storage.	unchecked	MR-5I			
+D10-13-10	Bridge Intelligence / Complete Bridge's previously approved optional intelligence capabilities	User-controlled activation.	unchecked	MR-5I			
+D10-13-11	Bridge Intelligence / Complete Bridge's previously approved optional intelligence capabilities	Optional summarization.	unchecked	MR-5I			
+D10-13-12	Bridge Intelligence / Complete Bridge's previously approved optional intelligence capabilities	Knowledge assistance.	unchecked	MR-5I			
+D10-13-13	Bridge Intelligence / Complete Bridge's previously approved optional intelligence capabilities	Accessibility assistance.	unchecked	MR-5I			
+D10-13-14	Bridge Intelligence / Complete Bridge's previously approved optional intelligence capabilities	Moderation assistance with human review.	unchecked	MR-5I			
+D10-13-15	Bridge Intelligence	Never send private messages, encrypted content, files or personal data to external providers without appropriate authorization.	unchecked	MR-5I			
+D10-13-16	Bridge Intelligence	AI must remain optional and must not be required for essential communication.	unchecked	MR-5I			
+D10-14-01	Bridge Discover / Complete	Community discovery.	unchecked	MR-5V			
+D10-14-02	Bridge Discover / Complete	Event discovery.	unchecked	MR-5V			
+D10-14-03	Bridge Discover / Complete	Creator discovery.	unchecked	MR-5V			
+D10-14-04	Bridge Discover / Complete	Interest-based exploration.	unchecked	MR-5V			
+D10-14-05	Bridge Discover / Complete	Explainable recommendations.	unchecked	MR-5V			
+D10-14-06	Bridge Discover / Complete	User-controlled personalization.	unchecked	MR-5V			
+D10-14-07	Bridge Discover / Complete	Opt-out.	unchecked	MR-5V			
+D10-14-08	Bridge Discover / Complete	Privacy-preserving ranking.	unchecked	MR-5V			
+D10-14-09	Bridge Discover / Complete	Abuse-resistant discovery.	unchecked	MR-5V			
+D10-14-10	Bridge Discover / Complete	Safety and moderation controls.	unchecked	MR-5V			
+D10-14-11	Bridge Discover	Avoid manipulative engagement optimization.	unchecked	MR-5V			
+D10-15-01	Bridge Automation / Complete	Visual workflow editor.	unchecked	MR-5A			
+D10-15-02	Bridge Automation / Complete	Triggers.	unchecked	MR-5A			
+D10-15-03	Bridge Automation / Complete	Conditions.	unchecked	MR-5A			
+D10-15-04	Bridge Automation / Complete	Actions.	unchecked	MR-5A			
+D10-15-05	Bridge Automation / Complete	Branching.	unchecked	MR-5A			
+D10-15-06	Bridge Automation / Complete	Variables.	unchecked	MR-5A			
+D10-15-07	Bridge Automation / Complete	Schedules.	unchecked	MR-5A			
+D10-15-08	Bridge Automation / Complete	Delays.	unchecked	MR-5A			
+D10-15-09	Bridge Automation / Complete	Templates.	unchecked	MR-5A			
+D10-15-10	Bridge Automation / Complete	Execution history.	unchecked	MR-5A			
+D10-15-11	Bridge Automation / Complete	Manual execution.	unchecked	MR-5A			
+D10-15-12	Bridge Automation / Complete	Test mode.	unchecked	MR-5A			
+D10-15-13	Bridge Automation / Complete	Pause and resume.	unchecked	MR-5A			
+D10-15-14	Bridge Automation / Complete	Import and export.	unchecked	MR-5A			
+D10-15-15	Bridge Automation / Complete	Versioning.	unchecked	MR-5A			
+D10-15-16	Bridge Automation / Complete	Permission enforcement.	unchecked	MR-5A			
+D10-15-17	Bridge Automation / Complete	Resource budgets.	unchecked	MR-5A			
+D10-15-18	Bridge Automation / Complete	Loop protection.	unchecked	MR-5A			
+D10-15-19	Bridge Automation / Complete	Rate limiting.	unchecked	MR-5A			
+D10-15-20	Bridge Automation / Complete	Anti-spam protection.	unchecked	MR-5A			
+D10-15-21	Bridge Automation / Complete	Safe error recovery.	unchecked	MR-5A			
+D10-15-22	Bridge Automation	Do not allow unrestricted operating-system command execution through ordinary automation workflows.	unchecked	MR-5A			
+D10-16-01	Bridge Spaces / Preserve	Gaming spaces.	unchecked	MR-5C			
+D10-16-02	Bridge Spaces / Preserve	Work spaces.	unchecked	MR-5C			
+D10-16-03	Bridge Spaces / Preserve	Study spaces.	unchecked	MR-5C			
+D10-16-04	Bridge Spaces / Preserve	Social spaces.	unchecked	MR-5C			
+D10-16-05	Bridge Spaces / Preserve	Creator spaces.	unchecked	MR-5C			
+D10-16-06	Bridge Spaces / Preserve	Streaming spaces.	unchecked	MR-5C			
+D10-16-07	Bridge Spaces / Preserve	Focus spaces.	unchecked	MR-5C			
+D10-16-08	Bridge Spaces / Preserve	Minimal spaces.	unchecked	MR-5C			
+D10-16-09	Bridge Spaces / Preserve	Custom spaces.	unchecked	MR-5C			
+D10-16-10	Bridge Spaces / Each space should support independent	Themes.	unchecked	MR-5C			
+D10-16-11	Bridge Spaces / Each space should support independent	Layouts.	unchecked	MR-5C			
+D10-16-12	Bridge Spaces / Each space should support independent	Widgets.	unchecked	MR-5C			
+D10-16-13	Bridge Spaces / Each space should support independent	Pinned locations.	unchecked	MR-5C			
+D10-16-14	Bridge Spaces / Each space should support independent	Module configuration.	unchecked	MR-5C			
+D10-16-15	Bridge Spaces / Each space should support independent	Notification rules.	unchecked	MR-5C			
+D10-16-16	Bridge Spaces / Each space should support independent	Presence settings.	unchecked	MR-5C			
+D10-16-17	Bridge Spaces / Each space should support independent	Audio settings.	unchecked	MR-5C			
+D10-16-18	Bridge Spaces / Each space should support independent	Performance profiles.	unchecked	MR-5C			
+D10-16-19	Bridge Spaces / Each space should support independent	Keyboard shortcuts.	unchecked	MR-5C			
+D10-16-20	Bridge Spaces / Each space should support independent	Workflows.	unchecked	MR-5C			
+D10-16-21	Bridge Spaces	Support drag-and-drop, resizing, snapping, local storage, optional synchronization and device-specific overrides.	unchecked	MR-5C			
+D10-17-01	Bridge Continuity / Complete secure cross-device continuity for	Drafts.	unchecked	MR-5H			
+D10-17-02	Bridge Continuity / Complete secure cross-device continuity for	Read positions.	unchecked	MR-5H			
+D10-17-03	Bridge Continuity / Complete secure cross-device continuity for	Voice calls.	unchecked	MR-5H			
+D10-17-04	Bridge Continuity / Complete secure cross-device continuity for	Video calls.	unchecked	MR-5H			
+D10-17-05	Bridge Continuity / Complete secure cross-device continuity for	Meetings.	unchecked	MR-5H			
+D10-17-06	Bridge Continuity / Complete secure cross-device continuity for	Games.	unchecked	MR-5H			
+D10-17-07	Bridge Continuity / Complete secure cross-device continuity for	Files.	unchecked	MR-5H			
+D10-17-08	Bridge Continuity / Complete secure cross-device continuity for	Links.	unchecked	MR-5H			
+D10-17-09	Bridge Continuity / Complete secure cross-device continuity for	Notifications.	unchecked	MR-6U-08			
+D10-17-10	Bridge Continuity / Complete secure cross-device continuity for	Optional clipboard synchronization.	unchecked	MR-5H			
+D10-17-11	Bridge Continuity	Clipboard synchronization must be disabled by default and must protect sensitive content.	unchecked	MR-5H			
+D10-17-12	Bridge Continuity	Require trusted-device verification, encryption, replay protection, revocation and explicit consent.	unchecked	MR-5H			
+D10-17-13	Bridge Continuity	Do not bypass existing SFU or communication security boundaries.	unchecked	MR-5H			
+D10-18-01	Bridge Studio / Complete	Broadcasting.	unchecked	MR-5T			
+D10-18-02	Bridge Studio / Complete	Scene management.	unchecked	MR-5T			
+D10-18-03	Bridge Studio / Complete	Screen capture.	unchecked	MR-5T			
+D10-18-04	Bridge Studio / Complete	Window capture.	unchecked	MR-5T			
+D10-18-05	Bridge Studio / Complete	Camera sources.	unchecked	MR-5T			
+D10-18-06	Bridge Studio / Complete	Audio sources.	unchecked	MR-5T			
+D10-18-07	Bridge Studio / Complete	Overlays.	unchecked	MR-5T			
+D10-18-08	Bridge Studio / Complete	Stream health.	unchecked	MR-5T			
+D10-18-09	Bridge Studio / Complete	Adaptive quality.	unchecked	MR-5T			
+D10-18-10	Bridge Studio / Complete	Hardware encoding.	unchecked	MR-5T			
+D10-18-11	Bridge Studio / Complete	Audio mixer.	unchecked	MR-5T			
+D10-18-12	Bridge Studio / Complete	Audio filters.	unchecked	MR-5T			
+D10-18-13	Bridge Studio / Complete	Recording.	unchecked	MR-5T			
+D10-18-14	Bridge Studio / Complete	Multitrack recording where justified.	unchecked	MR-5T			
+D10-18-15	Bridge Studio / Complete	Clips.	unchecked	MR-5T			
+D10-18-16	Bridge Studio / Complete	Trimming.	unchecked	MR-5T			
+D10-18-17	Bridge Studio / Complete	Captions.	unchecked	MR-13-08			
+D10-18-18	Bridge Studio / Complete	Stream chat.	unchecked	MR-5T			
+D10-18-19	Bridge Studio / Complete	Moderation.	unchecked	MR-6U-11 MR-14A-03			
+D10-18-20	Bridge Studio / Complete	Polls.	unchecked	MR-5T			
+D10-18-21	Bridge Studio / Complete	Creator analytics.	unchecked	MR-5T			
+D10-18-22	Bridge Studio	Respect recording consent, operating-system permissions, copyright and platform security boundaries.	unchecked	MR-5T			
+D10-19-01	Bridge Connect / Complete approved integrations and interoperability	Official data imports.	unchecked	MR-5N			
+D10-19-02	Bridge Connect / Complete approved integrations and interoperability	Official exports.	unchecked	MR-5N			
+D10-19-03	Bridge Connect / Complete approved integrations and interoperability	Contact imports.	unchecked	MR-5N			
+D10-19-04	Bridge Connect / Complete approved integrations and interoperability	Community imports.	unchecked	MR-5N			
+D10-19-05	Bridge Connect / Complete approved integrations and interoperability	Role imports.	unchecked	MR-5N			
+D10-19-06	Bridge Connect / Complete approved integrations and interoperability	Calendar integrations.	unchecked	MR-5N			
+D10-19-07	Bridge Connect / Complete approved integrations and interoperability	Document integrations.	unchecked	MR-5N			
+D10-19-08	Bridge Connect / Complete approved integrations and interoperability	Media integrations.	unchecked	MR-5N			
+D10-19-09	Bridge Connect / Complete approved integrations and interoperability	GitHub.	unchecked	MR-5N			
+D10-19-10	Bridge Connect / Complete approved integrations and interoperability	GitLab.	unchecked	MR-5N			
+D10-19-11	Bridge Connect / Complete approved integrations and interoperability	Google services.	unchecked	MR-5N			
+D10-19-12	Bridge Connect / Complete approved integrations and interoperability	Microsoft 365.	unchecked	MR-5N			
+D10-19-13	Bridge Connect / Complete approved integrations and interoperability	Notion.	unchecked	MR-5N			
+D10-19-14	Bridge Connect / Complete approved integrations and interoperability	Trello.	unchecked	MR-5N			
+D10-19-15	Bridge Connect / Complete approved integrations and interoperability	Jira.	unchecked	MR-5N			
+D10-19-16	Bridge Connect / Complete approved integrations and interoperability	Matrix.	unchecked	MR-5N			
+D10-19-17	Bridge Connect / Complete approved integrations and interoperability	IRC.	unchecked	MR-5N			
+D10-19-18	Bridge Connect / Complete approved integrations and interoperability	ActivityPub.	unchecked	MR-5N			
+D10-19-19	Bridge Connect / Complete approved integrations and interoperability	Webhooks.	unchecked	MR-15D-06			
+D10-19-20	Bridge Connect	Use official APIs, scoped authorization, secure credential storage, revocation, conflict handling and transparent failure states.	unchecked	MR-5N			
+D10-19-21	Bridge Connect	Do not compromise E2EE or bypass third-party restrictions.	unchecked	MR-5N			
+D10-20-01	Bridge Creator / Complete	Visual bot creation.	unchecked	MR-5R			
+D10-20-02	Bridge Creator / Complete	Visual game creation.	unchecked	MR-5R			
+D10-20-03	Bridge Creator / Complete	World creation.	unchecked	MR-5R			
+D10-20-04	Bridge Creator / Complete	Room creation.	unchecked	MR-5R			
+D10-20-05	Bridge Creator / Complete	Theme creation.	unchecked	MR-5R			
+D10-20-06	Bridge Creator / Complete	Form creation.	unchecked	MR-5R			
+D10-20-07	Bridge Creator / Complete	Dashboard creation.	unchecked	MR-5R			
+D10-20-08	Bridge Creator / Complete	Asset management.	unchecked	MR-5R			
+D10-20-09	Bridge Creator / Complete	Undo and redo.	unchecked	MR-5R			
+D10-20-10	Bridge Creator / Complete	Version history.	unchecked	MR-5R			
+D10-20-11	Bridge Creator / Complete	Permission manifests.	unchecked	MR-5R			
+D10-20-12	Bridge Creator / Complete	Safe sandboxing.	unchecked	MR-5R			
+D10-20-13	Bridge Creator / Complete	WASM execution where appropriate.	unchecked	MR-5R			
+D10-20-14	Bridge Creator / Complete	Package validation.	unchecked	MR-5R			
+D10-20-15	Bridge Creator / Complete	Marketplace integration.	unchecked	MR-5R			
+D10-20-16	Bridge Creator	Do not activate commercial publishing or real payments without owner approval.	unchecked	MR-5R			
+D10-21-01	Bridge Media / Complete	Watch Together.	unchecked	MR-5M			
+D10-21-02	Bridge Media / Complete	Shared music listening.	unchecked	MR-5M			
+D10-21-03	Bridge Media / Complete	Synchronized playback.	unchecked	MR-5M			
+D10-21-04	Bridge Media / Complete	Shared playlists.	unchecked	MR-5M			
+D10-21-05	Bridge Media / Complete	Albums.	unchecked	MR-5M			
+D10-21-06	Bridge Media / Complete	Media libraries.	unchecked	MR-5M			
+D10-21-07	Bridge Media / Complete	Bookmarks.	unchecked	MR-5M			
+D10-21-08	Bridge Media / Complete	Playback history.	unchecked	MR-5M			
+D10-21-09	Bridge Media / Complete	Queues.	unchecked	MR-5M			
+D10-21-10	Bridge Media / Complete	Clock-drift correction.	unchecked	MR-5M			
+D10-21-11	Bridge Media / Complete	Reconnect synchronization.	unchecked	MR-5M			
+D10-21-12	Bridge Media / Complete	Host transfer.	unchecked	MR-5M			
+D10-21-13	Bridge Media / Complete	Authorized media sources.	unchecked	MR-5M			
+D10-21-14	Bridge Media	Respect copyright, licensing, provider restrictions and DRM.	unchecked	MR-5M			
+D10-21-15	Bridge Media	Do not implement unauthorized downloading or DRM circumvention.	unchecked	MR-5M			
+D10-22-01	Bridge Identity and Presence / Complete	Community-specific display names.	unchecked	MR-5D			
+D10-22-02	Bridge Identity and Presence / Complete	Community-specific avatars.	unchecked	MR-5D			
+D10-22-03	Bridge Identity and Presence / Complete	Community-specific biographies.	unchecked	MR-5D			
+D10-22-04	Bridge Identity and Presence / Complete	Personal profiles.	unchecked	MR-5D			
+D10-22-05	Bridge Identity and Presence / Complete	Professional profiles.	unchecked	MR-5D			
+D10-22-06	Bridge Identity and Presence / Complete	Gaming profiles.	unchecked	MR-5D			
+D10-22-07	Bridge Identity and Presence / Complete	Creator profiles.	unchecked	MR-5D			
+D10-22-08	Bridge Identity and Presence / Complete	Pseudonymous profiles.	unchecked	MR-5D			
+D10-22-09	Bridge Identity and Presence / Complete	Audience-specific visibility.	unchecked	MR-5D			
+D10-22-10	Bridge Identity and Presence / Complete	Audience previews.	unchecked	MR-5D			
+D10-22-11	Bridge Identity and Presence / Complete	Optional identity verification.	unchecked	MR-5D			
+D10-22-12	Bridge Identity and Presence / Complete	Portable identity standards where justified.	unchecked	MR-5D			
+D10-22-13	Bridge Identity and Presence / Complete	Stable internal identity.	unchecked	MR-5D			
+D10-22-14	Bridge Identity and Presence / Complete	Custom presence.	unchecked	MR-5D			
+D10-22-15	Bridge Identity and Presence / Complete	Social intentions.	unchecked	MR-5D			
+D10-22-16	Bridge Identity and Presence / Complete	Presence expiration.	unchecked	MR-5D			
+D10-22-17	Bridge Identity and Presence / Complete	Optional activity matching.	unchecked	MR-5D			
+D10-22-18	Bridge Identity and Presence	Do not require blockchain, real-world identity disclosure or invasive tracking.	unchecked	MR-5D			
+D10-22-19	Bridge Identity and Presence	Prevent profile customization from enabling moderation or ban evasion.	unchecked	MR-5D			
+D10-23-01	Bridge Digital Wellbeing / Complete	Focus modes.	unchecked	MR-5B			
+D10-23-02	Bridge Digital Wellbeing / Complete	Quiet hours.	unchecked	MR-5B			
+D10-23-03	Bridge Digital Wellbeing / Complete	Notification summaries.	unchecked	MR-5B			
+D10-23-04	Bridge Digital Wellbeing / Complete	Priority contacts.	unchecked	MR-5B			
+D10-23-05	Bridge Digital Wellbeing / Complete	Optional local usage statistics.	unchecked	MR-5B			
+D10-23-06	Bridge Digital Wellbeing / Complete	Break reminders.	unchecked	MR-5B			
+D10-23-07	Bridge Digital Wellbeing / Complete	User-controlled availability.	unchecked	MR-5B			
+D10-23-08	Bridge Digital Wellbeing / Complete	Reduced interruptions.	unchecked	MR-5B			
+D10-23-09	Bridge Digital Wellbeing	Avoid dark patterns, addictive engagement mechanisms and unnecessary surveillance.	unchecked	MR-5B			
+D10-24-01	Bridge Labs / Complete	Stable feature channel.	unchecked	MR-5L			
+D10-24-02	Bridge Labs / Complete	Beta feature channel.	unchecked	MR-5L			
+D10-24-03	Bridge Labs / Complete	Experimental feature channel.	unchecked	MR-5L			
+D10-24-04	Bridge Labs / Complete	Feature flags.	unchecked	MR-14A-09			
+D10-24-05	Bridge Labs / Complete	Dependency validation.	unchecked	MR-5L			
+D10-24-06	Bridge Labs / Complete	Safe migrations.	unchecked	MR-5L			
+D10-24-07	Bridge Labs / Complete	Rollback.	unchecked	MR-5L			
+D10-24-08	Bridge Labs / Complete	Kill switches.	unchecked	MR-5L			
+D10-24-09	Bridge Labs / Complete	Signed configuration metadata where appropriate.	unchecked	MR-5L			
+D10-24-10	Bridge Labs / Complete	Explicit experimental warnings.	unchecked	MR-5L			
+D10-24-11	Bridge Labs	Experimental flags must never bypass security or acceptance requirements.	unchecked	MR-5L			
+D10-25-01	Appearance Studio and native UI/UX	Preserve the original Bridge identity and develop a premium, original interface.	unchecked	MR-6A MR-6U			
+D10-25-02	Appearance Studio and native UI/UX	Complete all previously approved native screens, interactions and customization features.	unchecked	MR-6A MR-6U			
+D10-25-03	Appearance Studio and native UI/UX / Themes	System.	unchecked	MR-6A MR-6U			
+D10-25-04	Appearance Studio and native UI/UX / Themes	Dark.	unchecked	MR-6A MR-6U			
+D10-25-05	Appearance Studio and native UI/UX / Themes	Light.	unchecked	MR-6A MR-6U			
+D10-25-06	Appearance Studio and native UI/UX / Themes	AMOLED.	unchecked	MR-6A MR-6U			
+D10-25-07	Appearance Studio and native UI/UX / Themes	Aurora.	unchecked	MR-6A MR-6U			
+D10-25-08	Appearance Studio and native UI/UX / Themes	Midnight.	unchecked	MR-6A MR-6U			
+D10-25-09	Appearance Studio and native UI/UX / Themes	High Contrast.	unchecked	MR-13-05			
+D10-25-10	Appearance Studio and native UI/UX / Themes	Minimal.	unchecked	MR-6A MR-6U			
+D10-25-11	Appearance Studio and native UI/UX / Themes	Glass.	unchecked	MR-6A MR-6U			
+D10-25-12	Appearance Studio and native UI/UX / Themes	Classic.	unchecked	MR-6A MR-6U			
+D10-25-13	Appearance Studio and native UI/UX / Layouts	Original Bridge.	unchecked	MR-6A MR-6U			
+D10-25-14	Appearance Studio and native UI/UX / Layouts	Community.	unchecked	MR-6A MR-6U			
+D10-25-15	Appearance Studio and native UI/UX / Layouts	Messaging.	unchecked	MR-6A MR-6U			
+D10-25-16	Appearance Studio and native UI/UX / Layouts	Work.	unchecked	MR-6A MR-6U			
+D10-25-17	Appearance Studio and native UI/UX / Layouts	Gaming.	unchecked	MR-6A MR-6U			
+D10-25-18	Appearance Studio and native UI/UX / Layouts	Minimal.	unchecked	MR-6A MR-6U			
+D10-25-19	Appearance Studio and native UI/UX / Layouts	Compact.	unchecked	MR-6A MR-6U			
+D10-25-20	Appearance Studio and native UI/UX / Layouts	Comfortable.	unchecked	MR-6A MR-6U			
+D10-25-21	Appearance Studio and native UI/UX / Message styles	Grouped.	unchecked	MR-6A MR-6U			
+D10-25-22	Appearance Studio and native UI/UX / Message styles	Bubbles.	unchecked	MR-6A MR-6U			
+D10-25-23	Appearance Studio and native UI/UX / Message styles	Compact.	unchecked	MR-6A MR-6U			
+D10-25-24	Appearance Studio and native UI/UX / Message styles	Spacious.	unchecked	MR-6A MR-6U			
+D10-25-25	Appearance Studio and native UI/UX / Message styles	Minimal.	unchecked	MR-6A MR-6U			
+D10-25-26	Appearance Studio and native UI/UX / Message styles	Cards.	unchecked	MR-6A MR-6U			
+D10-25-27	Appearance Studio and native UI/UX / Complete	Semantic design tokens.	unchecked	MR-6A MR-6U			
+D10-25-28	Appearance Studio and native UI/UX / Complete	Custom accent colors.	unchecked	MR-6A MR-6U			
+D10-25-29	Appearance Studio and native UI/UX / Complete	Contrast validation.	unchecked	MR-6A MR-6U			
+D10-25-30	Appearance Studio and native UI/UX / Complete	Custom typography.	unchecked	MR-6A MR-6U			
+D10-25-31	Appearance Studio and native UI/UX / Complete	Font scaling.	unchecked	MR-6A MR-6U			
+D10-25-32	Appearance Studio and native UI/UX / Complete	Background customization.	unchecked	MR-6A MR-6U			
+D10-25-33	Appearance Studio and native UI/UX / Complete	Declarative icons.	unchecked	MR-6A MR-6U			
+D10-25-34	Appearance Studio and native UI/UX / Complete	Drag-and-drop navigation.	unchecked	MR-6A MR-6U			
+D10-25-35	Appearance Studio and native UI/UX / Complete	Resizable panels.	unchecked	MR-6A MR-6U			
+D10-25-36	Appearance Studio and native UI/UX / Complete	Configurable sidebars.	unchecked	MR-6A MR-6U			
+D10-25-37	Appearance Studio and native UI/UX / Complete	Contextual headers.	unchecked	MR-6A MR-6U			
+D10-25-38	Appearance Studio and native UI/UX / Complete	Command palette.	unchecked	MR-6A MR-6U			
+D10-25-39	Appearance Studio and native UI/UX / Complete	Message virtualization.	unchecked	MR-6A MR-6U			
+D10-25-40	Appearance Studio and native UI/UX / Complete	Hover and focus states.	unchecked	MR-6A MR-6U			
+D10-25-41	Appearance Studio and native UI/UX / Complete	Accessible controls.	unchecked	MR-6A MR-6U			
+D10-25-42	Appearance Studio and native UI/UX / Complete	Loading states.	unchecked	MR-6A MR-6U			
+D10-25-43	Appearance Studio and native UI/UX / Complete	Empty states.	unchecked	MR-6A MR-6U			
+D10-25-44	Appearance Studio and native UI/UX / Complete	Error states.	unchecked	MR-6A MR-6U			
+D10-25-45	Appearance Studio and native UI/UX / Complete	Reduced motion.	unchecked	MR-6A-09 MR-13-07			
+D10-25-46	Appearance Studio and native UI/UX / Complete	Appearance profiles.	unchecked	MR-6A-10			
+D10-25-47	Appearance Studio and native UI/UX / Complete	Basic and Advanced modes.	unchecked	MR-6A MR-6U			
+D10-25-48	Appearance Studio and native UI/UX / Complete	Live preview.	unchecked	MR-6A-11			
+D10-25-49	Appearance Studio and native UI/UX / Complete	Undo and redo.	unchecked	MR-6A MR-6U			
+D10-25-50	Appearance Studio and native UI/UX / Complete	Apply and cancel.	unchecked	MR-6A MR-6U			
+D10-25-51	Appearance Studio and native UI/UX / Complete	Reset.	unchecked	MR-6A MR-6U			
+D10-25-52	Appearance Studio and native UI/UX / Complete	Safe appearance recovery.	unchecked	MR-6A MR-6U			
+D10-25-53	Appearance Studio and native UI/UX / Complete	Import and export validation.	unchecked	MR-6A MR-6U			
+D10-25-54	Appearance Studio and native UI/UX / Complete	Optional synchronization.	unchecked	MR-6A MR-6U			
+D10-25-55	Appearance Studio and native UI/UX / Complete	Device-local performance overrides.	unchecked	MR-6A MR-6U			
+D10-25-56	Appearance Studio and native UI/UX	Preserve the original Bridge appearance preset.	unchecked	MR-6A MR-6U			
+D10-25-57	Appearance Studio and native UI/UX	Never allow appearance customization to hide encryption warnings, consent dialogs, security indicators or emergency controls.	unchecked	MR-6A MR-6U			
+D10-25-58	Appearance Studio and native UI/UX	Use actual screenshots, live application tests and visual regression evidence.	unchecked	MR-6A MR-6U			
+D10-26-01	Modular architecture and resource lifecycle	The core must remain lightweight.	unchecked	MR-7			
+D10-26-02	Modular architecture and resource lifecycle / Optional domains must support	Lazy initialization.	unchecked	MR-7			
+D10-26-03	Modular architecture and resource lifecycle / Optional domains must support	On-demand loading.	unchecked	MR-7			
+D10-26-04	Modular architecture and resource lifecycle / Optional domains must support	Explicit lifecycle management.	unchecked	MR-7			
+D10-26-05	Modular architecture and resource lifecycle / Optional domains must support	Dependency declarations.	unchecked	MR-7			
+D10-26-06	Modular architecture and resource lifecycle / Optional domains must support	Versioned interfaces.	unchecked	MR-7			
+D10-26-07	Modular architecture and resource lifecycle / Optional domains must support	Capability-based permissions.	unchecked	MR-7			
+D10-26-08	Modular architecture and resource lifecycle / Optional domains must support	Resource budgets.	unchecked	MR-7			
+D10-26-09	Modular architecture and resource lifecycle / Optional domains must support	Cancellation.	unchecked	MR-7			
+D10-26-10	Modular architecture and resource lifecycle / Optional domains must support	Bounded caches.	unchecked	MR-7			
+D10-26-11	Modular architecture and resource lifecycle / Optional domains must support	Memory reclamation.	unchecked	MR-7			
+D10-26-12	Modular architecture and resource lifecycle / Optional domains must support	Background-task management.	unchecked	MR-7			
+D10-26-13	Modular architecture and resource lifecycle / Optional domains must support	Failure isolation.	unchecked	MR-7			
+D10-26-14	Modular architecture and resource lifecycle / Optional domains must support	Safe disabling.	unchecked	MR-7			
+D10-26-15	Modular architecture and resource lifecycle / Optional domains must support	Data preservation.	unchecked	MR-7			
+D10-26-16	Modular architecture and resource lifecycle / Optional domains must support	Recovery.	unchecked	MR-7			
+D10-26-17	Modular architecture and resource lifecycle	Provide a module manager showing resource usage, permissions, storage, dependencies and background activity.	unchecked	MR-7			
+D10-26-18	Modular architecture and resource lifecycle	Use process isolation where justified.	unchecked	MR-7			
+D10-26-19	Modular architecture and resource lifecycle	Do not introduce unsafe native unloading or unnecessary distributed services.	unchecked	MR-7			
+D10-27-01	Adaptive Performance Engine / Preserve the original performance targets	Native idle RAM below 100 MB.	unchecked	MR-8			
+D10-27-02	Adaptive Performance Engine / Preserve the original performance targets	Idle CPU below 0.5%.	unchecked	MR-8			
+D10-27-03	Adaptive Performance Engine / Preserve the original performance targets	Cold startup below one second.	unchecked	MR-8-03			
+D10-27-04	Adaptive Performance Engine / Preserve the original performance targets	Local search below 50 ms.	unchecked	MR-8			
+D10-27-05	Adaptive Performance Engine / Preserve the original performance targets	Frame presentation below 16 ms where applicable.	unchecked	MR-8			
+D10-27-06	Adaptive Performance Engine / Preserve the original performance targets	Smooth operation on 4 GB RAM systems.	unchecked	MR-8			
+D10-27-07	Adaptive Performance Engine / Preserve the original performance targets	Adaptive refresh rates supporting 60, 120, 144, 165, 240, 360 and 480 Hz and higher where supported.	unchecked	MR-8			
+D10-27-08	Adaptive Performance Engine / Preserve the original performance targets	No unnecessary rendering while idle.	unchecked	MR-8-08			
+D10-27-09	Adaptive Performance Engine	Preserve all recorded Windows and macOS performance evidence.	unchecked	MR-8			
+D10-27-10	Adaptive Performance Engine	Do not treat one successful baseline as universal proof.	unchecked	MR-8			
+D10-27-11	Adaptive Performance Engine / Implement	Automatic mode.	unchecked	MR-8			
+D10-27-12	Adaptive Performance Engine / Implement	Performance mode.	unchecked	MR-8			
+D10-27-13	Adaptive Performance Engine / Implement	Balanced mode.	unchecked	MR-8			
+D10-27-14	Adaptive Performance Engine / Implement	Battery-saving mode.	unchecked	MR-8			
+D10-27-15	Adaptive Performance Engine / Implement	Custom mode.	unchecked	MR-8			
+D10-27-16	Adaptive Performance Engine / Implement	Previously approved additional quality profiles where applicable.	unchecked	MR-8			
+D10-27-17	Adaptive Performance Engine / Implement	CPU and GPU capability detection.	unchecked	MR-8			
+D10-27-18	Adaptive Performance Engine / Implement	RAM pressure adaptation.	unchecked	MR-8			
+D10-27-19	Adaptive Performance Engine / Implement	Display refresh detection.	unchecked	MR-8			
+D10-27-20	Adaptive Performance Engine / Implement	Battery awareness.	unchecked	MR-8			
+D10-27-21	Adaptive Performance Engine / Implement	Thermal awareness.	unchecked	MR-8			
+D10-27-22	Adaptive Performance Engine / Implement	Network awareness.	unchecked	MR-8			
+D10-27-23	Adaptive Performance Engine / Implement	Codec capability detection.	unchecked	MR-8			
+D10-27-24	Adaptive Performance Engine / Implement	Hysteresis to prevent constant mode switching.	unchecked	MR-8			
+D10-27-25	Adaptive Performance Engine / Implement	Priority-aware resource allocation.	unchecked	MR-8			
+D10-27-26	Adaptive Performance Engine / Implement	Bounded image caches.	unchecked	MR-8			
+D10-27-27	Adaptive Performance Engine / Implement	Background image decoding.	unchecked	MR-8			
+D10-27-28	Adaptive Performance Engine / Implement	Resource reclamation.	unchecked	MR-8			
+D10-27-29	Adaptive Performance Engine	Measure equivalent workloads across Windows, Linux and macOS.	unchecked	MR-8			
+D10-27-30	Adaptive Performance Engine	Include idle usage, startup, long sessions, image-heavy channels, voice, video, games, multi-monitor setups, low-memory systems and physical GPUs.	unchecked	MR-8			
+D10-27-31	Adaptive Performance Engine	Do not introduce unnecessary polling or hardware fingerprinting.	unchecked	MR-8			
+D10-28-01	Bridge Control Center / Complete unified monitoring and management of	Bridge-specific CPU usage.	unchecked	MR-9			
+D10-28-02	Bridge Control Center / Complete unified monitoring and management of	System CPU usage.	unchecked	MR-9			
+D10-28-03	Bridge Control Center / Complete unified monitoring and management of	Bridge-specific RAM usage.	unchecked	MR-9			
+D10-28-04	Bridge Control Center / Complete unified monitoring and management of	System RAM usage.	unchecked	MR-9			
+D10-28-05	Bridge Control Center / Complete unified monitoring and management of	GPU usage.	unchecked	MR-9			
+D10-28-06	Bridge Control Center / Complete unified monitoring and management of	VRAM usage.	unchecked	MR-9			
+D10-28-07	Bridge Control Center / Complete unified monitoring and management of	FPS.	unchecked	MR-9			
+D10-28-08	Bridge Control Center / Complete unified monitoring and management of	Frame times.	unchecked	MR-9			
+D10-28-09	Bridge Control Center / Complete unified monitoring and management of	Network latency.	unchecked	MR-9			
+D10-28-10	Bridge Control Center / Complete unified monitoring and management of	Throughput.	unchecked	MR-9			
+D10-28-11	Bridge Control Center / Complete unified monitoring and management of	Packet loss.	unchecked	MR-9			
+D10-28-12	Bridge Control Center / Complete unified monitoring and management of	Voice quality.	unchecked	MR-9			
+D10-28-13	Bridge Control Center / Complete unified monitoring and management of	Video quality.	unchecked	MR-9			
+D10-28-14	Bridge Control Center / Complete unified monitoring and management of	Battery.	unchecked	MR-9			
+D10-28-15	Bridge Control Center / Complete unified monitoring and management of	Thermal conditions.	unchecked	MR-9			
+D10-28-16	Bridge Control Center / Complete unified monitoring and management of	Running modules.	unchecked	MR-9			
+D10-28-17	Bridge Control Center / Complete unified monitoring and management of	Background tasks.	unchecked	MR-9			
+D10-28-18	Bridge Control Center / Complete unified monitoring and management of	Storage usage.	unchecked	MR-9			
+D10-28-19	Bridge Control Center / Complete unified monitoring and management of	Cache usage.	unchecked	MR-9			
+D10-28-20	Bridge Control Center / Complete unified monitoring and management of	Safe cleanup.	unchecked	MR-9-09			
+D10-28-21	Bridge Control Center / Complete unified monitoring and management of	Local data directories.	unchecked	MR-9			
+D10-28-22	Bridge Control Center / Complete unified monitoring and management of	Trusted devices.	unchecked	MR-9			
+D10-28-23	Bridge Control Center / Complete unified monitoring and management of	Active sessions.	unchecked	MR-9			
+D10-28-24	Bridge Control Center / Complete unified monitoring and management of	Session revocation.	unchecked	MR-10S-08			
+D10-28-25	Bridge Control Center / Complete unified monitoring and management of	Security activity.	unchecked	MR-9			
+D10-28-26	Bridge Control Center / Complete unified monitoring and management of	Passkeys.	unchecked	MR-9			
+D10-28-27	Bridge Control Center / Complete unified monitoring and management of	Encryption status.	unchecked	MR-9-13			
+D10-28-28	Bridge Control Center / Complete unified monitoring and management of	Privacy controls.	unchecked	MR-9			
+D10-28-29	Bridge Control Center / Complete unified monitoring and management of	Telemetry preferences.	unchecked	MR-9			
+D10-28-30	Bridge Control Center / Complete unified monitoring and management of	Data retention.	unchecked	MR-9			
+D10-28-31	Bridge Control Center / Complete unified monitoring and management of	AI permissions.	unchecked	MR-9			
+D10-28-32	Bridge Control Center / Complete unified monitoring and management of	External integrations.	unchecked	MR-9			
+D10-28-33	Bridge Control Center / Complete unified monitoring and management of	Plugin permissions.	unchecked	MR-9			
+D10-28-34	Bridge Control Center / Complete unified monitoring and management of	Export and deletion.	unchecked	MR-9			
+D10-28-35	Bridge Control Center / Complete unified monitoring and management of	Backup and recovery.	unchecked	MR-9-18			
+D10-28-36	Bridge Control Center	Avoid continuous expensive measurements when the panel is closed.	unchecked	MR-9			
+D10-28-37	Bridge Control Center	Distinguish measured values, estimated values and unavailable platform metrics.	unchecked	MR-9			
+D10-29-01	Network Intelligence / Complete	Adaptive bitrate.	unchecked	MR-P8 MR-P9			
+D10-29-02	Network Intelligence / Complete	Adaptive resolution.	unchecked	MR-P8 MR-P9			
+D10-29-03	Network Intelligence / Complete	Adaptive frame rates.	unchecked	MR-P8 MR-P9			
+D10-29-04	Network Intelligence / Complete	Latency measurement.	unchecked	MR-P8 MR-P9			
+D10-29-05	Network Intelligence / Complete	Jitter measurement.	unchecked	MR-P8 MR-P9			
+D10-29-06	Network Intelligence / Complete	Packet-loss measurement.	unchecked	MR-P8 MR-P9			
+D10-29-07	Network Intelligence / Complete	Congestion adaptation.	unchecked	MR-P8 MR-P9			
+D10-29-08	Network Intelligence / Complete	Network handover.	unchecked	MR-P8 MR-P9			
+D10-29-09	Network Intelligence / Complete	Retry management.	unchecked	MR-P8 MR-P9			
+D10-29-10	Network Intelligence / Complete	Duplicate suppression.	unchecked	MR-P8 MR-P9			
+D10-29-11	Network Intelligence / Complete	Regional selection.	unchecked	MR-P8 MR-P9			
+D10-29-12	Network Intelligence / Complete	Failover.	unchecked	MR-P8 MR-P9			
+D10-29-13	Network Intelligence / Complete	Reliable queues.	unchecked	MR-P8 MR-P9			
+D10-29-14	Network Intelligence / Complete	Interrupted transfer recovery.	unchecked	MR-P8 MR-P9			
+D10-29-15	Network Intelligence / Complete	QUIC and HTTP/3 evaluation.	unchecked	MR-P8 MR-P9			
+D10-29-16	Network Intelligence / Complete	WebRTC optimization.	unchecked	MR-P8 MR-P9			
+D10-29-17	Network Intelligence / Complete	ICE and TURN optimization.	unchecked	MR-P8 MR-P9			
+D10-29-18	Network Intelligence	Preserve authorized relay requirements and all security boundaries.	unchecked	MR-P8 MR-P9			
+D10-29-19	Network Intelligence	Never bypass media security to improve benchmark results.	unchecked	MR-P8 MR-P9			
+D10-30-01	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	E2EE direct messages.	unchecked	MR-10E-01			
+D10-30-02	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	E2EE group conversations.	unchecked	MR-10E-02			
+D10-30-03	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Encrypted attachments.	unchecked	MR-10E MR-10S			
+D10-30-04	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Encrypted pictures.	unchecked	MR-10E MR-10S			
+D10-30-05	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Encrypted voice messages.	unchecked	MR-10E MR-10S			
+D10-30-06	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Approved private-channel encryption.	unchecked	MR-10E MR-10S			
+D10-30-07	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Multi-device encryption.	unchecked	MR-10E MR-10S			
+D10-30-08	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Device verification.	unchecked	MR-10E-06			
+D10-30-09	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Security-number comparison.	unchecked	MR-10E MR-10S			
+D10-30-10	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	QR-based verification where appropriate.	unchecked	MR-10E MR-10S			
+D10-30-11	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Key-change warnings.	unchecked	MR-10E-07			
+D10-30-12	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Forward secrecy.	unchecked	MR-10E MR-10S			
+D10-30-13	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Post-compromise security.	unchecked	MR-10E MR-10S			
+D10-30-14	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Key rotation.	unchecked	MR-10E MR-10S			
+D10-30-15	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Device revocation.	unchecked	MR-10E MR-10S			
+D10-30-16	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Encrypted backups.	unchecked	MR-10E MR-10S			
+D10-30-17	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Recovery.	unchecked	MR-10E MR-10S			
+D10-30-18	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Offline synchronization.	unchecked	MR-10E-11			
+D10-30-19	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Metadata minimization.	unchecked	MR-P7-10 MR-10E-14			
+D10-30-20	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Key-substitution protection.	unchecked	MR-10E MR-10S			
+D10-30-21	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Operating-system key stores.	unchecked	MR-10E MR-10S			
+D10-30-22	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Web encryption.	unchecked	MR-10E MR-10S			
+D10-30-23	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Mobile encryption.	unchecked	MR-10E MR-10S			
+D10-30-24	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Explicit encryption indicators.	unchecked	MR-10E-16			
+D10-30-25	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Safe migration of existing conversations.	unchecked	MR-10E MR-10S			
+D10-30-26	End-to-end encryption and security / Continue the existing MLS/OpenMLS implementation and complete all approved security requirements	Fail-closed behavior.	unchecked	MR-10E-17			
+D10-30-27	End-to-end encryption and security	Never silently downgrade encryption.	unchecked	MR-10E MR-10S			
+D10-30-28	End-to-end encryption and security	Never introduce backdoors for administrators, moderators, search, AI or backups.	unchecked	MR-10E MR-10S			
+D10-30-29	End-to-end encryption and security	Evaluate standardized post-quantum and hybrid cryptography.	unchecked	MR-10E MR-10S			
+D10-30-30	End-to-end encryption and security	Do not invent custom cryptographic protocols.	unchecked	MR-10E MR-10S			
+D10-30-31	End-to-end encryption and security / Also preserve	Supply-chain security.	unchecked	MR-10E MR-10S			
+D10-30-32	End-to-end encryption and security / Also preserve	Dependency scanning.	unchecked	MR-10E MR-10S			
+D10-30-33	End-to-end encryption and security / Also preserve	Signed installers.	unchecked	MR-10E MR-10S			
+D10-30-34	End-to-end encryption and security / Also preserve	Signed updates.	unchecked	MR-10E MR-10S			
+D10-30-35	End-to-end encryption and security / Also preserve	Reproducible builds where practical.	unchecked	MR-10S-04			
+D10-30-36	End-to-end encryption and security / Also preserve	Fuzz testing.	unchecked	MR-10E MR-10S			
+D10-30-37	End-to-end encryption and security / Also preserve	Mutation testing.	unchecked	MR-10E MR-10S			
+D10-30-38	End-to-end encryption and security / Also preserve	Secure secret handling.	unchecked	MR-10S-09			
+D10-30-39	End-to-end encryption and security / Also preserve	Privacy-safe logging.	unchecked	MR-10E MR-10S			
+D10-30-40	End-to-end encryption and security / Also preserve	Independent security review.	unchecked	MR-10E MR-10S			
+D10-30-41	End-to-end encryption and security / Also preserve	Vulnerability disclosure.	unchecked	MR-10E MR-10S			
+D10-30-42	End-to-end encryption and security / Also preserve	Bug bounty preparation.	unchecked	MR-10E MR-10S			
+D10-30-43	End-to-end encryption and security	Independent review remains mandatory before production-grade security claims.	unchecked	MR-10E MR-10S			
+D10-31-01	MEDIA-11	Preserve the explicit owner decision: MEDIA-11 remains open.	unchecked	MR-11M			
+D10-31-02	MEDIA-11	Keep mediasoup 3.34.0 unless an explicitly approved replacement is supported by evidence.	unchecked	MR-11M			
+D10-31-03	MEDIA-11	Preserve all existing acceptance thresholds.	unchecked	MR-11M			
+D10-31-04	MEDIA-11	Preserve raw timing evidence.	unchecked	MR-11M			
+D10-31-05	MEDIA-11	Preserve previous hosted and local test results.	unchecked	MR-11M			
+D10-31-06	MEDIA-11	Continue investigating audio cost under constrained bandwidth.	unchecked	MR-11M			
+D10-31-07	MEDIA-11	Address remaining 150 kbit/s behavior.	unchecked	MR-11M			
+D10-31-08	MEDIA-11	Verify realistic network conditions.	unchecked	MR-11M			
+D10-31-09	MEDIA-11	Verify latency, jitter, packet loss and recovery.	unchecked	MR-11M			
+D10-31-10	MEDIA-11	Preserve audio quality during video recovery.	unchecked	MR-11M			
+D10-31-11	MEDIA-11	Distinguish infrastructure failures from product failures.	unchecked	MR-11M			
+D10-31-12	MEDIA-11	Do not close MEDIA-11 merely because previous hosted cycles passed.	unchecked	MR-11M			
+D10-31-13	MEDIA-11	Do not weaken the acceptance criteria.	unchecked	MR-11M			
+D10-31-14	MEDIA-11	Final closure requires the remaining evidence and owner approval.	unchecked	MR-11M			
+D10-32-01	Controller Pass / Preserve	Authorized SFU-based transport.	unchecked	MR-11C			
+D10-32-02	Controller Pass / Preserve	End-to-end encrypted input.	unchecked	MR-11C			
+D10-32-03	Controller Pass / Preserve	Explicit consent.	unchecked	MR-11C			
+D10-32-04	Controller Pass / Preserve	Trusted identity verification.	unchecked	MR-11C			
+D10-32-05	Controller Pass / Preserve	Security-code comparison.	unchecked	MR-11C			
+D10-32-06	Controller Pass / Preserve	Restricted application scope.	unchecked	MR-11C-05			
+D10-32-07	Controller Pass / Preserve	Short-lived permissions.	unchecked	MR-11C-06			
+D10-32-08	Controller Pass / Preserve	Pause.	unchecked	MR-11C			
+D10-32-09	Controller Pass / Preserve	Revocation.	unchecked	MR-11C			
+D10-32-10	Controller Pass / Preserve	Emergency stop.	unchecked	MR-11C			
+D10-32-11	Controller Pass / Preserve	Replay protection.	unchecked	MR-11C			
+D10-32-12	Controller Pass / Preserve	Fail-closed behavior.	unchecked	MR-10E-17			
+D10-32-13	Controller Pass / Preserve	Default-disabled configuration.	unchecked	MR-11C			
+D10-32-14	Controller Pass	Complete physical-device verification, cross-platform acceptance and independent security review.	unchecked	MR-11C			
+D10-32-15	Controller Pass	Do not bypass lock screens, privileged desktops, operating-system protections or anti-cheat mechanisms.	unchecked	MR-11C			
+D10-32-16	Controller Pass	Do not enable unauthorized direct transport fallback.	unchecked	MR-11C			
+D10-33-01	Resilience and recovery / Complete	Crash recovery.	unchecked	MR-12-01			
+D10-33-02	Resilience and recovery / Complete	Session recovery.	unchecked	MR-12			
+D10-33-03	Resilience and recovery / Complete	Window-state recovery.	unchecked	MR-12			
+D10-33-04	Resilience and recovery / Complete	Draft recovery.	unchecked	MR-12-02			
+D10-33-05	Resilience and recovery / Complete	Atomic storage.	unchecked	MR-12-03			
+D10-33-06	Resilience and recovery / Complete	Corruption detection.	unchecked	MR-12-04			
+D10-33-07	Resilience and recovery / Complete	Safe configuration rollback.	unchecked	MR-12-05			
+D10-33-08	Resilience and recovery / Complete	Full-disk handling.	unchecked	MR-12-06			
+D10-33-09	Resilience and recovery / Complete	Key-store failure handling.	unchecked	MR-12-07			
+D10-33-10	Resilience and recovery / Complete	Offline operation.	unchecked	MR-12-08			
+D10-33-11	Resilience and recovery / Complete	Idempotent message delivery.	unchecked	MR-12-09			
+D10-33-12	Resilience and recovery / Complete	Reconnect recovery.	unchecked	MR-12-10			
+D10-33-13	Resilience and recovery / Complete	Interrupted upload recovery.	unchecked	MR-12-11			
+D10-33-14	Resilience and recovery / Complete	Interrupted migration recovery.	unchecked	MR-12			
+D10-33-15	Resilience and recovery / Complete	Backup and restoration.	unchecked	MR-12			
+D10-33-16	Resilience and recovery / Complete	Point-in-time recovery.	unchecked	MR-12-14			
+D10-33-17	Resilience and recovery / Complete	Signed update rollback.	unchecked	MR-12-15			
+D10-33-18	Resilience and recovery / Complete	Component failure isolation.	unchecked	MR-12			
+D10-33-19	Resilience and recovery / Complete	Power-loss recovery.	unchecked	MR-12-17			
+D10-33-20	Resilience and recovery / Complete	Fault injection.	unchecked	MR-12			
+D10-33-21	Resilience and recovery / Complete	Disaster recovery drills.	unchecked	MR-P9-10			
+D10-33-22	Resilience and recovery	Preserve damaged files for safe recovery when possible.	unchecked	MR-12			
+D10-33-23	Resilience and recovery	Never silently discard messages or fall back to insecure plaintext storage.	unchecked	MR-12			
+D10-33-24	Resilience and recovery	Do not roll back to known vulnerable releases.	unchecked	MR-12			
+D10-34-01	Accessibility Plus and internationalization / Complete	Keyboard navigation.	unchecked	MR-13			
+D10-34-02	Accessibility Plus and internationalization / Complete	Accessible focus.	unchecked	MR-13			
+D10-34-03	Accessibility Plus and internationalization / Complete	Screen-reader support.	unchecked	MR-13-02			
+D10-34-04	Accessibility Plus and internationalization / Complete	NVDA.	unchecked	MR-13			
+D10-34-05	Accessibility Plus and internationalization / Complete	VoiceOver.	unchecked	MR-13			
+D10-34-06	Accessibility Plus and internationalization / Complete	Orca.	unchecked	MR-13			
+D10-34-07	Accessibility Plus and internationalization / Complete	High contrast.	unchecked	MR-13-05			
+D10-34-08	Accessibility Plus and internationalization / Complete	Scalable typography.	unchecked	MR-13-06			
+D10-34-09	Accessibility Plus and internationalization / Complete	Reduced motion.	unchecked	MR-6A-09 MR-13-07			
+D10-34-10	Accessibility Plus and internationalization / Complete	Speech-to-text.	unchecked	MR-13			
+D10-34-11	Accessibility Plus and internationalization / Complete	Text-to-speech.	unchecked	MR-13			
+D10-34-12	Accessibility Plus and internationalization / Complete	Live captions.	unchecked	MR-13			
+D10-34-13	Accessibility Plus and internationalization / Complete	Accessible notifications.	unchecked	MR-13-10			
+D10-34-14	Accessibility Plus and internationalization / Complete	Dyslexia-friendly presentation.	unchecked	MR-13-11			
+D10-34-15	Accessibility Plus and internationalization / Complete	Color-vision accessibility.	unchecked	MR-13			
+D10-34-16	Accessibility Plus and internationalization / Complete	One-handed interaction.	unchecked	MR-13			
+D10-34-17	Accessibility Plus and internationalization / Complete	Alternative input methods.	unchecked	MR-13			
+D10-34-18	Accessibility Plus and internationalization / Complete	Switch accessibility.	unchecked	MR-13			
+D10-34-19	Accessibility Plus and internationalization / Complete	Eye-tracking compatibility where feasible.	unchecked	MR-13			
+D10-34-20	Accessibility Plus and internationalization / Complete	Existing localization requirements.	unchecked	MR-13			
+D10-34-21	Accessibility Plus and internationalization / Complete	All previously approved languages.	unchecked	MR-13			
+D10-34-22	Accessibility Plus and internationalization / Complete	RTL support.	unchecked	MR-13			
+D10-34-23	Accessibility Plus and internationalization	Target WCAG 2.2 AA where applicable.	unchecked	MR-13			
+D10-34-24	Accessibility Plus and internationalization	Verify native accessibility independently rather than relying solely on web accessibility tests.	unchecked	MR-13			
+D10-35-01	Administration and moderation security / Preserve and complete	Granular administrator roles.	tested	MR-14A-11	server/routes/admin/roles.ts server/lib/platformRoles.ts	server/tests/pg-integration/platform-roles.pgtest.ts	web panel and server; the native client has no administration of the platform
+D10-35-02	Administration and moderation security / Preserve and complete	Least-privilege authorization.	tested	MR-14A-11	server/routes/admin/roles.ts server/lib/platformRoles.ts	server/tests/pg-integration/platform-roles.pgtest.ts	web panel and server; the native client has no administration of the platform
+D10-35-03	Administration and moderation security / Preserve and complete	Scoped and temporary permissions.	tested	MR-14A-11	server/routes/admin/roles.ts server/lib/platformRoles.ts	server/tests/pg-integration/platform-roles.pgtest.ts	web panel and server; the native client has no administration of the platform
+D10-35-04	Administration and moderation security / Preserve and complete	Fresh authentication for sensitive actions.	tested	MR-14A	server/lib/stepUp.ts	server/tests/p7-step-up-core.test.ts server/tests/p7-step-up-route-matrix.test.ts	web panel and server; the native client has no administration of the platform
+D10-35-05	Administration and moderation security / Preserve and complete	Step-up verification.	tested	MR-14A	server/lib/stepUp.ts	server/tests/p7-step-up-core.test.ts server/tests/p7-step-up-route-matrix.test.ts	web panel and server; the native client has no administration of the platform
+D10-35-06	Administration and moderation security / Preserve and complete	Prevention of privilege escalation.	tested	MR-14A-11	server/routes/admin/roles.ts server/lib/platformRoles.ts	server/tests/pg-integration/platform-roles.pgtest.ts	web panel and server; the native client has no administration of the platform
+D10-35-07	Administration and moderation security / Preserve and complete	Prevention of unauthorized delegation.	tested	MR-14A-11	server/routes/admin/roles.ts server/lib/platformRoles.ts	server/tests/pg-integration/platform-roles.pgtest.ts	web panel and server; the native client has no administration of the platform
+D10-35-08	Administration and moderation security / Preserve and complete	Server-side permission enforcement.	tested	MR-14A-11	server/routes/admin/roles.ts server/lib/platformRoles.ts	server/tests/pg-integration/platform-roles.pgtest.ts	web panel and server; the native client has no administration of the platform
+D10-35-09	Administration and moderation security / Preserve and complete	Independent moderation appeals.	live	MR-14T-09	server/routes/appeals.ts	server/tests/pg-integration/moderation-appeals.pgtest.ts prototypes/gpui-client/app/tests/live_appeals.rs	who decided first cannot decide the appeal
+D10-35-10	Administration and moderation security / Preserve and complete	Tamper-evident administrator records.	tested	MR-14A-12	server/lib/logSeal.ts server/db/repositories/sealedAudit.ts	server/tests/pg-integration/admin-log-seal.pgtest.ts server/tests/pg-integration/audit-log-seal.pgtest.ts	
+D10-35-11	Administration and moderation security / Preserve and complete	Tamper-evident community moderation records.	tested	MR-14A-12	server/lib/logSeal.ts server/db/repositories/sealedAudit.ts	server/tests/pg-integration/admin-log-seal.pgtest.ts server/tests/pg-integration/audit-log-seal.pgtest.ts	
+D10-35-12	Administration and moderation security / Preserve and complete	Modification detection.	tested	MR-14A-12	server/lib/logSeal.ts server/db/repositories/sealedAudit.ts	server/tests/pg-integration/admin-log-seal.pgtest.ts server/tests/pg-integration/audit-log-seal.pgtest.ts	
+D10-35-13	Administration and moderation security / Preserve and complete	Deletion detection.	tested	MR-14A-12	server/lib/logSeal.ts server/db/repositories/sealedAudit.ts	server/tests/pg-integration/admin-log-seal.pgtest.ts server/tests/pg-integration/audit-log-seal.pgtest.ts	
+D10-35-14	Administration and moderation security / Preserve and complete	Reordering detection.	tested	MR-14A-12	server/lib/logSeal.ts server/db/repositories/sealedAudit.ts	server/tests/pg-integration/admin-log-seal.pgtest.ts server/tests/pg-integration/audit-log-seal.pgtest.ts	
+D10-35-15	Administration and moderation security / Preserve and complete	Trusted external checkpoints.	partial	MR-14A-12	server/lib/logHeads.ts	server/tests/pg-integration/admin-log-seal.pgtest.ts server/tests/pg-integration/audit-log-seal.pgtest.ts	the heads are written to a file outside the database; keeping that file on another machine is up to who operates it
+D10-35-16	Administration and moderation security / Preserve and complete	Secure audit-key storage.	partial	MR-14A-12	server/lib/logSeal.ts	server/tests/pg-integration/admin-log-seal.pgtest.ts server/tests/pg-integration/audit-log-seal.pgtest.ts	the key is a secret in the environment; no key store or hardware module
+D10-35-17	Administration and moderation security / Preserve and complete	Key rotation.	unchecked	MR-14A-12			
+D10-35-18	Administration and moderation security / Preserve and complete	Audit verification tools.	tested	MR-14A-12	server/db/verify-logs.ts	server/tests/pg-integration/admin-log-seal.pgtest.ts server/tests/pg-integration/audit-log-seal.pgtest.ts	
+D10-35-19	Administration and moderation security / Preserve and complete	Privacy-preserving retention.	tested	MR-14A-12	server/jobs/auditLogRetention.ts	server/tests/pg-integration/admin-log-seal.pgtest.ts server/tests/pg-integration/audit-log-seal.pgtest.ts	
+D10-35-20	Administration and moderation security	Complete the administration center for users, communities, reports, appeals, infrastructure, incidents, resources, databases, regional status, feature flags and releases.	partial	MR-14A	server/routes/admin	server/tests/admin.test.ts	health, storage, incidents, regions, feature flags and releases are open: roadmap G5
+D10-35-21	Administration and moderation security	Administrators must never obtain an E2EE bypass.	rule	MR-14A			
+D10-36-01	Reaction Roles and Marketplace / Preserve and complete Reaction Roles	Persistent reaction-to-role mappings.	tested	MR-P10 MR-15D	server/routes/reactionRoles.ts	server/tests/pg-integration/reaction-roles.pgtest.ts server/tests/reaction-role-settle.test.ts	
+D10-36-02	Reaction Roles and Marketplace / Preserve and complete Reaction Roles	Automatic assignment and removal.	tested	MR-P10 MR-15D	server/routes/reactionRoles.ts	server/tests/pg-integration/reaction-roles.pgtest.ts server/tests/reaction-role-settle.test.ts	
+D10-36-03	Reaction Roles and Marketplace / Preserve and complete Reaction Roles	Role hierarchy enforcement.	tested	MR-P10 MR-15D	server/routes/reactionRoles.ts	server/tests/pg-integration/reaction-roles.pgtest.ts server/tests/reaction-role-settle.test.ts	
+D10-36-04	Reaction Roles and Marketplace / Preserve and complete Reaction Roles	Exclusive and multiple-role configurations.	tested	MR-P10 MR-15D	server/routes/reactionRoles.ts	server/tests/pg-integration/reaction-roles.pgtest.ts server/tests/reaction-role-settle.test.ts	
+D10-36-05	Reaction Roles and Marketplace / Preserve and complete Reaction Roles	Permission checks.	tested	MR-P10 MR-15D	server/routes/reactionRoles.ts	server/tests/pg-integration/reaction-roles.pgtest.ts server/tests/reaction-role-settle.test.ts	
+D10-36-06	Reaction Roles and Marketplace / Preserve and complete Reaction Roles	Abuse protection.	tested	MR-10S-07	server/routes/reactionRoles.ts	server/tests/pg-integration/reaction-roles.pgtest.ts server/tests/reaction-role-settle.test.ts	
+D10-36-07	Reaction Roles and Marketplace / Preserve and complete Reaction Roles	Idempotency.	tested	MR-P10 MR-15D	server/routes/reactionRoles.ts	server/tests/pg-integration/reaction-roles.pgtest.ts server/tests/reaction-role-settle.test.ts	
+D10-36-08	Reaction Roles and Marketplace / Preserve and complete Reaction Roles	Audit records.	tested	MR-P10 MR-15D	server/routes/reactionRoles.ts	server/tests/pg-integration/reaction-roles.pgtest.ts server/tests/reaction-role-settle.test.ts	
+D10-36-09	Reaction Roles and Marketplace / Preserve and complete Reaction Roles	Native and web configuration.	tested	MR-P10 MR-15D	rust/bridge-net/src/reaction_roles.rs server/routes/reactionRoles.ts	rust/bridge-net/tests/live_messaging.rs	
+D10-36-10	Reaction Roles and Marketplace / Preserve and complete Reaction Roles	Live integration tests.	live	MR-P10 MR-15D	server/routes/reactionRoles.ts	rust/bridge-net/tests/live_messaging.rs server/tests/pg-integration/reaction-roles.pgtest.ts	
+D10-36-11	Reaction Roles and Marketplace / Complete Marketplace	Themes.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-12	Reaction Roles and Marketplace / Complete Marketplace	Plugins.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts server/plugins/installedPlugins.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-13	Reaction Roles and Marketplace / Complete Marketplace	Bots.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts server/routes/bot-marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-14	Reaction Roles and Marketplace / Complete Marketplace	Games.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-15	Reaction Roles and Marketplace / Complete Marketplace	Community templates.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-16	Reaction Roles and Marketplace / Complete Marketplace	Search.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-17	Reaction Roles and Marketplace / Complete Marketplace	Categories.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-18	Reaction Roles and Marketplace / Complete Marketplace	Filtering.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-19	Reaction Roles and Marketplace / Complete Marketplace	Package metadata.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-20	Reaction Roles and Marketplace / Complete Marketplace	Version management.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-21	Reaction Roles and Marketplace / Complete Marketplace	Compatibility checks.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-22	Reaction Roles and Marketplace / Complete Marketplace	Permission manifests.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-23	Reaction Roles and Marketplace / Complete Marketplace	Integrity verification.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-24	Reaction Roles and Marketplace / Complete Marketplace	Signature verification.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-25	Reaction Roles and Marketplace / Complete Marketplace	Publisher verification.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-26	Reaction Roles and Marketplace / Complete Marketplace	Safe installation.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-27	Reaction Roles and Marketplace / Complete Marketplace	Safe updates.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-28	Reaction Roles and Marketplace / Complete Marketplace	Safe removal.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-29	Reaction Roles and Marketplace / Complete Marketplace	Reporting.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-30	Reaction Roles and Marketplace / Complete Marketplace	Moderation.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-31	Reaction Roles and Marketplace / Complete Marketplace	Malicious-package revocation.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts server/plugins/installedPlugins.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-32	Reaction Roles and Marketplace / Complete Marketplace	Sandboxed execution.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts server/plugins/installedPlugins.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-33	Reaction Roles and Marketplace	Do not remove these features because their implementation is incomplete.	rule	MR-P10 MR-15D			
+D10-36-34	Reaction Roles and Marketplace	No real payments or commercial publishing without approval.	rule	MR-P10 MR-15D			
+D10-37-01	Production readiness and legal requirements / Preserve and complete	GDPR.	unchecked	MR-14L			
+D10-37-02	Production readiness and legal requirements / Preserve and complete	KVKK.	unchecked	MR-14L			
+D10-37-03	Production readiness and legal requirements / Preserve and complete	DSA.	unchecked	MR-14L			
+D10-37-04	Production readiness and legal requirements / Preserve and complete	Applicable child privacy and safety requirements.	unchecked	MR-14L			
+D10-37-05	Production readiness and legal requirements / Preserve and complete	Privacy policy.	unchecked	MR-14L-01			
+D10-37-06	Production readiness and legal requirements / Preserve and complete	Terms of service.	unchecked	MR-14L-02			
+D10-37-07	Production readiness and legal requirements / Preserve and complete	Community guidelines.	unchecked	MR-14L-03			
+D10-37-08	Production readiness and legal requirements / Preserve and complete	Cookie policy.	unchecked	MR-14L-04			
+D10-37-09	Production readiness and legal requirements / Preserve and complete	Data retention.	unchecked	MR-14L			
+D10-37-10	Production readiness and legal requirements / Preserve and complete	Copyright procedures.	unchecked	MR-14L			
+D10-37-11	Production readiness and legal requirements / Preserve and complete	Counter-notice procedures.	unchecked	MR-14L			
+D10-37-12	Production readiness and legal requirements / Preserve and complete	Consent management.	unchecked	MR-14L-07			
+D10-37-13	Production readiness and legal requirements / Preserve and complete	Data access.	unchecked	MR-14L			
+D10-37-14	Production readiness and legal requirements / Preserve and complete	Data export.	unchecked	MR-14L			
+D10-37-15	Production readiness and legal requirements / Preserve and complete	Data deletion.	unchecked	MR-14L			
+D10-37-16	Production readiness and legal requirements / Preserve and complete	Processor documentation.	unchecked	MR-14L			
+D10-37-17	Production readiness and legal requirements / Preserve and complete	International transfer documentation.	unchecked	MR-14L			
+D10-37-18	Production readiness and legal requirements / Preserve and complete	Breach notification procedures.	unchecked	MR-14L			
+D10-37-19	Production readiness and legal requirements	Legal documents remain drafts until qualified legal review.	unchecked	MR-14L			
+D10-37-20	Production readiness and legal requirements	Do not claim legal certification or regulatory compliance without appropriate verification.	unchecked	MR-14L			
+D10-38-01	Trust and safety / Complete	Child safety.	unchecked	MR-14T-01			
+D10-38-02	Trust and safety / Complete	Age-appropriate defaults.	unchecked	MR-14T-02			
+D10-38-03	Trust and safety / Complete	Unwanted contact protection.	unchecked	MR-14T-03			
+D10-38-04	Trust and safety / Complete	Grooming prevention.	unchecked	MR-14T-04			
+D10-38-05	Trust and safety / Complete	Blocking.	unchecked	MR-14T			
+D10-38-06	Trust and safety / Complete	Reporting.	unchecked	MR-14T			
+D10-38-07	Trust and safety / Complete	Anti-spam.	unchecked	MR-14T			
+D10-38-08	Trust and safety / Complete	Anti-raid.	unchecked	MR-14T			
+D10-38-09	Trust and safety / Complete	Harmful-link warnings.	unchecked	MR-14T-07			
+D10-38-10	Trust and safety / Complete	Abuse detection.	unchecked	MR-14A-05			
+D10-38-11	Trust and safety / Complete	Moderation accountability.	unchecked	MR-14T-08			
+D10-38-12	Trust and safety / Complete	Appeals.	unchecked	MR-14T			
+D10-38-13	Trust and safety / Complete	Human review.	unchecked	MR-14T-10			
+D10-38-14	Trust and safety / Complete	Applicable parental controls.	unchecked	MR-14T			
+D10-38-15	Trust and safety / Complete	Privacy-preserving safety mechanisms.	unchecked	MR-14T-11			
+D10-38-16	Trust and safety	Avoid invasive surveillance and encryption backdoors.	unchecked	MR-14T			
+D10-39-01	Infrastructure and operations / Complete	Independent public status page.	unchecked	MR-14I-01			
+D10-39-02	Infrastructure and operations / Complete	Regional service status.	unchecked	MR-14I			
+D10-39-03	Infrastructure and operations / Complete	Messaging health.	unchecked	MR-14I			
+D10-39-04	Infrastructure and operations / Complete	Voice and video health.	unchecked	MR-14I			
+D10-39-05	Infrastructure and operations / Complete	Media health.	unchecked	MR-14I			
+D10-39-06	Infrastructure and operations / Complete	Maintenance announcements.	unchecked	MR-14I			
+D10-39-07	Infrastructure and operations / Complete	Incident records.	unchecked	MR-14I-02			
+D10-39-08	Infrastructure and operations / Complete	Incident subscriptions.	unchecked	MR-14I			
+D10-39-09	Infrastructure and operations / Complete	Postmortems.	unchecked	MR-14I			
+D10-39-10	Infrastructure and operations / Complete	Operational runbooks.	unchecked	MR-14I			
+D10-39-11	Infrastructure and operations / Complete	Disaster recovery.	unchecked	MR-14I			
+D10-39-12	Infrastructure and operations / Complete	DDoS protection preparation.	unchecked	MR-14I-04			
+D10-39-13	Infrastructure and operations / Complete	Credential-stuffing protection.	unchecked	MR-14I-06			
+D10-39-14	Infrastructure and operations / Complete	Bot-abuse protection.	unchecked	MR-14I			
+D10-39-15	Infrastructure and operations / Complete	Distributed rate limiting.	unchecked	MR-14I-05			
+D10-39-16	Infrastructure and operations / Complete	Resource-exhaustion protection.	unchecked	MR-14I			
+D10-39-17	Infrastructure and operations / Complete	Regional failover.	unchecked	MR-14I-08			
+D10-39-18	Infrastructure and operations / Complete	Replication.	unchecked	MR-14I-09			
+D10-39-19	Infrastructure and operations / Complete	PITR.	unchecked	MR-14I			
+D10-39-20	Infrastructure and operations / Complete	Safe deployment.	unchecked	MR-14I			
+D10-39-21	Infrastructure and operations / Complete	Rollback.	unchecked	MR-14I			
+D10-39-22	Infrastructure and operations / Complete	Supply-chain security.	unchecked	MR-14I			
+D10-39-23	Infrastructure and operations	Perform load tests only against authorized environments.	unchecked	MR-14I			
+D10-40-01	Developer ecosystem / Complete	Public developer portal.	unchecked	MR-15D			
+D10-40-02	Developer ecosystem / Complete	Rust SDK.	unchecked	MR-15D			
+D10-40-03	Developer ecosystem / Complete	TypeScript SDK.	unchecked	MR-15D			
+D10-40-04	Developer ecosystem / Complete	Bot SDK.	unchecked	MR-15D-03			
+D10-40-05	Developer ecosystem / Complete	Game SDK.	unchecked	MR-5P-09 MR-15D-04			
+D10-40-06	Developer ecosystem / Complete	Plugin SDK.	unchecked	MR-15D-05			
+D10-40-07	Developer ecosystem / Complete	Webhooks.	unchecked	MR-15D-06			
+D10-40-08	Developer ecosystem / Complete	API documentation.	unchecked	MR-15D			
+D10-40-09	Developer ecosystem / Complete	API versioning.	unchecked	MR-15D-07			
+D10-40-10	Developer ecosystem / Complete	Permission scopes.	unchecked	MR-15D-08			
+D10-40-11	Developer ecosystem / Complete	Rate limits.	unchecked	MR-15D			
+D10-40-12	Developer ecosystem / Complete	Developer examples.	unchecked	MR-15D-09			
+D10-40-13	Developer ecosystem / Complete	Sandbox environments.	unchecked	MR-15D			
+D10-40-14	Developer ecosystem / Complete	Package signing.	unchecked	MR-15D			
+D10-40-15	Developer ecosystem / Complete	Revocation.	unchecked	MR-15D			
+D10-40-16	Developer ecosystem / Complete	Compatibility testing.	unchecked	MR-15D			
+D10-40-17	Developer ecosystem / Complete	Marketplace foundations.	unchecked	MR-15D-11			
+D10-40-18	Developer ecosystem	Maintain secure defaults and clear developer documentation.	unchecked	MR-15D			
+D10-41-01	Economics and sustainability / Preserve adjustable cost models for	100 users.	unchecked	MR-15C-01			
+D10-41-02	Economics and sustainability / Preserve adjustable cost models for	1,000 users.	unchecked	MR-15C-02			
+D10-41-03	Economics and sustainability / Preserve adjustable cost models for	10,000 users.	unchecked	MR-15C-03			
+D10-41-04	Economics and sustainability / Preserve adjustable cost models for	100,000 users.	unchecked	MR-15C-04			
+D10-41-05	Economics and sustainability / Preserve adjustable cost models for	1,000,000 users.	unchecked	MR-15C-05			
+D10-41-06	Economics and sustainability / Include	Compute.	unchecked	MR-15C			
+D10-41-07	Economics and sustainability / Include	Databases.	unchecked	MR-15C			
+D10-41-08	Economics and sustainability / Include	Storage.	unchecked	MR-15C			
+D10-41-09	Economics and sustainability / Include	CDN.	unchecked	MR-15C			
+D10-41-10	Economics and sustainability / Include	Voice.	unchecked	MR-15C			
+D10-41-11	Economics and sustainability / Include	Video.	unchecked	MR-15C			
+D10-41-12	Economics and sustainability / Include	TURN.	unchecked	MR-15C			
+D10-41-13	Economics and sustainability / Include	SFU.	unchecked	MR-15C			
+D10-41-14	Economics and sustainability / Include	Backups.	unchecked	MR-15C			
+D10-41-15	Economics and sustainability / Include	Monitoring.	unchecked	MR-15C			
+D10-41-16	Economics and sustainability / Include	Security.	unchecked	MR-15C			
+D10-41-17	Economics and sustainability / Include	Optional AI.	unchecked	MR-15C			
+D10-41-18	Economics and sustainability / Include	Support.	unchecked	MR-15C			
+D10-41-19	Economics and sustainability / Include	Regional infrastructure.	unchecked	MR-15C			
+D10-41-20	Economics and sustainability	Distinguish measured costs from estimates.	unchecked	MR-15C			
+D10-41-21	Economics and sustainability	Preserve free essential communication, security, privacy and accessibility.	unchecked	MR-15C			
+D10-41-22	Economics and sustainability	Evaluate optional premium storage, cosmetics, creator tools, community features, workspace features and enterprise services.	unchecked	MR-15C			
+D10-41-23	Economics and sustainability	No invasive advertising, personal-data sales or pay-to-win mechanisms.	unchecked	MR-15C			
+D10-41-24	Economics and sustainability	Do not purchase or activate commercial services without owner approval.	unchecked	MR-15C			
+D10-42-01	Branding and product identity / Complete original Bridge branding proposals	Logo.	unchecked	MR-15B			
+D10-42-02	Branding and product identity / Complete original Bridge branding proposals	Application icons.	unchecked	MR-15B-02			
+D10-42-03	Branding and product identity / Complete original Bridge branding proposals	Light variants.	unchecked	MR-15B			
+D10-42-04	Branding and product identity / Complete original Bridge branding proposals	Dark variants.	unchecked	MR-15B			
+D10-42-05	Branding and product identity / Complete original Bridge branding proposals	Monochrome variants.	unchecked	MR-15B			
+D10-42-06	Branding and product identity / Complete original Bridge branding proposals	Typography.	unchecked	MR-15B-04			
+D10-42-07	Branding and product identity / Complete original Bridge branding proposals	Color palette.	unchecked	MR-15B			
+D10-42-08	Branding and product identity / Complete original Bridge branding proposals	Brand guidelines.	unchecked	MR-15B-09			
+D10-42-09	Branding and product identity / Complete original Bridge branding proposals	Empty-state design.	unchecked	MR-15B			
+D10-42-10	Branding and product identity / Complete original Bridge branding proposals	Startup experience.	unchecked	MR-15B			
+D10-42-11	Branding and product identity / Complete original Bridge branding proposals	Message sounds.	unchecked	MR-15B			
+D10-42-12	Branding and product identity / Complete original Bridge branding proposals	Call sounds.	unchecked	MR-15B-07			
+D10-42-13	Branding and product identity / Complete original Bridge branding proposals	Mention sounds.	unchecked	MR-15B			
+D10-42-14	Branding and product identity / Complete original Bridge branding proposals	Connection sounds.	unchecked	MR-15B			
+D10-42-15	Branding and product identity / Complete original Bridge branding proposals	Accessible sound alternatives.	unchecked	MR-15B			
+D10-42-16	Branding and product identity / Complete original Bridge branding proposals	Licensing verification.	unchecked	MR-15B			
+D10-42-17	Branding and product identity	Preserve the current default identity until owner approval.	unchecked	MR-15B			
+D10-42-18	Branding and product identity	Avoid copying competitor branding.	unchecked	MR-15B			
+D10-43-01	Experience Lab and competitive evaluation / Preserve the previously approved Experience Lab scope	Onboarding evaluation.	unchecked	MR-14R			
+D10-43-02	Experience Lab and competitive evaluation / Preserve the previously approved Experience Lab scope	Usability testing.	unchecked	MR-14R			
+D10-43-03	Experience Lab and competitive evaluation / Preserve the previously approved Experience Lab scope	Accessibility testing.	unchecked	MR-14R			
+D10-43-04	Experience Lab and competitive evaluation / Preserve the previously approved Experience Lab scope	Task-completion measurements.	unchecked	MR-14R			
+D10-43-05	Experience Lab and competitive evaluation / Preserve the previously approved Experience Lab scope	User feedback.	unchecked	MR-14R			
+D10-43-06	Experience Lab and competitive evaluation / Preserve the previously approved Experience Lab scope	Privacy-safe diagnostic collection.	unchecked	MR-14R			
+D10-43-07	Experience Lab and competitive evaluation / Preserve the previously approved Experience Lab scope	Feedback redaction.	unchecked	MR-14R			
+D10-43-08	Experience Lab and competitive evaluation / Preserve the previously approved Experience Lab scope	Competitive benchmarking.	unchecked	MR-14R			
+D10-43-09	Experience Lab and competitive evaluation / Preserve the previously approved Experience Lab scope	Documented hardware.	unchecked	MR-14R			
+D10-43-10	Experience Lab and competitive evaluation / Preserve the previously approved Experience Lab scope	Equivalent workloads.	unchecked	MR-14R			
+D10-43-11	Experience Lab and competitive evaluation / Preserve the previously approved Experience Lab scope	Reproducible measurements.	unchecked	MR-14R			
+D10-43-12	Experience Lab and competitive evaluation	Do not recruit external participants without approval.	unchecked	MR-14R			
+D10-43-13	Experience Lab and competitive evaluation	Do not claim Bridge is superior to competing products without comparable evidence.	unchecked	MR-14R			
+D10-44-01	Release and support preparation / Complete	Internal testing.	unchecked	MR-14R			
+D10-44-02	Release and support preparation / Complete	Closed alpha.	unchecked	MR-14R			
+D10-44-03	Release and support preparation / Complete	Closed beta.	unchecked	MR-14R			
+D10-44-04	Release and support preparation / Complete	Public beta.	unchecked	MR-14R			
+D10-44-05	Release and support preparation / Complete	Release candidates.	unchecked	MR-14R			
+D10-44-06	Release and support preparation / Complete	Stable release acceptance.	unchecked	MR-14R			
+D10-44-07	Release and support preparation / Complete	Native installers.	unchecked	MR-14R-01			
+D10-44-08	Release and support preparation / Complete	Upgrade.	unchecked	MR-14R			
+D10-44-09	Release and support preparation / Complete	Repair.	unchecked	MR-14R			
+D10-44-10	Release and support preparation / Complete	Uninstall.	unchecked	MR-14R			
+D10-44-11	Release and support preparation / Complete	Signed distribution.	unchecked	MR-14R			
+D10-44-12	Release and support preparation / Complete	Update integrity.	unchecked	MR-14R-05			
+D10-44-13	Release and support preparation / Complete	Reproducible builds where practical.	unchecked	MR-10S-04			
+D10-44-14	Release and support preparation / Complete	Platform acceptance.	unchecked	MR-14R			
+D10-44-15	Release and support preparation / Complete	Onboarding.	unchecked	MR-14R-08			
+D10-44-16	Release and support preparation / Complete	Help center.	unchecked	MR-14R			
+D10-44-17	Release and support preparation / Complete	FAQ.	unchecked	MR-14R			
+D10-44-18	Release and support preparation / Complete	Support tickets.	unchecked	MR-14R			
+D10-44-19	Release and support preparation / Complete	Account recovery guidance.	unchecked	MR-14R			
+D10-44-20	Release and support preparation / Complete	Troubleshooting.	unchecked	MR-14R			
+D10-44-21	Release and support preparation / Complete	Migration guides.	unchecked	MR-14R			
+D10-44-22	Release and support preparation / Complete	Self-hosting documentation.	unchecked	MR-14R			
+D10-44-23	Release and support preparation / Complete	Changelog.	unchecked	MR-14R			
+D10-44-24	Release and support preparation / Complete	Localization.	unchecked	MR-14R			
+D10-44-25	Release and support preparation / Complete	Vulnerability disclosure.	unchecked	MR-14R			
+D10-44-26	Release and support preparation / Complete	Independent audit preparation.	unchecked	MR-10S-11			
+D10-44-27	Release and support preparation	Define explicit entry and exit criteria for every release stage.	unchecked	MR-14R			
+D10-44-28	Release and support preparation	Do not publish releases or recruit external users without approval.	unchecked	MR-14R			
+D10-45-01	Complete cross-platform acceptance / Preserve full platform coverage	Windows.	unchecked	MR-14R			
+D10-45-02	Complete cross-platform acceptance / Preserve full platform coverage	Linux.	unchecked	MR-14R			
+D10-45-03	Complete cross-platform acceptance / Preserve full platform coverage	macOS.	unchecked	MR-14R			
+D10-45-04	Complete cross-platform acceptance / Preserve full platform coverage	Android.	unchecked	MR-14R			
+D10-45-05	Complete cross-platform acceptance / Preserve full platform coverage	iOS.	unchecked	MR-14R			
+D10-45-06	Complete cross-platform acceptance / Preserve full platform coverage	Chromium.	unchecked	MR-14R			
+D10-45-07	Complete cross-platform acceptance / Preserve full platform coverage	Firefox.	unchecked	MR-14R			
+D10-45-08	Complete cross-platform acceptance / Preserve full platform coverage	WebKit.	unchecked	MR-14R			
+D10-45-09	Complete cross-platform acceptance / Preserve full platform coverage	X11.	unchecked	MR-14R			
+D10-45-10	Complete cross-platform acceptance / Preserve full platform coverage	Wayland.	unchecked	MR-14R			
+D10-45-11	Complete cross-platform acceptance / Preserve full platform coverage	ARM64.	unchecked	MR-14R			
+D10-45-12	Complete cross-platform acceptance / Preserve full platform coverage	x86-64.	unchecked	MR-14R			
+D10-45-13	Complete cross-platform acceptance / Complete actual verification of	Application startup.	unchecked	MR-14R			
+D10-45-14	Complete cross-platform acceptance / Complete actual verification of	Rendering.	unchecked	MR-14R			
+D10-45-15	Complete cross-platform acceptance / Complete actual verification of	GPU acceleration.	unchecked	MR-14R			
+D10-45-16	Complete cross-platform acceptance / Complete actual verification of	Display refresh rates.	unchecked	MR-14R			
+D10-45-17	Complete cross-platform acceptance / Complete actual verification of	Multi-monitor operation.	unchecked	MR-14R			
+D10-45-18	Complete cross-platform acceptance / Complete actual verification of	Keyboard and mouse.	unchecked	MR-14R			
+D10-45-19	Complete cross-platform acceptance / Complete actual verification of	Touch input.	unchecked	MR-14R			
+D10-45-20	Complete cross-platform acceptance / Complete actual verification of	Accessibility.	unchecked	MR-14R			
+D10-45-21	Complete cross-platform acceptance / Complete actual verification of	Operating-system key stores.	unchecked	MR-14R			
+D10-45-22	Complete cross-platform acceptance / Complete actual verification of	Notifications.	unchecked	MR-6U-08			
+D10-45-23	Complete cross-platform acceptance / Complete actual verification of	Messaging.	unchecked	MR-14R			
+D10-45-24	Complete cross-platform acceptance / Complete actual verification of	E2EE.	unchecked	MR-14R			
+D10-45-25	Complete cross-platform acceptance / Complete actual verification of	Voice.	unchecked	MR-14R			
+D10-45-26	Complete cross-platform acceptance / Complete actual verification of	Video.	unchecked	MR-14R			
+D10-45-27	Complete cross-platform acceptance / Complete actual verification of	Screen sharing.	unchecked	MR-14R			
+D10-45-28	Complete cross-platform acceptance / Complete actual verification of	Games.	unchecked	MR-14R			
+D10-45-29	Complete cross-platform acceptance / Complete actual verification of	File transfers.	unchecked	MR-14R			
+D10-45-30	Complete cross-platform acceptance / Complete actual verification of	Recovery.	unchecked	MR-14R			
+D10-45-31	Complete cross-platform acceptance / Complete actual verification of	Installers.	unchecked	MR-14R			
+D10-45-32	Complete cross-platform acceptance / Complete actual verification of	Updates.	unchecked	MR-14R			
+D10-45-33	Complete cross-platform acceptance / Complete actual verification of	Battery behavior.	unchecked	MR-14R			
+D10-45-34	Complete cross-platform acceptance / Complete actual verification of	Thermal behavior.	unchecked	MR-14R			
+D10-45-35	Complete cross-platform acceptance	Compilation alone does not establish functional parity.	unchecked	MR-14R			
+D10-45-36	Complete cross-platform acceptance	Use physical devices where required.	unchecked	MR-14R			
+D10-45-37	Complete cross-platform acceptance	Continue all unblocked work while recording hardware-dependent acceptance gaps.	unchecked	MR-14R			
+D10-46-01	Test and quality requirements	Preserve every existing quality gate and acceptance threshold.	unchecked	MR-14R			
+D10-46-02	Test and quality requirements / Maintain	Server coverage requirements, including the existing 91% threshold where applicable.	unchecked	MR-14R			
+D10-46-03	Test and quality requirements / Maintain	Client coverage requirements, including the existing 90% threshold where applicable.	unchecked	MR-14R			
+D10-46-04	Test and quality requirements / Maintain	Existing audio timing thresholds, including the documented 2 ms and 5 ms requirements.	unchecked	MR-14R			
+D10-46-05	Test and quality requirements / Maintain	Existing MEDIA-11 acceptance thresholds.	unchecked	MR-14R			
+D10-46-06	Test and quality requirements / Maintain	Existing security tests.	unchecked	MR-14R			
+D10-46-07	Test and quality requirements / Maintain	Existing mutation tests.	unchecked	MR-14R			
+D10-46-08	Test and quality requirements / Maintain	Existing integration tests.	unchecked	MR-14R			
+D10-46-09	Test and quality requirements / Maintain	Existing platform acceptance requirements.	unchecked	MR-14R			
+D10-46-10	Test and quality requirements / Maintain	Zero new warnings.	unchecked	MR-14R			
+D10-46-11	Test and quality requirements / Maintain	Zero unjustified skipped tests.	unchecked	MR-14R			
+D10-46-12	Test and quality requirements / Maintain	Zero hidden product failures.	unchecked	MR-14R			
+D10-46-13	Test and quality requirements / Never	Delete tests to obtain green CI.	unchecked	MR-14R			
+D10-46-14	Test and quality requirements / Never	Lower coverage requirements.	unchecked	MR-14R			
+D10-46-15	Test and quality requirements / Never	Weaken assertions.	unchecked	MR-14R			
+D10-46-16	Test and quality requirements / Never	Fabricate measurements.	unchecked	MR-14R			
+D10-46-17	Test and quality requirements / Never	Hide failures.	unchecked	MR-14R			
+D10-46-18	Test and quality requirements / Never	Replace required live tests with mocks.	unchecked	MR-14R			
+D10-46-19	Test and quality requirements / Never	Treat infrastructure failures as successful product tests.	unchecked	MR-14R			
+D10-46-20	Test and quality requirements / Never	Claim completion without evidence.	unchecked	MR-14R			
+D10-46-21	Test and quality requirements	Preserve raw timing data and distinguish host scheduling pauses from product behavior.	unchecked	MR-14R			
+D10-46-22	Test and quality requirements	Use simulated-clock tests where appropriate without replacing required real-world measurements.	unchecked	MR-14R			
+D10-46-23	Test and quality requirements / Distinguish	Not implemented.	unchecked	MR-14R			
+D10-46-24	Test and quality requirements / Distinguish	Partially implemented.	unchecked	MR-14R			
+D10-46-25	Test and quality requirements / Distinguish	Implemented.	unchecked	MR-14R			
+D10-46-26	Test and quality requirements / Distinguish	Automated tests passed.	unchecked	MR-14R			
+D10-46-27	Test and quality requirements / Distinguish	Live integration verified.	unchecked	MR-14R			
+D10-46-28	Test and quality requirements / Distinguish	Physical hardware verified.	unchecked	MR-14R			
+D10-46-29	Test and quality requirements / Distinguish	Independently reviewed.	unchecked	MR-14R			
+D10-46-30	Test and quality requirements / Distinguish	Owner approval pending.	unchecked	MR-14R			
+D10-46-31	Test and quality requirements / Distinguish	External dependency blocked.	unchecked	MR-14R			
+D10-46-32	Test and quality requirements / Distinguish	Production accepted.	unchecked	MR-14R			
+D10-46-33	Test and quality requirements	Do not use unsupported completion percentages.	unchecked	MR-14R			
+D10-47-01	Preserve all previous implementation work	Do not restart, rewrite or remove existing functionality without a demonstrated technical reason.	rule				
+D10-47-02	Preserve all previous implementation work	Inspect current implementation and test evidence before making changes.	rule				
+D10-47-03	Preserve all previous implementation work / Preserve	Existing Rust and GPUI work.	rule				
+D10-47-04	Preserve all previous implementation work / Preserve	Existing native desktop interfaces.	rule				
+D10-47-05	Preserve all previous implementation work / Preserve	Existing server functionality.	rule				
+D10-47-06	Preserve all previous implementation work / Preserve	Existing web functionality.	rule				
+D10-47-07	Preserve all previous implementation work / Preserve	Existing mobile functionality.	rule				
+D10-47-08	Preserve all previous implementation work / Preserve	Existing game implementations.	rule				
+D10-47-09	Preserve all previous implementation work / Preserve	Existing E2EE implementation.	rule				
+D10-47-10	Preserve all previous implementation work / Preserve	Existing performance improvements.	rule				
+D10-47-11	Preserve all previous implementation work / Preserve	Existing database recovery improvements.	rule				
+D10-47-12	Preserve all previous implementation work / Preserve	Existing administrative security improvements.	rule				
+D10-47-13	Preserve all previous implementation work / Preserve	Existing Reaction Roles implementation.	rule				
+D10-47-14	Preserve all previous implementation work / Preserve	Existing moderation appeals.	rule				
+D10-47-15	Preserve all previous implementation work / Preserve	Existing audit-log protections.	rule				
+D10-47-16	Preserve all previous implementation work / Preserve	Existing architecture decisions.	rule				
+D10-47-17	Preserve all previous implementation work / Preserve	Existing documentation and historical evidence.	rule				
+D10-47-18	Preserve all previous implementation work	Resolve regressions and unfinished integration instead of repeatedly rebuilding completed components.	rule				
+D10-48-01	Development autonomy	Continue all previously approved engineering work independently.	rule				
+D10-48-02	Development autonomy / Do not repeatedly ask for permission to	Implement approved features.	rule				
+D10-48-03	Development autonomy / Do not repeatedly ask for permission to	Fix bugs.	rule				
+D10-48-04	Development autonomy / Do not repeatedly ask for permission to	Refactor justified components.	rule				
+D10-48-05	Development autonomy / Do not repeatedly ask for permission to	Optimize performance.	rule				
+D10-48-06	Development autonomy / Do not repeatedly ask for permission to	Install necessary free development dependencies from verified official sources within the existing authorization.	rule				
+D10-48-07	Development autonomy / Do not repeatedly ask for permission to	Run tests.	rule				
+D10-48-08	Development autonomy / Do not repeatedly ask for permission to	Run CI.	rule				
+D10-48-09	Development autonomy / Do not repeatedly ask for permission to	Commit verified work.	rule				
+D10-48-10	Development autonomy / Do not repeatedly ask for permission to	Push verified work to the active development branch.	rule				
+D10-48-11	Development autonomy / Do not repeatedly ask for permission to	Update documentation.	rule				
+D10-48-12	Development autonomy / Do not repeatedly ask for permission to	Continue to the next unfinished requirement.	rule				
+D10-48-13	Development autonomy	Use substantial, coherent development batches.	rule				
+D10-48-14	Development autonomy	Run focused regression tests during implementation and comprehensive acceptance gates at appropriate checkpoints.	rule				
+D10-48-15	Development autonomy	Do not stop after each minor task or planning report.	rule				
+D10-48-16	Development autonomy	If one requirement is blocked, record the blocker and continue independent unblocked work.	rule				
+D10-49-01	Authorization boundaries / Do not	Merge into main without approval.	rule				
+D10-49-02	Authorization boundaries / Do not	Force-push.	rule				
+D10-49-03	Authorization boundaries / Do not	Delete unpreserved work.	rule				
+D10-49-04	Authorization boundaries / Do not	Overwrite another agent's changes.	rule				
+D10-49-05	Authorization boundaries / Do not	Create competing long-lived development branches.	rule				
+D10-49-06	Authorization boundaries / Do not	Purchase services.	rule				
+D10-49-07	Authorization boundaries / Do not	Create paid infrastructure.	rule				
+D10-49-08	Authorization boundaries / Do not	Publish applications.	rule				
+D10-49-09	Authorization boundaries / Do not	Activate real commercial payments.	rule				
+D10-49-10	Authorization boundaries / Do not	Change production credentials.	rule				
+D10-49-11	Authorization boundaries / Do not	Perform unauthorized external load tests.	rule				
+D10-49-12	Authorization boundaries / Do not	Weaken security controls.	rule				
+D10-49-13	Authorization boundaries / Do not	Bypass operating-system permission requirements.	rule				
+D10-49-14	Authorization boundaries / Do not	Enable security-sensitive experimental features without required acceptance.	rule				
+D10-49-15	Authorization boundaries / Do not	Close owner-controlled requirements without approval.	rule				
+D10-49-16	Authorization boundaries	Ask the owner only when a genuine authorization, irreversible action, security decision or external dependency requires intervention.	rule				
+D10-49-17	Authorization boundaries	Preserve the existing development permissions and safety boundaries.	rule				
+D10-50-01	Permanent development continuity	Maintain the current active development branch.	rule				
+D10-50-02	Permanent development continuity	Regularly commit and push verified work.	rule				
+D10-50-03	Permanent development continuity / For each significant development batch, record	Requirement identifiers.	rule				
+D10-50-04	Permanent development continuity / For each significant development batch, record	Completed implementation.	rule				
+D10-50-05	Permanent development continuity / For each significant development batch, record	Changed components.	rule				
+D10-50-06	Permanent development continuity / For each significant development batch, record	Commit hash.	rule				
+D10-50-07	Permanent development continuity / For each significant development batch, record	Code changes.	rule				
+D10-50-08	Permanent development continuity / For each significant development batch, record	Tests.	rule				
+D10-50-09	Permanent development continuity / For each significant development batch, record	CI links.	rule				
+D10-50-10	Permanent development continuity / For each significant development batch, record	Performance measurements.	rule				
+D10-50-11	Permanent development continuity / For each significant development batch, record	Security evidence.	rule				
+D10-50-12	Permanent development continuity / For each significant development batch, record	Remaining work.	rule				
+D10-50-13	Permanent development continuity / For each significant development batch, record	Known failures.	rule				
+D10-50-14	Permanent development continuity / For each significant development batch, record	Hardware limitations.	rule				
+D10-50-15	Permanent development continuity / For each significant development batch, record	External blockers.	rule				
+D10-50-16	Permanent development continuity / For each significant development batch, record	Required owner decisions.	rule				
+D10-50-17	Permanent development continuity / For each significant development batch, record	Exact next development step.	rule				
+D10-50-18	Permanent development continuity	Update the master roadmap, requirements matrix, directives and handoff documents.	rule				
+D10-50-19	Permanent development continuity	Ensure another computer or development agent can continue from the repository without relying on conversation history or memory plugins.	rule				
+D10-51-01	Final mandatory reminder	This document is not a reduced replacement for earlier requirements.	rule				
+D10-51-02	Final mandatory reminder	Every previously approved Bridge requirement remains active, including requirements not explicitly repeated in this reminder.	rule				
+D10-51-03	Final mandatory reminder	If an older project document contains an additional approved requirement, preserve it and add it to the master requirements matrix.	rule				
+D10-51-04	Final mandatory reminder	Do not silently discard historical requirements.	rule				
+D10-51-05	Final mandatory reminder	Do not confuse missing historical text with a cancelled requirement.	rule				
+D10-51-06	Final mandatory reminder	Perform a requirement-by-requirement reconciliation against all available historical sources.	rule				
+D10-51-07	Final mandatory reminder	Report any genuinely unavailable historical requirements explicitly.	rule				
+D10-51-08	Final mandatory reminder	Save this complete reminder in the repository alongside the existing master and supplementary directives.	rule				
+D10-51-09	Final mandatory reminder	Continue the current implementation immediately.	rule				
+D10-51-10	Final mandatory reminder	Prioritize security, data integrity, failing tests, E2EE, native parity, MEDIA-11, reliability and performance before dependent expansion work.	rule				
+D10-51-11	Final mandatory reminder	Complete every remaining approved requirement in dependency-aware order.	rule				
+D10-51-12	Final mandatory reminder	Do not repeatedly stop for routine confirmation.	rule				
+D10-51-13	Final mandatory reminder	Do not restart completed development.	rule				
+D10-51-14	Final mandatory reminder	Do not introduce unrelated projects into Bridge.	rule				
+D10-51-15	Final mandatory reminder	Report all progress in Turkish.	rule				
+D10-51-16	Final mandatory reminder	The objective is complete, evidence-backed implementation of the entire previously approved Bridge development scope, with zero silently abandoned requirements.	rule				

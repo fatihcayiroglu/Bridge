@@ -9,6 +9,14 @@ else; what is dropped keeps its row and says so.
 - The state, the acceptance and the open work belong to the **group**; the rows it names hold the evidence, the
   dependencies and the detail. A single item has a state of its own only where one was checked. An item without one is
   **not thereby claimed to be done**.
+- **Directives 9 and 10, sentence by sentence:** [`requirements/REGISTER.tsv`](requirements/REGISTER.tsv), one row for each, named
+  `D` and the directive, the section, the place (`D10-08-13`). `scripts/requirements-register.js` checks that none is missing, changed
+  or used twice, that the files a row names exist, and that nothing is called tested without a test. `unchecked` means
+  that nobody has compared the row with the program since the register was made; it is not a state of the program. The
+  column `group` leads to the row here that says when it is accepted, what it depends on, and what waits for the owner or for
+  something outside. More than one requirement may lead to one group; none is merged into it.
+- The original scope of P8 to P10 is known word for word: 26 frozen requirements and 28 expanded areas, rows `P8-01` … `P10-06` and
+  `X-P8-A` … `X-P10-I` of `p7-p10-offline/REQUIREMENTS-MATRIX-P8-P10.md`. Not known are the texts of the directives 1 to 7.
 - Older rows stay in force and are not repeated: `p7-p10-offline/REQUIREMENTS-MATRIX-P8-P10.md`, `P7_CLOSURE_REGISTER.md`,
   `p7-p10-offline/CLOSURE-REGISTER.md`.
 
@@ -153,7 +161,7 @@ else; what is dropped keeps its row and says so.
 - **MR-P10-09** Moderation transparency and appeals
 - **MR-P10-10** Public developer APIs
 - **MR-P10-11** Interoperability and portability
-- **MR-P10-12** Plugin and marketplace foundations
+- **MR-P10-12** Plugin and marketplace foundations — server tested ([`MARKETPLACE.md`](MARKETPLACE.md), migration 115); the clients are open
 
 ### MR-5P Bridge Play
 
@@ -278,7 +286,7 @@ else; what is dropped keeps its row and says so.
 - **MR-10S-03** Signed updates and installers
 - **MR-10S-04** Reproducible builds where practical
 - **MR-10S-05** Fuzzing and mutation testing
-- **MR-10S-06** Secure plugin permissions
+- **MR-10S-06** Secure plugin permissions — tested on the server: agreed to in each community, not more than that, only there; off by default
 - **MR-10S-07** Abuse protection
 - **MR-10S-08** Session revocation
 - **MR-10S-09** Secure secret handling
@@ -427,7 +435,7 @@ else; what is dropped keeps its row and says so.
 - **MR-15D-08** Permission scopes
 - **MR-15D-09** Developer examples
 - **MR-15D-10** Sandbox and signing
-- **MR-15D-11** Marketplace foundations
+- **MR-15D-11** Marketplace foundations — see MR-P10-12
 
 ### MR-15B Branding proposals
 

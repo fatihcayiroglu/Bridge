@@ -102,6 +102,13 @@ class BotMarketplaceRepository {
     return { rows: dataRes.rows, total };
   }
 
+  /** Also those that nobody let through yet, these first. */
+  async listForStaff(q: string, limit: number, offset: number): Promise<MarketplaceBotRow[]> {
+    return (await getPoolLike().query<MarketplaceBotRow>(
+      `SELECT * FROM bot_marketplace WHERE $1 = '' OR strpos(LOWER(name), LOWER($1)) > 0 OR strpos(LOWER(id), LOWER($1)) > 0
+        ORDER BY approved, "createdAt" DESC, id LIMIT $2 OFFSET $3`, [q, limit, offset])).rows;
+  }
+
   async findById(botId: string): Promise<MarketplaceBotRow | null> {
     const res = await getPoolLike().query<MarketplaceBotRow>(
       `SELECT * FROM bot_marketplace WHERE id = $1`,
