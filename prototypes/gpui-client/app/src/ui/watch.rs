@@ -4,16 +4,21 @@
 //! What is not shown is not fetched: every way says how much of each picture it needs.
 
 use std::collections::{BTreeSet, HashMap};
+use std::time::{Duration, Instant};
 
 use bridge_voice::{Want, video::VideoKind};
-use gpui::{AnyElement, Bounds, SharedString, WindowBounds, WindowHandle, WindowKind, point, size};
+use gpui::{
+    AnyElement, Bounds, ObjectFit, SharedString, WindowBounds, WindowHandle, WindowKind, point,
+    size,
+};
 
 use super::menu::{Item, Overlay};
 use super::*;
 use crate::appearance::{Dial, Pick};
 use crate::icons::{Icon, icon};
+use crate::layout::{WATCH_ROOM, Watch};
 use crate::state::VoicePerson;
-use crate::video::{Shown, picture};
+use crate::video::{Shown, picture, picture_in};
 
 const PLACE: u64 = 9_000_310;
 /// How wide the floating window is: at least, usually, at most.
@@ -22,6 +27,14 @@ pub(crate) const FLOAT: (f32, f32, f32) = (200., 340., 960.);
 const SHAPE: f32 = 16. / 9.;
 /// Below this height a small picture does.
 const SMALL: f32 = 200.;
+/// What the conversation keeps below the pictures, whatever somebody drags.
+const TALK: f32 = 230.;
+/// Somebody else has to speak this long, and the last one to have been large this long, before the
+/// pictures change places.
+const SPEAKS: Duration = Duration::from_millis(1200);
+const STAYS: Duration = Duration::from_secs(3);
+/// So far the mouse goes before a press is a drag.
+const DRAG: f32 = 6.;
 const VOLUMES: [u8; 6] = [0, 50, 75, 100, 150, 200];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,29 +56,68 @@ const WAYS: [(Way, &str, Icon, Msg); 5] = [
     (Way::Compact, "compact", Icon::Sidebar, Msg::WatchCompact),
 ];
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 enum Hold {
     /// Where in the picture it was taken.
     Move(f32, f32),
     Size,
+    /// The line below the pictures.
+    Border,
+    /// A picture that is put elsewhere: its key, where it was taken, and whether it has moved.
+    Order(String, gpui::Point<Pixels>, bool),
+}
+
+/// Who is large because they speak. It does not jump at every word somebody says.
+#[derive(Debug, Default)]
+struct Steady {
+    who: Option<(String, Instant)>,
+    next: Option<(String, Instant)>,
+}
+
+impl Steady {
+    fn hear(&mut self, speaking: &[&str], now: Instant) {
+        let Some((who, since)) = &self.who else {
+            self.who = speaking.first().map(|key| (key.to_string(), now));
+            return;
+        };
+        let Some(first) = speaking
+            .first()
+            .filter(|_| !speaking.contains(&who.as_str()))
+        else {
+            self.next = None;
+            return;
+        };
+        match &self.next {
+            Some((next, begun)) if speaking.contains(&next.as_str()) => {
+                if now - *begun >= SPEAKS && now - *since >= STAYS {
+                    self.who = Some((next.clone(), now));
+                    self.next = None;
+                }
+            }
+            _ => self.next = Some((first.to_string(), now)),
+        }
+    }
 }
 
 #[derive(Default)]
 pub(super) struct Watching {
-    /// The picture that was made large, by its key.
-    chosen: Option<String>,
+    /// The pictures that are kept large, by their keys.
+    chosen: Vec<String>,
     hidden: BTreeSet<String>,
-    follow: bool,
+    /// How it was arranged before the last change.
+    before: Option<Watch>,
     full: bool,
     /// The window was that large already.
     was_full: bool,
     /// The system has made the window as large as the screen.
     reached: bool,
     /// Who spoke last. They stay large while nobody else speaks.
-    spoke: Option<String>,
+    spoke: Steady,
     now: Vec<Shown>,
     pub(super) tiles: Option<crate::video::VideoTiles>,
     hold: Option<Hold>,
+    /// The picture another one is held over.
+    over: Option<String>,
     /// Where the pictures were drawn last, or where they would be.
     place: Option<Bounds<Pixels>>,
     on_top: Option<WindowHandle<OnTop>>,
@@ -80,42 +132,57 @@ struct Plan {
     small: Vec<usize>,
 }
 
-fn plan(way: Way, shown: &[Shown], hidden: &BTreeSet<String>, main: Option<&str>) -> Plan {
+fn plan(way: Way, shown: &[Shown], hidden: &BTreeSet<String>, main: &[&str]) -> Plan {
     let there: Vec<_> = (0..shown.len())
         .filter(|at| !hidden.contains(&shown[*at].key))
         .collect();
-    let chosen = main.and_then(|key| there.iter().copied().find(|at| shown[*at].key == key));
-    let one = match way {
-        Way::Grid | Way::Full | Way::Compact => chosen,
-        Way::Focus | Way::Theater | Way::Float => chosen.or(there.first().copied()),
-    };
-    let others = || there.iter().copied().filter(|at| Some(*at) != one);
-    match (way, one) {
-        (Way::Float, one) => Plan {
-            large: Vec::from_iter(one),
+    let chosen = |at: &usize| main.contains(&shown[*at].key.as_str());
+    let mut large: Vec<_> = there.iter().copied().filter(chosen).collect();
+    let one_at_least = matches!(way, Way::Focus | Way::Theater | Way::Float);
+    if large.is_empty() && one_at_least {
+        large.extend(there.first());
+    }
+    if way == Way::Float {
+        large.truncate(1);
+        return Plan {
+            large,
+            small: vec![],
+        };
+    }
+    let small: Vec<_> = there.into_iter().filter(|at| !large.contains(at)).collect();
+    match large.is_empty() && way != Way::Compact {
+        true => Plan {
+            large: small,
             small: vec![],
         },
-        (_, Some(one)) => Plan {
-            large: vec![one],
-            small: others().collect(),
-        },
-        (Way::Compact, None) => Plan {
-            large: vec![],
-            small: there,
-        },
-        (_, None) => Plan {
-            large: there,
-            small: vec![],
-        },
+        false => Plan { large, small },
     }
 }
 
+/// Screens or cameras first, then what somebody put into an order, then as they came.
+fn sort(shown: &mut [Shown], watch: &Watch) {
+    let first = |s: &Shown| match watch.first.as_deref() {
+        Some("screens") => s.kind != VideoKind::Screen,
+        Some("cameras") => s.kind != VideoKind::Camera,
+        _ => false,
+    };
+    let place = |s: &Shown| watch.order.iter().position(|key| *key == s.key);
+    shown.sort_by_key(|s| (first(s), place(s).unwrap_or(usize::MAX)));
+}
+
+/// A picture that is large alone has its own shape, so nothing black stands beside it.
+fn shape_of(shown: &Shown) -> f32 {
+    let size = shown.image.size(0);
+    let (wide, high) = (size.width.0.max(1) as f32, size.height.0.max(1) as f32);
+    (wide / high).clamp(0.45, 3.6)
+}
+
 /// How many stand in a line, and how high each is, so that they are as large as `room` allows.
-fn arrange(count: usize, room: (f32, f32), gap: f32) -> (usize, f32) {
+fn arrange(count: usize, room: (f32, f32), gap: f32, shape: f32) -> (usize, f32) {
     let high = |across: usize| {
         let down = count.div_ceil(across) as f32;
         let wide = (room.0 - gap * (across as f32 - 1.)) / across as f32;
-        (wide / SHAPE).min((room.1 - gap * (down - 1.)) / down)
+        (wide / shape).min((room.1 - gap * (down - 1.)) / down)
     };
     let all = (1..=count.max(1)).map(|across| (across, high(across)));
     let best = all.reduce(|a, b| if b.1 > a.1 + 0.5 { b } else { a });
@@ -143,13 +210,30 @@ impl ClientView {
         people.iter().find(|p| Some(p.id.as_str()) == user)
     }
 
-    /// The picture that is large: the one that was chosen, or that of who speaks.
-    fn main_picture(&self) -> Option<&str> {
-        let there = |key: &&String| self.watching.now.iter().any(|s| s.key == **key);
-        let chosen = self.watching.chosen.as_ref().filter(there);
-        let spoke = self.watching.spoke.as_ref().filter(there);
-        let spoke = spoke.filter(|_| self.watching.follow);
-        chosen.or(spoke).map(String::as_str)
+    /// The pictures that are large: those that were chosen, or that of who speaks.
+    fn main_pictures(&self) -> Vec<&str> {
+        let there = |key: &&str| self.watching.now.iter().any(|s| s.key == **key);
+        let chosen = self.watching.chosen.iter().map(String::as_str);
+        let chosen: Vec<_> = chosen.filter(there).collect();
+        if !chosen.is_empty() || !self.state.layout.watch.follow {
+            return chosen;
+        }
+        let spoke = self.watching.spoke.who.as_ref();
+        Vec::from_iter(spoke.map(|(key, _)| key.as_str()).filter(there))
+    }
+
+    /// Changes the arrangement; the one before can be had back.
+    fn arrange_watch(&mut self, change: impl FnOnce(&mut Watch), cx: &mut Context<Self>) {
+        self.watching.before = Some(self.state.layout.watch.clone());
+        self.state.arrange(|l| change(&mut l.watch));
+        cx.notify();
+    }
+
+    /// Puts a picture where another one stands.
+    fn move_picture(&mut self, key: &str, at: &str, cx: &mut Context<Self>) {
+        let shown: Vec<_> = self.watching.now.iter().map(|s| s.key.clone()).collect();
+        let shown: Vec<_> = shown.iter().map(String::as_str).collect();
+        self.arrange_watch(|w| w.put(key, at, &shown), cx);
     }
 
     /// Before the places of the last drawing are forgotten.
@@ -167,6 +251,7 @@ impl ClientView {
     ) -> Option<AnyElement> {
         let grid = self.video_grid.clone()?;
         self.watching.now = grid.update(cx, |g, _| g.take(window));
+        sort(&mut self.watching.now, &self.state.layout.watch);
         self.mind_the_screen(window, cx);
         if self.watching.now.is_empty() {
             return None;
@@ -175,12 +260,13 @@ impl ClientView {
             let person = self.person(s.user.as_deref());
             s.kind == VideoKind::Camera && person.is_some_and(|p| p.speaking)
         };
-        if let Some(who) = self.watching.now.iter().find(speaks) {
-            self.watching.spoke = Some(who.key.clone());
-        }
+        let speaking = self.watching.now.iter().filter(speaks);
+        let speaking: Vec<_> = speaking.map(|s| s.key.clone()).collect();
+        let speaking: Vec<_> = speaking.iter().map(String::as_str).collect();
+        self.watching.spoke.hear(&speaking, Instant::now());
         let way = self.way();
         let shown = &self.watching.now;
-        let plan = plan(way, shown, &self.watching.hidden, self.main_picture());
+        let plan = plan(way, shown, &self.watching.hidden, &self.main_pictures());
 
         let gap = appearance::dial(Dial::VIDEO_GAP);
         let whole = window.viewport_size();
@@ -200,8 +286,22 @@ impl ClientView {
             _ if strip > 0. => high * (part + 0.08),
             _ => high * part,
         };
+        let room = match self.state.layout.watch.room {
+            Some(part) if way != Way::Full => high * part / 100.,
+            _ => room,
+        };
+        // The conversation stays, however large the pictures were made.
+        let top = place.map_or(60., |b| f32::from(b.origin.y));
+        let room = match way {
+            Way::Full => room,
+            _ => room.min(high - top - TALK).max(strip + 2. * gap + 60.),
+        };
         let room = room - 2. * gap - if strip > 0. { strip + gap } else { 0. };
-        let (across, tall) = arrange(plan.large.len(), (wide - 2. * gap, room), gap);
+        let shape = match plan.large[..] {
+            [one] => shape_of(&shown[one]),
+            _ => SHAPE,
+        };
+        let (across, tall) = arrange(plan.large.len(), (wide - 2. * gap, room), gap, shape);
 
         let enough = if tall < SMALL { Want::Small } else { Want::All };
         let mut wants: HashMap<_, _> = (shown.iter())
@@ -226,14 +326,16 @@ impl ClientView {
             return None;
         }
         let large = plan.large.chunks(across).map(|line| {
-            let line = line.iter().map(|at| self.tile(&shown[*at], tall, true, cx));
+            let line = line
+                .iter()
+                .map(|at| self.tile(&shown[*at], (tall * shape, tall), true, cx));
             let line = line.collect::<Vec<_>>();
             div().flex().justify_center().gap(px(gap)).children(line)
         });
         let large = (!floats).then(|| large.collect::<Vec<_>>());
         let small = (strip > 0.).then(|| {
             let line = plan.small.iter();
-            let line = line.map(|at| self.tile(&shown[*at], strip, false, cx));
+            let line = line.map(|at| self.tile(&shown[*at], (strip * SHAPE, strip), false, cx));
             div()
                 .id("videos-small")
                 .flex_none()
@@ -287,8 +389,52 @@ impl ClientView {
             .children(small)
             .children(hidden)
             .when(!floats, |d| d.child(self.watch_tools(cx)))
+            .when(!floats && !full, |d| d.child(self.border(high, cx)))
             .child(a11y::track(PLACE, &self.bounds));
         Some(place.into_any_element())
+    }
+
+    /// The line between the pictures and the conversation: dragged, or moved with the arrow keys.
+    fn border(&self, high: f32, cx: &Context<Self>) -> impl IntoElement {
+        let held = self.watching.hold == Some(Hold::Border);
+        let now = self.border_now(high);
+        let press = Press::new("watch-border", i18n::t(Msg::VideoRoom)).slides(
+            [now, WATCH_ROOM.0, WATCH_ROOM.1, 2.],
+            format!("% {now:.0}"),
+            move |v, step, cx| {
+                let next = v.border_now(high) + step as f32 * 2.;
+                let next = next.clamp(WATCH_ROOM.0, WATCH_ROOM.1);
+                v.arrange_watch(|w| w.room = Some(next), cx)
+            },
+        );
+        let edge = theme::rgb(theme::CHOSEN_EDGE);
+        let look = div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .bottom(px(-3.))
+            .h(px(7.))
+            .cursor_row_resize()
+            .hover(|d| d.bg(edge))
+            .when(held, |d| d.bg(edge));
+        self.press(look, press, cx, |_, _, _| {}).on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|v, _, _, cx| {
+                v.watching.before = Some(v.state.layout.watch.clone());
+                v.watching.hold = Some(Hold::Border);
+                cx.stop_propagation();
+                cx.notify();
+            }),
+        )
+    }
+
+    /// Where the line is, in percent of the window.
+    fn border_now(&self, high: f32) -> f32 {
+        let drawn = self.watching.place.map(|b| f32::from(b.size.height));
+        let room = self.state.layout.watch.room;
+        room.or(drawn.map(|h| h / high * 100.))
+            .unwrap_or(appearance::dial(Dial::VIDEO_ROOM))
+            .clamp(WATCH_ROOM.0, WATCH_ROOM.1)
     }
 
     /// The two buttons over the pictures.
@@ -322,7 +468,13 @@ impl ClientView {
         shown.name.clone().unwrap_or_default()
     }
 
-    fn tile(&self, shown: &Shown, high: f32, large: bool, cx: &Context<Self>) -> AnyElement {
+    fn tile(
+        &self,
+        shown: &Shown,
+        (wide, high): (f32, f32),
+        large: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let person = self.person(shown.user.as_deref());
         let speaks = shown.kind == VideoKind::Camera && person.is_some_and(|p| p.speaking);
         let muted = person.is_some_and(|p| p.muted);
@@ -331,11 +483,15 @@ impl ClientView {
         for word in person.into_iter().flat_map(states) {
             label = format!("{label}, {word}");
         }
-        let on = self.watching.chosen.as_ref() == Some(&shown.key);
+        let on = self.watching.chosen.contains(&shown.key);
         let press = Press::new(format!("video-{}", shown.key), label).on(on);
         let key = shown.key.clone();
         let round = px(appearance::dial(Dial::VIDEO_CORNER));
-        let ring = if speaks {
+        let held =
+            matches!(&self.watching.hold, Some(Hold::Order(key, _, true)) if *key == shown.key);
+        let ring = if self.watching.over.as_ref() == Some(&shown.key) {
+            theme::rgb(theme::CHOSEN_EDGE)
+        } else if speaks {
             theme::rgb(theme::LIVE)
         } else {
             gpui::transparent_black().into()
@@ -378,13 +534,19 @@ impl ClientView {
             .relative()
             .flex_none()
             .h(px(high))
-            .w(px(high * SHAPE))
+            .w(px(wide))
+            .when(held, |d| d.opacity(0.4))
             .rounded(round)
             .overflow_hidden()
             .bg(gpui::rgb(0x000000))
-            .child(picture(
+            .child(picture_in(
                 shown.image.clone(),
                 appearance::dial(Dial::VIDEO_CORNER),
+                match shown.kind {
+                    // Nothing of a screen is cut off: it is there to be read.
+                    VideoKind::Camera if self.state.layout.watch.fill => ObjectFit::Cover,
+                    _ => ObjectFit::Contain,
+                },
             ))
             .child(
                 div()
@@ -400,7 +562,17 @@ impl ClientView {
             user: shown.user.clone().unwrap_or_default(),
             picture: Some(shown.key.clone()),
         };
+        let taken = shown.key.clone();
+        let ordered = self.way() != Way::Float && self.watching.now.len() > 1;
         self.press(look, press, cx, move |v, _, cx| v.enlarge(&key, cx))
+            .when(ordered, |d| {
+                d.on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |v, e: &gpui::MouseDownEvent, _, _| {
+                        v.watching.hold = Some(Hold::Order(taken.clone(), e.position, false));
+                    }),
+                )
+            })
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |v, _, w, cx| {
@@ -411,13 +583,23 @@ impl ClientView {
             .into_any_element()
     }
 
-    /// Makes a picture large, or the large one as it was.
+    /// Makes a picture large, or all as they were.
     fn enlarge(&mut self, key: &str, cx: &mut Context<Self>) {
         let chosen = &mut self.watching.chosen;
-        *chosen = match chosen.as_deref() == Some(key) {
-            true => None,
-            false => Some(key.to_string()),
+        *chosen = match chosen.as_slice() {
+            [one] if one == key => vec![],
+            _ => vec![key.to_string()],
         };
+        cx.notify();
+    }
+
+    /// Keeps a picture large beside those that already are, or no more.
+    fn pin(&mut self, key: &str, cx: &mut Context<Self>) {
+        let chosen = &mut self.watching.chosen;
+        match chosen.iter().position(|k| k == key) {
+            Some(at) => drop(chosen.remove(at)),
+            None => chosen.push(key.to_string()),
+        }
         cx.notify();
     }
 
@@ -496,7 +678,7 @@ impl ClientView {
             Way::Float,
             shown,
             &self.watching.hidden,
-            self.main_picture(),
+            &self.main_pictures(),
         );
         let one = &shown[*plan.large.first()?];
         let at = self.float_place(window.viewport_size());
@@ -535,7 +717,7 @@ impl ClientView {
             .shadow_lg()
             .cursor_move()
             .on_mouse_down(MouseButton::Left, grip)
-            .child(self.tile(one, high, true, cx))
+            .child(self.tile(one, (high * SHAPE, high), true, cx))
             .child(tools)
             .child(corner);
         Some(gpui::deferred(place).with_priority(2).into_any_element())
@@ -551,7 +733,7 @@ impl ClientView {
         let keys: Vec<_> = there.map(|s| s.key.clone()).collect();
         let at = keys.iter().position(|key| key == after);
         let next = at.map_or(0, |at| at + 1) % keys.len().max(1);
-        self.watching.chosen = keys.get(next).cloned();
+        self.watching.chosen = keys.get(next).cloned().into_iter().collect();
         cx.notify();
     }
 
@@ -563,20 +745,46 @@ impl ClientView {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(hold) = self.watching.hold else {
+        let Some(hold) = self.watching.hold.clone() else {
             return;
         };
         if !held {
             self.watching.hold = None;
+            let over = self.watching.over.take();
+            if let (Hold::Order(key, _, true), Some(over)) = (&hold, over) {
+                self.move_picture(key, &over, cx);
+            }
+            cx.notify();
             // Written down once, not for every step on the way.
             return self.state.arrange(|_| {});
+        }
+        match &hold {
+            Hold::Border => {
+                let top = self.watching.place.map_or(px(0.), |b| b.origin.y);
+                let part = (to.y - top) / window.viewport_size().height * 100.;
+                self.state.layout.watch.room = Some(part.clamp(WATCH_ROOM.0, WATCH_ROOM.1));
+                return cx.notify();
+            }
+            Hold::Order(key, from, moved) => {
+                let far = (to.x - from.x).abs().max((to.y - from.y).abs()) > px(DRAG);
+                let is_over = |s: &&Shown| {
+                    let place = self.press_bounds(&format!("video-{}", s.key));
+                    s.key != *key && place.is_some_and(|b| b.contains(&to))
+                };
+                let over = self.watching.now.iter().find(is_over);
+                let over = over.map(|s| s.key.clone()).filter(|_| *moved || far);
+                self.watching.over = over;
+                self.watching.hold = Some(Hold::Order(key.clone(), *from, *moved || far));
+                return cx.notify();
+            }
+            Hold::Move(..) | Hold::Size => {}
         }
         let at = self.float_place(window.viewport_size());
         let (x, y) = (f32::from(at.origin.x), f32::from(at.origin.y));
         let (to_x, to_y) = (f32::from(to.x), f32::from(to.y));
         self.state.layout.float = Some(match hold {
             Hold::Move(dx, dy) => (to_x - dx, to_y - dy, f32::from(at.size.width)),
-            Hold::Size => (x, y, (to_x - x).max((to_y - y) * SHAPE)),
+            _ => (x, y, (to_x - x).max((to_y - y) * SHAPE)),
         });
         cx.notify();
     }
@@ -589,7 +797,7 @@ impl ClientView {
             Way::Float,
             shown,
             &self.watching.hidden,
-            self.main_picture(),
+            &self.main_pictures(),
         );
         plan.large.first().map(|at| &shown[*at])
     }
@@ -678,15 +886,44 @@ impl ClientView {
                 .detail(tick(picked == key))
             })
             .collect();
-        let follow = self.watching.follow;
-        let name = i18n::t(Msg::WatchFollow);
-        items.push(
-            Item::new("watch-follow", Icon::Speaker, name, |v, _, cx| {
-                v.watching.follow = !v.watching.follow;
-                cx.notify();
-            })
-            .detail(tick(follow)),
+        let watch = &self.state.layout.watch;
+        let mut choice = |key: &str, sign, msg, on: bool, change: fn(&mut Watch)| {
+            let run = move |v: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
+                v.arrange_watch(change, cx)
+            };
+            items.push(Item::new(key.to_string(), sign, i18n::t(msg), run).detail(tick(on)));
+        };
+        choice(
+            "watch-follow",
+            Icon::Speaker,
+            Msg::WatchFollow,
+            watch.follow,
+            |w| w.follow = !w.follow,
         );
+        fn first(watch: &mut Watch, kind: &str) {
+            watch.first = match watch.first.as_deref() == Some(kind) {
+                true => None,
+                false => Some(kind.to_string()),
+            };
+        }
+        let now = watch.first.as_deref();
+        choice(
+            "watch-screens",
+            Icon::Screen,
+            Msg::WatchScreensFirst,
+            now == Some("screens"),
+            |w| first(w, "screens"),
+        );
+        choice(
+            "watch-cameras",
+            Icon::Video,
+            Msg::WatchCamerasFirst,
+            now == Some("cameras"),
+            |w| first(w, "cameras"),
+        );
+        choice("watch-fill", Icon::Grid, Msg::WatchFill, watch.fill, |w| {
+            w.fill = !w.fill
+        });
         // Wayland has no such windows.
         if !cfg!(target_os = "linux") {
             let name = i18n::t(Msg::WatchOnTop);
@@ -702,6 +939,28 @@ impl ClientView {
             })
             .detail(menu::keys("Shift+F")),
         );
+        if self.watching.before.is_some() {
+            let name = i18n::t(Msg::WatchUndo);
+            items.push(Item::new("watch-undo", Icon::Reply, name, |v, _, cx| {
+                if let Some(before) = v.watching.before.take() {
+                    v.arrange_watch(|w| *w = before, cx);
+                }
+            }));
+        }
+        let watching = &self.watching;
+        let usual = self.state.layout.watch == Watch::default()
+            && self.state.layout.float.is_none()
+            && watching.chosen.is_empty()
+            && watching.hidden.is_empty();
+        if !usual {
+            let name = i18n::t(Msg::WatchReset);
+            items.push(Item::new("watch-reset", Icon::Retry, name, |v, _, cx| {
+                v.watching.chosen.clear();
+                v.watching.hidden.clear();
+                v.state.layout.float = None;
+                v.arrange_watch(|w| *w = Watch::default(), cx);
+            }));
+        }
         items
     }
 
@@ -719,7 +978,7 @@ impl ClientView {
                 VideoKind::Screen => Icon::Screen,
                 VideoKind::Camera => Icon::Video,
             };
-            let large = self.watching.chosen.as_ref() == Some(key);
+            let large = self.watching.chosen.contains(key);
             let name = i18n::t(if large {
                 Msg::VideoUnpin
             } else {
@@ -730,8 +989,23 @@ impl ClientView {
                 format!("pin-{key}"),
                 sign,
                 name,
-                move |v, _, cx| v.enlarge(&one, cx),
+                move |v, _, cx| v.pin(&one, cx),
             ));
+            let at = now.iter().position(|s| s.key == *key).unwrap_or(0);
+            let before = at.checked_sub(1).and_then(|at| now.get(at));
+            for (to, word, sign, msg) in [
+                (before, "earlier", Icon::Left, Msg::VideoEarlier),
+                (now.get(at + 1), "later", Icon::Right, Msg::VideoLater),
+            ] {
+                let Some(to) = to.map(|s| s.key.clone()) else {
+                    continue;
+                };
+                let (one, name) = (key.clone(), i18n::t(msg));
+                let key = format!("{word}-{key}");
+                items.push(Item::new(key, sign, name, move |v, _, cx| {
+                    v.move_picture(&one, &to, cx)
+                }));
+            }
             let name = i18n::t(if hidden {
                 Msg::VideoShow
             } else {
@@ -843,7 +1117,8 @@ mod tests {
         let all = shown(&["a", "b", "c", "d"]);
         let hidden = BTreeSet::from(["b".to_string()]);
         let of = |way, main| {
-            let plan = plan(way, &all, &hidden, main);
+            let main: Vec<_> = Option::<&str>::into_iter(main).collect();
+            let plan = plan(way, &all, &hidden, &main);
             (plan.large, plan.small)
         };
         assert_eq!(of(Way::Grid, None), (vec![0, 2, 3], vec![]));
@@ -855,7 +1130,60 @@ mod tests {
         assert_eq!(of(Way::Compact, None), (vec![], vec![0, 2, 3]));
         // What is hidden does not come back because it was large.
         assert_eq!(of(Way::Focus, Some("b")), (vec![0], vec![2, 3]));
-        assert!(plan(Way::Focus, &[], &hidden, None).large.is_empty());
+        assert!(plan(Way::Focus, &[], &hidden, &[]).large.is_empty());
+        // Several can be kept large.
+        let two = plan(Way::Grid, &all, &hidden, &["a", "d"]);
+        assert_eq!((two.large, two.small), (vec![0, 3], vec![2]));
+        assert_eq!(plan(Way::Float, &all, &hidden, &["c", "d"]).large, [2]);
+    }
+
+    #[test]
+    fn screens_or_cameras_come_first_and_then_the_own_order() {
+        let mut all = shown(&["a", "b", "c", "d"]);
+        all[2].kind = VideoKind::Screen;
+        let mut watch = Watch {
+            order: vec!["d".into(), "b".into()],
+            ..Watch::default()
+        };
+        let mut keys = |watch: &Watch| {
+            sort(&mut all, watch);
+            all.iter().map(|s| s.key.clone()).collect::<String>()
+        };
+        assert_eq!(keys(&watch), "dbac");
+        watch.first = Some("screens".into());
+        assert_eq!(keys(&watch), "cdba");
+        watch.first = Some("cameras".into());
+        assert_eq!(keys(&watch), "dbac");
+    }
+
+    #[test]
+    fn who_speaks_becomes_large_but_not_at_every_word() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let mut steady = Steady::default();
+        let who = |s: &Steady| s.who.as_ref().unwrap().0.clone();
+        steady.hear(&["a"], at(0));
+        assert_eq!(who(&steady), "a", "the first one at once");
+        for (ms, speaking) in [
+            (500, vec!["b"]),
+            // A short word, then silence: it begins anew.
+            (900, vec![]),
+            (3000, vec!["b"]),
+            (3900, vec!["b", "c"]),
+        ] {
+            steady.hear(&speaking, at(ms));
+            assert_eq!(who(&steady), "a", "at {ms}");
+        }
+        steady.hear(&["c", "b"], at(4300));
+        assert_eq!(who(&steady), "b", "whoever began first");
+        steady.hear(&["c"], at(4400));
+        steady.hear(&["c"], at(6000));
+        assert_eq!(who(&steady), "b", "they were large for too short a time");
+        steady.hear(&["b", "c"], at(6500));
+        steady.hear(&["c"], at(7400));
+        assert_eq!(who(&steady), "b", "who speaks along is not replaced");
+        steady.hear(&["c"], at(8700));
+        assert_eq!(who(&steady), "c");
     }
 
     #[test]
@@ -868,15 +1196,19 @@ mod tests {
             (9, (1600., 900.)),
             (16, (1600., 900.)),
         ] {
-            let (across, high) = arrange(count, room, 8.);
+            let (across, high) = arrange(count, room, 8., SHAPE);
             let down = count.div_ceil(across) as f32;
             let wide = across as f32 * high * SHAPE + 8. * (across as f32 - 1.);
             assert!(wide <= room.0 + 0.1, "{count} in {room:?}");
             assert!(down * high + 8. * (down - 1.) <= room.1 + 0.1, "{count}");
         }
-        assert_eq!(arrange(2, (900., 340.), 8.).0, 2, "beside each other");
-        assert_eq!(arrange(2, (400., 700.), 8.).0, 1, "above each other");
-        assert_eq!(arrange(9, (1600., 900.), 8.).0, 3);
+        assert_eq!(
+            arrange(2, (900., 340.), 8., SHAPE).0,
+            2,
+            "beside each other"
+        );
+        assert_eq!(arrange(2, (400., 700.), 8., SHAPE).0, 1, "above each other");
+        assert_eq!(arrange(9, (1600., 900.), 8., SHAPE).0, 3);
     }
 
     #[gpui::test]
@@ -932,6 +1264,46 @@ mod tests {
         assert_eq!(sink.news(), [("p1".to_string(), Want::Small)]);
         press(cx, face);
         assert_eq!(sink.news(), [("p1".to_string(), Want::All)]);
+
+        // The line below is moved, dragged pictures change places, and both can be undone.
+        let high = |cx: &mut gpui::VisualTestContext| there(cx, screen).unwrap().size.height;
+        let usual = high(cx);
+        view.update_in(cx, |v, window, cx| {
+            v.watching.before = Some(Watch::default());
+            v.watching.hold = Some(Hold::Border);
+            v.drag_video(point(px(600.), px(230.)), true, window, cx);
+            v.drag_video(point(px(600.), px(230.)), false, window, cx);
+        });
+        cx.run_until_parked();
+        assert!(high(cx) < usual, "less room for pictures");
+        view.update_in(cx, |v, window, cx| {
+            v.watching.hold = Some(Hold::Border);
+            v.drag_video(point(px(600.), px(9_000.)), true, window, cx);
+            v.drag_video(point(px(600.), px(9_000.)), false, window, cx);
+        });
+        cx.run_until_parked();
+        let talk = view.read_with(cx, |v, _| v.watching.place.unwrap().bottom());
+        assert!(talk <= px(900. - TALK + 1.), "the conversation stays");
+        let menu = |v: &mut ClientView, key: &str, w: &mut Window, cx: &mut Context<_>| {
+            let item = v.watch_items().into_iter().find(|i| i.key == key);
+            (item.expect("it is offered").run)(v, w, cx);
+        };
+        view.update_in(cx, |v, w, cx| menu(v, "watch-reset", w, cx));
+        cx.run_until_parked();
+        assert_eq!(high(cx), usual);
+        let (from, to) = (there(cx, screen).unwrap(), there(cx, face).unwrap());
+        let mouse = gpui::Modifiers::default();
+        cx.simulate_mouse_down(from.center(), MouseButton::Left, mouse);
+        cx.simulate_mouse_move(to.center(), MouseButton::Left, mouse);
+        cx.simulate_mouse_up(to.center(), MouseButton::Left, mouse);
+        cx.run_until_parked();
+        let (a, b) = (there(cx, screen).unwrap(), there(cx, face).unwrap());
+        assert!(b.right() <= a.left(), "they changed places");
+        assert_eq!(a.size, b.size, "and nothing was made large");
+        view.update_in(cx, |v, w, cx| menu(v, "watch-undo", w, cx));
+        cx.run_until_parked();
+        assert_eq!(there(cx, screen).unwrap(), from);
+        let _ = sink.news();
 
         // A floating one can be dragged but not out of the window, and stays over a panel.
         choose(cx, "float");

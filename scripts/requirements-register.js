@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Every sentence and every list entry of the directives 9 to 15 under a name of its own (docs/requirements/REGISTER.tsv).
+// Every sentence and every list entry of the directives 9 to 17 under a name of its own (docs/requirements/REGISTER.tsv).
 //   node scripts/requirements-register.js            checks that none is missing, changed or used twice
 //   node scripts/requirements-register.js --write    adds the missing ones as "unchecked"; what is there stays as it is
 //   node scripts/requirements-register.js --count    how many are in which state
@@ -34,7 +34,11 @@ const MEDIA = { 7: 'MR-P8 MR-9', 10: 'MR-P8 MR-6A', 11: 'MR-P8 MR-3D MR-8', 13: 
 const FURTHER = { 6: 'MR-P8 MR-9', 8: 'MR-P8 MR-13', 9: 'MR-P8 MR-8', 10: 'MR-P8 MR-14R' };
 // And for directive 15: choosing what to share, and everything around it.
 const CAPTURE_GROUPS = { 8: 'MR-P8 MR-9', 10: 'MR-P8 MR-13', 12: 'MR-P8 MR-8', 13: 'MR-14R', 14: 'MR-14R' };
-const PLACES = { 10: [GROUPS, ''], 11: [LOOKS, 'MR-6U MR-6A'], 12: [EVERYWHERE, 'MR-6U'], 13: [MEDIA, 'MR-P8'], 14: [FURTHER, 'MR-P8'], 15: [CAPTURE_GROUPS, 'MR-P8'] };
+// And for directive 16: the same, down to the details.
+const POLISH = { 9: 'MR-P8 MR-9', 10: 'MR-P8 MR-8', 11: 'MR-14R' };
+// And for directive 17: up to 8K, and the windows around it.
+const LARGE = { 8: 'MR-P8 MR-9', 9: 'MR-P8 MR-8', 10: 'MR-14R' };
+const PLACES = { 10: [GROUPS, ''], 11: [LOOKS, 'MR-6U MR-6A'], 12: [EVERYWHERE, 'MR-6U'], 13: [MEDIA, 'MR-P8'], 14: [FURTHER, 'MR-P8'], 15: [CAPTURE_GROUPS, 'MR-P8'], 16: [POLISH, 'MR-P8'], 17: [LARGE, 'MR-P8'] };
 const groupOf = (one) => { const [groups, otherwise] = PLACES[one.number] || [{}, '']; return groups[one.at] || otherwise; };
 
 /** The requirements of a directive in their order: `[{ id, section, text, entry }]`. */
@@ -49,7 +53,7 @@ function requirements(markdown, number) {
   let list = '';
   let place = 0;
   for (const line of lines) {
-    const heading = /^(\d{1,2})\. ([A-Z][^.]*)$/.exec(line);
+    const heading = /^(\d{1,2})\. (\p{Lu}[^.]*)$/u.exec(line);
     if (heading && Number(heading[1]) === section + 1) { section += 1; title = heading[2]; list = ''; place = 0; continue; }
     if (!line || section === 0) continue;
     const entry = /^(?:\*|\d+\.) (.+)$/.exec(line);
@@ -79,7 +83,7 @@ function read(file = REGISTER) {
   if (head !== COLUMNS.join('\t')) throw new Error('The columns of the register are not the known ones');
   return rows.map((row) => { const cells = row.split('\t'); return Object.fromEntries(COLUMNS.map((name, i) => [name, cells[i] ?? ''])); });
 }
-const wanted = () => { const text = fs.readFileSync(DIRECTIVES, 'utf8'); return [9, 10, 11, 12, 13, 14, 15].flatMap((n) => requirements(text, n)); };
+const wanted = () => { const text = fs.readFileSync(DIRECTIVES, 'utf8'); return [9, 10, 11, 12, 13, 14, 15, 16, 17].flatMap((n) => requirements(text, n)); };
 
 function write() {
   const there = new Map(read().map((row) => [row.id, row]));

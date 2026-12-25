@@ -1,5 +1,6 @@
 //! Company in a voice channel of a loopback lab, for pictures of the client and to try who speaks:
-//! `voice_company URL FILE SECONDS`, with the file of `scripts/look-fixture.mjs`.
+//! `voice_company URL FILE SECONDS [PICTURES]`, with the file of `scripts/look-fixture.mjs`. With a
+//! number, everybody shows cameras and then screens until there are that many.
 //! One speaks (a tone) and shows a test pattern as a camera, one is silent and shows a pattern as a
 //! screen, one is only there, muted, and says how many pictures of whom came and how large they are. Without the video codec of this platform they only talk. Nothing of it is a real microphone, camera or screen.
 
@@ -49,7 +50,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (server, channel) = (lab["server"].as_str(), lab["voice"].as_str());
     let channel = channel.ok_or("no voice channel in the file")?;
     let mut there = vec![];
-    for (at, what) in [(1, "speaks"), (3, "shows"), (4, "listens")] {
+    let everybody = lab["people"].as_array().map_or(0, Vec::len);
+    let mut missing: Option<usize> = args.get(4).map(|n| n.parse()).transpose()?;
+    let company: Vec<_> = match missing {
+        None => vec![(1, "speaks"), (3, "shows"), (4, "listens")],
+        Some(count) => {
+            let some = 1..everybody.min(count + 1);
+            some.map(|at| (at, if at == 1 { "speaks" } else { "silent" }))
+                .collect()
+        }
+    };
+    let people = company.len();
+    for (at, what) in company {
         let one = &lab["people"][at];
         let text = |key: &str| one[key].as_str().unwrap_or_default();
         let api = Api::new(url)?;
@@ -72,6 +84,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         });
+        if let Some(count) = missing {
+            let kinds = [VideoKind::Camera, VideoKind::Screen];
+            let own = if count > people - there.len() { 2 } else { 1 };
+            for kind in kinds.into_iter().take(own.min(count)) {
+                let source = Box::new(PatternSource::new(1280, 720, 15));
+                if VIDEO_CODEC_BUILT {
+                    voice.start_video(kind, source).await?;
+                }
+            }
+            missing = Some(count - own.min(count));
+            there.push(voice);
+            continue;
+        }
         let (kind, wide, high) = match what {
             "speaks" => (VideoKind::Camera, 640, 360),
             "shows" => (VideoKind::Screen, 1280, 720),

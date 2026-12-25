@@ -1190,6 +1190,8 @@ pub struct AppState {
     /// The host's choices for the request on screen.
     pub control_choice: ControlChoice,
     pub capture_error: Option<String>,
+    /// What this person ended; anything else that ends is told.
+    capture_ending: Vec<VideoKind>,
     /// How this person shares, kept on this computer.
     pub share_how: crate::media::How,
     /// Direct/group conversations, threads, attachments and edits (workstream G2).
@@ -3094,19 +3096,16 @@ impl AppState {
 
     /// Shares this. What was shared of the same kind before ends when this one is there.
     pub fn start_capture(&mut self, share: impl Into<Share>) -> Vec<Command> {
-        let share = share.into();
+        let mut share = share.into();
         if self.call.is_some() {
             return self.show_in_call(Some(share));
         }
-        if !self.voice_connected()
-            || !self
-                .capture_targets
-                .choices
-                .iter()
-                .any(|choice| choice.target == share.target)
-        {
+        let mut choices = self.capture_targets.choices.iter();
+        let choice = choices.find(|choice| choice.target == share.target);
+        let Some(choice) = choice.filter(|_| self.voice_connected()) else {
             return vec![];
-        }
+        };
+        share.name.clone_from(&choice.name);
         self.capture_error = None;
         vec![Command::Capture {
             attempt: self.voice_attempt,
@@ -3122,9 +3121,35 @@ impl AppState {
             return vec![];
         }
         self.capture_error = None;
+        self.capture_ending.push(kind);
         vec![Command::Capture {
             attempt: self.voice_attempt,
             action: CaptureAction::Stop(kind),
+        }]
+    }
+
+    /// Nothing is captured until it goes on, and the others see that it rests.
+    pub fn pause_capture(&mut self, kind: VideoKind) -> Vec<Command> {
+        let running = self.capture_status.running(kind);
+        if !self.voice_connected() || running.is_none_or(|r| r.paused) {
+            return vec![];
+        }
+        vec![Command::Capture {
+            attempt: self.voice_attempt,
+            action: CaptureAction::Pause(kind),
+        }]
+    }
+
+    pub fn resume_capture(&mut self, kind: VideoKind) -> Vec<Command> {
+        let running = self.capture_status.running(kind).filter(|r| r.paused);
+        let Some(share) = running.map(|r| r.share.clone()) else {
+            return vec![];
+        };
+        self.capture_error = None;
+        // Asked anew whether it is still there: the list may be old.
+        vec![Command::Capture {
+            attempt: self.voice_attempt,
+            action: CaptureAction::Start(share),
         }]
     }
 
@@ -3703,6 +3728,15 @@ impl AppState {
             }
             NetEvent::CaptureStatus { attempt, status } => {
                 if attempt == self.voice_attempt && self.voice_connected() {
+                    let ending = &mut self.capture_ending;
+                    let before = self.capture_status.running.iter();
+                    let mut gone = before.filter(|r| !status.active(r.share.target.kind()));
+                    let by_itself = gone.find(|r| !ending.contains(&r.share.target.kind()));
+                    if let Some(gone) = by_itself {
+                        let name = &gone.share.name;
+                        self.capture_error = Some(i18n::tf(Msg::ShareEnded, &[("name", name)]));
+                    }
+                    ending.retain(|kind| status.active(*kind));
                     self.capture_status = status;
                 }
                 vec![]
@@ -3740,6 +3774,7 @@ impl AppState {
                         self.clear_talk_keys();
                         self.clear_voice_activity();
                         self.capture_status = CaptureStatus::default();
+                        self.capture_ending.clear();
                         self.capture_error = None;
                     }
                     self.voice = Some(status);

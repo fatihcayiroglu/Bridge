@@ -595,7 +595,7 @@ impl ClientView {
     ) -> gpui::Stateful<gpui::Div> {
         let row = match self.shell.overlay {
             Some(Overlay::Emoji) => EMOJI_COLUMNS as isize,
-            Some(Overlay::Share) => share::COLUMNS as isize,
+            Some(Overlay::Share) => self.share_columns() as isize,
             _ => 1,
         };
         el.key_context(CTX_OVERLAY)

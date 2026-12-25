@@ -442,7 +442,7 @@ fn show(
         && *now == number
         && let Some(pictures) = &open.pictures
     {
-        let source = Box::new(Preview::new(source, pictures.clone(), kind, mirror));
+        let source = Box::new(Preview::new(source, pictures.clone(), kind, move || mirror));
         open.local.show(kind, source).map_err(|e| e.to_string())?;
         return Ok(open.local.showing());
     }

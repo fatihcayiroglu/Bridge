@@ -686,6 +686,7 @@ impl AppState {
                 let showing = call.as_ref().map(|call| call.showing);
                 if let Some(showing) = showing {
                     self.capture_status = CaptureStatus {
+                        running: vec![],
                         camera: showing == Some(VideoKind::Camera),
                         screen: showing == Some(VideoKind::Screen),
                     };

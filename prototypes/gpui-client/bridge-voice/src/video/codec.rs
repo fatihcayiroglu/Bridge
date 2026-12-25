@@ -38,7 +38,7 @@ pub struct EncodedFrame {
     pub captured: Instant,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EncoderConfig {
     pub width: u32,
     pub height: u32,

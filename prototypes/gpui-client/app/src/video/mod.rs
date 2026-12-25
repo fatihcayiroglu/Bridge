@@ -288,7 +288,7 @@ pub(crate) struct Preview {
     to: Arc<VideoSessionSink>,
     id: String,
     kind: VideoKind,
-    mirror: bool,
+    mirror: Box<dyn Fn() -> bool + Send>,
     pictures: u64,
 }
 
@@ -297,7 +297,7 @@ impl Preview {
         source: Box<dyn VideoSource>,
         to: Arc<VideoSessionSink>,
         kind: VideoKind,
-        mirror: bool,
+        mirror: impl Fn() -> bool + Send + 'static,
     ) -> Self {
         // A picture that has ended does not come back under the same name. '~' sorts after the
         // names that the server gives.
@@ -307,7 +307,7 @@ impl Preview {
             to,
             id: format!("~me-{}", SHOWN.fetch_add(1, Ordering::Relaxed)),
             kind,
-            mirror,
+            mirror: Box::new(mirror),
             pictures: 0,
         }
     }
@@ -318,7 +318,7 @@ impl VideoSource for Preview {
         let frame = self.source.next_frame()?;
         // A third of them is enough to see oneself.
         if self.pictures.is_multiple_of(3) {
-            match self.mirror {
+            match self.kind == VideoKind::Camera && (self.mirror)() {
                 true => (self.to).on_video_frame(&self.id, self.kind, &frame.clone().mirrored()),
                 false => self.to.on_video_frame(&self.id, self.kind, &frame),
             }
@@ -401,11 +401,16 @@ pub(crate) fn forget(
 
 /// A picture, whole, in the middle of the place it is given.
 pub(crate) fn picture(image: Arc<RenderImage>, round: f32) -> impl IntoElement {
+    picture_in(image, round, ObjectFit::Contain)
+}
+
+/// `Cover`: no edges, but what does not fit is cut off by whoever holds it.
+pub(crate) fn picture_in(image: Arc<RenderImage>, round: f32, fit: ObjectFit) -> impl IntoElement {
     // Not `img`: that takes the height of the picture's own shape and is cut off.
     gpui::canvas(
         |_, _, _| {},
         move |bounds, _, window, _| {
-            let whole = ObjectFit::Contain.get_bounds(bounds, image.size(0));
+            let whole = fit.get_bounds(bounds, image.size(0));
             let _ = window.paint_image(whole, gpui::Corners::all(gpui::px(round)), image, 0, false);
         },
     )

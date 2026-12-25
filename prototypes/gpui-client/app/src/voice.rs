@@ -23,7 +23,7 @@ use tokio::sync::{mpsc, watch};
 use crate::{
     backend::TalkControl,
     control::Room,
-    media::{self, CaptureAction, CaptureStatus, Share},
+    media::{self, CaptureAction, CaptureStatus, Real, Running, Share, relay::Relay},
     state::{AudioLevels, MediaFlow, MediaLook, NetEvent, VoicePerson, VoicePhase, VoiceUi},
     video::{Preview, VideoSessionSink, VideoTiles},
 };
@@ -100,6 +100,12 @@ pub(crate) trait VoiceDriver: Send + Sync {
         _kind: VideoKind,
     ) -> impl Future<Output = Result<(), String>> + Send {
         async { Ok(()) }
+    }
+    /// Lets go of what is captured, and goes on when it is started again.
+    fn pause_capture(&self, _session: &Self::Session, _kind: VideoKind) {}
+    /// What is shared, and whether it rests.
+    fn shared(&self, _session: &Self::Session) -> Vec<(Share, bool)> {
+        vec![]
     }
     fn reap_capture(&self, _session: &Self::Session) -> impl Future<Output = ()> + Send {
         async {}
@@ -264,6 +270,8 @@ pub(crate) struct NativeSession {
     node: Option<NodeSocket>,
     /// What the others were last told of this person, and to how many it was told.
     told: Mutex<Option<Told>>,
+    /// What is sent, to be changed without the others noticing an end.
+    relays: Mutex<HashMap<VideoKind, Relay>>,
 }
 
 /// Muted, deafened, shares a screen, shows a camera, and how many others there are.
@@ -429,6 +437,7 @@ impl VoiceDriver for NativeVoice {
             video,
             node,
             told: Mutex::default(),
+            relays: Mutex::default(),
         })
     }
 
@@ -494,9 +503,24 @@ impl VoiceDriver for NativeVoice {
         if *cancel.borrow() {
             return Ok(());
         }
-        let mirror = share.how.mirror && kind == VideoKind::Camera;
+        let sends = || {
+            let stats = session.voice.stats();
+            let key = kind.producer_key();
+            stats.video_producers.contains_key(key)
+                && !stats.video_sources_ended.iter().any(|ended| ended == key)
+        };
+        let before = session.relays.lock().unwrap().get(&kind).cloned();
+        let before = before.filter(|_| sends());
+        // Not every system gives a camera away twice, not even to the same program.
+        if let Some(relay) = &before
+            && kind == VideoKind::Camera
+            && !cfg!(target_os = "macos")
+        {
+            relay.pause();
+        }
         let cancelled = Arc::new(AtomicBool::new(false));
         let cancel_on_drop = CaptureCancellation(cancelled.clone());
+        let wanted = share.clone();
         let source = tokio::select! {
             biased;
             _ = cancel.changed() => return Ok(()),
@@ -506,17 +530,24 @@ impl VoiceDriver for NativeVoice {
         };
         drop(cancel_on_drop);
         // The one before stays until the new one is there; without permission nothing is lost.
-        if session
-            .voice
-            .stats()
-            .video_producers
-            .contains_key(kind.producer_key())
+        if let Some(relay) = before
+            && sends()
         {
-            self.stop_capture(session, kind).await?;
+            relay.change(source, wanted);
+            return Ok(());
         }
+        self.stop_capture(session, kind).await?;
+        let (relay, source) = Relay::new(source, wanted);
+        let mirror = relay.clone();
+        session.relays.lock().unwrap().insert(kind, relay);
         let source: Box<dyn bridge_voice::video::VideoSource> = match &session.video {
-            Some(pictures) => Box::new(Preview::new(source, pictures.clone(), kind, mirror)),
-            None => source,
+            Some(pictures) => {
+                let pictures = pictures.clone();
+                Box::new(Preview::new(Box::new(source), pictures, kind, move || {
+                    mirror.mirrored()
+                }))
+            }
+            None => Box::new(source),
         };
         // Keep polling once SDP or signaling can change. A late acknowledgement
         // must still be handled so the server's producer can be closed.
@@ -528,7 +559,19 @@ impl VoiceDriver for NativeVoice {
         Ok(())
     }
 
+    fn pause_capture(&self, session: &Self::Session, kind: VideoKind) {
+        if let Some(relay) = session.relays.lock().unwrap().get(&kind) {
+            relay.pause();
+        }
+    }
+
+    fn shared(&self, session: &Self::Session) -> Vec<(Share, bool)> {
+        let relays = session.relays.lock().unwrap();
+        relays.values().map(Relay::now).collect()
+    }
+
     async fn stop_capture(&self, session: &Self::Session, kind: VideoKind) -> Result<(), String> {
+        session.relays.lock().unwrap().remove(&kind);
         session
             .voice
             .stop_video(kind)
@@ -581,6 +624,46 @@ impl VoiceDriver for NativeVoice {
             }
         }
         stats
+    }
+}
+
+/// What was sent of each producer when it was looked at last.
+type Sent = HashMap<String, (Instant, u64, u64)>;
+
+fn capture_status(
+    stats: &VoiceStats,
+    shared: Vec<(Share, bool)>,
+    sent: &mut Sent,
+) -> CaptureStatus {
+    let producer = |kind: VideoKind| stats.video_producers.get(kind.producer_key());
+    let now = Instant::now();
+    let mut later = Sent::new();
+    let running = shared.into_iter().filter_map(|(share, paused)| {
+        let id = producer(share.target.kind())?;
+        let real = stats.flows.get(id).and_then(|flow| {
+            later.insert(id.clone(), (now, flow.frames, flow.bytes));
+            let (at, frames, bytes) = sent.get(id)?;
+            let took = now.duration_since(*at).as_secs_f64();
+            let each = |now: u64, then: u64| now.saturating_sub(then) as f64 / took.max(0.001);
+            Some(Real {
+                size: flow.size,
+                fps: each(flow.frames, *frames).round() as u32,
+                kbps: (each(flow.bytes, *bytes) * 8. / 1000.).round() as u32,
+            })
+        });
+        Some(Running {
+            share,
+            paused,
+            real: real.filter(|real| real.size != (0, 0)),
+        })
+    });
+    let mut running: Vec<_> = running.collect();
+    running.sort_by_key(|r| r.share.target.kind() == VideoKind::Camera);
+    *sent = later;
+    CaptureStatus {
+        camera: producer(VideoKind::Camera).is_some(),
+        screen: producer(VideoKind::Screen).is_some(),
+        running,
     }
 }
 
@@ -816,6 +899,7 @@ async fn poll_session<D: VoiceDriver>(
     let mut capture: Option<PendingCapture<'_>> = None;
     let mut producer: Option<Pin<Box<dyn Future<Output = ()> + Send + '_>>> = None;
     let mut stops = VecDeque::new();
+    let (mut looks, mut sent, mut status) = (0u32, Sent::new(), CaptureStatus::default());
     loop {
         if capture.is_none()
             && let Some(kind) = stops.pop_front()
@@ -847,6 +931,7 @@ async fn poll_session<D: VoiceDriver>(
                             error: crate::i18n::t(crate::i18n::Msg::ShareAlreadyOpen).into(),
                         });
                     }
+                    CaptureAction::Pause(kind) => driver.pause_capture(session, kind),
                     CaptureAction::Stop(kind) => {
                         if let Some(cancel) = capture.as_ref().and_then(|pending| pending.cancel_open.as_ref()) {
                             cancel.send_replace(true);
@@ -891,14 +976,25 @@ async fn poll_session<D: VoiceDriver>(
                     }
                 }
                 let stats = driver.stats(session);
-                let status = CaptureStatus {
-                    camera: stats.video_producers.contains_key("video"),
-                    screen: stats.video_producers.contains_key("screen"),
-                };
+                // Over a second, or the figures jump.
+                looks += 1;
+                if looks % 2 == 0 {
+                    status = capture_status(&stats, driver.shared(session), &mut sent);
+                } else {
+                    let real = |kind| status.running(kind).and_then(|r| r.real);
+                    let (screen, camera) = (real(VideoKind::Screen), real(VideoKind::Camera));
+                    status = capture_status(&stats, driver.shared(session), &mut sent.clone());
+                    for one in &mut status.running {
+                        one.real = match one.share.target.kind() {
+                            VideoKind::Screen => screen,
+                            VideoKind::Camera => camera,
+                        };
+                    }
+                }
                 let room = room_of(request, generation, &stats);
                 publish_connected(ui, control, request, generation, stats, || {});
                 driver.set_room(Some(room));
-                let _ = ui.send(NetEvent::CaptureStatus { attempt: request.attempt, status });
+                let _ = ui.send(NetEvent::CaptureStatus { attempt: request.attempt, status: status.clone() });
                 if let Some(levels) = driver.levels() {
                     let _ = ui.send(NetEvent::AudioLevels(levels));
                 }

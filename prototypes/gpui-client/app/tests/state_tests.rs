@@ -122,6 +122,44 @@ fn startup_and_navigation_skip_voice_channels() {
     assert_eq!(s.selected_channel, None);
 }
 
+#[test]
+fn a_share_that_ends_by_itself_is_told_and_one_that_was_ended_is_not() {
+    use bridge_gpui_client::media::{CaptureStatus, CaptureTarget, Running, Share};
+    use bridge_voice::video::VideoKind;
+
+    let mut state = ready();
+    let attempt = voice_attempt(state.join_voice("v1"));
+    state.apply(voice_status(attempt, "v1", VoicePhase::Connected));
+    let status = |camera: bool| {
+        let share = Share {
+            name: "Desk".into(),
+            ..CaptureTarget::AnyCamera.into()
+        };
+        let running = Running {
+            share,
+            paused: false,
+            real: None,
+        };
+        let status = CaptureStatus {
+            camera,
+            screen: false,
+            running: if camera { vec![running] } else { vec![] },
+        };
+        NetEvent::CaptureStatus { attempt, status }
+    };
+    state.apply(status(true));
+    assert_eq!(state.stop_capture(VideoKind::Camera).len(), 1);
+    state.apply(status(true));
+    state.apply(status(false));
+    assert_eq!(state.capture_error, None, "it was asked for");
+    state.apply(status(true));
+    state.apply(status(false));
+    let told = state.capture_error.take().expect("it is told");
+    assert!(told.contains("Desk"), "{told}");
+    state.apply(status(false));
+    assert_eq!(state.capture_error, None, "once");
+}
+
 fn voice_attempt(commands: Vec<Command>) -> u64 {
     let [Command::JoinVoice { attempt, .. }] = commands.as_slice() else {
         panic!("expected a single voice join command");
@@ -132,11 +170,15 @@ fn voice_attempt(commands: Vec<Command>) -> u64 {
 #[test]
 fn only_the_connected_attempt_can_start_or_report_capture() {
     use bridge_gpui_client::media::{
-        CaptureAction, CaptureChoice, CaptureChoices, CaptureStatus, CaptureTarget,
+        CaptureAction, CaptureChoice, CaptureChoices, CaptureStatus, CaptureTarget, Running, Share,
     };
     use bridge_voice::video::VideoKind;
 
     let mut state = ready();
+    let named = Share {
+        name: "camera".into(),
+        ..CaptureTarget::AnyCamera.into()
+    };
     let target = CaptureTarget::AnyCamera;
     assert!(state.start_capture(target.clone()).is_empty());
     let old = voice_attempt(state.join_voice("v1"));
@@ -154,12 +196,13 @@ fn only_the_connected_attempt_can_start_or_report_capture() {
         state.start_capture(target.clone()),
         vec![Command::Capture {
             attempt: old,
-            action: CaptureAction::Start(target.clone().into())
+            action: CaptureAction::Start(named.clone())
         },]
     );
     state.apply(NetEvent::CaptureStatus {
         attempt: old,
         status: CaptureStatus {
+            running: vec![],
             camera: true,
             screen: false,
         },
@@ -169,6 +212,44 @@ fn only_the_connected_attempt_can_start_or_report_capture() {
         1,
         "another one takes its place; the driver ends the old one when the new one is there"
     );
+    // It rests and goes on as it was, without being chosen again.
+    let mut rests = |paused| {
+        let running = Running {
+            share: named.clone(),
+            paused,
+            real: None,
+        };
+        state.apply(NetEvent::CaptureStatus {
+            attempt: old,
+            status: CaptureStatus {
+                camera: true,
+                screen: false,
+                running: vec![running],
+            },
+        });
+        let (pause, resume) = (
+            state.pause_capture(VideoKind::Camera),
+            state.resume_capture(VideoKind::Camera),
+        );
+        let (one, none) = if paused {
+            (resume, pause)
+        } else {
+            (pause, resume)
+        };
+        assert!(none.is_empty(), "paused: {paused}");
+        one
+    };
+    let command = |action| {
+        vec![Command::Capture {
+            attempt: old,
+            action,
+        }]
+    };
+    assert_eq!(
+        rests(false),
+        command(CaptureAction::Pause(VideoKind::Camera))
+    );
+    assert_eq!(rests(true), command(CaptureAction::Start(named.clone())));
     assert_eq!(
         state.stop_capture(VideoKind::Camera),
         vec![Command::Capture {
@@ -183,6 +264,7 @@ fn only_the_connected_attempt_can_start_or_report_capture() {
     state.apply(NetEvent::CaptureStatus {
         attempt: old,
         status: CaptureStatus {
+            running: vec![],
             camera: true,
             screen: false,
         },

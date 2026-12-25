@@ -4,6 +4,7 @@
 use bridge_voice::video::{I420Frame, VideoKind, VideoSource};
 
 pub(crate) mod previews;
+pub(crate) mod relay;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum CaptureTarget {
@@ -205,12 +206,18 @@ impl How {
     }
 }
 
+/// All of a screen, across or down, as its parts are counted.
+pub(crate) const PART: u16 = 10_000;
+
 /// What is shared, and how.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Share {
     pub target: CaptureTarget,
+    /// As it was called when it was chosen.
+    pub name: String,
     pub how: How,
-    /// Only this part of a screen, in thousandths: from the left, from the top, how wide, how high.
+    /// Only this part of a screen, in ten thousandths: from the left, from the top, how wide, how
+    /// high.
     pub part: Option<[u16; 4]>,
 }
 
@@ -218,6 +225,7 @@ impl From<CaptureTarget> for Share {
     fn from(target: CaptureTarget) -> Self {
         Self {
             target,
+            name: String::new(),
             how: How::default(),
             part: None,
         }
@@ -255,16 +263,41 @@ pub struct CaptureChoices {
 pub enum CaptureAction {
     Start(Share),
     Stop(VideoKind),
+    /// Lets go of what is captured; the stream stays. `Start` goes on.
+    Pause(VideoKind),
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// What really leaves this computer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Real {
+    pub size: (u32, u32),
+    pub fps: u32,
+    pub kbps: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Running {
+    pub share: Share,
+    pub paused: bool,
+    /// Once there was time to measure.
+    pub real: Option<Real>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CaptureStatus {
     pub camera: bool,
     pub screen: bool,
+    /// What is known about them.
+    pub running: Vec<Running>,
 }
 
 impl CaptureStatus {
-    pub(crate) fn active(self, kind: VideoKind) -> bool {
+    pub(crate) fn running(&self, kind: VideoKind) -> Option<&Running> {
+        let mut running = self.running.iter();
+        running.find(|r| r.share.target.kind() == kind)
+    }
+
+    pub(crate) fn active(&self, kind: VideoKind) -> bool {
         match kind {
             VideoKind::Camera => self.camera,
             VideoKind::Screen => self.screen,
@@ -449,7 +482,7 @@ mod mac {
         macos::{self, Allowed, GONE, MacSource, Screen, Which, Wish},
     };
 
-    use super::{CaptureChoice, CaptureChoices, CaptureTarget, Share};
+    use super::{CaptureChoice, CaptureChoices, CaptureTarget, PART, Share};
     use crate::i18n::{Msg, t, tf};
 
     /// Small pictures while somebody chooses, and the signs of programs.
@@ -559,7 +592,9 @@ mod mac {
                     return Err(t(Msg::ScreenNotAllowed).into());
                 }
                 MacSource::screen(&Wish {
-                    part: share.part.map(|part| part.map(|n| f64::from(n) / 1000.)),
+                    part: share
+                        .part
+                        .map(|part| part.map(|n| f64::from(n) / f64::from(PART))),
                     without_us: share.how.without_us,
                     without_notices: share.how.without_notices,
                     ..Wish::new(which, (size.high * 16 / 9, size.high), size.fps)

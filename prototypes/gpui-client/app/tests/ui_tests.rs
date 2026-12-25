@@ -4120,9 +4120,12 @@ mod presses {
         let cameras = h.button("Kameralar (1)").expect("the cameras");
         h.ask(cameras, Action::Click);
         h.keys("x y z");
-        assert!(h.button("Masa").is_none(), "it does not answer the search");
+        assert!(
+            h.button_like("Masa").is_none(),
+            "it does not answer the search"
+        );
         h.keys("backspace backspace backspace m a s");
-        let camera = h.button("Masa").expect("it answers the search");
+        let camera = h.button("Masa, Kamera").expect("it answers the search");
         h.drain();
         h.ask(camera, Action::Click);
         assert!(h.button("Kameramı önizle").is_some(), "it is still off");
@@ -4131,11 +4134,39 @@ mod presses {
         assert!(!sent.iter().any(started), "choosing is not sharing");
         let start = h.button("Paylaşmaya başla").expect("the start");
         h.ask(start, Action::Click);
-        let action = CaptureAction::Start(CaptureTarget::AnyCamera.into());
+        let action = CaptureAction::Start(bridge_gpui_client::media::Share {
+            name: "Masa".into(),
+            ..CaptureTarget::AnyCamera.into()
+        });
         assert!(h.drain().contains(&Command::Capture { attempt, action }));
         assert!(h.button("Paylaşmaya başla").is_none(), "it closes itself");
         h.view
             .read_with(h.cx, |v, _| assert!(v.state.capture_error.is_none()));
+        // What goes on is named, and can be changed and ended where it is named.
+        let share = bridge_gpui_client::media::Share {
+            name: "Tahta".into(),
+            ..CaptureTarget::AnyCamera.into()
+        };
+        let running = bridge_gpui_client::media::Running {
+            share,
+            paused: false,
+            real: None,
+        };
+        h.feed(NetEvent::CaptureStatus {
+            attempt,
+            status: bridge_gpui_client::media::CaptureStatus {
+                camera: true,
+                screen: false,
+                running: vec![running],
+            },
+        });
+        assert!(h.button("Kaynağı veya kaliteyi değiştir").is_some());
+        let stop = h.button("Kamerayı kapat").expect("the end");
+        h.drain();
+        h.ask(stop, Action::Click);
+        let kind = bridge_voice::video::VideoKind::Camera;
+        let action = CaptureAction::Stop(kind);
+        assert!(h.drain().contains(&Command::Capture { attempt, action }));
     }
 
     #[gpui::test]

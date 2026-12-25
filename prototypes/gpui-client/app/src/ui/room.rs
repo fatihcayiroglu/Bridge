@@ -182,6 +182,7 @@ impl ClientView {
                 .when(!buttons.is_empty(), |d| {
                     d.child(div().flex().flex_wrap().gap_1().children(buttons))
                 })
+                .children(self.share_strip(cx))
                 .children(part)
                 .child(a11y::track(a11y::VOICE_STATUS.0, &self.bounds)),
         )
@@ -307,7 +308,9 @@ impl ClientView {
                 Icon::Close,
             ),
         ] {
-            if self.state.capture_status.active(kind) {
+            // What is known about has a line of its own, with all that can be done with it.
+            let status = &self.state.capture_status;
+            if status.active(kind) && status.running(kind).is_none() {
                 let press = Press::new(id, i18n::t(label));
                 let stop =
                     self.signed_button(press, sign, theme::BAD, true, cx, move |v, _, cx| {

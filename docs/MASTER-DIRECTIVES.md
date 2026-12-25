@@ -21,6 +21,8 @@ where the work stands is in [`DEVELOPMENT-HANDOFF.md`](DEVELOPMENT-HANDOFF.md).
 | 13 | Advanced Native Voice, Video and Screen Sharing | 2026-12-25 | below, unchanged; it adds to 1 to 12 and replaces none of them |
 | 14 | Advanced Media Experience, Responsive Layout and Performance | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 13 and replaces none of them |
 | 15 | Complete Native Media Experience and Capture Refinement | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 14 and replaces none of them |
+| 16 | Screen Sharing, Camera and Media Polish | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 15 and replaces none of them |
+| 17 | Advanced Screen Sharing, 8K Media and UI Refinement | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 16 and replaces none of them |
 
 The texts of 1 to 7 were given in conversations on another computer. No file, commit message or document here
 holds them, so they are not quoted or reconstructed. What was taken from them is the content of `MASTER-ROADMAP.md`,
@@ -3345,3 +3347,296 @@ In Turkish, as it was given.
 > Medya geliştirmeleri tamamlandığında önceki bütün P7–P10 görevlerine otomatik olarak devam et.
 > Hedefimiz Discord'un bir kopyası değil; güvenli, yüksek performanslı, düşük kaynak tüketen, tamamen özelleştirilebilir ve kapsamlı bir sosyal işletim platformu oluşturmaktır.
 > Geliştirmeye devam et. İlerleme raporlarını Türkçe sun.
+
+## 16. Screen sharing, camera and media polish (2026-12-25)
+
+In Turkish, as it was given.
+
+> BRIDGE — DIRECTIVE 16: SCREEN SHARING, CAMERA AND MEDIA POLISH
+> Önceki bütün yönergeler geçerlidir. Bu yönerge mevcut yol haritasının yerine geçmez, onu tamamlar. Rust + GPUI tabanlı yerel istemci üzerinden ilerle. Electron'a yeni özellik ekleme.
+> 1. Paylaşım seçim arayüzü
+>
+> * Dar pencerelerde aşağıda kalan kalite, çözünürlük ve FPS ayarlarının kesilmesini engelle.
+> * Kaydırılabilir içerik ve sabit alt işlem çubuğu oluştur.
+> * Geniş pencerelerde gereksiz boşlukları azalt; kaynak kartlarını dinamik ızgara düzeninde göster.
+> * Pencere boyutuna göre tek ve çift sütunlu yerleşimler arasında geçiş yap.
+> * Kamera, uygulama ve pencere isimlerinin tamamına erişilebilmesini sağla.
+> * Kaynak kartlarına uygulama simgesi, çözünürlük ve kaynak türü ekle.
+> * Klavye navigasyonu, ekran okuyucu desteği ve yüksek DPI uyumluluğunu doğrula.
+> * Açık ve koyu temalarda bütün durumları test et.
+>
+> 2. Profesyonel ekran paylaşımı
+>
+> * Tam ekran, uygulama, pencere ve özel bölge paylaşımını tamamla.
+> * Bölge seçiminde sürükleme, yeniden boyutlandırma ve hassas koordinat desteği sağla.
+> * Çoklu monitörleri, farklı DPI değerlerini ve monitör bağlantısının kesilmesini destekle.
+> * Paylaşım durdurulmadan kaynak değiştirmeyi mümkün kıl.
+> * Paylaşım sırasında çözünürlük, FPS ve kalite profili değiştirilebilsin.
+> * Paylaşımı duraklatma ve devam ettirme desteği ekle.
+> * Aktif paylaşımın hangi kaynaktan yapıldığını açıkça göster.
+> * Paylaşılan pencere kapanırsa güvenli şekilde yayını durdur veya kullanıcıdan yeni kaynak seçmesini iste.
+>
+> 3. Sistem ve uygulama sesi
+>
+> * Mikrofon, sistem sesi ve seçili uygulama sesi için bağımsız kontroller oluştur.
+> * Sistem ve uygulama sesi yakalamayı işletim sisteminin desteklediği ölçüde gerçekleştir.
+> * Desteklenmeyen özellikleri çalışıyormuş gibi gösterme.
+> * Ses seviyesi göstergeleri, hassas ses kaydırıcısı, cihaz testi ve kırpılma önleme ekle.
+> * Yankı engelleme, gürültü azaltma ve otomatik kazanç kontrolünü ölçerek doğrula.
+> * Ses ve görüntü senkronizasyonunu test et.
+> * Kullanıcının açık onayı olmadan sistem sesi paylaşma.
+>
+> 4. Kalite ve performans profilleri
+> Aşağıdaki profilleri gerçek encoder ve ağ davranışına bağla:
+>
+> * Az veri
+> * Dengeli
+> * Yazı ve kod
+> * Oyun ve film
+> * Maksimum kalite
+> * Özel
+>
+> 360p, 480p, 720p, 1080p, 1440p ve 2160p seçeneklerini; 15, 24, 30 ve 60 FPS değerlerini donanım ve bağlantı kapasitesine göre destekle.
+> Daha yüksek FPS değerlerini ancak ölçümler fayda sağladığını gösterirse değerlendir.
+> Her profil için tahmini bant genişliği, gerçek bitrate, çözünürlük, FPS ve kaynak tüketimini göster. Kullanıcıya seçtiği kalite ile gerçekte elde edilen kaliteyi ayrı ayrı bildir.
+> Ağ koşullarına göre adaptif bitrate, çözünürlük ve FPS yönetimi uygula. Ses kalitesini görüntüye göre önceliklendir.
+> 5. Donanımsal hızlandırma
+> Platformlara göre en iyi teknolojileri gerçek ölçümlerle değerlendir:
+>
+> * macOS: ScreenCaptureKit, AVFoundation, VideoToolbox ve Metal.
+> * Windows: Windows Graphics Capture, Media Foundation ve uygun GPU hızlandırma teknolojileri.
+> * Linux: PipeWire, XDG Desktop Portal, VA-API ve uygun donanım hızlandırma teknolojileri.
+>
+> VP8, VP9, H.264, AV1 ve uygun diğer codec seçeneklerini kalite, gecikme, uyumluluk, lisanslama, CPU, GPU, RAM, enerji ve bant genişliği açısından karşılaştır.
+> Teknolojileri yalnızca popüler oldukları için seçme. Ölçümlere göre en iyi mimariyi kullan. Donanımsal hızlandırma mevcut değilse güvenli yazılımsal alternatif sağla.
+> Mümkün olduğunda gereksiz bellek kopyalamalarını azalt ve zero-copy veri yollarını değerlendir.
+> 6. Kamera sistemi
+>
+> * Gerçek kamera görüntüsüyle yerel ve uzak istemci doğrulaması yap.
+> * Kamera önizlemesini ve yayın başlangıcını birbirinden ayır.
+> * Kamera izni reddedildiğinde anlaşılır yönlendirme göster.
+> * Ayna modu yalnızca kullanıcının kendi önizlemesini etkilesin.
+> * Kamera değiştirme, bağlantı kesilmesi ve yeniden bağlanma durumlarını yönet.
+> * Otomatik çözünürlük ve FPS seçimini destekle.
+> * Kamera ve ekran paylaşımının aynı anda çalışmasını doğrula.
+> * Kamera kapatıldığında donanım kaynaklarını tamamen serbest bırak.
+> * Arka plan bulanıklaştırma ve sanal arka plan özelliklerini isteğe bağlı, yerel ve performans ölçümlü olarak değerlendir.
+>
+> 7. Yayın izleme deneyimi
+> Mevcut yayın düzenlerini koru ve tamamla:
+>
+> * Izgara, odak, sinema, küçük görünüm ve tam ekran.
+> * Yüzen pencere ve her şeyin üzerinde pencere.
+> * Sürükleyerek sıralama ve yeniden boyutlandırma.
+> * Çoklu yayın sabitleme.
+> * Aktif konuşmacıyı otomatik büyütme.
+> * Kullanıcı başına hassas ses kontrolü.
+> * Görüntüyü gizleme ve tekrar gösterme.
+> * Yayın başına kalite seçimi.
+> * Kullanıcının tercih ettiği yayın düzenini hatırlama.
+>
+> Gizlenen yayınlar gereksiz yere alınmasın veya decode edilmesin. Yayın panelleri mesajların, kanal listesinin ve mesaj yazma alanının üzerine hatalı şekilde taşmasın.
+> 8. Gizlilik ve güvenlik
+>
+> * Bridge'i gizleme ve sistem bildirimlerini gizleme seçeneklerinin gerçek yakalama çıktısında çalıştığını doğrula.
+> * Platformun sağlayamadığı gizlilik garantilerini kullanıcıya verme.
+> * Kullanıcı onayı olmadan kamera, mikrofon veya ekran yakalamayı başlatma.
+> * Önizleme sırasında görüntüyü ağ üzerinden gönderme.
+> * Aktif paylaşım ve kamera durumunu görünür tut.
+> * Bağlantı kesilmesi, uygulama kapanması ve oturum sonlandırılması sırasında yakalamayı güvenli şekilde durdur.
+> * Hassas ekran görüntülerini, pencere başlıklarını ve kamera karelerini gereksiz yere loglama veya diske kaydetme.
+> * İşletim sistemi izinlerini atlatma.
+>
+> 9. Kontrol Merkezi entegrasyonu
+> Her aktif yayın için gerçek zamanlı olarak şu bilgileri göster:
+>
+> * Gönderilen ve alınan bitrate.
+> * Gerçek çözünürlük ve FPS.
+> * Codec ve donanımsal hızlandırma durumu.
+> * Paket kaybı ve jitter.
+> * Encode ve decode süreleri.
+> * Düşürülen kare sayısı.
+> * CPU, GPU ve RAM kullanımı.
+> * Ölçülebiliyorsa enerji tüketimi ve uçtan uca gecikme.
+>
+> Ölçülemeyen değerleri uydurma. Desteklenmiyor veya ölçülemiyor olarak belirt.
+> 10. Gerçek doğrulama ve dayanıklılık
+> 1, 2, 4, 8 ve 16 eşzamanlı yayın senaryolarını test et.
+> Gerçek kamera, gerçek ekran, hareketli oyun görüntüsü, metin ve kod, video oynatma, düşük bant genişliği, paket kaybı, yüksek gecikme, bağlantı kesilmesi ve yeniden bağlanma senaryolarını kapsa.
+> Windows, macOS ve Linux üzerinde gerçek çalışma doğrulaması yap. Sentetik test desenlerini regresyon testlerinde kullanmaya devam et ancak bunları gerçek donanım kabul testi yerine sayma.
+> Uzun süreli yayınlarda bellek sızıntısı, kaynak birikmesi, sıcaklık, ses senkronizasyonu ve performans düşüşünü incele.
+> Önceki MEDIA-11 kabul kriterlerini değiştirme. Eksik doğrulamalar tamamlanmadan MEDIA-11'i kapatma.
+> 11. Çalışma kuralları
+>
+> * Mevcut çalışan özellikleri bozma.
+> * Bridge'in özgün görsel kimliğini koru.
+> * Performans hedeflerinden ve güvenlik standartlarından taviz verme.
+> * Sahte veri, göstermelik düğme veya işlevsiz özellik bırakma.
+> * Gereksiz bağımlılık ve kalıcı çift implementasyon oluşturma.
+> * Mevcut aktif geliştirme dalından devam et.
+> * Büyük ve tutarlı geliştirme paketleriyle ilerle.
+> * Her küçük işlem için onay isteme.
+> * Yalnızca gerçekten gerekli sistem izinleri, ücretli işlemler ve kritik mimari kararlar için kullanıcıya danış.
+> * Bir donanım izni bekleniyorsa diğer bağımsız geliştirmelere devam et.
+> * Test sonuçlarını, performans ölçümlerini, eksikleri ve kararları mevcut yol haritasına ve DEVELOPMENT-HANDOFF.md dosyasına kaydet.
+> * Uygun kontrol noktalarında commit, push ve CI doğrulaması yap.
+> * İzinsiz main birleştirmesi yapma.
+>
+> Bu yönergeyi tamamladıktan sonra durma. Önceki bütün yönergelerdeki eksik P7–P10 geliştirmelerine ve Bridge'in genel yol haritasına devam et.
+> İlerleme raporlarını Türkçe ver. Tamamlanan, kısmen tamamlanan ve henüz doğrulanmayan özellikleri açıkça ayır.
+
+## 17. Advanced screen sharing, 8K media and UI refinement (2026-12-25)
+
+> BRIDGE — ADVANCED SCREEN SHARING, 8K MEDIA AND UI REFINEMENT
+> Önceden verilen bütün Bridge geliştirme yönergeleri ve P7–P10 yol haritası geçerlidir. Bu ek yönerge mevcut gereksinimlerin yerine geçmez. Tamamlanmış özellikleri yeniden yazmadan mevcut ekran paylaşımı ve medya altyapısını geliştir.
+> 1. Gelişmiş çözünürlük ve FPS desteği
+> Aşağıdaki yayın çözünürlüklerini destekle:
+>
+> * 360p — 640 × 360
+> * 480p — 854 × 480
+> * 720p — 1280 × 720
+> * 1080p — 1920 × 1080
+> * 1440p (QHD) — 2560 × 1440
+> * 2160p (4K) — 3840 × 2160
+> * 4320p (8K) — 7680 × 4320
+> * Kaynağın doğal çözünürlüğü
+> * Özel çözünürlük
+> * Ultrawide ve standart dışı ekran oranları
+>
+> Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle:
+>
+> * 15 FPS
+> * 24 FPS
+> * 30 FPS
+> * 48 FPS
+> * 60 FPS
+> * 90 FPS
+> * 120 FPS
+> * 144 FPS
+> * 240 FPS
+>
+> Her çözünürlük ve FPS kombinasyonunun desteklenmesi zorunlu değildir. Donanımın gerçek kapasitesini algıla ve desteklenmeyen kombinasyonları gerekçesiyle devre dışı bırak.
+> 4K ve 8K desteği yalnızca arayüzde bir seçenek olarak kalmasın. Yakalama, kodlama, ağ aktarımı, çözme ve görüntüleme zincirinin tamamını doğrula.
+> Düşük çözünürlüklü bir kaynağı yapay olarak büyüterek gerçek 8K yayın olarak gösterme.
+> 2. Yüksek çözünürlüklü yayın optimizasyonu
+>
+> * Donanımsal video kodlama ve çözme kullan.
+> * AV1, HEVC, H.264, VP9 ve VP8 seçeneklerini uyumluluk, lisans, performans ve gecikme açısından değerlendir.
+> * Zero-copy veya minimum kopyalama kullanan GPU yüzeylerini tercih et.
+> * HDR10, 10-bit renk ve SDR dönüşümünü desteklenen donanımlarda değerlendir.
+> * Dinamik bitrate, çözünürlük ve FPS yönetimi uygula.
+> * VRAM, RAM, CPU, GPU ve ağ kullanımını sınırlandır.
+> * Yüksek çözünürlüklü yayınlarda ses kalitesini ve bağlantı kararlılığını koru.
+> * Küçük önizlemelerde gereksiz yere 4K veya 8K çözme işlemi yapma.
+> * Yüksek çözünürlüğü yalnızca ihtiyaç duyan izleyicilere uygun katman veya akış üzerinden gönder.
+> * Desteklenmeyen donanımlarda güvenli fallback kullan.
+> * Büyük kare boyutları için taşma, bellek tüketimi ve kaynak tüketimi saldırılarına karşı güvenlik sınırları uygula.
+>
+> 3. Ekran paylaşımı seçim arayüzü
+> Son ekran görüntülerinde görülen arayüzü iyileştir:
+>
+> * Kaynak seçim ekranındaki gereksiz boşlukları azalt.
+> * Kaynak listesi ile önizleme panelinin genişliğini dinamik ve ayarlanabilir yap.
+> * Pencere boyutuna göre kaynak kartlarının sayısını otomatik ayarla.
+> * Uzun uygulama ve pencere isimlerini iki satır ve tooltip ile göster.
+> * Uygulama simgelerinin, kaynak isimlerinin ve çözünürlük bilgilerinin hizasını düzelt.
+> * Dar pencerelerde sekmelerin düzensiz şekilde alt satıra geçmesini önle.
+> * Gerektiğinde erişilebilir bir açılır sekme menüsü kullan.
+> * Arama kutusunun her pencere boyutunda kullanılabilir kalmasını sağla.
+> * Paylaşım başlatma ve iptal düğmelerini görünür tut.
+> * Kaynak seçilmediğinde sağ paneldeki boş alanı daha işlevsel kullan.
+>
+> 4. Yayın ayarları paneli
+>
+> * Sağ taraftaki ayarları daha kompakt ve mantıksal gruplara ayır.
+> * Çözünürlük, FPS, codec, bitrate, ses ve gizlilik seçeneklerini düzenle.
+> * Basit ve gelişmiş ayarlar arasında geçiş ekle.
+> * 4K ve 8K seçenekleri için tahmini bant genişliği ve donanım gereksinimlerini göster.
+> * Ölçülen ve tahmin edilen değerleri birbirinden ayır.
+> * Desteklenmeyen ayarların neden kullanılamadığını açıkla.
+> * Kullanıcının son yayın tercihlerini kaydet.
+> * Yayın sırasında kalite değiştirildiğinde gereksiz bağlantı kesintilerini önle.
+>
+> 5. Gelişmiş bölgesel ekran paylaşımı
+>
+> * Bölge seçim önizlemesini büyütülebilir yap.
+> * Fareyle sürükleyerek bölge seçimini destekle.
+> * Seçilen alanın kenarlarından yeniden boyutlandırılmasını sağla.
+> * Seçim koordinatlarının doğrudan girilebilmesini destekle.
+> * Sol, sağ, üst ve alt yarım ekran seçenekleri ekle.
+> * Çeyrek ekran ve özel bölge seçenekleri sun.
+> * Seçilen alanın gerçek piksel çözünürlüğünü göster.
+> * HiDPI, farklı DPI değerleri ve çoklu monitör koordinatlarını doğru hesapla.
+> * Seçilen bölgenin dışındaki özel bilgilerin hiçbir karede yayınlanmamasını doğrula.
+>
+> 6. Aktif yayın kontrol paneli
+>
+> * Yayın durumunu daha okunabilir hale getir.
+> * Gerçek çözünürlük, FPS ve bağlantı kalitesini göster.
+> * Duraklatma, devam ettirme, kaynak değiştirme ve durdurma düğmelerini belirginleştir.
+> * Yayın ayarlarına hızlı erişim sağla.
+> * Kamera ve ekran paylaşımı eşzamanlı çalışırken durumlarını ayrı ayrı göster.
+> * Yayının duraklatıldığı veya bağlantısının kesildiği durumları açıkça belirt.
+> * Yayın durdurulduğunda ilgili bütün kaynakları serbest bırak.
+>
+> 7. Ses kanalı ve katılımcı paneli
+>
+> * Yayın kontrollerinin katılımcı listesini sıkıştırmasını önle.
+> * Ayarlanabilir panel yüksekliği ekle.
+> * Katılımcı listesinin bağımsız kaydırılabilmesini sağla.
+> * Büyük katılımcı listelerinde sanallaştırma kullan.
+> * Dar pencerelerde kompakt ses kontrol paneli oluştur.
+> * Mikrofon, hoparlör, kamera ve ekran paylaşımı kontrollerinin her zaman erişilebilir olmasını sağla.
+>
+> 8. Akıllı kalite profilleri
+> Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle:
+>
+> * Düşük veri tüketimi
+> * Performans
+> * Dengeli
+> * Yazılım geliştirme ve metin paylaşımı
+> * Film ve video
+> * Düşük gecikmeli oyun yayını
+> * Yüksek yenileme hızlı yayın
+> * 4K profesyonel yayın
+> * 8K ultra yüksek çözünürlüklü yayın
+> * Özel kullanıcı profili
+>
+> Otomatik kalite yönetimi, kaynak kapasitesini ve izleyicilerin bağlantı koşullarını dikkate alsın. Kalite değişikliklerinde sürekli çözünürlük sıçramalarını önle.
+> 9. Gerçek performans ve doğrulama
+> 720p, 1080p, 1440p, 4K ve 8K yayınları desteklenen ortamlarda ölç.
+> Her senaryoda aşağıdaki değerleri raporla:
+>
+> * Gerçek çözünürlük ve FPS
+> * CPU ve GPU kullanımı
+> * RAM ve VRAM tüketimi
+> * Bitrate
+> * Kodlama ve çözme süreleri
+> * Kare kaybı
+> * Uçtan uca gecikme
+> * Ses ve görüntü senkronizasyonu
+> * Donanımsal hızlandırma durumu
+> * Uzun süreli kararlılık
+> * Sıcaklık ve güç tüketimi
+>
+> Windows, macOS ve Linux üzerinde uygun donanım yollarını doğrula. Gerçek 8K kaynak veya uyumlu donanım bulunmuyorsa bunu açık bir doğrulama engeli olarak kaydet. Sentetik testleri fiziksel donanım kabulüyle karıştırma.
+> 10. Mimari ve geliştirme kuralları
+>
+> * Rust + GPUI yerel masaüstü mimarisini koru.
+> * Electron veya gereksiz WebView bağımlılığı ekleme.
+> * Mevcut on temayı, görünüm düzenlerini ve on dil desteğini koru.
+> * Appearance Studio ve Control Center entegrasyonunu tamamla.
+> * E2EE, gizlilik, izinler ve medya güvenliği gereksinimlerini gevşetme.
+> * MEDIA-11 kabul koşullarını koru.
+> * Controller Pass varsayılan olarak kapalı kalmalı.
+> * Mevcut performans hedeflerini koru.
+> * Uyarıları gizleme, testleri kaldırma veya kabul eşiklerini düşürme.
+> * Mevcut geliştirme dalında ilerle.
+> * Büyük ve tutarlı geliştirme paketleri oluştur.
+> * Ara aşamalarda hedefli testler yap; kapsamlı regresyon ve CI işlemlerini paket tamamlandığında gerçekleştir.
+> * Bu yönergeyi ana gereksinim belgelerine ekle.
+> * Önceki ve sonraki gerçek ekran görüntülerini, ölçümleri, test sonuçlarını ve kod değişikliklerini raporla.
+>
+> Bu paket tamamlandığında durma. Önceden verilen bütün Bridge geliştirme yönergelerine ve P7–P10 yol haritasına devam et.
+> Hedefimiz düşük donanımlı bilgisayarlarda verimli çalışan, güçlü donanımlarda ise 4K, 8K ve yüksek FPS yayın kapasitesinden yararlanabilen profesyonel bir iletişim platformudur.
+> İlerleme raporlarını Türkçe sun.

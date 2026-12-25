@@ -81,6 +81,9 @@ impl Drop for VideoSenderExit {
 
 /// Capture → VP8 → RTP for one producer. The capture source paces the thread. Gives back the task
 /// that writes what was encoded.
+/// Between two pictures; longer pauses are not told.
+const LONGEST: Duration = Duration::from_secs(5);
+
 pub(crate) fn spawn_video_sender(
     kind: VideoKind,
     producer_id: String,
@@ -90,9 +93,7 @@ pub(crate) fn spawn_video_sender(
     stats: Arc<Mutex<VoiceStats>>,
     stop: Arc<AtomicBool>,
 ) -> tokio::task::JoinHandle<()> {
-    let (tx, mut rx) = tokio::sync::mpsc::channel::<EncodedFrame>(VIDEO_QUEUE);
-    let fps = source.fps().max(1);
-    let kbps = source.bitrate_kbps().unwrap_or(kind.bitrate_kbps());
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<(EncodedFrame, Duration)>(VIDEO_QUEUE);
     let key = kind.producer_key();
     let stop2 = stop.clone();
     let stats2 = stats.clone();
@@ -108,6 +109,7 @@ pub(crate) fn spawn_video_sender(
                 stats: stats2.clone(),
             };
             let mut encoder: Option<Vp8Encoder> = None;
+            let mut before: Option<Instant> = None;
             while !stop2.load(Ordering::Acquire) {
                 let Some(frame) = source.next_frame() else {
                     return;
@@ -115,16 +117,20 @@ pub(crate) fn spawn_video_sender(
                 if stop2.load(Ordering::Acquire) {
                     return;
                 }
-                if encoder.as_ref().is_none_or(|e| {
-                    let c = e.config();
-                    (c.width, c.height) != (frame.width, frame.height)
-                }) {
-                    match Vp8Encoder::new(EncoderConfig {
-                        width: frame.width,
-                        height: frame.height,
-                        fps,
-                        bitrate_kbps: kbps,
-                    }) {
+                // Asked every time: a source may be changed while it is sent.
+                let config = EncoderConfig {
+                    width: frame.width,
+                    height: frame.height,
+                    fps: source.fps().max(1),
+                    bitrate_kbps: source.bitrate_kbps().unwrap_or(kind.bitrate_kbps()),
+                };
+                // The clock of the stream is that of the pictures, not of what was hoped for.
+                let usual = Duration::from_secs(1) / config.fps;
+                let took = before.map(|at| frame.captured.saturating_duration_since(at));
+                let took = took.filter(|t| !t.is_zero()).unwrap_or(usual).min(LONGEST);
+                before = Some(frame.captured);
+                if encoder.as_ref().is_none_or(|e| e.config() != config) {
+                    match Vp8Encoder::new(config) {
                         Ok(e) => encoder = Some(e),
                         Err(e) => {
                             stats2
@@ -149,7 +155,7 @@ pub(crate) fn spawn_video_sender(
                             flow.size = (frame.width, frame.height);
                         }
                         for pkt in packets {
-                            match tx.try_send(pkt) {
+                            match tx.try_send((pkt, took)) {
                                 Ok(()) => {}
                                 Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => {
                                     // The reference chain is broken for the receiver: restart it.
@@ -174,9 +180,8 @@ pub(crate) fn spawn_video_sender(
             }
         })
         .expect("spawn video encoder thread");
-    let duration = Duration::from_secs_f64(1.0 / fps as f64);
     tokio::spawn(async move {
-        while let Some(pkt) = rx.recv().await {
+        while let Some((pkt, duration)) = rx.recv().await {
             if stop.load(Ordering::Acquire) {
                 break;
             }

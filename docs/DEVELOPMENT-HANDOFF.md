@@ -24,6 +24,25 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `scripts/multinode/lib` (reads `/proc`), two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-25, last (Apple M2): directive 16, a share that can be changed, paused and seen
+
+- **Directive 16** is in `MASTER-DIRECTIVES.md`, its items are `D16-...` in the register. **Directive 17** (up to 8K and 240 pictures a
+  second, the windows around it) came while this was written: `D17-...`, nothing of it checked yet.
+- **One stream, changing sources** (`app/src/media/relay.rs`): in a room a new source, size, rate or profile takes the place of the old one behind
+  the same producer. Pausing lets go of the capture and sends a dark still once a second. `spawn_video_sender` asks the source for its rate with every
+  picture, makes a new encoder when it changed, and stamps the stream with the time between the pictures.
+- **What is shared** is in the voice card: name, real size, pictures a second, Mbit/s, and change, pause, stop.
+- **Window for choosing**: as many cards as fit, kind of source, scroll bars, settings in two columns where there is room, an area with corners, moving
+  and pixels, "highest quality" and "custom".
+- **Watching** (`ui/watch.rs`, `layout.rs`): several kept large, order by dragging, a border towards the messages, who speaks becomes large but not at
+  every word, screens or cameras first, fill for cameras, undo and reset.
+- **Measured** on this Mac through the lab SFU, by a second client: about 15/s of 15, after changing the profile while sharing 55.6/s of 60, after pause and
+  going on 56.2 to 57.4/s, all under one producer. Tests: 698 passed, none failed.
+- A share that ends by itself is told with its name (rooms).
+- **Not tried**: pausing on Windows and Linux (not compiled here), dragging by hand, a second monitor. In calls between two a change still opens a new source
+  and there is no pause.
+- **Next**: directive 17, then sound (D16-03, D15-04).
+
 ## Batch of 2026-12-25, late evening (Apple M2): six ways to watch, what nobody sees is not sent, figures of the media
 
 - **Ways to watch** (`ui/watch.rs`): grid, focus, theater, floating, small, full screen (`secondary-shift-f`, Escape). All but full screen are
@@ -230,4 +249,4 @@ texts of directives 1–7 (`MASTER-DIRECTIVES.md`).
 - Seen from the second client: screen 1660x1080 at 55.6/s of 60, then, without leaving, a window 1570x1080 at 56.4/s. Leaving Bridge out: an own window took 10.36 % of the picture, then 0.00 %.
 - **Not tried**: leaving out notifications, the mirror and preview of a camera on the screen, the memory freed on closing. Windows and Linux were changed but not compiled here.
 - The lab: after a build remove the old copy before copying, or macOS ends the program (exit 137).
-- **Next**: layout (D15-03), sound (D15-04), codecs and hardware (D15-05, D15-06), the rest of directive 15, then P7 to P10.
+- **Next**: sound (D15-04), codecs and hardware (D15-05, D15-06), the rest of directive 15, then P7 to P10.
