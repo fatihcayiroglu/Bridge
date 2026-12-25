@@ -14,7 +14,7 @@ use std::{
 };
 
 use bridge_voice::Want;
-use bridge_voice::video::{I420Frame, VideoKind, VideoSink, VideoSource};
+use bridge_voice::video::{Codec, I420Frame, VideoKind, VideoSink, VideoSource};
 use gpui::{ObjectFit, RenderImage, Window, prelude::*};
 
 /// The newest picture of one remote producer.
@@ -332,8 +332,8 @@ impl VideoSource for Preview {
     fn size(&self) -> (u32, u32) {
         self.source.size()
     }
-    fn bitrate_kbps(&self) -> Option<u32> {
-        self.source.bitrate_kbps()
+    fn bitrate_kbps(&self, codec: Codec) -> Option<u32> {
+        self.source.bitrate_kbps(codec)
     }
 }
 

@@ -63,7 +63,7 @@ impl Previews {
         // Asked for here, so that it is known when something is chosen.
         let own = inner.clone();
         std::thread::spawn(move || {
-            bridge_voice::video::speed();
+            bridge_voice::video::Speeds::measure();
             let _ = own.wake.send(());
         });
         (Self(inner), news)

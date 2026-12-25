@@ -1,7 +1,7 @@
 //! Capture choices are refreshed from the OS and opened only after an explicit
 //! share action. The selected target is revalidated by the capture backend.
 
-use bridge_voice::video::{I420Frame, VideoKind, VideoSource};
+use bridge_voice::video::{Codec, I420Frame, VideoKind, VideoSource};
 
 pub(crate) mod previews;
 pub(crate) mod relay;
@@ -264,8 +264,8 @@ impl VideoSource for Fitted {
         let [_, _, wide, high] = self.cut(self.source.size());
         self.size.of((wide, high))
     }
-    fn bitrate_kbps(&self) -> Option<u32> {
-        Some(self.size.kbps(self.size(), self.most_kbps))
+    fn bitrate_kbps(&self, codec: Codec) -> Option<u32> {
+        Some(self.size.kbps(self.size(), self.most_kbps, codec))
     }
 }
 
@@ -289,6 +289,7 @@ pub struct Real {
     pub size: (u32, u32),
     pub fps: u32,
     pub kbps: u32,
+    pub codec: Codec,
     /// How long it takes to the server and back, where that is known.
     pub round_trip: Option<std::time::Duration>,
 }
@@ -309,6 +310,8 @@ pub struct CaptureStatus {
     pub running: Vec<Running>,
     /// What the server plans for a camera and for a screen, in kilobits a second.
     pub most_kbps: Option<(u32, u32)>,
+    /// What everybody in the room can show and this computer writes best.
+    pub codec: Codec,
 }
 
 impl CaptureStatus {
@@ -731,9 +734,9 @@ mod tests {
         let size = Size::new;
         assert_eq!(size(1080, 15).of((3420, 2224)), (1660, 1080));
         assert_eq!(size(2160, 15).of((801, 601)), (800, 600));
-        assert_eq!(size(1080, 15).kbps((1920, 1080), None), 1492);
-        assert_eq!(size(2160, 60).kbps((3840, 2160), None), 2500);
-        assert_eq!(size(360, 15).kbps((200, 100), None), 300);
+        assert_eq!(size(1080, 15).kbps((1920, 1080), None, Codec::Vp8), 1492);
+        assert_eq!(size(2160, 60).kbps((3840, 2160), None, Codec::Vp8), 2500);
+        assert_eq!(size(360, 15).kbps((200, 100), None, Codec::Vp8), 300);
     }
 
     /// Every point says where it was.

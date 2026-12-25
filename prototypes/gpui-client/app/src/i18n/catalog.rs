@@ -1641,6 +1641,8 @@ pub enum Msg {
     SumRates,
     RatesReal,
     RatesNotYet,
+    SumChip,
+    ShareChip,
 }
 
 pub struct Entry {
@@ -1656,7 +1658,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1626] = [
+pub static CATALOG: [Entry; 1628] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -27155,16 +27157,16 @@ pub static CATALOG: [Entry; 1626] = [
         Msg::LimitCodec,
         None,
         [
-            "İşlemci ve kodek (GPU kullanılmaz)",
-            "Processor and codec (no GPU)",
-            "Procesador y códec (sin GPU)",
-            "Процессор и кодек (без GPU)",
-            "プロセッサーとコーデック（GPU不使用）",
-            "프로세서와 코덱(GPU 미사용)",
-            "处理器与编解码器（不使用 GPU）",
-            "Processador e codec (sem GPU)",
-            "Prozessor und Codec (ohne GPU)",
-            "Processeur et codec (sans GPU)",
+            "Bilgisayar ve kodek",
+            "Computer and codec",
+            "Equipo y códec",
+            "Компьютер и кодек",
+            "コンピューターとコーデック",
+            "컴퓨터와 코덱",
+            "电脑与编解码器",
+            "Computador e codec",
+            "Computer und Codec",
+            "Ordinateur et codec",
         ],
     ),
     e(
@@ -27535,6 +27537,38 @@ pub static CATALOG: [Entry; 1626] = [
             "La valeur réelle est mesurée après le démarrage",
         ],
     ),
+    e(
+        Msg::SumChip,
+        None,
+        [
+            "H.264, donanım hızlandırmalı",
+            "H.264, hardware accelerated",
+            "H.264, acelerado por hardware",
+            "H.264, аппаратное ускорение",
+            "H.264、ハードウェアアクセラレーション",
+            "H.264, 하드웨어 가속",
+            "H.264，硬件加速",
+            "H.264, acelerado por hardware",
+            "H.264, hardwarebeschleunigt",
+            "H.264, accélération matérielle",
+        ],
+    ),
+    e(
+        Msg::ShareChip,
+        None,
+        [
+            "Kodek: H.264, bilgisayarın video çipiyle kodlanır; odadaki herkes gösterebiliyor.",
+            "Codec: H.264, encoded by the video chip; everyone in the room can show it.",
+            "Códec: H.264, codificado por el chip de vídeo; todos en la sala pueden mostrarlo.",
+            "Кодек: H.264, кодирует видеочип; все в комнате могут его показать.",
+            "コーデック：H.264（ビデオチップでエンコード）。ルームの全員が表示できます。",
+            "코덱: H.264, 비디오 칩으로 인코딩; 방의 모두가 표시할 수 있음.",
+            "编解码器：H.264，由视频芯片编码；房间里所有人都能显示。",
+            "Codec: H.264, codificado pelo chip de vídeo; todos na sala o conseguem mostrar.",
+            "Codec: H.264, vom Videochip kodiert; alle im Raum können es zeigen.",
+            "Codec : H.264, encodé par la puce vidéo ; tout le salon peut l'afficher.",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -27561,7 +27595,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::RatesNotYet as usize + 1,
+            Msg::ShareChip as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

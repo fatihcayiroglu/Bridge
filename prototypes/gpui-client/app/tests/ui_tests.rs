@@ -4196,6 +4196,7 @@ mod presses {
         h.feed(NetEvent::CaptureStatus {
             attempt,
             status: bridge_gpui_client::media::CaptureStatus {
+                codec: Default::default(),
                 camera: true,
                 screen: false,
                 running: vec![running],

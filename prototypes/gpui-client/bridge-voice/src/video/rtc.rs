@@ -11,13 +11,13 @@ use std::{
 };
 
 use bytes::Bytes;
+use tokio::sync::mpsc::error::TrySendError;
 use webrtc::{
-    media::{Sample, io::sample_builder::SampleBuilder},
+    media::Sample,
     peer_connection::RTCPeerConnection,
     rtcp::payload_feedbacks::{
         full_intra_request::FullIntraRequest, picture_loss_indication::PictureLossIndication,
     },
-    rtp::codecs::vp8::Vp8Packet,
     rtp_transceiver::rtp_sender::RTCRtpSender,
     track::{
         track_local::track_local_static_sample::TrackLocalStaticSample, track_remote::TrackRemote,
@@ -25,7 +25,9 @@ use webrtc::{
 };
 
 use super::{
-    EncodedFrame, EncoderConfig, VideoKind, VideoSink, VideoSource, Vp8Decoder, Vp8Encoder,
+    Codec, EncodedFrame, EncoderConfig, VideoKind, VideoSink, VideoSource,
+    coder::{Coder, Reader, Told, Written, is_key},
+    frames::Frames,
 };
 use crate::session::{Gaps, Jitter, VoiceStats};
 
@@ -59,16 +61,26 @@ pub(crate) fn spawn_rtcp_reader(
     })
 }
 
+/// What a sender leaves behind when it ends.
+#[derive(Default)]
+pub(crate) struct Left {
+    /// The pictures still come: somebody else may send them on, in another codec.
+    pub source: Mutex<Option<Box<dyn VideoSource>>>,
+    /// This computer does not write this codec at this size after all.
+    pub refused: AtomicBool,
+}
+
 struct VideoSenderExit {
     kind: VideoKind,
     producer: String,
     stop: Arc<AtomicBool>,
     stats: Arc<Mutex<VoiceStats>>,
+    left: Arc<Left>,
 }
 
 impl Drop for VideoSenderExit {
     fn drop(&mut self) {
-        if self.stop.load(Ordering::Acquire) {
+        if self.stop.load(Ordering::Acquire) || self.left.refused.load(Ordering::Acquire) {
             return;
         }
         let key = self.kind.producer_key();
@@ -79,20 +91,15 @@ impl Drop for VideoSenderExit {
     }
 }
 
-/// A picture of 8K that stands for itself takes thousands of packets, and none of it is of use before
-/// the last one is there. What is missing is waited for by time, so that a small picture does not
-/// stand still until thousands of others came.
-const MOST_PACKETS: u16 = 8192;
-const LATE: Duration = Duration::from_millis(600);
 /// Between two pictures; longer pauses are not told.
 const LONGEST: Duration = Duration::from_secs(5);
 
-/// Capture → VP8 → RTP for one producer. The capture source paces the thread. Gives back the task
+/// Capture → codec → RTP for one producer. The capture source paces the thread. Gives back the task
 /// that writes what was encoded.
 pub(crate) fn spawn_video_sender(
-    kind: VideoKind,
+    (kind, codec): (VideoKind, Codec),
     producer_id: String,
-    mut source: Box<dyn VideoSource>,
+    (mut source, left): (Box<dyn VideoSource>, Arc<Left>),
     track: Arc<TrackLocalStaticSample>,
     force_keyframe: Arc<AtomicBool>,
     stats: Arc<Mutex<VoiceStats>>,
@@ -112,31 +119,58 @@ pub(crate) fn spawn_video_sender(
                 producer: producer_id,
                 stop: stop2.clone(),
                 stats: stats2.clone(),
+                left: left.clone(),
             };
-            let mut encoder: Option<Vp8Encoder> = None;
+            let told = || -> Told {
+                let (tx, stats) = (tx.clone(), stats2.clone());
+                let (id, force_keyframe) = (id.clone(), force_keyframe.clone());
+                Box::new(move |one: Written| {
+                    {
+                        let mut stats = stats.lock().unwrap();
+                        let flow = stats.flows.entry(id.clone()).or_default();
+                        flow.work += one.work;
+                        flow.frames += 1;
+                    }
+                    if let Err(TrySendError::Full(_)) = tx.try_send((one.frame, one.lasts)) {
+                        // The reference chain is broken for the receiver: restart it.
+                        force_keyframe.store(true, Ordering::Release);
+                        let mut stats = stats.lock().unwrap();
+                        *stats.video_frames_dropped.entry(key.into()).or_default() += 1;
+                        stats.flows.entry(id.clone()).or_default().skipped += 1;
+                    }
+                })
+            };
+            let mut encoder: Option<Coder> = None;
             let mut before: Option<Instant> = None;
             while !stop2.load(Ordering::Acquire) {
                 let Some(frame) = source.next_frame() else {
                     return;
                 };
                 if stop2.load(Ordering::Acquire) {
-                    return;
+                    break;
                 }
                 // Asked every time: a source may be changed while it is sent.
                 let config = EncoderConfig {
                     width: frame.width,
                     height: frame.height,
                     fps: source.fps().max(1),
-                    bitrate_kbps: source.bitrate_kbps().unwrap_or(kind.bitrate_kbps()),
+                    bitrate_kbps: source.bitrate_kbps(codec).unwrap_or(kind.bitrate_kbps()),
                 };
                 // The clock of the stream is that of the pictures, not of what was hoped for.
                 let usual = Duration::from_secs(1) / config.fps;
                 let took = before.map(|at| frame.captured.saturating_duration_since(at));
                 let took = took.filter(|t| !t.is_zero()).unwrap_or(usual).min(LONGEST);
                 before = Some(frame.captured);
-                if encoder.as_ref().is_none_or(|e| e.config() != config) {
-                    match Vp8Encoder::new(config) {
+                let fits = |e: &mut Coder| e.config() == config || e.retune(config);
+                if !encoder.as_mut().is_some_and(fits) {
+                    // The one before is let go first: a chip has only so many.
+                    drop(encoder.take());
+                    match Coder::new(codec, config, told()) {
                         Ok(e) => encoder = Some(e),
+                        Err(_) if codec != Codec::Vp8 => {
+                            left.refused.store(true, Ordering::Release);
+                            break;
+                        }
                         Err(e) => {
                             stats2
                                 .lock()
@@ -149,29 +183,15 @@ pub(crate) fn spawn_video_sender(
                 }
                 let enc = encoder.as_mut().expect("encoder");
                 let key_now = force_keyframe.swap(false, Ordering::AcqRel);
-                let began = Instant::now();
-                match enc.encode(&frame, key_now) {
-                    Ok(packets) => {
-                        {
-                            let mut stats = stats2.lock().unwrap();
-                            let flow = stats.flows.entry(id.clone()).or_default();
-                            flow.work += began.elapsed();
-                            flow.frames += 1;
-                            flow.size = (frame.width, frame.height);
-                        }
-                        for pkt in packets {
-                            match tx.try_send((pkt, took)) {
-                                Ok(()) => {}
-                                Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => {
-                                    // The reference chain is broken for the receiver: restart it.
-                                    force_keyframe.store(true, Ordering::Release);
-                                    let mut stats = stats2.lock().unwrap();
-                                    *stats.video_frames_dropped.entry(key.into()).or_default() += 1;
-                                    stats.flows.entry(id.clone()).or_default().skipped += 1;
-                                }
-                                Err(_) => return,
-                            }
-                        }
+                match enc.send(&frame, key_now, took) {
+                    Ok(()) => {
+                        let mut stats = stats2.lock().unwrap();
+                        let flow = stats.flows.entry(id.clone()).or_default();
+                        flow.size = (frame.width, frame.height);
+                    }
+                    Err(_) if codec != Codec::Vp8 => {
+                        left.refused.store(true, Ordering::Release);
+                        break;
                     }
                     Err(e) => {
                         stats2
@@ -183,6 +203,7 @@ pub(crate) fn spawn_video_sender(
                     }
                 }
             }
+            *left.source.lock().unwrap() = Some(source);
         })
         .expect("spawn video encoder thread");
     tokio::spawn(async move {
@@ -211,7 +232,7 @@ pub(crate) fn spawn_video_sender(
     })
 }
 
-/// Receive one remote VP8 track until it ends or the session stops.
+/// Receive one remote track of pictures until it ends or the session stops.
 pub(crate) async fn receive_video(
     track: Arc<TrackRemote>,
     producer: String,
@@ -222,9 +243,10 @@ pub(crate) async fn receive_video(
     stop: Arc<AtomicBool>,
 ) {
     let ssrc = track.ssrc();
+    let codec = Codec::from_mime(&track.codec().capability.mime_type).unwrap_or(Codec::Vp8);
     let need_keyframe = Arc::new(AtomicBool::new(true));
     // Decode on a plain thread: libvpx calls are blocking and CPU-bound.
-    let (tx, rx) = std::sync::mpsc::sync_channel::<(Bytes, Instant)>(VIDEO_QUEUE);
+    let (tx, rx) = std::sync::mpsc::sync_channel::<(Vec<u8>, Instant)>(VIDEO_QUEUE);
     {
         let (producer, sink, stats, need_keyframe) = (
             producer.clone(),
@@ -235,13 +257,12 @@ pub(crate) async fn receive_video(
         std::thread::Builder::new()
             .name("bridge-video-dec".into())
             .spawn(move || {
-                let Ok(mut dec) = Vp8Decoder::new() else {
+                let Ok(mut dec) = Reader::new(codec) else {
                     return;
                 };
                 let mut keyed = false;
                 while let Ok((data, arrived)) = rx.recv() {
-                    // A VP8 keyframe has bit 0 of the first payload byte clear.
-                    let is_key = data.first().is_some_and(|b| b & 1 == 0);
+                    let is_key = is_key(codec, &data);
                     if !keyed && !is_key {
                         need_keyframe.store(true, Ordering::Release);
                         continue;
@@ -286,8 +307,7 @@ pub(crate) async fn receive_video(
             })
             .expect("spawn video decoder thread");
     }
-    let mut builder =
-        SampleBuilder::new(MOST_PACKETS, Vp8Packet::default(), 90_000).with_max_time_delay(LATE);
+    let mut frames = Frames::new(codec);
     let mut last_pli: Option<Instant> = None;
     let (mut gaps, mut jitter) = (Gaps::default(), Jitter::new(90_000));
     while !stop.load(Ordering::Relaxed) {
@@ -326,12 +346,14 @@ pub(crate) async fn receive_video(
             flow.bytes += pkt.payload.len() as u64;
             flow.jitter = jitter;
         }
-        builder.push(pkt);
-        while let Some(sample) = builder.pop() {
-            if sample.prev_dropped_packets > 0 {
+        frames.push(pkt);
+        let now = Instant::now();
+        while let Some((data, lost)) = frames.pop(now) {
+            // One that stands for itself needs none of those that are lost.
+            if lost && !is_key(codec, &data) {
                 need_keyframe.store(true, Ordering::Release);
             }
-            match tx.try_send((sample.data, Instant::now())) {
+            match tx.try_send((data, now)) {
                 Ok(()) => {}
                 // The decoder is behind: skipping a frame breaks the reference chain.
                 Err(std::sync::mpsc::TrySendError::Full(_)) => {
@@ -341,6 +363,9 @@ pub(crate) async fn receive_video(
                 }
                 Err(std::sync::mpsc::TrySendError::Disconnected(_)) => return,
             }
+        }
+        if frames.ask(now) {
+            need_keyframe.store(true, Ordering::Release);
         }
     }
 }

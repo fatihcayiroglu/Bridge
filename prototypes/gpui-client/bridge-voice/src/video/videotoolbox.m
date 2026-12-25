@@ -24,6 +24,10 @@ static const uint8_t START[4] = {0, 0, 0, 1};
     BOOL key;
     CVPixelBufferRef picture;
     OSStatus wrong;
+    // Told of every picture as soon as it is written, on a thread of the system. Without it `encode` waits.
+    bridge_coded tell;
+    void *to;
+    dispatch_semaphore_t room;
 }
 @end
 @implementation BridgeCoder
@@ -46,7 +50,12 @@ static void encoded(void *of, void *frame, OSStatus status, VTEncodeInfoFlags fl
     (void)flags;
     BridgeCoder *coder = (__bridge BridgeCoder *)of;
     if (status != noErr || !sample) {
+        // Without a sign of an error it was only left out.
         coder->wrong = status;
+        if (coder->tell) {
+            coder->tell(coder->to, NULL, 0, 0);
+            dispatch_semaphore_signal(coder->room);
+        }
         return;
     }
     NSMutableData *out = [NSMutableData new];
@@ -73,6 +82,10 @@ static void encoded(void *of, void *frame, OSStatus status, VTEncodeInfoFlags fl
     NSMutableData *flat = [NSMutableData dataWithLength:length];
     if (!length || CMBlockBufferCopyDataBytes(block, 0, length, flat.mutableBytes) != noErr) {
         coder->wrong = -1;
+        if (coder->tell) {
+            coder->tell(coder->to, NULL, 0, 0);
+            dispatch_semaphore_signal(coder->room);
+        }
         return;
     }
     // Every unit has its length before it; the network wants a start code there.
@@ -84,6 +97,11 @@ static void encoded(void *of, void *frame, OSStatus status, VTEncodeInfoFlags fl
         [out appendBytes:START length:4];
         [out appendBytes:bytes + at length:unit];
         at += unit;
+    }
+    if (coder->tell) {
+        coder->tell(coder->to, out.bytes, out.length, key);
+        dispatch_semaphore_signal(coder->room);
+        return;
     }
     coder->coded = out;
     coder->key = key;
@@ -132,13 +150,36 @@ void *bridge_vt_encoder(int hevc, int width, int height, int fps, int kbps, int 
 
 void bridge_vt_rate(void *of, int fps, int kbps) { rate((__bridge BridgeCoder *)of, fps, kbps); }
 
-// 1: `tell` was called. 0: the encoder left this one out. -1: it failed.
+// From now on nothing is waited for: `tell` hears of every picture that was given, in their order and
+// with nothing where the encoder left one out. At most `most` are on their way.
+void bridge_vt_flow(void *of, int most, void *to, bridge_coded tell) {
+    BridgeCoder *coder = (__bridge BridgeCoder *)of;
+    coder->room = dispatch_semaphore_create(most);
+    coder->to = to;
+    coder->tell = tell;
+}
+
+// Everything that is on its way has been told when this comes back.
+void bridge_vt_finish(void *of) {
+    BridgeCoder *coder = (__bridge BridgeCoder *)of;
+    VTCompressionSessionCompleteFrames(coder->encoder, kCMTimeInvalid);
+}
+
+// 1: `tell` was called, or will be. 0: the encoder left this one out. -1: it failed.
 int bridge_vt_encode(void *of, const uint8_t *y, const uint8_t *u, const uint8_t *v, int64_t at, int key, void *to, bridge_coded tell) {
     @autoreleasepool {
         BridgeCoder *coder = (__bridge BridgeCoder *)of;
+        if (coder->tell) {
+            if (coder->wrong != noErr) return -1;
+            // One that takes a second for a picture is of no use.
+            if (dispatch_semaphore_wait(coder->room, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC))) return -1;
+        }
         CVPixelBufferPoolRef pool = VTCompressionSessionGetPixelBufferPool(coder->encoder);
         CVPixelBufferRef picture = NULL;
-        if (!pool || CVPixelBufferPoolCreatePixelBuffer(NULL, pool, &picture) != kCVReturnSuccess) return -1;
+        if (!pool || CVPixelBufferPoolCreatePixelBuffer(NULL, pool, &picture) != kCVReturnSuccess) {
+            if (coder->tell) dispatch_semaphore_signal(coder->room);
+            return -1;
+        }
         CVPixelBufferLockBaseAddress(picture, 0);
         size_t wide = (size_t)coder->width, high = (size_t)coder->height;
         uint8_t *to_y = CVPixelBufferGetBaseAddressOfPlane(picture, 0), *to_uv = CVPixelBufferGetBaseAddressOfPlane(picture, 1);
@@ -154,11 +195,15 @@ int bridge_vt_encode(void *of, const uint8_t *y, const uint8_t *u, const uint8_t
         }
         CVPixelBufferUnlockBaseAddress(picture, 0);
         coder->coded = nil;
-        coder->wrong = noErr;
+        if (!coder->tell) coder->wrong = noErr;
         NSDictionary *how = key ? @{(__bridge id)kVTEncodeFrameOptionKey_ForceKeyFrame : @YES} : nil;
         CMTime when = CMTimeMake(at, 90000);
         OSStatus sent = VTCompressionSessionEncodeFrame(coder->encoder, picture, when, kCMTimeInvalid, (__bridge CFDictionaryRef)how, NULL, NULL);
         CVPixelBufferRelease(picture);
+        if (coder->tell) {
+            if (sent != noErr) dispatch_semaphore_signal(coder->room);
+            return sent == noErr ? 1 : -1;
+        }
         if (sent != noErr || VTCompressionSessionCompleteFrames(coder->encoder, when) != noErr || coder->wrong != noErr) return -1;
         if (!coder->coded) return 0;
         tell(to, coder->coded.bytes, coder->coded.length, coder->key);

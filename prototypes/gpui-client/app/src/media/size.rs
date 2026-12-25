@@ -1,6 +1,9 @@
 //! How large and how often something is sent, and what stands in the way of more.
 
-use bridge_voice::video::frame::{MOST_AREA, MOST_SIDE};
+use bridge_voice::video::{
+    Codec, Speeds,
+    frame::{MOST_AREA, MOST_SIDE},
+};
 
 /// The short side of the pictures at most, how many a second, and what they may take.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,20 +81,19 @@ impl Size {
     }
 
     /// What pictures of this size want. Two that follow each other quickly differ less.
-    pub(crate) fn wants(self, size: (u32, u32)) -> u32 {
+    pub(crate) fn wants(self, size: (u32, u32), codec: Codec) -> u32 {
         let rate = f64::from(self.fps.min(30)) + f64::from(self.fps.saturating_sub(30)) / 2.;
         let points = f64::from(size.0) * f64::from(size.1) * rate;
-        ((points * 0.048 / 1000.) as u32).clamp(300, OWN_KBPS.1)
+        ((points * 0.048 / 1000. / 100. * f64::from(codec.needs())) as u32).clamp(300, OWN_KBPS.1)
     }
 
     /// And what they get: what somebody chose, or what they want, but not more than the server plans.
-    pub(crate) fn kbps(self, size: (u32, u32), server: Option<u32>) -> u32 {
-        let own = self.kbps.unwrap_or_else(|| self.wants(size));
+    pub(crate) fn kbps(self, size: (u32, u32), server: Option<u32>, codec: Codec) -> u32 {
+        let own = self.kbps.unwrap_or_else(|| self.wants(size, codec));
         own.min(server.unwrap_or(USUAL_KBPS))
     }
 
-    /// `speed`: how many points a second this computer encodes, once it is known.
-    pub(crate) fn why_not(self, has: Has, speed: Option<f64>) -> Option<Why> {
+    pub(crate) fn why_not(self, has: Has, speed: Speeds) -> Option<Why> {
         let short = has.size.map(|(wide, high)| wide.min(high));
         if let Some(short) = short.filter(|short| self.high > *short) {
             return Some(Why::Source(short));
@@ -106,17 +108,19 @@ impl Size {
             (None, high) => (high * 16 / 9, high),
         };
         let once = Size { fps: 1, ..self }.points(size);
-        let possible = (speed? * SHARE_OF_SPEED / once) as u32;
+        let possible = (speed.at(self.of(size))? * SHARE_OF_SPEED / once) as u32;
         (self.fps > possible).then_some(Why::Computer(possible))
     }
 
     /// The largest that this source, this computer and this server carry without looking poor.
-    pub(crate) fn best(has: Has, speed: Option<f64>, server: Option<u32>) -> Self {
+    pub(crate) fn best(has: Has, speed: Speeds, server: Option<u32>) -> Self {
         let highs = [NATIVE].into_iter().chain(HEIGHTS.into_iter().rev());
         let all = highs.flat_map(|high| [60, 30, 15].map(|fps| Size::new(high, fps)));
         let good = |size: &Size| {
             let sends = size.of(has.size.unwrap_or((1920, 1080)));
-            size.why_not(has, speed).is_none() && size.kbps(sends, server) * 2 >= size.wants(sends)
+            let codec = speed.codec(sends);
+            size.why_not(has, speed).is_none()
+                && size.kbps(sends, server, codec) * 2 >= size.wants(sends, codec)
         };
         all.into_iter()
             .find(good)
@@ -124,7 +128,7 @@ impl Size {
     }
 
     /// The nearest to this that is possible: fewer pictures first, then smaller ones.
-    pub(crate) fn possible(self, has: Has, speed: Option<f64>) -> Self {
+    pub(crate) fn possible(self, has: Has, speed: Speeds) -> Self {
         let mut now = self;
         while let Some(why) = now.why_not(has, speed) {
             let fewer = RATES.iter().rev().find(|fps| **fps < now.fps);
@@ -159,7 +163,7 @@ impl Size {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Plan {
     pub has: Has,
-    pub speed: Option<f64>,
+    pub speed: Speeds,
     pub server: Option<u32>,
     /// What somebody chose, which may have been for another source.
     pub liked: Size,
@@ -168,7 +172,7 @@ pub(crate) struct Plan {
 }
 
 impl Plan {
-    pub(crate) fn new(liked: Size, has: Has, speed: Option<f64>, server: Option<u32>) -> Self {
+    pub(crate) fn new(liked: Size, has: Has, speed: Speeds, server: Option<u32>) -> Self {
         let now = liked.possible(has, speed);
         Self {
             has,
@@ -199,18 +203,26 @@ impl Plan {
     /// What it gets of the line, and what it wants.
     pub(crate) fn line(&self) -> (u32, u32) {
         let sends = self.sends().unwrap_or_else(|| self.now.of((1920, 1080)));
-        (self.now.kbps(sends, self.server), self.now.wants(sends))
+        let codec = self.speed.codec(sends);
+        let gets = self.now.kbps(sends, self.server, codec);
+        (gets, self.now.wants(sends, codec))
+    }
+
+    /// What it is written in.
+    pub(crate) fn codec(&self) -> Codec {
+        self.speed
+            .codec(self.now.of(self.has.size.unwrap_or((1920, 1080))))
     }
 
     /// About how many a second this computer encodes at this size.
     pub(crate) fn can(&self) -> Option<u32> {
         let once = Size { fps: 1, ..self.now }.points(self.has.size?);
-        Some((self.speed? * SHARE_OF_SPEED / once) as u32)
+        Some((self.speed.at(self.sends()?)? * SHARE_OF_SPEED / once) as u32)
     }
 
     /// Which part of what this computer encodes it takes.
     pub(crate) fn load(&self) -> Option<f64> {
-        Some(self.now.points(self.has.size?) / self.speed?)
+        Some(self.now.points(self.has.size?) / self.speed.at(self.sends()?)?)
     }
 }
 
@@ -223,7 +235,39 @@ mod tests {
         fps: Some(60),
     };
     /// As measured on a Mac with an M2.
-    const M2: Option<f64> = Some(380e6);
+    const M2: Speeds = Speeds {
+        vp8: Some(380e6),
+        chip: None,
+    };
+
+    fn only(vp8: f64) -> Speeds {
+        Speeds {
+            vp8: Some(vp8),
+            chip: None,
+        }
+    }
+
+    #[test]
+    fn a_chip_does_what_it_can_and_the_processor_the_rest() {
+        let both = Speeds {
+            chip: Some(430e6),
+            ..only(380e6)
+        };
+        let has = |size| Has {
+            size: Some(size),
+            fps: Some(60),
+        };
+        let plan = |size, liked| Plan::new(liked, has(size), both, Some(2500));
+        let four = plan((3840, 2160), Size::new(2160, 30));
+        assert_eq!((four.codec(), four.can()), (Codec::H264, Some(41)));
+        let eight = plan((7680, 4320), Size::new(4320, 5));
+        assert_eq!((eight.codec(), eight.can()), (Codec::Vp8, Some(9)));
+        // For the same look it needs less, so that more is worth recommending.
+        let without = Plan::new(four.liked, four.has, M2, Some(2500));
+        assert!(four.line().1 < without.line().1);
+        let points = |best: Size| best.points((3840, 2160));
+        assert!(points(four.best()) > points(without.best()));
+    }
 
     #[test]
     fn pictures_keep_their_shape_and_are_never_larger_than_the_source() {
@@ -311,11 +355,14 @@ mod tests {
             fps: Some(60),
         };
         assert_eq!(why(4320, 15, eight), Some(Why::Computer(9)));
-        let fast = Size::new(4320, 60).why_not(eight, Some(3e9));
+        let fast = Size::new(4320, 60).why_not(eight, only(3e9));
         assert_eq!(fast, None, "a faster computer may");
         assert_eq!(why(720, 240, Has::default()), None);
         assert_eq!(why(1080, 240, Has::default()), Some(Why::Computer(146)));
-        assert_eq!(Size::new(4320, 240).why_not(Has::default(), None), None);
+        assert_eq!(
+            Size::new(4320, 240).why_not(Has::default(), Speeds::default()),
+            None
+        );
     }
 
     #[test]
@@ -352,7 +399,7 @@ mod tests {
                 .high,
             NATIVE
         );
-        let slow = Size::new(1080, 60).possible(SCREEN, Some(1e6));
+        let slow = Size::new(1080, 60).possible(SCREEN, only(1e6));
         assert_eq!(slow, Size::new(360, 15), "it ends");
     }
 
@@ -367,7 +414,7 @@ mod tests {
         let little = points(SCREEN, M2, Some(2500));
         let line = points(SCREEN, M2, Some(50_000));
         assert!(little < line, "{little} {line}");
-        assert!(points(SCREEN, Some(20e6), Some(50_000)) < line);
+        assert!(points(SCREEN, only(20e6), Some(50_000)) < line);
         let small = Has {
             size: Some((1280, 720)),
             fps: Some(60),
@@ -378,13 +425,13 @@ mod tests {
     #[test]
     fn the_server_has_the_last_word_on_the_rate() {
         let four = Size::new(2160, 30);
-        assert_eq!(four.kbps((3840, 2160), None), USUAL_KBPS);
-        assert!((11_000..13_000).contains(&four.kbps((3840, 2160), Some(50_000))));
+        assert_eq!(four.kbps((3840, 2160), None, Codec::Vp8), USUAL_KBPS);
+        assert!((11_000..13_000).contains(&four.kbps((3840, 2160), Some(50_000), Codec::Vp8)));
         let own = Size {
             kbps: Some(8000),
             ..four
         };
-        assert_eq!(own.kbps((3840, 2160), Some(50_000)), 8000);
-        assert_eq!(own.kbps((3840, 2160), Some(5000)), 5000);
+        assert_eq!(own.kbps((3840, 2160), Some(50_000), Codec::Vp8), 8000);
+        assert_eq!(own.kbps((3840, 2160), Some(5000), Codec::Vp8), 5000);
     }
 }

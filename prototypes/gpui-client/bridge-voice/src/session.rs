@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     future::{Future, pending},
     sync::{
         Arc, Mutex,
@@ -16,7 +16,7 @@ use webrtc::{
     api::{
         APIBuilder,
         interceptor_registry::register_default_interceptors,
-        media_engine::{MIME_TYPE_OPUS, MIME_TYPE_VP8, MediaEngine},
+        media_engine::{MIME_TYPE_OPUS, MediaEngine},
         setting_engine::SettingEngine,
     },
     ice::network_type::NetworkType,
@@ -44,12 +44,12 @@ use webrtc::{
 #[cfg(vp8_codec)]
 use crate::sdp::SendSection;
 #[cfg(vp8_codec)]
-use crate::video::rtc::{receive_video, spawn_rtcp_reader, spawn_video_sender};
+use crate::video::rtc::{Left, receive_video, spawn_rtcp_reader, spawn_video_sender};
 use crate::{
     Result, VoiceError,
     audio::{AudioSink, AudioSource, FRAME},
-    sdp::{self, ConsumerDesc, OPUS_FMTP, OPUS_PT, VP8_PT},
-    video::{VideoKind, VideoSink, VideoSource},
+    sdp::{self, ConsumerDesc, H264_FMTP, H264_PT, OPUS_FMTP, OPUS_PT, VP8_PT},
+    video::{Codec, VideoKind, VideoSink, VideoSource},
 };
 
 /// Producer id → kind for consumers of video producers (filled before consuming).
@@ -124,6 +124,9 @@ pub struct VoiceStats {
     pub video_errors: Vec<String>,
     /// What the server lets a camera and a screen take, in kilobits a second, where it says so.
     pub limits: Option<(u32, u32)>,
+    /// In what pictures would be sent now, and in what those are that are sent.
+    pub would_send: Codec,
+    pub sends_in: HashMap<VideoKind, Codec>,
     /// The other people in the room: user id → display name.
     pub people: HashMap<String, String>,
     /// What is known of them besides the name.
@@ -148,8 +151,10 @@ struct SendSide {
     transport: Value,
     #[cfg(vp8_codec)]
     sections: Vec<SendSection>,
-    /// One transceiver per video kind, created on first use and reused after stop/start.
-    video: HashMap<VideoKind, VideoTx>,
+    /// One transceiver for each kind and codec, created on first use and reused after stop/start.
+    video: HashMap<(VideoKind, Codec), VideoTx>,
+    /// What this computer turned out not to write in H.264, until it is shared anew.
+    refused: HashSet<VideoKind>,
 }
 
 struct VideoTx {
@@ -167,6 +172,8 @@ struct VideoTx {
 struct VideoTransmission {
     stop: Arc<AtomicBool>,
     rtcp: tokio::task::JoinHandle<()>,
+    #[cfg(vp8_codec)]
+    left: Arc<Left>,
 }
 
 impl Drop for VideoTransmission {
@@ -207,6 +214,10 @@ pub struct VoiceSession {
     /// Bits a second; the encoder's own choice while it is 0.
     audio_bitrate: Arc<AtomicU32>,
     stop: Arc<AtomicBool>,
+    /// What everybody in the room can show.
+    common: Mutex<Vec<Codec>>,
+    /// What is just being sent in another codec, unless somebody stops it meanwhile.
+    changing: Mutex<HashSet<VideoKind>>,
 }
 
 /// The side of a session that sends: the microphone, and later pictures.
@@ -239,12 +250,15 @@ pub(crate) fn opus_capability() -> RTCRtpCodecCapability {
     }
 }
 
-pub(crate) fn vp8_capability() -> RTCRtpCodecCapability {
+pub(crate) fn video_capability(codec: Codec) -> RTCRtpCodecCapability {
     RTCRtpCodecCapability {
-        mime_type: MIME_TYPE_VP8.to_owned(),
+        mime_type: codec.mime().to_owned(),
         clock_rate: 90000,
         channels: 0,
-        sdp_fmtp_line: String::new(),
+        sdp_fmtp_line: match codec {
+            Codec::Vp8 => String::new(),
+            Codec::H264 => H264_FMTP.to_owned(),
+        },
         rtcp_feedback: sdp::VIDEO_RTCP_FB
             .iter()
             .map(|(typ, parameter)| RTCPFeedback {
@@ -255,7 +269,23 @@ pub(crate) fn vp8_capability() -> RTCRtpCodecCapability {
     }
 }
 
-fn vp8_rtcp_feedback() -> Value {
+fn payload_type(codec: Codec) -> u8 {
+    match codec {
+        Codec::Vp8 => VP8_PT,
+        Codec::H264 => H264_PT,
+    }
+}
+
+/// What the server is told of H.264: the kind its router has (config.ts), or it does not match.
+fn codec_parameters(codec: Codec) -> Value {
+    match codec {
+        Codec::Vp8 => json!({}),
+        Codec::H264 => json!({ "packetization-mode": 1, "profile-level-id": "42e01f",
+            "level-asymmetry-allowed": 1 }),
+    }
+}
+
+fn video_rtcp_feedback() -> Value {
     Value::Array(
         sdp::VIDEO_RTCP_FB
             .iter()
@@ -264,18 +294,31 @@ fn vp8_rtcp_feedback() -> Value {
     )
 }
 
-/// What this client can receive (sent with sfu:join / sfu:consume): Opus and VP8. VP8 is the
-/// router's first video codec and what the web client sends by default; the SFU never transcodes.
+/// What this client can receive (sent with sfu:join / sfu:consume): Opus, VP8, which the web client
+/// sends by default, and H.264 where a chip reads it. The SFU never transcodes.
 pub fn rtp_capabilities() -> Value {
-    json!({
-        "codecs": [
-            { "kind": "audio", "mimeType": "audio/opus", "preferredPayloadType": OPUS_PT, "clockRate": 48000,
-              "channels": 2, "parameters": { "minptime": 10, "useinbandfec": 1 }, "rtcpFeedback": [] },
-            { "kind": "video", "mimeType": "video/VP8", "preferredPayloadType": VP8_PT, "clockRate": 90000,
-              "parameters": {}, "rtcpFeedback": vp8_rtcp_feedback() }
-        ],
-        "headerExtensions": []
-    })
+    let mut codecs = vec![
+        json!({ "kind": "audio", "mimeType": "audio/opus", "preferredPayloadType": OPUS_PT, "clockRate": 48000,
+            "channels": 2, "parameters": { "minptime": 10, "useinbandfec": 1 }, "rtcpFeedback": [] }),
+    ];
+    // VP8 is said also where it is not built: a room without it could not be told what is missing.
+    let read = Codec::ALL.into_iter();
+    codecs.extend(
+        read.filter(|codec| *codec == Codec::Vp8 || codec.read())
+            .map(|codec| {
+                json!({ "kind": "video", "mimeType": codec.mime(), "clockRate": 90000,
+                    "preferredPayloadType": payload_type(codec),
+                    "parameters": codec_parameters(codec), "rtcpFeedback": video_rtcp_feedback() })
+            }),
+    );
+    json!({ "codecs": codecs, "headerExtensions": [] })
+}
+
+/// The list the server gives of what everybody in the room can show. An older one gives none.
+fn common_codecs(list: &Value) -> Vec<Codec> {
+    let all = list.as_array().into_iter().flatten();
+    all.filter_map(|mime| Codec::from_mime(mime.as_str()?))
+        .collect()
 }
 
 pub(crate) async fn new_pc() -> Result<Arc<RTCPeerConnection>> {
@@ -288,14 +331,16 @@ pub(crate) async fn new_pc() -> Result<Arc<RTCPeerConnection>> {
         },
         RTPCodecType::Audio,
     )?;
-    m.register_codec(
-        RTCRtpCodecParameters {
-            capability: vp8_capability(),
-            payload_type: VP8_PT,
-            ..Default::default()
-        },
-        RTPCodecType::Video,
-    )?;
+    for codec in Codec::ALL {
+        m.register_codec(
+            RTCRtpCodecParameters {
+                capability: video_capability(codec),
+                payload_type: payload_type(codec),
+                ..Default::default()
+            },
+            RTPCodecType::Video,
+        )?;
+    }
     // The server's encoding normalisation drops the SSRC of a single-encoding video producer
     // (encodings.ts), so mediasoup routes our video by the sdes:mid header extension, as it
     // does for the browser's screen share.
@@ -520,7 +565,9 @@ impl VoiceSession {
             Self::publish_audio(rt, generation, channel_id, pending).await?
         };
 
+        let common = common_codecs(&joined["videoCodecs"]);
         let stats = Arc::new(Mutex::new(VoiceStats {
+            would_send: Codec::best(&common),
             limits: limits(&said["limits"]),
             producer_id: sending.producer_id,
             send_state: if listen { "none" } else { "connected" }.into(),
@@ -547,6 +594,7 @@ impl VoiceSession {
                 #[cfg(vp8_codec)]
                 sections: sending.sections,
                 video: HashMap::new(),
+                refused: HashSet::new(),
             }),
             recv: tokio::sync::Mutex::new(Recv {
                 transport: rt_,
@@ -562,6 +610,8 @@ impl VoiceSession {
             stats,
             audio_bitrate: Arc::default(),
             stop,
+            common: Mutex::new(common),
+            changing: Mutex::default(),
         });
         pending.session = Some(session.clone());
         for peer in joined["existingPeers"]
@@ -757,6 +807,11 @@ impl VoiceSession {
             && let Some(about) = self.stats.lock().unwrap().about.get_mut(user)
         {
             about.hear(payload);
+        }
+        if event == "sfu:video-codecs" {
+            let common = common_codecs(&payload["codecs"]);
+            self.stats.lock().unwrap().would_send = Codec::best(&common);
+            *self.common.lock().unwrap() = common;
         }
         if event == "sfu:peer-joined" {
             self.note_person(payload);
@@ -994,7 +1049,7 @@ impl VoiceSession {
     }
 
     /// Publish a camera or screen share from `source` on the send transport. Returns the server's
-    /// producer id. The first start of each kind adds a VP8 transceiver (renegotiated locally:
+    /// producer id. The first start of each kind and codec adds a transceiver (renegotiated locally:
     /// mediasoup's side is a synthesised answer, DTLS/ICE stay up); later starts reuse it.
     pub async fn start_video(
         &self,
@@ -1044,15 +1099,21 @@ impl VoiceSession {
         if cancelled() {
             return Ok(None);
         }
-        if send.video.get(&kind).is_some_and(|v| v.running.is_some()) {
+        let codec = match send.refused.contains(&kind) {
+            true => Codec::Vp8,
+            false => Codec::best(&self.common.lock().unwrap()).for_size(source.size()),
+        };
+        let mut all = send.video.iter();
+        if all.any(|((k, _), v)| *k == kind && v.running.is_some()) {
             return Err(VoiceError::Protocol(format!(
                 "{} already published",
                 kind.producer_key()
             )));
         }
-        if !send.video.contains_key(&kind) {
+        let key = (kind, codec);
+        if !send.video.contains_key(&key) {
             let track = Arc::new(TrackLocalStaticSample::new(
-                vp8_capability(),
+                video_capability(codec),
                 kind.producer_key().into(),
                 "bridge-gpui".into(),
             ));
@@ -1079,14 +1140,14 @@ impl VoiceSession {
             let info = sdp::local_section(&local, &mid)?;
             send.sections.push(SendSection {
                 mid: mid.clone(),
-                video: Some((VP8_PT, info.mid_ext)),
+                video: Some((payload_type(codec), info.mid_ext)),
             });
             let answer = sdp::send_answer_sections(&send.transport, &send.sections)?;
             self.send_pc
                 .set_remote_description(RTCSessionDescription::answer(answer)?)
                 .await?;
             send.video.insert(
-                kind,
+                key,
                 VideoTx {
                     sender: transceiver.sender().await,
                     track,
@@ -1096,7 +1157,7 @@ impl VoiceSession {
                 },
             );
         }
-        let tx = send.video.get_mut(&kind).expect("transceiver");
+        let tx = send.video.get_mut(&key).expect("transceiver");
         let Some(mid_ext) = tx.local.mid_ext else {
             return Err(VoiceError::Protocol(
                 "video section negotiated without sdes:mid".into(),
@@ -1115,10 +1176,10 @@ impl VoiceSession {
                 "sfu:produce",
                 json!({ "channelId": self.channel_id, "kind": "video", "appData": app_data,
                     "rtpParameters": { "mid": tx.mid,
-                        "codecs": [{ "mimeType": "video/VP8", "payloadType": VP8_PT, "clockRate": 90000,
-                                     "parameters": {}, "rtcpFeedback": vp8_rtcp_feedback() }],
+                        "codecs": [{ "mimeType": codec.mime(), "payloadType": payload_type(codec), "clockRate": 90000,
+                                     "parameters": codec_parameters(codec), "rtcpFeedback": video_rtcp_feedback() }],
                         "headerExtensions": [{ "uri": sdp::MID_EXT_URI, "id": mid_ext, "encrypt": false, "parameters": {} }],
-                        // One VP8 stream. A scalability mode keeps the server from replacing this
+                        // One stream. A scalability mode keeps the server from replacing this
                         // encoding with its 3-layer rid simulcast defaults (encodings.ts), which a
                         // single unlabelled stream could never match.
                         "encodings": [{ "ssrc": tx.local.ssrc, "scalabilityMode": "L1T1" }],
@@ -1146,6 +1207,7 @@ impl VoiceSession {
             stats
                 .video_producers
                 .insert(kind.producer_key().into(), producer_id.clone());
+            stats.sends_in.insert(kind, codec);
         }
         // Either the session or this producer stopping ends the sender.
         let session_stop = self.stop.clone();
@@ -1160,15 +1222,17 @@ impl VoiceSession {
         }
         let force_keyframe = Arc::new(AtomicBool::new(true));
         let rtcp = spawn_rtcp_reader(tx.sender.clone(), force_keyframe.clone(), stop.clone());
+        let left = Arc::new(Left::default());
         tx.running = Some(VideoTransmission {
             stop: stop.clone(),
             rtcp,
+            left: left.clone(),
         });
         // It ends with `stop`.
         drop(spawn_video_sender(
-            kind,
+            key,
             producer_id.clone(),
-            source,
+            (source, left),
             tx.track.clone(),
             force_keyframe,
             self.stats.clone(),
@@ -1180,10 +1244,19 @@ impl VoiceSession {
     /// Stop publishing `kind`: the encoder stops and the server closes the producer (receivers get
     /// `sfu:producer-closed`). The transceiver stays for a later restart.
     pub async fn stop_video(&self, kind: VideoKind) -> Result<()> {
+        // Said before anything is waited for: what is just changing its codec must not come back.
+        let changing = self.changing.lock().unwrap().remove(&kind);
         let mut send = self.send.lock().await;
-        let Some(running) = send.video.get_mut(&kind).and_then(|v| v.running.take()) else {
+        send.refused.remove(&kind);
+        let of = |codec| (kind, codec);
+        let mut running = None;
+        for key in Codec::ALL.map(of) {
+            let one = send.video.get_mut(&key).and_then(|v| v.running.take());
+            running = running.or(one);
+        }
+        if running.is_none() && !changing {
             return Ok(());
-        };
+        }
         drop(running);
         self.stats
             .lock()
@@ -1191,6 +1264,67 @@ impl VoiceSession {
             .video_producers
             .remove(kind.producer_key());
         self.close_video_producer(kind).await
+    }
+
+    /// Sends on in another codec what somebody in the room cannot show, or what this computer does
+    /// not write after all. To be asked now and then. What everybody can show goes on as it is, also
+    /// when a better one becomes possible: a change is seen as a short stop.
+    #[cfg(vp8_codec)]
+    pub async fn settle_codecs(&self) -> Result<()> {
+        for kind in [VideoKind::Screen, VideoKind::Camera] {
+            let left = {
+                let mut send = self.send.lock().await;
+                let Some(tx) = send.video.get_mut(&(kind, Codec::H264)) else {
+                    continue;
+                };
+                let Some(running) = &tx.running else {
+                    continue;
+                };
+                let refused = running.left.refused.load(Ordering::Acquire);
+                if !refused && self.common.lock().unwrap().contains(&Codec::H264) {
+                    continue;
+                }
+                self.changing.lock().unwrap().insert(kind);
+                let left = running.left.clone();
+                // This stops it.
+                tx.running = None;
+                if refused {
+                    send.refused.insert(kind);
+                }
+                left
+            };
+            // It may be waiting for a picture of a screen on which nothing moves.
+            let until = tokio::time::Instant::now() + T;
+            let source = loop {
+                let source = left.source.lock().unwrap().take();
+                if source.is_some() || tokio::time::Instant::now() > until {
+                    break source;
+                }
+                tokio::time::sleep(GENERATION_CHECK_INTERVAL).await;
+            };
+            let stopped = || !self.changing.lock().unwrap().contains(&kind);
+            if stopped() {
+                continue;
+            }
+            self.close_video_producer(kind).await?;
+            let sent = match source {
+                Some(source) => self.publish_video(kind, source, stopped).await,
+                None => Err(VoiceError::Video("the pictures ended".into())),
+            };
+            self.changing.lock().unwrap().remove(&kind);
+            if let Err(error) = sent {
+                let mut stats = self.stats.lock().unwrap();
+                stats.video_errors.push(error.to_string());
+                // Nothing goes on that nobody receives; and it is told.
+                stats.video_sources_ended.push(kind.producer_key().into());
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(not(vp8_codec))]
+    pub async fn settle_codecs(&self) -> Result<()> {
+        Ok(())
     }
 
     async fn close_video_producer(&self, kind: VideoKind) -> Result<()> {

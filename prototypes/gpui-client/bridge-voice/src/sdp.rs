@@ -115,6 +115,10 @@ pub fn send_answer(transport: &Value, mid: &str) -> Result<String> {
 }
 
 pub const VP8_PT: u8 = 96;
+pub const H264_PT: u8 = 97;
+/// What the router of the server says of its H.264 (config.ts).
+pub const H264_FMTP: &str =
+    "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f";
 /// RTCP feedback we offer and accept for VP8 (what mediasoup's router supports for video).
 pub const VIDEO_RTCP_FB: [(&str, &str); 3] = [("nack", ""), ("nack", "pli"), ("ccm", "fir")];
 pub const MID_EXT_URI: &str = "urn:ietf:params:rtp-hdrext:sdes:mid";
@@ -123,7 +127,7 @@ pub const MID_EXT_URI: &str = "urn:ietf:params:rtp-hdrext:sdes:mid";
 #[derive(Debug, Clone, PartialEq)]
 pub struct SendSection {
     pub mid: String,
-    /// `None` for the Opus section; for video the VP8 payload type and the extmap id of the
+    /// `None` for the Opus section; for video the payload type and the extmap id of the
     /// sdes:mid RTP header extension our offer chose (the server's encoding normalisation drops
     /// the SSRC of a single-encoding video producer, so mediasoup can only route it by MID).
     pub video: Option<(u8, Option<u8>)>,
@@ -160,18 +164,28 @@ a=recvonly\r\na=rtcp-mux\r\na=rtpmap:{OPUS_PT} opus/48000/2\r\na=fmtp:{OPUS_PT} 
                 );
             }
             Some((pt, mid_ext)) => {
+                // The one that is sent comes first. The other is named too: the library asks only
+                // the sections it has seen what may be sent in a later one.
+                let other = VP8_PT + H264_PT - pt;
                 s += &format!(
-                    "m=video 7 UDP/TLS/RTP/SAVPF {pt}\r\nc=IN IP4 127.0.0.1\r\na=rtcp:9 IN IP4 0.0.0.0\r\n{ice}a=setup:passive\r\na=mid:{mid}\r\n",
+                    "m=video 7 UDP/TLS/RTP/SAVPF {pt} {other}\r\nc=IN IP4 127.0.0.1\r\na=rtcp:9 IN IP4 0.0.0.0\r\n{ice}a=setup:passive\r\na=mid:{mid}\r\n",
                     mid = sec.mid
                 );
                 if let Some(id) = mid_ext {
                     s += &format!("a=extmap:{id} {MID_EXT_URI}\r\n");
                 }
-                s += &format!(
-                    "a=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:{pt} VP8/90000\r\n"
-                );
-                for (typ, param) in VIDEO_RTCP_FB {
-                    s += &format!("a=rtcp-fb:{pt} {}\r\n", format!("{typ} {param}").trim_end());
+                s += "a=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\n";
+                for pt in [pt, other] {
+                    s += &match pt {
+                        H264_PT => {
+                            format!("a=rtpmap:{pt} H264/90000\r\na=fmtp:{pt} {H264_FMTP}\r\n")
+                        }
+                        _ => format!("a=rtpmap:{pt} VP8/90000\r\n"),
+                    };
+                    for (typ, param) in VIDEO_RTCP_FB {
+                        let feedback = format!("{typ} {param}");
+                        s += &format!("a=rtcp-fb:{pt} {}\r\n", feedback.trim_end());
+                    }
                 }
             }
         }

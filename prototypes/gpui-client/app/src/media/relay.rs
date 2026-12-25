@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use bridge_voice::video::{I420Frame, VideoSource};
+use bridge_voice::video::{Codec, I420Frame, VideoSource};
 
 use super::Share;
 
@@ -32,12 +32,17 @@ pub(crate) struct Relayed {
     still: Option<I420Frame>,
     fps: u32,
     size: (u32, u32),
-    kbps: Option<u32>,
+    /// For each of `Codec::ALL`.
+    kbps: [Option<u32>; 2],
+}
+
+fn rates(of: &dyn VideoSource) -> [Option<u32>; 2] {
+    Codec::ALL.map(|codec| of.bitrate_kbps(codec))
 }
 
 impl Relay {
     pub fn new(source: Source, share: Share) -> (Self, Relayed) {
-        let (fps, size, kbps) = (source.fps(), source.size(), source.bitrate_kbps());
+        let (fps, size, kbps) = (source.fps(), source.size(), rates(&*source));
         let line = Line {
             next: Some(source),
             share,
@@ -111,7 +116,7 @@ impl VideoSource for Relayed {
                 (line.next.take(), line.paused)
             };
             if let Some(next) = next {
-                (self.fps, self.size, self.kbps) = (next.fps(), next.size(), next.bitrate_kbps());
+                (self.fps, self.size, self.kbps) = (next.fps(), next.size(), rates(&*next));
                 // The one before ends here, on the thread that used it.
                 self.now = Some(next);
                 self.still = None;
@@ -148,8 +153,8 @@ impl VideoSource for Relayed {
     fn size(&self) -> (u32, u32) {
         self.size
     }
-    fn bitrate_kbps(&self) -> Option<u32> {
-        self.kbps
+    fn bitrate_kbps(&self, codec: Codec) -> Option<u32> {
+        self.kbps[codec as usize]
     }
 }
 

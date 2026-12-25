@@ -345,6 +345,7 @@ pub(crate) fn is_room_event(event: &str) -> bool {
             | "sfu:producer-closed"
             | "sfu:peer-joined"
             | "sfu:peer-left"
+            | "sfu:video-codecs"
             | "voice:peer-state"
     )
 }
@@ -618,6 +619,7 @@ impl VoiceDriver for NativeVoice {
                 let _ = session.voice.stop_video(kind).await;
             }
         }
+        let _ = session.voice.settle_codecs().await;
     }
 
     async fn round_trip(&self, session: &Self::Session) -> Option<Duration> {
@@ -661,6 +663,11 @@ fn capture_status(
                 size: flow.size,
                 fps: each(flow.frames, *frames).round() as u32,
                 kbps: (each(flow.bytes, *bytes) * 8. / 1000.).round() as u32,
+                codec: stats
+                    .sends_in
+                    .get(&share.target.kind())
+                    .copied()
+                    .unwrap_or_default(),
                 round_trip,
             })
         });
@@ -678,6 +685,7 @@ fn capture_status(
         screen: producer(VideoKind::Screen).is_some(),
         running,
         most_kbps: stats.limits,
+        codec: stats.would_send,
     }
 }
 

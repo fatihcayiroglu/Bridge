@@ -78,7 +78,7 @@ fn main() {
     ];
     println!(
         "size       codec  chip  encode ms (worst)  decode ms (worst)  processor ms  Mbit/s at 30  \
-         PSNR (worst)  seen"
+         PSNR (worst)  seen  at most a second"
     );
     for (width, height, kbps) in sizes {
         if only.is_some_and(|only| only != height) {
@@ -161,13 +161,43 @@ fn main() {
                     break;
                 }
             }
+            // As it is sent: the chip has several on their way.
+            let most = {
+                use bridge_voice::video::coder::{Told, Written};
+                let (tell, told) = std::sync::mpsc::channel();
+                let out: Told = Box::new(move |one: Written| {
+                    let _ = tell.send(one.frame.data.len());
+                });
+                let config = EncoderConfig { fps: 240, ..config };
+                let lasts = Duration::from_millis(4);
+                let began = Instant::now();
+                if codec == "VP8" {
+                    f64::from(made) / coding[0].as_secs_f64()
+                } else {
+                    let format = if codec == "HEVC" {
+                        Format::Hevc
+                    } else {
+                        Format::H264
+                    };
+                    let mut chip = Encoder::new(format, config, false).unwrap();
+                    chip.flow(out);
+                    for n in 0..count {
+                        let picture = &pictures[n as usize % pictures.len()];
+                        if chip.send(picture, false, lasts).is_err() {
+                            break;
+                        }
+                    }
+                    drop(chip);
+                    told.try_iter().count() as f64 / began.elapsed().as_secs_f64()
+                }
+            };
             let each = |all: [Duration; 2]| {
                 let mean = all[0].as_secs_f64() * 1000. / f64::from(made.max(1));
                 format!("{mean:7.1} ({:5.1})", all[1].as_secs_f64() * 1000.)
             };
             let rate = bytes as f64 * 8. * 30. / f64::from(made.max(1)) / 1e6;
             println!(
-                "{width}x{height}  {codec:5}  {}  {}  {}  {:6.1}  {rate:6.1}  {:5.1} ({worst:4.1})  {seen}/{made}",
+                "{width}x{height}  {codec:5}  {}  {}  {}  {:6.1}  {rate:6.1}  {:5.1} ({worst:4.1})  {seen}/{made}  {most:5.0}",
                 if chip { "yes" } else { "no " },
                 each(coding),
                 each(decoding),

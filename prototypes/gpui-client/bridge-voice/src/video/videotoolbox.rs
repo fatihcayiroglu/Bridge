@@ -2,12 +2,15 @@
 //! that talks to the system is videotoolbox.m.
 
 use std::{
+    collections::VecDeque,
     ffi::{c_int, c_void},
-    time::Instant,
+    sync::Mutex,
+    time::{Duration, Instant},
 };
 
 use super::{
     codec::{EncodedFrame, EncoderConfig},
+    coder::{Told, Written},
     frame::{I420Frame, MOST_AREA, MOST_SIDE, fits},
 };
 use crate::{Result, VoiceError};
@@ -25,6 +28,8 @@ unsafe extern "C" {
         only_hardware: c_int,
         hardware: *mut c_int,
     ) -> *mut c_void;
+    fn bridge_vt_flow(of: *mut c_void, most: c_int, to: *mut c_void, tell: Coded);
+    fn bridge_vt_finish(of: *mut c_void);
     fn bridge_vt_rate(of: *mut c_void, fps: c_int, kbps: c_int);
     fn bridge_vt_encode(
         of: *mut c_void,
@@ -57,11 +62,27 @@ pub enum Format {
     Hevc,
 }
 
+/// So many pictures are on their way through the chip at once.
+const ON_THE_WAY: c_int = 2;
+
 pub struct Encoder {
     of: *mut c_void,
     config: EncoderConfig,
     hardware: bool,
     at: i64,
+    flow: Option<Box<Flowing>>,
+}
+
+/// What is known of a picture before it is written.
+struct Given {
+    captured: Instant,
+    lasts: Duration,
+}
+
+/// Who hears of what is written, and when each picture was given that is on its way.
+struct Flowing {
+    given: Mutex<VecDeque<(Instant, Given)>>,
+    out: Told,
 }
 
 // SAFETY: owned by this value alone and used through `&mut self`; its callback runs within the call.
@@ -95,7 +116,63 @@ impl Encoder {
             config,
             hardware: hardware == 1,
             at: 0,
+            flow: None,
         })
+    }
+
+    /// From now on `send` comes back at once, and `out` hears of every picture when it is written, on
+    /// another thread: the chip works on several of them at a time.
+    pub fn flow(&mut self, out: Told) {
+        extern "C" fn told(to: *mut c_void, data: *const u8, length: usize, key: c_int) {
+            // SAFETY: `to` is the box below, which stays until the encoder has finished (`drop`);
+            // `data` holds `length` bytes for the time of this call.
+            let flow = unsafe { &*to.cast::<Flowing>() };
+            let Some((began, given)) = flow.given.lock().unwrap().pop_front() else {
+                return;
+            };
+            if data.is_null() {
+                return;
+            }
+            let frame = EncodedFrame {
+                // SAFETY: as above.
+                data: unsafe { std::slice::from_raw_parts(data, length) }.to_vec(),
+                keyframe: key != 0,
+                captured: given.captured,
+            };
+            (flow.out)(Written {
+                frame,
+                lasts: given.lasts,
+                work: began.elapsed(),
+            });
+        }
+        let flow = Box::new(Flowing {
+            given: Mutex::default(),
+            out,
+        });
+        let to = (&raw const *flow).cast_mut().cast();
+        // SAFETY: `of` lives until `drop`, and so does the box.
+        unsafe { bridge_vt_flow(self.of, ON_THE_WAY, to, told) };
+        self.flow = Some(flow);
+    }
+
+    /// Only after `flow`.
+    pub fn send(&mut self, frame: &I420Frame, key: bool, lasts: Duration) -> Result<()> {
+        let flow = self.flow.as_ref();
+        let flow = flow.ok_or_else(|| VoiceError::Video("nobody hears of it".into()))?;
+        let given = Given {
+            captured: frame.captured,
+            lasts,
+        };
+        let mut all = flow.given.lock().unwrap();
+        all.push_back((Instant::now(), given));
+        drop(all);
+        let sent = self.encode(frame, key);
+        if sent.is_err()
+            && let Some(flow) = &self.flow
+        {
+            flow.given.lock().unwrap().pop_back();
+        }
+        sent.map(drop)
     }
 
     pub fn config(&self) -> EncoderConfig {
@@ -159,8 +236,11 @@ impl Encoder {
 
 impl Drop for Encoder {
     fn drop(&mut self) {
-        // SAFETY: made in `new`, closed once.
-        unsafe { bridge_vt_close(self.of) };
+        // SAFETY: made in `new`, closed once. Nobody calls into the box after it has finished.
+        unsafe {
+            bridge_vt_finish(self.of);
+            bridge_vt_close(self.of);
+        }
     }
 }
 

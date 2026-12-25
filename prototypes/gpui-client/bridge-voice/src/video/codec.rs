@@ -30,40 +30,6 @@ pub fn libvpx_version() -> String {
         .into_owned()
 }
 
-static SPEED: std::sync::OnceLock<Option<f64>> = std::sync::OnceLock::new();
-
-/// What `speed` has measured, without waiting for it.
-pub fn speed_known() -> Option<f64> {
-    SPEED.get().copied().flatten()
-}
-
-/// How many points a second this computer encodes, measured once in a few hundredths of a second.
-/// The time grows with the points, from 720p to 8K (examples/codec_probe.rs).
-pub fn speed() -> Option<f64> {
-    *SPEED.get_or_init(|| {
-        let config = EncoderConfig {
-            width: 1280,
-            height: 720,
-            fps: 30,
-            bitrate_kbps: 2500,
-        };
-        let source = super::PatternSource::new(config.width, config.height, config.fps);
-        let pictures = [0, 1, 2].map(|n| source.render(n));
-        let mut encoder = Vp8Encoder::new(config).ok()?;
-        let mut took = vec![];
-        for picture in pictures.iter().cycle().take(13) {
-            let began = Instant::now();
-            encoder.encode(picture, false).ok()?;
-            took.push(began.elapsed());
-        }
-        // The first one stands for itself and takes longer; and something else may have come between.
-        took.remove(0);
-        took.sort();
-        let middle = took[took.len() / 2].as_secs_f64().max(1e-6);
-        Some(f64::from(config.width * config.height) / middle)
-    })
-}
-
 /// One compressed VP8 frame.
 #[derive(Debug, Clone)]
 pub struct EncodedFrame {
@@ -226,6 +192,16 @@ impl Vp8Encoder {
             }
         }
         Ok(out)
+    }
+
+    /// Another rate of pictures and of bits, without beginning anew.
+    pub fn retune(&mut self, fps: u32, kbps: u32) -> Result<()> {
+        if kbps != self.cfg.bitrate_kbps {
+            self.set_bitrate_kbps(kbps)?;
+        }
+        // It only says how long a picture lasts.
+        self.cfg.fps = fps;
+        Ok(())
     }
 
     /// Change the target bitrate (e.g. following REMB / transport estimates).

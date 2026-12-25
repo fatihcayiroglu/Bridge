@@ -2,7 +2,7 @@
 //! What is not possible is said with the reason, and what is estimated is told apart from what is
 //! measured.
 
-use bridge_voice::video::VideoKind;
+use bridge_voice::video::{Codec, Speeds, VideoKind};
 use gpui::{AnyElement, relative};
 
 use super::*;
@@ -105,7 +105,7 @@ impl ClientView {
     /// What would be sent of it, with everything that decides that.
     fn plan(&self, kind: VideoKind, choice: Option<&CaptureChoice>, picker: &Picker) -> Plan {
         let has = self.has(choice, picker.part);
-        let speed = bridge_voice::video::speed_known();
+        let speed = Speeds::known(self.state.capture_status.codec);
         let liked = self.state.share_how.size(kind);
         Plan::new(liked, has, speed, self.most_kbps(kind))
     }
@@ -377,7 +377,13 @@ impl ClientView {
             note(i18n::tf(Msg::ShareLoad, &[("part", &format!("{part:.0}"))]))
         });
         let codec = self.state.share_how.advanced;
-        let codec = codec.then(|| note(i18n::t(Msg::ShareCodec).into()));
+        let codec = codec.then(|| {
+            let words = match plan.codec() {
+                Codec::Vp8 => Msg::ShareCodec,
+                Codec::H264 => Msg::ShareChip,
+            };
+            note(i18n::t(words).into())
+        });
         column
             .children(short)
             .child(rates)
@@ -475,7 +481,11 @@ impl ClientView {
             ];
             i18n::tf(msg, &of)
         });
-        let codec = i18n::t(Msg::SumCodec).to_string();
+        let codec = i18n::t(match real.map_or(plan.codec(), |real| real.codec) {
+            Codec::Vp8 => Msg::SumCodec,
+            Codec::H264 => Msg::SumChip,
+        })
+        .to_string();
         let second: Vec<_> = second.into_iter().chain([codec]).collect();
         let mut third = vec![i18n::t(Msg::SumNoSound).to_string()];
         if choice.whole_screen() {

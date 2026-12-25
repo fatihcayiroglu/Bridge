@@ -139,7 +139,10 @@ impl LocalMedia {
             audio: track(opus_capability(), "mic"),
             #[cfg(vp8_codec)]
             pictures: pictures.then(|| Pictures {
-                track: track(crate::session::vp8_capability(), "camera"),
+                track: track(
+                    crate::session::video_capability(crate::video::Codec::Vp8),
+                    "camera",
+                ),
                 keyframe: Arc::default(),
                 now: Mutex::default(),
             }),
@@ -222,9 +225,9 @@ impl LocalMedia {
         pictures.keyframe.store(true, Ordering::Release);
         let stop = Arc::new(AtomicBool::new(false));
         let writer = crate::video::rtc::spawn_video_sender(
-            as_kind,
+            (as_kind, crate::video::Codec::Vp8),
             key.into(),
-            source,
+            (source, Arc::default()),
             pictures.track.clone(),
             pictures.keyframe.clone(),
             self.stats.clone(),
@@ -289,7 +292,7 @@ impl DirectCall {
         if local.has_pictures() {
             m.register_codec(
                 RTCRtpCodecParameters {
-                    capability: crate::session::vp8_capability(),
+                    capability: crate::session::video_capability(crate::video::Codec::Vp8),
                     payload_type: crate::sdp::VP8_PT,
                     ..Default::default()
                 },

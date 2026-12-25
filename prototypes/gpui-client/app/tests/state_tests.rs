@@ -141,6 +141,7 @@ fn a_share_that_ends_by_itself_is_told_and_one_that_was_ended_is_not() {
             real: None,
         };
         let status = CaptureStatus {
+            codec: Default::default(),
             camera,
             screen: false,
             running: if camera { vec![running] } else { vec![] },
@@ -203,6 +204,7 @@ fn only_the_connected_attempt_can_start_or_report_capture() {
     state.apply(NetEvent::CaptureStatus {
         attempt: old,
         status: CaptureStatus {
+            codec: Default::default(),
             running: vec![],
             most_kbps: None,
             camera: true,
@@ -224,6 +226,7 @@ fn only_the_connected_attempt_can_start_or_report_capture() {
         state.apply(NetEvent::CaptureStatus {
             attempt: old,
             status: CaptureStatus {
+                codec: Default::default(),
                 camera: true,
                 screen: false,
                 running: vec![running],
@@ -267,6 +270,7 @@ fn only_the_connected_attempt_can_start_or_report_capture() {
     state.apply(NetEvent::CaptureStatus {
         attempt: old,
         status: CaptureStatus {
+            codec: Default::default(),
             running: vec![],
             most_kbps: None,
             camera: true,

@@ -690,6 +690,8 @@ impl AppState {
                         most_kbps: None,
                         camera: showing == Some(VideoKind::Camera),
                         screen: showing == Some(VideoKind::Screen),
+                        // From one to the other it is always this one.
+                        codec: Default::default(),
                     };
                 } else if self.call.is_some() {
                     self.capture_status = CaptureStatus::default();
