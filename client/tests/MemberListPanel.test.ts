@@ -127,6 +127,37 @@ describe('MemberListPanel — canonical production owner', () => {
     expect(apiFetch).toHaveBeenCalledTimes(2);
   });
 
+  it('asks again when a page load starts its session after the first request, and not after a logout', async () => {
+    apiFetch.mockResolvedValue(response([{ id: 'm', displayName: 'Maya Kim' }]));
+    const view = render(MemberListPanel);
+    const say = (name: string, detail?: object): void => { document.dispatchEvent(new CustomEvent(name, { detail })); };
+    say('bridge:load-members', { serverId: 'server-1' });
+    // startApp: the transition first, then the success.
+    say('bridge:auth-transition'); say('bridge:auth-success');
+    await view.findByText('Maya Kim');
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+    say('bridge:auth-transition'); say('bridge:auth-logout'); say('bridge:auth-transition'); say('bridge:auth-success');
+    await waitFor(() => expect(view.queryByText('Maya Kim')).not.toBeInTheDocument());
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks who is there once the connection stands, and keeps the list when that fails', async () => {
+    apiFetch.mockResolvedValueOnce(response([{ id: 'm', displayName: 'Maya Kim', status: 'offline' }]))
+      .mockResolvedValueOnce(response([{ id: 'm', displayName: 'Maya Kim', status: 'online' }]))
+      .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) });
+    const view = render(MemberListPanel);
+    document.dispatchEvent(new CustomEvent('bridge:socket-ready')); // nothing chosen yet: nothing to ask
+    expect(apiFetch).not.toHaveBeenCalled();
+    document.dispatchEvent(new CustomEvent('bridge:load-members', { detail: { serverId: 'server-1' } }));
+    await view.findByText('Offline — 1');
+    document.dispatchEvent(new CustomEvent('bridge:socket-ready'));
+    await view.findByText('Online — 1');
+    document.dispatchEvent(new CustomEvent('bridge:socket-reconnected'));
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(3));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(view.getByText('Online — 1')).toBeInTheDocument();
+  });
+
   it('loads the selected server and renders dense online/offline groups', async () => {
     apiFetch.mockResolvedValue(response([
       { _id: 'a', displayName: 'Maya Kim', status: 'online', avatarColor: '#8257e6', activity: 'Design systems' },

@@ -9,13 +9,16 @@ export interface ActiveLook { packageId: string; version: string; theme: ThemeId
 
 /** Paints of the native client (app/src/theme.rs) and what they are here. */
 const TOKENS: Readonly<Record<string, readonly string[]>> = {
-  aside: ['--bg-0'], panel: ['--bg-1'], ground: ['--bg-2'], raised: ['--bg-3'], here: ['--bg-4'], button: ['--bg-5'], field: ['--bg-input'],
-  line: ['--border'], edge: ['--border-strong'], text: ['--text-primary'], muted: ['--text-muted'],
+  aside: ['--bg-0', '--surface-rail'], panel: ['--bg-1', '--surface-sidebar', '--surface-members'], ground: ['--bg-2', '--surface-content'],
+  raised: ['--bg-3', '--surface-chrome'], here: ['--bg-4'], button: ['--bg-5'], field: ['--bg-input'],
+  line: ['--border'], edge: ['--border-strong'], text: ['--text-primary'], muted: ['--text-muted', '--text-2'],
 };
 const VARS = new Set([...Object.values(TOKENS).flat(), '--bg-rgb', '--brand-h', '--brand-s']);
 /** The themes of the native client that the browser does not have. */
 const NEAREST: Readonly<Record<string, ThemeId>> = { contrast: 'amoled', minimal: 'dark', glass: 'midnight', classic: 'dark' };
 const ACCENTS: Readonly<Record<string, string>> = { harbor: '#5aa9f7', teal: '#2fc4b2', violet: '#9b87f5', rose: '#f472a5', amber: '#f5a623' };
+/** What a surface looks like when the theme does not say: like the one it lies on. Never as in the theme below, on which these words were not tried. */
+const LIKE: ReadonlyArray<[string, string]> = [['panel', 'ground'], ['aside', 'panel'], ['raised', 'ground'], ['field', 'aside'], ['here', 'raised'], ['button', 'here']];
 const HEX = /^#[0-9a-f]{6}$/i;
 const VALUE = /^(?:#[0-9a-f]{6}|\d{1,3}%?|\d{1,3},\d{1,3},\d{1,3})$/i;
 
@@ -49,11 +52,12 @@ export function readLook(look: unknown): { theme: ThemeId; vars: Record<string, 
   const mine = Object.entries(colors && typeof colors === 'object' ? colors : {}).filter(([name, value]) => Object.prototype.hasOwnProperty.call(TOKENS, name) && typeof value === 'string' && HEX.test(value)) as Array<[string, string]>;
   if (!mine.length) return { theme: base, vars, plain: false };
   const given = new Map(mine);
-  const words = [given.get('text'), given.get('muted')];
-  const grounds = ['aside', 'panel', 'ground', 'raised', 'field'].map((name) => given.get(name));
   // Words and what they stand on come together: with only one of them nobody knows what it would look like in this theme.
-  if (words.some((one) => !one) || !given.get('ground') || !grounds.every((back) => !back || words.every((word) => contrast(word!, back) >= 4.5))) return { theme: base, vars, plain: true };
-  for (const [name, value] of mine) for (const token of TOKENS[name]!) vars[token] = value;
+  if (!given.has('text') || !given.has('muted') || !given.has('ground')) return { theme: base, vars, plain: true };
+  for (const [name, like] of LIKE) if (!given.has(name)) given.set(name, given.get(like)!);
+  const readable = (word: string, grounds: string[]): boolean => grounds.every((name) => contrast(given.get(word)!, given.get(name)!) >= 4.5);
+  if (!readable('text', ['aside', 'panel', 'ground', 'raised', 'field', 'here', 'button']) || !readable('muted', ['aside', 'panel', 'ground', 'raised', 'field'])) return { theme: base, vars, plain: true };
+  for (const [name, value] of given) for (const token of TOKENS[name]!) vars[token] = value;
   vars['--bg-rgb'] = rgb(given.get('ground')!).join(',');
   return { theme: base, vars, plain: false };
 }

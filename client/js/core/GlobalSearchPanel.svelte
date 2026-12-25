@@ -25,7 +25,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { focusTrap } from './a11y/focusTrap.ts';
   import { BridgeRegistry } from './bridge-registry.js';
-  import { closeExclusivePeers } from './exclusive-surface.ts';
+  import { closeExclusivePeers, signInShown } from './exclusive-surface.ts';
   import { createLogger } from './logger.js';
   import {
     fetchUnifiedSearch, groupHits, flattenGroups, highlightSegments, snippetAround,
@@ -528,7 +528,7 @@
     // Ctrl/Cmd+Shift+K — palet refleksi olan kullanicilar icin ikinci yol.
     const isSearchKey = (e.key === 'f' || e.key === 'F') && !e.shiftKey;
     const isAltKey    = (e.key === 'k' || e.key === 'K') && e.shiftKey;
-    if (!isSearchKey && !isAltKey) return;
+    if ((!isSearchKey && !isAltKey) || signInShown()) return;
 
     e.preventDefault();
     isVisible ? close() : open();

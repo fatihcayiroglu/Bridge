@@ -38,3 +38,9 @@ export function closeExclusivePeers(owner: ExclusiveSurfaceId): void {
     BridgeRegistry.call(closeOwner, false);
   }
 }
+
+/** While somebody signs in nothing of the app may open: it would lie behind the sign-in screen and its focus trap would take what is typed there. */
+export function signInShown(): boolean {
+  const screen = document.getElementById('auth-screen');
+  return Boolean(screen) && screen!.style.display !== 'none';
+}

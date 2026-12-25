@@ -83,6 +83,13 @@ describe('sistem mesajı sunumu', () => {
     expect(view.container.querySelector('.sys-text')?.textContent).toBe('Kanal oluşturuldu');
   });
 
+  it('bir eklentinin yazdığı, kimin yazdığını söyler; Bridge bildirimi gibi görünmez', () => {
+    const view = render(MessageRenderer, {
+      props: { message: message({ type: 'system', content: 'Selam', username: 'plugin-ada_selam', displayName: '🤖 Selamcı' }) },
+    });
+    expect(view.container.querySelector('.sys-author')?.textContent).toBe('🤖 Selamcı');
+  });
+
   it('sistem mesajı normal mesaj kromunu (avatar/başlık/eylemler) taşımaz', () => {
     const view = render(MessageRenderer, {
       props: { message: message({ type: 'system', content: 'Kanal oluşturuldu' }) },

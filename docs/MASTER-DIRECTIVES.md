@@ -16,6 +16,7 @@ where the work stands is in [`DEVELOPMENT-HANDOFF.md`](DEVELOPMENT-HANDOFF.md).
 | 8 | Master Development Continuation and Complete Project Takeover | 2026-12-24 | below, unchanged |
 | 9 | Continuation, macOS Validation and Remaining Implementation Gaps | 2026-12-25 | below, unchanged |
 | 10 | Permanent Master Requirements Reminder and Zero-Loss Continuation | 2026-12-25 | below, unchanged; it adds to 1 to 9 and replaces none of them |
+| 11 | Native UI/UX Visual Refinement | 2026-12-25 | below, unchanged; it adds to 1 to 10 and replaces none of them |
 
 The texts of 1 to 7 were given in conversations on another computer. No file, commit message or document here
 holds them, so they are not quoted or reconstructed. What was taken from them is the content of `MASTER-ROADMAP.md`,
@@ -2288,3 +2289,204 @@ neither of these two may be missing.
 > Do not introduce unrelated projects into Bridge.
 > Report all progress in Turkish.
 > The objective is complete, evidence-backed implementation of the entire previously approved Bridge development scope, with zero silently abandoned requirements.
+
+## 11. Native UI/UX Visual Refinement
+
+> BRIDGE — NATIVE UI/UX VISUAL REFINEMENT DIRECTIVE
+> Continue all existing development directives and the complete Bridge master roadmap. This supplementary directive improves the current interface without replacing or narrowing any previously approved requirement.
+> 1. Original Bridge visual identity
+> The current interface is functional but still resembles Discord too closely.
+> Develop a distinctive, premium and recognizable Bridge identity.
+> * Avoid directly copying Discord's visual structure.
+> * Preserve familiar and intuitive navigation.
+> * Establish a consistent visual language across all Bridge modules.
+> * Improve visual hierarchy, proportions, spacing and alignment.
+> * Make the interface modern, elegant and professional.
+> * Preserve the existing Bridge appearance as a selectable preset.
+> 2. Top navigation and toolbar
+> The current top toolbar contains too many closely spaced icons.
+> * Improve icon spacing and alignment.
+> * Group related actions logically.
+> * Prioritize frequently used actions.
+> * Move secondary actions into contextual menus.
+> * Add clear tooltips and accessible labels.
+> * Use responsive overflow menus when window width is limited.
+> * Maintain consistent icon sizes and stroke weights.
+> * Avoid removing existing functionality merely to simplify the toolbar.
+> 3. Typography and readability
+> The current text appears small and some secondary text has insufficient contrast.
+> * Improve default font sizes.
+> * Establish a consistent typography scale.
+> * Improve message readability.
+> * Improve line height and paragraph spacing.
+> * Improve channel names, timestamps, usernames and secondary labels.
+> * Maintain appropriate contrast in every theme.
+> * Support user-controlled font scaling.
+> * Avoid excessively small text.
+> * Verify readability on standard and high-DPI displays.
+> 4. Message composer
+> Redesign and refine the message input area.
+> * Replace the excessively prominent orange outline with a more balanced focus indicator.
+> * Preserve customizable accent colors.
+> * Improve internal padding and vertical alignment.
+> * Improve attachment, emoji, microphone, scheduling and send controls.
+> * Clearly distinguish focused, inactive, disabled and error states.
+> * Support multiline messages naturally.
+> * Improve reply, edit, attachment and upload previews.
+> * Preserve keyboard shortcuts and accessibility.
+> * Maintain a clean appearance without sacrificing functionality.
+> 5. Community and channel navigation
+> Improve the left navigation panels.
+> * Refine community icons.
+> * Improve selected and hovered states.
+> * Improve channel grouping.
+> * Improve unread indicators.
+> * Improve notification badges.
+> * Improve voice-channel presentation.
+> * Support adjustable panel widths.
+> * Support collapsing and expanding panels.
+> * Preserve drag-and-drop organization.
+> * Make large community lists efficient through virtualization.
+> * Improve the bottom user profile and audio controls.
+> 6. Conversation area
+> Improve the main messaging experience.
+> * Balance empty space and message density.
+> * Improve avatar alignment.
+> * Improve username and timestamp presentation.
+> * Improve message grouping.
+> * Add polished date separators.
+> * Improve unread-message separators.
+> * Improve reply previews.
+> * Improve reactions.
+> * Improve bot and system message presentation.
+> * Improve attachment and media previews.
+> * Improve loading, empty and error states.
+> * Preserve efficient rendering for large message histories.
+> Support all previously approved message presentation styles through Appearance Studio.
+> 7. Member list
+> Refine the right-side community member panel.
+> * Improve online and offline grouping.
+> * Improve role presentation.
+> * Improve presence indicators.
+> * Improve avatar and username alignment.
+> * Support member search and filtering.
+> * Support collapsible role groups.
+> * Support adjustable width and optional hiding.
+> * Avoid unnecessary rendering for large communities.
+> 8. Design system
+> Create or refine a unified semantic design system covering:
+> * Background colors.
+> * Surface colors.
+> * Accent colors.
+> * Text colors.
+> * Borders.
+> * Focus indicators.
+> * Shadows.
+> * Corner radii.
+> * Spacing.
+> * Typography.
+> * Icons.
+> * Animations.
+> * Component states.
+> Use shared design tokens instead of inconsistent hardcoded values.
+> Ensure all Bridge modules use the same visual language.
+> Avoid excessive gradients, glow effects, transparency and decorative animations.
+> 9. Appearance Studio integration
+> Preserve and complete all previously approved themes:
+> * System
+> * Dark
+> * Light
+> * AMOLED
+> * Aurora
+> * Midnight
+> * High Contrast
+> * Minimal
+> * Glass
+> * Classic
+> Preserve all eight approved layouts and six message presentation styles.
+> Support:
+> * Custom accent colors.
+> * Adjustable panel widths.
+> * Drag-and-drop panels.
+> * Configurable toolbars.
+> * Typography customization.
+> * Interface density.
+> * Corner radius customization.
+> * Animation preferences.
+> * Live preview.
+> * Undo and redo.
+> * Apply, cancel and reset.
+> * Appearance profiles.
+> * Import and export.
+> * Safe recovery from invalid configurations.
+> Keep simple customization separate from advanced customization.
+> 10. Responsive and adaptive interface
+> Ensure the interface remains usable across:
+> * Small laptop displays.
+> * Standard desktop monitors.
+> * High-DPI displays.
+> * Ultrawide monitors.
+> * Multi-monitor configurations.
+> * Different operating-system scaling settings.
+> * Small and large application windows.
+> Implement adaptive layouts instead of simply shrinking every element.
+> Preserve keyboard navigation and accessibility when panels collapse or move.
+> 11. Native performance requirements
+> All visual improvements must preserve Rust + GPUI as the primary desktop architecture.
+> Do not introduce Electron, unnecessary WebViews or expensive browser-based rendering.
+> Preserve the existing performance targets:
+> * Idle RAM below 100 MB.
+> * Idle CPU below 0.5%.
+> * Cold startup below one second.
+> * Efficient frame presentation.
+> * Adaptive refresh rates up to 480 Hz and higher where supported.
+> * No unnecessary rendering while idle.
+> * Smooth operation on computers with 4 GB RAM.
+> Preserve the existing Windows and macOS performance improvements.
+> Use GPU acceleration where appropriate, bounded caches, efficient layouts, virtualization and event-driven rendering.
+> Animations must not cause continuous rendering when the interface is idle.
+> 12. Accessibility
+> Verify:
+> * WCAG 2.2 AA contrast where applicable.
+> * Keyboard navigation.
+> * Visible focus indicators.
+> * Screen-reader compatibility.
+> * Accessible tooltips.
+> * Font scaling.
+> * Reduced motion.
+> * Color-vision accessibility.
+> * High-contrast themes.
+> * NVDA, VoiceOver and Orca support.
+> Never hide security warnings, encryption indicators, consent dialogs or emergency controls through visual customization.
+> 13. Visual verification
+> Do not consider the redesign complete merely because the code compiles.
+> Capture actual before-and-after screenshots of:
+> * Login and registration.
+> * Community messaging.
+> * Direct messages.
+> * Group conversations.
+> * Voice channels.
+> * Video calls.
+> * Screen sharing.
+> * Member lists.
+> * Settings.
+> * Appearance Studio.
+> * Control Center.
+> * Marketplace.
+> * Games.
+> * Bridge World.
+> * Workspace.
+> * Administration.
+> Verify dark and light themes, different window sizes and display scaling configurations.
+> Run actual native applications on Windows, Linux and macOS where available.
+> Add visual regression tests where technically appropriate.
+> Measure performance before and after the redesign using equivalent workloads.
+> 14. Development continuity
+> Integrate these refinements into the existing Native UI/UX Redesign and Appearance Studio requirements.
+> Do not restart the project or create a competing development branch.
+> Do not remove existing functionality.
+> Do not interrupt security-critical work or abandon unfinished P7–P10 requirements.
+> Save this directive in the master requirements documents.
+> Continue implementation in substantial, coherent batches without repeatedly requesting routine approval.
+> Report actual changes, screenshots, performance measurements, test results and remaining issues in Turkish.
+> The objective is an original, polished, accessible, highly customizable and exceptionally lightweight Bridge interface—not merely a visually modified Discord clone.

@@ -203,6 +203,7 @@ describe('MessageRenderer — channel text as typed, with formatting (Final21 Ph
     cleanup();
     const system = render(MessageRenderer, { props: { message: message({ type: 'system', content: 'Rol &lt;Mod&gt; verildi' }) } });
     expect(system.container.querySelector('.sys-text')?.textContent).toBe('Rol <Mod> verildi');
+    expect(system.container.querySelector('.sys-author')).toBeNull();
   });
 });
 

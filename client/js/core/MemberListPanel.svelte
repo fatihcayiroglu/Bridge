@@ -30,6 +30,8 @@
   let loadError = $state('');
   let requestSeq = 0;
   let currentServerId: string | null = null;
+  /** The server on screen while one session follows another. A page load starts its session after the rail has asked for the members. */
+  let serverBetweenSessions: string | null = null;
 
   type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
   type PresencePayload = { userId: string; status: PresenceStatus; statusText?: string; statusEmoji?: string };
@@ -148,7 +150,16 @@
     boundSocket?.on('user:status', onPresenceUpdate);
   }
 
-  async function loadMembers(serverId: string): Promise<void> {
+  /**
+   * The connection is there, for the first time or again. Who came and went before nobody told this panel, the person's own arrival
+   * included: the server says it before the client may listen.
+   */
+  function onConnected(): void {
+    syncSocketBinding();
+    if (currentServerId) void loadMembers(currentServerId, true);
+  }
+
+  async function loadMembers(serverId: string, again = false): Promise<void> {
     if (!serverId) return;
     currentServerId = serverId;
     const seq = ++requestSeq;
@@ -174,6 +185,7 @@
       members = normalizeMembers(data);
     } catch (error) {
       if (seq !== requestSeq) return;
+      if (again && members.length) return; // what was there stays; the list was not asked for by anybody
       members = [];
       log.error('Üye listesi yüklenemedi', error);
       loadError = t('members_load_failed', 'Üyeler yüklenemedi.');
@@ -209,9 +221,21 @@
     loadError = '';
   }
 
-  function onSessionRenewed(): void {
-    const serverId = currentServerId;
+  function onSessionTransition(): void {
+    const serverId = currentServerId ?? serverBetweenSessions;
     clearSessionMembers();
+    serverBetweenSessions = serverId;
+  }
+
+  function onSessionEnded(): void {
+    clearSessionMembers();
+    serverBetweenSessions = null; // the next account chooses its own; the rail says which
+  }
+
+  function onSessionRenewed(): void {
+    const serverId = currentServerId ?? serverBetweenSessions;
+    clearSessionMembers();
+    serverBetweenSessions = null;
     // Session restore can complete after the initial list request. Re-request
     // under the new session; the old request sequence can no longer retry or commit.
     if (serverId) void loadMembers(serverId);
@@ -219,10 +243,10 @@
 
   onMount(() => {
     document.addEventListener('bridge:load-members', onLoadMembers);
-    document.addEventListener('bridge:socket-ready', syncSocketBinding);
-    document.addEventListener('bridge:socket-reconnected', syncSocketBinding);
-    document.addEventListener('bridge:auth-transition', clearSessionMembers, { capture: true });
-    document.addEventListener('bridge:auth-logout', clearSessionMembers, { capture: true });
+    document.addEventListener('bridge:socket-ready', onConnected);
+    document.addEventListener('bridge:socket-reconnected', onConnected);
+    document.addEventListener('bridge:auth-transition', onSessionTransition, { capture: true });
+    document.addEventListener('bridge:auth-logout', onSessionEnded, { capture: true });
     document.addEventListener('bridge:auth-success', onSessionRenewed, { capture: true });
     syncSocketBinding();
     BridgeRegistry.register('loadMembers', (serverId?: string) => void loadMembers(serverId ?? currentServerId ?? ''));
@@ -243,10 +267,10 @@
     requestSeq += 1;
     currentServerId = null;
     document.removeEventListener('bridge:load-members', onLoadMembers);
-    document.removeEventListener('bridge:socket-ready', syncSocketBinding);
-    document.removeEventListener('bridge:socket-reconnected', syncSocketBinding);
-    document.removeEventListener('bridge:auth-transition', clearSessionMembers, true);
-    document.removeEventListener('bridge:auth-logout', clearSessionMembers, true);
+    document.removeEventListener('bridge:socket-ready', onConnected);
+    document.removeEventListener('bridge:socket-reconnected', onConnected);
+    document.removeEventListener('bridge:auth-transition', onSessionTransition, true);
+    document.removeEventListener('bridge:auth-logout', onSessionEnded, true);
     document.removeEventListener('bridge:auth-success', onSessionRenewed, true);
     boundSocket?.off('user:status', onPresenceUpdate);
     boundSocket = null;

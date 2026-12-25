@@ -5,7 +5,7 @@
   import { focusTrap } from './a11y/focusTrap.ts';
   import { onMount, onDestroy } from 'svelte';
   import { BridgeRegistry } from './bridge-registry.js';
-  import { closeExclusivePeers } from './exclusive-surface.ts';
+  import { closeExclusivePeers, signInShown } from './exclusive-surface.ts';
   import { createLogger } from './logger.js';
   import { apiFetch } from './api-fetch.ts';
   import { getAPI } from './globals.ts';
@@ -606,6 +606,7 @@
   function onGlobalKeyDown(e: KeyboardEvent) {
     // Ctrl/Cmd + K → aç
     if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      if (signInShown()) return;
       e.preventDefault();
       isVisible ? close() : open();
       return;
@@ -768,6 +769,14 @@
                     <svg viewBox="0 0 24 24"><path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM9 5 7 3m8 2 2-2M4 10h4m8 0h4M4 16h4m8 0h4"/><path d="M12 9v10"/></svg>
                   {:else if cmd.icon === 'keyboard'}
                     <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M7 14h10"/></svg>
+                  {:else if cmd.icon === 'help'}
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8M12 16.5h.01"/></svg>
+                  {:else if cmd.icon === 'shield'}
+                    <svg viewBox="0 0 24 24"><path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.4 7 9 4.1-1.6 7-4.8 7-9V6z"/></svg>
+                  {:else if cmd.icon === 'poll'}
+                    <svg viewBox="0 0 24 24"><path d="M6 19v-7M12 19V5M18 19v-10"/></svg>
+                  {:else if cmd.icon === 'plugin'}
+                    <svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v4"/></svg>
                   {:else if cmd.icon.startsWith('status-')}
                     <span class="cp-status-dot"></span>
                   {:else}

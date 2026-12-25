@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Every sentence and every list entry of the directives 9 and 10 under a name of its own (docs/requirements/REGISTER.tsv).
+// Every sentence and every list entry of the directives 9 to 11 under a name of its own (docs/requirements/REGISTER.tsv).
 //   node scripts/requirements-register.js            checks that none is missing, changed or used twice
 //   node scripts/requirements-register.js --write    adds the missing ones as "unchecked"; what is there stays as it is
 //   node scripts/requirements-register.js --count    how many are in which state
@@ -23,6 +23,10 @@ const GROUPS = {
   28: 'MR-9', 29: 'MR-P8 MR-P9', 30: 'MR-10E MR-10S', 31: 'MR-11M', 32: 'MR-11C', 33: 'MR-12', 34: 'MR-13', 35: 'MR-14A', 36: 'MR-P10 MR-15D', 37: 'MR-14L', 38: 'MR-14T',
   39: 'MR-14I', 40: 'MR-15D', 41: 'MR-15C', 42: 'MR-15B', 43: 'MR-14R', 44: 'MR-14R', 45: 'MR-14R', 46: 'MR-14R',
 };
+
+// The same for directive 11: it is about how Bridge looks (native screens, Appearance Studio), what that may cost and who can use it.
+const LOOKS = { 9: 'MR-6A', 11: 'MR-3D MR-8', 12: 'MR-13', 13: 'MR-6U MR-14R' };
+const groupOf = (one) => (one.number === 10 ? GROUPS[one.at] || '' : one.number === 11 ? LOOKS[one.at] || 'MR-6U MR-6A' : '');
 
 /** The requirements of a directive in their order: `[{ id, section, text, entry }]`. */
 function requirements(markdown, number) {
@@ -65,14 +69,14 @@ function read(file = REGISTER) {
   if (head !== COLUMNS.join('\t')) throw new Error('The columns of the register are not the known ones');
   return rows.map((row) => { const cells = row.split('\t'); return Object.fromEntries(COLUMNS.map((name, i) => [name, cells[i] ?? ''])); });
 }
-const wanted = () => { const text = fs.readFileSync(DIRECTIVES, 'utf8'); return [9, 10].flatMap((n) => requirements(text, n)); };
+const wanted = () => { const text = fs.readFileSync(DIRECTIVES, 'utf8'); return [9, 10, 11].flatMap((n) => requirements(text, n)); };
 
 function write() {
   const there = new Map(read().map((row) => [row.id, row]));
   const same = sameWords(fs.readFileSync(MATRIX, 'utf8'));
   const rows = wanted().map((one) => there.get(one.id) || {
     id: one.id, section: one.section, requirement: one.text, state: 'unchecked',
-    group: (same.get(plain(one.text)) || [one.number === 10 ? GROUPS[one.at] || '' : '']).join(' '), code: '', tests: '', note: '',
+    group: (same.get(plain(one.text)) || [groupOf(one)]).join(' '), code: '', tests: '', note: '',
   });
   fs.mkdirSync(path.dirname(REGISTER), { recursive: true });
   fs.writeFileSync(REGISTER, `${[COLUMNS, ...rows.map((row) => COLUMNS.map((name) => row[name]))].map((cells) => cells.join('\t')).join('\n')}\n`);

@@ -83,7 +83,7 @@ const roleList = {
 };
 const rules = [{ _id: 'rr1', serverId: 's1', channelId: 'c1', messageId: 'm1', emoji: '👍', roleId: 'r1', serverName: 'Oyun', roleName: 'Parti', works: false, exclusive: true }];
 // As GET /api/admin/marketplace/… answers (server/routes/admin/marketplace.ts).
-const waiting = [{ _id: 'v1', packageId: 'gece/tema', version: '1.0.0', digest: 'a'.repeat(64), publicKey: 'k', kind: 'theme', handle: 'gece', publisherName: 'Gece', domain: null, verifiedAt: null, before: null, beforePermissions: null, manifest: { name: 'Gece teması', summary: 'Koyu', permissions: [] } }];
+const waiting = [{ _id: 'v1', packageId: 'gece.tema', version: '1.0.0', digest: 'a'.repeat(64), publicKey: 'k', kind: 'theme', handle: 'gece', publisherName: 'Gece', domain: null, verifiedAt: null, before: null, beforePermissions: null, manifest: { name: 'Gece teması', summary: 'Koyu', permissions: [] } }];
 
 function okJson(body: unknown): Response {
   return { ok: true, status: 200, json: async () => body } as Response;

@@ -7,6 +7,7 @@
 // Security: all caller-provided copy is assigned through textContent/value.
 // No user-controlled string is inserted as HTML.
 
+import { focusTrap } from './a11y/focusTrap.ts';
 import { t } from './i18n/index.ts';
 export type ProductDialogTone = 'default' | 'danger';
 
@@ -35,12 +36,6 @@ export interface ProductPromptOptions extends ProductConfirmOptions {
 
 type ActiveDialog = { cancel: () => void };
 let activeDialog: ActiveDialog | null = null;
-
-function focusables(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>(
-    'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-  )].filter(node => !node.hasAttribute('hidden') && node.getAttribute('aria-hidden') !== 'true');
-}
 
 function mountDialog<T>(
   options: ProductConfirmOptions,
@@ -138,6 +133,7 @@ function mountDialog<T>(
       if (settled) return;
       settled = true;
       if (activeDialog?.cancel === cancel) activeDialog = null;
+      trap.destroy();
       overlay.removeEventListener('keydown', onKeyDown);
       overlay.removeEventListener('click', onOverlayClick);
       overlay.remove();
@@ -165,22 +161,6 @@ function mountDialog<T>(
         finish(true);
         return;
       }
-      if (event.key !== 'Tab') return;
-      const items = focusables(card);
-      if (!items.length) {
-        event.preventDefault();
-        card.focus();
-        return;
-      }
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
     };
 
     cancelButton.addEventListener('click', () => finish(false));
@@ -189,16 +169,10 @@ function mountDialog<T>(
     overlay.addEventListener('keydown', onKeyDown);
     document.body.appendChild(overlay);
     activeDialog = { cancel };
-
-    queueMicrotask(() => {
-      if (input) {
-        input.focus({ preventScroll: true });
-        input.select();
-      } else {
-        // Safer default for destructive choices: focus Cancel, not Delete.
-        cancelButton.focus({ preventScroll: true });
-      }
-    });
+    // On the one stack of focus traps: a window below that has a trap of its own would otherwise take the focus back, and nobody
+    // could answer with the keyboard. Safer default for destructive choices: the focus is on Cancel, not on Delete.
+    const trap = focusTrap(card, { initialFocus: input ? 'input' : '[data-product-dialog-action="cancel"]', returnFocus: false });
+    input?.select();
   });
 }
 

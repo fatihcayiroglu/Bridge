@@ -28,6 +28,7 @@
   let open = $state<Detail | null>(null);
   let reporting = $state(false);
   let report = $state({ reason: 'malicious', detail: '' });
+  let worn = $state(activeLook()?.packageId ?? '');
   let failed = $state('');
   let ready = $state(false);
   let busy = $state(false);
@@ -92,6 +93,25 @@
     return new PackageProblem(refusal(body) ?? t('adm_op_failed'));
   }
 
+  type Look = ReturnType<typeof readLook>;
+  async function lookOf(one: Detail, version = one.version): Promise<Look> {
+    const got = await request(`${at(one.id)}/versions/${encodeURIComponent(version)}/download`);
+    if (!got.ok) throw new PackageProblem(t('mkt_err_not_available'));
+    const doc = await checked(await got.json() as Download, one) as { content?: { look?: unknown } };
+    return readLook(doc.content?.look);
+  }
+  function changed(): void { worn = activeLook()?.packageId ?? ''; document.dispatchEvent(new CustomEvent('bridge:look-changed')); }
+  function wear(one: { id: string; version: string }, look: Look): void {
+    wearLook({ packageId: one.id, version: one.version, theme: look.theme, vars: look.vars });
+    changed();
+  }
+  /** A theme that is installed, after another one was chosen. */
+  const wearAgain = (mine: Install): Promise<void> => act(async () => {
+    const look = await lookOf(await detail(mine.packageId), mine.version);
+    wear({ id: mine.packageId, version: mine.version }, look);
+    if (look.plain) notify(t('mkt_plain_look'));
+  });
+
   /** Installs or updates, after showing what the package asks for. */
   const install = (id: string): Promise<void> => act(async () => {
     const one = await detail(id);
@@ -99,13 +119,7 @@
     if (stopped.length) throw new PackageProblem(stopped.join(' · '));
     if (one.kind === 'plugin' && (!server || !canManage)) throw new PackageProblem(t('mkt_needs_community'));
     // What a theme looks like is known before anything is written down.
-    let worn: ReturnType<typeof readLook> | null = null;
-    if (one.kind === 'theme') {
-      const got = await request(`${at(id)}/versions/${encodeURIComponent(one.version)}/download`);
-      if (!got.ok) throw new PackageProblem(t('mkt_err_not_available'));
-      const doc = await checked(await got.json() as Download, one) as { content?: { look?: unknown } };
-      worn = readLook(doc.content?.look);
-    }
+    const look = one.kind === 'theme' ? await lookOf(one) : null;
     const wants = one.permissions.length ? `${t('mkt_wants')}:\n${one.permissions.map((p) => `• ${permissionLabel(p)}`).join('\n')}` : t('mkt_wants_nothing');
     const who = one.publisher.verified ? t('mkt_verified', undefined, { domain: one.publisher.domain ?? '' }) : t('mkt_not_verified');
     const into = one.kind === 'plugin' ? `\n${t('mkt_into', undefined, { name: server!.name })}` : '';
@@ -120,18 +134,15 @@
       }
     }
     if (!answer.ok) throw await refused(answer);
-    if (worn) {
-      wearLook({ packageId: id, version: one.version, theme: worn.theme, vars: worn.vars });
-      document.dispatchEvent(new CustomEvent('bridge:look-changed'));
-    }
-    notify(worn?.plain ? t('mkt_plain_look') : t('mkt_installed', undefined, { name: one.name }));
+    if (look) wear(one, look);
+    notify(look?.plain ? t('mkt_plain_look') : t('mkt_installed', undefined, { name: one.name }));
     await loadInstalls();
   });
 
   const remove = (one: Install): Promise<void> => act(async () => {
     const answer = await request(`/installs/${encodeURIComponent(one.id)}`, { method: 'DELETE' });
     if (!answer.ok) throw await refused(answer);
-    if (activeLook()?.packageId === one.packageId) { takeOffLook(); document.dispatchEvent(new CustomEvent('bridge:look-changed')); }
+    if (activeLook()?.packageId === one.packageId) { takeOffLook(); changed(); }
     notify(t('mkt_removed', undefined, { name: one.name }));
     await loadInstalls();
   });
@@ -166,6 +177,7 @@
   {@const mine = installOf(one)}
   {#if mine}
     {#if mine.update}<button class="main" disabled={busy} onclick={() => void install(one.id)}>{t('mkt_update', undefined, { version: mine.update })}</button>{/if}
+    {#if mine.kind === 'theme' && !mine.blocked && worn !== mine.packageId}<button class="main" disabled={busy} onclick={() => void wearAgain(mine)}>{t('mkt_wear')}</button>{/if}
     <button disabled={busy} onclick={() => void remove(mine)}>{t('mkt_remove')}</button>
   {:else}
     <button class="main" disabled={busy} onclick={() => void install(one.id)}>{one.kind === 'theme' ? t('mkt_use_theme') : t('mkt_install')}</button>
@@ -229,10 +241,11 @@
       <ul class="mine">
         {#each installs as one (one.id)}
           <li>
-            <div><strong>{one.name}</strong> <small>{one.version} · {kindLabel(one.kind)}{#if one.serverId && server} · {server.name}{/if}</small>
+            <div><strong>{one.name}</strong> <small>{one.version} · {kindLabel(one.kind)}{#if one.serverId && server}{` · ${server.name}`}{/if}</small>
               {#if one.blocked}<p class="bad">{t('mkt_blocked', undefined, { reason: one.blocked })}</p>{/if}</div>
             <div class="row">
               {#if one.update}<button class="main" disabled={busy} onclick={() => void install(one.packageId)}>{t('mkt_update', undefined, { version: one.update })}</button>{/if}
+              {#if one.kind === 'theme' && !one.blocked && worn !== one.packageId}<button class="main" disabled={busy} onclick={() => void wearAgain(one)}>{t('mkt_wear')}</button>{/if}
               <button disabled={busy} onclick={() => void remove(one)}>{t('mkt_remove')}</button>
             </div>
           </li>

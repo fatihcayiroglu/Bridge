@@ -464,6 +464,7 @@ const translations: Record<string, string> = {
   "mkt_update": "Auf {version} aktualisieren",
   "mkt_remove": "Entfernen",
   "mkt_use_theme": "Installieren und anwenden",
+  "mkt_wear": "Anwenden",
   "mkt_use_template": "Community daraus erstellen",
   "mkt_community_name": "Name der neuen Community",
   "mkt_created": "Community erstellt",

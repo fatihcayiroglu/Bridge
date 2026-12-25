@@ -118,7 +118,8 @@ function focusInside(inst: TrapInstance): void {
 
   if (initialFocus) {
     const preferred = node.querySelector<HTMLElement>(initialFocus);
-    if (preferred && isRendered(preferred)) { preferred.focus(); return; }
+    // Kapalı bir öğe odak ALAMAZ: focus() sessizce hiçbir şey yapmaz ve odak arkada kalırdı.
+    if (preferred && !preferred.hasAttribute('disabled') && isRendered(preferred)) { preferred.focus(); return; }
   }
 
   const focusable = getFocusable(node);

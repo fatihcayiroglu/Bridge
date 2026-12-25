@@ -423,6 +423,7 @@ const translations: Record<string, string> = {
   "mkt_update": "{version} sürümüne güncelle",
   "mkt_remove": "Kaldır",
   "mkt_use_theme": "Kur ve uygula",
+  "mkt_wear": "Uygula",
   "mkt_use_template": "Bu şablonla topluluk oluştur",
   "mkt_community_name": "Yeni topluluğun adı",
   "mkt_created": "Topluluk oluşturuldu",

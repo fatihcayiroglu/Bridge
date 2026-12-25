@@ -101,6 +101,18 @@ describe('command palette (CommandPalettePanel)', () => {
     expect(ev.defaultPrevented).toBe(true); // tarayıcı arama çubuğuna gitmez
   });
 
+  it('opens nothing behind the sign-in screen', () => {
+    const screen = document.createElement('div');
+    screen.id = 'auth-screen';
+    document.body.append(screen);
+    expect(pressGlobal('k', { ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(panel()).toBeNull();
+    screen.style.display = 'none'; // signed in
+    pressGlobal('k', { ctrlKey: true });
+    expect(panel()).not.toBeNull();
+    screen.remove();
+  });
+
   it('Cmd+K (macOS) da paleti açar', () => {
     pressGlobal('k', { metaKey: true });
     expect(panel()).not.toBeNull();

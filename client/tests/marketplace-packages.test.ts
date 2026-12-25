@@ -20,9 +20,9 @@ function signed(doc: Record<string, unknown>) {
   const text = JSON.stringify(doc);
   return { id: String(doc.id), version: String(doc.version), digest: 'd', publicKey, package: text, signature: sign(null, Buffer.from(`bridge-package/v1\n${text}`), keys.privateKey).toString('base64url') };
 }
-const THEME = { id: 'gece/tema', version: '1.0.0', content: { look: { theme: 'midnight', accent: '#ff0000', colors: { ground: '#101010', text: '#ffffff', muted: '#bbbbbb', bad: '#101010' } } } };
+const THEME = { id: 'gece.tema', version: '1.0.0', content: { look: { theme: 'midnight', accent: '#ff0000', colors: { ground: '#101010', text: '#ffffff', muted: '#bbbbbb', bad: '#101010' } } } };
 const listed = {
-  id: 'gece/tema', kind: 'theme', version: '1.0.0', name: 'Gece', summary: 'Koyu tema', category: 'dark', tags: [], license: 'MIT', permissions: [], clients: [], featured: false,
+  id: 'gece.tema', kind: 'theme', version: '1.0.0', name: 'Gece', summary: 'Koyu tema', category: 'dark', tags: [], license: 'MIT', permissions: [], clients: [], featured: false,
   installs: 2, incompatible: [], publisher: { handle: 'gece', name: 'Gece Stüdyo', verified: false, domain: null },
 };
 const detail = { ...listed, description: '', changelog: '', homepage: null, source: null, publicKey, state: 'approved' };
@@ -64,17 +64,17 @@ afterEach(() => { cleanup(); takeOffLook(); BridgeRegistry.unregister('apiFetch'
 describe('the signature', () => {
   it('lets through what the publisher signed, and nothing else', async () => {
     const good = signed(THEME);
-    const expected = { id: 'gece/tema', publicKey };
-    expect((await checked(good, expected)).id).toBe('gece/tema');
+    const expected = { id: 'gece.tema', publicKey };
+    expect((await checked(good, expected)).id).toBe('gece.tema');
     for (const bad of [
       { ...good, package: good.package.replace('midnight', 'light') }, { ...good, version: '2.0.0' }, { ...good, signature: 'AAAA' },
       { ...good, publicKey: generateKeyPairSync('ed25519').publicKey.export({ format: 'jwk' }).x! },
     ]) await expect(checked(bad, expected)).rejects.toThrow(t('mkt_err_signature'));
-    await expect(checked(good, { ...expected, id: 'baska/tema' })).rejects.toThrow(PackageProblem);
+    await expect(checked(good, { ...expected, id: 'baska.tema' })).rejects.toThrow(PackageProblem);
   });
   it('uses nothing where it cannot be checked', async () => {
     vi.stubGlobal('crypto', {});
-    await expect(checked(signed(THEME), { id: 'gece/tema', publicKey })).rejects.toThrow(t('mkt_err_no_crypto'));
+    await expect(checked(signed(THEME), { id: 'gece.tema', publicKey })).rejects.toThrow(t('mkt_err_no_crypto'));
   });
 });
 
@@ -82,6 +82,8 @@ describe('a theme', () => {
   it('changes surfaces and ordinary text, never warnings', () => {
     const look = readLook(THEME.content.look);
     expect(look).toMatchObject({ theme: 'midnight', plain: false, vars: { '--bg-2': '#101010', '--bg-rgb': '16,16,16', '--text-primary': '#ffffff', '--brand-h': '0', '--brand-s': '100%' } });
+    // What the theme does not name looks like what it lies on, not like the theme below.
+    expect(look.vars).toMatchObject({ '--surface-rail': '#101010', '--surface-content': '#101010', '--bg-5': '#101010', '--text-2': '#bbbbbb' });
     expect(Object.keys(look.vars).some((name) => /danger|red|warn/.test(name))).toBe(false);
   });
   it('keeps only its base when the words could not be read', () => {
@@ -91,22 +93,22 @@ describe('a theme', () => {
     expect(readLook(null)).toEqual({ theme: 'dark', vars: {}, plain: false });
   });
   it('is worn until it is taken off, and a changed store cannot bring in other styles', () => {
-    wearLook({ packageId: 'gece/tema', version: '1.0.0', theme: 'midnight', vars: { '--bg-2': '#101010' } });
+    wearLook({ packageId: 'gece.tema', version: '1.0.0', theme: 'midnight', vars: { '--bg-2': '#101010' } });
     expect(document.documentElement.style.getPropertyValue('--bg-2')).toBe('#101010');
     expect(document.documentElement.getAttribute('data-theme')).toBe('midnight');
     takeOffLook();
     expect([document.documentElement.style.getPropertyValue('--bg-2'), activeLook()]).toEqual(['', null]);
     for (const vars of [{ '--danger': '#101010' }, { '--bg-2': 'url(https://example.org)' }]) {
-      localStorage.setItem(LOOK_KEY, JSON.stringify({ packageId: 'a/b', version: '1.0.0', theme: 'dark', vars }));
+      localStorage.setItem(LOOK_KEY, JSON.stringify({ packageId: 'a.b', version: '1.0.0', theme: 'dark', vars }));
       expect(activeLook()).toBeNull();
     }
   });
   it('is taken off when it was stopped', async () => {
-    wearLook({ packageId: 'gece/tema', version: '1.0.0', theme: 'midnight', vars: {} });
-    installs = [{ packageId: 'gece/tema', blocked: null }];
+    wearLook({ packageId: 'gece.tema', version: '1.0.0', theme: 'midnight', vars: {} });
+    installs = [{ packageId: 'gece.tema', blocked: null }];
     await checkLook();
     expect(activeLook()).not.toBeNull();
-    installs = [{ packageId: 'gece/tema', blocked: 'zararlı' }];
+    installs = [{ packageId: 'gece.tema', blocked: 'zararlı' }];
     await checkLook();
     expect(activeLook()).toBeNull();
     expect(toast).toHaveBeenCalledWith(t('mkt_look_stopped', undefined, { reason: 'zararlı' }), 'error');
@@ -132,9 +134,18 @@ describe('the marketplace window', () => {
   it('installs a theme after consent and wears it', async () => {
     await open();
     await fireEvent.click(button(t('mkt_use_theme')));
-    await waitFor(() => expect(activeLook()?.packageId).toBe('gece/tema'));
-    expect(bodyOf('/installs', 'POST')).toEqual([{ packageId: 'gece/tema', version: '1.0.0', acceptedPermissions: [] }]);
+    await waitFor(() => expect(activeLook()?.packageId).toBe('gece.tema'));
+    expect(bodyOf('/installs', 'POST')).toEqual([{ packageId: 'gece.tema', version: '1.0.0', acceptedPermissions: [] }]);
     expect(confirm.mock.calls[0]![0].message).toContain(t('mkt_not_verified'));
+  });
+  it('puts an installed theme on again without installing it twice', async () => {
+    installs = [{ id: 'i1', packageId: 'gece.tema', kind: 'theme', version: '1.0.0', name: 'Gece', permissions: [], serverId: null, blocked: null, update: null, incompatible: [] }];
+    await open();
+    await waitFor(() => button(t('mkt_wear')));
+    await fireEvent.click(button(t('mkt_wear')));
+    await waitFor(() => expect(activeLook()).toMatchObject({ packageId: 'gece.tema', theme: 'midnight' }));
+    expect(bodyOf('/installs', 'POST')).toEqual([]);
+    expect(() => button(t('mkt_wear'))).toThrow();
   });
   it('does not install what was changed on the way, nor without a yes', async () => {
     download = { ...signed(THEME), package: signed(THEME).package.replace('midnight', 'light') };
@@ -156,10 +167,10 @@ describe('the marketplace window', () => {
     expect(bodyOf('/installs', 'POST')[1]).toMatchObject({ acceptedKey: 'YENI' });
   });
   it('puts a plugin into the open community, shown with what it may do; without one it cannot', async () => {
-    packages = [{ ...listed, id: 'gece/eklenti', kind: 'plugin', permissions: ['messages:read'] }];
+    packages = [{ ...listed, id: 'gece.eklenti', kind: 'plugin', permissions: ['messages:read'] }];
     await open({ server: { id: 's1', name: 'Oyun' }, canManage: true });
     await fireEvent.click(button(t('mkt_install')));
-    await waitFor(() => expect(bodyOf('/installs', 'POST')).toEqual([{ packageId: 'gece/eklenti', version: '1.0.0', acceptedPermissions: ['messages:read'], serverId: 's1' }]));
+    await waitFor(() => expect(bodyOf('/installs', 'POST')).toEqual([{ packageId: 'gece.eklenti', version: '1.0.0', acceptedPermissions: ['messages:read'], serverId: 's1' }]));
     expect(confirm.mock.calls[0]![0].message).toContain(t('mkt_perm_messages_read'));
     expect(confirm.mock.calls[0]![0].message).toContain('Oyun');
     cleanup();
@@ -168,7 +179,7 @@ describe('the marketplace window', () => {
     expect(() => button(t('mkt_install'))).toThrow();
   });
   it('shows what was stopped and removes it', async () => {
-    installs = [{ id: 'i1', packageId: 'gece/tema', kind: 'theme', version: '1.0.0', name: 'Gece', permissions: [], serverId: null, blocked: 'zararlı', update: null, incompatible: [] }];
+    installs = [{ id: 'i1', packageId: 'gece.tema', kind: 'theme', version: '1.0.0', name: 'Gece', permissions: [], serverId: null, blocked: 'zararlı', update: null, incompatible: [] }];
     render(PackageMarketplace, { server: null, canManage: false });
     await fireEvent.click(button(t('mkt_mine')));
     await waitFor(() => expect(document.body.textContent).toContain(t('mkt_blocked', undefined, { reason: 'zararlı' })));
@@ -179,7 +190,7 @@ describe('the marketplace window', () => {
     await open();
     await fireEvent.click(button(t('mkt_report')));
     await fireEvent.submit(document.querySelector('.detail form')!);
-    await waitFor(() => expect(bodyOf('/packages/gece%2Ftema/report', 'POST')).toEqual([{ reason: 'malicious', detail: '', version: '1.0.0' }]));
+    await waitFor(() => expect(bodyOf('/packages/gece.tema/report', 'POST')).toEqual([{ reason: 'malicious', detail: '', version: '1.0.0' }]));
   });
 });
 
@@ -187,9 +198,9 @@ describe('the staff view', () => {
   const request = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
   const notify = vi.fn();
   const rows: Record<string, unknown> = {
-    waiting: { versions: [{ _id: 'v2', packageId: 'gece/eklenti', version: '1.1.0', digest: 'ab', publicKey, kind: 'plugin', handle: 'gece', publisherName: 'Gece', domain: null, verifiedAt: null, before: '1.0.0', beforePermissions: ['messages:read'], manifest: { name: 'Eklenti', summary: '', permissions: ['messages:read', 'messages:send'] } }] },
-    reports: { reports: [{ _id: 'r1', packageId: 'gece/tema', version: null, reason: 'copied', detail: 'benim', reporter: 'ali', kind: 'theme', state: 'listed' }] },
-    packages: { packages: [{ _id: 'gece/tema', kind: 'theme', state: 'revoked', featured: false, reason: 'zararlı', version: '1.0.0', name: 'Gece', handle: 'gece', suspendedAt: null, installs: 2, reports: 1 }] },
+    waiting: { versions: [{ _id: 'v2', packageId: 'gece.eklenti', version: '1.1.0', digest: 'ab', publicKey, kind: 'plugin', handle: 'gece', publisherName: 'Gece', domain: null, verifiedAt: null, before: '1.0.0', beforePermissions: ['messages:read'], manifest: { name: 'Eklenti', summary: '', permissions: ['messages:read', 'messages:send'] } }] },
+    reports: { reports: [{ _id: 'r1', packageId: 'gece.tema', version: null, reason: 'copied', detail: 'benim', reporter: 'ali', kind: 'theme', state: 'listed' }] },
+    packages: { packages: [{ _id: 'gece.tema', kind: 'theme', state: 'revoked', featured: false, reason: 'zararlı', version: '1.0.0', name: 'Gece', handle: 'gece', suspendedAt: null, installs: 2, reports: 1 }] },
     publishers: { publishers: [{ _id: 'p1', handle: 'gece', name: 'Gece', domain: null, verifiedAt: null, suspendedAt: null, reason: null, packages: 1 }] },
     bots: { bots: [{ id: 'b1', name: 'Yardımcı', description: null, approved: false, featured: false, verified: false, executableBotId: null }] },
   };
@@ -219,10 +230,10 @@ describe('the staff view', () => {
     const go = async (view: string, seen: string): Promise<void> => { await fireEvent.click(button(view)); await waitFor(() => expect(document.querySelector('.market ul')?.textContent).toContain(seen)); };
     await go(t('mkt_adm_reports'), 'benim');
     await fireEvent.click(button(t('mkt_adm_revoke')));
-    await waitFor(() => expect(sent('/packages/gece%2Ftema/revoke')).toEqual({ method: 'POST', body: { reason: 'çünkü' } }));
+    await waitFor(() => expect(sent('/packages/gece.tema/revoke')).toEqual({ method: 'POST', body: { reason: 'çünkü' } }));
     await go(t('mkt_packages'), 'zararlı');
     await fireEvent.click(button(t('mkt_adm_restore')));
-    await waitFor(() => expect(sent('/packages/gece%2Ftema/restore')?.method).toBe('POST'));
+    await waitFor(() => expect(sent('/packages/gece.tema/restore')?.method).toBe('POST'));
     await go(t('mkt_adm_publishers'), 'gece');
     await waitFor(() => expect(button(t('mkt_adm_suspend')).disabled).toBe(false));
     await fireEvent.click(button(t('mkt_adm_suspend')));

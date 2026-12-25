@@ -464,6 +464,7 @@ const translations: Record<string, string> = {
   "mkt_update": "更新到 {version}",
   "mkt_remove": "移除",
   "mkt_use_theme": "安装并应用",
+  "mkt_wear": "应用",
   "mkt_use_template": "用此模板创建社区",
   "mkt_community_name": "新社区的名称",
   "mkt_created": "社区已创建",

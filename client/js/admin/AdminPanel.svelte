@@ -506,7 +506,8 @@
 </script>
 
 <!-- ── Shell ──────────────────────────────────────────────────── -->
-<div class="admin-overlay" role="dialog" aria-modal="true" tabindex="-1" aria-label={t('markup_admin_paneli_558cee8', "Admin Paneli")} use:focusTrap={{ active: true, initialFocus: 'button.admin-close-btn' }} onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); BridgeRegistry.call('closeAdminDashboard'); } }}>
+<!-- The panel is dark in every theme; what is in it takes its colours from the same place. -->
+<div class="admin-overlay" data-theme="dark" role="dialog" aria-modal="true" tabindex="-1" aria-label={t('markup_admin_paneli_558cee8', "Admin Paneli")} use:focusTrap={{ active: true, initialFocus: 'button.admin-close-btn' }} onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); BridgeRegistry.call('closeAdminDashboard'); } }}>
   <div class="admin-shell">
 
     <!-- Sidebar -->
@@ -830,7 +831,7 @@
 </div>
 
 <style>
-  .admin-overlay {
+  .admin-overlay { color: var(--text-primary);
     position: fixed; inset: 0; height: var(--bridge-visual-viewport-height, 100dvh);
     background: rgba(0,0,0,.82); /* Yonetim ortusu bir MODALDIR; modal katmani zaten tanimli. */
     z-index: var(--z-modal);
@@ -864,10 +865,10 @@
   }
   .admin-sidebar-icon { font-size: 22px; }
   .admin-sidebar-title { font-weight: 700; font-size: 15px; color: #e0e0f0; }
-  .admin-sidebar-sub  { font-size: 11px; color: #555; }
+  .admin-sidebar-sub  { font-size: 11px; color: #9090ab; }
   .admin-nav { padding: 8px 0; flex: 1; overflow-y: auto; }
   .admin-nav-btn {
-    width: 100%; background: none; border: none; color: #6e6e9a; padding: 10px 18px;
+    width: 100%; background: none; border: none; color: #9494bd; padding: 10px 18px;
     text-align: left; cursor: pointer; font-size: 13.5px; display: flex; align-items: center;
     gap: 10px; transition: background .12s, color .12s;
   }
@@ -875,26 +876,26 @@
   .admin-nav-btn.active { background: rgba(45,156,219,.18); color: #8892f8; font-weight: 600; }
   .admin-sidebar-footer { padding: 12px; }
   .admin-close-btn {
-    width: 100%; padding: 9px; background: #1e1e35; border: none; color: #888;
+    width: 100%; padding: 9px; background: #1e1e35; border: none; color: #9c9cb4;
     border-radius: 8px; cursor: pointer; font-size: 13px;
   }
   .admin-close-btn:hover { background: #2a2a45; color: #ccc; }
 
   /* Content */
   .admin-content { flex: 1; overflow-y: auto; background: #0f0f1a; padding: 28px 32px; }
-  .admin-loading { color: #444; padding: 40px; text-align: center; font-size: 14px; }
+  .admin-loading { color: #9090ab; padding: 40px; text-align: center; font-size: 14px; }
   .admin-error   { color: #e55; padding: 20px; font-size: 14px; }
   .section-title { color: #d0d0f0; margin: 0 0 20px; font-size: 18px; font-weight: 700; }
 
   /* Stat cards */
   .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 28px; }
   .stat-card { background: #161627; border-radius: 12px; padding: 18px 20px; border: 1px solid #1e1e38; }
-  .stat-label { color: #555; font-size: 12px; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .stat-label { color: #9090ab; font-size: 12px; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
   .stat-value { font-size: 26px; font-weight: 700; }
 
   /* Cards */
   .card { background: #161627; border-radius: 12px; padding: 20px; border: 1px solid #1e1e38; }
-  .card-label { color: #888; font-size: 13px; margin-bottom: 14px; font-weight: 600; }
+  .card-label { color: #9c9cb4; font-size: 13px; margin-bottom: 14px; font-weight: 600; }
   .row-item { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #1e1e38; font-size: 13px; }
   .row-label { color: #bbb; }
 
@@ -902,13 +903,13 @@
   .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid #1e1e38; }
   .admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }
   .admin-table thead tr { background: #12121f; }
-  .admin-table th { text-align: left; padding: 11px 14px; color: #555; font-weight: 600; border-bottom: 1px solid #1e1e38; white-space: nowrap; }
+  .admin-table th { text-align: left; padding: 11px 14px; color: #9090ab; font-weight: 600; border-bottom: 1px solid #1e1e38; white-space: nowrap; }
   .admin-table tbody tr { border-bottom: 1px solid #1a1a2e; }
   .admin-table tbody tr:hover { background: rgba(255,255,255,.02); }
   .admin-table td { padding: 10px 14px; }
 
   /* Form controls */
-  .field-label { font-size: 11px; color: #666; display: block; }
+  .field-label { font-size: 11px; color: #9090ab; display: block; }
   .field-input {
     width: 100%; background: #0f0f1a; color: #ccc; border: 1px solid #2a2a45;
     border-radius: 7px; padding: 9px 12px; font-size: 13px; box-sizing: border-box;
@@ -929,7 +930,7 @@
   /* Buttons */
   .btn-primary { background: #2d9cdb; color: #fff; border: none; border-radius: 8px; padding: 9px 22px; cursor: pointer; font-size: 13px; font-weight: 600; }
   .btn-primary:hover { background: #2489c4; }
-  .btn-page { background: #161627; color: #888; border: 1px solid #1e1e38; padding: 6px 16px; border-radius: 7px; cursor: pointer; font-size: 13px; }
+  .btn-page { background: #161627; color: #9c9cb4; border: 1px solid #1e1e38; padding: 6px 16px; border-radius: 7px; cursor: pointer; font-size: 13px; }
   .btn-page:hover { color: #ccc; }
   .btn-action { background: #1a1e3a; color: #8892f8; border: 1px solid #2a3070; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 11px; font-weight: 600; white-space: nowrap; }
   .btn-action.danger { background: #2a1010; color: #e55; border-color: #3a1515; }
@@ -938,14 +939,14 @@
   .btn-success { background: #0f2018; color: #2ecc9a; border: 1px solid #1a3a28; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-size: 11px; font-weight: 600; }
 
   /* Helpers */
-  .muted { color: #555; }
-  .muted-count { color: #555; font-size: 13px; }
+  .muted { color: #9090ab; }
+  .muted-count { color: #9090ab; font-size: 13px; }
   .nowrap { white-space: nowrap; }
   .mono { font-family: monospace; }
   .tc { text-align: center; }
-  .empty { color: #444; padding: 40px; text-align: center; font-size: 14px; }
+  .empty { color: #9090ab; padding: 40px; text-align: center; font-size: 14px; }
   .action-row { display: flex; gap: 6px; justify-content: flex-end; }
   .user-name { font-weight: 600; color: #d0d0f0; }
-  .user-handle { color: #555; font-size: 11px; }
+  .user-handle { color: #9090ab; font-size: 11px; }
   .pagination { display: flex; gap: 8px; margin-top: 18px; justify-content: center; align-items: center; }
 </style>

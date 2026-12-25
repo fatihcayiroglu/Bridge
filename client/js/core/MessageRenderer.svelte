@@ -636,6 +636,8 @@
 {#if message}
   {#if isSystem}
     <article class="msg msg-system" data-id={message._id} aria-label={t('msg_system', 'Sistem mesajı')}>
+      <!-- What a plugin wrote says so: without a name it would look like a notice of Bridge itself. -->
+      {#if message.username?.startsWith('plugin-')}<strong class="sys-author">{message.displayName || message.username}</strong>{/if}
       <span class="sys-text">{messageText(message)}</span>
     </article>
   {:else}

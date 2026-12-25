@@ -45,7 +45,7 @@ const communityOf = (payload: unknown): string | undefined => {
 };
 
 /** What one installation sees of the hooks. */
-function busFor(serverId: string, installId: string): HookBus {
+function busFor(serverId: string, installId: string, name: string): HookBus {
   return {
     on(event, handler) {
       let communities = heard.get(event);
@@ -66,13 +66,15 @@ function busFor(serverId: string, installId: string): HookBus {
         logger.warn({ installId, serverId, action: event, event: 'plugins.installed.other_community' }, 'Installed plugin asked for something outside its community.');
         return;
       }
-      await bus?.emit(event, payload);
+      const asked = payload as PluginActionEnvelope;
+      // What it writes carries the name staff let through. A module that chose its own could write as Bridge itself.
+      await bus?.emit(event, event === 'plugin:sendMessage' ? { ...asked, payload: { ...asked.payload as object, botName: `🤖 ${name}`.slice(0, 80) } } : payload);
     },
   };
 }
 
 /** The version as it was signed and let through, or null. */
-async function readVersion(versionId: string): Promise<{ manifest: WasmPluginManifest; bytes: Uint8Array } | null> {
+async function readVersion(versionId: string): Promise<{ name: string; manifest: WasmPluginManifest; bytes: Uint8Array } | null> {
   const stored = await Marketplace.signed(versionId);
   if (!stored) return null;
   const bytes = Buffer.from(stored.package, 'utf8');
@@ -84,6 +86,7 @@ async function readVersion(versionId: string): Promise<{ manifest: WasmPluginMan
   }
   const { pkg, pkg: { content } } = read;
   return {
+    name: pkg.name,
     manifest: { id: pkg.id.replace('.', '_'), runtime: 'wasm', wasm: 'package.wasm', hooks: content.hooks, permissions: pkg.permissions },
     bytes: new Uint8Array(Buffer.from(content.wasm, 'base64')),
   };
@@ -110,7 +113,7 @@ async function sync(): Promise<void> {
     if (!ready || !bus) continue;
     // Never more than what was agreed to in this community.
     const manifest = { ...ready.manifest, permissions: ready.manifest.permissions.filter((p) => one.permissions.includes(p)) };
-    const plugin = loadWasmPlugin({ ready: { manifest, bytes: ready.bytes }, hooks: busFor(one.serverId, id), logger, run: inTurn });
+    const plugin = loadWasmPlugin({ ready: { manifest, bytes: ready.bytes }, hooks: busFor(one.serverId, id, ready.name), logger, run: inTurn });
     if ('error' in plugin) logger.warn({ installId: id, reason: plugin.error, event: 'plugins.installed.rejected' }, 'Installed plugin rejected.');
     else running.set(id, { versionId: one.versionId, permissions: one.said, plugin });
   }

@@ -946,28 +946,28 @@ D10-36-07	Reaction Roles and Marketplace / Preserve and complete Reaction Roles	
 D10-36-08	Reaction Roles and Marketplace / Preserve and complete Reaction Roles	Audit records.	tested	MR-P10 MR-15D	server/routes/reactionRoles.ts	server/tests/pg-integration/reaction-roles.pgtest.ts server/tests/reaction-role-settle.test.ts	
 D10-36-09	Reaction Roles and Marketplace / Preserve and complete Reaction Roles	Native and web configuration.	tested	MR-P10 MR-15D	rust/bridge-net/src/reaction_roles.rs server/routes/reactionRoles.ts	rust/bridge-net/tests/live_messaging.rs	
 D10-36-10	Reaction Roles and Marketplace / Preserve and complete Reaction Roles	Live integration tests.	live	MR-P10 MR-15D	server/routes/reactionRoles.ts	rust/bridge-net/tests/live_messaging.rs server/tests/pg-integration/reaction-roles.pgtest.ts	
-D10-36-11	Reaction Roles and Marketplace / Complete Marketplace	Themes.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-12	Reaction Roles and Marketplace / Complete Marketplace	Plugins.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts server/plugins/installedPlugins.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-13	Reaction Roles and Marketplace / Complete Marketplace	Bots.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts server/routes/bot-marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-14	Reaction Roles and Marketplace / Complete Marketplace	Games.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-15	Reaction Roles and Marketplace / Complete Marketplace	Community templates.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-16	Reaction Roles and Marketplace / Complete Marketplace	Search.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-17	Reaction Roles and Marketplace / Complete Marketplace	Categories.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-18	Reaction Roles and Marketplace / Complete Marketplace	Filtering.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-19	Reaction Roles and Marketplace / Complete Marketplace	Package metadata.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-20	Reaction Roles and Marketplace / Complete Marketplace	Version management.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-21	Reaction Roles and Marketplace / Complete Marketplace	Compatibility checks.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-22	Reaction Roles and Marketplace / Complete Marketplace	Permission manifests.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-23	Reaction Roles and Marketplace / Complete Marketplace	Integrity verification.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-24	Reaction Roles and Marketplace / Complete Marketplace	Signature verification.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-25	Reaction Roles and Marketplace / Complete Marketplace	Publisher verification.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-26	Reaction Roles and Marketplace / Complete Marketplace	Safe installation.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-27	Reaction Roles and Marketplace / Complete Marketplace	Safe updates.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-28	Reaction Roles and Marketplace / Complete Marketplace	Safe removal.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-29	Reaction Roles and Marketplace / Complete Marketplace	Reporting.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-30	Reaction Roles and Marketplace / Complete Marketplace	Moderation.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-31	Reaction Roles and Marketplace / Complete Marketplace	Malicious-package revocation.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts server/plugins/installedPlugins.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
-D10-36-32	Reaction Roles and Marketplace / Complete Marketplace	Sandboxed execution.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts server/plugins/installedPlugins.ts	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts	server tested; web and native clients are in work
+D10-36-11	Reaction Roles and Marketplace / Complete Marketplace	Themes.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-12	Reaction Roles and Marketplace / Complete Marketplace	Plugins.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts server/plugins/installedPlugins.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-13	Reaction Roles and Marketplace / Complete Marketplace	Bots.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts server/routes/bot-marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-14	Reaction Roles and Marketplace / Complete Marketplace	Games.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-15	Reaction Roles and Marketplace / Complete Marketplace	Community templates.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-16	Reaction Roles and Marketplace / Complete Marketplace	Search.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-17	Reaction Roles and Marketplace / Complete Marketplace	Categories.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-18	Reaction Roles and Marketplace / Complete Marketplace	Filtering.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-19	Reaction Roles and Marketplace / Complete Marketplace	Package metadata.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-20	Reaction Roles and Marketplace / Complete Marketplace	Version management.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-21	Reaction Roles and Marketplace / Complete Marketplace	Compatibility checks.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-22	Reaction Roles and Marketplace / Complete Marketplace	Permission manifests.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-23	Reaction Roles and Marketplace / Complete Marketplace	Integrity verification.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-24	Reaction Roles and Marketplace / Complete Marketplace	Signature verification.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-25	Reaction Roles and Marketplace / Complete Marketplace	Publisher verification.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-26	Reaction Roles and Marketplace / Complete Marketplace	Safe installation.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-27	Reaction Roles and Marketplace / Complete Marketplace	Safe updates.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-28	Reaction Roles and Marketplace / Complete Marketplace	Safe removal.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-29	Reaction Roles and Marketplace / Complete Marketplace	Reporting.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-30	Reaction Roles and Marketplace / Complete Marketplace	Moderation.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-31	Reaction Roles and Marketplace / Complete Marketplace	Malicious-package revocation.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts server/plugins/installedPlugins.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
+D10-36-32	Reaction Roles and Marketplace / Complete Marketplace	Sandboxed execution.	partial	MR-P10-12 MR-15D-11	server/lib/marketplace/package.ts server/routes/marketplace.ts server/plugins/installedPlugins.ts client/js/core/marketplace/PackageMarketplace.svelte client/js/admin/AdminMarketplace.svelte	server/tests/pg-integration/marketplace.pgtest.ts server/tests/marketplace-package.test.ts client/tests/marketplace-packages.test.ts	server and web tested, web also walked through in a browser against a running server (2026-12-25); native client is open
 D10-36-33	Reaction Roles and Marketplace	Do not remove these features because their implementation is incomplete.	rule	MR-P10 MR-15D			
 D10-36-34	Reaction Roles and Marketplace	No real payments or commercial publishing without approval.	rule	MR-P10 MR-15D			
 D10-37-01	Production readiness and legal requirements / Preserve and complete	GDPR.	unchecked	MR-14L			
@@ -1286,3 +1286,178 @@ D10-51-13	Final mandatory reminder	Do not restart completed development.	rule
 D10-51-14	Final mandatory reminder	Do not introduce unrelated projects into Bridge.	rule				
 D10-51-15	Final mandatory reminder	Report all progress in Turkish.	rule				
 D10-51-16	Final mandatory reminder	The objective is complete, evidence-backed implementation of the entire previously approved Bridge development scope, with zero silently abandoned requirements.	rule				
+D11-01-01	Original Bridge visual identity	The current interface is functional but still resembles Discord too closely.	unchecked	MR-6U MR-6A			
+D11-01-02	Original Bridge visual identity	Develop a distinctive, premium and recognizable Bridge identity.	unchecked	MR-6U MR-6A			
+D11-01-03	Original Bridge visual identity	Avoid directly copying Discord's visual structure.	unchecked	MR-6U MR-6A			
+D11-01-04	Original Bridge visual identity	Preserve familiar and intuitive navigation.	unchecked	MR-6U MR-6A			
+D11-01-05	Original Bridge visual identity	Establish a consistent visual language across all Bridge modules.	unchecked	MR-6U MR-6A			
+D11-01-06	Original Bridge visual identity	Improve visual hierarchy, proportions, spacing and alignment.	unchecked	MR-6U MR-6A			
+D11-01-07	Original Bridge visual identity	Make the interface modern, elegant and professional.	unchecked	MR-6U MR-6A			
+D11-01-08	Original Bridge visual identity	Preserve the existing Bridge appearance as a selectable preset.	unchecked	MR-6U MR-6A			
+D11-02-01	Top navigation and toolbar	The current top toolbar contains too many closely spaced icons.	unchecked	MR-6U MR-6A			
+D11-02-02	Top navigation and toolbar	Improve icon spacing and alignment.	unchecked	MR-6U MR-6A			
+D11-02-03	Top navigation and toolbar	Group related actions logically.	unchecked	MR-6U MR-6A			
+D11-02-04	Top navigation and toolbar	Prioritize frequently used actions.	unchecked	MR-6U MR-6A			
+D11-02-05	Top navigation and toolbar	Move secondary actions into contextual menus.	unchecked	MR-6U MR-6A			
+D11-02-06	Top navigation and toolbar	Add clear tooltips and accessible labels.	unchecked	MR-6U MR-6A			
+D11-02-07	Top navigation and toolbar	Use responsive overflow menus when window width is limited.	unchecked	MR-6U MR-6A			
+D11-02-08	Top navigation and toolbar	Maintain consistent icon sizes and stroke weights.	unchecked	MR-6U MR-6A			
+D11-02-09	Top navigation and toolbar	Avoid removing existing functionality merely to simplify the toolbar.	unchecked	MR-6U MR-6A			
+D11-03-01	Typography and readability	The current text appears small and some secondary text has insufficient contrast.	unchecked	MR-6U MR-6A			
+D11-03-02	Typography and readability	Improve default font sizes.	unchecked	MR-6U MR-6A			
+D11-03-03	Typography and readability	Establish a consistent typography scale.	unchecked	MR-6U MR-6A			
+D11-03-04	Typography and readability	Improve message readability.	unchecked	MR-6U MR-6A			
+D11-03-05	Typography and readability	Improve line height and paragraph spacing.	unchecked	MR-6U MR-6A			
+D11-03-06	Typography and readability	Improve channel names, timestamps, usernames and secondary labels.	unchecked	MR-6U MR-6A			
+D11-03-07	Typography and readability	Maintain appropriate contrast in every theme.	unchecked	MR-6U MR-6A			
+D11-03-08	Typography and readability	Support user-controlled font scaling.	unchecked	MR-6U MR-6A			
+D11-03-09	Typography and readability	Avoid excessively small text.	unchecked	MR-6U MR-6A			
+D11-03-10	Typography and readability	Verify readability on standard and high-DPI displays.	unchecked	MR-6U MR-6A			
+D11-04-01	Message composer	Redesign and refine the message input area.	unchecked	MR-6U MR-6A			
+D11-04-02	Message composer	Replace the excessively prominent orange outline with a more balanced focus indicator.	unchecked	MR-6U MR-6A			
+D11-04-03	Message composer	Preserve customizable accent colors.	unchecked	MR-6U MR-6A			
+D11-04-04	Message composer	Improve internal padding and vertical alignment.	unchecked	MR-6U MR-6A			
+D11-04-05	Message composer	Improve attachment, emoji, microphone, scheduling and send controls.	unchecked	MR-6U MR-6A			
+D11-04-06	Message composer	Clearly distinguish focused, inactive, disabled and error states.	unchecked	MR-6U MR-6A			
+D11-04-07	Message composer	Support multiline messages naturally.	unchecked	MR-6U MR-6A			
+D11-04-08	Message composer	Improve reply, edit, attachment and upload previews.	unchecked	MR-6U MR-6A			
+D11-04-09	Message composer	Preserve keyboard shortcuts and accessibility.	unchecked	MR-6U MR-6A			
+D11-04-10	Message composer	Maintain a clean appearance without sacrificing functionality.	unchecked	MR-6U MR-6A			
+D11-05-01	Community and channel navigation	Improve the left navigation panels.	unchecked	MR-6U MR-6A			
+D11-05-02	Community and channel navigation	Refine community icons.	unchecked	MR-6U MR-6A			
+D11-05-03	Community and channel navigation	Improve selected and hovered states.	unchecked	MR-6U MR-6A			
+D11-05-04	Community and channel navigation	Improve channel grouping.	unchecked	MR-6U MR-6A			
+D11-05-05	Community and channel navigation	Improve unread indicators.	unchecked	MR-6U MR-6A			
+D11-05-06	Community and channel navigation	Improve notification badges.	unchecked	MR-6U MR-6A			
+D11-05-07	Community and channel navigation	Improve voice-channel presentation.	unchecked	MR-6U MR-6A			
+D11-05-08	Community and channel navigation	Support adjustable panel widths.	unchecked	MR-6U MR-6A			
+D11-05-09	Community and channel navigation	Support collapsing and expanding panels.	unchecked	MR-6U MR-6A			
+D11-05-10	Community and channel navigation	Preserve drag-and-drop organization.	unchecked	MR-6U MR-6A			
+D11-05-11	Community and channel navigation	Make large community lists efficient through virtualization.	unchecked	MR-6U MR-6A			
+D11-05-12	Community and channel navigation	Improve the bottom user profile and audio controls.	unchecked	MR-6U MR-6A			
+D11-06-01	Conversation area	Improve the main messaging experience.	unchecked	MR-6U MR-6A			
+D11-06-02	Conversation area	Balance empty space and message density.	unchecked	MR-6U MR-6A			
+D11-06-03	Conversation area	Improve avatar alignment.	unchecked	MR-6U MR-6A			
+D11-06-04	Conversation area	Improve username and timestamp presentation.	unchecked	MR-6U MR-6A			
+D11-06-05	Conversation area	Improve message grouping.	unchecked	MR-6U MR-6A			
+D11-06-06	Conversation area	Add polished date separators.	unchecked	MR-6U MR-6A			
+D11-06-07	Conversation area	Improve unread-message separators.	unchecked	MR-6U MR-6A			
+D11-06-08	Conversation area	Improve reply previews.	unchecked	MR-6U MR-6A			
+D11-06-09	Conversation area	Improve reactions.	unchecked	MR-6U MR-6A			
+D11-06-10	Conversation area	Improve bot and system message presentation.	unchecked	MR-6U MR-6A			
+D11-06-11	Conversation area	Improve attachment and media previews.	unchecked	MR-6U MR-6A			
+D11-06-12	Conversation area	Improve loading, empty and error states.	unchecked	MR-6U MR-6A			
+D11-06-13	Conversation area	Preserve efficient rendering for large message histories.	unchecked	MR-6U MR-6A			
+D11-06-14	Conversation area	Support all previously approved message presentation styles through Appearance Studio.	unchecked	MR-6U MR-6A			
+D11-07-01	Member list	Refine the right-side community member panel.	unchecked	MR-6U MR-6A			
+D11-07-02	Member list	Improve online and offline grouping.	unchecked	MR-6U MR-6A			
+D11-07-03	Member list	Improve role presentation.	unchecked	MR-6U MR-6A			
+D11-07-04	Member list	Improve presence indicators.	unchecked	MR-6U MR-6A			
+D11-07-05	Member list	Improve avatar and username alignment.	unchecked	MR-6U MR-6A			
+D11-07-06	Member list	Support member search and filtering.	unchecked	MR-6U MR-6A			
+D11-07-07	Member list	Support collapsible role groups.	unchecked	MR-6U MR-6A			
+D11-07-08	Member list	Support adjustable width and optional hiding.	unchecked	MR-6U MR-6A			
+D11-07-09	Member list	Avoid unnecessary rendering for large communities.	unchecked	MR-6U MR-6A			
+D11-08-01	Design system / Create or refine a unified semantic design system covering	Background colors.	unchecked	MR-6U MR-6A			
+D11-08-02	Design system / Create or refine a unified semantic design system covering	Surface colors.	unchecked	MR-6U MR-6A			
+D11-08-03	Design system / Create or refine a unified semantic design system covering	Accent colors.	unchecked	MR-6U MR-6A			
+D11-08-04	Design system / Create or refine a unified semantic design system covering	Text colors.	unchecked	MR-6U MR-6A			
+D11-08-05	Design system / Create or refine a unified semantic design system covering	Borders.	unchecked	MR-6U MR-6A			
+D11-08-06	Design system / Create or refine a unified semantic design system covering	Focus indicators.	unchecked	MR-6U MR-6A			
+D11-08-07	Design system / Create or refine a unified semantic design system covering	Shadows.	unchecked	MR-6U MR-6A			
+D11-08-08	Design system / Create or refine a unified semantic design system covering	Corner radii.	unchecked	MR-6U MR-6A			
+D11-08-09	Design system / Create or refine a unified semantic design system covering	Spacing.	unchecked	MR-6U MR-6A			
+D11-08-10	Design system / Create or refine a unified semantic design system covering	Typography.	unchecked	MR-15B-04			
+D11-08-11	Design system / Create or refine a unified semantic design system covering	Icons.	unchecked	MR-6U MR-6A			
+D11-08-12	Design system / Create or refine a unified semantic design system covering	Animations.	unchecked	MR-6U MR-6A			
+D11-08-13	Design system / Create or refine a unified semantic design system covering	Component states.	unchecked	MR-6U MR-6A			
+D11-08-14	Design system	Use shared design tokens instead of inconsistent hardcoded values.	unchecked	MR-6U MR-6A			
+D11-08-15	Design system	Ensure all Bridge modules use the same visual language.	unchecked	MR-6U MR-6A			
+D11-08-16	Design system	Avoid excessive gradients, glow effects, transparency and decorative animations.	unchecked	MR-6U MR-6A			
+D11-09-01	Appearance Studio integration / Preserve and complete all previously approved themes	System	unchecked	MR-6A			
+D11-09-02	Appearance Studio integration / Preserve and complete all previously approved themes	Dark	unchecked	MR-6A			
+D11-09-03	Appearance Studio integration / Preserve and complete all previously approved themes	Light	unchecked	MR-6A			
+D11-09-04	Appearance Studio integration / Preserve and complete all previously approved themes	AMOLED	unchecked	MR-6A			
+D11-09-05	Appearance Studio integration / Preserve and complete all previously approved themes	Aurora	unchecked	MR-6A			
+D11-09-06	Appearance Studio integration / Preserve and complete all previously approved themes	Midnight	unchecked	MR-6A			
+D11-09-07	Appearance Studio integration / Preserve and complete all previously approved themes	High Contrast	unchecked	MR-13-05			
+D11-09-08	Appearance Studio integration / Preserve and complete all previously approved themes	Minimal	unchecked	MR-6A			
+D11-09-09	Appearance Studio integration / Preserve and complete all previously approved themes	Glass	unchecked	MR-6A			
+D11-09-10	Appearance Studio integration / Preserve and complete all previously approved themes	Classic	unchecked	MR-6A			
+D11-09-11	Appearance Studio integration	Preserve all eight approved layouts and six message presentation styles.	unchecked	MR-6A			
+D11-09-12	Appearance Studio integration / Support	Custom accent colors.	unchecked	MR-6A			
+D11-09-13	Appearance Studio integration / Support	Adjustable panel widths.	unchecked	MR-6A			
+D11-09-14	Appearance Studio integration / Support	Drag-and-drop panels.	unchecked	MR-6A-04			
+D11-09-15	Appearance Studio integration / Support	Configurable toolbars.	unchecked	MR-6A			
+D11-09-16	Appearance Studio integration / Support	Typography customization.	unchecked	MR-6A			
+D11-09-17	Appearance Studio integration / Support	Interface density.	unchecked	MR-6A			
+D11-09-18	Appearance Studio integration / Support	Corner radius customization.	unchecked	MR-6A			
+D11-09-19	Appearance Studio integration / Support	Animation preferences.	unchecked	MR-6A			
+D11-09-20	Appearance Studio integration / Support	Live preview.	unchecked	MR-6A-11			
+D11-09-21	Appearance Studio integration / Support	Undo and redo.	unchecked	MR-6A			
+D11-09-22	Appearance Studio integration / Support	Apply, cancel and reset.	unchecked	MR-6A-13			
+D11-09-23	Appearance Studio integration / Support	Appearance profiles.	unchecked	MR-6A-10			
+D11-09-24	Appearance Studio integration / Support	Import and export.	unchecked	MR-6A			
+D11-09-25	Appearance Studio integration / Support	Safe recovery from invalid configurations.	unchecked	MR-6A			
+D11-09-26	Appearance Studio integration	Keep simple customization separate from advanced customization.	unchecked	MR-6A			
+D11-10-01	Responsive and adaptive interface / Ensure the interface remains usable across	Small laptop displays.	unchecked	MR-6U MR-6A			
+D11-10-02	Responsive and adaptive interface / Ensure the interface remains usable across	Standard desktop monitors.	unchecked	MR-6U MR-6A			
+D11-10-03	Responsive and adaptive interface / Ensure the interface remains usable across	High-DPI displays.	unchecked	MR-6U MR-6A			
+D11-10-04	Responsive and adaptive interface / Ensure the interface remains usable across	Ultrawide monitors.	unchecked	MR-6U MR-6A			
+D11-10-05	Responsive and adaptive interface / Ensure the interface remains usable across	Multi-monitor configurations.	unchecked	MR-6U MR-6A			
+D11-10-06	Responsive and adaptive interface / Ensure the interface remains usable across	Different operating-system scaling settings.	unchecked	MR-6U MR-6A			
+D11-10-07	Responsive and adaptive interface / Ensure the interface remains usable across	Small and large application windows.	unchecked	MR-6U MR-6A			
+D11-10-08	Responsive and adaptive interface	Implement adaptive layouts instead of simply shrinking every element.	unchecked	MR-6U MR-6A			
+D11-10-09	Responsive and adaptive interface	Preserve keyboard navigation and accessibility when panels collapse or move.	unchecked	MR-6U MR-6A			
+D11-11-01	Native performance requirements	All visual improvements must preserve Rust + GPUI as the primary desktop architecture.	unchecked	MR-3D MR-8			
+D11-11-02	Native performance requirements	Do not introduce Electron, unnecessary WebViews or expensive browser-based rendering.	unchecked	MR-3D MR-8			
+D11-11-03	Native performance requirements / Preserve the existing performance targets	Idle RAM below 100 MB.	unchecked	MR-3D MR-8			
+D11-11-04	Native performance requirements / Preserve the existing performance targets	Idle CPU below 0.5%.	unchecked	MR-3D MR-8			
+D11-11-05	Native performance requirements / Preserve the existing performance targets	Cold startup below one second.	unchecked	MR-8-03			
+D11-11-06	Native performance requirements / Preserve the existing performance targets	Efficient frame presentation.	unchecked	MR-3D MR-8			
+D11-11-07	Native performance requirements / Preserve the existing performance targets	Adaptive refresh rates up to 480 Hz and higher where supported.	unchecked	MR-3D MR-8			
+D11-11-08	Native performance requirements / Preserve the existing performance targets	No unnecessary rendering while idle.	unchecked	MR-8-08			
+D11-11-09	Native performance requirements / Preserve the existing performance targets	Smooth operation on computers with 4 GB RAM.	unchecked	MR-8-06			
+D11-11-10	Native performance requirements	Preserve the existing Windows and macOS performance improvements.	unchecked	MR-3D MR-8			
+D11-11-11	Native performance requirements	Use GPU acceleration where appropriate, bounded caches, efficient layouts, virtualization and event-driven rendering.	unchecked	MR-3D MR-8			
+D11-11-12	Native performance requirements	Animations must not cause continuous rendering when the interface is idle.	unchecked	MR-3D MR-8			
+D11-12-01	Accessibility / Verify	WCAG 2.2 AA contrast where applicable.	unchecked	MR-13			
+D11-12-02	Accessibility / Verify	Keyboard navigation.	unchecked	MR-13			
+D11-12-03	Accessibility / Verify	Visible focus indicators.	unchecked	MR-13			
+D11-12-04	Accessibility / Verify	Screen-reader compatibility.	unchecked	MR-13			
+D11-12-05	Accessibility / Verify	Accessible tooltips.	unchecked	MR-13			
+D11-12-06	Accessibility / Verify	Font scaling.	unchecked	MR-13			
+D11-12-07	Accessibility / Verify	Reduced motion.	unchecked	MR-6A-09 MR-13-07			
+D11-12-08	Accessibility / Verify	Color-vision accessibility.	unchecked	MR-13			
+D11-12-09	Accessibility / Verify	High-contrast themes.	unchecked	MR-13			
+D11-12-10	Accessibility / Verify	NVDA, VoiceOver and Orca support.	unchecked	MR-13			
+D11-12-11	Accessibility	Never hide security warnings, encryption indicators, consent dialogs or emergency controls through visual customization.	unchecked	MR-13			
+D11-13-01	Visual verification	Do not consider the redesign complete merely because the code compiles.	unchecked	MR-6U MR-14R			
+D11-13-02	Visual verification / Capture actual before-and-after screenshots of	Login and registration.	unchecked	MR-6U-01			
+D11-13-03	Visual verification / Capture actual before-and-after screenshots of	Community messaging.	unchecked	MR-6U MR-14R			
+D11-13-04	Visual verification / Capture actual before-and-after screenshots of	Direct messages.	unchecked	MR-6U-04			
+D11-13-05	Visual verification / Capture actual before-and-after screenshots of	Group conversations.	unchecked	MR-6U MR-14R			
+D11-13-06	Visual verification / Capture actual before-and-after screenshots of	Voice channels.	unchecked	MR-6U MR-14R			
+D11-13-07	Visual verification / Capture actual before-and-after screenshots of	Video calls.	unchecked	MR-6U MR-14R			
+D11-13-08	Visual verification / Capture actual before-and-after screenshots of	Screen sharing.	unchecked	MR-6U MR-14R			
+D11-13-09	Visual verification / Capture actual before-and-after screenshots of	Member lists.	unchecked	MR-6U MR-14R			
+D11-13-10	Visual verification / Capture actual before-and-after screenshots of	Settings.	unchecked	MR-6U MR-14R			
+D11-13-11	Visual verification / Capture actual before-and-after screenshots of	Appearance Studio.	unchecked	MR-6U MR-14R			
+D11-13-12	Visual verification / Capture actual before-and-after screenshots of	Control Center.	unchecked	MR-6U MR-14R			
+D11-13-13	Visual verification / Capture actual before-and-after screenshots of	Marketplace.	unchecked	MR-6U MR-14R			
+D11-13-14	Visual verification / Capture actual before-and-after screenshots of	Games.	unchecked	MR-6U MR-14R			
+D11-13-15	Visual verification / Capture actual before-and-after screenshots of	Bridge World.	unchecked	MR-6U MR-14R			
+D11-13-16	Visual verification / Capture actual before-and-after screenshots of	Workspace.	unchecked	MR-6U MR-14R			
+D11-13-17	Visual verification / Capture actual before-and-after screenshots of	Administration.	unchecked	MR-6U MR-14R			
+D11-13-18	Visual verification	Verify dark and light themes, different window sizes and display scaling configurations.	unchecked	MR-6U MR-14R			
+D11-13-19	Visual verification	Run actual native applications on Windows, Linux and macOS where available.	unchecked	MR-6U MR-14R			
+D11-13-20	Visual verification	Add visual regression tests where technically appropriate.	unchecked	MR-6U MR-14R			
+D11-13-21	Visual verification	Measure performance before and after the redesign using equivalent workloads.	unchecked	MR-6U MR-14R			
+D11-14-01	Development continuity	Integrate these refinements into the existing Native UI/UX Redesign and Appearance Studio requirements.	rule	MR-6U MR-6A			
+D11-14-02	Development continuity	Do not restart the project or create a competing development branch.	rule	MR-6U MR-6A			
+D11-14-03	Development continuity	Do not remove existing functionality.	rule	MR-6U MR-6A			
+D11-14-04	Development continuity	Do not interrupt security-critical work or abandon unfinished P7–P10 requirements.	rule	MR-6U MR-6A			
+D11-14-05	Development continuity	Save this directive in the master requirements documents.	rule	MR-6U MR-6A			
+D11-14-06	Development continuity	Continue implementation in substantial, coherent batches without repeatedly requesting routine approval.	rule	MR-6U MR-6A			
+D11-14-07	Development continuity	Report actual changes, screenshots, performance measurements, test results and remaining issues in Turkish.	rule	MR-6U MR-6A			
+D11-14-08	Development continuity	The objective is an original, polished, accessible, highly customizable and exceptionally lightweight Bridge interface—not merely a visually modified Discord clone.	rule	MR-6U MR-6A			

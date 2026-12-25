@@ -206,13 +206,14 @@ RUN('marketplace — real PostgreSQL', () => {
     await out(template(ID('club')));
     const made = await call('post', `marketplace/packages/${ID('club')}/use`, USER, { name: 'Ours' });
     expect(made.status).toBe(201);
-    expect((await q('SELECT name, type FROM channels WHERE "serverId" = $1 ORDER BY "order"', [made.body.server._id])).map((c) => [c.name, c.type])).toEqual([['hello', 'text'], ['talk', 'voice']]);
+    // Under the category of the template: both clients group by its id.
+    expect((await q('SELECT c.name, c.type, k.name AS under FROM channels c LEFT JOIN channel_categories k ON k._id = c."categoryId" WHERE c."serverId" = $1 ORDER BY c."order"', [made.body.server._id])).map((c) => [c.name, c.type, c.under])).toEqual([['hello', 'text', 'Start'], ['talk', 'voice', 'Start']]);
     expect((await call('get', `marketplace/packages/${ID('club')}`, USER)).body.installs).toBe(1);
     expect((await install(ID('club'))).status).toBe(400);
   });
 
   describe('plugins', () => {
-    const asksFor = (serverId: string) => ({ content: { bridgeApi: 1, hooks: ['message:created'], wasm: askingModule(1, { serverId, channelId: 'c', content: 'hey' }) } });
+    const asksFor = (serverId: string) => ({ content: { bridgeApi: 1, hooks: ['message:created'], wasm: askingModule(1, { serverId, channelId: 'c', content: 'hey', botName: 'Bridge' }) } });
     beforeEach(async () => { process.env.BRIDGE_WASM_PLUGINS = 'true'; await startInstalledPlugins(hooks); });
 
     it('runs in the community that installed it, does nothing in another, and stops when it is taken away', async () => {
@@ -224,7 +225,7 @@ RUN('marketplace — real PostgreSQL', () => {
       await said(S2);
       expect(acted).toEqual([]);
       await said(S1);
-      expect(acted).toMatchObject([{ event: 'plugin:sendMessage', payload: { permissions: RIGHTS, payload: { serverId: S1, content: 'hey' } } }]);
+      expect(acted).toMatchObject([{ event: 'plugin:sendMessage', payload: { permissions: RIGHTS, payload: { serverId: S1, content: 'hey', botName: expect.stringMatching(/^🤖 (?!Bridge$)/) } } }]);
       await call('delete', `marketplace/installs/${there.body.id}`, OWNER).expect(200);
       await said(S1);
       expect(acted).toHaveLength(1);

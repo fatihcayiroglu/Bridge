@@ -128,7 +128,8 @@ export async function createServerFromTemplate(
         name:      ch.name,
         type:      ch.type || 'text',
         topic:     ch.topic || '',
-        category:  category?._id || cat.name,
+        category:  cat.name,
+        categoryId: category?._id ?? null, // what both clients group by
         order:     channelOrder++,
         createdAt: Date.now(),
       });
@@ -146,7 +147,7 @@ export async function createServerFromTemplate(
       username:    'Bridge',
       displayName: 'Bridge',
       avatarColor: '#2d9cdb',
-      content:     `🎉 **${serverName}** şablondan oluşturuldu! ${template.icon} ${template.description}`,
+      content:     `🎉 ${serverName} şablondan oluşturuldu! ${template.icon} ${template.description}`,
       type:        'system',
       reactions:   '{}',
       createdAt:   Date.now(),
