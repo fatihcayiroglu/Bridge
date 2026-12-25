@@ -71,6 +71,29 @@ pub struct About {
     pub deafened: bool,
 }
 
+/// How much of a picture is needed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Want {
+    Nothing,
+    Small,
+    All,
+}
+
+/// What was measured of one sound or picture since it began. Rates are the difference of two of these.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Flow {
+    /// Without the headers.
+    pub bytes: u64,
+    /// How unevenly the packets come (RFC 3550, 6.4.1). Only of what is received.
+    pub jitter: Duration,
+    /// Pictures decoded or encoded, how long that took in all, and how many were left out because
+    /// this computer was not ready for them.
+    pub frames: u64,
+    pub work: Duration,
+    pub skipped: u64,
+    pub size: (u32, u32),
+}
+
 /// Media-level counters (no audio content).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct VoiceStats {
@@ -78,7 +101,7 @@ pub struct VoiceStats {
     pub sent_frames: u64,
     /// producerId → RTP packets received for that producer's consumer.
     pub received_rtp: HashMap<String, u64>,
-    /// producerId → sound packets of it that never came.
+    /// producerId → packets of it that never came.
     pub lost_rtp: HashMap<String, u64>,
     pub consumers: usize,
     pub send_state: String,
@@ -105,6 +128,12 @@ pub struct VoiceStats {
     pub about: HashMap<String, About>,
     /// Everything the others send, sound and pictures: producer id → user id.
     pub owners: HashMap<String, String>,
+    /// Who sends a screen or a camera, known from what they send: producer id → its kind.
+    pub pictures: HashMap<String, VideoKind>,
+    /// Producer id, also of what this client sends → what was measured of it.
+    pub flows: HashMap<String, Flow>,
+    /// In how many sizes a picture is sent, where it is more than one: producer id → layers.
+    pub layers: HashMap<String, u64>,
     /// When something could last be heard in the sound of a producer.
     pub heard: HashMap<String, Instant>,
     /// Remote screens this client can show: producer id → user id.
@@ -584,7 +613,7 @@ impl VoiceSession {
             "mic".into(),
             "bridge-gpui".into(),
         ));
-        send_pc
+        let sending_sound = send_pc
             .add_transceiver_from_track(
                 track.clone() as Arc<dyn TrackLocal + Send + Sync>,
                 Some(RTCRtpTransceiverInit {
@@ -593,6 +622,10 @@ impl VoiceSession {
                 }),
             )
             .await?;
+        // The reports of the server about it are heard only while somebody reads them. It ends with
+        // the connection.
+        let sender = sending_sound.sender().await;
+        tokio::spawn(async move { while sender.read_rtcp().await.is_ok() {} });
         let offer = send_pc.create_offer(None).await?;
         let local = local_sdp(&send_pc, offer).await?;
         let mid = sdp::sdp_attr(&local, "a=mid:").unwrap_or("0").to_string();
@@ -687,8 +720,13 @@ impl VoiceSession {
     /// show the screen would never learn of it.
     fn note_screen(&self, producer_id: &str, kind: &Value, user_id: &Value) {
         if let Some(user) = user_id.as_str() {
-            let owners = &mut self.stats.lock().unwrap().owners;
-            owners.insert(producer_id.to_owned(), user.to_owned());
+            let mut stats = self.stats.lock().unwrap();
+            stats.owners.insert(producer_id.to_owned(), user.to_owned());
+            let kinds = [VideoKind::Screen, VideoKind::Camera];
+            let sent = kinds.into_iter().find(|k| kind == k.producer_key());
+            if let Some(sent) = sent {
+                stats.pictures.insert(producer_id.to_owned(), sent);
+            }
         }
         if crate::video::VIDEO_CODEC_BUILT
             && let (Some("screen"), Some(user)) = (kind.as_str(), user_id.as_str())
@@ -728,8 +766,27 @@ impl VoiceSession {
             stats.about.remove(user);
             stats.remote_screens.retain(|_, u| u != user);
             stats.owners.retain(|_, u| u != user);
-            let VoiceStats { owners, heard, .. } = &mut *stats;
+            let VoiceStats {
+                owners,
+                heard,
+                pictures,
+                layers,
+                ..
+            } = &mut *stats;
             heard.retain(|producer, _| owners.contains_key(producer));
+            pictures.retain(|producer, _| owners.contains_key(producer));
+            layers.retain(|producer, _| owners.contains_key(producer));
+            let VoiceStats {
+                owners,
+                flows,
+                producer_id,
+                video_producers,
+                ..
+            } = &mut *stats;
+            let own = |producer: &String| {
+                producer_id == producer || video_producers.values().any(|p| p == producer)
+            };
+            flows.retain(|producer, _| owners.contains_key(producer) || own(producer));
         }
         if event == "sfu:new-producer"
             && let Some(pid) = payload["producerId"].as_str()
@@ -769,6 +826,9 @@ impl VoiceSession {
                 stats.remote_screens.remove(pid);
                 stats.owners.remove(pid);
                 stats.heard.remove(pid);
+                stats.layers.remove(pid);
+                stats.pictures.remove(pid);
+                stats.flows.remove(pid);
             }
             let sink = {
                 let mut v = self.video_recv.lock().unwrap();
@@ -834,6 +894,12 @@ impl VoiceSession {
             return Ok(());
         }
         let desc = ConsumerDesc::from_consumed(&consumed, recv.consumers.len())?;
+        if consumed["simulcast"] == true
+            && let Some(layers) = consumed["spatialLayers"].as_u64()
+        {
+            let mut stats = self.stats.lock().unwrap();
+            stats.layers.insert(producer_id.to_owned(), layers);
+        }
         self.ssrc_to_producer
             .lock()
             .unwrap()
@@ -875,6 +941,30 @@ impl VoiceSession {
             )
             .await?;
         self.stats.lock().unwrap().consumers = active(&recv.consumers);
+        Ok(())
+    }
+
+    /// Whether the pictures of a producer are wanted at all, and if so, whether small ones do. What
+    /// is not wanted is not sent; sound cannot be sent away like that. An older server knows nothing
+    /// of it and goes on sending.
+    pub async fn want_video(&self, producer_id: &str, want: Want) -> Result<()> {
+        if self.stop.load(Ordering::Acquire) || self.rt.generation() != self.signaling_generation {
+            return Ok(());
+        }
+        let said = json!({ "producerId": producer_id });
+        if want == Want::Nothing {
+            self.rt.emit("sfu:pause-consumer", said).await?;
+            return Ok(());
+        }
+        self.rt.emit("sfu:resume-consumer", said).await?;
+        let layers = self.stats.lock().unwrap().layers.get(producer_id).copied();
+        // Only what is sent in several sizes can be had smaller.
+        if let Some(layers) = layers.filter(|n| *n > 1) {
+            let spatial = if want == Want::Small { 0 } else { layers - 1 };
+            let layer =
+                json!({ "producerId": producer_id, "spatialLayer": spatial, "temporalLayer": 2 });
+            self.rt.emit("sfu:set-preferred-layer", layer).await?;
+        }
         Ok(())
     }
 
@@ -1159,6 +1249,19 @@ impl VoiceSession {
         self.stats.lock().unwrap().clone()
     }
 
+    /// How long a packet takes to the server and back, as its reports say; `None` before the first of
+    /// them, and for who sends nothing.
+    pub async fn round_trip(&self) -> Option<Duration> {
+        let report = self.send_pc.get_stats().await;
+        let took = report.reports.into_values().filter_map(|one| match one {
+            webrtc::stats::StatsReportType::RemoteInboundRTP(one) => one.round_trip_time,
+            _ => None,
+        });
+        let took = took.filter(|ms| ms.is_finite() && *ms > 0.);
+        took.reduce(f64::min)
+            .map(|ms| Duration::from_secs_f64(ms / 1000.))
+    }
+
     pub fn channel_id(&self) -> &str {
         &self.channel_id
     }
@@ -1319,7 +1422,7 @@ async fn leave_signaling(rt: &Realtime, generation: u32, channel_id: &str) {
 
 /// Counts the packets of one track that are missing between the ones that came.
 #[derive(Debug, Default)]
-struct Gaps {
+pub(crate) struct Gaps {
     /// The first and the highest number so far, counted on past 65535.
     span: Option<(i64, i64)>,
     came: u64,
@@ -1327,7 +1430,7 @@ struct Gaps {
 
 impl Gaps {
     /// Returns how many are missing so far. One that comes late is no longer missing.
-    fn after(&mut self, number: u16) -> u64 {
+    pub fn after(&mut self, number: u16) -> u64 {
         self.came += 1;
         let (first, high) = self
             .span
@@ -1344,6 +1447,32 @@ impl About {
     fn hear(&mut self, said: &Value) {
         self.muted = said["muted"].as_bool().unwrap_or(self.muted);
         self.deafened = said["deafened"].as_bool().unwrap_or(self.deafened);
+    }
+}
+
+/// How unevenly packets come, in units of the clock of the medium.
+pub(crate) struct Jitter {
+    clock: f64,
+    last: Option<(Instant, u32)>,
+    now: f64,
+}
+
+impl Jitter {
+    pub fn new(clock: u32) -> Self {
+        Self {
+            clock: f64::from(clock),
+            last: None,
+            now: 0.,
+        }
+    }
+
+    pub fn after(&mut self, came: Instant, stamp: u32) -> Duration {
+        if let Some((before, last)) = self.last.replace((came, stamp)) {
+            let took = came.duration_since(before).as_secs_f64() * self.clock;
+            let meant = f64::from(stamp.wrapping_sub(last) as i32);
+            self.now += ((took - meant).abs() - self.now) / 16.;
+        }
+        Duration::from_secs_f64(self.now / self.clock)
     }
 }
 
@@ -1387,12 +1516,17 @@ pub(crate) async fn receive_audio(
         }
     });
     let mut gaps = Gaps::default();
+    let mut jitter = Jitter::new(48_000);
     while !stop.load(Ordering::Relaxed) {
         match track.read_rtp().await {
             Ok((pkt, _)) => {
                 let lost = gaps.after(pkt.header.sequence_number);
+                let jitter = jitter.after(Instant::now(), pkt.header.timestamp);
                 {
                     let mut stats = stats.lock().unwrap();
+                    let flow = stats.flows.entry(producer.clone()).or_default();
+                    flow.bytes += pkt.payload.len() as u64;
+                    flow.jitter = jitter;
                     *stats.received_rtp.entry(producer.clone()).or_default() += 1;
                     stats.lost_rtp.insert(producer.clone(), lost);
                 }
@@ -1456,6 +1590,7 @@ pub(crate) fn spawn_sender(
             if stop.load(Ordering::Relaxed) {
                 break;
             }
+            let bytes = p.len() as u64;
             if track
                 .write_sample(&Sample {
                     data: p,
@@ -1465,7 +1600,10 @@ pub(crate) fn spawn_sender(
                 .await
                 .is_ok()
             {
-                stats.lock().unwrap().sent_frames += 1;
+                let mut stats = stats.lock().unwrap();
+                stats.sent_frames += 1;
+                let own = stats.producer_id.clone();
+                stats.flows.entry(own).or_default().bytes += bytes;
             }
         }
     });
@@ -1679,7 +1817,22 @@ mod settling_tests {
 
 #[cfg(test)]
 mod gaps_tests {
-    use super::Gaps;
+    use super::{Duration, Gaps, Instant, Jitter};
+
+    #[test]
+    fn even_packets_have_no_jitter_and_uneven_ones_do() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut jitter = Jitter::new(48_000);
+        // The clock of the medium runs over.
+        let stamp = |n: u32| (u32::MAX - 2_000).wrapping_add(n * 960);
+        for n in 0..20u32 {
+            let now = jitter.after(at(u64::from(n) * 20), stamp(n));
+            assert!(now < Duration::from_micros(1), "{now:?}");
+        }
+        let late = jitter.after(at(20 * 20 + 16), stamp(20));
+        assert_eq!(late.as_micros(), 1_000, "a sixteenth of the delay");
+    }
 
     fn lost(numbers: &[u16]) -> u64 {
         let mut gaps = Gaps::default();

@@ -267,6 +267,7 @@ export interface MediasoupConsumer {
   getStats?(): Promise<Array<{ type: string; packetsLost?: number }>>;
   close(): void;
   resume(): Promise<void>;
+  pause(): Promise<void>;
   setPreferredLayers(layers: { spatialLayer: number; temporalLayer: number }): Promise<void>;
   on(event: 'transportclose', cb: () => void): void;
   on(event: 'producerclose',  cb: () => void): void;

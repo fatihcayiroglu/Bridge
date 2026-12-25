@@ -1604,50 +1604,50 @@ D12-10-07	Continue development	Do not repeatedly request routine approval.	unche
 D12-10-08	Continue development	Report actual implementation changes, before-and-after screenshots, performance measurements, test results, CI status and remaining issues in Turkish.	unchecked	MR-6U MR-14R			
 D12-10-09	Continue development	The objective is to make Bridge a visually distinctive, premium, accessible, highly customizable and exceptionally lightweight social operating platform, with consistent quality across every approved module.	unchecked	MR-6U MR-14R			
 D13-01-01	Audit the current implementation	Review the latest screenshots and existing native media implementation.	context	MR-P8			
-D13-01-02	Audit the current implementation	The current interface displays multiple video streams, but the streams occupy excessive vertical space and the second stream appears disproportionately compressed.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		the layout before took the height from the shape of the picture
+D13-01-02	Audit the current implementation	The current interface displays multiple video streams, but the streams occupy excessive vertical space and the second stream appears disproportionately compressed.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	lab on one Mac, test pattern through the SFU, no real camera
 D13-01-03	Audit the current implementation / Investigate and resolve	Incorrect video aspect ratios.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs	prototypes/gpui-client/app/src/video/mod.rs	the drawing library forces the shape of a picture on its place
 D13-01-04	Audit the current implementation / Investigate and resolve	Cropped or stretched video.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs	prototypes/gpui-client/app/src/video/mod.rs	
-D13-01-05	Audit the current implementation / Investigate and resolve	Excessive vertical space consumption.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		open: the modes of D13-02 so that the reader decides how much room the pictures get
+D13-01-05	Audit the current implementation / Investigate and resolve	Excessive vertical space consumption.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	room for pictures is a dial; small and floating modes
 D13-01-06	Audit the current implementation / Investigate and resolve	Inconsistent stream dimensions.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs	prototypes/gpui-client/app/src/video/mod.rs	
-D13-01-07	Audit the current implementation / Investigate and resolve	Layout behavior when multiple users broadcast simultaneously.	unchecked	MR-P8			
-D13-01-08	Audit the current implementation / Investigate and resolve	Resizing behavior.	unchecked	MR-P8			
+D13-01-07	Audit the current implementation / Investigate and resolve	Layout behavior when multiple users broadcast simultaneously.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	two pictures at once; more than two only by calculation in tests
+D13-01-08	Audit the current implementation / Investigate and resolve	Resizing behavior.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	1280x820, 560x760 and full screen
 D13-01-09	Audit the current implementation / Investigate and resolve	Rendering quality.	unchecked	MR-P8			
 D13-01-10	Audit the current implementation / Investigate and resolve	Frame synchronization.	unchecked	MR-P8			
-D13-01-11	Audit the current implementation / Investigate and resolve	Interaction between video streams and text conversations.	unchecked	MR-P8			
+D13-01-11	Audit the current implementation / Investigate and resolve	Interaction between video streams and text conversations.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	lab on one Mac, test pattern through the SFU, no real camera
 D13-01-12	Audit the current implementation	Determine whether the current synthetic video frames are generated locally or transported through the actual media pipeline.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/examples/voice_company.rs		made in another process, sent as VP8 through the SFU of a lab on the same computer, decoded in the client; no real camera, no network
 D13-01-13	Audit the current implementation	Do not claim real media acceptance based solely on synthetic screenshots.	rule	MR-P8			
-D13-02-01	Advanced viewing modes / Grid Mode	Automatically arrange multiple video streams.	unchecked	MR-P8			
-D13-02-02	Advanced viewing modes / Grid Mode	Adapt the grid to participant count and window dimensions.	unchecked	MR-P8			
-D13-02-03	Advanced viewing modes / Grid Mode	Preserve each stream's aspect ratio.	unchecked	MR-P8			
-D13-02-04	Advanced viewing modes / Focus Mode	Enlarge the selected participant or screen share.	unchecked	MR-P8			
-D13-02-05	Advanced viewing modes / Focus Mode	Display other participants as smaller thumbnails.	unchecked	MR-P8			
-D13-02-06	Advanced viewing modes / Focus Mode	Allow manual selection and optional active-speaker switching.	unchecked	MR-P8			
-D13-02-07	Advanced viewing modes / Theater Mode	Allocate most available space to the selected stream.	unchecked	MR-P8			
-D13-02-08	Advanced viewing modes / Theater Mode	Keep conversation and participant panels accessible.	unchecked	MR-P8			
-D13-02-09	Advanced viewing modes / Picture-in-Picture Mode	Provide a movable and resizable video window.	unchecked	MR-P8			
-D13-02-10	Advanced viewing modes / Picture-in-Picture Mode	Support continued viewing while navigating other Bridge modules.	unchecked	MR-P8			
-D13-02-11	Advanced viewing modes / Picture-in-Picture Mode	Provide optional always-on-top behavior where supported.	unchecked	MR-P8			
-D13-02-12	Advanced viewing modes / Fullscreen Mode	Support individual streams and the complete video grid.	unchecked	MR-P8			
-D13-02-13	Advanced viewing modes / Fullscreen Mode	Support keyboard shortcuts and reliable exit behavior.	unchecked	MR-P8			
-D13-02-14	Advanced viewing modes / Fullscreen Mode	Support multiple monitors.	unchecked	MR-P8			
-D13-02-15	Advanced viewing modes / Compact Mode	Prioritize text conversations.	unchecked	MR-P8			
-D13-02-16	Advanced viewing modes / Compact Mode	Display small video previews.	unchecked	MR-P8			
-D13-02-17	Advanced viewing modes / Compact Mode	Allow previews to be expanded without leaving the conversation.	unchecked	MR-P8			
-D13-02-18	Advanced viewing modes	Remember user preferences locally and integrate them with Bridge Spaces and Appearance Studio.	unchecked	MR-P8			
+D13-02-01	Advanced viewing modes / Grid Mode	Automatically arrange multiple video streams.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	lab on one Mac, test pattern through the SFU, no real camera
+D13-02-02	Advanced viewing modes / Grid Mode	Adapt the grid to participant count and window dimensions.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	lab on one Mac, test pattern through the SFU, no real camera
+D13-02-03	Advanced viewing modes / Grid Mode	Preserve each stream's aspect ratio.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs	prototypes/gpui-client/app/src/ui/watch.rs	lab on one Mac, test pattern through the SFU, no real camera
+D13-02-04	Advanced viewing modes / Focus Mode	Enlarge the selected participant or screen share.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	lab on one Mac, test pattern through the SFU, no real camera
+D13-02-05	Advanced viewing modes / Focus Mode	Display other participants as smaller thumbnails.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	lab on one Mac, test pattern through the SFU, no real camera
+D13-02-06	Advanced viewing modes / Focus Mode	Allow manual selection and optional active-speaker switching.	partial	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	choosing is tested; open: following who speaks was not seen working, only calculated
+D13-02-07	Advanced viewing modes / Theater Mode	Allocate most available space to the selected stream.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	lab on one Mac, test pattern through the SFU, no real camera
+D13-02-08	Advanced viewing modes / Theater Mode	Keep conversation and participant panels accessible.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	
+D13-02-09	Advanced viewing modes / Picture-in-Picture Mode	Provide a movable and resizable video window.	tested	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	moving is tested; the hand on the corner was not tried with a mouse
+D13-02-10	Advanced viewing modes / Picture-in-Picture Mode	Support continued viewing while navigating other Bridge modules.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	over the Control Center
+D13-02-11	Advanced viewing modes / Picture-in-Picture Mode	Provide optional always-on-top behavior where supported.	partial	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs		open: a window of its own on macOS and Windows is written and was never looked at; not offered on Linux
+D13-02-12	Advanced viewing modes / Fullscreen Mode	Support individual streams and the complete video grid.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	lab on one Mac, test pattern through the SFU, no real camera
+D13-02-13	Advanced viewing modes / Fullscreen Mode	Support keyboard shortcuts and reliable exit behavior.	tested	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	Cmd/Ctrl+Shift+F, Escape
+D13-02-14	Advanced viewing modes / Fullscreen Mode	Support multiple monitors.	partial	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs		open: full screen goes to the screen of the window; no second screen here to try it
+D13-02-15	Advanced viewing modes / Compact Mode	Prioritize text conversations.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	
+D13-02-16	Advanced viewing modes / Compact Mode	Display small video previews.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	
+D13-02-17	Advanced viewing modes / Compact Mode	Allow previews to be expanded without leaving the conversation.	tested	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	
+D13-02-18	Advanced viewing modes	Remember user preferences locally and integrate them with Bridge Spaces and Appearance Studio.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/appearance.rs		part of the look, so of every profile
 D13-03-01	Advanced participant controls / Implement or complete	Active speaker indicators.	live	MR-P8	prototypes/gpui-client/app/src/voice.rs	prototypes/gpui-client/app/src/voice.rs	
 D13-03-02	Advanced participant controls / Implement or complete	Microphone mute indicators.	live	MR-P8	prototypes/gpui-client/bridge-voice/src/session.rs	prototypes/gpui-client/bridge-voice/src/session.rs server/tests/mediasoup-handlers.test.ts	the native client also tells its own now
 D13-03-03	Advanced participant controls / Implement or complete	Speaker mute indicators.	tested	MR-P8	prototypes/gpui-client/bridge-voice/src/session.rs	prototypes/gpui-client/bridge-voice/src/session.rs	
-D13-03-04	Advanced participant controls / Implement or complete	Camera status.	unchecked	MR-P8			
-D13-03-05	Advanced participant controls / Implement or complete	Screen-sharing status.	unchecked	MR-P8			
-D13-03-06	Advanced participant controls / Implement or complete	Connection quality indicators.	unchecked	MR-P8			
-D13-03-07	Advanced participant controls / Implement or complete	Individual participant volume.	unchecked	MR-P8			
-D13-03-08	Advanced participant controls / Implement or complete	Individual video visibility.	unchecked	MR-P8			
-D13-03-09	Advanced participant controls / Implement or complete	Participant pinning.	unchecked	MR-P8			
-D13-03-10	Advanced participant controls / Implement or complete	Stream selection.	unchecked	MR-P8			
-D13-03-11	Advanced participant controls / Implement or complete	Stream enlargement.	unchecked	MR-P8			
+D13-03-04	Advanced participant controls / Implement or complete	Camera status.	live	MR-P8	prototypes/gpui-client/bridge-voice/src/session.rs	prototypes/gpui-client/app/src/voice.rs	from what they send
+D13-03-05	Advanced participant controls / Implement or complete	Screen-sharing status.	live	MR-P8	prototypes/gpui-client/bridge-voice/src/session.rs	prototypes/gpui-client/app/src/voice.rs	from what they send
+D13-03-06	Advanced participant controls / Implement or complete	Connection quality indicators.	partial	MR-P8	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	open: in figures in the Control Center, no sign beside a person
+D13-03-07	Advanced participant controls / Implement or complete	Individual participant volume.	tested	MR-P8	prototypes/gpui-client/bridge-voice/src/devices.rs	prototypes/gpui-client/bridge-voice/src/devices.rs prototypes/gpui-client/app/src/sound_prefs.rs	six steps from 0 to 200 %, kept on this computer; not checked by ear
+D13-03-08	Advanced participant controls / Implement or complete	Individual video visibility.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	
+D13-03-09	Advanced participant controls / Implement or complete	Participant pinning.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	
+D13-03-10	Advanced participant controls / Implement or complete	Stream selection.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	
+D13-03-11	Advanced participant controls / Implement or complete	Stream enlargement.	live	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	
 D13-03-12	Advanced participant controls / Implement or complete	Participant search.	unchecked	MR-P8			
 D13-03-13	Advanced participant controls / Implement or complete	Host and moderator controls.	unchecked	MR-P8			
-D13-03-14	Advanced participant controls / Implement or complete	Accessible participant context menus.	unchecked	MR-P8			
+D13-03-14	Advanced participant controls / Implement or complete	Accessible participant context menus.	partial	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	open: opens by mouse and keyboard and is in the tree for assistive technology; not tried with VoiceOver
 D13-03-15	Advanced participant controls	Ensure all moderation actions remain permission-restricted.	unchecked	MR-P8			
 D13-04-01	Advanced screen sharing / Complete and verify	Entire display sharing.	unchecked	MR-P8			
 D13-04-02	Advanced screen sharing / Complete and verify	Individual window sharing.	unchecked	MR-P8			
@@ -1688,41 +1688,41 @@ D13-05-17	Native GPU acceleration	Select technologies based on actual compatibil
 D13-05-18	Native GPU acceleration	Do not introduce Electron or unnecessary WebViews.	unchecked	MR-P8			
 D13-05-19	Native GPU acceleration	Maintain a safe software fallback.	unchecked	MR-P8			
 D13-06-01	Multi-stream resource optimization	Optimize Bridge for simultaneous media streams.	unchecked	MR-P8			
-D13-06-02	Multi-stream resource optimization / Implement	Visibility-aware video subscriptions.	unchecked	MR-P8			
-D13-06-03	Multi-stream resource optimization / Implement	Adaptive per-stream resolution.	unchecked	MR-P8			
+D13-06-02	Multi-stream resource optimization / Implement	Visibility-aware video subscriptions.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs prototypes/gpui-client/bridge-voice/src/session.rs server/socket/handlers/mediasoup/index.ts	prototypes/gpui-client/app/src/ui/watch.rs server/tests/mediasoup-handlers.test.ts	sfu:pause-consumer is new; an older server goes on sending
+D13-06-03	Multi-stream resource optimization / Implement	Adaptive per-stream resolution.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/session.rs		open: the small layer is asked for where a sender sends several sizes; the native client sends one, not seen with a web sender
 D13-06-04	Multi-stream resource optimization / Implement	Adaptive per-stream frame rate.	unchecked	MR-P8			
 D13-06-05	Multi-stream resource optimization / Implement	Simulcast and SVC where appropriate.	unchecked	MR-P8			
 D13-06-06	Multi-stream resource optimization / Implement	Active-speaker prioritization.	unchecked	MR-P8			
-D13-06-07	Multi-stream resource optimization / Implement	Focused-stream prioritization.	unchecked	MR-P8			
-D13-06-08	Multi-stream resource optimization / Implement	Reduced processing for minimized or hidden streams.	unchecked	MR-P8			
+D13-06-07	Multi-stream resource optimization / Implement	Focused-stream prioritization.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/session.rs		open: as D13-06-03
+D13-06-08	Multi-stream resource optimization / Implement	Reduced processing for minimized or hidden streams.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs	prototypes/gpui-client/app/src/video/mod.rs	in calls between two it is decoded and thrown away
 D13-06-09	Multi-stream resource optimization / Implement	Bounded memory usage.	unchecked	MR-P8			
 D13-06-10	Multi-stream resource optimization / Implement	Decoder resource management.	unchecked	MR-P8			
 D13-06-11	Multi-stream resource optimization / Implement	GPU resource reclamation.	unchecked	MR-P8			
 D13-06-12	Multi-stream resource optimization / Implement	Network bandwidth allocation.	unchecked	MR-P8			
 D13-06-13	Multi-stream resource optimization / Implement	Thermal and battery awareness.	unchecked	MR-P8			
-D13-06-14	Multi-stream resource optimization	Do not decode every hidden stream at maximum quality unnecessarily.	unchecked	MR-P8			
+D13-06-14	Multi-stream resource optimization	Do not decode every hidden stream at maximum quality unnecessarily.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs server/socket/handlers/mediasoup/index.ts	server/tests/mediasoup-handlers.test.ts	in channels; not in calls between two
 D13-06-15	Multi-stream resource optimization	Ensure audio remains reliable when video workloads increase.	unchecked	MR-P8			
-D13-07-01	Media statistics and Control Center / Provide optional real-time statistics for	Resolution.	unchecked	MR-P8 MR-9			
-D13-07-02	Media statistics and Control Center / Provide optional real-time statistics for	Actual FPS.	unchecked	MR-P8 MR-9			
-D13-07-03	Media statistics and Control Center / Provide optional real-time statistics for	Codec.	unchecked	MR-P8 MR-9			
-D13-07-04	Media statistics and Control Center / Provide optional real-time statistics for	Encoding bitrate.	unchecked	MR-P8 MR-9			
-D13-07-05	Media statistics and Control Center / Provide optional real-time statistics for	Decoding bitrate.	unchecked	MR-P8 MR-9			
-D13-07-06	Media statistics and Control Center / Provide optional real-time statistics for	Network throughput.	unchecked	MR-P8 MR-9			
-D13-07-07	Media statistics and Control Center / Provide optional real-time statistics for	Round-trip latency.	unchecked	MR-P8 MR-9			
-D13-07-08	Media statistics and Control Center / Provide optional real-time statistics for	Jitter.	unchecked	MR-P8 MR-9			
-D13-07-09	Media statistics and Control Center / Provide optional real-time statistics for	Packet loss.	unchecked	MR-P8 MR-9			
-D13-07-10	Media statistics and Control Center / Provide optional real-time statistics for	Dropped frames.	unchecked	MR-P8 MR-9			
-D13-07-11	Media statistics and Control Center / Provide optional real-time statistics for	Decode time.	unchecked	MR-P8 MR-9			
-D13-07-12	Media statistics and Control Center / Provide optional real-time statistics for	Encode time.	unchecked	MR-P8 MR-9			
-D13-07-13	Media statistics and Control Center / Provide optional real-time statistics for	Rendering time.	unchecked	MR-P8 MR-9			
-D13-07-14	Media statistics and Control Center / Provide optional real-time statistics for	CPU usage.	unchecked	MR-P8 MR-9			
-D13-07-15	Media statistics and Control Center / Provide optional real-time statistics for	GPU usage.	unchecked	MR-P8 MR-9			
-D13-07-16	Media statistics and Control Center / Provide optional real-time statistics for	RAM usage.	unchecked	MR-P8 MR-9			
-D13-07-17	Media statistics and Control Center / Provide optional real-time statistics for	VRAM usage.	unchecked	MR-P8 MR-9			
-D13-07-18	Media statistics and Control Center / Provide optional real-time statistics for	Hardware acceleration status.	unchecked	MR-P8 MR-9			
-D13-07-19	Media statistics and Control Center	Integrate these metrics with Bridge Control Center.	unchecked	MR-P8 MR-9			
-D13-07-20	Media statistics and Control Center	Distinguish measured values, estimates and unavailable metrics.	unchecked	MR-P8 MR-9			
-D13-07-21	Media statistics and Control Center	Avoid expensive continuous monitoring when statistics are not visible.	unchecked	MR-P8 MR-9			
+D13-07-01	Media statistics and Control Center / Provide optional real-time statistics for	Resolution.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
+D13-07-02	Media statistics and Control Center / Provide optional real-time statistics for	Actual FPS.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
+D13-07-03	Media statistics and Control Center / Provide optional real-time statistics for	Codec.	implemented	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs		named in words; it is always Opus and VP8; seen in the lab, no test of its own
+D13-07-04	Media statistics and Control Center / Provide optional real-time statistics for	Encoding bitrate.	partial	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	open: shown for sound; pictures cannot be sent from a Mac yet
+D13-07-05	Media statistics and Control Center / Provide optional real-time statistics for	Decoding bitrate.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
+D13-07-06	Media statistics and Control Center / Provide optional real-time statistics for	Network throughput.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	for each stream, without the headers
+D13-07-07	Media statistics and Control Center / Provide optional real-time statistics for	Round-trip latency.	implemented	MR-P8 MR-9	prototypes/gpui-client/bridge-voice/src/session.rs		from the reports of the server; 0.2 ms in the lab; seen in the lab, no test of its own
+D13-07-08	Media statistics and Control Center / Provide optional real-time statistics for	Jitter.	live	MR-P8 MR-9	prototypes/gpui-client/bridge-voice/src/session.rs	prototypes/gpui-client/bridge-voice/src/session.rs	RFC 3550
+D13-07-09	Media statistics and Control Center / Provide optional real-time statistics for	Packet loss.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	no loss in the lab
+D13-07-10	Media statistics and Control Center / Provide optional real-time statistics for	Dropped frames.	implemented	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs		pictures left out because this computer was behind; shown only when there are any; no test of its own
+D13-07-11	Media statistics and Control Center / Provide optional real-time statistics for	Decode time.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	4 ms for 1280x720
+D13-07-12	Media statistics and Control Center / Provide optional real-time statistics for	Encode time.	partial	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	open: written, not seen: pictures cannot be sent from a Mac yet
+D13-07-13	Media statistics and Control Center / Provide optional real-time statistics for	Rendering time.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
+D13-07-14	Media statistics and Control Center / Provide optional real-time statistics for	CPU usage.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
+D13-07-15	Media statistics and Control Center / Provide optional real-time statistics for	GPU usage.	partial	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs		open: the use of the graphics card is not measured
+D13-07-16	Media statistics and Control Center / Provide optional real-time statistics for	RAM usage.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
+D13-07-17	Media statistics and Control Center / Provide optional real-time statistics for	VRAM usage.	implemented	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs		seen in the lab, no test of its own
+D13-07-18	Media statistics and Control Center / Provide optional real-time statistics for	Hardware acceleration status.	implemented	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs		said plainly that the processor does it; seen in the lab, no test of its own
+D13-07-19	Media statistics and Control Center	Integrate these metrics with Bridge Control Center.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
+D13-07-20	Media statistics and Control Center	Distinguish measured values, estimates and unavailable metrics.	partial	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	open: measured and unknown are told apart; there are no estimates to mark
+D13-07-21	Media statistics and Control Center	Avoid expensive continuous monitoring when statistics are not visible.	tested	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	asked only while the Control Center is open
 D13-08-01	Network adaptation and audio protection / Preserve and improve	Adaptive bitrate.	unchecked	MR-P8			
 D13-08-02	Network adaptation and audio protection / Preserve and improve	Congestion control.	unchecked	MR-P8			
 D13-08-03	Network adaptation and audio protection / Preserve and improve	Jitter buffering.	unchecked	MR-P8			
@@ -1752,19 +1752,19 @@ D13-09-13	Media security	MEDIA-11 must remain open until all remaining evidence 
 D13-09-14	Media security	Preserve mediasoup 3.34.0 and existing acceptance thresholds unless an alternative is explicitly approved based on evidence.	unchecked	MR-P8			
 D13-09-15	Media security	Controller Pass must remain disabled by default until its complete security and physical-device acceptance requirements are satisfied.	unchecked	MR-P8			
 D13-09-16	Media security	Never bypass these restrictions to simplify development.	unchecked	MR-P8			
-D13-10-01	Appearance Studio integration / Support customization of	Video grid spacing.	unchecked	MR-P8 MR-6A			
-D13-10-02	Appearance Studio integration / Support customization of	Participant tile sizes.	unchecked	MR-P8 MR-6A			
-D13-10-03	Appearance Studio integration / Support customization of	Corner radii.	unchecked	MR-P8 MR-6A			
-D13-10-04	Appearance Studio integration / Support customization of	Participant name placement.	unchecked	MR-P8 MR-6A			
-D13-10-05	Appearance Studio integration / Support customization of	Active-speaker highlighting.	unchecked	MR-P8 MR-6A			
+D13-10-01	Appearance Studio integration / Support customization of	Video grid spacing.	implemented	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui/watch.rs		
+D13-10-02	Appearance Studio integration / Support customization of	Participant tile sizes.	implemented	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui/watch.rs		as the part of the window for all pictures
+D13-10-03	Appearance Studio integration / Support customization of	Corner radii.	implemented	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui/watch.rs		seen in the lab, no test of its own
+D13-10-04	Appearance Studio integration / Support customization of	Participant name placement.	implemented	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui/watch.rs		below, above, or only under the mouse
+D13-10-05	Appearance Studio integration / Support customization of	Active-speaker highlighting.	partial	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui/watch.rs		open: a ring in the colour of the theme; it cannot be chosen
 D13-10-06	Appearance Studio integration / Support customization of	Video background colors.	unchecked	MR-P8 MR-6A			
 D13-10-07	Appearance Studio integration / Support customization of	Control placement.	unchecked	MR-P8 MR-6A			
-D13-10-08	Appearance Studio integration / Support customization of	Compact and expanded layouts.	unchecked	MR-P8 MR-6A			
+D13-10-08	Appearance Studio integration / Support customization of	Compact and expanded layouts.	live	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	
 D13-10-09	Appearance Studio integration / Support customization of	Overlay visibility.	unchecked	MR-P8 MR-6A			
 D13-10-10	Appearance Studio integration / Support customization of	Animation preferences.	unchecked	MR-P8 MR-6A			
-D13-10-11	Appearance Studio integration / Support customization of	Default viewing mode.	unchecked	MR-P8 MR-6A			
+D13-10-11	Appearance Studio integration / Support customization of	Default viewing mode.	live	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	part of the look
 D13-10-12	Appearance Studio integration	Support all previously approved themes and layouts.	unchecked	MR-P8 MR-6A			
-D13-10-13	Appearance Studio integration	Preserve accessibility and mandatory security indicators.	unchecked	MR-P8 MR-6A			
+D13-10-13	Appearance Studio integration	Preserve accessibility and mandatory security indicators.	live	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui.rs	prototypes/gpui-client/app/src/ui/watch.rs	warnings, call and voice card stay above the pictures in full screen, with the microphone
 D13-11-01	Real performance benchmarks / Measure equivalent workloads using	Audio-only calls.	unchecked	MR-P8 MR-3D MR-8			
 D13-11-02	Real performance benchmarks / Measure equivalent workloads using	One video stream.	unchecked	MR-P8 MR-3D MR-8			
 D13-11-03	Real performance benchmarks / Measure equivalent workloads using	Two simultaneous video streams.	unchecked	MR-P8 MR-3D MR-8			

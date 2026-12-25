@@ -17,6 +17,8 @@ pub struct Layout {
     pub sidebar: f32,
     pub aside: f32,
     pub sidebar_hidden: bool,
+    /// The floating picture: from the left, from the top, how wide.
+    pub float: Option<(f32, f32, f32)>,
     /// Categories whose channels are folded away, by server and category.
     pub folded: BTreeSet<String>,
 }
@@ -28,6 +30,7 @@ impl Default for Layout {
             sidebar: SIDEBAR.1,
             aside: ASIDE.1,
             sidebar_hidden: false,
+            float: None,
             folded: BTreeSet::new(),
         }
     }
@@ -36,6 +39,12 @@ impl Default for Layout {
 fn within((least, usual, most): (f32, f32, f32), kept: &Value) -> f32 {
     kept.as_f64()
         .map_or(usual, |v| (v as f32).clamp(least, most))
+}
+
+/// Where it is and how large is made to fit when it is drawn.
+fn float(kept: &Value) -> Option<(f32, f32, f32)> {
+    let at = |i| kept.get(i)?.as_f64().map(|v: f64| v as f32);
+    Some((at(0)?, at(1)?, at(2)?))
 }
 
 impl AppState {
@@ -49,6 +58,7 @@ impl AppState {
             sidebar: within(SIDEBAR, &kept["sidebar"]),
             aside: within(ASIDE, &kept["aside"]),
             sidebar_hidden: kept["sidebarHidden"] == true,
+            float: float(&kept["float"]),
             folded: folded.map(str::to_string).collect(),
         };
     }
@@ -66,6 +76,7 @@ impl AppState {
             "sidebar": layout.sidebar,
             "aside": layout.aside,
             "sidebarHidden": layout.sidebar_hidden,
+            "float": layout.float,
             "folded": layout.folded,
         });
         if let Err(why) = bridge_shell::fsutil::write_atomic(file, kept.to_string().as_bytes()) {
@@ -90,6 +101,7 @@ mod tests {
         s.arrange(|l| {
             l.sidebar = 9_000.;
             l.sidebar_hidden = true;
+            l.float = Some((10., 20., 400.));
             l.folded.insert("s1/c1".into());
         });
         assert_eq!(s.layout.sidebar, SIDEBAR.2);
@@ -98,10 +110,14 @@ mod tests {
         later.keep_layout_in(file.clone());
         assert_eq!(later.layout, s.layout);
 
-        std::fs::write(&file, r#"{"sidebar":-3,"aside":"wide","folded":7}"#).unwrap();
+        std::fs::write(
+            &file,
+            r#"{"sidebar":-3,"aside":"wide","folded":7,"float":[1,"x"]}"#,
+        )
+        .unwrap();
         later.keep_layout_in(file);
         let layout = &later.layout;
         assert_eq!((layout.sidebar, layout.aside), (SIDEBAR.0, ASIDE.1));
-        assert!(layout.folded.is_empty());
+        assert!(layout.folded.is_empty() && layout.float.is_none());
     }
 }

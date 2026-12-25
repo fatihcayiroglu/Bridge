@@ -497,6 +497,9 @@ impl TalkControl {
         self.controls.set_muted(prefs.muted);
         self.controls.set_deafened(prefs.deafened);
         self.controls.set_push_to_talk(prefs.push_to_talk);
+        let volumes = prefs.volumes.iter();
+        let volumes = volumes.map(|(user, percent)| (user.clone(), f32::from(*percent) / 100.));
+        self.controls.set_volumes(volumes.collect());
     }
 }
 
@@ -863,7 +866,9 @@ async fn session(
         ev.clone(),
     ));
     let call_tiles = video_tiles.clone();
+    let measured = voice::Measured::default();
     let driver = NativeVoice {
+        measured: measured.clone(),
         media,
         keep: {
             let (api, token, ended) = (api.clone(), token.clone(), session_ended.clone());
@@ -1799,6 +1804,12 @@ async fn session(
                 let _ = note_commands.send(cmd);
             }
             Command::Reach => {
+                let (told, measured) = (ev.clone(), measured.clone());
+                sends.spawn(async move {
+                    if let Some(look) = voice::measure(&measured).await {
+                        let _ = told.send(NetEvent::Media(look));
+                    }
+                });
                 sends.spawn(async move {
                     if let Ok(took) = api.round_trip().await {
                         let _ = ev.send(NetEvent::Reached(took));

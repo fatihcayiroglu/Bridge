@@ -1254,6 +1254,14 @@ impl ClientView {
             Pick::OWN_BAR,
             Pick::COMPOSER,
         ];
+        let media = overline(Msg::PageMedia);
+        let media = div()
+            .child(media)
+            .child(self.pick_view(Pick::WATCH, cx))
+            .child(self.pick_view(Pick::VIDEO_NAMES, cx))
+            .child(self.dial_view(Dial::VIDEO_ROOM, cx))
+            .child(self.dial_view(Dial::VIDEO_GAP, cx))
+            .child(self.dial_view(Dial::VIDEO_CORNER, cx));
         let mut page = self
             .layouts(cx)
             .child(note(i18n::t(Msg::LayoutDrag), theme::MUTED).pt_4())
@@ -1263,8 +1271,8 @@ impl ClientView {
         }
         page.child(overline(Msg::HeaderButtons))
             .child(self.header_editor(cx))
+            .child(media)
     }
-
     /// A small picture of the window, whose parts can be dragged to another side.
     fn layout_map(&self, cx: &Context<Self>) -> gpui::Div {
         let look = self.state.looks.edited();

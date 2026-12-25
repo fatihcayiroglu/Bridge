@@ -242,9 +242,26 @@ fn pick(input: bool, id: Option<&str>) -> Result<cpal::Device> {
     }
 }
 
-/// Shared, lock-free voice controls and meters (read by the UI, written by callbacks/threads).
+/// How loud each person is heard. Only the mixer thread and whoever changes it take the lock, never
+/// a callback of a device.
+#[derive(Debug, Default)]
+struct Volumes {
+    of_people: HashMap<String, f32>,
+    owners: HashMap<String, String>,
+}
+
+impl Volumes {
+    fn of(&self, producer: &str) -> f32 {
+        let of_person = |user| self.of_people.get(user);
+        let volume = self.owners.get(producer).and_then(of_person);
+        volume.map_or(1., |v| v.clamp(0., 2.))
+    }
+}
+
+/// Voice controls and meters (read by the UI, written by callbacks/threads); lock-free for callbacks.
 #[derive(Debug, Default)]
 pub struct VoiceControls {
+    volumes: Mutex<Volumes>,
     muted: AtomicBool,
     deafened: AtomicBool,
     push_to_talk: AtomicBool,
@@ -494,6 +511,19 @@ impl VoiceControls {
         self.callback_trace
             .as_ref()
             .map(|trace| trace.playback.snapshot())
+    }
+
+    /// How loud each person is heard, by user id: 1.0 is as sent. Who is not named is heard as sent.
+    pub fn set_volumes(&self, of_people: HashMap<String, f32>) {
+        self.volumes.lock().unwrap().of_people = of_people;
+    }
+
+    /// Who sends which sound: producer id → user id.
+    pub fn set_owners(&self, owners: &HashMap<String, String>) {
+        let mut volumes = self.volumes.lock().unwrap();
+        if volumes.owners != *owners {
+            volumes.owners = owners.clone();
+        }
     }
 
     pub fn set_muted(&self, on: bool) {
@@ -1231,12 +1261,14 @@ fn mix_tick(
     mix.fill(0.0);
     let mut any = false;
     {
+        let volumes = controls.volumes.lock().unwrap();
         let mut q = queues.lock().unwrap();
-        for frames in q.peers.values_mut() {
+        for (producer, frames) in &mut q.peers {
             if let Some(f) = frames.pop_front() {
                 any = true;
+                let volume = volumes.of(producer);
                 for (m, s) in mix.iter_mut().zip(f.iter()) {
-                    *m += *s as f32 / 32768.0;
+                    *m += *s as f32 / 32768.0 * volume;
                 }
             }
         }
@@ -1789,6 +1821,39 @@ mod tests {
             "{}",
             controls.input_level()
         );
+    }
+
+    #[test]
+    fn one_person_can_be_heard_louder_than_the_others() {
+        let controls = VoiceControls::new();
+        controls.set_owners(&HashMap::from([
+            ("p1".to_string(), "ada".to_string()),
+            ("p2".to_string(), "bob".to_string()),
+        ]));
+        let peak = |producer: &str, volumes: &[(&str, f32)]| {
+            let volumes = volumes.iter().map(|(user, v)| (user.to_string(), *v));
+            controls.set_volumes(volumes.collect());
+            let (mut p, mut c) = RingBuffer::<f32>::new(48_000);
+            let queues = Mutex::new(MixerQueues::default());
+            let frame = vec![8_192i16; FRAME];
+            let mut q = queues.lock().unwrap();
+            q.peers.entry(producer.into()).or_default().push_back(frame);
+            drop(q);
+            let policy = RingPolicy::cpal(48_000);
+            let mut state = MixState::new(48_000);
+            mix_tick(&queues, &mut p, &mut state, &controls, &policy);
+            let mut most = 0f32;
+            while let Ok(s) = c.pop() {
+                most = most.max(s.abs());
+            }
+            most
+        };
+        assert_eq!(peak("p1", &[]), 0.25, "as it was sent");
+        assert_eq!(peak("p1", &[("ada", 0.5)]), 0.125);
+        assert_eq!(peak("p1", &[("ada", 2.)]), 0.5);
+        assert_eq!(peak("p1", &[("ada", 0.)]), 0.);
+        assert_eq!(peak("p2", &[("ada", 0.)]), 0.25);
+        assert_eq!(peak("unknown", &[("ada", 0.)]), 0.25);
     }
 
     #[test]

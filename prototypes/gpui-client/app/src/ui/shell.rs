@@ -554,7 +554,7 @@ impl ClientView {
         } else {
             self.channel_list_view(window, cx)
         };
-        let voice = self.voice_card(cx);
+        let voice = self.voice_card(false, cx);
         let own_first = appearance::picked(Pick::OWN_BAR) == "top";
         let own = self.own_bar(own_first, cx);
         let (above, below) = match own_first {
@@ -919,7 +919,36 @@ impl ClientView {
                 color: p.color,
             };
             let face = self.face(&p.name, Some(&face), 24.);
-            self.voice_person(face, &p.name, (p.speaking, p.muted, p.deafened))
+            let look = self.voice_person(face, &p.name, (p.speaking, p.muted, p.deafened));
+            let sign = |sign| icon(sign, 14., theme::rgb(theme::MUTED));
+            let look = look
+                .children(p.shares.then(|| sign(Icon::Screen)))
+                .children(p.camera.then(|| sign(Icon::Video)))
+                .cursor_pointer()
+                .rounded(kit::corner(kit::SMALL))
+                .hover(|d| d.bg(theme::rgb(theme::BUTTON)));
+            let mut about = i18n::tf(Msg::PersonOptions, &[("name", &p.name)]);
+            for word in watch::states(p) {
+                about = format!("{about}, {word}");
+            }
+            let key = format!("person-{}", p.id);
+            let menu = menu::Overlay::Person {
+                from: key.clone(),
+                user: p.id.clone(),
+                picture: None,
+            };
+            let open = self.shell.overlay.as_ref() == Some(&menu);
+            let again = menu.clone();
+            self.press(
+                look,
+                Press::new(key, about).on(open),
+                cx,
+                move |v, w, cx| v.open_menu(menu.clone(), w, cx),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |v, _, w, cx| v.open_menu(again.clone(), w, cx)),
+            )
         });
         let own = self.state.me.as_ref().map(|me| {
             let name = if me.display_name.is_empty() {
@@ -1148,6 +1177,52 @@ impl ClientView {
             .child(dot.child(kit::presence(there)))
     }
 
+    /// The microphone and the headphones.
+    pub(super) fn sound_buttons(&self, cx: &Context<Self>) -> [gpui::Stateful<gpui::Div>; 2] {
+        let prefs = &self.state.voice_prefs;
+        // They have a place of their own in the tree while one is in a voice channel.
+        let in_voice = self.state.voice.is_some();
+        let sound = |key: &str, off: bool, signs: [Icon; 2], names: [Msg; 2], node: u64| {
+            let name = i18n::t(names[usize::from(off)]);
+            let press = if in_voice {
+                Press::new(format!("voice-{key}"), name).node(node)
+            } else {
+                Press::new(key, name)
+            };
+            let color = if off { theme::BAD } else { theme::MUTED };
+            (press.on(off), signs[usize::from(off)], color)
+        };
+        let (mic, mic_sign, mic_color) = sound(
+            "mute",
+            prefs.muted,
+            [Icon::Mic, Icon::MicOff],
+            [Msg::Mute, Msg::Unmute],
+            a11y::VOICE_MUTE.0,
+        );
+        let mic = self.signed_button(mic, mic_sign, mic_color, false, cx, |v, _, cx| {
+            let c = v.state.toggle_mute();
+            v.dispatch(c, cx);
+        });
+        let (ears, ears_sign, ears_color) = sound(
+            "deafen",
+            prefs.deafened,
+            [Icon::Headphones, Icon::HeadphonesOff],
+            [Msg::Deafen, Msg::Undeafen],
+            a11y::VOICE_DEAFEN.0,
+        );
+        let ears = self.signed_button(ears, ears_sign, ears_color, false, cx, |v, _, cx| {
+            let c = v.state.toggle_deafen();
+            v.dispatch(c, cx);
+        });
+        // Nobody should talk for a while before noticing that nobody hears it.
+        let quiet = |off: bool| off && !kit::original();
+        let shut = |d: gpui::Stateful<gpui::Div>| d.bg(theme::rgb(theme::BAD_BACK));
+        [
+            mic.size(px(30.)).when(quiet(prefs.muted), shut),
+            ears.size(px(30.)).when(quiet(prefs.deafened), shut),
+        ]
+    }
+
     /// Who is signed in, the microphone, the headphones and the settings: always in reach.
     fn own_bar(&self, above: bool, cx: &Context<Self>) -> gpui::Div {
         let me = self.state.me.as_ref();
@@ -1189,44 +1264,7 @@ impl ClientView {
         let own = self.press(look, Press::new("own-profile", own), cx, |v, _, cx| {
             v.toggle_panel(Panel::Profile, cx)
         });
-        let prefs = &self.state.voice_prefs;
-        // They have a place of their own in the tree while one is in a voice channel.
-        let in_voice = self.state.voice.is_some();
-        let sound = |key: &str, off: bool, signs: [Icon; 2], names: [Msg; 2], node: u64| {
-            let name = i18n::t(names[usize::from(off)]);
-            let press = if in_voice {
-                Press::new(format!("voice-{key}"), name).node(node)
-            } else {
-                Press::new(key, name)
-            };
-            let color = if off { theme::BAD } else { theme::MUTED };
-            (press.on(off), signs[usize::from(off)], color)
-        };
-        let (mic, mic_sign, mic_color) = sound(
-            "mute",
-            prefs.muted,
-            [Icon::Mic, Icon::MicOff],
-            [Msg::Mute, Msg::Unmute],
-            a11y::VOICE_MUTE.0,
-        );
-        let mic = self.signed_button(mic, mic_sign, mic_color, false, cx, |v, _, cx| {
-            let c = v.state.toggle_mute();
-            v.dispatch(c, cx);
-        });
-        let (ears, ears_sign, ears_color) = sound(
-            "deafen",
-            prefs.deafened,
-            [Icon::Headphones, Icon::HeadphonesOff],
-            [Msg::Deafen, Msg::Undeafen],
-            a11y::VOICE_DEAFEN.0,
-        );
-        let ears = self.signed_button(ears, ears_sign, ears_color, false, cx, |v, _, cx| {
-            let c = v.state.toggle_deafen();
-            v.dispatch(c, cx);
-        });
-        // Nobody should talk for a while before noticing that nobody hears it.
-        let quiet = |off: bool| off && !kit::original();
-        let shut = |d: gpui::Stateful<gpui::Div>| d.bg(theme::rgb(theme::BAD_BACK));
+        let sound = self.sound_buttons(cx);
         let on = self.state.active_panel.is_some_and(in_settings);
         let settings = Press::new("settings", i18n::t(Msg::SettingsTitle)).on(on);
         let settings = self.icon_button(settings, Icon::Settings, on, cx, |v, _, cx| {
@@ -1245,8 +1283,7 @@ impl ClientView {
             })
             .border_color(theme::rgb(theme::LINE))
             .child(own.flex_1().min_w_0())
-            .child(mic.size(px(30.)).when(quiet(prefs.muted), shut))
-            .child(ears.size(px(30.)).when(quiet(prefs.deafened), shut))
+            .children(sound)
             .child(settings.size(px(30.)))
             .child(a11y::track(a11y::STATUS.0, &self.bounds))
     }

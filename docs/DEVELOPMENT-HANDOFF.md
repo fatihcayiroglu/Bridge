@@ -24,6 +24,21 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `scripts/multinode/lib` (reads `/proc`), two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-25, late evening (Apple M2): six ways to watch, what nobody sees is not sent, figures of the media
+
+- **Ways to watch** (`ui/watch.rs`): grid, focus, theater, floating, small, full screen (`secondary-shift-f`, Escape). All but full screen are
+  part of the look (`Pick::WATCH`), with dials for room, space and corners. In full screen the warnings, the call and the voice card stay.
+- **People in a voice room**: menu on the row or the picture: keep large, hide the picture, volume from 0 to 200 % (`VoiceControls::set_volumes`,
+  kept in `sound.json` by user id). Nothing of it reaches the others. Moderation of a voice room does not exist on the server yet.
+- **Not sent**: `sfu:pause-consumer` (new, pictures only, sound is refused); `VideoTiles::want` → `VoiceSession::want_video`. In calls between
+  two a hidden picture is decoded and thrown away.
+- **Figures** (Control Center, "Connection"): size, pictures a second, rate, loss, jitter, decoding, round trip; read only while it is open.
+  The round trip was always empty: nobody read the reports about the sound one sends. Reading them is new.
+- The microphone is in the voice card wherever the sidebar is not.
+- **Seen** with a test pattern in a lab on one Mac (`docs/visual/2026-12-25/dark-watch-*.png`). **Not seen**: the window above all others, a second
+  screen, following who speaks, a sender with several sizes, real cameras and networks.
+- **Next**: capture on macOS (D13-04), measurements with 1 to 16 pictures (D13-11), then the marketplace in the native client.
+
 ## Batch of 2026-12-25, evening (Apple M2): modules, Control Center, people in voice rooms, video on macOS
 
 - **Directive 13** (voice, video, screen sharing) is in `MASTER-DIRECTIVES.md`, rows `D13-…`.

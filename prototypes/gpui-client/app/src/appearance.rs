@@ -95,6 +95,9 @@ dials! {
     ANGLE "gradientAngle" 0. 160. 360. 10. "°" GradientAngle;
     PICTURE "pictureOpacity" 5. 35. 60. 5. " %" PictureOpacity;
     BLUR "pictureBlur" 0. 0. 40. 2. " px" PictureBlur;
+    VIDEO_ROOM "videoRoom" 20. 42. 70. 2. " %" VideoRoom;
+    VIDEO_GAP "videoGap" 0. 8. 24. 2. " px" VideoGap;
+    VIDEO_CORNER "videoCorner" 0. 10. 28. 2. " px" VideoCorner;
     RATE "frameRate" 30. 60. 480. 5. "" PaceRate;
 }
 
@@ -113,6 +116,8 @@ picks! {
     TOOLS "messageTools" ToolsWhen ["hover" OnHover, "always" AlwaysShown];
     ICONS "icons" IconStyle ["outline" IconOutline, "filled" IconFilled, "geometric" IconGeometric];
     GROUND "background" Background ["solid" BackSolid, "gradient" BackGradient, "picture" BackPicture];
+    WATCH "watch" WatchMode ["grid" WatchGrid, "focus" WatchFocus, "theater" WatchTheater, "float" WatchFloat, "compact" WatchCompact];
+    VIDEO_NAMES "videoNames" VideoNames ["bottom" SideBottom, "top" SideTop, "hover" OnHover];
     FIT "pictureFit" PictureFit ["cover" FitCover, "whole" FitWhole];
     MOTION "motion" MotionLabel ["usual" MotionUsual, "calm" ReduceMotion];
     PACE "pace" PaceLabel ["auto" PaceAuto, "performance" PacePerformance, "balanced" PaceBalanced, "saver" PaceSaver, "custom" PaceCustom];
@@ -581,7 +586,14 @@ impl Look {
         if self.pick(Pick::FRAME) == "original" && self.dial(Dial::TEXT) == ORIGINAL_TEXT {
             self.turn(Dial::TEXT, Dial::TEXT.info().usual);
         }
-        let kept = [Pick::MOTION, Pick::PACE, Pick::GROUND, Pick::FIT];
+        let kept = [
+            Pick::MOTION,
+            Pick::PACE,
+            Pick::GROUND,
+            Pick::FIT,
+            Pick::WATCH,
+            Pick::VIDEO_NAMES,
+        ];
         for pick in Pick::all().filter(|p| !kept.contains(p)) {
             self.choose(pick, usual.pick(pick));
         }
@@ -593,6 +605,9 @@ impl Look {
             Dial::PICTURE,
             Dial::BLUR,
             Dial::RATE,
+            Dial::VIDEO_ROOM,
+            Dial::VIDEO_GAP,
+            Dial::VIDEO_CORNER,
         ];
         for dial in Dial::all().filter(|d| !kept.contains(d)) {
             self.turn(dial, dial.info().usual);

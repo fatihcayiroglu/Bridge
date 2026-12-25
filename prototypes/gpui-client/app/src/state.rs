@@ -620,6 +620,27 @@ impl WatchUi {
     }
 }
 
+/// One sound or picture of the voice channel, as counted since it began.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MediaFlow {
+    pub producer: String,
+    /// Whose it is; empty for what this client sends.
+    pub name: String,
+    /// `None`: sound.
+    pub picture: Option<bridge_voice::video::VideoKind>,
+    pub flow: bridge_voice::Flow,
+    pub packets: u64,
+    pub lost: u64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MediaLook {
+    pub at: std::time::Instant,
+    /// To the server that has the channel and back, as its reports say.
+    pub round_trip: Option<std::time::Duration>,
+    pub flows: Vec<MediaFlow>,
+}
+
 /// The user's voice preferences (sent to the backend whole on every change).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct VoicePrefs {
@@ -629,6 +650,8 @@ pub struct VoicePrefs {
     /// Device ids from [`AudioDevices`]; `None` is the system default.
     pub input_device: Option<String>,
     pub output_device: Option<String>,
+    /// How loud a person is heard, in percent, by user id. Who is not named is heard as sent.
+    pub volumes: BTreeMap<String, u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -684,6 +707,9 @@ pub struct VoicePerson {
     pub muted: bool,
     pub deafened: bool,
     pub speaking: bool,
+    /// Their screen, their camera.
+    pub shares: bool,
+    pub camera: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -724,6 +750,8 @@ impl Features {
 pub enum NetEvent {
     /// How long the server took to answer.
     Reached(std::time::Duration),
+    /// What was measured of the sound and the pictures of the voice channel.
+    Media(MediaLook),
     /// Sent by the server after each connection.
     Features(Features),
     /// News from the 3D world of `channel_id`.
@@ -1094,6 +1122,8 @@ pub struct AppState {
     pub voice: Option<VoiceUi>,
     pub stage: Option<stage::Stage>,
     pub sealed: sealed::Sealed,
+    /// The same of the voice channel; `None` outside of one.
+    pub media_look: Option<MediaLook>,
     /// How long the server took to answer the last [`Command::Reach`].
     pub(crate) reach: Option<std::time::Duration>,
     /// The call with another person, ringing or not.
@@ -3130,6 +3160,22 @@ impl AppState {
         self.prefs_changed()
     }
 
+    /// Hear somebody louder or quieter. The others hear them as before.
+    pub fn set_volume_of(&mut self, user: &str, percent: u8) -> Vec<Command> {
+        let volumes = &mut self.voice_prefs.volumes;
+        match percent.min(200) {
+            100 => volumes.remove(user),
+            percent => volumes.insert(user.to_string(), percent),
+        };
+        self.keep_sound();
+        self.prefs_changed()
+    }
+
+    /// How loud somebody is heard, in percent.
+    pub fn volume_of(&self, user: &str) -> u8 {
+        self.voice_prefs.volumes.get(user).copied().unwrap_or(100)
+    }
+
     pub fn toggle_push_to_talk(&mut self) -> Vec<Command> {
         self.voice_prefs.push_to_talk = !self.voice_prefs.push_to_talk;
         self.keep_sound();
@@ -3368,6 +3414,10 @@ impl AppState {
                 self.reach = Some(took);
                 vec![]
             }
+            NetEvent::Media(look) => {
+                self.media_look = Some(look);
+                vec![]
+            }
             NetEvent::Sealed(ev) => self.apply_sealed(ev),
             NetEvent::Connection(now) => {
                 let mut cmds = self.apply_core(NetEvent::Connection(now));
@@ -3451,6 +3501,7 @@ impl AppState {
             | NetEvent::Call(_)
             | NetEvent::Note(_)
             | NetEvent::Reached(_)
+            | NetEvent::Media(_)
             | NetEvent::Stage(_)
             | NetEvent::Sealed(_)
             | NetEvent::Attention(_) => vec![],

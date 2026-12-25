@@ -121,7 +121,7 @@ fn main() -> ExitCode {
                             let mut view = ui::ClientView::new(cmd, window, cx);
                             view.state.address = base_url.clone();
                             view.set_talk_control(talk_control);
-                            view.set_video_grid(video_grid);
+                            view.set_video_grid(video_grid, cx);
                             match data_dir {
                                 Some(dir) => {
                                     view.set_avatar_file(dir.join("avatar.json"));
@@ -196,6 +196,7 @@ fn main() -> ExitCode {
                                 // going to the tray, then mark the conversation view hidden.
                                 let release = view.state.release_talk();
                                 view.dispatch(release, cx);
+                                view.rest_videos(cx);
                                 let commands = view.state.set_hidden_in_tray(true);
                                 view.dispatch(commands, cx);
                             });

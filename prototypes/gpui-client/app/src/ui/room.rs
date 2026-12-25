@@ -84,7 +84,8 @@ fn quiet(words: impl Into<SharedString>) -> gpui::Div {
 
 impl ClientView {
     /// The voice channel one is in, and what can be done there.
-    pub(super) fn voice_card(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
+    /// `sound`: with the microphone and the headphones, where they are not below it anyway.
+    pub(super) fn voice_card(&self, sound: bool, cx: &mut Context<Self>) -> Option<gpui::Div> {
         let voice = self.state.voice.as_ref()?;
         let l = i18n::locale();
         let failed = match &voice.phase {
@@ -137,6 +138,7 @@ impl ClientView {
                     )
                     .child(quiet(name).truncate()),
             )
+            .children(sound.then(|| self.sound_buttons(cx)).into_iter().flatten())
             .child(leave);
         // What goes on already can be joined at once; beginning something is one step further.
         let status = [

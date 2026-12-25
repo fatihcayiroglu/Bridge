@@ -74,6 +74,7 @@ pub(crate) use shell::{in_settings, panel_title};
 mod center;
 mod studio;
 mod vitals;
+mod watch;
 
 /// Quick reactions offered on every row that has a reaction contract.
 const QUICK_REACTIONS: [&str; 3] = ["👍", "❤️", "😂"];
@@ -269,6 +270,7 @@ actions!(
         OpenPalette,
         ToggleSidebar,
         OpenModules,
+        WatchFull,
         SafeLook,
         OverlayClose
     ]
@@ -328,6 +330,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("secondary-k", OpenPalette, r),
         KeyBinding::new("secondary-j", OpenModules, r),
         KeyBinding::new("secondary-b", ToggleSidebar, r),
+        KeyBinding::new("secondary-shift-f", WatchFull, r),
         // The way out of a look nobody can read. It works on every keyboard and in every field.
         KeyBinding::new("secondary-shift-f9", SafeLook, None),
     ]);
@@ -520,6 +523,7 @@ pub struct ClientView {
     last_a11y: Option<String>,
     shell: shell::Shell,
     pub(crate) studio: studio::Studio,
+    watching: watch::Watching,
     fresh: Option<Fresh>,
     /// Size of the command stream for diagnostics, without retaining payloads.
     pub commands_sent: usize,
@@ -1051,12 +1055,15 @@ impl ClientView {
             last_a11y: None,
             shell: shell::Shell::new(cx),
             studio: studio::Studio::new(cx),
+            watching: watch::Watching::default(),
             fresh: None,
             commands_sent: 0,
         }
     }
 
-    pub fn set_video_grid(&mut self, grid: Entity<VideoGrid>) {
+    pub fn set_video_grid(&mut self, grid: Entity<VideoGrid>, cx: &mut Context<Self>) {
+        cx.observe(&grid, |_, _, cx| cx.notify()).detach();
+        self.watching.tiles = Some(grid.read(cx).tiles().clone());
         self.video_grid = Some(grid);
     }
 
@@ -2399,6 +2406,7 @@ impl ClientView {
             .text_color(theme::rgb(theme::TEXT))
             .on_action(cx.listener(|_, _: &FocusNext, w, _| w.focus_next()))
             .on_action(cx.listener(|_, _: &FocusPrev, w, _| w.focus_prev()))
+            .on_action(cx.listener(|v, _: &WatchFull, w, cx| v.toggle_full(w, cx)))
             .on_action(cx.listener(|v, _: &SafeLook, _, cx| v.safe_look(cx)))
             .child(
                 div()
@@ -2641,10 +2649,13 @@ impl ClientView {
         let notice = self.state.inbox.notice.clone();
         let editing = self.state.inbox.editing.is_some();
         self.tidy_overlay(window, cx);
-        let sidebar = self.sidebar_shown(window).then(|| self.sidebar(window, cx));
+        let videos = self.videos(window, cx);
+        // Warnings, the call and the voice channel stay: they are above the pictures.
+        let only = self.only_pictures();
+        let sidebar = (self.sidebar_shown(window) && !only).then(|| self.sidebar(window, cx));
         // The card of the voice channel stays in reach without the sidebar.
         let voice = if sidebar.is_none() {
-            self.voice_card(cx)
+            self.voice_card(true, cx)
         } else {
             None
         };
@@ -2675,7 +2686,7 @@ impl ClientView {
         self.list_fonts(cx);
         let update = self.update_bar(cx);
         let settings = self.settings(window, cx);
-        let aside = self.aside(window, cx);
+        let aside = self.aside(window, cx).filter(|_| !only);
         let main = div()
             .flex_1()
             .min_w_0()
@@ -2683,7 +2694,7 @@ impl ClientView {
             .flex()
             .flex_col()
             .bg(kit::ground(theme::CHAT))
-            .child(self.header(window, cx))
+            .children((!only).then(|| self.header(window, cx)))
             .children(update)
             .children(self.trouble())
             .children(self.sealed_strip(cx))
@@ -2691,9 +2702,9 @@ impl ClientView {
             .children(self.call_bar(cx))
             .children(call_media)
             .children(voice)
-            .children(self.video_grid.clone())
+            .children(videos)
             .children(playing)
-            .child(list)
+            .children((!only).then_some(list))
             .children(notice.map(|n| {
                 let name = n;
                 self.press(
@@ -2739,10 +2750,10 @@ impl ClientView {
             })
             .children(self.report_view(cx))
             .children(self.note_bar(cx))
-            .child(self.composer_bar(window, cx));
+            .children((!only).then(|| self.composer_bar(window, cx)));
         let place = appearance::picked;
         let root = self.root_keys(cx);
-        let rail = |side: &str| (place(Pick::RAIL) == side).then(|| self.rail(cx));
+        let rail = |side: &str| (place(Pick::RAIL) == side && !only).then(|| self.rail(cx));
         let (mut sidebar, mut aside) = (sidebar, aside);
         let before = (place(Pick::SIDEBAR) == "left").then(|| sidebar.take());
         let aside_before = (place(Pick::ASIDE) == "left").then(|| aside.take());
@@ -2756,7 +2767,7 @@ impl ClientView {
             .children(before.flatten())
             .children(aside_before.flatten())
             .child(main)
-            .children(thread_pane)
+            .children(thread_pane.filter(|_| !only))
             .children(aside)
             .children(sidebar)
             .children(rail("right"));
@@ -2766,6 +2777,7 @@ impl ClientView {
             .children(rail("bottom"))
             .children(settings)
             .children(self.question(cx))
+            .children(self.floating(window, cx))
             .children(self.overlay_view(window, cx))
             // Publish the accessibility tree after every tracked bound of this frame is known.
             .child(publish_tree(this))
@@ -2926,6 +2938,9 @@ impl ClientView {
                 // nothing is sent).
                 if v.state.active_panel.is_some_and(shell::in_settings) {
                     return v.close_panel(w, cx);
+                }
+                if v.only_pictures() {
+                    return v.leave_full(w, cx);
                 }
                 if v.state.cancel_report() {
                     cx.notify();
@@ -3155,6 +3170,7 @@ impl ClientView {
     ) {
         self.drag_edge(to, held, window, cx);
         self.drag_dial(to, held, cx);
+        self.drag_video(to, held, window, cx);
     }
 }
 
@@ -3206,6 +3222,7 @@ impl Render for ClientView {
         self.keep_report_focus(window, cx);
         self.keep_form_focus(window, cx);
         self.name_composer(cx);
+        self.note_place();
         self.begin_presses();
         self.begin_pictures(cx);
         self.main_view(window, cx).into_any_element()

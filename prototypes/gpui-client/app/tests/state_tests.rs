@@ -752,6 +752,8 @@ fn who_is_in_the_voice_channel_is_known_only_inside() {
         muted: false,
         deafened: false,
         speaking,
+        shares: false,
+        camera: false,
     };
     let said = |attempt, speaking| NetEvent::VoicePeople {
         attempt,

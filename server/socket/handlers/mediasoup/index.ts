@@ -1022,6 +1022,22 @@ export function registerSFUHandlers(
     }
   }));
 
+  // ── sfu:pause-consumer ───────────────────────────────────────────────────
+  // A receiver that shows a picture nowhere says so, and none of it is sent until it resumes (which also asks the
+  // sender for a whole picture). Sound is never paused: it has to be heard whatever is on the screen.
+  // Only less is sent than before, so this needs no new authorization; resuming does and gets it above.
+  socket.on('sfu:pause-consumer', isolateSocketHandler(socket, 'sfu:pause-consumer', async (payload: { producerId?: unknown }) => {
+    const producerId = payload?.producerId;
+    if (!isBoundedId(producerId)) return;
+    const consumer = sfuPeers.get(socket.id)?.consumers.get(producerId);
+    if (!consumer || consumer.kind !== 'video') return;
+    try {
+      await consumer.pause();
+    } catch (e: unknown) {
+      logger.error({ detail: e }, '[SFU] pause-consumer error:');
+    }
+  }));
+
   // ── sfu:close-producer ───────────────────────────────────────────────────
   socket.on('sfu:close-producer', isolateSocketHandler(socket, 'sfu:close-producer', ({ kind }: { kind: string }) => {
     const peer = sfuPeers.get(socket.id);

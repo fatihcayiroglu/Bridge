@@ -30,6 +30,15 @@ pub(crate) enum Overlay {
     Palette,
     /// The parts of Bridge.
     Modules,
+    /// The ways to look at the pictures of others.
+    Watch,
+    /// Somebody in the voice channel. `picture`: only that one of theirs.
+    Person {
+        /// The button it belongs to.
+        from: String,
+        user: String,
+        picture: Option<String>,
+    },
 }
 
 pub(super) type Run = Rc<dyn Fn(&mut ClientView, &mut Window, &mut Context<ClientView>)>;
@@ -164,6 +173,8 @@ impl ClientView {
             Overlay::Row { id, .. } => format!("row-more-{id}"),
             Overlay::Palette => String::new(),
             Overlay::Modules => "modules".into(),
+            Overlay::Watch => "watch-menu".into(),
+            Overlay::Person { from, .. } => from.clone(),
         };
         // Where the button was drawn last: the next frame is not on screen yet.
         self.shell.overlay_from = self.press_bounds(&opener).unwrap_or_default();
@@ -236,6 +247,10 @@ impl ClientView {
                 items
             }
             Some(Overlay::Modules) => self.module_items(),
+            Some(Overlay::Watch) => self.watch_items(),
+            Some(Overlay::Person { user, picture, .. }) => {
+                self.person_items(user, picture.as_deref())
+            }
             Some(Overlay::Compose) => self.compose_items(),
             Some(Overlay::Emoji) => EMOJI
                 .into_iter()
@@ -493,12 +508,14 @@ impl ClientView {
             return Some(self.modules_view(&items, window, cx));
         }
         let corner = match overlay {
-            Overlay::Server => Corner::TopLeft,
+            Overlay::Server | Overlay::Person { .. } => Corner::TopLeft,
             Overlay::Compose => Corner::BottomLeft,
             Overlay::Emoji => Corner::BottomRight,
-            Overlay::More | Overlay::Row { .. } | Overlay::Palette | Overlay::Modules => {
-                Corner::TopRight
-            }
+            Overlay::More
+            | Overlay::Row { .. }
+            | Overlay::Palette
+            | Overlay::Modules
+            | Overlay::Watch => Corner::TopRight,
         };
         let from = self.shell.overlay_from;
         let gap = px(6.);

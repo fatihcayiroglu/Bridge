@@ -11,7 +11,8 @@ use gpui::{FramePulse, GpuSpecs};
 use super::*;
 use crate::icons::Icon;
 use crate::social::view::{line, part};
-use crate::state::VoicePhase;
+use crate::state::{MediaFlow, MediaLook, VoicePhase};
+use bridge_voice::video::VideoKind;
 
 const PAUSE: Duration = Duration::from_secs(2);
 /// The battery is asked every ten seconds.
@@ -55,6 +56,8 @@ struct Machine {
 pub(crate) struct Vitals {
     looks: VecDeque<Look>,
     machine: Machine,
+    /// What was measured of the voice channel, before and now.
+    media: (Option<MediaLook>, Option<MediaLook>),
     screen: Option<GpuSpecs>,
     watching: bool,
 }
@@ -95,6 +98,54 @@ fn graph(key: &'static str, values: Vec<Option<f32>>, least: f32) -> gpui::State
 
 fn named(name: Msg, words: &str) -> gpui::Div {
     line(format!("{}: {words}", i18n::t(name)), theme::TEXT)
+}
+
+/// What is told of a sound or a picture. What needs two measurements is left out before the second.
+fn flow_words(now: &MediaFlow, before: Option<(&MediaFlow, Duration)>, own: bool) -> String {
+    let mut words = vec![];
+    let (flow, picture) = (&now.flow, now.picture.is_some());
+    if picture && flow.size != (0, 0) {
+        words.push(format!("{}×{}", flow.size.0, flow.size.1));
+    }
+    let put = |msg, name, value: String| i18n::tf(msg, &[(name, value.as_str())]);
+    if let Some((before, took)) = before {
+        let past = &before.flow;
+        let took = took.as_secs_f64().max(0.001);
+        let frames = flow.frames.saturating_sub(past.frames);
+        if picture {
+            words.push(format!("{:.0} fps", frames as f64 / took));
+        }
+        let bits = flow.bytes.saturating_sub(past.bytes) as f64 * 8. / took / 1000.;
+        words.push(match bits >= 1000. {
+            true => format!("{:.1} Mbit/s", bits / 1000.),
+            false => format!("{bits:.0} kbit/s"),
+        });
+        if picture && frames > 0 {
+            let work = flow.work.saturating_sub(past.work).as_secs_f64() * 1000. / frames as f64;
+            let msg = if own {
+                Msg::MediaEncode
+            } else {
+                Msg::MediaDecode
+            };
+            words.push(put(msg, "ms", format!("{work:.1}")));
+        }
+        if !own {
+            let lost = now.lost.saturating_sub(before.lost);
+            let sent = now.packets.saturating_sub(before.packets) + lost;
+            if sent > 0 {
+                let percent = lost as f64 * 100. / sent as f64;
+                words.push(put(Msg::MediaLost, "percent", format!("{percent:.1}")));
+            }
+        }
+    }
+    if !own {
+        let jitter = flow.jitter.as_secs_f64() * 1000.;
+        words.push(put(Msg::MediaJitter, "ms", format!("{jitter:.1}")));
+    }
+    if flow.skipped > 0 {
+        words.push(put(Msg::MediaSkipped, "n", flow.skipped.to_string()));
+    }
+    words.join(" · ")
 }
 
 /// One figure with the way there.
@@ -162,6 +213,7 @@ impl ClientView {
             return;
         }
         self.vitals.looks.clear();
+        self.vitals.media = (None, None);
         gpui::take_frame_pulse();
         cx.spawn(async move |this, cx| {
             let mut meter = load::Meter::default();
@@ -175,6 +227,7 @@ impl ClientView {
                     v.vitals.watching = open;
                     if open {
                         v.state.reach = None;
+                        v.state.media_look = None;
                         v.dispatch(vec![Command::Reach], cx);
                     }
                     open
@@ -228,6 +281,8 @@ impl ClientView {
             frames: gpui::take_frame_pulse(),
             reach: self.state.reach.map(|reach| reach.as_secs_f32() * 1000.),
         };
+        self.vitals.media.0 = self.vitals.media.1.take();
+        self.vitals.media.1 = self.state.media_look.take();
         self.vitals.add(look, machine);
         cx.notify();
     }
@@ -346,8 +401,52 @@ impl ClientView {
                 }
             };
             card = card.child(named(Msg::VitalLost, &words));
+            card = card.children(self.media_lines());
         }
         card
+    }
+
+    /// Every sound and picture of the channel, over the last two seconds.
+    fn media_lines(&self) -> Vec<gpui::Div> {
+        let (before, now) = &self.vitals.media;
+        let Some(now) = now else {
+            return vec![];
+        };
+        let way = now
+            .round_trip
+            .map(|way| format!("{:.1} ms", way.as_secs_f64() * 1000.));
+        let way = way.unwrap_or_else(|| i18n::t(Msg::VitalUnknown).into());
+        let mut lines = vec![
+            named(Msg::MediaWay, &way),
+            div().child(kit::overline(i18n::t(Msg::MediaTitle))),
+        ];
+        let tiles = self.watching.tiles.as_ref();
+        lines.extend(now.flows.iter().map(|flow| {
+            let own = flow.name.is_empty();
+            let kind = i18n::t(match flow.picture {
+                None => Msg::MediaSound,
+                Some(VideoKind::Screen) => Msg::MediaScreen,
+                Some(VideoKind::Camera) => Msg::MediaCamera,
+            });
+            let who = if own {
+                i18n::t(Msg::MediaOwn)
+            } else {
+                &flow.name
+            };
+            let rests = tiles.is_some_and(|tiles| tiles.rests(&flow.producer));
+            let words = match rests {
+                true => i18n::t(Msg::MediaRests).to_string(),
+                false => {
+                    let took = before.as_ref().map(|before| now.at - before.at);
+                    let past = before.iter().flat_map(|b| &b.flows);
+                    let past = past.into_iter().find(|f| f.producer == flow.producer);
+                    flow_words(flow, past.zip(took), own)
+                }
+            };
+            line(format!("{who} · {kind}: {words}"), theme::TEXT)
+        }));
+        lines.push(line(i18n::t(Msg::MediaCodec), theme::MUTED));
+        lines
     }
 
     fn connection_words(&self) -> &'static str {
@@ -463,6 +562,49 @@ mod tests {
             ..FramePulse::default()
         };
         assert_eq!(look.frame(), Some(2.5));
+    }
+
+    #[test]
+    fn a_stream_is_told_by_what_changed_between_two_looks() {
+        let mut now = MediaFlow {
+            producer: "p".into(),
+            name: "Ada".into(),
+            picture: Some(VideoKind::Screen),
+            flow: bridge_voice::Flow {
+                bytes: 1_000_000,
+                jitter: Duration::from_micros(2_500),
+                frames: 100,
+                work: Duration::from_millis(300),
+                skipped: 0,
+                size: (1280, 720),
+            },
+            packets: 1_000,
+            lost: 50,
+        };
+        let before = now.clone();
+        now.flow.bytes += 500_000;
+        now.flow.frames += 60;
+        now.flow.work += Duration::from_millis(120);
+        now.packets += 90;
+        now.lost += 10;
+        let two = Duration::from_secs(2);
+        let words = flow_words(&now, Some((&before, two)), false);
+        for word in [
+            "1280×720",
+            "30 fps",
+            "2.0 Mbit/s",
+            "2.0 ms",
+            "10.0 %",
+            "2.5 ms",
+        ] {
+            assert!(words.contains(word), "{word} in {words}");
+        }
+        // Nothing is claimed before the second look.
+        let first = flow_words(&now, None, false);
+        assert!(!first.contains("fps") && !first.contains('%'), "{first}");
+        now.picture = None;
+        let sound = flow_words(&now, Some((&before, two)), true);
+        assert_eq!(sound, "2.0 Mbit/s");
     }
 
     #[gpui::test]

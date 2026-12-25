@@ -1,11 +1,11 @@
 //! Ordered ownership of the one SFU peer allowed per signaling socket.
 
 use std::{
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
     future::Future,
     pin::Pin,
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, Weak,
         atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
@@ -24,7 +24,7 @@ use crate::{
     backend::TalkControl,
     control::Room,
     media::{self, CaptureAction, CaptureStatus, CaptureTarget},
-    state::{AudioLevels, NetEvent, VoicePerson, VoicePhase, VoiceUi},
+    state::{AudioLevels, MediaFlow, MediaLook, NetEvent, VoicePerson, VoicePhase, VoiceUi},
     video::{VideoSessionSink, VideoTiles},
 };
 
@@ -202,6 +202,60 @@ pub(crate) struct NativeVoice {
     pub devices: Arc<Mutex<DeviceChoice>>,
     pub video_tiles: VideoTiles,
     pub room: watch::Sender<Option<Room>>,
+    /// The conversation there is, for who wants to measure it.
+    pub measured: Measured,
+}
+
+pub(crate) type Measured = Arc<Mutex<Weak<VoiceSession>>>;
+
+/// What the conversation takes and how it arrives. Asked only while somebody looks at it.
+pub(crate) async fn measure(measured: &Measured) -> Option<MediaLook> {
+    let voice = measured.lock().unwrap().upgrade()?;
+    let round_trip = voice.round_trip().await;
+    Some(media_look(&voice.stats(), round_trip))
+}
+
+fn media_look(stats: &VoiceStats, round_trip: Option<Duration>) -> MediaLook {
+    let own_picture = |id: &String| {
+        let mut own = stats.video_producers.iter();
+        let (key, _) = own.find(|(_, producer)| *producer == id)?;
+        VideoKind::from_producer_key(key)
+    };
+    let flows = stats.flows.iter().filter_map(|(producer, flow)| {
+        let user = stats.owners.get(producer);
+        let own = own_picture(producer);
+        if user.is_none() && own.is_none() && *producer != stats.producer_id {
+            return None;
+        }
+        let count = |of: &HashMap<String, u64>| of.get(producer).copied().unwrap_or(0);
+        Some(MediaFlow {
+            producer: producer.clone(),
+            name: user
+                .and_then(|u| stats.people.get(u))
+                .cloned()
+                .unwrap_or_default(),
+            picture: own.or(stats.pictures.get(producer).copied()),
+            flow: *flow,
+            packets: count(&stats.received_rtp),
+            lost: count(&stats.lost_rtp),
+        })
+    });
+    let mut flows: Vec<_> = flows.collect();
+    flows.sort_by(|a, b| {
+        let key = |f: &MediaFlow| {
+            (
+                f.name.to_lowercase(),
+                f.picture.is_some(),
+                f.producer.clone(),
+            )
+        };
+        key(a).cmp(&key(b))
+    });
+    MediaLook {
+        at: Instant::now(),
+        round_trip,
+        flows,
+    }
 }
 
 pub(crate) struct NativeSession {
@@ -369,6 +423,7 @@ impl VoiceDriver for NativeVoice {
         } else {
             None
         };
+        *self.measured.lock().unwrap() = Arc::downgrade(&voice);
         Ok(NativeSession {
             voice,
             video,
@@ -488,6 +543,10 @@ impl VoiceDriver for NativeVoice {
         if session.told.lock().unwrap().replace(now) != Some(now) {
             let _ = session.voice.tell_state(muted, deafened).await;
         }
+        let wanted = session.video.as_ref().map(|video| video.news());
+        for (producer, want) in wanted.into_iter().flatten() {
+            let _ = session.voice.want_video(&producer, want).await;
+        }
     }
 
     async fn reap_capture(&self, session: &Self::Session) {
@@ -505,10 +564,11 @@ impl VoiceDriver for NativeVoice {
 
     fn stats(&self, session: &Self::Session) -> VoiceStats {
         let stats = session.voice.stats();
+        self.controls.set_owners(&stats.owners);
         if let Some(video) = &session.video {
             for (producer, user) in &stats.owners {
                 if let Some(name) = stats.people.get(user).filter(|name| !name.is_empty()) {
-                    video.name(producer, name);
+                    video.of(producer, user, name);
                 }
             }
         }
@@ -544,6 +604,10 @@ fn people_of(stats: &VoiceStats) -> Vec<VoicePerson> {
         let color = about(id)?.color.as_deref()?.strip_prefix('#')?;
         (color.len() == 6).then(|| u32::from_str_radix(color, 16).ok())?
     };
+    let sends = |id: &str, kind| {
+        let mut sent = stats.pictures.iter().filter(|(_, sent)| **sent == kind);
+        sent.any(|(producer, _)| stats.owners.get(producer).is_some_and(|user| user == id))
+    };
     let mut people: Vec<_> = (stats.people.iter())
         .map(|(id, name)| VoicePerson {
             id: id.clone(),
@@ -552,6 +616,8 @@ fn people_of(stats: &VoiceStats) -> Vec<VoicePerson> {
             muted: about(id).is_some_and(|about| about.muted),
             deafened: about(id).is_some_and(|about| about.deafened),
             speaking: speaks(id),
+            shares: sends(id, VideoKind::Screen),
+            camera: sends(id, VideoKind::Camera),
         })
         .collect();
     people.sort_by(|a, b| (a.name.to_lowercase(), &a.id).cmp(&(b.name.to_lowercase(), &b.id)));
@@ -873,6 +939,27 @@ mod tests {
         assert_eq!((people[1].color, people[1].muted), (Some(0x1ac59e), true));
         let seen: Vec<_> = people.iter().map(|p| (&*p.name, p.speaking)).collect();
         assert_eq!(seen, [("ada", false), ("Bora", false), ("Zoe", true)]);
+
+        stats.pictures.insert("shown".into(), VideoKind::Screen);
+        stats.owners.insert("shown".into(), "u3".into());
+        let people = people_of(&stats);
+        assert!(
+            people
+                .iter()
+                .all(|p| p.shares == (p.id == "u3") && !p.camera)
+        );
+
+        // What nobody is known to send is not told of.
+        stats.producer_id = "own".into();
+        for producer in ["own", "shown", "stranger"] {
+            stats
+                .flows
+                .insert(producer.into(), bridge_voice::Flow::default());
+        }
+        let look = media_look(&stats, None);
+        let told = look.flows.iter().map(|f| (&*f.producer, f.picture));
+        let told: Vec<_> = told.collect();
+        assert_eq!(told, [("own", None), ("shown", Some(VideoKind::Screen))]);
     }
 
     type TestResult = Result<u64, String>;

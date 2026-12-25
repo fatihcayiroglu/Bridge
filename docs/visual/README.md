@@ -47,3 +47,9 @@ new build takes 2.2 to 2.5 s, before as well as after; later ones about 0.3 s.
 - `dark-voice.png`: a voice channel with three others (`bridge-voice/examples/voice_company.rs`). **The pictures are a test pattern**, made in
   another process, encoded as VP8, sent through the SFU of a lab on the same computer and decoded in the client. That shows the
   way through the program. It is no proof with real cameras, screens, networks or several computers.
+
+### Ways to watch (late evening)
+
+`dark-watch-*.png` (grid with the menu, focus, theater, small, floating, full screen, narrow window, menu of a person) and
+`dark-media-figures.png`. The same test pattern as above, two pictures at 10 a second. Fixed on the way: pictures cut to the width of a
+window that was measured too early, small ones at the left edge, corners that were not round, no microphone without the sidebar.

@@ -1125,6 +1125,43 @@ describe('sfu:resume-consumer', () => {
   });
 });
 
+describe('sfu:pause-consumer', () => {
+  const consuming = async (name: string, kind: string) => {
+    const socket = makeSocket(`sock-${name}`);
+    registerSFUHandlers(socket, makeIo(), makeUser());
+    const producerId = await seedRoomProducer(`ch-${name}`, name);
+    await socket._fire('sfu:join',             { channelId: `ch-${name}`, serverId: null, rtpCapabilities: DEFAULT_RTP_CAPS });
+    await socket._fire('sfu:create-transport', { channelId: `ch-${name}`, direction: 'recv' });
+    await socket._fire('sfu:consume',          { channelId: `ch-${name}`, producerId, rtpCapabilities: DEFAULT_RTP_CAPS });
+    const consumer = sfuPeers.get(`sock-${name}`)!.consumers.get(producerId)! as any;
+    consumer.kind = kind;
+    consumer.pause = jest.fn().mockResolvedValue(undefined);
+    return { socket, producerId, consumer };
+  };
+
+  it('pauses a picture nobody sees, and a resume brings it back', async () => {
+    const { socket, producerId, consumer } = await consuming('pause', 'video');
+    await socket._fire('sfu:pause-consumer', { producerId });
+    expect(consumer.pause).toHaveBeenCalledTimes(1);
+    await socket._fire('sfu:resume-consumer', { producerId });
+    expect(consumer.resume).toHaveBeenCalled();
+  });
+
+  it('never pauses sound', async () => {
+    const { socket, producerId, consumer } = await consuming('pause-audio', 'audio');
+    await socket._fire('sfu:pause-consumer', { producerId });
+    expect(consumer.pause).not.toHaveBeenCalled();
+  });
+
+  it('ignores what is not consumed and what is no request', async () => {
+    const { socket, consumer } = await consuming('pause-odd', 'video');
+    for (const payload of [{ producerId: 'other' }, { producerId: 7 }, {}, undefined, null]) {
+      await expect(socket._fire('sfu:pause-consumer', payload)).resolves.not.toThrow();
+    }
+    expect(consumer.pause).not.toHaveBeenCalled();
+  });
+});
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 8. sfu:close-producer
 // ═══════════════════════════════════════════════════════════════════════════
