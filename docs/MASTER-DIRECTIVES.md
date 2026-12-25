@@ -18,6 +18,8 @@ where the work stands is in [`DEVELOPMENT-HANDOFF.md`](DEVELOPMENT-HANDOFF.md).
 | 10 | Permanent Master Requirements Reminder and Zero-Loss Continuation | 2026-12-25 | below, unchanged; it adds to 1 to 9 and replaces none of them |
 | 11 | Native UI/UX Visual Refinement | 2026-12-25 | below, unchanged; it adds to 1 to 10 and replaces none of them |
 | 12 | Native UI/UX Audit, Refinement and Product-Wide Consistency | 2026-12-25 | below, unchanged; it adds to 1 to 11 and replaces none of them |
+| 13 | Advanced Native Voice, Video and Screen Sharing | 2026-12-25 | below, unchanged; it adds to 1 to 12 and replaces none of them |
+| 14 | Advanced Media Experience, Responsive Layout and Performance | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 13 and replaces none of them |
 
 The texts of 1 to 7 were given in conversations on another computer. No file, commit message or document here
 holds them, so they are not quoted or reconstructed. What was taken from them is the content of `MASTER-ROADMAP.md`,
@@ -2968,3 +2970,140 @@ neither of these two may be missing.
 > Do not repeatedly request routine approval.
 > Report implementation changes, screenshots, actual performance measurements, test results, CI status and remaining limitations in Turkish.
 > The objective is a professional, highly customizable, secure and exceptionally resource-efficient native voice, video and screen-sharing experience that can compete with leading communication platforms through measured technical quality rather than unsupported claims.
+
+## 14. Advanced media experience, responsive layout and performance (2026-12-25)
+
+In Turkish, as it was given.
+
+> BRIDGE — ADVANCED MEDIA EXPERIENCE, RESPONSIVE LAYOUT AND PERFORMANCE
+> Mevcut ana geliştirme yönergelerinin tamamı geçerlidir. Bu ek yönerge önceki görevlerin yerine geçmez; medya sisteminin ve Rust + GPUI masaüstü deneyiminin daha ileri seviyeye taşınmasını amaçlar.
+> 1. Gelişmiş yayın yerleşimi
+>
+> * Küçük yayın pencereleri sürüklenerek istenilen konuma taşınabilsin.
+> * Yayın pencereleri yeniden boyutlandırılabilsin.
+> * Yayın alanı ile mesajlaşma alanı arasındaki sınır ayarlanabilsin.
+> * Kullanıcı yayınları sürükle-bırak yöntemiyle sıralayabilsin.
+> * 1, 2, 3, 4, 6, 8, 12 ve 16 yayın için otomatik yerleşim oluştur.
+> * Izgara, odak, sinema, kompakt, yüzen pencere ve tam ekran modlarını geliştir.
+> * Birden fazla yayın sabitlenebilsin.
+> * En-boy oranları korunsun; gereksiz siyah alanlar, kırpılmalar ve boşluklar azaltılsın.
+> * Pencere boyutu değişirken mesajlar veya yayın kontrolleri birbirinin üzerine binmesin.
+> * Yerleşim tercihleri kullanıcı tarafından kaydedilebilsin ve sıfırlanabilsin.
+>
+> 2. Akıllı yayın yönetimi
+>
+> * Aktif konuşmacıyı otomatik büyütme seçeneği ekle.
+> * Konuşmacı değişimlerinde sürekli yerleşim sıçramasını önle.
+> * Ekran paylaşımına veya kameraya öncelik verme seçenekleri sun.
+> * Görünmeyen yayınların gereksiz yere alınmasını ve çözülmesini önle.
+> * Küçük yayınlarda düşük çözünürlük, odaklanılan yayınlarda yüksek çözünürlük kullan.
+> * Bant genişliği, CPU, GPU, RAM ve pencere görünürlüğüne göre kaliteyi dinamik ayarla.
+> * Kullanıcı otomatik kalite yönetimini kapatabilsin.
+> * Yayın geçişlerinde siyah ekran, donma ve ses kesintisini en aza indir.
+>
+> 3. Profesyonel ses deneyimi
+>
+> * Kişi başına %0–200 ses kontrolünü koru ve hassas kaydırıcı ekle.
+> * Mikrofon giriş seviyesi ve ses çıkış seviyesi göstergeleri ekle.
+> * Gürültü engelleme, yankı giderme ve otomatik kazanç kontrolünü geliştir.
+> * Bas-konuş ve ses etkinliği algılama seçeneklerini iyileştir.
+> * Mikrofon hassasiyeti ve cihaz test ekranı oluştur.
+> * Ses cihazı değiştirildiğinde görüşmenin kesilmesini önle.
+> * Uygun platformlarda uygulama ve sistem sesi paylaşımını destekle.
+> * Ses yükseltme sırasında clipping ve bozulmayı önle.
+>
+> 4. Donanımsal medya hızlandırması
+> Rust tabanlı native medya altyapısını geliştir. Electron'a yeni özellik ekleme.
+> Platforma ve donanıma göre en iyi çözümü gerçek ölçümlerle belirle:
+>
+> * Windows: Media Foundation, D3D11/D3D12 Video, NVENC/NVDEC, Intel Quick Sync ve AMD AMF.
+> * macOS: VideoToolbox ve Metal.
+> * Linux: VA-API, Vulkan Video ve desteklenen diğer donanım yolları.
+>
+> Donanımsal kodlama ve çözme ayrı ayrı algılansın. Desteklenmeyen donanımlarda güvenli yazılımsal fallback çalışsın.
+> Mümkün olduğunda zero-copy GPU yüzeyleri kullan. Gereksiz CPU-GPU veri transferlerini azalt.
+> VP8, VP9, H.264 ve AV1 seçeneklerini kalite, gecikme, kaynak tüketimi, donanım desteği, lisans ve platform uyumluluğu açısından karşılaştır. En iyi teknolojiyi ölçümlere göre seç; sırf yeni olduğu için bir codec'i zorunlu yapma.
+> 5. Yayın kalitesi
+> Donanım ve bağlantı kapasitesine göre aşağıdaki profilleri desteklemeyi hedefle:
+>
+> * 360p, 480p, 720p, 1080p, 1440p ve 4K.
+> * 15, 24, 30 ve 60 FPS.
+> * Düşük gecikmeli oyun yayını.
+> * Yüksek okunabilirlikli metin ve kod paylaşımı.
+> * Film ve video paylaşımı.
+> * Düşük bant genişliği modu.
+> * Otomatik, performans, dengeli ve yüksek kalite profilleri.
+>
+> Desteklenmeyen kombinasyonları çalışıyormuş gibi gösterme. Çözünürlük ve FPS değerleri gerçekten ölçülen medya akışından alınsın.
+> 6. Gelişmiş Kontrol Merkezi
+> Gerçek zamanlı olarak aşağıdaki ölçümleri göster:
+>
+> * Gönderilen ve alınan çözünürlük.
+> * Gerçek FPS.
+> * Bitrate.
+> * RTT, jitter ve paket kaybı.
+> * Kodlama ve çözme süreleri.
+> * Düşen kareler.
+> * Kullanılan codec.
+> * Donanımsal veya yazılımsal işleme durumu.
+> * CPU, GPU, RAM ve mümkünse VRAM tüketimi.
+> * Aktif ve askıya alınmış medya akışları.
+> * Ağ kalitesi ve kalite düşürme nedenleri.
+>
+> Ölçülemeyen değerleri tahmin ederek gerçek veri gibi gösterme. Kontrol Merkezi kapalıyken gereksiz ölçüm ve çizim yükü oluşturma.
+> 7. Bağlantı dayanıklılığı
+>
+> * İnternet kesintisi ve yeniden bağlantı.
+> * Wi-Fi ile Ethernet arasında geçiş.
+> * SFU bağlantısının kopması.
+> * Sunucu yeniden başlatılması.
+> * Ses ve görüntü cihazlarının çıkarılması.
+> * Bilgisayarın uyku moduna girip çıkması.
+> * Düşük bant genişliği ve yüksek paket kaybı.
+> * Yayın sırasında pencere ve monitör değişiklikleri.
+>
+> Bu durumlarda mesajlar, taslaklar, sesli görüşmeler ve yayınlar güvenli biçimde geri yüklenebilsin. Kullanıcıya bağlantı durumunu açıkça göster.
+> 8. Kullanıcı deneyimi ve erişilebilirlik
+>
+> * Yayın kontrolleri kolay erişilebilir olsun.
+> * Klavye kısayolları ve erişilebilirlik etiketleri eksiksiz olsun.
+> * Tam ekran, yüzen pencere ve normal görünüm arasında güvenli geçiş sağla.
+> * Çoklu monitör, HiDPI ve farklı ekran ölçeklendirmelerini destekle.
+> * Açık, koyu, AMOLED ve diğer mevcut temalarda bütün medya bileşenlerini doğrula.
+> * 10 dil desteğini koru.
+> * Hareket azaltma ve yüksek kontrast tercihlerini destekle.
+> * Bridge'in özgün tasarım kimliğini geliştir; Discord'un birebir kopyasını oluşturma.
+>
+> 9. Performans ve gerçek doğrulama
+> Aşağıdaki senaryoları gerçek ölçümlerle test et:
+>
+> * 1, 2, 4, 8 ve 16 eşzamanlı yayın.
+> * Uzun süreli sesli görüşme ve ekran paylaşımı.
+> * Yayın izlerken mesajlaşma ve oyun oynama.
+> * Düşük donanımlı bilgisayarlar.
+> * Entegre ve harici GPU'lar.
+> * Windows, Linux ve macOS.
+> * Gerçek kamera, mikrofon ve ekran paylaşımı.
+> * Gerçek cihazlar arası iletişim.
+> * Bellek sızıntısı, kaynak serbest bırakma ve uzun süreli kararlılık.
+>
+> Sentetik test desenlerini gerçek kamera doğrulaması olarak kabul etme.
+> Önceki ve sonraki performans değerlerini karşılaştır. Mevcut performans hedeflerini, MEDIA-11 kabul kriterlerini ve güvenlik gereksinimlerini gevşetme.
+> 10. Geliştirme kuralları
+>
+> * Mevcut özellikleri incele; zaten doğru çalışan özellikleri gereksiz yere yeniden yazma.
+> * Eksiklikleri doğrudan gider; yalnızca rapor hazırlayıp bırakma.
+> * Sahte özellikler, göstermelik butonlar ve doğrulanmamış başarı durumları oluşturma.
+> * Rust + GPUI masaüstü mimarisini koru.
+> * Mevcut E2EE, gizlilik ve güvenlik sınırlarını koru.
+> * Derleme hatalarını ve uyarılarını gizleme.
+> * Testleri kaldırarak veya eşikleri düşürerek başarılı sonuç üretme.
+> * Mevcut aktif geliştirme dalında ilerle.
+> * Büyük ve tutarlı geliştirme paketleri oluştur.
+> * Normal geliştirme, test, commit ve push işlemleri için tekrar tekrar onay isteme.
+> * Ücretli, yıkıcı veya yetkilendirme gerektiren işlemlerde mevcut onay kurallarına uy.
+> * Bu yönergeyi ana gereksinim belgelerine ekle ve her maddenin durumunu takip et.
+>
+> Bu paket tamamlandığında durma. Önceden verilen bütün Bridge P7–P10 yönergelerine, oyunlara, 3B dünyaya, çalışma alanlarına, güvenliğe, mobil uygulamalara, altyapıya ve üretim hazırlığına kaldığın yerden devam et.
+> Hedefimiz yalnızca güzel görünen bir iletişim uygulaması değil; düşük kaynak tüketen, yüksek performanslı, güvenli, özelleştirilebilir ve kapsamlı bir sosyal platform oluşturmaktır.
+> Geliştirmeye devam et ve ilerleme raporlarını Türkçe sun.

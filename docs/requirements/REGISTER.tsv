@@ -1819,3 +1819,99 @@ D13-13-08	Development continuity	Implement improvements in substantial, coherent
 D13-13-09	Development continuity	Do not repeatedly request routine approval.	unchecked	MR-P8 MR-14R			
 D13-13-10	Development continuity	Report implementation changes, screenshots, actual performance measurements, test results, CI status and remaining limitations in Turkish.	unchecked	MR-P8 MR-14R			
 D13-13-11	Development continuity	The objective is a professional, highly customizable, secure and exceptionally resource-efficient native voice, video and screen-sharing experience that can compete with leading communication platforms through measured technical quality rather than unsupported claims.	unchecked	MR-P8 MR-14R			
+D14-01-01	Gelişmiş yayın yerleşimi	Küçük yayın pencereleri sürüklenerek istenilen konuma taşınabilsin.	unchecked	MR-P8			
+D14-01-02	Gelişmiş yayın yerleşimi	Yayın pencereleri yeniden boyutlandırılabilsin.	unchecked	MR-P8			
+D14-01-03	Gelişmiş yayın yerleşimi	Yayın alanı ile mesajlaşma alanı arasındaki sınır ayarlanabilsin.	unchecked	MR-P8			
+D14-01-04	Gelişmiş yayın yerleşimi	Kullanıcı yayınları sürükle-bırak yöntemiyle sıralayabilsin.	unchecked	MR-P8			
+D14-01-05	Gelişmiş yayın yerleşimi	1, 2, 3, 4, 6, 8, 12 ve 16 yayın için otomatik yerleşim oluştur.	unchecked	MR-P8			
+D14-01-06	Gelişmiş yayın yerleşimi	Izgara, odak, sinema, kompakt, yüzen pencere ve tam ekran modlarını geliştir.	unchecked	MR-P8			
+D14-01-07	Gelişmiş yayın yerleşimi	Birden fazla yayın sabitlenebilsin.	unchecked	MR-P8			
+D14-01-08	Gelişmiş yayın yerleşimi	En-boy oranları korunsun; gereksiz siyah alanlar, kırpılmalar ve boşluklar azaltılsın.	unchecked	MR-P8			
+D14-01-09	Gelişmiş yayın yerleşimi	Pencere boyutu değişirken mesajlar veya yayın kontrolleri birbirinin üzerine binmesin.	unchecked	MR-P8			
+D14-01-10	Gelişmiş yayın yerleşimi	Yerleşim tercihleri kullanıcı tarafından kaydedilebilsin ve sıfırlanabilsin.	unchecked	MR-P8			
+D14-02-01	Akıllı yayın yönetimi	Aktif konuşmacıyı otomatik büyütme seçeneği ekle.	unchecked	MR-P8			
+D14-02-02	Akıllı yayın yönetimi	Konuşmacı değişimlerinde sürekli yerleşim sıçramasını önle.	unchecked	MR-P8			
+D14-02-03	Akıllı yayın yönetimi	Ekran paylaşımına veya kameraya öncelik verme seçenekleri sun.	unchecked	MR-P8			
+D14-02-04	Akıllı yayın yönetimi	Görünmeyen yayınların gereksiz yere alınmasını ve çözülmesini önle.	unchecked	MR-P8			
+D14-02-05	Akıllı yayın yönetimi	Küçük yayınlarda düşük çözünürlük, odaklanılan yayınlarda yüksek çözünürlük kullan.	unchecked	MR-P8			
+D14-02-06	Akıllı yayın yönetimi	Bant genişliği, CPU, GPU, RAM ve pencere görünürlüğüne göre kaliteyi dinamik ayarla.	unchecked	MR-P8			
+D14-02-07	Akıllı yayın yönetimi	Kullanıcı otomatik kalite yönetimini kapatabilsin.	unchecked	MR-P8			
+D14-02-08	Akıllı yayın yönetimi	Yayın geçişlerinde siyah ekran, donma ve ses kesintisini en aza indir.	unchecked	MR-P8			
+D14-03-01	Profesyonel ses deneyimi	Kişi başına %0–200 ses kontrolünü koru ve hassas kaydırıcı ekle.	unchecked	MR-P8			
+D14-03-02	Profesyonel ses deneyimi	Mikrofon giriş seviyesi ve ses çıkış seviyesi göstergeleri ekle.	unchecked	MR-P8			
+D14-03-03	Profesyonel ses deneyimi	Gürültü engelleme, yankı giderme ve otomatik kazanç kontrolünü geliştir.	unchecked	MR-P8			
+D14-03-04	Profesyonel ses deneyimi	Bas-konuş ve ses etkinliği algılama seçeneklerini iyileştir.	unchecked	MR-P8			
+D14-03-05	Profesyonel ses deneyimi	Mikrofon hassasiyeti ve cihaz test ekranı oluştur.	unchecked	MR-P8			
+D14-03-06	Profesyonel ses deneyimi	Ses cihazı değiştirildiğinde görüşmenin kesilmesini önle.	unchecked	MR-P8			
+D14-03-07	Profesyonel ses deneyimi	Uygun platformlarda uygulama ve sistem sesi paylaşımını destekle.	unchecked	MR-P8			
+D14-03-08	Profesyonel ses deneyimi	Ses yükseltme sırasında clipping ve bozulmayı önle.	unchecked	MR-P8			
+D14-04-01	Donanımsal medya hızlandırması	Rust tabanlı native medya altyapısını geliştir. Electron'a yeni özellik ekleme.	unchecked	MR-P8			
+D14-04-02	Donanımsal medya hızlandırması / Platforma ve donanıma göre en iyi çözümü gerçek ölçümlerle belirle	Windows: Media Foundation, D3D11/D3D12 Video, NVENC/NVDEC, Intel Quick Sync ve AMD AMF.	unchecked	MR-P8			
+D14-04-03	Donanımsal medya hızlandırması / Platforma ve donanıma göre en iyi çözümü gerçek ölçümlerle belirle	macOS: VideoToolbox ve Metal.	unchecked	MR-P8			
+D14-04-04	Donanımsal medya hızlandırması / Platforma ve donanıma göre en iyi çözümü gerçek ölçümlerle belirle	Linux: VA-API, Vulkan Video ve desteklenen diğer donanım yolları.	unchecked	MR-P8			
+D14-04-05	Donanımsal medya hızlandırması	Donanımsal kodlama ve çözme ayrı ayrı algılansın. Desteklenmeyen donanımlarda güvenli yazılımsal fallback çalışsın.	unchecked	MR-P8			
+D14-04-06	Donanımsal medya hızlandırması	Mümkün olduğunda zero-copy GPU yüzeyleri kullan. Gereksiz CPU-GPU veri transferlerini azalt.	unchecked	MR-P8			
+D14-04-07	Donanımsal medya hızlandırması	VP8, VP9, H.264 ve AV1 seçeneklerini kalite, gecikme, kaynak tüketimi, donanım desteği, lisans ve platform uyumluluğu açısından karşılaştır. En iyi teknolojiyi ölçümlere göre seç; sırf yeni olduğu için bir codec'i zorunlu yapma.	unchecked	MR-P8			
+D14-05-01	Yayın kalitesi / Donanım ve bağlantı kapasitesine göre aşağıdaki profilleri desteklemeyi hedefle	360p, 480p, 720p, 1080p, 1440p ve 4K.	unchecked	MR-P8			
+D14-05-02	Yayın kalitesi / Donanım ve bağlantı kapasitesine göre aşağıdaki profilleri desteklemeyi hedefle	15, 24, 30 ve 60 FPS.	unchecked	MR-P8			
+D14-05-03	Yayın kalitesi / Donanım ve bağlantı kapasitesine göre aşağıdaki profilleri desteklemeyi hedefle	Düşük gecikmeli oyun yayını.	unchecked	MR-P8			
+D14-05-04	Yayın kalitesi / Donanım ve bağlantı kapasitesine göre aşağıdaki profilleri desteklemeyi hedefle	Yüksek okunabilirlikli metin ve kod paylaşımı.	unchecked	MR-P8			
+D14-05-05	Yayın kalitesi / Donanım ve bağlantı kapasitesine göre aşağıdaki profilleri desteklemeyi hedefle	Film ve video paylaşımı.	unchecked	MR-P8			
+D14-05-06	Yayın kalitesi / Donanım ve bağlantı kapasitesine göre aşağıdaki profilleri desteklemeyi hedefle	Düşük bant genişliği modu.	unchecked	MR-P8			
+D14-05-07	Yayın kalitesi / Donanım ve bağlantı kapasitesine göre aşağıdaki profilleri desteklemeyi hedefle	Otomatik, performans, dengeli ve yüksek kalite profilleri.	unchecked	MR-P8			
+D14-05-08	Yayın kalitesi	Desteklenmeyen kombinasyonları çalışıyormuş gibi gösterme. Çözünürlük ve FPS değerleri gerçekten ölçülen medya akışından alınsın.	unchecked	MR-P8			
+D14-06-01	Gelişmiş Kontrol Merkezi / Gerçek zamanlı olarak aşağıdaki ölçümleri göster	Gönderilen ve alınan çözünürlük.	unchecked	MR-P8 MR-9			
+D14-06-02	Gelişmiş Kontrol Merkezi / Gerçek zamanlı olarak aşağıdaki ölçümleri göster	Gerçek FPS.	unchecked	MR-P8 MR-9			
+D14-06-03	Gelişmiş Kontrol Merkezi / Gerçek zamanlı olarak aşağıdaki ölçümleri göster	Bitrate.	unchecked	MR-P8 MR-9			
+D14-06-04	Gelişmiş Kontrol Merkezi / Gerçek zamanlı olarak aşağıdaki ölçümleri göster	RTT, jitter ve paket kaybı.	unchecked	MR-P8 MR-9			
+D14-06-05	Gelişmiş Kontrol Merkezi / Gerçek zamanlı olarak aşağıdaki ölçümleri göster	Kodlama ve çözme süreleri.	unchecked	MR-P8 MR-9			
+D14-06-06	Gelişmiş Kontrol Merkezi / Gerçek zamanlı olarak aşağıdaki ölçümleri göster	Düşen kareler.	unchecked	MR-P8 MR-9			
+D14-06-07	Gelişmiş Kontrol Merkezi / Gerçek zamanlı olarak aşağıdaki ölçümleri göster	Kullanılan codec.	unchecked	MR-P8 MR-9			
+D14-06-08	Gelişmiş Kontrol Merkezi / Gerçek zamanlı olarak aşağıdaki ölçümleri göster	Donanımsal veya yazılımsal işleme durumu.	unchecked	MR-P8 MR-9			
+D14-06-09	Gelişmiş Kontrol Merkezi / Gerçek zamanlı olarak aşağıdaki ölçümleri göster	CPU, GPU, RAM ve mümkünse VRAM tüketimi.	unchecked	MR-P8 MR-9			
+D14-06-10	Gelişmiş Kontrol Merkezi / Gerçek zamanlı olarak aşağıdaki ölçümleri göster	Aktif ve askıya alınmış medya akışları.	unchecked	MR-P8 MR-9			
+D14-06-11	Gelişmiş Kontrol Merkezi / Gerçek zamanlı olarak aşağıdaki ölçümleri göster	Ağ kalitesi ve kalite düşürme nedenleri.	unchecked	MR-P8 MR-9			
+D14-06-12	Gelişmiş Kontrol Merkezi	Ölçülemeyen değerleri tahmin ederek gerçek veri gibi gösterme. Kontrol Merkezi kapalıyken gereksiz ölçüm ve çizim yükü oluşturma.	unchecked	MR-P8 MR-9			
+D14-07-01	Bağlantı dayanıklılığı	İnternet kesintisi ve yeniden bağlantı.	unchecked	MR-P8			
+D14-07-02	Bağlantı dayanıklılığı	Wi-Fi ile Ethernet arasında geçiş.	unchecked	MR-P8			
+D14-07-03	Bağlantı dayanıklılığı	SFU bağlantısının kopması.	unchecked	MR-P8			
+D14-07-04	Bağlantı dayanıklılığı	Sunucu yeniden başlatılması.	unchecked	MR-P8			
+D14-07-05	Bağlantı dayanıklılığı	Ses ve görüntü cihazlarının çıkarılması.	unchecked	MR-P8			
+D14-07-06	Bağlantı dayanıklılığı	Bilgisayarın uyku moduna girip çıkması.	unchecked	MR-P8			
+D14-07-07	Bağlantı dayanıklılığı	Düşük bant genişliği ve yüksek paket kaybı.	unchecked	MR-P8			
+D14-07-08	Bağlantı dayanıklılığı	Yayın sırasında pencere ve monitör değişiklikleri.	unchecked	MR-P8			
+D14-07-09	Bağlantı dayanıklılığı	Bu durumlarda mesajlar, taslaklar, sesli görüşmeler ve yayınlar güvenli biçimde geri yüklenebilsin. Kullanıcıya bağlantı durumunu açıkça göster.	unchecked	MR-P8			
+D14-08-01	Kullanıcı deneyimi ve erişilebilirlik	Yayın kontrolleri kolay erişilebilir olsun.	unchecked	MR-P8 MR-13			
+D14-08-02	Kullanıcı deneyimi ve erişilebilirlik	Klavye kısayolları ve erişilebilirlik etiketleri eksiksiz olsun.	unchecked	MR-P8 MR-13			
+D14-08-03	Kullanıcı deneyimi ve erişilebilirlik	Tam ekran, yüzen pencere ve normal görünüm arasında güvenli geçiş sağla.	unchecked	MR-P8 MR-13			
+D14-08-04	Kullanıcı deneyimi ve erişilebilirlik	Çoklu monitör, HiDPI ve farklı ekran ölçeklendirmelerini destekle.	unchecked	MR-P8 MR-13			
+D14-08-05	Kullanıcı deneyimi ve erişilebilirlik	Açık, koyu, AMOLED ve diğer mevcut temalarda bütün medya bileşenlerini doğrula.	unchecked	MR-P8 MR-13			
+D14-08-06	Kullanıcı deneyimi ve erişilebilirlik	10 dil desteğini koru.	unchecked	MR-P8 MR-13			
+D14-08-07	Kullanıcı deneyimi ve erişilebilirlik	Hareket azaltma ve yüksek kontrast tercihlerini destekle.	unchecked	MR-P8 MR-13			
+D14-08-08	Kullanıcı deneyimi ve erişilebilirlik	Bridge'in özgün tasarım kimliğini geliştir; Discord'un birebir kopyasını oluşturma.	unchecked	MR-P8 MR-13			
+D14-09-01	Performans ve gerçek doğrulama / Aşağıdaki senaryoları gerçek ölçümlerle test et	1, 2, 4, 8 ve 16 eşzamanlı yayın.	unchecked	MR-P8 MR-8			
+D14-09-02	Performans ve gerçek doğrulama / Aşağıdaki senaryoları gerçek ölçümlerle test et	Uzun süreli sesli görüşme ve ekran paylaşımı.	unchecked	MR-P8 MR-8			
+D14-09-03	Performans ve gerçek doğrulama / Aşağıdaki senaryoları gerçek ölçümlerle test et	Yayın izlerken mesajlaşma ve oyun oynama.	unchecked	MR-P8 MR-8			
+D14-09-04	Performans ve gerçek doğrulama / Aşağıdaki senaryoları gerçek ölçümlerle test et	Düşük donanımlı bilgisayarlar.	unchecked	MR-P8 MR-8			
+D14-09-05	Performans ve gerçek doğrulama / Aşağıdaki senaryoları gerçek ölçümlerle test et	Entegre ve harici GPU'lar.	unchecked	MR-P8 MR-8			
+D14-09-06	Performans ve gerçek doğrulama / Aşağıdaki senaryoları gerçek ölçümlerle test et	Windows, Linux ve macOS.	unchecked	MR-P8 MR-8			
+D14-09-07	Performans ve gerçek doğrulama / Aşağıdaki senaryoları gerçek ölçümlerle test et	Gerçek kamera, mikrofon ve ekran paylaşımı.	unchecked	MR-P8 MR-8			
+D14-09-08	Performans ve gerçek doğrulama / Aşağıdaki senaryoları gerçek ölçümlerle test et	Gerçek cihazlar arası iletişim.	unchecked	MR-P8 MR-8			
+D14-09-09	Performans ve gerçek doğrulama / Aşağıdaki senaryoları gerçek ölçümlerle test et	Bellek sızıntısı, kaynak serbest bırakma ve uzun süreli kararlılık.	unchecked	MR-P8 MR-8			
+D14-09-10	Performans ve gerçek doğrulama	Sentetik test desenlerini gerçek kamera doğrulaması olarak kabul etme.	unchecked	MR-P8 MR-8			
+D14-09-11	Performans ve gerçek doğrulama	Önceki ve sonraki performans değerlerini karşılaştır. Mevcut performans hedeflerini, MEDIA-11 kabul kriterlerini ve güvenlik gereksinimlerini gevşetme.	unchecked	MR-P8 MR-8			
+D14-10-01	Geliştirme kuralları	Mevcut özellikleri incele; zaten doğru çalışan özellikleri gereksiz yere yeniden yazma.	unchecked	MR-P8 MR-14R			
+D14-10-02	Geliştirme kuralları	Eksiklikleri doğrudan gider; yalnızca rapor hazırlayıp bırakma.	unchecked	MR-P8 MR-14R			
+D14-10-03	Geliştirme kuralları	Sahte özellikler, göstermelik butonlar ve doğrulanmamış başarı durumları oluşturma.	unchecked	MR-P8 MR-14R			
+D14-10-04	Geliştirme kuralları	Rust + GPUI masaüstü mimarisini koru.	unchecked	MR-P8 MR-14R			
+D14-10-05	Geliştirme kuralları	Mevcut E2EE, gizlilik ve güvenlik sınırlarını koru.	unchecked	MR-P8 MR-14R			
+D14-10-06	Geliştirme kuralları	Derleme hatalarını ve uyarılarını gizleme.	unchecked	MR-P8 MR-14R			
+D14-10-07	Geliştirme kuralları	Testleri kaldırarak veya eşikleri düşürerek başarılı sonuç üretme.	unchecked	MR-P8 MR-14R			
+D14-10-08	Geliştirme kuralları	Mevcut aktif geliştirme dalında ilerle.	unchecked	MR-P8 MR-14R			
+D14-10-09	Geliştirme kuralları	Büyük ve tutarlı geliştirme paketleri oluştur.	unchecked	MR-P8 MR-14R			
+D14-10-10	Geliştirme kuralları	Normal geliştirme, test, commit ve push işlemleri için tekrar tekrar onay isteme.	unchecked	MR-P8 MR-14R			
+D14-10-11	Geliştirme kuralları	Ücretli, yıkıcı veya yetkilendirme gerektiren işlemlerde mevcut onay kurallarına uy.	unchecked	MR-P8 MR-14R			
+D14-10-12	Geliştirme kuralları	Bu yönergeyi ana gereksinim belgelerine ekle ve her maddenin durumunu takip et.	unchecked	MR-P8 MR-14R			
+D14-10-13	Geliştirme kuralları	Bu paket tamamlandığında durma. Önceden verilen bütün Bridge P7–P10 yönergelerine, oyunlara, 3B dünyaya, çalışma alanlarına, güvenliğe, mobil uygulamalara, altyapıya ve üretim hazırlığına kaldığın yerden devam et.	unchecked	MR-P8 MR-14R			
+D14-10-14	Geliştirme kuralları	Hedefimiz yalnızca güzel görünen bir iletişim uygulaması değil; düşük kaynak tüketen, yüksek performanslı, güvenli, özelleştirilebilir ve kapsamlı bir sosyal platform oluşturmaktır.	unchecked	MR-P8 MR-14R			
+D14-10-15	Geliştirme kuralları	Geliştirmeye devam et ve ilerleme raporlarını Türkçe sun.	unchecked	MR-P8 MR-14R			
