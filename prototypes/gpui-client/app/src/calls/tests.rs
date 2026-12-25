@@ -467,7 +467,7 @@ fn a_group_stops_ringing_when_nobody_is_left_in_it() {
 #[test]
 fn the_camera_opens_by_itself_only_for_who_asked_for_pictures() {
     let opened = |calls: &mut Calls| calls.step(media(1, Media::Opened(Ok(()))));
-    let camera = Do::Show(Some(CaptureTarget::AnyCamera));
+    let camera = Do::Show(Some(CaptureTarget::AnyCamera.into()));
     let mut calls = Calls::new(true, "u1");
     calls.step(Input::Cmd(Cmd::Start {
         whom: can(),
@@ -491,7 +491,7 @@ fn the_camera_opens_by_itself_only_for_who_asked_for_pictures() {
     }
     calls.step(rings);
     let show = |target| Input::Cmd(Cmd::Show { number: 1, target });
-    let early = calls.step(show(Some(CaptureTarget::AnyCamera)));
+    let early = calls.step(show(Some(CaptureTarget::AnyCamera.into())));
     assert!(early.is_empty(), "not before it is accepted");
     let todo = calls.step(Input::Cmd(Cmd::Accept { number: 1 }));
     assert!(todo.contains(&Do::Open(1, true)));
@@ -500,7 +500,7 @@ fn the_camera_opens_by_itself_only_for_who_asked_for_pictures() {
     let mut without = ringing();
     assert!(
         without
-            .step(show(Some(CaptureTarget::AnyCamera)))
+            .step(show(Some(CaptureTarget::AnyCamera.into())))
             .is_empty()
     );
 }

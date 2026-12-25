@@ -35,6 +35,7 @@ fn main() {
                 .compile("bridge_capture");
             for framework in [
                 "AVFoundation",
+                "AppKit",
                 "CoreGraphics",
                 "CoreMedia",
                 "CoreVideo",

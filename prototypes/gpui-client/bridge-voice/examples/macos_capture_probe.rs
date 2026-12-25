@@ -2,7 +2,8 @@
 //!
 //! usage: macos_capture_probe list
 //!        macos_capture_probe <screen|camera> [seconds] [index]
-//!        macos_capture_probe window PROGRAM [seconds]
+//!        macos_capture_probe <window|program> PROGRAM [seconds] [pictures a second]
+//!        macos_capture_probe part [seconds] [pictures a second]
 //!
 //! Prints figures only. No picture and no title of a window is written: the screen and the camera
 //! are private. Ends with 1 when nothing came or every picture was one plain colour.
@@ -11,7 +12,10 @@
 fn main() {
     use bridge_voice::video::{
         EncoderConfig, VideoSource, Vp8Encoder,
-        macos::{MacSource, Which, camera_allowed, list_cameras, list_screens, screen_allowed},
+        macos::{
+            MacSource, Which, Wish, camera_allowed, icon, list_cameras, list_screens,
+            screen_allowed, stills,
+        },
     };
     use std::time::{Duration, Instant};
 
@@ -35,9 +39,25 @@ fn main() {
             for camera in list_cameras() {
                 println!("camera {}", camera.name);
             }
-            for one in screens() {
-                println!("{:?} {:?} {}", one.which, one.size, one.program);
+            let all = screens();
+            for one in &all {
+                println!(
+                    "{:?} {:?} {} sign {}",
+                    one.which,
+                    one.size,
+                    one.program,
+                    icon(one.pid, 32).is_some()
+                );
             }
+            let small = all.iter().map(|one| Wish::new(one.which, (320, 200), 1));
+            let small: Vec<_> = small.collect();
+            let at = Instant::now();
+            let got = stills(&small).map(|all| all.iter().flatten().count());
+            println!(
+                "{got:?} small pictures of {} in {:?}",
+                small.len(),
+                at.elapsed()
+            );
             return;
         }
         Some("camera") => {
@@ -51,7 +71,28 @@ fn main() {
             let Some(which) = one.into_iter().nth(number(2, 0)) else {
                 give_up("no such screen".into())
             };
-            (MacSource::screen(which, full, 15), number(1, 5))
+            (MacSource::screen(&Wish::new(which, full, 15)), number(1, 5))
+        }
+        Some("program") => {
+            let of = text(1).unwrap_or_default();
+            let Some(one) = screens().into_iter().find(|s| s.program == of) else {
+                give_up(format!("no window of {of}"))
+            };
+            let wish = Wish::new(Which::App(one.pid), full, number(3, 15) as u32);
+            (MacSource::screen(&wish), number(2, 5))
+        }
+        Some("part") => {
+            let mut all = screens().into_iter().map(|s| s.which);
+            let Some(which) = all.find(|w| matches!(w, Which::Display(_))) else {
+                give_up("no screen".into())
+            };
+            let wish = Wish {
+                part: Some([0.25, 0.25, 0.5, 0.5]),
+                without_us: true,
+                without_notices: true,
+                ..Wish::new(which, full, number(2, 15) as u32)
+            };
+            (MacSource::screen(&wish), number(1, 5))
         }
         Some("window") => {
             let of = text(1).unwrap_or_default();
@@ -60,7 +101,10 @@ fn main() {
             let Some(one) = one else {
                 give_up(format!("no window of {of}"))
             };
-            (MacSource::screen(one.which, full, 15), number(2, 5))
+            (
+                MacSource::screen(&Wish::new(one.which, full, number(3, 15) as u32)),
+                number(2, 5),
+            )
         }
         _ => give_up("list, screen, camera or window".into()),
     };

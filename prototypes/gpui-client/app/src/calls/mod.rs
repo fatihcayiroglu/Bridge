@@ -15,7 +15,7 @@ use bridge_voice::video::VideoKind;
 use serde_json::{Value, json};
 
 use crate::i18n::{self, Msg};
-use crate::media::{CaptureStatus, CaptureTarget};
+use crate::media::{CaptureStatus, CaptureTarget, Share};
 use crate::messaging::ConvKey;
 use crate::state::{AppState, AudioLevels, Command, ConnState};
 
@@ -36,7 +36,7 @@ pub enum Cmd {
     /// Show the camera or a screen in a call with pictures, or nothing.
     Show {
         number: u64,
-        target: Option<CaptureTarget>,
+        target: Option<Share>,
     },
 }
 
@@ -146,7 +146,7 @@ pub(crate) enum Do {
     Candidate(String, Value),
     /// End the connection to one of them.
     Drop(String),
-    Show(Option<CaptureTarget>),
+    Show(Option<Share>),
     Ring(bool),
     /// Tell when this call has been in this phase for so many seconds.
     Wait(u64, Phase, u64),
@@ -545,7 +545,7 @@ impl Calls {
         };
         // Who asks for a call with pictures wants to be seen. Who answers decides it for themself.
         if now.call.video && !now.call.incoming {
-            todo.push(Do::Show(Some(CaptureTarget::AnyCamera)));
+            todo.push(Do::Show(Some(CaptureTarget::AnyCamera.into())));
         }
         todo
     }
@@ -647,7 +647,7 @@ impl AppState {
     }
 
     /// Show the camera, a screen or nothing in the call.
-    pub fn show_in_call(&mut self, target: Option<CaptureTarget>) -> Vec<Command> {
+    pub fn show_in_call(&mut self, target: Option<Share>) -> Vec<Command> {
         let Some(call) = self.call.as_ref().filter(|_| self.call_has_pictures()) else {
             return vec![];
         };

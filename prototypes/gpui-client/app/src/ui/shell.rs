@@ -42,6 +42,8 @@ pub(crate) struct Shell {
     pub(super) overlay_from: gpui::Bounds<Pixels>,
     pub(super) menu_focus: FocusHandle,
     pub(super) palette_field: Entity<TextField>,
+    pub(super) share_field: Entity<TextField>,
+    pub(super) picker: Option<share::Picker>,
     /// What had the keyboard before.
     pub(super) back_to: Option<FocusHandle>,
     pub(super) side: Vec<SideRow>,
@@ -62,6 +64,22 @@ impl Shell {
             f.defer_submit_clear = true;
             f
         });
+        let share_field = cx.new(|cx| {
+            let mut f = TextField::new(cx);
+            f.placeholder = i18n::t(Msg::ShareSearch).into();
+            f.multiline = false;
+            f.bare = true;
+            f.model.max_chars = Some(100);
+            f.defer_submit_clear = true;
+            f
+        });
+        cx.subscribe(&share_field, |v, _, event: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Changed = event {
+                v.shell.overlay_at = 0;
+                cx.notify();
+            }
+        })
+        .detach();
         cx.subscribe(&palette_field, |v, _, event: &TextFieldEvent, cx| {
             if let TextFieldEvent::Changed = event {
                 v.shell.overlay_at = 0;
@@ -79,6 +97,8 @@ impl Shell {
             overlay_from: Default::default(),
             menu_focus: cx.focus_handle(),
             palette_field,
+            share_field,
+            picker: None,
             back_to: None,
             side: vec![],
             center: Default::default(),

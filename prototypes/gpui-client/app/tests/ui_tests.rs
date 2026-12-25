@@ -4057,7 +4057,7 @@ mod presses {
         assert_eq!(h.button("Kamera").is_some(), video);
         if let Some(camera) = h.button("Kamera") {
             h.ask(camera, Action::Click);
-            assert_eq!(h.drain(), show(Some(CaptureTarget::AnyCamera)));
+            assert_eq!(h.drain(), show(Some(CaptureTarget::AnyCamera.into())));
             h.feed(now(&["Can"], Some(VideoKind::Camera)));
             let camera = h.button("Kamerayı kapat").unwrap();
             h.ask(camera, Action::Click);
@@ -4075,6 +4075,67 @@ mod presses {
             h.view
                 .read_with(h.cx, |v, _| v.state.capture_error.is_none())
         );
+    }
+
+    #[gpui::test]
+    fn what_is_shared_is_chosen_first_and_looked_for_by_name(cx: &mut TestAppContext) {
+        use bridge_gpui_client::media::{
+            CaptureAction, CaptureChoice, CaptureChoices, CaptureTarget,
+        };
+        use bridge_gpui_client::state::{VoicePhase, VoiceUi};
+        if !bridge_voice::video::VIDEO_CODEC_BUILT {
+            return;
+        }
+        let mut h = with_messages(cx);
+        let room = json!({"_id": "v1", "serverId": "s1", "name": "ses", "type": "voice"});
+        let room: Channel = serde_json::from_value(room).unwrap();
+        let joined = h.view.update(h.cx, |v, _| {
+            v.state.channels.get_mut("s1").unwrap().push(room);
+            v.state.join_voice("v1")
+        });
+        let attempt = joined.iter().find_map(|c| match c {
+            Command::JoinVoice { attempt, .. } => Some(*attempt),
+            _ => None,
+        });
+        let attempt = attempt.expect("there is a voice channel");
+        h.feed(NetEvent::Voice {
+            attempt,
+            status: VoiceUi {
+                channel_id: "v1".into(),
+                phase: VoicePhase::Connected,
+                sent_frames: 0,
+                peers: 1,
+                received_rtp: 0,
+                lost_rtp: 0,
+            },
+        });
+        let open = h.button("Kamera ve ekran").expect("the button");
+        h.ask(open, Action::Click);
+        let camera = CaptureChoice::new(CaptureTarget::AnyCamera, "Masa", None);
+        h.feed(NetEvent::CaptureTargets(CaptureChoices {
+            choices: vec![camera],
+            errors: vec![],
+        }));
+        assert!(h.button("Paylaşmaya başla").is_none(), "nothing is chosen");
+        let cameras = h.button("Kameralar (1)").expect("the cameras");
+        h.ask(cameras, Action::Click);
+        h.keys("x y z");
+        assert!(h.button("Masa").is_none(), "it does not answer the search");
+        h.keys("backspace backspace backspace m a s");
+        let camera = h.button("Masa").expect("it answers the search");
+        h.drain();
+        h.ask(camera, Action::Click);
+        assert!(h.button("Kameramı önizle").is_some(), "it is still off");
+        let sent = h.drain();
+        let started = |c: &Command| matches!(c, Command::Capture { .. });
+        assert!(!sent.iter().any(started), "choosing is not sharing");
+        let start = h.button("Paylaşmaya başla").expect("the start");
+        h.ask(start, Action::Click);
+        let action = CaptureAction::Start(CaptureTarget::AnyCamera.into());
+        assert!(h.drain().contains(&Command::Capture { attempt, action }));
+        assert!(h.button("Paylaşmaya başla").is_none(), "it closes itself");
+        h.view
+            .read_with(h.cx, |v, _| assert!(v.state.capture_error.is_none()));
     }
 
     #[gpui::test]

@@ -67,6 +67,7 @@ mod message;
 pub mod modules;
 mod notices;
 mod room;
+mod share;
 mod shell;
 #[cfg(feature = "shots")]
 pub mod shots;
@@ -2649,6 +2650,7 @@ impl ClientView {
         let notice = self.state.inbox.notice.clone();
         let editing = self.state.inbox.editing.is_some();
         self.tidy_overlay(window, cx);
+        self.mind_picker(window, cx);
         let videos = self.videos(window, cx);
         // Warnings, the call and the voice channel stay: they are above the pictures.
         let only = self.only_pictures();

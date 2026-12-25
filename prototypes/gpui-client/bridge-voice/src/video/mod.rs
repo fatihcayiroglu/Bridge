@@ -48,6 +48,10 @@ pub trait VideoSource: Send {
     fn fps(&self) -> u32;
     /// Size of the pictures this source produces (even dimensions).
     fn size(&self) -> (u32, u32);
+    /// How many kilobits a second its pictures may take; `None`: what is usual for its kind.
+    fn bitrate_kbps(&self) -> Option<u32> {
+        None
+    }
 }
 
 /// Receives decoded remote video. Called on a decode thread (never the UI thread): implementations

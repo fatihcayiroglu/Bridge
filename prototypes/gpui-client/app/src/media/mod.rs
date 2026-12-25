@@ -1,0 +1,678 @@
+//! Capture choices are refreshed from the OS and opened only after an explicit
+//! share action. The selected target is revalidated by the capture backend.
+
+use bridge_voice::video::{I420Frame, VideoKind, VideoSource};
+
+pub(crate) mod previews;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum CaptureTarget {
+    /// The camera that the system gives first.
+    AnyCamera,
+    #[cfg(target_os = "windows")]
+    Camera(bridge_voice::video::windows::CameraSelection),
+    #[cfg(target_os = "windows")]
+    Monitor(bridge_voice::video::windows::MonitorSelection),
+    #[cfg(target_os = "windows")]
+    Window(bridge_voice::video::windows::WindowSelection),
+    #[cfg(target_os = "linux")]
+    DesktopPortal,
+    #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
+    MacCamera(String),
+    #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
+    MacScreen(bridge_voice::video::macos::Which),
+    /// The system has to allow it before it says what there is.
+    #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
+    MacAskScreen,
+}
+
+impl CaptureTarget {
+    pub(crate) fn kind(&self) -> VideoKind {
+        match self {
+            #[cfg(target_os = "windows")]
+            Self::Camera(_) => VideoKind::Camera,
+            #[cfg(target_os = "windows")]
+            Self::Monitor(_) | Self::Window(_) => VideoKind::Screen,
+            #[cfg(target_os = "linux")]
+            Self::DesktopPortal => VideoKind::Screen,
+            #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
+            Self::MacScreen(_) | Self::MacAskScreen => VideoKind::Screen,
+            #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
+            Self::MacCamera(_) => VideoKind::Camera,
+            Self::AnyCamera => VideoKind::Camera,
+        }
+    }
+}
+
+/// Where a choice stands in the window for choosing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Tab {
+    Screens,
+    Programs,
+    Windows,
+    Cameras,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CaptureChoice {
+    pub target: CaptureTarget,
+    pub name: String,
+    /// The program of a window, where it is known: its name and its process.
+    pub program: Option<(String, i32)>,
+    /// In pixels, where it is known.
+    pub size: Option<(u32, u32)>,
+}
+
+impl CaptureChoice {
+    pub fn new(target: CaptureTarget, name: impl Into<String>, size: Option<(u32, u32)>) -> Self {
+        Self {
+            target,
+            name: name.into(),
+            program: None,
+            size,
+        }
+    }
+
+    pub(crate) fn tab(&self) -> Tab {
+        match &self.target {
+            #[cfg(target_os = "windows")]
+            CaptureTarget::Window(_) => Tab::Windows,
+            #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
+            CaptureTarget::MacScreen(bridge_voice::video::macos::Which::Window(_)) => Tab::Windows,
+            #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
+            CaptureTarget::MacScreen(bridge_voice::video::macos::Which::App(_)) => Tab::Programs,
+            other if other.kind() == VideoKind::Camera => Tab::Cameras,
+            _ => Tab::Screens,
+        }
+    }
+
+    /// Whether a part of it can be shared, and Bridge left out of it.
+    pub(crate) fn whole_screen(&self) -> bool {
+        #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
+        return matches!(
+            self.target,
+            CaptureTarget::MacScreen(bridge_voice::video::macos::Which::Display(_))
+        );
+        #[cfg(not(all(target_os = "macos", feature = "macos-vp8")))]
+        false
+    }
+}
+
+/// Whether this system makes the pictures as small as they are asked for. Elsewhere a screen or a
+/// camera is sent as large as it is.
+pub(crate) const SIZES: bool = cfg!(all(target_os = "macos", feature = "macos-vp8"));
+
+/// How high the pictures are at most, and how many a second.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Size {
+    pub high: u32,
+    pub fps: u32,
+}
+
+pub(crate) const HEIGHTS: [u32; 6] = [360, 480, 720, 1080, 1440, 2160];
+pub(crate) const RATES: [u32; 4] = [15, 24, 30, 60];
+
+impl Size {
+    /// What is sent of something this large: a picture is made smaller, never larger.
+    pub(crate) fn of(self, size: (u32, u32)) -> (u32, u32) {
+        let (wide, high) = (f64::from(size.0.max(2)), f64::from(size.1.max(2)));
+        let most = f64::from(self.high);
+        let less = if SIZES {
+            (most / high).min(most * 16. / 9. / wide).min(1.)
+        } else {
+            1.
+        };
+        let even = |n: f64| ((n * less) as u32).max(2) & !1;
+        (even(wide), even(high))
+    }
+
+    /// Enough for pictures of this size, and not more than the server plans for a screen
+    /// (`MEDIASOUP_SCREEN_BITRATE`).
+    pub(crate) fn kbps(self, size: (u32, u32)) -> u32 {
+        let points = f64::from(size.0) * f64::from(size.1) * f64::from(self.fps);
+        ((points * 0.048 / 1000.) as u32).clamp(300, 2500)
+    }
+}
+
+/// How something is shared. It is remembered on this computer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct How {
+    pub screen: Size,
+    pub camera: Size,
+    /// Of a whole screen: leave out Bridge itself, and the notes of the system.
+    pub without_us: bool,
+    pub without_notices: bool,
+    /// Whether this person sees their own camera as in a mirror. The others never do.
+    pub mirror: bool,
+}
+
+impl Default for How {
+    fn default() -> Self {
+        Self {
+            screen: Size {
+                high: 1080,
+                fps: 15,
+            },
+            camera: Size { high: 540, fps: 30 },
+            without_us: true,
+            without_notices: true,
+            mirror: true,
+        }
+    }
+}
+
+impl How {
+    pub(crate) fn size(&self, kind: VideoKind) -> Size {
+        match kind {
+            VideoKind::Camera => self.camera,
+            VideoKind::Screen => self.screen,
+        }
+    }
+
+    pub(crate) fn kept(&self) -> serde_json::Value {
+        let size = |size: Size| serde_json::json!([size.high, size.fps]);
+        serde_json::json!({
+            "screen": size(self.screen),
+            "camera": size(self.camera),
+            "withoutBridge": self.without_us,
+            "withoutNotices": self.without_notices,
+            "mirror": self.mirror,
+        })
+    }
+
+    /// What was kept, as far as it makes sense.
+    pub(crate) fn from_kept(kept: &serde_json::Value) -> Self {
+        let usual = Self::default();
+        let size = |key: &str, usual: Size| {
+            let one = |at: usize, all: &[u32], usual: u32| {
+                let n = kept[key][at].as_u64().and_then(|n| u32::try_from(n).ok());
+                n.filter(|n| all.contains(n)).unwrap_or(usual)
+            };
+            let heights = [&HEIGHTS[..], &[540]].concat();
+            Size {
+                high: one(0, &heights, usual.high),
+                fps: one(1, &RATES, usual.fps),
+            }
+        };
+        let flag = |key: &str| kept[key].as_bool().unwrap_or(true);
+        Self {
+            screen: size("screen", usual.screen),
+            camera: size("camera", usual.camera),
+            without_us: flag("withoutBridge"),
+            without_notices: flag("withoutNotices"),
+            mirror: flag("mirror"),
+        }
+    }
+}
+
+/// What is shared, and how.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Share {
+    pub target: CaptureTarget,
+    pub how: How,
+    /// Only this part of a screen, in thousandths: from the left, from the top, how wide, how high.
+    pub part: Option<[u16; 4]>,
+}
+
+impl From<CaptureTarget> for Share {
+    fn from(target: CaptureTarget) -> Self {
+        Self {
+            target,
+            how: How::default(),
+            part: None,
+        }
+    }
+}
+
+/// A source that says how much its pictures may take.
+struct Rated {
+    source: Box<dyn VideoSource>,
+    size: Size,
+}
+
+impl VideoSource for Rated {
+    fn next_frame(&mut self) -> Option<I420Frame> {
+        self.source.next_frame()
+    }
+    fn fps(&self) -> u32 {
+        self.source.fps()
+    }
+    fn size(&self) -> (u32, u32) {
+        self.source.size()
+    }
+    fn bitrate_kbps(&self) -> Option<u32> {
+        Some(self.size.kbps(self.source.size()))
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct CaptureChoices {
+    pub choices: Vec<CaptureChoice>,
+    pub errors: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CaptureAction {
+    Start(Share),
+    Stop(VideoKind),
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CaptureStatus {
+    pub camera: bool,
+    pub screen: bool,
+}
+
+impl CaptureStatus {
+    pub(crate) fn active(self, kind: VideoKind) -> bool {
+        match kind {
+            VideoKind::Camera => self.camera,
+            VideoKind::Screen => self.screen,
+        }
+    }
+}
+
+pub(crate) fn discover() -> CaptureChoices {
+    if !bridge_voice::video::VIDEO_CODEC_BUILT {
+        return CaptureChoices::default();
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use bridge_voice::video::windows::{list_cameras, list_screens, list_windows};
+        let mut result = CaptureChoices::default();
+        match list_cameras() {
+            Ok(cameras) => result.choices.extend(cameras.into_iter().map(|camera| {
+                CaptureChoice::new(CaptureTarget::Camera(camera.selection), camera.name, None)
+            })),
+            Err(error) => result.errors.push(error),
+        }
+        match list_screens() {
+            Ok(screens) => result.choices.extend(screens.into_iter().map(|screen| {
+                let target = CaptureTarget::Monitor(screen.selection);
+                CaptureChoice::new(target, screen.name, Some(screen.size))
+            })),
+            Err(error) => result.errors.push(error),
+        }
+        match list_windows() {
+            Ok(windows) => result.choices.extend(windows.into_iter().map(|window| {
+                let target = CaptureTarget::Window(window.selection);
+                CaptureChoice::new(target, window.title, Some(window.size))
+            })),
+            Err(error) => result.errors.push(error),
+        }
+        result
+    }
+    #[cfg(target_os = "linux")]
+    {
+        use crate::i18n::{Msg, t};
+        // The desktop asks which one, and whether.
+        let camera = bridge_voice::video::portal::camera_present()
+            .then(|| CaptureChoice::new(CaptureTarget::AnyCamera, t(Msg::SystemCamera), None));
+        let screen = CaptureChoice::new(CaptureTarget::DesktopPortal, t(Msg::ScreenPick), None);
+        CaptureChoices {
+            choices: camera.into_iter().chain([screen]).collect(),
+            errors: vec![],
+        }
+    }
+    #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
+    return mac::discover();
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "windows",
+        all(target_os = "macos", feature = "macos-vp8")
+    )))]
+    CaptureChoices::default()
+}
+
+/// One small picture of each of these, where this system can take them.
+fn stills(targets: &[CaptureTarget]) -> Vec<Option<I420Frame>> {
+    #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
+    return mac::stills(targets);
+    #[cfg(not(all(target_os = "macos", feature = "macos-vp8")))]
+    vec![None; targets.len()]
+}
+
+/// The sign of a program, where this system gives it.
+fn sign(pid: i32) -> Option<std::sync::Arc<gpui::RenderImage>> {
+    #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
+    return mac::sign(pid);
+    #[cfg(not(all(target_os = "macos", feature = "macos-vp8")))]
+    {
+        let _ = pid;
+        None
+    }
+}
+
+pub(crate) fn open(
+    share: Share,
+    cancelled: impl Fn() -> bool,
+) -> Result<Box<dyn VideoSource>, String> {
+    if cancelled() {
+        return Err("capture cancelled".into());
+    }
+    let size = share.how.size(share.target.kind());
+    let source = open_as_asked(share, cancelled)?;
+    Ok(Box::new(Rated { source, size }))
+}
+
+fn open_as_asked(
+    share: Share,
+    cancelled: impl Fn() -> bool,
+) -> Result<Box<dyn VideoSource>, String> {
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    let (fps, target) = (share.how.size(share.target.kind()).fps, share.target);
+    #[cfg(target_os = "windows")]
+    {
+        use bridge_voice::video::windows::{MfCameraSource, WgcSource, list_cameras};
+        match target {
+            CaptureTarget::AnyCamera => {
+                let first = list_cameras()?.into_iter().next();
+                let first = first.ok_or(crate::i18n::t(crate::i18n::Msg::NoCamera))?;
+                Ok(Box::new(MfCameraSource::open_selected(
+                    &first.selection,
+                    fps,
+                )?))
+            }
+            CaptureTarget::Camera(id) => Ok(Box::new(MfCameraSource::open_selected(&id, fps)?)),
+            CaptureTarget::Monitor(id) => Ok(Box::new(WgcSource::monitor(&id, fps)?)),
+            CaptureTarget::Window(id) => Ok(Box::new(WgcSource::window(&id, fps)?)),
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        use bridge_voice::video::{
+            pipewire::PipeWireSource,
+            portal::{PortalSession, SourceTypes, camera_until},
+        };
+        match target {
+            CaptureTarget::AnyCamera => {
+                let camera = camera_until(&cancelled).map_err(|error| error.to_string())?;
+                let source = PipeWireSource::open(camera, fps, "Camera");
+                Ok(Box::new(source.map_err(|error| error.to_string())?))
+            }
+            CaptureTarget::DesktopPortal => {
+                let portal = PortalSession::start_until(SourceTypes::Any, &cancelled)
+                    .map_err(|error| error.to_string())?;
+                if cancelled() {
+                    return Err("capture cancelled".into());
+                }
+                let node = portal.target().map_err(|error| error.to_string())?;
+                let source =
+                    PipeWireSource::open(node, fps, "Screen").map_err(|error| error.to_string())?;
+                Ok(Box::new(PortalSource { source, portal }))
+            }
+        }
+    }
+    #[cfg(all(target_os = "macos", feature = "macos-vp8"))]
+    return mac::open(share, cancelled);
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "windows",
+        all(target_os = "macos", feature = "macos-vp8")
+    )))]
+    {
+        let _ = cancelled;
+        match share.target {
+            CaptureTarget::AnyCamera => Err(crate::i18n::t(crate::i18n::Msg::NoCamera).into()),
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+struct PortalSource {
+    source: bridge_voice::video::pipewire::PipeWireSource,
+    portal: bridge_voice::video::portal::PortalSession,
+}
+
+#[cfg(target_os = "linux")]
+impl VideoSource for PortalSource {
+    fn next_frame(&mut self) -> Option<bridge_voice::video::I420Frame> {
+        if self.portal.is_closed() {
+            return None;
+        }
+        let frame = self.source.next_frame()?;
+        (!self.portal.is_closed()).then_some(frame)
+    }
+    fn fps(&self) -> u32 {
+        self.source.fps()
+    }
+    fn size(&self) -> (u32, u32) {
+        self.source.size()
+    }
+}
+#[cfg(all(target_os = "macos", feature = "macos-vp8"))]
+mod mac {
+    use std::time::Duration;
+
+    use bridge_voice::video::{
+        I420Frame, VideoSource,
+        macos::{self, Allowed, GONE, MacSource, Screen, Which, Wish},
+    };
+
+    use super::{CaptureChoice, CaptureChoices, CaptureTarget, Share};
+    use crate::i18n::{Msg, t, tf};
+
+    /// Small pictures while somebody chooses, and the signs of programs.
+    const SMALL: (u32, u32) = (320, 200);
+    const SIGN: u32 = 64;
+
+    pub(super) fn discover() -> CaptureChoices {
+        let cameras = macos::list_cameras().into_iter();
+        let mut choices: Vec<_> = cameras
+            .map(|camera| {
+                CaptureChoice::new(CaptureTarget::MacCamera(camera.id), camera.name, None)
+            })
+            .collect();
+        // Whoever only wants the camera is not asked about the screen.
+        if !macos::screen_allowed() {
+            choices.push(CaptureChoice::new(
+                CaptureTarget::MacAskScreen,
+                t(Msg::ScreenPick),
+                None,
+            ));
+            return CaptureChoices {
+                choices,
+                errors: vec![],
+            };
+        }
+        let (screens, errors) = match macos::list_screens() {
+            Ok(screens) => (screens, vec![]),
+            Err(why) => (vec![], vec![said(why)]),
+        };
+        choices.extend(named(screens));
+        CaptureChoices { choices, errors }
+    }
+
+    /// Screens by number, windows by their title, and every program that has one.
+    pub(super) fn named(screens: Vec<Screen>) -> Vec<CaptureChoice> {
+        let (mut number, mut programs) = (0, Vec::<CaptureChoice>::new());
+        let mut choices = vec![];
+        for screen in screens {
+            let program = (screen.program, screen.pid);
+            let name = match screen.which {
+                Which::Display(_) => {
+                    number += 1;
+                    tf(Msg::ScreenNumber, &[("n", &number.to_string())])
+                }
+                _ => screen.title,
+            };
+            let window = !matches!(screen.which, Which::Display(_));
+            let target = CaptureTarget::MacScreen(screen.which);
+            let mut choice = CaptureChoice::new(target, name, Some(screen.size));
+            if window {
+                let target = CaptureTarget::MacScreen(Which::App(program.1));
+                if !programs.iter().any(|p| p.target == target) {
+                    let mut whole = CaptureChoice::new(target, program.0.clone(), None);
+                    whole.program = Some(program.clone());
+                    programs.push(whole);
+                }
+                choice.program = Some(program);
+            }
+            choices.push(choice);
+        }
+        choices.extend(programs);
+        choices
+    }
+
+    pub(super) fn stills(targets: &[CaptureTarget]) -> Vec<Option<I420Frame>> {
+        let wish = |target: &CaptureTarget| match target {
+            CaptureTarget::MacScreen(which) => Some(Wish::new(*which, SMALL, 1)),
+            _ => None,
+        };
+        let wishes: Vec<_> = targets.iter().map(wish).collect();
+        let some: Vec<_> = wishes.iter().flatten().copied().collect();
+        let taken = if some.is_empty() || !macos::screen_allowed() {
+            vec![]
+        } else {
+            macos::stills(&some).unwrap_or_default()
+        };
+        let mut taken = taken.into_iter();
+        let one = |wish: Option<Wish>| wish.and_then(|_| taken.next().flatten());
+        wishes.into_iter().map(one).collect()
+    }
+
+    pub(super) fn sign(pid: i32) -> Option<std::sync::Arc<gpui::RenderImage>> {
+        let sign = image::RgbaImage::from_raw(SIGN, SIGN, macos::icon(pid, SIGN)?)?;
+        let sign = gpui::RenderImage::new(vec![image::Frame::new(sign)]);
+        Some(std::sync::Arc::new(sign))
+    }
+
+    fn said(why: String) -> String {
+        match why.as_str() {
+            GONE => t(Msg::CaptureGone).into(),
+            _ => tf(Msg::CaptureFailed, &[("why", &why)]),
+        }
+    }
+
+    pub(super) fn open(
+        share: Share,
+        cancelled: impl Fn() -> bool,
+    ) -> Result<Box<dyn VideoSource>, String> {
+        let size = share.how.size(share.target.kind());
+        let source = match share.target.clone() {
+            CaptureTarget::MacAskScreen => {
+                macos::ask_screen();
+                return Err(t(Msg::ScreenNotAllowed).into());
+            }
+            CaptureTarget::MacScreen(which) => {
+                if !macos::screen_allowed() {
+                    return Err(t(Msg::ScreenNotAllowed).into());
+                }
+                MacSource::screen(&Wish {
+                    part: share.part.map(|part| part.map(|n| f64::from(n) / 1000.)),
+                    without_us: share.how.without_us,
+                    without_notices: share.how.without_notices,
+                    ..Wish::new(which, (size.high * 16 / 9, size.high), size.fps)
+                })
+            }
+            CaptureTarget::AnyCamera | CaptureTarget::MacCamera(_) => {
+                if macos::list_cameras().is_empty() {
+                    return Err(t(Msg::NoCamera).into());
+                }
+                if macos::camera_allowed() == Allowed::NotAsked {
+                    macos::ask_camera();
+                }
+                while macos::camera_allowed() == Allowed::NotAsked {
+                    if cancelled() {
+                        return Err("capture cancelled".into());
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+                if macos::camera_allowed() != Allowed::Yes {
+                    return Err(t(Msg::CameraNotAllowed).into());
+                }
+                let id = match &share.target {
+                    CaptureTarget::MacCamera(id) => Some(id.as_str()),
+                    _ => None,
+                };
+                MacSource::camera(id, size.high, size.fps)
+            }
+        };
+        let source = source.map_err(said)?;
+        // Dropping it ends the capture.
+        if cancelled() {
+            return Err("capture cancelled".into());
+        }
+        Ok(Box::new(source))
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::super::Tab;
+        use super::*;
+
+        #[test]
+        fn screens_have_numbers_and_every_program_is_there_once() {
+            let one = |which, title: &str, program: &str, pid| Screen {
+                which,
+                title: title.into(),
+                program: program.into(),
+                pid,
+                size: (800, 600),
+            };
+            let list = named(vec![
+                one(Which::Display(7), "", "", 0),
+                one(Which::Display(9), "", "", 0),
+                one(Which::Window(3), "Plan", "Notes", 40),
+                one(Which::Window(4), "List", "Notes", 40),
+                one(Which::Window(5), "Sky", "Paint", 41),
+            ]);
+            let of = |tab| -> Vec<_> {
+                let list = list.iter().filter(|c| c.tab() == tab);
+                list.map(|c| c.name.as_str()).collect()
+            };
+            let screen = |n: &str| tf(Msg::ScreenNumber, &[("n", n)]);
+            assert_eq!(of(Tab::Screens), [screen("1"), screen("2")]);
+            assert_eq!(of(Tab::Windows), ["Plan", "List", "Sky"]);
+            assert_eq!(of(Tab::Programs), ["Notes", "Paint"]);
+            assert!(list[1].whole_screen() && !list[2].whole_screen());
+            assert_eq!(list[2].program, Some(("Notes".into(), 40)));
+        }
+
+        #[test]
+        fn nothing_is_opened_for_a_window_that_is_not_there() {
+            let gone = CaptureTarget::MacScreen(Which::Window(u32::MAX));
+            let why = open(gone.into(), || false).err().expect("no such window");
+            // Where the system does not let this program look, it says that instead.
+            assert!(
+                [t(Msg::CaptureGone), t(Msg::ScreenNotAllowed)].contains(&why.as_str()),
+                "{why}"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_is_never_made_larger_and_never_costs_more_than_planned() {
+        let size = |high, fps| Size { high, fps };
+        if SIZES {
+            assert_eq!(size(1080, 15).of((3420, 2224)), (1660, 1080));
+            assert_eq!(size(720, 15).of((5120, 1440)), (1280, 360));
+        }
+        assert_eq!(size(2160, 15).of((801, 601)), (800, 600));
+        assert_eq!(size(1080, 15).kbps((1920, 1080)), 1492);
+        assert_eq!(size(2160, 60).kbps((3840, 2160)), 2500);
+        assert_eq!(size(360, 15).kbps((200, 100)), 300);
+    }
+
+    #[test]
+    fn what_is_remembered_makes_sense_or_is_the_usual() {
+        let screen = Size {
+            high: 1440,
+            fps: 60,
+        };
+        let how = How {
+            screen,
+            without_us: false,
+            ..How::default()
+        };
+        assert_eq!(How::from_kept(&how.kept()), how);
+        let odd = serde_json::json!({ "screen": [99999, 7], "camera": "x", "mirror": 3 });
+        assert_eq!(How::from_kept(&odd), How::default());
+        assert_eq!(How::from_kept(&serde_json::Value::Null), How::default());
+    }
+}

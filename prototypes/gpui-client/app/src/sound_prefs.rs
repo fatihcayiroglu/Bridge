@@ -1,5 +1,5 @@
 //! What this computer remembers about sound: which microphone and speaker were chosen, whether one
-//! talks by holding a key, and how loud the soundboard is. Whether one is muted is not kept.
+//! talks by holding a key, how loud the soundboard is, and how a screen is shared. Whether one is muted is not kept.
 
 use std::path::PathBuf;
 
@@ -36,6 +36,7 @@ impl AppState {
             Some((user.clone(), percent as u8))
         });
         self.voice_prefs.volumes = volumes.collect();
+        self.share_how = crate::media::How::from_kept(&kept["share"]);
         let loudness = LOUDNESS.into_iter().find(|p| kept["soundboard"] == *p);
         self.sound_loudness = loudness.map_or_else(Loudness::default, Loudness);
         self.prefs_changed()
@@ -43,6 +44,11 @@ impl AppState {
 
     pub fn choose_loudness(&mut self, loudness: Loudness) {
         self.sound_loudness = loudness;
+        self.keep_sound();
+    }
+
+    pub(crate) fn share_like(&mut self, change: impl FnOnce(&mut crate::media::How)) {
+        change(&mut self.share_how);
         self.keep_sound();
     }
 
@@ -62,6 +68,7 @@ impl AppState {
             "pushToTalk": self.voice_prefs.push_to_talk,
             "soundboard": self.sound_loudness.0,
             "people": self.voice_prefs.volumes,
+            "share": self.share_how.kept(),
         });
         if let Err(why) = bridge_shell::fsutil::write_atomic(file, kept.to_string().as_bytes()) {
             eprintln!("the choices about sound could not be kept: {why}");
@@ -99,6 +106,7 @@ mod tests {
         s.toggle_push_to_talk();
         s.toggle_mute();
         s.choose_loudness(Loudness(25));
+        s.share_like(|how| how.mirror = false);
         s.set_volume_of("ada", 50);
         s.set_volume_of("bob", 150);
         s.set_volume_of("bob", 100);
@@ -111,6 +119,7 @@ mod tests {
         assert_eq!(later.sound_loudness, Loudness(25));
         assert_eq!((later.volume_of("ada"), later.volume_of("bob")), (50, 100));
         assert_eq!(later.voice_prefs.volumes.len(), 1);
+        assert!(!later.share_how.mirror && later.share_how.without_us);
         // Not plugged in now: the system's own, and the chosen one when it is back.
         later.apply(devices(&["mic"]));
         assert_eq!(later.voice_prefs.input_device, None);

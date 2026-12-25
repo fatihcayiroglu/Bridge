@@ -288,6 +288,7 @@ pub(crate) struct Preview {
     to: Arc<VideoSessionSink>,
     id: String,
     kind: VideoKind,
+    mirror: bool,
     pictures: u64,
 }
 
@@ -296,6 +297,7 @@ impl Preview {
         source: Box<dyn VideoSource>,
         to: Arc<VideoSessionSink>,
         kind: VideoKind,
+        mirror: bool,
     ) -> Self {
         // A picture that has ended does not come back under the same name. '~' sorts after the
         // names that the server gives.
@@ -305,6 +307,7 @@ impl Preview {
             to,
             id: format!("~me-{}", SHOWN.fetch_add(1, Ordering::Relaxed)),
             kind,
+            mirror,
             pictures: 0,
         }
     }
@@ -315,7 +318,10 @@ impl VideoSource for Preview {
         let frame = self.source.next_frame()?;
         // A third of them is enough to see oneself.
         if self.pictures.is_multiple_of(3) {
-            self.to.on_video_frame(&self.id, self.kind, &frame);
+            match self.mirror {
+                true => (self.to).on_video_frame(&self.id, self.kind, &frame.clone().mirrored()),
+                false => self.to.on_video_frame(&self.id, self.kind, &frame),
+            }
         }
         self.pictures += 1;
         Some(frame)
@@ -325,6 +331,9 @@ impl VideoSource for Preview {
     }
     fn size(&self) -> (u32, u32) {
         self.source.size()
+    }
+    fn bitrate_kbps(&self) -> Option<u32> {
+        self.source.bitrate_kbps()
     }
 }
 

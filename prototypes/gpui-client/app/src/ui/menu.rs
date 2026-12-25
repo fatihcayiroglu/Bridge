@@ -39,6 +39,8 @@ pub(crate) enum Overlay {
         user: String,
         picture: Option<String>,
     },
+    /// Choosing a screen, a window or a camera to share.
+    Share,
 }
 
 pub(super) type Run = Rc<dyn Fn(&mut ClientView, &mut Window, &mut Context<ClientView>)>;
@@ -141,7 +143,7 @@ fn plain(text: &str) -> String {
 }
 
 /// How well `label` answers `query`; less is better.
-fn rank(label: &str, query: &str) -> Option<usize> {
+pub(super) fn rank(label: &str, query: &str) -> Option<usize> {
     let (label, query) = (plain(label), plain(query));
     let query = query.trim();
     if query.is_empty() {
@@ -175,12 +177,15 @@ impl ClientView {
             Overlay::Modules => "modules".into(),
             Overlay::Watch => "watch-menu".into(),
             Overlay::Person { from, .. } => from.clone(),
+            Overlay::Share => "room-pictures".into(),
         };
         // Where the button was drawn last: the next frame is not on screen yet.
         self.shell.overlay_from = self.press_bounds(&opener).unwrap_or_default();
         let field = self.shell.palette_field.read(cx).focus_handle(cx);
+        let search = self.shell.share_field.read(cx).focus_handle(cx);
         let focus = match what {
             Overlay::Palette => &field,
+            Overlay::Share => &search,
             _ => &self.shell.menu_focus,
         };
         window.focus(focus);
@@ -205,6 +210,13 @@ impl ClientView {
 
     /// An overlay whose subject or keyboard is gone goes too.
     pub(super) fn tidy_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let sharing = self.shell.overlay == Some(Overlay::Share);
+        if sharing && !self.may_show() {
+            self.close_overlay(window, cx);
+        }
+        if self.shell.overlay != Some(Overlay::Share) {
+            self.end_picker(window);
+        }
         let Some(overlay) = self.shell.overlay.clone() else {
             return;
         };
@@ -248,6 +260,7 @@ impl ClientView {
             }
             Some(Overlay::Modules) => self.module_items(),
             Some(Overlay::Watch) => self.watch_items(),
+            Some(Overlay::Share) => self.share_items(cx),
             Some(Overlay::Person { user, picture, .. }) => {
                 self.person_items(user, picture.as_deref())
             }
@@ -427,7 +440,9 @@ impl ClientView {
         let Some(item) = items.get(at) else {
             return;
         };
-        self.close_overlay(window, cx);
+        if self.shell.overlay != Some(Overlay::Share) {
+            self.close_overlay(window, cx);
+        }
         (item.run.clone())(self, window, cx);
         cx.notify();
     }
@@ -507,6 +522,9 @@ impl ClientView {
         if *overlay == Overlay::Modules {
             return Some(self.modules_view(&items, window, cx));
         }
+        if *overlay == Overlay::Share {
+            return Some(self.share_view(&items, window, cx));
+        }
         let corner = match overlay {
             Overlay::Server | Overlay::Person { .. } => Corner::TopLeft,
             Overlay::Compose => Corner::BottomLeft,
@@ -515,7 +533,8 @@ impl ClientView {
             | Overlay::Row { .. }
             | Overlay::Palette
             | Overlay::Modules
-            | Overlay::Watch => Corner::TopRight,
+            | Overlay::Watch
+            | Overlay::Share => Corner::TopRight,
         };
         let from = self.shell.overlay_from;
         let gap = px(6.);
@@ -576,6 +595,7 @@ impl ClientView {
     ) -> gpui::Stateful<gpui::Div> {
         let row = match self.shell.overlay {
             Some(Overlay::Emoji) => EMOJI_COLUMNS as isize,
+            Some(Overlay::Share) => share::COLUMNS as isize,
             _ => 1,
         };
         el.key_context(CTX_OVERLAY)

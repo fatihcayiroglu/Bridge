@@ -92,6 +92,7 @@ pub(crate) fn spawn_video_sender(
 ) -> tokio::task::JoinHandle<()> {
     let (tx, mut rx) = tokio::sync::mpsc::channel::<EncodedFrame>(VIDEO_QUEUE);
     let fps = source.fps().max(1);
+    let kbps = source.bitrate_kbps().unwrap_or(kind.bitrate_kbps());
     let key = kind.producer_key();
     let stop2 = stop.clone();
     let stats2 = stats.clone();
@@ -122,7 +123,7 @@ pub(crate) fn spawn_video_sender(
                         width: frame.width,
                         height: frame.height,
                         fps,
-                        bitrate_kbps: kind.bitrate_kbps(),
+                        bitrate_kbps: kbps,
                     }) {
                         Ok(e) => encoder = Some(e),
                         Err(e) => {

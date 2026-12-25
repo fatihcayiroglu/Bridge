@@ -129,7 +129,6 @@ fn voice_attempt(commands: Vec<Command>) -> u64 {
     *attempt
 }
 
-#[cfg(target_os = "linux")]
 #[test]
 fn only_the_connected_attempt_can_start_or_report_capture() {
     use bridge_gpui_client::media::{
@@ -138,7 +137,7 @@ fn only_the_connected_attempt_can_start_or_report_capture() {
     use bridge_voice::video::VideoKind;
 
     let mut state = ready();
-    let target = CaptureTarget::DesktopPortal;
+    let target = CaptureTarget::AnyCamera;
     assert!(state.start_capture(target.clone()).is_empty());
     let old = voice_attempt(state.join_voice("v1"));
     assert!(state.start_capture(target.clone()).is_empty());
@@ -148,35 +147,33 @@ fn only_the_connected_attempt_can_start_or_report_capture() {
         "only a displayed choice is eligible"
     );
     state.apply(NetEvent::CaptureTargets(CaptureChoices {
-        choices: vec![CaptureChoice {
-            target: target.clone(),
-            name: "desktop portal".into(),
-        }],
+        choices: vec![CaptureChoice::new(target.clone(), "camera", None)],
         errors: vec![],
     }));
     assert_eq!(
         state.start_capture(target.clone()),
         vec![Command::Capture {
             attempt: old,
-            action: CaptureAction::Start(target.clone())
+            action: CaptureAction::Start(target.clone().into())
         },]
     );
     state.apply(NetEvent::CaptureStatus {
         attempt: old,
         status: CaptureStatus {
-            camera: false,
-            screen: true,
+            camera: true,
+            screen: false,
         },
     });
-    assert!(
-        state.start_capture(target.clone()).is_empty(),
-        "the existing share stays active"
+    assert_eq!(
+        state.start_capture(target.clone()).len(),
+        1,
+        "another one takes its place; the driver ends the old one when the new one is there"
     );
     assert_eq!(
-        state.stop_capture(VideoKind::Screen),
+        state.stop_capture(VideoKind::Camera),
         vec![Command::Capture {
             attempt: old,
-            action: CaptureAction::Stop(VideoKind::Screen)
+            action: CaptureAction::Stop(VideoKind::Camera)
         },]
     );
 
@@ -186,8 +183,8 @@ fn only_the_connected_attempt_can_start_or_report_capture() {
     state.apply(NetEvent::CaptureStatus {
         attempt: old,
         status: CaptureStatus {
-            camera: false,
-            screen: true,
+            camera: true,
+            screen: false,
         },
     });
     state.apply(NetEvent::CaptureError {

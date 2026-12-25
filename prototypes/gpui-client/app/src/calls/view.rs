@@ -7,7 +7,7 @@ use crate::a11y;
 use crate::i18n::{self, Locale, Msg, t};
 use crate::icons::{Icon, icon};
 use crate::kit::{self, Look};
-use crate::media::CaptureTarget;
+use crate::media::{CaptureTarget, Share};
 use crate::press::Press;
 use crate::theme;
 use crate::ui::ClientView;
@@ -147,8 +147,13 @@ impl ClientView {
                 if on { Look::Primary } else { Look::Soft },
             );
             bar = bar.child(self.press(look, press.on(on), cx, move |v, _, cx| {
-                let target = (!on).then_some(CaptureTarget::AnyCamera);
-                v.act(|s| s.show_in_call(target), cx)
+                let how = v.state.share_how;
+                let camera = || Share {
+                    how,
+                    ..CaptureTarget::AnyCamera.into()
+                };
+                let camera = (!on).then(camera);
+                v.act(|s| s.show_in_call(camera), cx)
             }));
         }
         let end = if ringing {

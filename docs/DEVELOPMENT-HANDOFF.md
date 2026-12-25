@@ -213,7 +213,7 @@ texts of directives 1–7 (`MASTER-DIRECTIVES.md`).
 ## Capture on macOS (2026-12-25)
 
 - Directives 14 and 15 are in `MASTER-DIRECTIVES.md`; their items are `D14-...` and `D15-...` in the register.
-- `bridge-voice/src/video/macos.{m,rs}` (feature `macos-vp8`), offered by `app/src/media.rs`: screens and windows (ScreenCaptureKit, loaded when needed, so Bridge still starts on macOS 12.0; capture needs 12.3) and cameras (AVFoundation).
+- `bridge-voice/src/video/macos.{m,rs}` (feature `macos-vp8`), offered by `app/src/media/mod.rs`: screens and windows (ScreenCaptureKit, loaded when needed, so Bridge still starts on macOS 12.0; capture needs 12.3) and cameras (AVFoundation).
 - Permission: the screen is asked for only when somebody chooses "screen or window", the camera when it is started. A refusal is said with the place in the system settings.
 - Measured on this Mac (Apple silicon, 27.3, with other programs running), `examples/macos_capture_probe` in release:
 
@@ -226,4 +226,8 @@ texts of directives 1–7 (`MASTER-DIRECTIVES.md`).
 - From the app through the lab SFU to a second client (`voice_company`, which now counts what it gets): screen 1660x1080 at up to 13.2/s; camera at 30/s (then still 1920x1080; the size was corrected afterwards and measured with the probe only).
 - A shared window that is closed ends the capture by itself.
 - **Not tried**: a second monitor, unplugging a monitor or camera, sleep, a refusal seen on the screen, camera and screen together, two computers, macOS older than 27.
-- **Next**: the window for choosing a source (D15-01), layout (D15-03), sound (D15-04), codecs and hardware (D15-05, D15-06), the rest of directive 15, then P7 to P10.
+- The window for choosing (`app/src/ui/share.rs`, pictures in `app/src/media/previews.rs`): tabs, search, small pictures, the chosen one as it moves, a part of a screen, size and frames, what stays out. How somebody shares is kept in `sound.json`. A new share takes the place of the old one after it has opened.
+- Seen from the second client: screen 1660x1080 at 55.6/s of 60, then, without leaving, a window 1570x1080 at 56.4/s. Leaving Bridge out: an own window took 10.36 % of the picture, then 0.00 %.
+- **Not tried**: leaving out notifications, the mirror and preview of a camera on the screen, the memory freed on closing. Windows and Linux were changed but not compiled here.
+- The lab: after a build remove the old copy before copying, or macOS ends the program (exit 137).
+- **Next**: layout (D15-03), sound (D15-04), codecs and hardware (D15-05, D15-06), the rest of directive 15, then P7 to P10.

@@ -23,9 +23,9 @@ use tokio::sync::{mpsc, watch};
 use crate::{
     backend::TalkControl,
     control::Room,
-    media::{self, CaptureAction, CaptureStatus, CaptureTarget},
+    media::{self, CaptureAction, CaptureStatus, Share},
     state::{AudioLevels, MediaFlow, MediaLook, NetEvent, VoicePerson, VoicePhase, VoiceUi},
-    video::{VideoSessionSink, VideoTiles},
+    video::{Preview, VideoSessionSink, VideoTiles},
 };
 
 const STATS_INTERVAL: Duration = Duration::from_millis(500);
@@ -89,7 +89,7 @@ pub(crate) trait VoiceDriver: Send + Sync {
     fn start_capture(
         &self,
         _session: &Self::Session,
-        _target: CaptureTarget,
+        _share: Share,
         _cancel: watch::Receiver<bool>,
     ) -> impl Future<Output = Result<(), String>> + Send {
         async { Err("video capture unavailable".into()) }
@@ -487,29 +487,37 @@ impl VoiceDriver for NativeVoice {
     async fn start_capture(
         &self,
         session: &Self::Session,
-        target: CaptureTarget,
+        share: Share,
         mut cancel: watch::Receiver<bool>,
     ) -> Result<(), String> {
-        let kind = target.kind();
-        if *cancel.borrow()
-            || session
-                .voice
-                .stats()
-                .video_producers
-                .contains_key(kind.producer_key())
-        {
+        let kind = share.target.kind();
+        if *cancel.borrow() {
             return Ok(());
         }
+        let mirror = share.how.mirror && kind == VideoKind::Camera;
         let cancelled = Arc::new(AtomicBool::new(false));
         let cancel_on_drop = CaptureCancellation(cancelled.clone());
         let source = tokio::select! {
             biased;
             _ = cancel.changed() => return Ok(()),
             result = tokio::task::spawn_blocking(move || {
-                media::open(target, || cancelled.load(Ordering::Acquire))
+                media::open(share, || cancelled.load(Ordering::Acquire))
             }) => result.map_err(|error| error.to_string())??,
         };
         drop(cancel_on_drop);
+        // The one before stays until the new one is there; without permission nothing is lost.
+        if session
+            .voice
+            .stats()
+            .video_producers
+            .contains_key(kind.producer_key())
+        {
+            self.stop_capture(session, kind).await?;
+        }
+        let source: Box<dyn bridge_voice::video::VideoSource> = match &session.video {
+            Some(pictures) => Box::new(Preview::new(source, pictures.clone(), kind, mirror)),
+            None => source,
+        };
         // Keep polling once SDP or signaling can change. A late acknowledgement
         // must still be handled so the server's producer can be closed.
         session
@@ -826,10 +834,10 @@ async fn poll_session<D: VoiceDriver>(
                     continue;
                 }
                 match command.action {
-                    CaptureAction::Start(target) if capture.is_none() => {
+                    CaptureAction::Start(share) if capture.is_none() => {
                         let (cancel, receiver) = watch::channel(false);
                         capture = Some(PendingCapture {
-                            done: Box::pin(driver.start_capture(session, target, receiver)),
+                            done: Box::pin(driver.start_capture(session, share, receiver)),
                             cancel_open: Some(cancel),
                         });
                     }
@@ -1045,7 +1053,7 @@ mod tests {
         async fn start_capture(
             &self,
             _session: &Self::Session,
-            _target: CaptureTarget,
+            _share: Share,
             mut cancel: watch::Receiver<bool>,
         ) -> Result<(), String> {
             let (opened, wait_open) = oneshot::channel();
@@ -1294,7 +1302,9 @@ mod tests {
         let mut scenario = Scenario::new();
         scenario.request(1);
         scenario.connected(1, 1).await;
-        scenario.capture(CaptureAction::Start(CaptureTarget::DesktopPortal));
+        scenario.capture(CaptureAction::Start(
+            crate::media::CaptureTarget::DesktopPortal.into(),
+        ));
         let Call::OpenCapture(opened) = scenario.next_call().await else {
             panic!("expected capture device open");
         };
@@ -1323,7 +1333,9 @@ mod tests {
         let mut scenario = Scenario::new();
         scenario.request(1);
         scenario.connected(1, 1).await;
-        scenario.capture(CaptureAction::Start(CaptureTarget::DesktopPortal));
+        scenario.capture(CaptureAction::Start(
+            crate::media::CaptureTarget::DesktopPortal.into(),
+        ));
         let Call::OpenCapture(opened) = scenario.next_call().await else {
             panic!("expected capture device open");
         };

@@ -16,7 +16,7 @@ use crate::control::{ControlCommand, ControlUi};
 use crate::control_ui::ControlChoice;
 use crate::draw_ui::{ActivityStroke, DrawActivityUi, DrawParticipant, DrawUi, StrokePoint};
 use crate::i18n::{self, Locale, Msg};
-use crate::media::{CaptureAction, CaptureChoices, CaptureStatus, CaptureTarget};
+use crate::media::{CaptureAction, CaptureChoices, CaptureStatus, Share};
 use crate::messaging::{self, Inbox, RowMeta};
 use crate::moderation;
 use crate::notes;
@@ -1190,6 +1190,8 @@ pub struct AppState {
     /// The host's choices for the request on screen.
     pub control_choice: ControlChoice,
     pub capture_error: Option<String>,
+    /// How this person shares, kept on this computer.
+    pub share_how: crate::media::How,
     /// Direct/group conversations, threads, attachments and edits (workstream G2).
     pub inbox: Inbox,
     /// Native message search results (workstream G7).
@@ -3090,24 +3092,25 @@ impl AppState {
         chess.notice = None;
     }
 
-    pub fn start_capture(&mut self, target: CaptureTarget) -> Vec<Command> {
+    /// Shares this. What was shared of the same kind before ends when this one is there.
+    pub fn start_capture(&mut self, share: impl Into<Share>) -> Vec<Command> {
+        let share = share.into();
         if self.call.is_some() {
-            return self.show_in_call(Some(target));
+            return self.show_in_call(Some(share));
         }
         if !self.voice_connected()
-            || self.capture_status.active(target.kind())
             || !self
                 .capture_targets
                 .choices
                 .iter()
-                .any(|choice| choice.target == target)
+                .any(|choice| choice.target == share.target)
         {
             return vec![];
         }
         self.capture_error = None;
         vec![Command::Capture {
             attempt: self.voice_attempt,
-            action: CaptureAction::Start(target),
+            action: CaptureAction::Start(share),
         }]
     }
 

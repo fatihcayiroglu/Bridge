@@ -12,7 +12,6 @@ const SQUARE: f32 = 40.;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Part {
     Sound,
-    Pictures,
     Activities,
 }
 
@@ -200,6 +199,15 @@ impl ClientView {
                 |v, _, cx| v.act(|s| s.leave_voice(), cx),
             ));
         }
+        if self.sounds() && self.may_show() {
+            let name = i18n::t(Msg::CameraAndScreen);
+            items.push(menu::Item::new(
+                "do-share",
+                Icon::Screen,
+                name,
+                |v, w, cx| v.open_share(w, cx),
+            ));
+        }
         let chess = plain(i18n::t(Msg::ChessStart));
         let run = |v: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
             if v.may_begin(ChessControl::Start.visible(&v.state), cx) {
@@ -268,7 +276,7 @@ impl ClientView {
             || self.state.call.as_ref().is_some_and(talking)
     }
 
-    fn may_show(&self) -> bool {
+    pub(super) fn may_show(&self) -> bool {
         bridge_voice::video::VIDEO_CODEC_BUILT
             && (self.state.call.is_none() || self.state.call_has_pictures())
             && self.state.speaks_on_stage() != Some(false)
@@ -309,8 +317,11 @@ impl ClientView {
             }
         }
         if self.may_show() {
-            let name = Msg::CameraAndScreen;
-            buttons.push(part("room-pictures", name, Icon::Screen, Part::Pictures));
+            let on = self.shell.overlay == Some(menu::Overlay::Share);
+            let press = Press::new("room-pictures", i18n::t(Msg::CameraAndScreen)).on(on);
+            let open =
+                self.icon_button(press, Icon::Screen, on, cx, |v, w, cx| v.open_share(w, cx));
+            buttons.push(open.into_any_element());
         }
         if self.state.in_voice_room() {
             let name = Msg::Activities;
@@ -330,7 +341,6 @@ impl ClientView {
         self.room_part = (self.room_part != Some(part)).then_some(part);
         let read = match self.room_part {
             Some(Part::Sound) => vec![Command::ListAudioDevices],
-            Some(Part::Pictures) => vec![Command::ListCaptureTargets],
             _ => vec![],
         };
         self.dispatch(read, cx);
@@ -343,7 +353,6 @@ impl ClientView {
         let part = self.room_part.filter(|_| self.sounds());
         let body = match part {
             Some(Part::Sound) => Some(self.sound_part(cx)),
-            Some(Part::Pictures) if self.may_show() => Some(self.pictures_part(cx)),
             Some(Part::Activities) if self.state.in_voice_room() => Some(self.activities_part(cx)),
             _ => None,
         };
@@ -436,33 +445,6 @@ impl ClientView {
                     .pt_1()
                     .text_size(kit::text(kit::CAPTION))
             }))
-    }
-
-    fn pictures_part(&self, cx: &Context<Self>) -> gpui::Div {
-        let targets = &self.state.capture_targets;
-        let lines = targets.choices.iter().enumerate();
-        let lines = lines.filter(|(_, c)| !self.state.capture_status.active(c.target.kind()));
-        let lines = lines.map(|(index, c)| {
-            let target = c.target.clone();
-            let (msg, sign) = match target.kind() {
-                VideoKind::Camera => (Msg::CameraStart, Icon::Video),
-                VideoKind::Screen => (Msg::ShareStart, Icon::Screen),
-            };
-            let name = i18n::tf(msg, &[("name", &c.name)]);
-            let press = Press::new(format!("capture-target-{index}"), name.clone());
-            self.press(choice(sign, &name, false), press, cx, move |v, _, cx| {
-                v.act(|s| s.start_capture(target.clone()), cx)
-            })
-        });
-        let again = self.press(
-            choice(Icon::Retry, i18n::t(Msg::ReloadDevices), false),
-            Press::new("reload-capture", i18n::t(Msg::ReloadDevices)),
-            cx,
-            |v, _, cx| v.dispatch(vec![Command::ListCaptureTargets], cx),
-        );
-        let errors = targets.errors.iter();
-        let errors = errors.map(|e| quiet(e.clone()).text_color(theme::rgb(theme::BAD)));
-        div().children(lines).children(errors).child(again)
     }
 
     fn activities_part(&self, cx: &Context<Self>) -> gpui::Div {

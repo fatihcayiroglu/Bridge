@@ -257,7 +257,7 @@ pub fn tick(label: impl Into<SharedString>, on: bool) -> Div {
         .rounded(corner(SMALL))
         .hover(|d| d.bg(theme::rgb(theme::BUTTON)))
         .child(mark)
-        .child(label.into())
+        .child(div().min_w_0().child(label.into()))
 }
 
 /// Something people do together, above the conversation. `end` stands at the end of its title.

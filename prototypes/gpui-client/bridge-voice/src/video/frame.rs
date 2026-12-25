@@ -37,6 +37,15 @@ impl I420Frame {
         }
     }
 
+    /// As in a mirror.
+    pub fn mirrored(mut self) -> Self {
+        let (w, size) = (self.width as usize, (self.width * self.height) as usize);
+        let (luma, chroma) = self.data.split_at_mut(size);
+        luma.chunks_exact_mut(w).for_each(<[u8]>::reverse);
+        chroma.chunks_exact_mut(w / 2).for_each(<[u8]>::reverse);
+        self
+    }
+
     pub fn y(&self) -> &[u8] {
         &self.data[..(self.width * self.height) as usize]
     }
@@ -263,6 +272,9 @@ mod tests {
         let one = [&y[..16], &uv[..]].concat();
         let g = I420Frame::from_nv12(4, 2, &one, 8, Instant::now());
         assert_eq!(g.data, f.data);
+        let m = g.mirrored();
+        assert_eq!(m.y(), [3, 2, 1, 0, 11, 10, 9, 8]);
+        assert_eq!((m.u(), m.v()), (&[11, 10][..], &[21, 20][..]));
     }
 
     #[test]

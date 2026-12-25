@@ -23,7 +23,7 @@ use tokio::{
 
 use super::{CALL_ATTEMPT, Call, Calls, Do, Event, Input, Media, PEER, Phase};
 use crate::backend::TalkControl;
-use crate::media::{self, CaptureTarget};
+use crate::media::{self, Share};
 use crate::state::{AudioLevels, NetEvent};
 use crate::video::{Preview, VideoSessionSink, VideoTiles};
 use crate::voice::DeviceChoice;
@@ -164,7 +164,8 @@ struct Asking {
     cancelled: Arc<AtomicBool>,
 }
 
-type Opened = Result<Box<dyn VideoSource>, String>;
+/// With it: whether this person sees themself as in a mirror.
+type Opened = Result<(Box<dyn VideoSource>, bool), String>;
 
 impl Asking {
     fn cancel(&mut self) {
@@ -172,10 +173,12 @@ impl Asking {
         self.cancelled = Arc::default();
     }
 
-    fn open(&mut self, number: u64, target: CaptureTarget) {
-        let (cancelled, kind) = (self.cancelled.clone(), target.kind());
+    fn open(&mut self, number: u64, share: Share) {
+        let (cancelled, kind) = (self.cancelled.clone(), share.target.kind());
+        let mirror = share.how.mirror && kind == VideoKind::Camera;
         self.tasks.spawn_blocking(move || {
-            let opened = media::open(target, || cancelled.load(Ordering::Acquire));
+            let opened = media::open(share, || cancelled.load(Ordering::Acquire))
+                .map(|source| (source, mirror));
             (number, cancelled, kind, opened)
         });
     }
@@ -434,12 +437,12 @@ fn show(
     kind: VideoKind,
     opened: Opened,
 ) -> Result<Option<VideoKind>, String> {
-    let source = opened?;
+    let (source, mirror) = opened?;
     if let Connection::Open(now, open) = line
         && *now == number
         && let Some(pictures) = &open.pictures
     {
-        let source = Box::new(Preview::new(source, pictures.clone(), kind));
+        let source = Box::new(Preview::new(source, pictures.clone(), kind, mirror));
         open.local.show(kind, source).map_err(|e| e.to_string())?;
         return Ok(open.local.showing());
     }
