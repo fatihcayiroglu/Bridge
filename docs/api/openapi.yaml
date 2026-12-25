@@ -6782,6 +6782,39 @@ paths:
         403:
           $ref: '#/components/responses/Forbidden'
       operationId: get_servers_serverId_audit_log
+  /servers/{sid}/audit-log/verify:
+    get:
+      tags:
+      - Moderation
+      summary: Topluluğun denetim günlüğünün değiştirilmediğini doğrula
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: sid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: seq
+        in: query
+        description: Daha önce saklanan son kaydın numarası; seal ile birlikte verilir
+        schema:
+          type: integer
+          minimum: 1
+      - name: seal
+        in: query
+        description: O kaydın mührü
+        schema:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+      responses:
+        200:
+          description: Doğrulama raporu
+        400:
+          description: seq ve seal birlikte ve geçerli olmalıdır
+        403:
+          description: Günlüğü okuma yetkisi yok
+      operationId: get_servers_sid_audit_log_verify
   /servers/{sid}/audit-log:
     get:
       tags:
@@ -10526,6 +10559,19 @@ paths:
         400:
           description: seq ve seal birlikte ve geçerli olmalıdır
       operationId: get_admin_logs_verify
+  /admin/logs/verify-communities:
+    get:
+      tags:
+      - Admin
+      summary: Tüm toplulukların denetim günlüklerinin değiştirilmediğini doğrula
+      security:
+      - bearerAuth: []
+      responses:
+        200:
+          description: Doğrulama raporu; yalnızca sayılar ve topluluk kimlikleri
+        403:
+          description: audit.verify yetkisi gerekli
+      operationId: get_admin_logs_verify_communities
   /admin/make-first-admin:
     post:
       tags:

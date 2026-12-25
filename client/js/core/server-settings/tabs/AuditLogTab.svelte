@@ -1,6 +1,8 @@
 <script lang="ts">
   import { t, localeTag} from '../../i18n/reactive.svelte.ts';
   import { onMount } from 'svelte';
+  import LogReportView from '../../LogReportView.svelte';
+  import type { LogReport } from '../../log-report.ts';
   import { getCurrentServerFromRegistry } from '../stores/serverSettingsStore';
   import { getAPI } from '../../globals.js';
   import { apiFetch } from '../../api-fetch.js';
@@ -44,6 +46,26 @@
   let confirmUndoId = $state('');
   let undoingId = $state('');
   let exporting = $state<'' | 'csv' | 'json'>('');
+
+  let checking = $state(false);
+  let report = $state<LogReport | null>(null);
+
+  /** Whether the log is still what was written. */
+  async function verify(): Promise<void> {
+    if (!server || checking) return;
+    checking = true;
+    report = null;
+    loadError = '';
+    try {
+      const response = await apiFetch(`${API}/api/servers/${encodeURIComponent(server._id)}/audit-log/verify`);
+      if (!response.ok) throw new ApiResponseError(response);
+      report = await response.json() as LogReport;
+    } catch (error) {
+      loadError = safeApiErrorMessage(error, t('ui_denetim_gunlugu_yuklenemedi'), { report: true });
+    } finally {
+      checking = false;
+    }
+  }
 
   function buildParams(extra: Record<string, string> = {}): string {
     const params: Record<string, string> = { ...extra };
@@ -191,7 +213,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6.5L20 9M4 15l2 2.5A7 7 0 0 0 17.9 15"/></svg>
       {loading ? t("sp_loading") : t("markup_yenile_255b90e")}
     </button>
+    <button type="button" class="al-refresh" data-testid="audit-log-check" onclick={verify} disabled={checking}>{checking ? t('sp_loading') : t('adm_log_check')}</button>
   </header>
+
+  {#if report}<LogReportView {report} />{/if}
 
   <div class="audit-filters" aria-label={t('audit_filters', 'Denetim günlüğü filtreleri')}>
     <label><span>{t('cperm_start', 'Başlangıç')}</span><input id="al-after" type="date" class="input-field" bind:value={after} /></label>

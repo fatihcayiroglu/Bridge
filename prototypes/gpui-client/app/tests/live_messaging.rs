@@ -1267,6 +1267,12 @@ fn moderation(lab: &mut Lab, server: &str, member: &str, password: &str) {
         let m = a.state.moderation.as_ref();
         m.is_some_and(|m| m.audit_log.len() >= 3)
     });
+    lab.0[0].act(|s| s.verify_audit_log(server));
+    lab.wait("and none of it was changed", |a, _| {
+        let m = a.state.moderation.as_ref();
+        let report = m.and_then(|m| m.audit_report.as_ref());
+        report.is_some_and(|r| r.intact && r.sealed >= 3 && r.head.is_some())
+    });
 }
 
 /// What the panels do, asked of the server: an answer the client cannot read shows here only.

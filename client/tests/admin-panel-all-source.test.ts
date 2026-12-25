@@ -72,6 +72,7 @@ const logs = [
   { _id: 'l2', adminId: 'u2', adminUsername: 'root', action: 'broadcast', target: null, detail: null, createdAt: 0 },
 ];
 let logReport: Record<string, unknown>;
+let allLogs: Record<string, unknown>;
 const roleList = {
   capabilities: ['audit.read', 'users.read', 'future.right'],
   roles: [
@@ -102,6 +103,7 @@ function installApi(): void {
     if (url === '/api/admin/servers' && !init) return okJson(servers);
     if (url === '/api/admin/ip-bans' && !init) return okJson(bans);
     if (url === '/api/admin/logs/verify') return okJson(logReport);
+    if (url === '/api/admin/logs/verify-communities') return okJson(allLogs);
     if (url.startsWith('/api/admin/logs')) return okJson(logs);
     if (url.startsWith('/api/admin/reaction-roles?')) return okJson({ rules, total: 1, page: 1, pages: 1 });
     if (url.startsWith('/api/admin/marketplace') && (!init || init.method === 'GET')) return okJson(bots);
@@ -368,11 +370,23 @@ describe('AdminPanel all-source behavior', () => {
     render(AdminPanel); await tab('Loglar');
     await waitFor(() => expect(document.querySelector('[data-testid="admin-log-check"]')).not.toBeNull());
     await fireEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="admin-log-check"]')!);
-    await waitFor(() => expect(document.querySelector('.card[role="status"]')?.textContent).toContain(head.seal));
+    await waitFor(() => expect(document.querySelector('.log-report[role="status"]')?.textContent).toContain(head.seal));
     logReport = { intact: false, sealed: 2, beforeSeals: 3, head, problems: [{ problem: 'changed', seq: 1, id: 'l1' }], problemCount: 1 };
     await fireEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="admin-log-check"]')!);
-    await waitFor(() => expect(document.querySelector('.card[role="alert"]')?.textContent).toContain('Bulunan sorun: 1'));
-    expect(document.querySelector('.card[role="alert"]')?.textContent).toContain('3 satır doğrulanamaz');
+    await waitFor(() => expect(document.querySelector('.log-report[role="alert"]')?.textContent).toContain('Bulunan sorun: 1'));
+    expect(document.querySelector('.log-report[role="alert"]')?.textContent).toContain('3 satır doğrulanamaz');
+  });
+
+  it('logs verifies the logs of all communities and names those that were changed', async () => {
+    const check = () => fireEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="community-logs-check"]')!);
+    allLogs = { intact: true, logs: 4, sealed: 90, broken: [] };
+    render(AdminPanel); await tab('Loglar');
+    await waitFor(() => expect(document.querySelector('[data-testid="community-logs-check"]')).not.toBeNull());
+    await check();
+    await waitFor(() => expect(document.querySelector('.card[role="status"]')?.textContent).toMatch(/4 topluluk.*90 mühürlü/));
+    allLogs = { intact: false, logs: 4, sealed: 90, broken: [{ serverId: 's7' }, { serverId: '' }] };
+    await check();
+    await waitFor(() => expect(document.querySelector('.card[role="alert"]')?.textContent).toContain('s7, Bridge'));
   });
 
   it('broadcast rejects blank text, sends trimmed content and clears successful input', async () => {

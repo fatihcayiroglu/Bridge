@@ -378,7 +378,7 @@ else; what is dropped keeps its row and says so.
 - **MR-14A-09** Feature flags
 - **MR-14A-10** Release management
 - **MR-14A-11** Role-based access control — implemented on the server and in the web panel: owner, six built-in roles, own roles, limits in time, rules against giving oneself more; verified on real PostgreSQL; not in the native client (G5)
-- **MR-14A-12** Tamper-evident audit records — partial: `admin_logs` sealed, verified on real PostgreSQL, button in the web panel; `audit_logs` of communities not sealed (G5)
+- **MR-14A-12** Tamper-evident audit records — implemented: `admin_logs` and `audit_logs` (one chain for each community) sealed, heads kept outside the database, retention with sealed cuts, `verify-logs` for a shell, buttons in the web panel, the community settings and the native client; verified on real PostgreSQL; limits in `CONFIGURATION.md` (G5)
 
 ### MR-14I Infrastructure
 

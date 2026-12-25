@@ -1020,6 +1020,19 @@ const EXTRA_TABLES: string[] = [
   `ALTER TABLE reaction_roles ADD COLUMN IF NOT EXISTS exclusive BOOLEAN NOT NULL DEFAULT FALSE`,
   `ALTER TABLE reaction_roles ADD COLUMN IF NOT EXISTS "byPlatform" BOOLEAN NOT NULL DEFAULT FALSE`,
   `CREATE INDEX IF NOT EXISTS idx_rr_server ON reaction_roles("serverId")`,
+  // Migration 114 — the logs of the communities are sealed.
+  `ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS seq BIGINT`,
+  `ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS seal TEXT`,
+  `ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "sealKey" TEXT`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_audit_logs_seq ON audit_logs("serverId", seq) WHERE seq IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS audit_log_cuts (
+  "serverId" TEXT PRIMARY KEY,
+  seq BIGINT NOT NULL,
+  seal TEXT NOT NULL,
+  "cutSeal" TEXT NOT NULL,
+  "cutKey" TEXT NOT NULL,
+  "cutAt" BIGINT NOT NULL
+)`,
   // Migration 107 — the account's avatar in the social world.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "worldAppearance" JSONB`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).

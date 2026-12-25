@@ -443,6 +443,27 @@ pub struct ModerationAuditLog {
     pub total: u64,
 }
 
+/// `GET /servers/:serverId/audit-log/verify`: whether the log is still what was written.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogReport {
+    pub intact: bool,
+    pub sealed: u64,
+    pub before_seals: u64,
+    pub let_go: u64,
+    /// Seals from outside the database; with none, a missing end does not show.
+    pub heads_compared: u64,
+    pub head: Option<LogHead>,
+    pub problem_count: u64,
+}
+
+/// The newest row of a sealed log.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct LogHead {
+    pub seq: u64,
+    pub seal: String,
+}
+
 /// One audit log entry.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]

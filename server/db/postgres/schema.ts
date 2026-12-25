@@ -629,6 +629,18 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   "createdAt" BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_audit_server ON audit_logs("serverId");
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS seq BIGINT;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS seal TEXT;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "sealKey" TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_audit_logs_seq ON audit_logs("serverId", seq) WHERE seq IS NOT NULL;
+CREATE TABLE IF NOT EXISTS audit_log_cuts (
+  "serverId" TEXT PRIMARY KEY,
+  seq BIGINT NOT NULL,
+  seal TEXT NOT NULL,
+  "cutSeal" TEXT NOT NULL,
+  "cutKey" TEXT NOT NULL,
+  "cutAt" BIGINT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS moderation_appeals (
   _id TEXT PRIMARY KEY,
   "serverId" TEXT NOT NULL REFERENCES servers(_id) ON DELETE CASCADE,

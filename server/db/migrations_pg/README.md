@@ -95,6 +95,7 @@ DATABASE_URL=postgresql://... node -r ts-node/register db/migrate-postgres.ts do
 | 111 | admin_log_seal | `admin_logs.seq`/`seal`/`sealKey`: every administration action is sealed together with the one before it |
 | 112 | platform_roles | `platform_roles` and `platform_role_grants`: roles on the whole installation; `users.isAdmin` stays and means owner |
 | 113 | reaction_role_choices | `reaction_roles`: `exclusive` (one per message and person), `byPlatform` (made by the installation's staff); rules without a role are removed |
+| 114 | audit_log_seal | `audit_logs.seq`/`seal`/`sealKey`, one chain for every community; `audit_log_cuts`: up to where old rows were let go, sealed |
 
 > 085 is taken by B5 #345 (`085_message_report_evidence`); D2 was renumbered to
 > 086/087 so the two branches merge in either order. Every number must be unique

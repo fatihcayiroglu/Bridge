@@ -8,12 +8,12 @@ import { parseTokenVersion } from '../../lib/tokenVersion';
 import { parsePersistedEpochMillis } from '../../lib/persistedEpoch';
 import { parsePersistedNonNegativeInteger } from '../../lib/persistedInteger';
 import logger from '../../lib/logger';
-import {
-  AdminLogCheck, FIRST_SEAL, adminLogKey, sealOf,
-  type AdminLogHead, type AdminLogReport, type AdminLogRow, type SealedAdminLogRow,
-} from '../../lib/adminLogSeal';
+import type { LogHead, LogReport } from '../../lib/logSeal';
+import { ADMIN_LOG_NAME, keepHead, keptHeads } from '../../lib/logHeads';
+import { auditLogNames, checkAdminLog, checkAuditLog, insertSealedAdmin, insertSealedAudit, letAuditGo } from './sealedAudit';
 
-const ADMIN_LOG_LOCK = 0x6272_616c; // 'bral': one writer of the sealed log at a time, over all nodes
+type Client = import('pg').PoolClient;
+const SNAPSHOT = 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY';
 
 class AuthRepository {
   private refreshStore() {
@@ -395,96 +395,103 @@ class AuthRepository {
 
   // ── Admin / Audit Logs ─────────────────────────────────────
 
-  private adminLogPool(operation: string) {
+  private logPool(operation: string) {
     const raw = (db as unknown as { _pool?: import('pg').Pool })._pool;
-    return postgresPoolOrTestFallback(typeof raw?.connect === 'function' ? raw : null, operation);
+    return postgresPoolOrTestFallback(typeof raw?.connect === 'function' ? raw : null, `AuthRepository ${operation}`);
   }
 
-  /** Written together with a seal over it and the row before (lib/adminLogSeal.ts). */
-  async insertAdminLog(data: Record<string, unknown>) {
-    const pool = this.adminLogPool('AuthRepository insertAdminLog');
-    if (!pool) return this.adminLogStore().insert({ _id: uuidv4(), createdAt: Date.now(), ...data });
-    const text = (value: unknown): string | null => (value === null || value === undefined
-      ? null : Buffer.from(String(value), 'utf8').toString('utf8')); // as the database will give it back
-    const row: AdminLogRow = {
-      _id: text(data._id) ?? uuidv4(), adminId: text(data.adminId) ?? '', action: text(data.action) ?? '',
-      target: text(data.target), detail: text(data.detail),
-      createdAt: typeof data.createdAt === 'number' ? data.createdAt : Date.now(),
-    };
-    const { key, id } = adminLogKey();
+  private async inTransaction<T>(pool: import('pg').Pool, work: (client: Client) => Promise<T>, begin = 'BEGIN'): Promise<T> {
     const client = await pool.connect();
     let broken: Error | undefined;
     try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock($1)', [ADMIN_LOG_LOCK]);
-      const last = (await client.query<AdminLogHead>('SELECT seq, seal FROM admin_logs WHERE seq IS NOT NULL ORDER BY seq DESC LIMIT 1')).rows[0];
-      const seq = (last?.seq ?? 0) + 1;
-      const seal = sealOf(key, row, seq, last?.seal ?? FIRST_SEAL);
-      await client.query(
-        `INSERT INTO admin_logs (_id, "adminId", action, target, detail, "createdAt", seq, seal, "sealKey")
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [row._id, row.adminId, row.action, row.target, row.detail, row.createdAt, seq, seal, id],
-      );
+      await client.query(begin);
+      const result = await work(client);
       await client.query('COMMIT');
-      // Outside the database: rows cut off at the end show against a head that was kept here.
-      logger.info({ event: 'admin.log.head', seq, seal }, 'Administration log sealed');
-      return { ...row, seq, seal, sealKey: id };
+      return result;
     } catch (err) {
       try { await client.query('ROLLBACK'); } catch (e) { broken = e as Error; }
       throw err;
     } finally {
       client.release(broken);
     }
+  }
+
+  /** Written together with a seal over it and the row before (lib/logSeal.ts). */
+  async insertAdminLog(data: Record<string, unknown>) {
+    const pool = this.logPool('insertAdminLog');
+    if (!pool) return this.adminLogStore().insert({ _id: uuidv4(), createdAt: Date.now(), ...data });
+    const row = await this.inTransaction(pool, (client) => insertSealedAdmin(client, data));
+    // Outside the database: rows cut off at the end show against a head that was kept here.
+    logger.info({ event: 'admin.log.head', seq: row.seq, seal: row.seal }, 'Administration log sealed');
+    await keepHead(ADMIN_LOG_NAME, row);
+    return row;
   }
 
   /** Reads the whole log in one snapshot. `expected`: a head somebody kept, which must still be there. */
-  async verifyAdminLog(expected: AdminLogHead | null = null): Promise<AdminLogReport> {
-    const check = new AdminLogCheck(expected);
-    const pool = this.adminLogPool('AuthRepository verifyAdminLog');
-    if (!pool) return check.end(0, []);
-    const client = await pool.connect();
-    let broken: Error | undefined;
-    try {
-      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-      let after = 0;
-      for (;;) {
-        const { rows } = await client.query<SealedAdminLogRow>(
-          `SELECT _id, "adminId", action, target, detail, "createdAt", seq, COALESCE(seal, '') AS seal, COALESCE("sealKey", '') AS "sealKey"
-           FROM admin_logs WHERE seq > $1 ORDER BY seq LIMIT 1000`, [after]);
-        check.read(rows);
-        if (rows.length < 1000) break;
-        after = rows[rows.length - 1]!.seq;
-      }
-      const first = `(SELECT "createdAt" FROM admin_logs WHERE seq IS NOT NULL ORDER BY seq LIMIT 1)`;
-      const unsealed = await client.query<{ _id: string }>(
-        `SELECT _id FROM admin_logs WHERE seq IS NULL AND "createdAt" > ${first} ORDER BY "createdAt" LIMIT 1000`);
-      const older = await client.query<{ n: number }>(
-        `SELECT COUNT(*)::int AS n FROM admin_logs WHERE seq IS NULL AND ("createdAt" > ${first}) IS NOT TRUE`);
-      await client.query('COMMIT');
-      return check.end(older.rows[0]?.n ?? 0, unsealed.rows);
-    } catch (err) {
-      try { await client.query('ROLLBACK'); } catch (e) { broken = e as Error; }
-      throw err;
-    } finally {
-      client.release(broken);
+  async verifyAdminLog(expected: LogHead | null = null): Promise<LogReport> {
+    const pool = this.logPool('verifyAdminLog');
+    const heads = [...(await keptHeads(ADMIN_LOG_NAME)).of(ADMIN_LOG_NAME), ...(expected ? [expected] : [])];
+    if (!pool) return checkAdminLog({ query: async () => ({ rows: [] }) }, heads);
+    return this.inTransaction(pool, (client) => checkAdminLog(client, heads), SNAPSHOT);
+  }
+
+  async verifyAuditLog(serverId: string, expected: LogHead | null = null): Promise<LogReport> {
+    const pool = this.logPool('verifyAuditLog');
+    // The heads first: one written meanwhile would be missing in the snapshot.
+    const heads = [...(await keptHeads(serverId)).of(serverId), ...(expected ? [expected] : [])];
+    if (!pool) return checkAuditLog({ query: async () => ({ rows: [] }) }, serverId, heads);
+    return this.inTransaction(pool, (client) => checkAuditLog(client, serverId, heads), SNAPSHOT);
+  }
+
+  /** The logs of all communities; `broken` has only those with something wrong. */
+  async verifyAuditLogs(): Promise<{ intact: boolean; logs: number; sealed: number; goneCommunities: number; broken: Array<LogReport & { serverId: string }> }> {
+    const answer = { intact: true, logs: 0, sealed: 0, goneCommunities: 0, broken: [] as Array<LogReport & { serverId: string }> };
+    const pool = this.logPool('verifyAuditLogs');
+    if (!pool) return answer;
+    const heads = await keptHeads();
+    const named = heads.logs().filter((log) => log !== ADMIN_LOG_NAME);
+    const names = await this.inTransaction(pool, (client) => auditLogNames(client, named), SNAPSHOT);
+    for (const { serverId, exists } of names) {
+      // The log of a community goes with it; that it went is all that can be said here.
+      if (!exists) { answer.goneCommunities += 1; continue; }
+      const report = await this.inTransaction(pool, (client) => checkAuditLog(client, serverId, heads.of(serverId)), SNAPSHOT);
+      answer.logs += 1;
+      answer.sealed += report.sealed;
+      if (!report.intact) { answer.intact = false; answer.broken.push({ serverId, ...report }); }
     }
+    return answer;
+  }
+
+  /** Rows of all communities from before `before`. `refused`: logs that are not intact, of which nothing goes. */
+  async letAuditLogsGo(before: number): Promise<{ gone: number; refused: string[] }> {
+    const pool = this.logPool('letAuditLogsGo');
+    const answer = { gone: 0, refused: [] as string[] };
+    if (!pool) return answer;
+    const old = await pool.query<{ serverId: string }>('SELECT DISTINCT "serverId" FROM audit_logs WHERE "createdAt" < $1', [before]);
+    const heads = old.rows.length ? await keptHeads() : null;
+    for (const { serverId } of old.rows) {
+      const gone = await this.inTransaction(pool, (client) => letAuditGo(client, serverId, before, heads!.of(serverId)));
+      if (gone === null) answer.refused.push(serverId); else answer.gone += gone;
+    }
+    return answer;
   }
 
   async findAdminLogs(query: Record<string, unknown> = {}, limit = 100) {
     return this.adminLogStore().find(query).sort({ createdAt: -1 }).limit(limit) ?? [];
   }
 
-  /** `client`: the transaction the record belongs to, so that neither is there without the other. */
-  async insertAuditLog(data: Record<string, unknown>, client?: import('pg').PoolClient) {
-    if (client) {
-      const row: Record<string, unknown> = { _id: uuidv4(), createdAt: Date.now(), ...data };
-      const columns = Object.keys(row);
-      if (!columns.every((name) => /^[A-Za-z_]+$/.test(name))) throw new TypeError('Invalid audit column');
-      await client.query(`INSERT INTO audit_logs (${columns.map((name) => `"${name}"`).join(', ')})
-        VALUES (${columns.map((_, i) => `$${i + 1}`).join(', ')})`, Object.values(row));
-      return row;
-    }
-    return this.auditLogStore().insert({ _id: uuidv4(), createdAt: Date.now(), ...data });
+  /**
+   * Sealed over the row before in the same community. `client`: the transaction the record belongs to, so that neither is
+   * there without the other; several records on one client have to be written one after the other.
+   */
+  async insertAuditLog(data: Record<string, unknown>, client?: Client) {
+    // Whether it stays is not known yet, so its head is not kept: the next one stands for it.
+    if (client) return insertSealedAudit(client, data);
+    const pool = this.logPool('insertAuditLog');
+    if (!pool) return this.auditLogStore().insert({ _id: uuidv4(), createdAt: Date.now(), ...data });
+    const row = await this.inTransaction(pool, (own) => insertSealedAudit(own, data));
+    await keepHead(row.serverId, row);
+    return row;
   }
 
   async findAuditLogs(serverId: string, limit = 50) {

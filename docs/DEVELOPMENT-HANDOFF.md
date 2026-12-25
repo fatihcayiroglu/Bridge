@@ -24,6 +24,16 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `scripts/multinode/lib` (reads `/proc`), two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-25, evening (Apple M2): the logs of the communities are sealed
+
+- `audit_logs` is a chain for each community (migration 114). Everything that writes there goes through `insertSealedAudit` in
+  `server/db/repositories/sealedAudit.ts`; several records in one transaction are written one after the other, never with `Promise.all`.
+- `AUDIT_LOG_HEADS_FILE` keeps the seals outside the database, `AUDIT_LOG_RETENTION_DAYS` lets old rows go with a sealed cut, and
+  `node dist/db/verify-logs.js` checks all logs, also of a restored backup. What it cannot see is in `CONFIGURATION.md`.
+- Button in the log of the web client, the administration panel (all communities at once) and the native client.
+- **Repaired on the way:** what the server recorded about its own secrets (`vault.ts`) had no community, broke `NOT NULL` and was lost
+  without a word. It is kept now, in a log of its own (`serverId` is empty).
+
 ## Batch of 2026-12-25, second half (Apple M2): roles by reaction
 
 - **Reaction Roles are built**, in the server, the web client, the administration panel and the native client. Migration 113
@@ -66,10 +76,10 @@ here: a contract that still asked for the old administrator check, and an untype
 ## Batch of 2026-12-25 (same Apple M2)
 
 The administration log shows when it was changed (G5, MR-14A-12). Every row is sealed with a key together with the one before
-it (`server/lib/adminLogSeal.ts`, migration 111); `GET /api/admin/logs/verify` and a button in the web panel say whether it
+it (`server/lib/logSeal.ts`, migration 111); `GET /api/admin/logs/verify` and a button in the web panel say whether it
 still is what was written. What it cannot see is in `CONFIGURATION.md`: the newest rows cut off without a head kept
 elsewhere, and somebody who has the key. Put `AUDIT_LOG_KEY` where the database is not. The moderation log of communities
-(`audit_logs`) is not sealed. Three defects found on the way are in `p7-p10-offline/CLOSURE-REGISTER.md`.
+(`audit_logs`) was sealed in a later batch. Three defects found on the way are in `p7-p10-offline/CLOSURE-REGISTER.md`.
 
 | Check (macOS, PostgreSQL 18.6) | Result |
 |---|---|
@@ -138,7 +148,7 @@ batch above was ready. After a push dispatch `Bridge Quality Gate`, `Bridge Self
    Started and measured at rest on 2026-12-25; use of the window, frames, key store and VoiceOver are left.
 3. End-to-end encryption in the web client: `rust/bridge-e2ee` as WebAssembly (F1). Needs the owner's answer on
    `'wasm-unsafe-eval'` in the security header, and a place for keys in a browser, which has no key store: an ADR first.
-4. Seal `audit_logs` of communities like `admin_logs`; roles in the native client.
+4. Administrator roles in the native client.
 5. The tab “Marketplace” of the web administration panel has no server behind it. To be built (directive 9, section 1).
    `validate:openapi` does not notice such entries: it compares totals only.
 6. `gdm-rest-security`, once failed without a reason: probably explained, see the batch of 2026-12-25. If it comes back, the test shows the body of the answer.

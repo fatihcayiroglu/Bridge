@@ -40,6 +40,38 @@ fn deed(action: &str) -> String {
     first.unwrap_or_default() + letters.as_str()
 }
 
+/// What the server found when it read the sealed log again, and what it cannot know.
+fn log_report_lines(report: &bridge_net::models::LogReport) -> Vec<String> {
+    let counted = |msg, count: u64| i18n::fill(i18n::t(msg), &[("count", &count.to_string())]);
+    let mut lines = vec![match report.intact {
+        true => counted(Msg::AuditLogIntact, report.sealed),
+        false => counted(Msg::AuditLogBroken, report.problem_count),
+    }];
+    if report.before_seals > 0 {
+        lines.push(counted(Msg::AuditLogBefore, report.before_seals));
+    }
+    if report.let_go > 0 {
+        lines.push(counted(Msg::AuditLogLetGo, report.let_go));
+    }
+    if report.heads_compared > 0 {
+        lines.push(counted(Msg::AuditLogCompared, report.heads_compared));
+    } else if let Some(head) = &report.head {
+        let with = [("seq", &*head.seq.to_string()), ("seal", &*head.seal)];
+        lines.push(i18n::fill(i18n::t(Msg::AuditLogHead), &with));
+    }
+    lines
+}
+
+fn log_report(report: &bridge_net::models::LogReport) -> Div {
+    let mut lines = log_report_lines(report).into_iter();
+    let first = strong(lines.next().unwrap_or_default());
+    let first = match report.intact {
+        true => first,
+        false => first.text_color(theme::rgb(theme::DANGER)),
+    };
+    card().child(first).children(lines.map(small_words))
+}
+
 impl ClientView {
     /// A heading, and the button that asks the server again.
     fn head(
@@ -171,6 +203,17 @@ impl ClientView {
             .when(!log.is_empty(), |panel| {
                 panel
                     .child(heading(t(Msg::AuditLog)))
+                    .child(row().child(self.press(
+                        kit::button(t(Msg::AuditLogCheck), Look::Soft),
+                        Press::new("audit-log-check", t(Msg::AuditLogCheck)),
+                        cx,
+                        |v, _, cx| {
+                            let server = v.state.selected_server.clone().unwrap_or_default();
+                            v.act(|s| s.verify_audit_log(&server), cx);
+                            cx.notify();
+                        },
+                    )))
+                    .children(moderation.audit_report.as_ref().map(log_report))
                     .child(card().children(log))
             });
         Some(panel.into_any_element())
@@ -796,5 +839,44 @@ mod tests {
         assert_eq!(deed("AUTOMOD_RULE_CREATE"), "Automod rule create");
         assert_eq!(deed("raid_lockdown_auto"), "Raid lockdown auto");
         assert_eq!(deed(""), "");
+    }
+}
+
+#[cfg(test)]
+mod log_report_tests {
+    use super::log_report_lines;
+
+    #[test]
+    fn it_says_what_was_found_and_what_cannot_be_known() {
+        let mut report = bridge_net::models::LogReport {
+            intact: true,
+            sealed: 12,
+            before_seals: 0,
+            let_go: 0,
+            heads_compared: 0,
+            head: Some(bridge_net::models::LogHead {
+                seq: 12,
+                seal: "ab".repeat(32),
+            }),
+            problem_count: 0,
+        };
+        let lines = log_report_lines(&report);
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].contains("12"));
+        assert!(
+            lines[1].contains(&"ab".repeat(32)),
+            "the end is not vouched for"
+        );
+
+        report.intact = false;
+        report.problem_count = 3;
+        report.before_seals = 4;
+        report.let_go = 5;
+        report.heads_compared = 6;
+        let lines = log_report_lines(&report);
+        assert_eq!(lines.len(), 4);
+        for (line, count) in lines.iter().zip(["3", "4", "5", "6"]) {
+            assert!(line.contains(count), "{line}");
+        }
     }
 }

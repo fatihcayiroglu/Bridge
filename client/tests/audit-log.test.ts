@@ -363,6 +363,33 @@ describe('Audit Log admin UX', () => {
     await waitFor(() => expect(preview().textContent).toContain('Değişiklik güvenle geri alınamadı'));
   });
 
+  it('günlüğün yazıldığı gibi durup durmadığını sorar ve neyin görülemediğini söyler', async () => {
+    const answer = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
+    const head = { seq: 5, seal: 'a'.repeat(64) };
+    const check = () => fireEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="audit-log-check"]')!);
+    const said = () => document.querySelector('.log-report')?.textContent;
+    render(AuditLogTab);
+    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledOnce());
+
+    mockApiFetch.mockResolvedValueOnce(answer({ intact: true, sealed: 3, beforeSeals: 0, letGo: 2, headsCompared: 0, head, problemCount: 0 }));
+    await check();
+    await waitFor(() => expect(said()).toContain(t('adm_log_intact', undefined, { count: 3 })));
+    expect(mockApiFetch.mock.lastCall?.[0]).toBe('http://localhost:3001/api/servers/srv-1/audit-log/verify');
+    expect(said()).toContain(t('adm_log_let_go', undefined, { count: 2 }));
+    expect(said()).toContain(head.seal);
+
+    mockApiFetch.mockResolvedValueOnce(answer({ intact: false, sealed: 3, beforeSeals: 0, letGo: 0, headsCompared: 5, head, problemCount: 2 }));
+    await check();
+    await waitFor(() => expect(document.querySelector('.log-report[role="alert"]')?.textContent).toContain(t('adm_log_broken', undefined, { count: 2 })));
+    expect(said()).toContain(t('adm_log_compared', undefined, { count: 5 }));
+    expect(said()).not.toContain(head.seal);
+
+    mockApiFetch.mockResolvedValueOnce(answer({}, 403));
+    await check();
+    await waitFor(() => expect(document.querySelector('.al-alert')).not.toBeNull());
+    expect(said()).toBeUndefined();
+  });
+
   it('sunucu kapsamı yokken yükleme ve export ağ çağrısı üretmez', async () => {
     currentServer.value = null;
     render(AuditLogTab);

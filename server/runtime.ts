@@ -35,6 +35,7 @@ import { startFederationDeliveryWorker, stopFederationDeliveryWorker } from './r
 import { startEventReminderJob, stopEventReminderJob } from './jobs/eventReminders';
 import { startSavedMessageReminderJob, stopSavedMessageReminderJob } from './jobs/savedMessageReminders';
 import { startChannelExpiryJob, stopChannelExpiryJob } from './jobs/channelExpiry';
+import { startAuditLogRetentionJob, stopAuditLogRetentionJob } from './jobs/auditLogRetention';
 import { startReportEvidenceRetentionJob, stopReportEvidenceRetentionJob } from './jobs/reportEvidenceRetention';
 import { startOutgoingWebhookDeliveryJob, stopOutgoingWebhookDeliveryJob } from './routes/outgoingWebhooks';
 // Sprint 120: A4 — pgvector geçmiş mesaj batch embed job kayıt altına alındı
@@ -111,6 +112,7 @@ async function bootstrap(): Promise<void> {
   startSavedMessageReminderJob();
   // P7 D2: claims expired channels and cleans their graph (no-op until expiry is configurable).
   startChannelExpiryJob(io);
+  startAuditLogRetentionJob();
   startReportEvidenceRetentionJob();   // P7 B5: report evidence retention
   startFederationHeartbeat();
   // P5 SH-01b: after initSchema — the queue table is created by the migration chain.
@@ -176,6 +178,7 @@ const gracefulShutdown = createGracefulShutdown({
     stopEventReminderJob();
     stopSavedMessageReminderJob();
     stopChannelExpiryJob();
+    stopAuditLogRetentionJob();
     stopReportEvidenceRetentionJob();
     stopFederationHeartbeat();   // Sprint 97: zaten vardı
     stopFederationDeliveryWorker();   // P5 SH-01b

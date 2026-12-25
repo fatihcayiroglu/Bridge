@@ -26,6 +26,7 @@ import { classifyChannelExpiryWithTombstone } from '../lib/channelExpiry';
 import { channelLiveForMessageRead, type ChannelReadQuery } from '../lib/channelReadExpiryGuard';
 import db from '../db/loader';
 import { enforceStepUp } from '../lib/stepUp';
+import { headAsked } from '../lib/logHeads';
 
 type PermissionState = { allow: number; deny: number };
 type AuditRow = Record<string, unknown> & {
@@ -399,6 +400,18 @@ router.get('/audit-log', authMiddleware, async (req, res) => {
   }
 
   res.json({ entries: responseEntries, total });
+});
+
+// Whether the log is still what was written (lib/logSeal.ts). For whoever may read it.
+router.get('/audit-log/verify', authMiddleware, limits.moderation(), async (req, res) => {
+  const serverId = String(req.params.serverId ?? '');
+  const perms = await getMemberPerms(castAuthed(req).user.id, serverId);
+  if (!hasPermission(perms, PERMS.MANAGE_MESSAGES) && !hasPermission(perms, PERMS.ADMIN)) {
+    return res.status(403).json({ error: 'No permission' });
+  }
+  const head = headAsked(req.query);
+  if (typeof head === 'string') return res.status(400).json({ error: head });
+  return res.json(await Auth.verifyAuditLog(serverId, head));
 });
 
 /**

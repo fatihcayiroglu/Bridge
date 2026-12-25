@@ -3904,6 +3904,19 @@ async fn moderation_exec(
                 }
             }
         }
+        ModerationCmd::VerifyAuditLog {
+            server_id,
+            generation,
+        } => {
+            let event = match api.moderation_audit_log_verify(token, &server_id).await {
+                Ok(report) => moderation::Event::AuditLogVerified { generation, report },
+                Err(e) => moderation::Event::AuditLogFailed {
+                    generation,
+                    error: err_text(&e),
+                },
+            };
+            let _ = ev.send(crate::state::NetEvent::Moderation(event));
+        }
         ModerationCmd::TimeoutMember {
             server_id,
             user_id,

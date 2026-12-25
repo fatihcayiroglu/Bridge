@@ -33,6 +33,13 @@
  *     responses:
  *       200: { description: Doğrulama raporu }
  *       400: { description: seq ve seal birlikte ve geçerli olmalıdır }
+ * /admin/logs/verify-communities:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Tüm toplulukların denetim günlüklerinin değiştirilmediğini doğrula
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Doğrulama raporu }
  * /admin/broadcast:
  *   post:
  *     tags: [Admin]
@@ -79,6 +86,7 @@ import { requireCapability, logAction } from './middleware';
 import { parseBoundedPositiveIntQuery } from '../../lib/queryNumbers';
 import { usersRouter }      from './users';
 import { moderationRouter } from './moderation';
+import { headAsked } from '../../lib/logHeads';
 
 // NOT: eski `adminRateLimit` KALDIRILDI — hicbir rotaya baglanmamisti.
 // Mutasyon yapan TUM admin uclari `limits.moderation()` kullanir (kanonik).
@@ -170,15 +178,15 @@ router.get('/logs', authMiddleware, requireCapability('audit.read'), async (req:
 // ── GET /api/admin/logs/verify ─────────────────────────────────
 // Whether the log is still what was written. `seq` and `seal`: a head kept earlier, which must still be in it.
 router.get('/logs/verify', authMiddleware, limits.moderation(), requireCapability('audit.verify'), async (req: Request, res: Response) => {
-  const { seq, seal } = req.query;
-  if ((seq === undefined) !== (seal === undefined)) return res.status(400).json({ error: 'seq and seal belong together' });
-  if (seq === undefined) return res.json(await Auth.verifyAdminLog());
-  const number = parseBoundedPositiveIntQuery(seq, 1, Number.MAX_SAFE_INTEGER);
-  if (number === null || typeof seal !== 'string' || !/^[0-9a-f]{64}$/.test(seal)) {
-    return res.status(400).json({ error: 'seq must be a positive integer and seal 64 hexadecimal digits' });
-  }
-  return res.json(await Auth.verifyAdminLog({ seq: number, seal }));
+  const head = headAsked(req.query);
+  if (typeof head === 'string') return res.status(400).json({ error: head });
+  return res.json(await Auth.verifyAdminLog(head));
 });
+
+// ── GET /api/admin/logs/verify-communities ─────────────────────
+// The same for the logs of all communities. Numbers and identifiers only, nothing anybody did.
+router.get('/logs/verify-communities', authMiddleware, limits.moderation(), requireCapability('audit.verify'), async (_req: Request, res: Response) =>
+  res.json(await Auth.verifyAuditLogs()));
 
 // ── POST /api/admin/broadcast ──────────────────────────────────
 router.post('/broadcast', authMiddleware, limits.moderation(), requireCapability('broadcast.send'), async (req: Request, res: Response) => {

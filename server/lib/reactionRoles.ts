@@ -119,10 +119,14 @@ export async function applyReactionRoles(io: HandlerServer | null | undefined, m
       const next = settle(working, reactions, emoji, userId, has);
       return !isOwner && shutsOut(rightsOf, has, next) ? { add: [], remove: [], drop: [] } : next;
     },
-      (client, { add, remove }) => Promise.all([...add.map((id) => ['REACTION_ROLE_GIVEN', id] as const), ...remove.map((id) => ['REACTION_ROLE_TAKEN', id] as const)]
-        .map(([action, targetId]) => Auth.insertAuditLog({
-          serverId, channelId: message.channelId, actorId: userId, action, targetId, detail: JSON.stringify({ messageId: message._id, emoji }),
-        }, client))));
+      async (client, { add, remove }) => {
+        // One after the other: each is sealed over the one before.
+        for (const [action, targetId] of [...add.map((id) => ['REACTION_ROLE_GIVEN', id] as const), ...remove.map((id) => ['REACTION_ROLE_TAKEN', id] as const)]) {
+          await Auth.insertAuditLog({
+            serverId, channelId: message.channelId, actorId: userId, action, targetId, detail: JSON.stringify({ messageId: message._id, emoji }),
+          }, client);
+        }
+      });
     if (!outcome) return null;
     if (outcome.add.length || outcome.remove.length) {
       invalidatePerms(serverId, userId);

@@ -16,6 +16,8 @@
   import AdminReactionRoles from './AdminReactionRoles.svelte';
   import AdminRoles from './AdminRoles.svelte';
   import { refusalText } from './role-names.ts';
+  import LogReportView from '../core/LogReportView.svelte';
+  import type { LogReport } from '../core/log-report.ts';
 
   // ── Servis alıcıları (ADR-0008 sınır kuralı) ──────────────────
   const apiFetch = canonicalApiFetch;
@@ -95,9 +97,10 @@
 
   // Logs
   interface LogEntry { _id: string; createdAt: number; adminUsername: string; action: string; target: string | null; detail: string | null }
-  interface LogReport { intact: boolean; sealed: number; beforeSeals: number; head: { seq: number; seal: string } | null; problemCount: number }
+  interface AllLogs { intact: boolean; logs: number; sealed: number; broken: Array<{ serverId: string }> }
   let logs      = $state<LogEntry[]>([]);
   let logReport = $state<LogReport | null>(null);
+  let allLogs   = $state<AllLogs | null>(null);
 
   // Broadcast
   let broadcastMsg = $state('');
@@ -230,9 +233,10 @@
     if (_expired(epoch)) return;
     logs = data;
     logReport = null;
+    allLogs = null;
   }
 
-  /** Whether the log is still what was written (server/lib/adminLogSeal.ts). */
+  /** Whether the log is still what was written (server/lib/logSeal.ts). */
   async function verifyLogs(epoch: number): Promise<void> {
     logReport = null;
     const r = await adminFetch(epoch, `${API}/api/admin/logs/verify`);
@@ -245,6 +249,20 @@
   function checkLogs(): void {
     const epoch = _sessionEpoch;
     trackAsyncAdminLoad(verifyLogs(epoch), epoch);
+  }
+
+  async function verifyAllLogs(epoch: number): Promise<void> {
+    allLogs = null;
+    const r = await adminFetch(epoch, `${API}/api/admin/logs/verify-communities`);
+    if (!r.ok) throw new ApiResponseError(r);
+    const data = await r.json();
+    if (_expired(epoch)) return;
+    allLogs = data;
+  }
+
+  function checkAllLogs(): void {
+    const epoch = _sessionEpoch;
+    trackAsyncAdminLoad(verifyAllLogs(epoch), epoch);
   }
 
   /**
@@ -541,7 +559,7 @@
     stats = null;
     users = []; userTotal = 0; userPage = 1; userPages = 1; userQuery = ''; userSearchDraft = '';
     servers = []; bans = []; banIp = ''; banReason = ''; banDuration = '';
-    logs = []; logReport = null; broadcastMsg = '';
+    logs = []; logReport = null; allLogs = null; broadcastMsg = '';
     bots = []; botQuery = ''; botSearchDraft = ''; newBotName = ''; newBotDesc = ''; newBotToken = '';
     loading = false; error = '';
   }
@@ -835,19 +853,15 @@
         <h2 class="section-title">{t('markup_loglar_e75839f', "📋 Loglar")}</h2>
         <div style="display:flex;gap:12px;margin-bottom:18px;align-items:center">
           <button class="btn-page" onclick={reloadLogs}>{t('markup_yenile_3e186b7', "🔄 Yenile")}</button>
-          {#if may('audit.verify')}<button class="btn-page" data-testid="admin-log-check" onclick={checkLogs}>{t('adm_log_check', 'Kaydı doğrula')}</button>{/if}
+          {#if may('audit.verify')}<button class="btn-page" data-testid="admin-log-check" onclick={checkLogs}>{t('adm_log_check', 'Kaydı doğrula')}</button>
+            <button class="btn-page" data-testid="community-logs-check" onclick={checkAllLogs}>{t('adm_logs_check_all')}</button>{/if}
         </div>
-        {#if logReport}
-          <div class="card" style="margin-bottom:18px" role={logReport.intact ? 'status' : 'alert'}>
-            <p>{logReport.intact
-              ? t('adm_log_intact', '{count} mühürlü satırda değişiklik görülmedi.', { count: logReport.sealed })
-              : t('adm_log_broken', 'Kayıt yazıldığı gibi değil. Bulunan sorun: {count}', { count: logReport.problemCount })}</p>
-            {#if logReport.beforeSeals}
-              <p>{t('adm_log_before', 'Mühürlemeden önceki {count} satır doğrulanamaz.', { count: logReport.beforeSeals })}</p>
-            {/if}
-            {#if logReport.head}
-              <p style="overflow-wrap:anywhere">{t('adm_log_head', 'Son satırların silinip silinmediği buradan görülmez. Karşılaştırmak için saklayın: {seq} · {seal}', { ...logReport.head })}</p>
-            {/if}
+        {#if logReport}<div style="margin-bottom:18px"><LogReportView report={logReport} /></div>{/if}
+        {#if allLogs}
+          <div class="card" style="margin-bottom:18px;overflow-wrap:anywhere" role={allLogs.intact ? 'status' : 'alert'}>
+            {allLogs.intact
+              ? t('adm_logs_all_intact', undefined, { count: allLogs.sealed, logs: allLogs.logs })
+              : t('adm_logs_all_broken', undefined, { names: allLogs.broken.map((one) => one.serverId || 'Bridge').join(', ') })}
           </div>
         {/if}
         {#if logs.length}

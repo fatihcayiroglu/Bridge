@@ -12,9 +12,9 @@ use serde_json::{Value, json};
 use crate::session::Sessions;
 use crate::{
     ApiError, AutomodRule, BanEntry, Channel, ChannelList, DataAccessRequest, DataAccessRequests,
-    DiscoverServer, MemberRole, Message, MessagePage, ModerationActionResult, ModerationAuditLog,
-    ModerationReportResolution, ModerationReports, PortabilityExport, Result, Role, RolePreview,
-    Server, Session, USER_AGENT, User,
+    DiscoverServer, LogReport, MemberRole, Message, MessagePage, ModerationActionResult,
+    ModerationAuditLog, ModerationReportResolution, ModerationReports, PortabilityExport, Result,
+    Role, RolePreview, Server, Session, USER_AGENT, User,
 };
 
 /// Server step-up header (`server/lib/stepUp.ts::STEP_UP_HEADER`).
@@ -804,6 +804,19 @@ impl Api {
             crate::rest::url_encode(server_id),
             limit,
             offset,
+        );
+        self.get(&path, token).await
+    }
+
+    /// `GET /servers/:serverId/audit-log/verify` — whether the log is still what was written.
+    pub async fn moderation_audit_log_verify(
+        &self,
+        token: &str,
+        server_id: &str,
+    ) -> Result<LogReport> {
+        let path = format!(
+            "/servers/{}/audit-log/verify",
+            crate::rest::url_encode(server_id),
         );
         self.get(&path, token).await
     }

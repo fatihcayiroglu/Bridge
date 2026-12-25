@@ -293,7 +293,7 @@ class ServerRepository {
           'onboarding_completions', 'server_onboarding', 'reaction_roles',
           'channel_permissions', 'notification_keywords', 'message_reports', 'notifications', 'messages', 'invites', 'roles',
           'server_gifs', 'scheduled_msgs', 'server_emojis', 'polls', 'soundboard_user_stats', 'soundboard',
-          'channel_categories', 'moderation_appeals', 'audit_logs', 'voice_messages', 'threads',
+          'channel_categories', 'moderation_appeals', 'audit_logs', 'audit_log_cuts', 'voice_messages', 'threads',
           'thread_messages', 'webhooks', 'podcast_settings', 'podcast_episodes',
           'sticker_packs', 'bots',
         ];

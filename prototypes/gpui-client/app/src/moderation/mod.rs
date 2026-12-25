@@ -10,7 +10,7 @@ mod role_view;
 pub(crate) use role_view::{NEW_ROLE_PERMISSIONS, permission_names};
 
 use bridge_net::{
-    AutomodRule, BanEntry, DataAccessRequest, DiscoverServer, ModerationAuditEntry,
+    AutomodRule, BanEntry, DataAccessRequest, DiscoverServer, LogReport, ModerationAuditEntry,
     ModerationAuditLog, ModerationReportEvidence, ModerationReportResolution, ModerationReports,
     PortabilityExport, Role,
 };
@@ -215,6 +215,8 @@ pub enum Cmd {
         limit: u32,
         offset: u32,
     },
+    /// `GET /servers/:serverId/audit-log/verify` — whether the log is what was written.
+    VerifyAuditLog { server_id: String, generation: u64 },
     /// `POST /servers/:serverId/members/:user_id/timeout` — apply timeout.
     TimeoutMember {
         server_id: String,
@@ -358,6 +360,10 @@ pub enum Event {
     AuditLog {
         generation: u64,
         log: ModerationAuditLog,
+    },
+    AuditLogVerified {
+        generation: u64,
+        report: LogReport,
     },
     AuditLogFailed {
         generation: u64,
@@ -520,6 +526,7 @@ impl Event {
             | Self::ReportResolved { generation, .. }
             | Self::ReportResolveFailed { generation, .. }
             | Self::AuditLog { generation, .. }
+            | Self::AuditLogVerified { generation, .. }
             | Self::AuditLogFailed { generation, .. }
             | Self::MemberActioned { generation, .. }
             | Self::MemberActionFailed { generation, .. }
@@ -721,6 +728,8 @@ pub struct Moderation {
     pub audit_total: u64,
     pub audit_loading: bool,
     pub audit_error: Option<String>,
+    /// The last answer to "is the log what was written?", until it is loaded again.
+    pub audit_report: Option<LogReport>,
     pub bans: Vec<BanEntry>,
     pub bans_loading: bool,
     pub bans_error: Option<String>,
@@ -826,6 +835,7 @@ impl crate::state::AppState {
         self.moderation = Some(Moderation {
             audit_loading: true,
             audit_error: None,
+            audit_report: None,
             current_generation: generation,
             ..self.moderation.take().unwrap_or_else(|| Moderation {
                 generation_floor: generation,
@@ -836,6 +846,21 @@ impl crate::state::AppState {
             server_id: server_id.to_string(),
             limit,
             offset,
+            generation,
+        })]
+    }
+
+    /// Ask whether the audit log is still what was written.
+    pub fn verify_audit_log(&mut self, server_id: &str) -> Vec<Command> {
+        let generation = next_generation();
+        let Some(moderation) = self.moderation.as_mut() else {
+            return vec![];
+        };
+        moderation.audit_error = None;
+        moderation.audit_report = None;
+        moderation.current_generation = generation;
+        vec![m(Cmd::VerifyAuditLog {
+            server_id: server_id.to_string(),
             generation,
         })]
     }
@@ -1677,6 +1702,15 @@ impl crate::state::AppState {
                 m.audit_total = log.total;
                 vec![]
             }
+            Event::AuditLogVerified {
+                generation: _,
+                report,
+            } => {
+                if let Some(m) = self.moderation.as_mut() {
+                    m.audit_report = Some(report);
+                }
+                vec![]
+            }
             Event::AuditLogFailed {
                 generation: _,
                 error,
@@ -2254,6 +2288,7 @@ mod tests {
             audit_total: 0,
             audit_loading: false,
             audit_error: None,
+            audit_report: None,
             bans: vec![],
             bans_loading: false,
             bans_error: None,

@@ -60,15 +60,42 @@ covers the production-relevant ones; the rest are tuning knobs with safe default
 | `MAX_WS_PER_IP` (default 10) | Per-IP concurrent socket ceiling — **see §4, this has real NAT consequences**. |
 | `MAX_UNAUTH_WS_PER_IP` (default 3) | Pre-auth socket ceiling. |
 | `MAX_WS_PER_USER` | Per-account socket ceiling. |
-| `AUDIT_LOG_KEY` (optional, **secret**) | Seals the administration log. Without it the key comes from `JWT_SECRET`. Set it, and keep it away from the database and its backups: whoever has both can rewrite the log. |
+| `AUDIT_LOG_KEY` (optional, **secret**) | Seals the administration log and the logs of the communities. Without it the key comes from `JWT_SECRET`. Set it, and keep it away from the database and its backups: whoever has both can rewrite the log. |
 | `AUDIT_LOG_PREVIOUS_KEYS` (optional, **secret**) | Earlier values, separated by commas, so that older rows still verify. |
+| `AUDIT_LOG_HEADS_FILE` (optional) | A file outside the database that gets one line for every sealed row: which log, number, seal, time; nothing anybody did. With it a log whose end was cut off, or that is gone, shows by itself. Put it on another disk or copy it away; whoever can change this file and the database can cut both. Every node writes its own; to verify on one node, or a restored copy, join the files (`cat`). |
+| `AUDIT_LOG_RETENTION_DAYS` (optional, not set: for good; at least 180) | How long the logs of the communities are kept. Appeals need them, hence the 180 days. |
 | `OIDC_CLIENT_SECRET`, `SMTP_PASS`, `TURN_*`, `S3/B2/R2` keys, `HCAPTCHA_SECRET`, push keys (`APNS_*`, `VAPID_*`) | Provider credentials — all **secret**. Verify web push for one user with `cd server && npx ts-node scripts/test-push.ts <userId>`. |
 
-**The administration log.** `GET /api/admin/logs/verify` says whether the log is still what was written: `changed`,
-`missing`, `unsealed` (written after sealing began, but not by this version: by hand, or by an older node during a rolling
-upgrade), `other_key`. It cannot see by itself that the newest rows were cut off, or that every seal was taken away. For that, keep a
-head outside the database (each one is in the server's log as `admin.log.head`) and pass it: `?seq=…&seal=…`. Rows from before
-migration 111 are counted in `beforeSeals` and not vouched for.
+**The sealed logs.** The administration log and the log of every community are chains: each row is sealed with a key together with the
+one before it. `GET /api/admin/logs/verify`, `GET /api/admin/logs/verify-communities` (both need `audit.verify`) and, for whoever may read the
+log of a community, `GET /api/servers/:id/audit-log/verify` say whether they are still what was written. The same from a shell, also for a
+database restored from a backup; it only reads, prints the report as the last line, and ends with 1 when something is wrong, 2 when it could not find out:
+
+```bash
+cd server && node dist/db/verify-logs.js
+```
+
+| Problem | Meaning |
+| --- | --- |
+| `changed` | The row is not what was written, or belongs elsewhere |
+| `missing` | A number is not there |
+| `unsealed` | Written after sealing began, but not by this version: by hand, or by an older node during a rolling upgrade |
+| `other_key` | Sealed with a key this server does not know: `AUDIT_LOG_PREVIOUS_KEYS` |
+| `head_missing` | A seal kept outside the database is not in the log: its end was cut off, or a backup from before is running |
+| `cut_changed` | Somebody else than the server says that old rows were let go |
+
+What a chain cannot do:
+
+- It shows, it does not prevent. Whoever may write to the database can still destroy the log.
+- Whoever has the key can write a new one. The key belongs neither into the database nor into its backups.
+- Without a seal from outside, rows cut off at the end do not show, nor does a log that is gone as a whole (`headsCompared` is 0 then). Use
+  `AUDIT_LOG_HEADS_FILE`, or pass one that you kept: `?seq=…&seal=…`. Each head of the administration log is also in the server's log as `admin.log.head`.
+- Rows from before migrations 111 and 114 are counted in `beforeSeals` and not vouched for.
+- A record written in one transaction with what it records is not in the file itself; the next one of that community stands for it.
+- The log of a community goes when the community is deleted; the deletion by an administrator is in the administration log.
+
+After `AUDIT_LOG_RETENTION_DAYS` old rows go from the start, and a sealed cut says up to where, so the rest still verifies. Nothing goes from a
+log that is not intact: the server says `audit.log.not_intact` instead. The newest row always stays.
 
 **Administrators.** `users."isAdmin"` is the owner of the installation: may do everything, and only an owner makes or ends another;
 one always stays. Everybody else gets roles, in the web panel under “Roles” or with `PUT /api/admin/users/:id/roles/:role`:

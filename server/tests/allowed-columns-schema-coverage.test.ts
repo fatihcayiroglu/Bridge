@@ -28,6 +28,9 @@ const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   // P9-D migration 097: the durable fence is written only by lib/pgFencing.ts (raw parameterized SQL).
   resource: '097 job_fences: raw parameterized SQL in lib/pgFencing.ts only; no generic PgCollection writes',
   owner: '097 job_fences: raw parameterized SQL in lib/pgFencing.ts only; no generic PgCollection writes',
+  cutSeal: '114 audit_log_cuts: raw parameterized SQL in db/repositories/sealedAudit.ts only',
+  cutKey: '114 audit_log_cuts: raw parameterized SQL in db/repositories/sealedAudit.ts only',
+  cutAt: '114 audit_log_cuts: raw parameterized SQL in db/repositories/sealedAudit.ts only',
   // Created by migration 006 and DROPPED by 009 (plaintext private key). Never allowlist it.
   apPrivateKey: 'plaintext ActivityPub private key column, dropped by migration 009',
   token_hash: '081 portable_import_approvals: sensitive, dedicated parameterized SQL only; do not expose via generic PgCollection',
