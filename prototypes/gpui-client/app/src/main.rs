@@ -374,10 +374,14 @@ fn acquire_instance(profile: Option<&Path>, forwarded: &[String]) -> std::io::Re
     single_instance::acquire(&directory, "bridge-gpui", forwarded)
 }
 
-/// `$XDG_DATA_HOME/bridge-gpui` (or `~/.local/share/bridge-gpui`); `%LOCALAPPDATA%\bridge-gpui`.
+/// `$XDG_DATA_HOME/bridge-gpui` (or `~/.local/share/bridge-gpui`); `%LOCALAPPDATA%\bridge-gpui`;
+/// `~/Library/Application Support/bridge-gpui`.
 fn default_data_dir() -> Option<std::path::PathBuf> {
     let base = if cfg!(windows) {
         std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        std::env::var_os("HOME")
+            .map(|h| std::path::PathBuf::from(h).join("Library/Application Support"))
     } else {
         std::env::var_os("XDG_DATA_HOME")
             .filter(|d| !d.is_empty())

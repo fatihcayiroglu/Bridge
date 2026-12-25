@@ -51,6 +51,15 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
 | `live_calls`, `live_games`, `live_world`, `live_chess`, `live_draw_watch`, `live_nodes` | **not run on macOS**: they need a virtual sound device (there is a fixture for PipeWire only) or two nodes |
 | Release integrity | 308 passed, 5 failed: `electron/node_modules` is not installed here |
 
+Then, on the same computer, the native client ran on macOS for the first time (numbers at the end of
+`p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md`). `bundle.sh` made a `Bridge.app`; its launcher installed the version and started
+it. Repaired: a data folder with a long path kept the program from starting on macOS (an address of a socket has 103 bytes there);
+the data folder is now in `~/Library/Application Support`; a missing `global-hotkeys.json` is no longer reported as unreadable.
+The window was not operated with mouse, keyboard or VoiceOver: control of the screen was not granted in this session.
+
+CI at `0558fef1`: Rust / GPUI and Self-host Evidence green. Quality Gate: 15 158 of 15 158 tests, red because
+`messages-edit.ts` had 86.04 % of its lines covered and needs 87; tests of its refusals added, 90.69 % now.
+
 CI at `f4a7d93e`: Rust / GPUI and Self-host Evidence green, the Quality Gate red. Two causes, both from that push and repaired
 here: a contract that still asked for the old administrator check, and an untyped test helper.
 
@@ -126,7 +135,7 @@ batch above was ready. After a push dispatch `Bridge Quality Gate`, `Bridge Self
 1. Result of the Quality Gate at the head of the branch; repair what is red.
 2. **Native client on macOS**: build it, start it on the M2, measure memory, processor, start and frames as in
    `p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md` (F4, B1, B2), the real key store of macOS (F1, B4), VoiceOver (B6).
-   No Mac has run it so far. Needs the Rust toolchain on this computer.
+   Started and measured at rest on 2026-12-25; use of the window, frames, key store and VoiceOver are left.
 3. End-to-end encryption in the web client: `rust/bridge-e2ee` as WebAssembly (F1). Needs the owner's answer on
    `'wasm-unsafe-eval'` in the security header, and a place for keys in a browser, which has no key store: an ADR first.
 4. Seal `audit_logs` of communities like `admin_logs`; roles in the native client.

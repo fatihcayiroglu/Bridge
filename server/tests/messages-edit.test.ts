@@ -506,6 +506,46 @@ describe('registerEditHandlers', () => {
       expect(io._emitted).toHaveLength(0);
     });
 
+    it('refuses alike what does not exist, what is elsewhere and who does not belong', async () => {
+      const msg = makeMessage(channel._id, server._id, owner._id, { reactions: {} });
+      await mockDb.messages.insert(msg);
+      const stranger = makeSocket('sock-stranger');
+      registerEditHandlers(stranger, io, makeUser({ username: 'stranger' }), new Map());
+      const mine = { messageId: msg._id, channelId: channel._id, emoji: '👍', active: true };
+      const refused: [string, ReturnType<typeof makeSocket>, Record<string, unknown>][] = [
+        ['no such message', socket, { ...mine, messageId: 'missing' }],
+        ['another channel', socket, { ...mine, channelId: 'elsewhere' }],
+        ['not a member', stranger, mine],
+        ['too long', socket, { ...mine, emoji: 'x'.repeat(33) }],
+        ['nothing', socket, { ...mine, emoji: '' }],
+      ];
+      for (const [clientNonce, who, data] of refused) {
+        await who._trigger('message:react', { ...data, clientNonce });
+        expect(who._emitted.at(-1)).toEqual({
+          ev: 'error:message', data: { event: 'message:react', code: 'MUTATION_REJECTED', clientNonce },
+        });
+      }
+      expect(findEmitted(io._emitted, 'message:reaction')).toBeUndefined();
+      expect((await mockDb.messages.findOne({ _id: msg._id }))!.reactions ?? {}).toEqual({});
+    });
+
+    it('a member who changes roles too often is refused before the reaction is kept', async () => {
+      const msg = makeMessage(channel._id, server._id, owner._id, { reactions: {} });
+      await mockDb.messages.insert(msg);
+      await mockDb.reactionRoles.insert({
+        _id: 'rr-often', serverId: server._id, channelId: channel._id, messageId: msg._id,
+        emoji: '👍', roleId: 'role-often', createdBy: owner._id,
+      });
+      const react = (active: boolean, clientNonce: string) => socket._trigger('message:react', {
+        messageId: msg._id, channelId: channel._id, emoji: '👍', active, clientNonce,
+      });
+      for (let i = 0; i < 20; i++) await react(i % 2 === 0, `change-${i}`);
+      expect(findEmitted(socket._emitted, 'error:message')).toBeUndefined();
+      await react(true, 'often');
+      expect(requireEmitted(socket._emitted, 'error:message').data).toMatchObject({ clientNonce: 'often', code: 'MUTATION_REJECTED' });
+      expect((await mockDb.messages.findOne({ _id: msg._id }))!.reactions ?? {}).toEqual({});
+    });
+
     it('reaction-role — yetkili creator kuralı ile rol verilir', async () => {
       await mockDb.roles.insert({
         _id: 'role-party', serverId: server._id, name: 'Party', permissions: 0, position: 5,

@@ -104,3 +104,22 @@ then. It is fixed, and CI now starts the program on Windows and macOS and counts
 What this does not say: nothing about channels full of pictures, a call, a long session, a computer with 4 GB, the NVIDIA
 card, Linux or macOS on a real card, or how it feels to a person: the wheel was turned by messages to the window, and "between
 two pictures" is when the program handed them over, not when the glass lit up.
+
+## The first run on a Mac (2026-12-25)
+
+Apple M2, 8 GB, macOS (Darwin 27.2), screen of 2560 × 1664, on battery, release build with shaders compiled at the start
+(`gpui/runtime_shaders`: the Metal compiler is not installed), signed in to a server on the same computer, an almost empty server.
+`scripts/measure-macos.mjs`; the server came from `devserver/up-macos.sh`.
+
+| | First start after the build, computer busy | Next two, computer busy | Four more, computer quiet |
+|---|---|---|---|
+| First picture handed over, after the start of the process | 1936 ms | 621, 190 ms | 208–235 ms |
+| Memory that belongs to it (`footprint`, graphics included) | 92 MB | 45 MB | 45–47 MB |
+| Resident memory | 59 MB | 97–107 MB | 94–97 MB |
+| Processor in 30 s of rest, of one core | 0.73 % | 0.13 % | 0.13 % |
+| Pictures drawn in 30 s of rest | 1 | 0 | 0 |
+
+Program file: 45.6 MB. Read plainly: at rest, memory and processor are within the targets. A start under one second is shown for
+starts after the first; **a cold start is not measured** (that needs a restart of the computer), and the one start near to it took 1.9 s
+while the computer was busy. Not measured on macOS: the wheel and typing, the rate of pictures on the screen, channels full of
+pictures, calls, games, a long session in use, temperature and battery. Nobody has looked at the window or tried VoiceOver yet.
