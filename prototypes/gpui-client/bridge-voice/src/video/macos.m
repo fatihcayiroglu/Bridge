@@ -8,7 +8,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
-#include <stdatomic.h>
+#include <dlfcn.h>
 
 typedef void (*bridge_found)(void *to, int window, uint32_t id, const char *name, const char *app, int width, int height);
 typedef void (*bridge_camera)(void *to, const char *id, const char *name);
@@ -20,6 +20,17 @@ static BOOL since(NSInteger major, NSInteger minor) {
     NSOperatingSystemVersion v = {major, minor, 0};
     return [NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:v];
 }
+
+// ScreenCaptureKit came with macOS 12.3 and Bridge starts on older ones too, so it is loaded when it
+// is needed and not linked.
+static void *kit(void) {
+    static void *handle;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ handle = dlopen("/System/Library/Frameworks/ScreenCaptureKit.framework/ScreenCaptureKit", RTLD_LAZY); });
+    return handle;
+}
+
+static Class of_kit(NSString *name) { return kit() ? NSClassFromString(name) : Nil; }
 
 static void say(char *out, size_t room, NSString *words) {
     if (out && room) strlcpy(out, words.UTF8String ?: "", room);
@@ -74,7 +85,8 @@ static void say(char *out, size_t room, NSString *words) {
     if (!all || !CFArrayGetCount(all)) return;
     NSDictionary *about = (__bridge NSDictionary *)CFArrayGetValueAtIndex(all, 0);
     // Nothing changed, or nothing is there to see.
-    if ([about[SCStreamFrameInfoStatus] integerValue] != SCFrameStatusComplete) return;
+    NSString *const __unsafe_unretained *key = (NSString *const __unsafe_unretained *)dlsym(kit(), "SCStreamFrameInfoStatus");
+    if (!key || [about[*key] integerValue] != SCFrameStatusComplete) return;
     CVPixelBufferRef picture = CMSampleBufferGetImageBuffer(sample);
     if (picture) [self take:picture];
 }
@@ -97,14 +109,14 @@ int bridge_screen_allowed(void) { return CGPreflightScreenCaptureAccess(); }
 int bridge_screen_ask(void) { return CGRequestScreenCaptureAccess(); }
 
 static SCShareableContent *shareable(char *out, size_t room) {
-    if (!since(12, 3) || !NSClassFromString(@"SCShareableContent")) {
+    if (!since(12, 3) || !of_kit(@"SCShareableContent")) {
         say(out, room, @"macOS 12.3");
         return nil;
     }
     __block SCShareableContent *found = nil;
     __block NSString *wrong = @"timeout";
     dispatch_semaphore_t done = dispatch_semaphore_create(0);
-    [SCShareableContent getShareableContentExcludingDesktopWindows:YES onScreenWindowsOnly:YES completionHandler:^(SCShareableContent *content, NSError *why) {
+    [of_kit(@"SCShareableContent") getShareableContentExcludingDesktopWindows:YES onScreenWindowsOnly:YES completionHandler:^(SCShareableContent *content, NSError *why) {
         found = content;
         wrong = why.localizedDescription ?: @"";
         dispatch_semaphore_signal(done);
@@ -141,7 +153,7 @@ void *bridge_screen_open(int is_window, uint32_t id, int most_wide, int most_hig
         if (is_window) {
             for (SCWindow *window in content.windows)
                 if (window.windowID == id) {
-                    filter = [[SCContentFilter alloc] initWithDesktopIndependentWindow:window];
+                    filter = [[of_kit(@"SCContentFilter") alloc] initWithDesktopIndependentWindow:window];
                     size = window.frame.size;
                     // As sharp as it is on the screen it stands on.
                     double scale = 1;
@@ -159,7 +171,7 @@ void *bridge_screen_open(int is_window, uint32_t id, int most_wide, int most_hig
         } else {
             for (SCDisplay *display in content.displays)
                 if (display.displayID == id) {
-                    filter = [[SCContentFilter alloc] initWithDisplay:display excludingWindows:@[]];
+                    filter = [[of_kit(@"SCContentFilter") alloc] initWithDisplay:display excludingWindows:@[]];
                     CGDisplayModeRef mode = CGDisplayCopyDisplayMode(id);
                     size = mode ? CGSizeMake(CGDisplayModeGetPixelWidth(mode), CGDisplayModeGetPixelHeight(mode)) : CGSizeMake(display.width, display.height);
                     if (mode) CGDisplayModeRelease(mode);
@@ -173,7 +185,7 @@ void *bridge_screen_open(int is_window, uint32_t id, int most_wide, int most_hig
         *width = MAX(2, (int)(size.width * part) & ~1);
         *height = MAX(2, (int)(size.height * part) & ~1);
 
-        SCStreamConfiguration *how = [SCStreamConfiguration new];
+        SCStreamConfiguration *how = [of_kit(@"SCStreamConfiguration") new];
         how.width = *width;
         how.height = *height;
         how.scalesToFit = YES;
@@ -185,7 +197,7 @@ void *bridge_screen_open(int is_window, uint32_t id, int most_wide, int most_hig
 
         BridgeSource *source = [BridgeSource new];
         source->window = is_window ? id : 0;
-        source->stream = [[SCStream alloc] initWithFilter:filter configuration:how delegate:source];
+        source->stream = [[of_kit(@"SCStream") alloc] initWithFilter:filter configuration:how delegate:source];
         NSError *wrong = nil;
         if (![source->stream addStreamOutput:source type:SCStreamOutputTypeScreen sampleHandlerQueue:source->queue error:&wrong]) {
             say(out, room, wrong.localizedDescription);
@@ -249,6 +261,7 @@ void *bridge_camera_open(const char *which, int most_high, int fps, char *out, s
         [session beginConfiguration];
         for (NSString *preset in most_high >= 1080 ? @[ AVCaptureSessionPreset1920x1080, AVCaptureSessionPreset1280x720, AVCaptureSessionPreset640x480 ]
                                : most_high >= 720  ? @[ AVCaptureSessionPreset1280x720, AVCaptureSessionPreset640x480 ]
+                               : most_high >= 540  ? @[ AVCaptureSessionPreset960x540, AVCaptureSessionPreset640x480 ]
                                                    : @[ AVCaptureSessionPreset640x480 ])
             if ([session canSetSessionPreset:preset]) {
                 session.sessionPreset = preset;
@@ -262,6 +275,14 @@ void *bridge_camera_open(const char *which, int most_high, int fps, char *out, s
         if (fits) {
             [session addInput:input];
             [session addOutput:output];
+        }
+        // The preset alone does not make the pictures smaller on every Mac: here they are asked for.
+        CMVideoDimensions full = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription);
+        if (fits && full.height > most_high) {
+            NSMutableDictionary *how = [output.videoSettings mutableCopy];
+            how[(id)kCVPixelBufferWidthKey] = @((int)((double)full.width * most_high / full.height) & ~1);
+            how[(id)kCVPixelBufferHeightKey] = @(most_high & ~1);
+            output.videoSettings = how;
         }
         [session commitConfiguration];
         if (!fits) {

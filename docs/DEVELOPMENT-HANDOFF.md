@@ -210,10 +210,20 @@ MEDIA-11 stays open (sound at 150 kbit/s, real networks). P7: D1, D2, D4–D13, 
 host (G8, G6), certificates and signing keys (G9), independent review of encryption and Controller Pass. The original
 texts of directives 1–7 (`MASTER-DIRECTIVES.md`).
 
-## Capture on macOS: begun, not reachable yet (2026-12-25)
+## Capture on macOS (2026-12-25)
 
-- Directive 14 is in `MASTER-DIRECTIVES.md`; its 96 items are `D14-...` in the register, all still `unchecked`.
-- `bridge-voice/src/video/macos.{m,rs}` (feature `macos-vp8`): lists and captures screens, windows (ScreenCaptureKit) and cameras (AVFoundation). It compiles, clippy is clean and the 52 library tests of `bridge-voice` pass, but **none of them runs this capture**: no real picture was taken with it.
-- **Not wired**: `app/src/media.rs` still offers nothing on macOS, so nobody can start it from the app. The app was not built with it.
-- To check: ScreenCaptureKit is linked strongly (a weak link argument of a library does not reach the app), while Info.plist promises macOS 12.0; the framework came with 12.3.
-- **Next**: `CaptureTarget` for macOS in `media.rs` (discover, open, permission refused said plainly), a test for `from_nv12_planes`, then a real screen and camera with the owner's system permission. After that: codec and hardware comparison, layout (D14-01), sound (D14-03), measurements with 1 to 16 pictures (D14-09), the marketplace in the native client.
+- Directives 14 and 15 are in `MASTER-DIRECTIVES.md`; their items are `D14-...` and `D15-...` in the register.
+- `bridge-voice/src/video/macos.{m,rs}` (feature `macos-vp8`), offered by `app/src/media.rs`: screens and windows (ScreenCaptureKit, loaded when needed, so Bridge still starts on macOS 12.0; capture needs 12.3) and cameras (AVFoundation).
+- Permission: the screen is asked for only when somebody chooses "screen or window", the camera when it is started. A refusal is said with the place in the system settings.
+- Measured on this Mac (Apple silicon, 27.3, with other programs running), `examples/macos_capture_probe` in release:
+
+| Source | Size | Pictures/s | Encoding VP8, each | kbit/s |
+|---|---|---|---|---|
+| Screen | 1660x1080 | 14.7 of 15 | 9.5 ms | 992 |
+| Window | 840x584 | 13.7 of 15 | 4.3 ms | 92 |
+| FaceTime camera | 960x540 | 30.0 of 30 | 6.2 ms | 1482 |
+
+- From the app through the lab SFU to a second client (`voice_company`, which now counts what it gets): screen 1660x1080 at up to 13.2/s; camera at 30/s (then still 1920x1080; the size was corrected afterwards and measured with the probe only).
+- A shared window that is closed ends the capture by itself.
+- **Not tried**: a second monitor, unplugging a monitor or camera, sleep, a refusal seen on the screen, camera and screen together, two computers, macOS older than 27.
+- **Next**: the window for choosing a source (D15-01), layout (D15-03), sound (D15-04), codecs and hardware (D15-05, D15-06), the rest of directive 15, then P7 to P10.

@@ -20,6 +20,7 @@ where the work stands is in [`DEVELOPMENT-HANDOFF.md`](DEVELOPMENT-HANDOFF.md).
 | 12 | Native UI/UX Audit, Refinement and Product-Wide Consistency | 2026-12-25 | below, unchanged; it adds to 1 to 11 and replaces none of them |
 | 13 | Advanced Native Voice, Video and Screen Sharing | 2026-12-25 | below, unchanged; it adds to 1 to 12 and replaces none of them |
 | 14 | Advanced Media Experience, Responsive Layout and Performance | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 13 and replaces none of them |
+| 15 | Complete Native Media Experience and Capture Refinement | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 14 and replaces none of them |
 
 The texts of 1 to 7 were given in conversations on another computer. No file, commit message or document here
 holds them, so they are not quoted or reconstructed. What was taken from them is the content of `MASTER-ROADMAP.md`,
@@ -3107,3 +3108,240 @@ In Turkish, as it was given.
 > Bu paket tamamlandığında durma. Önceden verilen bütün Bridge P7–P10 yönergelerine, oyunlara, 3B dünyaya, çalışma alanlarına, güvenliğe, mobil uygulamalara, altyapıya ve üretim hazırlığına kaldığın yerden devam et.
 > Hedefimiz yalnızca güzel görünen bir iletişim uygulaması değil; düşük kaynak tüketen, yüksek performanslı, güvenli, özelleştirilebilir ve kapsamlı bir sosyal platform oluşturmaktır.
 > Geliştirmeye devam et ve ilerleme raporlarını Türkçe sun.
+
+## 15. Complete native media experience and capture refinement (2026-12-25)
+
+In Turkish, as it was given.
+
+> BRIDGE — COMPLETE NATIVE MEDIA EXPERIENCE AND CAPTURE REFINEMENT
+> Önceden verilen 14 geliştirme yönergesinin ve ana Bridge P7–P10 yol haritasının tamamı geçerlidir. Bu ek yönerge önceki gereksinimleri iptal etmez veya kapsamlarını daraltmaz.
+> Mevcut macOS kamera ve ekran yakalama çalışmasını tamamla. Ardından aşağıdaki bütün geliştirmeleri uygula. Zaten tamamlanan maddeleri doğrula, gereksiz yere yeniden yazma.
+> 1. Profesyonel ekran paylaşımı seçim arayüzü
+> Mevcut ekran ve uygulama kaynaklarının sol ses panelinde uzun bir liste halinde gösterilmesi kanal listesini sıkıştırıyor.
+> Bunun yerine Rust + GPUI tabanlı, Bridge'in tasarım kimliğine uygun ayrı bir kaynak seçim penceresi oluştur.
+>
+> * Ekranlar, uygulamalar, pencereler ve kameralar için ayrı sekmeler.
+> * Gerçek zamanlı veya kaynak tüketimi sınırlandırılmış canlı önizlemeler.
+> * Uygulama simgesi, pencere adı ve çözünürlük bilgisi.
+> * Arama ve filtreleme.
+> * Çoklu monitör desteği.
+> * Belirli ekran, pencere veya desteklenen ekran bölgesini paylaşma.
+> * Çözünürlük ve FPS seçimi.
+> * Sistem ve uygulama sesi paylaşımı.
+> * Otomatik, performans, dengeli ve yüksek kalite profilleri.
+> * Paylaşımı başlatmadan önce önizleme.
+> * Paylaşım sırasında kaynak değiştirme.
+> * İzin eksikliği ve desteklenmeyen özellikler için açıklayıcı uyarılar.
+> * Yanlışlıkla özel bilgilerin paylaşılmasını önleyen kullanıcı kontrolleri.
+>
+> Kaynak seçim penceresi kapatıldığında önizlemelerin kullandığı kaynakları serbest bırak.
+> 2. Gerçek kamera ve ekran yakalama
+>
+> * macOS ScreenCaptureKit, AVFoundation ve uygun native API'leri kullanarak gerçek yakalamayı tamamla.
+> * Windows ve Linux yakalama altyapılarını aynı kullanıcı deneyimine ulaştır.
+> * Kamera, mikrofon, monitör ve pencere değişikliklerini algıla.
+> * Kamera ve ekran paylaşımını eşzamanlı destekle.
+> * Kamera önizleme, ayna modu ve uygun çözünürlük seçimi ekle.
+> * Desteklenen cihazlarda kamera ve mikrofon arasında görüşmeyi kesmeden geçiş yap.
+> * Paylaşım durdurulduğunda ilgili yakalama, kodlama ve ağ kaynaklarını serbest bırak.
+> * Kamera ve ekran izinlerine ilişkin işletim sistemi güvenlik mekanizmalarını koru.
+>
+> Sentetik siyah-beyaz test desenlerini gerçek kamera veya ekran yakalama başarısı olarak kabul etme.
+> 3. Gelişmiş yayın yerleşimi
+>
+> * Sürüklenebilir ve yeniden boyutlandırılabilir yayın pencereleri.
+> * Ayarlanabilir mesajlaşma ve yayın alanı sınırı.
+> * Sürükle-bırak ile yayın sıralama.
+> * Birden fazla yayını sabitleme.
+> * 1–16 yayın için uyarlanabilir otomatik ızgara.
+> * Izgara, odak, sinema, kompakt, yüzen pencere ve tam ekran modları.
+> * Her şeyin üzerinde kalabilen isteğe bağlı yayın penceresi.
+> * Çoklu monitör arasında yayın penceresi taşıma.
+> * Aktif konuşmacıyı otomatik büyütme.
+> * Konuşmacı değişimlerinde gereksiz yerleşim sıçramalarını önleme.
+> * Kamera veya ekran paylaşımına öncelik verme.
+> * En-boy oranını koruma ve isteğe bağlı sığdır/doldur seçenekleri.
+> * Yayın yerleşimlerini kaydetme, önizleme, geri alma ve sıfırlama.
+>
+> Yayın alanının mesajları, avatarları veya kanal listesini örtmesini önle. Dar pencerelerde bütün temel kontroller erişilebilir kalsın.
+> 4. Profesyonel ses sistemi
+>
+> * Kişi başına hassas %0–200 ses kaydırıcısı.
+> * Kullanıcı bazlı sessize alma ve ses tercihlerinin kaydedilmesi.
+> * Mikrofon giriş ve ses çıkış seviyesi göstergeleri.
+> * Mikrofon ve hoparlör test ekranı.
+> * Yankı giderme, gürültü engelleme ve otomatik kazanç kontrolü.
+> * Bas-konuş ve ses etkinliği algılama.
+> * Mikrofon hassasiyeti ayarları.
+> * Ses cihazları arasında kesintisiz geçiş.
+> * Desteklenen platformlarda sistem ve uygulama sesi paylaşımı.
+> * Ses yükseltirken clipping ve bozulmayı önleme.
+> * Oyun, konuşma ve müzik için uygun ses profilleri.
+>
+> Ses işleme özelliklerinin gecikme ve kaynak tüketimi üzerindeki etkilerini ölç.
+> 5. Donanımsal medya hızlandırması
+> Rust + GPUI masaüstü mimarisini koru. Electron'a yeni özellik ekleme.
+> Aşağıdaki teknolojileri platform ve donanım desteğine göre değerlendir:
+> Windows: Media Foundation, D3D11/D3D12 Video, NVIDIA NVENC/NVDEC, Intel Quick Sync, AMD AMF.
+> macOS: VideoToolbox, Metal ve uygun native medya API'leri.
+> Linux: VA-API, Vulkan Video ve desteklenen diğer donanım hızlandırma yolları.
+>
+> * Donanımsal kodlama ve çözmeyi ayrı ayrı algıla.
+> * Uygun olduğunda zero-copy GPU yüzeyleri kullan.
+> * Gereksiz bellek kopyalarını azalt.
+> * Desteklenmeyen donanımlarda güvenli yazılımsal fallback sağla.
+> * GPU sürücüsü veya donanımsal codec hatalarında uygulamanın çökmesini önle.
+> * Kullanıcıya otomatik, donanımsal ve yazılımsal işleme seçenekleri sun.
+>
+> Teknoloji seçimini popülerliğe göre değil; gerçek performans, gecikme, güvenlik, bakım maliyeti ve uyumluluk ölçümlerine göre yap.
+> 6. Codec ve yayın kalitesi
+> VP8, VP9, H.264 ve AV1 seçeneklerini karşılaştır. Lisans, donanım desteği ve platform uyumluluğunu dikkate al.
+> Donanım ve ağ kapasitesine göre aşağıdaki profilleri hedefle:
+>
+> * 360p, 480p, 720p, 1080p, 1440p ve 4K.
+> * 15, 24, 30 ve 60 FPS.
+> * Düşük gecikmeli oyun yayını.
+> * Yüksek okunabilirlikli metin ve kod paylaşımı.
+> * Film ve video paylaşımı.
+> * Düşük bant genişliği modu.
+> * Otomatik, performans, dengeli ve yüksek kalite modları.
+>
+> Desteklenmeyen çözünürlük, FPS veya codec kombinasyonlarını çalışıyormuş gibi gösterme.
+> 7. Akıllı kaynak ve ağ yönetimi
+>
+> * Görünmeyen yayınların gereksiz alınmasını ve çözülmesini engelle.
+> * Küçük pencerelerde düşük, odaklanılan yayınlarda yüksek kaliteli akış kullan.
+> * Simulcast ve uygun olduğunda SVC seçeneklerini değerlendir.
+> * Ağ, CPU, GPU, RAM, sıcaklık ve pil durumuna göre dinamik kalite yönetimi.
+> * Kullanıcı tarafından belirlenebilen bant genişliği sınırları.
+> * Kalite değişimlerinde ses kesilmesini, siyah ekranı ve donmayı en aza indir.
+> * Arka planda veya küçültülmüş uygulamada gereksiz çizim işlemlerini durdur.
+> * Kullanılmayan medya modüllerini ve tamponlarını güvenli biçimde serbest bırak.
+>
+> Mevcut düşük kaynak tüketimi hedeflerini koru. Medya özellikleri kapalıyken uygulamaya gereksiz sürekli yük bindirme.
+> 8. Kontrol Merkezi
+> Gerçek ölçümlere dayanan aşağıdaki bilgileri göster:
+>
+> * Gönderilen ve alınan çözünürlük.
+> * Gerçek FPS ve bitrate.
+> * RTT, jitter ve paket kaybı.
+> * Kodlama ve çözme süreleri.
+> * Düşen kareler.
+> * Kullanılan ses ve görüntü codec'leri.
+> * Donanımsal veya yazılımsal işleme durumu.
+> * CPU, GPU, RAM ve desteklenen sistemlerde VRAM tüketimi.
+> * Aktif, gizlenmiş ve askıya alınmış akışlar.
+> * Kalite düşürme nedenleri.
+> * Kamera, mikrofon ve ekran paylaşımı durumu.
+> * Bağlantı sorunları ve yeniden bağlantı durumu.
+>
+> Ölçülemeyen verileri uydurma. Kontrol Merkezi kapalıyken gereksiz örnekleme ve çizim yükü oluşturma.
+> 9. Bağlantı dayanıklılığı
+> Aşağıdaki durumları gerçek ve kontrollü hata enjeksiyonu testleriyle doğrula:
+>
+> * İnternet bağlantısının kesilmesi.
+> * Wi-Fi ve Ethernet arasında geçiş.
+> * SFU bağlantısının kopması.
+> * Sunucunun yeniden başlatılması.
+> * Uyku moduna girme ve çıkma.
+> * Kamera veya mikrofonun çıkarılması.
+> * Monitörün bağlantısının kesilmesi.
+> * Paylaşılan pencerenin kapatılması.
+> * Düşük bant genişliği, jitter ve paket kaybı.
+>
+> Mesajları, taslakları ve görüşme durumunu koru. Yeniden bağlantı sırasında topluluk ve kanal listesini gereksiz yere boşaltma.
+> Kamera veya ekran paylaşımının yeniden başlatılmasında kullanıcının önceki açık tercihlerini, izinlerini ve gizlilik sınırlarını koru. Kullanıcı tarafından durdurulan paylaşımı kendiliğinden yeniden başlatma.
+> 10. Görsel kalite ve erişilebilirlik
+>
+> * Tutarlı köşe yuvarlaklıkları, boşluklar, ikonlar ve tipografi.
+> * Açık, koyu, AMOLED ve mevcut diğer temalarda doğrulama.
+> * 10 dilde metin taşmalarının giderilmesi.
+> * Yüksek kontrast ve hareket azaltma desteği.
+> * Klavye ile tam kullanım.
+> * Ekran okuyucu desteği.
+> * HiDPI ve farklı ekran ölçeklendirmeleri.
+> * Dokunmatik kullanım için uygun kontrol boyutları.
+> * Açılır menülerin ekran sınırları dışına taşmaması.
+> * Görünüm Stüdyosu ile tam entegrasyon.
+>
+> Bridge'in özgün tasarım kimliğini koru. Discord'un birebir kopyasını oluşturma.
+> 11. Güvenlik ve gizlilik
+>
+> * Kamera ve mikrofonun kullanıcı bilgisi dışında etkinleşmesini önle.
+> * Ekran paylaşımında açık durum göstergesi ve kolay durdurma kontrolü sağla.
+> * Hassas pencere ve bildirimlerin paylaşılmasına karşı desteklenen gizlilik seçeneklerini sun.
+> * Medya izinlerini, kanal yetkilerini ve sunucu tarafı erişim kontrollerini doğrula.
+> * Yetkisiz kullanıcıların medya akışlarına abone olmasını engelle.
+> * Mevcut E2EE, şifreleme ve gizlilik gereksinimlerini koru.
+> * Medya verilerinin gereksiz biçimde diske veya loglara yazılmasını önle.
+>
+> 12. Gerçek performans ve kabul testleri
+> Aşağıdaki senaryoları doğrula:
+>
+> * 1, 2, 4, 8, 12 ve 16 eşzamanlı yayın.
+> * Gerçek kamera ve ekran paylaşımı.
+> * Gerçek cihazlar arası ses ve görüntü aktarımı.
+> * 1080p/60 FPS ve desteklenen donanımlarda 4K.
+> * Yayın sırasında mesajlaşma ve oyun oynama.
+> * Uzun süreli görüşmeler.
+> * Düşük donanımlı bilgisayarlar.
+> * Entegre ve harici GPU'lar.
+> * Windows, Linux ve macOS.
+> * Bellek sızıntıları ve kaynakların serbest bırakılması.
+> * Donanımsal ve yazılımsal codec karşılaştırmaları.
+> * Pil tüketimi, sıcaklık, CPU, GPU, RAM ve ağ kullanımı.
+>
+> Önceki ve sonraki performans sonuçlarını kaydet. Gerçek donanım erişimi bulunmayan testleri doğrulanmamış olarak işaretle.
+> MEDIA-11 kabul kriterlerini değiştirme. Mevcut bütün koşullar karşılanmadan MEDIA-11'i kapatma. Controller Pass için mevcut güvenlik ve yayın kısıtlamalarını koru.
+> 13. Önceki bütün geliştirmelerin korunması
+> Bu medya paketi diğer Bridge görevlerini unutturmasın.
+> Ana geliştirme planındaki bütün modülleri koru ve kalanlarını tamamlamaya devam et:
+>
+> * Bridge Core
+> * Bridge Play
+> * Bridge World
+> * Workspace
+> * Knowledge
+> * Intelligence
+> * Discover
+> * Automation
+> * Spaces
+> * Continuity
+> * Studio
+> * Connect
+> * Creator
+> * Media
+> * Identity
+> * Wellbeing
+> * Labs
+> * Marketplace
+> * Appearance Studio
+> * Control Center
+> * Reaction Roles
+> * Gelişmiş yönetim ve moderasyon
+> * Web ve mobil uygulamalar
+> * Güvenlik, E2EE ve veri taşınabilirliği
+> * Ölçeklenebilirlik, altyapı ve üretim hazırlığı
+>
+> Önceki yönergelerdeki hiçbir özellik sessizce kaldırılmasın veya kapsam dışı bırakılmasın.
+> 14. Kesintisiz geliştirme kuralları
+>
+> * Bu yönergeyi ana gereksinim belgelerine ekle.
+> * Önceden verilen 14 yönergeyi koru.
+> * Gereksinimleri benzersiz kimliklerle takip et ve tekrar eden maddeleri ilişkilendir.
+> * Tamamlanmış özellikleri gerçek kanıtlarla doğrula.
+> * Eksik özellikleri yalnızca raporlama; uygula.
+> * Sahte buton, göstermelik özellik veya uydurma test sonucu oluşturma.
+> * Derleme hatalarını ve uyarılarını gizleme.
+> * Testleri kaldırarak veya kabul eşiklerini düşürerek başarı üretme.
+> * Mevcut aktif geliştirme dalında ilerle.
+> * Rust + GPUI mimarisini ve ölçümlere dayalı teknoloji seçimi ilkesini koru.
+> * Büyük, tutarlı geliştirme paketleri oluştur.
+> * Normal geliştirme, test, commit ve push işlemleri için tekrar tekrar onay isteme.
+> * Main birleştirmesi, ücretli işlemler, yıkıcı değişiklikler ve işletim sistemi izinleri konusunda mevcut yetkilendirme kurallarını koru.
+> * Kullanım limiti nedeniyle durmak zorunda kalırsan mevcut durumu, doğrulama sonuçlarını ve sonraki adımları DEVELOPMENT-HANDOFF.md dosyasına kaydet.
+>
+> Herhangi bir alt görev tamamlandığında durup bana A, B veya C seçenekleri sunma. Bunların tamamı yapılacak görevlerdir, birbirinin alternatifi değildir.
+> Medya geliştirmeleri tamamlandığında önceki bütün P7–P10 görevlerine otomatik olarak devam et.
+> Hedefimiz Discord'un bir kopyası değil; güvenli, yüksek performanslı, düşük kaynak tüketen, tamamen özelleştirilebilir ve kapsamlı bir sosyal işletim platformu oluşturmaktır.
+> Geliştirmeye devam et. İlerleme raporlarını Türkçe sun.

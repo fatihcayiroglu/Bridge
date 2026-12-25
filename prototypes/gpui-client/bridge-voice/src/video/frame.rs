@@ -251,6 +251,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn nv12_planes_with_padding_and_an_odd_edge_become_i420() {
+        // 5×3 with rows of 8 bytes: the last column and row have no colour of their own.
+        let y: Vec<u8> = (0..24).collect();
+        let uv = [10, 20, 11, 21, 0, 0, 0, 0];
+        let f = I420Frame::from_nv12_planes(5, 3, &y, 8, &uv, 8, Instant::now());
+        assert_eq!((f.width, f.height), (4, 2));
+        assert_eq!(f.y(), [0, 1, 2, 3, 8, 9, 10, 11]);
+        assert_eq!((f.u(), f.v()), (&[10, 11][..], &[20, 21][..]));
+        // In one piece it is the same.
+        let one = [&y[..16], &uv[..]].concat();
+        let g = I420Frame::from_nv12(4, 2, &one, 8, Instant::now());
+        assert_eq!(g.data, f.data);
+    }
+
+    #[test]
     fn bgrx_round_trip_preserves_colour_within_limited_range_error() {
         let (w, h) = (8u32, 4u32);
         let mut src = vec![0u8; (w * h * 4) as usize];

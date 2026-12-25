@@ -46,6 +46,8 @@ unsafe extern "C" {
     fn bridge_source_close(of: *mut c_void);
 }
 
+/// The error for a screen, window or camera that is not there any more.
+pub const GONE: &str = "gone";
 /// How long there is waited for the first picture of a source.
 const FIRST: Duration = Duration::from_secs(5);
 /// A screen on which nothing moves is shown again this often, for who comes later.

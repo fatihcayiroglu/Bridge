@@ -1,16 +1,39 @@
 //! Company in a voice channel of a loopback lab, for pictures of the client and to try who speaks:
 //! `voice_company URL FILE SECONDS`, with the file of `scripts/look-fixture.mjs`.
 //! One speaks (a tone) and shows a test pattern as a camera, one is silent and shows a pattern as a
-//! screen, one is only there, muted. Without the video codec of this platform they only talk. Nothing of it is a real microphone, camera or screen.
+//! screen, one is only there, muted, and says how many pictures of whom came and how large they are. Without the video codec of this platform they only talk. Nothing of it is a real microphone, camera or screen.
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use bridge_net::{Api, LoginOutcome, Realtime, RealtimeEvent};
 use bridge_voice::{
     AudioSource, MeterSink, ToneSource, VoiceSession,
-    video::{PatternSource, VIDEO_CODEC_BUILT, VideoKind},
+    video::{I420Frame, PatternSource, VIDEO_CODEC_BUILT, VideoKind, VideoSink},
 };
 use serde_json::Value;
+
+/// Producer id → what it is, its size, how many came and how bright and dark it was.
+type Seen = BTreeMap<String, (VideoKind, (u32, u32), u32, u8)>;
+
+#[derive(Default)]
+struct Counts(Mutex<Seen>);
+
+impl VideoSink for Counts {
+    fn on_video_frame(&self, producer: &str, kind: VideoKind, frame: &I420Frame) {
+        let range = frame.y().iter();
+        let (low, high) = range.fold((255, 0), |(l, h), &y| (y.min(l), y.max(h)));
+        let mut seen = self.0.lock().unwrap();
+        let one = seen.entry(producer.into()).or_insert((kind, (0, 0), 0, 0));
+        *one = (kind, (frame.width, frame.height), one.2 + 1, high - low);
+    }
+    fn on_video_ended(&self, producer: &str) {
+        println!("{producer} ended");
+    }
+}
 
 const T: Duration = Duration::from_secs(15);
 
@@ -54,6 +77,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "shows" => (VideoKind::Screen, 1280, 720),
             _ => {
                 voice.tell_state(true, false).await?;
+                if VIDEO_CODEC_BUILT {
+                    let counts = Arc::new(Counts::default());
+                    voice.attach_video(counts.clone()).await?;
+                    tokio::spawn(async move {
+                        loop {
+                            tokio::time::sleep(Duration::from_secs(5)).await;
+                            for (producer, one) in std::mem::take(&mut *counts.0.lock().unwrap()) {
+                                let (kind, (wide, high), count, spread) = one;
+                                println!(
+                                    "{producer} {kind:?} {wide}x{high}, {:.1}/s, brightness spread {spread}",
+                                    f64::from(count) / 5.
+                                );
+                            }
+                        }
+                    });
+                }
                 there.push(voice);
                 continue;
             }

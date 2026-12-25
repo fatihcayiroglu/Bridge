@@ -1515,6 +1515,11 @@ pub enum Msg {
     MediaEncode,
     MediaSkipped,
     MediaCodec,
+    ScreenNumber,
+    ScreenNotAllowed,
+    CameraNotAllowed,
+    CaptureFailed,
+    CaptureGone,
 }
 
 pub struct Entry {
@@ -1530,7 +1535,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1500] = [
+pub static CATALOG: [Entry; 1505] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -25401,6 +25406,86 @@ pub static CATALOG: [Entry; 1500] = [
             "Le son est en Opus et la vidéo en VP8. Le processeur de cet ordinateur décode et encode les deux ; l'unité vidéo de la carte graphique n'est pas utilisée.",
         ],
     ),
+    e(
+        Msg::ScreenNumber,
+        None,
+        [
+            "Ekran {n}",
+            "Screen {n}",
+            "Pantalla {n}",
+            "Экран {n}",
+            "画面 {n}",
+            "화면 {n}",
+            "屏幕 {n}",
+            "Ecrã {n}",
+            "Bildschirm {n}",
+            "Écran {n}",
+        ],
+    ),
+    e(
+        Msg::ScreenNotAllowed,
+        None,
+        [
+            "macOS, Bridge'in ekranı görmesine izin vermiyor. Sistem Ayarları › Gizlilik ve Güvenlik › Ekran Kaydı'ndan izin verip Bridge'i yeniden açın.",
+            "macOS does not let Bridge see the screen. Allow it in System Settings › Privacy & Security › Screen Recording, then open Bridge again.",
+            "macOS no permite que Bridge vea la pantalla. Permítelo en Ajustes del Sistema › Privacidad y seguridad › Grabación de pantalla y vuelve a abrir Bridge.",
+            "macOS не разрешает Bridge видеть экран. Разрешите это в Системных настройках › Конфиденциальность и безопасность › Запись экрана и откройте Bridge заново.",
+            "macOS が Bridge に画面の表示を許可していません。システム設定 › プライバシーとセキュリティ › 画面収録で許可し、Bridge を開き直してください。",
+            "macOS가 Bridge의 화면 보기를 허용하지 않습니다. 시스템 설정 › 개인정보 보호 및 보안 › 화면 기록에서 허용한 뒤 Bridge를 다시 여세요.",
+            "macOS 不允许 Bridge 查看屏幕。请在系统设置 › 隐私与安全性 › 屏幕录制中允许，然后重新打开 Bridge。",
+            "O macOS não permite que o Bridge veja o ecrã. Permita-o em Definições do Sistema › Privacidade e segurança › Gravação do ecrã e volte a abrir o Bridge.",
+            "macOS lässt Bridge den Bildschirm nicht sehen. Erlaube es unter Systemeinstellungen › Datenschutz & Sicherheit › Bildschirmaufnahme und öffne Bridge neu.",
+            "macOS ne laisse pas Bridge voir l'écran. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran, puis rouvrez Bridge.",
+        ],
+    ),
+    e(
+        Msg::CameraNotAllowed,
+        None,
+        [
+            "macOS, Bridge'in kamerayı kullanmasına izin vermiyor. Sistem Ayarları › Gizlilik ve Güvenlik › Kamera'dan izin verin.",
+            "macOS does not let Bridge use the camera. Allow it in System Settings › Privacy & Security › Camera.",
+            "macOS no permite que Bridge use la cámara. Permítelo en Ajustes del Sistema › Privacidad y seguridad › Cámara.",
+            "macOS не разрешает Bridge использовать камеру. Разрешите это в Системных настройках › Конфиденциальность и безопасность › Камера.",
+            "macOS が Bridge にカメラの使用を許可していません。システム設定 › プライバシーとセキュリティ › カメラで許可してください。",
+            "macOS가 Bridge의 카메라 사용을 허용하지 않습니다. 시스템 설정 › 개인정보 보호 및 보안 › 카메라에서 허용하세요.",
+            "macOS 不允许 Bridge 使用摄像头。请在系统设置 › 隐私与安全性 › 摄像头中允许。",
+            "O macOS não permite que o Bridge use a câmara. Permita-o em Definições do Sistema › Privacidade e segurança › Câmara.",
+            "macOS lässt Bridge die Kamera nicht benutzen. Erlaube es unter Systemeinstellungen › Datenschutz & Sicherheit › Kamera.",
+            "macOS ne laisse pas Bridge utiliser la caméra. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Caméra.",
+        ],
+    ),
+    e(
+        Msg::CaptureFailed,
+        None,
+        [
+            "Görüntü alınamadı: {why}",
+            "No picture could be taken: {why}",
+            "No se pudo obtener imagen: {why}",
+            "Не удалось получить изображение: {why}",
+            "映像を取得できませんでした: {why}",
+            "영상을 가져오지 못했습니다: {why}",
+            "无法获取画面：{why}",
+            "Não foi possível obter imagem: {why}",
+            "Es kam kein Bild: {why}",
+            "Impossible d'obtenir une image : {why}",
+        ],
+    ),
+    e(
+        Msg::CaptureGone,
+        None,
+        [
+            "Bu ekran, pencere veya kamera artık yok. Listeyi yenileyin.",
+            "This screen, window or camera is no longer there. Reload the list.",
+            "Esta pantalla, ventana o cámara ya no está. Recarga la lista.",
+            "Этого экрана, окна или камеры больше нет. Обновите список.",
+            "この画面、ウィンドウ、またはカメラはもうありません。リストを更新してください。",
+            "이 화면, 창 또는 카메라가 더 이상 없습니다. 목록을 새로 고치세요.",
+            "该屏幕、窗口或摄像头已不存在。请刷新列表。",
+            "Este ecrã, janela ou câmara já não existe. Atualize a lista.",
+            "Dieser Bildschirm, dieses Fenster oder diese Kamera ist nicht mehr da. Lade die Liste neu.",
+            "Cet écran, cette fenêtre ou cette caméra n'est plus là. Rechargez la liste.",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -25427,7 +25512,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::MediaCodec as usize + 1,
+            Msg::CaptureGone as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );
