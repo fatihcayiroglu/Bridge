@@ -11,6 +11,10 @@ const mockDb = createMockDb();
 
 jest.mock('../db/index', () => mockDb);
 jest.mock('../db/loader', () => require('../db/index'));
+// The real rules over the in-memory users; the repository itself is in pg-integration/platform-roles.pgtest.ts.
+jest.mock('../db/repositories/PlatformRoleRepository', () => ({
+  __esModule: true, default: jest.requireActual('./helpers/platformRoles').rolesOver(mockDb.users),
+}));
 jest.mock('../middleware/auth', () => ({
   authMiddleware: (
     req: { headers: { authorization?: string }; user?: unknown },
@@ -136,7 +140,7 @@ describe('GET /api/admin/users', () => {
 describe('PATCH /api/admin/users/:id', () => {
   it('updates target user (grant admin)', async () => {
     const res = await request(app)
-      .patch(`/api/admin/users/${TARGET_ID}`)
+      .patch(`/api/admin/users/${TARGET_ID}`).set(stepUpHeader(ADMIN_ID, 'destructive-admin'))
       .set('Authorization', `Bearer ${token(ADMIN_ID)}`)
       .send({ isAdmin: true });
 
@@ -146,17 +150,17 @@ describe('PATCH /api/admin/users/:id', () => {
 
   it('prevents admin from modifying themselves', async () => {
     const res = await request(app)
-      .patch(`/api/admin/users/${ADMIN_ID}`)
+      .patch(`/api/admin/users/${ADMIN_ID}`).set(stepUpHeader(ADMIN_ID, 'destructive-admin'))
       .set('Authorization', `Bearer ${token(ADMIN_ID)}`)
       .send({ isAdmin: false });
 
-    expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/yourself/i);
+    expect(res.status).toBe(403);
+    expect(JSON.stringify(res.body)).toMatch(/yourself/i);
   });
 
   it('returns 404 for unknown user', async () => {
     const res = await request(app)
-      .patch('/api/admin/users/nonexistent')
+      .patch('/api/admin/users/nonexistent').set(stepUpHeader(ADMIN_ID, 'destructive-admin'))
       .set('Authorization', `Bearer ${token(ADMIN_ID)}`)
       .send({ isAdmin: false });
 
@@ -345,7 +349,7 @@ describe('Admin core strict contracts and destructive lifecycle', () => {
   });
 
   it('rejects non-boolean isAdmin instead of silently accepting a malformed mutation', async () => {
-    const res = await request(app).patch(`/api/admin/users/${TARGET_ID}`)
+    const res = await request(app).patch(`/api/admin/users/${TARGET_ID}`).set(stepUpHeader(ADMIN_ID, 'destructive-admin'))
       .set('Authorization', `Bearer ${token(ADMIN_ID)}`).send({ isAdmin: 'true' });
     expect(res.status).toBe(400);
   });
@@ -489,13 +493,13 @@ describe('admin core remaining fallback branches', () => {
     const local = express(); local.use(express.json()); local.set('io', io); local.use('/api/admin', router);
 
     const findSpy = jest.spyOn(UserRepo, 'findById');
-    findSpy.mockResolvedValueOnce(makeUser({ _id: ADMIN_ID, username: 'admin-user', displayName: '', isAdmin: true }));
+    findSpy.mockResolvedValue(makeUser({ _id: ADMIN_ID, username: 'admin-user', displayName: '', isAdmin: true }));
     let res = await request(local).post('/api/admin/broadcast')
       .set('Authorization', `Bearer ${token(ADMIN_ID)}`).send({ message: 'first' });
     expect(res.status).toBe(200);
     expect(io.emit).toHaveBeenLastCalledWith('system_announcement', expect.objectContaining({ from: 'admin-user' }));
 
-    findSpy.mockResolvedValueOnce(makeUser({ _id: ADMIN_ID, username: '', displayName: '', isAdmin: true }));
+    findSpy.mockResolvedValue(makeUser({ _id: ADMIN_ID, username: '', displayName: '', isAdmin: true }));
     res = await request(local).post('/api/admin/broadcast')
       .set('Authorization', `Bearer ${token(ADMIN_ID)}`).send({ message: 'second' });
     expect(res.status).toBe(200);

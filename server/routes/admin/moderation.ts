@@ -64,19 +64,19 @@ import { safeCastAuthed as castAuthed } from '../../lib/authSafe';
 export const moderationRouter = express.Router();
 import { authMiddleware} from '../../middleware/auth';
 import { limits } from '../../middleware/rateLimit';
-import { adminOnly, logAction } from './middleware';
+import { requireCapability, logAction } from './middleware';
 import { banIp, unbanIp, listBans, getClientIp } from '../../middleware/ipBan';
 import { listQuarantinedFiles, deleteQuarantinedFile } from '../../lib/contentScanner';
 
 // ── IP Ban endpoints ───────────────────────────────────────────
 
-moderationRouter.get('/ip-bans', authMiddleware, adminOnly, async (req: Request, res: Response) => {
+moderationRouter.get('/ip-bans', authMiddleware, requireCapability('network.read'), async (req: Request, res: Response) => {
   const bans = await listBans();
   bans.sort((a, b) => b.bannedAt - a.bannedAt);
   res.json(bans);
 });
 
-moderationRouter.post('/ip-bans', authMiddleware, limits.moderation(), adminOnly, async (req: Request, res: Response) => {
+moderationRouter.post('/ip-bans', authMiddleware, limits.moderation(), requireCapability('network.ban'), async (req: Request, res: Response) => {
   const _u = castAuthed(req).user;
   const body = req.body as Record<string, unknown>;
   const ip = body.ip;
@@ -117,7 +117,7 @@ moderationRouter.post('/ip-bans', authMiddleware, limits.moderation(), adminOnly
   res.json({ ok: true, ban: entry });
 });
 
-moderationRouter.delete('/ip-bans/:ip', authMiddleware, limits.moderation(), adminOnly, async (req: Request, res: Response) => {
+moderationRouter.delete('/ip-bans/:ip', authMiddleware, limits.moderation(), requireCapability('network.ban'), async (req: Request, res: Response) => {
   const _u = castAuthed(req).user;
   const ip = decodeURIComponent(String(req.params.ip ?? '')).trim();
   if (!ip) return res.status(400).json({ error: 'ip zorunlu' });
@@ -128,7 +128,7 @@ moderationRouter.delete('/ip-bans/:ip', authMiddleware, limits.moderation(), adm
 
 // ── Karantina endpoints ────────────────────────────────────────
 
-moderationRouter.get('/quarantine', authMiddleware, adminOnly, async (req: Request, res: Response) => {
+moderationRouter.get('/quarantine', authMiddleware, requireCapability('quarantine.read'), async (req: Request, res: Response) => {
   const files = listQuarantinedFiles();
   res.json({
     count: files.length,
@@ -146,7 +146,7 @@ moderationRouter.get('/quarantine', authMiddleware, adminOnly, async (req: Reque
   });
 });
 
-moderationRouter.delete('/quarantine/:filename', authMiddleware, adminOnly, async (req: Request, res: Response) => {
+moderationRouter.delete('/quarantine/:filename', authMiddleware, requireCapability('quarantine.delete'), async (req: Request, res: Response) => {
   const _u = castAuthed(req).user;
   const filename = String(req.params.filename ?? '');
   if (!filename || filename.includes('/') || filename.includes('..')) {

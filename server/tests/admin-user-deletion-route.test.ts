@@ -20,6 +20,7 @@ const repos = {
   Servers: { findRecentSorted: jest.fn(), findById: jest.fn(), deleteGraphAtomic: jest.fn() },
   Members: { findByServerIds: jest.fn() },
   Channels: { findIdsByServer: jest.fn() },
+  PlatformRoles: { setOwner: jest.fn(), authority: jest.fn(async (userId: string) => ({ userId, owner: false, capabilities: new Set(), roles: [] })) },
   Auth: { revokeAllForUser: jest.fn(async () => undefined) },
 };
 const fakeDb: { _pool?: unknown; _transaction: jest.Mock } = { _pool: undefined, _transaction: jest.fn() };
@@ -31,7 +32,13 @@ jest.mock('../middleware/auth', () => ({
 }));
 jest.mock('../lib/authSafe', () => ({ safeCastAuthed: (req: any) => ({ user: req.user }) }));
 jest.mock('../middleware/rateLimit', () => ({ limits: { moderation: () => (_req: any, _res: any, next: any) => next() } }));
-jest.mock('../routes/admin/middleware', () => ({ adminOnly: (_req: any, _res: any, next: any) => next(), logAction }));
+jest.mock('../routes/admin/middleware', () => ({ 
+  requireCapability: () => (req: any, _res: any, next: any) => {
+    req.authority = { userId: 'admin1', owner: true, capabilities: new Set(), roles: [] };
+    next();
+  },
+  logAction,
+ }));
 jest.mock('../lib/sessionRevocation', () => ({ disconnectLiveUserSessions }));
 jest.mock('../lib/accountDeletion', () => ({ ownershipBlockers, eraseAccountData, releaseAfterErasure }));
 jest.mock('../lib/logger', () => ({ __esModule: true, default: { error: logError, warn: jest.fn(), info: jest.fn() } }));
@@ -156,15 +163,24 @@ describe('the rest of the admin users router', () => {
     expect((await request(app()).get('/api/admin/users?limit=abc')).status).toBe(400);
   });
 
-  it('PATCH /users/:id: 404, self 400, non-boolean 400, success audited', async () => {
-    expect((await request(app()).patch('/api/admin/users/missing').send({ isAdmin: true })).status).toBe(404);
-    expect((await request(app()).patch('/api/admin/users/admin1').send({ isAdmin: true })).status).toBe(400);
-    expect((await request(app()).patch('/api/admin/users/u1').send({ isAdmin: 'yes' })).status).toBe(400);
-    expect((await request(app()).patch('/api/admin/users/u1').set('content-type', 'text/plain').send('x')).status).toBe(400);
-    expect(repos.Users.update).not.toHaveBeenCalled();
-    const ok = await request(app()).patch('/api/admin/users/u1').send({ isAdmin: false });
-    expect(ok.status).toBe(200);
-    expect(repos.Users.update).toHaveBeenCalledWith('u1', { isAdmin: false });
+  it('PATCH /users/:id: fresh proof first, malformed 400, a refusal keeps its status and is not logged, success audited', async () => {
+    const patch = (id: string, body: object) =>
+      request(app()).patch(`/api/admin/users/${id}`).set(stepUpHeader('admin1', 'destructive-admin')).send(body);
+    expect((await request(app()).patch('/api/admin/users/u1').send({ isAdmin: true })).status).toBe(403);
+    expect((await patch('u1', { isAdmin: 'yes' })).status).toBe(400);
+    expect((await request(app()).patch('/api/admin/users/u1').set(stepUpHeader('admin1', 'destructive-admin')).set('content-type', 'text/plain').send('x')).status).toBe(400);
+    expect(repos.PlatformRoles.setOwner).not.toHaveBeenCalled();
+
+    for (const [refusal, status] of [['user_not_found', 404], ['yourself', 403], ['only_an_owner', 403], ['last_owner', 409]] as const) {
+      repos.PlatformRoles.setOwner.mockResolvedValueOnce({ ok: false, refusal });
+      const refused = await patch('u1', { isAdmin: true });
+      expect([refused.status, refused.body.error]).toEqual([status, refusal]);
+    }
+    expect(logAction).not.toHaveBeenCalled();
+
+    repos.PlatformRoles.setOwner.mockResolvedValueOnce({ ok: true });
+    expect((await patch('u1', { isAdmin: false })).status).toBe(200);
+    expect(repos.PlatformRoles.setOwner).toHaveBeenLastCalledWith('admin1', 'u1', false);
     expect(logAction).toHaveBeenCalledWith('admin1', 'update_user', 'u1', { updates: { isAdmin: false } });
   });
 

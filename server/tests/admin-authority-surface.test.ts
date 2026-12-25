@@ -8,7 +8,14 @@ const mockDb = createMockDb();
 jest.mock('../db/index', () => mockDb);
 jest.mock('../db/loader', () => require('../db/index'));
 
-import { databaseAdminOnly, isDatabaseAdmin } from '../lib/adminAuthority';
+import { capabilityOnly, hasCapability } from '../lib/adminAuthority';
+
+const guard = capabilityOnly('users.delete');
+const isDatabaseAdmin = (id: unknown) => hasCapability(id, 'users.delete');
+// Nobody has a role here; the roles themselves are in platform-roles.pgtest.ts.
+jest.mock('../db/repositories/PlatformRoleRepository', () => ({
+  __esModule: true, default: { authority: async (userId: string) => ({ userId, owner: false, capabilities: new Set(), roles: [] }) },
+}));
 
 beforeEach(() => mockDb._reset?.());
 
@@ -37,7 +44,7 @@ describe('canonical site-admin authority', () => {
     const status = jest.fn().mockReturnThis();
     const json = jest.fn();
     const next = jest.fn();
-    await databaseAdminOnly({} as any, { status, json } as any, next);
+    await guard({} as any, { status, json } as any, next);
     expect(status).toHaveBeenCalledWith(401);
     expect(next).not.toHaveBeenCalled();
   });
@@ -48,7 +55,7 @@ describe('canonical site-admin authority', () => {
     const status = jest.fn().mockReturnThis();
     const json = jest.fn();
     const next = jest.fn();
-    await databaseAdminOnly(req, { status, json } as any, next);
+    await guard(req, { status, json } as any, next);
     expect(status).toHaveBeenCalledWith(403);
     expect(next).not.toHaveBeenCalled();
   });

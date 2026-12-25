@@ -73,7 +73,7 @@ import {
 import { uploadRoot, uploadDir } from '../lib/runtimePaths';
 import { afterDiscardingBody } from '../lib/httpRequestDrain';
 import { envSafeInt } from '../lib/envNumbers';
-import { isDatabaseAdmin } from '../lib/adminAuthority';
+import { hasCapability } from '../lib/adminAuthority';
 const router = express.Router();
 
 // ── WebP otomatik dönüşüm (sharp, opsiyonel) ─────────────────────────────────
@@ -1356,7 +1356,7 @@ router.delete('/cdn', authMiddleware, async (req, res) => {
 
   // ── Sahiplik Kontrolü ─────────────────────────────────────────────────────
   // Admin kullanıcılar doğrudan silebilir.
-  const isAdmin = await isDatabaseAdmin(userId);
+  const isAdmin = await hasCapability(userId, 'content.remove');
 
   if (!isAdmin) {
     // Sprint 75: uploads tablosundan doğrudan key+userId kontrolü.

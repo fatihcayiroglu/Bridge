@@ -2,7 +2,7 @@
   import { t, localeTag} from '../core/i18n/reactive.svelte.ts';
   // client/js/admin/AdminPanel.svelte
   // Sprint 118: Admin paneli vanilla TS (10 dosya) → tek Svelte 5 Runes bileşeni
-  // Kapsam: stats, users, servers, ip-bans, logs, broadcast, reaction-roles, marketplace
+  // Kapsam: stats, users, servers, roles (AdminRoles.svelte), ip-bans, logs, broadcast, reaction-roles, marketplace
   // ADR-0008: BridgeRegistry üzerinden servis erişimi
 
   import { onMount, onDestroy } from 'svelte';
@@ -12,6 +12,8 @@
   import { ApiResponseError, safeApiErrorMessage } from '../core/api-error.ts';
   import { confirmProductAction } from '../core/product-dialog.ts';
   import { focusTrap } from '../core/a11y/focusTrap.ts';
+  import AdminRoles from './AdminRoles.svelte';
+  import { refusalText } from './role-names.ts';
 
   // ── Servis alıcıları (ADR-0008 sınır kuralı) ──────────────────
   const apiFetch = canonicalApiFetch;
@@ -19,7 +21,11 @@
   const API = getAPI();
 
   // ── State ──────────────────────────────────────────────────────
-  type Tab = 'stats' | 'users' | 'servers' | 'ip-bans' | 'logs' | 'broadcast' | 'reaction-roles' | 'marketplace';
+  type Tab = 'stats' | 'users' | 'servers' | 'roles' | 'ip-bans' | 'logs' | 'broadcast' | 'reaction-roles' | 'marketplace';
+
+  // What the person may do (GET /api/admin/me). The server refuses the rest; the panel only leaves it out.
+  let me = $state<{ owner: boolean; capabilities: string[] }>({ owner: false, capabilities: [] });
+  const may = (capability: string): boolean => me.capabilities.includes(capability);
 
   let activeTab = $state<Tab>('stats');
   let loading   = $state(false);
@@ -113,16 +119,17 @@
   let newBotToken= $state('');
 
   // ── Tab meta ──────────────────────────────────────────────────
-  const TABS: { id: Tab; icon: string; label: string }[] = $derived.by(() => [
-    { id: 'stats',          icon: '📊', label: t("ui_istatistik", "İstatistik")   },
-    { id: 'users',          icon: '👥', label: t("ui_kullanicilar", "Kullanıcılar") },
-    { id: 'servers',        icon: '🖥️', label: t('servers', 'Sunucular') },
-    { id: 'ip-bans',        icon: '🚫', label: t("ui_ip_yasaklari", "IP Yasakları") },
-    { id: 'logs',           icon: '📋', label: t('admin_logs', 'Loglar') },
-    { id: 'broadcast',      icon: '📢', label: t('admin_broadcast', 'Duyuru') },
-    { id: 'reaction-roles', icon: '⚡', label: t("ui_reaction_rol", "Reaction Rol") },
-    { id: 'marketplace',    icon: '🛒', label: 'Marketplace' },
-  ]);
+  const TABS: { id: Tab; icon: string; label: string; needs: string }[] = $derived.by(() => [
+    { id: 'stats' as const,          icon: '📊', label: t("ui_istatistik", "İstatistik"),       needs: 'stats.read' },
+    { id: 'users' as const,          icon: '👥', label: t("ui_kullanicilar", "Kullanıcılar"),   needs: 'users.read' },
+    { id: 'servers' as const,        icon: '🖥️', label: t('servers', 'Sunucular'),              needs: 'servers.read' },
+    { id: 'roles' as const,          icon: '🔑', label: t('adm_roles'),                         needs: 'roles.read' },
+    { id: 'ip-bans' as const,        icon: '🚫', label: t("ui_ip_yasaklari", "IP Yasakları"),   needs: 'network.read' },
+    { id: 'logs' as const,           icon: '📋', label: t('admin_logs', 'Loglar'),              needs: 'audit.read' },
+    { id: 'broadcast' as const,      icon: '📢', label: t('admin_broadcast', 'Duyuru'),         needs: 'broadcast.send' },
+    { id: 'reaction-roles' as const, icon: '⚡', label: t("ui_reaction_rol", "Reaction Rol"),   needs: 'servers.read' },
+    { id: 'marketplace' as const,    icon: '🛒', label: 'Marketplace',                          needs: 'marketplace.moderate' },
+  ].filter((tab) => may(tab.needs)));
 
   // ── Utils ─────────────────────────────────────────────────────
   function fmtDate(ts: number | null | undefined): string {
@@ -135,6 +142,28 @@
   }
   function n(v: number | null | undefined) {
     return typeof v === 'number' ? v.toLocaleString(localeTag()) : '—';
+  }
+
+  /** The session's own requests, for a part of the panel that is a component of its own. */
+  const rolesEpoch = _sessionEpoch;
+  const rolesRequest = (path: string, init?: RequestInit): Promise<Response> => adminFetch(rolesEpoch, `${API}/api/admin${path}`, init);
+
+  async function start(): Promise<void> {
+    const epoch = _sessionEpoch;
+    loading = true;
+    try {
+      const r = await adminFetch(epoch, `${API}/api/admin/me`);
+      if (!r.ok) throw new ApiResponseError(r);
+      const data = await r.json();
+      if (_expired(epoch)) return;
+      me = { owner: data?.owner === true, capabilities: Array.isArray(data?.capabilities) ? data.capabilities : [] };
+      if (TABS[0]) return await loadTab(TABS[0].id);
+      error = t('adm_no_rights');
+    } catch (e) {
+      if (_expired(epoch) || e instanceof AdminSessionEnded) return;
+      error = safeApiErrorMessage(e, t("ui_admin_verileri_yuklenemedi", "Admin verileri yüklenemedi."), { report: true });
+    }
+    loading = false;
   }
 
   // ── Data loaders ──────────────────────────────────────────────
@@ -288,7 +317,7 @@
         body: JSON.stringify({ isAdmin: makeAdmin }),
       });
       if (r.ok) { toast(makeAdmin ? t('adm_admin_given') : t('adm_admin_granted', 'Admin yetkisi alındı'), 'success'); await fetchUsers(userQuery, userPage, epoch); }
-      else toast(t('adm_op_failed', 'İşlem başarısız'), 'error');
+      else { const why = await refusalText(r); if (!_expired(epoch)) toast(why, 'error'); }
     }, epoch);
   }
 
@@ -560,6 +589,7 @@
 
   /** Drop every fetched row so no previous account's data can be re-rendered. */
   function _resetState(): void {
+    me = { owner: false, capabilities: [] };
     stats = null;
     users = []; userTotal = 0; userPage = 1; userPages = 1; userQuery = ''; userSearchDraft = '';
     servers = []; bans = []; banIp = ''; banReason = ''; banDuration = '';
@@ -586,7 +616,7 @@
   onMount(() => {
     document.addEventListener('bridge:auth-transition', _onSessionChange);
     document.addEventListener('bridge:auth-logout', _onSessionChange);
-    void loadTab('stats');
+    void start();
   });
 
   onDestroy(() => {
@@ -726,12 +756,16 @@
                   <td class="tc muted nowrap">{fmtDate(u.createdAt)}</td>
                   <td style="text-align:right">
                     <div class="action-row">
-                      <button
-                        class="btn-action"
-                        class:danger={u.isAdmin}
-                        onclick={() => toggleAdmin(u._id, !u.isAdmin)}
-                      >{u.isAdmin ? '⬇ Yetkiyi Al' : '⬆ Admin Yap'}</button>
-                      <button class="btn-icon-danger" onclick={() => deleteUser(u._id, u.username)} aria-label={t('adm_delete_user', 'Kullanıcıyı sil')}>🗑</button>
+                      {#if me.owner}
+                        <button
+                          class="btn-action"
+                          class:danger={u.isAdmin}
+                          onclick={() => toggleAdmin(u._id, !u.isAdmin)}
+                        >{u.isAdmin ? '⬇ Yetkiyi Al' : '⬆ Admin Yap'}</button>
+                      {/if}
+                      {#if may('users.delete')}
+                        <button class="btn-icon-danger" onclick={() => deleteUser(u._id, u.username)} aria-label={t('adm_delete_user', 'Kullanıcıyı sil')}>🗑</button>
+                      {/if}
                     </div>
                   </td>
                 </tr>
@@ -770,7 +804,7 @@
                   <td class="tc">{s.discoverable ? '✅' : '—'}</td>
                   <td class="tc muted nowrap">{fmtDate(s.createdAt)}</td>
                   <td style="text-align:right">
-                    <button class="btn-icon-danger" onclick={() => deleteServer(s._id, s.name)}>{t('delete')}</button>
+                    {#if may('servers.delete')}<button class="btn-icon-danger" onclick={() => deleteServer(s._id, s.name)}>{t('delete')}</button>{/if}
                   </td>
                 </tr>
               {:else}
@@ -780,9 +814,15 @@
           </table>
         </div>
 
+      {:else if activeTab === 'roles'}
+        <h2 class="section-title">🔑 {t('adm_roles')}</h2>
+        <AdminRoles request={rolesRequest} canManage={may('roles.manage')} notify={toast}
+          guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
+
       {:else if activeTab === 'ip-bans'}
         <!-- ── IP Bans ─────────────────────────────────────────── -->
         <h2 class="section-title">{t('adm_ip_bans', '🚫 IP Yasakları')}</h2>
+        {#if may('network.ban')}
         <div class="card" style="margin-bottom:24px">
           <div class="card-label">{t('adm_new_ip_ban', '➢ Yeni IP Yasağı')}</div>
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px">
@@ -807,6 +847,7 @@
           </div>
           <button class="btn-primary" onclick={addIpBan}>{t('markup_yasak_ekle_47c5664', "🚫 Yasak Ekle")}</button>
         </div>
+        {/if}
         <div class="muted" style="font-weight:600;margin-bottom:12px">Aktif Yasaklar ({bans.length})</div>
         {#if bans.length}
           <div class="table-wrap">
@@ -831,7 +872,7 @@
                       {/if}
                     </td>
                     <td style="text-align:right">
-                      <button class="btn-success" onclick={() => removeIpBan(b.ip)}>{t('adm_remove_ok', '✅ Kaldır')}</button>
+                      {#if may('network.ban')}<button class="btn-success" onclick={() => removeIpBan(b.ip)}>{t('adm_remove_ok', '✅ Kaldır')}</button>{/if}
                     </td>
                   </tr>
                 {/each}
@@ -847,7 +888,7 @@
         <h2 class="section-title">{t('markup_loglar_e75839f', "📋 Loglar")}</h2>
         <div style="display:flex;gap:12px;margin-bottom:18px;align-items:center">
           <button class="btn-page" onclick={reloadLogs}>{t('markup_yenile_3e186b7', "🔄 Yenile")}</button>
-          <button class="btn-page" data-testid="admin-log-check" onclick={checkLogs}>{t('adm_log_check', 'Kaydı doğrula')}</button>
+          {#if may('audit.verify')}<button class="btn-page" data-testid="admin-log-check" onclick={checkLogs}>{t('adm_log_check', 'Kaydı doğrula')}</button>{/if}
         </div>
         {#if logReport}
           <div class="card" style="margin-bottom:18px" role={logReport.intact ? 'status' : 'alert'}>

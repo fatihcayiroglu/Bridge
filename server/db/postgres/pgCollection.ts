@@ -241,6 +241,8 @@ const ALLOWED_COLUMNS = new Set([
   // (written by raw SQL in lib/reportChannelVisibility.ts; read with the row).
   'channelVisibility',
   // Migration 110: appeals against moderation (AppealRepository uses its own SQL).
+  // Migration 112: platform roles (PlatformRoleRepository uses its own SQL).
+  'capabilities', 'grantedBy', 'grantedAt',
   'decisionId', 'appellantId', 'originalActorId', 'statement', 'appealState', 'decidedAt', 'submittedAt', 'reasonCode', 'answer',
 ]);
 

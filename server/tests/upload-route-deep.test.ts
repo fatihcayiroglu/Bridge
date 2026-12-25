@@ -52,8 +52,8 @@ jest.mock('../middleware/auth', () => ({
 }));
 jest.mock('../middleware/rateLimit', () => ({ limits: { upload: () => (_req: any, _res: any, next: any) => next(), uploadChunk: () => (_req: any, _res: any, next: any) => next() } }));
 jest.mock('../lib/adminAuthority', () => ({
-  isDatabaseAdmin: jest.fn(async (id: unknown) => id === 'admin'),
-  databaseAdminOnly: (_req: any, _res: any, next: any) => next(),
+  hasCapability: jest.fn(async (id: unknown) => id === 'admin'),
+  capabilityOnly: () => (_req: any, _res: any, next: any) => next(),
 }));
 jest.mock('../lib/contentScanner', () => ({ scanFile: (...args: any[]) => mockScanFile(...args) }));
 jest.mock('../lib/svgSanitizer', () => ({ sanitizeSvgFile: (...args: any[]) => mockSanitizeSvg(...args) }));

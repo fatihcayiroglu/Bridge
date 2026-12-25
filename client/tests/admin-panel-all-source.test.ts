@@ -6,7 +6,11 @@ const apiFetch = vi.fn();
 const registry: Record<string, unknown> = {};
 const toast = vi.fn();
 
-vi.mock('../js/core/api-fetch.ts', () => ({ apiFetch: (...args: unknown[]) => apiFetch(...args) }));
+// What the account may do is answered here, so that a test that replaces `apiFetch` still has a panel with tabs.
+const askMe = vi.fn();
+vi.mock('../js/core/api-fetch.ts', () => ({
+  apiFetch: (...args: unknown[]) => (args[0] === '/api/admin/me' ? askMe() : apiFetch(...args)),
+}));
 vi.mock('../js/core/globals.ts', () => ({ getAPI: () => '' }));
 vi.mock('../js/core/bridge-registry.ts', () => ({
   BridgeRegistry: {
@@ -33,6 +37,11 @@ vi.mock('../js/core/i18n/reactive.svelte.ts', async () => {
 import AdminPanel from '../js/admin/AdminPanel.svelte';
 
 const now = Date.now();
+const EVERYTHING = [
+  'stats.read', 'users.read', 'users.email', 'users.delete', 'servers.read', 'servers.delete', 'network.read', 'network.ban',
+  'audit.read', 'audit.verify', 'broadcast.send', 'marketplace.moderate', 'roles.read', 'roles.manage',
+];
+let me: { owner: boolean; roles: string[]; capabilities: string[] };
 const stats = {
   totals: { totalUsers: 10, totalServers: 2, totalMessages: 30, totalDMs: 4, onlineUsers: 5, verifiedEmails: 6, twoFaEnabled: 7, newUsers7d: 8 },
   msgsByDay: [
@@ -63,6 +72,14 @@ const logs = [
   { _id: 'l2', adminId: 'u2', adminUsername: 'root', action: 'broadcast', target: null, detail: null, createdAt: 0 },
 ];
 let logReport: Record<string, unknown>;
+const roleList = {
+  capabilities: ['audit.read', 'users.read', 'future.right'],
+  roles: [
+    { id: 'auditor', name: 'auditor', builtIn: true, capabilities: ['audit.read'] },
+    { id: 'c1', name: 'Gece ekibi', builtIn: false, capabilities: ['users.read'] },
+  ],
+  grants: [{ userId: 'u1', username: 'alice', roleId: 'auditor', grantedBy: 'u2', grantedAt: now, expiresAt: now + 86_400_000 }],
+};
 const rules = [{ _id: 'rr1', serverId: 's1', channelId: 'c1', messageId: 'm1', emoji: '👍', roleId: 'r1' }];
 const bots = [
   { _id: 'b1', name: 'Helper', description: 'desc', isFeatured: false, createdAt: now },
@@ -79,6 +96,7 @@ function errorJson(body: unknown = {}, status = 400): Response {
 
 function installApi(): void {
   apiFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url === '/api/admin/roles' && !init) return okJson(roleList);
     if (url === '/api/admin/stats') return okJson(stats);
     if (url.startsWith('/api/admin/users?')) return okJson({ users, total: 61, pages: 3 });
     if (url === '/api/admin/servers' && !init) return okJson(servers);
@@ -93,9 +111,11 @@ function installApi(): void {
 }
 
 async function tab(label: string): Promise<void> {
-  const button = [...document.querySelectorAll<HTMLButtonElement>('.admin-nav-btn')]
-    .find(node => node.textContent?.includes(label));
-  if (!button) throw new Error(`tab ${label} missing`);
+  const button = await waitFor(() => {
+    const found = [...document.querySelectorAll<HTMLButtonElement>('.admin-nav-btn')].find(node => node.textContent?.includes(label));
+    if (!found) throw new Error(`tab ${label} missing`);
+    return found;
+  });
   await fireEvent.click(button);
 }
 
@@ -118,6 +138,8 @@ async function resolveProductDialog(accept: boolean): Promise<void> {
 }
 
 beforeEach(() => {
+  me = { owner: true, roles: [], capabilities: EVERYTHING };
+  askMe.mockReset(); askMe.mockImplementation(async () => okJson(me));
   apiFetch.mockReset(); toast.mockReset(); installApi();
   for (const key of Object.keys(registry)) delete registry[key];
   registry.toast = toast;
@@ -162,6 +184,78 @@ describe('AdminPanel all-source behavior', () => {
     expect(context.scale).toHaveBeenCalledWith(1, 1);
     expect(canvas.width).toBe(360);
     expect(canvas.style.width).toBe('360px');
+  });
+
+  it('shows and asks for only what the role allows', async () => {
+    me = { owner: false, roles: ['auditor'], capabilities: ['audit.read', 'users.read'] };
+    render(AdminPanel);
+    await waitFor(() => expect(document.body.textContent).toContain('@alice'));
+    expect(document.querySelectorAll('.admin-nav-btn')).toHaveLength(2);
+    expect(apiFetch.mock.calls.map(([url]) => String(url)).some((url) => url.includes('/stats'))).toBe(false);
+    expect(document.querySelector('.btn-action')).toBeNull();
+    expect(document.querySelector('[aria-label="Kullanıcıyı sil"]')).toBeNull();
+    await tab('Loglar');
+    await waitFor(() => expect(document.body.textContent).toContain('ip_ban'));
+    expect(document.querySelector('[data-testid="admin-log-check"]')).toBeNull();
+  });
+
+  it('says so when the account has no rights at all', async () => {
+    me = { owner: false, roles: [], capabilities: [] };
+    render(AdminPanel);
+    await waitFor(() => expect(document.querySelector('[role="alert"]')?.textContent).toContain(t('adm_no_rights')));
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it('rights that cannot be read are no rights', async () => {
+    askMe.mockImplementation(async () => errorJson({}, 403));
+    render(AdminPanel);
+    await waitFor(() => expect(document.querySelector('[role="alert"]')?.textContent).toContain('Bu işlem için yetkin yok.'));
+    expect(document.querySelectorAll('.admin-nav-btn')).toHaveLength(0);
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it('roles: gives one for a time, takes it back, makes one, and tells why the server refused', async () => {
+    render(AdminPanel);
+    await waitFor(() => expect(document.body.textContent).toContain('Genel İstatistikler'));
+    await tab('Roller');
+    const region = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-testid="admin-roles"] form.line');
+      if (!el) throw new Error('roles not loaded');
+      return el.closest<HTMLElement>('[data-testid="admin-roles"]')!;
+    });
+    expect(region.textContent).toContain('Denetçi');
+    expect(region.textContent).toContain('future.right'); // a right this version has no name for
+    const sent = (method: string) => apiFetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method)
+      .map(([url, init]) => [url, (init as RequestInit).body ? JSON.parse(String((init as RequestInit).body)) : null]);
+    const button = (label: string) => [...region.querySelectorAll('button')].find((one) => one.textContent === label)!;
+    const [who, ofRole] = [region.querySelector<HTMLInputElement>('form.line input')!, region.querySelectorAll<HTMLSelectElement>('form.line select')];
+
+    await fireEvent.input(who, { target: { value: '@nobody' } });
+    await fireEvent.change(ofRole[0]!, { target: { value: 'auditor' } });
+    await fireEvent.change(ofRole[1]!, { target: { value: '7' } });
+    await fireEvent.submit(who.form!);
+    await waitFor(() => expect(toast).toHaveBeenLastCalledWith(t('adm_role_err_user_not_found'), 'error'));
+    expect(sent('PUT')).toEqual([]);
+
+    await fireEvent.input(who, { target: { value: '@Alice' } });
+    await waitFor(() => expect(button(t('adm_role_give')).disabled).toBe(false));
+    await fireEvent.submit(who.form!);
+    await waitFor(() => expect(toast).toHaveBeenLastCalledWith(t('adm_role_given'), 'success'));
+    const [url, body] = sent('PUT')[0]!;
+    expect(url).toBe('/api/admin/users/u1/roles/auditor');
+    expect(Math.abs(body.expiresAt - Date.now() - 7 * 86_400_000)).toBeLessThan(60_000);
+
+    await waitFor(() => expect(button(t('adm_role_take')).disabled).toBe(false));
+    apiFetch.mockImplementationOnce(async () => errorJson({ error: 'target_has_more' }, 403));
+    await fireEvent.click(button(t('adm_role_take')));
+    await resolveProductDialog(true);
+    await waitFor(() => expect(toast).toHaveBeenLastCalledWith(t('adm_role_err_target_has_more'), 'error'));
+
+    const form = [...region.querySelectorAll('form')].at(-1)!;
+    await fireEvent.input(form.querySelector('input')!, { target: { value: ' Gündüz ' } });
+    await fireEvent.click(form.querySelector('input[value="users.read"]')!);
+    await fireEvent.submit(form);
+    await waitFor(() => expect(sent('POST')).toEqual([['/api/admin/roles', { name: 'Gündüz', capabilities: ['users.read'] }]]));
   });
 
   it('shows fetch failure instead of an empty dashboard', async () => {

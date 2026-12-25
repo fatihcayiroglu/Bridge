@@ -27,7 +27,10 @@ jest.mock('../../middleware/rateLimit', () => ({
   limits: new Proxy({}, { get: () => () => (_req: unknown, _res: unknown, next: () => void) => next() }),
 }));
 jest.mock('../../routes/admin/middleware', () => ({
-  adminOnly: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireCapability: () => (req: { authority?: unknown }, _res: unknown, next: () => void) => {
+    req.authority = { userId: 'pgt-adm-admin', owner: true, capabilities: new Set(), roles: [] };
+    next();
+  },
   logAction: jest.fn(async () => undefined),
 }));
 jest.mock('../../lib/sessionRevocation', () => ({ disconnectLiveUserSessions: jest.fn(async () => undefined) }));

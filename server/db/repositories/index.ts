@@ -19,6 +19,7 @@ import Dms               from './DmRepository';
 import GroupDms          from './GroupDmRepository';
 import E2ee              from './E2eeRepository';
 import Appeals           from './AppealRepository';
+import PlatformRoles     from './PlatformRoleRepository';
 import Bots              from './BotRepository';
 import Threads           from './ThreadRepository';
 import Automod           from './AutomodRepository';
@@ -57,6 +58,7 @@ export {
   GroupDms,
   E2ee,
   Appeals,
+  PlatformRoles,
   Threads,
   ScheduledMessages,
   Polls,

@@ -70,6 +70,13 @@ upgrade), `other_key`. It cannot see by itself that the newest rows were cut off
 head outside the database (each one is in the server's log as `admin.log.head`) and pass it: `?seq=…&seal=…`. Rows from before
 migration 111 are counted in `beforeSeals` and not vouched for.
 
+**Administrators.** `users."isAdmin"` is the owner of the installation: may do everything, and only an owner makes or ends another;
+one always stays. Everybody else gets roles, in the web panel under “Roles” or with `PUT /api/admin/users/:id/roles/:role`:
+`infrastructure`, `security`, `trust_safety`, `moderator`, `support`, `auditor` (reads only), or roles of your own made of the
+rights in `server/lib/platformRoles.ts`, for good or for a time. Nobody changes their own roles, gives what they do not have, or
+touches somebody who has more. Every change asks for a fresh proof of identity and is in the administration log. Those who were
+administrators before migration 112 are owners now; give those a role instead who do not need everything.
+
 ### 2.3 Optional (feature degrades or is disabled)
 
 `CDN_PROVIDER` and storage credentials, `WEBP_CONVERT`, `SMTP_*`, `OIDC_*`, `SAML_*`,

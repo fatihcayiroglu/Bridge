@@ -19,6 +19,8 @@
 // bağlantı yalnızca `PG_TEST_URL` ile AÇIKÇA verilen tek kullanımlık örneğe
 // yapılır ve şemayı asla DROP etmez; her süit kendi satırlarını temizler.
 
+import '../helpers/loopbackOnly';
+
 process.env.NODE_ENV = 'production';
 process.env.DATABASE_URL = process.env.PG_TEST_URL ?? '';
 // Üretim dalında auth secret doğrulaması `process.exit(1)` yapar; testin

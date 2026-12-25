@@ -14,6 +14,7 @@ where the work stands is in [`DEVELOPMENT-HANDOFF.md`](DEVELOPMENT-HANDOFF.md).
 | 6 | Remaining Security, Reliability and Performance Gaps | 2026-12-24 | **not in this repository** |
 | 7 | Production Readiness and Product Launch | 2026-12-24 | **not in this repository** |
 | 8 | Master Development Continuation and Complete Project Takeover | 2026-12-24 | below, unchanged |
+| 9 | Continuation, macOS Validation and Remaining Implementation Gaps | 2026-12-25 | below, unchanged |
 
 The texts of 1 to 7 were given in conversations on another computer. No file, commit message or document here
 holds them, so they are not quoted or reconstructed. What was taken from them is the content of `MASTER-ROADMAP.md`,
@@ -721,3 +722,168 @@ neither of these two may be missing.
 > Report progress in Turkish.
 > Begin by inspecting the latest repository and active development state. Establish a safe continuation baseline, reconcile the roadmap and immediately continue actual implementation of the highest-priority unfinished work.
 > Do not stop after producing a status report. Continue development until a genuine authorization, hardware, external dependency or safety blocker prevents further progress.
+
+## 9. Continuation, macOS Validation and Remaining Implementation Gaps
+
+> BRIDGE — CONTINUATION, MACOS VALIDATION AND REMAINING IMPLEMENTATION GAPS
+> Continue the existing master development directive without restarting, narrowing or replacing the roadmap.
+> Work exclusively on the current `feat/p7-p10-continuation` development branch in the clean `Bridge-continuation`repository.
+> 1. Reaction Roles and Marketplace
+> Do not remove the Reaction Roles or Marketplace tabs.
+> Both features are part of Bridge's approved product scope. Complete their missing server-side functionality instead of removing the interfaces.
+> Reaction Roles
+> Implement:
+>
+> * Persistent reaction-to-role mappings.
+> * Native and web configuration interfaces.
+> * Automatic role assignment and removal.
+> * Permission and role hierarchy enforcement.
+> * Protection against privilege escalation.
+> * Multiple-role and exclusive-role configurations.
+> * Idempotent operations.
+> * Rate limiting and abuse protection.
+> * Audit records.
+> * Real PostgreSQL integration tests.
+> * Live end-to-end verification.
+>
+> Marketplace
+> Complete the existing marketplace foundation:
+>
+> * Themes, plugins, bots, games and community templates.
+> * Search, categories and filtering.
+> * Package metadata and version management.
+> * Compatibility checks.
+> * Permission manifests.
+> * Package integrity and signature verification.
+> * Safe installation, updating and removal.
+> * Publisher verification.
+> * Reporting and moderation.
+> * Malicious package revocation.
+> * Sandboxed execution where applicable.
+> * Native and web integration.
+>
+> Do not activate real payments, paid publishing or external commercial services without owner approval.
+> Do not use placeholder endpoints or simulated success responses as completed functionality.
+> 2. Administrator security and role separation
+> Replace the overly broad administrator permission model with granular role-based access control.
+> Implement appropriate separation between:
+>
+> * Platform owner.
+> * Infrastructure administrator.
+> * Security administrator.
+> * Trust and safety administrator.
+> * Moderator.
+> * Support operator.
+> * Read-only auditor.
+> * Custom scoped roles.
+>
+> Enforce least privilege on the server, not only in the interface.
+> Require fresh authentication and appropriate step-up verification for sensitive operations, including administrator appointment, permission escalation, account deletion and critical security configuration changes.
+> Prevent self-escalation, unauthorized delegation and permission bypasses.
+> Preserve existing E2EE guarantees. Administrators must never gain access to encrypted private content through their administrative roles.
+> 3. Tamper-evident audit records
+> Extend the existing keyed audit-log chain to community moderation and other relevant security-sensitive operations.
+> Complete:
+>
+> * Modification detection.
+> * Deletion detection.
+> * Insertion and reordering detection.
+> * External trusted checkpoints for detecting truncation of the newest records.
+> * Secure key storage separate from the database.
+> * Key rotation.
+> * Verification tools.
+> * Permission-controlled audit access.
+> * Privacy-preserving retention.
+> * Backup and recovery verification.
+>
+> Clearly document the limitations of tamper-evident logging. Do not claim that a keyed hash chain is tamper-proof.
+> Verify the management panel in a running browser using real server responses.
+> 4. Native macOS development
+> Rust 1.100.1 installation has been approved and completed.
+> Continue native Rust + GPUI development on this Mac.
+> You are authorized to install necessary free development dependencies, including CMake and required build tools, from verified official sources.
+> Do not install unnecessary software, purchase services, weaken operating-system security or overwrite existing user data.
+> Complete:
+>
+> * Native ARM64 compilation.
+> * Rust core and GPUI tests.
+> * Real application startup.
+> * Login and messaging.
+> * Window rendering and resizing.
+> * Metal/GPU acceleration verification.
+> * Display refresh-rate detection.
+> * Keyboard and mouse interaction.
+> * macOS Keychain integration.
+> * E2EE functionality.
+> * Notifications.
+> * Voice and video functionality.
+> * Screen sharing with appropriate system permissions.
+> * File transfers.
+> * Games and shared game-core verification.
+> * Appearance Studio.
+> * Control Center.
+> * Accessibility and VoiceOver.
+> * Crash recovery.
+> * Native application packaging.
+>
+> Measure actual performance on this Mac:
+>
+> * Cold and warm startup.
+> * Idle RAM and CPU.
+> * GPU and VRAM usage where measurable.
+> * Frame presentation times.
+> * Display refresh rate.
+> * Image-heavy conversations.
+> * Voice and video calls.
+> * Games.
+> * Extended usage.
+> * Battery and thermal behavior where measurable.
+>
+> Compare against the documented Windows baseline using equivalent workloads and measurement methods.
+> Preserve our existing targets: below 100 MB idle RAM, below 0.5% idle CPU, below one-second cold startup, efficient frame presentation and adaptive refresh rates up to 480 Hz and beyond where supported.
+> Do not claim hardware support that has not been verified.
+> 5. Cross-platform correctness
+> Preserve the ARM64 and x86-64 deterministic game calculations.
+> Verify that Rust, TypeScript and WebAssembly implementations remain consistent wherever shared deterministic behavior is required.
+> Investigate remaining platform-specific test failures, including:
+>
+> * macOS BSD versus GNU tooling differences.
+> * Linux-specific multi-node tests.
+> * Node.js SQLite typing.
+> * Intermittent group-message failures.
+> * Memory exhaustion during large test suites.
+>
+> Do not weaken assertions or hide genuine failures.
+> Distinguish environment limitations from product defects.
+> Complete missing MinIO and pgvector integration verification using suitable isolated environments.
+> 6. CI and regression verification
+> Check the latest Quality Gate, Rust/GPUI and Self-host Evidence results.
+> Investigate and fix genuine failures.
+> The previous full server test suite was not rerun after the final three corrections. Complete comprehensive regression verification at the next appropriate batch checkpoint.
+> Maintain existing coverage, security and acceptance thresholds.
+> Keep MEDIA-11 open according to the existing owner decision.
+> Preserve mediasoup 3.34.0 and continue investigating the remaining audio cost at 150 kbit/s and real-network verification.
+> Keep Controller Pass disabled by default until its required physical and independent security verification is complete.
+> 7. Preserve all development instructions
+> Save the complete 20-section master continuation directive supplied in this conversation into `docs/MASTER-DIRECTIVES.md`, without summarizing away its requirements.
+> Also preserve this supplementary directive.
+> Maintain:
+>
+> * `docs/MASTER-ROADMAP.md`
+> * `docs/MASTER-REQUIREMENTS-MATRIX.md`
+> * `docs/MASTER-DIRECTIVES.md`
+> * `docs/DEVELOPMENT-HANDOFF.md`
+>
+> The original seven historical directives are currently unavailable in their complete original form. Preserve this fact explicitly and retain every recoverable requirement from the existing project records.
+> Do not invent missing historical instructions.
+> Ensure future development does not depend on Claude's conversation history or the currently unavailable claude-mem plugin.
+> 8. Continuous development
+> Continue all unfinished requirements from the original P7–P10 scope and the master directive.
+> Do not limit development to the issues listed in this supplementary instruction.
+> Do not repeatedly stop to ask whether to implement already approved features. Continue authorized work independently.
+> Use substantial, coherent development batches. Run focused tests during implementation and comprehensive acceptance tests at appropriate checkpoints.
+> Regularly commit and push verified work to the active development branch.
+> Do not merge into main, force-push, delete existing work, create competing development branches or purchase services without approval.
+> Report actual implementation progress, code changes, test results, CI links, measurements, unresolved issues and next steps in Turkish.
+> Begin by checking current CI results and continuing native macOS compilation. Complete the remaining administrator security, Reaction Roles, Marketplace and audit-log requirements in dependency-aware order.
+> Continue actual development rather than stopping after another planning report.

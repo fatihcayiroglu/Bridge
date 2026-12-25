@@ -10,7 +10,7 @@ jest.mock('../middleware/auth', () => ({
 jest.mock('../lib/authSafe', () => ({ safeCastAuthed: (req: any) => ({ user: req.user }) }));
 jest.mock('../middleware/rateLimit', () => ({ limits: { moderation: () => (_req: any, _res: any, next: any) => next() } }));
 jest.mock('../routes/admin/middleware', () => ({
-  adminOnly: (_req: any, _res: any, next: any) => next(),
+  requireCapability: () => (_req: any, _res: any, next: any) => next(),
   logAction,
 }));
 jest.mock('../middleware/ipBan', () => ({

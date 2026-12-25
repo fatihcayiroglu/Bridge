@@ -7,13 +7,14 @@
 import express, { type Request, type Response } from 'express';
 import type { Server as IoServer } from 'socket.io';
 import { v4 as uuidv4 } from 'uuid';
-import { Appeals, Auth, Members, Users } from '../db/repositories';
+import { Appeals, Auth, Members } from '../db/repositories';
 import type { AppealableAction, OpenAppeal, StoredAppeal } from '../db/repositories/AppealRepository';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 import { APPEAL_SCHEMA_VERSION, openAppeal, transitionAppeal, type AppealEvent, type AppealRefusal } from '../lib/moderationAppeal';
 import { invalidatePerms } from '../lib/permCache';
 import { hasPermission, PERMS, resolvePermissions } from '../lib/permissions';
 import { authMiddleware } from '../middleware/auth';
+import { hasCapabilitySafe } from '../lib/adminAuthority';
 import { limits } from '../middleware/rateLimit';
 
 /** How long after a decision somebody may appeal, and how much either side may write. */
@@ -120,7 +121,7 @@ appealsRouter.post('/:id/withdraw', limits.moderation(), async (req, res) => {
 /** For the operators: appeals against owners, whom nobody in their server can overrule. */
 appealsRouter.get('/against-owners', async (req, res) => {
   const { user } = castAuthed(req);
-  if (!(await Users.findById(user.id))?.isAdmin) return refuse(res, 403, 'ADMIN_REQUIRED');
+  if (!await hasCapabilitySafe(user.id, 'appeals.review')) return refuse(res, 403, 'ADMIN_REQUIRED');
   res.json({ appeals: (await Appeals.listAgainstOwners()).filter((one) => mayDecide(one, user.id)).map(shown) });
 });
 
@@ -134,8 +135,8 @@ const shown = ({ id, serverId, serverName, action, reason, statement, appellantI
 
 /** Which measures this person may review here. An operator may review all of them. */
 async function reviews(userId: string, serverId: string): Promise<(action: AppealableAction) => boolean> {
-  const [perms, user] = await Promise.all([resolvePermissions(userId, serverId), Users.findById(userId)]);
-  return (action) => Boolean(user?.isAdmin) || hasPermission(perms, NEEDED[action]) || hasPermission(perms, PERMS.ADMIN);
+  const [perms, staff] = await Promise.all([resolvePermissions(userId, serverId), hasCapabilitySafe(userId, 'appeals.review')]);
+  return (action) => staff || hasPermission(perms, NEEDED[action]) || hasPermission(perms, PERMS.ADMIN);
 }
 
 serverAppealsRouter.get('/', async (req: Request<{ serverId: string }>, res) => {

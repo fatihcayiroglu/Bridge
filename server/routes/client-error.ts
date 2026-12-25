@@ -44,7 +44,7 @@ import express from 'express';
 const router  = express.Router();
 import { rateLimit } from '../middleware/rateLimit';
 import { authMiddleware } from '../middleware/auth';
-import { databaseAdminOnly } from '../lib/adminAuthority';
+import { capabilityOnly } from '../lib/adminAuthority';
 import { cache } from '../lib/redisAdapter';
 import logger from '../lib/logger';
 
@@ -189,7 +189,7 @@ router.post(
 );
 
 // GET /api/client-error/stats — sadece admin
-router.get('/stats', authMiddleware, databaseAdminOnly, (_req, res) => {
+router.get('/stats', authMiddleware, capabilityOnly('infrastructure.read'), (_req, res) => {
   _errorStats.recent = sanitizedRecent(_errorStats.recent);
   res.json({
     total:  _errorStats.total,

@@ -16,9 +16,10 @@ import express from 'express';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 const router  = express.Router();
 import { v4 as uuidv4 } from 'uuid';
-import { Channels, Servers, Users, Podcasts } from '../db/repositories';
+import { Channels, Servers, Podcasts } from '../db/repositories';
 import type { PodcastEpisode } from '../db/repositories/types/entities';
 import { authMiddleware, verifyAccessToken } from '../middleware/auth';
+import { hasCapabilitySafe } from '../lib/adminAuthority';
 // Stage → Podcast kayıt pipeline
 import path from 'path';
 import fs from 'fs';
@@ -195,12 +196,10 @@ async function requireChannelAdmin(req: import('express').Request, res: import('
   const server = await Servers.findById(channel.serverId);
   if (!server) { res.status(404).json({ error: 'Server not found' }); return; }
 
-  const user = await Users.findById(req.user.id);
-  const isSiteAdmin = user?.isAdmin === true;
   const perms = await resolvePermissions(req.user.id, server._id, channelId).catch(() => 0);
   const canManage = hasPermission(perms, PERMS.MANAGE_CHANNELS) || hasPermission(perms, PERMS.MANAGE_SERVER);
 
-  if (!isSiteAdmin && !canManage) {
+  if (!canManage && !(await hasCapabilitySafe(req.user.id, 'content.remove'))) {
     res.status(403).json({ error: 'You do not have permission to manage this channel' });
     return;
   }
@@ -712,14 +711,13 @@ router.get('/:channelId/episodes', async (req, res) => {
       const channel = await Channels.findById(channelId);
       if (channel) {
         const server = await Servers.findById(channel.serverId);
-        const user   = await Users.findById(authed.id);
         const perms = server
           ? await resolvePermissions(authed.id, server._id, channelId).catch(() => 0)
           : 0;
         maySeeDrafts = Boolean(
-          user?.isAdmin ||
           hasPermission(perms, PERMS.MANAGE_CHANNELS) ||
-          hasPermission(perms, PERMS.MANAGE_SERVER),
+          hasPermission(perms, PERMS.MANAGE_SERVER) ||
+          await hasCapabilitySafe(authed.id, 'content.remove'),
         );
       }
     }

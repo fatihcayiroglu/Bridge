@@ -99,6 +99,8 @@ export const STEP_UP_ACTIONS = Object.freeze({
   'channel.expiry.change': { scope: 'destructive-admin', when: 'always', why: 'Changing channel expiry can permanently remove its messages and attachments.' },
   'admin.user.delete': { scope: 'destructive-admin', when: 'always', why: 'Deleting an account on this instance cannot be undone.' },
   'admin.server.delete': { scope: 'destructive-admin', when: 'always', why: 'Deleting a server on this instance cannot be undone.' },
+  'admin.role.change': { scope: 'destructive-admin', when: 'always', why: 'Whoever gets a role can act for the whole instance.' },
+  'admin.federation.key': { scope: 'destructive-admin', when: 'always', why: 'Other instances know this one by its key.' },
   'moderation.ban': { scope: 'moderation-burst', when: 'burst', why: 'Many bans, kicks or bulk deletions in a short time is what a stolen moderator session does.' },
   'moderation.kick': { scope: 'moderation-burst', when: 'burst', why: 'Many bans, kicks or bulk deletions in a short time is what a stolen moderator session does.' },
   'messages.bulk_delete': { scope: 'moderation-burst', when: 'burst', why: 'Many bans, kicks or bulk deletions in a short time is what a stolen moderator session does.' },

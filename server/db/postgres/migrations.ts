@@ -997,6 +997,25 @@ const EXTRA_TABLES: string[] = [
   `ALTER TABLE admin_logs ADD COLUMN IF NOT EXISTS seal TEXT`,
   `ALTER TABLE admin_logs ADD COLUMN IF NOT EXISTS "sealKey" TEXT`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_logs_seq ON admin_logs(seq) WHERE seq IS NOT NULL`,
+  // Migration 112 — roles on the whole installation.
+  `CREATE TABLE IF NOT EXISTS platform_roles (
+  _id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  capabilities JSONB NOT NULL,
+  "createdBy" TEXT,
+  "createdAt" BIGINT NOT NULL,
+  "updatedAt" BIGINT NOT NULL
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_platform_roles_name ON platform_roles(LOWER(name))`,
+  `CREATE TABLE IF NOT EXISTS platform_role_grants (
+  "userId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+  "roleId" TEXT NOT NULL,
+  "grantedBy" TEXT,
+  "grantedAt" BIGINT NOT NULL,
+  "expiresAt" BIGINT,
+  PRIMARY KEY ("userId", "roleId")
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_platform_role_grants_role ON platform_role_grants("roleId")`,
   // Migration 107 — the account's avatar in the social world.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "worldAppearance" JSONB`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).

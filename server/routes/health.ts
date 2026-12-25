@@ -3,7 +3,7 @@
  
 import express, { Request, Response, Router } from 'express';
 import { AuthedRequest, authMiddleware } from '../middleware/auth';
-import { databaseAdminOnly } from '../lib/adminAuthority';
+import { capabilityOnly } from '../lib/adminAuthority';
 
 import loader from '../db/loader';
 import { Users, Servers, Members, Channels, Messages, Invites } from '../db/repositories';
@@ -173,7 +173,7 @@ router.get('/ready', async (_req: Request, res: Response) => {
   }
 });
 
-router.get('/stats', authMiddleware, databaseAdminOnly, async (_req: Request, res: Response) => {
+router.get('/stats', authMiddleware, capabilityOnly('infrastructure.read'), async (_req: Request, res: Response) => {
   const mem = process.memoryUsage();
   let socketStats: Record<string, unknown> = {};
   try {

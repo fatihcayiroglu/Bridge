@@ -30,6 +30,7 @@ import jwt from 'jsonwebtoken';
 import { fetchT, SSRFError } from '../lib/fetch';
 import { Users, Servers } from '../db/repositories';
 import { authMiddleware, makeToken, makeRefreshToken, revokeRefreshToken } from '../middleware/auth';
+import { hasCapabilitySafe } from '../lib/adminAuthority';
 import logger from '../lib/logger';
 import { envSafeInt } from '../lib/envNumbers';
 import { cache } from '../lib/redisAdapter';
@@ -1202,8 +1203,7 @@ router.post('/saml/callback', express.urlencoded({ extended: false, limit: SAML_
  */
 router.get('/config', authMiddleware, async (req: import('express').Request, res: import('express').Response) => {
   const _u   = castAuthed(req).user;
-  const user = await Users.findById(_u.id);
-  if (!user?.isAdmin) return res.status(403).json({ error: 'Admin only' });
+  if (!await hasCapabilitySafe(_u.id, 'sso.read')) return res.status(403).json({ error: 'Admin only' });
 
   const cfg = getSystemSSOConfig();
   res.json({

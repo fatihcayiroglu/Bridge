@@ -25,7 +25,7 @@ import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 import { authMiddleware } from '../middleware/auth';
 import { limits } from '../middleware/rateLimit';
 import { requireStepUp } from '../lib/stepUp';
-import { databaseAdminOnly } from '../lib/adminAuthority';
+import { capabilityOnly } from '../lib/adminAuthority';
 import db from '../db/loader';
 import logger from '../lib/logger';
 
@@ -100,7 +100,7 @@ router.post('/', authMiddleware, limits.write(), requireStepUp('account.export')
 
 export const adminPersonalDataRequestsRouter = express.Router();
 
-adminPersonalDataRequestsRouter.get('/', authMiddleware, databaseAdminOnly, async (req: Request, res: Response) => {
+adminPersonalDataRequestsRouter.get('/', authMiddleware, capabilityOnly('data_requests.handle'), async (req: Request, res: Response) => {
   const p = pool();
   if (!p) return res.status(503).json({ error: 'Access requests require PostgreSQL' });
   try {
@@ -114,7 +114,7 @@ adminPersonalDataRequestsRouter.get('/', authMiddleware, databaseAdminOnly, asyn
   }
 });
 
-adminPersonalDataRequestsRouter.post('/:id/close', authMiddleware, databaseAdminOnly, async (req: Request, res: Response) => {
+adminPersonalDataRequestsRouter.post('/:id/close', authMiddleware, capabilityOnly('data_requests.handle'), async (req: Request, res: Response) => {
   const operatorId = castAuthed(req).user.id;
   const resolution = (req.body as { resolution?: unknown } | undefined)?.resolution;
   if (typeof resolution !== 'string' || !Object.prototype.hasOwnProperty.call(ACCESS_REQUEST_RESOLUTIONS, resolution)) {

@@ -14,7 +14,7 @@ jest.mock('../middleware/auth', () => ({
 }));
 
 jest.mock('../lib/adminAuthority', () => ({
-  databaseAdminOnly: (req: Request, res: Response, next: NextFunction) => req.user?.isAdmin === true
+  capabilityOnly: () => (req: Request, res: Response, next: NextFunction) => req.user?.isAdmin === true
     ? next()
     : res.status(403).json({ error: 'Admin only' }),
 }));

@@ -40,6 +40,7 @@ export const EXPORT_EXCLUSIONS: readonly ExportExclusion[] = [
   { table: 'webhooks', reason: 'COMMUNITY_OWNED', why: 'Channel integration; holds its secret token.' },
   { table: 'outgoing_webhooks', reason: 'COMMUNITY_OWNED', why: 'Server integration; holds its signing secret.' },
   { table: 'channel_overrides', reason: 'COMMUNITY_OWNED', why: 'Channel permission set by the server.' },
+  { table: 'platform_roles', reason: 'COMMUNITY_OWNED', why: 'Installation configuration; the roles a person has are exported from platform_role_grants.' },
   { table: 'bot_marketplace', reason: 'COMMUNITY_OWNED', why: 'Public marketplace listing.' },
 
   { table: 'audit_logs', reason: 'MODERATION_RECORD', why: 'Server audit trail (retained on erasure).' },

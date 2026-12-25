@@ -43,6 +43,26 @@ elsewhere, and somebody who has the key. Put `AUDIT_LOG_KEY` where the database 
 
 Not done: nobody has looked at the panel in a running browser; no measurement of the check on a very long log.
 
+**Roles (G5, MR-14A-11).** `isAdmin` is the owner of the installation; everybody else gets roles made of rights (`server/lib/platformRoles.ts`,
+migration 112, `server/routes/admin/roles.ts`, how to use them in `CONFIGURATION.md`). Every route that asked for `isAdmin` now asks for one
+right. Changes need a fresh proof of identity, which closes the old gap of `PATCH /api/admin/users/:id`. The web panel has a tab for
+roles and shows only what the person may do; the command palette offers the panel to everybody with a role.
+
+| Check (macOS, PostgreSQL 18.6) | Result |
+|---|---|
+| `test:pg` from an empty database | 577 of 578, 14 skipped. The one failure ran while the computer slept (lid closed): its suite alone, awake, 28 of 28. Three suites needed tables that another suite had made before them; they now make them |
+| Server suites touched by the change | 110 suites, 2202 of 2203; the one failure was the port defect below, its suite then 3 × 92 of 92. The whole suite was not run |
+| Rollback gate, `--ordered`, 112 migrations | passed |
+| Panel and command palette tests, type checks, lint, translations (10 languages), OpenAPI | passed |
+
+**Why tests failed now and then on macOS.** `listen(0)` on all addresses may get a port there that another process already has on 127.0.0.1,
+and requests then go to that one: a test spoke to the server of another suite. Tests now listen on 127.0.0.1
+(`server/tests/helpers/loopbackOnly.js`). It fits the unexplained failure of `gdm-rest-security`, which was not seen again, so this is not proven.
+
+The Quality Gate of `8651dc56` was red because of a test that looked for the text of a line the same commit had changed; repaired.
+The Rust tests of `rust/` pass on macOS after one repair in the sidecar. The native client builds and starts there: first frame after
+4–6 ms, 87–97 MB, no processor time at rest, not signed in; build it with `--features gpui/runtime_shaders` where Xcode's Metal tools are missing.
+
 ## Batch of 2026-12-24, night (first on an Apple M2)
 
 Base `83c97551`, found unchanged on GitHub 4.5 hours after its push, its Quality Gate green, nothing running.
@@ -60,7 +80,7 @@ Seen on this computer (macOS, Node 25.8, PostgreSQL 18.6):
 | `scripts/selfhost`, all scenarios, previous release `main` `308ff891` (107 → 110 migrations) | 106 PASS, 0 FAIL. Before the fixes `upgradecut` had 2 FAIL of 17 |
 | Rollback gate, `--ordered`, 110 migrations | passed |
 | `test:pg` with PostgreSQL and Redis | 555 passed, 14 skipped (no MinIO, no pgvector here) |
-| Server suite | 15 128 of 15 133; four failures were the ARM defect, fixed after this run. The fifth, `gdm-rest-security` “a block involving someone else changes nothing”, failed once and passed 9 times alone: **not explained** |
+| Server suite | 15 128 of 15 133; four failures were the ARM defect, fixed after this run. The fifth, `gdm-rest-security` “a block involving someone else changes nothing”, failed once and passed 9 times alone: not explained then, see 2026-12-25 |
 | Games, server and web copy | 106 of 106 (with the 2FA file), 65 of 65; vectors come out of the generator on ARM without a changed byte |
 | Type checks and lint of the server | clean |
 
@@ -79,13 +99,11 @@ batch above was ready. After a push dispatch `Bridge Quality Gate`, `Bridge Self
    No Mac has run it so far. Needs the Rust toolchain on this computer.
 3. End-to-end encryption in the web client: `rust/bridge-e2ee` as WebAssembly (F1). Needs the owner's answer on
    `'wasm-unsafe-eval'` in the security header, and a place for keys in a browser, which has no key store: an ADR first.
-4. Administration centre: roles instead of one `isAdmin` (G5). Needs nobody.
+4. Seal `audit_logs` of communities like `admin_logs`; roles in the native client.
 5. Two tabs of the web administration panel have no server behind them (reaction roles, marketplace). Either build the routes
    or take the tabs and their entries in `openapi.yaml` out. Undecided: may an administrator set role rules in any community, and
    should they type a bot's token there. `validate:openapi` does not notice such entries: it compares totals only.
-6. Making somebody an administrator (`PATCH /api/admin/users/:id`) asks for no fresh proof of identity, deleting a user does.
-7. The unexplained `gdm-rest-security` failure: 6000 repetitions passed, two servers never got the same port in 9000 tries. The test now shows the
-   body of the answer if it comes back.
+6. `gdm-rest-security`, once failed without a reason: probably explained, see the batch of 2026-12-25. If it comes back, the test shows the body of the answer.
 
 ## Waits for the owner
 

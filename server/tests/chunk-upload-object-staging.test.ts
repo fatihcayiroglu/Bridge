@@ -160,8 +160,8 @@ jest.mock('../middleware/rateLimit', () => ({
   },
 }));
 jest.mock('../lib/adminAuthority', () => ({
-  isDatabaseAdmin: jest.fn(async () => false),
-  databaseAdminOnly: (_req: any, _res: any, next: any) => next(),
+  hasCapability: jest.fn(async () => false),
+  capabilityOnly: () => (_req: any, _res: any, next: any) => next(),
 }));
 jest.mock('../lib/contentScanner', () => ({ scanFile: jest.fn(async () => undefined) }));
 jest.mock('../lib/svgSanitizer', () => ({ sanitizeSvgFile: jest.fn(async () => ({ safe: true })) }));

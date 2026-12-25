@@ -29,6 +29,10 @@ const mockDb = createMockDb();
 
 jest.mock('../db/index', () => mockDb);
 jest.mock('../db/loader', () => require('../db/index'));
+// The real rules over the in-memory users; the repository itself is in pg-integration/platform-roles.pgtest.ts.
+jest.mock('../db/repositories/PlatformRoleRepository', () => ({
+  __esModule: true, default: jest.requireActual('./helpers/platformRoles').rolesOver(mockDb.users),
+}));
 jest.mock('../middleware/auth', () => ({
   authMiddleware: (
     req: { headers: { authorization?: string }; user?: unknown },
@@ -131,7 +135,7 @@ describe('ADMIN — yetki kapısı', () => {
 describe('ADMIN — kullanıcı mutasyonu sınırları', () => {
   it('POZİTİF KONTROL: admin başka kullanıcıyı yükseltebilir', async () => {
     const res = await request(app)
-      .patch(`/api/admin/users/${VICTIM}`)
+      .patch(`/api/admin/users/${VICTIM}`).set(stepUpHeader(ADMIN, 'destructive-admin'))
       .set('Authorization', `Bearer ${tok(ADMIN)}`)
       .send({ isAdmin: true });
 
@@ -142,11 +146,12 @@ describe('ADMIN — kullanıcı mutasyonu sınırları', () => {
 
   it('GÜVENLİK: admin KENDİNİ değiştiremez', async () => {
     const res = await request(app)
-      .patch(`/api/admin/users/${ADMIN}`)
+      .patch(`/api/admin/users/${ADMIN}`).set(stepUpHeader(ADMIN, 'destructive-admin'))
       .set('Authorization', `Bearer ${tok(ADMIN)}`)
       .send({ isAdmin: false });
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
+    expect((await requireDoc(mockDb.users, { _id: ADMIN })).isAdmin).toBe(true);
   });
 
   it('GÜVENLİK: admin KENDİNİ silemez', async () => {
@@ -171,7 +176,7 @@ describe('ADMIN — kullanıcı mutasyonu sınırları', () => {
 
   it('GÜVENLİK: `isAdmin` DIŞINDA alan atanamaz (mass assignment yok)', async () => {
     const res = await request(app)
-      .patch(`/api/admin/users/${VICTIM}`)
+      .patch(`/api/admin/users/${VICTIM}`).set(stepUpHeader(ADMIN, 'destructive-admin'))
       .set('Authorization', `Bearer ${tok(ADMIN)}`)
       .send({ isAdmin: true, username: 'ele-gecirildi', password: 'x', tokenVersion: 999 });
 
@@ -183,7 +188,7 @@ describe('ADMIN — kullanıcı mutasyonu sınırları', () => {
 
   it('GÜVENLİK: boolean olmayan isAdmin açıkça reddedilir', async () => {
     const res = await request(app)
-      .patch(`/api/admin/users/${VICTIM}`)
+      .patch(`/api/admin/users/${VICTIM}`).set(stepUpHeader(ADMIN, 'destructive-admin'))
       .set('Authorization', `Bearer ${tok(ADMIN)}`)
       .send({ isAdmin: 'true' });
 
@@ -194,7 +199,7 @@ describe('ADMIN — kullanıcı mutasyonu sınırları', () => {
 
   it('bilinmeyen hedef 404 döner', async () => {
     const res = await request(app)
-      .patch('/api/admin/users/yok-boyle-kullanici')
+      .patch('/api/admin/users/yok-boyle-kullanici').set(stepUpHeader(ADMIN, 'destructive-admin'))
       .set('Authorization', `Bearer ${tok(ADMIN)}`)
       .send({ isAdmin: true });
 
@@ -205,7 +210,7 @@ describe('ADMIN — kullanıcı mutasyonu sınırları', () => {
 describe('ADMIN — audit kaydı sahtelenemez', () => {
   it('GÜVENLİK: aktör istek gövdesinden DEĞİL, token’dan alınır', async () => {
     await request(app)
-      .patch(`/api/admin/users/${VICTIM}`)
+      .patch(`/api/admin/users/${VICTIM}`).set(stepUpHeader(ADMIN, 'destructive-admin'))
       .set('Authorization', `Bearer ${tok(ADMIN)}`)
       .send({ isAdmin: true, adminId: 'sahte-aktor', actor: 'sahte-aktor' });
 

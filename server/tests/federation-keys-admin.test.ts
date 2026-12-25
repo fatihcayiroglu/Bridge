@@ -17,6 +17,7 @@ import express from 'express';
 const jwt = require('jsonwebtoken');
 
 import crypto from 'crypto';
+import { stepUpHeader } from './helpers/stepUp';
 // P5 FED-03: the announcement itself is covered by federation-peer-announce.test.ts;
 // here only the route's handling of its outcome is under test.
 const mockAnnounce = jest.fn(async (..._args: unknown[]) => [] as Array<Record<string, unknown>>);
@@ -75,7 +76,7 @@ describe('POST /api/admin/federation/rotate-key', () => {
     await mockDb.users.insert(admin);
 
     const res = await request(app)
-      .post('/api/admin/federation/rotate-key')
+      .post('/api/admin/federation/rotate-key').set(stepUpHeader('admin-1', 'destructive-admin'))
       .set('Authorization', `Bearer ${adminToken(admin._id)}`);
 
     expect(res.status).toBe(200);
@@ -89,7 +90,7 @@ describe('POST /api/admin/federation/rotate-key', () => {
       _id: 'admin-1', username: 'admin', displayName: 'Admin',
       password: 'x', avatarColor: '#000', isAdmin: 1, tokenVersion: 0, createdAt: Date.now(),
     });
-    return request(app).post('/api/admin/federation/rotate-key').set('Authorization', `Bearer ${adminToken('admin-1')}`);
+    return request(app).post('/api/admin/federation/rotate-key').set(stepUpHeader('admin-1', 'destructive-admin')).set('Authorization', `Bearer ${adminToken('admin-1')}`);
   }
 
   it('P5 FED-03: the new key is announced, signed with the PREVIOUS key, and each peer outcome is reported', async () => {
@@ -132,7 +133,7 @@ describe('POST /api/admin/federation/rotate-key', () => {
     await mockDb.users.insert(user);
 
     const res = await request(app)
-      .post('/api/admin/federation/rotate-key')
+      .post('/api/admin/federation/rotate-key').set(stepUpHeader('u-1', 'destructive-admin'))
       .set('Authorization', `Bearer ${adminToken(user._id)}`);
 
     expect(res.status).toBe(403);

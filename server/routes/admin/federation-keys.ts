@@ -4,7 +4,8 @@
 import express from 'express';
 import logger from '../../lib/logger';
 import { authMiddleware } from '../../middleware/auth';
-import { adminOnly, logAction } from './middleware';
+import { requireCapability, logAction } from './middleware';
+import { requireStepUp } from '../../lib/stepUp';
 import { rotateFederationKeys, getFederationPublicKeyDoc, getOrCreateFederationKeys } from '../../lib/federationKeys';
 import { announceKeyRotation } from '../../lib/federationPeerAnnounce';
 
@@ -22,7 +23,7 @@ const router = express.Router();
  *       200: { description: Yeni key bilgisi }
  *       403: { $ref: '#/components/responses/Forbidden' }
  */
-router.post('/federation/rotate-key', authMiddleware, adminOnly, async (req, res) => {
+router.post('/federation/rotate-key', authMiddleware, requireCapability('federation.keys'), requireStepUp('admin.federation.key'), async (req, res) => {
   const adminId = castAuthed(req).user.id;
   // P5 FED-03: keep the outgoing key — it signs the announcement to peers.
   const previous = await getOrCreateFederationKeys();

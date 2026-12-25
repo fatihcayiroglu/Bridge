@@ -7,6 +7,8 @@
   import { BridgeRegistry } from './bridge-registry.js';
   import { closeExclusivePeers } from './exclusive-surface.ts';
   import { createLogger } from './logger.js';
+  import { apiFetch } from './api-fetch.ts';
+  import { getAPI } from './globals.ts';
   import {
     fetchMyPermissions,
     hasPerm,
@@ -48,6 +50,8 @@
   let panelEl = $state<HTMLDivElement | undefined>();
   let returnFocusEl: HTMLElement | null = null;
   let openSequence = 0;
+  /** Asked for this account, and whether it has a role on the installation without being its owner. */
+  let staff = $state({ id: '', yes: false });
 
   // ── Derived ────────────────────────────────────────────────────────────────
   let filtered = $derived.by(() => {
@@ -129,10 +133,25 @@
       const user = BridgeRegistry.has('getMe')
         ? BridgeRegistry.call<Record<string, unknown> | null>('getMe')
         : BridgeRegistry.has('me') ? BridgeRegistry.call<Record<string, unknown> | null>('me') : null;
-      return user?.isAdmin === true;
+      return user?.isAdmin === true || (staff.yes && staff.id === entityId(user));
     } catch (error) {
       log.warn('Komut paleti global admin durumunu okuyamadı', error);
       return false;
+    }
+  }
+
+  /** The profile only says who owns the installation; for everybody else the server is asked once per account. */
+  async function askForRoles(): Promise<void> {
+    const id = currentUserId();
+    if (!id || staff.id === id || currentUserIsSiteAdmin()) return;
+    staff = { id, yes: false };
+    try {
+      const answer = await apiFetch(`${getAPI()}/api/admin/me`);
+      const mine = answer.ok ? await answer.json() as { capabilities?: unknown } : null;
+      if (staff.id === id) staff = { id: mine ? id : '', yes: Array.isArray(mine?.capabilities) && mine.capabilities.length > 0 };
+    } catch (error) {
+      if (staff.id === id) staff = { id: '', yes: false };
+      log.warn('Platform rolleri okunamadı', error);
     }
   }
 
@@ -512,6 +531,7 @@
     isVisible = true;
     query = '';
     selectedIdx = 0;
+    void askForRoles();
 
     const sid = currentServerId();
     if (sid) {

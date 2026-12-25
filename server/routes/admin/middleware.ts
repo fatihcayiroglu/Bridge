@@ -1,19 +1,27 @@
 // server/routes/admin/middleware.ts
-// Sprint 105: admin/core.ts'den ayrıştırıldı — adminOnly + logAction yardımcıları
+// Sprint 105: admin/core.ts'den ayrıştırıldı — yetki denetimi + logAction yardımcıları
 
-import { Response, NextFunction } from 'express';
-import { Users, Auth } from '../../db/repositories';
+import { Request, Response, NextFunction } from 'express';
+import { Auth } from '../../db/repositories';
+import { authorityOf } from '../../lib/adminAuthority';
 import type { AuthedRequest } from '../../middleware/auth';
+import { may, type Authority, type Capability } from '../../lib/platformRoles';
 
-// ── Admin kontrol middleware ───────────────────────────────────
-// next: NextFunction (non-optional) — Express middleware zincirinde daima sağlanır.
-// req: AuthedRequest — authMiddleware'den sonra geldiği garantilidir; req.user her zaman dolu.
-async function adminOnly(req: AuthedRequest, res: Response, next: NextFunction) {
-  const user = await Users.findById(req.user.id);
-  if (!user?.isAdmin) return res.status(403).json({ error: 'Admin only' });
-  req.adminUser = user as unknown as typeof req.adminUser;
+export type StaffRequest = AuthedRequest & { authority?: Authority };
+
+/** After authMiddleware: the account must have this capability NOW, by being an owner or by a role (lib/platformRoles.ts). */
+const requireCapability = (capability: Capability) => async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  const staff = req as unknown as StaffRequest;
+  let authority: Authority | null = null;
+  // What cannot be read is no permission.
+  try { authority = await authorityOf(staff.user?.id); } catch { /* refused below */ }
+  if (!authority || !may(authority, capability)) {
+    res.status(403).json({ error: 'Admin only', capability });
+    return;
+  }
+  staff.authority = authority;
   next();
-}
+};
 
 async function logAction(adminId: string, action: string, target: string | null = null, detail: Record<string, unknown> | null = null): Promise<void> {
   await Auth.insertAdminLog({
@@ -69,4 +77,4 @@ async function logAction(adminId: string, action: string, target: string | null 
  *     security: [{ bearerAuth: [] }]
  */
 
-export { adminOnly, logAction };
+export { requireCapability, logAction };

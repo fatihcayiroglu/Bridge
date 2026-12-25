@@ -75,7 +75,7 @@ import { Users, Servers, Messages, Members, Auth, Dms } from '../../db/repositor
 import { authMiddleware} from '../../middleware/auth';
 import * as captcha from '../../lib/captcha';
 import { limits } from '../../middleware/rateLimit';
-import { adminOnly, logAction } from './middleware';
+import { requireCapability, logAction } from './middleware';
 import { parseBoundedPositiveIntQuery } from '../../lib/queryNumbers';
 import { usersRouter }      from './users';
 import { moderationRouter } from './moderation';
@@ -90,7 +90,7 @@ router.use('/', usersRouter);
 router.use('/', moderationRouter);
 
 // ── GET /api/admin/stats ───────────────────────────────────────
-router.get('/stats', authMiddleware, adminOnly, async (req: Request, res: Response) => {
+router.get('/stats', authMiddleware, requireCapability('stats.read'), async (req: Request, res: Response) => {
   const since7d  = Date.now() - 7  * 24 * 60 * 60 * 1000;
   const since30d = Date.now() - 30 * 24 * 60 * 60 * 1000;
 
@@ -156,7 +156,7 @@ router.get('/stats', authMiddleware, adminOnly, async (req: Request, res: Respon
 // User/server CRUD lives exclusively in ./users.ts (mounted above).
 
 // ── GET /api/admin/logs ────────────────────────────────────────
-router.get('/logs', authMiddleware, adminOnly, async (req: Request, res: Response) => {
+router.get('/logs', authMiddleware, requireCapability('audit.read'), async (req: Request, res: Response) => {
   const limit = parseBoundedPositiveIntQuery(req.query.limit, 50, 200);
   if (limit === null) return res.status(400).json({ error: 'limit must be a positive safe integer' });
   const logs = await Auth.findAdminLogs({}, limit);
@@ -169,7 +169,7 @@ router.get('/logs', authMiddleware, adminOnly, async (req: Request, res: Respons
 
 // ── GET /api/admin/logs/verify ─────────────────────────────────
 // Whether the log is still what was written. `seq` and `seal`: a head kept earlier, which must still be in it.
-router.get('/logs/verify', authMiddleware, limits.moderation(), adminOnly, async (req: Request, res: Response) => {
+router.get('/logs/verify', authMiddleware, limits.moderation(), requireCapability('audit.verify'), async (req: Request, res: Response) => {
   const { seq, seal } = req.query;
   if ((seq === undefined) !== (seal === undefined)) return res.status(400).json({ error: 'seq and seal belong together' });
   if (seq === undefined) return res.json(await Auth.verifyAdminLog());
@@ -181,7 +181,7 @@ router.get('/logs/verify', authMiddleware, limits.moderation(), adminOnly, async
 });
 
 // ── POST /api/admin/broadcast ──────────────────────────────────
-router.post('/broadcast', authMiddleware, limits.moderation(), adminOnly, async (req: Request, res: Response) => {
+router.post('/broadcast', authMiddleware, limits.moderation(), requireCapability('broadcast.send'), async (req: Request, res: Response) => {
   const _u = castAuthed(req).user;
   const rawMessage = (req.body && typeof req.body === 'object') ? (req.body as Record<string, unknown>).message : undefined;
   if (typeof rawMessage !== 'string') return res.status(400).json({ error: 'message must be a string' });
@@ -191,9 +191,10 @@ router.post('/broadcast', authMiddleware, limits.moderation(), adminOnly, async 
 
   const io = req.app.get('io');
   if (io) {
+    const sender = await Users.findById(_u.id);
     io.emit('system_announcement', {
       message,
-      from:    req.adminUser?.displayName || req.adminUser?.username || 'admin',
+      from:    sender?.displayName || sender?.username || 'admin',
       ts:      Date.now(),
     });
   }
@@ -232,7 +233,7 @@ router.post('/make-first-admin', limits.adminSetup(), async (req: Request, res: 
 });
 
 // ── GET /api/admin/captcha-stats ───────────────────────────────
-router.get('/captcha-stats', authMiddleware, adminOnly, async (req: Request, res: Response) => {
+router.get('/captcha-stats', authMiddleware, requireCapability('infrastructure.read'), async (req: Request, res: Response) => {
   const stats = await captcha.getAdminStats();
   res.json(stats);
 });
@@ -240,4 +241,4 @@ router.get('/captcha-stats', authMiddleware, adminOnly, async (req: Request, res
 
 export default router;
 
-export { adminOnly, logAction } from './middleware';
+export { requireCapability, logAction } from './middleware';

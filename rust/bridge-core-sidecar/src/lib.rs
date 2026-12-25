@@ -143,7 +143,13 @@ pub trait IpcStream: TimedRead + Write {
 #[cfg(unix)]
 impl TimedRead for UnixStream {
     fn bound_next_read(&mut self, timeout: Duration) -> io::Result<()> {
-        self.set_read_timeout(Some(timeout))
+        match self.set_read_timeout(Some(timeout)) {
+            // macOS refuses options on a socket whose peer has closed (EINVAL), although what the
+            // peer sent before is still there. Such a read needs no bound: it has bytes or ends.
+            #[cfg(target_os = "macos")]
+            Err(error) if error.raw_os_error() == Some(22) => Ok(()),
+            done => done,
+        }
     }
 }
 
@@ -739,9 +745,7 @@ mod tests {
     /// The server closed the connection: the next read sees end of stream
     /// (or a reset), never a response.
     fn assert_closed(stream: &mut UnixStream) {
-        stream
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .unwrap();
+        stream.bound_next_read(Duration::from_secs(5)).unwrap();
         let mut byte = [0u8; 1];
         match stream.read(&mut byte) {
             Ok(0) => {}

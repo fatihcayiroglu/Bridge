@@ -149,6 +149,8 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   { key: 'moderationAppeals',  table: 'moderation_appeals', column: 'appellantId',
     columns: ['_id', 'serverId', 'decisionId', 'action', 'statement', 'appealState', 'decidedAt', 'submittedAt', 'resolvedAt',
               'reasonCode', 'answer'] },
+  { key: 'platformRoles',      table: 'platform_role_grants', column: 'userId',
+    columns: ['roleId', 'grantedAt', 'expiresAt'] },
   // Encrypted conversations: when and where the person wrote. Only their own devices can read what.
   { key: 'encryptionDevices',  table: 'e2ee_devices',       column: 'userId',
     columns: ['_id', 'client', 'createdAt'] },

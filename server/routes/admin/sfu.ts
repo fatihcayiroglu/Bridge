@@ -79,11 +79,11 @@
 import express, { Request, Response, Router } from 'express';
 import { authMiddleware } from '../../middleware/auth';
 import * as sfuRegistry from '../../lib/sfuRegistry';
-import { adminOnly } from './core';
+import { requireCapability } from './core';
 
 export const router: Router = express.Router();
 
-router.get('/sfu/stats', authMiddleware, adminOnly, async (_req: Request, res: Response) => {
+router.get('/sfu/stats', authMiddleware, requireCapability('infrastructure.read'), async (_req: Request, res: Response) => {
   let sfuStats: Record<string, unknown>;
   try {
     const stats = await sfuRegistry.getStats();

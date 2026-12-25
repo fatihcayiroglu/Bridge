@@ -881,4 +881,37 @@ describe('command palette shim (tek örnek garantisi)', () => {
     flushSync();
     expect(document.querySelector('.cp-panel')).toBeNull();
   });
+
+  it('somebody with a role on the installation finds the administration panel; others do not, and are asked about once', async () => {
+    let mine: { id: string; capabilities: string[] } = { id: 'plain', capabilities: [] };
+    const asked = vi.fn(async (_url: string) => new Response(JSON.stringify({ capabilities: mine.capabilities }), { status: 200 }));
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      return url.endsWith('/api/admin/me') ? asked(url) : new Response('{}', { status: 200 });
+    }));
+    BridgeRegistry.register('openAdminDashboard', vi.fn());
+    BridgeRegistry.register('getMe', () => ({ _id: mine.id }));
+    instance ??= mount(CommandPalettePanel, { target: host });
+    const found = () => items().some((item) => item.textContent?.includes('Moderasyon / Yönetim'));
+
+    openAndSearch('moderasyon');
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
+    expect(found()).toBe(false);
+    pressInPanel('Escape');
+    openAndSearch('moderasyon');
+    expect(asked).toHaveBeenCalledTimes(1);
+    pressInPanel('Escape');
+
+    mine = { id: 'staff', capabilities: ['audit.read'] };
+    openAndSearch('moderasyon');
+    await vi.waitFor(() => expect(found()).toBe(true));
+
+    // The next account on this device does not inherit it.
+    mine = { id: 'plain-2', capabilities: [] };
+    pressInPanel('Escape');
+    openAndSearch('moderasyon');
+    expect(found()).toBe(false);
+    vi.unstubAllGlobals();
+    BridgeRegistry.unregister('openAdminDashboard');
+  });
 });

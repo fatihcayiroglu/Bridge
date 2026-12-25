@@ -13,7 +13,7 @@ const router  = express.Router();
 export const adminDiscoverRouter = express.Router();
 import { Servers, Members, Channels } from '../db/repositories';
 import { authMiddleware} from '../middleware/auth';
-import { databaseAdminOnly } from '../lib/adminAuthority';
+import { capabilityOnly } from '../lib/adminAuthority';
 import { joinDiscoverableServer } from '../lib/serverMembership';
 import { admitToServerRoom } from '../lib/serverRoom';
 import { limits } from '../middleware/rateLimit';
@@ -508,7 +508,7 @@ async function updateFeaturedServer(req: Request, res: Response): Promise<Respon
   res.json({ ok: true, serverId, featured });
 }
 
-router.post('/admin/feature', authMiddleware, databaseAdminOnly, limits.write(), updateFeaturedServer);
-adminDiscoverRouter.post('/feature', authMiddleware, databaseAdminOnly, limits.write(), updateFeaturedServer);
+router.post('/admin/feature', authMiddleware, capabilityOnly('servers.feature'), limits.write(), updateFeaturedServer);
+adminDiscoverRouter.post('/feature', authMiddleware, capabilityOnly('servers.feature'), limits.write(), updateFeaturedServer);
 
 export default router;

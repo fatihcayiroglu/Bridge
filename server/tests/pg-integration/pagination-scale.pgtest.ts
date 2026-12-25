@@ -46,6 +46,7 @@ function planMetrics(result: { rows: Array<Record<string, unknown>> }) {
 
 RUN('real PostgreSQL — deterministic pagination at scale', () => {
   beforeAll(async () => {
+    await db._initSchema(); // this suite may be the first on an empty database
     const timestamp = Date.now();
     await q(
       'INSERT INTO users (_id, username, "displayName", password, "createdAt") VALUES ($1,$2,$3,$4,$5)',
