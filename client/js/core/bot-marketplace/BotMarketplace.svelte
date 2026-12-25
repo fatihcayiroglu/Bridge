@@ -12,6 +12,7 @@
   import { confirmProductAction } from '../product-dialog.ts';
   import { fetchMyPermissions, hasPerm, PERM_MANAGE_SERVER } from '../permissions/myPermissions.js';
   import { filterBots } from './bot-search.js';
+  import PackageMarketplace from '../marketplace/PackageMarketplace.svelte';
   import { injectStyles } from './bot-styles.js';
   import type { BotEntry, MarketplaceTab, SortMode } from './types.js';
 
@@ -34,12 +35,14 @@
   // but left the grid empty ("0 bot") — the button did nothing visible.
   let catalogVersion = $state(0);
   let canManage      = $state(false);
+  let packageServer  = $state<{ id: string; name: string } | null>(null);
   let installBusyId  = $state('');
   let installError   = $state('');
 
   const MARKETPLACE_TABS: Array<{ id: MarketplaceTab; label: string }> = $derived.by(() => [
     { id: 'featured', label: t("ui_one_cikanlar", "Öne Çıkanlar") },
     { id: 'all', label: t("ui_tum_botlar", "Tüm Botlar") },
+    { id: 'packages', label: t('mkt_packages') },
     { id: 'plugins', label: t('ui_plugins', 'Pluginler') },
   ]);
 
@@ -84,16 +87,19 @@
     onClose?.();
   }
 
-  function currentServerId(): string {
-    if (!BridgeRegistry.has('currentServer')) return '';
+  function openServer(): { id: string; name: string } | null {
+    if (!BridgeRegistry.has('currentServer')) return null;
     try {
       const server = BridgeRegistry.call<Record<string, unknown> | null>('currentServer') ?? {};
-      return String(server._id ?? server.id ?? '');
-    } catch { return ''; }
+      const id = String(server._id ?? server.id ?? '');
+      return id ? { id, name: String(server.name ?? id) } : null;
+    } catch { return null; }
   }
+  const currentServerId = (): string => openServer()?.id ?? '';
 
   async function loadInstallState(): Promise<void> {
     const sid = currentServerId();
+    packageServer = openServer();
     if (!sid) { installedIds = new Set(); grants = new Map(); canManage = false; return; }
     try {
       const [state, perms] = await Promise.all([fetchInstallState(sid), fetchMyPermissions(sid)]);
@@ -229,14 +235,14 @@
         </div>
         <button type="button" class="mp-close" onclick={close} aria-label={t('close')}>X</button>
       </div>
-      <div class="mp-controls">
+      {#if activeTab !== 'packages'}<div class="mp-controls">
         <input class="mp-search" id="mp-search" type="search" placeholder={t('attr_bot_ara_83496d9', "Bot ara...")} aria-label={t('attr_bot_ara_0294678', "Bot ara")} bind:value={searchQuery} />
         <select class="mp-sort" aria-label={t("market_sort_bots")} bind:value={sortBy}>
           <option value="installs">{t('markup_en_populer_438be55', "En Popüler")}</option>
           <option value="rating">{t('markup_en_yuksek_puan_367752e', "En Yüksek Puan")}</option>
           <option value="name">A-Z</option>
         </select>
-      </div>
+      </div>{/if}
       <div class="mp-tabs" role="tablist" aria-label={t("market_view")}>
         {#each MARKETPLACE_TABS as tab, index}
           <button
@@ -260,6 +266,12 @@
           <button type="button" class="mp-btn-detail" onclick={() => void initializeMarketplace()}>{t('retry')}</button>
         </div>
       {/if}
+      {#if activeTab === 'packages'}
+        <div class="mp-grid-wrap mp-wide">
+          <!-- What may be installed depends on the community that is open. -->
+          {#key `${packageServer?.id}:${canManage}`}<PackageMarketplace server={packageServer} {canManage} />{/key}
+        </div>
+      {:else}
       <aside class="mp-sidebar" id="bm-categories">
         <p class="mp-sidebar-lbl">{t('markup_kategoriler_5df5fd5', "Kategoriler")}</p>
         {#each CATEGORIES as cat}
@@ -341,6 +353,7 @@
           </div>
         {/if}
       </div>
+      {/if}
     </div>
   </div>
 </div>
@@ -455,6 +468,7 @@
   .mp-cat .cc { margin-left: auto; color: var(--text-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 
   .mp-grid-wrap { grid-row: 2; min-width: 0; padding: 16px 18px max(20px, env(safe-area-inset-bottom)); overflow-y: auto; }
+  .mp-wide { grid-column: 1 / -1; }
   .mp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 10px; }
   .mp-empty-t { grid-column: 1 / -1; margin: 0; padding: 28px; color: var(--text-muted); text-align: center; }
 

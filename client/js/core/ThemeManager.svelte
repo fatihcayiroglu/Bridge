@@ -25,6 +25,9 @@
     type ThemeId,
   } from './theme-store.js';
 
+  import { activeLook, showLook, takeOffLook } from './marketplace/look.ts';
+  import { checkLook } from './marketplace/look-watch.ts';
+
   const log = createLogger('ThemeManager');
 
   let { children }: { children?: Snippet } = $props();
@@ -53,6 +56,7 @@
   function setTheme(next: unknown): void {
     if (!isTheme(next)) { log.warn('Geçersiz tema yok sayıldı', next); return; }
     theme = next;
+    takeOffLook(); // a theme from the marketplace ends when one of Bridge's is chosen
     applyTheme(next);
     writeStoredTheme(next);
     syncButton();
@@ -77,11 +81,19 @@
     syncButton();
   }
 
+  const onSignIn = (): void => { void checkLook(); };
+  /** A theme of the marketplace was put on: the button has to know what is below it. */
+  function onLook(): void { theme = currentTheme(); syncButton(); }
+
   onMount(() => {
     // İlk boyama script'i (index.html) temayı zaten uyguladı; buradaki okuma
     // yalnızca durumu senkronlar — yeniden uygulamak FOUC üretmez.
     theme = isTheme(currentTheme()) ? currentTheme() : resolveInitialTheme();
     applyTheme(theme);
+    const look = activeLook();
+    if (look) showLook(look);
+    document.addEventListener('bridge:auth-success', onSignIn);
+    document.addEventListener('bridge:look-changed', onLook);
 
     button = document.getElementById('btn-theme');
     button?.addEventListener('click', onButtonClick);
@@ -101,6 +113,8 @@
   });
 
   onDestroy(() => {
+    document.removeEventListener('bridge:auth-success', onSignIn);
+    document.removeEventListener('bridge:look-changed', onLook);
     button?.removeEventListener('click', onButtonClick);
     mediaQuery?.removeEventListener('change', onSystemChange);
     BridgeRegistry.unregister('getTheme');

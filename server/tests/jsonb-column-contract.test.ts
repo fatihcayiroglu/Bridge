@@ -133,6 +133,10 @@ describe('JSONB kolon sozlesmesi', () => {
   const HAM_SQL_MUAF = new Map<string, string>([
     ['link_preview_cache.data',
      'lib/linkPreview.ts:97 — ham INSERT, deger acikca JSON.stringify(value) ile yazilir'],
+    ['marketplace_versions.manifest',
+     'MarketplaceRepository.publish — ham INSERT, deger acikca JSON.stringify(manifest) ile yazilir'],
+    ['marketplace_installs.permissions',
+     'MarketplaceRepository.install — ham INSERT, deger acikca JSON.stringify(permissions) ile yazilir'],
   ]);
 
   it('muafiyetlerin her biri gerekcelidir', () => {

@@ -82,10 +82,8 @@ const roleList = {
   grants: [{ userId: 'u1', username: 'alice', roleId: 'auditor', grantedBy: 'u2', grantedAt: now, expiresAt: now + 86_400_000 }],
 };
 const rules = [{ _id: 'rr1', serverId: 's1', channelId: 'c1', messageId: 'm1', emoji: '👍', roleId: 'r1', serverName: 'Oyun', roleName: 'Parti', works: false, exclusive: true }];
-const bots = [
-  { _id: 'b1', name: 'Helper', description: 'desc', isFeatured: false, createdAt: now },
-  { _id: 'b2', name: 'Featured', description: '', isFeatured: true, createdAt: 0 },
-];
+// As GET /api/admin/marketplace/… answers (server/routes/admin/marketplace.ts).
+const waiting = [{ _id: 'v1', packageId: 'gece/tema', version: '1.0.0', digest: 'a'.repeat(64), publicKey: 'k', kind: 'theme', handle: 'gece', publisherName: 'Gece', domain: null, verifiedAt: null, before: null, beforePermissions: null, manifest: { name: 'Gece teması', summary: 'Koyu', permissions: [] } }];
 
 function okJson(body: unknown): Response {
   return { ok: true, status: 200, json: async () => body } as Response;
@@ -106,7 +104,7 @@ function installApi(): void {
     if (url === '/api/admin/logs/verify-communities') return okJson(allLogs);
     if (url.startsWith('/api/admin/logs')) return okJson(logs);
     if (url.startsWith('/api/admin/reaction-roles?')) return okJson({ rules, total: 1, page: 1, pages: 1 });
-    if (url.startsWith('/api/admin/marketplace') && (!init || init.method === 'GET')) return okJson(bots);
+    if (url.startsWith('/api/admin/marketplace/waiting')) return okJson({ versions: waiting });
     if (url === '/api/admin/ip-bans' && init?.method === 'POST') return okJson({ ban: bans[0] });
     return okJson({ displayName: 'ok' });
   });
@@ -424,34 +422,15 @@ describe('AdminPanel all-source behavior', () => {
     await waitFor(() => expect(apiFetch.mock.calls.some(([u, i]) => u === '/api/admin/reaction-roles/rr1' && (i as RequestInit)?.method === 'DELETE')).toBe(true));
   });
 
-  it('marketplace searches, validates add, adds bot, toggles featured, deletes and refreshes', async () => {
+  it('shows what waits in the marketplace and sends a decision about exactly those bytes', async () => {
     render(AdminPanel); await tab('Marketplace');
-    await waitFor(() => expect(document.body.textContent).toContain('Helper'));
-    const search = document.querySelector<HTMLInputElement>('input[aria-label="Bot ara"]')!;
-    await fireEvent.input(search, { target: { value: 'help' } });
-    await fireEvent.input(search, { target: { value: 'help me' } });
-    await waitFor(() => expect(apiFetch.mock.calls.some(([u]) => String(u) === '/api/admin/marketplace?q=help%20me')).toBe(true), { timeout: 800 });
-
-    const add = [...document.querySelectorAll<HTMLButtonElement>('.btn-primary')].find(b => b.textContent?.includes('Bot Ekle'))!;
-    await fireEvent.click(add);
-    expect(toast).toHaveBeenCalledWith('Bot adı zorunlu', 'error');
-    await fireEvent.input(document.querySelector<HTMLInputElement>('input[placeholder="BotAdı"]')!, { target: { value: ' Helper2 ' } });
-    await fireEvent.input(document.querySelector<HTMLInputElement>('input[placeholder="Açıklama…"]')!, { target: { value: ' desc2 ' } });
-    await fireEvent.input(document.querySelector<HTMLInputElement>('input[placeholder="bot-token"]')!, { target: { value: ' tok ' } });
-    await fireEvent.click(add);
-    await waitFor(() => expect(apiFetch.mock.calls.some(([u, i]) => u === '/api/admin/marketplace' && (i as RequestInit)?.method === 'POST')).toBe(true));
-
-    const feature = [...document.querySelectorAll<HTMLButtonElement>('.btn-action')].find(b => b.textContent?.includes('Öne Çıkar'))!;
-    await fireEvent.click(feature);
-    await waitFor(() => expect(apiFetch.mock.calls.some(([u, i]) => u === '/api/admin/marketplace/b1' && (i as RequestInit)?.method === 'PATCH')).toBe(true));
-
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('[aria-label="Botu sil"]')!);
+    await waitFor(() => expect(document.body.textContent).toContain('Gece teması'));
+    await fireEvent.click([...document.querySelectorAll<HTMLButtonElement>('.market button')].find((b) => b.textContent === t('mkt_adm_approve'))!);
     await resolveProductDialog(true);
-    await waitFor(() => expect(apiFetch.mock.calls.some(([u, i]) => u === '/api/admin/marketplace/b1' && (i as RequestInit)?.method === 'DELETE')).toBe(true));
-
-    const refresh = [...document.querySelectorAll<HTMLButtonElement>('.btn-page')].find(b => b.textContent?.includes('Yenile'))!;
-    await fireEvent.click(refresh);
-    await waitFor(() => expect(apiFetch.mock.calls.some(([u, i]) => u === '/api/admin/marketplace/refresh' && (i as RequestInit)?.method === 'POST')).toBe(true));
+    await waitFor(() => {
+      const call = apiFetch.mock.calls.find(([url]) => url === '/api/admin/marketplace/versions/v1/review');
+      expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({ decision: 'approve', digest: 'a'.repeat(64) });
+    });
   });
 
   it('renders bounded empty states and defensive API fallbacks for every inventory', async () => {
@@ -466,6 +445,7 @@ describe('AdminPanel all-source behavior', () => {
       if (url === '/api/admin/stats') return okJson(emptyStats);
       if (url.startsWith('/api/admin/users?')) return okJson({ users: [], total: 0, pages: 0 });
       if (url.startsWith('/api/admin/reaction-roles?')) return okJson({ rules: [], total: 0, page: 1, pages: 1 });
+      if (url.startsWith('/api/admin/marketplace/')) return okJson({ versions: [] });
       return okJson([]);
     });
 
@@ -487,7 +467,7 @@ describe('AdminPanel all-source behavior', () => {
     await tab('Reaction Rol');
     await waitFor(() => expect(document.body.textContent).toContain('Reaction rol kuralı yok'));
     await tab('Marketplace');
-    await waitFor(() => expect(document.body.textContent).toContain('Bot bulunamadı'));
+    await waitFor(() => expect(document.body.textContent).toContain(t('mkt_adm_empty')));
   });
 
   it('surfaces each tab loader failure instead of preserving stale inventory', async () => {
@@ -509,7 +489,7 @@ describe('AdminPanel all-source behavior', () => {
       ['IP Yasakları', '/api/admin/ip-bans'],
       ['Loglar', '/api/admin/logs'],
       ['Reaction Rol', '/api/admin/reaction-roles?page=1&limit=50&q='],
-      ['Marketplace', '/api/admin/marketplace'],
+      ['Marketplace', '/api/admin/marketplace/waiting'],
     ] as const) {
       failPrefix = path;
       const callsBefore = apiFetch.mock.calls.length;
@@ -526,7 +506,7 @@ describe('AdminPanel all-source behavior', () => {
     }
   });
 
-  it('covers alternate successful admin, permanent-ban and featured-bot transitions', async () => {
+  it('covers alternate successful admin, and permanent-ban transitions', async () => {
     render(AdminPanel);
     await tab('Kullanıcılar');
     await waitFor(() => expect(document.body.textContent).toContain('@root'));
@@ -549,17 +529,6 @@ describe('AdminPanel all-source behavior', () => {
       expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({
         ip: '198.51.100.10', reason: 'Admin ban', durationMs: null,
       });
-    });
-
-    await tab('Marketplace');
-    await waitFor(() => expect(document.body.textContent).toContain('Featured'));
-    const unfeature = [...document.querySelectorAll<HTMLButtonElement>('.btn-action')]
-      .find(button => button.textContent?.includes('Geri Al'))!;
-    await fireEvent.click(unfeature);
-    await waitFor(() => {
-      const call = apiFetch.mock.calls.find(([url, init]) => url === '/api/admin/marketplace/b2' && (init as RequestInit)?.method === 'PATCH');
-      expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({ isFeatured: false });
-      expect(toast).toHaveBeenCalledWith('Öne çıkarma kaldırıldı', 'success');
     });
   });
 
@@ -647,7 +616,7 @@ describe('AdminPanel all-source behavior', () => {
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Gönderilemedi', 'error'));
   });
 
-  it('reports failed reaction-role and marketplace mutations and honors delete cancellation', async () => {
+  it('reports failed reaction-role mutations and honors delete cancellation', async () => {
     const base = apiFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
     apiFetch.mockImplementation(async (url: string, init?: RequestInit) => init?.method ? errorJson({}, url.includes('reaction-roles') ? 409 : undefined) : base(url, init));
     render(AdminPanel);
@@ -666,21 +635,5 @@ describe('AdminPanel all-source behavior', () => {
     await fireEvent.click(deleteRule);
     await resolveProductDialog(true);
     await waitFor(() => expect(toast).toHaveBeenCalledTimes(2));
-
-    await tab('Marketplace');
-    await waitFor(() => expect(document.body.textContent).toContain('Helper'));
-    await fireEvent.input(document.querySelector<HTMLInputElement>('input[placeholder="BotAdı"]')!, { target: { value: 'Broken Bot' } });
-    await fireEvent.click([...document.querySelectorAll<HTMLButtonElement>('.btn-primary')].find(button => button.textContent?.includes('Bot Ekle'))!);
-    await waitFor(() => expect(toast).toHaveBeenCalledWith('Bot eklenemedi', 'error'));
-    await fireEvent.click([...document.querySelectorAll<HTMLButtonElement>('.btn-action')].find(button => button.textContent?.includes('Öne Çıkar'))!);
-    await waitFor(() => expect(toast).toHaveBeenCalledWith('Güncellenemedi', 'error'));
-    const deleteBotButton = document.querySelector<HTMLButtonElement>('[aria-label="Botu sil"]')!;
-    await fireEvent.click(deleteBotButton);
-    await resolveProductDialog(false);
-    await fireEvent.click(deleteBotButton);
-    await resolveProductDialog(true);
-    await waitFor(() => expect(toast).toHaveBeenCalledWith('Silinemedi', 'error'));
-    await fireEvent.click([...document.querySelectorAll<HTMLButtonElement>('.btn-page')].find(button => button.textContent?.includes('Yenile'))!);
-    await waitFor(() => expect(toast).toHaveBeenCalledWith('Yenilenemedi', 'error'));
   });
 });

@@ -289,6 +289,7 @@ class ServerRepository {
         // Direct server-owned rows. Some legacy podcast rows still carry
         // serverId after migration 032, so both legacy and channel scopes are cleaned.
         const directServerTables = [
+          'marketplace_installs',
           'outgoing_webhook_deliveries', 'outgoing_webhooks', 'automod_rules',
           'onboarding_completions', 'server_onboarding', 'reaction_roles',
           'channel_permissions', 'notification_keywords', 'message_reports', 'notifications', 'messages', 'invites', 'roles',

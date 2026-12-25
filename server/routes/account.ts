@@ -120,6 +120,13 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   // Game SDK grants without the token hash.
   { key: 'gameGrants',         table: 'game_sdk_grants',    column: 'userId',
     columns: ['_id', 'gameId', 'scopes', 'visibility', 'createdAt', 'expiresAt', 'lastUsedAt'] },
+  // Packages of the marketplace: what the person installed, published and reported.
+  { key: 'marketplaceInstalls', table: 'marketplace_installs', column: 'userId',
+    columns: ['_id', 'packageId', 'permissions', 'createdAt', 'updatedAt'] },
+  { key: 'marketplacePublisher', table: 'marketplace_publishers', column: 'userId',
+    columns: ['_id', 'handle', 'name', 'publicKey', 'domain', 'verifiedAt', 'suspendedAt', 'reason', 'createdAt'] },
+  { key: 'marketplaceReports', table: 'marketplace_reports', column: 'reporterId',
+    columns: ['_id', 'packageId', 'version', 'reason', 'detail', 'createdAt', 'closedAt'] },
   { key: 'eventInvitations',   table: 'server_event_invitations', column: 'user_id' },
   // P10 (2026-12-09): the caller's own voice messages, group-DM memberships and the podcast episodes they
   // published were missing. Polls are handled below: their options hold other people's votes.

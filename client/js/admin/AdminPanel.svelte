@@ -3,7 +3,7 @@
   // client/js/admin/AdminPanel.svelte
   // Sprint 118: Admin paneli vanilla TS (10 dosya) → tek Svelte 5 Runes bileşeni
   // Kapsam: stats, users, servers, roles (AdminRoles.svelte), ip-bans, logs, broadcast,
-  // reaction-roles (AdminReactionRoles.svelte), marketplace
+  // reaction-roles (AdminReactionRoles.svelte), marketplace (AdminMarketplace.svelte)
   // ADR-0008: BridgeRegistry üzerinden servis erişimi
 
   import { onMount, onDestroy } from 'svelte';
@@ -13,6 +13,7 @@
   import { ApiResponseError, safeApiErrorMessage } from '../core/api-error.ts';
   import { confirmProductAction } from '../core/product-dialog.ts';
   import { focusTrap } from '../core/a11y/focusTrap.ts';
+  import AdminMarketplace from './AdminMarketplace.svelte';
   import AdminReactionRoles from './AdminReactionRoles.svelte';
   import AdminRoles from './AdminRoles.svelte';
   import { refusalText } from './role-names.ts';
@@ -105,15 +106,6 @@
   // Broadcast
   let broadcastMsg = $state('');
 
-  // Marketplace
-  interface BotEntry { _id: string; name: string; description: string; isFeatured: boolean; createdAt: number }
-  let bots       = $state<BotEntry[]>([]);
-  let botQuery   = $state('');
-  let botSearchDraft = $state('');
-  let newBotName = $state('');
-  let newBotDesc = $state('');
-  let newBotToken= $state('');
-
   // ── Tab meta ──────────────────────────────────────────────────
   const TABS: { id: Tab; icon: string; label: string; needs: string }[] = $derived.by(() => [
     { id: 'stats' as const,          icon: '📊', label: t("ui_istatistik", "İstatistik"),       needs: 'stats.read' },
@@ -175,7 +167,6 @@
       if (tab === 'servers')         await fetchServers(epoch);
       if (tab === 'ip-bans')         await fetchBans(epoch);
       if (tab === 'logs')            await fetchLogs(epoch);
-      if (tab === 'marketplace')     await fetchBots(botQuery, epoch);
     } catch (e) {
       if (_expired(epoch) || e instanceof AdminSessionEnded) return;
       error = safeApiErrorMessage(e, t("ui_admin_verileri_yuklenemedi", "Admin verileri yüklenemedi."), { report: true });
@@ -273,17 +264,6 @@
   function reloadLogs(): void {
     const epoch = _sessionEpoch;
     trackAsyncAdminLoad(fetchLogs(epoch), epoch);
-  }
-
-  async function fetchBots(q = botQuery, epoch = _sessionEpoch) {
-    if (_expired(epoch)) return;
-    botQuery = q;
-    const params = q ? `?q=${encodeURIComponent(q)}` : '';
-    const r = await adminFetch(epoch, `${API}/api/admin/marketplace${params}`);
-    if (!r.ok) throw new ApiResponseError(r);
-    const data = await r.json();
-    if (_expired(epoch)) return;
-    bots = data;
   }
 
   // ── AĞ REDDİ SESSİZ KALMAZ ────────────────────────────────────
@@ -412,60 +392,6 @@
     }, epoch);
   }
 
-  // ── Marketplace actions ───────────────────────────────────────
-  async function toggleFeatured(botId: string, featured: boolean) {
-    const epoch = _sessionEpoch;
-    await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      const r = await adminFetch(epoch, `${API}/api/admin/marketplace/${botId}`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isFeatured: featured }),
-      });
-      if (r.ok) { toast(featured ? t('adm_featured_on', '⭐ Öne çıkarıldı') : t('adm_featured_off', 'Öne çıkarma kaldırıldı'), 'success'); await fetchBots(botQuery, epoch); }
-      else toast(t('adm_update_failed', 'Güncellenemedi'), 'error');
-    }, epoch);
-  }
-
-  async function deleteBot(botId: string, name: string) {
-    const epoch = _sessionEpoch;
-    await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      if (!await confirmProductAction({
-        title: t("ui_marketplace_botunu_sil", "Marketplace botunu sil"),
-        message: t('adm_bot_delete_q', undefined, { name }),
-        confirmLabel: t("ui_botu_sil", "Botu sil"),
-        tone: 'danger',
-      })) return;
-      if (_expired(epoch)) return;
-      const r = await adminFetch(epoch, `${API}/api/admin/marketplace/${botId}`, { method: 'DELETE' });
-      if (r.ok) { toast(t('admin_item_deleted', '"{name}" silindi', { name }), 'success'); await fetchBots(botQuery, epoch); }
-      else toast(t('common_delete_failed'), 'error');
-    }, epoch);
-  }
-
-  async function addBot() {
-    const epoch = _sessionEpoch;
-    await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      if (!newBotName.trim()) return toast(t('adm_bot_name_req', 'Bot adı zorunlu'), 'error');
-      const r = await adminFetch(epoch, `${API}/api/admin/marketplace`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newBotName.trim(), description: newBotDesc.trim(), token: newBotToken.trim() }),
-      });
-      if (r.ok) {
-        toast(t('admin_bot_added', 'Bot eklendi ✅'), 'success');
-        newBotName = newBotDesc = newBotToken = '';
-        await fetchBots(botQuery, epoch);
-      } else toast(t('admin_bot_add_failed'), 'error');
-    }, epoch);
-  }
-
-  async function refreshMarketplace() {
-    const epoch = _sessionEpoch;
-    await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      const r = await adminFetch(epoch, `${API}/api/admin/marketplace/refresh`, { method: 'POST' });
-      if (r.ok) { toast(t('admin_marketplace_refreshed'), 'success'); await fetchBots(botQuery, epoch); }
-      else toast(t('common_refresh_failed'), 'error');
-    }, epoch);
-  }
-
   // ── Canvas chart ──────────────────────────────────────────────
   let chartCanvas = $state<HTMLCanvasElement | null>(null);
 
@@ -535,22 +461,9 @@
     }, 200);
   }
 
-  let botSearchTimer: ReturnType<typeof setTimeout> | null = null;
-  function onBotSearch(q: string) {
-    if (!_sessionLive) return;
-    botSearchDraft = q;
-    if (botSearchTimer) clearTimeout(botSearchTimer);
-    const epoch = _sessionEpoch;
-    botSearchTimer = setTimeout(() => {
-      if (_expired(epoch)) return;
-      trackAsyncAdminLoad(fetchBots(q, epoch), epoch);
-    }, 200);
-  }
-
   // ── P7 oturum sınırı ─────────────────────────────────────────
   function _clearTimers(): void {
     if (userSearchTimer) { clearTimeout(userSearchTimer); userSearchTimer = null; }
-    if (botSearchTimer) { clearTimeout(botSearchTimer); botSearchTimer = null; }
   }
 
   /** Drop every fetched row so no previous account's data can be re-rendered. */
@@ -560,7 +473,6 @@
     users = []; userTotal = 0; userPage = 1; userPages = 1; userQuery = ''; userSearchDraft = '';
     servers = []; bans = []; banIp = ''; banReason = ''; banDuration = '';
     logs = []; logReport = null; allLogs = null; broadcastMsg = '';
-    bots = []; botQuery = ''; botSearchDraft = ''; newBotName = ''; newBotDesc = ''; newBotToken = '';
     loading = false; error = '';
   }
 
@@ -909,49 +821,9 @@
           guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
 
       {:else if activeTab === 'marketplace'}
-        <!-- ── Marketplace ─────────────────────────────────────── -->
-        <h2 class="section-title">{t('markup_bot_marketplace_0fa982d', "🛒 Bot Marketplace")}</h2>
-        <div style="display:flex;gap:12px;margin-bottom:18px;align-items:center">
-          <input class="search-input" placeholder={t('attr_bot_ara_52f815f', "Bot ara…")} value={botSearchDraft}
-            oninput={(e) => onBotSearch((e.target as HTMLInputElement).value)} aria-label={t('attr_bot_ara_0294678', "Bot ara")} />
-          <button class="btn-page" onclick={refreshMarketplace}>{t('markup_yenile_3e186b7', "🔄 Yenile")}</button>
-        </div>
-        <div class="card" style="margin-bottom:24px">
-          <div class="card-label">{t('markup_yeni_bot_ekle_83a4518', "➢ Yeni Bot Ekle")}</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px">
-            <label class="field-label">{t('markup_ad_248f2c6', "Ad *")} <input class="field-input" bind:value={newBotName} placeholder={t('adm_bot_name_ph', 'BotAdı')} /></label>
-            <label class="field-label">{t('adm_description', 'Açıklama')} <input class="field-input" bind:value={newBotDesc} placeholder={t('adm_description_ph', 'Açıklama…')} /></label>
-            <label class="field-label">Token <input class="field-input" type="password" bind:value={newBotToken} placeholder="bot-token" /></label>
-          </div>
-          <button class="btn-primary" onclick={addBot}>{t('markup_bot_ekle_f0a2644', "➕ Bot Ekle")}</button>
-        </div>
-        <div class="table-wrap">
-          <table class="admin-table">
-            <thead><tr><th>{t('markup_bot_3a3192e', "Bot")}</th><th>{t('adm_featured', 'Öne Çıkan')}</th><th>{t('markup_eklenme_8133164', "Eklenme")}</th><th style="text-align:right">{t('adm_actions', 'İşlemler')}</th></tr></thead>
-            <tbody>
-              {#each bots as bot}
-                <tr>
-                  <td>
-                    <div class="user-name">{bot.name}</div>
-                    <div class="muted" style="font-size:11px">{bot.description}</div>
-                  </td>
-                  <td class="tc">{bot.isFeatured ? '⭐' : '—'}</td>
-                  <td class="tc muted nowrap">{fmtDate(bot.createdAt)}</td>
-                  <td style="text-align:right">
-                    <div class="action-row">
-                      <button class="btn-action" onclick={() => toggleFeatured(bot._id, !bot.isFeatured)}>
-                        {bot.isFeatured ? '★ Geri Al' : t("surface_one_c_kar_e3982b")}
-                      </button>
-                      <button class="btn-icon-danger" onclick={() => deleteBot(bot._id, bot.name)} aria-label={t('ui_botu_sil')}>🗑</button>
-                    </div>
-                  </td>
-                </tr>
-              {:else}
-                <tr><td colspan="4" class="empty">{t('adm_no_bots', 'Bot bulunamadı')}</td></tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
+        <h2 class="section-title">🛒 Marketplace</h2>
+        <AdminMarketplace request={(path, init) => adminFetch(rolesEpoch, `${API}/api${path}`, init)} notify={toast}
+          guard={(run) => handled(t('adm_op_failed', 'İşlem başarısız'), run, rolesEpoch)} />
       {/if}
     </main>
   </div>
