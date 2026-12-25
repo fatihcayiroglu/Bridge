@@ -15,6 +15,9 @@
 #[cfg(vp8_codec)]
 pub mod codec;
 pub mod frame;
+/// Camera (AVFoundation) and screen (ScreenCaptureKit) of a Mac.
+#[cfg(all(vp8_codec, target_os = "macos"))]
+pub mod macos;
 pub mod pattern;
 #[cfg(target_os = "linux")]
 pub mod pipewire;

@@ -117,20 +117,37 @@ impl I420Frame {
 
     /// NV12 (Y, then U and V taking turns, both with rows of `pitch` bytes) → I420.
     pub fn from_nv12(width: u32, height: u32, src: &[u8], pitch: usize, captured: Instant) -> Self {
-        let (w, h) = ((width & !1) as usize, (height & !1) as usize);
-        let (cw, ch) = (w / 2, h / 2);
-        let mut u = vec![0u8; cw * ch];
-        let mut v = vec![0u8; cw * ch];
         let uv = &src[pitch * height as usize..];
-        for row in 0..ch {
-            let line = &uv[row * pitch..row * pitch + w];
-            for col in 0..cw {
-                u[row * cw + col] = line[col * 2];
-                v[row * cw + col] = line[col * 2 + 1];
+        Self::from_nv12_planes(width, height, src, pitch, uv, pitch, captured)
+    }
+
+    /// The same with its two planes in places of their own.
+    pub fn from_nv12_planes(
+        width: u32,
+        height: u32,
+        y: &[u8],
+        y_pitch: usize,
+        uv: &[u8],
+        uv_pitch: usize,
+        captured: Instant,
+    ) -> Self {
+        let (w, h) = ((width & !1) as usize, (height & !1) as usize);
+        let mut data = Vec::with_capacity(Self::byte_len(w as u32, h as u32));
+        for row in 0..h {
+            data.extend_from_slice(&y[row * y_pitch..row * y_pitch + w]);
+        }
+        for of_two in 0..2 {
+            for row in 0..h / 2 {
+                let line = &uv[row * uv_pitch..row * uv_pitch + w];
+                data.extend(line.as_chunks::<2>().0.iter().map(|pair| pair[of_two]));
             }
         }
-        let planes = [(src, pitch), (&u[..], cw), (&v[..], cw)];
-        Self::from_planes(w as u32, h as u32, planes, captured)
+        Self {
+            width: w as u32,
+            height: h as u32,
+            data,
+            captured,
+        }
     }
 
     /// BT.601 limited-range YUV → BGRA (alpha 255), into `out` (resized to w×h×4).

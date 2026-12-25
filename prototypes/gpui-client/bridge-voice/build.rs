@@ -26,6 +26,23 @@ fn main() {
                 panic!("feature `macos-vp8` needs VPX_STATIC=1; see scripts/macos-vp8.sh");
             }
             println!("cargo::rustc-cfg=vp8_codec");
+            println!("cargo::rerun-if-changed=src/video/macos.m");
+            cc::Build::new()
+                .file("src/video/macos.m")
+                .flag("-fobjc-arc")
+                .flag("-Wall")
+                .flag("-Werror")
+                .compile("bridge_capture");
+            for framework in [
+                "AVFoundation",
+                "CoreGraphics",
+                "CoreMedia",
+                "CoreVideo",
+                "Foundation",
+                "ScreenCaptureKit",
+            ] {
+                println!("cargo::rustc-link-lib=framework={framework}");
+            }
         }
         "windows" if windows_vp8 => {
             let lib_dir = std::env::var("VPX_LIB_DIR").unwrap_or_else(|_| {

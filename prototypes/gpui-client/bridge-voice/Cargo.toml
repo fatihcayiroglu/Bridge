@@ -5,6 +5,10 @@ edition = "2024"
 publish = false
 description = "Native voice for Bridge: mediasoup signalling over bridge-net's socket, webrtc-rs transports, Opus"
 
+[build-dependencies]
+# Compiles src/video/macos.m; already in Cargo.lock through others.
+cc = "1"
+
 [dependencies]
 bridge-net = { path = "../../../rust/bridge-net" }
 # Controller Pass: permission gate and end-to-end encryption of the input this crate transports.

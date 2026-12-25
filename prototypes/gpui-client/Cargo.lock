@@ -1278,6 +1278,7 @@ dependencies = [
  "bridge-controller-pass",
  "bridge-net",
  "bytes",
+ "cc",
  "cpal",
  "dbus",
  "env-libvpx-sys",
