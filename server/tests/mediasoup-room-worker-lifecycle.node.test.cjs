@@ -60,6 +60,8 @@ function harness() {
       if (id === 'mediasoup') return mediasoup;
       if (id === './workers') return sfu || load('workers');
       if (id === './config') return { config };
+      // Pure module (which codecs everyone in a room receives): loaded for real, like workers.
+      if (id === './codecs') return load('codecs');
       if (id.endsWith('/logger')) return { __esModule: true, default: logger };
       if (id.endsWith('/routineMediaLog')) return { logRoutineMediaInfo() {} };
       if (id.endsWith('/sfuRegistry')) return registry;

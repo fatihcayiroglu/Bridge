@@ -16,6 +16,15 @@ const CODE = ts.transpileModule(fs.readFileSync(FILE, 'utf8'), {
 const ENCODINGS_CODE = ts.transpileModule(fs.readFileSync(path.join(path.dirname(FILE), 'encodings.ts'), 'utf8'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;
+// The real codecs module (pure: which video codecs everyone in a room receives).
+const CODECS_CODE = ts.transpileModule(fs.readFileSync(path.join(path.dirname(FILE), 'codecs.ts'), 'utf8'), {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+}).outputText;
+function loadCodecs() {
+  const module = { exports: {} };
+  vm.runInNewContext(CODECS_CODE, { module, exports: module.exports, require: (id) => { throw Error('unexpected codecs dependency: ' + id); } });
+  return module.exports;
+}
 function loadEncodings(config) {
   const module = { exports: {} };
   vm.runInNewContext(ENCODINGS_CODE, { module, exports: module.exports, require: () => config });
@@ -87,6 +96,7 @@ function fixture() {
   };
   const module={exports:{}};
   dependencies['./encodings']=loadEncodings(dependencies['./config']);
+  dependencies['./codecs'] = loadCodecs();
   vm.runInNewContext(CODE,{module,exports:module.exports,require(name){if(!(name in dependencies))throw Error('Unexpected dependency: '+name);return dependencies[name]},process,Promise,Map,Set,Date},{filename:FILE});
   module.exports.registerSFUHandlers(socket,io,{_id:'u1',displayName:'User',avatarColor:'#ccc'});
   const request=(name,payload)=>handlers.get(name)(payload);
