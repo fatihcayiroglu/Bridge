@@ -359,7 +359,8 @@
   /* danger 3.79 -> 4.90 ; green 2.05 -> 4.63 */
   --red:    hsl(354, 70%, 50%);
   --danger: hsl(354, 70%, 50%);
-  --green:  hsl(160, 62%, 32%);
+  --green:  hsl(160, 62%, 26%);
+  --yellow: hsl(37, 91%, 28%);  /* as words: at least 4.5:1, on its own veil as well */
 
   --bg-0: #e8eaf2;
   --bg-1: #f0f2f9;
@@ -493,6 +494,8 @@
      değişir; tema kimliği bozulmaz. */
   /* marka metni 3.37 idi -> L65 ile 4.58 */
   --brand:        hsl(var(--brand-h), var(--brand-s), 65%);
+  /* the same as text on raised surfaces, where 65% gives 4.24 */
+  --brand-ink:    hsl(var(--brand-h), var(--brand-s), 72%);
   --brand-hover:  hsl(var(--brand-h), var(--brand-s), 59%);
   --brand-active: hsl(var(--brand-h), var(--brand-s), 53%);
   --text-on-solid: #0b1220;

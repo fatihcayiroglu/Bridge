@@ -191,12 +191,12 @@ body.focus-mode .channel-sidebar:hover { opacity: 1; }
   padding: 4px 0 6px; border-bottom: 1px solid var(--bg-5);
 }
 .btn-sm {
-  padding: 3px 10px; font-size: 11px; font-weight: 600;
+  min-width: 28px; min-height: 28px; padding: 3px 10px; font-size: 11px; font-weight: 600;
   border-radius: 5px; cursor: pointer; font-family: inherit;
   border: 1px solid var(--bg-5); background: var(--bg-3); color: var(--text-2);
   transition: all .15s;
 }
-.btn-sm:hover { background: var(--brand); color: #fff; border-color: var(--brand); }
+.btn-sm:hover { background: var(--brand-ink); color: var(--text-on-solid); border-color: var(--brand); }
 
 .audit-entry {
   display: flex; align-items: flex-start; gap: 10px;
@@ -206,7 +206,7 @@ body.focus-mode .channel-sidebar:hover { opacity: 1; }
 .audit-icon   { font-size: 15px; flex-shrink: 0; margin-top: 1px; }
 .audit-content { flex: 1; min-width: 0; }
 .audit-main   { font-size: 13px; line-height: 1.5; }
-.audit-actor  { color: var(--brand); }
+.audit-actor  { color: var(--brand-ink); }
 .audit-action-label { color: var(--text-2); margin: 0 4px; }
 .audit-target { color: var(--text-1); }
 .audit-detail { color: var(--text-3); font-size: 11px; margin-left: 4px; }
@@ -223,7 +223,7 @@ body.focus-mode .channel-sidebar:hover { opacity: 1; }
   cursor: pointer; color: var(--text-2); font-family: inherit;
   transition: all .15s;
 }
-.audit-pagination button:hover:not(:disabled) { background: var(--brand); color: #fff; border-color: var(--brand); }
+.audit-pagination button:hover:not(:disabled) { background: var(--brand-ink); color: var(--text-on-solid); border-color: var(--brand); }
 .audit-pagination button:disabled { opacity: .35; cursor: not-allowed; }
 
 

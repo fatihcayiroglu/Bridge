@@ -47,21 +47,33 @@
   let saving = $state(false);
   let saved  = $state(false);
 
+  /** Not allowed, not there and in use are three different things. */
+  function micProblem(cause: unknown): string {
+    switch ((cause as { name?: string } | null)?.name) {
+      case 'NotFoundError':
+      case 'OverconstrainedError': return t('ui_kullanilabilir_mikrofon_algilanmadi', 'Kullanılabilir mikrofon algılanmadı.');
+      case 'NotReadableError': return t('mic_in_use', 'Mikrofona erişilemiyor. Başka bir uygulama kullanıyor olabilir.');
+      default: return t("ui_mikrofon_iznine_ihtiyac_duyuluyor_tarayici_izinlerin", "Mikrofon iznine ihtiyaç duyuluyor. Tarayıcı izinlerini kontrol edin.");
+    }
+  }
+
   // ── Cihazları yükle ───────────────────────────────────────────────────────
   async function loadDevices() {
     loading    = true;
     permError  = null;
     try {
-      // İzin almak için kısa bir stream aç, hemen kapat
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach(t => t.stop());
-
+      // Names of devices are only given after a permission: a short stream, closed at once. Without a microphone the
+      // camera and the loudspeaker can still be chosen.
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(t => t.stop());
+      } catch (cause) { permError = micProblem(cause); }
       const devices = await navigator.mediaDevices.enumerateDevices();
       audioInputs  = devices.filter(d => d.kind === 'audioinput');
       audioOutputs = devices.filter(d => d.kind === 'audiooutput');
       videoInputs  = devices.filter(d => d.kind === 'videoinput');
-    } catch {
-      permError = t("ui_mikrofon_iznine_ihtiyac_duyuluyor_tarayici_izinlerin", "Mikrofon iznine ihtiyaç duyuluyor. Tarayıcı izinlerini kontrol edin.");
+    } catch (cause) {
+      permError = micProblem(cause);
     } finally {
       loading = false;
     }
@@ -80,6 +92,7 @@
   async function toggleMicTest() {
     if (testing) { stopMicTest(); return; }
     const request = ++testRequest;
+    permError = null;
     try {
       testing = true;
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -101,8 +114,8 @@
       testTimer = setTimeout(() => {
         if (testStream === stream) stopMicTest();
       }, 5000);
-    } catch {
-      if (request === testRequest) stopMicTest();
+    } catch (cause) {
+      if (request === testRequest) { stopMicTest(); permError = micProblem(cause); }
     }
   }
 
@@ -173,17 +186,18 @@
 </script>
 
 <section aria-labelledby="devices-heading">
-  <h2 id="devices-heading" class="section-title">{t('dev_audio_video', 'Ses &amp; Video Cihazları')}</h2>
+  <h2 id="devices-heading" class="section-title">{t('dev_audio_video', 'Ses & Video Cihazları')}</h2>
 
   {#if loading}
     <p class="status-text">{t('dev_loading', 'Cihazlar yükleniyor…')}</p>
-  {:else if permError}
+  {:else}
+    {#if permError}
     <div class="perm-error" role="alert">
       <span class="perm-icon">🎙️</span>
       <p>{permError}</p>
       <button class="btn btn--secondary" onclick={loadDevices}>{t('retry')}</button>
     </div>
-  {:else}
+    {/if}
 
     <!-- ── Giriş cihazı ─────────────────────────────────────────────────── -->
     <div class="field-group">
@@ -270,8 +284,8 @@
         <button
           class="toggle-btn"
           class:on={noiseSuppression}
-          aria-pressed={noiseSuppression}
-          aria-label={t('dev_noise_toggle', 'Gürültü bastırmayı {state}', { state: noiseSuppression ? t('common_off', 'kapat') : t('common_on', 'aç') })}
+          role="switch" aria-checked={noiseSuppression}
+          aria-label={t('dev_noise_suppress', 'Gürültü Bastırma')}
           onclick={() => { noiseSuppression = !noiseSuppression; }}
         >
           <span class="toggle-knob"></span>
@@ -286,8 +300,8 @@
         <button
           class="toggle-btn"
           class:on={echoCancellation}
-          aria-pressed={echoCancellation}
-          aria-label={t('dev_echo_toggle', 'Eko gidermeyi {state}', { state: echoCancellation ? t('common_off', 'kapat') : t('common_on', 'aç') })}
+          role="switch" aria-checked={echoCancellation}
+          aria-label={t('markup_eko_giderme_29af580', "Eko Giderme")}
           onclick={() => { echoCancellation = !echoCancellation; }}
         >
           <span class="toggle-knob"></span>
@@ -356,7 +370,7 @@
   }
 
   .field-select {
-    flex: 1;
+    flex: 1; min-width: 0;
     padding: 10px 36px 10px 12px;
     border: 1px solid var(--border, color-mix(in srgb, var(--text-primary) 10%, transparent));
     border-radius: 6px;
@@ -395,7 +409,7 @@
   }
 
   .vol-slider {
-    width: 100%;
+    width: 100%; height: 28px; margin: 0;
     accent-color: var(--brand, #2d9cdb);
     cursor: pointer;
   }
@@ -442,7 +456,7 @@
   }
 
   .btn--primary {
-    background: var(--brand, #2d9cdb); color: var(--text-on-solid);
+    background: var(--brand-ink); color: var(--text-on-solid);
   }
 
   .btn--primary:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -459,6 +473,7 @@
   .btn--test {
     background: var(--bg-secondary, color-mix(in srgb, var(--text-primary) 7%, transparent));
     color: var(--text-secondary, #b0b3bb);
+    flex: none;
     white-space: nowrap;
     padding: 10px 14px;
   }

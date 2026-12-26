@@ -167,7 +167,12 @@ fn note(words: impl Into<SharedString>, color: Paint) -> gpui::Div {
 
 /// `value` without a fraction where it has none.
 fn words(value: f32, unit: &str) -> String {
-    format!("{}{unit}", (value * 10.).round() / 10.)
+    let value = (value * 10.).round() / 10.;
+    let digits = usize::from(value.fract() != 0.);
+    match unit.trim() {
+        "%" => i18n::percent(value, digits),
+        _ => format!("{}{unit}", i18n::number(value, digits)),
+    }
 }
 
 /// Takes a picture in: smaller, without anything else that was in the file. Its name is made of what
@@ -1579,11 +1584,11 @@ impl ClientView {
     /// How busy the computer is, and what Bridge does about it.
     pub(super) fn load_view(&self) -> Option<gpui::Div> {
         let load = self.studio.load?;
-        let gb = |bytes: u64| format!("{:.1}", bytes as f64 / f64::from(1 << 30));
+        let gb = |bytes: u64| i18n::number(bytes as f64 / f64::from(1 << 30), 1);
         let mb = |bytes: u64| (bytes >> 20).to_string();
         let (free, all) = (gb(load.memory_free), gb(load.memory));
         let (own, pictures) = (mb(load.own_memory), mb(self.images.bytes() as u64));
-        let percent = format!("{:.0}", load.processor);
+        let percent = i18n::percent(load.processor, 0);
         let memory = i18n::tf(Msg::LoadMemory, &[("free", &free), ("all", &all)]);
         let processor = i18n::tf(Msg::LoadProcessor, &[("percent", &percent)]);
         let own = i18n::tf(Msg::LoadOwn, &[("own", &own), ("pictures", &pictures)]);

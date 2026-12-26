@@ -1567,7 +1567,7 @@
     display: grid; place-items: center;
     border: 1px solid var(--brand-border);
     border-radius: var(--radius-surface);
-    color: var(--brand);
+    color: var(--brand-ink);
     background: var(--brand-bg-low);
   }
   .voice-stage-mark svg { width: 21px; height: 21px; }
@@ -1624,7 +1624,7 @@
   .voice-rejoin {
     margin-top: 16px; min-height: 36px; padding: 0 14px;
     border: 1px solid var(--brand-border); border-radius: var(--radius-control);
-    background: var(--brand); color: white; font: inherit; font-size: var(--type-body-sm); font-weight: 700; cursor: pointer;
+    background: var(--brand-ink); color: var(--text-on-solid); font: inherit; font-size: var(--type-body-sm); font-weight: 700; cursor: pointer;
     transition: background var(--duration-fast), transform var(--duration-fast);
   }
   .voice-rejoin:hover { background: var(--brand-hover); }
@@ -1660,7 +1660,7 @@
   .vc-btn:hover { background: var(--surface-hover, var(--bg-4)); color: var(--text-primary); }
   .vc-btn:active { transform: translateY(1px); }
   .vc-btn:disabled { cursor: not-allowed; opacity: .45; transform: none; }
-  .vc-btn.active { border-color: var(--brand-border); background: var(--brand-subtle); color: var(--brand); }
+  .vc-btn.active { border-color: var(--brand-border); background: var(--brand-subtle); color: var(--brand-ink); }
   .vc-btn-danger { margin-left: 4px; color: var(--danger); background: var(--red-bg); }
   .vc-btn-danger:hover { background: var(--danger); color: white; }
 
@@ -1857,7 +1857,7 @@
     display: inline-flex; align-items: center; gap: 4px;
     background: var(--brand-bg);
     border: 1px solid var(--brand-border);
-    color: var(--brand);
+    color: var(--brand-ink);
     border-radius: var(--radius-pill);
     padding: 2px 7px;
     font-size: var(--type-caption);
@@ -1895,7 +1895,7 @@
   }
   .ss-controls .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 40px; min-height: 40px; }
   .ss-controls .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .ss-controls .btn.active { background: var(--brand-bg); border-color: var(--brand-border); color: var(--brand); }
+  .ss-controls .btn.active { background: var(--brand-bg); border-color: var(--brand-border); color: var(--brand-ink); }
   .ss-thumbnails {
     display: none;
     gap: 6px;

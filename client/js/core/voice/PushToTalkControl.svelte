@@ -222,8 +222,8 @@
   .ptt-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .ptt-label { min-width: 92px; color: var(--text-secondary); font-size: var(--text-sm); }
 
-  .ptt-toggle { cursor: pointer; }
-  .ptt-toggle input { width: 16px; height: 16px; accent-color: var(--brand); }
+  .ptt-toggle { min-height: 32px; cursor: pointer; }
+  .ptt-toggle input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--brand); }
 
   .ptt-modes { display: flex; gap: 6px; }
   .ptt-mode {
@@ -260,7 +260,7 @@
   .ptt-key-display.capturing {
     border-style: solid;
     border-color: var(--brand);
-    color: var(--brand);
+    color: var(--brand-ink);
   }
 
   .ptt-btn {

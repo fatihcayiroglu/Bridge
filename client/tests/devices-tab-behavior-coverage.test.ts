@@ -94,6 +94,24 @@ describe('DevicesTab production owner behavior', () => {
     expect(permissionTrack.stop).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['NotFoundError', 'ui_kullanilabilir_mikrofon_algilanmadi'],
+    ['NotReadableError', 'mic_in_use'],
+    ['NotAllowedError', 'ui_mikrofon_iznine_ihtiyac_duyuluyor_tarayici_izinlerin'],
+  ])('says why there is no microphone (%s), and the other devices can still be chosen', async (name, key) => {
+    getUserMedia.mockRejectedValue(new DOMException('x', name));
+    enumerateDevices.mockResolvedValue([
+      device('audiooutput', 'spk-1', 'Desk Speakers'),
+      device('videoinput', 'cam-1', 'Desk Camera'),
+    ]);
+
+    render(DevicesTab, { props: { store: makeStore() } });
+
+    await waitFor(() => expect(document.body.textContent).toContain(t(key)));
+    expect(document.querySelector('#speaker-select')?.textContent).toContain('Desk Speakers');
+    expect(document.querySelector('#camera-select')?.textContent).toContain('Desk Camera');
+  });
+
   it('owns mic-test acquisition, selected constraints, explicit stop and unmount cleanup', async () => {
     const permissionTrack = track();
     const testTrack1 = track();

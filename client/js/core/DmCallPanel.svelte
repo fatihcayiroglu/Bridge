@@ -321,7 +321,7 @@
 
   function _onDeclined(payload: unknown): void {
     if (!isForCall(_session, payload)) return;
-    BridgeRegistry.call('toast', 'Arama reddedildi', 'info');
+    BridgeRegistry.call('toast', t('dmc_declined'), 'info');
     _endLocally();
   }
 

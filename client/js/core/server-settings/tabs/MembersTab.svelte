@@ -24,7 +24,7 @@
 -->
 <script lang="ts">
   import { avatarStyle, safeHexColor } from '../../avatar-color.ts';
-  import { t } from '../../i18n/reactive.svelte.ts';
+  import { localeTag, t } from '../../i18n/reactive.svelte.ts';
   import { onMount } from 'svelte';
   import { apiFetch } from '../../api-fetch.js';
   import { getAPI } from '../../globals.js';
@@ -74,7 +74,7 @@
   }
   function joinedLabel(member: MemberRow): string {
     const ts = Number(member.joinedAt);
-    return Number.isFinite(ts) && ts > 0 ? new Date(ts).toLocaleDateString() : '';
+    return Number.isFinite(ts) && ts > 0 ? new Date(ts).toLocaleDateString(localeTag()) : '';
   }
 
   /** Üyenin rolleri sunucudan `roles` alanında (JSONB dizi) gelir. */

@@ -91,9 +91,9 @@
 
 .canvas-tool-btn.active,
 .canvas-tool-btn:hover {
-  background: var(--brand);
+  background: var(--brand-ink);
   border-color: var(--brand);
-  color: white;
+  color: var(--text-on-solid);
 }
 
 .canvas-colors {
@@ -159,7 +159,7 @@
 }
 
 .dm-tick.read {
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -187,7 +187,7 @@
   /* Okunacak etiket — 10px rozet ölçüsüydü, caption seviyesine çıkarıldı. */
   font-size: var(--type-caption);
   font-weight: 700;
-  color: var(--brand);
+  color: var(--brand-ink);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   margin-right: 6px;

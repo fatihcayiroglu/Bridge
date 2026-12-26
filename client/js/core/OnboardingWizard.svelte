@@ -564,7 +564,7 @@
   text-align: center;
   margin-bottom: 16px;
   line-height: 1;
-  color: var(--brand);
+  color: var(--brand-ink);
   background: var(--brand-bg);
   border: 1px solid var(--brand-border);
   border-radius: var(--radius-surface);
@@ -601,7 +601,7 @@
   line-height: 1.5;
   margin-bottom: 8px;
 }
-.ow-tip-icon { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; color: var(--brand); }
+.ow-tip-icon { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; color: var(--brand-ink); }
 .ow-tip-icon svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 .ow-counter {
@@ -634,7 +634,7 @@
 .ow-btn-primary {
   /* Final21 UX (U-05): turuncu→mor gradyan uygulamanın hiçbir başka birincil
      düğmesinde yoktu; birincil eylem her yerde aynı marka dolgusudur. */
-  background: var(--brand);
+  background: var(--brand-ink);
   color: var(--text-on-solid);
 }
 .ow-btn-primary:hover { background: var(--brand-hover, var(--brand)); opacity: 1; }

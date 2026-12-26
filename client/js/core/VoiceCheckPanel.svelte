@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { t } from './i18n/reactive.svelte.ts';
+  import { percent, t } from './i18n/reactive.svelte.ts';
   import { focusTrap } from './a11y/focusTrap.ts';
   import { BridgeRegistry } from './bridge-registry.js';
   import { collectVoiceDiagnostics, type VoiceDiagnosticsSnapshot } from './voice-diagnostics.ts';
@@ -48,6 +48,12 @@
   } satisfies Record<ConnectionQuality, string>)[q];
 
   /** Sayısal ölçüm; `null` ise UYDURULMAZ. */
+  function permission(state: string): string {
+    if (state === 'granted') return t('surface_izin_verildi_49d86c');
+    if (state === 'denied') return t('ui_izin_engellendi', 'İzin engellendi');
+    return state === 'prompt' ? t('voice_permission_unasked') : t('ui_olculemiyor', 'Ölçülemiyor');
+  }
+  const lost = (value: number | null | undefined): string => value === null || value === undefined ? t('ui_olculemiyor', 'Ölçülemiyor') : percent(value);
   function metric(value: number | null | undefined, unit: string): string {
     if (value === null || value === undefined) return t("ui_olculemiyor", "Ölçülemiyor");
     return unit ? `${value} ${unit}` : String(value);
@@ -295,6 +301,7 @@
     if (!snapshot.mediaApiAvailable) return t("ui_tarayici_desteklemiyor", "Tarayıcı desteklemiyor");
     if (snapshot.microphonePermission === 'denied') return t("ui_izin_engellendi", "İzin engellendi");
     if (snapshot.selectedInputUnavailable) return t("ui_secili_cihaz_yok", "Seçili cihaz yok");
+    if (snapshot.microphoneDetected === null) return t("ui_tarayici_raporlamiyor", "Tarayıcı raporlamıyor");
     return snapshot.microphoneDetected ? t("ui_algilandi", "Algılandı") : t("ui_algilanmadi", "Algılanmadı");
   }
 
@@ -330,7 +337,7 @@
     if (!snapshot.mediaApiAvailable) errors.push(t("ui_bu_tarayici_mikrofon_erisimini_desteklemiyor", "Bu tarayıcı mikrofon erişimini desteklemiyor."));
     else if (snapshot.microphonePermission === 'denied') errors.push(t("ui_mikrofon_izni_engellendi_tarayici_site_izinlerini_ac", "Mikrofon izni engellendi. Tarayıcı site izinlerini açın."));
     else if (snapshot.selectedInputUnavailable) errors.push(t("ui_secili_giris_cihazi_kullanilamiyor_cihaz_ayarlarinda", "Seçili giriş cihazı kullanılamıyor. Cihaz ayarlarından başka bir mikrofon seçin."));
-    else if (snapshot.microphonePermission === 'granted' && !snapshot.microphoneDetected) errors.push(t("ui_kullanilabilir_mikrofon_algilanmadi", "Kullanılabilir mikrofon algılanmadı."));
+    else if (snapshot.microphonePermission === 'granted' && snapshot.microphoneDetected === false) errors.push(t("ui_kullanilabilir_mikrofon_algilanmadi", "Kullanılabilir mikrofon algılanmadı."));
     if (snapshot.selectedOutputUnavailable) errors.push(t("ui_secili_cikis_cihazi_kullanilamiyor", "Seçili çıkış cihazı kullanılamıyor."));
     if (snapshot.inVoice && snapshot.signalingConnected === false) errors.push(t("ui_ses_kanalindasiniz_ancak_signaling_baglantisi_kapali", "Ses kanalındasınız ancak signaling bağlantısı kapalı."));
     if (snapshot.inVoice && snapshot.signalingConnected === true && snapshot.connectionState === 'failed') {
@@ -416,12 +423,12 @@
           <dl class="vcheck-details">
             {#if snapshot.inputDeviceLabel}<div><dt>{t('vc_input_device', 'Giriş cihazı')}</dt><dd>{snapshot.inputDeviceLabel}</dd></div>{/if}
             {#if snapshot.outputDeviceLabel}<div><dt>{t('vc_output_device', 'Çıkış cihazı')}</dt><dd>{snapshot.outputDeviceLabel}</dd></div>{/if}
-            <div><dt>{t('markup_mikrofon_izni_1fecdc3', "Mikrofon izni")}</dt><dd>{snapshot.microphonePermission}</dd></div>
+            <div><dt>{t('markup_mikrofon_izni_1fecdc3', "Mikrofon izni")}</dt><dd>{permission(snapshot.microphonePermission)}</dd></div>
             <div><dt>{t('markup_signaling_67ad91c', "Signaling")}</dt><dd>{snapshot.signalingConnected === null ? t("ui_olculemiyor") : snapshot.signalingConnected ? t("voice_connected") : t("voice_disconnected")}</dd></div>
             {#if snapshot.connectionState}<div><dt>{t('vc_conn_state', 'Bağlantı durumu')}</dt><dd>{snapshot.connectionState}</dd></div>{/if}
             {#if snapshot.iceState}<div><dt>{t('markup_ice_durumu_951eb3b', "ICE durumu")}</dt><dd>{snapshot.iceState}</dd></div>{/if}
             {#if snapshot.latencyMs !== undefined}<div><dt>{t('markup_gecikme_ce94b56', "Gecikme")}</dt><dd>{snapshot.latencyMs} ms</dd></div>{/if}
-            {#if snapshot.packetLossPercent !== undefined}<div><dt>{t('vc_packet_loss', 'Paket kaybı')}</dt><dd>%{snapshot.packetLossPercent}</dd></div>{/if}
+            {#if snapshot.packetLossPercent !== undefined}<div><dt>{t('vc_packet_loss', 'Paket kaybı')}</dt><dd>{percent(snapshot.packetLossPercent)}</dd></div>{/if}
           </dl>
 
           <!--
@@ -444,7 +451,7 @@
             <dl class="vcheck-details">
               <div><dt>{t('markup_gecikme_rtt_58d5bd5', "Gecikme (RTT)")}</dt><dd>{metric(snapshot.connectionQuality.latencyMs, 'ms')}</dd></div>
               <div><dt>{t('markup_jitter_70a5b3c', "Jitter")}</dt><dd>{metric(snapshot.connectionQuality.jitterMs, 'ms')}</dd></div>
-              <div><dt>{t('vc_packet_loss', 'Paket kaybı')}</dt><dd>{metric(snapshot.connectionQuality.packetLossPercent, '%')}</dd></div>
+              <div><dt>{t('vc_packet_loss', 'Paket kaybı')}</dt><dd>{lost(snapshot.connectionQuality.packetLossPercent)}</dd></div>
               <div><dt>{t('vc_measured_conn', 'Ölçülen bağlantı')}</dt><dd>{snapshot.connectionQuality.sampledPeers}</dd></div>
             </dl>
           </section>
@@ -558,7 +565,7 @@
 {/if}
 
 <style>
-.vcheck-actions { display: flex; gap: var(--space-2, 8px); }
+.vcheck-actions { display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
 .vcheck-source { font-size: var(--text-xs, 11px); color: var(--text-3); margin-top: 2px; }
 
 /* FAZ K/2 — bağlantı kalitesi + uygulanan ses ayarları. */
@@ -590,7 +597,7 @@
   .vcheck-panel { width: min(720px, 100%); max-height: min(780px, calc(var(--bridge-visual-viewport-height, 100dvh) - 40px)); display: flex; flex-direction: column; overflow: hidden; color: var(--text-primary); background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: var(--radius-modal); box-shadow: var(--shadow-xl); }
   .vcheck-header { display: flex; gap: 18px; align-items: flex-start; padding: 20px 22px 16px; background: var(--bg-3); border-bottom: 1px solid var(--border); }
   .vcheck-header > div { flex: 1; min-width: 0; }
-  .vcheck-eyebrow { color: var(--brand); font-size: var(--type-caption); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .vcheck-eyebrow { color: var(--brand-ink); font-size: var(--type-caption); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
   .vcheck-header h2 { margin: 3px 0 4px; font-size: var(--type-title-lg); }
   .vcheck-header p, .vcheck-section-head p, .vcheck-meter-label { margin: 0; color: var(--text-muted); font-size: var(--type-body-sm); }
   .vcheck-close { border: 0; border-radius: var(--radius-control); padding: 5px 8px; color: var(--text-muted); background: transparent; cursor: pointer; font-size: 18px; }
@@ -598,7 +605,7 @@
   .vcheck-body { min-height: 0; overflow-y: auto; padding: 18px 22px; display: grid; gap: 16px; }
   .vcheck-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
   .vcheck-card { min-width: 0; display: flex; gap: 9px; align-items: center; padding: 12px; background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--radius-surface); }
-  .vcheck-card-icon { width: 24px; height: 24px; flex: 0 0 24px; display: grid; place-items: center; color: var(--brand); background: var(--brand-subtle); border-radius: 50%; font-weight: 900; }
+  .vcheck-card-icon { width: 24px; height: 24px; flex: 0 0 24px; display: grid; place-items: center; color: var(--brand-ink); background: var(--brand-subtle); border-radius: 50%; font-weight: 900; }
   .vcheck-card span:last-child { min-width: 0; display: grid; gap: 2px; }
   .vcheck-card strong, .vcheck-card small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vcheck-card strong { font-size: var(--type-body-sm); }
@@ -606,7 +613,7 @@
   .vcheck-meter-section { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-surface); background: var(--bg-3); }
   .vcheck-section-head { display: flex; gap: 16px; align-items: center; justify-content: space-between; }
   .vcheck-section-head h3, .vcheck-errors h3 { margin: 0 0 2px; font-size: var(--type-title-sm); }
-  .vcheck-primary, .vcheck-secondary { border: 1px solid transparent; border-radius: var(--radius-control); padding: 8px 12px; color: var(--text-on-solid); background: var(--brand); cursor: pointer; font: 700 var(--type-body-sm)/1 var(--font-sans); white-space: nowrap; }
+  .vcheck-primary, .vcheck-secondary { border: 1px solid transparent; border-radius: var(--radius-control); padding: 8px 12px; color: var(--text-on-solid); background: var(--brand-ink); cursor: pointer; font: 700 var(--type-body-sm)/1 var(--font-sans); white-space: nowrap; }
   .vcheck-secondary { color: var(--text-2); background: transparent; border-color: var(--border-strong); }
   .vcheck-primary:hover { background: var(--brand-hover); }
   .vcheck-secondary:hover { color: var(--text-primary); background: var(--surface-hover); }
@@ -619,8 +626,8 @@
   .vcheck-details dd { margin: 0; overflow-wrap: anywhere; font-size: var(--type-body-sm); font-weight: 650; }
   .vcheck-errors { padding: 12px 14px; color: var(--warning-text, var(--text-primary)); background: var(--warning-bg, var(--bg-3)); border: 1px solid var(--warning, var(--border-strong)); border-radius: var(--radius-surface); }
   .vcheck-errors ul { margin: 7px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: var(--type-body-sm); }
-  .vcheck-footer { display: flex; gap: 14px; align-items: center; padding: 12px 22px; color: var(--text-muted); background: var(--bg-3); border-top: 1px solid var(--border); font-size: var(--type-caption); }
-  .vcheck-footer span { flex: 1; }
+  .vcheck-footer { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 12px 22px; color: var(--text-muted); background: var(--bg-3); border-top: 1px solid var(--border); font-size: var(--type-caption); }
+  .vcheck-footer span { flex: 1 1 180px; }
   @media (max-width: 720px) { .vcheck-overlay { padding: 0; align-items: stretch; } .vcheck-panel { width: 100%; max-height: none; height: var(--bridge-visual-viewport-height, 100dvh); border: 0; border-radius: 0; } .vcheck-header { padding-top: max(12px, env(safe-area-inset-top)); } .vcheck-body { padding-bottom: calc(16px + env(safe-area-inset-bottom)); } .vcheck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vcheck-details { grid-template-columns: 1fr; } .vcheck-details div:nth-child(odd) { border-right: 0; } }
   @media (prefers-reduced-motion: reduce) { .vcheck-meter span { transition: none; } }
 </style>

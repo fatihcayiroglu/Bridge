@@ -18,17 +18,21 @@
 // uyeligi SQL'de zorunlu kilinmistir. Istemci HICBIR yetki karari vermez —
 // yalnizca sunucunun dondurdugunu gosterir.
 
+import { t } from '../i18n/index.ts';
+
 export type SearchSource = 'channel' | 'dm' | 'thread' | 'gdm';
 
 /** Sonuc gruplarinin GORUNUM sirasi. Kullaniciya en tanidik olan once. */
 export const SOURCE_ORDER: readonly SearchSource[] = ['channel', 'dm', 'gdm', 'thread'];
 
-export const SOURCE_LABEL: Record<SearchSource, string> = {
-  channel: 'Mesajlar',
-  dm:      'Direkt mesajlar',
-  gdm:     'Grup mesajlari',
-  thread:  'Konu yanitlari',
-};
+export function sourceLabel(source: SearchSource): string {
+  switch (source) {
+    case 'channel': return t('markup_mesajlar_1eaab9c');
+    case 'dm': return t('attr_direkt_mesajlar_676de62');
+    case 'gdm': return t('search_group_messages');
+    case 'thread': return t('search_thread_replies');
+  }
+}
 
 /** Sunucudan gelen tek satir — alanlar sunucu sozlesmesiyle birebir. */
 export interface SearchHit {
@@ -344,7 +348,7 @@ export function groupHits(hits: readonly SearchHit[]): HitGroup[] {
   const groups: HitGroup[] = [];
   for (const source of SOURCE_ORDER) {
     const bucket = buckets.get(source);
-    if (bucket?.length) groups.push({ source, label: SOURCE_LABEL[source], hits: bucket });
+    if (bucket?.length) groups.push({ source, label: sourceLabel(source), hits: bucket });
   }
   return groups;
 }

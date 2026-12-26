@@ -105,6 +105,7 @@ pub enum Field {
     /// The film of Watch Together: it belongs to no form.
     WatchVideo,
     WatchWords,
+    SoundSearch,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -193,10 +194,13 @@ pub enum Button {
 impl Field {
     /// Drawn by its panel, not with the form.
     fn stands_apart(self) -> bool {
-        matches!(self, Field::MemberMeant | Field::ActionReason)
+        matches!(
+            self,
+            Field::MemberMeant | Field::ActionReason | Field::SoundSearch
+        )
     }
 
-    pub const ALL: [Field; 70] = [
+    pub const ALL: [Field; 71] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -267,6 +271,7 @@ impl Field {
         Field::SealedKey,
         Field::WatchVideo,
         Field::WatchWords,
+        Field::SoundSearch,
     ];
 
     pub fn id(self) -> NodeId {
@@ -343,6 +348,7 @@ impl Field {
             Field::SealedKey => Msg::SealedRestoreKey,
             Field::WatchVideo => Msg::WatchLink,
             Field::WatchWords => Msg::WatchWords,
+            Field::SoundSearch => Msg::SoundSearch,
         }
     }
 }
@@ -1454,7 +1460,9 @@ pub fn loose(state: &AppState) -> Vec<Field> {
     let words = state.is_panel_open(Panel::NotificationPrefs) && prefs.is_some();
     let film = (host && signed_in).then_some(Field::WatchVideo);
     let words = (words && signed_in && !covered(state)).then_some(Field::WatchWords);
-    film.into_iter().chain(words).collect()
+    let sounds = signed_in && !covered(state) && state.is_panel_open(Panel::Sounds);
+    let sounds = sounds.then_some(Field::SoundSearch);
+    film.into_iter().chain(words).chain(sounds).collect()
 }
 
 fn of_field(field: Field, action: Action, value: Option<String>) -> Option<Intent> {
@@ -1549,6 +1557,7 @@ impl ClientView {
             Field::ActionReason => &self.moderation_reason,
             Field::WatchVideo => &self.watch_video,
             Field::WatchWords => &self.watch_words_text_field,
+            Field::SoundSearch => &self.sound_search,
             Field::RoleName => &self.role_name_text_field,
             Field::RoleColor => &self.role_color_text_field,
             Field::AccountPassword => &self.security_fields[0],

@@ -80,14 +80,17 @@ pub(super) fn day_name(day: chrono::NaiveDate) -> String {
     match (today - day).num_days() {
         0 => i18n::t(Msg::Today).into(),
         1 => i18n::t(Msg::Yesterday).into(),
-        _ => {
-            let part = |form: &str| day.format(form).to_string();
-            let parts = [part("%d"), part("%m"), part("%Y")];
-            let [day, month, year] = &parts;
-            let parts = [("day", day.as_str()), ("month", month), ("year", year)];
-            i18n::tf(Msg::DayForm, &parts)
-        }
+        _ => date_name(day),
     }
+}
+
+/// The date in the order of the language.
+pub(super) fn date_name(day: chrono::NaiveDate) -> String {
+    let part = |form: &str| day.format(form).to_string();
+    let parts = [part("%d"), part("%m"), part("%Y")];
+    let [day, month, year] = &parts;
+    let parts = [("day", day.as_str()), ("month", month), ("year", year)];
+    i18n::tf(Msg::DayForm, &parts)
 }
 
 pub(super) fn place(log: &ChannelLog, ix: usize, fresh: Option<&str>) -> Place {

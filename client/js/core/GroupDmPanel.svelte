@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { avatarStyleFromResolved } from './avatar-color.ts';
-  import { t } from './i18n/reactive.svelte.ts';
+  import { localeTag, t } from './i18n/reactive.svelte.ts';
   import { focusTrap } from './a11y/focusTrap.ts';
   import { onMount, onDestroy, tick } from 'svelte';
   import { BridgeRegistry }     from './bridge-registry.js';
@@ -900,7 +900,7 @@
 
   function messageTime(msg: GdmMessage): string {
     // Final21 Faz 19 (19-27): PostgreSQL BIGINT metin gelebilir; new Date("1790…") = Invalid Date.
-    return new Date(Number(msg.createdAt)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return new Date(Number(msg.createdAt)).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' });
   }
 </script>
 
@@ -911,7 +911,7 @@
   <div class="gdm-sidebar">
     <div class="gdm-sidebar-header">
       <span class="gdm-sidebar-title">{t('markup_grup_dm_5e6f8be', "💬 Grup DM")}</span>
-      <button class="btn btn-sm" onclick={() => (activeModal = 'create')} title={t('attr_yeni_grup_2e02cf5', "Yeni Grup")}>+</button>
+      <button class="btn btn-sm" onclick={() => (activeModal = 'create')} title={t('attr_yeni_grup_2e02cf5', "Yeni Grup")} aria-label={t('attr_yeni_grup_2e02cf5', "Yeni Grup")}>+</button>
       <button class="btn btn-sm" onclick={requestClose} title={t('close')} aria-label={t('gdm_close', 'Grup DM panelini kapat')}>✕</button>
     </div>
 
@@ -1105,7 +1105,7 @@
       <h2>{currentGroup.icon ?? '👥'} {currentGroup.name}</h2>
       <p class="muted" style="font-size:13px">
         {t("ui_group_member_count_suffix", undefined, { count: currentGroup.members?.length ?? 0 })}
-        {currentGroup.ownerId === me()?.id ? 'Sen sahipsin' : t("surface_uyesin_ce8f81")}
+        {currentGroup.ownerId === me()?.id ? t('gdm_you_own') : t("surface_uyesin_ce8f81")}
       </p>
 
       <div class="gdm-member-list">
@@ -1215,7 +1215,7 @@
   .gdm-item-body { flex: 1; min-width: 0; }
   .gdm-item-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .gdm-item-preview { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .gdm-unread { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; color: var(--text-on-solid); font-size: var(--type-badge); font-weight: 700; background: var(--brand); border-radius: var(--radius-pill); }
+  .gdm-unread { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; color: var(--text-on-solid); font-size: var(--type-badge); font-weight: 700; background: var(--brand-ink); border-radius: var(--radius-pill); }
   .gdm-item-count { font-size: 10px; flex-shrink: 0; }
   .gdm-loading { padding: 16px; text-align: center; color: var(--text-muted); font-size: 13px; }
   .gdm-empty { padding: 16px 12px; color: var(--text-muted); font-size: 13px; }
@@ -1270,7 +1270,7 @@
   .dm-msg.failed { opacity: .9; }
   .gdm-send-state { display: block; margin-top: 3px; font-size: 11px; color: var(--text-muted); }
   .gdm-send-state.failed { color: var(--danger); }
-  .gdm-retry { border: 0; background: transparent; color: var(--brand); padding: 0; font: inherit; font-size: 11px; cursor: pointer; }
+  .gdm-retry { border: 0; background: transparent; color: var(--brand-ink); padding: 0; font: inherit; font-size: 11px; cursor: pointer; }
   .gdm-retry:hover, .gdm-retry:focus-visible { text-decoration: underline; }
   .dm-msg.dm-own { flex-direction: row-reverse; }
   .dm-msg-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--text-on-solid); flex-shrink: 0; }
@@ -1285,7 +1285,7 @@
   .gdm-member-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
   .gdm-member-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--text-on-solid); flex-shrink: 0; }
   .gdm-member-name { flex: 1; font-size: 14px; }
-  .gdm-owner-badge { font-size: 11px; background: var(--brand); color: var(--text-on-solid); border-radius: 3px; padding: 1px 5px; margin-left: auto; }
+  .gdm-owner-badge { font-size: 11px; background: var(--brand-ink); color: var(--text-on-solid); border-radius: 3px; padding: 1px 5px; margin-left: auto; }
 
   /* Modals */
   .modal-overlay { position: fixed; inset: 0; z-index: 2000; background: color-mix(in srgb, var(--bg-0) 82%, transparent); display: flex; align-items: center; justify-content: center; }
@@ -1297,15 +1297,15 @@
 
   /* Misc */
   .muted { color: var(--text-muted); }
-  .btn-link { background: none; border: none; color: var(--brand); cursor: pointer; font-size: 13px; padding: 0; }
+  .btn-link { min-height: 24px; background: none; border: none; color: var(--brand-ink); cursor: pointer; font-size: 13px; padding: 0 4px; }
   .btn-link:hover { text-decoration: underline; }
   .btn { background: var(--bg-3); border: none; border-radius: 4px; padding: 6px 12px; color: var(--text); cursor: pointer; font-size: 13px; }
   .btn:hover { background: var(--bg-hover); }
   .btn:disabled { opacity: .6; cursor: not-allowed; }
-  .btn-primary { background: var(--brand); color: var(--text-on-solid); }
+  .btn-primary { background: var(--brand-ink); color: var(--text-on-solid); }
   .btn-primary:hover { background: var(--brand-hover); }
   .btn-danger { background: var(--danger); color: var(--text-on-solid); }
-  .btn-sm { padding: 3px 8px; font-size: 12px; }
+  .btn-sm { min-width: 32px; min-height: 32px; padding: 3px 8px; font-size: 14px; }
 
 
   .gdm-mobile-back { display: none; }

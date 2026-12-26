@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../js/core/i18n/index.ts';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import InboxPanel from '../js/core/InboxPanel.svelte';
 import { BridgeRegistry } from '../js/core/bridge-registry.ts';
@@ -99,6 +100,14 @@ describe('Unified Inbox panel', () => {
 
     await waitFor(() => expect(document.querySelector('[data-bridge-action="showInbox"] .h-unread')).toBeNull());
     expect(api).toHaveBeenCalledWith(expect.stringContaining('/api/inbox/read-all'), { method: 'PATCH' });
+  });
+
+  it.each([['refused', async () => jsonResponse({}, 500)], ['without a connection', async () => { throw new Error('offline'); }]])('says that nothing was marked as read when that is %s, and keeps the list', async (_how, fails) => {
+    BridgeRegistry.register('apiFetch', vi.fn(async (url: string) => url.endsWith('/read-all') ? fails() : jsonResponse(responseBody)));
+    const view = render(InboxPanel);
+    BridgeRegistry.call('showInbox');
+    await fireEvent.click(await view.findByRole('button', { name: 'Tümünü okundu yap' }));
+    await waitFor(() => expect(view.container.textContent).toContain(t('inbox_read_failed')));
   });
 
   it('renders snippets as text, never as executable markup', async () => {

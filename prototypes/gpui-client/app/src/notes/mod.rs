@@ -84,7 +84,11 @@ pub enum Cmd {
     Sound {
         url: String,
         percent: u8,
+        /// Of this person: it takes the place of the one before.
+        mine: bool,
     },
+    /// Nothing of the soundboard is heard any longer, nor what is still on its way.
+    Hush,
     /// Length and waveform of these messages.
     Ask(Vec<String>),
 }

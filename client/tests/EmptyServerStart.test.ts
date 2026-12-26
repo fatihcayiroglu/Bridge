@@ -371,6 +371,17 @@ describe('EmptyServerStart', () => {
     expect(apiFetchMock).toHaveBeenCalledTimes(calls);
   });
 
+  test('the look after signing in does not close the window a person with servers has just opened', async () => {
+    apiFetchMock.mockResolvedValue(response([{ _id: 'existing' }]));
+    render(EmptyServerStart);
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+    const owner = (name: string) => bridgeRegistryMock.register.mock.calls.find(([one]) => one === name)?.[1] as ((welcome?: boolean) => Promise<void>);
+    void owner('openServerStart')();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await owner('checkEmptyServerStart')(true);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
   test('kapatılan veya daha yeni sorguyla geçersizleşen server-list yanıtı duvarı geri açmaz', async () => {
     apiFetchMock.mockResolvedValueOnce(response([]));
     render(EmptyServerStart);

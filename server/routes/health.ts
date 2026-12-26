@@ -193,7 +193,8 @@ router.get('/stats', authMiddleware, capabilityOnly('infrastructure.read'), asyn
 });
 
 type ServiceState = 'operational' | 'degraded' | 'unavailable';
-type ServiceHealth = { key: string; label: string; status: ServiceState; detail: string };
+/** `reason` and `count` are for clients, which say it in the language of the person; `label` and `detail` are for older ones. */
+type ServiceHealth = { key: string; label: string; status: ServiceState; detail: string; reason?: string; count?: number };
 
 // Compact, non-surveillance operational health for authorized server admins.
 // No process memory, hostnames, credentials, ICE entries or raw errors leave
@@ -249,6 +250,7 @@ router.get('/server/:sid/services', authMiddleware, async (req: Request, res: Re
     const stats = socketMod.getSocketStats?.();
     services.push({
       key: 'realtime', label: 'Gerçek zamanlı bağlantı', status: stats ? 'operational' : 'unavailable',
+      count: Number(stats?.connectedSockets ?? 0),
       detail: stats ? `Socket hizmeti yanıt veriyor · ${Number(stats.connectedSockets ?? 0)} etkin bağlantı.` : 'Socket sağlık bilgisi alınamadı.',
     });
   } catch {
@@ -261,7 +263,7 @@ router.get('/server/:sid/services', authMiddleware, async (req: Request, res: Re
     const turn = getTurnStatus();
     const status: ServiceState = (sfuReady || turn.turn) ? 'operational' : 'degraded';
     services.push({
-      key: 'voice', label: 'Ses ve ekran paylaşımı', status,
+      key: 'voice', label: 'Ses ve ekran paylaşımı', status, reason: sfuReady ? 'sfu' : turn.turn ? 'turn' : 'stun',
       detail: sfuReady
         ? 'SFU ses/video hizmeti hazır.'
         : turn.turn

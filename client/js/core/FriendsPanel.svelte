@@ -262,7 +262,7 @@
 .friends-panel [role="tablist"] button { flex:none; white-space:nowrap; }
 .friends-panel [role="tablist"] button.active,.friends-panel [role="tablist"] button:hover,.friend-row button:hover { background:var(--surface-selected); color:var(--text-primary); }
 .friend-row { display:flex; align-items:center; gap:10px; padding:12px 4px; border-bottom:1px solid var(--border-subtle); min-width:0; }
-.avatar { display:grid; place-items:center; width:36px; height:36px; flex:none; border-radius:50%; background:var(--brand); color:var(--text-on-solid); font-size:11px; font-weight:700; }
+.avatar { display:grid; place-items:center; width:36px; height:36px; flex:none; border-radius:50%; background:var(--brand-ink); color:var(--text-on-solid); font-size:11px; font-weight:700; }
 .friend-name { display:grid; flex:1; min-width:0; }
 .friend-name strong,.friend-name small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .friend-name small,.empty,.bridge-error { color:var(--text-muted); font-size:12px; }

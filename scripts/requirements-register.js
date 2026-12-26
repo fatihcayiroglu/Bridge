@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Every sentence and every list entry of the directives 9 to 37 under a name of its own (docs/requirements/REGISTER.tsv).
+// Every sentence and every list entry of the directives 9 to 39 under a name of its own (docs/requirements/REGISTER.tsv).
 //   node scripts/requirements-register.js            checks that none is missing, changed or used twice
 //   node scripts/requirements-register.js --write    adds the missing ones as "unchecked"; what is there stays as it is
 //   node scripts/requirements-register.js --count    how many are in which state
@@ -61,7 +61,7 @@ const ADVANCED = { 1: 'MR-13', 2: 'MR-3D MR-6U MR-9', 3: 'MR-P8', 4: 'MR-P9 MR-1
 // Directive 29: how everything looks and is used.
 const DESIGN = { 1: 'MR-6A MR-15B', 2: 'MR-6A', 3: 'MR-3D MR-6U', 4: 'MR-6U', 5: 'MR-P8', 6: 'MR-9', 7: 'MR-P9', 8: 'MR-P9', 9: 'MR-6U', 10: 'MR-13', 11: 'MR-8' };
 // Directive 21 is one list, about signing in and going on.
-const PLACES = { 10: [GROUPS, ''], 11: [LOOKS, 'MR-6U MR-6A'], 12: [EVERYWHERE, 'MR-6U'], 13: [MEDIA, 'MR-P8'], 14: [FURTHER, 'MR-P8'], 15: [CAPTURE_GROUPS, 'MR-P8'], 16: [POLISH, 'MR-P8'], 17: [LARGE, 'MR-P8'], 18: [CHOOSING, 'MR-P8 MR-6U'], 19: [OPTIMAL, 'MR-P8'], 20: [ENGINE, 'MR-P8'], 21: [{}, 'MR-6U MR-13 MR-P8'], 22: [SIGNING_IN, 'MR-6U MR-13'], 23: [ACCOUNT_CARE, 'MR-6U MR-13'], 24: [LAST_POLISH, 'MR-13'], 25: [WHOLE, 'MR-14R'], 26: [ACCOUNT_END, 'MR-13'], 27: [LIMITS, 'MR-13'], 28: [ADVANCED, 'MR-14R'], 29: [DESIGN, 'MR-14R'], 30: [{}, 'MR-6U MR-13'], 31: [{}, 'MR-6U MR-13'], 32: [{}, 'MR-13 MR-6U'], 33: [{}, 'MR-13 MR-6U'], 34: [{}, 'MR-13 MR-6U'], 35: [{}, 'MR-13 MR-6U'], 36: [{}, 'MR-14R'], 37: [{}, 'MR-14R'] };
+const PLACES = { 10: [GROUPS, ''], 11: [LOOKS, 'MR-6U MR-6A'], 12: [EVERYWHERE, 'MR-6U'], 13: [MEDIA, 'MR-P8'], 14: [FURTHER, 'MR-P8'], 15: [CAPTURE_GROUPS, 'MR-P8'], 16: [POLISH, 'MR-P8'], 17: [LARGE, 'MR-P8'], 18: [CHOOSING, 'MR-P8 MR-6U'], 19: [OPTIMAL, 'MR-P8'], 20: [ENGINE, 'MR-P8'], 21: [{}, 'MR-6U MR-13 MR-P8'], 22: [SIGNING_IN, 'MR-6U MR-13'], 23: [ACCOUNT_CARE, 'MR-6U MR-13'], 24: [LAST_POLISH, 'MR-13'], 25: [WHOLE, 'MR-14R'], 26: [ACCOUNT_END, 'MR-13'], 27: [LIMITS, 'MR-13'], 28: [ADVANCED, 'MR-14R'], 29: [DESIGN, 'MR-14R'], 30: [{}, 'MR-6U MR-13'], 31: [{}, 'MR-6U MR-13'], 32: [{}, 'MR-13 MR-6U'], 33: [{}, 'MR-13 MR-6U'], 34: [{}, 'MR-13 MR-6U'], 35: [{}, 'MR-13 MR-6U'], 36: [{}, 'MR-14R'], 37: [{}, 'MR-14R'], 38: [{}, 'MR-14R'], 39: [{}, 'MR-14R'] };
 const groupOf = (one) => { const [groups, otherwise] = PLACES[one.number] || [{}, '']; return groups[one.at] || otherwise; };
 
 /** The requirements of a directive in their order: `[{ id, section, text, entry }]`. */
@@ -108,7 +108,7 @@ function read(file = REGISTER) {
   if (head !== COLUMNS.join('\t')) throw new Error('The columns of the register are not the known ones');
   return rows.map((row) => { const cells = row.split('\t'); return Object.fromEntries(COLUMNS.map((name, i) => [name, cells[i] ?? ''])); });
 }
-const wanted = () => { const text = fs.readFileSync(DIRECTIVES, 'utf8'); return [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37].flatMap((n) => requirements(text, n)); };
+const wanted = () => { const text = fs.readFileSync(DIRECTIVES, 'utf8'); return [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39].flatMap((n) => requirements(text, n)); };
 
 function write() {
   const there = new Map(read().map((row) => [row.id, row]));

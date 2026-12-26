@@ -149,11 +149,11 @@
   font-family: inherit;
 }
 .thread-send-btn {
-  background: var(--brand, #2d9cdb);
+  background: var(--brand-ink);
   border: none;
   border-radius: 50%;
   width: 32px; height: 32px;
-  color: #fff;
+  color: var(--text-on-solid);
   font-size: 16px;
   cursor: pointer;
   display: flex; align-items: center; justify-content: center;

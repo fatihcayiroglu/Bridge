@@ -161,7 +161,10 @@ impl AppState {
             (Some(LaterChange::Add { .. }), Some(why)) => later.refused = Some(why),
             (Some(LaterChange::Add { at, .. }), None) => {
                 later.clear_fields = true;
-                self.inbox.notice = Some(i18n::tf(Msg::LaterDone, &[("date", &when(at))]));
+                self.inbox.notice = Some(i18n::tf(
+                    Msg::LaterDone,
+                    &[("date", &crate::ui::date_of(at))],
+                ));
             }
             (_, Some(why)) => self.inbox.notice = Some(why),
             _ => {}

@@ -20,7 +20,7 @@
   Palet, sorgusuna karsilik komut bulamadiginda buraya devreder.
 -->
 <script lang="ts">
-  import { t } from './i18n/reactive.svelte.ts';
+  import { localeTag, t } from './i18n/reactive.svelte.ts';
   import { messageText } from './messages/message-format.ts';
   import { onMount, onDestroy } from 'svelte';
   import { focusTrap } from './a11y/focusTrap.ts';
@@ -38,7 +38,7 @@
     loadRecent, saveRecent, addRecent, removeRecent, clearRecent,
   } from './search/recent-searches.ts';
   import { loadSaved, saveSaved, addSaved, removeSaved } from './search/saved-searches.ts';
-  import { navigateToHit, FAILURE_MESSAGE } from './search/search-navigation.ts';
+  import { navigateToHit, failureMessage } from './search/search-navigation.ts';
   import {
     localFirstSearchContext,
     searchLocalFirstHistory,
@@ -410,7 +410,7 @@
 
     if (result.status === 'error') {
       // Olu baglanti YASAK: gidilemiyorsa kullanici bunu OGRENIR.
-      error = FAILURE_MESSAGE[result.reason];
+      error = failureMessage(result.reason);
       statusText = error;
       log.warn('Sonuca gidilemedi', { source: hit.source, reason: result.reason });
       return;
@@ -469,7 +469,7 @@
     if (value.length < MIN_QUERY_LENGTH) return;
     saved = addSaved(saved, value);
     saveSaved(savedUserId, saved);
-    statusText = 'Arama kaydedildi';
+    statusText = t('search_saved_done');
   }
 
   function useSaved(value: string): void {
@@ -539,7 +539,7 @@
     if (hit.source === 'channel') return hit.channelName ? `#${hit.channelName}` : t("ui_kanal", "Kanal");
     if (hit.source === 'thread')  return hit.channelName ? `#${hit.channelName} · ${t('search_thread_label_lower', 'konu')}` : t('search_thread_label', 'Konu');
     if (hit.source === 'dm')      return t("ui_direkt_mesaj", "Direkt mesaj");
-    return 'Grup mesaji';
+    return t('search_group_message');
   }
 
   function timeLabel(ts: number): string {
@@ -548,8 +548,8 @@
     const now = new Date();
     const sameDay = date.toDateString() === now.toDateString();
     return sameDay
-      ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      : date.toLocaleDateString([], { day: '2-digit', month: 'short' });
+      ? date.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' })
+      : date.toLocaleDateString(localeTag(), { day: '2-digit', month: 'short' });
   }
 
   function indexOfHit(hit: SearchHit): number {
@@ -884,6 +884,7 @@
 }
 
 .gs-esc {
+  min-height: 24px;
   padding: 3px 8px;
   font-size: var(--text-2xs);
   font-weight: 600;
@@ -913,6 +914,7 @@
   text-transform: uppercase;
 }
 .gs-chip {
+  min-height: 26px;
   padding: 3px 10px;
   font: inherit;
   font-size: var(--text-2xs);
@@ -926,7 +928,7 @@
 /* Secili durum RENKTEN baska isaret de tasir: `aria-pressed` ve kalinlasan
    kenarlik. */
 .gs-chip.active {
-  color: var(--brand);
+  color: var(--brand-ink);
   background: var(--brand-bg-low, var(--brand-bg));
   border-color: var(--brand);
   font-weight: 600;

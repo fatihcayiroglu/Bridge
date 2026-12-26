@@ -117,7 +117,7 @@ fn flow_words(now: &MediaFlow, before: Option<(&MediaFlow, Duration)>, own: bool
         }
         let bits = flow.bytes.saturating_sub(past.bytes) as f64 * 8. / took / 1000.;
         words.push(match bits >= 1000. {
-            true => format!("{:.1} Mbit/s", bits / 1000.),
+            true => format!("{} Mbit/s", i18n::number(bits / 1000., 1)),
             false => format!("{bits:.0} kbit/s"),
         });
         if picture && frames > 0 {
@@ -127,20 +127,20 @@ fn flow_words(now: &MediaFlow, before: Option<(&MediaFlow, Duration)>, own: bool
             } else {
                 Msg::MediaDecode
             };
-            words.push(put(msg, "ms", format!("{work:.1}")));
+            words.push(put(msg, "ms", i18n::number(work, 1)));
         }
         if !own {
             let lost = now.lost.saturating_sub(before.lost);
             let sent = now.packets.saturating_sub(before.packets) + lost;
             if sent > 0 {
                 let percent = lost as f64 * 100. / sent as f64;
-                words.push(put(Msg::MediaLost, "percent", format!("{percent:.1}")));
+                words.push(put(Msg::MediaLost, "percent", i18n::percent(percent, 1)));
             }
         }
     }
     if !own {
         let jitter = flow.jitter.as_secs_f64() * 1000.;
-        words.push(put(Msg::MediaJitter, "ms", format!("{jitter:.1}")));
+        words.push(put(Msg::MediaJitter, "ms", i18n::number(jitter, 1)));
     }
     if flow.skipped > 0 {
         words.push(put(Msg::MediaSkipped, "n", flow.skipped.to_string()));
@@ -294,7 +294,7 @@ impl ClientView {
             return vec![];
         };
         let all = |value: fn(&Look) -> Option<f32>| vitals.looks.iter().map(value).collect();
-        let one = |value: f32| format!("{value:.1}");
+        let one = |value: f32| i18n::number(value, 1);
         let known = vitals.machine.load.is_some();
         let frames = match (now.frame(), now.frames.rate()) {
             (None, _) => (i18n::t(Msg::VitalStill).to_string(), String::new()),
@@ -313,7 +313,7 @@ impl ClientView {
             Gauge {
                 key: "processor",
                 name: Msg::VitalProcessor,
-                value: known.then(|| format!("{} %", one(now.processor))),
+                value: known.then(|| i18n::percent(now.processor, 1)),
                 more: String::new(),
                 past: all(|l| Some(l.processor)),
                 least: LEAST_PROCESSOR,
@@ -414,7 +414,7 @@ impl ClientView {
         };
         let way = now
             .round_trip
-            .map(|way| format!("{:.1} ms", way.as_secs_f64() * 1000.));
+            .map(|way| format!("{} ms", i18n::number(way.as_secs_f64() * 1000., 1)));
         let way = way.unwrap_or_else(|| i18n::t(Msg::VitalUnknown).into());
         let mut lines = vec![
             named(Msg::MediaWay, &way),
@@ -589,22 +589,23 @@ mod tests {
         now.lost += 10;
         let two = Duration::from_secs(2);
         let words = flow_words(&now, Some((&before, two)), false);
+        let two_of = |unit| format!("{} {unit}", i18n::number(2., 1));
         for word in [
-            "1280×720",
-            "30 fps",
-            "2.0 Mbit/s",
-            "2.0 ms",
-            "10.0 %",
-            "2.5 ms",
+            "1280×720".into(),
+            "30 fps".into(),
+            two_of("Mbit/s"),
+            i18n::number(2., 1),
+            i18n::percent(10., 1),
+            i18n::number(2.5, 1),
         ] {
-            assert!(words.contains(word), "{word} in {words}");
+            assert!(words.contains(&word), "{word} in {words}");
         }
         // Nothing is claimed before the second look.
         let first = flow_words(&now, None, false);
         assert!(!first.contains("fps") && !first.contains('%'), "{first}");
         now.picture = None;
         let sound = flow_words(&now, Some((&before, two)), true);
-        assert_eq!(sound, "2.0 Mbit/s");
+        assert_eq!(sound, two_of("Mbit/s"));
     }
 
     #[gpui::test]

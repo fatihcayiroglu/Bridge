@@ -190,6 +190,17 @@ fn hour_of(ms: i64) -> String {
     at.format("%H:%M").to_string()
 }
 
+/// The date and the hour, in the order of the language and in the time of this computer.
+pub(crate) fn date_of(ms: i64) -> String {
+    let at = chrono::DateTime::from_timestamp_millis(ms).unwrap_or_default();
+    let at = at.with_timezone(&chrono::Local);
+    format!(
+        "{} {}",
+        message::date_name(at.date_naive()),
+        at.format("%H:%M")
+    )
+}
+
 fn time_of(ms: i64) -> String {
     let at = chrono::DateTime::from_timestamp_millis(ms).unwrap_or_default();
     let at = at.with_timezone(&chrono::Local);
@@ -441,6 +452,7 @@ pub struct ClientView {
     pub event_fields: [Entity<TextField>; 6],
     pub event_guest: Entity<TextField>,
     pub asset_name: Entity<TextField>,
+    pub sound_search: Entity<TextField>,
     pub stage_topic: Entity<TextField>,
     /// Name, description, an address, and what signs the deliveries to it.
     pub bot_fields: [Entity<TextField>; 4],
@@ -758,6 +770,24 @@ impl ClientView {
             }
         })
         .detach();
+        let sound_search = cx.new(|cx| {
+            let mut f = TextField::new(cx);
+            f.placeholder = i18n::text(i18n::locale(), Msg::SoundSearch).into();
+            f.model.max_chars = Some(64);
+            f.defer_submit_clear = true;
+            f
+        });
+        cx.subscribe(&sound_search, |this, field, ev: &TextFieldEvent, cx| {
+            match ev {
+                TextFieldEvent::Changed => {
+                    let text = field.read(cx).text().to_string();
+                    this.act(|s| s.sort_sounds(&text), cx);
+                }
+                TextFieldEvent::Submitted(_) => this.act(|s| s.find_sounds(), cx),
+            }
+            cx.notify();
+        })
+        .detach();
         let server_field = cx.new(single_line("", 512));
         let topic_field = cx.new(single_line("", 1024));
         for field in [&server_field, &topic_field] {
@@ -1009,6 +1039,7 @@ impl ClientView {
             event_fields,
             event_guest,
             asset_name,
+            sound_search,
             stage_topic,
             bot_fields,
             package_fields,

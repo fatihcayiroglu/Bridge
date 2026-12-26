@@ -55,6 +55,14 @@
   let featured = $derived(catalogItems.filter(b => b.featured).slice(0, 3));
   let plugins  = $derived.by(() => { void catalogVersion; return Object.values(getLoadedPlugins()); });
 
+  /** The examples that every server is seeded with speak the language of the reader; of others it is what their author wrote. */
+  function example(bot: BotEntry): boolean { return bot.author === (bot.id === 'pollbot' ? 'Bridge Community' : 'Bridge Team') && (bot.id === 'bridgebot' || bot.id === 'pollbot') && !bot.authorVerified; }
+  function botAbout(bot: BotEntry, long = false): string {
+    if (!example(bot)) return String((long ? bot.longDescription : bot.description) ?? '');
+    if (bot.id === 'bridgebot') return long ? t('botx_bridgebot_long') : t('botx_bridgebot');
+    return long ? t('botx_pollbot_long') : t('botx_pollbot');
+  }
+
   /** The three that come with Bridge are described in the language of the person; of others it is what their author wrote. */
   function pluginAbout(one: BotEntry): string {
     switch (one.id) {
@@ -320,7 +328,7 @@
               {#each featured as b}
                 <button type="button" class="mp-feat-card" onclick={() => { detailBot = b; }}>
                   <span class="mp-feat-name">{b.name}</span>
-                  <span class="mp-feat-desc">{b.description}</span>
+                  <span class="mp-feat-desc">{botAbout(b)}</span>
                 </button>
               {/each}
             </div>
@@ -338,9 +346,9 @@
                       <p class="mp-card-meta">{t('market_by_author', undefined, { author: bot.author ?? '' })}</p>
                     </div>
                   </div>
-                  <p class="mp-card-desc">{bot.description}</p>
+                  <p class="mp-card-desc">{botAbout(bot)}</p>
                   <div class="mp-card-tags">
-                    {#each bot.tags.slice(0, 2) as tag}
+                    {#each example(bot) ? [] : bot.tags.slice(0, 2) as tag}
                       <span class="mp-tag" style:--tag-color={tagColor(tag)}>{tag}</span>
                     {/each}
                   </div>
@@ -376,7 +384,7 @@
         <h2 class="mp-det-name">{detailBot.name}</h2>
       </div>
       <div class="mp-det-body">
-        <p class="mp-det-desc">{detailBot.longDescription}</p>
+        <p class="mp-det-desc">{botAbout(detailBot, true)}</p>
         <div class="mp-cmds">
           {#each detailBot.commands as cmd}<span class="mp-cmd">{cmd}</span>{/each}
         </div>
@@ -429,7 +437,7 @@
   .mp-panel:focus { outline: none; }
   .mp-panel button, .mp-panel input, .mp-panel select, .mp-det-panel button { font: inherit; }
 
-  .mp-header { display: grid; gap: 12px; padding: 16px 18px 0; border-bottom: 1px solid var(--border); }
+  .mp-header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 18px 0; border-bottom: 1px solid var(--border); }
   .mp-header-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   .mp-title { font-size: var(--type-title, 16px); font-weight: 700; }
   .mp-subtitle { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; color: var(--text-2); font-size: var(--text-sm); }
@@ -447,7 +455,7 @@
     background: var(--bg-input); color: var(--text-primary);
   }
   .mp-search { flex: 1; min-width: 0; }
-  .mp-sort { flex: none; }
+  .mp-sort { flex: 0 1 auto; min-width: 0; max-width: 50%; }
   .mp-tabs { display: flex; gap: 2px; overflow-x: auto; }
   .mp-tab {
     padding: 8px 12px; border: 0; border-bottom: 2px solid transparent;
@@ -513,7 +521,7 @@
     --tag-color: var(--brand);
     padding: 1px 7px; border-radius: var(--radius-chip); font-size: var(--text-xs);
     background: color-mix(in srgb, var(--tag-color) 13%, transparent);
-    color: var(--tag-color);
+    color: color-mix(in srgb, var(--tag-color) 55%, var(--text-primary));
     border: 1px solid color-mix(in srgb, var(--tag-color) 27%, transparent);
   }
   .mp-rating { margin: 0; color: var(--text-2); font-size: var(--text-xs); }
@@ -524,7 +532,7 @@
   }
   .mp-btn-inst, .mp-inst-big {
     flex: 1; padding: 7px 10px; border: 0; border-radius: var(--radius-control);
-    background: var(--brand); color: var(--text-on-solid); font-weight: 600; cursor: pointer;
+    background: var(--brand-ink); color: var(--text-on-solid); font-weight: 600; cursor: pointer;
   }
 
   #mp-detail-overlay {

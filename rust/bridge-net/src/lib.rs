@@ -80,7 +80,7 @@ pub use appeals::{
 };
 pub use assets::{
     PICTURE_BYTES, PictureOf, SOUND_BYTES, STICKER_BYTES, STICKERS_AT_ONCE, Sound, SoundPage,
-    SoundView, StickerItem, StickerPack,
+    SoundQuery, SoundView, StickerItem, StickerPack,
 };
 pub use bots::{
     BOT_NAME_MAX, BotCommand, FEED_EVENTS, Feed, FeedDraft, ListedBot, ServerBot, Webhook,

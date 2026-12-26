@@ -189,13 +189,13 @@
     if (delta < 60_000) return t("ui_simdi_kaydedildi", "şimdi kaydedildi");
     if (delta < 3_600_000) return t('rel_minutes_ago', '{count} dk önce', { count: Math.floor(delta / 60_000) });
     if (delta < 86_400_000) return t('rel_hours_ago', '{count} sa önce', { count: Math.floor(delta / 3_600_000) });
-    return new Date(value).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+    return new Date(value).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
   function reminderLabel(item: SavedItem): string {
     if (!item.remindAt) return t("ui_hatirlat", "Hatırlat");
     if (item.remindedAt) return t('saved_reminded_at', 'Hatırlatıldı · {date}', { date: new Date(item.remindedAt).toLocaleString(localeTag()) });
-    return `⏰ ${new Date(item.remindAt).toLocaleString()}`;
+    return `⏰ ${new Date(item.remindAt).toLocaleString(localeTag())}`;
   }
 
   function parseReminderInput(value: string): number | null {
@@ -494,7 +494,7 @@
   .saved-header > div { min-width: 0; flex: 1; }
   .saved-header h2 { margin: 2px 0 0; font-size: 21px; letter-spacing: -.02em; }
   .saved-header p { margin: 4px 0 0; color: var(--text-3); font-size: 12px; }
-  .eyebrow { color: var(--brand); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+  .eyebrow { color: var(--brand-ink); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
   .saved-close { width: 36px; height: 36px; border: 1px solid var(--bg-5); border-radius: 9px; background: transparent; color: var(--text-2); cursor: pointer; font-size: 23px; }
   .saved-close:hover, .saved-close:focus-visible { border-color: var(--brand); color: var(--text-1); }
   .saved-list { min-height: 0; overflow: auto; margin: 0; padding: 10px; display: grid; align-content: start; gap: 8px; list-style: none; }
@@ -508,7 +508,7 @@
   .saved-meta strong { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
   .saved-meta small, .unavailable-copy small { color: var(--text-3); font-size: 10px; }
   .saved-preview { overflow: hidden; color: var(--text-2); font-size: 13px; line-height: 1.42; text-overflow: ellipsis; white-space: nowrap; }
-  .saved-destination { color: var(--brand); font-size: 11px; font-weight: 650; }
+  .saved-destination { color: var(--brand-ink); font-size: 11px; font-weight: 650; }
   .saved-remove { width: 40px; flex: none; border: 0; border-left: 1px solid var(--bg-5); background: transparent; color: var(--text-3); cursor: pointer; font-size: 19px; }
   .saved-remove:hover, .saved-remove:focus-visible { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
   .unavailable { border-style: dashed; }

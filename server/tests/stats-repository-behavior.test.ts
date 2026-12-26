@@ -64,8 +64,8 @@ describe('StatsRepository PostgreSQL behavior', () => {
       totalMembers: 20,
     });
     expect(query.mock.calls[0][0]).toContain('COALESCE(banned, FALSE)=FALSE');
-    expect(query.mock.calls[0][1]).toEqual(['s1', 1234]);
-    expect(query.mock.calls[1][1]).toEqual(['s1', 1234]);
+    expect(query.mock.calls[0][1]).toEqual(['s1', 1234, 'UTC']);
+    expect(query.mock.calls[1][1]).toEqual(['s1', 1234, 'UTC']);
     expect(query.mock.calls[2][0]).toContain('COALESCE(banned, FALSE)=FALSE');
   });
 
@@ -78,8 +78,8 @@ describe('StatsRepository PostgreSQL behavior', () => {
       hours: [{ hour: 7, msgCount: 8 }, { hour: 23, msgCount: 2 }],
       dows: [{ dow: 1, msgCount: 6 }],
     });
-    expect(query.mock.calls[0][1]).toEqual(['s1', 5678]);
-    expect(query.mock.calls[1][1]).toEqual(['s1', 5678]);
+    expect(query.mock.calls[0][1]).toEqual(['s1', 5678, 'UTC']);
+    expect(query.mock.calls[1][1]).toEqual(['s1', 5678, 'UTC']);
   });
 
   it('returns retention counts and excludes banned rows from the membership denominator', async () => {

@@ -270,7 +270,7 @@
     color: var(--text-primary); font-size: var(--type-title-sm); font-weight: 700; letter-spacing: -.01em;
   }
 
-  .settings-brand { position: absolute; top: 19px; left: var(--space-5); display: grid; width: 26px; height: 26px; place-items: center; border-radius: var(--radius-control); background: var(--brand-subtle); color: var(--brand); }
+  .settings-brand { position: absolute; top: 19px; left: var(--space-5); display: grid; width: 26px; height: 26px; place-items: center; border-radius: var(--radius-control); background: var(--brand-subtle); color: var(--brand-ink); }
   .settings-brand svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
 
   .settings-sidebar ul {

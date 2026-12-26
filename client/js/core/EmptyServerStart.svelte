@@ -84,7 +84,9 @@
     if (event.key === 'Escape' && isVisible) dismiss();
   }
 
-  async function refreshEmptyState(): Promise<void> {
+  /** `welcome`: the look after signing in. It may open this window, never close one the person has opened meanwhile. */
+  async function refreshEmptyState(welcome: unknown = false): Promise<void> {
+    if (welcome === true && isVisible) return;
     const generation = ++refreshGeneration;
     const me = BridgeRegistry.get<() => { _id?: string; id?: string } | null>('getMe')?.();
     if (!me?._id && !me?.id) {
@@ -627,7 +629,7 @@
   .primary {
     width: 100%;
     color: var(--text-on-solid);
-    background: var(--brand);
+    background: var(--brand-ink);
   }
 
   .primary:hover:not(:disabled) {

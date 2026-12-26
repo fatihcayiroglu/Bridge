@@ -63,7 +63,7 @@ pub use servers::{
 use bridge_net::{
     BlockedUser, ChannelRule, ChannelRules, EventScope, ForumPosts, ForumQuery, FriendRequest,
     GroupDm, InstalledPackage, Message, PackageQuery, Poll, ReactionRule, SavedDestination,
-    SavedItem, SavedKind, ScheduledMessage, Sound, SoundView, StickerPack, Thread, User,
+    SavedItem, SavedKind, ScheduledMessage, Sound, SoundQuery, StickerPack, Thread, User,
 };
 
 use crate::i18n::{self, Msg};
@@ -222,7 +222,7 @@ pub enum Cmd {
     Sounds {
         generation: u64,
         server_id: String,
-        view: SoundView,
+        query: SoundQuery,
         change: Option<SoundChange>,
     },
     /// For the others in the voice channel.

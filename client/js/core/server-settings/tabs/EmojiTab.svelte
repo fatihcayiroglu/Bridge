@@ -2,6 +2,7 @@
 <!-- ADR-0008 Faz 2 — server-settings.ts openEmojiManager / refreshEmojiGrid /
      uploadServerEmoji / deleteServerEmoji → Svelte 5 Runes                   -->
 <script lang="ts">
+  import { confirmProductAction } from '../../product-dialog.ts';
   import { t } from '../../i18n/reactive.svelte.ts';
   import { getCurrentServerFromRegistry, isStillCurrentServer } from '../stores/serverSettingsStore';
   import { getAPI } from '../../globals.js';
@@ -97,8 +98,9 @@
   }
 
   // ── Delete ─────────────────────────────────────────────────────────────────
-  async function deleteEmoji(emojiId: string): Promise<void> {
+  async function deleteEmoji(emojiId: string, name: string): Promise<void> {
     if (!server) return;
+    if (!await confirmProductAction({ title: t('msg_action_delete'), message: t('webhook_delete_confirm_named', undefined, { name: `:${name}:` }), confirmLabel: t('msg_action_delete'), tone: 'danger' })) return;
     const sid = emojiServerId();
     if (!sid) return;
     const r = await apiFetch(`${API}/api/servers/${encodeURIComponent(sid)}/emojis/${encodeURIComponent(emojiId)}`, { method: 'DELETE' });
@@ -149,8 +151,8 @@
           <button
             type="button"
             class="emoji-del-btn"
-            aria-label={t('msg_action_delete')}
-            onclick={() => deleteEmoji(e._id)}
+            aria-label={`${t('msg_action_delete')}: :${e.name}:`}
+            onclick={() => void deleteEmoji(e._id, e.name)}
           >×</button>
         </div>
       {/each}

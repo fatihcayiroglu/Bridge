@@ -6,7 +6,7 @@ use gpui::AnyElement;
 use super::*;
 use crate::forms::{self, Line};
 use crate::icons::{Icon, icon};
-use crate::social::view::{line, part, row, when};
+use crate::social::view::{line, part, row};
 use crate::storage::{self, Pile};
 
 /// The pages of the control center.
@@ -306,7 +306,7 @@ impl ClientView {
             card = card.child(line(i18n::t(Msg::Loading), theme::MUTED));
         }
         if let Some(fault) = &self.studio.fault {
-            let words = [("when", when(fault.at)), ("place", fault.place.clone())];
+            let words = [("when", date_of(fault.at)), ("place", fault.place.clone())];
             let words = words.each_ref().map(|(name, word)| (*name, word.as_str()));
             card = card.child(fact(None, i18n::tf(Msg::LastFault, &words)));
         }

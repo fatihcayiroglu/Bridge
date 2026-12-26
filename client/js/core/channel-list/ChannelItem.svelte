@@ -1,6 +1,6 @@
 <!-- client/js/core/channel-list/ChannelItem.svelte -->
 <script lang="ts">
-  import { t } from '../i18n/reactive.svelte.ts';
+  import { localeTag, t } from '../i18n/reactive.svelte.ts';
   import { channelExpiresAt, formatChannelExpiry } from './channel-expiry.ts';
   export interface ChannelData {
     _id: string;
@@ -21,7 +21,7 @@
   let { channel, active = false, onSelect, onOpenMenu }: Props = $props();
 
   // Formatted when the row renders; the list refetches on every change and after resume.
-  const expiry = $derived(formatChannelExpiry(channelExpiresAt(channel), Date.now()));
+  const expiry = $derived(formatChannelExpiry(channelExpiresAt(channel), Date.now(), localeTag()));
   const expiryText = $derived(expiry ? t('channel_expires_at', '{when} tarihinde sona erer', { when: expiry.absolute }) : '');
 
   const iconKind = $derived(

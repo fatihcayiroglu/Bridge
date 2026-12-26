@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '../i18n/reactive.svelte.ts';
+  import { localeTag, t } from '../i18n/reactive.svelte.ts';
   import { BridgeRegistry } from '../bridge-registry.ts';
   import { confirmProductAction } from '../product-dialog.ts';
 
@@ -47,7 +47,7 @@
   const setMessage = (text: string, isFailure = false): void => { message = text; failed = isFailure; };
 
   const date = (ms: number): string => {
-    try { return new Date(ms).toLocaleDateString(); } catch { return '—'; }
+    try { return new Date(ms).toLocaleDateString(localeTag()); } catch { return '—'; }
   };
   const scopeLabel = (scope: string): string =>
     scope === 'voice:party' ? t('sdk_grants_scope_voice') : t('sdk_grants_scope_presence');

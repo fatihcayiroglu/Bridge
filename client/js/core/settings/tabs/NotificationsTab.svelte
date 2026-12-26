@@ -188,8 +188,8 @@
         class="toggle-btn"
         class:on={pushEnabled}
         type="button"
-        aria-pressed={pushEnabled}
-        aria-label={`Web Push bildirimlerini ${pushEnabled ? t("common_off") : t("gsp_open")}`}
+        role="switch" aria-checked={pushEnabled}
+        aria-label={t('markup_web_push_bildirimleri_cfce4a0', "Web Push Bildirimleri")}
         disabled={pushBusy || pushBlocked}
         onclick={() => void togglePush()}
       >
@@ -223,7 +223,7 @@
       </div>
       <button
         class="toggle-btn" class:on={policy.dnd} type="button"
-        aria-pressed={policy.dnd} aria-label={policy.dnd ? t("notif_dnd_turn_off") : t("notif_dnd_turn_on")}
+        role="switch" aria-checked={policy.dnd} aria-label={t("dnd_title")}
         onclick={() => setDnd(!policy.dnd)}
       ><span class="toggle-knob"></span></button>
     </div>
@@ -235,7 +235,7 @@
       </div>
       <button
         class="toggle-btn" class:on={policy.quietEnabled} type="button"
-        aria-pressed={policy.quietEnabled} aria-label={`Sessiz saatleri ${policy.quietEnabled ? t("common_off") : t("gsp_open")}`}
+        role="switch" aria-checked={policy.quietEnabled} aria-label={t('markup_sessiz_saatler_333396e', "Sessiz Saatler")}
         onclick={() => setQuietEnabled(!policy.quietEnabled)}
       ><span class="toggle-knob"></span></button>
     </div>

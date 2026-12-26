@@ -1479,7 +1479,9 @@ impl AppState {
             self.audio_levels = AudioLevels::default();
             self.capture_status = CaptureStatus::default();
             self.capture_error = None;
-            vec![Command::LeaveVoice]
+            let mut commands = vec![Command::LeaveVoice];
+            commands.extend(self.hush());
+            commands
         } else {
             vec![]
         }

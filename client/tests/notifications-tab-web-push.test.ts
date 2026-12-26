@@ -63,7 +63,7 @@ describe('Web Push', () => {
     push.getWebPushState.mockResolvedValue(state({ subscribed: true }));
     await fireEvent.click(toggle());
     await waitFor(() => expect(said()[1]).toBe(t('ui_web_push_bildirimleri_bu_cihazda_etkin', 'Web Push bildirimleri bu cihazda etkin.')));
-    expect(toggle().getAttribute('aria-pressed')).toBe('true');
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
 
     push.sendTestWebPush.mockResolvedValueOnce({ ok: true });
     await fireEvent.click(testButton()!);
@@ -77,7 +77,7 @@ describe('Web Push', () => {
     push.getWebPushState.mockResolvedValue(state());
     await fireEvent.click(toggle());
     await waitFor(() => expect(said()[1]).toBe(t('push_unsubscribe_failed', 'Sunucu bildirimi kapattı; tarayıcıdaki eski abonelik daha sonra temizlenecek.')));
-    expect(toggle().getAttribute('aria-pressed')).toBe('false');
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
   });
 
   it('says every refusal in its own words, and a refusal without a reason too', async () => {
@@ -92,19 +92,19 @@ describe('Web Push', () => {
     push.enableWebPush.mockResolvedValueOnce({ ok: false });
     await fireEvent.click(toggle());
     await waitFor(() => expect(said()[0]).toBe(t('ui_bildirim_ayari_degistirilemedi', 'Bildirim ayarı değiştirilemedi.')));
-    expect(toggle().getAttribute('aria-pressed')).toBe('false');
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
   });
 });
 
 describe('the attention of this device', () => {
   it('is quiet altogether, or at hours that are chosen', async () => {
     await open();
-    const dnd = document.querySelector<HTMLButtonElement>(`button[aria-label="${t('notif_dnd_turn_on')}"]`)!;
+    const dnd = document.querySelector<HTMLButtonElement>(`button[aria-label="${t('dnd_title')}"]`)!;
     await fireEvent.click(dnd);
     await waitFor(() => expect(policy.saveNotificationDevicePolicy).toHaveBeenLastCalledWith(expect.objectContaining({ dnd: true })));
-    expect(document.querySelector(`button[aria-label="${t('notif_dnd_turn_off')}"]`)).not.toBeNull();
+    expect(document.querySelector(`button[aria-label="${t('dnd_title')}"]`)!.getAttribute('aria-checked')).toBe('true');
 
-    const quiet = document.querySelector<HTMLButtonElement>('button[aria-label^="Sessiz saatleri"]')!;
+    const quiet = document.querySelector<HTMLButtonElement>('button[role="switch"][aria-label="Sessiz Saatler"]')!;
     await fireEvent.click(quiet);
     await waitFor(() => expect(document.querySelectorAll('input[type="time"]')).toHaveLength(2));
     expect(document.body.textContent).toContain(t('surface_sessiz_saatler_su_anda_etkin_degil_da4ac4'));
@@ -113,8 +113,8 @@ describe('the attention of this device', () => {
     await fireEvent.change(end!, { target: { value: '06:30' } });
     expect(policy.saveNotificationDevicePolicy).toHaveBeenLastCalledWith(expect.objectContaining({ quietEnabled: true, quietStart: '23:00', quietEnd: '06:30' }));
     policy.isQuietHoursActive.mockReturnValue(true);
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label^="Sessiz saatleri"]')!);
-    await fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label^="Sessiz saatleri"]')!);
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('button[role="switch"][aria-label="Sessiz Saatler"]')!);
+    await fireEvent.click(document.querySelector<HTMLButtonElement>('button[role="switch"][aria-label="Sessiz Saatler"]')!);
     await waitFor(() => expect(document.body.textContent).toContain(t('surface_sessiz_saatler_su_anda_etkin_115bea')));
   });
 });

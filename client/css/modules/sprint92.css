@@ -13,7 +13,7 @@
 
 /* Thread butonunu diğer action butonlardan görsel olarak ayır */
 .msg-action-btn.thread-btn {
-  color: var(--brand);
+  color: var(--brand-ink);
   position: relative;
 }
 

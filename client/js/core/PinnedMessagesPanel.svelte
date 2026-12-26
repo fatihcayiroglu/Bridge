@@ -12,7 +12,7 @@
   import { getAPI, safeServerUrl } from './globals.ts';
   import { createLogger } from './logger.ts';
   import { canManageMessages } from './permissions/myPermissions.ts';
-  import { t } from './i18n/reactive.svelte.ts';
+  import { localeTag, t } from './i18n/reactive.svelte.ts';
   import { messageText } from './messages/message-format.ts';
   import { focusTrap } from './a11y/focusTrap.ts';
 
@@ -52,7 +52,7 @@
     if (ts === undefined || ts === null || ts === '') return '';
     const d = new Date(Number(ts));
     if (Number.isNaN(d.getTime())) return '';
-    return `${d.toLocaleDateString([], { day: '2-digit', month: 'short' })} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    return `${d.toLocaleDateString(localeTag(), { day: '2-digit', month: 'short' })} ${d.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' })}`;
   }
 
   async function load(): Promise<void> {
@@ -249,7 +249,7 @@
     color: var(--text-1, #f2f3f5); border-radius: 7px; padding: 5px 12px; font-size: 13px;
     font-weight: 600; cursor: pointer;
   }
-  .pin-retry:hover, .pin-jump:hover { background: var(--brand, #2d9cdb); border-color: transparent; color: var(--text-on-solid); }
+  .pin-retry:hover, .pin-jump:hover { background: var(--brand-ink); border-color: transparent; color: var(--text-on-solid); }
   .pin-spinner {
     width: 22px; height: 22px; border-radius: 50%;
     border: 2px solid var(--border); border-top-color: var(--brand, #2d9cdb);

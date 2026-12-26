@@ -472,7 +472,7 @@ describe('PortableTab — refusals and causes', () => {
       await fireEvent.click(q('pci-approve')!);
       await waitFor(() => expect(q('pci-outcome')?.getAttribute('data-outcome')).toBe(outcome));
       expect(q('pci-outcome')!.textContent?.trim()).toBe(text);
-      expect(q('pci-outcome')!.className).toContain('pci-error');
+      expect(q('pci-outcome')!.className).toContain('ui-note--bad');
       expect(q('pci-apply')).toBeNull();
       expect(document.body.innerHTML).not.toContain(TOKEN);
       cleanup();

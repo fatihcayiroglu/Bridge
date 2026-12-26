@@ -306,6 +306,8 @@
 .ep-search:focus-visible { border-color: var(--border-focus, var(--brand)); }
 
 .ep-close {
+  min-width: 28px;
+  min-height: 28px;
   padding: 2px 8px;
   font-size: var(--text-lg);
   line-height: 1;

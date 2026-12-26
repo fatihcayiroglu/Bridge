@@ -816,7 +816,7 @@ describe('yarismalar / filtreler / baglam', () => {
     await waitFor(() => expect(optionIds()).toHaveLength(3));
     expect(document.body.textContent).toContain('Kanal');
     expect(document.body.textContent).toContain('#yardim · konu');
-    expect(document.body.textContent).toContain('Grup mesaji');
+    expect(document.body.textContent).toContain('Grup mesajı');
     expect(document.body.textContent).toContain('Bilinmeyen');
     expect(document.querySelector('.gs-more')?.textContent).toContain('Daha fazla sonuç');
     const times = [...document.querySelectorAll('.gs-hit-time')].map(el => el.textContent ?? '');

@@ -42,6 +42,11 @@ pub enum SoundView {
     All,
     Favorites,
     Recent,
+    Frequent,
+    /// Those of the server itself.
+    Server,
+    /// Those that Bridge brings along.
+    Global,
 }
 
 impl SoundView {
@@ -50,6 +55,9 @@ impl SoundView {
             SoundView::All => "all",
             SoundView::Favorites => "favorites",
             SoundView::Recent => "recent",
+            SoundView::Frequent => "frequent",
+            SoundView::Server => "server",
+            SoundView::Global => "global",
         }
     }
 }
@@ -68,6 +76,18 @@ pub struct Sound {
     pub scope: String,
     #[serde(default)]
     pub favorite: bool,
+    /// Not for this person in the voice channel that was asked about. The server decides again when it is played.
+    #[serde(default)]
+    pub locked: bool,
+}
+
+/// Which sounds are asked for.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SoundQuery {
+    pub view: SoundView,
+    /// The voice channel they would be played in; without one nothing is said about `locked`.
+    pub channel: Option<String>,
+    pub search: String,
 }
 
 impl Sound {
@@ -168,10 +188,20 @@ impl Api {
         &self,
         token: &str,
         server: &str,
-        view: SoundView,
+        query: &SoundQuery,
         after: Option<&str>,
     ) -> Result<SoundPage> {
-        let mut path = format!("{}?limit=60&scope={}", sounds_path(server), view.code());
+        let mut path = format!(
+            "{}?limit=60&scope={}",
+            sounds_path(server),
+            query.view.code()
+        );
+        if let Some(channel) = &query.channel {
+            path = format!("{path}&channelId={}", url_encode(channel));
+        }
+        if !query.search.is_empty() {
+            path = format!("{path}&q={}", url_encode(&query.search));
+        }
         if let Some(after) = after {
             path = format!("{path}&cursor={}", url_encode(after));
         }
@@ -262,8 +292,10 @@ mod tests {
         assert_eq!(packs[0].stickers[0].name, "mır");
         let page = json!({ "nextCursor": null, "canManage": true, "items": [
             { "_id": "global:pop", "name": "Pop", "emoji": "🪩", "scope": "global",
-              "url": "bridge-sound:pop", "favorite": true, "playCount": 2 }] });
+              "url": "bridge-sound:pop", "favorite": true, "playCount": 2,
+              "canPlay": false, "locked": true }] });
         let page: SoundPage = serde_json::from_value(page).unwrap();
-        assert!(page.items[0].built_in() && page.items[0].favorite && page.next.is_none());
+        assert!(page.items[0].built_in() && page.items[0].favorite && page.items[0].locked);
+        assert!(page.next.is_none());
     }
 }

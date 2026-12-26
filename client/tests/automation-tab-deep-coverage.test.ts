@@ -132,6 +132,15 @@ afterEach(() => {
 
 // ════════════════════════════════════════════════════════════════════════════
 describe('AutomationTab — yükleme ve bağlam', () => {
+  it.each([[0, 'AutoMod'], [1, 'reaction role'], [2, 'webhook']] as const)('%i: %s silme onayı reddedilirse hiçbir şey silinmez', async (index) => {
+    await mount();
+    const remove = [...itemsIn(index)[0]!.querySelectorAll('button')].at(-1)!;
+    remove.click();
+    await chooseProductDialog('cancel');
+    expect(apiMock.mock.calls.filter((call) => (call[1] as RequestInit | undefined)?.method === 'DELETE')).toHaveLength(0);
+    expect(itemsIn(index)).toHaveLength(1);
+  });
+
   it('sunucu bağlamı yoksa istek GİTMEZ ve neden söylenir', async () => {
     currentServer = null;
     await mount();
@@ -435,10 +444,12 @@ describe('AutomationTab — reaction role', () => {
     await flush();
     apiMock.mockClear();
 
+    // Nothing to give: the button does not pretend, and the page says what to do first.
+    expect((addButton() as HTMLButtonElement).disabled).toBe(true);
+    expect(document.body.textContent).toContain(t('rr_no_roles'));
     addButton().click();
     await flush();
-
-    expect(errorText()).toBe(t('ui_kanal_mesaj_kimligi_emoji_ve_rol_zorunlu'));
+    expect(apiMock).not.toHaveBeenCalled();
   });
 
   it('geçerli kural KIRPILMIŞ değerlerle oluşturulur ve form kısmen sıfırlanır', async () => {

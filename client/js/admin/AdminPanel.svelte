@@ -347,7 +347,7 @@
   async function addIpBan() {
     const epoch = _sessionEpoch;
     await handled(t('adm_op_failed', 'İşlem başarısız'), async () => {
-      if (!banIp.trim()) return toast('IP adresi zorunlu', 'error');
+      if (!banIp.trim()) return toast(t('adm_ip_required'), 'error');
       const durationMs = banDuration === '' ? null : Number(banDuration);
       if (durationMs !== null && (!Number.isSafeInteger(durationMs) || durationMs <= 0)) {
         return toast(t('adm_invalid_ban_duration', 'Invalid ban duration'), 'error');
@@ -639,7 +639,7 @@
                           class="btn-action"
                           class:danger={u.isAdmin}
                           onclick={() => toggleAdmin(u._id, !u.isAdmin)}
-                        >{u.isAdmin ? '⬇ Yetkiyi Al' : '⬆ Admin Yap'}</button>
+                        >{u.isAdmin ? t('adm_take_admin') : t('adm_make_admin')}</button>
                       {/if}
                       {#if may('users.delete')}
                         <button class="btn-icon-danger" onclick={() => deleteUser(u._id, u.username)} aria-label={t('adm_delete_user', 'Kullanıcıyı sil')}>🗑</button>
@@ -653,7 +653,7 @@
             </tbody>
           </table>
         </div>
-        <div class="pagination" aria-label="Sayfalama">
+        <div class="pagination" aria-label={t('adm_pages')}>
           {#if userPage > 1}
             <button class="btn-page" onclick={() => { const epoch = _sessionEpoch; trackAsyncAdminLoad(fetchUsers(userQuery, userPage - 1, epoch), epoch); }}>{t('adm_prev', '← Önceki')}</button>
           {/if}
@@ -706,7 +706,7 @@
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px">
             <label class="field-label">
               {t('markup_ip_adresi_62003eb', "IP Adresi *")}
-              <input class="field-input" bind:value={banIp} placeholder="192.168.1.1 veya ::1" maxlength="45" />
+              <input class="field-input" bind:value={banIp} placeholder="192.168.1.1 / ::1" maxlength="45" />
             </label>
             <label class="field-label">
               {t('reason')}
@@ -928,8 +928,8 @@
   }
 
   /* Buttons */
-  .btn-primary { background: #2d9cdb; color: #fff; border: none; border-radius: 8px; padding: 9px 22px; cursor: pointer; font-size: 13px; font-weight: 600; }
-  .btn-primary:hover { background: #2489c4; }
+  .btn-primary { background: #1c74a8; color: #fff; border: none; border-radius: 8px; padding: 9px 22px; cursor: pointer; font-size: 13px; font-weight: 600; }
+  .btn-primary:hover { background: #18648f; }
   .btn-page { background: #161627; color: #9c9cb4; border: 1px solid #1e1e38; padding: 6px 16px; border-radius: 7px; cursor: pointer; font-size: 13px; }
   .btn-page:hover { color: #ccc; }
   .btn-action { background: #1a1e3a; color: #8892f8; border: 1px solid #2a3070; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 11px; font-weight: 600; white-space: nowrap; }

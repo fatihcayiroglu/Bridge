@@ -124,7 +124,10 @@ fn utc(text: &str) -> Option<DateTime<Utc>> {
 
 /// In the time of this computer. What cannot be read stays as it is.
 pub fn at(text: &str) -> String {
-    utc(text).map_or_else(|| text.into(), |at| when(at.timestamp_millis()))
+    utc(text).map_or_else(
+        || text.into(),
+        |at| crate::ui::date_of(at.timestamp_millis()),
+    )
 }
 
 fn rfc3339(ms: i64) -> String {

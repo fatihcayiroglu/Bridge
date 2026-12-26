@@ -30,7 +30,7 @@
 .auth-brand { text-align: center; margin-bottom: 24px; }
 .auth-logo {
   display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 12px;
-  color: var(--text-on-solid); background: var(--brand); border-radius: 16px;
+  color: var(--text-on-solid); background: var(--brand-ink); border-radius: 16px;
 }
 .auth-logo svg { width: 40px; height: 40px; stroke-width: 3; }
 .auth-brand h1 { font-size: 26px; font-weight: 750; line-height: 1.2; color: var(--text-primary); letter-spacing: -0.02em; }
@@ -61,7 +61,7 @@
 .btn { padding: 11px 20px; border: none; border-radius: var(--r-md); font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; transition: all 0.2s; }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 #auth-wait { margin: -8px 0 16px; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.btn-primary { background: var(--brand); color: white; width: 100%; box-shadow: 0 4px 16px var(--brand-glow); }
+.btn-primary { background: var(--brand-ink); color: var(--text-on-solid); width: 100%; box-shadow: 0 4px 16px var(--brand-glow); }
 .btn-primary:hover:not(:disabled) { background: var(--brand-dark); transform: translateY(-1px); }
 .btn-primary:active:not(:disabled) { transform: translateY(0); }
 .btn-danger { background: var(--red-bg); color: var(--red); }

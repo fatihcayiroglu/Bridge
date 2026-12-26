@@ -421,12 +421,12 @@
   background: var(--bridge-surface2, #232636);
   border-radius: 8px; padding: 6px 12px;
 }
-.search-input {
-  flex: 1; background: none; border: none; outline: none;
+  .search-input {
+  flex: 1; min-width: 0; min-height: 28px; background: none; border: none; outline: none;
   color: var(--bridge-text, #fff); font-size: 1rem;
 }
 .search-clear, .search-close, .search-icon {
-  background: none; border: none; cursor: pointer; color: var(--bridge-muted, #8a91ad);
+  min-width: 28px; min-height: 28px; background: none; border: none; cursor: pointer; color: var(--bridge-muted, #8a91ad);
   font-size: .9rem;
 }
 .search-tabs {

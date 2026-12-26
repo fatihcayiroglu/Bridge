@@ -156,11 +156,11 @@ describe('save state machine', () => {
 
     const toggles = [...document.querySelectorAll<HTMLButtonElement>('.toggle-btn')];
     expect(toggles).toHaveLength(2);
-    const before = toggles.map(toggle => toggle.getAttribute('aria-pressed'));
+    const before = toggles.map(toggle => toggle.getAttribute('aria-checked'));
     await fireEvent.click(toggles[0]!);
     await fireEvent.click(toggles[1]!);
     const after = [...document.querySelectorAll<HTMLButtonElement>('.toggle-btn')]
-      .map(toggle => toggle.getAttribute('aria-pressed'));
+      .map(toggle => toggle.getAttribute('aria-checked'));
     expect(after).not.toEqual(before);
 
     await fireEvent.click(saveButton());

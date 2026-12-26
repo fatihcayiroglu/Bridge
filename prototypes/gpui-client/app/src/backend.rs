@@ -11,7 +11,7 @@ use std::{
 
 use bridge_net::{
     Api, ApiError, FormFile, LoginOutcome, PictureOf, Realtime, RealtimeEvent, Runtime, Sound,
-    SoundView,
+    SoundQuery,
 };
 use chrono;
 use tokio::{
@@ -3263,14 +3263,14 @@ async fn all_sounds(
     api: &Api,
     token: &str,
     server: &str,
-    view: SoundView,
+    query: &SoundQuery,
 ) -> bridge_net::Result<Vec<Sound>> {
     const PAGES: usize = 5;
-    let mut page = api.sounds(token, server, view, None).await?;
+    let mut page = api.sounds(token, server, query, None).await?;
     let mut all = page.items;
     for _ in 1..PAGES {
         let Some(next) = page.next else { break };
-        page = api.sounds(token, server, view, Some(&next)).await?;
+        page = api.sounds(token, server, query, Some(&next)).await?;
         all.append(&mut page.items);
     }
     Ok(all)
@@ -3942,14 +3942,14 @@ async fn social_exec(
         Cmd::Sounds {
             generation,
             server_id,
-            view,
+            query,
             change,
         } => {
             let made = match &change {
                 None => Ok(()),
                 Some(change) => change_sounds(api, token, &server_id, change).await,
             };
-            let sounds = all_sounds(api, token, &server_id, view).await;
+            let sounds = all_sounds(api, token, &server_id, &query).await;
             Event::Sounds {
                 generation,
                 refused: made.err().map(|e| err_text(&e)),

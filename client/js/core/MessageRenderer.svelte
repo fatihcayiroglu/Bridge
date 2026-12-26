@@ -24,7 +24,7 @@
   import { safeServerUrl } from './globals.ts';
   import { buildPermalink, copyToClipboard } from './permalink/message-permalink.ts';
   import MessageActionSheet, { type SheetAction } from './MessageActionSheet.svelte';
-  import { t } from './i18n/reactive.svelte.ts';
+  import { localeTag, t } from './i18n/reactive.svelte.ts';
   import { focusTrap } from './a11y/focusTrap.ts';
   import ReportDialog from './ReportDialog.svelte';
   import VoiceMessagePlayer from './voice/VoiceMessagePlayer.svelte';
@@ -384,7 +384,7 @@
     if (!message?.createdAt) return '';
     const date = new Date(Number(message.createdAt));
     if (Number.isNaN(date.getTime())) return '';
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return date.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' });
   });
   const timeIso = $derived.by(() => {
     if (!message?.createdAt) return undefined;
@@ -396,7 +396,7 @@
     const date = new Date(Number(message.createdAt));
     return Number.isNaN(date.getTime())
       ? ''
-      : date.toLocaleString([], { dateStyle: 'long', timeStyle: 'short' });
+      : date.toLocaleString(localeTag(), { dateStyle: 'long', timeStyle: 'short' });
   });
 
   const reactionList = $derived.by(() => {
@@ -999,7 +999,7 @@
                     <li>
                       <div class="edit-history-meta">
                         <strong>{index === historyEntries.length - 1 ? t("surface_guncel_surum_85e518") : t("message_edit_version", undefined, { number: index + 1 })}</strong>
-                        {#if entry.editedAt}<time>{new Date(entry.editedAt).toLocaleString()}</time>{/if}
+                        {#if entry.editedAt}<time>{new Date(entry.editedAt).toLocaleString(localeTag())}</time>{/if}
                       </div>
                       <p>{messageText(entry)}</p>
                     </li>
@@ -1122,7 +1122,7 @@
   .msg-head { display: flex; align-items: baseline; gap: 7px; min-width: 0; line-height: 1.25; }
   .msg-author { min-width: 0; overflow: hidden; color: var(--text-primary); cursor: default; font-size: var(--text-base, 14px); font-weight: 650; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
   .msg-author:hover { text-decoration: none; }
-  .msg-app-badge { flex: none; align-self: center; padding: 0 5px; border-radius: 4px; background: var(--brand); color: var(--text-on-solid); font-size: 10px; font-weight: 700; line-height: 16px; letter-spacing: .02em; text-transform: uppercase; }
+  .msg-app-badge { flex: none; align-self: center; padding: 0 5px; border-radius: 4px; background: var(--brand-ink); color: var(--text-on-solid); font-size: 10px; font-weight: 700; line-height: 16px; letter-spacing: .02em; text-transform: uppercase; }
   /* Sayısal hizalama: saatler alt alta kaydığında rakamlar aynı genişlikte olsun. */
   .msg-time { flex: none; font-size: var(--text-xs, 11px); color: var(--text-muted); font-variant-numeric: tabular-nums; }
   .msg-edited { font-size: var(--text-xs, 11px); color: var(--text-muted); }
@@ -1175,7 +1175,7 @@
   .file-caption { color: var(--text-3); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .msg-file { display: flex; align-items: center; gap: 10px; min-width: 220px; max-width: min(380px, 100%); padding: 10px 12px; border: 1px solid var(--bg-5); border-radius: var(--r-lg); background: var(--bg-3); color: var(--text-2); text-decoration: none; }
   .msg-file:hover { border-color: var(--brand); background: var(--bg-4); }
-  .file-icon { display: grid; width: 34px; height: 34px; flex: none; place-items: center; border-radius: var(--r-md); background: var(--brand-subtle); color: var(--brand); }
+  .file-icon { display: grid; width: 34px; height: 34px; flex: none; place-items: center; border-radius: var(--r-md); background: var(--brand-subtle); color: var(--brand-ink); }
   .file-icon svg, .file-open { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
   .file-copy { display: grid; min-width: 0; flex: 1; }
   .file-copy strong, .file-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

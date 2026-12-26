@@ -151,13 +151,13 @@
 }
 
 .thread-count-badge:hover {
-  background: var(--brand);
-  color: #fff;
+  background: var(--brand-ink);
+  color: var(--text-on-solid);
 }
 
 /* Thread mesaj aksiyon butonu */
 .msg-action-btn.thread-btn {
-  color: var(--brand);
+  color: var(--brand-ink);
   position: relative;
 }
 
@@ -598,14 +598,6 @@
   @keyframes bottom-sheet-up {
     from { transform: translateY(100%); }
     to   { transform: translateY(0); }
-  }
-
-  #soundboard-panel {
-    bottom: 0;
-    right: 0;
-    left: 0;
-    width: 100%;
-    border-radius: 14px 14px 0 0;
   }
 
   #thread-list-panel {

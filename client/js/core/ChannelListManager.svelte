@@ -19,7 +19,7 @@
   sözleşmesi yayılır (js/mobile.ts:190 zaten bunu dinliyor).
 -->
 <script lang="ts">
-  import { t } from './i18n/reactive.svelte.ts';
+  import { localeTag, t } from './i18n/reactive.svelte.ts';
   import { onMount, onDestroy, type Snippet } from 'svelte';
   import { ownKey } from './account-storage.ts';
   import { BridgeRegistry } from './bridge-registry.js';
@@ -580,7 +580,7 @@
    */
   function renderExpiryNotice(anchor: HTMLElement | null, channel: Channel): void {
     let el = document.getElementById('ch-h-expiry');
-    const shown = formatChannelExpiry(channelExpiresAt(channel), Date.now());
+    const shown = formatChannelExpiry(channelExpiresAt(channel), Date.now(), localeTag());
     if (!shown) { el?.remove(); return; }
     if (!el && anchor?.parentElement) {
       el = document.createElement('span');

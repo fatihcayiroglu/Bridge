@@ -35,6 +35,20 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-27 (Apple M2): the application-wide audit and the soundboard (directives 38, 39)
+
+- **The soundboard stands on the message composer**, never over it or the navigation. Since long ago it was put into `.chat-area`, which no page of Bridge has (only the tests had made one up), and two older style sheets
+  laid it on the lower edge by id. Now it is in `.main-content`, `--soundboard-composer` says how high the composer is, and a test refuses a second owner of its place.
+- **It ends with what it belongs to**: leaving the call stops every sound and asks again what may be played; another server or signing out closes it. A star is changed one at a time, the keyboard stays on it.
+  Collections that do not fit are announced by an arrow and a fading edge. In the desktop client: often used, server and Bridge collections, a search, locked sounds, one own sound at a time.
+- **Privacy, portability, analytics, health, diagnostics**: readable sections, what an export holds and leaves out, days in the time zone of the person who looks (`server/lib/statsReport.ts`), "nothing happened" apart from
+  "could not be read", no busiest day without activity, a measurement that failed is not a good one.
+- **Dates, percentages and numbers** follow the language of Bridge, not of the system (`localeTag()`, `percent()`; native `i18n::number`, `i18n::percent`, `ui::date_of`).
+- **Brand colour as text or behind white words** is `--brand-ink`; `--brand` alone is for lines and marks.
+- **Checked**: `cross-browser-surfaces.spec.ts` opens every panel in ten languages, five themes and from 320×568 to 7680×4320, and asks for cut words, unreachable buttons, entities, foreign words and axe;
+  `cross-browser-soundboard.spec.ts` works the soundboard against the server. Lists of sounds share the limit of searches (20 a minute): a test that opens many needs a person of its own.
+- **Not checked**: Firefox here (CI), real telephones, screen readers with people, native on Windows and Linux. Pictures of 8K were not looked at, only measured.
+
 ## Batch of 2026-12-26, sixth (Apple M2): the marketplace finished in both clients (directives 36 part 1, 37 parts 1 and 2)
 
 - **Opening a package** checks its signature at once; publisher, integrity, compatibility and permissions are four lines of their own; what is changed, stopped, unfit or could not be checked cannot be installed

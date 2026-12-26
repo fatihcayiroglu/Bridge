@@ -26,6 +26,7 @@
 
 'use strict';
 
+import { locale } from './i18n/index.ts';
 import type { VoiceDiagnosticsSnapshot } from './voice-diagnostics.js';
 
 export interface EchoReportInput {
@@ -93,7 +94,7 @@ export function osName(ua: string, platform?: string): string {
  */
 export function outputIsDefault(snapshot: VoiceDiagnosticsSnapshot | null): string {
   if (!snapshot) return 'unknown';
-  if (snapshot.selectedOutputUnavailable) return 'other (seçili cihaz bulunamadı)';
+  if (snapshot.selectedOutputUnavailable) return locale.current === 'tr' ? 'other (seçili cihaz bulunamadı)' : 'other (the chosen device is missing)';
   const label = snapshot.outputDeviceLabel;
   if (!label) return 'unknown';
   return /varsayılan|default/i.test(label) ? 'system default' : `other (${label})`;
@@ -122,48 +123,50 @@ export function buildEchoReport(input: EchoReportInput): string {
   // Mikrofon testi track'i, aramanın KENDİSİ değildir — aynı kısıtlarla
   // alınır ama ayrı bir yakalamadır. Raporun bunu söylemesi şart: aksi halde
   // tek kişilik bir ölçüm, iki kişilik bir aramanın kanıtı gibi okunur.
-  const SOURCE_LABEL: Record<string, string> = {
-    'call':     "canlı arama track'i (kesin)",
-    'mic-test': "mikrofon testi track'i — arama kısıtlarıyla alındı, VEKİL ölçüm",
-    'none':     'ölçüm yok',
-  };
-  const sourceLabel = SOURCE_LABEL[snapshot?.appliedAudioSource ?? 'none'] ?? 'ölçüm yok';
+  // A report for whoever helps: in Turkish for people who use Bridge in Turkish, in English for everybody else.
+  const say = (tr: string, en: string): string => locale.current === 'tr' ? tr : en;
+  const source = snapshot?.appliedAudioSource ?? 'none';
+  const sourceLabel = source === 'call' ? say("canlı arama track'i (kesin)", 'track of the running call (certain)')
+    : source === 'mic-test' ? say("mikrofon testi track'i — arama kısıtlarıyla alındı, VEKİL ölçüm", 'track of the microphone test — taken with the constraints of a call, a STAND-IN')
+      : say('ölçüm yok', 'nothing measured');
+  const yesNo = say('[EVET/HAYIR]', '[YES/NO]');
+  const row = (tr: string, en: string, value: string): string => `${say(tr, en).padEnd(19)}: ${value}`;
 
   const lines = [
-    '=== BRIDGE YANKI TEŞHİSİ ===',
-    `zaman: ${new Date().toISOString()}`,
+    say('=== BRIDGE YANKI TEŞHİSİ ===', '=== BRIDGE ECHO DIAGNOSIS ==='),
+    `${say('zaman', 'time')}: ${new Date().toISOString()}`,
     '',
-    '--- ELLE (kulakla) ---',
-    'Q1 yankı tipi   : [kendi sesim geri geliyor / karşı taraf çift duyuluyor / yankı yok]',
-    'Q2 ekran paylaşımı sesi: [KAPALI / AÇIK]',
-    'Q3 kulaklık — ben: [EVET/HAYIR]   karşı taraf: [EVET/HAYIR]',
-    '   kulaklıkla yankı: [EVET/HAYIR]',
+    say('--- ELLE (kulakla) ---', '--- BY EAR ---'),
+    say('Q1 yankı tipi   : [kendi sesim geri geliyor / karşı taraf çift duyuluyor / yankı yok]', 'Q1 kind of echo : [my own voice comes back / the other side is heard twice / no echo]'),
+    say('Q2 ekran paylaşımı sesi: [KAPALI / AÇIK]', 'Q2 sound of the shared screen: [OFF / ON]'),
+    `${say('Q3 kulaklık — ben', 'Q3 headphones — me')}: ${yesNo}   ${say('karşı taraf', 'other side')}: ${yesNo}`,
+    `   ${say('kulaklıkla yankı', 'echo with headphones')}: ${yesNo}`,
     '',
-    '--- OTOMATİK (bu cihaz) ---',
-    `ölçüm kaynağı      : ${sourceLabel}`,
-    `Q4 echoCancellation: ${measured ? triState(audio?.echoCancellation) : 'unknown (canlı ses track\'i yok — önce "Mikrofon testi"ne basın)'}`,
+    say('--- OTOMATİK (bu cihaz) ---', '--- MEASURED (this device) ---'),
+    row('ölçüm kaynağı', 'measured on', sourceLabel),
+    `Q4 echoCancellation: ${measured ? triState(audio?.echoCancellation) : say('unknown (canlı ses track\'i yok — önce "Mikrofon testi"ne basın)', 'unknown (no running audio track — start the microphone test first)')}`,
     `Q4 noiseSuppression: ${measured ? triState(audio?.noiseSuppression) : 'unknown'}`,
     `Q4 autoGainControl : ${measured ? triState(audio?.autoGainControl) : 'unknown'}`,
     `Q4 sampleRate      : ${audio?.sampleRate ?? 'unknown'}`,
     `Q4 channelCount    : ${audio?.channelCount ?? 'unknown'}`,
-    `Q5 çıkış cihazı    : ${outputIsDefault(snapshot)}`,
-    `   giriş cihazı    : ${snapshot?.inputDeviceLabel ?? 'unknown'}`,
-    `tarayıcı           : ${browserName(ua)}`,
-    `işletim sistemi    : ${osName(ua, platform)}`,
-    `ses kanalında      : ${snapshot?.inVoice === true ? 'evet' : 'hayır'}`,
-    `eş sayısı          : ${snapshot?.peerCount ?? 'unknown'}`,
+    row('Q5 çıkış cihazı', 'Q5 output device', outputIsDefault(snapshot)),
+    row('   giriş cihazı', '   input device', snapshot?.inputDeviceLabel ?? 'unknown'),
+    row('tarayıcı', 'browser', browserName(ua)),
+    row('işletim sistemi', 'operating system', osName(ua, platform)),
+    row('ses kanalında', 'in a voice channel', snapshot?.inVoice === true ? say('evet', 'yes') : say('hayır', 'no')),
+    row('eş sayısı', 'other people', String(snapshot?.peerCount ?? 'unknown')),
     '',
-    '--- SONUÇ (kulakla) ---',
-    'A -> B ses      : [PASS/FAIL]',
-    'B -> A ses      : [PASS/FAIL]',
-    'yankı           : [TEMİZ / HÂLÂ YANKILI]',
+    say('--- SONUÇ (kulakla) ---', '--- RESULT (by ear) ---'),
+    `A -> B ${say('ses', 'voice').padEnd(9)}: [PASS/FAIL]`,
+    `B -> A ${say('ses', 'voice').padEnd(9)}: [PASS/FAIL]`,
+    say('yankı           : [TEMİZ / HÂLÂ YANKILI]', 'echo            : [GONE / STILL THERE]'),
     'mute/deafen     : [PASS/FAIL]',
-    'cihaz değiştirme: [PASS/FAIL]',
-    'çık/tekrar katıl: [PASS/FAIL]',
-    'ekran paylaşımı : [PASS/FAIL]',
+    say('cihaz değiştirme: [PASS/FAIL]', 'change of device: [PASS/FAIL]'),
+    say('çık/tekrar katıl: [PASS/FAIL]', 'leave and rejoin: [PASS/FAIL]'),
+    say('ekran paylaşımı : [PASS/FAIL]', 'shared screen   : [PASS/FAIL]'),
     '',
-    'NOT: bu rapor ağ üzerinden hiçbir yere gönderilmez; IP, ICE adayı,',
-    'kimlik bilgisi veya mesaj içeriği İÇERMEZ.',
+    say('NOT: bu rapor ağ üzerinden hiçbir yere gönderilmez; IP, ICE adayı,', 'NOTE: this report is not sent anywhere; it holds NO IP address, ICE'),
+    say('kimlik bilgisi veya mesaj içeriği İÇERMEZ.', 'candidate, credential or message.'),
   ];
 
   return lines.join('\n');

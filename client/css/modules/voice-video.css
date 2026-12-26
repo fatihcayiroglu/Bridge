@@ -197,6 +197,6 @@
 .ss-q-badge.free { background: color-mix(in srgb, var(--success) 20%, transparent); color: var(--success); border: 1px solid rgba(59,165,93,0.3); }
 /* Peer sharing badge */
 .peer-sharing-badge {
-  font-size: 11px; background: color-mix(in srgb, var(--brand) 20%, transparent); color: var(--brand);
+  font-size: 11px; background: color-mix(in srgb, var(--brand) 20%, transparent); color: var(--brand-ink);
   padding: 1px 6px; border-radius: 4px; font-weight: 600;
 }

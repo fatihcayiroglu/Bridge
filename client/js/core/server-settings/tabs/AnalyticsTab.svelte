@@ -3,7 +3,7 @@
   import { apiFetch } from '../../api-fetch.ts';
   import { safeApiErrorMessage } from '../../api-error.ts';
   import { getAPI } from '../../globals.ts';
-  import { t } from '../../i18n/reactive.svelte.ts';
+  import { localeTag, percent, t } from '../../i18n/reactive.svelte.ts';
   import { isStillCurrentServer, type ServerSettingsStore } from '../stores/serverSettingsStore.ts';
 
   let { store }: { store: ServerSettingsStore } = $props();
@@ -24,8 +24,10 @@
   interface Activity {
     hourlyDistribution: Array<{ hour: number; label: string; msgCount: number }>;
     weeklyDistribution: Array<{ dow: number; label: string; msgCount: number }>;
-    peakHour: { hour: number; label: string; msgCount: number };
-    peakDay: { dow: number; label: string; msgCount: number };
+    /** null: nobody wrote anything, so no hour and no day is the busiest. */
+    peakHour: { hour: number; msgCount: number } | null;
+    peakDay: { dow: number; msgCount: number } | null;
+    timeZone?: string;
   }
   interface Retention {
     dau: number; wau: number; mau: number;
@@ -52,7 +54,7 @@
   // olusturulmadan baska bir sunucuya gecerse YANLIS sunucunun analitigini
   // getirir/dışa aktarırdı. Turetme, prop degistiginde birlikte tazelenir.
   const serverId = $derived(String(store.serverId || ''));
-  const nf = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+  const nf = $derived(new Intl.NumberFormat(localeTag(), { maximumFractionDigits: 0 }));
 
   function bounded(value: unknown): number {
     const n = Number(value);
@@ -62,10 +64,26 @@
     if (max <= 0) return 0;
     return Math.max(0, Math.min(100, Math.round((value / max) * 100)));
   }
-  function localHour(hour: number): string {
-    const shift = -new Date().getTimezoneOffset() / 60;
-    const local = ((hour + shift) % 24 + 24) % 24;
-    return `${String(Math.floor(local)).padStart(2, '0')}:00`;
+  /** What the server did not say is a dash, not a zero. */
+  function shown(value: unknown): string {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? nf.format(value) : '–';
+  }
+  function share(value: unknown): string {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? percent(value) : '–';
+  }
+  const hourText = (hour: number): string => `${String(hour).padStart(2, '0')}:00`;
+  /** A calendar day as the server names it (YYYY-MM-DD). */
+  function dayText(day: string): string {
+    const at = Date.parse(`${day}T00:00:00Z`);
+    return Number.isFinite(at) ? new Intl.DateTimeFormat(localeTag(), { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(at) : day;
+  }
+  /** Days and hours are counted on the clock of whoever reads them. */
+  function zone(): string {
+    return encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+  }
+  /** 0 is Sunday, as the server counts (4 January 1970 was one). */
+  function weekday(dow: number, width: 'short' | 'long'): string {
+    return new Intl.DateTimeFormat(localeTag(), { weekday: width, timeZone: 'UTC' }).format(Date.UTC(1970, 0, 4 + dow));
   }
   function currentServer(): boolean {
     return Boolean(serverId) && isStillCurrentServer(serverId);
@@ -90,8 +108,8 @@
       const sid = encodeURIComponent(serverId);
       const [s, g, a, r] = await Promise.all([
         fetchJson<Summary>(`/api/servers/${sid}/stats`),
-        fetchJson<Growth>(`/api/servers/${sid}/stats/growth?days=${nextDays}`),
-        fetchJson<Activity>(`/api/servers/${sid}/stats/activity`),
+        fetchJson<Growth>(`/api/servers/${sid}/stats/growth?days=${nextDays}&tz=${zone()}`),
+        fetchJson<Activity>(`/api/servers/${sid}/stats/activity?tz=${zone()}`),
         fetchJson<Retention>(`/api/servers/${sid}/stats/retention`),
       ]);
       if (myGeneration !== generation || !currentServer()) return;
@@ -119,7 +137,7 @@
     exporting = true; error = '';
     try {
       const sid = encodeURIComponent(serverId);
-      const res = await apiFetch(`${getAPI()}/api/servers/${sid}/stats/export.csv?days=${days}`, { redirect: 'error' });
+      const res = await apiFetch(`${getAPI()}/api/servers/${sid}/stats/export.csv?days=${days}&tz=${zone()}`, { redirect: 'error' });
       if (!res.ok) throw res;
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -142,6 +160,7 @@
   let topChannelMax = $derived(Math.max(1, ...(summary?.channelBreakdown ?? []).map(x => bounded(x.msgCount))));
   let topUserMax = $derived(Math.max(1, ...(summary?.topUsers ?? []).map(x => bounded(x.msgCount))));
   let weekMax = $derived(Math.max(1, ...(activity?.weeklyDistribution ?? []).map(x => bounded(x.msgCount))));
+  let growthMax = $derived(Math.max(1, ...(growth?.cumulativeSeries ?? []).map(x => bounded(x.totalMembers))));
   let hourMax = $derived(Math.max(1, ...(activity?.hourlyDistribution ?? []).map(x => bounded(x.msgCount))));
 </script>
 
@@ -178,10 +197,10 @@
   {:else if summary}
     {#if error}<p class="inline-error" role="alert">{error}</p>{/if}
     <div class="metric-grid" aria-label={t("analytics_server_summary")}>
-      <article><strong>{nf.format(bounded(summary.memberCount))}</strong><span>{t("analytics_members")}</span></article>
-      <article><strong>{nf.format(bounded(summary.totalMessages))}</strong><span>{t('message')}</span></article>
-      <article><strong>{nf.format(bounded(summary.activeUsers7d))}</strong><span>{t('markup_7g_aktif_0311ab4', "7g aktif")}</span></article>
-      <article><strong>{nf.format(bounded(summary.activeUsers30d))}</strong><span>{t('markup_30g_aktif_361d031', "30g aktif")}</span></article>
+      <article><strong>{shown(summary.memberCount)}</strong><span>{t("analytics_members")}</span></article>
+      <article><strong>{shown(summary.totalMessages)}</strong><span>{t('message')}</span></article>
+      <article><strong>{shown(summary.activeUsers7d)}</strong><span>{t('markup_7g_aktif_0311ab4', "7g aktif")}</span></article>
+      <article><strong>{shown(summary.activeUsers30d)}</strong><span>{t('markup_30g_aktif_361d031', "30g aktif")}</span></article>
     </div>
 
     <div class="analytics-grid">
@@ -192,7 +211,7 @@
             <p class="insight">{t('analytics_participation_threshold')}</p>
             <dl class="participation-days">
               {#each participation.days as row (row.day)}
-                <div><dt><time datetime={row.day}>{row.day}</time></dt>
+                <div><dt><time datetime={row.day}>{dayText(row.day)}</time></dt>
                   <dd>{row.minimumPeople === null ? '–' : `${nf.format(row.minimumPeople)}+`}</dd></div>
               {/each}
             </dl>
@@ -203,45 +222,45 @@
       {/if}
       <section class="panel">
         <h4>{t("analytics_growth")}</h4>
-        <div class="trend" aria-label={t('analytics_growth_aria', undefined, { days })}>
+        <div class="trend" role="list" aria-label={t('analytics_growth_aria', undefined, { days })}>
           {#each (growth?.cumulativeSeries ?? []).slice(-30) as point (point.day)}
-            {@const vals = (growth?.cumulativeSeries ?? []).slice(-30).map(x => bounded(x.totalMembers))}
-            {@const min = Math.min(...vals, bounded(point.totalMembers))}
-            {@const max = Math.max(...vals, bounded(point.totalMembers), min + 1)}
-            <span class="trend-bar" style={`height:${18 + pct(bounded(point.totalMembers) - min, max - min) * .62}%`} title={t('analytics_day_members', undefined, { day: point.day, count: point.totalMembers })}></span>
+            {@const said = t('analytics_day_members', undefined, { day: dayText(point.day), count: shown(point.totalMembers) })}
+            <span class="trend-bar" role="listitem" aria-label={said} title={said} style={`height:${pct(bounded(point.totalMembers), growthMax)}%`}></span>
           {/each}
         </div>
+        <p class="insight">{t('analytics_growth_basis')}</p>
         <p class="insight">{t("ui_last_days", undefined, { days })} <strong>{nf.format((growth?.joinSeries ?? []).reduce((n, x) => n + bounded(x.newMembers), 0))}</strong> {t("analytics_new_member")}</p>
       </section>
 
       <section class="panel">
         <h4>{t("analytics_engagement")}</h4>
         <div class="retention-grid">
-          <div><strong>{nf.format(bounded(retention?.dau ?? 0))}</strong><span>DAU · %{bounded(retention?.dauRate ?? 0)}</span></div>
-          <div><strong>{nf.format(bounded(retention?.wau ?? 0))}</strong><span>WAU · %{bounded(retention?.wauRate ?? 0)}</span></div>
-          <div><strong>{nf.format(bounded(retention?.mau ?? 0))}</strong><span>MAU · %{bounded(retention?.mauRate ?? 0)}</span></div>
+          <div><strong>{shown(retention?.dau)}</strong><span>DAU · {share(retention?.dauRate)}</span></div>
+          <div><strong>{shown(retention?.wau)}</strong><span>WAU · {share(retention?.wauRate)}</span></div>
+          <div><strong>{shown(retention?.mau)}</strong><span>MAU · {share(retention?.mauRate)}</span></div>
         </div>
-        <p class="insight">DAU/MAU <strong>%{bounded(retention?.dauMauRatio ?? 0)}</strong></p>
+        <p class="insight">DAU/MAU <strong>{retention?.mau ? share(retention.dauMauRatio) : '–'}</strong></p>
       </section>
 
       <section class="panel">
         <h4>{t("analytics_weekly_activity")}</h4>
         <div class="bar-list">
           {#each activity?.weeklyDistribution ?? [] as row (row.dow)}
-            <div class="bar-row"><span>{row.label.slice(0, 3)}</span><i><b style={`width:${pct(bounded(row.msgCount), weekMax)}%`}></b></i><em>{nf.format(bounded(row.msgCount))}</em></div>
+            <div class="bar-row"><span>{weekday(row.dow, 'short')}</span><i><b style={`width:${pct(bounded(row.msgCount), weekMax)}%`}></b></i><em>{nf.format(bounded(row.msgCount))}</em></div>
           {/each}
         </div>
-        {#if activity?.peakDay}<p class="insight">{t("analytics_most_active_day")} <strong>{activity.peakDay.label}</strong></p>{/if}
+        <p class="insight">{#if activity?.peakDay}{t("analytics_most_active_day")} <strong>{weekday(activity.peakDay.dow, 'long')}</strong>{:else}{t('analytics_no_activity')}{/if}</p>
       </section>
 
       <section class="panel">
         <h4>{t('markup_aktif_saatler_21e372b', "Aktif saatler")}</h4>
-        <div class="hour-grid" aria-label={t('attr_saatlik_mesaj_aktivitesi_b1b20cb', "Saatlik mesaj aktivitesi")}>
+        <div class="hour-grid" role="list" aria-label={t('attr_saatlik_mesaj_aktivitesi_b1b20cb', "Saatlik mesaj aktivitesi")}>
           {#each activity?.hourlyDistribution ?? [] as row (row.hour)}
-            <span title={t('analytics_hour_messages', undefined, { hour: localHour(row.hour), count: row.msgCount })} style={`opacity:${0.2 + (pct(bounded(row.msgCount), hourMax) / 125)}`}>{String(row.hour).padStart(2, '0')}</span>
+            {@const said = t('analytics_hour_messages', undefined, { hour: hourText(row.hour), count: shown(row.msgCount) })}
+            <span role="listitem" aria-label={said} title={said} style={`--much:${Math.round(pct(bounded(row.msgCount), hourMax) * 0.45)}%`}>{hourText(row.hour).slice(0, 2)}</span>
           {/each}
         </div>
-        {#if activity?.peakHour}<p class="insight">{t('markup_en_aktif_saat_bd8df18', "En aktif saat")} <strong>{localHour(activity.peakHour.hour)}</strong></p>{/if}
+        <p class="insight">{#if activity?.peakHour}{t('markup_en_aktif_saat_bd8df18', "En aktif saat")} <strong>{hourText(activity.peakHour.hour)}</strong>{:else}{t('analytics_no_activity')}{/if}</p>
       </section>
 
       <section class="panel">
@@ -266,6 +285,7 @@
         {:else}<p class="empty">{t("analytics_no_activity")}</p>{/if}
       </section>
     </div>
+    <p class="insight">{t('analytics_basis', undefined, { days: 30, zone: activity?.timeZone ?? 'UTC' })}</p>
   {/if}
 </section>
 
@@ -291,7 +311,7 @@
   .retention-grid div { display:grid; gap:2px; padding:10px; background:var(--surface-2); border-radius:var(--radius-control); }
   .retention-grid strong { font-size:var(--type-title-sm); }.retention-grid span{color:var(--text-muted);font-size:11px;}
   .bar-list { display:grid; gap:7px; }.bar-row{display:grid;grid-template-columns:minmax(76px,1fr) minmax(70px,2fr) auto;gap:8px;align-items:center;font-size:var(--type-caption);min-width:0}.bar-row>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar-row i{height:6px;background:var(--surface-3);border-radius:99px;overflow:hidden}.bar-row b{display:block;height:100%;background:var(--brand);border-radius:inherit}.bar-row em{font-style:normal;color:var(--text-muted);font-variant-numeric:tabular-nums}
-  .hour-grid { display:grid; grid-template-columns:repeat(12,1fr); gap:4px; }.hour-grid span{display:grid;place-items:center;min-height:28px;border-radius:5px;background:var(--brand);color:var(--text-on-solid);font-size:10px;font-weight:700;}
+  .hour-grid { display:grid; grid-template-columns:repeat(12,1fr); gap:4px; }.hour-grid span{display:grid;place-items:center;min-height:28px;border-radius:5px;background:color-mix(in srgb,var(--brand) var(--much,0%),var(--surface-3));color:var(--text-primary);font-size:10px;font-weight:700;}
   .analytics-state { min-height:180px; display:grid; place-content:center; gap:10px; color:var(--text-muted); text-align:center; }.analytics-error,.inline-error{color:var(--danger)}
   .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
   @media (max-width: 760px) { .analytics-head{flex-direction:column}.analytics-actions{justify-content:flex-start}.metric-grid{grid-template-columns:repeat(2,1fr)}.analytics-grid{grid-template-columns:1fr}.hour-grid{grid-template-columns:repeat(8,1fr)} }

@@ -183,13 +183,16 @@ impl ClientView {
 
     pub(crate) fn sounds_panel(&self, cx: &Context<Self>) -> AnyElement {
         let assets = &self.state.social.assets;
-        let sounds = assets.sounds.items.as_deref().unwrap_or_default();
+        let sounds = self.state.sounds_found();
         let manage = self.state.may_manage_assets();
         let form = crate::forms::asset(i18n::locale(), &self.state);
         let views = [
             (SoundView::All, Msg::SoundsAll),
             (SoundView::Favorites, Msg::SoundsFavorites),
             (SoundView::Recent, Msg::SoundsRecent),
+            (SoundView::Frequent, Msg::SoundsFrequent),
+            (SoundView::Server, Msg::SoundsServer),
+            (SoundView::Global, Msg::LayoutBridge),
         ];
         let views = views.map(|(view, label)| {
             let key = format!("sounds-{view:?}");
@@ -201,7 +204,7 @@ impl ClientView {
         let loudness = LOUDNESS.map(|percent| {
             let on = self.state.sound_loudness == Loudness(percent);
             let key = format!("sound-loudness-{percent}");
-            let label = format!("{percent}%");
+            let label = i18n::percent(percent, 0);
             self.chip_about(key, &label, t(Msg::SoundLoudness), on, cx, move |v, cx| {
                 v.state.choose_loudness(Loudness(percent));
                 cx.notify();
@@ -228,12 +231,16 @@ impl ClientView {
             }))
             .children(form.map(|form| self.form_card(&form, None, cx)))
             .children(alone.then(|| line(t(Msg::SoundPreview), GREY)))
+            .child(self.apart(crate::forms::Field::SoundSearch))
             .child(row().children(views))
             .children(state_of(
                 &assets.sounds,
                 sounds.is_empty(),
                 Msg::SoundsLoadFailed,
-                Msg::SoundsNone,
+                match assets.search.is_empty() {
+                    true => Msg::SoundsNone,
+                    false => Msg::SoundsNotFound,
+                },
             ))
             .children(sounds.iter().map(|sound| self.sound_row(sound, manage, cx)))
             .child(heading(t(Msg::SoundLoudness)))
@@ -248,15 +255,19 @@ impl ClientView {
 
     fn sound_row(&self, sound: &Sound, manage: bool, cx: &Context<Self>) -> gpui::Div {
         let (id, name) = (&sound.id, sound.name.as_str());
+        let locked = sound.locked && self.state.sound_channel().is_some();
+        let sign = if locked { "🔒" } else { "▶" };
         let look = div()
             .px_2()
             .rounded(px(4.))
             .bg(theme::rgb(theme::BUTTON))
-            .child(format!("▶ {} {name}", sound.emoji));
+            .when(locked, |d| d.text_color(theme::rgb(GREY)))
+            .child(format!("{sign} {} {name}", sound.emoji));
         let press = Press::new(
             format!("sound-{id}"),
             format!("{}: {name}", t(Msg::SoundPlay)),
-        );
+        )
+        .cannot(locked.then(|| t(Msg::SoundLocked).to_string()));
         let play = {
             let id = id.clone();
             self.press(look, press, cx, move |v, _, cx| {

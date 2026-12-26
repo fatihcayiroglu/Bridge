@@ -288,7 +288,8 @@
 
   /* ── Sidebar nav ───────────────────────────────────────────── */
   .ss-nav {
-    width: 148px;
+    /* As wide as its longest word in any language, up to a third of the window of the settings. */
+    width: max-content; min-width: 164px; max-width: 250px;
     flex-shrink: 0;
     background: var(--bg-secondary, #2b2d31);
     padding: 8px 6px;
@@ -357,6 +358,7 @@
     .ss-header { padding: var(--space-3) 52px var(--space-3) var(--space-4); }
     .ss-body { flex-direction: column; }
     .ss-nav {
+      min-width: 0; max-width: none;
       width: 100%;
       flex: none;
       flex-direction: row;

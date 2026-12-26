@@ -111,7 +111,7 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   text-decoration: none;
 }
-.archive-card-name:hover { color: var(--brand); }
+.archive-card-name:hover { color: var(--brand-ink); }
 .archive-card-meta { font-size: 11px; color: var(--text-3); margin-top: 2px; display: block; }
 .archive-loading { text-align: center; color: var(--text-3); font-size: 13px; padding: 30px; grid-column: 1/-1; }
 
@@ -135,7 +135,7 @@
 /* ── EMOJI PICKER TABS — 3 tabs ──────────────────────── */
 .emoji-picker-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
 .ep-tab { flex: 1; padding: 5px 4px; border-radius: var(--r-md); border: 1px solid var(--bg-5); background: var(--bg-3); color: var(--text-3); font-size: 11px; cursor: pointer; transition: background 0.1s; font-family: inherit; font-weight: 600; }
-.ep-tab.active { background: var(--brand); color: white; border-color: var(--brand); }
+.ep-tab.active { background: var(--brand-ink); color: var(--text-on-solid); border-color: var(--brand); }
 .ep-tab:hover:not(.active) { background: var(--bg-4); }
 
 /* ═══════════════════════════════════════════════════════════════

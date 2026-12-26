@@ -24,7 +24,7 @@
 -->
 <script lang="ts">
   import { onMount, onDestroy, type Snippet } from 'svelte';
-  import { t, localeTag} from './i18n/reactive.svelte.ts';
+  import { percent, t, localeTag} from './i18n/reactive.svelte.ts';
   import { messageText } from './messages/message-format.ts';
   import {
     activeMentionQuery, applyMention, rankMentionCandidates,
@@ -1585,7 +1585,7 @@
     <span class="context-copy">
       <small>{uploading ? t("sp_loading") : t('tip_attach')}</small>
       <strong>{attachment?.name ?? t('search_has_file')}</strong>
-      {#if attachment}<em>{humanSize(attachment.size)}{#if uploading && uploadPercent !== null} · {uploadPercent}%{/if}</em>{/if}
+      {#if attachment}<em>{humanSize(attachment.size)}{#if uploading && uploadPercent !== null} · {percent(uploadPercent)}{/if}</em>{/if}
       {#if uploading && uploadPercent !== null}
         <progress class="attach-progress" max="100" value={uploadPercent} aria-label={t('upload_progress_aria', 'Yükleme ilerlemesi')}></progress>
       {/if}
@@ -1628,7 +1628,7 @@
             {#each scheduledItems as item (item._id)}
               <li>
                 <div>
-                  <time datetime={new Date(item.sendAt).toISOString()}>{new Date(item.sendAt).toLocaleString()}</time>
+                  <time datetime={new Date(item.sendAt).toISOString()}>{new Date(item.sendAt).toLocaleString(localeTag())}</time>
                   <p>{item.content}</p>
                   {#if item.failed}<p class="schedule-failed">{t("schedule_failed")}</p>{/if}
                 </div>
@@ -1700,7 +1700,7 @@
   .composer-schedule { flex-wrap: wrap; }
   .schedule-input { min-width: 190px; padding: 6px 8px; color: var(--text-primary); background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-control); }
   .schedule-input:focus-visible, .schedule-confirm:focus-visible, .schedule-manage-toggle:focus-visible, .schedule-manager button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-  .schedule-confirm { color: var(--text-on-solid); background: var(--brand); border-radius: var(--radius-control); }
+  .schedule-confirm { color: var(--text-on-solid); background: var(--brand-ink); border-radius: var(--radius-control); }
   .schedule-manage-toggle { width: auto !important; min-width: 82px; padding-inline: 9px !important; font-size: 11px; font-weight: 650; }
   .schedule-manager { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-2); }
   .schedule-manager-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; color: var(--text-1); }

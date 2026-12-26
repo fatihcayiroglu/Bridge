@@ -1,6 +1,6 @@
 <!-- Production thread surface. Safe Svelte text rendering; no legacy HTML-string owner. -->
 <script lang="ts">
-  import { t } from './i18n/reactive.svelte.ts';
+  import { localeTag, t } from './i18n/reactive.svelte.ts';
   import { onDestroy, onMount, tick } from 'svelte';
   import { BridgeRegistry } from './bridge-registry.js';
   import ReportDialog from './ReportDialog.svelte';
@@ -419,7 +419,7 @@
           <div class="thread-message-content">
             <div class="thread-meta">
               <strong>{message.displayName || t('unknown_user')}</strong>
-              {#if message.createdAt}<time>{new Date(message.createdAt).toLocaleString()}</time>{/if}
+              {#if message.createdAt}<time>{new Date(message.createdAt).toLocaleString(localeTag())}</time>{/if}
               {#if message.editedAt}<span>{t("msg_edited")}</span>{/if}
               {#if message.userId && message.userId !== currentUserId()}
                 <button type="button" class="thread-report" title={t("report_message")} aria-label={t("report_message")} onclick={(event) => openReport(message, event)}>⚑</button>
@@ -477,10 +477,10 @@
   .thread-message p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.45; }
   .thread-state, .thread-error { margin: 14px; font-size: 12px; color: var(--text-muted); }
   .thread-error { color: var(--danger-text, #ff8f8f); }
-  .load-older { display: block; margin: 6px auto 10px; border: 0; background: transparent; color: var(--brand); cursor: pointer; font-size: 12px; }
+  .load-older { display: block; margin: 6px auto 10px; border: 0; background: transparent; color: var(--brand-ink); cursor: pointer; font-size: 12px; }
   .thread-compose-wrap { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--border-subtle); background: var(--bg-2); }
   .thread-composer { flex: 1; min-height: 40px; max-height: 120px; resize: vertical; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 9px 10px; background: var(--bg-input); color: var(--text-primary); font: inherit; font-size: 13px; }
-  .thread-send { min-height: 38px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: var(--brand); color: var(--text-on-solid); cursor: pointer; font-weight: 600; }
+  .thread-send { min-height: 38px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: var(--brand-ink); color: var(--text-on-solid); cursor: pointer; font-weight: 600; }
   .thread-send:disabled { opacity: .5; cursor: not-allowed; }
   @media (max-width: 760px) {
     .thread-panel {

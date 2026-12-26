@@ -402,7 +402,7 @@
   .member-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--type-body-sm); font-weight: 560; }
   .member-name.is-online { color: var(--text-2); }
   .member-activity { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--type-caption); }
-  .member-badge { flex: none; max-width: 54px; overflow: hidden; text-overflow: ellipsis; padding: 2px 5px; border-radius: var(--radius-chip); background: var(--brand-subtle); color: var(--brand); font-size: var(--type-badge); font-weight: 750; }
+  .member-badge { flex: none; max-width: 54px; overflow: hidden; text-overflow: ellipsis; padding: 2px 5px; border-radius: var(--radius-chip); background: var(--brand-subtle); color: var(--brand-ink); font-size: var(--type-badge); font-weight: 750; }
   .member-state { margin: 18px 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-surface); color: var(--text-muted); background: var(--bg-3); font-size: var(--type-body-sm); display: flex; align-items: center; gap: 8px; }
   .member-state-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); animation: memberPulse 1.2s ease-in-out infinite; }
   .member-state-error { color: var(--danger); flex-wrap: wrap; }

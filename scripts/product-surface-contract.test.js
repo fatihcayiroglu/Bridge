@@ -515,7 +515,8 @@ test('web push settings use real VAPID subscription with false-success rollback 
   // The DND control is present and localized. (Its aria-label used to be the hardcoded
   // Turkish "Rahatsız Etmeyin'i …" in every locale; Final21 Phase 14 moved it to keys.)
   assert.match(tab, /t\("dnd_title"\)/);
-  assert.match(tab, /aria-label=\{policy\.dnd \? t\("notif_dnd_turn_off"\) : t\("notif_dnd_turn_on"\)\}/);
+  // A switch keeps its name and says its state apart from it.
+  assert.match(tab, /role="switch"\s+aria-checked=\{policy\.dnd\}\s+aria-label=\{t\("dnd_title"\)\}/);
   assert.match(tab, /onclick=\{\(\) => setDnd\(!policy\.dnd\)\}/);
   assert.match(tab, /Sessiz Saatler/);
   assert.doesNotMatch(tab, /henüz kullanıma açık değil/);
@@ -1174,8 +1175,13 @@ test('narrow shell and voice overlays stay inside the visual viewport without de
   assert.match(responsive, /@media \(min-width: 601px\) and \(max-width: 768px\)/,
     'the compact tablet shell remains the canonical owner above the phone breakpoint');
 
-  assert.match(onboarding, /\.soundboard-panel \{[^}]*--bridge-visual-viewport-height[^}]*safe-area-inset-bottom/s,
-    'mobile soundboard height must follow the real visual viewport and home-indicator inset');
+  // The soundboard is as high as the conversation leaves it: `.main-content` is a part of `.app`, whose height is the visual viewport, and
+  // the composer and the navigation below it keep clear of the home indicator. Measured in e2e/tests/cross-browser-soundboard.spec.ts.
+  const phone = onboarding.slice(onboarding.indexOf('@media (max-width: 600px), (max-height: 420px) {'));
+  assert.match(phone, /^[^}]*\.soundboard-panel \{[^}]*inset: auto 0 var\(--soundboard-composer, 64px\);[^}]*height: min\(620px, calc\(100% - var\(--soundboard-composer, 64px\)\)\)/s,
+    'mobile soundboard must stand on the composer, inside the visual viewport');
+  assert.match(read('client/css/modules/layout.css'), /\.main-content \{ position: relative;/, 'the soundboard is measured against the conversation');
+  assert.match(read('client/js/soundboard.ts'), /querySelector\('\.main-content'\)\?\.appendChild\(panel\)/, 'and is put into it');
   assert.match(voice, /\.screen-share-view\.ss-mini \{[^}]*width: min\(320px, calc\(100vw - 24px\)\)[^}]*--bridge-visual-viewport-height[^}]*aspect-ratio: 4 \/ 3/s,
     'mini screen share must shrink instead of clipping on narrow phones');
   assert.match(voice, /right: max\(12px, env\(safe-area-inset-right\)\)/);
@@ -1356,8 +1362,8 @@ test('leave-server, uploads and soundboard avoid raw backend copy and layout-vie
   assert.doesNotMatch(composer, /Yükleme başarısız \(HTTP/,
     'visible upload errors should not expose diagnostic HTTP text');
 
-  assert.match(stageCss, /height: min\(560px, calc\(var\(--bridge-visual-viewport-height, 100dvh\) - 112px\)\)/,
-    'desktop/narrow soundboard must shrink with the keyboard-visible visual viewport too');
+  assert.match(stageCss, /\.soundboard-panel \{[^}]*bottom: calc\(var\(--soundboard-composer, 64px\) \+ 8px\);[^}]*height: min\(560px, calc\(100% - var\(--soundboard-composer, 64px\) - 24px\)\)/s,
+    'desktop/narrow soundboard must shrink with the conversation, whose height is the keyboard-visible visual viewport');
 });
 
 

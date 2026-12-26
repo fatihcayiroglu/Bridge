@@ -110,7 +110,7 @@ impl ClientView {
             let level = |sign, n: u8| {
                 let words = div()
                     .text_size(kit::text(kit::LABEL))
-                    .child(format!("{n}%"));
+                    .child(i18n::percent(n, 0));
                 let sign = icon(sign, 15., theme::rgb(theme::MUTED));
                 div().flex().items_center().gap_1().child(sign).child(words)
             };

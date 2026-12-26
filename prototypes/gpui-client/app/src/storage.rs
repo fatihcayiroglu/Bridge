@@ -121,7 +121,7 @@ pub fn size(bytes: u64) -> String {
     match bytes {
         0..1024 => format!("{bytes} B"),
         1024..1_048_576 => format!("{} KB", bytes >> 10),
-        _ => format!("{:.1} MB", bytes as f64 / 1_048_576.),
+        _ => format!("{} MB", crate::i18n::number(bytes as f64 / 1_048_576., 1)),
     }
 }
 

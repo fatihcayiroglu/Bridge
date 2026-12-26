@@ -3,11 +3,11 @@
 use bridge_net::{APPEAL_ANSWER_MAX, APPEAL_TEXT_MAX, Decision, OpenAppeal, Verdict};
 use gpui::{AnyElement, Context, IntoElement, div, prelude::*};
 
-use super::view::{GREEN, GREY, YELLOW, heading, line, panel, row, state_of, when};
+use super::view::{GREEN, GREY, YELLOW, heading, line, panel, row, state_of};
 use super::{AppealPage, AppealStep};
 use crate::i18n::{self, Msg, t, tf};
 use crate::kit;
-use crate::ui::{ClientView, now_ms};
+use crate::ui::{ClientView, date_of, now_ms};
 
 fn what(action: &str) -> String {
     match action {
@@ -93,7 +93,7 @@ impl ClientView {
         let name = name.unwrap_or_else(|| t(Msg::UnknownUser)).to_string();
         let about = format!("{name} · {}", what(&appeal.action));
         let step = AppealStep::Decide(appeal.id.clone());
-        let place = format!("{} · {}", appeal.server_name, when(appeal.decided_at));
+        let place = format!("{} · {}", appeal.server_name, date_of(appeal.decided_at));
         kit::card()
             .child(kit::title(about.clone()))
             .child(line(place, GREY))
@@ -115,7 +115,7 @@ impl ClientView {
         let about = format!("{} · {}", what(&decision.action), decision.server_name);
         let card = kit::card()
             .child(kit::title(about.clone()))
-            .child(line(when(decision.at), GREY))
+            .child(line(date_of(decision.at), GREY))
             .children(reason(&decision.reason));
         let Some(appeal) = &decision.appeal else {
             if here {
@@ -126,7 +126,7 @@ impl ClientView {
             }
             let step = AppealStep::Write(decision.id.clone());
             let key = format!("appeal-write-{}", decision.id);
-            let until = tf(Msg::AppealUntil, &[("date", &when(decision.until))]);
+            let until = tf(Msg::AppealUntil, &[("date", &date_of(decision.until))]);
             let write = self.small(key, Msg::AppealWrite, &about, cx, move |v, cx| {
                 v.step_appeal(Some(step.clone()), cx)
             });

@@ -18,7 +18,7 @@ function response(body: unknown): Response {
 
 beforeEach(() => {
   vi.resetModules();
-  document.body.innerHTML = '<div class="chat-area"></div>';
+  document.body.innerHTML = '<div class="main-content"></div>';
   localStorage.clear();
   vi.stubGlobal('API', 'https://bridge.test');
   vi.stubGlobal('currentServer', { _id: 's1' });

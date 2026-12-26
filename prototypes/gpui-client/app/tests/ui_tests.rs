@@ -3824,7 +3824,22 @@ mod presses {
         let play = h.button("Çal: Pop").unwrap();
         h.ask(play, Action::Click);
         assert!(matches!(&h.drain()[..],
-            [Command::Note(notes::Cmd::Sound { url, percent: 80 })] if url == "bridge-sound:pop"));
+            [Command::Note(notes::Cmd::Sound { url, percent: 80, mine: true })] if url == "bridge-sound:pop"));
+        // Every collection the web app has, and a search that sorts at once.
+        for name in ["Tümü", "Favoriler", "Son çalınanlar", "Sık", "Sunucu"] {
+            assert!(h.button(name).is_some(), "{name}");
+        }
+        let search = |h: &mut Harness, text: &str| {
+            h.view.update(h.cx, |v, cx| {
+                v.sound_search.update(cx, |f, cx| f.set_text(text, cx));
+                let _ = v.state.sort_sounds(text);
+            });
+            h.cx.run_until_parked();
+        };
+        assert!(field(&mut h, "Ses ara").is_some());
+        search(&mut h, "korna");
+        assert!(h.button("Çal: Pop").is_none());
+        search(&mut h, "");
         let star = h.button("Favori: Pop").unwrap();
         h.ask(star, Action::Click);
         assert!(matches!(
@@ -3907,8 +3922,8 @@ mod presses {
         for (label, wanted) in [
             ("Kabul: Turnuva", "Invitation"),
             ("Katılıyorum: Turnuva", "Answer"),
-            ("Bu tarihi iptal et: Turnuva, 2099-", "cancelled: true"),
-            ("Yeniden yapılsın: Turnuva, 2099-", "cancelled: false"),
+            ("Bu tarihi iptal et: Turnuva, 31.01.2099", "cancelled: true"),
+            ("Yeniden yapılsın: Turnuva, 07.02.2099", "cancelled: false"),
         ] {
             let button = h.button_like(label).unwrap_or_else(|| panic!("{label}"));
             h.ask(button, Action::Click);

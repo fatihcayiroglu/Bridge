@@ -5,7 +5,7 @@
   import { safeApiErrorMessage } from '../../api-error.ts';
 
   type State = 'operational' | 'degraded' | 'unavailable';
-  interface Service { key: string; label: string; status: State; detail: string }
+  interface Service { key: string; label: string; status: State; detail: string; reason?: string; count?: number }
   interface HealthResponse { checkedAt: number; overall: State; services: Service[]; error?: string }
 
   let loading = $state(true);
@@ -19,6 +19,31 @@
     degraded: t('health_degraded', 'Kısıtlı'),
     unavailable: t('health_unavailable', 'Kullanılamıyor'),
   }));
+
+  /** What the server measured, said in the language of the person. Something a newer server measures is shown in its own words. */
+  function name(one: Service): string {
+    switch (one.key) {
+      case 'database': return t('hlt_database');
+      case 'uploads': return t('hlt_uploads');
+      case 'protected_uploads': return t('hlt_private_uploads');
+      case 'realtime': return t('hlt_realtime');
+      case 'voice': return t('hlt_voice');
+      default: return one.label;
+    }
+  }
+  function about(one: Service): string {
+    const good = one.status === 'operational';
+    switch (one.key) {
+      case 'database': return good ? t('hlt_database_ok') : t('hlt_database_bad');
+      case 'uploads': case 'protected_uploads': return good ? t('hlt_storage_ok') : t('hlt_storage_bad');
+      case 'realtime': return good ? t('hlt_realtime_ok', undefined, { count: one.count ?? 0 }) : t('hlt_realtime_bad');
+      case 'voice':
+        if (one.reason === 'sfu') return t('hlt_voice_sfu');
+        if (one.reason === 'turn') return t('hlt_voice_turn');
+        return one.reason === 'stun' ? t('hlt_voice_stun') : t('hlt_voice_unknown');
+      default: return one.detail;
+    }
+  }
 
   async function load(): Promise<void> {
     const server = BridgeRegistry.get<() => { _id?: string } | null>('getCurrentServer')?.();
@@ -112,8 +137,8 @@
         <li class="service">
           <span class="signal {service.status}" aria-hidden="true"></span>
           <div class="service-copy">
-            <strong>{service.label}</strong>
-            <span>{service.detail}</span>
+            <strong>{name(service)}</strong>
+            <span>{about(service)}</span>
           </div>
           <span class="badge {service.status}">{labels[service.status]}</span>
         </li>
@@ -125,7 +150,7 @@
 <style>
   .health { display: grid; gap: 16px; color: var(--text-primary, #e4e6eb); }
   .health-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
-  .eyebrow { color: var(--brand, #55a7e7); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+  .eyebrow { color: var(--brand-ink); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
   h3 { margin: 4px 0 5px; font-size: 18px; }
   p { margin: 0; max-width: 520px; color: var(--text-muted, #9ba0aa); font-size: 12px; line-height: 1.5; }
   button { border: 1px solid var(--border, #3f4147); border-radius: 7px; background: var(--bg-secondary, #262830); color: inherit; cursor: pointer; font: inherit; }

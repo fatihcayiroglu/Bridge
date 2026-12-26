@@ -323,7 +323,7 @@
 
 
 /* MAIN CONTENT */
-.main-content { flex: 1 1 auto; min-width: 0; background: var(--surface-content); display: flex; flex-direction: column; overflow: hidden; }
+.main-content { position: relative; flex: 1 1 auto; min-width: 0; background: var(--surface-content); display: flex; flex-direction: column; overflow: hidden; }
 .channel-header { height: var(--shell-header-height); background: var(--surface-chrome); border-bottom: 1px solid var(--shell-divider); display: flex; align-items: center; padding: 0 var(--space-4); gap: var(--space-2); flex-shrink: 0; min-width: 0; }
 .channel-header .ch-h-icon { width: 20px; height: 20px; color: var(--text-muted); flex-shrink: 0; }
 .channel-header .ch-h-icon svg { display: block; width: 20px; height: 20px; }
@@ -386,7 +386,7 @@
 .h-btn:hover:not([aria-disabled="true"]):not(:disabled) { background: var(--bg-4); color: var(--text-primary); }
 .h-btn:active:not([aria-disabled="true"]):not(:disabled) { transform: scale(.92); }
 .h-btn[aria-disabled="true"], .h-btn:disabled { color: var(--text-disabled); cursor: not-allowed; opacity: .78; }
-.h-btn[aria-pressed="true"] { background: var(--brand-bg); color: var(--brand); }
+.h-btn[aria-pressed="true"] { background: var(--brand-bg); color: var(--brand-ink); }
 
 /* Right rail remains a sibling in the shell composition. */
 .member-list { width: var(--shell-members-width); background: var(--surface-members); border-left: 1px solid var(--shell-divider); }

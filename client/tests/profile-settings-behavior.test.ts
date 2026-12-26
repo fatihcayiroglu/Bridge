@@ -110,8 +110,7 @@ describe('another device of the same person', () => {
 
   it('moves the switch on the privacy page, unless it was moved here', async () => {
     const view = render(PrivacyTab, { props: { store: createSettingsStore('privacy') } });
-    const pressed = () => view.container.querySelector(`[aria-label="${t('surface_cevrimici_durumu_kapat')}"]`) !== null
-      || view.queryByRole('button', { name: 'Çevrimiçi durumu kapat' }) !== null;
+    const pressed = () => view.getByRole('switch', { name: t('priv_online_label') }).getAttribute('aria-checked') === 'true';
     expect(pressed()).toBe(true);
     applyOwnChange({ presenceVisibility: 'hidden' });
     await waitFor(() => expect(pressed()).toBe(false));

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use bridge_net::{STICKERS_AT_ONCE, Sound, SoundView, StickerPack};
+use bridge_net::{STICKERS_AT_ONCE, Sound, SoundQuery, SoundView, StickerPack};
 
 use super::{Cmd, Listing, MANAGE_SERVER, s};
 use crate::i18n::{self, Msg};
@@ -69,6 +69,14 @@ pub struct Assets {
     pub packs: Listing<Vec<StickerPack>>,
     pub sounds: Listing<Vec<Sound>>,
     pub view: SoundView,
+    /// What is typed. It sorts out what is here at once.
+    pub search: String,
+    /// What the server was asked to look for.
+    searched: String,
+    /// The voice channel the list says something about.
+    of_channel: Option<String>,
+    /// Something of the soundboard was heard in this call.
+    pub(crate) sounded: bool,
     stale: bool,
     asked_at: i64,
     pub naming: Option<Naming>,
@@ -123,6 +131,9 @@ impl AppState {
             *assets = Assets {
                 server,
                 view: assets.view,
+                sounded: assets.sounded,
+                // It is still written in the field.
+                search: std::mem::take(&mut assets.search),
                 played: std::mem::take(&mut assets.played),
                 players: std::mem::take(&mut assets.players),
                 ..Assets::of_another_account()
@@ -131,6 +142,10 @@ impl AppState {
         if !stickers && !self.is_panel_open(Panel::Sounds) {
             return vec![];
         }
+        let channel = self.sound_channel().map(str::to_string);
+        let assets = &mut self.social.assets;
+        // Another voice channel has other rights.
+        assets.stale |= !stickers && assets.of_channel != channel;
         let assets = &self.social.assets;
         let (loading, failed) = if stickers {
             (assets.packs.loading, assets.packs.error.is_some())
@@ -172,15 +187,21 @@ impl AppState {
             return vec![];
         };
         let generation = self.social.next();
+        let channel = self.sound_channel().map(str::to_string);
         let assets = &mut self.social.assets;
         if !assets.sounds.ask(generation, change.is_some()) {
             return vec![];
         }
         (assets.stale, assets.refused) = (false, None);
+        assets.of_channel.clone_from(&channel);
         s(Cmd::Sounds {
             generation,
             server_id,
-            view: assets.view,
+            query: SoundQuery {
+                view: assets.view,
+                channel,
+                search: assets.searched.clone(),
+            },
             change,
         })
     }
@@ -202,6 +223,36 @@ impl AppState {
         assets.view = view;
         assets.sounds = Listing::default();
         self.sounds(None)
+    }
+
+    /// What is typed into the search.
+    pub fn sort_sounds(&mut self, text: &str) -> Vec<Command> {
+        let assets = &mut self.social.assets;
+        assets.search = text.trim().to_string();
+        // Nothing is looked for any more: the whole list again.
+        if assets.search.is_empty() && !assets.searched.is_empty() {
+            return self.find_sounds();
+        }
+        vec![]
+    }
+
+    /// Let the server look: a library can be longer than the list that is here.
+    pub fn find_sounds(&mut self) -> Vec<Command> {
+        let assets = &mut self.social.assets;
+        if assets.sounds.changing || assets.search == assets.searched {
+            return vec![];
+        }
+        assets.searched.clone_from(&assets.search);
+        self.sounds(None)
+    }
+
+    /// The sounds here whose name has what is typed in it.
+    pub fn sounds_found(&self) -> Vec<&Sound> {
+        let assets = &self.social.assets;
+        let wanted = assets.search.to_lowercase();
+        let here = assets.sounds.items.iter().flatten();
+        here.filter(|sound| sound.name.to_lowercase().contains(&wanted))
+            .collect()
     }
 
     pub fn change_stickers(&mut self, change: StickerChange) -> Vec<Command> {
@@ -313,6 +364,10 @@ impl AppState {
             return vec![];
         };
         let channel_id = self.sound_channel().map(str::to_string);
+        if channel_id.is_some() && sound.locked {
+            self.say(Msg::SoundLocked);
+            return vec![];
+        }
         let played = &mut self.social.assets.played;
         if channel_id.is_some() {
             played.retain(|at| now - at < PLAYS_MS);
@@ -322,7 +377,7 @@ impl AppState {
             }
             played.push(now);
         }
-        let mut commands = self.hear(sound.url);
+        let mut commands = self.hear(sound.url, true);
         if let Some(channel_id) = channel_id {
             commands.extend(s(Cmd::PlaySound {
                 channel_id,
@@ -332,12 +387,21 @@ impl AppState {
         commands
     }
 
-    fn hear(&self, url: String) -> Vec<Command> {
+    fn hear(&mut self, url: String, mine: bool) -> Vec<Command> {
         let percent = self.sound_loudness.0;
         if percent == 0 || self.voice_prefs.deafened {
             return vec![];
         }
-        vec![Command::Note(notes::Cmd::Sound { url, percent })]
+        self.social.assets.sounded = true;
+        vec![Command::Note(notes::Cmd::Sound { url, percent, mine })]
+    }
+
+    /// What was heard in a voice channel is not heard after it.
+    pub(crate) fn hush(&mut self) -> Vec<Command> {
+        match std::mem::take(&mut self.social.assets.sounded) {
+            true => vec![Command::Note(notes::Cmd::Hush)],
+            false => vec![],
+        }
     }
 
     /// Somebody played a sound in a voice channel.
@@ -363,7 +427,7 @@ impl AppState {
         if !heard {
             return vec![];
         }
-        let commands = self.hear(url);
+        let commands = self.hear(url, false);
         if !commands.is_empty() {
             let words = [("name", name), ("who", who.as_str())];
             self.inbox.notice = Some(i18n::tf(Msg::SoundPlayedBy, &words));
@@ -476,7 +540,13 @@ mod tests {
     fn a_sound_is_for_the_voice_channel_and_not_too_often() {
         let mut s = with_sounds(0);
         // Nobody else is there: a preview.
-        let [Command::Note(notes::Cmd::Sound { url, percent: 80 })] = &s.play_sound("pop", 0)[..]
+        let [
+            Command::Note(notes::Cmd::Sound {
+                url,
+                percent: 80,
+                mine: true,
+            }),
+        ] = &s.play_sound("pop", 0)[..]
         else {
             panic!()
         };
@@ -503,6 +573,64 @@ mod tests {
         s.toggle_sound_player("u2");
         s.sound_loudness = Loudness(0);
         assert!(s.sound_played("v1", "x".into(), "Pop", by()).is_empty());
+    }
+
+    #[test]
+    fn a_locked_sound_stays_silent_and_leaving_ends_the_others() {
+        let mut s = with_sounds(0);
+        assert!(s.leave_voice().is_empty(), "nothing sounded");
+        s.voice = Some(VoiceUi {
+            channel_id: "v1".into(),
+            phase: VoicePhase::Connected,
+            sent_frames: 0,
+            peers: 1,
+            received_rtp: 0,
+            lost_rtp: 0,
+        });
+        // The list said nothing about this channel yet.
+        let asked = s.assets_due(20_000);
+        let [
+            Command::Social(Cmd::Sounds {
+                generation, query, ..
+            }),
+        ] = &asked[..]
+        else {
+            panic!("{asked:?}");
+        };
+        assert_eq!(query.channel.as_deref(), Some("v1"));
+        let mut locked = sound("no");
+        locked.locked = true;
+        s.apply_social(Event::Sounds {
+            generation: *generation,
+            refused: None,
+            result: Ok(vec![sound("pop"), locked]),
+        });
+        assert!(s.assets_due(60_000).is_empty(), "nothing changed");
+        assert!(s.play_sound("no", 0).is_empty());
+        assert_eq!(s.play_sound("pop", 0).len(), 2);
+        let left = s.leave_voice();
+        assert!(left.contains(&Command::Note(notes::Cmd::Hush)), "{left:?}");
+        assert!(!s.hush().contains(&Command::Note(notes::Cmd::Hush)), "once");
+    }
+
+    #[test]
+    fn a_sound_is_found_here_at_once_and_by_the_server_when_asked() {
+        let mut s = with_sounds(0);
+        assert!(s.sort_sounds(" PO").is_empty());
+        assert_eq!(s.sounds_found().len(), 1);
+        assert!(s.sort_sounds("horn").is_empty());
+        assert!(s.sounds_found().is_empty());
+        let asked = |commands: Vec<Command>| match &commands[..] {
+            [Command::Social(Cmd::Sounds { query, .. })] => query.clone(),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(asked(s.find_sounds()).search, "horn");
+        assert!(s.find_sounds().is_empty(), "asked already");
+        assert_eq!(asked(s.sort_sounds("")).search, "");
+        assert_eq!(
+            asked(s.show_sounds(SoundView::Frequent)).view,
+            SoundView::Frequent
+        );
     }
 
     #[test]

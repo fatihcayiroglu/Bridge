@@ -8581,6 +8581,15 @@
               "default": 30,
               "maximum": 90
             }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "description": "IANA time zone the days and hours are counted in; UTC when missing or unknown",
+            "schema": {
+              "type": "string",
+              "default": "UTC"
+            }
           }
         ],
         "responses": {
@@ -8612,18 +8621,18 @@
             }
           },
           {
-            "name": "days",
+            "name": "tz",
             "in": "query",
+            "description": "IANA time zone the days and hours are counted in; UTC when missing or unknown",
             "schema": {
-              "type": "integer",
-              "default": 7,
-              "maximum": 30
+              "type": "string",
+              "default": "UTC"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "Günlük mesaj sayıları"
+            "description": "Saat ve haftanın günü dağılımı (son 30 gün); peakHour ve peakDay hiç mesaj yoksa null"
           }
         },
         "operationId": "get_servers_sid_stats_activity"
@@ -8676,6 +8685,24 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 30,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "description": "IANA time zone the days and hours are counted in; UTC when missing or unknown",
+            "schema": {
+              "type": "string",
+              "default": "UTC"
             }
           }
         ],

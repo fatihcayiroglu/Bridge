@@ -435,9 +435,15 @@ pub(crate) fn voice_detail(
             ("frames", &v.sent_frames.to_string()),
             ("peers", &v.peers.to_string()),
             ("rtp", &v.received_rtp.to_string()),
-            ("mic", &s.audio_levels.mic.to_string()),
+            (
+                "mic",
+                &i18n::percent_in(l, f64::from(s.audio_levels.mic), 0),
+            ),
             ("speaking", i18n::text(l, speaking)),
-            ("speaker", &s.audio_levels.speaker.to_string()),
+            (
+                "speaker",
+                &i18n::percent_in(l, f64::from(s.audio_levels.speaker), 0),
+            ),
         ],
     );
     (v.phase == crate::state::VoicePhase::Connected).then_some(words)

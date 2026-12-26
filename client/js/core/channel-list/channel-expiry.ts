@@ -53,14 +53,14 @@ export interface ExpiryDisplay {
 }
 
 /** Human-readable, absolute (not "in 3 h", which goes stale on screen). Null when permanent. */
-export function formatChannelExpiry(expiresAt: number | null, now: number, locale?: string): ExpiryDisplay | null {
+export function formatChannelExpiry(expiresAt: number | null, now: number, locale: string): ExpiryDisplay | null {
   if (expiresAt === null || !Number.isFinite(expiresAt)) return null;
   const date = new Date(expiresAt);
   let absolute: string;
   try {
     absolute = new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeStyle: 'short' }).format(date);
   } catch {
-    absolute = date.toLocaleString();
+    absolute = date.toLocaleString('en');
   }
   return { absolute, iso: date.toISOString(), soon: expiresAt - now <= EXPIRY_SOON_MS };
 }

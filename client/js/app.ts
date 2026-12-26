@@ -301,7 +301,7 @@ document.addEventListener('bridge:auth-success', () => {
     .catch(() => {});
   // Kısa gecikme: app shell render ve oturum depolaması tamamlansın.
   setTimeout(() => {
-    void BridgeRegistry.call('checkEmptyServerStart');
+    void BridgeRegistry.call('checkEmptyServerStart', true);
   }, 800);
 });
 

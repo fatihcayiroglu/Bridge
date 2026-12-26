@@ -16,6 +16,16 @@
 
   const API = getAPI();
 
+  /** The three that come with Bridge are described in the language of the person; of others it is what their author wrote. */
+  function about(one: Plugin): string {
+    switch (one.id) {
+      case 'auto-role': return t('plugin_auto_role_about');
+      case 'welcome-bot': return t('plugin_welcome_bot_about');
+      case 'word-filter': return t('plugin_word_filter_about');
+      default: return one.description ?? '';
+    }
+  }
+
   let plugins = $state<Plugin[]>([]);
   let loading = $state(true);
   let error   = $state(false);
@@ -53,8 +63,8 @@
             <div class="plugin-meta">
               v{p.version ?? '?'} · {p.author ?? t('ui_unknown')}
             </div>
-            {#if p.description}
-              <div class="plugin-desc">{p.description}</div>
+            {#if about(p)}
+              <div class="plugin-desc">{about(p)}</div>
             {/if}
           </div>
           <span class="plugin-badge">{t('plg_active_badge', 'AKTİF')}</span>
@@ -92,7 +102,7 @@
   .plugin-icon  { font-size: 28px; flex-shrink: 0; }
   .plugin-info  { flex: 1; min-width: 0; }
   .plugin-name  { font-weight: 700; font-size: 14px; }
-  .plugin-meta  { font-size: 11px; color: var(--brand, #2d9cdb); margin-bottom: 4px; }
+  .plugin-meta  { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
   .plugin-desc  { font-size: 12px; color: var(--text-muted); }
   .plugin-badge {
     background: var(--green, #3ba55c);
@@ -116,8 +126,9 @@
     border-radius: 4px;
   }
   .plugin-dev-link {
-    color: var(--brand, #2d9cdb);
+    color: var(--text-link);
     display: block;
+    padding-block: 5px;
     margin-top: 4px;
   }
 </style>

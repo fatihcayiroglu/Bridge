@@ -4,7 +4,7 @@
 .msg-reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; align-items: center; }
 .reaction-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 12px; background: var(--bg-4); border: 1px solid var(--bg-5); cursor: pointer; font-size: 13px; transition: all 0.15s; font-family: inherit; color: var(--text-2); }
 .reaction-pill:hover { background: var(--bg-5); border-color: var(--brand); }
-.reaction-pill.reacted { background: rgba(45,156,219,0.2); border-color: var(--brand); color: var(--brand); }
+.reaction-pill.reacted { background: rgba(45,156,219,0.2); border-color: var(--brand); color: var(--brand-ink); }
 .add-reaction-btn { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 12px; background: transparent; border: 1px dashed var(--bg-5); cursor: pointer; font-size: 12px; color: var(--text-muted); transition: all 0.15s; font-family: inherit; }
 .add-reaction-btn:hover { background: var(--bg-4); border-color: var(--text-muted); color: var(--text-2); }
 .quick-react-picker { display: flex; gap: 4px; background: var(--bg-1); border: 1px solid var(--bg-5); border-radius: var(--r-lg); padding: 6px; box-shadow: var(--shadow); }
@@ -39,7 +39,7 @@
 #my-avatar { position: relative; }
 
 /* ── MENTION TOAST ─────────────────────────────────────────── */
-.toast.mention { border-color: var(--brand); color: var(--brand); }
+.toast.mention { border-color: var(--brand); color: var(--brand-ink); }
 
 /* ── SEARCH BAR ────────────────────────────────────────────── */
 .search-bar { display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--bg-1); border-bottom: 1px solid var(--bg-5); }
@@ -59,7 +59,7 @@
 .reply-quote { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; cursor: pointer; padding: 3px 8px; border-radius: var(--r-sm); background: var(--bg-3); max-width: 480px; overflow: hidden; transition: background 0.15s; }
 .reply-quote:hover { background: var(--bg-4); }
 .reply-bar { display: inline-block; width: 3px; min-width: 3px; height: 14px; border-radius: 2px; background: var(--brand); }
-.reply-name { font-size: 12px; font-weight: 700; color: var(--brand); white-space: nowrap; }
+.reply-name { font-size: 12px; font-weight: 700; color: var(--brand-ink); white-space: nowrap; }
 .reply-preview { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ── REPLY INPUT BAR ───────────────────────────────────────── */
@@ -77,7 +77,7 @@
 .msg-image:hover { opacity: 0.9; }
 .msg-gif { margin-top: 4px; }
 .msg-gif-img { max-width: 300px; max-height: 220px; border-radius: var(--r-md); display: block; border: 1px solid var(--bg-5); }
-.file-link { display: inline-flex; align-items: center; gap: 6px; background: var(--bg-3); border: 1px solid var(--bg-5); border-radius: var(--r-md); padding: 8px 14px; font-size: 13px; color: var(--brand); text-decoration: none; transition: background 0.15s; }
+.file-link { display: inline-flex; align-items: center; gap: 6px; background: var(--bg-3); border: 1px solid var(--bg-5); border-radius: var(--r-md); padding: 8px 14px; font-size: 13px; color: var(--brand-ink); text-decoration: none; transition: background 0.15s; }
 .file-link:hover { background: var(--bg-4); }
 
 /* ── IMAGE VIEWER LIGHTBOX ─────────────────────────────────── */

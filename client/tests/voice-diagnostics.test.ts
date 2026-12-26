@@ -109,6 +109,20 @@ describe('voice diagnostics — measured truth and sanitization', () => {
     expect(serialized).not.toMatch(/credential|candidate|address|token/i);
   });
 
+  it('does not call devices missing when the browser could not list them', async () => {
+    const media = installMedia([]);
+    media.enumerateDevices.mockRejectedValue(new Error('refused'));
+    const rtc = { selectedMicId: 'mic-1', selectedSpeakerId: 'speaker-1', peers: new Map(), isInVoice: () => false };
+
+    const unknown = await collectVoiceDiagnostics(rtc);
+    expect(unknown.microphoneDetected).toBeNull();
+    expect(unknown.outputDetected).toBeNull();
+
+    media.enumerateDevices.mockResolvedValue([]);
+    const none = await collectVoiceDiagnostics(rtc);
+    expect(none.microphoneDetected).toBe(false);
+  });
+
   it('izin reddini gerçek cihaz yokluğundan ayrı ve açık biçimde raporlar', async () => {
     const media = installMedia([], 'denied');
 

@@ -17,7 +17,7 @@
   width: 64px;
   height: 64px;
   margin-bottom: 16px;
-  color: var(--brand);
+  color: var(--brand-ink);
   background: var(--brand-bg);
   border: 1px solid var(--brand-border);
   border-radius: var(--radius-modal);
@@ -42,8 +42,8 @@
 .msg-group .msg-author:hover { text-decoration: underline; }
 .msg-group .msg-time { font-size: 11px; color: var(--text-3); }
 .msg-text { font-size: 14px; color: var(--text-1); line-height: 1.45; word-break: break-word; }
-.msg-text .mention { color: var(--brand); background: var(--brand-subtle); border-radius: 3px; padding: 0 3px; cursor: pointer; }
-.msg-text .mention:hover { background: var(--brand); color: white; }
+.msg-text .mention { color: var(--brand-ink); background: var(--brand-subtle); border-radius: 3px; padding: 0 3px; cursor: pointer; }
+.msg-text .mention:hover { background: var(--brand-ink); color: var(--text-on-solid); }
 .msg-text code { background: var(--bg-1); border-radius: 3px; padding: 1px 5px; font-family: 'Consolas', monospace; font-size: 13px; }
 .msg-text strong { font-weight: 700; }
 .msg-group .msg-edited,
@@ -79,7 +79,7 @@
 .btn-edit-cancel, .btn-edit-save { padding: 4px 12px; border: none; border-radius: var(--r-sm); font-size: 12px; font-weight: 600; font-family: inherit; cursor: pointer; }
 .btn-edit-cancel { background: var(--bg-5); color: var(--text-2); margin-right: 4px; }
 .btn-edit-cancel:hover { background: var(--bg-4); }
-.btn-edit-save { background: var(--brand); color: white; }
+.btn-edit-save { background: var(--brand-ink); color: var(--text-on-solid); }
 .btn-edit-save:hover { background: var(--brand-dark); }
 
 /* TYPING */
@@ -126,7 +126,7 @@
 .msg-input-btn.send:active { transform: scale(0.92); }
 .msg-input-btn.send:disabled,
 .msg-input-btn.send.sending { opacity: 0.5; cursor: not-allowed; transform: none; }
-.msg-input-btn.send.send-has-content { color: var(--brand); background: var(--brand-subtle); filter: none; }
+.msg-input-btn.send.send-has-content { color: var(--brand-ink); background: var(--brand-subtle); filter: none; }
 textarea.msg-input { flex: 1; min-width: 0; min-height: 38px; max-height: 180px; padding: 9px 4px; resize: none; border: none; outline: none; background: transparent; color: var(--text-1); font-family: inherit; font-size: 14px; line-height: 1.45; box-shadow: none !important; }
 textarea.msg-input::placeholder { color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 textarea.msg-input:disabled { cursor: not-allowed; opacity: .65; }

@@ -51,7 +51,7 @@ const registryApiFetch = vi.fn();
 
 beforeEach(() => {
   stopSoundboard(); closeSoundboardPanel();
-  document.body.innerHTML = '<div class="chat-area"></div>';
+  document.body.innerHTML = '<div class="main-content"></div>';
   registryApiFetch.mockReset();
 
   // ── ÜRETİM KOŞULU: global `apiFetch` YOK ──────────────────────────────────

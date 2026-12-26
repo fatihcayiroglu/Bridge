@@ -11,6 +11,7 @@
   import type { SettingsStore } from '../stores/settingsStore';
   import { watchUnsaved } from '../unsaved.ts';
   import { BridgeRegistry } from '../../bridge-registry.js';
+  import FilePick from '../../ui/FilePick.svelte';
   import TranscriptionSettings from '../../voice/transcription/TranscriptionSettings.svelte';
   let gameActivityOpen = $state(false);
   let listeningActivityOpen = $state(false);
@@ -228,6 +229,18 @@
       if (seq === portableRequestSeq) portableApplyError = t('privacy_portable_apply_error', 'Profil içe aktarılamadı. Yeniden deneyin.');
     } finally {
       if (seq === portableRequestSeq) applyingPortable = false;
+    }
+  }
+
+  function fieldName(field: string): string {
+    switch (field) {
+      case 'displayName': return t('mkt_pub_name', 'Görünen ad');
+      case 'bio': return t('privacy_field_bio');
+      case 'website': return t('privacy_field_website');
+      case 'pronouns': return t('privacy_field_pronouns');
+      case 'avatarColor': return t('privacy_field_avatar_color');
+      case 'bannerColor': return t('privacy_field_banner_color');
+      default: return field;
     }
   }
 
@@ -452,22 +465,14 @@
     </p>
   </div>
 
-  <!-- ── Toggle satırları ───────────────────────────────────────────────── -->
-  <div class="toggle-row" role="group" aria-label={t('attr_okundu_bilgisi_c68bf07', "Okundu bilgisi")}>
+  <!-- Not a choice (owner decision M9 is open), so it is said and not drawn as a switch. -->
+  <div class="toggle-row">
     <div class="toggle-info">
       <span class="toggle-title">{t('markup_okundu_bilgisi_67a0a02', "Okundu Bilgisi")}</span>
-      <span class="toggle-desc">{t('priv_read_receipts', 'DM\'lerde mesajların okunduğunu göster')}</span>
+      <span class="toggle-desc" data-testid="read-receipts-state">{t('priv_read_unavailable')}</span>
     </div>
-    <button
-      class="toggle-btn"
-      disabled
-      aria-pressed="true"
-      aria-label={t('priv_read_locked', 'Okundu bilgisi henüz değiştirilemiyor')}
-    >
-      <span class="toggle-knob"></span>
-    </button>
+    <span class="ui-badge ui-badge--on">{t('priv_always_on')}</span>
   </div>
-  <p class="field-note">{t('priv_read_unavailable', 'Okundu bilgisi için sunucu tarafında kullanıcı tercihi henüz yok.')}</p>
 
   <div class="toggle-row" role="group" aria-label={t('priv_online_label', 'Çevrimiçi durumu')}>
     <div class="toggle-info">
@@ -477,47 +482,51 @@
     <button
       class="toggle-btn"
       class:on={onlineStatus}
-      aria-pressed={onlineStatus}
-      aria-label={t('priv_online_toggle', 'Çevrimiçi durumu {state}', { state: onlineStatus ? t('common_off', 'kapat') : t('common_on', 'aç') })}
+      role="switch" aria-checked={onlineStatus}
+      aria-label={t('priv_online_label', 'Çevrimiçi durumu')}
       onclick={() => { onlineStatus = !onlineStatus; }}
     >
       <span class="toggle-knob"></span>
     </button>
   </div>
 
-  <div class="toggle-row" role="group" aria-label={t('attr_veri_toplama_d6d503e', "Veri toplama")}>
+  <div class="toggle-row">
     <div class="toggle-info">
       <span class="toggle-title">{t('priv_anon_data', 'Anonim Kullanım Verisi')}</span>
-      <span class="toggle-desc">{t('priv_anon_share', 'Uygulamayı iyileştirmek için anonim veri paylaş')}</span>
+      <span class="toggle-desc" data-testid="usage-data-state">{t('priv_analytics_unavail')}</span>
     </div>
-    <button
-      class="toggle-btn"
-      disabled
-      aria-pressed="false"
-      aria-label={t('priv_anon_locked', 'Anonim veri tercihi henüz değiştirilemiyor')}
-    >
-      <span class="toggle-knob"></span>
-    </button>
+    <span class="ui-badge">{t('priv_not_collected')}</span>
   </div>
-  <p class="field-note">{t('priv_analytics_unavail', 'Bu kurulumda istemci kullanım analitiği tercihi bağlı değil.')}</p>
 
-  <div class="privacy-card" aria-labelledby="privacy-control-heading">
-    <div>
-      <h3 id="privacy-control-heading">{t("privacy_data_controls")}</h3>
-      <p class="field-note">{t("privacy_export_hint")}</p>
+  <section class="data-controls" aria-labelledby="privacy-control-heading">
+    <h3 id="privacy-control-heading">{t("privacy_data_controls")}</h3>
+
+    <div class="ui-card">
+      <h3>{t('privacy_export_title')}</h3>
+      <p class="ui-text">{t("privacy_export_hint")}</p>
+      <ul class="holds" id="privacy-export-holds">
+        <li><strong>{t('privacy_export_in')}</strong> {t('privacy_export_in_list')}</li>
+        <li><strong>{t('privacy_export_out')}</strong> {t('privacy_export_out_list')}</li>
+      </ul>
+      <div class="ui-actions"><button type="button" class="ui-btn" data-testid="personal-export" aria-describedby="privacy-export-holds" disabled={exporting} aria-busy={exporting} onclick={() => void exportMyData()}>
+        {exporting ? t("surface_haz_rlan_yor_aa7fb7") : t("surface_verilerimi_d_sa_aktar_86f34a")}
+      </button></div>
     </div>
-    <button type="button" class="btn btn--secondary" disabled={exporting} onclick={() => void exportMyData()}>
-      {exporting ? t("surface_haz_rlan_yor_aa7fb7") : t("surface_verilerimi_d_sa_aktar_86f34a")}
-    </button>
-    <button type="button" class="btn btn--secondary" disabled={exporting} data-testid="portable-identity-export"
-            onclick={() => void exportMyData(true)}>
-      {t('privacy_portable_export', 'Taşınabilir profilimi indir (JSON v1)')}
-    </button>
-    <p class="field-note">{t('privacy_portable_export_hint', 'Yalnızca profil alanlarını içerir; parola, e-posta ve mesajlar dahil değildir. Desteklenen profil alanları başka bir Bridge hesabına güvenli şekilde uygulanabilir; tam hesap ve topluluk taşıma henüz desteklenmiyor.')}</p>
-    <label class="field-label" for="portable-identity-file">{t('privacy_portable_preview_select', 'Taşınabilir profil dosyasını önizle (JSON v1)')}</label>
-    <input id="portable-identity-file" class="field-input" type="file" accept=".json,application/json"
-           data-testid="portable-identity-preview-file" disabled={previewingPortable || applyingPortable}
-           onchange={(event) => void previewPortableFile(event)} />
+
+    <div class="ui-card">
+      <h3>{t('privacy_portable_title')}</h3>
+      <p class="ui-text" id="privacy-portable-holds">{t('privacy_portable_export_hint', 'Yalnızca profil alanlarını içerir; parola, e-posta ve mesajlar dahil değildir. Desteklenen profil alanları başka bir Bridge hesabına güvenli şekilde uygulanabilir; tam hesap ve topluluk taşıma henüz desteklenmiyor.')}</p>
+      <div class="ui-actions"><button type="button" class="ui-btn" disabled={exporting} data-testid="portable-identity-export" aria-describedby="privacy-portable-holds"
+              onclick={() => void exportMyData(true)}>
+        {t('privacy_portable_export', 'Taşınabilir profilimi indir (JSON v1)')}
+      </button></div>
+    </div>
+
+    <div class="ui-card">
+    <h3>{t('privacy_import_title')}</h3>
+    <p class="ui-text" id="privacy-import-hint">{t('privacy_import_hint')}</p>
+    <FilePick id="portable-identity-file" label={t('privacy_portable_preview_select', 'Taşınabilir profil dosyasını önizle (JSON v1)')} accept=".json,application/json"
+      testid="portable-identity-preview-file" describedby="privacy-import-hint" disabled={previewingPortable || applyingPortable} onpick={(event) => void previewPortableFile(event)} />
     {#if previewingPortable}
       <p class="field-note">{t('privacy_portable_preview_loading', 'Dosyanın bütünlüğü kontrol ediliyor…')}</p>
     {/if}
@@ -530,7 +539,7 @@
       </p>
       <ul class="field-note">
         {#each portablePreview.fields.filter(field => field.changed) as field (field.field)}
-          <li>{field.field}: {field.current} → {field.proposed}</li>
+          <li>{fieldName(field.field)}: {field.current || '—'} → {field.proposed || '—'}</li>
         {/each}
       </ul>
       {#if portableHasChanges}
@@ -546,10 +555,10 @@
           <label class="field-label" for="portable-import-phrase">
             {t('privacy_portable_apply_phrase', 'Onaylamak için IMPORT yazın.')}
           </label>
-          <input class="field-input" id="portable-import-phrase" autocomplete="off"
+          <input class="ui-input" id="portable-import-phrase" autocomplete="off"
                  data-testid="portable-identity-apply-phrase" bind:value={portableApplyPhrase}
                  disabled={applyingPortable} aria-describedby="portable-import-risk" />
-          <button class="btn btn--secondary" type="button"
+          <button class="ui-btn" type="button"
                   data-testid="portable-identity-apply"
                   disabled={!canApplyPortable}
                   onclick={() => void applyPortableProfile()}>
@@ -557,7 +566,7 @@
               ? t('privacy_portable_applying', 'Profil uygulanıyor…')
               : t('privacy_portable_apply', 'Profil değişikliklerini uygula')}
           </button>
-          <button class="btn btn--secondary" type="button" disabled={applyingPortable}
+          <button class="ui-btn" type="button" disabled={applyingPortable}
                   data-testid="portable-identity-apply-cancel"
                   onclick={resetPortableImport}>
             {t('cancel', 'İptal')}
@@ -575,15 +584,16 @@
         {t('privacy_portable_apply_success', 'Desteklenen profil alanları güncellendi. Güncel bilgileri görmek için profilinizi yeniden açın.')}
       </p>
     {/if}
-  </div>
+    </div>
+  </section>
 
   <div class="toggle-row" role="group" aria-label={t("privacy_ai_opt_in")}>
     <div class="toggle-info">
       <span class="toggle-title">{t("privacy_ai_opt_in")}</span>
       <span class="toggle-desc">{t('markup_ozetleme_ve_benzeri_ai_ozellikleri_icin_yerel_iz_994d61e', "Özetleme ve benzeri AI özellikleri için yerel izin. Varsayılan kapalıdır; bunu açmak tek başına veri göndermez.")}</span>
     </div>
-    <button type="button" class="toggle-btn" class:on={aiAssistance} aria-pressed={aiAssistance}
-            aria-label={aiAssistance ? t("surface_yapay_zeka_yard_m_n_kapat_6b0305") : t("surface_yapay_zeka_yard_m_n_ac_8580b4")}
+    <button type="button" class="toggle-btn" class:on={aiAssistance} role="switch" aria-checked={aiAssistance}
+            aria-label={t("privacy_ai_opt_in")}
             onclick={toggleAiAssistance}>
       <span class="toggle-knob"></span>
     </button>
@@ -593,8 +603,7 @@
   <!-- ── Kaydet ──────────────────────────────────────────────────────────── -->
   <div class="field-actions">
     <button
-      class="btn btn--primary"
-      class:btn--saved={saved}
+      class="ui-btn ui-btn--primary"
       disabled={saving || !dirty}
       onclick={save}
     >
@@ -617,7 +626,7 @@
     <p class="field-note" id="delete-account-hint">{t('privacy_delete_hint')}</p>
 
     {#if deleteStage === 'closed' || deleteStage === 'checking'}
-      <button type="button" class="btn btn--danger-outline" aria-describedby="delete-account-hint" data-testid="delete-account-start"
+      <button type="button" class="ui-btn ui-btn--danger" aria-describedby="delete-account-hint" data-testid="delete-account-start"
               disabled={deleteStage === 'checking'} onclick={() => void startDeletion()}>
         {deleteStage === 'checking' ? t('privacy_delete_checking') : t('privacy_delete_start')}
       </button>
@@ -628,14 +637,14 @@
           <li>{blockerText(blocker)}</li>
         {/each}
       </ul>
-      <button type="button" class="btn btn--secondary" data-testid="delete-account-cancel" onclick={cancelDeletion}>{t('cancel')}</button>
+      <button type="button" class="ui-btn" data-testid="delete-account-cancel" onclick={cancelDeletion}>{t('cancel')}</button>
     {:else}
       <form class="delete-form" onsubmit={(e) => { e.preventDefault(); void confirmDeletion(); }}>
         {#if passwordless}
           <p class="field-note" data-testid="delete-account-sso-note">{me?.companyAccount ? t('privacy_delete_sso_note') : t('privacy_delete_passkey_note')}</p>
         {:else}
           <label class="field-label" for="delete-account-password">{t('privacy_delete_password')}</label>
-          <input id="delete-account-password" class="field-input" type="password" autocomplete="current-password"
+          <input id="delete-account-password" class="ui-input" type="password" autocomplete="current-password"
                  bind:value={deletePassword} disabled={deleteStage === 'deleting'} data-testid="delete-account-password" />
         {/if}
         <label class="delete-ack">
@@ -643,10 +652,10 @@
           <span>{t('privacy_delete_ack')}</span>
         </label>
         <div class="delete-actions">
-          <button type="submit" class="btn btn--danger" disabled={!canConfirmDelete} data-testid="delete-account-confirm">
+          <button type="submit" class="ui-btn ui-btn--danger-solid" disabled={!canConfirmDelete} data-testid="delete-account-confirm">
             {deleteStage === 'deleting' ? t('privacy_delete_deleting') : t('privacy_delete_confirm')}
           </button>
-          <button type="button" class="btn btn--secondary" disabled={deleteStage === 'deleting'} data-testid="delete-account-cancel" onclick={cancelDeletion}>{t('cancel')}</button>
+          <button type="button" class="ui-btn" disabled={deleteStage === 'deleting'} data-testid="delete-account-cancel" onclick={cancelDeletion}>{t('cancel')}</button>
         </div>
       </form>
     {/if}
@@ -656,30 +665,32 @@
   </div>
   <!-- P8-07: on-device transcription opt-in (off by default). -->
   <TranscriptionSettings />
+  <div class="more">
   <!-- X-P8-D: game activity presence. Its code and its request load only when the user opens it. -->
   {#if gameActivityOpen}
     {#await import('../GameActivityControl.svelte') then mod}<mod.default />{/await}
   {:else}
-    <button type="button" class="btn btn--secondary" data-testid="game-activity-open" onclick={() => { gameActivityOpen = true; }}>{t('game_activity_title', 'Oyun etkinliği')}</button>
+    <button type="button" class="ui-btn" data-testid="game-activity-open" onclick={() => { gameActivityOpen = true; }}>{t('game_activity_title', 'Oyun etkinliği')}</button>
   {/if}
   <!-- P10-04: music presence, same lazy pattern (no request until opened). -->
   {#if listeningActivityOpen}
     {#await import('../ListeningActivityControl.svelte') then mod}<mod.default />{/await}
   {:else}
-    <button type="button" class="btn btn--secondary" data-testid="listening-activity-open" onclick={() => { listeningActivityOpen = true; }}>{t('listening_activity_title', 'Dinleme etkinliği')}</button>
+    <button type="button" class="ui-btn" data-testid="listening-activity-open" onclick={() => { listeningActivityOpen = true; }}>{t('listening_activity_title', 'Dinleme etkinliği')}</button>
   {/if}
   <!-- What moderators decided about this account, and appeals against it. -->
   {#if appealsOpen}
     {#await import('../AppealsControl.svelte') then mod}<mod.default />{/await}
   {:else}
-    <button type="button" class="btn btn--secondary" data-testid="appeals-open" onclick={() => { appealsOpen = true; }}>{t('appeals_title')}</button>
+    <button type="button" class="ui-btn" data-testid="appeals-open" onclick={() => { appealsOpen = true; }}>{t('appeals_title')}</button>
   {/if}
   <!-- X-P8-D: game SDK grants (tokens a game holds). Same lazy pattern; renders nothing when the flag is off. -->
   {#if gameSdkOpen}
     {#await import('../GameSdkGrantsControl.svelte') then mod}<mod.default />{/await}
   {:else}
-    <button type="button" class="btn btn--secondary" data-testid="sdk-grants-open" onclick={() => { gameSdkOpen = true; }}>{t('sdk_grants_title')}</button>
+    <button type="button" class="ui-btn" data-testid="sdk-grants-open" onclick={() => { gameSdkOpen = true; }}>{t('sdk_grants_title')}</button>
   {/if}
+  </div>
 </section>
 
 <style>
@@ -736,6 +747,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 16px;
     padding: 14px 0;
     border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent);
   }
@@ -773,35 +785,17 @@
   /* Kaydet butonu */
   .field-actions { margin-top: 24px; display: flex; align-items: center; gap: 12px; }
 
-  .btn {
-    padding: 9px 20px;
-    border: none;
-    border-radius: 6px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: opacity 0.1s, background 0.1s;
-  }
-
-  .btn--primary {
-    background: var(--brand, #2d9cdb);
-    color: var(--text-on-solid);
-  }
-
-  .btn--primary:disabled { opacity: 0.45; cursor: not-allowed; }
-  .btn--primary:not(:disabled):hover { background: var(--brand-hover, #677bc4); }
-  .btn--saved   { background: var(--success) !important; }
-
   .field-error {
     font-size: 13px;
     color: var(--danger);
   }
 
-  .privacy-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 20px 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-surface); background: var(--bg-3); }
-  .privacy-card h3 { margin: 0 0 2px; font-size: 14px; color: var(--text-primary); }
-  .btn--secondary { background: var(--bg-4); color: var(--text-primary); border: 1px solid var(--border-strong); }
-  .btn--secondary:hover:not(:disabled) { background: var(--bg-hover); }
-  @media (max-width: 560px) { .privacy-card { align-items: stretch; flex-direction: column; } }
+  .data-controls { display: grid; gap: 12px; margin: 28px 0 20px; }
+  .data-controls > h3 { margin: 0; font-size: 16px; color: var(--text-primary); }
+  .holds { display: grid; gap: 4px; margin: 0; padding-inline-start: 18px; color: var(--text-2); font-size: 13.5px; line-height: 1.5; }
+  .holds strong { color: var(--text-primary); }
+  .more { display: grid; justify-items: start; gap: 8px; margin-top: 24px; }
+  .more > :global(:not(button)) { justify-self: stretch; min-width: 0; }
 
   /* Hesabı sil — geri alınamaz eylem, diğer ayarlardan görsel olarak ayrılır. */
   .danger-card { margin-top: 32px; padding: 16px; border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); border-radius: var(--radius-surface); background: color-mix(in srgb, var(--danger) 6%, var(--bg-3)); }
@@ -809,12 +803,6 @@
   .danger-card .field-note { margin-bottom: 12px; }
   .delete-blockers { margin: 0 0 12px; padding-left: 20px; font-size: 13px; color: var(--text-primary); }
   .delete-form { display: flex; flex-direction: column; gap: 10px; max-width: 360px; }
-  .field-input { padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-input); color: var(--text-primary); font-size: 14px; }
-  .field-input:focus { outline: none; border-color: var(--danger); }
-  .delete-ack { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-primary); cursor: pointer; }
+  .delete-ack { display: flex; min-height: 24px; align-items: center; gap: 8px; font-size: 13px; color: var(--text-primary); cursor: pointer; }
   .delete-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  .btn--danger { background: var(--danger); color: var(--text-on-solid); }
-  .btn--danger:disabled { opacity: .45; cursor: not-allowed; }
-  .btn--danger-outline { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
-  .btn--danger-outline:disabled { opacity: .6; cursor: progress; }
 </style>

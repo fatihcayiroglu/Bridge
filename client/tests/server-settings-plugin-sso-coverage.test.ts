@@ -26,6 +26,15 @@ describe('PluginTab behavior', () => {
     expect(link.getAttribute('rel')).toContain('noopener');
   });
 
+  it('describes the plugins that come with Bridge in the language of the reader', async () => {
+    apiMock = vi.fn(async () => response(true, ['auto-role', 'welcome-bot', 'word-filter'].map((id) => ({ id, name: id, description: 'as shipped' }))));
+    render(PluginTab);
+    await waitFor(() => expect(document.body.textContent).toContain(t('plugin_auto_role_about')));
+    expect(document.body.textContent).toContain(t('plugin_welcome_bot_about'));
+    expect(document.body.textContent).toContain(t('plugin_word_filter_about'));
+    expect(document.body.textContent).not.toContain('as shipped');
+  });
+
   it('shows explicit empty state for an empty plugin inventory', async () => {
     apiMock = vi.fn(async () => response(true, [])); render(PluginTab);
     await waitFor(() => expect(document.body.textContent).toContain('Yüklü plugin bulunamadı'));

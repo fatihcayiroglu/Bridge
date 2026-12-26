@@ -1027,7 +1027,7 @@ impl ClientView {
         if self.person(Some(user)).is_some() {
             let now = self.state.volume_of(user);
             items.extend(VOLUMES.map(|percent| {
-                let words = [("percent", &*percent.to_string())];
+                let words = [("percent", &*i18n::percent(percent, 0))];
                 let name = i18n::tf(Msg::PersonVolume, &words);
                 let user = user.to_string();
                 Item::new(

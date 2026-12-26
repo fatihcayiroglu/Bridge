@@ -1,6 +1,7 @@
 <!-- client/js/core/server-settings/tabs/WebhookTab.svelte -->
 <!-- ADR-0008 Faz 2 — server-settings.ts openWebhookManager → Svelte 5 Runes  -->
 <script lang="ts">
+  import { confirmProductAction } from '../../product-dialog.ts';
   import { t } from '../../i18n/reactive.svelte.ts';
   import { getCurrentServerFromRegistry, isStillCurrentServer } from '../stores/serverSettingsStore';
   import { getAPI, currentServerChannels } from '../../globals.js';
@@ -123,7 +124,10 @@
   }
 
   // ── Delete ─────────────────────────────────────────────────────────────────
-  async function deleteWebhook(channelId: string, webhookId: string): Promise<void> {
+  async function deleteWebhook(channelId: string, webhookId: string, name: string): Promise<void> {
+    if (!assertChannelInCurrentServer(channelId)) return;
+    if (!await confirmProductAction({ title: t('delete'), message: t('webhook_delete_confirm_named', undefined, { name }), confirmLabel: t('delete'), tone: 'danger' })) return;
+    // The question was open for a while: still the same server?
     if (!assertChannelInCurrentServer(channelId)) return;
     try {
       const r = await apiFetch(
@@ -224,7 +228,8 @@
             <button
               type="button"
               class="btn btn-sm btn-danger"
-              onclick={() => void deleteWebhook(wh.channelId, wh._id)}
+              aria-label={`${t('delete')}: ${wh.name}`}
+              onclick={() => void deleteWebhook(wh.channelId, wh._id, wh.name)}
             >{t('delete')}</button>
           </div>
         </div>

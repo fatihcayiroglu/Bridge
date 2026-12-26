@@ -355,7 +355,7 @@ impl ClientView {
             });
             let until = until.map(|until| {
                 let at = match until - now < 24. * HOUR {
-                    true => crate::social::view::when(until as i64),
+                    true => date_of(until as i64),
                     false => moment(until),
                 };
                 small_words(i18n::tf(Msg::NoticesSilentUntil, &[("time", &at)]))

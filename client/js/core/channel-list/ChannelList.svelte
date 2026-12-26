@@ -178,7 +178,7 @@
     padding: 6px 12px;
     border: 0;
     border-radius: var(--radius-md, 8px);
-    background: var(--brand);
+    background: var(--brand-ink);
     color: var(--text-on-solid);
     font-size: var(--text-xs, 11px);
     font-weight: 650;

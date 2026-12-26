@@ -191,7 +191,7 @@
   h3 { margin: 16px 0 6px; }
   .btn { padding: 7px 14px; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
-  .btn--primary { border: 0; background: var(--brand); color: var(--text-on-solid); }
+  .btn--primary { border: 0; background: var(--brand-ink); color: var(--text-on-solid); }
   .btn--secondary { background: var(--bg-4); color: var(--text-primary); border: 1px solid var(--border-strong); }
   .btn--secondary:hover:not(:disabled) { background: var(--bg-hover); }
   .field-error { font-size: 13px; color: var(--danger); }

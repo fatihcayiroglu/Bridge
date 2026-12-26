@@ -21,7 +21,7 @@ use crate::messaging::ConvKey;
 use crate::press::Press;
 use crate::state::{AppState, Command};
 use crate::theme::{self, Paint};
-use crate::ui::{ClientView, now_ms};
+use crate::ui::{ClientView, date_of, now_ms};
 
 fn coming_label(coming: Coming) -> Msg {
     match coming {
@@ -112,6 +112,7 @@ pub(super) fn state_of<T>(
     }
 }
 
+/// As it is typed into a field and read back from it. What is only shown is [`date_of`].
 pub(crate) fn when(ms: i64) -> String {
     let at = chrono::DateTime::from_timestamp_millis(ms).unwrap_or_default();
     let here = at.with_timezone(&chrono::Local);
@@ -341,10 +342,10 @@ impl ClientView {
         };
         let reminder = item
             .remind_at
-            .map(|at| format!("{}: {}", t(Msg::Reminder), when(at)));
+            .map(|at| format!("{}: {}", t(Msg::Reminder), date_of(at)));
         let reminded = item
             .reminded_at
-            .map(|at| i18n::tf(Msg::RemindedAt, &[("date", &when(at))]));
+            .map(|at| i18n::tf(Msg::RemindedAt, &[("date", &date_of(at))]));
         let mut actions = row();
         if !item.unavailable {
             actions = actions.child(button("open", Msg::SavedOpen, |v, id, cx| {
@@ -482,7 +483,7 @@ impl ClientView {
     fn post_row(&self, post: &Thread, can_manage: bool, cx: &Context<Self>) -> AnyElement {
         let count = post.message_count.to_string();
         let replies = i18n::tf(Msg::ForumReplies, &[("count", &count)]);
-        let active = when(post.last_message_at as i64);
+        let active = date_of(post.last_message_at as i64);
         // Read aloud, the signs are words.
         let mut said = vec![post.name.clone()];
         let mut title = String::new();
@@ -677,7 +678,7 @@ impl ClientView {
         };
         let mut about = vec![t(state).to_string(), count(total)];
         if let Some(at) = poll.expires_at {
-            about.push(i18n::tf(Msg::PollEnds, &[("date", &when(at))]));
+            about.push(i18n::tf(Msg::PollEnds, &[("date", &date_of(at))]));
         }
         let results = poll.options.iter().map(|o| {
             let percent = (o.vote_count * 100 + total / 2).checked_div(total);
@@ -1066,7 +1067,7 @@ impl ClientView {
     fn later_row(&self, message: &ScheduledMessage, cx: &Context<Self>) -> AnyElement {
         let channel = self.state.channel(&message.channel_id);
         let channel = channel.map_or(String::new(), |c| format!(" · #{}", c.name));
-        let about = format!("{}{channel}: {}", when(message.send_at), message.content);
+        let about = format!("{}{channel}: {}", date_of(message.send_at), message.content);
         let id = message.id.clone();
         let key = format!("later-cancel-{id}");
         let failed = message.failed_at.is_some();

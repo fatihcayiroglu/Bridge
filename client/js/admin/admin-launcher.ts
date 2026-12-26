@@ -4,6 +4,7 @@
 // is loaded only after an authorised user explicitly opens it.
 
 import { BridgeRegistry } from '../core/bridge-registry.ts';
+import { t } from '../core/i18n/index.ts';
 import { createLogger } from '../core/logger.ts';
 
 const log = createLogger('AdminLauncher');
@@ -20,7 +21,7 @@ function owner(): Promise<typeof import('./admin-svelte.ts')> {
 
 export async function openAdminDashboard(): Promise<void> {
   try { (await owner()).openAdminDashboard(); }
-  catch { void BridgeRegistry.call('toast', 'Admin paneli yüklenemedi. Tekrar deneyin.', 'error'); }
+  catch { void BridgeRegistry.call('toast', t('adm_load_failed'), 'error'); }
 }
 
 export async function closeAdminDashboard(): Promise<void> {

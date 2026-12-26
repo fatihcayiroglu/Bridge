@@ -791,7 +791,7 @@ describe('DiscoverPanel — production boundary hardening', () => {
     expect(screen.queryByText('Duplicate must lose')).not.toBeInTheDocument();
     expect(screen.getByText('Minimal Server')).toBeInTheDocument();
     expect(document.querySelector('.discover-card-counts')?.textContent)
-      .toContain((1_000_000_000).toLocaleString());
+      .toContain((1_000_000_000).toLocaleString('tr'));
     expect(document.querySelectorAll('.discover-tag')).toHaveLength(3);
     expect(document.querySelector('.badge-verified')).toBeNull();
     expect(document.querySelector('.badge-boost')?.textContent).toContain('L100');
@@ -1142,7 +1142,7 @@ describe('DiscoverPanel — bounded collections and realtime validation', () => 
     render(DiscoverPanel);
     await openPanel();
     await waitFor(() => expect(document.querySelectorAll('.featured-card')).toHaveLength(100));
-    expect(document.querySelector('.discover-hero-sub')?.textContent).toContain((1000).toLocaleString());
+    expect(document.querySelector('.discover-hero-sub')?.textContent).toContain((1000).toLocaleString('tr'));
     expect(screen.queryByText('Featured 100')).not.toBeInTheDocument();
   });
 

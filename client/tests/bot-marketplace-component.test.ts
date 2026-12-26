@@ -44,6 +44,30 @@ describe('BotMarketplace dormant all-source surface', () => {
     expect(install).toBeDisabled();
   });
 
+  it('describes the examples that come with Bridge in the language of the reader, and nobody else who uses their names', async () => {
+    const more = { category: 'utility', tags: ['seeded'], description: 'as seeded', longDescription: 'long as seeded', rating: 0, installs: 0, avatar: '🤖', commands: [], featured: false };
+    const added = [
+      { ...more, id: 'bridgebot', name: 'BridgeBot', author: 'Bridge Team' },
+      { ...more, id: 'pollbot', name: 'PollBot', author: 'Bridge Community' },
+      { ...more, id: 'bridgebot-2', name: 'Copy', author: 'Bridge Team', description: 'written by its author' },
+    ];
+    catalog.push(...added);
+    try {
+      render(BotMarketplace);
+      await waitFor(() => expect(document.body.textContent).toContain(t('botx_bridgebot')));
+      expect(document.body.textContent).toContain(t('botx_pollbot'));
+      expect(document.body.textContent).toContain('written by its author');
+      expect(document.body.textContent).not.toContain('as seeded');
+      for (const [name, long] of [['BridgeBot', 'botx_bridgebot_long'], ['PollBot', 'botx_pollbot_long']] as const) {
+        const card = [...document.querySelectorAll('.mp-card')].find((one) => one.textContent!.includes(name))!;
+        const details = [...card.querySelectorAll('button')].find((one) => one.textContent!.includes(t('markup_detaylar_2638108')))!;
+        await fireEvent.click(details);
+        await waitFor(() => expect(document.body.textContent).toContain(long === 'botx_bridgebot_long' ? t('botx_bridgebot_long') : t('botx_pollbot_long')));
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      }
+    } finally { catalog.splice(-added.length); }
+  });
+
   it('filters by search/category, exposes plugin tab, opens detail, and uses Escape ownership', async () => {
     const onClose = vi.fn();
     render(BotMarketplace, { props: { onClose, initialTab: 'all' } });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { t } from '../js/core/i18n/index.ts';
+import { setLocale, t } from '../js/core/i18n/index.ts';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { BridgeRegistry, type AnyFn } from '../js/core/bridge-registry.ts';
 import HealthTab from '../js/core/server-settings/tabs/HealthTab.svelte';
@@ -39,6 +39,30 @@ describe('Server health admin UX', () => {
     expect(document.body.textContent).toContain('Veri hizmeti');
     expect(document.body.textContent).toContain('Çalışıyor');
     expect(document.body.textContent).toContain('Ses ve ekran paylaşımı');
+  });
+
+  it('says what the server measured in the language of the person, never in the words the server sent', async () => {
+    const services = [
+      { key: 'database', label: 'SRV', status: 'unavailable', detail: 'SRV' }, { key: 'uploads', label: 'SRV', status: 'operational', detail: 'SRV' },
+      { key: 'protected_uploads', label: 'SRV', status: 'unavailable', detail: 'SRV' }, { key: 'realtime', label: 'SRV', status: 'operational', detail: 'SRV', count: 7 },
+      { key: 'voice', label: 'SRV', status: 'degraded', detail: 'SRV', reason: 'stun' }, { key: 'something_new', label: 'Tides', status: 'operational', detail: 'High water' },
+    ];
+    await setLocale('en');
+    apiFetch.mockResolvedValue(new Response(JSON.stringify({ checkedAt: 1, overall: 'unavailable', services })));
+    render(HealthTab);
+    await waitFor(() => expect(document.querySelectorAll('.service')).toHaveLength(6));
+    const said = document.querySelector('.service-list')!.textContent!;
+    expect(said).not.toContain('SRV');
+    for (const text of ['The database is not answering right now.', 'The storage can be reached.', 'The storage cannot be reached.', 'Active connections: 7', 'No relay (TURN) is set up', 'Tides', 'High water']) expect(said).toContain(text);
+    cleanup();
+    for (const [reason, text] of [['sfu', 'server (SFU) is ready'], ['turn', 'relay (TURN) is ready'], [undefined, 'state of the voice server is unknown']] as const) {
+      apiFetch.mockResolvedValue(new Response(JSON.stringify({ checkedAt: 1, overall: 'degraded', services: [{ key: 'voice', label: 'SRV', status: 'degraded', detail: 'SRV', reason }, { key: 'realtime', label: 'SRV', status: 'unavailable', detail: 'SRV' }, { key: 'database', label: 'SRV', status: 'operational', detail: 'SRV' }] })));
+      render(HealthTab);
+      await waitFor(() => expect(document.body.textContent).toContain(text));
+      expect(document.body.textContent).toContain('No word from the connection service.');
+      cleanup();
+    }
+    await setLocale('tr');
   });
 
   it('403 durumunu sessiz boş listeye çevirmez', async () => {

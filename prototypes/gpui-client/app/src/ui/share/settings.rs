@@ -69,7 +69,7 @@ pub(super) fn why_words(why: Why) -> String {
 }
 
 fn mbit(kbps: u32) -> String {
-    format!("{:.1}", f64::from(kbps) / 1000.)
+    i18n::number(f64::from(kbps) / 1000., 1)
 }
 
 fn note(words: String) -> gpui::Div {
@@ -374,7 +374,10 @@ impl ClientView {
         });
         let load = plan.load().map(|part| {
             let part = (part * 100.).ceil();
-            note(i18n::tf(Msg::ShareLoad, &[("part", &format!("{part:.0}"))]))
+            note(i18n::tf(
+                Msg::ShareLoad,
+                &[("part", &i18n::percent(part, 0))],
+            ))
         });
         let codec = self.state.share_how.advanced;
         let codec = codec.then(|| {

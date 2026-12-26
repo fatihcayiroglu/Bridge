@@ -5278,3 +5278,108 @@ In Turkish, as it was given.
 > Continue autonomously without asking for routine decisions or stopping after individual milestones.
 > Resolve discovered defects within the existing scope. Document genuine external blockers and continue independent work.
 > The objective is a complete, reliable, secure and production-quality Bridge implementation—not endless visual refinement or feature expansion.
+
+## 38. Defects of the application-wide audit, then the rest of the roadmap (2026-12-27)
+
+> Continue Bridge development. Address the following defects discovered during the latest application-wide visual and functional audit.
+> Do not introduce new product features or unnecessarily redesign completed screens.
+> 1. Privacy and data portability
+>
+> * Fix the severely compressed and overlapping Data Controls layout.
+> * Arrange personal data export, portable profile download and profile import into readable, responsive sections.
+> * Ensure file selectors and action buttons fit small screens.
+> * Clearly explain what is included and excluded from exported data.
+> * Verify export/import authorization, validation and account isolation.
+> * Complete the existing read-receipt preference end to end if required by the approved roadmap. Otherwise, accurately communicate its unavailable status.
+> * Verify online-status privacy and anonymous analytics preferences.
+>
+> 2. Localization and text rendering
+>
+> * Fix the literal `Audio &amp; video devices` heading.
+> * Fix Turkish weekday names appearing in English analytics.
+> * Audit HTML entity encoding and double escaping throughout the application.
+> * Remove unintended mixed-language application strings.
+> * Localize dates, times, weekdays, numbers, error messages and accessibility labels.
+> * Verify all ten supported languages: TR, EN, DE, FR, ES, PT, RU, JA, KO and ZH.
+> * Preserve publisher-authored and user-generated content in its original language.
+>
+> 3. Mobile and responsive layouts
+>
+> * Fix Marketplace horizontal overflow at 320px.
+> * Ensure all navigation tabs and filters remain accessible.
+> * Fix clipped buttons and footer actions in the voice diagnostics panel.
+> * Ensure dialogs work correctly in short landscape viewports.
+> * Prevent sticky headers and footers from covering scrollable content.
+> * Handle long usernames, server names and translations.
+> * Test browser zoom, OS scaling, HiDPI and mobile safe areas.
+>
+> 4. Soundboard and media diagnostics
+>
+> * Fix overlapping labels, icons and placeholder text in the Soundboard search field.
+> * Improve control alignment and consistent spacing.
+> * Verify search, favorites, pagination, volume and playback controls.
+> * Clearly indicate microphone permission, connection and device availability states.
+> * Ensure failed or unavailable measurements are not presented as successful results.
+> * Preserve privacy: never record or upload diagnostic audio without explicit authorization.
+>
+> 5. Server analytics
+>
+> * Do not display a most active day or hour when there is no activity.
+> * Distinguish zero activity from unavailable data.
+> * Verify chart calculations, date boundaries, time zones and localization.
+> * Validate CSV exports and server-side authorization.
+> * Avoid fabricated statistics or misleading charts.
+>
+> 6. Server administration
+>
+> * Modernize community portability forms using existing Bridge design components.
+> * Improve signed snapshot import/export feedback and error handling.
+> * Verify signature validation, authorization and import boundaries.
+> * Audit AutoMod, reaction roles, webhooks, moderation, raid protection and appeals.
+> * Verify that destructive administrative actions require appropriate authorization and confirmation.
+> * Ensure all visible buttons have working implementations or accurately communicate their unavailable state.
+>
+> 7. Application-wide consistency
+>
+> * Standardize buttons, inputs, cards, dialogs, typography and spacing.
+> * Fix clipped content, unnecessary horizontal scrolling and inconsistent visual hierarchy.
+> * Improve loading, empty, disabled, success and error states.
+> * Verify keyboard navigation, focus management, screen-reader accessibility and color contrast.
+> * Preserve Bridge's existing visual identity.
+> * Apply equivalent fixes to native GPUI wherever the same defects exist.
+>
+> 8. Testing and continuation
+> Run functional and visual regression tests across:
+>
+> * All ten supported languages.
+> * All existing themes.
+> * Mobile, tablet, desktop, 4K and 8K viewports.
+> * Chromium, Firefox, WebKit and native GPUI where applicable.
+>
+> Do not rely exclusively on screenshots. Verify actual functionality and server-side enforcement.
+> Maintain zero compilation errors and zero Clippy warnings. Never weaken security checks, tests or acceptance criteria.
+> Keep mediasoup 3.34.0, preserve MEDIA-11 thresholds, retain Rust/GPUI as the primary desktop architecture and keep Electron in maintenance mode.
+> Preserve existing work and monitor disk usage. Clean only regenerable build caches.
+> Commit and push verified changes to `feat/p7-p10-continuation`. Respect existing main-branch merge approval requirements.
+> After resolving these defects, immediately resume all remaining approved P7–P10 requirements.
+> Continue autonomously without requesting routine decisions. Fix additional issues discovered within the existing product scope, document genuine blockers and continue independent work.
+
+## 39. The Soundboard, before the roadmap goes on (2026-12-27)
+
+> Complete the remaining Soundboard responsive design and functionality fixes before continuing the Bridge roadmap.
+>
+> * Fix the empty-looking top-right button. Ensure its icon, label, accessible name and enabled/disabled state are correct.
+> * Fix clipped category navigation on 320px screens.
+> * Ensure horizontal scrolling is discoverable and all categories remain accessible.
+> * Improve icon and secondary text contrast across all supported themes.
+> * Verify search, favorites, recent sounds, frequently used sounds and server categories.
+> * Verify volume adjustment, mute, playback and existing sound upload permissions.
+> * Prevent overlapping playback, unauthorized playback and resource leaks according to the existing product rules.
+> * Ensure the Soundboard does not obstruct chat navigation or message composition.
+> * Validate portrait and landscape layouts, touch controls and keyboard accessibility.
+> * Test all ten supported languages and equivalent native GPUI functionality.
+> * Add regression tests for confirmed defects.
+>
+> Do not introduce unrelated features or redesign completed components.
+> After completing these fixes, immediately resume the remaining approved P7–P10 requirements. Preserve all previous architectural decisions, security controls and acceptance criteria.
+> Continue autonomously, test, commit and push verified changes without stopping for routine approvals. Respect main-branch merge authorization requirements.

@@ -118,7 +118,7 @@ SAML_ISSUER=https://bridge.example.com</pre>
     border-radius: 4px;
     font-size: 11px;
   }
-  .sso-link  { color: var(--brand, #2d9cdb); }
+  .sso-link  { color: var(--brand-ink); }
   .sso-info {
     background: var(--bg-3);
     border-radius: 8px;

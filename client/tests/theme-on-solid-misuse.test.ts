@@ -268,7 +268,7 @@ describe('`--text-on-solid` TON olarak yalnız solid dolgu içinde kullanılır 
     expect(wizard).not.toMatch(TINT);
     expect(wizard).toMatch(/\.ow-dot::before\s*\{[^}]*color-mix\(in srgb, var\(--text-primary\) 30%/);
     // Birincil eylem uygulamanın geri kalanıyla aynı marka dolgusudur (turuncu→mor gradyan değil).
-    expect(wizard).toMatch(/\.ow-btn-primary\s*\{[^}]*background:\s*var\(--brand\)/);
+    expect(wizard).toMatch(/\.ow-btn-primary\s*\{[^}]*background:\s*var\(--brand(?:-ink)?\)/);
   });
 
   it('ilk açılış kartı SABİT KOYU gradyan taşımaz (açık temada başlık görünmezdi)', () => {

@@ -114,8 +114,8 @@
   white-space: nowrap;
 }
 .ctx-item:hover {
-  background: var(--brand);
-  color: #fff;
+  background: var(--brand-ink);
+  color: var(--text-on-solid);
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -167,7 +167,7 @@
   font-weight: 600; cursor: pointer; font-family: inherit; transition: all .15s;
 }
 .gs-tab:hover  { background: var(--bg-4); color: var(--text-2); }
-.gs-tab.active { background: var(--brand); color: #fff; }
+.gs-tab.active { background: var(--brand-ink); color: var(--text-on-solid); }
 
 .gs-quick-filters {
   display: flex; align-items: center; gap: 6px;
@@ -179,8 +179,8 @@
   color: var(--text-2); font-size: 11px; font-weight: 600;
   cursor: pointer; font-family: inherit; transition: all .15s;
 }
-.gs-qf:hover  { border-color: var(--brand); color: var(--brand); }
-.gs-qf.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+.gs-qf:hover  { border-color: var(--brand); color: var(--brand-ink); }
+.gs-qf.active { background: var(--brand-ink); border-color: var(--brand); color: var(--text-on-solid); }
 .gs-qf-clear  { color: var(--red); border-color: var(--red); }
 .gs-qf-clear:hover { background: var(--red); color: #fff; }
 
@@ -192,12 +192,12 @@
 .gs-chip {
   display: inline-flex; align-items: center; gap: 4px;
   background: var(--brand-subtle, rgba(79,142,247,.15));
-  color: var(--brand); border-radius: 12px;
+  color: var(--brand-ink); border-radius: 12px;
   padding: 2px 8px; font-size: 12px; font-weight: 600;
 }
 .gs-chip button {
   background: none; border: none; cursor: pointer;
-  color: var(--brand); font-size: 14px; line-height: 1;
+  color: var(--brand-ink); font-size: 14px; line-height: 1;
   padding: 0; opacity: .7;
 }
 .gs-chip button:hover { opacity: 1; }
@@ -236,7 +236,7 @@
 .gs-date-sep { color: var(--text-3); font-size: 14px; }
 .gs-date-picker button {
   margin-left: auto; padding: 4px 12px; border-radius: 6px;
-  background: var(--brand); border: none; color: #fff;
+  background: var(--brand-ink); border: none; color: var(--text-on-solid);
   font-size: 12px; cursor: pointer; font-family: inherit;
 }
 
@@ -249,7 +249,7 @@
 .gs-hint { font-size: 12px; color: var(--text-3); }
 .gs-hint code {
   background: var(--bg-4); padding: 1px 5px; border-radius: 4px;
-  font-size: 11px; color: var(--brand);
+  font-size: 11px; color: var(--brand-ink);
 }
 .gs-section-label {
   padding: 6px 16px 4px; font-size: 11px; font-weight: 700;
@@ -272,7 +272,7 @@
 }
 .gs-msg-content { white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .gs-sender    { color: var(--text-1); }
-.gs-msg-ch    { font-size: 11px; color: var(--brand); font-weight: 600; }
+.gs-msg-ch    { font-size: 11px; color: var(--brand-ink); font-weight: 600; }
 .gs-msg-date  { font-size: 11px; color: var(--text-3); font-weight: 400; }
 .gs-att-badge { font-size: 12px; }
 .gs-badge     { font-size: 11px; color: var(--text-3); background: var(--bg-4); padding: 1px 6px; border-radius: 10px; flex-shrink: 0; }
@@ -284,7 +284,7 @@
   padding: 4px 6px; border-radius: 4px; flex-shrink: 0;
 }
 .gs-action-btn:hover { background: var(--bg-5); }
-.gs-hl { background: rgba(79,142,247,.25); color: var(--brand); border-radius: 2px; }
+.gs-hl { background: rgba(79,142,247,.25); color: var(--brand-ink); border-radius: 2px; }
 .gs-avatar.sm { width: 24px; height: 24px; font-size: 9px; }
 
 /* ── Sayfalama ──────────────────────────────────────────── */
@@ -299,7 +299,7 @@
   cursor: pointer; color: var(--text-2); font-family: inherit;
   transition: all .15s;
 }
-.gs-pagination button:hover:not(:disabled) { background: var(--brand); color: #fff; border-color: var(--brand); }
+.gs-pagination button:hover:not(:disabled) { background: var(--brand-ink); color: var(--text-on-solid); border-color: var(--brand); }
 .gs-pagination button:disabled { opacity: .35; cursor: not-allowed; }
 
 
@@ -358,9 +358,9 @@
   font-weight: 600; cursor: pointer; font-family: inherit; transition: all .15s;
 }
 .fn-btn:hover { background: var(--bg-3); color: var(--text-2); }
-.fn-btn.active { background: var(--brand); color: #fff; }
+.fn-btn.active { background: var(--brand-ink); color: var(--text-on-solid); }
 .fn-add { color: var(--green); }
-.fn-add:hover { background: var(--green); color: #fff; }
+.fn-add:hover { background: var(--success); color: var(--text-on-solid); }
 .friends-list { flex: 1; overflow-y: auto; }
 .friend-item {
   display: flex; align-items: center; gap: 12px;

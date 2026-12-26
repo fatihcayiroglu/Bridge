@@ -1317,7 +1317,8 @@ impl ClientView {
                         )
                     })
                     .child({
-                        let name = format!("{} {}%", tx(Msg::DrawOpacity), opacity_pct);
+                        let name =
+                            format!("{} {}", tx(Msg::DrawOpacity), i18n::percent(opacity_pct, 0));
                         self.press(
                             kit::button(name.clone(), kit::Look::Soft),
                             Press::new("draw-activity-opacity", name.clone()),

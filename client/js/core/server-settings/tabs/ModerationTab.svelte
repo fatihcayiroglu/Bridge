@@ -25,8 +25,9 @@
   Bu panel hiçbir kontrolü ATLAMAZ.
 -->
 <script lang="ts">
-  import { t } from '../../i18n/reactive.svelte.ts';
+  import { localeTag, t } from '../../i18n/reactive.svelte.ts';
   import { onMount } from 'svelte';
+  import { confirmProductAction } from '../../product-dialog.ts';
   import { apiFetch } from '../../api-fetch.js';
   import { getAPI } from '../../globals.js';
   import { getCurrentServerFromRegistry, isStillCurrentServer } from '../stores/serverSettingsStore';
@@ -125,7 +126,7 @@
 
   function whenOf(ts: unknown): string {
     const n = Number(ts);
-    return Number.isFinite(n) && n > 0 ? new Date(n).toLocaleString() : '';
+    return Number.isFinite(n) && n > 0 ? new Date(n).toLocaleString(localeTag()) : '';
   }
 
   function raidLevelLabel(level: RaidLevel): string {
@@ -257,10 +258,18 @@
     }
   }
 
+  /** The name of whoever was chosen; the id only when nobody here has it. */
+  function memberName(id: string): string {
+    const member = members.find((one) => String(one.userId ?? one._id ?? '') === id);
+    return member ? nameOf(member) : id;
+  }
+
   async function banUser(): Promise<void> {
     const id = targetId.trim();
     if (!id) { error = t("ui_kullanici_secin", "Kullanıcı seçin."); return; }
-    const ok = await run('ban', t('moderation_banned_id', '{id} yasaklandı.', { id }), () =>
+    const name = memberName(id);
+    if (!await confirmProductAction({ title: t('ban'), message: t('mod_ask_ban', undefined, { name }), warning: t('mod_ask_ban_warn'), confirmLabel: t('ban'), tone: 'danger' })) return;
+    const ok = await run('ban', t('moderation_banned_id', '{id} yasaklandı.', { id: name }), () =>
       apiFetch(`${getAPI()}/api/servers/${encodeURIComponent(serverId)}/bans`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -271,6 +280,9 @@
 
   async function unban(userId: string): Promise<void> {
     if (!userId) { error = t("ui_kullanici_kimligi_eksik", "Kullanıcı kimliği eksik."); return; }
+    const banned = bans.find((one) => String(one.userId ?? '') === userId);
+    const lift = t('mod_unban', 'Yasağı kaldır');
+    if (!await confirmProductAction({ title: lift, message: t('mod_ask_unban', undefined, { name: banned ? nameOf(banned) : userId }), confirmLabel: lift })) return;
     const ok = await run(`unban:${userId}`, t('audit_unban', 'Yasak kaldırıldı'), () =>
       apiFetch(`${getAPI()}/api/servers/${encodeURIComponent(serverId)}/bans/${encodeURIComponent(userId)}`,
         { method: 'DELETE' }));
@@ -280,7 +292,10 @@
   async function kickUser(): Promise<void> {
     const id = targetId.trim();
     if (!id) { error = t("ui_kullanici_secin", "Kullanıcı seçin."); return; }
-    const ok = await run('kick', t('moderation_kicked_id', '{id} sunucudan çıkarıldı.', { id }), () =>
+    const name = memberName(id);
+    const kick = t('markup_sunucudan_cikar_d2b7051', 'Sunucudan çıkar');
+    if (!await confirmProductAction({ title: kick, message: t('mod_ask_kick', undefined, { name }), warning: t('mod_ask_kick_warn'), confirmLabel: kick, tone: 'danger' })) return;
+    const ok = await run('kick', t('moderation_kicked_id', '{id} sunucudan çıkarıldı.', { id: name }), () =>
       apiFetch(`${getAPI()}/api/servers/${encodeURIComponent(serverId)}/members/${encodeURIComponent(id)}/kick`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -292,7 +307,7 @@
   async function timeoutUser(minutes: number): Promise<void> {
     const id = targetId.trim();
     if (!id) { error = t("ui_kullanici_secin", "Kullanıcı seçin."); return; }
-    await run('timeout', t('moderation_muted_minutes', '{id} {minutes} dakika susturuldu.', { id, minutes }), () =>
+    await run('timeout', t('moderation_muted_minutes', '{id} {minutes} dakika susturuldu.', { id: memberName(id), minutes }), () =>
       apiFetch(`${getAPI()}/api/servers/${encodeURIComponent(serverId)}/members/${encodeURIComponent(id)}/timeout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -302,6 +317,10 @@
 
   async function updateRaidProtection(change: { level: RaidLevel } | { clearLockdown: true }): Promise<void> {
     if (!canRaid || !raidStatus) return;
+    // Less protection is asked about, more of it is not.
+    const less = 'clearLockdown' in change || change.level === 'off';
+    const act = 'clearLockdown' in change ? t('raid_clear') : raidLevelLabel(change.level);
+    if (less && !await confirmProductAction({ title: t('raid_title'), message: t('raid_change_hint'), confirmLabel: act, tone: 'danger' })) return;
     const ok = await run('raid', t('raid_updated', 'Raid protection updated.'), () =>
       apiFetch(`${getAPI()}/api/servers/${encodeURIComponent(serverId)}/raid-protection`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change),
@@ -542,7 +561,7 @@
                 </div>
                 <button
                   type="button" class="mod-btn"
-                  disabled={busyId !== ''}
+                  disabled={busyId !== ''} aria-label={`${t('mod_unban', 'Yasağı kaldır')}: ${nameOf(ban)}`}
                   onclick={() => void unban(String(ban.userId ?? ''))}
                 >{t('mod_unban', 'Yasağı kaldır')}</button>
               </li>
@@ -612,7 +631,7 @@
 .mod-btn:hover:not(:disabled) { background: var(--bg-4); }
 .mod-btn:disabled { cursor: default; opacity: .55; }
 .mod-btn-warn   { color: var(--yellow); border-color: var(--yellow); }
-.mod-btn-danger { color: var(--danger); border-color: var(--danger); }
+.mod-btn-danger { color: var(--danger-text); border-color: var(--danger); }
 
 .mod-reports { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
 .mod-report { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-faint); }

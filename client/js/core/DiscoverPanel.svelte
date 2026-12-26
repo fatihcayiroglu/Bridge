@@ -541,7 +541,7 @@
       <div class="discover-hero-bg"></div>
       <div class="discover-hero-content">
         <h1 class="discover-hero-title">{t('disc_title', '🌉 Toplulukları Keşfet')}</h1>
-        <p class="discover-hero-sub">{t('discover_community_waiting_count', undefined, { count: allServers.length.toLocaleString() })}</p>
+        <p class="discover-hero-sub">{t('discover_community_waiting_count', undefined, { count: allServers.length.toLocaleString(localeTag()) })}</p>
         <div class="discover-searchbar-wrap">
           <span class="discover-search-icon">🔍</span>
           <input
@@ -599,9 +599,9 @@
     <!-- Trending stats bar -->
     {#if tab === 'trending' && !searching}
       <div class="discover-stats-bar">
-        <span><span class="online-dot">●</span> <strong>{totalOnline.toLocaleString()}</strong> {t('disc_online', 'çevrimiçi')}</span>
-        <span>👥 <strong>{totalMembers.toLocaleString()}</strong> {t('disc_total_members', 'toplam üye')}</span>
-        <span>🌐 <strong>{allServers.length.toLocaleString()}</strong> {t('ui_discover_community')}</span>
+        <span><span class="online-dot">●</span> <strong>{totalOnline.toLocaleString(localeTag())}</strong> {t('disc_online', 'çevrimiçi')}</span>
+        <span>👥 <strong>{totalMembers.toLocaleString(localeTag())}</strong> {t('disc_total_members', 'toplam üye')}</span>
+        <span>🌐 <strong>{allServers.length.toLocaleString(localeTag())}</strong> {t('ui_discover_community')}</span>
       </div>
     {/if}
 
@@ -703,7 +703,7 @@
                     {/if}
                   </div>
                   <div class="discover-card-counts">
-                    <span>👥 {(s.memberCount ?? 0).toLocaleString()}</span>
+                    <span>👥 {(s.memberCount ?? 0).toLocaleString(localeTag())}</span>
                     <span class="online-count" class:none={!s.onlineCount}>{t("ui_online_count", undefined, { count: (s.onlineCount ?? 0).toLocaleString(localeTag()) })}</span>
                   </div>
                 </div>
@@ -845,11 +845,10 @@
     width: 100%;
     padding: 12px 14px 12px 42px;
     border-radius: 10px;
-    border: none;
+    border: 1px solid var(--border-strong);
     font-size: 15px;
-    outline: none;
-    background: var(--text-on-solid);
-    color: var(--bg-4);
+    background: var(--bg-2);
+    color: var(--text-primary);
     box-sizing: border-box;
   }
 
@@ -913,7 +912,7 @@
     transition: all .15s;
   }
   .cat-chip.active {
-    background: var(--accent);
+    background: var(--brand-ink, var(--brand));
     color: var(--text-on-solid);
     font-weight: 700;
   }
@@ -1035,7 +1034,7 @@
     justify-content: center;
     /* Final21 UX: sabit açık gradyan (turuncu→turkuaz) + temaya göre dönen mürekkep, açık temada
        beyaz harfi ~1.9:1 bırakıyordu. Solid marka dolgusu + --text-on-solid her temada doğru eşleşmedir. */
-    background: var(--brand);
+    background: var(--brand-ink);
     color: var(--text-on-solid);
     font-weight: 800;
     font-size: 24px;
@@ -1076,9 +1075,9 @@
 
   /* Badges */
   .badge { font-size: 10px; border-radius: 4px; padding: 1px 5px; }
-  .badge-verified { background: var(--brand); color: var(--text-on-solid); }
+  .badge-verified { background: var(--brand-ink); color: var(--text-on-solid); }
   .badge-featured  { background: var(--accent); color: var(--text-on-solid); }
-  .badge-boost     { background: var(--brand); color: var(--text-on-solid); }
+  .badge-boost     { background: var(--brand-ink); color: var(--text-on-solid); }
 
   /* Empty state */
   .discover-empty {

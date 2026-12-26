@@ -680,7 +680,7 @@ describe('GroupDmPanel — deep create/member/settings/leave flows', () => {
     } });
     const { container } = await openRichGroup();
     await fireEvent.click(container.querySelector('[title="Grup Bilgisi"]') as HTMLElement);
-    expect(container.textContent).toContain('Sen sahipsin');
+    expect(container.textContent).toContain('Sahibi sensin');
     expect(container.querySelector('.gdm-owner-badge')).toBeTruthy();
 
     await fireEvent.input(container.querySelector('#gdm-add-member') as HTMLElement, { target: { value: 'stranger' } });
@@ -1243,6 +1243,6 @@ describe('GroupDmPanel — geçmiş zaman damgaları (Final21 Faz 19, 19-27)', (
     const times = [...rendered.container.querySelectorAll('.dm-msg-time')].map((el) => el.textContent?.trim() ?? '');
     expect(times).toHaveLength(2);
     expect(times.some((text) => /invalid/i.test(text))).toBe(false);
-    expect(times[0]).toBe(new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    expect(times[0]).toBe(new Date(ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }));
   });
 });

@@ -244,7 +244,7 @@
     cursor: pointer; font-weight: 600; border: 0;
     transition: background var(--duration-fast);
   }
-  .cc-go { background: var(--brand); color: var(--text-on-solid); }
+  .cc-go { background: var(--brand-ink); color: var(--text-on-solid); }
   .cc-go:hover:not(:disabled) { background: var(--brand-hover); }
   .cc-go:disabled { opacity: .55; cursor: default; }
   .cc-ghost { background: transparent; color: var(--text-2); border: 1px solid var(--border-subtle); }

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use bridge_net::Passkey;
 use gpui::{AnyElement, Context, Image, ImageFormat, IntoElement, div, img, prelude::*, px};
 
-use super::view::{GREY, RED, line, panel, part, row, state_of, when};
+use super::view::{GREY, RED, line, panel, part, row, state_of};
 use super::{SecurityStep, SecurityWords};
 use crate::i18n::{self, Msg, t, tf};
 use crate::icons::{Icon, icon};
@@ -13,7 +13,7 @@ use crate::kit;
 use crate::press::Press;
 use crate::state::Command;
 use crate::theme;
-use crate::ui::ClientView;
+use crate::ui::{ClientView, date_of};
 
 /// What a passkey lives in. `None` when that is already its name.
 fn passkey_kind(key: &Passkey) -> Option<Msg> {
@@ -42,9 +42,9 @@ pub(crate) fn passkey_name(key: &Passkey) -> String {
 }
 
 fn passkey_words(key: &Passkey) -> String {
-    let made = key.created_at.map_or_else(|| "—".to_string(), when);
+    let made = key.created_at.map_or_else(|| "—".to_string(), date_of);
     let used = match key.last_used_at {
-        Some(at) => when(at),
+        Some(at) => date_of(at),
         None => t(Msg::PasskeyNever).into(),
     };
     let times = tf(Msg::PasskeyTimes, &[("made", &made), ("used", &used)]);
@@ -305,7 +305,7 @@ impl ClientView {
         let Some(all) = page.and_then(|page| page.sessions.as_ref()) else {
             return vec![];
         };
-        let time = |at: Option<i64>| at.map_or_else(|| "—".to_string(), when);
+        let time = |at: Option<i64>| at.map_or_else(|| "—".to_string(), date_of);
         let mut rows: Vec<AnyElement> = vec![line(t(Msg::SessionsUnsure), GREY).into_any_element()];
         if all.sessions.iter().any(|session| !session.current) {
             let step = SecurityStep::OtherSessions;
@@ -349,7 +349,7 @@ impl ClientView {
                 let from = happened.client.as_deref();
                 let from =
                     from.map_or_else(String::new, |c| format!(" · {}", client_name(Some(c))));
-                let words = format!("{} · {}{from}", when(happened.created_at), t(what));
+                let words = format!("{} · {}{from}", date_of(happened.created_at), t(what));
                 line(words, GREY)
             })
             .collect();

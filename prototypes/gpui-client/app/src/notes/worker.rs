@@ -33,6 +33,9 @@ enum Done {
     Effect {
         url: String,
         percent: u8,
+        mine: bool,
+        /// How often it was made silent when this one was asked for.
+        hushed: u32,
         sound: Result<Sound, String>,
     },
 }
@@ -55,8 +58,9 @@ struct Bench {
     player: Option<(String, Player, Duration)>,
     /// The last one that was heard, for when it is heard again.
     loaded: Option<(String, Sound)>,
-    /// Of the soundboard, the newest last.
-    effects: Vec<Player>,
+    /// Of the soundboard, the newest last, and whether it is of this person.
+    effects: Vec<(bool, Player)>,
+    hushed: u32,
     /// Those that were heard, the last used last.
     sounds: Vec<(String, Sound)>,
 }
@@ -212,13 +216,20 @@ impl Worker {
                     });
                 });
             }
-            Cmd::Sound { url, percent } => {
+            Cmd::Hush => {
+                bench.effects.clear();
+                bench.hushed += 1;
+            }
+            Cmd::Sound { url, percent, mine } => {
+                let hushed = bench.hushed;
                 let kept = bench.sounds.iter().position(|(of, _)| *of == url);
                 if let Some(kept) = kept.map(|at| bench.sounds.remove(at)) {
                     let sound = Ok(kept.1);
                     let effect = Done::Effect {
                         url,
                         percent,
+                        mine,
+                        hushed,
                         sound,
                     };
                     return self.done(effect, bench).await;
@@ -235,6 +246,8 @@ impl Worker {
                     let _ = done.send(Done::Effect {
                         url,
                         percent,
+                        mine,
+                        hushed,
                         sound: sound.map(Arc::new),
                     });
                 });
@@ -264,6 +277,8 @@ impl Worker {
             Done::Effect {
                 url,
                 percent,
+                mine,
+                hushed,
                 sound,
             } => {
                 let sound = match sound {
@@ -274,6 +289,9 @@ impl Worker {
                     bench.sounds.remove(0);
                 }
                 bench.sounds.push((url, sound.clone()));
+                if hushed != bench.hushed {
+                    return;
+                }
                 let device = self.devices.lock().unwrap().output.clone();
                 let open = move || {
                     let speaker = SpeakerSink::open(device.as_deref(), VoiceControls::new())?;
@@ -281,12 +299,14 @@ impl Worker {
                     let sound = Arc::new(sound.iter().map(quieter).collect());
                     Player::start(sound, Duration::ZERO, speaker)
                 };
-                bench.effects.retain(|effect| !effect.ended());
+                bench
+                    .effects
+                    .retain(|(of_mine, effect)| !effect.ended() && !(mine && *of_mine));
                 if bench.effects.len() == EFFECTS {
                     bench.effects.remove(0);
                 }
                 match blocking(open).await {
-                    Ok(player) => bench.effects.push(player),
+                    Ok(player) => bench.effects.push((mine, player)),
                     Err(e) => self.say(Event::Silent(e)),
                 }
             }

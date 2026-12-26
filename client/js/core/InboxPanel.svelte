@@ -1,6 +1,6 @@
 <script lang="ts">
   import { avatarStyle } from './avatar-color.ts';
-  import { t } from './i18n/reactive.svelte.ts';
+  import { localeTag, t } from './i18n/reactive.svelte.ts';
   import { onMount, onDestroy } from 'svelte';
   import { focusTrap } from './a11y/focusTrap.ts';
   import { BridgeRegistry } from './bridge-registry.ts';
@@ -144,7 +144,7 @@
     if (delta < 60_000) return t("ui_simdi", "şimdi");
     if (delta < 3_600_000) return `${Math.floor(delta / 60_000)} dk`;
     if (delta < 86_400_000) return `${Math.floor(delta / 3_600_000)} sa`;
-    return new Date(value).toLocaleDateString([], { day: 'numeric', month: 'short' });
+    return new Date(value).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short' });
   }
 
   async function load(nextFilter: InboxFilter = filter): Promise<void> {
@@ -214,14 +214,14 @@
       const response = await apiFetch(`${apiBase()}/api/inbox/read-all`, { method: 'PATCH' });
       if (seq !== requestSeq) return;
       if (!response.ok) {
-        error = 'Okundu bilgisi kaydedilemedi.';
+        error = t('inbox_read_failed');
         return;
       }
       items = [];
       counts = { ...EMPTY_COUNTS };
       error = '';
     } catch {
-      if (seq === requestSeq) error = 'Okundu bilgisi kaydedilemedi.';
+      if (seq === requestSeq) error = t('inbox_read_failed');
     }
   }
 
@@ -395,12 +395,12 @@
   .inbox-backdrop { position: fixed; inset: 0; height: var(--bridge-visual-viewport-height, 100dvh); z-index: var(--layer-modal); display: flex; justify-content: flex-end; background: color-mix(in srgb, var(--bg-0) 64%, transparent); backdrop-filter: blur(5px); }
   .inbox-panel { display: grid; grid-template-rows: auto auto minmax(0, 1fr); width: min(470px, 100%); height: 100%; color: var(--text-primary); background: var(--bg-2); border-left: 1px solid var(--border-strong); box-shadow: var(--shadow-xl); }
   .inbox-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 72px; padding: 14px 16px 12px 20px; background: var(--bg-3); border-bottom: 1px solid var(--border); }
-  .eyebrow { display: block; color: var(--brand); font: 750 var(--text-2xs)/1 var(--font-sans); letter-spacing: .12em; }
+  .eyebrow { display: block; color: var(--brand-ink); font: 750 var(--text-2xs)/1 var(--font-sans); letter-spacing: .12em; }
   h2 { margin: 5px 0 0; font-size: var(--text-xl); line-height: 1; }
   .header-actions { display: flex; align-items: center; gap: 8px; }
   .mark-read, .inbox-close { color: var(--text-secondary); cursor: pointer; background: transparent; border: 0; border-radius: var(--radius-control); }
   .mark-read { padding: 7px 9px; font-size: var(--text-xs); font-weight: 650; }
-  .mark-read:hover { color: var(--brand); background: var(--brand-bg); }
+  .mark-read:hover { color: var(--brand-ink); background: var(--brand-bg); }
   .inbox-close { display: grid; width: 34px; height: 34px; font-size: 25px; place-items: center; }
   .inbox-close:hover { color: var(--text-primary); background: var(--bg-hover); }
   .inbox-filters { display: flex; gap: 4px; padding: 10px 12px; overflow-x: auto; background: var(--bg-2); border-bottom: 1px solid var(--border); }
@@ -414,12 +414,12 @@
   .item-avatar { display: grid; flex: 0 0 36px; width: 36px; height: 36px; color: var(--text-on-solid); font-size: 11px; font-weight: 750; border-radius: 50%; place-items: center; }
   .item-body { display: grid; flex: 1; gap: 3px; min-width: 0; }
   .item-topline { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: var(--text-2xs); }
-  .item-topline strong { color: var(--brand); font-size: var(--text-2xs); letter-spacing: .04em; text-transform: uppercase; }
+  .item-topline strong { color: var(--brand-ink); font-size: var(--text-2xs); letter-spacing: .04em; text-transform: uppercase; }
   .item-topline time { margin-left: auto; }
   .item-title, .item-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .item-title { font-size: var(--text-sm); font-weight: 675; }
   .item-preview { color: var(--text-secondary); font-size: var(--text-xs); }
-  .item-count { display: grid; min-width: 22px; height: 22px; padding: 0 6px; color: var(--text-on-solid); font-size: var(--type-badge); font-weight: 750; background: var(--brand); border-radius: var(--radius-pill); place-items: center; }
+  .item-count { display: grid; min-width: 22px; height: 22px; padding: 0 6px; color: var(--text-on-solid); font-size: var(--type-badge); font-weight: 750; background: var(--brand-ink); border-radius: var(--radius-pill); place-items: center; }
   .item-arrow { flex: 0 0 16px; width: 16px; height: 16px; fill: none; stroke: var(--text-muted); stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
   .inbox-state { display: grid; gap: 7px; padding: 58px 24px; color: var(--text-muted); text-align: center; place-items: center; }
   .inbox-state strong { color: var(--text-primary); font-size: var(--text-base); }

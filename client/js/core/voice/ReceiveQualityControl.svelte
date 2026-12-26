@@ -43,7 +43,7 @@
 <div class="field-group" data-testid="receive-quality">
   <label class="field-label" for="receive-quality-select">{t('receive_quality_title')}</label>
   <p class="field-note">{t('receive_quality_help')}</p>
-  <select id="receive-quality-select" class="field-select" value={quality} onchange={onChange}
+  <select id="receive-quality-select" class="ui-input" value={quality} onchange={onChange}
           data-testid="receive-quality-select">
     <option value="low">{t('receive_quality_low')}</option>
     <option value="medium">{t('receive_quality_medium')}</option>

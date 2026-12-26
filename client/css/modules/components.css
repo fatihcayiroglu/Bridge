@@ -61,10 +61,23 @@
 .ui-presence[data-status="dnd"], .status-dot.dnd { background: linear-gradient(var(--bg-1), var(--bg-1)) center / 60% 22% no-repeat, var(--status-dnd); }
 .ui-presence[data-status="offline"], .status-dot.offline { background: transparent; box-shadow: inset 0 0 0 3px var(--status-offline); }
 
-.ui-note { margin: 0; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); color: var(--text-primary); font-size: 13.5px; line-height: 1.45; }
+.ui-note { margin: 0; overflow-wrap: anywhere; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); color: var(--text-primary); font-size: 13.5px; line-height: 1.45; }
 .ui-note--good { border-color: var(--green); background: var(--green-bg); }
 .ui-note--warn { border-color: var(--yellow); background: var(--yellow-bg); }
 .ui-note--bad { border-color: var(--danger); background: var(--red-bg); }
+
+/* A name may be long and without a space: it breaks before it pushes the buttons beside it away. */
+:where(h1, h2, h3, h4, [role="dialog"] strong) { overflow-wrap: anywhere; }
+
+/* Safari gives a list to choose from the height of the system, whatever its style says. Drawn by Bridge it is as high as it should be, with the same arrow in every browser. */
+select:not([multiple]):not([size]) {
+  appearance: none; min-height: 32px;
+  /* !important: a `background:` or `padding:` of a panel would take the arrow away, and with it the sign that there is something to choose. */
+  padding-inline-end: 28px !important;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%) !important;
+  background-position: calc(100% - 16px) calc(50% + 1px), calc(100% - 11px) calc(50% + 1px) !important; background-size: 5px 5px !important; background-repeat: no-repeat !important;
+}
+@media (forced-colors: active) { select:not([multiple]):not([size]) { appearance: auto; background-image: none !important; } }
 
 @media (pointer: coarse), (max-width: 560px) {
   .ui-btn, .ui-input { min-height: 44px; }

@@ -236,7 +236,7 @@
   }
   .inv-copy, .inv-new {
     border: 0; border-radius: var(--radius-control);
-    background: var(--brand); color: var(--text-on-solid);
+    background: var(--brand-ink); color: var(--text-on-solid);
     padding: 10px 14px; cursor: pointer; font-weight: 600;
     transition: background var(--duration-fast);
     white-space: nowrap;

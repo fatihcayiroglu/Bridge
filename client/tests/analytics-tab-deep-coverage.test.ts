@@ -66,6 +66,8 @@ const ACTIVITY = {
   peakHour: { hour: 13, label: '13', msgCount: 50 },
   peakDay: { dow: 2, label: 'Salı', msgCount: 60 },
 };
+/** Days and hours are asked for on the clock of the reader. */
+const ZONE = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
 const RETENTION = { dau: 20, wau: 80, mau: 200, dauRate: 10, wauRate: 40, mauRate: 100, dauMauRatio: 10 };
 
 function routed(over: Partial<Record<'stats' | 'growth' | 'activity' | 'retention' | 'export' | 'participation', Response>> = {}) {
@@ -142,14 +144,14 @@ describe('AnalyticsTab rendering', () => {
 
     expect(urls()).toEqual([
       'https://bridge.test/api/servers/srv-1/stats',
-      'https://bridge.test/api/servers/srv-1/stats/growth?days=30',
-      'https://bridge.test/api/servers/srv-1/stats/activity',
+      `https://bridge.test/api/servers/srv-1/stats/growth?days=30&tz=${ZONE}`,
+      `https://bridge.test/api/servers/srv-1/stats/activity?tz=${ZONE}`,
       'https://bridge.test/api/servers/srv-1/stats/retention',
     ]);
     // Yonlendirme takip edilmez: analitik ucu baska bir kaynaga savrulamaz.
     for (const call of apiMock.mock.calls) expect(call[1]).toEqual({ redirect: 'error' });
 
-    const nf = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+    const nf = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
     expect(text()).toContain(nf.format(1234));
     expect(text()).toContain(nf.format(98765));
     expect(text()).toContain('Ada');
@@ -249,6 +251,26 @@ describe('AnalyticsTab server context', () => {
 });
 
 describe('AnalyticsTab period switching and races', () => {
+  it('names no busiest day or hour without a message, and shows a dash, not a zero, for what is missing', async () => {
+    apiMock = routed({ activity: ok({ ...ACTIVITY, peakHour: null, peakDay: null, timeZone: 'Europe/Istanbul' }), retention: ok({ dau: 0, wau: 3 }) });
+    const view = render(AnalyticsTab, { props: { store: store() as never } });
+    await vi.waitFor(() => expect(view.container.querySelector('.hour-grid')).not.toBeNull());
+    const said = view.container.textContent ?? '';
+    expect(said).not.toContain(t('analytics_most_active_day'));
+    expect(said).not.toContain(t('markup_en_aktif_saat_bd8df18'));
+    expect(said.split(t('analytics_no_activity')).length - 1).toBe(2);
+    expect(said).toContain('Europe/Istanbul');
+    const numbers = [...view.container.querySelectorAll('.retention-grid strong')].map((one) => one.textContent);
+    expect(numbers).toEqual(['0', '3', '–']);
+  });
+
+  it('draws the members from zero on: two nearly equal days do not look like growth', async () => {
+    apiMock = routed();
+    const view = render(AnalyticsTab, { props: { store: store() as never } });
+    await vi.waitFor(() => expect(view.container.querySelectorAll('.trend-bar')).toHaveLength(2));
+    expect([...view.container.querySelectorAll<HTMLElement>('.trend-bar')].map((one) => one.style.height)).toEqual(['96%', '100%']);
+  });
+
   it('changing the period refetches growth for the new window', async () => {
     render(AnalyticsTab, { props: { store: store() } });
     await flush();
@@ -258,8 +280,8 @@ describe('AnalyticsTab period switching and races', () => {
     await flush();
 
     expect(urls().filter(url => url.includes('/stats/growth'))).toEqual([
-      'https://bridge.test/api/servers/srv-1/stats/growth?days=30',
-      'https://bridge.test/api/servers/srv-1/stats/growth?days=7',
+      `https://bridge.test/api/servers/srv-1/stats/growth?days=30&tz=${ZONE}`,
+      `https://bridge.test/api/servers/srv-1/stats/growth?days=7&tz=${ZONE}`,
     ]);
     expect(periodSelect().value).toBe('7');
   });
@@ -370,7 +392,7 @@ describe('AnalyticsTab CSV export', () => {
     csvButton()!.click();
     await flush();
 
-    expect(urls().at(-1)).toBe('https://bridge.test/api/servers/srv-1/stats/export.csv?days=30');
+    expect(urls().at(-1)).toBe(`https://bridge.test/api/servers/srv-1/stats/export.csv?days=30&tz=${ZONE}`);
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(anchorClick).toHaveBeenCalledWith('bridge-analytics-srv-1.csv', expect.stringContaining('blob:analytics'), 'noopener');
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:analytics');

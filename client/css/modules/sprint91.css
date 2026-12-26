@@ -172,14 +172,6 @@
     to   { transform: translateY(0); }
   }
 
-  #soundboard-panel {
-    bottom: 0;
-    right: 0;
-    left: 0;
-    width: 100%;
-    border-radius: 14px 14px 0 0;
-  }
-
   #thread-list-panel {
     width: 100% !important;
   }

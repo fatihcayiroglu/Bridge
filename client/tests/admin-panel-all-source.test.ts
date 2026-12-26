@@ -295,7 +295,7 @@ describe('AdminPanel all-source behavior', () => {
     await fireEvent.click(previous);
     await waitFor(() => expect(apiFetch.mock.calls.filter(([u]) => String(u).includes('/api/admin/users?') && String(u).includes('page=1')).length).toBeGreaterThan(pageOneCalls));
 
-    const makeAdmin = [...document.querySelectorAll<HTMLButtonElement>('.btn-action')].find(b => b.textContent?.includes('Admin Yap'))!;
+    const makeAdmin = [...document.querySelectorAll<HTMLButtonElement>('.btn-action')].find(b => b.textContent?.includes('Yönetici yap'))!;
     await fireEvent.click(makeAdmin);
     await waitFor(() => expect(apiFetch.mock.calls.some(([u, i]) => String(u) === '/api/admin/users/u1' && (i as RequestInit)?.method === 'PATCH')).toBe(true));
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('Admin'), 'success');
@@ -325,7 +325,7 @@ describe('AdminPanel all-source behavior', () => {
     await waitFor(() => expect(document.body.textContent).toContain('203.0.113.7'));
     const add = [...document.querySelectorAll<HTMLButtonElement>('.btn-primary')].find(b => b.textContent?.includes('Yasak Ekle'))!;
     await fireEvent.click(add);
-    expect(toast).toHaveBeenCalledWith('IP adresi zorunlu', 'error');
+    expect(toast).toHaveBeenCalledWith('IP adresi zorunlu.', 'error');
 
     const ip = document.querySelector<HTMLInputElement>('input[placeholder^="192.168"]')!;
     const reason = document.querySelector<HTMLInputElement>('input[placeholder^="Spam"]')!;
@@ -511,7 +511,7 @@ describe('AdminPanel all-source behavior', () => {
     await tab('Kullanıcılar');
     await waitFor(() => expect(document.body.textContent).toContain('@root'));
     const revoke = [...document.querySelectorAll<HTMLButtonElement>('.btn-action')]
-      .find(button => button.textContent?.includes('Yetkiyi Al'))!;
+      .find(button => button.textContent?.includes('Yöneticiliği al'))!;
     await fireEvent.click(revoke);
     await waitFor(() => {
       const call = apiFetch.mock.calls.find(([url, init]) => url === '/api/admin/users/u2' && (init as RequestInit)?.method === 'PATCH');
@@ -583,7 +583,7 @@ describe('AdminPanel all-source behavior', () => {
 
     await tab('Kullanıcılar');
     await waitFor(() => expect(document.body.textContent).toContain('@alice'));
-    await fireEvent.click([...document.querySelectorAll<HTMLButtonElement>('.btn-action')].find(button => button.textContent?.includes('Admin Yap'))!);
+    await fireEvent.click([...document.querySelectorAll<HTMLButtonElement>('.btn-action')].find(button => button.textContent?.includes('Yönetici yap'))!);
     await waitFor(() => expect(toast).toHaveBeenCalledWith('İşlem başarısız', 'error'));
     await fireEvent.click(document.querySelector<HTMLButtonElement>('[aria-label="Kullanıcıyı sil"]')!);
     await resolveProductDialog(true);
