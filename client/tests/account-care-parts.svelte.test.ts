@@ -210,3 +210,18 @@ it('what was said goes when something else about the account changed, and stays 
   props.change = { by: 'passkeys', at: 2 }; flushSync();
   expect(el('sec-password-said')).toBeNull();
 });
+
+it('says what the server refused a change for, and asks for the present password first', async () => {
+  openForm('', 'mavi kapı yağmur 42');
+  el('sec-password-save')!.click(); await settle();
+  expect(net.apiFetch).not.toHaveBeenCalled();
+  expect(el('sec-password-said')!.textContent).toBe(t('ui_parolanizi_girin'));
+  expect(el('sec-password-current')!.getAttribute('aria-invalid')).toBe('true');
+  type('sec-password-current', 'the old one');
+  for (const [status, words] of [[429, t('auth_too_many_attempts')], [500, t('sec_password_failed')]] as const) {
+    net.apiFetch.mockResolvedValueOnce(answer(status, {}));
+    el('sec-password-save')!.click(); await settle();
+    expect(el('sec-password-said')!.textContent).toBe(words);
+    expect(net.saveToken).not.toHaveBeenCalled();
+  }
+});

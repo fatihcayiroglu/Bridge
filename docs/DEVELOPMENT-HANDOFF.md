@@ -35,7 +35,7 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
-## Batch of 2026-12-26, fourth (Apple M2): several accounts, no password, the settings of the security (directives 28 part 1, 35)
+## Batch of 2026-12-26, fifth (Apple M2): several accounts, no password, the settings of the security (directives 28 part 1, 35)
 
 - **Several accounts in one browser** (`server/routes/accounts.ts`, `client/js/core/accounts.ts`): one is in use, the others wait with a renewal cookie of their own that no script can read.
   Changing starts the page over, so no store, socket or cache of one is there for the other. **A waiting account gets no push.** What is kept in plain text has the id of its owner in
@@ -52,6 +52,15 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
   press on the button below went beside it.
 - **Native client**: shows an account without a password and the new words; removing and setting are done on the web, because it has no way to ask for a passkey yet.
 - **Not checked**: Firefox (CI), real fingerprint readers and security keys (Chromium's virtual ones only), phones in the hand, screen readers with people.
+## Batch of 2026-12-26, fourth (cloud, Linux): coverage of the web client
+
+- **Why**: the Quality Gate run of `45ccedeb` stopped at the web client: branches 88.72 % with a floor of 90 (the server passed). The floor stays where it is.
+- **What**: behaviour tests, no code changed: the panel of a publisher and the marketplace window (templates, filters, pages, what is mine, every refusal), the
+  staff view of the marketplace, platform roles and reaction roles in the admin panel, the bot check of signing in (`auth-captcha.ts`), the offline navigation cache,
+  Web Push settings, notification preferences with watch words, appeals, 2FA for accounts without a password, IndexedDB failures, deep links of the native and the
+  desktop app, native push, and the settings window that cannot be fetched. Nothing of D28-01 (claimed by `mac`) was touched.
+- **Checked**: `npm run test:svelte:coverage` as CI runs it (type gates included): 412 files, 6985 tests, all passed; branches 90.10 % in both sets (all source and production-reachable).
+- **Not done here**: the server tests of the cloud session for the same gap were dropped, because `29f4302f` closed it already.
 
 ## Batch of 2026-12-26, third (Apple M2 and cloud): signing in with another device (directives 28 part 1, 32, 33, 34)
 

@@ -100,3 +100,50 @@ describe('native push registration goes through the authenticated client (P4-05)
     await vi.waitFor(() => expect(apiFetchMock).toHaveBeenCalledWith('/api/mobile/push/badge/clear', { method: 'POST' }));
   });
 });
+
+describe('native push at the edges', () => {
+  async function start() {
+    const m = await import('../js/core/native-push.ts');
+    m._resetNativePushForTest();
+    dispose = m._resetNativePushForTest;
+    m.initNativePush();
+    m.initNativePush(); // a second start listens once
+    return m;
+  }
+
+  it('counts a platform it does not know as unknown, and asks once while a registration is on its way', async () => {
+    localStorage.setItem('token', 'access-token');
+    let answer!: (r: { ok: boolean; status: number }) => void;
+    apiFetchMock.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    const m = await start();
+    window.dispatchEvent(new CustomEvent('bridge:native-push-token', { detail: { token: 'tok', platform: 'windows-phone' } }));
+    const second = m.registerStoredNativeToken();
+    answer({ ok: false, status: 403 });
+    await expect(second).resolves.toBe(false);
+    expect(apiFetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String((apiFetchMock.mock.calls[0] as [string, RequestInit])[1].body)).platform).toBe('unknown');
+  });
+
+  it('passes over a token that is empty or too long, and clears the badge only for somebody signed in', async () => {
+    await start();
+    for (const token of ['', 'x'.repeat(4097), 5]) window.dispatchEvent(new CustomEvent('bridge:native-push-token', { detail: { token, platform: 'ios' } }));
+    window.dispatchEvent(new CustomEvent('bridge:native-push-token'));
+    window.dispatchEvent(new Event('bridge:badge-cleared'));
+    expect(apiFetchMock).not.toHaveBeenCalled();
+    localStorage.setItem('token', 'access-token');
+    apiFetchMock.mockRejectedValueOnce(new Error('offline'));
+    window.dispatchEvent(new Event('bridge:badge-cleared'));
+    await vi.waitFor(() => expect(apiFetchMock).toHaveBeenCalledWith('/api/mobile/push/badge/clear', { method: 'POST' }));
+  });
+
+  it('reads back a stored platform, and says nothing breaks when storage is refused', async () => {
+    localStorage.setItem('token', 'access-token');
+    const m = await start();
+    window.dispatchEvent(new CustomEvent('bridge:native-push-token', { detail: { token: 'tok', platform: 'ios' } }));
+    await vi.waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+    await expect(m.registerStoredNativeToken()).resolves.toBe(true);
+    expect(JSON.parse(String((apiFetchMock.mock.calls[1] as [string, RequestInit])[1].body)).platform).toBe('ios');
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
+    await expect(m.registerStoredNativeToken()).resolves.toBe(false);
+  });
+});

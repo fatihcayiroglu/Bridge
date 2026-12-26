@@ -590,3 +590,96 @@ describe('P7 offline reload: device-bound offline grant (owner decision on #497)
     resetErasedLocalAccountsForTests();
   });
 });
+
+describe('IndexedDB at the edges', () => {
+  const backend = () => new IndexedDbRecordBackend();
+
+  it('says there is no IndexedDB, and asks for an account', async () => {
+    installFactory(null);
+    await expect(new IndexedDbKeyProvider().get('u1')).rejects.toThrow('IndexedDB is unavailable');
+    await expect(new IndexedDbKeyProvider().get('')).rejects.toThrow('userId is required');
+  });
+
+  it('exchanges a record only while the caller is current and the record is the one expected', async () => {
+    const records = backend();
+    const a = record('u:u1|n:history|r:a');
+    const b = { ...a, updatedAt: 2 };
+    expect(await records.compareAndSwap(a.id, null, a, () => false)).toBe(false);
+    expect(await records.get(a.id)).toBeNull();
+    expect(await records.compareAndSwap(a.id, null, a, () => true)).toBe(true);
+    expect(await records.compareAndSwap(a.id, null, b, () => true)).toBe(false);
+    let calls = 0;
+    expect(await records.compareAndSwap(a.id, a, b, () => (calls += 1) < 2)).toBe(false);
+    expect(await records.compareAndSwap(a.id, a, b, () => true)).toBe(true);
+    expect((await records.get(a.id))?.updatedAt).toBe(2);
+    expect(await records.compareAndSwap(a.id, b, null, () => true)).toBe(true);
+    expect(await records.get(a.id)).toBeNull();
+  });
+
+  it('gives up an exchange whose write fails, with the reason of the write', async () => {
+    const records = backend();
+    const a = record('u:u1|n:history|r:a');
+    await records.put(a);
+    const db = factory.dbs.get('bridge-local-first-records-v1')!;
+    db.transaction = (() => {
+      const read = makeRequest<unknown>(undefined);
+      const tx = {
+        error: null as DOMException | null, oncomplete: null as Handler<unknown>, onabort: null as Handler<unknown>, onerror: null as Handler<unknown>,
+        abort() { queueMicrotask(() => tx.onabort?.call(tx, new Event('abort'))); },
+        objectStore: () => ({ get: () => read, put: () => { throw new DOMException('quota', 'QuotaExceededError'); } }),
+      };
+      success(read, a);
+      return tx as unknown as IDBTransaction;
+    }) as typeof db.transaction;
+    await expect(records.compareAndSwap(a.id, a, { ...a, updatedAt: 9 }, () => true)).rejects.toThrow('quota');
+  });
+
+  it('says a failed transaction, and a cursor that broke', async () => {
+    const records = backend();
+    await records.put(record('u:u1|n:history|r:a'));
+    const db = factory.dbs.get('bridge-local-first-records-v1')!;
+    const original = db.transaction.bind(db);
+    db.transaction = (() => {
+      const tx = {
+        error: null as DOMException | null, oncomplete: null as Handler<unknown>, onabort: null as Handler<unknown>, onerror: null as Handler<unknown>,
+        objectStore: () => ({ put: () => undefined, delete: () => undefined }),
+      };
+      queueMicrotask(() => tx.onerror?.call(tx, new Event('error')));
+      return tx as unknown as IDBTransaction;
+    }) as typeof db.transaction;
+    await expect(records.put(record('u:u1|n:history|r:b'))).rejects.toThrow('IndexedDB transaction failed');
+    db.transaction = (() => {
+      const tx = {
+        error: new DOMException('gone', 'AbortError'), oncomplete: null as Handler<unknown>, onabort: null as Handler<unknown>, onerror: null as Handler<unknown>,
+        objectStore: () => ({ delete: () => undefined }),
+      };
+      queueMicrotask(() => tx.onabort?.call(tx, new Event('abort')));
+      return tx as unknown as IDBTransaction;
+    }) as typeof db.transaction;
+    await expect(records.delete('x')).rejects.toThrow('gone');
+    db.transaction = (() => {
+      const cursor = makeRequest<IDBCursor | null>(null);
+      queueMicrotask(() => cursor.onerror?.call(cursor, new Event('error')));
+      return { objectStore: () => ({ openKeyCursor: () => cursor }) } as unknown as IDBTransaction;
+    }) as typeof db.transaction;
+    await expect(records.clearPrefix('u:u1|')).rejects.toThrow('IndexedDB cursor failed');
+    db.transaction = original;
+  });
+
+  it('does not keep a key for an account erased while the key was made', async () => {
+    const provider = new IndexedDbKeyProvider();
+    await provider.getOrCreate('someone');
+    const db = factory.dbs.get('bridge-local-first-keys-v1');
+    expect(db).toBeDefined();
+    const original = db!.transaction.bind(db);
+    db!.transaction = ((name: string, mode?: IDBTransactionMode) => {
+      if (mode === 'readwrite') markLocalAccountErased('late-user');
+      const tx = original(name) as unknown as { abort?: () => void; onabort: Handler<unknown> };
+      tx.abort = () => undefined;
+      return tx as unknown as IDBTransaction;
+    }) as typeof db.transaction;
+    await expect(provider.getOrCreate('late-user')).rejects.toThrow('Local data for this account was erased');
+    resetErasedLocalAccountsForTests();
+    db!.transaction = original;
+  });
+});

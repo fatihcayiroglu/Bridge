@@ -4138,7 +4138,7 @@ mod presses {
             .find(|(_, n)| n.role() == Role::Slider && n.label() == Some("Bit hızı (Mbit/s): yaz"));
         let rate = rate.expect("the number").0;
         h.ask(rate, Action::Click);
-        h.keys("cmd-a 1 , 5 enter");
+        h.keys("secondary-a 1 , 5 enter");
         assert_eq!(kbps(&h), Some(1500), "it is typed");
         assert!(h.button("Vazgeç").is_some(), "and nothing closes");
         let auto = h.button("Otomatik").unwrap();
@@ -4191,11 +4191,30 @@ mod presses {
         assert!(!sent.iter().any(started), "choosing is not sharing");
         let start = h.button("Paylaşmaya başla").expect("the start");
         h.ask(start, Action::Click);
-        let action = CaptureAction::Start(bridge_gpui_client::media::Share {
-            name: "Masa".into(),
-            ..CaptureTarget::AnyCamera.into()
+        let sent = h.drain();
+        // The camera's size is the nearest to what is liked that this computer can send: a
+        // computer whose measured speed is too low (a busy CI runner) sends fewer pictures a
+        // second. Everything else is as it was chosen.
+        let shared = sent.iter().find_map(|c| match c {
+            Command::Capture {
+                attempt: a,
+                action: CaptureAction::Start(share),
+            } if *a == attempt => Some(share.clone()),
+            _ => None,
         });
-        assert!(h.drain().contains(&Command::Capture { attempt, action }));
+        let shared = shared.unwrap_or_else(|| panic!("sent: {sent:?}"));
+        let liked = bridge_gpui_client::media::How::default();
+        let camera = shared.how.camera;
+        assert!(
+            camera.high <= liked.camera.high && camera.fps <= liked.camera.fps,
+            "{camera:?}"
+        );
+        let expected = bridge_gpui_client::media::Share {
+            name: "Masa".into(),
+            how: bridge_gpui_client::media::How { camera, ..liked },
+            ..CaptureTarget::AnyCamera.into()
+        };
+        assert_eq!(shared, expected);
         assert!(h.button("Paylaşmaya başla").is_none(), "it closes itself");
         h.view
             .read_with(h.cx, |v, _| assert!(v.state.capture_error.is_none()));

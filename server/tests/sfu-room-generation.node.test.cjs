@@ -103,9 +103,14 @@ function fixture() {
   const drain = moduleFrom(path.join(SOURCE, 'lib/shutdownDrain.ts'), id => {
     throw Error('unexpected drain dependency ' + id);
   });
+  // The real codecs module: pure, no dependencies at run time.
+  const codecs = moduleFrom(path.join(SOURCE, 'socket/handlers/mediasoup/codecs.ts'), id => {
+    throw Error('unexpected codecs dependency ' + id);
+  });
   const rooms = moduleFrom(path.join(SOURCE, 'socket/handlers/mediasoup/rooms.ts'), id => {
     if (id === './workers') return workers;
     if (id === './config') return { config: { mediaCodecs: [], webRtcTransport: {} } };
+    if (id === './codecs') return codecs;
     if (id.endsWith('/logger')) return { __esModule: true, default: log };
     if (id.endsWith('/routineMediaLog')) return { logRoutineMediaInfo() {} };
     if (id.endsWith('/sfuRegistry')) return registry;

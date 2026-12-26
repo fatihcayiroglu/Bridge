@@ -716,3 +716,59 @@ describe('eskiyen iletiler', () => {
     expect(el('sec-password-remove')).toBeNull();
   });
 });
+
+// An account that signs in through a company has no password: there a code of the app turns 2FA off, and too many tries
+// are said as such.
+describe('hesap parolasız ve sunucu yavaşlatınca', () => {
+  async function kurParolasiz(cevap: () => Yanit) {
+    yonlendir = (url) => {
+      if (url.includes('/status')) return yanit(200, { enabled: true, backupRemaining: 3 });
+      if (url.endsWith('/api/me')) return yanit(200, { username: 'ayse', hasPassword: false, email: 'a@b.co', emailVerified: false });
+      return cevap();
+    };
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    instance = mount(SecurityTab, { target: host, props: { store: sahteStore } });
+    await bekle();
+  }
+
+  it('kapatmak için uygulamanın kodunu ister ve boşluksuz gönderir', async () => {
+    await kurParolasiz(() => yanit(400, {}));
+    tikla('sec-disable-start');
+    tikla('sec-disable-confirm'); await bekle();
+    expect(el('sec-error')?.textContent).toBeTruthy();
+    yaz('sec-off-code', '123 456');
+    tikla('sec-disable-confirm'); await bekle();
+    const istek = cagrilar.find((c) => c.init?.method === 'DELETE');
+    expect(JSON.parse(String(istek?.init?.body))).toEqual({ code: '123456' });
+    expect(el('sec-disable-confirm')).not.toBeNull();
+  });
+
+  it('kodları parolasız yeniler', async () => {
+    await kurParolasiz(() => yanit(200, { backupCodes: ['k-1'], token: 'yeni-token' }));
+    tikla('sec-regen-start');
+    tikla('sec-regen-confirm'); await bekle();
+    const istek = cagrilar.find((c) => c.url.includes('/backup-codes/regenerate'));
+    expect(JSON.parse(String(istek?.init?.body))).toEqual({});
+    expect(tokenKaydet).toHaveBeenCalledWith('yeni-token');
+    expect(el('sec-codes')?.textContent).toContain('k-1');
+  });
+
+  it('çok fazla deneme kendi sözüyle söylenir', async () => {
+    await kur({ enabled: true, backupRemaining: 2 });
+    tikla('sec-disable-start');
+    yaz('sec-password', 'parola');
+    yonlendir = () => yanit(429, {});
+    tikla('sec-disable-confirm'); await bekle();
+    const cok = el('sec-error')?.textContent;
+    expect(cok).toBeTruthy();
+    tikla('sec-disable-cancel');
+    tikla('sec-regen-start');
+    yaz('sec-regen-password', 'parola');
+    tikla('sec-regen-confirm'); await bekle();
+    expect(el('sec-error')?.textContent).toBe(cok);
+    yonlendir = () => yanit(500, {});
+    tikla('sec-regen-confirm'); await bekle();
+    expect(el('sec-error')?.textContent).not.toBe(cok);
+  });
+});

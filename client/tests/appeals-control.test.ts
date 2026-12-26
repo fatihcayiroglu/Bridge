@@ -99,3 +99,66 @@ describe('AppealsControl', () => {
     expect(await quiet.findByText(t('appeals_waiting_none'))).toBeTruthy();
   });
 });
+
+describe('AppealsControl, the cases at the edges', () => {
+  it('says when the appeals cannot be read', async () => {
+    answer = () => [500, {}];
+    const ui = render(AppealsControl);
+    expect((await ui.findByRole('alert')).textContent).toBe(t('appeal_load_failed'));
+  });
+
+  it('shows nothing of a server that has no appeals yet, and says how many wait for others', async () => {
+    answer = () => [404, {}];
+    const ui = render(AppealsControl, { serverId: 's1' });
+    await ui.findByText(t('appeals_waiting_none'));
+    cleanup();
+    answer = () => [200, { appeals: [], forOthers: 3 }];
+    const other = render(AppealsControl, { serverId: 's1' });
+    await other.findByText(t('appeals_for_others', undefined, { count: 3 }));
+    expect(other.queryByText(t('appeals_waiting_none'))).toBeNull();
+    cleanup();
+    answer = () => [200, {}];
+    const bare = render(AppealsControl, { serverId: 's1' });
+    await bare.findByText(t('appeals_waiting_none'));
+  });
+
+  it('decides an appeal for each reason, from somebody without a name, and says a refusal it does not know', async () => {
+    const someone = { ...waiting, appellantName: null, action: 'mute', reason: 'loud' };
+    answer = (_path, post) => (post ? [409, { code: 'SOMETHING_NEW' }] : [200, { appeals: [someone], forOthers: 0 }]);
+    const ui = render(AppealsControl, { serverId: 's9' });
+    await fireEvent.click(await ui.findByText(t('appeal_review')));
+    expect(ui.getByTestId('appeal-open-a9').textContent).toContain(t('appeal_someone'));
+    expect(ui.getByTestId('appeal-open-a9').textContent).toContain('mute');
+    expect(ui.getByTestId('appeal-open-a9').textContent).toContain('loud');
+    await fireEvent.input(ui.getByRole('textbox'), { target: { value: ' sorry ' } });
+    await fireEvent.click(ui.getByTestId('appeal-new_information'));
+    expect((await ui.findByRole('alert')).textContent).toBe(t('appeal_failed'));
+    expect(posted().at(-1)).toEqual(['/api/servers/s9/appeals/a9/decision', { outcome: 'overturned', reasonCode: 'new_information', answer: 'sorry' }]);
+    await fireEvent.click(ui.getByText(t('appeal_cancel')));
+    expect(ui.queryByRole('textbox')).toBeNull();
+  });
+
+  it('says a request that never reached the server', async () => {
+    answer = (_path, post) => { if (post) throw new TypeError('offline'); return [200, { appeals: [waiting], forOthers: 0 }]; };
+    const ui = render(AppealsControl, { serverId: 's9' });
+    await fireEvent.click(await ui.findByText(t('appeal_review')));
+    await fireEvent.click(ui.getByTestId('appeal-correct'));
+    expect((await ui.findByRole('alert')).textContent).toBe(t('appeal_failed'));
+  });
+
+  it('shows an appeal of mine with its answer and its reason, and what owners decided for operators', async () => {
+    answer = (path) => (path.endsWith('against-owners')
+      ? [200, { appeals: [{ ...waiting, id: 'o1' }] }]
+      : [200, { decisions: [decision({ reason: '', appeal: own('overturned', { reasonCode: 'mistaken', answer: 'Our mistake.', statement: '' }) }), decision({ id: 'd2', appeal: own('strange', { id: 'a2', reasonCode: 'unknown' }) })] }]);
+    const ui = render(AppealsControl);
+    await ui.findByTestId('decision-d1');
+    const first = ui.getByTestId('decision-d1').textContent!;
+    expect(first).toContain(t('appeal_overturned'));
+    expect(first).toContain(t('appeal_mistaken'));
+    expect(first).toContain('Our mistake.');
+    expect(first).not.toContain(t('appeal_mine'));
+    expect(first).not.toContain(t('appeal_moderator_reason'));
+    expect(ui.getByTestId('decision-d2').textContent).toContain(t('appeal_waiting'));
+    expect(ui.getByTestId('appeal-open-o1')).toBeTruthy();
+  });
+});

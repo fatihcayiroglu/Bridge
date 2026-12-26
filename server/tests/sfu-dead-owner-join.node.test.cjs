@@ -17,6 +17,15 @@ const CODE = ts.transpileModule(fs.readFileSync(FILE, 'utf8'), {
 const ENCODINGS_CODE = ts.transpileModule(fs.readFileSync(path.join(path.dirname(FILE), 'encodings.ts'), 'utf8'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;
+// The real codecs module (pure: which video codecs everyone in a room receives).
+const CODECS_CODE = ts.transpileModule(fs.readFileSync(path.join(path.dirname(FILE), 'codecs.ts'), 'utf8'), {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+}).outputText;
+function loadCodecs() {
+  const module = { exports: {} };
+  vm.runInNewContext(CODECS_CODE, { module, exports: module.exports, require: (id) => { throw Error('unexpected codecs dependency: ' + id); } });
+  return module.exports;
+}
 function loadEncodings(config) {
   const module = { exports: {} };
   vm.runInNewContext(ENCODINGS_CODE, { module, exports: module.exports, require: () => config });
@@ -77,6 +86,7 @@ function fixture({ currentOwner = 'dead-node', ownerAlive = false, claimError = 
   };
   const module = { exports: {} };
   deps['./encodings'] = loadEncodings(deps['./config']);
+  deps['./codecs'] = loadCodecs();
   vm.runInNewContext(CODE, {
     module, exports: module.exports,
     require: name => { if (!(name in deps)) throw Error('unmocked import ' + name); return deps[name]; },
