@@ -210,6 +210,9 @@ describe('giris ekrani — CALISAN denetimler bozulmamali', () => {
       'login',
       'passkey-login',
       'passkey-register',
+      // Directive 28: signing in with a QR code that a signed-in device approves, and a new code.
+      'qr-login',
+      'qr-renew',
       'recovery-back',
       'register',
       'reset-save',

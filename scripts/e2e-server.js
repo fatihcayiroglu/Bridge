@@ -260,6 +260,9 @@ const env = {
   // ALTINDA kalarak calisir.
   RL_REGISTER_MAX: process.env.E2E_RL_REGISTER_MAX || '2000',
   RL_LOGIN_MAX: process.env.E2E_RL_LOGIN_MAX || '2000',
+  // QR sign-in (routes/deviceLink.ts): every engine, theme and language asks for codes from one address.
+  // Only here; production keeps 10 codes in 5 minutes per address.
+  RL_DEVICE_LINK_START_MAX: process.env.E2E_RL_DEVICE_LINK_START_MAX || '2000',
 
   // ── SAATLIK HESAP ACMA TAVANI (AYRI BIR KORUMA KATMANI) ──────────────────
   // `RL_REGISTER_MAX` hiz sinirlayicidir; bu ise `lib/captcha.ts` icindeki

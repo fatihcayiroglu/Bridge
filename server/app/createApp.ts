@@ -329,7 +329,9 @@ export function createApp(): AppBundle {
   // could hide API 404s) so the one-time session handoff can be consumed.
   // `/reset-password` is the target of the password-reset email (lib/mailer.ts). It used to
   // fall through to the API 404 JSON, so every reset link was dead (Final21 UX U-01).
-  app.get(['/', '/index.html', '/sso-callback', '/reset-password'], (req: Request, res: Response) => {
+  // `/link-device` is the link inside the QR code of a new device (routes/deviceLink.ts); the code is after `#`
+  // and so never reaches the server or its logs.
+  app.get(['/', '/index.html', '/sso-callback', '/reset-password', '/link-device'], (req: Request, res: Response) => {
     if (!fs.existsSync(indexPath)) return res.status(404).end();
     let html = fs.readFileSync(indexPath, 'utf-8');
     html = html.replace(/<script(?![^>]*\bnonce=)([^>]*)>/gi, `<script nonce="${res.locals.cspNonce}"$1>`);

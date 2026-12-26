@@ -102,8 +102,9 @@ describe('the real auth shell exposes every control it renders', () => {
   it('every data-auth-action / data-auth-enter in index.html is one this suite drives', () => {
     const actions = [...new Set([...AUTH_SCREEN.matchAll(/data-auth-action="([^"]+)"/g)].map(m => m[1]))].sort();
     const enters = [...new Set([...AUTH_SCREEN.matchAll(/data-auth-enter="([^"]+)"/g)].map(m => m[1]))].sort();
+    // `qr-login` and `qr-renew` are driven by auth-device-link.test.ts.
     expect(actions).toEqual(['cancel-2fa', 'complete-2fa', 'forgot', 'forgot-send', 'login', 'passkey-login',
-      'passkey-register', 'recovery-back', 'register', 'reset-save', 'retry-connection', 'reveal', 'verify-resend']);
+      'passkey-register', 'qr-login', 'qr-renew', 'recovery-back', 'register', 'reset-save', 'retry-connection', 'reveal', 'verify-resend']);
     expect(enters).toEqual(['complete-2fa', 'forgot-send', 'login', 'register', 'reset-save']);
   });
 });

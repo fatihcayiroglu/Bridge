@@ -42,6 +42,8 @@ const ATTR_KEYS: ReadonlyArray<[string, string]> = [
   ['data-i18n-placeholder', 'placeholder'],
   ['data-i18n-title',       'title'],
   ['data-i18n-aria-label',  'aria-label'],
+  // Pictures: the QR code of signing in on a new device (index.html) says what it is in each language.
+  ['data-i18n-alt',         'alt'],
   // `index.html` has historically used `data-tip-i18n` for the visible
   // tooltip copy. Until now that attribute was never consumed, so changing
   // locale translated the button text/ARIA in some places but left the

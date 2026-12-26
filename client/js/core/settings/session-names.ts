@@ -36,7 +36,8 @@ export function clientKind(label: string | null): string {
 }
 
 /** Events that ask for a look; the mark beside them is not the only sign, the words say it too. */
-export const needsALook = (kind: string): boolean => kind === 'sign_in_new' || kind === 'token_reuse' || kind === 'many_failed_sign_ins' || kind === 'password_leaked';
+export const needsALook = (kind: string): boolean => kind === 'sign_in_new' || kind === 'token_reuse' || kind === 'many_failed_sign_ins' || kind === 'password_leaked'
+  || kind === 'device_linked';
 
 export const timeOf = (at: number | null): string =>
   at ? new Date(at).toLocaleString(localeTag(), { dateStyle: 'medium', timeStyle: 'short' }) : '—';
@@ -69,6 +70,7 @@ export function activityName(kind: string): string {
     case 'passkey_added': return t('sec_activity_passkey_added', 'Geçiş anahtarı eklendi');
     case 'passkey_removed': return t('sec_activity_passkey_removed', 'Geçiş anahtarı silindi');
     case 'recovery_email_changed': return t('sec_activity_recovery_email');
+    case 'device_linked': return t('sec_activity_device_linked');
     default: return '';
   }
 }
@@ -79,7 +81,7 @@ const SHIELD = 'M12 3.500l7 2.700v5.300c0 4.3-2.900 7.5-7 9-4.100-1.5-7-4.700-7-
 /** The line drawing beside each event; the words say the same. */
 export function activityIcon(kind: string): string {
   switch (kind) {
-    case 'sign_in': case 'sign_in_new': return IN;
+    case 'sign_in': case 'sign_in_new': case 'device_linked': return IN;
     case 'token_reuse': case 'many_failed_sign_ins': case 'password_leaked': return 'M12 4l9 16H3zM12 10v4M12 17h.01';
     case 'session_ended': case 'other_sessions_ended': case 'signed_out_everywhere': return OUT;
     case 'password_changed': return 'M6 10.500h12v9H6zM8.5 10.500V8a3.5 3.5 0 0 1 7 0v2.500M12 14v2.5';

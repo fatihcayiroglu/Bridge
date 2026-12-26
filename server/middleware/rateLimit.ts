@@ -64,6 +64,11 @@ const DEFAULTS: Record<string, LimitConfig> = {
   twoFactor:      { max: envSafeInt('RL_2FA_MAX', 5),   windowMs: envSafeInt('RL_2FA_WIN', 300_000) },
   passwordReset:  { max: envSafeInt('RL_PWRESET_MAX', 10),  windowMs: envSafeInt('RL_PWRESET_WIN', 300_000) },
   webauthn:       { max: envSafeInt('RL_WEBAUTHN_MAX', 20), windowMs: envSafeInt('RL_WEBAUTHN_WIN', 300_000) },
+  // QR sign-in (routes/deviceLink.ts). A new device asks for a few codes, then asks every two seconds
+  // whether one was approved; approving is per account, and a code has 50 bits, so guessing stays out of reach.
+  deviceLinkStart:   { max: envSafeInt('RL_DEVICE_LINK_START_MAX', 10), windowMs: envSafeInt('RL_DEVICE_LINK_START_WIN', 300_000) },
+  deviceLinkPoll:    { max: envSafeInt('RL_DEVICE_LINK_POLL_MAX', 120), windowMs: envSafeInt('RL_DEVICE_LINK_POLL_WIN', 60_000) },
+  deviceLinkApprove: { max: envSafeInt('RL_DEVICE_LINK_APPROVE_MAX', 20), windowMs: envSafeInt('RL_DEVICE_LINK_APPROVE_WIN', 300_000) },
   dm:             { max: envSafeInt('RL_DM_MAX', 20),  windowMs: envSafeInt('RL_DM_WIN', 60_000)  },
   // As fast as readable direct messages over the socket (`dm:send`, 10 in 10 seconds).
   e2ee:           { max: envSafeInt('RL_E2EE_MAX', 60), windowMs: envSafeInt('RL_E2EE_WIN', 60_000) },
@@ -581,6 +586,8 @@ export const limits = {
   twoFactor:      _ip('twoFactor'),
   passwordReset:  _ip('passwordReset'),
   webauthn:       _ip('webauthn'),
+  deviceLinkStart: _ip('deviceLinkStart'),
+  deviceLinkPoll:  _ip('deviceLinkPoll'),
   email:          _ip('email'),
   invite:         _ip('invite'),
 
@@ -590,6 +597,7 @@ export const limits = {
   messages:       _u('messages'),
   react:          _u('react'),
   settings:       _u('settings'),
+  deviceLinkApprove: _u('deviceLinkApprove'),
   dm:             _u('dm'),
   e2ee:           _u('e2ee'),
   ai:             _uip('ai'),

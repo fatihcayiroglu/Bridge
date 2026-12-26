@@ -12432,6 +12432,239 @@
         "operationId": "post_webauthn_register_complete"
       }
     },
+    "/device-link/start": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "A new device asks to be signed in by a device that is signed in (QR code)",
+        "security": [],
+        "responses": {
+          "201": {
+            "description": "code, pollToken (kept by this device only), expiresAt, link, qrSvg"
+          },
+          "429": {
+            "description": "Too many codes from this address"
+          },
+          "503": {
+            "description": "Codes cannot be kept right now"
+          }
+        },
+        "operationId": "post_device_link_start"
+      }
+    },
+    "/device-link/claim": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "The new device asks whether it was approved; an approved link gives a session once",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "pollToken"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "pollToken": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in: token and user; refresh and media cookies are set"
+          },
+          "202": {
+            "description": "state is waiting or seen"
+          },
+          "400": {
+            "description": "The code is not one"
+          },
+          "401": {
+            "description": "LINK_REVOKED: the approving session or the account was signed out meanwhile"
+          },
+          "404": {
+            "description": "No such code for this device"
+          },
+          "410": {
+            "description": "LINK_EXPIRED or LINK_DENIED"
+          }
+        },
+        "operationId": "post_device_link_claim"
+      }
+    },
+    "/device-link/cancel": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "The new device gives up its code",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "pollToken"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "pollToken": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The code ends, whether it was there or not"
+          },
+          "400": {
+            "description": "The code is not one"
+          }
+        },
+        "operationId": "post_device_link_cancel"
+      }
+    },
+    "/device-link/open": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "A signed-in device reads a code; it is held for this session until it is decided",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "client, createdAt, expiresAt, claimSeconds"
+          },
+          "400": {
+            "description": "The code is not one"
+          },
+          "404": {
+            "description": "No such code"
+          },
+          "409": {
+            "description": "LINK_TAKEN or LINK_DECIDED"
+          },
+          "410": {
+            "description": "LINK_EXPIRED"
+          }
+        },
+        "operationId": "post_device_link_open"
+      }
+    },
+    "/device-link/approve": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "The session that read the code approves it",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Approved"
+          },
+          "409": {
+            "description": "LINK_NOT_OPENED, LINK_TAKEN or LINK_DECIDED"
+          },
+          "410": {
+            "description": "LINK_EXPIRED"
+          }
+        },
+        "operationId": "post_device_link_approve"
+      }
+    },
+    "/device-link/deny": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "The session that read the code refuses it",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Refused"
+          },
+          "409": {
+            "description": "LINK_NOT_OPENED, LINK_TAKEN or LINK_DECIDED"
+          },
+          "410": {
+            "description": "LINK_EXPIRED"
+          }
+        },
+        "operationId": "post_device_link_deny"
+      }
+    },
     "/webauthn/login/begin": {
       "post": {
         "tags": [

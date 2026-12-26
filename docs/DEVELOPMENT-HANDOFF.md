@@ -24,6 +24,27 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `scripts/multinode/lib` (reads `/proc`), two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-26, third (cloud, Linux): signing in with a QR code (directive 28, D28-01-07 and D28-01-10)
+
+- **What it is**: a new device chooses "Sign in with a QR code" on the sign-in screen and shows a QR code and ten letters
+  (`ABCDE-12345`). A signed-in device reads one of them under Settings › Security › Sign in a new device, is shown the kind of
+  program that asks, the same code and a warning, and approves or refuses. Only then does the new device get a session, made for
+  it by the server (`/api/device-link/claim`): no token of the approving device is handed over.
+- **Server** (`server/lib/deviceLink.ts`, `routes/deviceLink.ts`): 50-bit codes, two minutes to approve, one minute to claim, one
+  claim (lock + delete in one step, three claims at once give one session), the code bound to the first session that opens it,
+  the poll token never in the QR code, approving needs an explicit `open` before `approve`. A sign-out everywhere or the end of the
+  approving session between approval and claim gives nothing (`LINK_REVOKED`). Activity `device_linked` in the history and on every
+  open device. Limits `deviceLinkStart` (10 in 5 min per address), `deviceLinkPoll`, `deviceLinkApprove`. Only digests are stored.
+- **Web**: `auth-device-link.ts` (panel, countdown, renew, refusals in words, polling stops on leaving), `device-link.ts`
+  (parsing, `/link-device#CODE` from a phone camera, served by `createApp.ts`), `settings/tabs/DeviceLinkPart.svelte` (camera via
+  `BarcodeDetector` where there is one, typing everywhere). 53 keys in all ten languages. The QR picture keeps `--qr-light`.
+- **Also**: the settings modal and its tabs load on first opening (`settings-modal-svelte.ts`): the initial download was 39.5 KB over
+  its budget before this batch, 94 % of it now. Three test files that the strict test typecheck refused were put right.
+- **Checked**: Jest `device-link.test.ts` 13; web 6835 tests with Node 24; typecheck gates, svelte-check, i18n, OpenAPI, budget.
+- **Not checked here**: no browser can be downloaded in this environment, so `e2e/tests/cross-browser-device-link.spec.ts`
+  (Chromium, Firefox, WebKit; five themes; 320×568 to 7680×4320; ten languages; axe) runs in CI only. Scanning with a real phone
+  camera, and the native GPUI client (it has no QR sign-in yet).
+
 ## Batch of 2026-12-26, second (Apple M2): profile and presence (directive 30)
 
 - **One place for being seen** (`server/lib/presenceChoice.ts`): settings, the status event, connecting and leaving go through it, one after the other for each

@@ -41,6 +41,7 @@
   import PasswordPart from './PasswordPart.svelte';
   import SecretField from './SecretField.svelte';
   import SessionsPart, { type Session } from './SessionsPart.svelte';
+  import DeviceLinkPart from './DeviceLinkPart.svelte';
   import { getAPI } from '../../globals.ts';
 
   // `store` kanonik tab sozlesmesidir; bu tab sunucuyla dogrudan konusur.
@@ -315,6 +316,7 @@
 
 <div class="sec-tab" data-testid="security-tab">
   <SessionsPart {sessions} failed={unread} {notice} reload={loadSessions} />
+  <DeviceLinkPart />
   {#if parolasi}<PasswordPart username={kullaniciAdi} ondone={() => void loadSessions()} />{/if}
 
   <PasskeysPart />

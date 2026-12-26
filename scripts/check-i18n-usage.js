@@ -242,7 +242,7 @@ if (fs.existsSync(swFile)) {
 const htmlFile = path.join(CLIENT, 'index.html');
 if (fs.existsSync(htmlFile)) {
   const html = fs.readFileSync(htmlFile, 'utf8');
-  for (const m of html.matchAll(/\bdata-i18n(?:-placeholder)?=[\"']([^\"']+)[\"']/g)) {
+  for (const m of html.matchAll(/\bdata-i18n(?:-placeholder|-alt)?=[\"']([^\"']+)[\"']/g)) {
     assertKey(m[1], htmlFile, m.index, 'html-i18n-attr');
   }
 }

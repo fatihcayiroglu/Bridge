@@ -154,6 +154,8 @@
           <div class="auth-divider"><span data-i18n="auth_divider_or">or</span></div>
           <button type="button" class="btn btn-secondary passkey-btn" data-auth-action="passkey-login" aria-describedby="passkey-login-help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="4.500"/><path d="M8 13.500V21M8 17.500h3M12.500 9H21v3.500M17 9v2.500"/></svg><span data-i18n="passkey_sign_in">Sign in with a passkey</span></button>
           <p class="auth-note" id="passkey-login-help" data-i18n="passkey_login_title">Fingerprint, face recognition or a security key</p>
+          <button type="button" class="btn btn-secondary passkey-btn" data-auth-action="qr-login" aria-describedby="qr-login-help" data-testid="auth-qr-login"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg><span data-i18n="dl_sign_in_qr">Sign in with a QR code</span></button>
+          <p class="auth-note" id="qr-login-help" data-i18n="dl_sign_in_qr_help">Approve it on a phone or computer where you are signed in</p>
         </div>
       </form>
       <form id="twofactor-login-form" style="display:none" novalidate>
@@ -162,6 +164,29 @@
         <button type="button" class="btn btn-secondary" data-auth-action="cancel-2fa" data-i18n="back">Back</button>
       </form>
     </div>
+    <!-- Signing in with a QR code (auth-device-link.ts): shown here, approved on a device that is signed in. -->
+    <section id="device-link-form" class="auth-recovery device-link" style="display:none" aria-labelledby="device-link-title" data-phase="starting" data-testid="device-link-form">
+      <h2 class="auth-title" id="device-link-title" tabindex="-1" data-i18n="dl_new_title">Sign in with a QR code</h2>
+      <div class="device-link-body">
+        <figure class="device-link-qr" id="device-link-qr" data-live="false">
+          <img id="device-link-qr-img" alt="QR code for signing in on this device" data-i18n-alt="dl_qr_alt" width="232" height="232" hidden data-testid="device-link-qr">
+          <figcaption class="device-link-code-wrap"><span class="device-link-code-label" id="device-link-code-label" data-i18n="dl_code_label">Or enter this code</span><output class="device-link-code" id="device-link-code" aria-labelledby="device-link-code-label" data-testid="device-link-code"></output></figcaption>
+        </figure>
+        <div class="device-link-side">
+          <p class="device-link-short" data-i18n="dl_new_short">Approve it in Bridge on a device where you are signed in: Settings › Security.</p>
+          <ol class="device-link-steps">
+            <li data-i18n="dl_new_step_open">Open Bridge on a phone or computer where you are signed in.</li>
+            <li data-i18n="dl_new_step_find">Go to Settings › Security › Sign in a new device, then scan this code or type it.</li>
+            <li data-i18n="dl_new_step_check">Check that the code is the same on both screens, then approve.</li>
+          </ol>
+          <p class="device-link-status" id="device-link-status" role="status" aria-live="polite" data-tone="info" data-testid="device-link-status"></p>
+          <p class="device-link-clock" id="device-link-clock" hidden data-testid="device-link-clock"></p>
+          <p class="auth-note device-link-safety" data-i18n="dl_new_safety">Only you should approve this. Bridge never asks you to scan a code that somebody sent you.</p>
+          <button type="button" class="btn btn-primary" id="device-link-renew" data-auth-action="qr-renew" hidden data-i18n="dl_renew" data-testid="device-link-renew">New code</button>
+          <button type="button" class="btn btn-secondary" data-auth-action="recovery-back" data-i18n="back" data-testid="device-link-back">Back</button>
+        </div>
+      </div>
+    </section>
     <form id="forgot-form" class="auth-recovery" style="display:none" novalidate>
       <p class="auth-help" data-i18n="auth_forgot_help">Enter the recovery email you added in Settings › Security and we will send you a link to set a new password.</p>
       <div class="form-group"><label for="f-email" data-i18n="markup_e_posta_0ff610b">Email</label><input type="email" id="f-email" autocomplete="email" data-auth-enter="forgot-send" aria-describedby="auth-msg"></div>

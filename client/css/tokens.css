@@ -615,6 +615,8 @@
   --radius-md:      var(--radius-control);
   --elevation-modal: var(--shadow-lg);
   --warning:        var(--yellow);
+  /* The ground of a QR code in every theme: cameras read dark on light (sign-in with a QR code). */
+  --qr-light:       #ffffff;
   --type-title-lg:  var(--text-xl);
   /* ÖLÇÜLEN KUSUR: aşağıdaki adlar canlı bileşenlerde YEDEKSİZ kullanılıyor
      ama hiçbir yerde tanımlı değildi. Geçersiz bir `var()` — yedeği yoksa —

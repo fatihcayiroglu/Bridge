@@ -172,6 +172,64 @@
   .auth-brand p { margin-top: 0; }
 }
 
+/* ── Signing in with a QR code (auth-device-link.ts) ─────────────────────────────────────────────
+   The picture keeps its own white ground and quiet zone in every theme: cameras read dark on light. */
+.device-link-body { display: grid; gap: 14px; }
+.device-link-qr { margin: 0; display: grid; justify-items: center; gap: 10px; }
+.device-link-qr img { width: min(var(--dl-qr, 232px), 100%); height: auto; aspect-ratio: 1; display: block; background: var(--qr-light); border-radius: 12px;
+  border: 1px solid var(--border-strong, var(--border)); image-rendering: pixelated; transition: opacity .2s; }
+.device-link-qr img[hidden] { display: none; }
+.device-link-qr[data-live="false"] img { opacity: .18; }
+.device-link-code-wrap { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.device-link-code-label { color: var(--text-2); font-size: 12px; }
+.device-link-code { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 34px; font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 20px; font-weight: 700; letter-spacing: .12em; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.device-link-code span { padding: 3px 8px; border-radius: var(--r-sm-p, 6px); background: var(--bg-1); border: 1px solid var(--border-strong, var(--border)); }
+.device-link-qr[data-live="false"] .device-link-code { color: var(--text-2); text-decoration: line-through; }
+.device-link-side { display: grid; gap: 8px; min-width: 0; }
+.device-link-short { display: none; margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.4; }
+.device-link-steps { margin: 0; padding-inline-start: 20px; color: var(--text-2); font-size: 13px; line-height: 1.45; display: grid; gap: 4px; }
+.device-link-steps li { overflow-wrap: anywhere; }
+.device-link-status { margin: 0; min-height: 1.4em; padding: 8px 12px; border-radius: var(--r-md); border-inline-start: 4px solid var(--brand);
+  background: var(--bg-1); color: var(--text-primary); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.device-link-status:empty { display: none; }
+.device-link-status[data-tone="good"] { border-inline-start-color: var(--green); }
+.device-link-status[data-tone="bad"] { border-inline-start-color: var(--danger); }
+.device-link-clock { margin: 0; color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
+.device-link-clock[hidden] { display: none; }
+.device-link-safety { margin: 0; }
+.device-link .btn[hidden] { display: none; }
+.device-link .btn + .btn { margin-top: 0; }
+
+/* Lower windows: the title says what this is, so the brand gives its room to the picture. */
+@media (max-height: 760px) {
+  .auth-screen[data-view="link"] .auth-brand { display: none; }
+  .device-link-qr img { width: min(clamp(136px, 34vh, 232px), 100%); }
+}
+@media (max-height: 640px) {
+  .device-link-steps { display: none; }
+  .device-link-short { display: block; }
+  .auth-screen[data-view="link"] .auth-card { padding-top: 18px; padding-bottom: 16px; }
+}
+/* Phones held sideways (568×320 and the like): picture beside the words, the window's own settings later. */
+@media (max-height: 480px) and (min-width: 520px) {
+  .auth-screen[data-view="link"] .auth-card { width: min(680px, 100%); margin-top: 0; padding: 14px 20px; }
+  .auth-screen[data-view="link"] .auth-prefs { display: none; }
+  .device-link-body { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 16px; }
+  .device-link-qr img { width: clamp(120px, calc(100vh - 150px), 220px); }
+  .device-link .auth-title { margin-bottom: 8px; }
+}
+/* Large and very large screens (4K, 8K at 100 %): the picture grows with the card, never past what a camera needs. */
+@media (min-width: 1600px) and (min-height: 1000px) {
+  .auth-screen[data-view="link"] .auth-card { width: min(520px, 100%); }
+  .device-link-qr img { width: min(280px, 100%); }
+}
+@media (prefers-reduced-motion: reduce) { .device-link-qr img { transition: none; } }
+@media (forced-colors: active) {
+  .device-link-qr img { forced-color-adjust: none; border: 2px solid CanvasText; }
+  .device-link-status { border: 1px solid CanvasText; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .auth-card { animation: none; }
   .auth-card .btn[aria-busy="true"]::before { animation-duration: 3s; }

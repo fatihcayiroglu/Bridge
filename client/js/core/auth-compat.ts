@@ -18,6 +18,8 @@ import { registrationProblem } from './registration-rules.ts';
 import { pushTargetsForLogout } from './push-installation.ts';
 import { rememberSignInGrants } from './step-up.ts';
 import { sessionAuthority as currentAuthority, setSessionAuthority } from './session-authority.ts';
+import { startDeviceLink, stopDeviceLink } from './auth-device-link.ts';
+import { hasPendingLinkCode, readLinkAddress } from './device-link.ts';
 
 type AuthTab = 'login' | 'register';
 
@@ -935,7 +937,7 @@ export async function consumeSsoSessionHandoff(): Promise<boolean> {
 // istemcide HİÇBİR giriş noktası yoktu: girişte "şifremi unuttum" yoktu, e-postadaki
 // `/reset-password?token=…` bağlantısı API 404 JSON'una düşüyordu ve kullanıcının e-posta
 // ekleyebileceği bir yer de yoktu. Şifresini unutan herkes hesabını KAYBEDİYORDU.
-type RecoveryView = 'none' | 'forgot' | 'reset' | 'verify';
+type RecoveryView = 'none' | 'forgot' | 'reset' | 'verify' | 'link';
 let resetToken: string | null = null;
 
 function setRecoveryView(view: RecoveryView): void {
@@ -944,19 +946,37 @@ function setRecoveryView(view: RecoveryView): void {
   show('forgot-form', view === 'forgot');
   show('reset-form', view === 'reset');
   show('verify-form', view === 'verify');
+  show('device-link-form', view === 'link');
+  // The screen knows which view shows, so that the QR code can have the room it needs on small windows.
+  const screen = el<HTMLElement>('auth-screen');
+  if (screen) { if (view === 'none') delete screen.dataset.view; else screen.dataset.view = view; }
+  // A code is shown and waited for only while its panel is.
+  if (view !== 'link') stopDeviceLink();
   hideCaptcha();
   const tabs = document.querySelector<HTMLElement>('.auth-tabs');
   if (tabs) tabs.style.display = view === 'none' ? '' : 'none';
   const message = el<HTMLElement>('auth-msg');
   if (message) message.style.display = 'none';
   drawWait();
-  const focusId = view === 'forgot' ? 'f-email' : view === 'reset' ? 'rp-password' : view === 'verify' ? 'verify-title' : 'l-username';
+  const focusId = view === 'forgot' ? 'f-email' : view === 'reset' ? 'rp-password' : view === 'verify' ? 'verify-title'
+    : view === 'link' ? 'device-link-title' : 'l-username';
   el<HTMLInputElement>(focusId)?.focus();
 }
 
 export function openForgotPassword(): void {
   switchAuthTab('login');
   setRecoveryView('forgot');
+}
+
+/** Signing in with a QR code that a signed-in device approves (directive 28). */
+export function openDeviceLink(): void {
+  switchAuthTab('login');
+  setRecoveryView('link');
+  void startDeviceLink((token, user) => {
+    if (!isUser(user)) { showAuthMsg(t('auth_session_failed', 'Oturum kurulamadı. Lütfen tekrar dene.')); return Promise.resolve(); }
+    setRecoveryView('none');
+    return startApp(token, user);
+  });
 }
 
 function leaveRecovery(): void {
@@ -1075,6 +1095,7 @@ function bindAuthShellEvents(): void {
       case 'verify-resend': void resendVerification(); break;
       case 'reveal': toggleReveal(target); break;
       case 'retry-connection': void checkConnection(); break;
+      case 'qr-login': case 'qr-renew': openDeviceLink(); break;
       case 'passkey-login': {
         const api = (globalThis as typeof globalThis & { BridgeWebAuthn?: { passkeyLogin?: () => unknown } }).BridgeWebAuthn;
         void api?.passkeyLogin?.();
@@ -1104,8 +1125,15 @@ function bindAuthShellEvents(): void {
 
 async function bootstrapAuthentication(): Promise<void> {
   if (consumeResetLink()) return;
+  // The link inside a QR code, opened by a camera: the code waits until a signed-in screen takes it.
+  if (readLinkAddress() && hasPendingLinkCode()) {
+    document.addEventListener('bridge:auth-success', () => {
+      if (hasPendingLinkCode() && BridgeRegistry.has('openSettingsModal')) BridgeRegistry.call('openSettingsModal', 'security');
+    }, { once: true });
+  }
   if (!await consumeSsoSessionHandoff()) await restoreSession();
   consumeAddress();
+  if (hasPendingLinkCode() && currentAuthority() === 'none') showAuthMsg(t('dl_sign_in_first'), 'success');
 }
 
 Object.assign(globalThis as Record<string, unknown>, {
