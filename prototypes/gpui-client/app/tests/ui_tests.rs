@@ -4195,7 +4195,11 @@ mod presses {
             name: "Masa".into(),
             ..CaptureTarget::AnyCamera.into()
         });
-        assert!(h.drain().contains(&Command::Capture { attempt, action }));
+        let sent = h.drain();
+        assert!(
+            sent.contains(&Command::Capture { attempt, action }),
+            "sent: {sent:?}"
+        );
         assert!(h.button("Paylaşmaya başla").is_none(), "it closes itself");
         h.view
             .read_with(h.cx, |v, _| assert!(v.state.capture_error.is_none()));
