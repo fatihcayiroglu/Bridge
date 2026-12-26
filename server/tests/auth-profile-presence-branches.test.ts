@@ -76,7 +76,7 @@ const io = {
   },
   in(room: string) {
     return {
-      fetchSockets: async () => Array.from({ length: connections }, () => ({})),
+      fetchSockets: async () => Array.from({ length: connections }, (_, i) => ({ id: `socket-${i}` })),
       emit(event: string, payload: unknown) { emitted.push({ room, event, payload }); },
       disconnectSockets() { /* aynı */ },
     };
