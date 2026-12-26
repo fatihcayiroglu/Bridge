@@ -4192,9 +4192,10 @@ mod presses {
         let start = h.button("Paylaşmaya başla").expect("the start");
         h.ask(start, Action::Click);
         let sent = h.drain();
-        // The camera's size is the nearest to what is liked that this computer can send: a
-        // computer whose measured speed is too low (a busy CI runner) sends fewer pictures a
-        // second. Everything else is as it was chosen.
+        // Each size is the nearest to what is liked that this computer can send (the rate set
+        // above, and its Automatic, are kept with the screen's size as it can be sent here): a
+        // computer whose measured speed is low (a busy CI runner) sends smaller pictures, or fewer
+        // a second. Everything else is as it was chosen.
         let shared = sent.iter().find_map(|c| match c {
             Command::Capture {
                 attempt: a,
@@ -4204,14 +4205,20 @@ mod presses {
         });
         let shared = shared.unwrap_or_else(|| panic!("sent: {sent:?}"));
         let liked = bridge_gpui_client::media::How::default();
-        let camera = shared.how.camera;
-        assert!(
-            camera.high <= liked.camera.high && camera.fps <= liked.camera.fps,
-            "{camera:?}"
-        );
+        let (camera, screen) = (shared.how.camera, shared.how.screen);
+        for (size, liked) in [(camera, liked.camera), (screen, liked.screen)] {
+            assert!(
+                size.high <= liked.high && size.fps <= liked.fps && size.kbps.is_none(),
+                "{size:?}"
+            );
+        }
         let expected = bridge_gpui_client::media::Share {
             name: "Masa".into(),
-            how: bridge_gpui_client::media::How { camera, ..liked },
+            how: bridge_gpui_client::media::How {
+                camera,
+                screen,
+                ..liked
+            },
             ..CaptureTarget::AnyCamera.into()
         };
         assert_eq!(shared, expected);
