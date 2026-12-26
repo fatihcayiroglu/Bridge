@@ -35,6 +35,16 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-26, fourth (cloud, Linux): coverage of the web client
+
+- **Why**: the Quality Gate run of `45ccedeb` stopped at the web client: branches 88.72 % with a floor of 90 (the server passed). The floor stays where it is.
+- **What**: behaviour tests, no code changed: the panel of a publisher and the marketplace window (templates, filters, pages, what is mine, every refusal), the
+  staff view of the marketplace, platform roles and reaction roles in the admin panel, the bot check of signing in (`auth-captcha.ts`), the offline navigation cache,
+  Web Push settings, notification preferences with watch words, appeals, 2FA for accounts without a password, IndexedDB failures, deep links of the native and the
+  desktop app, native push, and the settings window that cannot be fetched. Nothing of D28-01 (claimed by `mac`) was touched.
+- **Checked**: `npm run test:svelte:coverage` as CI runs it (type gates included): 412 files, 6985 tests, all passed; branches 90.10 % in both sets (all source and production-reachable).
+- **Not done here**: the server tests of the cloud session for the same gap were dropped, because `29f4302f` closed it already.
+
 ## Batch of 2026-12-26, third (Apple M2 and cloud): signing in with another device (directives 28 part 1, 32, 33, 34)
 
 - **Two implementations became one.** Two sessions had built the same thing. Kept: `/api/pair`, because allowing asks for the password again, the answer is bound to the request
