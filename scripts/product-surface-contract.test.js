@@ -660,7 +660,9 @@ test('saved searches persist only user-scoped canonical query text and always re
 test('voice peer volume is device-local and applies to microphone plus screen-share audio', () => {
   const voice = read('client/js/core/VoicePanel.svelte');
   assert.match(voice, /PEER_VOLUME_PREFIX\s*=\s*'bridge:voice-peer-volume:'/);
-  assert.match(voice, /localStorage\.setItem\(`\$\{PEER_VOLUME_PREFIX\}\$\{userId\}`/);
+  // Kept on the device, and for the account that chose it, not for the others in the same browser.
+  assert.match(voice, /localStorage\.setItem\(ownKey\(`\$\{PEER_VOLUME_PREFIX\}\$\{userId\}`\)/);
+  assert.match(voice, /localStorage\.getItem\(ownKey\(`\$\{PEER_VOLUME_PREFIX\}\$\{userId\}`\)/);
   assert.match(voice, /baseAudioSocketId\(key: string\)/);
   assert.match(voice, /::screen-audio/);
   assert.match(voice, /volume=\{playbackVolumeForSocket\(socketId\)\}/);

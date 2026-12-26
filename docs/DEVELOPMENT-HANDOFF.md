@@ -51,6 +51,8 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
   messages and transcripts of the others; the service worker kept addresses with a query, such as the link of a reset mail; rows of sessions changed their height while the page opened, so that in Safari a
   press on the button below went beside it.
 - **Native client**: shows an account without a password and the new words; removing and setting are done on the web, because it has no way to ask for a passkey yet.
+- **Checked**, on the code as it is after both sessions' work came together: Jest 15494 with coverage (branches 90.40 %), PostgreSQL and Redis 642 passed, 14 skipped, migrations back and forth; web 7016 (branches 90.04 %);
+  all type gates, lint, languages 3142 each, OpenAPI 431 paths, download budget; `accounts,pairing` with three servers 25 of 25; browser journeys of signing in 19 in Chromium and 18 in WebKit; native tests and Clippy.
 - **Not checked**: Firefox (CI), real fingerprint readers and security keys (Chromium's virtual ones only), phones in the hand, screen readers with people.
 ## Batch of 2026-12-26, fourth (cloud, Linux): coverage of the web client
 
