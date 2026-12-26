@@ -77,7 +77,7 @@ import { Users, Members, Social } from '../db/repositories';
 import { authMiddleware} from '../middleware/auth';
 import { cache } from '../lib/redisAdapter';
 import { getIo } from '../socket';
-import { normalizePresenceVisibility } from '../lib/userUtils';
+import { appearsOffline } from '../lib/userUtils';
 import { limits } from '../middleware/rateLimit';
 import logger from '../lib/logger';
 import { relationOf } from '../lib/gameActivity';
@@ -172,7 +172,7 @@ router.patch('/', authMiddleware, limits.settings(), async (req, res) => {
       const memberships = await Members.findByUser(_u.id);
       const serverIds   = memberships.map(m => m.serverId);
       const current = await Users.findById(_u.id);
-      const publicActivity = normalizePresenceVisibility(current?.presenceVisibility) === 'visible' ? activity : null;
+      const publicActivity = current && !appearsOffline(current) ? activity : null;
       io.to(serverIds).emit('user:activity', { userId: _u.id, activity: publicActivity });
     }
   } catch { /* IO opsiyonel */ }
@@ -189,7 +189,7 @@ router.get('/:userId', authMiddleware, async (req, res) => {
   // Privacy is authoritative even when an activity cache entry is still warm.
   const user = await Users.findById(userId);
   if (!user) return res.status(404).json({ error: 'User not found' });
-  if (castAuthed(req).user.id !== userId && normalizePresenceVisibility(user.presenceVisibility) === 'hidden') {
+  if (castAuthed(req).user.id !== userId && appearsOffline(user)) {
     return res.json({ activity: null });
   }
   // Same audience as game activity: self, friends and people who share a community. A block hides it either way,
@@ -239,7 +239,7 @@ router.get('/server/:serverId', authMiddleware, async (req, res) => {
 
   const cutoff = Date.now() - 4 * 60 * 60 * 1000; // 4 saat
   const active = users
-    .filter(u => !blocked.has(u._id) && normalizePresenceVisibility(u.presenceVisibility) === 'visible' && u.activity && typeof u.activityUpdatedAt === 'number' && u.activityUpdatedAt > cutoff)
+    .filter(u => !blocked.has(u._id) && !appearsOffline(u) && u.activity && typeof u.activityUpdatedAt === 'number' && u.activityUpdatedAt > cutoff)
     .map(u => ({
       userId:      u._id,
       displayName: u.displayName || u.username,

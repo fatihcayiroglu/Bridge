@@ -1013,6 +1013,13 @@ async fn session(
                     NetEvent::Connection(ConnState::Reconnecting)
                 }
                 RealtimeEvent::Other { event, payload } => {
+                    if event == "me:changed" {
+                        let changed = NetEvent::Social(social::Event::OwnChanged(payload));
+                        if fwd.send(changed).is_err() {
+                            break;
+                        }
+                        continue;
+                    }
                     if event == "account:notice" {
                         let text = |key| payload.get(key).and_then(|v| v.as_str());
                         let notice = NetEvent::Social(social::Event::AccountNotice {

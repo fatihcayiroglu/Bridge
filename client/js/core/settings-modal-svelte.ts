@@ -9,6 +9,7 @@ import { mount, unmount } from 'svelte';
 import SettingsModal from './settings/SettingsModal.svelte';
 import { SETTINGS_PAGES, type SettingsTab } from './settings/stores/settingsStore.ts';
 import { BridgeRegistry } from './bridge-registry.ts';
+import { mayDiscard } from './settings/unsaved.ts';
 import { createLogger } from './logger.ts';
 
 const log = createLogger('SettingsModalShim');
@@ -95,7 +96,10 @@ export function openSettingsModal(
     // this avoids a second tab store in the shim.
     const previousTrigger = _trigger;
     const activeBeforeOpen = elementFrom(document.activeElement);
-    if (_instance) await destroyModal(false);
+    if (_instance) {
+      if (!await mayDiscard()) return;
+      await destroyModal(false);
+    }
 
     _trigger = explicitTrigger
       ?? (activeBeforeOpen && !_target?.contains(activeBeforeOpen) ? activeBeforeOpen : previousTrigger);

@@ -61,6 +61,7 @@
 
 <script lang="ts">
   import { onDestroy, type Snippet } from 'svelte';
+  import { applyOwnChange } from './own-changes.ts';
   import { BridgeRegistry, type AnyFn } from './bridge-registry.js';
   import { createLogger } from './logger.js';
   import { getAPI } from './globals.js';
@@ -265,6 +266,8 @@
     socket.on('account:notice', (...args: unknown[]) => {
       if (_socket === socket) document.dispatchEvent(new CustomEvent('bridge:account-notice', { detail: args[0] }));
     });
+
+    socket.on('me:changed', (...args: unknown[]) => { if (_socket === socket) applyOwnChange(args[0]); });
 
     socket.on('auth:revoked', (...args: unknown[]) => {
       if (_socket !== socket) return;

@@ -16,6 +16,7 @@
   import DevicesTab       from './tabs/DevicesTab.svelte';
   import SecurityTab      from './tabs/SecurityTab.svelte';
   import { logout }       from '../auth-compat.ts';
+  import { hasUnsaved, mayDiscard } from './unsaved.ts';
 
   // ── Props ─────────────────────────────────────────────────────────────────
   interface Props {
@@ -76,14 +77,20 @@
     }
   }
 
-  function close() {
-    if (closing) return;
+  async function close() {
+    if (closing || (hasUnsaved() && !await mayDiscard()) || closing) return;
     closing = true;
     onClose?.();
   }
 
-  function selectTab(tab: CanonicalTab): void {
+  async function selectTab(tab: CanonicalTab): Promise<void> {
+    if (tab === activeTab || (hasUnsaved() && !await mayDiscard())) return;
+    store.setError(null);
     store.setTab(tab);
+  }
+
+  async function signOut(): Promise<void> {
+    if (await mayDiscard()) await logout();
   }
 
   function handleTabKeydown(event: KeyboardEvent, index: number): void {
@@ -96,8 +103,7 @@
 
     event.preventDefault();
     const tab = TABS[next];
-    selectTab(tab.id);
-    queueMicrotask(() => document.getElementById(`tab-${tab.id}`)?.focus());
+    void selectTab(tab.id).then(() => document.getElementById(`tab-${activeTab}`)?.focus());
   }
 
   onMount(() => {
@@ -186,7 +192,7 @@
            çubuğunun altında durur; dar düzende (telefon) Güvenlik sekmesinin
            "Oturumlar" bölümündedir (sekme şeridine ikinci satır eklenmez). -->
       <div class="settings-sidebar-footer">
-        <button type="button" class="settings-logout-btn" onclick={() => logout()} data-testid="settings-logout">
+        <button type="button" class="settings-logout-btn" onclick={signOut} data-testid="settings-logout">
           <span class="tab-icon" aria-hidden="true">
             <svg viewBox="0 0 20 20"><path d="M8 4.5H5.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1H8M12 13.5 15.5 10 12 6.5M15.5 10H8"/></svg>
           </span>

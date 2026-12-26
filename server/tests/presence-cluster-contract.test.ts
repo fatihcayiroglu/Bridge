@@ -256,9 +256,7 @@ describe('presence cluster ownership contract', () => {
     jest.doMock('../db/repositories', () => ({
       Users: { findById: jest.fn().mockResolvedValue({ presenceVisibility: 'visible' }) },
     }));
-    jest.doMock('../lib/userUtils', () => ({
-      normalizePresenceVisibility: (value: unknown) => value === 'visible' ? 'visible' : 'hidden',
-    }));
+    jest.doMock('../lib/userUtils', () => jest.requireActual('../lib/userUtils'));
     jest.doMock('../lib/logger', () => ({ debug: jest.fn(), warn: jest.fn() }));
 
     const presence = require('../lib/presenceCache');
@@ -276,9 +274,7 @@ describe('presence cluster ownership contract', () => {
     jest.doMock('../db/repositories', () => ({
       Users: { findById: jest.fn().mockRejectedValue(new Error('db down')) },
     }));
-    jest.doMock('../lib/userUtils', () => ({
-      normalizePresenceVisibility: (value: unknown) => value === 'visible' ? 'visible' : 'hidden',
-    }));
+    jest.doMock('../lib/userUtils', () => jest.requireActual('../lib/userUtils'));
     jest.doMock('../lib/logger', () => ({ debug: jest.fn(), warn: jest.fn() }));
 
     const presence = require('../lib/presenceCache');

@@ -5,7 +5,6 @@ jest.useFakeTimers();
 const mockLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
 const mockVerifyToken = jest.fn();
 const mockInvalidateTokenCache = jest.fn();
-const mockNormalizePresence = jest.fn((v: unknown) => v === 'hidden' ? 'hidden' : 'visible');
 const mockSanitizeUser = jest.fn((u: any) => ({ _id: u._id, username: u.username, displayName: u.displayName }));
 const mockUsersFindById = jest.fn();
 const mockUsersUpdate = jest.fn();
@@ -58,15 +57,11 @@ jest.mock('../middleware/auth', () => ({
     (typeof token === 'string' && token.startsWith('verified:') ? token.slice('verified:'.length) : null),
 }));
 jest.mock('../lib/userUtils', () => ({
+  ...jest.requireActual('../lib/userUtils'),
   sanitizeUser: (user: unknown) => mockSanitizeUser(user),
-  normalizePresenceVisibility: (value: unknown) => mockNormalizePresence(value),
-  // socket/index.ts resolves the durable presence preference through this
-  // helper before deciding the connected status. Omitting it made every
-  // connection test throw instead of exercising the state machine.
-  normalizePresenceStatus: (value: unknown) =>
-    (value === 'online' || value === 'idle' || value === 'dnd' || value === 'offline' ? value : 'online'),
 }));
 jest.mock('../db/repositories', () => ({
+  Members: { findByUser: async () => [] },
   Users: {
     findById: (...args: any[]) => mockUsersFindById(...args),
     update: (...args: any[]) => mockUsersUpdate(...args),
@@ -76,7 +71,10 @@ jest.mock('../middleware/ipBan', () => ({
   getBan: (...args: any[]) => mockGetBan(...args),
   getClientIp: (...args: unknown[]) => mockGetClientIp(...args),
 }));
-jest.mock('../lib/redisAdapter', () => ({ applyAdapter: (...args: any[]) => mockApplyAdapter(...args) }));
+jest.mock('../lib/redisAdapter', () => ({
+  applyAdapter: (...args: any[]) => mockApplyAdapter(...args),
+  cache: { withKeyLock: (_key: string, work: () => unknown) => work() },
+}));
 jest.mock('../socket/ipRateLimit', () => ({
   ipRateCheckFor: (...args: any[]) => mockIpRateCheck(...args),
   IP_SOCKET_RL: { connect: { windowMs: 12_000 } },
@@ -214,7 +212,6 @@ describe('socket/index production connection state machine', () => {
     });
     mockIsSFUReady.mockReturnValue(false);
     mockHandleDisconnect.mockResolvedValue(undefined);
-    mockNormalizePresence.mockImplementation((v: unknown) => v === 'hidden' ? 'hidden' : 'visible');
   });
 
   async function setup() {
@@ -378,11 +375,11 @@ describe('socket/index production connection state machine', () => {
     const { io, connection } = await setup();
     const socket = makeSocket();
     socket.userId = 'u1'; socket.tokenV = 3;
-    mockUsersFindById.mockResolvedValueOnce({
+    // An "online" left behind by a crash: this is the one time others are told about somebody who hides.
+    mockUsersFindById.mockResolvedValue({
       _id: 'u1', username: 'alice', displayName: null, tokenVersion: 3,
-      presenceVisibility: 'corrupt-value', avatarColor: null, avatarUrl: null,
+      presenceVisibility: 'corrupt-value', status: 'online', avatarColor: null, avatarUrl: null,
     });
-    mockNormalizePresence.mockReturnValueOnce('hidden');
     mockUsersUpdate.mockRejectedValueOnce(new Error('status write optional'));
     mockIsSFUReady.mockReturnValue(true);
 
@@ -422,6 +419,29 @@ describe('socket/index production connection state machine', () => {
     joinRoom('other');
     joinRoom('u1');
     expect(socket.join).toHaveBeenCalledTimes(2);
+  });
+
+  test.each([
+    ['hides', { presenceVisibility: 'hidden', presenceStatus: 'online' }],
+    ['chose to appear offline', { presenceVisibility: 'visible', presenceStatus: 'offline' }],
+  ])('nobody hears of the connection of somebody who %s', async (_what, choice) => {
+    const { io, connection } = await setup();
+    const socket = makeSocket(); socket.userId = 'u1'; socket.tokenV = 3;
+    mockUsersFindById.mockResolvedValue({ _id: 'u1', username: 'alice', tokenVersion: 3, status: 'offline', ...choice });
+    await connection(socket);
+    expect(mockTrackSocket).toHaveBeenCalledWith('u1', 'sock-1', false);
+    expect(io.to('server:s1').emit).not.toHaveBeenCalledWith('user:status', expect.anything());
+    expect(socket.emit).toHaveBeenCalledWith('userAuthenticated', 'u1');
+  });
+
+  test('a choice made while the connection was being set up counts, not the one read before', async () => {
+    const { io, connection } = await setup();
+    const socket = makeSocket(); socket.userId = 'u1'; socket.tokenV = 3;
+    const person = { _id: 'u1', username: 'alice', tokenVersion: 3, presenceVisibility: 'visible', presenceStatus: 'online', status: 'offline' };
+    mockUsersFindById.mockResolvedValueOnce(person).mockResolvedValue({ ...person, presenceStatus: 'offline' });
+    await connection(socket);
+    expect(mockTrackSocket).toHaveBeenCalledWith('u1', 'sock-1', false);
+    expect(io.to('server:s1').emit).not.toHaveBeenCalledWith('user:status', expect.anything());
   });
 
   test('visible connection skips SFU when unavailable and broadcasts online', async () => {

@@ -39,17 +39,18 @@ function generateApKeyPair() {
   }
 }
 
-import { Auth, Users, Members, Notifications } from '../db/repositories';
+import { Auth, Users, Notifications } from '../db/repositories';
 import { makeToken, makeRefreshToken, rotateRefreshToken, revokeRefreshSession, revokeAllRefreshTokens, authMiddleware, _invalidateTokenCache, } from '../middleware/auth';
 import type { RotateResultOrError } from '../middleware/auth';
 import { limits } from '../middleware/rateLimit';
 import captcha from '../lib/captcha';
 import { validateBody, schemas } from '../middleware/validate';
 
-import { sanitizeOwnUser, sanitizeUser } from '../lib/userUtils';
+import { sanitizeOwnUser, sanitizeUser, shownStatus } from '../lib/userUtils';
+import { changePresence, tellOwnDevices, PresenceUnavailableError } from '../lib/presenceChoice';
 import { generateCsrfToken } from '../lib/security';
 import { AVATAR_COLORS } from '../lib/brandDefaults';
-import { sanitizeDisplayName } from '../lib/displayName';
+import { DISPLAY_NAME_MAX, displayNameProblem, sanitizeDisplayName } from '../lib/displayName';
 import { issueTwoFactorLoginChallenge } from '../lib/twoFactorLoginChallenge';
 import { disconnectLiveUserSessions } from '../lib/sessionRevocation';
 import { uploadRoot } from '../lib/runtimePaths';
@@ -341,7 +342,8 @@ router.post('/login',
     return res.status(202).json({ requiresTwoFactor: true, tempToken });
   }
 
-  await Users.setStatus(user._id, 'online');
+  const status = shownStatus(user);
+  await Users.setStatus(user._id, status);
 
   const session = newSession(req);
   const token        = makeToken(user, session.sid);
@@ -353,7 +355,7 @@ router.post('/login',
   // Auto-rozet kontrolü (fire-and-forget — login flow'unu bloklama)
   checkAndAwardAutoBadges(user._id).catch(() => {});
   // A password sign-in is a fresh level-1 proof: one step-up grant per scope (P7 B2).
-  res.json({ token, user: sanitizeOwnUser({ ...user, status: 'online' }), stepUp: mintSignInGrants(user, 'password') });
+  res.json({ token, user: sanitizeOwnUser({ ...user, status }), stepUp: mintSignInGrants(user, 'password') });
 });
 
 // POST /api/refresh  — refresh token rotation
@@ -705,16 +707,17 @@ router.patch('/me', authMiddleware, limits.settings(), async (req: import("expre
   const allowedPresence = ['visible', 'hidden'];
   const allowedDmPrivacy = ['everyone', 'friends', 'none'];
   const updates: Record<string, unknown> = {};
-  if (typeof displayName === 'string' && displayName.trim()) {
-    // Ayni temizlik guncelleme yolunda da uygulanir — KARDES-YOL asimetrisi
-    // bu programda defalarca gercek acik uretti.
-    const temiz = sanitizeDisplayName(displayName);
-    if (temiz) updates.displayName = temiz;
+  if (displayName !== undefined) {
+    const problem = displayNameProblem(displayName);
+    if (problem) {
+      return res.status(400).json(problem === 'empty'
+        ? { error: 'Display name is empty', code: 'DISPLAY_NAME_EMPTY' }
+        : { error: `Display name is longer than ${DISPLAY_NAME_MAX} characters`, code: 'DISPLAY_NAME_TOO_LONG', max: DISPLAY_NAME_MAX });
+    }
+    updates.displayName = sanitizeDisplayName(displayName);
   }
   if (typeof status === 'string' && allowed.includes(status)) {
-    // Backward-compatible REST callers still set the effective field, but the
-    // same choice must survive reconnects via the durable preference owner.
-    updates.status = status;
+    // The lasting choice; what others see follows from it in presenceChoice.ts.
     updates.presenceStatus = status;
   }
   // Final21 Phase 16: the language this person reads, so server-written push copy is not
@@ -744,70 +747,22 @@ router.patch('/me', authMiddleware, limits.settings(), async (req: import("expre
     ? (await Users.findById(_u.id))?.bannerUrl
     : undefined;
 
-  const requestedPresence = updates.presenceVisibility === 'hidden' || updates.presenceVisibility === 'visible'
-    ? updates.presenceVisibility
-    : null;
-  const presence = requestedPresence ? await import('../lib/presenceCache') : null;
-
-  // Privacy transitions use asymmetric ordering on purpose:
-  //   hidden  -> authoritative Redis first, then durable DB
-  //   visible -> durable DB first, then authoritative Redis
-  // Every partial-failure state is therefore at least as private as the user's
-  // durable preference. Configured Redis is authority; we never acknowledge a
-  // visibility change while silently degrading to process-local state.
-  if (requestedPresence === 'hidden') {
+  const io = (await import('../socket')).getIo?.();
+  const touchesPresence = 'presenceVisibility' in updates || 'presenceStatus' in updates;
+  if (touchesPresence) {
     try {
-      await presence!.setPresenceVisibility(_u.id, false);
+      if (!(await changePresence(_u.id, updates, { io }))) return res.status(404).json({ error: 'User not found' });
     } catch (err) {
-      logger.warn({ userId: _u.id, err, event: 'auth.presence_visibility.authority_unavailable' },
-        'Presence hide rejected because shared visibility authority is unavailable.');
-      return res.status(503).json({ error: 'Presence coordination unavailable' });
+      if (err instanceof PresenceUnavailableError) return res.status(503).json({ error: 'Presence coordination unavailable' });
+      throw err;
     }
+  } else {
+    await Users.update(_u.id, updates);
   }
-
-  await Users.update(_u.id, updates);
   if (updates.bannerUrl === null) await cleanupOldProfileAsset(oldBannerForRemoval, 'banners');
-
-  if (requestedPresence) {
-    const visible = requestedPresence === 'visible';
-    if (visible) {
-      try {
-        await presence!.setPresenceVisibility(_u.id, true);
-      } catch (err) {
-        logger.warn({ userId: _u.id, err, event: 'auth.presence_visibility.authority_unavailable' },
-          'Presence show persisted but remains fail-closed until shared visibility authority recovers.');
-        return res.status(503).json({ error: 'Presence coordination unavailable' });
-      }
-    }
-
-    try {
-      const locallyConnected = presence!.socketCount(_u.id) > 0;
-      if (!visible) await presence!.markOffline(_u.id);
-      else if (locallyConnected) await presence!.markOnline(_u.id);
-
-      if (!visible || locallyConnected) {
-        const memberships = await Members.findByUser(_u.id);
-        const socketMod = await import('../socket');
-        const io = socketMod.getIo?.();
-        // Faz 16: tek yayın, çok oda — alıcı ortak sunucu sayısı kadar kopya alıyordu.
-        const visibilityRooms = [...new Set(memberships.map(m => `server:${m.serverId}`))];
-        if (visibilityRooms.length) {
-          io?.to(visibilityRooms).emit('user:status', {
-            userId: _u.id,
-            status: visible ? 'online' : 'offline',
-          });
-        }
-      }
-    } catch (err) {
-      // Authoritative visibility is already correct. Notification/legacy
-      // heartbeat failures cannot make a hidden user visible, so they remain
-      // best-effort and will self-heal on socket activity/reconnect.
-      logger.warn({ userId: _u.id, err, event: 'auth.presence_visibility.broadcast_failed' },
-        'Presence authority updated; realtime notification cleanup will recover asynchronously.');
-    }
-  }
   const user = await Users.findById(_u.id);
   if (!user) return res.status(404).json({ error: 'User not found' });
+  if (!touchesPresence && 'displayName' in updates) tellOwnDevices(io, _u.id, user);
   res.json(sanitizeOwnUser(user));
 });
 

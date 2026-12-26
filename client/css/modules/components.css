@@ -55,6 +55,12 @@
 .ui-badge--on::before { background: var(--green); }
 .ui-badge--wait::before { background: var(--yellow); }
 
+/* Told apart by shape, not only by colour: full, a crescent, with a bar, an empty ring. The same in the bar of one's own. */
+.ui-presence { width: 14px; height: 14px; flex: none; border-radius: 50%; background: var(--status-online); }
+.ui-presence[data-status="idle"], .status-dot.idle { background: var(--status-idle); -webkit-mask: radial-gradient(circle at 22% 22%, transparent 42%, #000 46%); mask: radial-gradient(circle at 22% 22%, transparent 42%, #000 46%); }
+.ui-presence[data-status="dnd"], .status-dot.dnd { background: linear-gradient(var(--bg-1), var(--bg-1)) center / 60% 22% no-repeat, var(--status-dnd); }
+.ui-presence[data-status="offline"], .status-dot.offline { background: transparent; box-shadow: inset 0 0 0 3px var(--status-offline); }
+
 .ui-note { margin: 0; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); color: var(--text-primary); font-size: 13.5px; line-height: 1.45; }
 .ui-note--good { border-color: var(--green); background: var(--green-bg); }
 .ui-note--warn { border-color: var(--yellow); background: var(--yellow-bg); }

@@ -268,9 +268,7 @@
   transition: background var(--duration-fast) var(--ease-out);
 }
 .status-dot.online  { background: var(--status-online); }
-.status-dot.idle    { background: var(--status-idle); }
-.status-dot.dnd     { background: var(--status-dnd); }
-.status-dot.offline { background: var(--status-offline); }
+/* The other shapes: components.css. */
 
 .ud-text { display: grid; gap: 1px; min-width: 0; }
 .ud-text .u-name {

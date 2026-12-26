@@ -168,7 +168,7 @@ pub fn count(n: usize, ground: Paint, words: Paint) -> Div {
         .child(shown)
 }
 
-/// Whether somebody is there.
+/// Whether somebody is there. Told apart by shape, not only by colour: full, a crescent, with a bar, an empty ring.
 pub fn presence(status: &str) -> Div {
     let color = match status {
         "online" => theme::LIVE,
@@ -182,6 +182,24 @@ pub fn presence(status: &str) -> Div {
         .border_2()
         .border_color(theme::rgb(theme::PANEL))
         .bg(theme::rgb(color))
+        .relative()
+        .children(match status {
+            "online" => None,
+            "idle" => Some(
+                cut()
+                    .top(px(-1.))
+                    .left(px(-1.))
+                    .size(px(5.))
+                    .rounded(px(3.)),
+            ),
+            "dnd" => Some(cut().top(px(3.)).left(px(1.5)).w(px(5.)).h(px(2.))),
+            _ => Some(cut().top(px(2.)).left(px(2.)).size(px(4.)).rounded(px(2.))),
+        })
+}
+
+/// Taken out of the dot of a presence.
+fn cut() -> Div {
+    div().absolute().bg(theme::rgb(theme::PANEL))
 }
 
 /// The words above a group of things.

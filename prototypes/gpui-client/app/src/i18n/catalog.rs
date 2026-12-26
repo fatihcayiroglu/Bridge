@@ -1673,6 +1673,12 @@ pub enum Msg {
     AuthWaitLeft,
     SessionEndConfirm,
     CodeRefused,
+    DisplayNameLong,
+    NameElsewhere,
+    ProfileSaving,
+    NothingChanged,
+    ProfileUnsaved,
+    ProfileUndo,
 }
 
 pub struct Entry {
@@ -1688,7 +1694,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1658] = [
+pub static CATALOG: [Entry; 1664] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -28079,6 +28085,102 @@ pub static CATALOG: [Entry; 1658] = [
             "Le code de vérification est invalide ou a expiré.",
         ],
     ),
+    e(
+        Msg::DisplayNameLong,
+        Some("prf_name_long"),
+        [
+            "Ad en fazla {max} karakter olabilir.",
+            "A name can have at most {max} characters.",
+            "El nombre puede tener como máximo {max} caracteres.",
+            "Имя может содержать не более {max} символов.",
+            "名前は{max}文字以内にしてください。",
+            "이름은 최대 {max}자까지 가능합니다.",
+            "名称最多可包含 {max} 个字符。",
+            "O nome pode ter no máximo {max} caracteres.",
+            "Ein Name darf höchstens {max} Zeichen haben.",
+            "Le nom peut contenir au maximum {max} caractères.",
+        ],
+    ),
+    e(
+        Msg::NameElsewhere,
+        Some("prf_name_elsewhere"),
+        [
+            "Adın başka bir cihazda “{name}” olarak değiştirildi. Yazdığın burada duruyor.",
+            "Your name was changed to “{name}” on another device. What you typed is still here.",
+            "Tu nombre se cambió a «{name}» en otro dispositivo. Lo que escribiste sigue aquí.",
+            "На другом устройстве имя изменено на «{name}». Введённый вами текст сохранён.",
+            "別の端末で名前が「{name}」に変更されました。入力した内容はそのまま残っています。",
+            "다른 기기에서 이름이 “{name}”(으)로 변경되었습니다. 입력한 내용은 그대로 있습니다.",
+            "您的名称已在另一台设备上改为“{name}”。您输入的内容仍保留在此处。",
+            "Seu nome foi alterado para “{name}” em outro dispositivo. O que você digitou continua aqui.",
+            "Dein Name wurde auf einem anderen Gerät in „{name}“ geändert. Deine Eingabe ist noch da.",
+            "Votre nom a été changé en « {name} » sur un autre appareil. Votre saisie est toujours là.",
+        ],
+    ),
+    e(
+        Msg::ProfileSaving,
+        Some("ui_saving"),
+        [
+            "Kaydediliyor…",
+            "Saving…",
+            "Guardando…",
+            "Сохранение…",
+            "保存中…",
+            "저장 중…",
+            "正在保存…",
+            "A guardar…",
+            "Wird gespeichert…",
+            "Enregistrement…",
+        ],
+    ),
+    e(
+        Msg::NothingChanged,
+        None,
+        [
+            "Kaydedilecek bir değişiklik yok.",
+            "There is nothing to save.",
+            "No hay cambios que guardar.",
+            "Нет изменений для сохранения.",
+            "保存する変更はありません。",
+            "저장할 변경 사항이 없습니다.",
+            "没有可保存的更改。",
+            "Não há alterações para salvar.",
+            "Es gibt nichts zu speichern.",
+            "Aucune modification à enregistrer.",
+        ],
+    ),
+    e(
+        Msg::ProfileUnsaved,
+        None,
+        [
+            "Kaydedilmemiş değişiklikler var. Bu bölümden ayrılsan da burada kalırlar.",
+            "There are unsaved changes. They stay here even if you leave this page.",
+            "Hay cambios sin guardar. Se quedan aquí aunque salgas de esta página.",
+            "Есть несохранённые изменения. Они останутся здесь, даже если вы уйдёте с этой страницы.",
+            "保存されていない変更があります。このページを離れてもここに残ります。",
+            "저장되지 않은 변경 사항이 있습니다. 이 페이지를 나가도 그대로 남습니다.",
+            "有未保存的更改。即使离开此页面，它们也会保留。",
+            "Há alterações não salvas. Elas ficam aqui mesmo que você saia desta página.",
+            "Es gibt nicht gespeicherte Änderungen. Sie bleiben hier, auch wenn du diese Seite verlässt.",
+            "Des modifications ne sont pas enregistrées. Elles restent ici même si vous quittez cette page.",
+        ],
+    ),
+    e(
+        Msg::ProfileUndo,
+        None,
+        [
+            "Değişiklikleri geri al",
+            "Undo changes",
+            "Deshacer cambios",
+            "Отменить изменения",
+            "変更を元に戻す",
+            "변경 사항 되돌리기",
+            "撤销更改",
+            "Desfazer alterações",
+            "Änderungen verwerfen",
+            "Annuler les modifications",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -28105,7 +28207,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::CodeRefused as usize + 1,
+            Msg::ProfileUndo as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

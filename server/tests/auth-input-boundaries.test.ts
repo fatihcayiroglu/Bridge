@@ -273,6 +273,8 @@ describe('profile updates bound every user-supplied field', () => {
 
   it.each([['online'], ['idle'], ['dnd'], ['offline']])('accepts the %s status', async (status) => {
     const { token, user } = await register(`durum${status}`);
+    // The database's default; the in-memory one has none, and unknown counts as hidden.
+    await _db.users.update({ _id: user._id }, { $set: { presenceVisibility: 'visible' } });
     const res = await request(app).patch('/api/me').set(authed(token)).send({ status });
     expect(res.status).toBe(200);
     const stored = await _db.users.findOne({ _id: user._id });

@@ -1211,6 +1211,7 @@ dependencies = [
  "sys-locale",
  "tempfile",
  "tokio",
+ "unicode-normalization",
  "unicode-segmentation",
 ]
 

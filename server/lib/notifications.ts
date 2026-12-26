@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto';
 import { cache } from './redisAdapter';
 import { Users, Channels, Members, Notifications } from '../db/repositories';
 import { sendPushToUser, PushPayload } from './pushSender';
+import { wantsQuiet } from './presenceChoice';
 import express from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { canViewChannel, hasPermission, PERMS, resolvePermissions } from './permissions';
@@ -429,7 +430,7 @@ export async function deliverPushBatched(
     // Tampon boşsa gönderilecek anlamlı bir bildirim YOKTUR. Eskiden
     // `last.displayName` okunuyordu; boş tamponda bu, kullanıcıya
     // "undefined seni mention etti" başlıklı bir push GÖNDERİRDİ.
-    if (!last) return;
+    if (!last || await wantsQuiet(userId)) return;
 
     // Final21 Phase 16: written in the language the RECIPIENT reads. Before this, every push
     // was Turkish regardless of the reader's locale.

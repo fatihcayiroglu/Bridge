@@ -24,9 +24,31 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `scripts/multinode/lib` (reads `/proc`), two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-26, second (Apple M2): profile and presence (directive 30)
+
+- **One place for being seen** (`server/lib/presenceChoice.ts`): settings, the status event, connecting and leaving go through it, one after the other for each
+  account. Closed on the way: somebody appearing offline was shown online for a moment when signing in, after changing the other setting and in lists that
+  read Redis; leaving and coming back at once could end as "offline"; the web client took the words of the status away with each choice.
+- **Every device follows** (`me:changed`, also the first thing a new connection hears): web `own-changes.ts`, native `AppState::own_changed`. What is being typed
+  stays, and is told that the name changed elsewhere. Hiding no longer cuts the connection, and so no longer a call.
+- **"Do not disturb"** now also holds back pushes of messages and mentions. Reminders set for oneself still come.
+- **Names**: one rule, three clients. `server/tests/fixtures/display-names.json` holds the server and the native client to it, a web test compares every
+  character of the basic plane. A name that is empty or longer than 32 is refused with a code, not cut without a word.
+- **Page** (web and native): save only when something valid changed, saving, saved and refused said at the button, choices told apart by shape and check mark,
+  arrow keys. The web client asks before something typed is lost (closing, another page, Escape, signing out, closing the tab). The native client
+  keeps it when the page is left and offers to take it back; it does not outlive quitting the program.
+- **Checked**: `scripts/multinode` scenario `presence`, 14 of 14 with three server processes, PostgreSQL, Redis (now also runs on macOS); `cross-browser-profile`
+  4 of 4 in Chromium and WebKit; Jest 15309 (4 old expectations put right and run again), PostgreSQL and Redis 641 passed, 14 skipped, migrations back and forth;
+  web 6845; native 462 unit, 72 window and all other tests, Clippy clean.
+- The database suites depended on the order of the run before (tables missing on an empty database): `tests/pg-integration/sequencer.cjs`.
+- **Measured** (three rounds, lab): first picture 1843 ms right after the build, then 171 and 177 ms; at rest 0.13, 0.13, 0.10 % of a core.
+  **Open: 126 to 129 MB of memory**, goal 100 MB, 78 to 81 MB on 2026-12-25.
+- **Not checked**: Firefox (CI), a real push on a phone, screen readers with people, Windows and Linux.
+- **Next**: the memory, then directive 28 (leaked passwords, pairing by QR code, several accounts).
+
 ## Batch of 2026-12-26 (Apple M2): signing in, sessions, waiting times, phones and narrow windows
 
-Directives 22 to 24, 26, 27 and 31; 25, 28, 29 and 30 are filed and open. Rows `D22-...` to `D31-...` of the register say what is checked.
+Directives 22 to 24, 26, 27 and 31; 25, 28 and 29 are filed and open. Rows `D22-...` to `D31-...` of the register say what is checked.
 
 - **Signing in** (web `auth-screen.ts`, `auth-wait.ts`; native `ui/sign_in.rs`): password rules after length and common words, Caps Lock, show and hide,
   asking for a mail again, passkeys, second step. A refusal shows how long it lasts, from the server's `Retry-After`; the button is held until then.

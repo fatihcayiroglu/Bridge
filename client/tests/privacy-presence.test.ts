@@ -38,7 +38,7 @@ describe('Privacy-first presence controls', () => {
     expect(view.getByRole('button', { name: 'Anonim veri tercihi henüz değiştirilemiyor' })).toBeDisabled();
   });
 
-  it('gizli presence ve DM politikası gerçek PATCH ile kaydolur, socket kontrollü yenilenir', async () => {
+  it('gizli presence ve DM politikası gerçek PATCH ile kaydolur; bağlantı (ve süren arama) kesilmez', async () => {
     const view = render(PrivacyTab, { props: { store: createSettingsStore('privacy') } });
     await fireEvent.change(view.getByLabelText('Kimden DM alabilirim'), { target: { value: 'friends' } });
     await fireEvent.click(view.getByRole('button', { name: 'Çevrimiçi durumu kapat' }));
@@ -49,8 +49,9 @@ describe('Privacy-first presence controls', () => {
     expect(JSON.parse(String((init as RequestInit).body))).toEqual({
       dmPrivacy: 'friends', presenceVisibility: 'hidden',
     });
-    expect(disconnect).toHaveBeenCalledOnce();
-    expect(connect).toHaveBeenCalledOnce();
+    // The server applies it to the connections that are open (server/lib/presenceChoice.ts, presence-devices.pgtest.ts).
+    expect(disconnect).not.toHaveBeenCalled();
+    expect(connect).not.toHaveBeenCalled();
     expect(me).toMatchObject({ dmPrivacy: 'friends', presenceVisibility: 'hidden' });
   });
 
@@ -103,7 +104,7 @@ describe('Privacy-first presence controls', () => {
     await fireEvent.change(view.getByLabelText('Kimden DM alabilirim'), { target: { value: 'friends' } });
     await fireEvent.click(view.getByRole('button', { name: 'Kaydet' }));
 
-    await waitFor(() => expect(view.getByRole('alert')).toHaveTextContent('Kaydedilemedi'));
+    await waitFor(() => expect(view.getByRole('alert')).toHaveTextContent(t('set_save_failed')));
   });
 
   it('geçici başarı işaretini iki saniye sonra temizler', async () => {

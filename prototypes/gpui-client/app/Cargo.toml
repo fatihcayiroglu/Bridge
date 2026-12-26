@@ -43,6 +43,8 @@ bridge-core = { path = "../../../rust/bridge-core", features = ["sqlite", "os-ke
 serde_json = { workspace = true }
 tokio = { workspace = true }
 unicode-segmentation = "1.12"
+# A display name is judged as the server judges it (already locked through webrtc).
+unicode-normalization = "0.1"
 chrono = { version = "0.4", features = ["serde"] }
 dirs = "6"
 # Decoded video frames handed to GPUI as RenderImage (G3 R1, 2026-12-11; same version gpui already locks).

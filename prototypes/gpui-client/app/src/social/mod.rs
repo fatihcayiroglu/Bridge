@@ -354,6 +354,8 @@ pub enum Event {
         generation: u64,
         result: Result<bridge_net::ActivityPage, String>,
     },
+    /// One's own name or presence as the server has it now.
+    OwnChanged(serde_json::Value),
     /// The server warns every open session of the account.
     AccountNotice {
         kind: String,
@@ -926,6 +928,7 @@ impl AppState {
                 result,
             } => return self.apply_security(generation, made, me, result),
             Event::OlderActivity { generation, result } => self.apply_older(generation, result),
+            Event::OwnChanged(now) => self.own_changed(&now),
             Event::AccountNotice { kind, client } => {
                 return self.account_notice(&kind, client.as_deref());
             }

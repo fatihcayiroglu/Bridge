@@ -240,6 +240,16 @@ export interface ServerToClientEvents {
     statusEmoji?: string;
   }) => void;
 
+  /** One's own name or choice of presence was changed, on this device or another one. Goes to nobody else. */
+  'me:changed': (payload: {
+    displayName: string;
+    presenceStatus: 'online' | 'idle' | 'dnd' | 'offline';
+    presenceVisibility: 'visible' | 'hidden';
+    status: string;
+    statusText: string;
+    statusEmoji: string;
+  }) => void;
+
   // ── Hata / sistem ────────────────────────────────────────
   'error:ratelimit': (payload: {
     event:        string;

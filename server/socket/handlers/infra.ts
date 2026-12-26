@@ -5,17 +5,13 @@
 
 import type { HandlerSocket, HandlerServer } from '../handler-contracts';
 import logger from '../../lib/logger';
-import { Users, Members, Notifications, Channels, ServerAssets, Social } from '../../db/repositories';
+import { Members, Notifications, Channels, ServerAssets, Social } from '../../db/repositories';
 import { pushMemberCount } from './discover';
 import {
-  getMembershipsCached,
   invalidateMemberships,
-  markOnline,
-  markOffline,
-  isPresenceVisible,
   releaseSocket,
-  throttleStatusWrite,
 } from '../../lib/presenceCache';
+import { changePresence, leavePresence } from '../../lib/presenceChoice';
 
 import { validateSocketPayload, socketSchemas } from '../../middleware/validate';
 import type { SafeUser } from '../../lib/userUtils';
@@ -147,46 +143,14 @@ function registerInfraHandlers(
     const allowed = ['online', 'idle', 'dnd', 'offline'] as const;
     if (!allowed.includes(status as typeof allowed[number])) { ack?.({ ok: false, code: 'INVALID_STATUS' }); return; }
     try {
-      // Kullanıcının kalıcı görünürlük tercihi, istemcinin göndereceği bir
-      // `online` değeriyle aşılamaz. Sunucu her broadcast'te yeniden uygular.
-      const presenceVisible = await isPresenceVisible(user._id);
-      const preferredStatus = status as typeof allowed[number];
-      const effectiveStatus = presenceVisible ? preferredStatus : 'offline';
-      // Preference and effective live state are distinct. Persist both in the
-      // same authoritative write so reconnect cannot erase idle/DND/manual-offline.
-      //
-      // The redundant-write throttle is applied over the WHOLE persisted tuple,
-      // not just `status`. Clients emit status:update on every focus/blur/idle
-      // transition, so an unthrottled handler wrote the same row to PostgreSQL
-      // on every one of them; keying only on `status` (the old behaviour) would
-      // instead have swallowed a custom status text/emoji change made while the
-      // status itself stayed `online`. Presence broadcast and online/offline
-      // bookkeeping below stay unconditional — only the redundant row write is
-      // skipped. `throttleStatusWrite` fails open (writes) on cache errors.
-      const writeToken = [preferredStatus, effectiveStatus, statusText || '', statusEmoji || ''].join('|');
-      if (await throttleStatusWrite(user._id, writeToken)) {
-        await Users.update(user._id, {
-          presenceStatus: preferredStatus,
-          status: effectiveStatus,
-          statusText: statusText || '',
-          statusEmoji: statusEmoji || '',
-        });
-      }
-
-      const current = await getMembershipsCached(user._id, () => Members.findByUser(user._id));
-      const statusPayload = { userId: user._id, status: effectiveStatus, statusText: statusText || '', statusEmoji: statusEmoji || '' };
-      // NOT (Final21 Faz 16): burada oda BAŞINA ayrı yayın yapılıyor; ortak
-      // sunucusu olan alıcı aynı olayın birden çok kopyasını alır. Tek yayına
-      // çevirmek için `HandlerServer.to()` imzasının oda listesi kabul etmesi
-      // gerekir; denendi ve ikiz/okuyucu sözleşmelerine 170+ katı tip hatası
-      // olarak yayıldığı için BİLEREK geri alındı. Ölçülen asıl yol — bağlantı
-      // anında 8 kopya — gerçek Socket.IO tipleriyle çalışan socket/index.ts'te
-      // düzeltildi. Burada kalan kopya, durum DEĞİŞİKLİĞİNDE oluşur.
-      for (const m of current) io.to(`server:${m.serverId}`).emit('user:status', statusPayload);
-
-      if (effectiveStatus !== 'offline') await markOnline(user._id);
-      else await markOffline(user._id);
-      ack?.({ ok: true, status: effectiveStatus });
+      // Words that were not sent stay as they are: choosing "busy" does not wipe what the person wrote next to it.
+      const made = await changePresence(user._id, {
+        presenceStatus: status as typeof allowed[number],
+        ...(statusText === undefined ? {} : { statusText }),
+        ...(statusEmoji === undefined ? {} : { statusEmoji }),
+      }, { io, connected: true });
+      if (!made) { ack?.({ ok: false, code: 'STATUS_UPDATE_FAILED' }); return; }
+      ack?.({ ok: true, status: made.status });
     } catch (e) {
       logger.warn({ userId: user._id, event: 'socket.status_update.error', err: (e as Error).message },
         'status:update işlemi başarısız.');
@@ -399,13 +363,7 @@ async function handleDisconnect(
     || [...socketUsers.values()].some(u => (u._id || u.id) === user._id);
 
   if (!stillConnected) {
-    try { await Users.update(user._id, { status: 'offline' }); } catch (e) {
-      logger.warn({ userId: user._id, event: 'socket.disconnect.offline_update_error', err: (e as Error).message },
-        'Offline durum güncellenemedi.');
-    }
-    // markOffline artık releaseSocket() içinde çağrılıyor; burada tekrar çağrılmaz
-    const current = await getMembershipsCached(user._id, () => Members.findByUser(user._id).catch(() => []));
-    for (const m of current) io.to(`server:${m.serverId}`).emit('user:status', { userId: user._id, status: 'offline' });
+    await leavePresence(user._id, io);
   }
 }
 

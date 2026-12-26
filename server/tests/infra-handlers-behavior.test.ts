@@ -14,17 +14,19 @@ const mockFindFriendship = jest.fn();
 const mockPushMemberCount = jest.fn();
 const mockGetMembershipsCached = jest.fn();
 const mockInvalidateMemberships = jest.fn();
-const mockThrottleStatusWrite = jest.fn();
+const mockSetPresenceVisibility = jest.fn();
+const mockUsersFindById = jest.fn();
+let person: Record<string, unknown>;
+let backMeanwhile = false;
 const mockMarkOnline = jest.fn();
 const mockMarkOffline = jest.fn();
-const mockIsPresenceVisible = jest.fn();
 const mockReleaseSocket = jest.fn();
 const mockValidate = jest.fn();
 const mockResolvePermissions = jest.fn();
 
 jest.mock('../lib/logger', () => mockLogger);
 jest.mock('../db/repositories', () => ({
-  Users: { update: (...a: any[]) => mockUsersUpdate(...a) },
+  Users: { update: (...a: any[]) => mockUsersUpdate(...a), findById: (...a: any[]) => mockUsersFindById(...a) },
   Members: {
     findByUser: (...a: any[]) => mockMembersFindByUser(...a),
     findOne: (...a: any[]) => mockMembersFindOne(...a),
@@ -37,15 +39,16 @@ jest.mock('../db/repositories', () => ({
   },
   Social: { findFriendship: (...a: any[]) => mockFindFriendship(...a) },
 }));
+jest.mock('../lib/redisAdapter', () => ({ cache: { withKeyLock: (_key: string, work: () => unknown) => work() } }));
 jest.mock('../socket/handlers/discover', () => ({ pushMemberCount: (...a: any[]) => mockPushMemberCount(...a) }));
 jest.mock('../lib/presenceCache', () => ({
   getMembershipsCached: (...a: any[]) => mockGetMembershipsCached(...a),
   invalidateMemberships: (...a: any[]) => mockInvalidateMemberships(...a),
-  throttleStatusWrite: (...a: any[]) => mockThrottleStatusWrite(...a),
+  setPresenceVisibility: (...a: any[]) => mockSetPresenceVisibility(...a),
   markOnline: (...a: any[]) => mockMarkOnline(...a),
   markOffline: (...a: any[]) => mockMarkOffline(...a),
-  isPresenceVisible: (...a: any[]) => mockIsPresenceVisible(...a),
   releaseSocket: (...a: any[]) => mockReleaseSocket(...a),
+  isUserOnline: async () => backMeanwhile,
 }));
 jest.mock('../middleware/validate', () => ({
   validateSocketPayload: (...a: any[]) => mockValidate(...a),
@@ -108,7 +111,9 @@ beforeEach(() => {
   jest.clearAllTimers();
   jest.clearAllMocks();
   mockValidate.mockReturnValue({ valid: true });
-  mockUsersUpdate.mockResolvedValue(undefined);
+  person = { _id: 'u1', username: 'alice', displayName: 'Alice', presenceVisibility: 'visible', presenceStatus: 'online', status: 'online' };
+  mockUsersFindById.mockImplementation(async () => ({ ...person }));
+  mockUsersUpdate.mockImplementation(async (_id: string, change: object) => { Object.assign(person, change); });
   mockMembersFindByUser.mockResolvedValue([{ serverId: 's1' }]);
   mockMembersFindOne.mockResolvedValue({ userId: 'u1', serverId: 's1' });
   mockNotificationsUpsert.mockResolvedValue(undefined);
@@ -119,10 +124,9 @@ beforeEach(() => {
   mockPushMemberCount.mockResolvedValue(undefined);
   mockGetMembershipsCached.mockImplementation(async (_u: string, loader: Function) => loader());
   mockInvalidateMemberships.mockResolvedValue(undefined);
-  mockThrottleStatusWrite.mockResolvedValue(true);
+  mockSetPresenceVisibility.mockResolvedValue(undefined);
   mockMarkOnline.mockResolvedValue(undefined);
   mockMarkOffline.mockResolvedValue(undefined);
-  mockIsPresenceVisible.mockResolvedValue(true);
   mockReleaseSocket.mockResolvedValue(0);
   mockResolvePermissions.mockResolvedValue(7);
 });
@@ -187,7 +191,7 @@ describe('registerInfraHandlers', () => {
     }));
   });
 
-  test('status:update validates status, enforces hidden presence, throttles writes and broadcasts offline', async () => {
+  test('status:update validates, stores the choice, tells others and the own devices, and writes nothing twice', async () => {
     const h = setupInfra();
     const fn = h.handlers.get('status:update')!;
     mockValidate.mockReturnValueOnce({ valid: false });
@@ -195,40 +199,69 @@ describe('registerInfraHandlers', () => {
     await fn({ status: 'bogus' });
     expect(mockUsersUpdate).not.toHaveBeenCalled();
 
-    mockIsPresenceVisible.mockResolvedValueOnce(false);
-    mockThrottleStatusWrite.mockResolvedValueOnce(false);
-    await fn({ status: 'online' });
-    expect(mockUsersUpdate).not.toHaveBeenCalled();
-    expect(h.emit).toHaveBeenCalledWith('user:status', expect.objectContaining({ userId: 'u1', status: 'offline' }));
-    expect(mockMarkOffline).toHaveBeenCalledWith('u1');
-
-    // Kalici tercih (`presenceStatus`) ile canli durum (`status`) AYRI
-    // alanlardir ve TEK yetkili yazmada birlikte kalicilastirilir; yoksa
-    // yeniden baglanma idle/DND/manuel-offline tercihini siler.
-    mockIsPresenceVisible.mockResolvedValueOnce(true);
-    mockThrottleStatusWrite.mockResolvedValueOnce(true);
-    await fn({ status: 'idle', statusText: 'busy', statusEmoji: '🧪' });
-    expect(mockUsersUpdate).toHaveBeenCalledWith('u1', {
-      presenceStatus: 'idle', status: 'idle', statusText: 'busy', statusEmoji: '🧪',
-    });
+    const ack = jest.fn();
+    await fn({ status: 'idle', statusText: 'busy', statusEmoji: '🧪' }, ack);
+    expect(mockUsersUpdate).toHaveBeenCalledWith('u1', { presenceStatus: 'idle', status: 'idle', statusText: 'busy', statusEmoji: '🧪' });
     expect(mockMarkOnline).toHaveBeenCalledWith('u1');
+    expect(h.io.to).toHaveBeenCalledWith('server:s1');
+    expect(h.emit).toHaveBeenCalledWith('user:status', { userId: 'u1', status: 'idle', statusText: 'busy', statusEmoji: '🧪' });
+    expect(h.io.to).toHaveBeenCalledWith('user:u1');
+    expect(h.emit).toHaveBeenCalledWith('me:changed', expect.objectContaining({ presenceStatus: 'idle', statusText: 'busy' }));
+    expect(ack).toHaveBeenLastCalledWith({ ok: true, status: 'idle' });
 
-    // Kisma anahtari YAZILAN DEMETIN TAMAMIDIR: yalnizca `status` uzerinden
-    // kisilsaydi, durum `online` kalirken degistirilen ozel durum METNI
-    // sessizce yutulurdu.
-    mockUsersUpdate.mockClear();
-    mockIsPresenceVisible.mockResolvedValue(true);
-    mockThrottleStatusWrite.mockResolvedValue(true);
-    await fn({ status: 'online', statusText: 'ilk', statusEmoji: '' });
-    await fn({ status: 'online', statusText: 'ikinci', statusEmoji: '' });
-    const tokens = mockThrottleStatusWrite.mock.calls.slice(-2).map((call: any[]) => call[1]);
-    expect(tokens[0]).not.toBe(tokens[1]);
-    expect(mockUsersUpdate).toHaveBeenCalledTimes(2);
+    // The same again: nothing to write and nothing to tell, however often a client says it.
+    mockUsersUpdate.mockClear(); h.emit.mockClear();
+    await fn({ status: 'idle', statusText: 'busy', statusEmoji: '🧪' }, ack);
+    expect(mockUsersUpdate).not.toHaveBeenCalled();
+    expect(h.emit).not.toHaveBeenCalled();
+    expect(ack).toHaveBeenLastCalledWith({ ok: true, status: 'idle' });
+
+    // Only the words changed: written, although the status is the same.
+    await fn({ status: 'idle', statusText: 'lunch', statusEmoji: '🧪' });
+    expect(mockUsersUpdate).toHaveBeenCalledWith('u1', { statusText: 'lunch' });
+    // A status without words leaves the words alone.
+    await fn({ status: 'dnd' });
+    expect(person).toMatchObject({ presenceStatus: 'dnd', status: 'dnd', statusText: 'lunch', statusEmoji: '🧪' });
+  });
+
+  test('status:update of somebody who hides is stored, but tells others nothing', async () => {
+    const h = setupInfra();
+    Object.assign(person, { presenceVisibility: 'hidden', status: 'offline' });
+    const ack = jest.fn();
+    await h.handlers.get('status:update')!({ status: 'dnd' }, ack);
+    expect(mockSetPresenceVisibility).toHaveBeenCalledWith('u1', false);
+    expect(mockUsersUpdate).toHaveBeenCalledWith('u1', { presenceStatus: 'dnd' });
+    expect(mockMarkOnline).not.toHaveBeenCalled();
+    expect(h.emit).not.toHaveBeenCalledWith('user:status', expect.anything());
+    expect(ack).toHaveBeenCalledWith({ ok: true, status: 'offline' });
+  });
+
+  test('appearing offline is announced once, and coming back shows the person again', async () => {
+    const h = setupInfra();
+    const fn = h.handlers.get('status:update')!;
+    await fn({ status: 'offline' });
+    expect(mockSetPresenceVisibility).toHaveBeenLastCalledWith('u1', false);
+    expect(h.emit).toHaveBeenCalledWith('user:status', expect.objectContaining({ status: 'offline' }));
+    h.emit.mockClear();
+    await fn({ status: 'offline', statusText: 'secretly here' });
+    expect(h.emit).not.toHaveBeenCalledWith('user:status', expect.anything());
+    await fn({ status: 'online' });
+    expect(mockSetPresenceVisibility).toHaveBeenLastCalledWith('u1', true);
+    expect(h.emit).toHaveBeenCalledWith('user:status', expect.objectContaining({ status: 'online' }));
+  });
+
+  test('status:update refuses when hiding cannot be shared with the other servers, and stores nothing', async () => {
+    const h = setupInfra();
+    const ack = jest.fn();
+    mockSetPresenceVisibility.mockRejectedValueOnce(new Error('redis down'));
+    await h.handlers.get('status:update')!({ status: 'offline' }, ack);
+    expect(mockUsersUpdate).not.toHaveBeenCalled();
+    expect(ack).toHaveBeenCalledWith({ ok: false, code: 'STATUS_UPDATE_FAILED' });
   });
 
   test('status:update logs dependency failures without throwing', async () => {
     const h = setupInfra();
-    mockIsPresenceVisible.mockRejectedValueOnce(new Error('presence down'));
+    mockUsersFindById.mockRejectedValueOnce(new Error('presence down'));
     await expect(h.handlers.get('status:update')!({ status: 'online' })).resolves.toBeUndefined();
     expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ event: 'socket.status_update.error', err: 'presence down' }), expect.any(String));
   });
@@ -475,6 +508,33 @@ describe('handleDisconnect deeper branches', () => {
       { event: 'socket.disconnect.voice_cleanup_failed' },
       expect.stringContaining('continuing with presence release'),
     );
+  });
+
+  test('somebody who connected again meanwhile stays online', async () => {
+    const h = setupInfra();
+    backMeanwhile = true;
+    try {
+      await handleDisconnect(h.socket, h.safeUser, {
+        socketUsers: h.socketUsers, typingTimers: h.typingTimers, _socketRateStore: h.rateStore,
+        leaveVoice: h.leaveVoice, voiceActivity: h.voiceActivity,
+        tokenCheckTimer: null, tokenExpiryTimer: null, io: h.io,
+      } as any);
+    } finally { backMeanwhile = false; }
+    expect(mockUsersUpdate).not.toHaveBeenCalled();
+    expect(h.emit).not.toHaveBeenCalledWith('user:status', expect.anything());
+  });
+
+  test('somebody who was never seen here leaves without a word', async () => {
+    const h = setupInfra();
+    person.status = 'offline';
+    mockReleaseSocket.mockResolvedValueOnce(0);
+    await handleDisconnect(h.socket, h.safeUser, {
+      socketUsers: h.socketUsers, typingTimers: h.typingTimers, _socketRateStore: h.rateStore,
+      leaveVoice: h.leaveVoice, voiceActivity: h.voiceActivity,
+      tokenCheckTimer: null, tokenExpiryTimer: null, io: h.io,
+    } as any);
+    expect(mockUsersUpdate).not.toHaveBeenCalled();
+    expect(h.emit).not.toHaveBeenCalledWith('user:status', expect.anything());
   });
 
   test('cleans rooms/timers/rate/voice and broadcasts offline when last socket disappears', async () => {

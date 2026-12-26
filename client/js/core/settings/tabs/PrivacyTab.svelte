@@ -9,6 +9,7 @@
   import { eraseLocalAccount } from '../../local-first/account-erasure';
   import { isConfirmedAccountDeletion } from '../../api-fetch';
   import type { SettingsStore } from '../stores/settingsStore';
+  import { watchUnsaved } from '../unsaved.ts';
   import { BridgeRegistry } from '../../bridge-registry.js';
   import TranscriptionSettings from '../../voice/transcription/TranscriptionSettings.svelte';
   let gameActivityOpen = $state(false);
@@ -27,10 +28,10 @@
     [key: string]: unknown;
   }
   const me = BridgeRegistry.get<() => Me | null>('getMe')?.() ?? null;
-  let initialDm = me?.dmPrivacy ?? 'everyone';
-  let initialPresence = me?.presenceVisibility ?? 'visible';
-  let directMessages  = $state<'everyone' | 'friends' | 'none'>(initialDm);
-  let onlineStatus    = $state(initialPresence !== 'hidden');
+  let initialDm = $state(me?.dmPrivacy ?? 'everyone');
+  let initialPresence = $state(me?.presenceVisibility ?? 'visible');
+  let directMessages  = $state<'everyone' | 'friends' | 'none'>(me?.dmPrivacy ?? 'everyone');
+  let onlineStatus    = $state(me?.presenceVisibility !== 'hidden');
   const dirty = $derived(directMessages !== initialDm || onlineStatus !== (initialPresence !== 'hidden'));
 
   let saving  = $state(false);
@@ -391,30 +392,36 @@
 
       if (ok) {
         const nextPresence = onlineStatus ? 'visible' : 'hidden';
-        const presenceChanged = nextPresence !== initialPresence;
         initialDm = directMessages;
         initialPresence = nextPresence;
         if (me) {
           me.dmPrivacy = directMessages;
           me.presenceVisibility = nextPresence;
         }
-        // Socket handshake sunucu-truth tercihini ilk presence broadcast'inden
-        // önce uygular. Bağlantıyı kontrollü yenilemek, eski görünürlükle açık
-        // kalan bir socket bırakmaz.
-        if (presenceChanged) {
-          BridgeRegistry.get<() => void>('disconnectSocket')?.();
-          BridgeRegistry.get<() => void>('connectSocket')?.();
-        }
         saved = true;
         if (savedResetTimer) clearTimeout(savedResetTimer);
         savedResetTimer = setTimeout(() => { savedResetTimer = null; saved = false; }, 2000);
       } else {
-        error = store.error ?? 'Kaydedilemedi';
+        error = store.error ?? t('set_save_failed', 'Ayarlar kaydedilemedi.');
+        store.setError?.(null);
       }
     } finally {
       saving = false;
     }
   }
+
+  onMount(() => {
+    // Shown or hidden from another device: this page follows unless something else was chosen here and not saved yet.
+    const catchUp = () => {
+      const now = BridgeRegistry.get<() => Me | null>('getMe')?.()?.presenceVisibility;
+      if (!now || now === initialPresence) return;
+      if (onlineStatus === (initialPresence !== 'hidden')) onlineStatus = now !== 'hidden';
+      initialPresence = now;
+    };
+    document.addEventListener('bridge:me-changed', catchUp);
+    const forget = watchUnsaved(() => dirty);
+    return () => { document.removeEventListener('bridge:me-changed', catchUp); forget(); };
+  });
 
   onDestroy(() => {
     resetPortableImport();

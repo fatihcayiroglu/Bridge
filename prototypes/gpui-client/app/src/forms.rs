@@ -328,6 +328,17 @@ impl Field {
 }
 
 impl Button {
+    /// Why it does nothing now, if so.
+    pub(crate) fn cannot(self, state: &AppState) -> Option<String> {
+        let why = match self {
+            Button::SaveProfile => state.social.profile.cannot_save(),
+            Button::SaveStatus => state.social.profile.cannot_save_status(),
+            _ => None,
+        }?;
+        let max = crate::social::NAME_MAX.to_string();
+        Some(i18n::tf(why, &[("max", &max)]))
+    }
+
     /// Goes back without doing anything.
     fn leaves(self) -> bool {
         matches!(
@@ -1236,7 +1247,6 @@ pub fn profile(l: Locale, state: &AppState) -> Option<Form> {
         return None;
     }
     let profile = &state.social.profile;
-    let all = vec![Button::SaveProfile, Button::SaveStatus];
     Some(Form {
         title: i18n::text(l, Msg::Profile).into(),
         hint: None,
@@ -1248,8 +1258,8 @@ pub fn profile(l: Locale, state: &AppState) -> Option<Form> {
             Field::Pronouns,
             Field::StatusText,
         ],
-        // Nothing to send twice while the server answers.
-        buttons: if profile.changing() { vec![] } else { all },
+        // They stay where they are, and say when there is nothing to save: `Button::cannot`.
+        buttons: vec![Button::SaveProfile, Button::SaveStatus],
         error: profile.refused.clone(),
     })
 }
@@ -1462,6 +1472,9 @@ impl ClientView {
     }
 
     pub(crate) fn press_form_button(&mut self, button: Button, cx: &mut Context<Self>) {
+        if button.cannot(&self.state).is_some() {
+            return;
+        }
         match button {
             Button::SignIn => self.submit_sign_in(cx),
             Button::Verify => self.submit_two_factor(cx),
@@ -1740,6 +1753,7 @@ impl ClientView {
             let chosen = form.chosen == Some(button);
             // The thing to do here; beside it, the way back.
             let first = form.buttons.first() == Some(&button) && !button.leaves();
+            let off = button.cannot(&self.state).is_some();
             div()
                 .id(("form-button", at))
                 .relative()
@@ -1753,7 +1767,13 @@ impl ClientView {
                 } else {
                     theme::BUTTON
                 }))
-                .cursor_pointer()
+                .map(|d| {
+                    if off {
+                        d.opacity(0.5)
+                    } else {
+                        d.cursor_pointer()
+                    }
+                })
                 .track_focus(&self.form_focus[at])
                 .focus(|d| d.border_color(theme::rgb(theme::STRONG)))
                 .child(i18n::t(button.label()))
@@ -1857,7 +1877,13 @@ impl ClientView {
             }
             node.set_label(i18n::text(l, button.label()));
             node.add_action(Action::Focus);
-            node.add_action(Action::Click);
+            match button.cannot(&self.state) {
+                Some(why) => {
+                    node.set_disabled();
+                    node.set_description(why);
+                }
+                None => node.add_action(Action::Click),
+            }
             place(button.id(), &mut node);
             (button.id(), node)
         };

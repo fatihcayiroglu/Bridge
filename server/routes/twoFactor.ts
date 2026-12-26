@@ -16,7 +16,7 @@ import { limits } from '../middleware/rateLimit';
 import * as bcrypt from '../lib/passwordHash';
 import { setRefreshCookie } from '../lib/authCookies';
 import { setMediaCookie } from '../lib/mediaCookie';
-import { sanitizeOwnUser } from '../lib/userUtils';
+import { sanitizeOwnUser, shownStatus } from '../lib/userUtils';
 import { peekTwoFactorLoginChallenge, claimTwoFactorLoginChallenge } from '../lib/twoFactorLoginChallenge';
 import { rotateSecuritySession } from '../lib/securitySession';
 import { parseTokenVersion } from '../lib/tokenVersion';
@@ -409,7 +409,8 @@ router.post('/check', limits.twoFactor(), async (req, res) => {
   }
 
   await attempt.right();
-  await Users.setStatus(user._id, 'online');
+  const status = shownStatus(user);
+  await Users.setStatus(user._id, status);
   const session = newSession(req);
   const token = makeToken(user, session.sid);
   const refreshToken = await makeRefreshToken(user, session);
@@ -420,7 +421,7 @@ router.post('/check', limits.twoFactor(), async (req, res) => {
   return res.json({
     ok: true,
     token,
-    user: sanitizeOwnUser({ ...user, status: 'online' }),
+    user: sanitizeOwnUser({ ...user, status }),
     // The second factor was just demonstrated: level-2 step-up grants (P7 B2).
     stepUp: mintSignInGrants(user, usedBackup ? 'backup_code' : 'totp'),
     ...(usedBackup ? { usedBackup: true, remaining } : {}),

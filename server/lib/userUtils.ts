@@ -46,7 +46,7 @@ export function sanitizeUser(u: object | null | undefined): SafeUser | null {
     displayName: asOptionalString(row.displayName) ?? asString(row.username),
     avatarColor: asOptionalString(row.avatarColor),
     avatarUrl:   asNullableString(row.avatarUrl),
-    status:      hidden ? 'offline' : asOptionalString(row.status),
+    status:      appearsOffline(row) ? 'offline' : asOptionalString(row.status),
     statusText:   hidden ? '' : asOptionalString(row.statusText),
     statusEmoji:  hidden ? '' : asOptionalString(row.statusEmoji),
     createdAt:    typeof row.createdAt === 'number' ? row.createdAt : undefined,
@@ -112,6 +112,17 @@ export function normalizePresenceVisibility(value: unknown): PresenceVisibility 
 export function normalizePresenceStatus(value: unknown): PresenceStatus {
   if (value === 'online' || value === 'idle' || value === 'dnd' || value === 'offline') return value;
   return 'online';
+}
+
+/** Others see this person as offline, whether they are here or not: they hide, or chose to appear offline. */
+export function appearsOffline(user: object): boolean {
+  const row = user as Record<string, unknown>;
+  return normalizePresenceVisibility(row.presenceVisibility) === 'hidden' || row.presenceStatus === 'offline';
+}
+
+/** The status others see while this person is connected. */
+export function shownStatus(user: object): PresenceStatus {
+  return appearsOffline(user) ? 'offline' : normalizePresenceStatus((user as Record<string, unknown>).presenceStatus);
 }
 
 export type OwnUser = SafeUser & {

@@ -165,6 +165,21 @@ describe('dm push batching and privacy', () => {
     expect(payload.body).not.toContain('ciphertext');
   });
 
+  it('"do not disturb" keeps a direct message quiet; an unreadable choice does not', async () => {
+    const usual = users.findById.getMockImplementation();
+    const say = async () => {
+      deliverDmPushBatched(PEER, { userId: ME, displayName: 'Ada', content: 'hi' }, { kind: 'dm', dmId: 'd1', fromUserId: ME });
+      await flushTimers(__DM_PUSH_DEBOUNCE_MS + 10);
+    };
+    users.findById.mockImplementation(async () => ({ _id: PEER, locale: 'en', presenceStatus: 'dnd' }));
+    await say();
+    expect(sendPushToUser).not.toHaveBeenCalled();
+    users.findById.mockImplementation(async () => { throw new Error('db down'); });
+    await say();
+    expect(sendPushToUser).toHaveBeenCalledTimes(1);
+    users.findById.mockImplementation(usual);
+  });
+
   it('nobody is pushed about their own message', async () => {
     deliverDmPushBatched(ME, { userId: ME, displayName: 'Ada', content: 'note to self' }, { kind: 'dm', dmId: 'd1', fromUserId: ME });
     await flushTimers(__DM_PUSH_MAX_WAIT_MS + 10);

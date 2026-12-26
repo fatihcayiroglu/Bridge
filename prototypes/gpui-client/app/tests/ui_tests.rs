@@ -4623,6 +4623,45 @@ mod presses {
     }
 
     #[gpui::test]
+    fn what_is_typed_in_the_profile_waits_until_it_is_taken_back(cx: &mut TestAppContext) {
+        let mut h = with_messages(cx);
+        let toggle = |h: &mut Harness| {
+            h.view
+                .update(h.cx, |v, cx| v.toggle_panel(Panel::Profile, cx));
+            h.cx.run_until_parked();
+            h.drain();
+        };
+        let about = |h: &Harness| {
+            let v = h.view.clone();
+            v.read_with(h.cx, |v, cx| {
+                v.profile_fields[1].read(cx).text().to_string()
+            })
+        };
+        toggle(&mut h);
+        assert!(h.button("Değişiklikleri geri al").is_none());
+        let bio = field(&mut h, "Hakkımda").expect("in the tree");
+        h.ask(bio, Action::Focus);
+        h.cx.simulate_input("yarım");
+        toggle(&mut h);
+        toggle(&mut h);
+        assert_eq!(about(&h), "yarım");
+        let undo = h.button("Değişiklikleri geri al").expect("offered");
+        h.ask(undo, Action::Click);
+        assert_eq!(about(&h), "");
+        assert!(h.button("Değişiklikleri geri al").is_none());
+
+        // The name was changed on another device.
+        h.feed(NetEvent::Social(SocialEvent::OwnChanged(
+            json!({"displayName": "Başka yerden", "presenceStatus": "dnd"}),
+        )));
+        let v = h.view.clone();
+        let name = v.read_with(h.cx, |v, cx| {
+            v.profile_fields[0].read(cx).text().to_string()
+        });
+        assert_eq!(name, "Başka yerden");
+    }
+
+    #[gpui::test]
     fn a_message_is_sent_later_without_a_mouse(cx: &mut TestAppContext) {
         let mut h = with_messages(cx);
         h.view

@@ -42,11 +42,17 @@ export async function waitFor(fn, { timeoutMs = 30_000, intervalMs = 100, label 
 }
 
 /** Identify an owned listening socket, rather than trusting an arbitrary process on a fixed port.
- * The network lab runs on Linux with iproute2; unavailable PID evidence fails closed.
+ * Linux tells it through iproute2, macOS through lsof; unavailable PID evidence fails closed on both.
  * This is a host diagnostic, not a defence against a privileged malicious process.
  */
 export function listenerOwnedBy(port, pid) {
   if (!Number.isSafeInteger(port) || port < 1 || port > 65535 || !Number.isSafeInteger(pid) || pid <= 1) return false;
+  if (process.platform === 'darwin') {
+    const found = spawnSync('/usr/sbin/lsof', ['-nP', '-a', '-p', String(pid), `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8', timeout: 5000 });
+    // 1 without a word is "this process does not listen there"; anything else is no answer.
+    if (found.error || ![0, 1].includes(found.status) || (found.status === 1 && found.stderr.trim())) throw new Error('TCP socket ownership inspection unavailable');
+    return found.stdout.split('\n').some((line) => Number(line) === pid);
+  }
   const result = spawnSync('ss', ['-H', '-ltnp'], { encoding: 'utf8', timeout: 2000 });
   if (result.error || result.status !== 0) throw new Error('TCP socket ownership inspection unavailable');
   return result.stdout.split('\n').some((line) => {

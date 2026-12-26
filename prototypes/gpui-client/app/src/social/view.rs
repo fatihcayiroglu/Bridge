@@ -1666,7 +1666,12 @@ impl ClientView {
             .child(pictures);
         let mut view = panel("profile-panel").gap_3().child(card);
         if let Some(form) = crate::forms::profile(i18n::locale(), &self.state) {
-            view = view.child(kit::card().child(self.form_view(&form, cx)));
+            view = view.child(
+                kit::card()
+                    .gap_2()
+                    .child(self.form_view(&form, cx))
+                    .children(self.unsaved_profile(cx)),
+            );
         }
         let presence = self.choices(
             Msg::PresenceStatus,
@@ -1680,6 +1685,31 @@ impl ClientView {
             .child(part(Msg::DmFrom).child(self.dm_from_choices(cx)))
             .child(kit::card().child(self.hidden_tick(cx)))
             .into_any_element()
+    }
+
+    /// What was typed is not lost when this panel is left; here it can be taken back.
+    fn unsaved_profile(&self, cx: &Context<Self>) -> Option<gpui::Div> {
+        let profile = &self.state.social.profile;
+        if !profile.unsaved() || profile.changing() {
+            return None;
+        }
+        let renamed = profile.elsewhere.as_ref();
+        let renamed = renamed.map(|name| i18n::tf(Msg::NameElsewhere, &[("name", name)]));
+        let undo = Press::new("profile-undo", t(Msg::ProfileUndo));
+        let look = kit::button(t(Msg::ProfileUndo), kit::Look::Soft);
+        let undo = self.press(look, undo, cx, |v, _, cx| {
+            v.act(AppState::undo_profile, cx);
+            v.fill_now(cx);
+        });
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .children(renamed.map(|words| line(words, theme::NOTICE)))
+                .child(line(t(Msg::ProfileUnsaved), theme::NOTICE))
+                .child(row().child(undo)),
+        )
     }
 
     /// One of these is so; pressing another one changes it.
@@ -1696,7 +1726,11 @@ impl ClientView {
             let name = format!("{}: {}", t(title), t(label));
             let press = Press::new(format!("profile-{value}"), name).on(on);
             let dot = (title == Msg::PresenceStatus).then(|| kit::presence(value));
-            let look = kit::chip(t(label), on).gap_1p5().children(dot);
+            let mark = on.then(|| icon(Icon::Check, 13., theme::rgb(theme::STRONG)));
+            let look = kit::chip(t(label), on)
+                .gap_1p5()
+                .children(dot)
+                .children(mark);
             self.press(look, press, cx, move |v, _, cx| {
                 v.act(|s| choose(s, value), cx)
             })
@@ -1720,6 +1754,9 @@ impl ClientView {
     }
 
     pub(crate) fn save_profile(&mut self, cx: &mut Context<Self>) {
+        if self.state.social.profile.cannot_save() == Some(Msg::NothingChanged) {
+            return;
+        }
         let [name, bio, pronouns, _] =
             (self.profile_fields.each_ref()).map(|field| field.read(cx).text().to_string());
         self.act(|s| s.save_profile(&name, &bio, &pronouns), cx);
@@ -1727,6 +1764,9 @@ impl ClientView {
     }
 
     pub(crate) fn save_status_text(&mut self, cx: &mut Context<Self>) {
+        if self.state.social.profile.cannot_save_status().is_some() {
+            return;
+        }
         let text = self.profile_fields[3].read(cx).text().to_string();
         self.act(|s| s.save_status_text(&text), cx);
         cx.notify();
@@ -1831,7 +1871,10 @@ impl ClientView {
         }
         if let Some(texts) = self.state.social.profile.fill.take() {
             for (field, text) in self.profile_fields.iter().zip(texts) {
-                field.update(cx, |f, cx| f.set_text(&text, cx));
+                // The place in a text that stays as it is is kept too.
+                if field.read(cx).text() != text {
+                    field.update(cx, |f, cx| f.set_text(&text, cx));
+                }
             }
         }
         self.clear_forum_fields(cx);

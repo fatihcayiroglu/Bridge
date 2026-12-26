@@ -11,7 +11,6 @@ import { cache, subscribeToChannel, publishToChannel } from './redisAdapter';
 import logger from './logger';
 
 const MEMBERSHIP_TTL_S = 300;
-const STATUS_THROTTLE_S = 10;
 const ONLINE_TTL_S = 600; // single-node compatibility heartbeat
 const PRESENCE_CHANNEL = 'bridge:presence';
 const REDIS_CONFIGURED = Boolean(process.env.REDIS_URL);
@@ -62,12 +61,12 @@ async function recoverVisibilityAuthority(userId: string): Promise<boolean> {
     if (rechecked !== null) return rechecked;
 
     try {
-      const [{ Users }, { normalizePresenceVisibility }] = await Promise.all([
+      const [{ Users }, { appearsOffline }] = await Promise.all([
         import('../db/repositories'),
         import('./userUtils'),
       ]);
       const user = await Users.findById(userId);
-      const visible = Boolean(user) && normalizePresenceVisibility(user?.presenceVisibility) === 'visible';
+      const visible = Boolean(user) && !appearsOffline(user!);
       await cache.setAuthoritative(visibilityKey(userId), visible ? 'visible' : 'hidden', 0);
       return visible;
     } catch (err) {
@@ -235,7 +234,7 @@ let _unsubscribe: (() => Promise<void>) | null = null;
       try {
         const msg = JSON.parse(raw) as { event: string; userId: string; visible?: boolean };
         if (msg.event === 'presence:visibility' && typeof msg.userId === 'string' && typeof msg.visible === 'boolean') {
-          if (msg.visible) _hiddenUsers.delete(msg.userId);
+          if (msg.visible) { _hiddenUsers.delete(msg.userId); claimLocalSockets(msg.userId); }
           else _hiddenUsers.add(msg.userId);
         }
         logger.debug({ msg, event: 'presenceCache.pubsub.received' }, 'Presence pub/sub message received');
@@ -346,16 +345,6 @@ async function invalidateMemberships(userId: string): Promise<void> {
   try { await cache.del(`presence:memberships:${userId}`); } catch { /* cache only */ }
 }
 
-async function throttleStatusWrite(userId: string, newStatus: string): Promise<boolean> {
-  const key = `presence:status_throttle:${userId}`;
-  try {
-    const last = await cache.get<string>(key);
-    if (last === newStatus) return false;
-    await cache.set(key, newStatus, STATUS_THROTTLE_S);
-  } catch { /* safe side: write DB */ }
-  return true;
-}
-
 async function markOnline(userId: string): Promise<void> {
   _manualOfflineUsers.delete(userId);
   try {
@@ -401,7 +390,7 @@ async function setPresenceVisibility(userId: string, visible: boolean): Promise<
     // the transition. A failed "show me" request must not make this worker
     // more permissive than cluster truth; a failed "hide me" request is
     // handled by the route before durable DB persistence.
-    if (visible) _hiddenUsers.delete(userId);
+    if (visible) { _hiddenUsers.delete(userId); claimLocalSockets(userId); }
     else _hiddenUsers.add(userId);
     void Promise.resolve(publishToChannel(PRESENCE_CHANNEL, JSON.stringify({ event: 'presence:visibility', userId, visible }))).catch(() => {});
   } catch (err) {
@@ -459,26 +448,30 @@ function onlineUserCount(): number {
   return _socketMap.size;
 }
 
-if (REDIS_CONFIGURED) {
-  const heartbeat = setInterval(() => {
-    const now = Date.now();
-    for (const [userId, sockets] of _socketMap) {
-      if (_manualOfflineUsers.has(userId)) continue;
-      // Pub/sub above is only a latency optimization. Re-read explicit Redis
-      // visibility before refreshing ownership so a dropped visibility event
-      // self-heals and a hidden user is never inferred visible from local state.
-      void isPresenceVisible(userId).then(async (visible) => {
-        if (!visible) return;
-        for (const socketId of sockets) {
-          await withSocketMutation(userId, socketId, async () => {
-            if (!_socketMap.get(userId)?.has(socketId)) return;
-            await touchSharedSocket(userId, socketId, now);
-          });
-        }
-      }).catch((err) => {
-        logger.warn({ err, userId, event: 'presence.heartbeat.redis_failed' }, 'Shared presence heartbeat failed');
+/**
+ * Counts the connections of this worker for a person who may be seen. Visibility is read from Redis each time, so a lost
+ * notification heals and somebody who hides is never counted from local state.
+ */
+function claimLocalSockets(userId: string): void {
+  const sockets = _socketMap.get(userId);
+  if (!REDIS_CONFIGURED || !sockets?.size) return;
+  const now = Date.now();
+  void isPresenceVisible(userId).then(async (visible) => {
+    if (!visible) return;
+    for (const socketId of sockets) {
+      await withSocketMutation(userId, socketId, async () => {
+        if (!_socketMap.get(userId)?.has(socketId)) return;
+        await touchSharedSocket(userId, socketId, now);
       });
     }
+  }).catch((err) => {
+    logger.warn({ err, userId, event: 'presence.heartbeat.redis_failed' }, 'Shared presence heartbeat failed');
+  });
+}
+
+if (REDIS_CONFIGURED) {
+  const heartbeat = setInterval(() => {
+    for (const userId of _socketMap.keys()) claimLocalSockets(userId);
   }, SOCKET_HEARTBEAT_MS);
   heartbeat.unref?.();
 }
@@ -492,7 +485,6 @@ export {
   socketCount,
   getMembershipsCached,
   invalidateMemberships,
-  throttleStatusWrite,
   markOnline,
   markOffline,
   setPresenceVisibility,

@@ -59,12 +59,13 @@ jest.mock('../middleware/rateLimit', () => ({
 
 const presence = {
   setPresenceVisibility: jest.fn().mockResolvedValue(undefined),
+  getMembershipsCached: jest.fn(async (_id: string, load: () => Promise<unknown>) => load()),
   markOnline: jest.fn().mockResolvedValue(undefined),
   markOffline: jest.fn().mockResolvedValue(undefined),
-  socketCount: jest.fn(() => 0),
 };
 jest.mock('../lib/presenceCache', () => presence);
 
+let connections = 0;
 const emitted: Array<{ room: string; event: string; payload: unknown }> = [];
 const io = {
   to(room: string) {
@@ -75,7 +76,7 @@ const io = {
   },
   in(room: string) {
     return {
-      fetchSockets: async () => [],
+      fetchSockets: async () => Array.from({ length: connections }, () => ({})),
       emit(event: string, payload: unknown) { emitted.push({ room, event, payload }); },
       disconnectSockets() { /* aynı */ },
     };
@@ -113,6 +114,8 @@ const authed = (method: 'get' | 'post' | 'patch' | 'delete', url: string) =>
 beforeAll(async () => {
   token = await registerAndLogin();
   const row = await _db.users.findOne({ username: USER });
+  // PostgreSQL has this as the default of the column.
+  await _db.users.update({ _id: row._id }, { $set: { presenceVisibility: 'visible' } });
   // Varlık yayını yalnız ÜYELİKLERE gider; üyeliksiz bir hesapla ölçüm
   // "yayın yapılmadı" sonucunu yanlışlıkla doğrular.
   await _db.members.insert({ userId: String(row._id), serverId: 'server-1', roles: [], joinedAt: 1 });
@@ -125,7 +128,7 @@ beforeEach(() => {
   presence.setPresenceVisibility.mockResolvedValue(undefined);
   presence.markOnline.mockResolvedValue(undefined);
   presence.markOffline.mockResolvedValue(undefined);
-  presence.socketCount.mockReturnValue(0);
+  connections = 0;
 });
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -279,17 +282,25 @@ describe('PATCH /me — profil alanları', () => {
     expect(res.body.error).toBe('Nothing to update');
   });
 
-  it('TEMİZLİK sonrası boş kalan görünen ad KABUL EDİLMEZ', async () => {
-    const res = await authed('patch', '/api/me').send({ displayName: '​​' });
-
+  it.each([
+    ['nothing visible', '\u200b\u200b', 'DISPLAY_NAME_EMPTY'],
+    ['only spaces', '   ', 'DISPLAY_NAME_EMPTY'],
+    ['no text', 42, 'DISPLAY_NAME_EMPTY'],
+    ['one character too many', 'a'.repeat(33), 'DISPLAY_NAME_TOO_LONG'],
+  ])('a name with %s is refused and told, also next to other changes', async (_what, displayName, code) => {
+    const before = await _db.users.findOne({ username: USER });
+    const res = await authed('patch', '/api/me').send({ displayName, bio: 'not stored either' });
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Nothing to update');
+    expect(res.body.code).toBe(code);
+    const row = await _db.users.findOne({ username: USER });
+    expect([row.displayName, row.bio]).toEqual([before.displayName, before.bio]);
   });
 
-  it('yalnız boşluktan ibaret ad da güncelleme üretmez', async () => {
-    const res = await authed('patch', '/api/me').send({ displayName: '   ' });
-
-    expect(res.status).toBe(400);
+  it('a changed name reaches the other devices of this person, and nobody else', async () => {
+    await authed('patch', '/api/me').send({ displayName: 'Elsewhere too' });
+    const row = await _db.users.findOne({ username: USER });
+    expect(emitted).toEqual([{ room: `user:${row._id}`, event: 'me:changed', payload: expect.objectContaining({ displayName: 'Elsewhere too' }) }]);
+    expect(JSON.stringify(emitted)).not.toMatch(/email|password/i);
   });
 
   it('geçerli ad TEMİZLENEREK yazılır', async () => {
@@ -392,7 +403,7 @@ describe('PATCH /me — varlık görünürlüğü', () => {
   });
 
   it('YEREL bağlantı yoksa görünür kullanıcı için çevrimiçi işareti atılmaz', async () => {
-    presence.socketCount.mockReturnValue(0);
+    connections = 0;
 
     await authed('patch', '/api/me').send({ presenceVisibility: 'visible' });
 
@@ -401,12 +412,36 @@ describe('PATCH /me — varlık görünürlüğü', () => {
   });
 
   it('YEREL bağlantı varsa çevrimiçi işaretlenir ve yayılır', async () => {
-    presence.socketCount.mockReturnValue(2);
+    await _db.users.update({ username: USER }, { $set: { presenceVisibility: 'hidden', status: 'offline', presenceStatus: 'online' } });
+    connections = 2; // on this server or another one
 
     await authed('patch', '/api/me').send({ presenceVisibility: 'visible' });
 
     expect(presence.markOnline).toHaveBeenCalled();
     expect(emitted.some(e => (e.payload as { status?: string }).status === 'online')).toBe(true);
+  });
+
+  it('showing oneself again shows the chosen status, not always "online"', async () => {
+    connections = 1;
+    for (const [chosen, told] of [['dnd', ['dnd']], ['offline', []]] as const) {
+      await _db.users.update({ username: USER }, { $set: { presenceVisibility: 'hidden', status: 'offline', presenceStatus: chosen } });
+      emitted.length = 0; presence.setPresenceVisibility.mockClear(); presence.markOnline.mockClear();
+      const res = await authed('patch', '/api/me').send({ presenceVisibility: 'visible' });
+      expect(res.status).toBe(200);
+      expect(emitted.filter(e => e.event === 'user:status').map(e => (e.payload as { status: string }).status)).toEqual(told);
+      expect(presence.setPresenceVisibility.mock.calls.map(c => c[1])).toEqual([chosen !== 'offline']);
+      expect((await _db.users.findOne({ username: USER })).status).toBe(chosen);
+    }
+  });
+
+  it('signing in does not show somebody who appears offline', async () => {
+    for (const choice of [{ presenceVisibility: 'visible', presenceStatus: 'offline' }, { presenceVisibility: 'hidden', presenceStatus: 'online' }]) {
+      await _db.users.update({ username: USER }, { $set: { ...choice, status: 'offline' } });
+      const login = await request(app).post('/api/login').send({ username: USER, password: 'parola-1234' });
+      if (login.status === 200) expect(login.body.user.status).toBe('offline');
+      expect((await _db.users.findOne({ username: USER })).status).toBe('offline');
+      expect(login.status).toBe(200);
+    }
   });
 
   it('yayın PATLASA da görünürlük kararı KORUNUR', async () => {

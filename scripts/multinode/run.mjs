@@ -24,7 +24,7 @@ const opt = (name, fallback) => {
 };
 const flag = (name) => args.includes(`--${name}`);
 
-const ALL = ['auth', 'realtime', 'stale', 'nodedeath', 'redis', 'sentinel', 'postgres', 'jobs', 'sfu', 'uploads'];
+const ALL = ['auth', 'realtime', 'presence', 'stale', 'nodedeath', 'redis', 'sentinel', 'postgres', 'jobs', 'sfu', 'uploads'];
 const selected = opt('scenarios', ALL.join(',')).split(',').map((s) => s.trim()).filter(Boolean);
 
 const observesSfu = selected.includes('sfu');

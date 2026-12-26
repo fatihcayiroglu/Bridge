@@ -6,7 +6,7 @@ const router       = express.Router();
 import { Users, Members, Servers } from '../db/repositories';
 import { authMiddleware} from '../middleware/auth';
 import { isUserOnline } from '../lib/presenceCache';
-import { sanitizeUser, normalizePresenceVisibility } from '../lib/userUtils';
+import { sanitizeUser, normalizePresenceVisibility, appearsOffline } from '../lib/userUtils';
 
 // GET /api/users/:userId — public profile
 /**
@@ -36,7 +36,7 @@ router.get('/:userId', authMiddleware, async (req, res) => {
 
   // Presence visibility applies to every public profile surface, not only the
   // dedicated /presence endpoint. Unknown/legacy values fail closed.
-  profile.status      = hidden ? 'offline' : (user.status || 'offline');
+  profile.status      = viewerId !== user._id && appearsOffline(user) ? 'offline' : (user.status || 'offline');
   profile.statusText  = hidden ? '' : (user.statusText || '');
   profile.statusEmoji = hidden ? '' : (user.statusEmoji || '');
   profile.createdAt   = user.createdAt;
@@ -122,7 +122,7 @@ router.get('/:userId/presence', authMiddleware, async (req, res) => {
   res.json({
     userId,
     online:      hidden ? false : online,
-    status:      hidden ? 'offline' : (user.status || 'offline'),
+    status:      _u.id !== userId && appearsOffline(user) ? 'offline' : (user.status || 'offline'),
     statusText:  hidden ? '' : (user.statusText || ''),
     statusEmoji: hidden ? '' : (user.statusEmoji || ''),
   });

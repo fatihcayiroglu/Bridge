@@ -16,8 +16,8 @@ import logger from '../lib/logger';
 import { trackShutdownWork } from '../lib/shutdownDrain';
 
 import { sessionStillOpen, verifyToken, verifiedTokenSubject, _invalidateTokenCache } from '../middleware/auth';
-import { sanitizeUser, normalizePresenceVisibility, normalizePresenceStatus } from '../lib/userUtils';
-import { Members, Users } from '../db/repositories';
+import { sanitizeUser } from '../lib/userUtils';
+import { Users } from '../db/repositories';
 import { resolveBotToken } from '../middleware/botAuth';
 import { getBan, getClientIp } from '../middleware/ipBan';
 
@@ -36,7 +36,8 @@ import { registerVoicePositionHandlers } from './handlers/voice-position'; // P8
 import { registerSocialWorldHandlers } from './handlers/social-world'; // off unless SOCIAL_WORLD_ENABLED=true
 import { announceExperimentalFeatures } from './experimentalFeatures';
 import { registerControllerPassHandlers } from './handlers/controller-pass'; // off unless CONTROLLER_PASS_ENABLED=true
-import { trackSocket, markOffline, getMembershipsCached, startPresenceReaper } from '../lib/presenceCache';
+import { startPresenceReaper } from '../lib/presenceCache';
+import { joinPresence, leavePresence } from '../lib/presenceChoice';
 import { bindVoiceEvictionClusterControl, registerLocalVoiceEvictor, registerLocalVoicePublishRevoker } from '../lib/liveMembership';
 import { evictLocalVoiceSessions, revokeLocalVoicePublishing } from './voiceEviction';
 // Sprint 82: Yeni handler import'ları
@@ -111,11 +112,7 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
   bindVoiceEvictionClusterControl(io);
   // Users whose only remaining sockets belonged to a dead node: the same
   // offline transition a last-socket disconnect performs (handleDisconnect).
-  startPresenceReaper(async (userId) => {
-    await Users.update(userId, { status: 'offline' });
-    const memberships = await getMembershipsCached(userId, () => Members.findByUser(userId).catch(() => []));
-    for (const m of memberships) io.to(`server:${m.serverId}`).emit('user:status', { userId, status: 'offline' });
-  });
+  startPresenceReaper(userId => leavePresence(userId, io));
 
   // ── MİDDLEWARE 0: WS bağlantı limiti (Sprint 120 / D5) ─────────
   // Tek IP'den aşırı WS bağlantısını engeller — DDoS/flood'a karşı
@@ -332,14 +329,10 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
     if (socket.sessionId) socket.join(sessionRoom(socket.sessionId));
     socket.on('user:join-room', (uid) => { if (uid === user._id) socket.join(`user:${uid}`); });
 
-    // Presence cache: kalıcı görünürlük tercihi ilk broadcast'ten ÖNCE
-    // uygulanır. Gizli kullanıcı bağlantı kursa bile kısa süreli "online"
-    // sızıntısı üretmez.
-    // Kanonik degere gore karar verilir; ham dizge karsilastirmasi
-    // `'Hidden'` gibi alan disi bir degerde varligi SIZDIRIRDI.
-    const presenceVisible = normalizePresenceVisibility(user.presenceVisibility) === 'visible';
+    // The choice is applied before the first announcement: somebody who hides is not "online" for a moment either.
+    let presence: Awaited<ReturnType<typeof joinPresence>>;
     try {
-      await trackSocket(user._id, socket.id, presenceVisible);
+      presence = await joinPresence(user._id, socket.id, () => socket.connected);
     } catch (err) {
       logger.error({ err, userId: user._id, event: 'socket.presence_registration_failed' },
         'Authoritative presence registration failed; disconnecting fail-closed.');
@@ -353,27 +346,6 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
       await cleanupSocket('bootstrap_disconnected');
       return;
     }
-    const preferredStatus = normalizePresenceStatus((user as unknown as { presenceStatus?: unknown }).presenceStatus);
-    const connectedStatus = presenceVisible ? preferredStatus : 'offline';
-    // `presenceStatus` is the durable user preference. `status` is only the
-    // effective live state and may be forced offline by privacy/disconnect.
-    try { await Users.update(user._id, { status: connectedStatus }); } catch {}
-    if (!socket.connected) {
-      await cleanupSocket('bootstrap_disconnected');
-      return;
-    }
-    if (connectedStatus === 'offline') {
-      try { await markOffline(user._id); } catch (err) {
-        logger.warn({ err, userId: user._id, event: 'socket.presence_manual_offline_failed' },
-          'Manual offline preference could not be reflected in presence cache.');
-      }
-    }
-
-    if (!socket.connected) {
-      await cleanupSocket('bootstrap_disconnected');
-      return;
-    }
-
     // Sprint 108: membership mantığı handlers/members.ts'e taşındı
     const { memberships, refreshMemberships } = await setupMemberships(socket, user);
     if (!socket.connected) {
@@ -392,8 +364,8 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
     // Socket.IO oda LİSTESİYLE yayın yapıldığında alıcıyı TEKİLLEŞTİRİR: aynı
     // bilgi tek kopya gider. Kapsam birebir aynı — aynı odalar, aynı olay.
     const membershipRooms = [...new Set(memberships.map(m => `server:${m.serverId}`))];
-    if (membershipRooms.length) {
-      io.to(membershipRooms).emit('user:status', { userId: user._id, status: connectedStatus });
+    if (presence.announce && membershipRooms.length) {
+      io.to(membershipRooms).emit('user:status', { userId: user._id, status: presence.status });
     }
 
     // FEATURE HANDLERS — rate limiting inject edilmiş
@@ -489,6 +461,8 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
     //
     // Sinyal artik yalnizca soket GERCEKTEN hazir oldugunda yayilir:
     // kisisel odaya katilmis (yukarida) VE tum dinleyiciler kayitli.
+    // What was chosen on another device while this one was away.
+    socket.emit('me:changed', presence.own);
     socket.emit('userAuthenticated', user._id);
     announceExperimentalFeatures(socket);
 

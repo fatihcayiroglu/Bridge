@@ -67,12 +67,14 @@ async function flush(): Promise<void> {
 }
 
 const radios = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>('.presence-option')];
+/** Told as `aria-disabled`, so that the focus of a keyboard user stays where it is. */
+const waiting = (button: HTMLButtonElement): boolean => button.getAttribute('aria-disabled') === 'true';
 const radioFor = (label: string): HTMLButtonElement =>
   radios().find(button => button.textContent?.includes(label))!;
 const selected = (): string | undefined => radios().find(button => button.getAttribute('aria-checked') === 'true')?.textContent ?? undefined;
 const errorText = (): string => document.querySelector('.field-error')?.textContent ?? '';
 const nameInput = (): HTMLInputElement => document.querySelector<HTMLInputElement>('#display-name')!;
-const saveButton = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>('.field-actions .btn')!;
+const saveButton = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>('.field-actions button')!;
 
 const ONLINE = t('members_online', 'Çevrimiçi');
 const IDLE = t('status_idle', 'Boşta');
@@ -188,7 +190,7 @@ describe('ProfileTab varlık durumu', () => {
     // ACK BEKLENIYOR: secim hala eski degerde; kullaniciya yanlis bir gizlilik
     // vaadi verilmez.
     expect(selected()).toContain(ONLINE);
-    expect(radios().every(button => button.disabled)).toBe(true);
+    expect(radios().every(button => waiting(button))).toBe(true);
     expect(io.emitted).toEqual([{ event: 'status:update', payload: { status: 'offline' } }]);
 
     release({ ok: true, status: 'offline' });
@@ -198,7 +200,7 @@ describe('ProfileTab varlık durumu', () => {
     expect(currentUser!.presenceStatus).toBe('offline');
     expect(currentUser!.status).toBe('offline');
     expect(updatePanel).toHaveBeenCalledWith(currentUser);
-    expect(radios().every(button => !button.disabled)).toBe(true);
+    expect(radios().every(button => !waiting(button))).toBe(true);
     expect(errorText()).toBe('');
   });
 
@@ -280,13 +282,13 @@ describe('ProfileTab varlık durumu', () => {
 
     radioFor(IDLE).click();
     await flush();
-    expect(radios().every(button => button.disabled)).toBe(true);
+    expect(radios().every(button => waiting(button))).toBe(true);
 
     await vi.advanceTimersByTimeAsync(5_000);
     await flush();
 
     expect(errorText()).toBe(t('ui_durum_degistirilemedi_yeniden_dene', 'Durum değiştirilemedi. Yeniden dene.'));
-    expect(radios().every(button => !button.disabled)).toBe(true);
+    expect(radios().every(button => !waiting(button))).toBe(true);
     expect(selected()).toContain(ONLINE);
   });
 

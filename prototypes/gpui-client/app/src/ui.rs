@@ -763,6 +763,12 @@ impl ClientView {
         .map(|max| cx.new(single_line("", max)));
         for (i, field) in profile_fields.iter().enumerate() {
             cx.subscribe(field, move |this, _, ev: &TextFieldEvent, cx| {
+                if matches!(ev, TextFieldEvent::Changed) {
+                    let texts = this.profile_fields.each_ref();
+                    let texts = texts.map(|field| field.read(cx).text().to_string());
+                    this.state.social.profile.typing(texts);
+                    cx.notify();
+                }
                 if let TextFieldEvent::Submitted(_) = ev {
                     match i {
                         3 => this.save_status_text(cx),
