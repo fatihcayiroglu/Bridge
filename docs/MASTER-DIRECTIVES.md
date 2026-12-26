@@ -5086,3 +5086,135 @@ In Turkish, as it was given.
 > Maintain zero compilation errors and Clippy warnings. Commit and push verified changes.
 > After completing these refinements, close the verified authentication workstream and immediately resume the remaining approved P7–P10 requirements autonomously.
 > Do not introduce new features or repeatedly redesign completed interfaces.
+
+## 36. Completion of everything approved, beginning with the Marketplace (2026-12-26)
+
+> Continue Bridge development autonomously from the current repository state.
+> The product scope is frozen. Do not introduce unrelated new features. Focus on completing, improving, securing and validating everything already approved or implemented.
+> 1. Marketplace completion and refinement
+> Audit the existing Marketplace implementation across web and native GPUI.
+>
+> * Improve package cards, visual hierarchy, spacing, typography and readability.
+> * Improve search, filtering, categories and package detail screens.
+> * Verify theme installation, application, removal and restoration.
+> * Verify extensions, games and community template workflows.
+> * Improve installation progress, loading, empty, success and error states.
+> * Clearly communicate compatibility, dependencies, versions, licenses, permissions and publisher verification.
+> * Verify package integrity, signatures, revocation and update safety.
+> * Enforce explicit permission consent, sandbox isolation and least privilege.
+> * Reject tampered, unauthorized, incompatible or revoked packages.
+> * Never remove security warnings for aesthetic reasons.
+>
+> 2. Complete application-wide UI/UX polishing
+> Audit every existing screen, not just Marketplace:
+>
+> * Authentication and registration.
+> * QR device pairing.
+> * Passkeys and passwordless authentication.
+> * Multiple-account switching.
+> * Session and device management.
+> * Security and privacy settings.
+> * Messaging, DMs, threads and attachments.
+> * Voice, video and screen sharing.
+> * Notifications and moderation.
+> * Games and social world.
+> * Controller Pass.
+> * Server and community management.
+>
+> Fix inconsistent layouts, typography, spacing, overflowing content, inaccessible controls, unnecessary empty space, excessive shadows, overlapping notifications and inconsistent component styling.
+> Preserve Bridge's existing visual identity.
+> 3. Responsive design and accessibility
+> Validate all existing interfaces across:
+>
+> * Small mobile screens starting at 320px.
+> * Portrait and landscape orientations.
+> * Tablets, laptops and desktop monitors.
+> * Ultrawide, 4K and 8K displays.
+> * Retina and other HiDPI configurations.
+> * Different system scaling and text zoom levels.
+>
+> Test keyboard navigation, focus management, screen readers, reduced motion, contrast, touch targets and accessible dialogs.
+> Test every supported theme, including Light, Dark, AMOLED, Midnight, Aurora and System.
+> 4. Localization
+> Audit all ten supported languages:
+> Turkish, English, German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese.
+>
+> * Fix missing, incorrect or unnatural translations.
+> * Eliminate accidental English fallback.
+> * Validate placeholders, pluralization, dates and time formatting.
+> * Test long translations and CJK typography.
+> * Ensure complete localization of errors, security warnings, tooltips and accessibility labels.
+> * Verify actual rendered interfaces rather than relying only on translation-key counts.
+>
+> 5. Existing feature reliability
+> Investigate and fix remaining issues involving:
+>
+> * Authentication and account recovery.
+> * Account isolation and switching.
+> * Session revocation and reconnection.
+> * Offline synchronization and conflict handling.
+> * Duplicate messages and event ordering.
+> * Memory leaks and resource cleanup.
+> * Network interruptions and timeout handling.
+> * Race conditions and concurrent operations.
+> * Native platform compatibility.
+> * Performance and excessive resource consumption.
+>
+> Add meaningful regression tests for every confirmed defect.
+> 6. Rust/GPUI and P7–P10 completion
+> Read all authoritative roadmap documents, requirement matrices, owner decisions and development handoff notes.
+> Recover any unfinished requirements from previous sessions.
+> Complete all remaining actionable work involving:
+>
+> * Rust/GPUI desktop feature parity.
+> * Local-first encrypted storage and synchronization.
+> * Native hardware-accelerated 3D rendering.
+> * All ten original games and TypeScript/Rust gameplay parity.
+> * Four-district social world and authenticated multiplayer.
+> * Controller Pass security and consent enforcement.
+> * Voice, video and screen sharing.
+> * Cross-platform packaging and secure updates.
+> * Security, moderation, privacy and portability.
+>
+> Do not mark a requirement complete without genuine implementation and verification.
+> 7. Preserve architectural decisions
+>
+> * Rust + GPUI remains the primary desktop architecture.
+> * Preserve TypeScript/Svelte web compatibility and existing server infrastructure.
+> * Keep mediasoup at 3.34.0.
+> * Do not weaken MEDIA-11 thresholds or conceal its unresolved defect.
+> * Keep Electron in maintenance mode until native acceptance passes on Windows, Linux and macOS.
+> * Keep unfinished or unverified security-sensitive features disabled.
+> * Preserve all previous development work.
+> * Do not duplicate existing implementations.
+>
+> 8. Testing and repository integrity
+>
+> * Zero compilation errors.
+> * Zero Clippy warnings.
+> * No weakened tests or acceptance gates.
+> * No new unexplained skipped tests.
+> * Run appropriate unit, integration, E2E, security and visual regression tests.
+> * Verify Chromium, Firefox and WebKit compatibility.
+> * Distinguish simulated tests from physical-device acceptance.
+> * Verify CI against the exact commit being evaluated.
+>
+> Check existing branches and concurrent changes before editing. Preserve unique improvements from other sessions and avoid destructive conflict resolution.
+> Commit and push verified improvements to `feat/p7-p10-continuation`. Respect existing main-branch merge approval requirements.
+> 9. Resource management
+> Disk space on the development Mac is limited.
+>
+> * Monitor available storage.
+> * Avoid unnecessarily duplicated Rust build artifacts.
+> * Clean only verified regenerable caches.
+> * Preserve source files, uncommitted changes, Git history and acceptance evidence.
+> * Do not use paid cloud infrastructure without approval.
+>
+> 10. Autonomous execution
+> Do not repeatedly stop and ask for routine decisions.
+> Audit, implement, test, fix, commit and push in substantial logical batches.
+> If you discover additional defects or unfinished requirements within the existing product scope, fix them rather than merely reporting them.
+> If a genuine hardware, permission or owner-dependent blocker exists, document it and continue with independent work.
+> Do not stop after Marketplace, UI polishing or any individual milestone. Continue until every actionable existing requirement is implemented and verified.
+> At the end, provide an evidence-based completion report covering implemented requirements, verified functionality, unresolved defects, physical-device blockers, CI results and exact Git commit hashes.
+> Do not inflate completion percentages or claim production readiness without evidence.

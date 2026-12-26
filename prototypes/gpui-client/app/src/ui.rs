@@ -444,6 +444,8 @@ pub struct ClientView {
     pub stage_topic: Entity<TextField>,
     /// Name, description, an address, and what signs the deliveries to it.
     pub bot_fields: [Entity<TextField>; 4],
+    /// What is looked for in the marketplace, and what is written about one package.
+    pub package_fields: [Entity<TextField>; 2],
     /// The password, a new one twice, a code, and an address or a name.
     pub security_fields: [Entity<TextField>; 5],
     /// An appeal, or the answer to one.
@@ -683,6 +685,22 @@ impl ClientView {
             })
             .detach();
         }
+        let package_fields = [
+            cx.new(single_line(i18n::t(Msg::MktSearch), 100)),
+            cx.new(single_line("", bridge_net::PACKAGE_REPORT_MAX)),
+        ];
+        cx.subscribe(&package_fields[0], |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_package_search(cx);
+            }
+        })
+        .detach();
+        cx.subscribe(&package_fields[1], |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_package(cx);
+            }
+        })
+        .detach();
         let security_fields = [
             cx.new(masked),
             cx.new(masked),
@@ -993,6 +1011,7 @@ impl ClientView {
             asset_name,
             stage_topic,
             bot_fields,
+            package_fields,
             security_fields,
             appeal_field,
             reaction_role_field,
@@ -1485,6 +1504,9 @@ impl ClientView {
             self.friend_name.update(cx, |f, cx| f.set_text("", cx));
         }
         self.clear_used_fields(cx);
+        if std::mem::take(&mut self.state.social.packages.look_changed) {
+            self.look_came(cx);
+        }
         self.sync_world(cx);
         if became_online {
             self.start_outbox_replay(cx);
@@ -2323,6 +2345,11 @@ impl ClientView {
                 }
                 Panel::Bots => {
                     let commands = self.state.open_bots(now_ms() as i64);
+                    self.fill_now(cx);
+                    commands
+                }
+                Panel::Marketplace => {
+                    let commands = self.state.open_packages(now_ms() as i64);
                     self.fill_now(cx);
                     commands
                 }

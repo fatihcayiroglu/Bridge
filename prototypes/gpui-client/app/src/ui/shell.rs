@@ -146,12 +146,13 @@ pub(super) struct SideRow {
 type Entry = (Panel, Icon, Msg);
 
 /// The panels of the settings; the others open beside the conversation.
-const ACCOUNT: [Entry; 6] = [
+const ACCOUNT: [Entry; 7] = [
     (Panel::Center, Icon::ShieldCheck, Msg::ControlCenter),
     (Panel::Profile, Icon::User, Msg::Profile),
     (Panel::Security, Icon::Lock, Msg::Security),
     (Panel::Appeals, Icon::Flag, Msg::Appeals),
     (Panel::Appearance, Icon::Palette, Msg::Appearance),
+    (Panel::Marketplace, Icon::Store, Msg::Marketplace),
     (Panel::Portability, Icon::Box, Msg::Portability),
 ];
 pub(super) const SERVER: [Entry; 7] = [
@@ -1510,6 +1511,7 @@ impl ClientView {
             Panel::Groups => Some(self.groups_panel(cx)),
             Panel::Stickers => Some(self.stickers_panel(cx)),
             Panel::Bots => Some(self.bots_panel(cx)),
+            Panel::Marketplace => Some(self.packages_panel(cx)),
             Panel::Security => Some(self.security_panel(cx)),
             Panel::Appeals => Some(self.appeals_panel(cx)),
             Panel::Sealed => Some(self.sealed_panel(cx)),
@@ -1831,6 +1833,6 @@ mod tests {
         for (i, panel) in all.iter().enumerate() {
             assert!(!all[..i].contains(panel), "{panel:?}");
         }
-        assert_eq!(all.len(), 26);
+        assert_eq!(all.len(), 27);
     }
 }

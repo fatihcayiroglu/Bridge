@@ -3113,6 +3113,103 @@ async fn change_bots(
     Ok(Some(Secret::new(said)))
 }
 
+/// Checked first, written down afterwards: what cannot be used here is not installed.
+async fn change_packages(
+    api: &Api,
+    token: &str,
+    change: &social::PackageChange,
+) -> Result<social::PackageDone, social::PackageRefusal> {
+    use social::{PackageChange, PackageDone, PackageRefusal};
+    let said = |e: ApiError| {
+        social::package_refusal(&e).unwrap_or_else(|| PackageRefusal::Words(err_text(&e)))
+    };
+    let content = async |id: &str, version: &str, key: &str| {
+        let content = api.package_content(token, id, version, key).await;
+        content
+            .map_err(said)?
+            .ok_or(PackageRefusal::from(Msg::MktErrSignature))
+    };
+    let look_of = |id: &str, content: &serde_json::Value| {
+        let look = content["content"]["look"].to_string();
+        let look = crate::appearance::Look::read(look.as_bytes());
+        let (look, _) = look.map_err(|why| PackageRefusal::Words(why.words().into()))?;
+        Ok::<_, PackageRefusal>(PackageDone::Worn {
+            id: id.into(),
+            look: Box::new(look),
+        })
+    };
+    match change {
+        PackageChange::Install {
+            consent,
+            kind,
+            name,
+            key,
+        } => {
+            let content = content(&consent.id, &consent.version, key).await?;
+            let done = match kind.as_str() {
+                "theme" => look_of(&consent.id, &content)?,
+                _ => PackageDone::Installed(name.clone()),
+            };
+            api.install_package(token, consent).await.map_err(said)?;
+            Ok(done)
+        }
+        PackageChange::Wear(one) => {
+            let detail = api.package(token, &one.package_id).await.map_err(said)?;
+            let content = content(&one.package_id, &one.version, &detail.public_key).await?;
+            look_of(&one.package_id, &content)
+        }
+        PackageChange::Remove(one) => {
+            let gone = api.remove_package(token, &one.id).await;
+            gone.map_err(said)?;
+            Ok(PackageDone::Removed(one.clone()))
+        }
+        PackageChange::Create { id, version, name } => {
+            let made = api.use_template(token, id, version, name).await;
+            made.map_err(said)?;
+            Ok(PackageDone::Created)
+        }
+        PackageChange::Report {
+            id,
+            version,
+            reason,
+            detail,
+        } => {
+            let sent = api.report_package(token, id, version, reason, detail).await;
+            sent.map_err(said)?;
+            Ok(PackageDone::Reported)
+        }
+    }
+}
+
+async fn package_shelf(
+    api: &Api,
+    token: &str,
+    query: &bridge_net::PackageQuery,
+    server: Option<&str>,
+) -> bridge_net::Result<social::Shelf> {
+    let page = async {
+        match query.kind.is_empty() {
+            true => Ok(bridge_net::PackagePage::default()),
+            false => api.packages(token, query).await,
+        }
+    };
+    let community = async {
+        match server {
+            Some(server) => api.installed_packages(token, Some(server)).await,
+            None => Ok(vec![]),
+        }
+    };
+    let own = api.installed_packages(token, None);
+    let (kinds, page, mut installs, plugins) =
+        tokio::try_join!(api.package_kinds(token), page, own, community)?;
+    installs.extend(plugins);
+    Ok(social::Shelf {
+        kinds,
+        page,
+        installs,
+    })
+}
+
 async fn bot_page(
     api: &Api,
     token: &str,
@@ -3758,6 +3855,37 @@ async fn social_exec(
                 change,
                 result: made.map_err(|e| err_text(&e)),
             }
+        }
+        Cmd::Packages {
+            generation,
+            query,
+            server,
+            change,
+        } => {
+            let made = match &change {
+                None => Ok(social::PackageDone::Read),
+                Some(change) => change_packages(api, token, change).await,
+            };
+            let shelf = package_shelf(api, token, &query, server.as_deref()).await;
+            Event::Packages {
+                generation,
+                change,
+                made,
+                offset: query.offset,
+                result: shelf.map_err(|e| err_text(&e)),
+            }
+        }
+        Cmd::PackageDetail { generation, id } => {
+            let detail = api.package(token, &id).await;
+            Event::PackageDetail {
+                generation,
+                result: detail.map_err(|e| err_text(&e)),
+            }
+        }
+        // Not knowing it changes nothing; it is asked again with the next connection.
+        Cmd::PackageWatch => {
+            let installs = api.installed_packages(token, None).await;
+            Event::PackageWatch(installs.unwrap_or_default())
         }
         Cmd::Bots {
             generation,

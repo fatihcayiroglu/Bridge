@@ -46,7 +46,7 @@ macro_rules! modules {
 
 modules! {
     Messages "messages" Message DirectMessages [Friends, Groups];
-    Discover "discover" Globe ModuleDiscover [Servers, Community];
+    Discover "discover" Globe ModuleDiscover [Servers, Community, Marketplace];
     Play "play" Gamepad ModulePlay [];
     World "world" Cube WorldTitle [];
     Workspace "workspace" Calendar ModuleWorkspace [Events, Polls, Later];

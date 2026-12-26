@@ -1866,6 +1866,14 @@ impl ClientView {
             self.bot_fields[0].update(cx, |f, cx| f.set_text(&name, cx));
             self.bot_fields[2].update(cx, |f, cx| f.set_text(&address, cx));
         }
+        if std::mem::take(&mut self.state.social.packages.clear_fields) {
+            for field in &self.package_fields {
+                field.update(cx, |f, cx| f.set_text("", cx));
+            }
+        }
+        if let Some(text) = self.state.social.packages.fill.take() {
+            self.package_fields[1].update(cx, |f, cx| f.set_text(&text, cx));
+        }
         if let Some(name) = self.state.social.assets.fill.take() {
             self.asset_name.update(cx, |f, cx| f.set_text(&name, cx));
         }

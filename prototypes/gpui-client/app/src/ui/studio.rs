@@ -338,9 +338,14 @@ impl ClientView {
     }
 
     pub(super) fn wear_profile(&mut self, at: usize, cx: &mut Context<Self>) {
+        self.state.wear_profile(at);
+        self.look_came(cx);
+    }
+
+    /// Another profile is worn than the studio was about.
+    pub(super) fn look_came(&mut self, cx: &mut Context<Self>) {
         self.state.studio.offered = None;
         self.state.studio.deleting = false;
-        self.state.wear_profile(at);
         self.fill_studio(cx);
         self.look_changed(cx);
     }
@@ -1954,6 +1959,33 @@ mod tests {
             assert!(v.state.studio.error.is_some() && v.state.studio.offered.is_none());
         });
         assert_eq!(count(cx), 2);
+    }
+
+    #[gpui::test]
+    fn a_theme_of_the_marketplace_colours_the_fields_too(cx: &mut TestAppContext) {
+        let (view, _peer, cx) = open(cx);
+        let mut look = Look::default();
+        look.dress(Some(theme::Theme::Amoled));
+        let ground = |cx: &mut VisualTestContext| {
+            cx.update(|_, cx| cx.global::<bridge_text_field::FieldColors>().ground)
+        };
+        let before = ground(cx);
+        view.update(cx, |v, cx| {
+            let event = crate::social::Event::Packages {
+                generation: 0,
+                change: None,
+                made: Ok(crate::social::PackageDone::Worn {
+                    id: "ada.sea".into(),
+                    look: Box::new(look),
+                }),
+                offset: 0,
+                result: Ok(Default::default()),
+            };
+            v.on_net_event(crate::state::NetEvent::Social(event), cx);
+        });
+        let worn = ground(cx);
+        assert_eq!(worn, theme::rgb(theme::FIELD).into());
+        assert_ne!(worn, before);
     }
 
     #[gpui::test]

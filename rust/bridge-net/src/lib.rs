@@ -32,6 +32,7 @@ pub mod forum;
 pub mod g7;
 pub mod messaging;
 pub mod models;
+mod packages;
 mod pairing;
 pub mod polls;
 mod reaction_roles;
@@ -85,6 +86,10 @@ pub use bots::{
     BOT_NAME_MAX, BotCommand, FEED_EVENTS, Feed, FeedDraft, ListedBot, ServerBot, Webhook,
 };
 pub use calls::{IceConfig, IceServer};
+pub use packages::{
+    InstalledPackage, PACKAGE_REPORT_MAX, Package, PackageConsent, PackageDetail, PackageKind,
+    PackagePage, PackageQuery, Publisher,
+};
 pub use pairing::{
     Answered, Pairing, PairingDevice, PairingOffer, PairingRefusal, shown_pair_code, tidy_pair_code,
 };

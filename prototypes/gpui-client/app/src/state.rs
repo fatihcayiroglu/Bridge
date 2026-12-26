@@ -1141,6 +1141,7 @@ pub enum Panel {
     Stickers,
     Sounds,
     Bots,
+    Marketplace,
     Security,
     /// What moderators decided about this account, and appeals.
     Appeals,

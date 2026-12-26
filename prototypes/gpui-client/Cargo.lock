@@ -1219,9 +1219,11 @@ dependencies = [
 name = "bridge-net"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "futures-util",
  "rand 0.9.5",
  "reqwest",
+ "ring",
  "rust_socketio",
  "serde",
  "serde_json",

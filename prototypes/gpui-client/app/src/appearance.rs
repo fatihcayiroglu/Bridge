@@ -207,6 +207,8 @@ pub struct Look {
     pub modules: Vec<Module>,
     /// The picture behind the window, by the name it was stored under.
     pub picture: Option<String>,
+    /// The package of the marketplace it came from. Only this computer says so, never a file.
+    pub package: Option<String>,
 }
 
 impl Default for Look {
@@ -227,6 +229,7 @@ impl Default for Look {
             ],
             modules: vec![],
             picture: None,
+            package: None,
         }
     }
 }
@@ -351,6 +354,9 @@ impl Look {
         if let Some(picture) = &self.picture {
             out["picture"] = picture.as_str().into();
         }
+        if let Some(package) = &self.package {
+            out["package"] = package.as_str().into();
+        }
         out
     }
 
@@ -359,7 +365,10 @@ impl Look {
         if text.len() > LARGEST {
             return Err(Refusal::TooLarge);
         }
-        let value: Value = serde_json::from_slice(text).map_err(|_| Refusal::NotOne)?;
+        let mut value: Value = serde_json::from_slice(text).map_err(|_| Refusal::NotOne)?;
+        if let Some(fields) = value.as_object_mut() {
+            fields.remove("package");
+        }
         Look::from_json(&value)
     }
 
@@ -467,6 +476,13 @@ impl Look {
                     look.picture = value.as_str().filter(|n| picture_name(n)).map(Into::into);
                     look.picture.is_some()
                 }
+                "package" => {
+                    let id = value
+                        .as_str()
+                        .filter(|id| !id.is_empty() && id.len() <= 100);
+                    look.package = id.map(Into::into);
+                    look.package.is_some()
+                }
                 _ => false,
             };
             if !known {
@@ -483,6 +499,7 @@ impl Look {
     /// To give to somebody else. A picture is one's own and stays here.
     pub fn export(&self) -> String {
         let mut look = self.clone();
+        look.package = None;
         if look.picture.take().is_some() && look.pick(Pick::GROUND) == "picture" {
             look.choose(Pick::GROUND, "solid");
         }
@@ -1127,6 +1144,37 @@ impl AppState {
         }
         let at = self.looks.add(look);
         self.wear_profile(at);
+        true
+    }
+
+    /// Wears the look of a package as a profile of its own; what the person made stays as it is.
+    /// Another version takes the place of the one before. False when there are too many profiles.
+    pub(crate) fn wear_package(&mut self, id: &str, mut look: Look) -> bool {
+        let mine = self.looks.edited();
+        look.pace_like(mine);
+        look.modules = mine.modules.clone();
+        look.picture = None;
+        look.package = Some(id.into());
+        let mut profiles = self.looks.profiles.iter();
+        let Some(at) = profiles.position(|l| l.package.as_deref() == Some(id)) else {
+            return self.add_profile(look);
+        };
+        look.name = self.looks.profiles[at].name.clone();
+        self.looks.profiles[at] = look;
+        self.wear_profile(at);
+        true
+    }
+
+    /// False when nothing here came from that package.
+    pub(crate) fn take_off_package(&mut self, id: &str) -> bool {
+        let of = |l: &Look| l.package.as_deref() == Some(id);
+        let Some(at) = self.looks.profiles.iter().position(of) else {
+            return false;
+        };
+        if self.looks.profiles.len() == 1 {
+            self.looks.add(Look::default());
+        }
+        self.remove_profile(at);
         true
     }
 

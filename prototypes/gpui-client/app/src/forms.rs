@@ -16,7 +16,8 @@ use crate::a11y;
 use crate::i18n::{self, Locale, Msg};
 use crate::messaging::report::Reason;
 use crate::social::{
-    AppealStep, BotWriting, ChannelKind, EventWriting, GroupWriting, Naming, Writing,
+    AppealStep, BotWriting, ChannelKind, EventWriting, GroupWriting, Naming, PackageView,
+    PackageWriting, Writing,
 };
 use crate::state::{AppState, Panel, SignIn};
 use crate::theme;
@@ -70,6 +71,9 @@ pub enum Field {
     StageTopic,
     BotName,
     BotAbout,
+    PackageWords,
+    PackageName,
+    PackageReport,
     RoleName,
     RoleColor,
     AccountPassword,
@@ -155,6 +159,10 @@ pub enum Button {
     CancelTopic,
     SaveBot,
     CancelBot,
+    FindPackages,
+    CreateFromPackage,
+    ReportPackage,
+    CancelPackage,
     SaveRole,
     CancelRole,
     DoSecurity,
@@ -188,7 +196,7 @@ impl Field {
         matches!(self, Field::MemberMeant | Field::ActionReason)
     }
 
-    pub const ALL: [Field; 67] = [
+    pub const ALL: [Field; 70] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -227,6 +235,9 @@ impl Field {
         Field::StageTopic,
         Field::BotName,
         Field::BotAbout,
+        Field::PackageWords,
+        Field::PackageName,
+        Field::PackageReport,
         Field::RoleName,
         Field::RoleColor,
         Field::AccountPassword,
@@ -300,6 +311,9 @@ impl Field {
             Field::EventGuest => Msg::EventGuest,
             Field::AssetName | Field::BotName | Field::RoleName => Msg::AssetName,
             Field::BotAbout => Msg::EventAbout,
+            Field::PackageWords => Msg::MktSearch,
+            Field::PackageName => Msg::MktCommunityName,
+            Field::PackageReport => Msg::MktReportDetail,
             Field::RoleColor => Msg::ColumnColor,
             Field::StageTopic => Msg::ChannelTopic,
             Field::AccountPassword => Msg::StepUpPassword,
@@ -360,6 +374,7 @@ impl Button {
                 | Button::CancelAsset
                 | Button::CancelTopic
                 | Button::CancelBot
+                | Button::CancelPackage
                 | Button::CancelRole
                 | Button::CancelSecurity
                 | Button::CancelSealed
@@ -368,7 +383,7 @@ impl Button {
         )
     }
 
-    pub const ALL: [Button; 75] = [
+    pub const ALL: [Button; 79] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -419,6 +434,10 @@ impl Button {
         Button::CancelTopic,
         Button::SaveBot,
         Button::CancelBot,
+        Button::FindPackages,
+        Button::CreateFromPackage,
+        Button::ReportPackage,
+        Button::CancelPackage,
         Button::SaveRole,
         Button::CancelRole,
         Button::DoSecurity,
@@ -503,6 +522,7 @@ impl Button {
             | Button::CancelAsset
             | Button::CancelTopic
             | Button::CancelBot
+            | Button::CancelPackage
             | Button::CancelRole
             | Button::CancelSecurity
             | Button::CancelAppeal
@@ -541,7 +561,9 @@ impl Button {
             | Button::SavePost => Msg::Save,
             Button::RenameLook => Msg::ProfileRename,
             Button::AddHours => Msg::RuleAdd,
-            Button::Search => Msg::SearchPanel,
+            Button::Search | Button::FindPackages => Msg::SearchPanel,
+            Button::CreateFromPackage => Msg::MktUseTemplate,
+            Button::ReportPackage => Msg::MktReport,
             Button::SearchHere => Msg::SearchHere,
             Button::SearchEverywhere => Msg::SearchEverywhere,
             Button::SaveRule => Msg::SaveRole,
@@ -675,6 +697,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                 return report(l, state)
                     .or_else(|| stage(l, state))
                     .or_else(|| bot(l, state))
+                    .or_else(|| package(l, state))
                     .or_else(|| sealed(l, state))
                     .or_else(|| reaction_role(l, state))
                     .or_else(|| role(l, state))
@@ -1136,6 +1159,42 @@ pub fn bot(l: Locale, state: &AppState) -> Option<Form> {
     })
 }
 
+/// Looking for packages, or writing about the open one.
+pub fn package(l: Locale, state: &AppState) -> Option<Form> {
+    let packages = &state.social.packages;
+    if !state.is_panel_open(Panel::Marketplace) || covered(state) {
+        return None;
+    }
+    let (title, field, buttons) = match packages.writing {
+        Some(PackageWriting::Name) => (
+            Msg::MktUseTemplate,
+            Field::PackageName,
+            vec![Button::CreateFromPackage, Button::CancelPackage],
+        ),
+        Some(PackageWriting::Report(_)) => (
+            Msg::MktReportWhy,
+            Field::PackageReport,
+            vec![Button::ReportPackage, Button::CancelPackage],
+        ),
+        None if packages.open.is_none() && packages.view != PackageView::Installed => (
+            Msg::MktSearch,
+            Field::PackageWords,
+            vec![Button::FindPackages],
+        ),
+        None => return None,
+    };
+    Some(Form {
+        title: i18n::text(l, title).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![field],
+        // Nothing to send twice while the server answers.
+        buttons: if packages.changing() { vec![] } else { buttons },
+        error: packages.writing.and(packages.refused.clone()),
+    })
+}
+
 /// The topic of the stage this person is at.
 pub fn stage(l: Locale, state: &AppState) -> Option<Form> {
     let stage = state.stage.as_ref();
@@ -1471,6 +1530,8 @@ impl ClientView {
             Field::StageTopic => &self.stage_topic,
             Field::BotName => &self.bot_fields[0],
             Field::BotAbout => &self.bot_fields[1],
+            Field::PackageWords => &self.package_fields[0],
+            Field::PackageName | Field::PackageReport => &self.package_fields[1],
             Field::FeedAddress => &self.bot_fields[2],
             Field::FeedSecret => &self.bot_fields[3],
             Field::LookColour => &self.studio.colour,
@@ -1593,6 +1654,9 @@ impl ClientView {
             Button::DoSealed => self.submit_sealed(cx),
             Button::CancelSealed => self.ask_sealed(None, cx),
             Button::SaveBot => self.submit_bot(cx),
+            Button::FindPackages => self.submit_package_search(cx),
+            Button::CreateFromPackage | Button::ReportPackage => self.submit_package(cx),
+            Button::CancelPackage => self.write_package(None, cx),
             Button::CancelBot => self.write_bot(None, cx),
             Button::SaveTopic => self.submit_stage_topic(cx),
             Button::CancelTopic => self.write_stage_topic(false, cx),

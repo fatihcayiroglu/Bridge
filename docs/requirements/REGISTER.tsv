@@ -3293,3 +3293,97 @@ D35-01-15	Final refinements of passwordless sign-in and security settings	Never 
 D35-01-16	Final refinements of passwordless sign-in and security settings	Maintain zero compilation errors and Clippy warnings. Commit and push verified changes.	rule	MR-13 MR-6U			
 D35-01-17	Final refinements of passwordless sign-in and security settings	After completing these refinements, close the verified authentication workstream and immediately resume the remaining approved P7–P10 requirements autonomously.	rule	MR-13 MR-6U			
 D35-01-18	Final refinements of passwordless sign-in and security settings	Do not introduce new features or repeatedly redesign completed interfaces.	rule	MR-13 MR-6U			
+D36-01-01	Marketplace completion and refinement	Audit the existing Marketplace implementation across web and native GPUI.	unchecked	MR-14R			
+D36-01-02	Marketplace completion and refinement	Improve package cards, visual hierarchy, spacing, typography and readability.	unchecked	MR-14R			
+D36-01-03	Marketplace completion and refinement	Improve search, filtering, categories and package detail screens.	unchecked	MR-14R			
+D36-01-04	Marketplace completion and refinement	Verify theme installation, application, removal and restoration.	unchecked	MR-14R			
+D36-01-05	Marketplace completion and refinement	Verify extensions, games and community template workflows.	unchecked	MR-14R			
+D36-01-06	Marketplace completion and refinement	Improve installation progress, loading, empty, success and error states.	unchecked	MR-14R			
+D36-01-07	Marketplace completion and refinement	Clearly communicate compatibility, dependencies, versions, licenses, permissions and publisher verification.	unchecked	MR-14R			
+D36-01-08	Marketplace completion and refinement	Verify package integrity, signatures, revocation and update safety.	unchecked	MR-14R			
+D36-01-09	Marketplace completion and refinement	Enforce explicit permission consent, sandbox isolation and least privilege.	unchecked	MR-14R			
+D36-01-10	Marketplace completion and refinement	Reject tampered, unauthorized, incompatible or revoked packages.	unchecked	MR-14R			
+D36-01-11	Marketplace completion and refinement	Never remove security warnings for aesthetic reasons.	unchecked	MR-14R			
+D36-02-01	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Authentication and registration.	unchecked	MR-14R			
+D36-02-02	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	QR device pairing.	unchecked	MR-14R			
+D36-02-03	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Passkeys and passwordless authentication.	unchecked	MR-14R			
+D36-02-04	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Multiple-account switching.	unchecked	MR-14R			
+D36-02-05	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Session and device management.	unchecked	MR-14R			
+D36-02-06	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Security and privacy settings.	unchecked	MR-14R			
+D36-02-07	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Messaging, DMs, threads and attachments.	unchecked	MR-14R			
+D36-02-08	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Voice, video and screen sharing.	unchecked	MR-14R			
+D36-02-09	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Notifications and moderation.	unchecked	MR-14R			
+D36-02-10	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Games and social world.	unchecked	MR-14R			
+D36-02-11	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Controller Pass.	unchecked	MR-14R			
+D36-02-12	Complete application-wide UI/UX polishing / Audit every existing screen, not just Marketplace	Server and community management.	unchecked	MR-14R			
+D36-02-13	Complete application-wide UI/UX polishing	Fix inconsistent layouts, typography, spacing, overflowing content, inaccessible controls, unnecessary empty space, excessive shadows, overlapping notifications and inconsistent component styling.	unchecked	MR-14R			
+D36-02-14	Complete application-wide UI/UX polishing	Preserve Bridge's existing visual identity.	unchecked	MR-14R			
+D36-03-01	Responsive design and accessibility / Validate all existing interfaces across	Small mobile screens starting at 320px.	unchecked	MR-14R			
+D36-03-02	Responsive design and accessibility / Validate all existing interfaces across	Portrait and landscape orientations.	unchecked	MR-14R			
+D36-03-03	Responsive design and accessibility / Validate all existing interfaces across	Tablets, laptops and desktop monitors.	unchecked	MR-14R			
+D36-03-04	Responsive design and accessibility / Validate all existing interfaces across	Ultrawide, 4K and 8K displays.	unchecked	MR-14R			
+D36-03-05	Responsive design and accessibility / Validate all existing interfaces across	Retina and other HiDPI configurations.	unchecked	MR-14R			
+D36-03-06	Responsive design and accessibility / Validate all existing interfaces across	Different system scaling and text zoom levels.	unchecked	MR-14R			
+D36-03-07	Responsive design and accessibility	Test keyboard navigation, focus management, screen readers, reduced motion, contrast, touch targets and accessible dialogs.	unchecked	MR-14R			
+D36-03-08	Responsive design and accessibility	Test every supported theme, including Light, Dark, AMOLED, Midnight, Aurora and System.	unchecked	MR-14R			
+D36-04-01	Localization	Turkish, English, German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese.	unchecked	MR-14R			
+D36-04-02	Localization	Fix missing, incorrect or unnatural translations.	unchecked	MR-14R			
+D36-04-03	Localization	Eliminate accidental English fallback.	unchecked	MR-14R			
+D36-04-04	Localization	Validate placeholders, pluralization, dates and time formatting.	unchecked	MR-14R			
+D36-04-05	Localization	Test long translations and CJK typography.	unchecked	MR-14R			
+D36-04-06	Localization	Ensure complete localization of errors, security warnings, tooltips and accessibility labels.	unchecked	MR-14R			
+D36-04-07	Localization	Verify actual rendered interfaces rather than relying only on translation-key counts.	unchecked	MR-14R			
+D36-05-01	Existing feature reliability / Investigate and fix remaining issues involving	Authentication and account recovery.	unchecked	MR-14R			
+D36-05-02	Existing feature reliability / Investigate and fix remaining issues involving	Account isolation and switching.	unchecked	MR-14R			
+D36-05-03	Existing feature reliability / Investigate and fix remaining issues involving	Session revocation and reconnection.	unchecked	MR-14R			
+D36-05-04	Existing feature reliability / Investigate and fix remaining issues involving	Offline synchronization and conflict handling.	unchecked	MR-14R			
+D36-05-05	Existing feature reliability / Investigate and fix remaining issues involving	Duplicate messages and event ordering.	unchecked	MR-14R			
+D36-05-06	Existing feature reliability / Investigate and fix remaining issues involving	Memory leaks and resource cleanup.	unchecked	MR-14R			
+D36-05-07	Existing feature reliability / Investigate and fix remaining issues involving	Network interruptions and timeout handling.	unchecked	MR-14R			
+D36-05-08	Existing feature reliability / Investigate and fix remaining issues involving	Race conditions and concurrent operations.	unchecked	MR-14R			
+D36-05-09	Existing feature reliability / Investigate and fix remaining issues involving	Native platform compatibility.	unchecked	MR-14R			
+D36-05-10	Existing feature reliability / Investigate and fix remaining issues involving	Performance and excessive resource consumption.	unchecked	MR-14R			
+D36-05-11	Existing feature reliability	Add meaningful regression tests for every confirmed defect.	unchecked	MR-14R			
+D36-06-01	Rust/GPUI and P7–P10 completion	Read all authoritative roadmap documents, requirement matrices, owner decisions and development handoff notes.	unchecked	MR-14R			
+D36-06-02	Rust/GPUI and P7–P10 completion	Recover any unfinished requirements from previous sessions.	unchecked	MR-14R			
+D36-06-03	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Rust/GPUI desktop feature parity.	unchecked	MR-14R			
+D36-06-04	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Local-first encrypted storage and synchronization.	unchecked	MR-14R			
+D36-06-05	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Native hardware-accelerated 3D rendering.	unchecked	MR-14R			
+D36-06-06	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	All ten original games and TypeScript/Rust gameplay parity.	unchecked	MR-14R			
+D36-06-07	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Four-district social world and authenticated multiplayer.	unchecked	MR-14R			
+D36-06-08	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Controller Pass security and consent enforcement.	unchecked	MR-14R			
+D36-06-09	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Voice, video and screen sharing.	unchecked	MR-14R			
+D36-06-10	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Cross-platform packaging and secure updates.	unchecked	MR-14R			
+D36-06-11	Rust/GPUI and P7–P10 completion / Complete all remaining actionable work involving	Security, moderation, privacy and portability.	unchecked	MR-14R			
+D36-06-12	Rust/GPUI and P7–P10 completion	Do not mark a requirement complete without genuine implementation and verification.	unchecked	MR-14R			
+D36-07-01	Preserve architectural decisions	Rust + GPUI remains the primary desktop architecture.	unchecked	MR-14R			
+D36-07-02	Preserve architectural decisions	Preserve TypeScript/Svelte web compatibility and existing server infrastructure.	unchecked	MR-14R			
+D36-07-03	Preserve architectural decisions	Keep mediasoup at 3.34.0.	unchecked	MR-14R			
+D36-07-04	Preserve architectural decisions	Do not weaken MEDIA-11 thresholds or conceal its unresolved defect.	unchecked	MR-14R			
+D36-07-05	Preserve architectural decisions	Keep Electron in maintenance mode until native acceptance passes on Windows, Linux and macOS.	unchecked	MR-14R			
+D36-07-06	Preserve architectural decisions	Keep unfinished or unverified security-sensitive features disabled.	unchecked	MR-14R			
+D36-07-07	Preserve architectural decisions	Preserve all previous development work.	unchecked	MR-14R			
+D36-07-08	Preserve architectural decisions	Do not duplicate existing implementations.	unchecked	MR-14R			
+D36-08-01	Testing and repository integrity	Zero compilation errors.	unchecked	MR-14R			
+D36-08-02	Testing and repository integrity	Zero Clippy warnings.	unchecked	MR-14R			
+D36-08-03	Testing and repository integrity	No weakened tests or acceptance gates.	unchecked	MR-14R			
+D36-08-04	Testing and repository integrity	No new unexplained skipped tests.	unchecked	MR-14R			
+D36-08-05	Testing and repository integrity	Run appropriate unit, integration, E2E, security and visual regression tests.	unchecked	MR-14R			
+D36-08-06	Testing and repository integrity	Verify Chromium, Firefox and WebKit compatibility.	unchecked	MR-14R			
+D36-08-07	Testing and repository integrity	Distinguish simulated tests from physical-device acceptance.	unchecked	MR-14R			
+D36-08-08	Testing and repository integrity	Verify CI against the exact commit being evaluated.	unchecked	MR-14R			
+D36-08-09	Testing and repository integrity	Check existing branches and concurrent changes before editing. Preserve unique improvements from other sessions and avoid destructive conflict resolution.	unchecked	MR-14R			
+D36-08-10	Testing and repository integrity	Commit and push verified improvements to `feat/p7-p10-continuation`. Respect existing main-branch merge approval requirements.	unchecked	MR-14R			
+D36-09-01	Resource management	Disk space on the development Mac is limited.	unchecked	MR-14R			
+D36-09-02	Resource management	Monitor available storage.	unchecked	MR-14R			
+D36-09-03	Resource management	Avoid unnecessarily duplicated Rust build artifacts.	unchecked	MR-14R			
+D36-09-04	Resource management	Clean only verified regenerable caches.	unchecked	MR-14R			
+D36-09-05	Resource management	Preserve source files, uncommitted changes, Git history and acceptance evidence.	unchecked	MR-14R			
+D36-09-06	Resource management	Do not use paid cloud infrastructure without approval.	unchecked	MR-14R			
+D36-10-01	Autonomous execution	Do not repeatedly stop and ask for routine decisions.	unchecked	MR-14R			
+D36-10-02	Autonomous execution	Audit, implement, test, fix, commit and push in substantial logical batches.	unchecked	MR-14R			
+D36-10-03	Autonomous execution	If you discover additional defects or unfinished requirements within the existing product scope, fix them rather than merely reporting them.	unchecked	MR-14R			
+D36-10-04	Autonomous execution	If a genuine hardware, permission or owner-dependent blocker exists, document it and continue with independent work.	unchecked	MR-14R			
+D36-10-05	Autonomous execution	Do not stop after Marketplace, UI polishing or any individual milestone. Continue until every actionable existing requirement is implemented and verified.	unchecked	MR-14R			
+D36-10-06	Autonomous execution	At the end, provide an evidence-based completion report covering implemented requirements, verified functionality, unresolved defects, physical-device blockers, CI results and exact Git commit hashes.	unchecked	MR-14R			
+D36-10-07	Autonomous execution	Do not inflate completion percentages or claim production readiness without evidence.	unchecked	MR-14R			

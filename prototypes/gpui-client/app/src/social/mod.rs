@@ -17,6 +17,8 @@ mod groups;
 mod later;
 mod member_view;
 mod members;
+mod package_view;
+mod packages;
 mod polls;
 mod profile;
 mod reaction_role_view;
@@ -38,6 +40,10 @@ pub use forum::{Forum, ForumChange};
 pub use groups::{GROUP_MOST, GroupAsk, GroupChange, GroupWriting, Groups};
 pub use later::{Later, LaterChange};
 pub use members::{Member, MemberChange, Members};
+pub(crate) use packages::refusal as package_refusal;
+pub use packages::{
+    PackageChange, PackageDone, PackageRefusal, PackageView, PackageWriting, Packages, Shelf,
+};
 pub use polls::{PollChange, Polls};
 pub use profile::{
     BIO_MAX, DM_FROM, NAME_MAX, PRESENCES, PRONOUNS_MAX, Profile, ProfileChange, STATUS_MAX,
@@ -55,8 +61,9 @@ pub use servers::{
 
 use bridge_net::{
     BlockedUser, ChannelRule, ChannelRules, EventScope, ForumPosts, ForumQuery, FriendRequest,
-    GroupDm, Message, Poll, ReactionRule, SavedDestination, SavedItem, SavedKind, ScheduledMessage,
-    Sound, SoundView, StickerPack, Thread, User,
+    GroupDm, InstalledPackage, Message, PackageDetail, PackageQuery, Poll, ReactionRule,
+    SavedDestination, SavedItem, SavedKind, ScheduledMessage, Sound, SoundView, StickerPack,
+    Thread, User,
 };
 
 use crate::i18n::{self, Msg};
@@ -182,6 +189,19 @@ pub enum Cmd {
         generation: u64,
         before: i64,
     },
+    /// Make the change, if any, then read what the panel shows. `server` is whose plugins are shown.
+    Packages {
+        generation: u64,
+        query: PackageQuery,
+        server: Option<String>,
+        change: Option<PackageChange>,
+    },
+    PackageDetail {
+        generation: u64,
+        id: String,
+    },
+    /// Whether what this account has was stopped.
+    PackageWatch,
     Bots {
         generation: u64,
         scope: BotScope,
@@ -361,6 +381,18 @@ pub enum Event {
         kind: String,
         client: Option<String>,
     },
+    Packages {
+        generation: u64,
+        change: Option<PackageChange>,
+        made: Result<PackageDone, PackageRefusal>,
+        offset: usize,
+        result: Result<Shelf, String>,
+    },
+    PackageDetail {
+        generation: u64,
+        result: Result<PackageDetail, String>,
+    },
+    PackageWatch(Vec<InstalledPackage>),
     Bots {
         generation: u64,
         /// What the server says only once, when the change made something.
@@ -472,6 +504,7 @@ pub struct Social {
     pub profile: Profile,
     pub assets: Assets,
     pub bots: Bots,
+    pub packages: Packages,
     pub security: Security,
     pub appeals: Appeals,
     pub reaction_roles: ReactionRoles,
@@ -499,6 +532,7 @@ impl Social {
         self.profile = Profile::of_another_account();
         self.assets = Assets::of_another_account();
         self.bots = Bots::of_another_account();
+        self.packages = Packages::of_another_account();
         self.security = Security::of_another_account();
         self.appeals = Appeals::of_another_account();
         self.reaction_roles = ReactionRoles::of_another_account();
@@ -527,6 +561,7 @@ impl Social {
         self.profile.interrupted();
         self.assets.interrupted();
         self.bots.interrupted();
+        self.packages.interrupted();
         self.permissions = None;
         self.permissions_asked = None;
     }
@@ -790,6 +825,7 @@ impl AppState {
         due.extend(self.later_due(now));
         due.extend(self.assets_due(now));
         due.extend(self.bots_due(now));
+        due.extend(self.packages_due(now));
         due
     }
 
@@ -921,6 +957,15 @@ impl AppState {
                 made,
                 result,
             } => self.apply_bots(generation, made, result),
+            Event::Packages {
+                generation,
+                change,
+                made,
+                offset,
+                result,
+            } => return self.apply_packages(generation, change, made, offset, result),
+            Event::PackageDetail { generation, result } => self.apply_package(generation, result),
+            Event::PackageWatch(installs) => self.apply_package_watch(&installs),
             Event::Security {
                 generation,
                 made,
