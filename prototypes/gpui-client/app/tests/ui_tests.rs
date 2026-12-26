@@ -4138,7 +4138,7 @@ mod presses {
             .find(|(_, n)| n.role() == Role::Slider && n.label() == Some("Bit hızı (Mbit/s): yaz"));
         let rate = rate.expect("the number").0;
         h.ask(rate, Action::Click);
-        h.keys("cmd-a 1 , 5 enter");
+        h.keys("secondary-a 1 , 5 enter");
         assert_eq!(kbps(&h), Some(1500), "it is typed");
         assert!(h.button("Vazgeç").is_some(), "and nothing closes");
         let auto = h.button("Otomatik").unwrap();
