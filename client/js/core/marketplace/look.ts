@@ -2,10 +2,10 @@
 // themes Bridge has, an accent, and colours. Only colours of surfaces and ordinary text are taken; those of warnings, of errors and of
 // encryption cannot be changed, and colours that could not be read are left out altogether.
 
-import { applyTheme, isTheme, writeStoredTheme, type ThemeId } from '../theme-store.ts';
+import { applyTheme, forgetStoredTheme, isTheme, readStoredTheme, systemTheme, writeStoredTheme, type ThemeId } from '../theme-store.ts';
 
 export const LOOK_KEY = 'bridge:look:v1';
-export interface ActiveLook { packageId: string; version: string; theme: ThemeId; vars: Record<string, string> }
+export interface ActiveLook { packageId: string; version: string; theme: ThemeId; vars: Record<string, string>; /** What was chosen before; null: like the system. */ before?: ThemeId | null }
 
 /** Paints of the native client (app/src/theme.rs) and what they are here. */
 const TOKENS: Readonly<Record<string, readonly string[]>> = {
@@ -68,20 +68,31 @@ const store = (): Storage | null => { try { return globalThis.localStorage ?? nu
 export function activeLook(): ActiveLook | null {
   try {
     const saved = JSON.parse(store()?.getItem(LOOK_KEY) ?? 'null') as ActiveLook | null;
-    if (!saved || !isTheme(saved.theme) || typeof saved.packageId !== 'string' || !saved.vars || typeof saved.vars !== 'object') return null;
+    if (!saved || !isTheme(saved.theme) || typeof saved.packageId !== 'string' || !saved.vars || typeof saved.vars !== 'object' || (saved.before != null && !isTheme(saved.before))) return null;
     return Object.entries(saved.vars).every(([name, value]) => VARS.has(name) && typeof value === 'string' && VALUE.test(value)) ? saved : null;
   } catch { return null; }
 }
 export function showLook(look: ActiveLook): void {
   for (const holder of holders()) { for (const name of VARS) holder.style.removeProperty(name); for (const [name, value] of Object.entries(look.vars)) holder.style.setProperty(name, value); }
 }
-export function wearLook(look: ActiveLook): void {
+export function wearLook(worn: ActiveLook): void {
+  // One after another: what comes back is still the person's own.
+  const now = activeLook();
+  const look: ActiveLook = { ...worn, before: now ? now.before : readStoredTheme() };
   applyTheme(look.theme);
   writeStoredTheme(look.theme);
   try { store()?.setItem(LOOK_KEY, JSON.stringify(look)); } catch { /* full or closed: it lasts until the page is left */ }
   showLook(look);
 }
-/** Back to the theme below. Also when somebody chooses a theme of Bridge. */
+/** Takes it off and brings back what the person had chosen before. */
+export function restoreLook(): void {
+  const before = activeLook()?.before;
+  takeOffLook();
+  if (before === undefined) return; // worn before this was written down
+  if (before) writeStoredTheme(before); else forgetStoredTheme();
+  applyTheme(before ?? systemTheme());
+}
+/** Leaves the theme below: somebody has chosen a theme of Bridge. */
 export function takeOffLook(): void {
   try { store()?.removeItem(LOOK_KEY); } catch { /* nothing kept */ }
   for (const holder of holders()) for (const name of VARS) holder.style.removeProperty(name);

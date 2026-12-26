@@ -1798,6 +1798,14 @@ pub enum Msg {
     MktWants,
     MktWantsNothing,
     MktWear,
+    MktCompat,
+    MktCompatOk,
+    MktIntegrity,
+    MktIntegrityOk,
+    MktIntegrityUnknown,
+    MktMoreChannels,
+    MktPreview,
+    MktPublisher,
 }
 
 pub struct Entry {
@@ -1813,7 +1821,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1783] = [
+pub static CATALOG: [Entry; 1791] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -30129,15 +30137,15 @@ pub static CATALOG: [Entry; 1783] = [
         Some("mkt_uses"),
         [
             "{count} kurulum",
-            "{count} installs",
-            "{count} instalaciones",
+            "Installs: {count}",
+            "Instalaciones: {count}",
             "Установок: {count}",
             "インストール数 {count}",
             "설치 {count}회",
             "{count} 次安装",
-            "{count} instalações",
-            "{count} Installationen",
-            "{count} installations",
+            "Instalações: {count}",
+            "Installationen: {count}",
+            "Installations : {count}",
         ],
     ),
     e(
@@ -30204,6 +30212,134 @@ pub static CATALOG: [Entry; 1783] = [
             "Appliquer",
         ],
     ),
+    e(
+        Msg::MktCompat,
+        Some("mkt_compat"),
+        [
+            "Uyumluluk",
+            "Compatibility",
+            "Compatibilidad",
+            "Совместимость",
+            "互換性",
+            "호환성",
+            "兼容性",
+            "Compatibilidade",
+            "Kompatibilität",
+            "Compatibilité",
+        ],
+    ),
+    e(
+        Msg::MktCompatOk,
+        None,
+        [
+            "Bu uygulamada ve bu Bridge sunucusunda çalışır",
+            "Works in this app and on this Bridge server",
+            "Funciona en esta aplicación y en este servidor de Bridge",
+            "Работает в этом приложении и на этом сервере Bridge",
+            "このアプリとこの Bridge サーバーで動作します",
+            "이 앱과 이 Bridge 서버에서 작동합니다",
+            "可在此应用和此 Bridge 服务器上使用",
+            "Funciona nesta aplicação e neste servidor Bridge",
+            "Funktioniert in dieser App und auf diesem Bridge-Server",
+            "Fonctionne dans cette application et sur ce serveur Bridge",
+        ],
+    ),
+    e(
+        Msg::MktIntegrity,
+        Some("mkt_integrity"),
+        [
+            "Paket bütünlüğü",
+            "Package integrity",
+            "Integridad del paquete",
+            "Целостность пакета",
+            "パッケージの完全性",
+            "패키지 무결성",
+            "软件包完整性",
+            "Integridade do pacote",
+            "Integrität des Pakets",
+            "Intégrité du paquet",
+        ],
+    ),
+    e(
+        Msg::MktIntegrityOk,
+        Some("mkt_integrity_ok"),
+        [
+            "İmza bu cihazda denetlendi: paket, yayıncının imzaladığıyla aynı",
+            "Signature checked on this device: the package is exactly what the publisher signed",
+            "Firma comprobada en este dispositivo: el paquete es exactamente el que firmó el editor",
+            "Подпись проверена на этом устройстве: пакет в точности тот, который подписал издатель",
+            "このデバイスで署名を確認済み：発行者が署名した内容と一致します",
+            "이 기기에서 서명 확인됨: 게시자가 서명한 패키지와 정확히 같습니다",
+            "已在此设备上检查签名：软件包与发布者签名的内容完全一致",
+            "Assinatura verificada neste dispositivo: o pacote é exatamente o que o editor assinou",
+            "Signatur auf diesem Gerät geprüft: Das Paket ist genau das, was der Herausgeber signiert hat",
+            "Signature vérifiée sur cet appareil : le paquet est exactement celui que l’éditeur a signé",
+        ],
+    ),
+    e(
+        Msg::MktIntegrityUnknown,
+        Some("mkt_integrity_unknown"),
+        [
+            "Paket alınamadığı için imza denetlenemedi",
+            "The signature could not be checked because the package could not be fetched",
+            "No se pudo comprobar la firma porque no se pudo obtener el paquete",
+            "Подпись не проверена: не удалось получить пакет",
+            "パッケージを取得できなかったため、署名を確認できませんでした",
+            "패키지를 가져오지 못해 서명을 확인할 수 없습니다",
+            "无法获取软件包，因此无法检查签名",
+            "Não foi possível verificar a assinatura porque o pacote não pôde ser obtido",
+            "Die Signatur konnte nicht geprüft werden, weil das Paket nicht geladen werden konnte",
+            "La signature n’a pas pu être vérifiée, car le paquet n’a pas pu être récupéré",
+        ],
+    ),
+    e(
+        Msg::MktMoreChannels,
+        Some("mkt_more_channels"),
+        [
+            "ve {count} kanal daha",
+            "and {count} more",
+            "y {count} más",
+            "и ещё {count}",
+            "ほか {count} 件",
+            "외 {count}개",
+            "另有 {count} 个",
+            "e mais {count}",
+            "und {count} weitere",
+            "et {count} de plus",
+        ],
+    ),
+    e(
+        Msg::MktPreview,
+        Some("mkt_preview"),
+        [
+            "Önizleme",
+            "Preview",
+            "Vista previa",
+            "Предпросмотр",
+            "プレビュー",
+            "미리 보기",
+            "预览",
+            "Prévia",
+            "Vorschau",
+            "Aperçu",
+        ],
+    ),
+    e(
+        Msg::MktPublisher,
+        Some("mkt_publisher"),
+        [
+            "Yayıncı",
+            "Publisher",
+            "Editor",
+            "Издатель",
+            "発行者",
+            "게시자",
+            "发布者",
+            "Editor",
+            "Herausgeber",
+            "Éditeur",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -30230,7 +30366,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::MktWear as usize + 1,
+            Msg::MktPublisher as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

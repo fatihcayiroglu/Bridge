@@ -1,14 +1,15 @@
 //! The panel of the marketplace.
 
-use bridge_net::{InstalledPackage, Package, PackageDetail, Publisher};
-use gpui::{AnyElement, Context, IntoElement, div, prelude::*};
+use bridge_net::{InstalledPackage, Package, Publisher};
+use gpui::{AnyElement, Context, IntoElement, div, prelude::*, px};
 
-use super::packages::{REPORT_REASONS, obstacles, permission};
-use super::view::{GREY, RED, YELLOW, heading, line, panel, row, state_of};
+use super::packages::{Examined, Integrity, Preview, REPORT_REASONS, obstacles, permission};
+use super::view::{GREEN, GREY, RED, YELLOW, heading, line, panel, row, state_of};
 use super::{PackageChange, PackageView, PackageWriting};
 use crate::i18n::{self, Msg, t, tf};
 use crate::kit;
 use crate::press::Press;
+use crate::theme;
 use crate::ui::ClientView;
 
 /// A category this version does not know is shown as the server writes it.
@@ -54,6 +55,54 @@ fn made_by(publisher: &Publisher) -> gpui::Div {
         _ => (t(Msg::MktNotVerified).into(), YELLOW),
     };
     div().child(line(by, GREY)).child(line(who, paint))
+}
+
+/// The theme as it would be worn: colours that hide words are left out here as they are there.
+fn preview(shown: &Preview) -> gpui::Div {
+    let look = match shown {
+        Preview::Theme(look) => look,
+        Preview::Template(icon, channels, all) => {
+            let names = channels.iter().map(|(name, voice)| {
+                let sign = if *voice { "🔊" } else { "#" };
+                kit::quiet(format!("{sign} {name}"))
+            });
+            let count = all.saturating_sub(channels.len());
+            let more = (count > 0).then(|| {
+                let count = count.to_string();
+                kit::quiet(tf(Msg::MktMoreChannels, &[("count", &count)]))
+            });
+            return kit::card()
+                .children((!icon.is_empty()).then(|| div().child(icon.clone())))
+                .children(names)
+                .children(more);
+        }
+    };
+    let (palette, _) = theme::mix(theme::of(look.theme), look.tint, &look.mixed);
+    let color = |paint| gpui::rgb(palette.get(paint));
+    let bar = |paint, wide: f32| div().h(px(6.)).w(px(wide)).rounded(px(3.)).bg(color(paint));
+    let side = div().flex().flex_col().gap_2().w(px(84.)).p_2();
+    let side = side.bg(color(theme::PANEL)).children([
+        bar(theme::CHOSEN, 64.),
+        bar(theme::MUTED, 48.),
+        bar(theme::MUTED, 56.),
+    ]);
+    let page = div().flex_1().flex().flex_col().gap_2().p_2();
+    let page = page.bg(color(theme::GROUND)).children([
+        bar(theme::STRONG, 60.),
+        bar(theme::TEXT, 130.),
+        bar(theme::MUTED, 96.),
+        bar(theme::CHOSEN_EDGE, 40.),
+    ]);
+    div()
+        .flex()
+        .max_w(px(320.))
+        .rounded(kit::corner(kit::SMALL))
+        .overflow_hidden()
+        .border_1()
+        .border_color(color(theme::EDGE))
+        .child(div().w(px(18.)).bg(color(theme::ASIDE)))
+        .child(side)
+        .child(page)
 }
 
 impl ClientView {
@@ -253,10 +302,11 @@ impl ClientView {
             v.fill_now(cx);
         });
         let view = div().flex().flex_col().gap_2().child(row().child(back));
-        let Some(one) = packages.opened() else {
+        let Some(seen) = packages.examined() else {
             let state = state_of(&packages.detail, false, Msg::MktFailed, Msg::MktNone);
             return view.children(state);
         };
+        let one = &seen.one;
         let package = &one.package;
         let description = one.description.as_ref().filter(|text| !text.is_empty());
         let changes = one.changelog.as_ref().filter(|text| !text.is_empty());
@@ -268,28 +318,58 @@ impl ClientView {
         let about = about.map(String::as_str).join(" · ");
         view.child(kit::title(package.name.clone()))
             .child(div().child(package.summary.clone()))
-            .child(made_by(&package.publisher))
             .child(line(about, GREY))
+            .children(seen.preview.as_ref().map(|_| heading(t(Msg::MktPreview))))
+            .children(seen.preview.as_ref().map(preview))
             .children(description.map(|text| div().child(text.clone())))
             .children(changes.map(|text| line(text.clone(), GREY)))
-            .children(self.wishes(package))
-            .children(obstacles(package).map(|why| line(why, YELLOW)))
-            .child(self.package_actions(one, cx))
+            .children(self.trust(seen))
+            .child(self.package_actions(seen, cx))
+    }
+
+    /// Who made it, whether it is whole, whether it runs here and what it asks for are four
+    /// questions: a good answer to one says nothing about the others.
+    fn trust(&self, seen: &Examined) -> Vec<gpui::Div> {
+        let package = &seen.one.package;
+        let (whole, paint) = match seen.integrity {
+            Integrity::Whole => (Msg::MktIntegrityOk, GREEN),
+            Integrity::Changed => (Msg::MktErrSignature, RED),
+            Integrity::Unknown => (Msg::MktIntegrityUnknown, YELLOW),
+        };
+        let runs = match obstacles(package) {
+            Some(why) => line(why, RED),
+            None => line(t(Msg::MktCompatOk), GREEN),
+        };
+        let mut all = vec![
+            heading(t(Msg::MktPublisher)),
+            made_by(&package.publisher),
+            heading(t(Msg::MktIntegrity)),
+            line(t(whole), paint),
+            heading(t(Msg::MktCompat)),
+            runs,
+        ];
+        all.extend(self.wishes(package));
+        if seen.one.state == "revoked" {
+            all.extend(seen.halted().map(|why| line(why, RED)));
+        }
+        all
     }
 
     /// What it asks to be allowed. Shown before anybody can agree to it.
     fn wishes(&self, package: &Package) -> Vec<gpui::Div> {
         if package.permissions.is_empty() {
-            return vec![line(t(Msg::MktWantsNothing), GREY)];
+            let nothing = line(t(Msg::MktWantsNothing), GREY);
+            return vec![heading(t(Msg::MktWants)), nothing];
         }
         let all = package.permissions.iter();
         let all = all.map(|name| div().child(format!("• {}", permission(name))));
         [heading(t(Msg::MktWants))].into_iter().chain(all).collect()
     }
 
-    fn package_actions(&self, one: &PackageDetail, cx: &Context<Self>) -> gpui::Div {
+    fn package_actions(&self, seen: &Examined, cx: &Context<Self>) -> gpui::Div {
         let packages = &self.state.social.packages;
-        let package = &one.package;
+        let package = &seen.one.package;
+        let halted = seen.halted();
         let name = package.name.as_str();
         let here = self.state.installed_package(package);
         let report = self.small(
@@ -300,13 +380,12 @@ impl ClientView {
             |v, cx| v.write_package(Some(PackageWriting::Report(0)), cx),
         );
         if package.kind == "template" {
-            let make = self.small(
-                "package-use".into(),
-                Msg::MktUseTemplate,
-                name,
-                cx,
-                |v, cx| v.write_package(Some(PackageWriting::Name), cx),
-            );
+            let label = t(Msg::MktUseTemplate);
+            let press = Press::new("package-use", format!("{label}: {name}")).cannot(halted);
+            let look = kit::button(label, kit::Look::Primary);
+            let make = self.press(look, press, cx, |v, _, cx| {
+                v.write_package(Some(PackageWriting::Name), cx)
+            });
             return row().child(make).child(report);
         }
         let asking = packages.asking.as_ref().filter(|asking| {
@@ -339,7 +418,10 @@ impl ClientView {
                 .child(row().child(yes).child(self.no_package(cx)));
         }
         let install = |label: Msg| {
-            self.small("package-install".into(), label, name, cx, |v, cx| {
+            let label = t(label);
+            let press = Press::new("package-install", format!("{label}: {name}"));
+            let look = kit::button(label, kit::Look::Primary);
+            self.press(look, press.cannot(halted), cx, |v, _, cx| {
                 v.act(|s| s.install_open_package(), cx);
                 cx.notify();
             })

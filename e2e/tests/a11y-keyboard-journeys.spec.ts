@@ -38,7 +38,7 @@ async function focusSignature(page: Page): Promise<string> {
 }
 
 async function dismissOverlays(page: Page): Promise<void> {
-  for (const name of ['Onboarding sihirbazı', 'Bridge başlangıç ekranı']) {
+  for (const name of ['Karşılama adımları', 'Bridge başlangıç ekranı']) {
     const dialog = page.getByRole('dialog', { name });
     if (await dialog.count() && await dialog.first().isVisible().catch(() => false)) {
       await page.keyboard.press('Escape');

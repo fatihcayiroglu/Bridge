@@ -3876,7 +3876,14 @@ async fn social_exec(
             }
         }
         Cmd::PackageDetail { generation, id } => {
-            let detail = api.package(token, &id).await;
+            let detail = async {
+                let one = api.package(token, &id).await?;
+                // Looked into before anybody is asked to agree. Without the file it is not installed.
+                let (version, key) = (&one.package.version, &one.public_key);
+                let file = api.package_content(token, &id, version, key).await.ok();
+                Ok::<_, ApiError>(social::Examined::new(one, file))
+            };
+            let detail = detail.await;
             Event::PackageDetail {
                 generation,
                 result: detail.map_err(|e| err_text(&e)),

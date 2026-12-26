@@ -5218,3 +5218,63 @@ In Turkish, as it was given.
 > Do not stop after Marketplace, UI polishing or any individual milestone. Continue until every actionable existing requirement is implemented and verified.
 > At the end, provide an evidence-based completion report covering implemented requirements, verified functionality, unresolved defects, physical-device blockers, CI results and exact Git commit hashes.
 > Do not inflate completion percentages or claim production readiness without evidence.
+
+## 37. The final Marketplace pass, then the rest of the roadmap (2026-12-26)
+
+> Complete the final Marketplace refinement pass, then immediately resume the remaining Bridge roadmap.
+> 1. Final Marketplace improvements
+>
+> * Fix clipped navigation tabs on 320px screens.
+> * Ensure all content and actions remain accessible in short landscape viewports.
+> * Improve secondary text contrast across all supported themes.
+> * Refine package cards, spacing, visual hierarchy and responsive layouts.
+> * Use genuine package previews where available, without fabricated ratings or metadata.
+> * Clearly distinguish publisher verification, package integrity, platform compatibility and requested permissions.
+> * Disable installation for incompatible, revoked or blocked packages.
+> * Verify installation, removal, theme restoration, reporting and community template creation.
+> * Validate loading, empty, error and disconnected states.
+> * Fix untranslated application-owned strings across all ten languages. Preserve original publisher-authored content.
+>
+> 2. Verification
+>
+> * Test all supported languages and themes.
+> * Validate mobile, tablet, desktop, ultrawide, 4K and 8K layouts.
+> * Test Chromium, Firefox, WebKit and native GPUI where applicable.
+> * Verify keyboard navigation, focus management, accessibility and scrolling.
+> * Test actual authorization, permission enforcement, package integrity and revocation behavior.
+> * Add regression tests for confirmed defects.
+> * Preserve all existing security controls and acceptance thresholds.
+>
+> Do not consider screenshots alone sufficient proof of functionality.
+> 3. Continue the full Bridge roadmap
+> Once Marketplace passes its applicable acceptance gates, stop repeatedly redesigning it and proceed with the remaining approved P7–P10 requirements:
+>
+> * Rust/GPUI feature parity.
+> * Encrypted local-first storage and offline synchronization.
+> * Native GPU rendering and all ten games.
+> * Social world and authenticated multiplayer.
+> * Controller Pass.
+> * Voice, video and screen sharing.
+> * Security, privacy, moderation and accessibility.
+> * Windows, Linux and macOS compatibility.
+> * Native packaging, installation and secure updates.
+> * All unfinished requirements recorded in authoritative repository documents.
+>
+> Audit existing implementations before writing new code. Preserve completed functionality and avoid unnecessary duplication.
+> 4. Permanent constraints
+>
+> * Do not introduce unrelated new product features.
+> * Preserve Rust/GPUI as the primary desktop architecture.
+> * Keep mediasoup 3.34.0.
+> * Preserve MEDIA-11 thresholds and its unresolved status until genuinely fixed.
+> * Keep Electron in maintenance mode.
+> * Maintain zero compilation errors and zero Clippy warnings.
+> * Never weaken tests, security controls or acceptance gates.
+> * Monitor disk usage and clean only regenerable build caches.
+> * Preserve existing work, Git history and test evidence.
+> * Commit and push verified batches to `feat/p7-p10-continuation`.
+> * Respect existing main-branch merge approval requirements.
+>
+> Continue autonomously without asking for routine decisions or stopping after individual milestones.
+> Resolve discovered defects within the existing scope. Document genuine external blockers and continue independent work.
+> The objective is a complete, reliable, secure and production-quality Bridge implementation—not endless visual refinement or feature expansion.

@@ -3,7 +3,7 @@
 //
 // SEÇİCİLER GÜNCELLENDİ — eski spec artık var olmayan bir sözleşmeye bakıyordu:
 //   • `#onboarding-wizard-overlay`  → YOK. Bileşen `.ow-backdrop` kökünü
-//     role="dialog" + aria-modal="true" + aria-label="Onboarding sihirbazı"
+//     role="dialog" + aria-modal="true" + aria-label="Karşılama adımları"
 //     ile render eder (client/js/core/OnboardingWizard.svelte).
 //     Erişilebilir rol/ad tercih edilir; üretilmiş sınıf adına bağlanılmaz.
 //   • `bridge_onboarding_done` → YOK. Kalıcılık anahtarı KULLANICI KAPSAMLIDIR:
@@ -20,7 +20,7 @@ const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:3000';
 const STORAGE_PREFIX = 'bridge_onboarding_v3';
 
 /** Sihirbazın kanonik kökü: rol + erişilebilir ad. */
-const wizard = (page: Page) => page.getByRole('dialog', { name: 'Onboarding sihirbazı' });
+const wizard = (page: Page) => page.getByRole('dialog', { name: 'Karşılama adımları' });
 
 /**
  * Giriş animasyonu bitene kadar bekle. Kart CSS ile içeri kayarak açılır ve

@@ -223,7 +223,7 @@ describe('the marketplace window', () => {
     total = 25;
     render(PackageMarketplace, { server: null, canManage: false });
     await waitFor(() => expect(document.querySelectorAll('.card')).toHaveLength(24));
-    await waitFor(() => expect(document.querySelectorAll('select option')).toHaveLength(3));
+    await waitFor(() => expect(document.querySelectorAll('select:first-of-type option')).toHaveLength(3));
     await fireEvent.click(button(t('surface_daha_fazla_yukle_776858')));
     await waitFor(() => expect(document.querySelectorAll('.card')).toHaveLength(25));
     expect(hasButton(t('surface_daha_fazla_yukle_776858'))).toBe(false);
@@ -231,11 +231,23 @@ describe('the marketplace window', () => {
     await fireEvent.change(select, { target: { value: 'light' } });
     await waitFor(() => expect(calls(/category=light/)).toHaveLength(1));
     await fireEvent.input(document.querySelector('input[type="search"]')!, { target: { value: '  gece  ' } });
-    await fireEvent.submit(document.querySelector('form.row')!);
+    await fireEvent.submit(document.querySelector('form.find')!);
     await waitFor(() => expect(calls(/q=gece/)).toHaveLength(1));
     await fireEvent.click(button(t('mkt_kind_plugin')));
     await waitFor(() => expect(calls(/kind=plugin/).length).toBeGreaterThan(0));
-    expect(document.querySelectorAll('select option')).toHaveLength(1);
+    expect(document.querySelectorAll('select:first-of-type option')).toHaveLength(1);
+  });
+
+  it('asks once for what was just seen, and again when somebody searches', async () => {
+    render(PackageMarketplace, { server: null, canManage: false });
+    await waitFor(() => expect(document.querySelectorAll('.card')).toHaveLength(1));
+    for (const name of ['mkt_kind_game', 'mkt_kind_theme', 'mkt_kind_game', 'mkt_kind_theme']) {
+      await fireEvent.click(button(t(name)));
+      await waitFor(() => expect(document.querySelector('.packages')!.getAttribute('aria-busy')).toBe('false'));
+    }
+    expect([calls(/kind=theme/).length, calls(/kind=game/).length]).toEqual([1, 1]);
+    await fireEvent.submit(document.querySelector('form.find')!);
+    await waitFor(() => expect(calls(/kind=theme/)).toHaveLength(2));
   });
 
   it('says when the list cannot be had, and tries again; a list asked before an answer is dropped', async () => {
@@ -261,8 +273,9 @@ describe('the marketplace window', () => {
     expect(document.body.textContent).toContain('Uzun anlatım');
     expect([...document.querySelectorAll('.detail a')].map((a) => a.textContent)).toEqual(['gece.dev', 'git.example.org']);
     expect(document.body.textContent).toContain(t('mkt_perm_messages_read'));
-    expect(document.querySelector('.detail [role="status"]')?.textContent).toContain(t('mkt_err_newer_bridge'));
-    expect(hasButton(t('mkt_use_theme'))).toBe(false);
+    expect(document.querySelector('.detail .trust .ui-note--bad')?.textContent).toBe(t('mkt_compat') + t('mkt_err_newer_bridge'));
+    await waitFor(() => expect(document.querySelector('.trust')!.textContent).toContain(t('mkt_integrity_ok')));
+    expect(button(t('mkt_use_theme')).disabled).toBe(true); // a whole package that does not fit is still not to be had
     await fireEvent.click(button(`← ${t('mkt_kind_theme')}`));
     await waitFor(() => expect(document.querySelector('.detail')).toBeNull());
   });
@@ -373,7 +386,7 @@ describe('the marketplace window', () => {
       installs = { '': [install({ update: '1.1.0' }), install({ id: 'i2', packageId: 'gece.oyun', kind: 'game', name: 'Oyun' })], s1: [install({ id: 'i3', packageId: 'gece.ek', kind: 'plugin', name: 'Ek', serverId: 's1' })] };
       render(PackageMarketplace, { server: { id: 's1', name: 'Oyun yeri' }, canManage: true });
       await fireEvent.click(button(t('mkt_mine')));
-      await waitFor(() => expect(document.querySelectorAll('.mine li')).toHaveLength(3));
+      await waitFor(() => expect(document.querySelectorAll('.ui-list li')).toHaveLength(3));
       expect(document.body.textContent).toContain('Oyun yeri');
       await fireEvent.click(button(t('mkt_wear')));
       await waitFor(() => expect(activeLook()?.packageId).toBe('gece.tema'));
@@ -400,8 +413,122 @@ describe('the marketplace window', () => {
     it('says nothing is there', async () => {
       render(PackageMarketplace, { server: null, canManage: false });
       await fireEvent.click(button(t('mkt_mine')));
-      await waitFor(() => expect(document.querySelector('.mine')?.textContent).toContain(t('mkt_none')));
+      await waitFor(() => expect(document.querySelector('.ui-list')?.textContent).toContain(t('mkt_none_mine')));
     });
+  });
+
+  it('says that nothing matches a search, and goes back to everything', async () => {
+    render(PackageMarketplace, { server: null, canManage: false });
+    await waitFor(() => expect(document.querySelectorAll('.card')).toHaveLength(1));
+    pages = [[]]; total = 0;
+    await fireEvent.input(document.querySelector('input[type="search"]')!, { target: { value: 'yok böyle' } });
+    await fireEvent.submit(document.querySelector('form.find')!);
+    await waitFor(() => expect(document.body.textContent).toContain(t('mkt_none_found')));
+    pages = [[item('gece.tema')]]; total = 1;
+    await fireEvent.click(button(t('mkt_show_all')));
+    await waitFor(() => expect(document.querySelectorAll('.card')).toHaveLength(1));
+    expect(document.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('');
+    await fireEvent.change(document.querySelector(`select[aria-label="${t('mkt_sort')}"]`)!, { target: { value: 'newest' } });
+    await waitFor(() => expect(calls(/sort=newest/)).toHaveLength(1));
+  });
+
+  it('takes the keyboard into a package and back to its card, and says what it needs', async () => {
+    details['gece.tema'] = { requires: { bridge: '1.2.0', before: '3.0.0' }, clients: ['web'], license: 'MIT', changelog: 'Daha koyu', updatedAt: Date.UTC(2026, 0, 5, 12) };
+    await opened();
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector('.detail h3')));
+    const facts = document.querySelector('.detail .facts')!.textContent!;
+    for (const part of [t('mkt_from', undefined, { version: '1.2.0' }), t('mkt_before', undefined, { version: '3.0.0' }), t('mkt_client_web'), 'MIT', '2026']) expect(facts).toContain(part);
+    expect(facts).not.toContain(t('mkt_client_native'));
+    expect(document.querySelector('.detail')!.textContent).toContain('Daha koyu');
+    await fireEvent.click(button(`← ${t('mkt_kind_theme')}`));
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector('.card')));
+  });
+
+  it('does not let anybody install what is changed, stopped, or could not be checked', async () => {
+    const state = (): string => document.querySelector('.trust [role="status"]')!.textContent!;
+    const download = 'GET /packages/gece.tema/versions/1.0.0/download';
+    replies[download] = [answer({ ...signed({ id: 'gece.tema', version: '1.0.0' }), package: '{"id":"gece.tema","version":"1.0.0","x":1}' })];
+    await opened();
+    await waitFor(() => expect(state()).toBe(t('mkt_err_signature')));
+    expect(button(t('mkt_use_theme')).disabled).toBe(true);
+    cleanup();
+    replies[download] = [answer({}, 503)];
+    await opened();
+    await waitFor(() => expect(state()).toBe(t('mkt_integrity_unknown')));
+    expect(button(t('mkt_use_theme')).disabled).toBe(true);
+    cleanup();
+    details['gece.tema'] = { state: 'revoked', reason: 'zararlı' };
+    await opened();
+    await waitFor(() => expect(state()).toBe(t('mkt_integrity_ok')));
+    expect(document.querySelector('.detail [role="alert"]')!.textContent).toContain('zararlı');
+    expect(button(t('mkt_use_theme')).disabled).toBe(true);
+    expect(calls('/installs', 'POST')).toHaveLength(0);
+  });
+
+  it('shows a theme in its own colours and the channels of a template, and nothing where there is nothing to see', async () => {
+    pages = [[
+      item('gece.tema', { preview: { look: { theme: 'midnight', colors: { ground: '#101010', text: '#ffffff', muted: '#bbbbbb' } } } }),
+      item('gece.sablon', { kind: 'template', preview: { icon: '🎲', channels: [{ name: 'sohbet', type: 'text' }, { name: 'salon', type: 'voice' }], count: 5 } }),
+      item('gece.oyun', { kind: 'game', preview: null }),
+    ]];
+    render(PackageMarketplace, { server: null, canManage: false });
+    await waitFor(() => expect(document.querySelectorAll('.card')).toHaveLength(3));
+    const [theme, template, game] = [...document.querySelectorAll('.card')];
+    const view = theme!.querySelector<HTMLElement>('.view')!;
+    expect([view.dataset.theme, view.style.getPropertyValue('--bg-2'), document.documentElement.style.getPropertyValue('--bg-2')]).toEqual(['midnight', '#101010', '']);
+    expect([...template!.querySelectorAll('.channels > span:not(.sr-only)')].map((one) => one.textContent)).toEqual(['# sohbet', '🔊 salon', t('mkt_more_channels', undefined, { count: 3 })]);
+    expect(game!.querySelector('.view, .channels')).toBeNull();
+  });
+
+  it('does not call it empty when what is installed could not be read', async () => {
+    replies['GET /installs'] = [answer({}, 503), answer({}, 503)]; // once beside the themes, once by itself
+    render(PackageMarketplace, { server: null, canManage: false });
+    await fireEvent.click(await waitFor(() => button(t('mkt_mine'))));
+    await waitFor(() => expect(document.querySelector('.nothing[role="alert"]')).not.toBeNull());
+    expect(document.body.textContent).not.toContain(t('mkt_none_mine'));
+  });
+
+  it('says that there is no connection, and loads by itself once there is', async () => {
+    const line = vi.spyOn(globalThis.navigator, 'onLine', 'get').mockReturnValue(false);
+    api.mockRejectedValue(new TypeError('offline'));
+    render(PackageMarketplace, { server: null, canManage: false });
+    await waitFor(() => expect(document.querySelector('[role="alert"]')!.textContent).toContain(t('mkt_offline')));
+    line.mockReturnValue(true);
+    api.mockImplementation(async (url) => (/\/packages\?/.test(url) ? answer({ packages: [item('gece.tema')], total: 1 }) : answer({ installs: [], kinds: [] })));
+    window.dispatchEvent(new Event('online'));
+    await waitFor(() => expect(document.querySelectorAll('.card')).toHaveLength(1));
+    line.mockRestore();
+  });
+
+  it('marks what an update asks for beyond what was agreed to', async () => {
+    details['gece.oyun'] = { kind: 'game', version: '1.1.0', permissions: ['presence:write', 'messages:read'] };
+    pages = [[item('gece.oyun', { kind: 'game' })]];
+    installs = { '': [install({ packageId: 'gece.oyun', kind: 'game', permissions: ['presence:write'], update: '1.1.0' })] };
+    await opened();
+    await waitFor(() => button(t('mkt_update', undefined, { version: '1.1.0' })));
+    await fireEvent.click(button(t('mkt_update', undefined, { version: '1.1.0' })));
+    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    const lines = confirm.mock.calls[0]![0].message.split('\n');
+    expect(lines.filter((line) => line.includes(t('mkt_new_permission')))).toEqual([`• ${t('mkt_perm_messages_read')} (${t('mkt_new_permission')})`]);
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(t('mkt_updated', undefined, { name: 'gece.oyun', version: '1.1.0' }), 'success'));
+  });
+
+  it('removes only after a yes, and brings back the theme there was before', async () => {
+    localStorage.setItem('bridge:theme:v1', 'light');
+    wearLook({ packageId: 'gece.tema', version: '1.0.0', theme: 'midnight', vars: {} });
+    installs = { '': [install()] };
+    render(PackageMarketplace, { server: null, canManage: false });
+    await fireEvent.click(button(t('mkt_mine')));
+    await waitFor(() => button(t('mkt_remove')));
+    confirm.mockResolvedValueOnce(false);
+    await fireEvent.click(button(t('mkt_remove')));
+    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(calls('/installs/i1', 'DELETE')).toHaveLength(0);
+    expect(activeLook()).not.toBeNull();
+    await fireEvent.click(button(t('mkt_remove')));
+    await waitFor(() => expect(activeLook()).toBeNull());
+    expect([localStorage.getItem('bridge:theme:v1'), document.documentElement.dataset.theme]).toEqual(['light', 'light']);
+    localStorage.removeItem('bridge:theme:v1');
   });
 
   it('opens the panel of a publisher', async () => {

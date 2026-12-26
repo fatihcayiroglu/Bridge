@@ -68,38 +68,41 @@
 
 <div class="publisher">
   <p class="muted">{t('mkt_pub_about')}</p>
-  {#if failed}<p class="bad" role="alert">{failed} <button onclick={() => void load()}>{t('retry')}</button></p>{/if}
+  {#if failed}<p class="ui-note ui-note--bad" role="alert">{failed} <button class="ui-btn" onclick={() => void load()}>{t('retry')}</button></p>{/if}
   {#if ready}
     {#if publisher}
-      <p><strong>{publisher.name}</strong> · {publisher.handle} · {publisher.verified ? t('mkt_verified', undefined, { domain: publisher.domain ?? '' }) : t('mkt_not_verified')}</p>
+      <section class="ui-card">
+      <h3>{publisher.name} <small>{publisher.handle}</small></h3>
+      <p class="ui-note" class:ui-note--good={publisher.verified} class:ui-note--warn={!publisher.verified}>{publisher.verified ? t('mkt_verified', undefined, { domain: publisher.domain ?? '' }) : t('mkt_not_verified')}</p>
       <p class="muted">{t('mkt_pub_key')}: <code>{publisher.publicKey}</code></p>
-      {#if publisher.suspended}<p class="bad">{t('mkt_pub_suspended', undefined, { reason: publisher.reason ?? '' })}</p>{/if}
+      {#if publisher.suspended}<p class="ui-note ui-note--bad" role="alert">{t('mkt_pub_suspended', undefined, { reason: publisher.reason ?? '' })}</p>{/if}
+      </section>
     {/if}
     {#if !publisher || changing}
-      <form onsubmit={(event) => { event.preventDefault(); void register(); }}>
+      <form class="ui-card" onsubmit={(event) => { event.preventDefault(); void register(); }}>
         <p class="muted">{t('mkt_pub_user')}: <code>{userId}</code></p>
         {#if !publisher}
-          <label>{t('mkt_pub_handle')}<input bind:value={form.handle} maxlength="24" autocomplete="off" required /></label>
-          <label>{t('mkt_pub_name')}<input bind:value={form.name} maxlength="60" autocomplete="off" required /></label>
+          <label>{t('mkt_pub_handle')}<input class="ui-input" bind:value={form.handle} maxlength="24" autocomplete="off" required /></label>
+          <label>{t('mkt_pub_name')}<input class="ui-input" bind:value={form.name} maxlength="60" autocomplete="off" required /></label>
         {/if}
-        <label>{t('mkt_pub_key')}<input bind:value={form.publicKey} maxlength="43" autocomplete="off" spellcheck="false" required /></label>
-        <label>{t('mkt_pub_proof')}<input bind:value={form.proof} maxlength="86" autocomplete="off" spellcheck="false" required /></label>
-        <button type="submit" disabled={busy}>{publisher ? t('mkt_pub_change_key') : t('mkt_pub_register')}</button>
+        <label>{t('mkt_pub_key')}<input class="ui-input" bind:value={form.publicKey} maxlength="43" autocomplete="off" spellcheck="false" required /></label>
+        <label>{t('mkt_pub_proof')}<input class="ui-input" bind:value={form.proof} maxlength="86" autocomplete="off" spellcheck="false" required /></label>
+        <button class="ui-btn ui-btn--primary" type="submit" disabled={busy}>{publisher ? t('mkt_pub_change_key') : t('mkt_pub_register')}</button>
       </form>
     {:else}
-      <div class="row"><button onclick={() => { changing = true; }}>{t('mkt_pub_change_key')}</button></div>
-      <form onsubmit={(event) => { event.preventDefault(); void act('/publisher/verify', 'POST', { domain: domain.trim().toLowerCase() }, t('mkt_adm_done')); }}>
-        <label>{t('mkt_pub_domain')}<input bind:value={domain} maxlength="253" placeholder="example.org" autocomplete="off" required /></label>
-        <button type="submit" disabled={busy}>{t('mkt_pub_verify')}</button>
+      <div class="ui-actions"><button class="ui-btn" onclick={() => { changing = true; }}>{t('mkt_pub_change_key')}</button></div>
+      <form class="ui-card" onsubmit={(event) => { event.preventDefault(); void act('/publisher/verify', 'POST', { domain: domain.trim().toLowerCase() }, t('mkt_adm_done')); }}>
+        <label>{t('mkt_pub_domain')}<input class="ui-input" bind:value={domain} maxlength="253" placeholder="example.org" autocomplete="off" required /></label>
+        <button class="ui-btn ui-btn--primary" type="submit" disabled={busy}>{t('mkt_pub_verify')}</button>
       </form>
-      {#if !publisher.suspended}<label>{t('mkt_pub_send')}<input type="file" accept="application/json,.json" disabled={busy} onchange={(event) => void sendFile(event)} /></label>{/if}
-      <ul>
+      {#if !publisher.suspended}<label>{t('mkt_pub_send')}<input class="ui-input" type="file" accept="application/json,.json" disabled={busy} onchange={(event) => void sendFile(event)} /></label>{/if}
+      <ul class="ui-list">
         {#each mine as one (one._id)}
-          <li>
-            <strong>{one._id}</strong> · {stateLabel(one.state)}{#if one.reason} · {one.reason}{/if}
-            {#if one.state === 'listed'}<button disabled={busy} onclick={() => void act(`/packages/${encodeURIComponent(one._id)}/withdraw`, 'POST', {}, t('mkt_adm_done'))}>{t('mkt_withdraw')}</button>
-            {:else if one.state === 'withdrawn'}<button disabled={busy} onclick={() => void act(`/packages/${encodeURIComponent(one._id)}/relist`, 'POST', {}, t('mkt_adm_done'))}>{t('mkt_relist')}</button>{/if}
-            <ul>{#each one.versions as version (version.version)}<li>{version.version} · {stateLabel(version.state)}{#if version.reason} · {version.reason}{/if}</li>{/each}</ul>
+          <li class="ui-item">
+            <span class="ui-item-text"><strong>{one._id}</strong><small>{stateLabel(one.state)}{#if one.reason} · {one.reason}{/if}</small>
+            <ul>{#each one.versions as version (version.version)}<li>{version.version} · {stateLabel(version.state)}{#if version.reason} · {version.reason}{/if}</li>{/each}</ul></span>
+            {#if one.state === 'listed'}<button class="ui-btn" disabled={busy} onclick={() => void act(`/packages/${encodeURIComponent(one._id)}/withdraw`, 'POST', {}, t('mkt_adm_done'))}>{t('mkt_withdraw')}</button>
+            {:else if one.state === 'withdrawn'}<button class="ui-btn" disabled={busy} onclick={() => void act(`/packages/${encodeURIComponent(one._id)}/relist`, 'POST', {}, t('mkt_adm_done'))}>{t('mkt_relist')}</button>{/if}
           </li>
         {/each}
       </ul>
@@ -108,16 +111,11 @@
 </div>
 
 <style>
-  .publisher, form { display: grid; gap: 12px; justify-items: start; max-width: 680px; }
-  p, ul { margin: 0; overflow-wrap: anywhere; }
-  .muted { color: var(--text-muted); line-height: 1.5; }
-  .bad { color: var(--danger); }
+  .publisher { display: grid; gap: 16px; max-width: 760px; min-width: 0; }
+  h3, p, ul { margin: 0; overflow-wrap: anywhere; }
+  .muted, small { color: var(--text-muted); font-size: 12.5px; font-weight: 400; line-height: 1.5; }
   code { font-family: var(--font-mono); user-select: all; }
-  label { display: grid; gap: 5px; width: min(440px, 100%); color: var(--text-secondary); }
-  ul { padding-left: 18px; line-height: 1.8; }
-  input, button { font: inherit; min-height: 34px; padding: 6px 11px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-3); color: var(--text-primary); }
-  input { background: var(--bg-input); }
-  button { cursor: pointer; }
-  button:disabled { opacity: .55; cursor: default; }
-  :is(button, input):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  label { display: grid; gap: 5px; color: var(--text-secondary); }
+  form > button { align-self: start; }
+  .ui-item-text ul { padding-inline-start: 18px; font-size: 13px; line-height: 1.6; }
 </style>

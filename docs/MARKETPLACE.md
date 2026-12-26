@@ -55,6 +55,20 @@ It is installed by somebody who may manage the community, hears only what happen
 that were agreed to. Each installation has its own failures and its own switch-off. All plugins together run in at most four threads
 at a time. What is installed or removed is in the log of the community.
 
+## In the browser and in the desktop client
+
+Both open a package the same way. The file is fetched and its signature is checked on the device **before** anybody is asked to agree, and
+four things are said apart, because a good answer to one says nothing about the others: who the publisher is, whether the file is whole, whether it
+runs here, and what it asks for. Nothing can be installed while the check goes on, when it failed, when the file could not be had, when the package does not fit, or when it was
+stopped.
+
+- **Preview.** Of a theme its own colours, of a template its symbol and channels, out of the signed file. A plugin and a game have none, and none is made up. The
+  list in the browser gets it from the server (`preview`, `lib/marketplace/preview.ts`).
+- **Theme.** It is worn beside what the person had. Taking it off, or a revocation, brings back what was chosen before.
+- **Update.** What it asks for beyond what was agreed to is marked (browser) and has to be agreed to again (both).
+- **Only in the browser:** publishing, and reviewing.
+- Words written by a publisher are shown as they are, in the language they were written in.
+
 ## Stopping
 
 | Who | What | Effect |

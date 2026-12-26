@@ -58,7 +58,7 @@ const row = (doc: Doc, over: Record<string, unknown> = {}) => {
   };
 };
 const listed = (doc: Doc, over: Record<string, unknown> = {}) => ({
-  ...row(doc), _id: doc.id, state: 'listed', featured: false, uses: 2, installs: 3, updatedAt: 5, versionId: 'v1', handle: 'ada', publisherName: 'Ada', domain: 'ada.example', verifiedAt: 1, suspendedAt: null, ...over,
+  ...row(doc), shown: doc.kind === 'theme' || doc.kind === 'template' ? row(doc).package : null, _id: doc.id, state: 'listed', featured: false, uses: 2, installs: 3, updatedAt: 5, versionId: 'v1', handle: 'ada', publisherName: 'Ada', domain: 'ada.example', verifiedAt: 1, suspendedAt: null, ...over,
 });
 const held = (doc: Doc, over: Record<string, unknown> = {}) => ({
   ...row(doc), _id: 'i1', versionId: 'v1', userId: 'user', serverId: null, permissions: [], createdAt: 1, updatedAt: 1, versionState: 'approved', packageState: 'listed', suspendedAt: null,

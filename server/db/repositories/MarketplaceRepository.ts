@@ -23,6 +23,8 @@ export interface ListedRow {
   _id: string; kind: Kind; state: 'listed' | 'withdrawn' | 'revoked'; featured: boolean; uses: number; reason: string | null; updatedAt: number; createdAt: number;
   versionId: string; version: string; digest: string; publicKey: string; manifest: Manifest;
   handle: string; publisherName: string; domain: string | null; verifiedAt: number | null; suspendedAt: number | null; installs: number;
+  /** The signed bytes, only of what there is something to be seen of. */
+  shown: string | null;
 }
 export interface InstallRow {
   _id: string; packageId: string; versionId: string; userId: string | null; serverId: string | null; permissions: string[]; publicKey: string; createdAt: number; updatedAt: number;
@@ -36,7 +38,8 @@ const VERSION = '_id, "packageId", version, state, digest, signature, "publicKey
 const LISTED = `p._id, p.kind, p.state, p.featured, p.uses, p.reason, p."updatedAt", p."createdAt",
   v._id AS "versionId", v.version, v.digest, v."publicKey", v.manifest,
   h.handle, h.name AS "publisherName", h.domain, h."verifiedAt", h."suspendedAt",
-  (SELECT COUNT(*)::int FROM marketplace_installs i WHERE i."packageId" = p._id) AS installs`;
+  (SELECT COUNT(*)::int FROM marketplace_installs i WHERE i."packageId" = p._id) AS installs,
+  CASE WHEN p.kind IN ('theme', 'template') THEN v.package END AS shown`;
 const OF = 'FROM marketplace_packages p JOIN marketplace_publishers h ON h._id = p."publisherId"';
 const INSTALL = `SELECT i._id, i."packageId", i."versionId", i."userId", i."serverId", i.permissions, i."publicKey", i."createdAt", i."updatedAt",
     p.kind, v.version, v.manifest, v.state AS "versionState", p.state AS "packageState", h."suspendedAt",

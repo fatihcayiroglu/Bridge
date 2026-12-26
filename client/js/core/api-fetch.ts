@@ -83,7 +83,12 @@ if (typeof document !== 'undefined') {
   const resetSession = (): void => { resetRefreshState(); resetCsrfState(); };
   // Reset before ordinary consumers, regardless of dynamic import order; an
   // earlier sign-in consumer may immediately start the new session's requests.
-  document.addEventListener('bridge:auth-success', resetSession, { capture: true });
+  // A page that is opened again says so too, after the first requests went out: the same person keeps the token. Asked for
+  // twice each time, ten reloads used up what the server gives in five minutes, and from then on nothing could be changed.
+  document.addEventListener('bridge:auth-success', () => {
+    resetRefreshState();
+    if (!_csrfOwner || _csrfOwner !== ownerNow()) resetCsrfState();
+  }, { capture: true });
   document.addEventListener('bridge:auth-logout', resetSession, { capture: true });
   document.addEventListener('bridge:auth-transition', resetSession, { capture: true });
 }
@@ -286,6 +291,11 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 let _csrfToken: string | null = null;
 let _csrfPromise: Promise<string | null> | null = null;
+/** Whose token it is, or is being asked for. */
+let _csrfOwner: string | null = null;
+/** The server gives none now (429, 503): said to whoever wanted to change something, instead of "CSRF token missing". */
+let _csrfRefused: Response | null = null;
+const ownerNow = (): string | null => { const token = readToken(); return token ? tokenAccountId(token) : null; };
 let _csrfGeneration = 0;
 let _csrfController: AbortController | null = null;
 
@@ -296,6 +306,8 @@ export function resetCsrfState(): void {
   _csrfController = null;
   _csrfToken = null;
   _csrfPromise = null;
+  _csrfOwner = null;
+  _csrfRefused = null;
 }
 
 /** Kanonik uç: `GET /api/csrf-token` → { token }. Aynı anda TEK istek. */
@@ -304,13 +316,15 @@ async function fetchCsrfToken(): Promise<string | null> {
   const generation = _csrfGeneration;
   const controller = new AbortController();
   _csrfController = controller;
+  _csrfOwner = ownerNow();
+  _csrfRefused = null;
   const current = (): boolean => generation === _csrfGeneration;
 
   _csrfPromise = (async (): Promise<string | null> => {
     try {
       const res = await fetch(`${getAPI()}/api/csrf-token`, withAuth({ method: 'GET', signal: controller.signal }, readToken()));
       if (!current()) return null;
-      if (!res.ok) return null;
+      if (!res.ok) { if (res.status === 429 || res.status === 503) _csrfRefused = res; return null; }
       const data = await res.json() as { token?: unknown };
       if (!current()) return null;
       _csrfToken = typeof data.token === 'string' && data.token ? data.token : null;
@@ -483,6 +497,8 @@ async function sendAuthed(target: string, init: RequestInit, mutating: boolean, 
   // önbellekteki jetonu kullanır ve döndürme onarımı aşağıda aynen durur.
   if (mutating && !_csrfToken && readToken()) await fetchCsrfToken();
   if (changed()) return sessionChangedResponse();
+  // Without the token it would only be refused, for a reason that is not the reason.
+  if (mutating && !_csrfToken && _csrfRefused) return _csrfRefused.clone();
 
   let response = await fetch(target, withAuth(init, readToken(), mutating ? _csrfToken : null, stepUp));
   if (changed()) return preserveDeletionAck(response) ? response : sessionChangedResponse();

@@ -42,7 +42,8 @@ pub use later::{Later, LaterChange};
 pub use members::{Member, MemberChange, Members};
 pub(crate) use packages::refusal as package_refusal;
 pub use packages::{
-    PackageChange, PackageDone, PackageRefusal, PackageView, PackageWriting, Packages, Shelf,
+    Examined, Integrity, PackageChange, PackageDone, PackageRefusal, PackageView, PackageWriting,
+    Packages, Shelf,
 };
 pub use polls::{PollChange, Polls};
 pub use profile::{
@@ -61,9 +62,8 @@ pub use servers::{
 
 use bridge_net::{
     BlockedUser, ChannelRule, ChannelRules, EventScope, ForumPosts, ForumQuery, FriendRequest,
-    GroupDm, InstalledPackage, Message, PackageDetail, PackageQuery, Poll, ReactionRule,
-    SavedDestination, SavedItem, SavedKind, ScheduledMessage, Sound, SoundView, StickerPack,
-    Thread, User,
+    GroupDm, InstalledPackage, Message, PackageQuery, Poll, ReactionRule, SavedDestination,
+    SavedItem, SavedKind, ScheduledMessage, Sound, SoundView, StickerPack, Thread, User,
 };
 
 use crate::i18n::{self, Msg};
@@ -390,7 +390,7 @@ pub enum Event {
     },
     PackageDetail {
         generation: u64,
-        result: Result<PackageDetail, String>,
+        result: Result<Examined, String>,
     },
     PackageWatch(Vec<InstalledPackage>),
     Bots {

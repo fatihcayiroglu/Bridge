@@ -20,6 +20,7 @@ import { may } from '../lib/platformRoles';
 import { parseBoundedPositiveIntQuery, parseNonNegativeSafeIntQuery } from '../lib/queryNumbers';
 import { createServerFromTemplate } from '../lib/serverTemplate';
 import { requireStepUp } from '../lib/stepUp';
+import { previewOf } from '../lib/marketplace/preview';
 import { BRIDGE_VERSION } from '../lib/version';
 import { authMiddleware } from '../middleware/auth';
 import { limits } from '../middleware/rateLimit';
@@ -50,7 +51,7 @@ const listedView = (row: ListedRow) => {
   return {
     id: row._id, kind: row.kind, version: row.version, name, summary, category, tags, license, permissions, clients: requires.clients,
     featured: row.featured, installs: row.installs + row.uses, updatedAt: row.updatedAt, publisher: publisherView(row),
-    incompatible: whyNot(row.kind, requires),
+    incompatible: whyNot(row.kind, requires), preview: previewOf(row.kind, row.shown),
   };
 };
 const installView = (row: InstallRow) => ({

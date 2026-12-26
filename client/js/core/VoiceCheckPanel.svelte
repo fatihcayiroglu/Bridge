@@ -581,7 +581,7 @@
 }
 .vcheck-badge[data-quality='excellent'] { color: var(--green);  background: var(--green-bg);  border-color: var(--green); }
 .vcheck-badge[data-quality='good']      { color: var(--yellow); background: var(--yellow-bg); border-color: var(--yellow); }
-.vcheck-badge[data-quality='poor']      { color: var(--danger); background: var(--danger-bg, var(--bg-3)); border-color: var(--danger); }
+.vcheck-badge[data-quality='poor']      { color: var(--danger-text); background: var(--danger-bg, var(--bg-3)); border-color: var(--danger); }
 
 .vcheck-muted { margin: 6px 0 0; font-size: var(--text-sm); color: var(--text-muted); }
 .vcheck-warn  { margin: 8px 0 0; font-size: var(--text-sm); color: var(--warning-text, var(--yellow)); }

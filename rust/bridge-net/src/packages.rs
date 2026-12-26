@@ -69,6 +69,9 @@ pub struct PackageDetail {
     pub homepage: Option<String>,
     pub source: Option<String>,
     pub public_key: String,
+    /// `revoked` when it was stopped for everybody, and why.
+    pub state: String,
+    pub reason: Option<String>,
 }
 
 /// A package this account has or, for a plugin, a community.
@@ -311,7 +314,7 @@ mod tests {
             "homepage": null, "publicKey": "k", "state": "listed", "reason": null, "versions": []
         }))
         .unwrap();
-        assert_eq!(one.public_key, "k");
+        assert_eq!((&*one.public_key, &*one.state), ("k", "listed"));
         let why = one.package.obstacles();
         assert_eq!(why, ["needs_newer_bridge", "other_client"]);
         let here = Package {

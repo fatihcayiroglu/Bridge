@@ -43,7 +43,7 @@
     { id: 'featured', label: t("ui_one_cikanlar", "Öne Çıkanlar") },
     { id: 'all', label: t("ui_tum_botlar", "Tüm Botlar") },
     { id: 'packages', label: t('mkt_packages') },
-    { id: 'plugins', label: t('ui_plugins', 'Pluginler') },
+    { id: 'plugins', label: t('ui_plugins') },
   ]);
 
   let catalogItems = $derived.by(() => { void catalogVersion; return [...getCatalog()]; });
@@ -54,6 +54,16 @@
 
   let featured = $derived(catalogItems.filter(b => b.featured).slice(0, 3));
   let plugins  = $derived.by(() => { void catalogVersion; return Object.values(getLoadedPlugins()); });
+
+  /** The three that come with Bridge are described in the language of the person; of others it is what their author wrote. */
+  function pluginAbout(one: BotEntry): string {
+    switch (one.id) {
+      case 'auto-role': return t('plugin_auto_role_about');
+      case 'welcome-bot': return t('plugin_welcome_bot_about');
+      case 'word-filter': return t('plugin_word_filter_about');
+      default: return one.description ?? '';
+    }
+  }
 
   function requestedScopesOf(bot: BotEntry): string[] {
     return bot.requestedScopes?.length ? bot.requestedScopes : ['commands'];
@@ -220,20 +230,20 @@
     class="mp-panel"
     role="dialog"
     aria-modal="true"
-    aria-label={t('markup_bot_marketplace_0a53097')}
+    aria-label={t('mkt_title')}
     tabindex="-1"
     use:focusTrap={{ initialFocus: '.mp-search' }}
   >
     <header class="mp-header">
       <div class="mp-header-top">
         <div>
-          <div class="mp-title">{t('markup_bot_marketplace_0a53097', "Bot Marketplace")}</div>
+          <div class="mp-title">{t('mkt_title')}</div>
           <p class="mp-subtitle">
             {t('markup_sunucunu_guclendir_2666e95', "Sunucunu güçlendir")}
             <span class="mp-badge">{t('market_bot_count', undefined, { count: catalogItems.length })}</span>
           </p>
         </div>
-        <button type="button" class="mp-close" onclick={close} aria-label={t('close')}>X</button>
+        <button type="button" class="mp-close" onclick={close} aria-label={t('close')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
       </div>
       {#if activeTab !== 'packages'}<div class="mp-controls">
         <input class="mp-search" id="mp-search" type="search" placeholder={t('attr_bot_ara_83496d9', "Bot ara...")} aria-label={t('attr_bot_ara_0294678', "Bot ara")} bind:value={searchQuery} />
@@ -299,7 +309,7 @@
               {#each plugins as p}
                 <article class="mp-card installed">
                   <h3 class="mp-card-name">{p.name}</h3>
-                  <p class="mp-card-desc">{p.description ?? ''}</p>
+                  <p class="mp-card-desc">{pluginAbout(p)}</p>
                 </article>
               {/each}
             {/if}
@@ -422,12 +432,13 @@
   .mp-header { display: grid; gap: 12px; padding: 16px 18px 0; border-bottom: 1px solid var(--border); }
   .mp-header-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   .mp-title { font-size: var(--type-title, 16px); font-weight: 700; }
-  .mp-subtitle { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; color: var(--text-muted); font-size: var(--text-sm); }
+  .mp-subtitle { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; color: var(--text-2); font-size: var(--text-sm); }
   .mp-badge { padding: 1px 8px; border-radius: var(--radius-pill); background: var(--brand-muted); color: var(--text-primary); font-size: var(--text-xs); font-weight: 600; }
   .mp-close {
-    flex: none; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: var(--radius-control);
+    display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: var(--radius-control);
     background: var(--bg-3); color: var(--text-secondary); cursor: pointer;
   }
+  .mp-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .mp-close:hover { color: var(--text-primary); }
   .mp-controls { display: flex; gap: 8px; }
   .mp-search, .mp-sort {
@@ -451,13 +462,13 @@
   .mp-body > [role="alert"] {
     grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
     margin: 12px 18px 0; padding: 9px 11px; border-radius: var(--radius-control);
-    background: var(--danger-bg); color: var(--danger);
+    background: var(--danger-bg); color: var(--danger-text);
   }
   .mp-sidebar {
     grid-row: 2; display: flex; flex-direction: column; gap: 2px;
     padding: 14px 10px; overflow-y: auto; border-right: 1px solid var(--border);
   }
-  .mp-sidebar-lbl { margin: 0 8px 6px; color: var(--text-muted); font-size: var(--text-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .mp-sidebar-lbl { margin: 0 8px 6px; color: var(--text-2); font-size: var(--text-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
   .mp-cat {
     display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px 8px;
     border: 0; border-radius: var(--radius-control); background: none;
@@ -465,12 +476,12 @@
   }
   .mp-cat:hover { background: var(--bg-3); color: var(--text-primary); }
   .mp-cat.active { background: var(--brand-muted); color: var(--text-primary); font-weight: 600; }
-  .mp-cat .cc { margin-left: auto; color: var(--text-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+  .mp-cat .cc { margin-left: auto; color: var(--text-2); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 
   .mp-grid-wrap { grid-row: 2; min-width: 0; padding: 16px 18px max(20px, env(safe-area-inset-bottom)); overflow-y: auto; }
   .mp-wide { grid-column: 1 / -1; }
   .mp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 10px; }
-  .mp-empty-t { grid-column: 1 / -1; margin: 0; padding: 28px; color: var(--text-muted); text-align: center; }
+  .mp-empty-t { grid-column: 1 / -1; margin: 0; padding: 28px; color: var(--text-2); text-align: center; }
 
   .mp-feat-banner { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 14px; }
   .mp-feat-card {
@@ -492,7 +503,7 @@
   }
   .mp-card-top > div { min-width: 0; }
   .mp-card-name { margin: 0; overflow: hidden; font-size: var(--text-base); text-overflow: ellipsis; white-space: nowrap; }
-  .mp-card-meta { margin: 1px 0 0; overflow: hidden; color: var(--text-muted); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+  .mp-card-meta { margin: 1px 0 0; overflow: hidden; color: var(--text-2); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
   .mp-card-desc {
     display: -webkit-box; margin: 0; overflow: hidden; color: var(--text-secondary); font-size: var(--text-sm);
     -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
@@ -505,7 +516,7 @@
     color: var(--tag-color);
     border: 1px solid color-mix(in srgb, var(--tag-color) 27%, transparent);
   }
-  .mp-rating { margin: 0; color: var(--text-muted); font-size: var(--text-xs); }
+  .mp-rating { margin: 0; color: var(--text-2); font-size: var(--text-xs); }
   .mp-card-foot { display: flex; gap: 6px; margin-top: auto; }
   .mp-btn-detail, .mp-det-cls {
     padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-control);
@@ -539,7 +550,7 @@
   .mp-perms-h { margin: 0 0 6px; font-size: var(--text-sm-p, 13px); font-weight: 600; }
   .mp-perms-list { margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: var(--text-sm-p, 13px); line-height: 1.55; }
   .mp-perm-unsupported { color: var(--danger); }
-  .mp-trust { margin: 10px 0 0; color: var(--text-muted); font-size: var(--text-sm); }
+  .mp-trust { margin: 10px 0 0; color: var(--text-2); font-size: var(--text-sm); }
   .mp-trust.verified { color: var(--green); }
   .mp-det-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 18px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
   .mp-inst-big { flex: none; }
@@ -547,6 +558,22 @@
   .mp-panel button:disabled, .mp-det-panel button:disabled { opacity: .55; cursor: not-allowed; }
   .mp-panel :is(button, input, select):focus-visible, .mp-det-panel button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
+  /* All of them are seen where they do not fit beside each other. */
+  @media (max-width: 480px) {
+    .mp-tabs { flex-wrap: wrap; overflow: visible; }
+    .mp-tab { flex: 1 1 auto; min-height: 40px; padding: 8px 6px; }
+    .mp-subtitle { display: none; }
+  }
+  /* A telephone on its side has no height to give away: there the whole window scrolls, its head with it. */
+  @media (max-height: 500px) {
+    #bot-marketplace-modal, #mp-detail-overlay { padding: 0; }
+    .mp-panel, .mp-det-panel { width: 100%; height: var(--bridge-visual-viewport-height, 100dvh); max-height: none; border-radius: 0; }
+    .mp-header { gap: 4px; padding-top: max(8px, env(safe-area-inset-top)); }
+    .mp-subtitle { display: none; }
+    .mp-panel { display: block; overflow-y: auto; }
+    .mp-body { min-height: 0; grid-template-rows: auto auto; }
+    .mp-grid-wrap, .mp-sidebar { overflow: visible; }
+  }
   @media (max-width: 640px) {
     #bot-marketplace-modal, #mp-detail-overlay { padding: 0; }
     .mp-panel, .mp-det-panel { width: 100%; height: var(--bridge-visual-viewport-height, 100dvh); max-height: none; border-radius: 0; }

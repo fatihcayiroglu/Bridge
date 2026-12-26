@@ -314,7 +314,7 @@
   --text-2:        #b8bdd4;
   /* Denetim: #7b82a0 mesaj zemininde 3.95:1 idi — zaman damgası/metadata
      WCAG AA'yı (4.5:1) geçmiyordu. 4.80:1; hâlâ belirgin şekilde ikincil. */
-  --text-muted:    #8a91ad;
+  --text-muted:    #a0a7c2;
   --text-disabled: #4a5168;
   --text-link:     hsl(var(--brand-h), 80%, 72%);
 
@@ -371,7 +371,7 @@
 
   --text-primary:  #1a1d2e;
   --text-2:        #3d4263;
-  --text-muted:    #5f6689;  /* denetim: 4.06 → 5.24:1 */
+  --text-muted:    #565d80;  /* at least 4.5:1 on every surface of this theme (client/tests/theme-contrast.test.ts) */
   --text-disabled: #aab0cc;
   --text-link:     hsl(var(--brand-h), 80%, 40%);
 
@@ -418,7 +418,7 @@
 
   --text-primary:  #f0f2ff;
   --text-2:        #a8adc8;
-  --text-muted:    #7b8399;  /* denetim: 3.28 → 4.81:1 */
+  --text-muted:    #949cb3;  /* at least 4.5:1 on every surface of this theme (client/tests/theme-contrast.test.ts) */
   --text-disabled: #383d52;
   --text-link:     hsl(var(--brand-h), 80%, 75%);
 
@@ -463,7 +463,7 @@
 
   --text-primary:  #d8f5ef;
   --text-2:        #8cc8bc;
-  --text-muted:    #6fae9f;  /* denetim: 3.61 → 5.66:1 */
+  --text-muted:    #7bb8a9;  /* at least 4.5:1 on every surface of this theme (client/tests/theme-contrast.test.ts) */
   --text-disabled: #2d5550;
   --text-link:     #5dd8c0;
 
@@ -511,8 +511,8 @@
   --bg-5: #252b50;
 
   --text-primary:  #e0e4ff;
-  --text-2:        #8890c0;
-  --text-muted:    #8087b3;  /* denetim: 2.24 → ~4.7:1 (en kötü durumdu) */
+  --text-2:        #a9b0d6;
+  --text-muted:    #99a0ca;  /* at least 4.5:1 on every surface of this theme (client/tests/theme-contrast.test.ts) */
   --text-disabled: #2c3060;
   --text-link:     hsl(230, 80%, 75%);
 
@@ -637,7 +637,7 @@
      ÖZELLİĞİN TAMAMINI düşürür: yani `background`, `border-radius`,
      `font-size` gibi bildirimler hiç uygulanmıyordu. Hepsi MEVCUT kanonik
      jetonlara bağlanır; yeni renk/ölçek İCAT EDİLMEZ. */
-  --danger-bg:      var(--danger);          /* dolu tehlike yüzeyi */
+  --danger-bg:      var(--red-bg);          /* behind words in --danger-text; as the full red it hid them */
   --surface-3:      var(--bg-4);            /* --surface-2'den bir basamak üstü */
   --surface-active: var(--surface-selected);/* etkin/seçili satır */
   --radius-lg:      var(--radius-surface);  /* kart/menü yarıçapı */

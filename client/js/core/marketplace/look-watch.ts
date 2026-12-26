@@ -4,7 +4,7 @@
 import { BridgeRegistry } from '../bridge-registry.ts';
 import { t } from '../i18n/index.ts';
 import { createLogger } from '../logger.ts';
-import { activeLook, takeOffLook } from './look.ts';
+import { activeLook, restoreLook } from './look.ts';
 import type { Install } from './packages.ts';
 
 const log = createLogger('LookWatch');
@@ -19,7 +19,8 @@ export async function checkLook(): Promise<void> {
     const { installs } = await answer.json() as { installs: Install[] };
     const reason = installs.find((one) => one.packageId === worn.packageId)?.blocked;
     if (!reason) return; // Also when this account never installed it: the look belongs to the browser.
-    takeOffLook();
+    restoreLook();
+    document.dispatchEvent(new CustomEvent('bridge:look-changed'));
     void BridgeRegistry.call('toast', t('mkt_look_stopped', undefined, { reason }), 'error');
   } catch (cause) { log.warn('Look could not be checked', cause); }
 }

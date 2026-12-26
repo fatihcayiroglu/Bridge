@@ -35,6 +35,17 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-26, sixth (Apple M2): the marketplace finished in both clients (directives 36 part 1, 37 parts 1 and 2)
+
+- **Opening a package** checks its signature at once; publisher, integrity, compatibility and permissions are four lines of their own; what is changed, stopped, unfit or could not be checked cannot be installed
+  (browser and desktop). Previews come out of the signed file ([`MARKETPLACE.md`](MARKETPLACE.md)).
+- **Secondary words** have 4.5:1 on all six surfaces of all five themes (they fell to 4.15), kept by `theme-contrast-aa.test.ts`. The band of an error was the full red with red words in it in nine panels: now a veil.
+- **Changing something after many reloads** failed with "CSRF token missing": each reload asked for the token twice, and the server gives 20 in five minutes. It is asked for once now, and a refusal is said as what it is. The limit is as it was.
+- **"Nothing installed"** was shown when the list could not be read. Now it says so.
+- **Checked**: `cross-browser-packages.spec.ts`, 8 of 8 in Chromium and in WebKit: ten languages, five themes, nine sizes from 320×568 to 7680×4320, keys alone, no connection, a report that arrives, a changed file, a revocation. The desktop client by hand against a server, on macOS.
+- **Not checked**: Firefox (CI), the desktop client on Windows and Linux, screen readers with people. Pictures of 8K were not looked at, only measured.
+- **Next**: the other screens (directive 36 part 2), then what is left of P7 to P10.
+
 ## Batch of 2026-12-26, fifth (Apple M2): several accounts, no password, the settings of the security (directives 28 part 1, 35)
 
 - **Several accounts in one browser** (`server/routes/accounts.ts`, `client/js/core/accounts.ts`): one is in use, the others wait with a renewal cookie of their own that no script can read.

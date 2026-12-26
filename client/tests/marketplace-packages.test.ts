@@ -10,7 +10,7 @@ import { checkLook } from '../js/core/marketplace/look-watch.ts';
 import PackageMarketplace from '../js/core/marketplace/PackageMarketplace.svelte';
 import { PackageProblem, checked, obstacles, permissionLabel, refusal } from '../js/core/marketplace/packages.ts';
 
-const confirm = vi.hoisted(() => vi.fn(async (_options: { message: string }) => true));
+const confirm = vi.hoisted(() => vi.fn(async (_options: { message: string; warning?: string }) => true));
 const prompt = vi.hoisted(() => vi.fn(async (_options: object): Promise<string | null> => 'çünkü'));
 vi.mock('../js/core/product-dialog.ts', () => ({ confirmProductAction: confirm, promptProductText: prompt }));
 
@@ -136,7 +136,7 @@ describe('the marketplace window', () => {
     await fireEvent.click(button(t('mkt_use_theme')));
     await waitFor(() => expect(activeLook()?.packageId).toBe('gece.tema'));
     expect(bodyOf('/installs', 'POST')).toEqual([{ packageId: 'gece.tema', version: '1.0.0', acceptedPermissions: [] }]);
-    expect(confirm.mock.calls[0]![0].message).toContain(t('mkt_not_verified'));
+    expect(confirm.mock.calls[0]![0].warning).toBe(t('mkt_not_verified'));
   });
   it('puts an installed theme on again without installing it twice', async () => {
     installs = [{ id: 'i1', packageId: 'gece.tema', kind: 'theme', version: '1.0.0', name: 'Gece', permissions: [], serverId: null, blocked: null, update: null, incompatible: [] }];

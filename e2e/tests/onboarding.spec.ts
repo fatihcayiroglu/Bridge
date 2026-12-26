@@ -25,7 +25,7 @@ import fs from 'fs';
 import path from 'path';
 
 const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:3000';
-const WIZARD = '[aria-label="Onboarding sihirbazı"]';
+const WIZARD = '[aria-label="Karşılama adımları"]';
 
 function aliceToken(): string {
   const raw = JSON.parse(
@@ -107,7 +107,7 @@ test.describe('ilk çalıştırma — tanıtım turu', () => {
         if (!btn) return false;
         const r = btn.getBoundingClientRect();
         const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return !!at?.closest('[aria-label="Onboarding sihirbazı"]');
+        return !!at?.closest('[aria-label="Karşılama adımları"]');
       });
       expect(leftover, 'sihirbazdan kalıntı bir overlay duruyor').toBe(false);
     } finally { await close(); }

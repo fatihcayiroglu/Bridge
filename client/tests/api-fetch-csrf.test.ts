@@ -136,3 +136,36 @@ describe('apiFetch — CSRF', () => {
     expect(await res.json()).toMatchObject({ error: 'Missing permission: MANAGE_SERVER' });
   });
 });
+
+describe('apiFetch — the token over a reload, and when there is none to be had', () => {
+  const signIn = (sub: string) => localStorage.setItem('bridge_token', `x.${btoa(JSON.stringify({ id: sub, sub, userId: sub }))}.x`);
+  const asked = () => urlsCalled().filter((url) => url.endsWith('/api/csrf-token')).length;
+  afterEach(() => localStorage.clear());
+
+  it('keeps it when the same person is announced, and asks anew for somebody else or after signing out', async () => {
+    fetchMock.mockImplementation(async (url) => json(String(url).endsWith('/api/csrf-token') ? { token: CSRF } : {}));
+    signIn('u1');
+    await apiFetch('/api/me', { method: 'PATCH' });
+    document.dispatchEvent(new CustomEvent('bridge:auth-success'));
+    await apiFetch('/api/me', { method: 'PATCH' });
+    expect(asked()).toBe(1);
+    signIn('u2');
+    document.dispatchEvent(new CustomEvent('bridge:auth-success'));
+    await apiFetch('/api/me', { method: 'PATCH' });
+    expect(asked()).toBe(2);
+    document.dispatchEvent(new CustomEvent('bridge:auth-logout'));
+    signIn('u2');
+    await apiFetch('/api/me', { method: 'PATCH' });
+    expect(asked()).toBe(3);
+  });
+
+  it('says that there were too many requests and does not send what would be refused; the next try asks again', async () => {
+    signIn('u1');
+    fetchMock.mockResolvedValueOnce(json({ error: 'Too many requests' }, 429));
+    expect((await apiFetch('/api/me', { method: 'PATCH' })).status).toBe(429);
+    expect(urlsCalled()).toHaveLength(1);
+    fetchMock.mockImplementation(async (url) => json(String(url).endsWith('/api/csrf-token') ? { token: CSRF } : {}));
+    expect((await apiFetch('/api/me', { method: 'PATCH' })).status).toBe(200);
+    expect(csrfHeaderOf(2)).toBe(CSRF);
+  });
+});

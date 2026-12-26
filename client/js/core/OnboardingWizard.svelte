@@ -348,7 +348,7 @@
   role="dialog"
   use:focusTrap
   aria-modal="true"
-  aria-label={t('onb_wizard', 'Onboarding sihirbazı')}
+  aria-label={t('onb_wizard', 'Karşılama adımları')}
   tabindex="-1"
   onclick={(e) => { if ((e.target as HTMLElement).classList.contains('ow-backdrop')) hide(); }}
   onkeydown={_handleKey}
@@ -366,7 +366,7 @@
     <div
       class="ow-progress-bar"
       role="progressbar"
-      aria-label={t('attr_onboarding_ilerlemesi_8c8138f', "Onboarding ilerlemesi")}
+      aria-label={t('attr_onboarding_ilerlemesi_8c8138f', "Karşılama adımlarının ilerlemesi")}
       aria-valuemin={1}
       aria-valuenow={step + 1}
       aria-valuemax={total}
@@ -419,7 +419,7 @@
           {t('back')}
         </button>
       {:else}
-        <button class="ow-btn ow-btn-ghost" onclick={hide} aria-label={t('attr_onboarding_i_atla_daab9bd', "Onboarding'i atla")}>
+        <button class="ow-btn ow-btn-ghost" onclick={hide} aria-label={t('attr_onboarding_i_atla_daab9bd', "Karşılama adımlarını atla")}>
           {t('markup_atla_fd3df22', "Atla")}
         </button>
       {/if}

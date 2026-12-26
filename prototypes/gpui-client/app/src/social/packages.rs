@@ -54,6 +54,83 @@ pub struct Shelf {
     pub installs: Vec<InstalledPackage>,
 }
 
+/// Whether the file is the one its publisher signed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Integrity {
+    Whole,
+    Changed,
+    /// The file could not be had.
+    #[default]
+    Unknown,
+}
+
+/// What there is to see of a package, out of the file that was signed.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Preview {
+    Theme(Box<Look>),
+    /// The symbol of the community, its channels with their kind, and how many there are.
+    Template(String, Vec<(String, bool)>, usize),
+}
+
+const CHANNELS_SHOWN: usize = 6;
+
+/// `None` for what cannot be seen before it runs.
+fn preview(kind: &str, content: &serde_json::Value) -> Option<Preview> {
+    let content = &content["content"];
+    if kind == "theme" {
+        let look = Look::read(content["look"].to_string().as_bytes()).ok()?;
+        return Some(Preview::Theme(Box::new(look.0)));
+    }
+    let categories = content["categories"].as_array()?;
+    let channels = categories.iter().filter_map(|c| c["channels"].as_array());
+    let channels: Vec<_> = channels.flatten().collect();
+    let shown = channels.iter().take(CHANNELS_SHOWN).map(|one| {
+        let name = one["name"].as_str().unwrap_or_default();
+        (name.to_string(), one["type"] == "voice")
+    });
+    let icon = content["icon"].as_str().unwrap_or_default().to_string();
+    let all = channels.len();
+    (kind == "template").then(|| Preview::Template(icon, shown.collect(), all))
+}
+
+/// A package, and what looking into its file told.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Examined {
+    pub one: PackageDetail,
+    pub integrity: Integrity,
+    pub preview: Option<Preview>,
+}
+
+impl Examined {
+    /// `file` is what came of fetching it: `Some(None)` when the signature is not right.
+    pub(crate) fn new(one: PackageDetail, file: Option<Option<serde_json::Value>>) -> Self {
+        let (integrity, content) = match file {
+            Some(Some(content)) => (Integrity::Whole, Some(content)),
+            Some(None) => (Integrity::Changed, None),
+            None => (Integrity::Unknown, None),
+        };
+        let preview = content.and_then(|content| preview(&one.package.kind, &content));
+        Examined {
+            one,
+            integrity,
+            preview,
+        }
+    }
+
+    /// Why it must not be installed here.
+    pub fn halted(&self) -> Option<String> {
+        if self.one.state == "revoked" {
+            let reason = self.one.reason.as_deref().unwrap_or_default();
+            return Some(tf(Msg::MktBlocked, &[("reason", reason)]));
+        }
+        obstacles(&self.one.package).or_else(|| match self.integrity {
+            Integrity::Whole => None,
+            Integrity::Changed => Some(t(Msg::MktErrSignature).into()),
+            Integrity::Unknown => Some(t(Msg::MktIntegrityUnknown).into()),
+        })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PackageChange {
     Install {
@@ -125,7 +202,7 @@ pub struct Packages {
     pub list: Listing<Shelf>,
     /// The package that is looked at.
     pub open: Option<String>,
-    pub detail: Listing<PackageDetail>,
+    pub detail: Listing<Examined>,
     pub asking: Option<PackageChange>,
     pub writing: Option<PackageWriting>,
     pub refused: Option<String>,
@@ -165,9 +242,13 @@ impl Packages {
 
     /// The open package, once it was read.
     pub fn opened(&self) -> Option<&PackageDetail> {
+        self.examined().map(|seen| &seen.one)
+    }
+
+    pub fn examined(&self) -> Option<&Examined> {
         let id = self.open.as_ref()?;
         let detail = self.detail.items.as_ref();
-        detail.filter(|one| &one.package.id == id)
+        detail.filter(|seen| &seen.one.package.id == id)
     }
 }
 
@@ -394,12 +475,14 @@ impl AppState {
     /// The first press shows what is agreed to; the second agrees.
     pub fn install_open_package(&mut self) -> Vec<Command> {
         let community = self.plugin_community().map(str::to_string);
-        let Some(one) = self.social.packages.opened() else {
+        let Some(seen) = self.social.packages.examined() else {
             return vec![];
         };
+        let one = &seen.one;
         let package = &one.package;
         let plugin = package.kind == "plugin";
-        let refused = obstacles(package)
+        let refused = seen
+            .halted()
             .or_else(|| (plugin && community.is_none()).then(|| t(Msg::MktNeedsCommunity).into()));
         if refused.is_some() {
             self.social.packages.refused = refused;
@@ -436,9 +519,11 @@ impl AppState {
 
     pub fn submit_package(&mut self, text: &str) -> Vec<Command> {
         let packages = &mut self.social.packages;
-        let Some((writing, one)) = packages.writing.zip(packages.opened()) else {
+        let Some((writing, seen)) = packages.writing.zip(packages.examined()) else {
             return vec![];
         };
+        let halted = seen.halted();
+        let one = &seen.one;
         let (id, version) = (one.package.id.clone(), one.package.version.clone());
         let text = text.trim();
         match writing {
@@ -447,7 +532,7 @@ impl AppState {
                 vec![]
             }
             PackageWriting::Name => {
-                if let Some(why) = obstacles(&one.package) {
+                if let Some(why) = halted {
                     packages.refused = Some(why);
                     return vec![];
                 }
@@ -463,7 +548,7 @@ impl AppState {
         }
     }
 
-    pub(super) fn apply_package(&mut self, generation: u64, result: Result<PackageDetail, String>) {
+    pub(super) fn apply_package(&mut self, generation: u64, result: Result<Examined, String>) {
         self.social.packages.detail.answer(generation, result);
     }
 
@@ -641,12 +726,17 @@ mod tests {
         assert_eq!(s.show_package(Some(&package.id)).len(), 1);
         s.apply_social(Event::PackageDetail {
             generation: s.social.packages.detail.generation,
-            result: Ok(PackageDetail {
-                package: package.clone(),
-                public_key: "old".into(),
-                ..PackageDetail::default()
-            }),
+            result: Ok(examined(package, Some(Some(json!({}))))),
         });
+    }
+
+    fn examined(package: &Package, file: Option<Option<serde_json::Value>>) -> Examined {
+        let one = PackageDetail {
+            package: package.clone(),
+            public_key: "old".into(),
+            ..PackageDetail::default()
+        };
+        Examined::new(one, file)
     }
 
     fn sent_change(sent: &[Command]) -> PackageChange {
@@ -713,6 +803,55 @@ mod tests {
         assert!(s.social.packages.asking.is_none());
         let why = s.social.packages.refused.clone().unwrap();
         assert_eq!(why, t(Msg::MktOnlyBrowser));
+    }
+
+    #[test]
+    fn what_is_changed_stopped_or_unchecked_is_not_installed_nor_used() {
+        let theme = package("ada.sea", "theme", &[]);
+        let mut revoked = examined(&theme, Some(Some(json!({}))));
+        assert_eq!(revoked.halted(), None);
+        revoked.one.state = "revoked".into();
+        revoked.one.reason = Some("zararlı".into());
+        assert!(revoked.halted().unwrap().contains("zararlı"));
+        let changed = examined(&theme, Some(None));
+        let unknown = examined(&theme, None);
+        assert_eq!(changed.halted().unwrap(), t(Msg::MktErrSignature));
+        assert_eq!(unknown.halted().unwrap(), t(Msg::MktIntegrityUnknown));
+        for seen in [revoked, changed, unknown] {
+            let (mut s, _) = open(0);
+            look_at(&mut s, &theme);
+            s.social.packages.detail.items = Some(seen);
+            assert!(s.install_open_package().is_empty());
+            assert!(s.social.packages.asking.is_none());
+            assert!(s.social.packages.refused.is_some());
+            s.write_package(Some(PackageWriting::Name));
+            assert!(s.submit_package("Kulüp").is_empty());
+        }
+    }
+
+    #[test]
+    fn what_is_shown_comes_out_of_the_file() {
+        let of = |kind: &str, content: serde_json::Value| {
+            examined(&package("a.b", kind, &[]), Some(Some(content))).preview
+        };
+        let look = Look::default().export();
+        let look: serde_json::Value = serde_json::from_str(&look).unwrap();
+        let theme = of("theme", json!({"content": {"look": look}}));
+        assert!(matches!(theme, Some(Preview::Theme(_))));
+        assert_eq!(of("theme", json!({"content": {"look": {}}})), None);
+        let channels: Vec<_> = (0..5)
+            .map(
+                |i| json!({"name": format!("k{i}"), "type": if i == 0 { "voice" } else { "text" }}),
+            )
+            .collect();
+        let categories = json!([{"channels": channels}, {"channels": channels}, {}]);
+        let content = json!({"content": {"icon": "🎲", "categories": categories}});
+        let Some(Preview::Template(icon, shown, all)) = of("template", content.clone()) else {
+            panic!("a template can be seen")
+        };
+        assert_eq!((&*icon, shown.len(), all), ("🎲", 6, 10));
+        assert_eq!(shown[..2], [("k0".into(), true), ("k1".into(), false)]);
+        assert_eq!(of("game", content), None);
     }
 
     #[test]

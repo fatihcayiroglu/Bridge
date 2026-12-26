@@ -9,11 +9,14 @@ export type Kind = typeof KINDS[number];
 
 export interface Listed {
   id: string; kind: Kind; version: string; name: string; summary: string; category: string; tags: string[]; license: string;
-  permissions: string[]; clients: string[]; featured: boolean; installs: number; incompatible: string[];
+  permissions: string[]; clients: string[]; featured: boolean; installs: number; incompatible: string[]; updatedAt?: number;
   publisher: { handle: string; name: string; verified: boolean; domain: string | null };
+  /** Out of the package itself: the colours of a theme, the channels of a template. */
+  preview?: { look?: unknown; icon?: string; channels?: Array<{ name: string; type: string }>; count?: number } | null;
 }
 export interface Detail extends Listed {
-  description: string; changelog: string; homepage: string | null; source: string | null; publicKey: string; state: string;
+  description: string; changelog: string; homepage: string | null; source: string | null; publicKey: string; state: string; reason?: string | null;
+  requires?: { bridge?: string; before?: string };
 }
 export interface Install {
   id: string; packageId: string; kind: Kind; version: string; name: string; permissions: string[]; serverId: string | null;
@@ -73,6 +76,14 @@ const REASONS: Readonly<Record<string, { labelKey: string }>> = {
 export const obstacles = (one: Pick<Listed, 'incompatible' | 'clients'>): string[] =>
   [...one.incompatible, ...(one.clients.length && !one.clients.includes('web') ? ['other_client'] : [])]
     .map((why) => { const option = own(REASONS, why); return option ? t(option.labelKey) : why; });
+
+/** What a package needs, in words. */
+export const needs = ({ requires }: Pick<Detail, 'requires'>): string[] => {
+  const all = [requires?.bridge ? t('mkt_from', undefined, { version: requires.bridge }) : '', requires?.before ? t('mkt_before', undefined, { version: requires.before }) : ''].filter(Boolean);
+  return all.length ? all : [t('mkt_any_bridge')];
+};
+const CLIENTS: Readonly<Record<string, { labelKey: string }>> = { web: { labelKey: 'mkt_client_web' }, native: { labelKey: 'mkt_client_native' } };
+export const clientLabels = (clients: readonly string[]): string[] => (clients.length ? clients : ['web', 'native']).map((one) => worded(CLIENTS, one));
 
 const REFUSALS: Readonly<Record<string, { labelKey: string }>> = {
   not_available: { labelKey: 'mkt_err_not_available' }, not_found: { labelKey: 'mkt_err_not_available' }, not_what_was_signed: { labelKey: 'mkt_err_signature' },

@@ -134,6 +134,20 @@ describe('TEMA KONTRASTI — beş temanın tamamı AA', () => {
       check('birincil metin / yüzey',   '--text-primary',  () => surface);
       check('ikincil metin / yüzey',    '--text-2',        () => surface);
       check('soluk metin / yüzey',      '--text-muted',    () => surface);
+      // Secondary words stand on every surface, not only on the first: until 2026-12-26 they fell to 4.15 there.
+      for (const ground of ['--bg-0', '--bg-1', '--bg-2', '--bg-3', '--bg-4', '--bg-5']) {
+        for (const word of ['--text-2', '--text-muted']) check(`${word} / ${ground}`, word, () => toRgb(theme, readVar(theme, ground)));
+      }
+      it('the words of an error band can be read on it', () => {
+        // --danger-bg is a veil over what lies below; until 2026-12-26 it was the full red, and the words in red were gone.
+        const veil = resolve(theme, readVar(theme, '--danger-bg')!).match(/^rgba?\(\s*(\d+)\D+(\d+)\D+(\d+)\D+([\d.]+)\s*\)$/);
+        expect(veil).not.toBeNull();
+        for (const ground of ['--bg-1', '--bg-2', '--bg-3']) {
+          const below = toRgb(theme, readVar(theme, ground))!;
+          const band = below.map((c, i) => c + (Number(veil![i + 1]) - c) * Number(veil![4])) as [number, number, number];
+          expect(ratio(toRgb(theme, readVar(theme, '--danger-text'))!, band)).toBeGreaterThanOrEqual(AA);
+        }
+      });
       check('marka metni / yüzey',      '--brand',         () => surface);
       check('hata metni / yüzey',       '--danger',        () => surface);
       check('başarı metni / yüzey',     '--green',         () => surface);

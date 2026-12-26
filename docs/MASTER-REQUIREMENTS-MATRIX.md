@@ -161,7 +161,7 @@ else; what is dropped keeps its row and says so.
 - **MR-P10-09** Moderation transparency and appeals
 - **MR-P10-10** Public developer APIs
 - **MR-P10-11** Interoperability and portability
-- **MR-P10-12** Plugin and marketplace foundations — server tested ([`MARKETPLACE.md`](MARKETPLACE.md), migration 115); the clients are open
+- **MR-P10-12** Plugin and marketplace foundations — live in the browser (Chromium and WebKit) and in the desktop client on macOS ([`MARKETPLACE.md`](MARKETPLACE.md), migration 115); open: publishing in the desktop client, Windows and Linux
 
 ### MR-5P Bridge Play
 
