@@ -39,7 +39,7 @@ jest.mock('../routes/admin/middleware', () => ({
   },
   logAction,
  }));
-jest.mock('../lib/sessionRevocation', () => ({ disconnectLiveUserSessions }));
+jest.mock('../lib/sessionRevocation', () => ({ tellLiveSessions: jest.fn(async () => undefined), disconnectLiveUserSessions }));
 jest.mock('../lib/accountDeletion', () => ({ ownershipBlockers, eraseAccountData, releaseAfterErasure }));
 jest.mock('../lib/logger', () => ({ __esModule: true, default: { error: logError, warn: jest.fn(), info: jest.fn() } }));
 jest.mock('../db/repositories', () => repos);

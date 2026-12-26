@@ -257,7 +257,7 @@ impl Field {
         NodeId(FIELD_BASE + self as u64)
     }
 
-    fn label(self) -> Msg {
+    pub(crate) fn label(self) -> Msg {
         match self {
             Field::User => Msg::SignInUser,
             Field::Password => Msg::SignInPassword,
@@ -463,7 +463,7 @@ impl Button {
         NodeId(BUTTON_BASE + self as u64)
     }
 
-    fn label(self) -> Msg {
+    pub(crate) fn label(self) -> Msg {
         match self {
             Button::SignIn => Msg::SignIn,
             Button::Verify => Msg::TwoFactorVerify,
@@ -592,6 +592,16 @@ fn which_server(l: Locale, address: &str) -> Option<String> {
     Some(format!("{server}\n⚠ {open}"))
 }
 
+/// That, and whether it answers.
+fn server_hint(l: Locale, state: &AppState) -> Option<String> {
+    let server = which_server(l, &state.address);
+    if state.server_here != Some(false) {
+        return server;
+    }
+    let gone = i18n::text(l, Msg::ServerUnreachable);
+    Some(server.map_or(gone.to_string(), |server| format!("{server}\n{gone}")))
+}
+
 /// The form on screen now, if any.
 pub fn current(l: Locale, state: &AppState) -> Option<Form> {
     let tx = |m| i18n::text(l, m).to_string();
@@ -607,7 +617,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
     Some(match &state.sign_in {
         SignIn::Pending => form(Some(tx(Msg::SignInPending)), &[], &[], &None),
         SignIn::Credentials { error } => form(
-            which_server(l, &state.address),
+            server_hint(l, state),
             &[Field::User, Field::Password],
             &[Button::SignIn],
             error,
@@ -973,6 +983,8 @@ pub fn security(l: Locale, state: &AppState) -> Option<Form> {
         Step::Email => (Msg::EmailChange, None),
         Step::PasskeyName(_) => (Msg::AssetRename, None),
         Step::PasskeyDelete(_) => (Msg::Delete, None),
+        Step::Session(_) => (Msg::SessionEnd, Some(tx(Msg::SessionEndConfirm))),
+        Step::OtherSessions => (Msg::SessionsEndOthers, Some(tx(Msg::SessionsUnsure))),
         Step::Everywhere => (Msg::SignOutEverywhere, Some(tx(Msg::SignOutEverywhereHint))),
         Step::DeleteAccount => (Msg::AccountDelete, Some(tx(Msg::AccountDeleteHint))),
     };
@@ -993,7 +1005,7 @@ pub fn security(l: Locale, state: &AppState) -> Option<Form> {
         Step::PasskeyName(id) | Step::PasskeyDelete(id) => {
             let page = security.list.items.as_ref();
             page.and_then(|page| page.passkeys.iter().find(|key| key.id == *id))
-                .map(|key| key.name.clone())
+                .map(crate::social::passkey_name)
         }
         _ => None,
     };
@@ -1449,7 +1461,7 @@ impl ClientView {
         }
     }
 
-    fn press_form_button(&mut self, button: Button, cx: &mut Context<Self>) {
+    pub(crate) fn press_form_button(&mut self, button: Button, cx: &mut Context<Self>) {
         match button {
             Button::SignIn => self.submit_sign_in(cx),
             Button::Verify => self.submit_two_factor(cx),
@@ -1825,6 +1837,7 @@ impl ClientView {
         if let Some(hint) = &form.hint {
             let mut node = Node::new(Role::Label);
             node.set_value(hint.clone());
+            node.set_live(Live::Polite);
             nodes.push((HINT, node));
         }
         let press = |button: &Button| {

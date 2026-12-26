@@ -453,7 +453,7 @@
       {#if loading}
         <div class="saved-state" role="status"><strong>{t('saved_loading', 'Kaydedilenler yükleniyor')}</strong><span>{t('saved_loading_sub', 'Kişisel listen hazırlanıyor…')}</span></div>
       {:else if error}
-        <div class="saved-state error" role="alert"><strong>{t('saved_load_failed', 'Kaydedilenler yüklenemedi')}</strong><span>{error}</span><button type="button" onclick={() => void load()}>{t('retry', 'Yeniden dene')}</button></div>
+        <div class="saved-state error" role="alert"><strong>{t('saved_load_failed', 'Kaydedilenler yüklenemedi')}</strong><span>{error}</span><button type="button" class="ui-btn" onclick={() => void load()}>{t('retry', 'Yeniden dene')}</button></div>
       {:else if items.length === 0}
         <div class="saved-state"><strong>{t('saved_empty', 'Henüz kayıt yok')}</strong><span>{t('saved_empty_sub', 'Bir mesajdaki “Sonra Bak” eylemini kullan.')}</span></div>
       {:else}
@@ -489,7 +489,7 @@
 
 <style>
   .saved-backdrop { position: fixed; inset: 0; height: var(--bridge-visual-viewport-height, 100dvh); z-index: 1450; background: color-mix(in srgb, var(--bg-0) 64%, transparent); }
-  .saved-panel { position: absolute; inset: 0 0 0 auto; width: min(430px, 94vw); display: flex; flex-direction: column; background: var(--bg-2); border-left: 1px solid var(--bg-5); box-shadow: var(--shadow-lg); color: var(--text-1); }
+  .saved-panel { position: absolute; inset: 0 0 0 auto; width: min(430px, 94vw); display: flex; flex-direction: column; overflow-y: auto; background: var(--bg-2); border-left: 1px solid var(--bg-5); box-shadow: var(--shadow-lg); color: var(--text-1); }
   .saved-header { min-height: 90px; padding: 18px 18px 15px 20px; display: flex; align-items: flex-start; gap: 12px; border-bottom: 1px solid var(--bg-5); }
   .saved-header > div { min-width: 0; flex: 1; }
   .saved-header h2 { margin: 2px 0 0; font-size: 21px; letter-spacing: -.02em; }
@@ -518,7 +518,7 @@
   .saved-state strong { color: var(--text-1); font-size: 14px; }
   .saved-state span { font-size: 12px; }
   .saved-state.error strong { color: var(--danger); }
-  .saved-state button { margin-top: 8px; min-height: 32px; border: 1px solid currentColor; border-radius: 7px; background: transparent; color: inherit; cursor: pointer; }
+  .saved-state button { margin-top: 8px; }
   @media (max-width: 600px) {
     .saved-panel { width: 100%; height: var(--bridge-visual-viewport-height, 100dvh); }
     .saved-header { padding-top: calc(14px + env(safe-area-inset-top)); }

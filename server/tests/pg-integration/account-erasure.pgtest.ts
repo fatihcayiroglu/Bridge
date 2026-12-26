@@ -37,7 +37,7 @@ jest.mock('../../middleware/auth', () => ({
 jest.mock('../../middleware/rateLimit', () => ({
   limits: new Proxy({}, { get: () => () => (_req: unknown, _res: unknown, next: () => void) => next() }),
 }));
-jest.mock('../../lib/sessionRevocation', () => ({ disconnectLiveUserSessions: jest.fn(async () => undefined) }));
+jest.mock('../../lib/sessionRevocation', () => ({ tellLiveSessions: jest.fn(async () => undefined), disconnectLiveUserSessions: jest.fn(async () => undefined) }));
 
 import express from 'express';
 import request from 'supertest';

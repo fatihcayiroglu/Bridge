@@ -14,7 +14,7 @@ import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 
 jest.mock('../db/loader', () => require('./helpers/mockDb').createMockDb());
-jest.mock('../lib/sessionRevocation', () => ({ disconnectLiveUserSessions: jest.fn().mockResolvedValue(0) }));
+jest.mock('../lib/sessionRevocation', () => ({ tellLiveSessions: jest.fn(async () => undefined), disconnectLiveUserSessions: jest.fn().mockResolvedValue(0) }));
 
 const request = require('supertest');
 import db from '../db/loader';
@@ -130,7 +130,12 @@ describe('POST /api/step-up/password (level 1)', () => {
     }
     const locked = await request(app).post('/api/step-up/password').set('Authorization', `Bearer ${u.token}`)
       .send({ password: 'correct horse', scope: 'account-security' }).expect(429);
-    expect(locked.body).toEqual({ error: 'STEP_UP_LOCKED', retryAfterMs: 900_000, methods: ['sign_in'] });
+    // The time that is left of the fifteen minutes, in the header too.
+    const { retryAfter } = locked.body as { retryAfter: number };
+    expect(retryAfter).toBeGreaterThan(890);
+    expect(retryAfter).toBeLessThanOrEqual(900);
+    expect(locked.headers['retry-after']).toBe(String(retryAfter));
+    expect(locked.body).toEqual({ error: 'STEP_UP_LOCKED', retryAfter, retryAfterMs: retryAfter * 1000, methods: ['sign_in'] });
     // Another account is not affected.
     const other = await makeUser();
     await request(app).post('/api/step-up/password').set('Authorization', `Bearer ${other.token}`)

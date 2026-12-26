@@ -6,9 +6,11 @@
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 4px 0 2px;
+  padding: 4px 0 calc(2px + var(--toast-hold, 0px));
   scrollbar-gutter: stable;
 }
+/* Nothing to scroll yet: the words stand in the middle of what one sees. */
+.messages-area:has(.msg-state) { scrollbar-gutter: auto; }
 .channel-welcome { padding: 60px 24px 20px; text-align: center; }
 .welcome-icon {
   display: grid;
@@ -109,6 +111,7 @@
   cursor: pointer; font: inherit; font-size: 17px;
   transition: color var(--duration-fast), background var(--duration-fast), transform var(--duration-fast), opacity var(--duration-fast);
 }
+.msg-input-btn svg { width: 20px; height: 20px; flex: none; }
 .msg-input-btn:hover:not(:disabled):not([aria-disabled="true"]) { color: var(--text-1); background: var(--bg-5); }
 .msg-input-btn[aria-disabled="true"] { cursor: not-allowed; opacity: .38; }
 /* send btn — smooth enabled/disabled + hover glow */
@@ -125,7 +128,7 @@
 .msg-input-btn.send.sending { opacity: 0.5; cursor: not-allowed; transform: none; }
 .msg-input-btn.send.send-has-content { color: var(--brand); background: var(--brand-subtle); filter: none; }
 textarea.msg-input { flex: 1; min-width: 0; min-height: 38px; max-height: 180px; padding: 9px 4px; resize: none; border: none; outline: none; background: transparent; color: var(--text-1); font-family: inherit; font-size: 14px; line-height: 1.45; box-shadow: none !important; }
-textarea.msg-input::placeholder { color: var(--text-3); }
+textarea.msg-input::placeholder { color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 textarea.msg-input:disabled { cursor: not-allowed; opacity: .65; }
 
 /* MEMBER LIST */

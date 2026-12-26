@@ -2492,3 +2492,678 @@ D20-03-09	Geliştirme kuralları	Büyük ve tutarlı geliştirme paketleriyle ç
 D20-03-10	Geliştirme kuralları	Sonuçları, ölçümleri, commitleri ve kalan eksikleri Türkçe raporla.	unchecked	MR-14R			
 D20-03-11	Geliştirme kuralları	Bu küçük arayüz düzeltmelerinden sonra görsel ayrıntılar üzerinde gereksiz zaman harcama. Medya motorunu geliştir ve ardından önceki bütün P7–P10 gereksinimlerine, Marketplace, native istemci, güvenlik, performans ve diğer Bridge modüllerine kesintisiz devam et.	unchecked	MR-14R			
 D20-03-12	Geliştirme kuralları	Bu yönergeyi ana geliştirme belgelerine kaydet. Önceki hiçbir yönergeyi iptal etme.	unchecked	MR-14R			
+D21-01-01	Authentication screens and development continuity / Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir	Giriş kartındaki aşırı yoğun gölgeyi azalt.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-02	Authentication screens and development continuity / Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir	Bridge'in özgün logosunu ve marka kimliğini güçlendir.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-03	Authentication screens and development continuity / Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir	Arka planı daha sade, modern ve profesyonel hale getir.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-04	Authentication screens and development continuity / Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir	Kullanıcı adı ve parola alanlarının görsel tutarlılığını artır.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-05	Authentication screens and development continuity / Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir	Parola gösterme ve gizleme seçeneği ekle.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-06	Authentication screens and development continuity / Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir	Caps Lock uyarısı ekle.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-07	Authentication screens and development continuity / Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir	Passkey ile giriş deneyimini iyileştir.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-08	Authentication screens and development continuity / Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir	Giriş, kayıt, parola kurtarma ve hesap doğrulama ekranlarında ortak tasarım sistemi kullan.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-09	Authentication screens and development continuity / Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir	Desteklenen bütün temaları ve 10 dili giriş ekranına da uygula.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-10	Authentication screens and development continuity / Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir	Giriş yapmadan dil ve tema değiştirilebilmesini sağla.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-11	Authentication screens and development continuity / Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir	Klavye navigasyonu, ekran okuyucu, otomatik doldurma ve parola yöneticisi uyumluluğunu doğrula.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-12	Authentication screens and development continuity / Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir	Hatalı giriş, bağlantı kesintisi, sunucu erişim sorunu ve yüklenme durumlarını anlaşılır şekilde göster.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-13	Authentication screens and development continuity / Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir	Hesap bilgilerinin ifşa edilmesini önleyen mevcut güvenlik mekanizmalarını koru.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-14	Authentication screens and development continuity / Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir	Küçük ekranlarda, HiDPI ve farklı pencere boyutlarında taşma oluşmasını önle.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-15	Authentication screens and development continuity / Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir	Gerçek uygulama üzerinden görsel doğrulama yap.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-16	Authentication screens and development continuity	Rust + GPUI mimarisini ve mevcut performans hedeflerini koru.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-17	Authentication screens and development continuity	Bu küçük görsel iyileştirmeler nedeniyle medya motoru geliştirmesini durdurma. Donanımsal H.264, H.265, AV1, VP8 ve VP9 karşılaştırmalarına, 4K ve 8K yayın desteğine, yüksek FPS, zero-copy, sistem sesi ve çoklu yayın optimizasyonlarına devam et.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-18	Authentication screens and development continuity	Chromium ile gerçek istemciler arası H.264 doğrulamasını tamamla. Firefox ve WebKit uyumluluğunu da denetle.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-19	Authentication screens and development continuity	Önceki 20 yönergenin tamamı geçerlidir. Bu ek yönergeyi 21 numaralı yönerge olarak ana geliştirme belgelerine kaydet.	unchecked	MR-6U MR-13 MR-P8			
+D21-01-20	Authentication screens and development continuity	MEDIA-11 kabul koşullarını gevşetme. Rutin geliştirme kararlarında tekrar onay bekleme. Büyük ve tutarlı paketlerle ilerle. Sonuçları Türkçe raporla.	unchecked	MR-6U MR-13 MR-P8			
+D22-01-01	Görsel tasarım	Açık ve koyu temadaki metin, buton, kenarlık ve arka plan kontrastlarını WCAG 2.2 AA kriterlerine göre iyileştir.	unchecked	MR-6U MR-13			
+D22-01-02	Görsel tasarım	Ana butonların metin rengini tema bazında uygun kontrastla belirle.	unchecked	MR-6U MR-13			
+D22-01-03	Görsel tasarım	Hover, pressed, focus, disabled ve loading durumlarını tutarlı hale getir.	unchecked	MR-6U MR-13			
+D22-01-04	Görsel tasarım	Form alanlarının hizalamasını, boşluklarını ve tipografisini düzenle.	unchecked	MR-6U MR-13			
+D22-01-05	Görsel tasarım	Giriş ve hesap oluşturma sekmeleri arasındaki geçişleri iyileştir.	unchecked	MR-6U MR-13			
+D22-01-06	Görsel tasarım	Köprü çiziminin farklı ekran boyutlarında doğru ölçeklenmesini sağla.	unchecked	MR-6U MR-13			
+D22-01-07	Görsel tasarım	Dil ve tema seçicilerinin yerleşimini iyileştir.	unchecked	MR-6U MR-13			
+D22-01-08	Görsel tasarım	Gereksiz animasyonlardan ve ağır görsel efektlerden kaçın.	unchecked	MR-6U MR-13			
+D22-01-09	Görsel tasarım	Bridge'in mevcut tasarım tokenlarını kullan.	unchecked	MR-6U MR-13			
+D22-02-01	Responsive tasarım	Küçük ve büyük pencere boyutlarını destekle.	unchecked	MR-6U MR-13			
+D22-02-02	Responsive tasarım	720p, 1080p, 1440p ve 4K ekranlarda doğrula.	unchecked	MR-6U MR-13			
+D22-02-03	Responsive tasarım	Retina ve farklı DPI ölçeklendirmelerini destekle.	unchecked	MR-6U MR-13			
+D22-02-04	Responsive tasarım	Dikey ve yatay pencere boyutlarında taşmaları engelle.	unchecked	MR-6U MR-13			
+D22-02-05	Responsive tasarım	Hata mesajları veya ek doğrulama alanları açıldığında formun kontrolsüz şekilde hareket etmesini önle.	unchecked	MR-6U MR-13			
+D22-02-06	Responsive tasarım	Büyük yazı boyutlarında hiçbir işlevin erişilemez kalmamasını sağla.	unchecked	MR-6U MR-13			
+D22-03-01	Giriş deneyimi	Kullanıcı adı ve parola otomatik doldurma desteğini doğrula.	unchecked	MR-6U MR-13			
+D22-03-02	Giriş deneyimi	İşletim sistemi parola yöneticileriyle uyumluluğu sağla.	unchecked	MR-6U MR-13			
+D22-03-03	Giriş deneyimi	Caps Lock uyarısı ekle.	unchecked	MR-6U MR-13			
+D22-03-04	Giriş deneyimi	Parola gösterme ve gizleme kontrolünü iyileştir.	unchecked	MR-6U MR-13			
+D22-03-05	Giriş deneyimi	Enter ile giriş ve Tab ile eksiksiz klavye navigasyonu sağla.	unchecked	MR-6U MR-13			
+D22-03-06	Giriş deneyimi	Giriş sırasında yüklenme göstergesi göster.	unchecked	MR-6U MR-13			
+D22-03-07	Giriş deneyimi	Tekrarlanan giriş isteklerini engelle.	unchecked	MR-6U MR-13			
+D22-03-08	Giriş deneyimi	Bağlantı hatası, sunucu erişilemezliği, zaman aşımı ve geçersiz kimlik bilgilerini uygun şekilde yönet.	unchecked	MR-6U MR-13			
+D22-03-09	Giriş deneyimi	Kullanıcıya ait hesabın varlığını açığa çıkarmayan hata mesajları kullan.	unchecked	MR-6U MR-13			
+D22-03-10	Giriş deneyimi	Başarısız girişten sonra kullanıcının gereksiz yere bütün formu yeniden doldurmasını önle.	unchecked	MR-6U MR-13			
+D22-04-01	Hesap oluşturma	Kullanıcı adı, e-posta ve parola doğrulamalarını iyileştir.	unchecked	MR-6U MR-13			
+D22-04-02	Hesap oluşturma	Parola güvenlik seviyesini anlaşılır biçimde göster.	unchecked	MR-6U MR-13			
+D22-04-03	Hesap oluşturma	Gereksiz veya güncelliğini yitirmiş parola kuralları uygulama.	unchecked	MR-6U MR-13			
+D22-04-04	Hesap oluşturma	E-posta doğrulama, yeniden gönderme ve süre aşımı senaryolarını tamamla.	unchecked	MR-6U MR-13			
+D22-04-05	Hesap oluşturma	Kullanım koşulları ve gizlilik politikası bağlantılarını ekle veya mevcut olanları doğrula.	unchecked	MR-6U MR-13			
+D22-04-06	Hesap oluşturma	Pazarlama izinlerini zorunlu tutma.	unchecked	MR-6U MR-13			
+D22-04-07	Hesap oluşturma	Kayıt tamamlandıktan sonraki kullanıcı deneyimini ve ilk kurulum akışını iyileştir.	unchecked	MR-6U MR-13			
+D22-05-01	Passkey ve modern kimlik doğrulama	Passkey girişinin yalnızca görsel bir butondan ibaret olmadığını doğrula.	unchecked	MR-13			
+D22-05-02	Passkey ve modern kimlik doğrulama	Türkçe arayüzde anlaşılır bir geçiş anahtarı terminolojisi kullan.	unchecked	MR-13			
+D22-05-03	Passkey ve modern kimlik doğrulama	Windows Hello, macOS Touch ID ve desteklenen fiziksel güvenlik anahtarlarını gerçek platform yeteneklerine göre destekle.	unchecked	MR-13			
+D22-05-04	Passkey ve modern kimlik doğrulama	Passkey oluşturma, giriş, iptal, kaldırma ve kurtarma senaryolarını test et.	unchecked	MR-13			
+D22-05-05	Passkey ve modern kimlik doğrulama	Desteklenmeyen cihazlarda anlaşılır alternatif giriş yöntemleri sun.	unchecked	MR-13			
+D22-05-06	Passkey ve modern kimlik doğrulama	WebAuthn/FIDO2 güvenlik gereksinimlerini koru.	unchecked	MR-13			
+D22-05-07	Passkey ve modern kimlik doğrulama	Kimlik doğrulama güvenliğini kolaylık uğruna zayıflatma.	unchecked	MR-13			
+D22-06-01	İki faktörlü doğrulama ve hesap kurtarma	Mevcut 2FA sistemini incele ve eksiklerini tamamla.	unchecked	MR-13			
+D22-06-02	İki faktörlü doğrulama ve hesap kurtarma	TOTP, desteklenen güvenlik anahtarları ve kurtarma kodlarını doğrula.	unchecked	MR-13			
+D22-06-03	İki faktörlü doğrulama ve hesap kurtarma	Şifre sıfırlama akışını baştan sona test et.	unchecked	MR-13			
+D22-06-04	İki faktörlü doğrulama ve hesap kurtarma	Süresi dolmuş veya daha önce kullanılmış kurtarma bağlantılarını güvenli şekilde reddet.	unchecked	MR-13			
+D22-06-05	İki faktörlü doğrulama ve hesap kurtarma	Hassas hesap değişikliklerinde yeniden kimlik doğrulama uygula.	unchecked	MR-13			
+D22-06-06	İki faktörlü doğrulama ve hesap kurtarma	Aktif oturumların ve güvenilir cihazların yönetimini doğrula.	unchecked	MR-13			
+D22-06-07	İki faktörlü doğrulama ve hesap kurtarma	Hesap kurtarma işlemlerinin mevcut E2EE anahtar güvenliğini bozmamasını sağla.	unchecked	MR-13			
+D22-07-01	Güvenlik sertleştirmesi	Brute-force ve credential stuffing koruması.	unchecked	MR-13			
+D22-07-02	Güvenlik sertleştirmesi	Risk bazlı giriş denetimleri ve uygun rate limiting.	unchecked	MR-13			
+D22-07-03	Güvenlik sertleştirmesi	Kullanıcı adı ve e-posta enumeration koruması.	unchecked	MR-13			
+D22-07-04	Güvenlik sertleştirmesi	Session fixation, replay ve token hırsızlığına karşı koruma.	unchecked	MR-13			
+D22-07-05	Güvenlik sertleştirmesi	Güvenli token yenileme ve iptal mekanizmaları.	unchecked	MR-13			
+D22-07-06	Güvenlik sertleştirmesi	Eş zamanlı giriş ve oturum yenileme yarış koşullarının kontrolü.	unchecked	MR-13			
+D22-07-07	Güvenlik sertleştirmesi	Platformun güvenli kimlik bilgisi depolama mekanizmalarının kullanılması.	unchecked	MR-13			
+D22-07-08	Güvenlik sertleştirmesi	Parolaların, tokenların ve kurtarma kodlarının loglara yazılmasının engellenmesi.	unchecked	MR-13			
+D22-07-09	Güvenlik sertleştirmesi	Hassas verilerin hata raporlarına veya telemetriye sızmasının engellenmesi.	unchecked	MR-13			
+D22-07-10	Güvenlik sertleştirmesi	Mevcut güvenlik mimarisini, E2EE sistemini ve gizlilik garantilerini koru.	unchecked	MR-13			
+D22-08-01	Tema ve kişiselleştirme	Açık, koyu ve sistem temasını destekle.	unchecked	MR-6U MR-13			
+D22-08-02	Tema ve kişiselleştirme	İşletim sistemi tema değişikliklerine doğru tepki ver.	unchecked	MR-6U MR-13			
+D22-08-03	Tema ve kişiselleştirme	Giriş öncesindeki tema ve dil tercihlerini yerel olarak sakla.	unchecked	MR-6U MR-13			
+D22-08-04	Tema ve kişiselleştirme	Giriş ekranını mevcut Appearance Studio mimarisiyle uyumlu hale getir.	unchecked	MR-6U MR-13			
+D22-08-05	Tema ve kişiselleştirme	Yüksek kontrast ve azaltılmış hareket tercihlerini destekle.	unchecked	MR-6U MR-13			
+D22-08-06	Tema ve kişiselleştirme	Desteklenen bütün dillerde metin taşmalarını ve çeviri eksikliklerini kontrol et.	unchecked	MR-6U MR-13			
+D22-09-01	Erişilebilirlik	Ekran okuyucu desteği.	unchecked	MR-6U MR-13			
+D22-09-02	Erişilebilirlik	Anlamlı erişilebilirlik etiketleri.	unchecked	MR-6U MR-13			
+D22-09-03	Erişilebilirlik	Klavyeyle tam kullanım.	unchecked	MR-6U MR-13			
+D22-09-04	Erişilebilirlik	Görünür ve tutarlı odak göstergeleri.	unchecked	MR-6U MR-13			
+D22-09-05	Erişilebilirlik	Hata mesajlarının ekran okuyucular tarafından duyurulması.	unchecked	MR-6U MR-13			
+D22-09-06	Erişilebilirlik	Yalnızca renge dayanmayan hata ve başarı göstergeleri.	unchecked	MR-6U MR-13			
+D22-09-07	Erişilebilirlik	Windows Narrator, macOS VoiceOver ve Linux Orca ile uygun platform doğrulamaları.	unchecked	MR-6U MR-13			
+D22-10-01	Performans ve mimari	Masaüstünde Rust + GPUI ana mimarisini koru.	unchecked	MR-9 MR-6U			
+D22-10-02	Performans ve mimari	Yeni Electron bağımlılığı veya Electron'a özel özellik ekleme.	unchecked	MR-9 MR-6U			
+D22-10-03	Performans ve mimari	Web ve mobil istemcilerde mevcut mimariyi koruyarak işlevsel eşdeğerlik sağla.	unchecked	MR-9 MR-6U			
+D22-10-04	Performans ve mimari	Gereksiz ağ isteklerini, yeniden çizimleri ve bellek tahsislerini azalt.	unchecked	MR-9 MR-6U			
+D22-10-05	Performans ve mimari	Boştaki giriş ekranının sürekli GPU veya CPU kullanmasını engelle.	unchecked	MR-9 MR-6U			
+D22-10-06	Performans ve mimari	Ağır animasyonlar ve gereksiz arka plan işlemleri ekleme.	unchecked	MR-9 MR-6U			
+D22-10-07	Performans ve mimari	Mevcut Bridge performans hedeflerini koru.	unchecked	MR-9 MR-6U			
+D22-10-08	Performans ve mimari	Optimizasyonları gerçek ölçümlerle karşılaştır.	unchecked	MR-9 MR-6U			
+D22-11-01	Test ve kabul kriterleri / Aşağıdaki senaryoları gerçek istemci ve sunucu üzerinden doğrula	Başarılı ve başarısız giriş.	unchecked	MR-14R			
+D22-11-02	Test ve kabul kriterleri / Aşağıdaki senaryoları gerçek istemci ve sunucu üzerinden doğrula	Hesap oluşturma ve e-posta doğrulama.	unchecked	MR-14R			
+D22-11-03	Test ve kabul kriterleri / Aşağıdaki senaryoları gerçek istemci ve sunucu üzerinden doğrula	Passkey ve 2FA.	unchecked	MR-14R			
+D22-11-04	Test ve kabul kriterleri / Aşağıdaki senaryoları gerçek istemci ve sunucu üzerinden doğrula	Şifre sıfırlama ve hesap kurtarma.	unchecked	MR-14R			
+D22-11-05	Test ve kabul kriterleri / Aşağıdaki senaryoları gerçek istemci ve sunucu üzerinden doğrula	İnternet bağlantısının kesilmesi ve yeniden gelmesi.	unchecked	MR-14R			
+D22-11-06	Test ve kabul kriterleri / Aşağıdaki senaryoları gerçek istemci ve sunucu üzerinden doğrula	Sunucu hataları ve zaman aşımı.	unchecked	MR-14R			
+D22-11-07	Test ve kabul kriterleri / Aşağıdaki senaryoları gerçek istemci ve sunucu üzerinden doğrula	Eş zamanlı giriş istekleri.	unchecked	MR-14R			
+D22-11-08	Test ve kabul kriterleri / Aşağıdaki senaryoları gerçek istemci ve sunucu üzerinden doğrula	Açık, koyu ve sistem temaları.	unchecked	MR-14R			
+D22-11-09	Test ve kabul kriterleri / Aşağıdaki senaryoları gerçek istemci ve sunucu üzerinden doğrula	Farklı pencere boyutları ve DPI değerleri.	unchecked	MR-14R			
+D22-11-10	Test ve kabul kriterleri / Aşağıdaki senaryoları gerçek istemci ve sunucu üzerinden doğrula	Klavye ve ekran okuyucu kullanımı.	unchecked	MR-14R			
+D22-11-11	Test ve kabul kriterleri / Aşağıdaki senaryoları gerçek istemci ve sunucu üzerinden doğrula	Windows, macOS, Linux, web ve desteklenen mobil platformlar.	unchecked	MR-14R			
+D22-11-12	Test ve kabul kriterleri	Gerçek ekran görüntüleri al ve görsel regresyon testleri oluştur. Mock veya simülasyon sonuçlarını gerçek platform doğrulaması olarak sunma. Çalışmayan kontrolleri tamamlanmış gösterme.	unchecked	MR-14R			
+D22-12-01	Çalışma talimatları	Önce mevcut uygulamayı incele; zaten doğru çalışan özellikleri gereksiz yere yeniden yazma.	unchecked	MR-14R			
+D22-12-02	Çalışma talimatları	Eksiklikleri yalnızca belgelemekle kalma, gerçekten gider.	unchecked	MR-14R			
+D22-12-03	Çalışma talimatları	Bu yönergeyi mevcut ana geliştirme planına ekle.	unchecked	MR-14R			
+D22-12-04	Çalışma talimatları	Önceki yönergeleri ve geliştirme hedeflerini iptal etme.	unchecked	MR-14R			
+D22-12-05	Çalışma talimatları	Tek aktif geliştirme dalı üzerinden ilerle.	unchecked	MR-14R			
+D22-12-06	Çalışma talimatları	Mevcut test ve güvenlik eşiklerini düşürme.	unchecked	MR-14R			
+D22-12-07	Çalışma talimatları	Testleri geçmek için kontrolleri devre dışı bırakma.	unchecked	MR-14R			
+D22-12-08	Çalışma talimatları	Normal geliştirme, test, commit ve doğrulama işlemlerinde sürekli onay isteme.	unchecked	MR-14R			
+D22-12-09	Çalışma talimatları	Gerçek işletim sistemi izinleri, ücretli işlemler, yıkıcı değişiklikler veya kritik mimari kararlar gerektiğinde kullanıcıya danış.	unchecked	MR-14R			
+D22-12-10	Çalışma talimatları	Tamamlanan işleri, ölçüm sonuçlarını ve kalan eksiklikleri Türkçe raporla.	unchecked	MR-14R			
+D22-12-11	Çalışma talimatları	Bu paketi tamamladıktan sonra Bridge'in mevcut P7–P10 ana geliştirme yol haritasına kaldığın yerden devam et. MEDIA-11 ve diğer açık kabul maddelerini yeterli gerçek doğrulama olmadan kapatma.	unchecked	MR-14R			
+D23-01-01	Giriş ve kayıt ekranı	Yeni Bridge logosunu ve köprü temalı arka planı koru.	unchecked	MR-6U MR-13			
+D23-01-02	Giriş ve kayıt ekranı	Giriş ve kayıt kartlarının boyutunu pencere yüksekliğine göre otomatik ayarla.	unchecked	MR-6U MR-13			
+D23-01-03	Giriş ve kayıt ekranı	Kayıt ekranının alt kısmının kesilmesini önle.	unchecked	MR-6U MR-13			
+D23-01-04	Giriş ve kayıt ekranı	Gerektiğinde düzgün kaydırma desteği sağla.	unchecked	MR-6U MR-13			
+D23-01-05	Giriş ve kayıt ekranı	Sign In ve Create Account sekmelerindeki düşük renk kontrastını düzelt.	unchecked	MR-6U MR-13			
+D23-01-06	Giriş ve kayıt ekranı	Aktif, pasif, odaklanılmış ve devre dışı bileşenleri görsel olarak ayır.	unchecked	MR-6U MR-13			
+D23-01-07	Giriş ve kayıt ekranı	Giriş, kayıt, parola kurtarma ve e-posta doğrulama ekranlarında ortak tasarım sistemi kullan.	unchecked	MR-6U MR-13			
+D23-01-08	Giriş ve kayıt ekranı	Parola güç göstergesini daha açıklayıcı hale getir.	unchecked	MR-6U MR-13			
+D23-01-09	Giriş ve kayıt ekranı	Caps Lock uyarısını ve parola gösterme/gizleme özelliğini doğrula.	unchecked	MR-6U MR-13			
+D23-01-10	Giriş ve kayıt ekranı	Giriş yapmadan tema ve dil değiştirilebilmesini sağla.	unchecked	MR-6U MR-13			
+D23-01-11	Giriş ve kayıt ekranı	Yüklenme, başarılı işlem, hatalı giriş ve bağlantı kesintisi durumlarını düzgün göster.	unchecked	MR-6U MR-13			
+D23-01-12	Giriş ve kayıt ekranı	Klavye navigasyonu, ekran okuyucu, otomatik doldurma ve parola yöneticisi uyumluluğunu doğrula.	unchecked	MR-6U MR-13			
+D23-02-01	Passkey arayüzü	Son ekran görüntüsündeki Rename, Remove ve Add a passkey düğmeleri biçimlendirilmemiş varsayılan tarayıcı düğmeleri gibi görünüyor. Bu sorunu gider.	unchecked	MR-13			
+D23-02-02	Passkey arayüzü	Bütün düğmeleri Bridge'in ortak tasarım bileşenlerine geçir.	unchecked	MR-13			
+D23-02-03	Passkey arayüzü	Her Passkey için düzenli bir cihaz kartı oluştur.	unchecked	MR-13			
+D23-02-04	Passkey arayüzü	Cihaz adı, oluşturulma tarihi ve son kullanım tarihini göster.	unchecked	MR-13			
+D23-02-05	Passkey arayüzü	Desteklenen doğrulayıcı türlerini doğru şekilde belirt.	unchecked	MR-13			
+D23-02-06	Passkey arayüzü	Passkey ekleme, yeniden adlandırma ve kaldırma işlemlerini tutarlı hale getir.	unchecked	MR-13			
+D23-02-07	Passkey arayüzü	Kaldırma işleminde güvenli onay ve gerektiğinde yeniden kimlik doğrulama iste.	unchecked	MR-13			
+D23-02-08	Passkey arayüzü	Kullanıcının son erişim yöntemini yanlışlıkla kaldırarak hesabına erişimini kaybetmesini önle.	unchecked	MR-13			
+D23-02-09	Passkey arayüzü	Birden fazla Passkey kullanımını destekle.	unchecked	MR-13			
+D23-02-10	Passkey arayüzü	Başarılı ve başarısız işlemleri anlaşılır bildirimlerle göster.	unchecked	MR-13			
+D23-02-11	Passkey arayüzü	WebAuthn ve Passkey güvenlik kontrollerini uçtan uca doğrula.	unchecked	MR-13			
+D23-03-01	Güvenlik ayarları tasarımı	Ayarlar penceresindeki aşırı yoğun gölgeyi azalt.	unchecked	MR-6U MR-13			
+D23-03-02	Güvenlik ayarları tasarımı	Sağ taraftaki gereksiz boş alanı gider.	unchecked	MR-6U MR-13			
+D23-03-03	Güvenlik ayarları tasarımı	İçerik genişliğini pencere boyutuna göre dinamik ayarla.	unchecked	MR-6U MR-13			
+D23-03-04	Güvenlik ayarları tasarımı	Güvenlik bölümlerini tutarlı kartlar ve başlıklarla düzenle.	unchecked	MR-6U MR-13			
+D23-03-05	Güvenlik ayarları tasarımı	Güvenlik geçmişini simgeler, işlem türleri ve okunabilir zaman bilgileriyle göster.	unchecked	MR-6U MR-13			
+D23-03-06	Güvenlik ayarları tasarımı	Uzun güvenlik geçmişlerinde sayfalama veya verimli listeleme kullan.	unchecked	MR-6U MR-13			
+D23-03-07	Güvenlik ayarları tasarımı	Kaydırma alanlarının içerikleri kesmesini önle.	unchecked	MR-6U MR-13			
+D23-03-08	Güvenlik ayarları tasarımı	Ayarlar menüsünün küçük ve büyük pencerelerde düzgün çalışmasını sağla.	unchecked	MR-6U MR-13			
+D23-04-01	İki faktörlü kimlik doğrulama	Mevcut 2FA altyapısını denetle ve eksiklerini tamamla.	unchecked	MR-13			
+D23-04-02	İki faktörlü kimlik doğrulama	TOTP tabanlı doğrulama.	unchecked	MR-13			
+D23-04-03	İki faktörlü kimlik doğrulama	QR kod ve manuel kurulum anahtarı.	unchecked	MR-13			
+D23-04-04	İki faktörlü kimlik doğrulama	Tek kullanımlık kurtarma kodları.	unchecked	MR-13			
+D23-04-05	İki faktörlü kimlik doğrulama	Kurtarma kodlarının güvenli saklanması ve yenilenmesi.	unchecked	MR-13			
+D23-04-06	İki faktörlü kimlik doğrulama	2FA etkinleştirme ve devre dışı bırakma işlemlerinde yeniden kimlik doğrulama.	unchecked	MR-13			
+D23-04-07	İki faktörlü kimlik doğrulama	Tekrar kullanılan doğrulama kodlarının reddedilmesi.	unchecked	MR-13			
+D23-04-08	İki faktörlü kimlik doğrulama	Hatalı denemelere karşı hız sınırlaması.	unchecked	MR-13			
+D23-04-09	İki faktörlü kimlik doğrulama	Güvenli hesap kurtarma senaryoları.	unchecked	MR-13			
+D23-04-10	İki faktörlü kimlik doğrulama	Passkey ve 2FA arasındaki güvenlik politikasının açık ve tutarlı olması.	unchecked	MR-13			
+D23-04-11	İki faktörlü kimlik doğrulama	Güvenlik mekanizmalarını yalnızca arayüz düzeyinde tamamlanmış sayma.	unchecked	MR-13			
+D23-05-01	Cihaz ve oturum yönetimi	Aktif oturumları ve bağlı cihazları göster.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D23-05-02	Cihaz ve oturum yönetimi	Mevcut cihazı belirginleştir.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D23-05-03	Cihaz ve oturum yönetimi	İşletim sistemi, istemci türü ve son etkinlik zamanını göster.	unchecked	MR-13			
+D23-05-04	Cihaz ve oturum yönetimi	Tek bir oturumu veya diğer bütün oturumları sonlandırma desteği sağla.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D23-05-05	Cihaz ve oturum yönetimi	Parola değişikliğinden sonra oturum iptal politikasını doğrula.	unchecked	MR-13			
+D23-05-06	Cihaz ve oturum yönetimi	İptal edilen oturumların erişim ve yenileme token'larını kullanmasını engelle.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D23-05-07	Cihaz ve oturum yönetimi	Şüpheli giriş ve yeni cihaz bildirimlerini mevcut gizlilik politikasına uygun şekilde geliştir.	unchecked	MR-13			
+D23-05-08	Cihaz ve oturum yönetimi	Gereksiz kişisel veri ve cihaz parmak izi toplama.	unchecked	MR-13			
+D23-06-01	Hesap kurtarma ve e-posta güvenliği	Kurtarma e-postası ekleme, değiştirme ve doğrulama süreçlerini tamamla.	unchecked	MR-13			
+D23-06-02	Hesap kurtarma ve e-posta güvenliği	Doğrulanmamış e-postaları hesap kurtarmada kullanma.	unchecked	MR-13			
+D23-06-03	Hesap kurtarma ve e-posta güvenliği	Parola sıfırlama bağlantılarının süreli ve tek kullanımlık olmasını sağla.	unchecked	MR-13			
+D23-06-04	Hesap kurtarma ve e-posta güvenliği	E-posta değiştirme işlemlerinde güvenli yeniden doğrulama uygula.	unchecked	MR-13			
+D23-06-05	Hesap kurtarma ve e-posta güvenliği	Hesap varlığının dışarıdan tespit edilmesini önle.	unchecked	MR-13			
+D23-06-06	Hesap kurtarma ve e-posta güvenliği	E-posta adresi olmayan kullanıcılar için mevcut güvenli kurtarma yöntemlerini açıkça göster.	unchecked	MR-13			
+D23-06-07	Hesap kurtarma ve e-posta güvenliği	Parolaları, doğrulama kodlarını, kurtarma kodlarını ve token'ları loglara yazma.	unchecked	MR-13			
+D23-07-01	Tema, dil ve erişilebilirlik	Mevcut 10 temayı ve 10 dili koru.	unchecked	MR-6U MR-13			
+D23-07-02	Tema, dil ve erişilebilirlik	Giriş, kayıt ve güvenlik ekranlarında bütün temaları doğrula.	unchecked	MR-6U MR-13			
+D23-07-03	Tema, dil ve erişilebilirlik	Çevrilmemiş metinleri ve taşan uzun çevirileri düzelt.	unchecked	MR-6U MR-13			
+D23-07-04	Tema, dil ve erişilebilirlik	Açık ve koyu temalarda yeterli renk kontrastı sağla.	unchecked	MR-6U MR-13			
+D23-07-05	Tema, dil ve erişilebilirlik	HiDPI ve farklı ekran ölçeklendirmelerini destekle.	unchecked	MR-6U MR-13			
+D23-07-06	Tema, dil ve erişilebilirlik	Fare, klavye, dokunmatik ekran ve yardımcı erişilebilirlik teknolojileriyle uyumluluğu doğrula.	unchecked	MR-6U MR-13			
+D23-07-07	Tema, dil ve erişilebilirlik	Appearance Studio ve Control Center ile tasarım tutarlılığını koru.	unchecked	MR-6U MR-13			
+D23-08-01	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Hesap oluşturma ve giriş.	unchecked	MR-14R			
+D23-08-02	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Passkey ile kayıt ve giriş.	unchecked	MR-14R			
+D23-08-03	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Passkey ekleme, adlandırma ve kaldırma.	unchecked	MR-14R			
+D23-08-04	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Parola değiştirme ve sıfırlama.	unchecked	MR-14R			
+D23-08-05	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Kurtarma e-postası doğrulama.	unchecked	MR-14R			
+D23-08-06	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	2FA ve kurtarma kodları.	unchecked	MR-14R			
+D23-08-07	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Oturum iptali.	unchecked	MR-14R			
+D23-08-08	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Bağlantı kesintisi ve yeniden bağlantı.	unchecked	MR-14R			
+D23-08-09	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Yetkisiz hesap erişimi girişimlerinin reddedilmesi.	unchecked	MR-14R			
+D23-08-10	Güvenlik ve regresyon doğrulaması / Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula	Tekrar kullanılan veya süresi dolmuş kimlik doğrulama verilerinin reddedilmesi.	unchecked	MR-14R			
+D23-08-11	Güvenlik ve regresyon doğrulaması	Rust + GPUI yerel istemcisi ile mevcut web ve mobil istemciler arasındaki güvenlik ve işlev tutarlılığını koru. Chromium, Firefox ve WebKit üzerinde ilgili web akışlarını doğrula.	unchecked	MR-14R			
+D23-09-01	Geliştirme kuralları	Rust + GPUI mimarisini koru.	unchecked	MR-14R			
+D23-09-02	Geliştirme kuralları	Electron veya gereksiz WebView bağımlılığı ekleme.	unchecked	MR-14R			
+D23-09-03	Geliştirme kuralları	Mevcut güvenlik, gizlilik ve E2EE gereksinimlerini gevşetme.	unchecked	MR-14R			
+D23-09-04	Geliştirme kuralları	Yeni güvenlik açıkları veya gereksiz bağımlılıklar oluşturma.	unchecked	MR-14R			
+D23-09-05	Geliştirme kuralları	Testleri silme, zayıflatma veya uyarıları gizleme.	unchecked	MR-14R			
+D23-09-06	Geliştirme kuralları	Sıfır hata, sıfır uyarı ve sıfır gerekçesiz test atlama hedefini koru.	unchecked	MR-14R			
+D23-09-07	Geliştirme kuralları	Ara aşamalarda hedefli testlerle ilerle.	unchecked	MR-14R			
+D23-09-08	Geliştirme kuralları	Her küçük değişiklik için kapsamlı CI başlatma.	unchecked	MR-14R			
+D23-09-09	Geliştirme kuralları	Paket sonunda kapsamlı regresyon ve CI doğrulaması gerçekleştir.	unchecked	MR-14R			
+D23-09-10	Geliştirme kuralları	Önceki ve sonraki ekran görüntülerini karşılaştır.	unchecked	MR-14R			
+D23-09-11	Geliştirme kuralları	Eklenen ve silinen kod satırlarını dil bazında raporla.	unchecked	MR-14R			
+D23-09-12	Geliştirme kuralları	Gerçek donanım veya platform erişimi gerektiren doğrulama engellerini açıkça belirt.	unchecked	MR-14R			
+D23-09-13	Geliştirme kuralları	Bu yönergeyi ana geliştirme belgelerine sıradaki ek yönerge olarak kaydet.	unchecked	MR-14R			
+D23-09-14	Geliştirme kuralları	Bu iyileştirmeler nedeniyle medya motoru geliştirmesini durdurma. 4K, 8K, yüksek FPS, donanımsal codec, zero-copy, sistem sesi, 16 eşzamanlı yayın, MEDIA-11 ve P7–P10 yol haritasındaki bütün mevcut gereksinimlere devam et.	unchecked	MR-14R			
+D23-09-15	Geliştirme kuralları	Rutin kararlar için tekrar onay bekleme. Büyük ve tutarlı geliştirme paketleriyle ilerle. Sonuçları Türkçe raporla.	unchecked	MR-14R			
+D24-01-01	Oturum ve cihaz yönetimi	Mevcut oturumu her zaman listenin en üstünde göster.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D24-01-02	Oturum ve cihaz yönetimi	Diğer oturumları son etkinlik zamanına göre sırala.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D24-01-03	Oturum ve cihaz yönetimi	Bilgisayar, telefon, tablet, tarayıcı ve yerel istemciler için uygun simgeler kullan.	unchecked	MR-13			
+D24-01-04	Oturum ve cihaz yönetimi	Unknown app durumlarını mümkün olduğunca doğru tanımla; bilinmeyen bilgileri uydurma.	unchecked	MR-13			
+D24-01-05	Oturum ve cihaz yönetimi	İşletim sistemi, istemci türü, giriş tarihi ve son etkinlik zamanını göster.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D24-01-06	Oturum ve cihaz yönetimi	Göreceli zaman gösterimini ve tam tarih bilgisini destekle.	unchecked	MR-13			
+D24-01-07	Oturum ve cihaz yönetimi	Yaklaşık konum bilgisi sunulacaksa isteğe bağlı, gizlilik odaklı ve doğruluk sınırları belirtilmiş olsun.	unchecked	MR-13			
+D24-01-08	Oturum ve cihaz yönetimi	Oturum sonlandırıldığında listeyi anında güncelle.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D24-01-09	Oturum ve cihaz yönetimi	Cihazlar ve güvenlik bölümleri arasındaki gereksiz tekrarları gider.	unchecked	MR-13			
+D24-02-01	Güvenlik geçmişi ve bildirimleri	Başarılı girişleri, yeni cihazları, parola değişikliklerini, Passkey değişikliklerini, 2FA değişikliklerini ve oturum iptallerini gösteren güvenlik geçmişi oluştur veya mevcut sistemi tamamla.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D24-02-02	Güvenlik geçmişi ve bildirimleri	Yeni cihazdan giriş ve şüpheli hesap etkinlikleri için güvenlik bildirimleri sağla.	unchecked	MR-13			
+D24-02-03	Güvenlik geçmişi ve bildirimleri	Kullanıcının tanımadığı oturumları kolayca sonlandırmasını sağla.	unchecked	MR-13			
+D24-02-04	Güvenlik geçmişi ve bildirimleri	Güvenlik kayıtlarında parola, token, kurtarma kodu veya gereksiz kişisel veri saklama.	unchecked	MR-13			
+D24-02-05	Güvenlik geçmişi ve bildirimleri	Bildirim ve güvenlik kayıtlarının saklama politikalarını mevcut gizlilik mimarisiyle uyumlu hale getir.	unchecked	MR-13			
+D24-03-01	Kritik güvenlik işlemleri	Tüm cihazlardan çıkış, diğer oturumları sonlandırma ve kimlik doğrulama yöntemlerini kaldırma işlemlerinde uygun onay mekanizmaları kullan.	tested	MR-13	client/js/core/settings/tabs/SessionsPart.svelte	e2e/tests/cross-browser-account.spec.ts	
+D24-03-02	Kritik güvenlik işlemleri	Hassas işlemlerde gerektiğinde yeniden kimlik doğrulama iste.	unchecked	MR-13			
+D24-03-03	Kritik güvenlik işlemleri	Oturum iptalinin erişim tokenlarına, yenileme tokenlarına, WebSocket bağlantılarına ve bildirim aboneliklerine doğru şekilde yansımasını doğrula.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D24-03-04	Kritik güvenlik işlemleri	Eş zamanlı oturum yenileme ve iptal işlemlerindeki yarış koşullarını test et.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D24-03-05	Kritik güvenlik işlemleri	Kullanıcının yanlışlıkla hesabına erişimini tamamen kaybetmesini önle.	unchecked	MR-13			
+D24-03-06	Kritik güvenlik işlemleri	Mevcut E2EE ve anahtar yönetimi güvenliğini koru.	unchecked	MR-13			
+D24-04-01	Passkey, 2FA ve hesap kurtarma	Passkey ekleme, adlandırma, listeleme ve kaldırma işlemlerini tamamla.	unchecked	MR-13			
+D24-04-02	Passkey, 2FA ve hesap kurtarma	TOTP ve desteklenen güvenlik anahtarlarının yönetimini doğrula.	unchecked	MR-13			
+D24-04-03	Passkey, 2FA ve hesap kurtarma	Kurtarma kodlarının güvenli oluşturulması, yenilenmesi ve tek kullanımlık olmasını sağla.	unchecked	MR-13			
+D24-04-04	Passkey, 2FA ve hesap kurtarma	Parola değiştirme ve hesap kurtarma işlemlerini gerçek sunucu üzerinden doğrula.	unchecked	MR-13			
+D24-04-05	Passkey, 2FA ve hesap kurtarma	Desteklenen platformlarda işletim sisteminin güvenli kimlik doğrulama mekanizmalarını kullan.	unchecked	MR-13			
+D24-04-06	Passkey, 2FA ve hesap kurtarma	Çalışmayan veya desteklenmeyen özellikleri çalışıyormuş gibi gösterme.	unchecked	MR-13			
+D24-05-01	Son arayüz iyileştirmeleri	Güvenlik panelindeki görsel hiyerarşiyi, boşlukları ve hizalamaları iyileştir.	unchecked	MR-6U MR-13			
+D24-05-02	Son arayüz iyileştirmeleri	Uzun oturum listelerinde performanslı kaydırma sağla.	unchecked	MR-6U MR-13			
+D24-05-03	Son arayüz iyileştirmeleri	Küçük pencerelerde ve yüksek DPI değerlerinde taşmaları engelle.	unchecked	MR-6U MR-13			
+D24-05-04	Son arayüz iyileştirmeleri	Açık, koyu, sistem ve yüksek kontrast temalarını doğrula.	unchecked	MR-6U MR-13			
+D24-05-05	Son arayüz iyileştirmeleri	Butonların hover, focus, pressed, loading ve disabled durumlarını tamamla.	unchecked	MR-6U MR-13			
+D24-05-06	Son arayüz iyileştirmeleri	Başarı ve hata bildirimlerini tutarlı hale getir.	unchecked	MR-6U MR-13			
+D24-05-07	Son arayüz iyileştirmeleri	Klavye navigasyonu ve ekran okuyucu desteğini doğrula.	unchecked	MR-6U MR-13			
+D24-05-08	Son arayüz iyileştirmeleri	Desteklenen bütün dillerde eksik çevirileri ve metin taşmalarını gider.	unchecked	MR-6U MR-13			
+D24-05-09	Son arayüz iyileştirmeleri	Mevcut giriş ekranını gereksiz yere yeniden tasarlama.	unchecked	MR-6U MR-13			
+D24-06-01	Mimari, performans ve doğrulama	Masaüstünde Rust + GPUI ana mimarisini koru.	unchecked	MR-14R			
+D24-06-02	Mimari, performans ve doğrulama	Electron'a yeni özellik veya bağımlılık ekleme.	unchecked	MR-14R			
+D24-06-03	Mimari, performans ve doğrulama	Web ve mobil istemcilerde işlevsel eşdeğerliği koru.	unchecked	MR-14R			
+D24-06-04	Mimari, performans ve doğrulama	Gereksiz CPU, GPU, RAM ve ağ kullanımını engelle.	unchecked	MR-14R			
+D24-06-05	Mimari, performans ve doğrulama	Mevcut güvenlik, performans ve test eşiklerini düşürme.	unchecked	MR-14R			
+D24-06-06	Mimari, performans ve doğrulama	Gerçek istemci, gerçek sunucu ve gerçek veritabanı üzerinden uçtan uca doğrulamalar gerçekleştir.	unchecked	MR-14R			
+D24-06-07	Mimari, performans ve doğrulama	Görsel regresyon ve erişilebilirlik testlerini tamamla.	unchecked	MR-14R			
+D24-06-08	Mimari, performans ve doğrulama	Gerçek platform doğrulaması ile simülasyon sonuçlarını birbirinden ayır.	unchecked	MR-14R			
+D24-06-09	Mimari, performans ve doğrulama	Mevcut testleri silerek, atlayarak veya güvenlik kontrollerini gevşeterek başarılı sonuç üretme.	unchecked	MR-14R			
+D24-07-01	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Önceki bütün geliştirme yönergelerini ve ana yol haritasını koru.	unchecked	MR-P8 MR-14R			
+D24-07-02	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Tamamlanan maddeleri kanıtlarıyla birlikte güncelle.	unchecked	MR-P8 MR-14R			
+D24-07-03	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	P7–P10 kapsamındaki kalan bütün geliştirmelere devam et.	unchecked	MR-P8 MR-14R			
+D24-07-04	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	MEDIA-11, yerel istemci eşdeğerliği, Marketplace, medya sistemi, performans, güvenlik ve diğer açık maddeleri unutma.	unchecked	MR-P8 MR-14R			
+D24-07-05	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Büyük ve tutarlı geliştirme paketleriyle ilerle.	unchecked	MR-P8 MR-14R			
+D24-07-06	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Tek aktif geliştirme dalını koru.	unchecked	MR-P8 MR-14R			
+D24-07-07	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Normal geliştirme, test, commit ve push işlemleri için tekrar tekrar izin isteme.	unchecked	MR-P8 MR-14R			
+D24-07-08	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Her küçük geliştirmeden sonra durup seçenek sunma.	unchecked	MR-P8 MR-14R			
+D24-07-09	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Bir alanda dış bağımlılık nedeniyle engellenirsen diğer bağımsız geliştirmelere geç.	unchecked	MR-P8 MR-14R			
+D24-07-10	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Yalnızca gerçek kullanıcı izni, ücretli işlem, yıkıcı değişiklik veya kritik mimari karar gerektiğinde bana danış.	unchecked	MR-P8 MR-14R			
+D24-07-11	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Kullanım sınırına ulaşırsan ilerlemeyi ve devam noktasını belgelerde sakla.	unchecked	MR-P8 MR-14R			
+D24-07-12	Kesintisiz geliştirmeye devam et / Bu paketi tamamladıktan sonra	Sonuçları Türkçe raporla.	unchecked	MR-P8 MR-14R			
+D24-07-13	Kesintisiz geliştirmeye devam et	Giriş ve güvenlik ekranlarını yeterli kaliteye ulaştıktan sonra sürekli yeniden düzenlemek yerine Bridge'in kalan ana özelliklerine odaklan. Amaç yalnızca güzel görünen bir uygulama değil; güvenli, hızlı, kararlı ve eksiksiz çalışan bir ürün geliştirmektir.	unchecked	MR-P8 MR-14R			
+D25-01-01	Complete all remaining improvements	Finish every unresolved improvement identified in the previous reviews and development sessions.	unchecked	MR-13 MR-6U			
+D25-01-02	Complete all remaining improvements	Complete security settings, passkeys, 2FA, recovery codes, session management, trusted devices and security activity.	unchecked	MR-13 MR-6U			
+D25-01-03	Complete all remaining improvements	Improve validation, notification behavior, error handling, accessibility and interface consistency.	unchecked	MR-13 MR-6U			
+D25-01-04	Complete all remaining improvements	Verify actual backend integration rather than only visual functionality.	unchecked	MR-13 MR-6U			
+D25-02-01	Continue the entire Bridge roadmap	Read MASTER-DIRECTIVES.md, MASTER-REQUIREMENTS-MATRIX.md, MASTER-ROADMAP.md, DEVELOPMENT-HANDOFF.md and all authoritative historical requirement documents.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
+D25-02-02	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Rust/GPUI desktop feature parity.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
+D25-02-03	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Native voice, video, screen sharing and hardware acceleration.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
+D25-02-04	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Controller Pass security, native input and cross-platform integration.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
+D25-02-05	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	All ten games, native GPU-accelerated 3D rendering and the four-district social world.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
+D25-02-06	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Multiplayer, matchmaking, avatars and reconnection.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
+D25-02-07	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Local-first architecture, encrypted storage, offline synchronization and E2EE.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
+D25-02-08	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Moderation, federation, marketplace and administrative functionality.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
+D25-02-09	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Native packaging, installation and secure automatic updates.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
+D25-02-10	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Mobile and browser compatibility.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
+D25-02-11	Continue the entire Bridge roadmap / Complete every remaining actionable P7–P10 requirement, including	Performance, memory consumption, stability and accessibility.	unchecked	MR-P7 MR-P8 MR-P9 MR-P10			
+D25-03-01	Preserve architectural decisions	Rust + GPUI remains the primary desktop architecture.	unchecked	MR-14R			
+D25-03-02	Preserve architectural decisions	Electron remains strictly in maintenance mode until native replacement acceptance passes.	unchecked	MR-14R			
+D25-03-03	Preserve architectural decisions	Preserve mediasoup 3.34.0.	unchecked	MR-14R			
+D25-03-04	Preserve architectural decisions	Keep MEDIA-11 explicitly open until genuinely resolved.	unchecked	MR-14R			
+D25-03-05	Preserve architectural decisions	Preserve compatible TypeScript and Svelte implementations where appropriate.	unchecked	MR-14R			
+D25-03-06	Preserve architectural decisions	Do not remove existing functionality or simplify completed implementations.	unchecked	MR-14R			
+D25-04-01	Quality requirements	Zero compilation errors and Clippy warnings.	unchecked	MR-14R			
+D25-04-02	Quality requirements	Resolve actionable security vulnerabilities.	unchecked	MR-14R			
+D25-04-03	Quality requirements	Never weaken tests, suppress genuine warnings or bypass acceptance gates.	unchecked	MR-14R			
+D25-04-04	Quality requirements	Measure performance and verify improvements with reproducible evidence.	unchecked	MR-14R			
+D25-04-05	Quality requirements	Distinguish implemented, tested, verified and hardware-blocked requirements.	unchecked	MR-14R			
+D25-05-01	Autonomous execution	Work in substantial, logically connected batches.	unchecked	MR-14R			
+D25-05-02	Autonomous execution	Implement, test, commit and push verified improvements.	unchecked	MR-14R			
+D25-05-03	Autonomous execution	Keep the active development branch synchronized with main.	unchecked	MR-14R			
+D25-05-04	Autonomous execution	Preserve existing work and avoid unnecessary branches.	unchecked	MR-14R			
+D25-05-05	Autonomous execution	Do not use paid infrastructure without approval.	unchecked	MR-14R			
+D25-05-06	Autonomous execution	Do not repeatedly ask for routine technical decisions.	unchecked	MR-14R			
+D25-05-07	Autonomous execution	If a genuine external blocker appears, document it and continue independent work.	unchecked	MR-14R			
+D25-05-08	Autonomous execution	Do not stop after completing individual features or visual improvements.	unchecked	MR-14R			
+D25-05-09	Autonomous execution	The objective is to complete the entire existing Bridge roadmap, not merely the latest batch.	unchecked	MR-14R			
+D25-05-10	Autonomous execution	Continue until every actionable requirement is implemented and genuinely verified.	unchecked	MR-14R			
+D26-01-01	Active session and device management	Display all authenticated devices and active sessions.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D26-01-02	Active session and device management	Show device name, operating system, browser, login time and last activity.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D26-01-03	Active session and device management	Clearly identify the current session.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D26-01-04	Active session and device management	Allow individual session revocation and global logout.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D26-01-05	Active session and device management	Immediately invalidate revoked tokens, socket connections and associated push notification registrations.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D26-01-06	Active session and device management	Minimize sensitive device metadata collection.	unchecked	MR-13			
+D26-02-01	Authentication hardening	Require recent authentication for sensitive account changes.	unchecked	MR-13			
+D26-02-02	Authentication hardening	Complete passkey registration, authentication, renaming and removal.	unchecked	MR-13			
+D26-02-03	Authentication hardening	Verify WebAuthn user verification and challenge handling.	unchecked	MR-13			
+D26-02-04	Authentication hardening	Complete TOTP-based two-factor authentication and recovery codes.	unchecked	MR-13			
+D26-02-05	Authentication hardening	Ensure recovery codes are securely generated, stored and single-use.	unchecked	MR-13			
+D26-02-06	Authentication hardening	Verify recovery email ownership before activation.	unchecked	MR-13			
+D26-02-07	Authentication hardening	Prevent authentication bypass, replay attacks and unauthorized account recovery.	unchecked	MR-13			
+D26-02-08	Authentication hardening	Notify users of significant security changes and suspicious logins.	unchecked	MR-13			
+D26-03-01	Security activity	Display accurate timestamps, device information and event details.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D26-03-02	Security activity	Provide pagination and understandable event descriptions.	tested	MR-13	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D26-03-03	Security activity	Never expose authentication tokens, passwords, recovery codes or other secrets in logs.	unchecked	MR-13			
+D26-03-04	Security activity	Verify that every displayed event corresponds to a genuine backend operation.	unchecked	MR-13			
+D26-04-01	Interface improvements	Remove redundant logout controls without removing functionality.	unchecked	MR-13 MR-6U MR-9			
+D26-04-02	Interface improvements	Improve field-level validation and password strength feedback.	unchecked	MR-13 MR-6U MR-9			
+D26-04-03	Interface improvements	Prevent notifications from covering buttons or important content.	tested	MR-13 MR-6U MR-9	client/js/core/toast-place.ts	e2e/tests/cross-browser-account.spec.ts	
+D26-04-04	Interface improvements	Add confirmation dialogs for destructive security actions.	tested	MR-13 MR-6U MR-9	client/js/core/settings/tabs/SessionsPart.svelte	e2e/tests/cross-browser-account.spec.ts	
+D26-04-05	Interface improvements	Ensure consistent dark and light themes.	unchecked	MR-13 MR-6U MR-9			
+D26-04-06	Interface improvements	Verify accessibility, keyboard navigation, responsive layouts and all supported translations.	unchecked	MR-13 MR-6U MR-9			
+D26-05-01	Cross-platform verification	Maintain feature parity across native Rust/GPUI, web, Android and iOS wherever applicable.	unchecked	MR-13 MR-14R			
+D26-05-02	Cross-platform verification	Test session revocation using multiple authenticated clients.	tested	MR-13 MR-14R	server/lib/accountSessions.ts	server/tests/account-sessions.test.ts server/tests/pg-integration/account-sessions.pgtest.ts	
+D26-05-03	Cross-platform verification	Test passkeys and two-factor authentication on supported real devices when available.	unchecked	MR-13 MR-14R			
+D26-05-04	Cross-platform verification	Test expired sessions, invalid credentials, replay attempts and concurrent revocation.	unchecked	MR-13 MR-14R			
+D26-05-05	Cross-platform verification	Explicitly document any physical-device verification blockers.	unchecked	MR-13 MR-14R			
+D26-06-01	Continue autonomous development	Audit existing implementations before adding anything to avoid duplication.	unchecked	MR-14R			
+D26-06-02	Continue autonomous development	Never weaken security controls or acceptance tests.	unchecked	MR-14R			
+D26-06-03	Continue autonomous development	Maintain zero compilation errors and Clippy warnings.	unchecked	MR-14R			
+D26-06-04	Continue autonomous development	Commit and push verified improvements to the active development branch.	unchecked	MR-14R			
+D26-06-05	Continue autonomous development	Update the master requirements matrix with genuine implementation and test evidence.	unchecked	MR-14R			
+D26-06-06	Continue autonomous development	Preserve Rust/GPUI as the primary desktop architecture and mediasoup 3.34.0.	unchecked	MR-14R			
+D26-06-07	Continue autonomous development	Keep Electron strictly in maintenance mode.	unchecked	MR-14R			
+D26-06-08	Continue autonomous development	Once these improvements are complete, automatically resume all remaining P7–P10 requirements and previous master directives.	unchecked	MR-14R			
+D26-06-09	Continue autonomous development	Do not stop at this milestone, repeat completed work, or request routine approval. Continue implementing and verifying the remaining Bridge roadmap.	unchecked	MR-14R			
+D27-01-01	Login experience	Display a live countdown showing the remaining rate-limit waiting time.	tested	MR-13 MR-6U	client/js/core/auth-wait.ts	client/tests/auth-screen.test.ts e2e/tests/cross-browser-account.spec.ts	
+D27-01-02	Login experience	Use the server-provided Retry-After value instead of a hardcoded duration.	tested	MR-13 MR-6U	client/js/core/auth-wait.ts	client/tests/auth-screen.test.ts e2e/tests/cross-browser-account.spec.ts	
+D27-01-03	Login experience	Temporarily disable blocked login actions and automatically restore them when permitted.	tested	MR-13 MR-6U	client/js/core/auth-wait.ts	client/tests/auth-screen.test.ts e2e/tests/cross-browser-account.spec.ts	
+D27-01-04	Login experience	Prevent duplicate login requests and repeated submissions.	tested	MR-13 MR-6U	client/js/core/auth-wait.ts	client/tests/auth-screen.test.ts e2e/tests/cross-browser-account.spec.ts	
+D27-01-05	Login experience	Display clear, localized and accessible error messages.	tested	MR-13 MR-6U	client/js/core/auth-wait.ts	client/tests/auth-screen.test.ts e2e/tests/cross-browser-account.spec.ts	
+D27-01-06	Login experience	Preserve username input without storing passwords insecurely.	tested	MR-13 MR-6U	client/js/core/auth-wait.ts	client/tests/auth-screen.test.ts e2e/tests/cross-browser-account.spec.ts	
+D27-02-01	Authentication security	Audit existing account-based and IP-based rate limiting.	unchecked	MR-13			
+D27-02-02	Authentication security	Strengthen protection against brute-force attacks, credential stuffing and distributed login attempts.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
+D27-02-03	Authentication security	Prevent account enumeration and deliberate account-lockout abuse.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
+D27-02-04	Authentication security	Reset failed-attempt counters after successful authentication only when consistent with the existing risk-adaptive security policy.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
+D27-02-05	Authentication security	Verify that passkeys, password recovery and two-factor authentication cannot bypass applicable security controls.	partial	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	passkeys: their own limit only
+D27-02-06	Authentication security	Preserve existing login thresholds unless evidence justifies a stronger policy.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
+D27-02-07	Authentication security	Never log passwords, authentication codes, tokens or sensitive credentials.	unchecked	MR-13			
+D27-03-01	Backend reliability	Ensure distributed rate limiting works consistently across multiple server instances.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
+D27-03-02	Backend reliability	Handle Redis outages securely.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
+D27-03-03	Backend reliability	Test concurrent requests, expiration boundaries, reconnects and server restarts.	partial	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	server restart not tried
+D27-03-04	Backend reliability	Prevent race conditions and manipulation of countdown timers.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
+D27-03-05	Backend reliability	Keep all authentication restrictions authoritative on the server.	tested	MR-13	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
+D27-04-01	Testing	Isolate automated authentication tests from production accounts and rate-limit state.	unchecked	MR-13 MR-14R			
+D27-04-02	Testing	Use dedicated test accounts and isolated test infrastructure.	unchecked	MR-13 MR-14R			
+D27-04-03	Testing	Test legitimate users, blocked attempts, distributed attacks, passkey authentication and successful recovery.	tested	MR-13 MR-14R	server/lib/loginGuard.ts	server/tests/login-limits-http.test.ts server/tests/pg-integration/login-limits-redis.pgtest.ts	
+D27-04-04	Testing	Never disable production security mechanisms to make tests pass.	unchecked	MR-13 MR-14R			
+D27-05-01	Cross-platform consistency	Apply relevant improvements to Rust/GPUI, web, Android and iOS.	unchecked	MR-13 MR-6U			
+D27-05-02	Cross-platform consistency	Verify dark and light themes, translations, keyboard navigation and accessibility.	unchecked	MR-13 MR-6U			
+D27-05-03	Cross-platform consistency	Preserve the existing Bridge visual identity.	unchecked	MR-13 MR-6U			
+D27-05-04	Cross-platform consistency	Keep Electron strictly in maintenance mode.	unchecked	MR-13 MR-6U			
+D27-06-01	Continue development	Audit existing implementations before adding new code.	unchecked	MR-14R			
+D27-06-02	Continue development	Maintain zero compilation errors and Clippy warnings.	unchecked	MR-14R			
+D27-06-03	Continue development	Never weaken tests or security requirements.	unchecked	MR-14R			
+D27-06-04	Continue development	Commit and push verified changes to feat/p7-p10-continuation.	unchecked	MR-14R			
+D27-06-05	Continue development	Update the master requirements matrix and development handoff.	unchecked	MR-14R			
+D27-06-06	Continue development	Preserve all previous directives and architectural decisions.	unchecked	MR-14R			
+D27-06-07	Continue development	After completing these improvements, immediately resume the remaining P7–P10 roadmap autonomously. Do not stop at this milestone or request routine technical approval.	unchecked	MR-14R			
+D28-01-01	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Risk-adaptive authentication and suspicious-login detection.	unchecked	MR-13			
+D28-01-02	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Detection of compromised sessions and refresh-token reuse.	unchecked	MR-13			
+D28-01-03	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Step-up authentication for high-risk operations.	unchecked	MR-13			
+D28-01-04	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Protection against account takeover and account recovery abuse.	unchecked	MR-13			
+D28-01-05	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Privacy-preserving compromised-password checks.	unchecked	MR-13			
+D28-01-06	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Windows Hello, Touch ID, FIDO2 and hardware security key support through supported platform APIs.	unchecked	MR-13			
+D28-01-07	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Secure QR-based device pairing with explicit confirmation, short expiration and replay protection.	unchecked	MR-13			
+D28-01-08	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Trusted device management and immediate revocation.	unchecked	MR-13			
+D28-01-09	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Multiple-account support with strict session, cache and data isolation.	unchecked	MR-13			
+D28-01-10	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Secure cross-device session authorization without transferring reusable authentication tokens.	unchecked	MR-13			
+D28-01-11	Advanced authentication and account security / Audit existing implementations and complete missing functionality	OAuth 2.0, OpenID Connect and enterprise SSO.	unchecked	MR-13			
+D28-01-12	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Optional passwordless accounts with secure recovery mechanisms.	unchecked	MR-13			
+D28-01-13	Advanced authentication and account security / Audit existing implementations and complete missing functionality	Security notifications and privacy-preserving activity history.	unchecked	MR-13			
+D28-01-14	Advanced authentication and account security	Do not create parallel authentication systems. Extend the existing architecture.	unchecked	MR-13			
+D28-01-15	Advanced authentication and account security	Never implement custom cryptographic primitives or bypass operating system security protections.	unchecked	MR-13			
+D28-02-01	Complete the Rust/GPUI transition	Close all remaining native desktop feature-parity gaps.	unchecked	MR-3D MR-6U MR-9			
+D28-02-02	Complete the Rust/GPUI transition	Complete native messaging, DMs, groups, threads, forums, attachments, notifications and moderation.	unchecked	MR-3D MR-6U MR-9			
+D28-02-03	Complete the Rust/GPUI transition	Complete accessibility, localization, settings and privacy controls.	unchecked	MR-3D MR-6U MR-9			
+D28-02-04	Complete the Rust/GPUI transition	Maintain consistent functionality across Windows, Linux and macOS.	unchecked	MR-3D MR-6U MR-9			
+D28-02-05	Complete the Rust/GPUI transition	Keep Rust + GPUI as the primary desktop architecture.	unchecked	MR-3D MR-6U MR-9			
+D28-02-06	Complete the Rust/GPUI transition	Keep Electron strictly in security and compatibility maintenance.	unchecked	MR-3D MR-6U MR-9			
+D28-02-07	Complete the Rust/GPUI transition	Remove Electron only after complete native acceptance.	unchecked	MR-3D MR-6U MR-9			
+D28-03-01	Advanced media engine	Keep mediasoup 3.34.0.	unchecked	MR-P8			
+D28-03-02	Advanced media engine	Resolve MEDIA-11 through genuine measurements without changing its acceptance thresholds.	unchecked	MR-P8			
+D28-03-03	Advanced media engine	Complete native voice, video, screen sharing and system audio capture.	unchecked	MR-P8			
+D28-03-04	Advanced media engine	Improve hardware-accelerated encoding and decoding.	unchecked	MR-P8			
+D28-03-05	Advanced media engine	Evaluate H.264, HEVC, VP8, VP9 and AV1 according to hardware support, compatibility and licensing.	unchecked	MR-P8			
+D28-03-06	Advanced media engine	Optimize bitrate adaptation, congestion control, latency and packet-loss recovery.	unchecked	MR-P8			
+D28-03-07	Advanced media engine	Support high-resolution and high-refresh-rate sharing where hardware and network conditions permit.	unchecked	MR-P8			
+D28-03-08	Advanced media engine	Complete device switching, noise suppression, echo cancellation and audio processing.	unchecked	MR-P8			
+D28-03-09	Advanced media engine	Verify real cross-platform media interoperability.	unchecked	MR-P8			
+D28-04-01	Bridge World and all ten games	Complete hardware-accelerated native 3D rendering.	unchecked	MR-P9 MR-10E MR-10S			
+D28-04-02	Bridge World and all ten games	Evaluate and integrate wgpu and Rapier where technically appropriate.	unchecked	MR-P9 MR-10E MR-10S			
+D28-04-03	Bridge World and all ten games	Preserve all ten original games and their complete rules.	unchecked	MR-P9 MR-10E MR-10S			
+D28-04-04	Bridge World and all ten games	Verify Rust and TypeScript gameplay parity.	unchecked	MR-P9 MR-10E MR-10S			
+D28-04-05	Bridge World and all ten games	Complete the four-district social world.	unchecked	MR-P9 MR-10E MR-10S			
+D28-04-06	Bridge World and all ten games	Complete avatars, customization, animations, interactions and proximity voice.	unchecked	MR-P9 MR-10E MR-10S			
+D28-04-07	Bridge World and all ten games	Implement persistent world state, matchmaking, reconnection and server-authoritative multiplayer.	unchecked	MR-P9 MR-10E MR-10S			
+D28-04-08	Bridge World and all ten games	Strengthen anti-cheat and moderation.	unchecked	MR-P9 MR-10E MR-10S			
+D28-04-09	Bridge World and all ten games	Verify 16-player sessions under real network conditions.	unchecked	MR-P9 MR-10E MR-10S			
+D28-04-10	Bridge World and all ten games	Optimize rendering, physics and network synchronization.	unchecked	MR-P9 MR-10E MR-10S			
+D28-04-11	Bridge World and all ten games	Do not replace working gameplay with simplified demonstrations.	unchecked	MR-P9 MR-10E MR-10S			
+D28-05-01	Controller Pass	Complete native keyboard, mouse and supported controller input adapters.	unchecked	MR-P9			
+D28-05-02	Controller Pass	Complete host and viewer interfaces.	unchecked	MR-P9			
+D28-05-03	Controller Pass	Preserve application-layer E2EE through the SFU.	unchecked	MR-P9			
+D28-05-04	Controller Pass	Enforce authenticated grants, explicit consent, permission isolation, expiration and replay protection.	unchecked	MR-P9			
+D28-05-05	Controller Pass	Implement immediate revocation, emergency stop and safe input release.	unchecked	MR-P9			
+D28-05-06	Controller Pass	Never persist raw controller input.	unchecked	MR-P9			
+D28-05-07	Controller Pass	Test across Windows, Linux and macOS.	unchecked	MR-P9			
+D28-05-08	Controller Pass	Keep the feature disabled by default until security review and genuine device acceptance pass.	unchecked	MR-P9			
+D28-06-01	Local-first, privacy and distributed infrastructure	Complete encrypted local storage and offline synchronization.	unchecked	MR-P7 MR-P10			
+D28-06-02	Local-first, privacy and distributed infrastructure	Complete conflict resolution and CRDT requirements.	unchecked	MR-P7 MR-P10			
+D28-06-03	Local-first, privacy and distributed infrastructure	Complete E2EE and MLS integration where specified.	unchecked	MR-P7 MR-P10			
+D28-06-04	Local-first, privacy and distributed infrastructure	Preserve forward secrecy, device verification and secure key rotation.	unchecked	MR-P7 MR-P10			
+D28-06-05	Local-first, privacy and distributed infrastructure	Complete federation, distributed session management and infrastructure resilience.	unchecked	MR-P7 MR-P10			
+D28-06-06	Local-first, privacy and distributed infrastructure	Improve backup, restoration, migration and disaster recovery.	unchecked	MR-P7 MR-P10			
+D28-06-07	Local-first, privacy and distributed infrastructure	Complete marketplace, plugin isolation, administration and audit functionality.	unchecked	MR-P7 MR-P10			
+D28-06-08	Local-first, privacy and distributed infrastructure	Preserve metadata minimization and account portability.	unchecked	MR-P7 MR-P10			
+D28-07-01	Performance and resource efficiency / Continue working toward the previously approved targets	Idle RAM below 100 MB.	unchecked	MR-8			
+D28-07-02	Performance and resource efficiency / Continue working toward the previously approved targets	Idle CPU usage below 0.5%.	unchecked	MR-8			
+D28-07-03	Performance and resource efficiency / Continue working toward the previously approved targets	Cold startup below one second.	unchecked	MR-8-03			
+D28-07-04	Performance and resource efficiency / Continue working toward the previously approved targets	Local search below 50 ms.	unchecked	MR-8			
+D28-07-05	Performance and resource efficiency / Continue working toward the previously approved targets	Frame times below 16 ms for applicable workloads.	unchecked	MR-8			
+D28-07-06	Performance and resource efficiency / Continue working toward the previously approved targets	Adaptive high-refresh-rate support, including 480 Hz and above where supported.	unchecked	MR-8			
+D28-07-07	Performance and resource efficiency / Continue working toward the previously approved targets	Efficient operation on systems with 4 GB RAM.	unchecked	MR-8			
+D28-07-08	Performance and resource efficiency	Measure CPU, RAM, GPU, VRAM, latency, frame pacing, energy consumption and network usage.	unchecked	MR-8			
+D28-07-09	Performance and resource efficiency	Report genuine measurements rather than theoretical estimates. Do not sacrifice functionality or security to meet a benchmark.	unchecked	MR-8			
+D28-08-01	Packaging and release readiness	Complete native installers for Windows, Linux and macOS.	unchecked	MR-14I MR-15B			
+D28-08-02	Packaging and release readiness	Complete signed builds and secure automatic updates.	unchecked	MR-14I MR-15B			
+D28-08-03	Packaging and release readiness	Implement rollback, interrupted-update recovery and migration safety.	unchecked	MR-14I MR-15B			
+D28-08-04	Packaging and release readiness	Verify application installation, upgrade and removal.	unchecked	MR-14I MR-15B			
+D28-08-05	Packaging and release readiness	Preserve Android and iOS compatibility.	unchecked	MR-14I MR-15B			
+D28-08-06	Packaging and release readiness	Complete Chromium, Firefox and WebKit acceptance.	unchecked	MR-14I MR-15B			
+D28-08-07	Packaging and release readiness	Test physical devices and supported hardware configurations whenever available.	unchecked	MR-14I MR-15B			
+D28-09-01	Complete every historical requirement / Read and reconcile	MASTER-DIRECTIVES.md	unchecked	MR-14R			
+D28-09-02	Complete every historical requirement / Read and reconcile	MASTER-REQUIREMENTS-MATRIX.md	unchecked	MR-14R			
+D28-09-03	Complete every historical requirement / Read and reconcile	MASTER-ROADMAP.md	unchecked	MR-14R			
+D28-09-04	Complete every historical requirement / Read and reconcile	DEVELOPMENT-HANDOFF.md	unchecked	MR-14R			
+D28-09-05	Complete every historical requirement / Read and reconcile	All historical P7, P8, P9 and P10 requirement documents.	unchecked	MR-14R			
+D28-09-06	Complete every historical requirement / Read and reconcile	All architecture decisions, acceptance criteria, owner decisions and unresolved defect reports.	unchecked	MR-14R			
+D28-09-07	Complete every historical requirement	The requirements listed in this prompt are additional instructions, not replacements for older requirements.	unchecked	MR-14R			
+D28-09-08	Complete every historical requirement	Do not silently drop, defer indefinitely or redefine previous requirements.	unchecked	MR-14R			
+D28-10-01	Autonomous execution	Audit before implementing to avoid duplicate work.	unchecked	MR-14R			
+D28-10-02	Autonomous execution	Use feat/p7-p10-continuation as the single active development branch.	unchecked	MR-14R			
+D28-10-03	Autonomous execution	Preserve all existing work.	unchecked	MR-14R			
+D28-10-04	Autonomous execution	Implement, test, commit and push substantial verified batches.	unchecked	MR-14R			
+D28-10-05	Autonomous execution	Maintain zero compilation errors and Clippy warnings.	unchecked	MR-14R			
+D28-10-06	Autonomous execution	Resolve actionable dependency vulnerabilities.	unchecked	MR-14R			
+D28-10-07	Autonomous execution	Never weaken tests or security gates.	unchecked	MR-14R			
+D28-10-08	Autonomous execution	Verify required CI checks on the exact commit before proposing a merge.	unchecked	MR-14R			
+D28-10-09	Autonomous execution	Do not merge unfinished or unapproved changes into main.	unchecked	MR-14R			
+D28-10-10	Autonomous execution	Never use paid infrastructure without approval.	unchecked	MR-14R			
+D28-10-11	Autonomous execution	Keep all requirements and handoff documents updated.	unchecked	MR-14R			
+D28-10-12	Autonomous execution	Distinguish implemented, tested, independently verified and externally blocked functionality.	unchecked	MR-14R			
+D28-10-13	Autonomous execution	Do not repeatedly ask for routine technical decisions.	unchecked	MR-14R			
+D28-10-14	Autonomous execution	When an external blocker exists, document it and continue independent work.	unchecked	MR-14R			
+D28-10-15	Autonomous execution	Finish the remaining authentication improvements, then immediately continue the entire Bridge roadmap.	unchecked	MR-14R			
+D28-10-16	Autonomous execution	Do not stop after individual milestones, interface refinements, planning, documentation or status reports.	unchecked	MR-14R			
+D28-10-17	Autonomous execution	Continue until every actionable historical and current requirement is implemented and genuinely verified.	unchecked	MR-14R			
+D29-01-01	Original Bridge design language	Establish a distinctive, professional and consistent Bridge visual identity.	unchecked	MR-5V MR-15B			
+D29-01-02	Original Bridge design language	Create a shared design system covering typography, icons, spacing, colors, components, states and interaction patterns.	unchecked	MR-5V MR-15B			
+D29-01-03	Original Bridge design language	Do not copy proprietary interfaces.	unchecked	MR-5V MR-15B			
+D29-01-04	Original Bridge design language	Maintain consistency across desktop, web and mobile while respecting platform conventions.	unchecked	MR-5V MR-15B			
+D29-01-05	Original Bridge design language	Remove unnecessary visual clutter and repetitive explanatory text.	unchecked	MR-5V MR-15B			
+D29-01-06	Original Bridge design language	Make every visible interactive control functional.	unchecked	MR-5V MR-15B			
+D29-01-07	Original Bridge design language	Preserve previously approved layouts as supported alternatives where appropriate.	unchecked	MR-5V MR-15B			
+D29-02-01	Themes and customization / Implement or complete	Light, dark, AMOLED and high-contrast themes.	unchecked	MR-5V			
+D29-02-02	Themes and customization / Implement or complete	Automatic system theme synchronization.	unchecked	MR-5V			
+D29-02-03	Themes and customization / Implement or complete	Custom accent colors.	unchecked	MR-5V			
+D29-02-04	Themes and customization / Implement or complete	Compact, standard and comfortable density modes.	unchecked	MR-5V			
+D29-02-05	Themes and customization / Implement or complete	Adjustable font sizes and interface scaling.	unchecked	MR-5V			
+D29-02-06	Themes and customization / Implement or complete	Color-vision-deficiency-friendly palettes.	unchecked	MR-5V			
+D29-02-07	Themes and customization / Implement or complete	Customizable sidebar, navigation and panel arrangements.	unchecked	MR-5V			
+D29-02-08	Themes and customization / Implement or complete	Resizable, collapsible and repositionable panels where useful.	unchecked	MR-5V			
+D29-02-09	Themes and customization / Implement or complete	Persistent user preferences.	unchecked	MR-5V			
+D29-02-10	Themes and customization / Implement or complete	Reduced-motion settings and individually configurable animations.	unchecked	MR-5V			
+D29-02-11	Themes and customization	Validate contrast and readability across every supported theme.	unchecked	MR-5V			
+D29-03-01	Native desktop experience	Prioritize Rust + GPUI for all new desktop functionality.	unchecked	MR-3D MR-6U			
+D29-03-02	Native desktop experience	Implement adaptive layouts for small windows, ultrawide displays, 4K and 8K resolutions.	unchecked	MR-3D MR-6U			
+D29-03-03	Native desktop experience	Support per-monitor DPI scaling and mixed-resolution configurations.	unchecked	MR-3D MR-6U			
+D29-03-04	Native desktop experience	Improve multi-monitor behavior and window-state restoration.	unchecked	MR-3D MR-6U			
+D29-03-05	Native desktop experience	Support multiple windows and detachable panels where technically appropriate.	unchecked	MR-3D MR-6U			
+D29-03-06	Native desktop experience	Provide native context menus, tooltips, dialogs and notifications.	unchecked	MR-3D MR-6U			
+D29-03-07	Native desktop experience	Support smooth scrolling, precise pointer input and touchpads.	unchecked	MR-3D MR-6U			
+D29-03-08	Native desktop experience	Optimize rendering for adaptive and high-refresh-rate displays, including 480 Hz and above where supported.	unchecked	MR-3D MR-6U			
+D29-03-09	Native desktop experience	Use GPU acceleration where beneficial without unnecessarily increasing resource consumption.	unchecked	MR-3D MR-6U			
+D29-03-10	Native desktop experience	Keep Electron strictly in security and compatibility maintenance.	unchecked	MR-3D MR-6U			
+D29-04-01	Messaging and community interface / Complete or improve	Rich Markdown, syntax-highlighted code blocks and mathematical expressions.	unchecked	MR-6U			
+D29-04-02	Messaging and community interface / Complete or improve	Inline image, audio, video and document previews.	unchecked	MR-6U			
+D29-04-03	Messaging and community interface / Complete or improve	Attachment gallery and download management.	unchecked	MR-6U			
+D29-04-04	Messaging and community interface / Complete or improve	Resizable thread and conversation panels.	unchecked	MR-6U			
+D29-04-05	Messaging and community interface / Complete or improve	Message editing, replies, reactions and forwarding.	unchecked	MR-6U			
+D29-04-06	Messaging and community interface / Complete or improve	Pinned messages, bookmarks and conversation navigation.	unchecked	MR-6U			
+D29-04-07	Messaging and community interface / Complete or improve	Unread indicators and efficient notification management.	unchecked	MR-6U			
+D29-04-08	Messaging and community interface / Complete or improve	Clear pending, sent, synchronized, offline and failed message states.	unchecked	MR-6U			
+D29-04-09	Messaging and community interface / Complete or improve	Retry and recovery for failed operations.	unchecked	MR-6U			
+D29-04-10	Messaging and community interface / Complete or improve	Advanced search with filters and contextual results.	unchecked	MR-6U			
+D29-04-11	Messaging and community interface / Complete or improve	Community, channel, role, permission and member management.	unchecked	MR-6U			
+D29-04-12	Messaging and community interface / Complete or improve	Accessible moderation, reporting and administrative interfaces.	unchecked	MR-6U			
+D29-04-13	Messaging and community interface / Complete or improve	Virtualized message lists and efficient large-history navigation.	unchecked	MR-6U			
+D29-04-14	Messaging and community interface	Preserve end-to-end encryption, privacy and local-first behavior.	unchecked	MR-6U			
+D29-05-01	Voice, video and screen sharing / Build a complete native multimedia interface	Grid, focus, theater, compact, floating, fullscreen and picture-in-picture modes.	unchecked	MR-P8			
+D29-05-02	Voice, video and screen sharing / Build a complete native multimedia interface	Active-speaker highlighting.	unchecked	MR-P8			
+D29-05-03	Voice, video and screen sharing / Build a complete native multimedia interface	Resizable and rearrangeable participant tiles.	unchecked	MR-P8			
+D29-05-04	Voice, video and screen sharing / Build a complete native multimedia interface	Individual participant volume control.	unchecked	MR-P8			
+D29-05-05	Voice, video and screen sharing / Build a complete native multimedia interface	Multiple simultaneous screen-share viewing.	unchecked	MR-P8			
+D29-05-06	Voice, video and screen sharing / Build a complete native multimedia interface	Detachable media windows.	unchecked	MR-P8			
+D29-05-07	Voice, video and screen sharing / Build a complete native multimedia interface	Camera, microphone and audio-output device selection.	unchecked	MR-P8			
+D29-05-08	Voice, video and screen sharing / Build a complete native multimedia interface	Native screen, application, window, region and camera capture selection.	unchecked	MR-P8			
+D29-05-09	Voice, video and screen sharing / Build a complete native multimedia interface	Live previews and capture privacy controls.	unchecked	MR-P8			
+D29-05-10	Voice, video and screen sharing / Build a complete native multimedia interface	Share quality settings and adaptive resolution.	unchecked	MR-P8			
+D29-05-11	Voice, video and screen sharing / Build a complete native multimedia interface	Actual FPS, bitrate, codec, latency, packet loss and connection-quality indicators.	unchecked	MR-P8			
+D29-05-12	Voice, video and screen sharing / Build a complete native multimedia interface	Hardware encoding and decoding status.	unchecked	MR-P8			
+D29-05-13	Voice, video and screen sharing / Build a complete native multimedia interface	Clear indicators for muted microphones, disabled cameras, paused shares and connection problems.	unchecked	MR-P8			
+D29-05-14	Voice, video and screen sharing / Build a complete native multimedia interface	Efficiently suspend unnecessary rendering and hidden video subscriptions.	unchecked	MR-P8			
+D29-05-15	Voice, video and screen sharing / Build a complete native multimedia interface	Preserve secure platform permission handling.	unchecked	MR-P8			
+D29-05-16	Voice, video and screen sharing	Keep mediasoup 3.34.0 and do not hide or weaken MEDIA-11 acceptance requirements.	unchecked	MR-P8			
+D29-06-01	Bridge Control Center / Create or complete a unified, functional control center containing	CPU usage.	unchecked	MR-9			
+D29-06-02	Bridge Control Center / Create or complete a unified, functional control center containing	RAM and private memory consumption.	unchecked	MR-9			
+D29-06-03	Bridge Control Center / Create or complete a unified, functional control center containing	GPU usage and VRAM consumption.	unchecked	MR-9			
+D29-06-04	Bridge Control Center / Create or complete a unified, functional control center containing	Rendering FPS, frame timing and display refresh rates.	unchecked	MR-9			
+D29-06-05	Bridge Control Center / Create or complete a unified, functional control center containing	Hardware acceleration status.	unchecked	MR-9			
+D29-06-06	Bridge Control Center / Create or complete a unified, functional control center containing	Upload and download throughput.	unchecked	MR-9			
+D29-06-07	Bridge Control Center / Create or complete a unified, functional control center containing	Latency, jitter and packet loss.	unchecked	MR-9			
+D29-06-08	Bridge Control Center / Create or complete a unified, functional control center containing	Local storage and cache consumption.	unchecked	MR-9			
+D29-06-09	Bridge Control Center / Create or complete a unified, functional control center containing	Offline synchronization status.	unchecked	MR-9			
+D29-06-10	Bridge Control Center / Create or complete a unified, functional control center containing	Active sessions and trusted devices.	unchecked	MR-9			
+D29-06-11	Bridge Control Center / Create or complete a unified, functional control center containing	Account security and encryption status.	unchecked	MR-9			
+D29-06-12	Bridge Control Center / Create or complete a unified, functional control center containing	Notification management.	unchecked	MR-9			
+D29-06-13	Bridge Control Center / Create or complete a unified, functional control center containing	Backup, export and recovery controls.	unchecked	MR-9			
+D29-06-14	Bridge Control Center / Create or complete a unified, functional control center containing	Application version and update status.	unchecked	MR-9			
+D29-06-15	Bridge Control Center / Create or complete a unified, functional control center containing	Privacy-preserving diagnostic export.	unchecked	MR-9			
+D29-06-16	Bridge Control Center	All values must come from genuine measurements or documented platform APIs.	unchecked	MR-9			
+D29-06-17	Bridge Control Center	Never fabricate telemetry. Show unsupported or unavailable metrics honestly.	unchecked	MR-9			
+D29-06-18	Bridge Control Center	Collect expensive metrics only when necessary and avoid unnecessary background monitoring.	unchecked	MR-9			
+D29-07-01	Bridge World and gaming experience	Complete the original four-district 3D social world.	unchecked	MR-P9			
+D29-07-02	Bridge World and gaming experience	Add an interactive world map and district navigation.	unchecked	MR-P9			
+D29-07-03	Bridge World and gaming experience	Complete avatar customization, cosmetics, animations and interactions.	unchecked	MR-P9			
+D29-07-04	Bridge World and gaming experience	Design a unified library for all ten existing games.	unchecked	MR-P9			
+D29-07-05	Bridge World and gaming experience	Add multiplayer lobbies, room creation, invitations and matchmaking.	unchecked	MR-P9			
+D29-07-06	Bridge World and gaming experience	Display player status, scores, results, achievements and statistics.	unchecked	MR-P9			
+D29-07-07	Bridge World and gaming experience	Provide spectator and reconnection interfaces where appropriate.	unchecked	MR-P9			
+D29-07-08	Bridge World and gaming experience	Integrate proximity voice and in-game communication.	unchecked	MR-P9			
+D29-07-09	Bridge World and gaming experience	Implement configurable keyboard, mouse and gamepad controls.	unchecked	MR-P9			
+D29-07-10	Bridge World and gaming experience	Complete accessibility and graphics settings.	unchecked	MR-P9			
+D29-07-11	Bridge World and gaming experience	Use hardware-accelerated native 3D rendering.	unchecked	MR-P9			
+D29-07-12	Bridge World and gaming experience	Preserve complete game rules, physics and server-authoritative multiplayer.	unchecked	MR-P9			
+D29-07-13	Bridge World and gaming experience	Verify responsiveness and 16-player multiplayer acceptance.	unchecked	MR-P9			
+D29-07-14	Bridge World and gaming experience	Do not replace the existing games or social world with simplified demonstrations.	unchecked	MR-P9			
+D29-08-01	Controller Pass interface	Create complete host and viewer control panels.	unchecked	MR-P9			
+D29-08-02	Controller Pass interface	Clearly display who controls the session and which permissions are granted.	unchecked	MR-P9			
+D29-08-03	Controller Pass interface	Show explicit consent, session expiration and connection status.	unchecked	MR-P9			
+D29-08-04	Controller Pass interface	Provide immediately accessible revocation and emergency-stop controls.	unchecked	MR-P9			
+D29-08-05	Controller Pass interface	Display supported input devices and platform limitations.	unchecked	MR-P9			
+D29-08-06	Controller Pass interface	Preserve application-layer E2EE, authenticated grants and input isolation.	unchecked	MR-P9			
+D29-08-07	Controller Pass interface	Keep the feature disabled by default until security and physical-device acceptance pass.	unchecked	MR-P9			
+D29-09-01	Navigation and productivity	Implement a global Ctrl+K / Cmd+K command palette.	unchecked	MR-6U			
+D29-09-02	Navigation and productivity	Add fast navigation between communities, conversations, settings and activities.	unchecked	MR-6U			
+D29-09-03	Navigation and productivity	Support customizable keyboard shortcuts.	unchecked	MR-6U			
+D29-09-04	Navigation and productivity	Add useful context menus and quick actions.	unchecked	MR-6U			
+D29-09-05	Navigation and productivity	Implement consistent back and forward navigation.	unchecked	MR-6U			
+D29-09-06	Navigation and productivity	Provide optional first-run onboarding.	unchecked	MR-6U			
+D29-09-07	Navigation and productivity	Show clear offline and reconnecting states.	unchecked	MR-6U			
+D29-09-08	Navigation and productivity	Preserve unsaved drafts and user context.	unchecked	MR-6U			
+D29-09-09	Navigation and productivity	Provide undo or confirmation for destructive actions where appropriate.	unchecked	MR-6U			
+D29-10-01	Accessibility and localization	Screen-reader-compatible interfaces and meaningful accessibility labels.	unchecked	MR-13			
+D29-10-02	Accessibility and localization	Full keyboard navigation and logical focus ordering.	unchecked	MR-13			
+D29-10-03	Accessibility and localization	Visible focus indicators.	unchecked	MR-13			
+D29-10-04	Accessibility and localization	Accessible dialogs and error messages.	unchecked	MR-13			
+D29-10-05	Accessibility and localization	Reduced-motion support.	unchecked	MR-13			
+D29-10-06	Accessibility and localization	High-contrast and color-vision-deficiency-friendly rendering.	unchecked	MR-13			
+D29-10-07	Accessibility and localization	Scalable text without clipping or layout breakage.	unchecked	MR-13			
+D29-10-08	Accessibility and localization	Maintain all existing translations.	unchecked	MR-13			
+D29-10-09	Accessibility and localization	Remove hardcoded user-facing strings.	unchecked	MR-13			
+D29-10-10	Accessibility and localization	Support right-to-left layouts where supported languages require them.	unchecked	MR-13			
+D29-10-11	Accessibility and localization	Test long translations, Unicode, input methods and mixed-language content.	unchecked	MR-13			
+D29-11-01	Performance requirements / Preserve the previously approved performance targets	Idle RAM below 100 MB.	unchecked	MR-8			
+D29-11-02	Performance requirements / Preserve the previously approved performance targets	Idle CPU below 0.5%.	unchecked	MR-8			
+D29-11-03	Performance requirements / Preserve the previously approved performance targets	Cold startup below one second.	unchecked	MR-8-03			
+D29-11-04	Performance requirements / Preserve the previously approved performance targets	Local search below 50 ms.	unchecked	MR-8			
+D29-11-05	Performance requirements / Preserve the previously approved performance targets	Frame times below 16 ms where applicable.	unchecked	MR-8			
+D29-11-06	Performance requirements / Preserve the previously approved performance targets	Adaptive high-refresh-rate operation.	unchecked	MR-8			
+D29-11-07	Performance requirements / Preserve the previously approved performance targets	Efficient operation on systems with 4 GB RAM.	unchecked	MR-8			
+D29-11-08	Performance requirements	Use virtualized lists, incremental rendering, bounded caches, lazy initialization and GPU acceleration where technically appropriate.	unchecked	MR-8			
+D29-11-09	Performance requirements	Avoid excessive animations, unnecessary background processes, resource leaks and duplicated rendering.	unchecked	MR-8			
+D29-11-10	Performance requirements	Measure actual performance and report regressions honestly.	unchecked	MR-8			
+D29-12-01	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Windows, Linux and macOS.	unchecked	MR-14R			
+D29-12-02	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Android and iOS.	unchecked	MR-14R			
+D29-12-03	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Chromium, Firefox and WebKit.	unchecked	MR-14R			
+D29-12-04	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Different resolutions, DPI settings and window sizes.	unchecked	MR-14R			
+D29-12-05	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Light, dark, AMOLED and high-contrast themes.	unchecked	MR-14R			
+D29-12-06	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Keyboard, mouse, touchpad, touchscreen and supported gamepad input.	unchecked	MR-14R			
+D29-12-07	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Slow networks, offline conditions and reconnects.	unchecked	MR-14R			
+D29-12-08	Visual and functional acceptance / Test all implemented interfaces on supported platforms	Empty, loading, successful, failed and permission-denied states.	unchecked	MR-14R			
+D29-12-09	Visual and functional acceptance	Capture genuine screenshots and reproducible test evidence.	unchecked	MR-14R			
+D29-12-10	Visual and functional acceptance	Fix clipping, overlapping elements, inaccessible controls, incorrect translations, broken layouts and nonfunctional buttons.	unchecked	MR-14R			
+D29-12-11	Visual and functional acceptance	Never treat screenshots alone as proof of working backend integration.	unchecked	MR-14R			
+D29-13-01	Autonomous development continuation	Read and preserve every previous master directive.	unchecked	MR-14R			
+D29-13-02	Autonomous development continuation	Update MASTER-DIRECTIVES.md, MASTER-REQUIREMENTS-MATRIX.md, MASTER-ROADMAP.md and DEVELOPMENT-HANDOFF.md.	unchecked	MR-14R			
+D29-13-03	Autonomous development continuation	Register each new actionable requirement without losing previous requirements.	unchecked	MR-14R			
+D29-13-04	Autonomous development continuation	Work in substantial, logically connected batches.	unchecked	MR-14R			
+D29-13-05	Autonomous development continuation	Implement, test, commit and push verified improvements to feat/p7-p10-continuation.	unchecked	MR-14R			
+D29-13-06	Autonomous development continuation	Maintain zero compilation errors and Clippy warnings.	unchecked	MR-14R			
+D29-13-07	Autonomous development continuation	Never weaken security controls, tests or acceptance criteria.	unchecked	MR-14R			
+D29-13-08	Autonomous development continuation	Preserve existing architectural decisions.	unchecked	MR-14R			
+D29-13-09	Autonomous development continuation	Avoid unnecessary branches and redundant CI runs.	unchecked	MR-14R			
+D29-13-10	Autonomous development continuation	Do not merge unfinished or unapproved work into main.	unchecked	MR-14R			
+D29-13-11	Autonomous development continuation	Do not use paid infrastructure without approval.	unchecked	MR-14R			
+D29-13-12	Autonomous development continuation	Do not repeatedly request routine technical decisions.	unchecked	MR-14R			
+D29-13-13	Autonomous development continuation	Document genuine external blockers and continue independent work.	unchecked	MR-14R			
+D29-13-14	Autonomous development continuation	The objective is a distinctive, polished, accessible, secure and high-performance Bridge platform, not merely an attractive interface.	unchecked	MR-14R			
+D29-13-15	Autonomous development continuation	Complete these UI/UX requirements alongside every outstanding historical P7–P10 requirement.	unchecked	MR-14R			
+D29-13-16	Autonomous development continuation	Do not stop after visual improvements. Continue autonomously until all actionable requirements are implemented and genuinely verified.	unchecked	MR-14R			
+D30-01-01	Profile and presence settings	Refine the existing Bridge profile and presence settings without expanding the approved feature scope.	unchecked	MR-6U MR-13			
+D30-01-02	Profile and presence settings	Improve layout balance, spacing, alignment and responsive behavior.	unchecked	MR-6U MR-13			
+D30-01-03	Profile and presence settings	Make selected presence states visually distinct without relying on color alone.	unchecked	MR-6U MR-13			
+D30-01-04	Profile and presence settings	Enable the Save button only when valid changes exist.	unchecked	MR-6U MR-13			
+D30-01-05	Profile and presence settings	Provide clear saving, success and error feedback.	unchecked	MR-6U MR-13			
+D30-01-06	Profile and presence settings	Warn before discarding unsaved changes.	unchecked	MR-6U MR-13			
+D30-01-07	Profile and presence settings	Validate display names consistently on the client and server.	unchecked	MR-6U MR-13			
+D30-01-08	Profile and presence settings	Verify presence synchronization across multiple authenticated devices.	unchecked	MR-6U MR-13			
+D30-01-09	Profile and presence settings	Preserve invisible status across reconnections and application restarts.	unchecked	MR-6U MR-13			
+D30-01-10	Profile and presence settings	Ensure invisible users do not accidentally expose their online presence.	unchecked	MR-6U MR-13			
+D30-01-11	Profile and presence settings	Verify that Do Not Disturb respects notification preferences.	unchecked	MR-6U MR-13			
+D30-01-12	Profile and presence settings	Test offline changes, failed requests and concurrent updates.	unchecked	MR-6U MR-13			
+D30-01-13	Profile and presence settings	Improve keyboard navigation, accessibility, localization and theme consistency.	unchecked	MR-6U MR-13			
+D30-01-14	Profile and presence settings	Preserve the original Bridge design language and performance targets.	unchecked	MR-6U MR-13			
+D30-01-15	Profile and presence settings	Run functional and regression tests, commit and push verified improvements.	unchecked	MR-6U MR-13			
+D30-01-16	Profile and presence settings	Do not introduce new product features. After completing this refinement, immediately resume the existing P7–P10 roadmap autonomously.	unchecked	MR-6U MR-13			
+D31-01-01	Notification layout	Fix security notifications overlapping the message composer and bottom navigation.	tested	MR-6U MR-13	client/js/core/toast-place.ts	e2e/tests/cross-browser-narrow.spec.ts	
+D31-01-02	Notification layout	Position notifications according to the actual available viewport and safe-area insets.	tested	MR-6U MR-13	client/js/core/toast-place.ts	client/tests/foot-room.test.ts e2e/tests/cross-browser-narrow.spec.ts	keyboard imitated; real phone open
+D31-01-03	Notification layout	Keep important security warnings visible and actionable without blocking essential controls.	tested	MR-6U MR-13	client/js/core/toast-place.ts	e2e/tests/cross-browser-narrow.spec.ts	
+D31-01-04	Notification layout	Reduce excessive shadows and unnecessary notification bulk.	tested	MR-6U MR-13	client/css/modules/modals.css	e2e/tests/cross-browser-narrow.spec.ts	62 instead of 68 px tall, small shadow
+D31-01-05	Notification layout	Prevent duplicate notifications.	tested	MR-6U MR-13	client/js/core/ApiErrorToast.svelte	client/tests/toast-host.test.ts	
+D31-01-06	Notification layout	Ensure long translated messages wrap correctly.	tested	MR-6U MR-13	client/css/modules/modals.css	e2e/tests/cross-browser-narrow.spec.ts	ru at 320 px
+D31-02-01	Responsive layout	Improve vertical and horizontal alignment of empty conversation states.	tested	MR-6U MR-13	client/js/core/MessageListPanel.svelte	e2e/tests/cross-browser-narrow.spec.ts	
+D31-02-02	Responsive layout	Make invitation buttons consistent with the existing Bridge design system.	tested	MR-6U MR-13	client/js/core/MessageListPanel.svelte	e2e/tests/cross-browser-narrow.spec.ts	
+D31-02-03	Responsive layout	Preserve readable spacing on small screens.	tested	MR-6U MR-13	client/css/modules/responsive-fixes.css	e2e/tests/cross-browser-narrow.spec.ts	
+D31-02-04	Responsive layout	Prevent horizontal overflow, clipping and overlapping elements.	tested	MR-6U MR-13	client/css/modules/responsive-fixes.css	e2e/tests/cross-browser-narrow.spec.ts	
+D31-02-05	Responsive layout	Handle portrait, landscape, tablet and narrow desktop windows.	tested	MR-6U MR-13	client/css/modules/responsive-fixes.css	e2e/tests/cross-browser-narrow.spec.ts	
+D31-02-06	Responsive layout	Preserve the existing bottom navigation structure and functionality.	tested	MR-6U MR-13	client/css/modules/responsive-fixes.css	e2e/tests/cross-browser-narrow.spec.ts	
+D31-03-01	Mobile interaction	Ensure the message composer remains accessible when the virtual keyboard opens.	partial	MR-6U MR-13	client/js/core/dialog-room.ts	e2e/tests/cross-browser-narrow.spec.ts	imitated keyboard; real iOS and Android open
+D31-03-02	Mobile interaction	Handle Android and iOS safe areas and system navigation bars correctly.	partial	MR-6U MR-13	client/js/core/dialog-room.ts	e2e/tests/cross-browser-narrow.spec.ts	imitated keyboard; real iOS and Android open
+D31-03-03	Mobile interaction	Prevent tooltips from remaining visible after touch interactions.	tested	MR-6U MR-13	client/js/mobile.ts	e2e/tests/cross-browser-narrow.spec.ts	
+D31-03-04	Mobile interaction	Correct dropdown, popup and dialog positioning.	tested	MR-6U MR-13	client/js/core/dialog-room.ts	client/tests/foot-room.test.ts e2e/tests/cross-browser-narrow.spec.ts	
+D31-03-05	Mobile interaction	Ensure adequate touch-target sizes.	implemented	MR-6U MR-13	client/css/modules/responsive-fixes.css		40 to 44 px; message box 36 px wide at 320 px
+D31-03-06	Mobile interaction	Preserve drafts, scroll position and navigation state.	tested	MR-6U MR-13	client/js/core/toast-place.ts	e2e/tests/cross-browser-narrow.spec.ts	
+D31-04-01	Accessibility and consistency	Verify all existing themes.	partial	MR-6U MR-13	client/css/modules/modals.css		five themes measured in two engines
+D31-04-02	Accessibility and consistency	Test long translations and enlarged text.	partial	MR-6U MR-13	client/css/modules/modals.css	e2e/tests/cross-browser-narrow.spec.ts	languages yes, enlarged text not measured
+D31-04-03	Accessibility and consistency	Maintain correct focus order and screen-reader labels.	unchecked	MR-6U MR-13			
+D31-04-04	Accessibility and consistency	Respect reduced-motion preferences.	unchecked	MR-6U MR-13			
+D31-04-05	Accessibility and consistency	Keep colors, corner radii, shadows and spacing consistent with the Bridge design system.	tested	MR-6U MR-13	client/css/modules/modals.css	e2e/tests/cross-browser-narrow.spec.ts	
+D31-05-01	Verification	Test multiple viewport sizes, orientations and display scales.	partial	MR-6U MR-13		e2e/tests/cross-browser-narrow.spec.ts	Chromium and WebKit; Firefox in CI, native and iOS open
+D31-05-02	Verification	Test Chromium, Firefox, WebKit and relevant native clients.	partial	MR-6U MR-13		e2e/tests/cross-browser-narrow.spec.ts	Chromium and WebKit; Firefox in CI, native and iOS open
+D31-05-03	Verification	Verify security notifications during message composition, keyboard opening and navigation.	tested	MR-6U MR-13	client/js/core/toast-place.ts	e2e/tests/cross-browser-narrow.spec.ts	
+D31-05-04	Verification	Add regression tests for overlap, clipping and responsive-layout failures.	tested	MR-6U MR-13	client/css/modules/modals.css	e2e/tests/cross-browser-narrow.spec.ts	
+D31-05-05	Verification	Capture genuine before-and-after screenshots.	implemented	MR-6U MR-13	docs/visual/2026-12-26/narrow-before-after.png		
+D31-05-06	Verification	Preserve every existing function and security control. Do not hide warnings to solve layout problems.	unchecked	MR-6U MR-13			
+D31-05-07	Verification	Maintain performance targets, zero compilation errors and zero Clippy warnings.	unchecked	MR-6U MR-13			
+D31-05-08	Verification	Commit and push verified improvements to feat/p7-p10-continuation.	unchecked	MR-6U MR-13			
+D31-05-09	Verification	After completing these refinements, continue the approved P7–P10 roadmap autonomously. Do not expand the current feature scope or stop after this milestone.	unchecked	MR-6U MR-13			

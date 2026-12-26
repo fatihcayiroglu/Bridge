@@ -62,6 +62,7 @@ const DEFAULTS: Record<string, LimitConfig> = {
   'ai.stream':    { max: envSafeInt('RL_AI_STREAM_MAX', 5),   windowMs: envSafeInt('RL_AI_STREAM_WIN', 60_000)  },
   invite:         { max: envSafeInt('RL_INVITE_MAX', 10),  windowMs: envSafeInt('RL_INVITE_WIN', 60_000)  },
   twoFactor:      { max: envSafeInt('RL_2FA_MAX', 5),   windowMs: envSafeInt('RL_2FA_WIN', 300_000) },
+  passwordReset:  { max: envSafeInt('RL_PWRESET_MAX', 10),  windowMs: envSafeInt('RL_PWRESET_WIN', 300_000) },
   webauthn:       { max: envSafeInt('RL_WEBAUTHN_MAX', 20), windowMs: envSafeInt('RL_WEBAUTHN_WIN', 300_000) },
   dm:             { max: envSafeInt('RL_DM_MAX', 20),  windowMs: envSafeInt('RL_DM_WIN', 60_000)  },
   // As fast as readable direct messages over the socket (`dm:send`, 10 in 10 seconds).
@@ -110,6 +111,7 @@ interface RedisClient {
     expire(key: string, seconds: number): unknown;
     exec(): Promise<unknown[]>;
   };
+  zRangeWithScores(key: string, from: number, to: number): Promise<Array<{ score: number }>>;
   set(key: string, value: string, opts?: { EX?: number }): Promise<unknown>;
   get(key: string): Promise<string | null>;
   del(key: string): Promise<unknown>;
@@ -167,6 +169,20 @@ async function hitRedis(key: string, windowMs: number): Promise<number | null> {
     if (REDIS_CONFIGURED) throw error;
     return null;
   }
+}
+
+/**
+ * Seconds until a request is let through again: when the oldest of the last `limit` requests leaves the window. The whole
+ * window was told before, which is too long for everybody but the one who has just used it up at once.
+ */
+async function secondsToWait(key: string, limit: number, windowMs: number): Promise<number> {
+  let since: number | undefined;
+  try {
+    const found = await runRateLimitRedis('time left', client => client.zRangeWithScores(key, -limit, -limit));
+    since = found.used ? found.value[0]?.score : memStore.get(key)?.at(-limit);
+  } catch { /* already refused; the window is the longest it can take */ }
+  const left = since === undefined ? windowMs : since + windowMs - Date.now();
+  return Math.max(1, Math.ceil(Math.min(left, windowMs) / 1000));
 }
 
 function hitMemory(key: string, windowMs: number): number {
@@ -405,14 +421,14 @@ export function rateLimit(
           counts = [];
           counts[accountIdx] = accountCount;
           counts[ipIdx] = 0;                     // IP butcesi harcanmadi
-          const retryAfterSelf = Math.ceil(windowMs / 1000);
+          const retryAfterSelf = await secondsToWait(accountKey.key, accountKey.limit, windowMs);
           res.set('X-RateLimit-Limit', String(max));
           res.set('X-RateLimit-Remaining', '0');
           res.set('Retry-After', String(retryAfterSelf));
           try { _metrics?.trackRateLimitHit(req, keyPrefix); } catch { /* metrik opsiyonel */ }
           logger.warn({ event: 'ratelimit.account_quota', prefix: keyPrefix, count: accountCount, limit: accountKey.limit },
             'Account exceeded its own quota; shared IP budget NOT charged.');
-          res.status(429).json({ error: 'Çok fazla istek. Lütfen biraz bekleyin.' });
+          res.status(429).json({ error: 'Çok fazla istek. Lütfen biraz bekleyin.', retryAfter: retryAfterSelf });
           return;
         }
 
@@ -456,8 +472,10 @@ export function rateLimit(
     res.set('X-RateLimit-Policy',    `${max};w=${Math.ceil(windowMs / 1000)};mode=${mode};keys=${keys.length}`);
 
     if (exceeded) {
-      const retryAfter = Math.ceil(windowMs / 1000);
+      const waits = keyed.filter((k, i) => (counts[i] ?? Number.POSITIVE_INFINITY) > k.limit).map(k => secondsToWait(k.key, k.limit, windowMs));
+      const retryAfter = Math.max(...await Promise.all(waits));
       res.set('Retry-After', String(retryAfter));
+      res.set('X-RateLimit-Reset', String(Math.ceil(Date.now() / 1000) + retryAfter));
 
       // _metrics top-level'da yüklendi; yoksa null
       if (_metrics) {
@@ -561,6 +579,7 @@ export const limits = {
   login:          _ip('login'),
   adminSetup:     _ip('adminSetup'),
   twoFactor:      _ip('twoFactor'),
+  passwordReset:  _ip('passwordReset'),
   webauthn:       _ip('webauthn'),
   email:          _ip('email'),
   invite:         _ip('invite'),

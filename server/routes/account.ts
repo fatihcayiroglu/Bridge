@@ -72,7 +72,7 @@ const PROFILE_FIELDS = [
   '_id', 'username', 'displayName', 'avatarColor', 'avatarUrl', 'status',
   'presenceVisibility', 'bio', 'website', 'location', 'pronouns',
   'bannerColor', 'bannerUrl', 'statusText', 'statusEmoji', 'email',
-  'emailVerified', 'twoFactorEnabled', 'isAdmin', 'dmPrivacy', 'createdAt',
+  'emailVerified', 'emailPending', 'twoFactorEnabled', 'isAdmin', 'dmPrivacy', 'createdAt',
   // Migration 102: the user's own friend-suggestion choice (X-P10-B / X-P10-I portability).
   'friendSuggestions',
   // Migration 107: the user's avatar in the social world.

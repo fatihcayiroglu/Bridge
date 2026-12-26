@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime};
 
 use bridge_net::{
     ActivitySession, Category, Channel, ChannelList, Message, MessagePage, Server, User,
@@ -70,6 +71,32 @@ pub enum SignIn {
     SignedIn,
 }
 
+/// What the server lets nobody try again before some time has gone by. It alone decides; this only
+/// spares somebody presses that would be refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SignInWait {
+    pub seconds: u64,
+    /// A code, not a password.
+    pub code: bool,
+    /// Only this name waits, any other may be tried.
+    pub name: Option<String>,
+    pub since: SystemTime,
+}
+
+impl SignInWait {
+    /// Seconds left for `name`, if any. A clock that is set back makes it no longer.
+    pub fn left(&self, name: &str, now: SystemTime) -> Option<u64> {
+        let other = |only: &String| *only != name.trim().to_lowercase();
+        if self.name.as_ref().is_some_and(other) {
+            return None;
+        }
+        let gone = now.duration_since(self.since).unwrap_or_default();
+        let left = Duration::from_secs(self.seconds).checked_sub(gone)?;
+        // The second that has begun counts.
+        Some(left.as_secs() + u64::from(left.subsec_nanos() > 0)).filter(|left| *left > 0)
+    }
+}
+
 /// Work for the backend (network). The UI never talks to the network directly.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
@@ -93,6 +120,8 @@ pub enum Command {
     },
     /// Abandon the pending two-factor challenge and ask for the password again.
     CancelSignIn,
+    /// Look now whether the server answers, on the sign-in form.
+    LookForServer,
     LoadServers {
         query: u64,
     },
@@ -766,6 +795,8 @@ pub enum NetEvent {
     },
     /// No usable credentials: show the sign-in form.
     SignInNeeded,
+    /// Whether the server answers, on the sign-in form.
+    ServerThere(bool),
     /// The password was accepted and the account needs its second factor.
     TwoFactorNeeded,
     /// The code was not accepted; the same challenge takes another code.
@@ -778,6 +809,8 @@ pub enum NetEvent {
         user: User,
     },
     LoginFailed(String),
+    /// How long the server refuses to look at another try. The reason comes on its own.
+    SignInHeld(SignInWait),
     Connection(ConnState),
     Servers {
         query: u64,
@@ -1097,6 +1130,9 @@ pub struct AppState {
     pub(crate) refresh_history_on_restore: bool,
     pub me: Option<User>,
     pub sign_in: SignIn,
+    pub sign_in_wait: Option<SignInWait>,
+    /// Whether the server answers, as far as was looked before signing in.
+    pub server_here: Option<bool>,
     /// Of the server: `https://…`.
     pub address: String,
     pub conn: Option<ConnState>,
@@ -3347,6 +3383,9 @@ impl AppState {
             };
             return None;
         }
+        if self.sign_in_left(username).is_some() {
+            return None;
+        }
         self.sign_in = SignIn::Pending;
         Some(Command::SignIn {
             username: username.to_owned(),
@@ -3366,10 +3405,37 @@ impl AppState {
             };
             return None;
         }
+        if self.sign_in_left("").is_some() {
+            return None;
+        }
         self.sign_in = SignIn::Pending;
         Some(Command::TwoFactorCode {
             code: Secret::new(code),
         })
+    }
+
+    /// Seconds until the form that shows may be sent again with `name`.
+    pub fn sign_in_left(&self, name: &str) -> Option<u64> {
+        let wait = self.sign_in_wait.as_ref()?;
+        let code = matches!(self.sign_in, SignIn::TwoFactor { .. });
+        (wait.code == code).then(|| wait.left(name, SystemTime::now()))?
+    }
+
+    /// The time is over: what said so goes with it. Whether it was.
+    pub fn end_sign_in_wait(&mut self) -> bool {
+        let over = |wait: &mut SignInWait| {
+            let name = wait.name.clone().unwrap_or_default();
+            wait.left(&name, SystemTime::now()).is_none()
+        };
+        let Some(ended) = self.sign_in_wait.take_if(over) else {
+            return false;
+        };
+        match &mut self.sign_in {
+            SignIn::Credentials { error } if !ended.code => *error = None,
+            SignIn::TwoFactor { error } if ended.code => *error = None,
+            _ => {}
+        }
+        true
     }
 
     /// Leave the code step for the password form.
@@ -3543,10 +3609,24 @@ impl AppState {
             | NetEvent::Stage(_)
             | NetEvent::Sealed(_)
             | NetEvent::Attention(_) => vec![],
+            NetEvent::SignInHeld(wait) => {
+                self.sign_in_wait = Some(wait);
+                vec![]
+            }
             NetEvent::SignInNeeded => {
                 // After a failure the form is there already, and says what went wrong.
                 if !matches!(self.sign_in, SignIn::Credentials { .. }) {
                     self.sign_in = SignIn::Credentials { error: None };
+                }
+                vec![]
+            }
+            NetEvent::ServerThere(there) => {
+                let back = there && self.server_here == Some(false);
+                self.server_here = Some(there);
+                // It said that nobody answered, which is over.
+                if back && let SignIn::Credentials { error } = &mut self.sign_in {
+                    let gone = crate::i18n::t(crate::i18n::Msg::ServerUnreachable);
+                    error.take_if(|error| error == gone);
                 }
                 vec![]
             }
@@ -3560,6 +3640,8 @@ impl AppState {
             }
             NetEvent::LoggedIn { user } => {
                 self.sign_in = SignIn::SignedIn;
+                self.sign_in_wait = None;
+                self.server_here = None;
                 // Account/endpoint switch: drop any canvas state from the previous account.
                 self.draw = None;
                 self.clear_draw_activity_panel();

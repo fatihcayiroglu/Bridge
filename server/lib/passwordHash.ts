@@ -5,6 +5,7 @@
 // message and call. Five people signing in at once held everything up for 2.3 s, and of thirty
 // behind one address 24 were refused, because the lock of that address could not be taken in
 // time. The hashes and their cost are the same; a few threads compute them.
+import { createHash } from 'crypto';
 import os from 'os';
 import { Worker } from 'worker_threads';
 import bcrypt from 'bcryptjs';
@@ -100,10 +101,25 @@ const THREADS = envSafeInt(
 );
 const threads = THREADS > 0 ? new PasswordThreads(THREADS) : null;
 
+// bcrypt reads 72 bytes and forgets the rest: of a long passphrase, or a shorter one in a script of three bytes a letter, any
+// other end would have opened the account too. Longer ones are digested first; hashes made before that still open.
+const BCRYPT_READS = 72;
+const digested = (password: string): string => createHash('sha384').update(password).digest('base64');
+const isLong = (password: string): boolean => Buffer.byteLength(password) > BCRYPT_READS;
+
+/** Compared when there is no account or it has no password, so that the answer takes as long as for any other. */
+export const NOBODYS_HASH = '$2b$12$xNLdqWz8mX5COVxkIlVzTunOz9g8pLgaPoARYif83nb3e1jVlXHOG';
+
 export async function hash(password: string, cost: number): Promise<string> {
+  if (isLong(password)) password = digested(password);
   return threads ? await threads.run('hash', [password, cost]) as string : bcrypt.hash(password, cost);
 }
 
 export async function compare(password: string, stored: string): Promise<boolean> {
+  if (isLong(password) && await compareAsIs(digested(password), stored)) return true;
+  return compareAsIs(password, stored);
+}
+
+async function compareAsIs(password: string, stored: string): Promise<boolean> {
   return threads ? await threads.run('compare', [password, stored]) as boolean : bcrypt.compare(password, stored);
 }

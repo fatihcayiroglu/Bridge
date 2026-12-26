@@ -19,7 +19,7 @@ const info = jest.fn(), warn = jest.fn(), error = jest.fn();
 jest.mock('../db/loader', () => ({ __esModule: true, default: db }));
 jest.mock('../db/repositories', () => ({ Users: users, Auth: auth }));
 jest.mock('bcryptjs', () => ({ compare: (...args: unknown[]) => compare(...args) }));
-jest.mock('../lib/sessionRevocation', () => ({ disconnectLiveUserSessions: (...args: unknown[]) => disconnect(...args) }));
+jest.mock('../lib/sessionRevocation', () => ({ tellLiveSessions: jest.fn(async () => undefined), disconnectLiveUserSessions: (...args: unknown[]) => disconnect(...args) }));
 jest.mock('../lib/logger', () => ({ __esModule: true, default: { info, warn, error } }));
 const invalidateTokenCache = jest.fn();
 jest.mock('../middleware/auth', () => ({

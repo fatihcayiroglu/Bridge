@@ -183,6 +183,34 @@ describe('SocketManager canonical realtime/auth lifecycle', () => {
     expect(mocks.logout).not.toHaveBeenCalled();
   });
 
+  it('goes on with the new token when this session changed the password itself', async () => {
+    instance = mount(SocketManager, { target });
+    const first = sockets[0]!;
+    first.connected = true; first.fire('connect'); first.fire('userAuthenticated');
+    first.fire('auth:revoked', { reason: 'session_replaced' });
+    expect(first.disconnect).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(sockets).toHaveLength(1);
+    token = 'token-after-the-change';
+    await vi.advanceTimersByTimeAsync(200);
+    expect(sockets).toHaveLength(2);
+    expect(mocks.refreshAccessToken).not.toHaveBeenCalled();
+    expect(mocks.logout).not.toHaveBeenCalled();
+  });
+
+  it('asks for a token when the new one never came, and signs out only if that is refused', async () => {
+    mocks.refreshAccessToken.mockResolvedValue(false);
+    instance = mount(SocketManager, { target });
+    const first = sockets[0]!;
+    first.connected = true; first.fire('connect'); first.fire('userAuthenticated');
+    first.fire('auth:revoked', { reason: 'session_replaced' });
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(mocks.logout).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(mocks.refreshAccessToken).toHaveBeenCalledOnce();
+    expect(mocks.logout).toHaveBeenCalledOnce();
+  });
+
   it('reconnects after a fail-closed authority loss and waits for admission before reconciling', async () => {
     const reconnected = vi.fn();
     document.addEventListener('bridge:socket-reconnected', reconnected);

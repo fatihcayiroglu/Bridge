@@ -299,7 +299,7 @@ describe('atomic PostgreSQL repository owners — mocked SQL contract only', () 
     it('used token replayinde family zincirini siler ve reuse döndürür', async () => {
       const client = pgClient((sql) => {
         if (/FROM refresh_tokens/.test(sql) && /FOR UPDATE/.test(sql)) {
-          return { rows: [{ token: 'old-hash', userId: 'u1', expiresAt: 8_000, used: true, family: 'family-existing', tokenVersion: 3 }] };
+          return { rows: [{ token: 'old-hash', userId: 'u1', expiresAt: 8_000, used: true, family: 'family-existing', tokenVersion: 3, client: 'Firefox on Linux' }] };
         }
         return { rows: [] };
       });
@@ -307,7 +307,8 @@ describe('atomic PostgreSQL repository owners — mocked SQL contract only', () 
 
       const out = await AuthRepository.rotateRefreshTokenAtomic(input);
 
-      expect(out).toEqual({ status: 'reuse' });
+      // The account and the device are for the warning to the person; the answer to the caller names neither.
+      expect(out).toEqual({ status: 'reuse', userId: 'u1', client: 'Firefox on Linux' });
       expect(client.query).toHaveBeenCalledWith('DELETE FROM refresh_tokens WHERE family = $1', ['family-existing']);
       expect(client.query).toHaveBeenCalledWith('COMMIT');
       expect(client.release).toHaveBeenCalledTimes(1);

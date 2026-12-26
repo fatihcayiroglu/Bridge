@@ -128,7 +128,7 @@ export default defineConfig({
         // ekraninda takilmisti.
         storageState: 'fixtures/auth-state.json',
       },
-      testMatch: /cross-browser-(core|journeys|product)\.spec\.ts/,
+      testMatch: /cross-browser-(core|journeys|product|account|narrow)\.spec\.ts/,
     },
     {
       name: 'webkit',
@@ -137,7 +137,7 @@ export default defineConfig({
         locale: 'tr-TR',
         storageState: 'fixtures/auth-state.json',
       },
-      testMatch: /cross-browser-(core|journeys|product)\.spec\.ts/,
+      testMatch: /cross-browser-(core|journeys|product|account|narrow)\.spec\.ts/,
     },
     // Ana testler (Chromium)
     {

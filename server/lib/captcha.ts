@@ -7,6 +7,8 @@ import type { IpRequestLike } from './clientIp';
 import logger from './logger';
 import { fetchT } from './fetch';
 import { cache, isRedisAvailable } from './redisAdapter';
+import { isNameUnderAttack } from './loginGuard';
+import { sendWait } from './sendWait';
 import { sendSuspiciousLoginAlert as _sendSuspiciousLoginAlert } from './mailer';
 import { getClientIp as canonicalClientIp } from './clientIp';
 import { envSafeInt } from './envNumbers';
@@ -55,6 +57,8 @@ interface IpData {
   fails:       number;
   lockedUntil: number;
   regs:        number[];
+  /** How many of the fails belong to which name (a digest), so that signing in takes back only one's own. */
+  by?:         Record<string, number>;
 }
 
 interface AdminStats {
@@ -71,6 +75,10 @@ export interface PublicConfig {
   provider:                     string;
   sitekey:                      string;
   progressiveCaptchaThreshold:  number;
+  /** Nobody signs in before their address is verified, so registering asks for one. */
+  emailRequired: boolean;
+  termsUrl: string | null;
+  privacyUrl: string | null;
 }
 
 // ── CAPTCHA STATE ──────────────────────────────────────────────
@@ -203,7 +211,7 @@ async function _storeGet(ip: string): Promise<IpData> {
     _noteSharedStoreHealthy();
     if (shared !== null) {
       if (!isIpData(shared)) throw new Error(`Malformed CAPTCHA security state for ${ip}`);
-      return { fails: shared.fails, lockedUntil: shared.lockedUntil, regs: [...shared.regs] };
+      return { fails: shared.fails, lockedUntil: shared.lockedUntil, regs: [...shared.regs], ...(shared.by ? { by: { ...shared.by } } : {}) };
     }
   } catch (err) {
     _noteSharedStoreUnavailable('get', err);
@@ -233,7 +241,8 @@ function isIpData(value: unknown): value is IpData {
     && Number.isSafeInteger(v.fails) && Number(v.fails) >= 0
     && Number.isSafeInteger(v.lockedUntil) && Number(v.lockedUntil) >= 0
     && Array.isArray(v.regs)
-    && v.regs.every(t => Number.isSafeInteger(t) && t >= 0);
+    && v.regs.every(t => Number.isSafeInteger(t) && t >= 0)
+    && (v.by === undefined || (!!v.by && typeof v.by === 'object' && Object.values(v.by).every(n => Number.isSafeInteger(n) && n >= 0)));
 }
 
 // ── TOKEN REPLAY KORUMASI ─────────────────────────────────────
@@ -346,22 +355,57 @@ export async function verifyCaptcha(
 }
 
 // ── GİRİŞ SAYACI & KİLİT ─────────────────────────────────────
-export async function recordFailedLogin(ip: string): Promise<void> {
+/** Names kept apart per address. With more than these nobody takes back anything, which is the safe side. */
+const MOST_NAMES = 50;
+const _nameKey = (name: string): string => `n${crypto.createHash('sha256').update(name.trim().toLowerCase()).digest('hex').slice(0, 12)}`;
+
+function _countLogin(ip: string, data: IpData, name: string): void {
+  data.fails = (data.fails || 0) + 1;
+  const by = data.by ??= {};
+  const key = _nameKey(name);
+  if (key in by || Object.keys(by).length < MOST_NAMES) by[key] = (by[key] ?? 0) + 1;
+  if (data.fails >= CFG.maxFailedLogins) {
+    data.lockedUntil = Date.now() + CFG.lockoutMs;
+    logger.warn({ ip, fails: data.fails, event: 'captcha.ip.locked' }, '[CAPTCHA] IP kilitlendi');
+  }
+}
+
+/** A failed sign-in from this address. */
+export async function recordFailedLogin(ip: string, name = ''): Promise<void> {
   await _withSecurityMutationLock(`login:${ip}`, async () => {
     const data = await _storeGet(ip);
-    data.fails = (data.fails || 0) + 1;
-    if (data.fails >= CFG.maxFailedLogins) {
-      data.lockedUntil = Date.now() + CFG.lockoutMs;
-      logger.warn({ ip, fails: data.fails, event: 'captcha.ip.locked' }, '[CAPTCHA] IP kilitlendi');
-    }
+    _countLogin(ip, data, name);
     await _storeSet(ip, data);
   });
 }
 
-export async function recordSuccessfulLogin(ip: string): Promise<void> {
+/**
+ * Counts a try before its password is looked at, and says how long to wait when the address is locked (0: go on).
+ * Counted afterwards, tries sent at the same moment would all have found the lock open.
+ */
+export async function takeLoginTry(ip: string, name: string): Promise<number> {
+  return _withSecurityMutationLock(`login:${ip}`, async () => {
+    const data = await _storeGet(ip);
+    const now = Date.now();
+    if (data.lockedUntil > now) return Math.ceil((data.lockedUntil - now) / 1000);
+    if (data.lockedUntil) { data.fails = 0; data.lockedUntil = 0; data.by = {}; }
+    _countLogin(ip, data, name);
+    await _storeSet(ip, data);
+    return 0;
+  });
+}
+
+/**
+ * Signing in takes back the failures at this name, and no others: somebody guessing at other accounts could otherwise
+ * sign in to one of their own after every few tries, and the address would never be locked.
+ */
+export async function recordSuccessfulLogin(ip: string, name = ''): Promise<void> {
   await _withSecurityMutationLock(`login:${ip}`, async () => {
     const data = await _storeGet(ip);
-    data.fails = 0; data.lockedUntil = 0;
+    const key = _nameKey(name);
+    data.fails = Math.max(0, (data.fails || 0) - (data.by?.[key] ?? 0));
+    if (data.by) delete data.by[key];
+    if (data.fails < CFG.maxFailedLogins) data.lockedUntil = 0;
     await _storeSet(ip, data);
   });
 }
@@ -371,7 +415,7 @@ export async function isLoginLocked(ip: string): Promise<boolean> {
     const data = await _storeGet(ip);
     if (!data.lockedUntil) return false;
     if (Date.now() > data.lockedUntil) {
-      data.lockedUntil = 0; data.fails = 0;
+      data.lockedUntil = 0; data.fails = 0; data.by = {};
       await _storeSet(ip, data);
       return false;
     }
@@ -418,10 +462,17 @@ export async function claimRegistrationSlot(ip: string): Promise<boolean> {
   });
 }
 
-export async function isRegistrationThrottled(ip: string): Promise<boolean> {
+/** Seconds until this address may make an account again; 0 when it may. */
+export async function registrationWaitSec(ip: string): Promise<number> {
   const data = await _storeGet(ip);
   const now  = Date.now();
-  return (data.regs || []).filter(t => now - t < 3_600_000).length >= CFG.maxRegistrationsPerHour;
+  const lately = (data.regs || []).filter(t => now - t < 3_600_000).sort((a, b) => a - b);
+  const oldest = lately[lately.length - CFG.maxRegistrationsPerHour];
+  return oldest === undefined ? 0 : Math.max(1, Math.ceil((oldest + 3_600_000 - now) / 1000));
+}
+
+export async function isRegistrationThrottled(ip: string): Promise<boolean> {
+  return await registrationWaitSec(ip) > 0;
 }
 
 // ── ŞÜPHELİ GİRİŞ TESPİTİ ───────────────────────────────────
@@ -431,15 +482,33 @@ function _deviceFingerprint(req: ScoredRequestLike): string {
   return crypto.createHash('sha256').update(`${ua}|${lang}`).digest('hex').slice(0, 16);
 }
 
+function _knownDeviceKey(req: ScoredRequestLike, userId: string): string {
+  const fp = `${_getIp(req)}:${_deviceFingerprint(req)}`;
+  return `captcha:known-device:${userId}:${crypto.createHash('sha256').update(fp).digest('hex').slice(0, 32)}`;
+}
+
+/** Whether this account has signed in from here before. False when nobody can tell. */
+export async function isKnownDevice(req: ScoredRequestLike, userId: string): Promise<boolean> {
+  const key = _knownDeviceKey(req, userId);
+  try { return (await Promise.all([key, `${key}:proven`].map(k => cache.getAuthoritative<unknown>(k)))).some(v => v != null); } catch { return false; }
+}
+
+/**
+ * Whoever has just set a new password by mail may sign in here even while others guess at the account. The place does not
+ * count as known otherwise: the sign-in from it is still told as one from a new device.
+ */
+export async function vouchForDevice(req: ScoredRequestLike, userId: string): Promise<void> {
+  await cache.setAuthoritative(`${_knownDeviceKey(req, userId)}:proven`, 1, CFG.lockoutMs / 1000 | 0);
+}
+
 export async function checkSuspiciousLogin(
   req: ScoredRequestLike,
-  user: { _id?: string; username?: string; displayName?: string; email?: string } | null,
+  user: { _id?: string; username?: string; displayName?: string; email?: string | null; emailVerified?: unknown; locale?: unknown } | null,
+  noted: (isNew: boolean) => Promise<void> = async () => undefined,
 ): Promise<void> {
   if (!user?._id) return;
   const ip = _getIp(req);
-  const fp = `${ip}:${_deviceFingerprint(req)}`;
-  const fpHash = crypto.createHash('sha256').update(fp).digest('hex').slice(0, 32);
-  const deviceKey = `captcha:known-device:${String(user._id)}:${fpHash}`;
+  const deviceKey = _knownDeviceKey(req, String(user._id));
 
   let isNewDevice: boolean;
   try {
@@ -452,6 +521,7 @@ export async function checkSuspiciousLogin(
     logger.warn({ event: 'captcha.known_device_store_error' }, '[CAPTCHA] Known-device store unavailable');
     return;
   }
+  await noted(isNewDevice);
   if (!isNewDevice) return;
 
   // A routine new-device login is not an incident log. Keep its bounded,
@@ -459,15 +529,17 @@ export async function checkSuspiciousLogin(
   // only to this account's direct notification email — never to INFO logs.
   // Exceptional alert failures remain observable through a separate WARN.
 
-  if (user.email) {
+  // An address nobody has verified may belong to somebody else.
+  if (user.email && user.emailVerified) {
     try {
       if (typeof _sendSuspiciousLoginAlert === 'function') {
         await _sendSuspiciousLoginAlert({
           to:        user.email,
           username:  user.displayName || user.username || user.email || 'user',
           ip,
-          userAgent: (req.headers['user-agent'] as string) || 'Bilinmiyor',
-          time:      new Date().toLocaleString('tr-TR'),
+          userAgent: (req.headers['user-agent'] as string) || '—',
+          time:      new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC',
+          locale:    user.locale,
         });
       }
     } catch {
@@ -530,8 +602,9 @@ export function captchaMiddleware(req: Request, res: Response, next: NextFunctio
 export function progressiveCaptchaMiddleware(req: Request, res: Response, next: NextFunction): void {
   if (!isEnabled) { next(); return; }
   const ip = _getIp(req);
-  shouldShowLoginCaptcha(ip).then(async needed => {
-    if (!needed) return next();
+  const name = (req.body as Record<string, unknown> | undefined)?.username;
+  Promise.all([shouldShowLoginCaptcha(ip), typeof name === 'string' && isNameUnderAttack(name)]).then(async needed => {
+    if (!needed.some(Boolean)) return next();
     const body  = req.body as Record<string, string> | undefined;
     const token = body?.captchaToken || body?.['h-captcha-response'] || body?.['cf-turnstile-response'];
     if (!token) return res.status(400).json({ error: "Çok fazla başarısız giriş. Lütfen CAPTCHA'yı tamamlayın.", requireCaptcha: true });
@@ -545,7 +618,7 @@ export function loginLockMiddleware(req: Request, res: Response, next: NextFunct
   Promise.all([isLoginLocked(ip), loginLockRemainingMs(ip)]).then(([locked, remainMs]) => {
     if (!locked) return next();
     const remainSec = Math.ceil(remainMs / 1000);
-    return res.status(429).json({ error: `Çok fazla başarısız giriş denemesi. ${Math.ceil(remainSec / 60)} dakika sonra tekrar deneyin.`, retryAfter: remainSec, locked: true });
+    return sendWait(res, remainSec, { error: `Çok fazla başarısız giriş denemesi. ${Math.ceil(remainSec / 60)} dakika sonra tekrar deneyin.`, locked: true });
   }).catch(error => { failClosedSecurityMiddleware(res, 'login-lock', error); });
 }
 
@@ -563,8 +636,8 @@ export function botFilterMiddleware(threshold: number = 60) {
 
 export function registrationThrottleMiddleware(req: Request, res: Response, next: NextFunction): void {
   const ip = _getIp(req);
-  isRegistrationThrottled(ip).then(t => t
-    ? res.status(429).json({ error: 'Bu IP adresinden son 1 saat içinde çok fazla hesap oluşturuldu. Lütfen bekleyin.', retryAfter: 3600 })
+  registrationWaitSec(ip).then(wait => wait
+    ? sendWait(res, wait, { error: 'Bu IP adresinden son 1 saat içinde çok fazla hesap oluşturuldu. Lütfen bekleyin.' })
     : next()
   ).catch(error => { failClosedSecurityMiddleware(res, 'registration-throttle', error); });
 }
@@ -589,12 +662,20 @@ export async function getAdminStats(): Promise<AdminStats> {
 }
 
 // ── PUBLIC CONFIG ─────────────────────────────────────────────
+/** The rules of an installation belong to whoever runs it: a web address they have set, or nothing. */
+function publicLink(value: string | undefined): string | null {
+  try { const url = new URL(value ?? ''); return ['https:', 'http:'].includes(url.protocol) ? url.href : null; } catch { return null; }
+}
+
 export function getPublicConfig(): PublicConfig {
   return {
     enabled:  isEnabled,
     provider: isEnabled ? CFG.provider : 'none',
     sitekey:  isEnabled ? (CFG.provider === 'hcaptcha' ? CFG.hcaptcha.sitekey : CFG.turnstile.sitekey) : '',
     progressiveCaptchaThreshold: CFG.progressiveCaptchaThreshold,
+    emailRequired: process.env.REQUIRE_EMAIL_VERIFICATION === 'true',
+    termsUrl:   publicLink(process.env.INSTANCE_TERMS_URL),
+    privacyUrl: publicLink(process.env.INSTANCE_PRIVACY_URL),
   };
 }
 
@@ -602,7 +683,10 @@ export function getPublicConfig(): PublicConfig {
 export default {
   _getIp,
   recordFailedLogin,
+  takeLoginTry,
   recordSuccessfulLogin,
+  registrationWaitSec,
+  vouchForDevice,
   recordRegistration,
   claimRegistrationSlot,
   isLoginLocked,
@@ -614,6 +698,7 @@ export default {
   progressiveCaptchaMiddleware,
   loginLockMiddleware,
   checkSuspiciousLogin,
+  isKnownDevice,
   getAdminStats,
   getPublicConfig,
   GENERIC_LOGIN_ERROR,

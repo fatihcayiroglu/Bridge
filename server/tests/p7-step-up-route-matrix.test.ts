@@ -19,7 +19,7 @@ import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 
 jest.mock('../db/loader', () => require('./helpers/mockDb').createMockDb());
-jest.mock('../lib/sessionRevocation', () => ({ disconnectLiveUserSessions: jest.fn().mockResolvedValue(0) }));
+jest.mock('../lib/sessionRevocation', () => ({ tellLiveSessions: jest.fn(async () => undefined), disconnectLiveUserSessions: jest.fn().mockResolvedValue(0) }));
 jest.mock('../lib/mailer', () => ({ sendVerificationEmail: jest.fn().mockResolvedValue(true), sendPasswordResetEmail: jest.fn().mockResolvedValue(true) }));
 
 const request = require('supertest');

@@ -7,8 +7,8 @@
 const SCHEMA = `
 CREATE OR REPLACE FUNCTION bridge_valid_totp_secret(value text)
 RETURNS boolean LANGUAGE sql IMMUTABLE STRICT AS $$
-  SELECT char_length(value) BETWEEN 16 AND 134
-     AND value ~ '^[A-Za-z2-7]{16,128}={0,6}$'
+  SELECT (char_length(value) BETWEEN 16 AND 134 AND value ~ '^[A-Za-z2-7]{16,128}={0,6}$')
+      OR (char_length(value) BETWEEN 62 AND 256 AND value ~ '^v1:[A-Za-z0-9_-]+$')
 $$;
 CREATE OR REPLACE FUNCTION bridge_valid_two_factor_backup(value jsonb)
 RETURNS boolean LANGUAGE plpgsql IMMUTABLE STRICT AS $$
@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS users (
   "emailVerified" BOOLEAN NOT NULL DEFAULT FALSE,
   "emailToken" TEXT,
   "emailTokenExp" BIGINT,
+  "emailPending" TEXT,
   "twoFactorSecret" TEXT,
   "twoFactorEnabled" BOOLEAN NOT NULL DEFAULT FALSE,
   "twoFactorBackup" JSONB NOT NULL DEFAULT '[]',

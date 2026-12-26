@@ -3,7 +3,10 @@
 // RFC 6238 uyumlu — Google Authenticator, Authy, vb. ile çalışır
 
 import express from 'express';
-import { newSession, noteActivity } from '../lib/accountSessions';
+import { newSession, noteActivity, noteSignIn, noteWarning } from '../lib/accountSessions';
+import * as captcha from '../lib/captcha';
+import { tryCodeOf } from '../lib/loginGuard';
+import { sendWait } from '../lib/sendWait';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 const router       = express.Router();
 import crypto from 'crypto';
@@ -18,14 +21,14 @@ import { peekTwoFactorLoginChallenge, claimTwoFactorLoginChallenge } from '../li
 import { rotateSecuritySession } from '../lib/securitySession';
 import { parseTokenVersion } from '../lib/tokenVersion';
 import {
-  STEP_UP_POLICY,
   isStepUpScope,
   mintSignInGrants,
   mintStepUpGrant,
   recordFailedStepUpProof,
   requireStepUp,
-  stepUpProofsLocked,
-} from '../lib/stepUp';
+  stepUpProofsLocked, stepUpProofsWait, hasUsablePassword, scopeEnforced } from '../lib/stepUp';
+import { openTotpSecret, sealTotpSecret, wantsSealing } from '../lib/totpSecret';
+import { noticeToOwner } from '../lib/accountEmail';
 import logger from '../lib/logger';
 
 // ── TOTP Implementasyonu (bağımlılıksız) ────────────────────
@@ -114,6 +117,20 @@ function matchingTotpStep(secret: string, submitted: string): number | null {
     return null;
   }
 }
+
+function stepOf(user: { _id: string; twoFactorSecret?: unknown }, submitted: string): number | null {
+  const secret = openTotpSecret(user.twoFactorSecret, user._id);
+  return secret ? matchingTotpStep(secret, submitted) : null;
+}
+
+// New recovery codes for an account that signs in through a company: it has no password to give. Its second factor,
+// proven a moment ago for this action (`requireStepUp`, level 2), is then the whole proof. Such an account turns the
+// second factor off with a code of its app (`DELETE /2fa`).
+const mayTryPassword = (user: { password?: unknown }, given: unknown): given is string =>
+  // Never without any proof, should an operator have switched the fresh one off.
+  hasUsablePassword(user.password) ? typeof given === 'string' && given.length >= 1 && given.length <= 128 : scopeEnforced('account-security');
+const rightPassword = async (user: { password?: unknown }, given: string): Promise<boolean> =>
+  !hasUsablePassword(user.password) || bcrypt.compare(given, String(user.password));
 
 function generateSecret() {
   return base32Encode(crypto.randomBytes(20));
@@ -242,7 +259,7 @@ router.post('/setup', authMiddleware, limits.twoFactor(), requireStepUp('two_fac
 
   const secret = generateSecret();
   // Secret'ı geçici olarak kaydet (henüz aktif değil)
-  await Users.update(user._id, { twoFactorSecret: secret, twoFactorLastUsedStep: null });
+  await Users.update(user._id, { twoFactorSecret: sealTotpSecret(secret, user._id), twoFactorLastUsedStep: null });
 
   const issuer   = encodeURIComponent(process.env.INSTANCE_NAME || 'Bridge');
   const account  = encodeURIComponent(user.username);
@@ -282,7 +299,7 @@ router.post('/verify', authMiddleware, limits.twoFactor(), requireStepUp('two_fa
   if (!user?.twoFactorSecret) return res.status(400).json({ error: 'Run /setup first' });
   if (user.twoFactorEnabled) return res.status(400).json({ error: '2FA already active' });
 
-  const matchedStep = matchingTotpStep(user.twoFactorSecret, code.trim());
+  const matchedStep = stepOf(user, code.trim());
   if (matchedStep === null) return res.status(400).json({ error: 'Invalid code. Check your authenticator app.' });
 
   const backupCodes = generateBackupCodes();
@@ -344,19 +361,27 @@ router.post('/check', limits.twoFactor(), async (req, res) => {
     return res.status(401).json({ error: 'Invalid or expired two-factor challenge' });
   }
 
+  // Per account as well as per address: whoever knows the password could otherwise try codes from many addresses.
+  const attempt = await tryCodeOf(user._id);
+  if (attempt.over && !await captcha.isKnownDevice(req, user._id))
+    return sendWait(res, await attempt.secondsLeft(), { error: 'Too many wrong codes', code: 'LOGIN_SLOWED' });
+  const wrong = () => {
+    if (attempt.last) void noteWarning(user._id, 'many_failed_sign_ins').catch(() => undefined);
+    return res.status(401).json({ error: 'Invalid 2FA code' });
+  };
+
   const trimmed = code.trim().replace(/\s/g, '');
   let usedBackup = false;
   let remaining: number | undefined;
   let backupHashToConsume: string | null = null;
-  let totpStepToConsume: number | null = null;
+  // The login challenge and TOTP step are independently one-use. Claim the
+  // challenge first, then atomically claim the durable step below.
+  const totpStepToConsume = stepOf(user, trimmed);
 
-  if (typeof user.twoFactorSecret === 'string' && (totpStepToConsume = matchingTotpStep(user.twoFactorSecret, trimmed)) !== null) {
-    // The login challenge and TOTP step are independently one-use. Claim the
-    // challenge first, then atomically claim the durable step below.
-  } else {
+  if (totpStepToConsume === null) {
     const backups = readBackupCodes(user.twoFactorBackup);
     const idx = backups.findIndex(stored => backupCodeMatches(trimmed, stored));
-    if (idx === -1) return res.status(401).json({ error: 'Invalid 2FA code' });
+    if (idx === -1) return wrong();
     // Do not burn a recovery code until this request has won the one-time
     // login challenge. Two concurrent valid codes for the same challenge must
     // consume at most the code belonging to the single winning request.
@@ -380,15 +405,17 @@ router.post('/check', limits.twoFactor(), async (req, res) => {
   } else if (totpStepToConsume !== null) {
     const wonStep = await Users.consumeTotpStep(user._id, totpStepToConsume);
     if (!wonStep) return res.status(401).json({ error: 'TOTP code was already used' });
+    if (wantsSealing(user.twoFactorSecret)) await Users.update(user._id, { twoFactorSecret: sealTotpSecret(user.twoFactorSecret, user._id) });
   }
 
+  await attempt.right();
   await Users.setStatus(user._id, 'online');
   const session = newSession(req);
   const token = makeToken(user, session.sid);
   const refreshToken = await makeRefreshToken(user, session);
   setRefreshCookie(res, refreshToken);
   setMediaCookie(res, user, session.sid);
-  await noteActivity(user._id, 'sign_in', session.client);
+  await noteSignIn(req, user, session.client);
 
   return res.json({
     ok: true,
@@ -447,10 +474,11 @@ router.post('/step-up', authMiddleware, limits.twoFactor(), async (req, res) => 
 
   try {
     if (await stepUpProofsLocked(user._id)) {
-      return res.status(429).json({ error: 'STEP_UP_LOCKED', retryAfterMs: STEP_UP_POLICY.failedProof.windowMs, methods: ['sign_in'] });
+      const seconds = await stepUpProofsWait(user._id);
+      return sendWait(res, seconds, { error: 'STEP_UP_LOCKED', retryAfterMs: seconds * 1000, methods: ['sign_in'] });
     }
     const trimmed = code.trim().replace(/\s/g, '');
-    const step = typeof user.twoFactorSecret === 'string' ? matchingTotpStep(user.twoFactorSecret, trimmed) : null;
+    const step = stepOf(user, trimmed);
     let method: 'totp' | 'backup_code' = 'totp';
     let remaining: number | undefined;
     if (step !== null) {
@@ -510,6 +538,7 @@ router.post('/disable', authMiddleware, limits.twoFactor(), requireStepUp('two_f
   await Users.update(user._id, { twoFactorEnabled: 0, twoFactorSecret: null, twoFactorBackup: '[]', twoFactorLastUsedStep: null });
   const rotated = await rotateSecuritySession(user._id, res, 'two_factor_disabled');
   await noteActivity(user._id, 'two_factor_off');
+  noticeToOwner(user, 'two_factor_off');
   return res.json({ ok: true, token: rotated.token, message: '2FA disabled' });
 });
 
@@ -560,13 +589,11 @@ router.post('/disable', authMiddleware, limits.twoFactor(), requireStepUp('two_f
 router.post('/backup-codes/regenerate', authMiddleware, limits.twoFactor(), requireStepUp('backup_codes.regenerate'), async (req, res) => {
   const _u = castAuthed(req).user;
   const password = (req.body as Record<string, unknown> | null | undefined)?.password;
-  if (typeof password !== 'string' || password.length < 1 || password.length > 128)
-    return res.status(400).json({ error: 'password required' });
-
   const user = await Users.findById(_u.id);
   if (!user?.twoFactorEnabled) return res.status(400).json({ error: '2FA not enabled' });
+  if (!mayTryPassword(user, password)) return res.status(400).json({ error: 'password required' });
 
-  const gecerli = await bcrypt.compare(password, String(user.password ?? ''));
+  const gecerli = await rightPassword(user, password);
   if (!gecerli) return res.status(400).json({ error: 'Invalid credentials' });
 
   const backupCodes = generateBackupCodes();
@@ -612,9 +639,7 @@ router.delete('/', authMiddleware, limits.twoFactor(), async (req, res) => {
   const user = await Users.findById(_u.id);
   if (!user?.twoFactorEnabled) return res.status(400).json({ error: '2FA not enabled' });
 
-  const matchedStep = typeof user.twoFactorSecret === 'string'
-    ? matchingTotpStep(user.twoFactorSecret, code.trim())
-    : null;
+  const matchedStep = stepOf(user, code.trim());
   if (matchedStep === null) return res.status(400).json({ error: 'Invalid code' });
   if (!await Users.consumeTotpStep(user._id, matchedStep)) {
     return res.status(400).json({ error: 'Invalid or already-used code' });
@@ -623,6 +648,7 @@ router.delete('/', authMiddleware, limits.twoFactor(), async (req, res) => {
   await Users.update(user._id, { twoFactorEnabled: 0, twoFactorSecret: null, twoFactorBackup: '[]', twoFactorLastUsedStep: null });
   const rotated = await rotateSecuritySession(user._id, res, 'two_factor_disabled');
   await noteActivity(user._id, 'two_factor_off');
+  noticeToOwner(user, 'two_factor_off');
   res.json({ ok: true, token: rotated.token, message: '2FA disabled' });
 });
 

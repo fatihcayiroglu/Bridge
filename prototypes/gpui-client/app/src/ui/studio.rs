@@ -896,6 +896,8 @@ impl ClientView {
             .child(self.dial_view(Dial::TEXT, cx))
             .child(self.pick_view(Pick::MOTION, cx))
             .child(self.pace_view(cx))
+            .child(overline(Msg::Language))
+            .child(self.languages(cx))
             .child(note(i18n::t(Msg::SafeLookHint), theme::MUTED).pt_4())
     }
 

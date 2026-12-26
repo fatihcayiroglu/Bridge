@@ -12,6 +12,8 @@ import { encryptApPrivateKey, decryptApPrivateKey } from '../../lib/apKeyEncrypt
 import { postgresPoolOrTestFallback } from './postgresInvariant';
 import { parsePersistedNonNegativeInteger } from '../../lib/persistedInteger';
 
+const isVerified = (value: unknown): boolean => value === true || value === 1 || value === '1' || value === 't';
+
 
 export interface X3dhPreKeyBundleResult {
   _id: string;
@@ -164,6 +166,53 @@ class UserRepository {
 
   async findByEmailToken(token: string) {
     return db.users.findOne({ emailToken: token });
+  }
+
+  /** The account an address was verified for. Others may have entered it; it is not theirs. */
+  async findByVerifiedEmail(email: string) {
+    const all = await db.users.find({ email });
+    return (all as Array<{ emailVerified?: unknown }>).find((u) => isVerified(u.emailVerified)) as (typeof all)[number] | undefined ?? null;
+  }
+
+  /**
+   * The link of an address was opened: it becomes the address of the account, unless somebody else has verified it
+   * meanwhile. One statement, so that a link counts once however often it is opened at the same moment.
+   */
+  async confirmEmail(userId: string, email: string, link: string): Promise<boolean> {
+    return this.spendEmailLink(userId, link, 'UserRepository confirmEmail',
+      `email = $3, "emailVerified" = TRUE, "emailPending" = NULL`,
+      `NOT EXISTS (SELECT 1 FROM users other WHERE other.email = $3 AND other."emailVerified" = TRUE AND other._id <> $1)`,
+      email, async () => {
+        const owner = await this.findByVerifiedEmail(email);
+        return owner && owner._id !== userId ? null : { email, emailVerified: true, emailPending: null };
+      });
+  }
+
+  /** Sets the password a reset link asked for, once, and ends every token made before it. */
+  async resetPasswordByLink(userId: string, passwordHash: string, link: string): Promise<boolean> {
+    return this.spendEmailLink(userId, link, 'UserRepository resetPasswordByLink',
+      `password = $3, "tokenVersion" = "tokenVersion" + 1`, `"emailVerified" = TRUE`, passwordHash,
+      async (user) => ({ password: passwordHash, tokenVersion: parsePersistedNonNegativeInteger(user.tokenVersion ?? 0, 'tokenVersion') + 1 }));
+  }
+
+  private async spendEmailLink(
+    userId: string, link: string, what: string, set: string, when: string, value: string,
+    fallback: (user: Record<string, unknown>) => Promise<Record<string, unknown> | null>,
+  ): Promise<boolean> {
+    const rawPool = (db as unknown as { _pool?: { query: (sql: string, params: unknown[]) => Promise<{ rowCount?: number }> } })._pool;
+    const pool = postgresPoolOrTestFallback(typeof rawPool?.query === 'function' ? rawPool : null, what);
+    if (pool) {
+      const done = await pool.query(
+        `UPDATE users SET ${set}, "emailToken" = NULL, "emailTokenExp" = NULL WHERE _id = $1 AND "emailToken" = $2 AND ${when}`,
+        [userId, link, value],
+      );
+      return (done.rowCount ?? 0) === 1;
+    }
+    const user = await db.users.findOne({ _id: userId }) as Record<string, unknown> | null;
+    const changes = user && user.emailToken === link ? await fallback(user) : null;
+    if (!changes) return false;
+    await db.users.update({ _id: userId }, { $set: { ...changes, emailToken: null, emailTokenExp: null } });
+    return true;
   }
 
   async create(data: Record<string, unknown>) {

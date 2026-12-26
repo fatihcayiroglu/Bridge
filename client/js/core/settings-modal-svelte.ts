@@ -7,15 +7,13 @@
 
 import { mount, unmount } from 'svelte';
 import SettingsModal from './settings/SettingsModal.svelte';
-import type { SettingsTab } from './settings/stores/settingsStore.ts';
+import { SETTINGS_PAGES, type SettingsTab } from './settings/stores/settingsStore.ts';
 import { BridgeRegistry } from './bridge-registry.ts';
 import { createLogger } from './logger.ts';
 
 const log = createLogger('SettingsModalShim');
 
-const SETTINGS_TABS = new Set<SettingsTab>([
-  'profile', 'appearance', 'notifications', 'privacy', 'devices',
-]);
+const SETTINGS_TABS = new Set<SettingsTab>(SETTINGS_PAGES);
 
 type ModalInstance = ReturnType<typeof mount>;
 

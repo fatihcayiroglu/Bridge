@@ -124,7 +124,7 @@ describe('refresh rotation fails closed on abnormal rows (in-memory fallback)', 
     const otherDevice = await makeRefreshToken(u);
     await db.refreshTokens.update({ token: hash(replayed) }, { $set: { used: true, family: null } });
 
-    expect(await rotateRefreshToken(replayed)).toEqual({ error: 'reuse' });
+    expect(await rotateRefreshToken(replayed)).toEqual({ error: 'reuse', userId: 'replay-user', client: null });
     expect(await Auth.findRefreshToken(hash(otherDevice))).toBeNull();
     expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ event: 'auth.refresh_token.reuse_detected' }), expect.any(String));
   });
@@ -161,7 +161,7 @@ describe('refresh rotation fails closed on abnormal rows (in-memory fallback)', 
     const fresh = await Auth.findRefreshToken(hash((rotated as { newToken: string }).newToken)) as { family?: string } | null;
     expect(typeof fresh?.family).toBe('string');
     expect(fresh!.family!.length).toBeGreaterThan(0);
-    expect(await rotateRefreshToken(raw)).toEqual({ error: 'reuse' });
+    expect(await rotateRefreshToken(raw)).toEqual({ error: 'reuse', userId: 'legacy-family', client: null });
   });
 });
 

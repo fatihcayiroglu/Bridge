@@ -47,7 +47,7 @@ jest.mock('../lib/captcha', () => ({
   progressiveCaptchaMiddleware:   (_q: Request, _s: Response, n: NextFunction) => n(),
   captchaMiddleware:              (_q: Request, _s: Response, n: NextFunction) => n(),
   registrationThrottleMiddleware: (_q: Request, _s: Response, n: NextFunction) => n(),
-  recordFailedLogin:              jest.fn().mockResolvedValue(undefined),
+  takeLoginTry: jest.fn().mockResolvedValue(0), recordFailedLogin:              jest.fn().mockResolvedValue(undefined),
   recordSuccessfulLogin:          jest.fn().mockResolvedValue(undefined),
   checkSuspiciousLogin:           jest.fn().mockResolvedValue(undefined),
   recordRegistration:             jest.fn().mockResolvedValue(undefined),

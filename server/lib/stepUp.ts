@@ -316,6 +316,12 @@ export async function stepUpProofsLocked(userId: string): Promise<boolean> {
   return Number.isFinite(seen) && seen >= STEP_UP_POLICY.failedProof.max;
 }
 
+/** Seconds until proofs are taken again. */
+export async function stepUpProofsWait(userId: string): Promise<number> {
+  assertCounterAuthority();
+  return await cache.counterSecondsLeft(failKey(userId)) || 1;
+}
+
 /** Records one wrong proof; returns whether the account is now locked. */
 export async function recordFailedStepUpProof(userId: string): Promise<boolean> {
   assertCounterAuthority();

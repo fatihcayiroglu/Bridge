@@ -56,6 +56,7 @@ interface RedisClient {
   multi(): RedisPipeline;
   incr(key: string): Promise<number>;
   decr(key: string): Promise<number>;
+  ttl(key: string): Promise<number>;
   expire(key: string, seconds: number): Promise<number>;
   hSet(key: string, field: string, value: string): Promise<number>;
   hSetNX(key: string, field: string, value: string): Promise<number>;
@@ -1007,6 +1008,33 @@ return count`,
     const count = Number(raw);
     if (!Number.isSafeInteger(count) || count < 1) throw new Error('Redis sliding window returned an invalid count');
     return count;
+  },
+
+  /** Seconds until a counter of `increment` starts anew; 0 when there is none. */
+  async counterSecondsLeft(key: string): Promise<number> {
+    if (_isRedisAvailable && _pubClient) {
+      const left = Number(await runRedisCommand(_pubClient, `counter ttl ${key}`, client => client.ttl(`bridge:cache:${key}`)));
+      return Number.isSafeInteger(left) && left > 0 ? left : 0;
+    }
+    if (REDIS_URL) throw new Error(`Redis counter authority unavailable: ${key}`);
+    const until = memCache.get(key)?.expiresAt;
+    return until ? Math.max(0, Math.ceil((until - Date.now()) / 1000)) : 0;
+  },
+
+  /** Take one back from a counter of `increment`. One that has ended meanwhile stays ended: DECR would make a new one without an end. */
+  async giveBack(key: string): Promise<void> {
+    if (_isRedisAvailable && _pubClient) {
+      await runRedisCommand(_pubClient, `counter give back ${key}`, client => client.eval(
+        `local value = tonumber(redis.call('GET', KEYS[1]) or '0')
+if value and value > 0 then return redis.call('DECR', KEYS[1]) end
+return 0`,
+        { keys: [`bridge:cache:${key}`], arguments: [] },
+      ));
+      return;
+    }
+    if (REDIS_URL) throw new Error(`Redis counter authority unavailable: ${key}`);
+    const entry = memCache.get(key);
+    if (entry && Number(entry.value) > 0) entry.value = Number(entry.value) - 1;
   },
 
   async decrement(key: string): Promise<number> {

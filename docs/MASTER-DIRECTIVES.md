@@ -25,6 +25,9 @@ where the work stands is in [`DEVELOPMENT-HANDOFF.md`](DEVELOPMENT-HANDOFF.md).
 | 17 | Advanced Screen Sharing, 8K Media and UI Refinement | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 16 and replaces none of them |
 | 18 | Screen Sharing Interface, Final Refinements | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 17 and replaces none of them |
 | 19 | Screen Sharing, Capture and Media Optimization | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 18 and replaces none of them |
+| 20 | Final Capture UI Fixes and Media Engine Continuation | 2026-12-25 | below, unchanged, in Turkish; it adds to 1 to 19 and replaces none of them |
+| 21 | Authentication UI Refinement and Development Continuity | 2026-12-26 | below, unchanged, in Turkish; it adds to 1 to 20 and replaces none of them |
+| 22 | Authentication UI, UX, Security and Performance Polish | 2026-12-26 | below, unchanged, in Turkish; it adds to 1 to 21 and replaces none of them |
 
 The texts of 1 to 7 were given in conversations on another computer. No file, commit message or document here
 holds them, so they are not quoted or reconstructed. What was taken from them is the content of `MASTER-ROADMAP.md`,
@@ -3919,3 +3922,964 @@ In Turkish, as it was given.
 >
 > Bu küçük arayüz düzeltmelerinden sonra görsel ayrıntılar üzerinde gereksiz zaman harcama. Medya motorunu geliştir ve ardından önceki bütün P7–P10 gereksinimlerine, Marketplace, native istemci, güvenlik, performans ve diğer Bridge modüllerine kesintisiz devam et.
 > Bu yönergeyi ana geliştirme belgelerine kaydet. Önceki hiçbir yönergeyi iptal etme.
+
+## 21. Authentication screens and development continuity (2026-12-26)
+
+> BRIDGE — AUTHENTICATION UI REFINEMENT AND DEVELOPMENT CONTINUITY
+> Mevcut giriş ekranını tamamen değiştirmeden aşağıdaki iyileştirmeleri gerçekleştir:
+>
+> * Giriş kartındaki aşırı yoğun gölgeyi azalt.
+> * Bridge'in özgün logosunu ve marka kimliğini güçlendir.
+> * Arka planı daha sade, modern ve profesyonel hale getir.
+> * Kullanıcı adı ve parola alanlarının görsel tutarlılığını artır.
+> * Parola gösterme ve gizleme seçeneği ekle.
+> * Caps Lock uyarısı ekle.
+> * Passkey ile giriş deneyimini iyileştir.
+> * Giriş, kayıt, parola kurtarma ve hesap doğrulama ekranlarında ortak tasarım sistemi kullan.
+> * Desteklenen bütün temaları ve 10 dili giriş ekranına da uygula.
+> * Giriş yapmadan dil ve tema değiştirilebilmesini sağla.
+> * Klavye navigasyonu, ekran okuyucu, otomatik doldurma ve parola yöneticisi uyumluluğunu doğrula.
+> * Hatalı giriş, bağlantı kesintisi, sunucu erişim sorunu ve yüklenme durumlarını anlaşılır şekilde göster.
+> * Hesap bilgilerinin ifşa edilmesini önleyen mevcut güvenlik mekanizmalarını koru.
+> * Küçük ekranlarda, HiDPI ve farklı pencere boyutlarında taşma oluşmasını önle.
+> * Gerçek uygulama üzerinden görsel doğrulama yap.
+>
+> Rust + GPUI mimarisini ve mevcut performans hedeflerini koru.
+> Bu küçük görsel iyileştirmeler nedeniyle medya motoru geliştirmesini durdurma. Donanımsal H.264, H.265, AV1, VP8 ve VP9 karşılaştırmalarına, 4K ve 8K yayın desteğine, yüksek FPS, zero-copy, sistem sesi ve çoklu yayın optimizasyonlarına devam et.
+> Chromium ile gerçek istemciler arası H.264 doğrulamasını tamamla. Firefox ve WebKit uyumluluğunu da denetle.
+> Önceki 20 yönergenin tamamı geçerlidir. Bu ek yönergeyi 21 numaralı yönerge olarak ana geliştirme belgelerine kaydet.
+> MEDIA-11 kabul koşullarını gevşetme. Rutin geliştirme kararlarında tekrar onay bekleme. Büyük ve tutarlı paketlerle ilerle. Sonuçları Türkçe raporla.
+
+## 22. Authentication: design, security and performance (2026-12-26)
+
+> BRIDGE — AUTHENTICATION UI, UX, SECURITY AND PERFORMANCE POLISH
+> Bridge'in mevcut giriş ve hesap oluşturma ekranlarını kapsamlı şekilde incele ve iyileştir. Mevcut köprü logosunu, arka plan çizimini, marka kimliğini ve genel tasarım dilini koru. Gereksiz yere sıfırdan tasarlama.
+> 1. Görsel tasarım
+>
+> * Açık ve koyu temadaki metin, buton, kenarlık ve arka plan kontrastlarını WCAG 2.2 AA kriterlerine göre iyileştir.
+> * Ana butonların metin rengini tema bazında uygun kontrastla belirle.
+> * Hover, pressed, focus, disabled ve loading durumlarını tutarlı hale getir.
+> * Form alanlarının hizalamasını, boşluklarını ve tipografisini düzenle.
+> * Giriş ve hesap oluşturma sekmeleri arasındaki geçişleri iyileştir.
+> * Köprü çiziminin farklı ekran boyutlarında doğru ölçeklenmesini sağla.
+> * Dil ve tema seçicilerinin yerleşimini iyileştir.
+> * Gereksiz animasyonlardan ve ağır görsel efektlerden kaçın.
+> * Bridge'in mevcut tasarım tokenlarını kullan.
+>
+> 2. Responsive tasarım
+>
+> * Küçük ve büyük pencere boyutlarını destekle.
+> * 720p, 1080p, 1440p ve 4K ekranlarda doğrula.
+> * Retina ve farklı DPI ölçeklendirmelerini destekle.
+> * Dikey ve yatay pencere boyutlarında taşmaları engelle.
+> * Hata mesajları veya ek doğrulama alanları açıldığında formun kontrolsüz şekilde hareket etmesini önle.
+> * Büyük yazı boyutlarında hiçbir işlevin erişilemez kalmamasını sağla.
+>
+> 3. Giriş deneyimi
+>
+> * Kullanıcı adı ve parola otomatik doldurma desteğini doğrula.
+> * İşletim sistemi parola yöneticileriyle uyumluluğu sağla.
+> * Caps Lock uyarısı ekle.
+> * Parola gösterme ve gizleme kontrolünü iyileştir.
+> * Enter ile giriş ve Tab ile eksiksiz klavye navigasyonu sağla.
+> * Giriş sırasında yüklenme göstergesi göster.
+> * Tekrarlanan giriş isteklerini engelle.
+> * Bağlantı hatası, sunucu erişilemezliği, zaman aşımı ve geçersiz kimlik bilgilerini uygun şekilde yönet.
+> * Kullanıcıya ait hesabın varlığını açığa çıkarmayan hata mesajları kullan.
+> * Başarısız girişten sonra kullanıcının gereksiz yere bütün formu yeniden doldurmasını önle.
+>
+> 4. Hesap oluşturma
+>
+> * Kullanıcı adı, e-posta ve parola doğrulamalarını iyileştir.
+> * Parola güvenlik seviyesini anlaşılır biçimde göster.
+> * Gereksiz veya güncelliğini yitirmiş parola kuralları uygulama.
+> * E-posta doğrulama, yeniden gönderme ve süre aşımı senaryolarını tamamla.
+> * Kullanım koşulları ve gizlilik politikası bağlantılarını ekle veya mevcut olanları doğrula.
+> * Pazarlama izinlerini zorunlu tutma.
+> * Kayıt tamamlandıktan sonraki kullanıcı deneyimini ve ilk kurulum akışını iyileştir.
+>
+> 5. Passkey ve modern kimlik doğrulama
+>
+> * Passkey girişinin yalnızca görsel bir butondan ibaret olmadığını doğrula.
+> * Türkçe arayüzde anlaşılır bir geçiş anahtarı terminolojisi kullan.
+> * Windows Hello, macOS Touch ID ve desteklenen fiziksel güvenlik anahtarlarını gerçek platform yeteneklerine göre destekle.
+> * Passkey oluşturma, giriş, iptal, kaldırma ve kurtarma senaryolarını test et.
+> * Desteklenmeyen cihazlarda anlaşılır alternatif giriş yöntemleri sun.
+> * WebAuthn/FIDO2 güvenlik gereksinimlerini koru.
+> * Kimlik doğrulama güvenliğini kolaylık uğruna zayıflatma.
+>
+> 6. İki faktörlü doğrulama ve hesap kurtarma
+>
+> * Mevcut 2FA sistemini incele ve eksiklerini tamamla.
+> * TOTP, desteklenen güvenlik anahtarları ve kurtarma kodlarını doğrula.
+> * Şifre sıfırlama akışını baştan sona test et.
+> * Süresi dolmuş veya daha önce kullanılmış kurtarma bağlantılarını güvenli şekilde reddet.
+> * Hassas hesap değişikliklerinde yeniden kimlik doğrulama uygula.
+> * Aktif oturumların ve güvenilir cihazların yönetimini doğrula.
+> * Hesap kurtarma işlemlerinin mevcut E2EE anahtar güvenliğini bozmamasını sağla.
+>
+> 7. Güvenlik sertleştirmesi
+>
+> * Brute-force ve credential stuffing koruması.
+> * Risk bazlı giriş denetimleri ve uygun rate limiting.
+> * Kullanıcı adı ve e-posta enumeration koruması.
+> * Session fixation, replay ve token hırsızlığına karşı koruma.
+> * Güvenli token yenileme ve iptal mekanizmaları.
+> * Eş zamanlı giriş ve oturum yenileme yarış koşullarının kontrolü.
+> * Platformun güvenli kimlik bilgisi depolama mekanizmalarının kullanılması.
+> * Parolaların, tokenların ve kurtarma kodlarının loglara yazılmasının engellenmesi.
+> * Hassas verilerin hata raporlarına veya telemetriye sızmasının engellenmesi.
+>
+> Mevcut güvenlik mimarisini, E2EE sistemini ve gizlilik garantilerini koru.
+> 8. Tema ve kişiselleştirme
+>
+> * Açık, koyu ve sistem temasını destekle.
+> * İşletim sistemi tema değişikliklerine doğru tepki ver.
+> * Giriş öncesindeki tema ve dil tercihlerini yerel olarak sakla.
+> * Giriş ekranını mevcut Appearance Studio mimarisiyle uyumlu hale getir.
+> * Yüksek kontrast ve azaltılmış hareket tercihlerini destekle.
+> * Desteklenen bütün dillerde metin taşmalarını ve çeviri eksikliklerini kontrol et.
+>
+> 9. Erişilebilirlik
+>
+> * Ekran okuyucu desteği.
+> * Anlamlı erişilebilirlik etiketleri.
+> * Klavyeyle tam kullanım.
+> * Görünür ve tutarlı odak göstergeleri.
+> * Hata mesajlarının ekran okuyucular tarafından duyurulması.
+> * Yalnızca renge dayanmayan hata ve başarı göstergeleri.
+> * Windows Narrator, macOS VoiceOver ve Linux Orca ile uygun platform doğrulamaları.
+>
+> 10. Performans ve mimari
+>
+> * Masaüstünde Rust + GPUI ana mimarisini koru.
+> * Yeni Electron bağımlılığı veya Electron'a özel özellik ekleme.
+> * Web ve mobil istemcilerde mevcut mimariyi koruyarak işlevsel eşdeğerlik sağla.
+> * Gereksiz ağ isteklerini, yeniden çizimleri ve bellek tahsislerini azalt.
+> * Boştaki giriş ekranının sürekli GPU veya CPU kullanmasını engelle.
+> * Ağır animasyonlar ve gereksiz arka plan işlemleri ekleme.
+> * Mevcut Bridge performans hedeflerini koru.
+> * Optimizasyonları gerçek ölçümlerle karşılaştır.
+>
+> 11. Test ve kabul kriterleri
+> Aşağıdaki senaryoları gerçek istemci ve sunucu üzerinden doğrula:
+>
+> * Başarılı ve başarısız giriş.
+> * Hesap oluşturma ve e-posta doğrulama.
+> * Passkey ve 2FA.
+> * Şifre sıfırlama ve hesap kurtarma.
+> * İnternet bağlantısının kesilmesi ve yeniden gelmesi.
+> * Sunucu hataları ve zaman aşımı.
+> * Eş zamanlı giriş istekleri.
+> * Açık, koyu ve sistem temaları.
+> * Farklı pencere boyutları ve DPI değerleri.
+> * Klavye ve ekran okuyucu kullanımı.
+> * Windows, macOS, Linux, web ve desteklenen mobil platformlar.
+>
+> Gerçek ekran görüntüleri al ve görsel regresyon testleri oluştur. Mock veya simülasyon sonuçlarını gerçek platform doğrulaması olarak sunma. Çalışmayan kontrolleri tamamlanmış gösterme.
+> 12. Çalışma talimatları
+>
+> * Önce mevcut uygulamayı incele; zaten doğru çalışan özellikleri gereksiz yere yeniden yazma.
+> * Eksiklikleri yalnızca belgelemekle kalma, gerçekten gider.
+> * Bu yönergeyi mevcut ana geliştirme planına ekle.
+> * Önceki yönergeleri ve geliştirme hedeflerini iptal etme.
+> * Tek aktif geliştirme dalı üzerinden ilerle.
+> * Mevcut test ve güvenlik eşiklerini düşürme.
+> * Testleri geçmek için kontrolleri devre dışı bırakma.
+> * Normal geliştirme, test, commit ve doğrulama işlemlerinde sürekli onay isteme.
+> * Gerçek işletim sistemi izinleri, ücretli işlemler, yıkıcı değişiklikler veya kritik mimari kararlar gerektiğinde kullanıcıya danış.
+> * Tamamlanan işleri, ölçüm sonuçlarını ve kalan eksiklikleri Türkçe raporla.
+>
+> Bu paketi tamamladıktan sonra Bridge'in mevcut P7–P10 ana geliştirme yol haritasına kaldığın yerden devam et. MEDIA-11 ve diğer açık kabul maddelerini yeterli gerçek doğrulama olmadan kapatma.
+
+## 23. Authentication, account security and UI refinement (2026-12-26)
+
+> BRIDGE — Authentication, Account Security & UI Refinement
+> Önceki bütün geliştirme yönergeleri geçerlidir. Son paylaşılan giriş, kayıt ve güvenlik ayarları ekran görüntülerini inceleyerek aşağıdaki iyileştirmeleri gerçekleştir. Tamamlanan özellikleri gereksiz yere yeniden yazma.
+> 1. Giriş ve kayıt ekranı
+>
+> * Yeni Bridge logosunu ve köprü temalı arka planı koru.
+> * Giriş ve kayıt kartlarının boyutunu pencere yüksekliğine göre otomatik ayarla.
+> * Kayıt ekranının alt kısmının kesilmesini önle.
+> * Gerektiğinde düzgün kaydırma desteği sağla.
+> * Sign In ve Create Account sekmelerindeki düşük renk kontrastını düzelt.
+> * Aktif, pasif, odaklanılmış ve devre dışı bileşenleri görsel olarak ayır.
+> * Giriş, kayıt, parola kurtarma ve e-posta doğrulama ekranlarında ortak tasarım sistemi kullan.
+> * Parola güç göstergesini daha açıklayıcı hale getir.
+> * Caps Lock uyarısını ve parola gösterme/gizleme özelliğini doğrula.
+> * Giriş yapmadan tema ve dil değiştirilebilmesini sağla.
+> * Yüklenme, başarılı işlem, hatalı giriş ve bağlantı kesintisi durumlarını düzgün göster.
+> * Klavye navigasyonu, ekran okuyucu, otomatik doldurma ve parola yöneticisi uyumluluğunu doğrula.
+>
+> 2. Passkey arayüzü
+> Son ekran görüntüsündeki Rename, Remove ve Add a passkey düğmeleri biçimlendirilmemiş varsayılan tarayıcı düğmeleri gibi görünüyor. Bu sorunu gider.
+>
+> * Bütün düğmeleri Bridge'in ortak tasarım bileşenlerine geçir.
+> * Her Passkey için düzenli bir cihaz kartı oluştur.
+> * Cihaz adı, oluşturulma tarihi ve son kullanım tarihini göster.
+> * Desteklenen doğrulayıcı türlerini doğru şekilde belirt.
+> * Passkey ekleme, yeniden adlandırma ve kaldırma işlemlerini tutarlı hale getir.
+> * Kaldırma işleminde güvenli onay ve gerektiğinde yeniden kimlik doğrulama iste.
+> * Kullanıcının son erişim yöntemini yanlışlıkla kaldırarak hesabına erişimini kaybetmesini önle.
+> * Birden fazla Passkey kullanımını destekle.
+> * Başarılı ve başarısız işlemleri anlaşılır bildirimlerle göster.
+> * WebAuthn ve Passkey güvenlik kontrollerini uçtan uca doğrula.
+>
+> 3. Güvenlik ayarları tasarımı
+>
+> * Ayarlar penceresindeki aşırı yoğun gölgeyi azalt.
+> * Sağ taraftaki gereksiz boş alanı gider.
+> * İçerik genişliğini pencere boyutuna göre dinamik ayarla.
+> * Güvenlik bölümlerini tutarlı kartlar ve başlıklarla düzenle.
+> * Güvenlik geçmişini simgeler, işlem türleri ve okunabilir zaman bilgileriyle göster.
+> * Uzun güvenlik geçmişlerinde sayfalama veya verimli listeleme kullan.
+> * Kaydırma alanlarının içerikleri kesmesini önle.
+> * Ayarlar menüsünün küçük ve büyük pencerelerde düzgün çalışmasını sağla.
+>
+> 4. İki faktörlü kimlik doğrulama
+> Mevcut 2FA altyapısını denetle ve eksiklerini tamamla.
+>
+> * TOTP tabanlı doğrulama.
+> * QR kod ve manuel kurulum anahtarı.
+> * Tek kullanımlık kurtarma kodları.
+> * Kurtarma kodlarının güvenli saklanması ve yenilenmesi.
+> * 2FA etkinleştirme ve devre dışı bırakma işlemlerinde yeniden kimlik doğrulama.
+> * Tekrar kullanılan doğrulama kodlarının reddedilmesi.
+> * Hatalı denemelere karşı hız sınırlaması.
+> * Güvenli hesap kurtarma senaryoları.
+> * Passkey ve 2FA arasındaki güvenlik politikasının açık ve tutarlı olması.
+>
+> Güvenlik mekanizmalarını yalnızca arayüz düzeyinde tamamlanmış sayma.
+> 5. Cihaz ve oturum yönetimi
+>
+> * Aktif oturumları ve bağlı cihazları göster.
+> * Mevcut cihazı belirginleştir.
+> * İşletim sistemi, istemci türü ve son etkinlik zamanını göster.
+> * Tek bir oturumu veya diğer bütün oturumları sonlandırma desteği sağla.
+> * Parola değişikliğinden sonra oturum iptal politikasını doğrula.
+> * İptal edilen oturumların erişim ve yenileme token'larını kullanmasını engelle.
+> * Şüpheli giriş ve yeni cihaz bildirimlerini mevcut gizlilik politikasına uygun şekilde geliştir.
+> * Gereksiz kişisel veri ve cihaz parmak izi toplama.
+>
+> 6. Hesap kurtarma ve e-posta güvenliği
+>
+> * Kurtarma e-postası ekleme, değiştirme ve doğrulama süreçlerini tamamla.
+> * Doğrulanmamış e-postaları hesap kurtarmada kullanma.
+> * Parola sıfırlama bağlantılarının süreli ve tek kullanımlık olmasını sağla.
+> * E-posta değiştirme işlemlerinde güvenli yeniden doğrulama uygula.
+> * Hesap varlığının dışarıdan tespit edilmesini önle.
+> * E-posta adresi olmayan kullanıcılar için mevcut güvenli kurtarma yöntemlerini açıkça göster.
+> * Parolaları, doğrulama kodlarını, kurtarma kodlarını ve token'ları loglara yazma.
+>
+> 7. Tema, dil ve erişilebilirlik
+>
+> * Mevcut 10 temayı ve 10 dili koru.
+> * Giriş, kayıt ve güvenlik ekranlarında bütün temaları doğrula.
+> * Çevrilmemiş metinleri ve taşan uzun çevirileri düzelt.
+> * Açık ve koyu temalarda yeterli renk kontrastı sağla.
+> * HiDPI ve farklı ekran ölçeklendirmelerini destekle.
+> * Fare, klavye, dokunmatik ekran ve yardımcı erişilebilirlik teknolojileriyle uyumluluğu doğrula.
+> * Appearance Studio ve Control Center ile tasarım tutarlılığını koru.
+>
+> 8. Güvenlik ve regresyon doğrulaması
+> Aşağıdaki işlemleri gerçek istemci ve sunucu üzerinden uçtan uca doğrula:
+>
+> * Hesap oluşturma ve giriş.
+> * Passkey ile kayıt ve giriş.
+> * Passkey ekleme, adlandırma ve kaldırma.
+> * Parola değiştirme ve sıfırlama.
+> * Kurtarma e-postası doğrulama.
+> * 2FA ve kurtarma kodları.
+> * Oturum iptali.
+> * Bağlantı kesintisi ve yeniden bağlantı.
+> * Yetkisiz hesap erişimi girişimlerinin reddedilmesi.
+> * Tekrar kullanılan veya süresi dolmuş kimlik doğrulama verilerinin reddedilmesi.
+>
+> Rust + GPUI yerel istemcisi ile mevcut web ve mobil istemciler arasındaki güvenlik ve işlev tutarlılığını koru. Chromium, Firefox ve WebKit üzerinde ilgili web akışlarını doğrula.
+> 9. Geliştirme kuralları
+>
+> * Rust + GPUI mimarisini koru.
+> * Electron veya gereksiz WebView bağımlılığı ekleme.
+> * Mevcut güvenlik, gizlilik ve E2EE gereksinimlerini gevşetme.
+> * Yeni güvenlik açıkları veya gereksiz bağımlılıklar oluşturma.
+> * Testleri silme, zayıflatma veya uyarıları gizleme.
+> * Sıfır hata, sıfır uyarı ve sıfır gerekçesiz test atlama hedefini koru.
+> * Ara aşamalarda hedefli testlerle ilerle.
+> * Her küçük değişiklik için kapsamlı CI başlatma.
+> * Paket sonunda kapsamlı regresyon ve CI doğrulaması gerçekleştir.
+> * Önceki ve sonraki ekran görüntülerini karşılaştır.
+> * Eklenen ve silinen kod satırlarını dil bazında raporla.
+> * Gerçek donanım veya platform erişimi gerektiren doğrulama engellerini açıkça belirt.
+>
+> Bu yönergeyi ana geliştirme belgelerine sıradaki ek yönerge olarak kaydet.
+> Bu iyileştirmeler nedeniyle medya motoru geliştirmesini durdurma. 4K, 8K, yüksek FPS, donanımsal codec, zero-copy, sistem sesi, 16 eşzamanlı yayın, MEDIA-11 ve P7–P10 yol haritasındaki bütün mevcut gereksinimlere devam et.
+> Rutin kararlar için tekrar onay bekleme. Büyük ve tutarlı geliştirme paketleriyle ilerle. Sonuçları Türkçe raporla.
+
+## 24. Final authentication and security polish (2026-12-26)
+
+> BRIDGE — FINAL AUTHENTICATION AND SECURITY POLISH
+> Mevcut giriş ekranının ve güvenlik panelinin tasarımını koru. Önceki yönergelerdeki tamamlanmamış maddelerle birlikte aşağıdaki son iyileştirmeleri gerçekleştir.
+> 1. Oturum ve cihaz yönetimi
+>
+> * Mevcut oturumu her zaman listenin en üstünde göster.
+> * Diğer oturumları son etkinlik zamanına göre sırala.
+> * Bilgisayar, telefon, tablet, tarayıcı ve yerel istemciler için uygun simgeler kullan.
+> * Unknown app durumlarını mümkün olduğunca doğru tanımla; bilinmeyen bilgileri uydurma.
+> * İşletim sistemi, istemci türü, giriş tarihi ve son etkinlik zamanını göster.
+> * Göreceli zaman gösterimini ve tam tarih bilgisini destekle.
+> * Yaklaşık konum bilgisi sunulacaksa isteğe bağlı, gizlilik odaklı ve doğruluk sınırları belirtilmiş olsun.
+> * Oturum sonlandırıldığında listeyi anında güncelle.
+> * Cihazlar ve güvenlik bölümleri arasındaki gereksiz tekrarları gider.
+>
+> 2. Güvenlik geçmişi ve bildirimleri
+>
+> * Başarılı girişleri, yeni cihazları, parola değişikliklerini, Passkey değişikliklerini, 2FA değişikliklerini ve oturum iptallerini gösteren güvenlik geçmişi oluştur veya mevcut sistemi tamamla.
+> * Yeni cihazdan giriş ve şüpheli hesap etkinlikleri için güvenlik bildirimleri sağla.
+> * Kullanıcının tanımadığı oturumları kolayca sonlandırmasını sağla.
+> * Güvenlik kayıtlarında parola, token, kurtarma kodu veya gereksiz kişisel veri saklama.
+> * Bildirim ve güvenlik kayıtlarının saklama politikalarını mevcut gizlilik mimarisiyle uyumlu hale getir.
+>
+> 3. Kritik güvenlik işlemleri
+>
+> * Tüm cihazlardan çıkış, diğer oturumları sonlandırma ve kimlik doğrulama yöntemlerini kaldırma işlemlerinde uygun onay mekanizmaları kullan.
+> * Hassas işlemlerde gerektiğinde yeniden kimlik doğrulama iste.
+> * Oturum iptalinin erişim tokenlarına, yenileme tokenlarına, WebSocket bağlantılarına ve bildirim aboneliklerine doğru şekilde yansımasını doğrula.
+> * Eş zamanlı oturum yenileme ve iptal işlemlerindeki yarış koşullarını test et.
+> * Kullanıcının yanlışlıkla hesabına erişimini tamamen kaybetmesini önle.
+> * Mevcut E2EE ve anahtar yönetimi güvenliğini koru.
+>
+> 4. Passkey, 2FA ve hesap kurtarma
+>
+> * Passkey ekleme, adlandırma, listeleme ve kaldırma işlemlerini tamamla.
+> * TOTP ve desteklenen güvenlik anahtarlarının yönetimini doğrula.
+> * Kurtarma kodlarının güvenli oluşturulması, yenilenmesi ve tek kullanımlık olmasını sağla.
+> * Parola değiştirme ve hesap kurtarma işlemlerini gerçek sunucu üzerinden doğrula.
+> * Desteklenen platformlarda işletim sisteminin güvenli kimlik doğrulama mekanizmalarını kullan.
+> * Çalışmayan veya desteklenmeyen özellikleri çalışıyormuş gibi gösterme.
+>
+> 5. Son arayüz iyileştirmeleri
+>
+> * Güvenlik panelindeki görsel hiyerarşiyi, boşlukları ve hizalamaları iyileştir.
+> * Uzun oturum listelerinde performanslı kaydırma sağla.
+> * Küçük pencerelerde ve yüksek DPI değerlerinde taşmaları engelle.
+> * Açık, koyu, sistem ve yüksek kontrast temalarını doğrula.
+> * Butonların hover, focus, pressed, loading ve disabled durumlarını tamamla.
+> * Başarı ve hata bildirimlerini tutarlı hale getir.
+> * Klavye navigasyonu ve ekran okuyucu desteğini doğrula.
+> * Desteklenen bütün dillerde eksik çevirileri ve metin taşmalarını gider.
+> * Mevcut giriş ekranını gereksiz yere yeniden tasarlama.
+>
+> 6. Mimari, performans ve doğrulama
+>
+> * Masaüstünde Rust + GPUI ana mimarisini koru.
+> * Electron'a yeni özellik veya bağımlılık ekleme.
+> * Web ve mobil istemcilerde işlevsel eşdeğerliği koru.
+> * Gereksiz CPU, GPU, RAM ve ağ kullanımını engelle.
+> * Mevcut güvenlik, performans ve test eşiklerini düşürme.
+> * Gerçek istemci, gerçek sunucu ve gerçek veritabanı üzerinden uçtan uca doğrulamalar gerçekleştir.
+> * Görsel regresyon ve erişilebilirlik testlerini tamamla.
+> * Gerçek platform doğrulaması ile simülasyon sonuçlarını birbirinden ayır.
+> * Mevcut testleri silerek, atlayarak veya güvenlik kontrollerini gevşeterek başarılı sonuç üretme.
+>
+> 7. Kesintisiz geliştirmeye devam et
+> Bu paketi tamamladıktan sonra:
+>
+> * Önceki bütün geliştirme yönergelerini ve ana yol haritasını koru.
+> * Tamamlanan maddeleri kanıtlarıyla birlikte güncelle.
+> * P7–P10 kapsamındaki kalan bütün geliştirmelere devam et.
+> * MEDIA-11, yerel istemci eşdeğerliği, Marketplace, medya sistemi, performans, güvenlik ve diğer açık maddeleri unutma.
+> * Büyük ve tutarlı geliştirme paketleriyle ilerle.
+> * Tek aktif geliştirme dalını koru.
+> * Normal geliştirme, test, commit ve push işlemleri için tekrar tekrar izin isteme.
+> * Her küçük geliştirmeden sonra durup seçenek sunma.
+> * Bir alanda dış bağımlılık nedeniyle engellenirsen diğer bağımsız geliştirmelere geç.
+> * Yalnızca gerçek kullanıcı izni, ücretli işlem, yıkıcı değişiklik veya kritik mimari karar gerektiğinde bana danış.
+> * Kullanım sınırına ulaşırsan ilerlemeyi ve devam noktasını belgelerde sakla.
+> * Sonuçları Türkçe raporla.
+>
+> Giriş ve güvenlik ekranlarını yeterli kaliteye ulaştıktan sonra sürekli yeniden düzenlemek yerine Bridge'in kalan ana özelliklerine odaklan. Amaç yalnızca güzel görünen bir uygulama değil; güvenli, hızlı, kararlı ve eksiksiz çalışan bir ürün geliştirmektir.
+
+## 25. The whole roadmap, on its own (2026-12-26)
+
+> Continue Bridge development autonomously from the current state.
+> 1. Complete all remaining improvements
+>
+> * Finish every unresolved improvement identified in the previous reviews and development sessions.
+> * Complete security settings, passkeys, 2FA, recovery codes, session management, trusted devices and security activity.
+> * Improve validation, notification behavior, error handling, accessibility and interface consistency.
+> * Verify actual backend integration rather than only visual functionality.
+>
+> 2. Continue the entire Bridge roadmap
+> Read MASTER-DIRECTIVES.md, MASTER-REQUIREMENTS-MATRIX.md, MASTER-ROADMAP.md, DEVELOPMENT-HANDOFF.md and all authoritative historical requirement documents.
+> Complete every remaining actionable P7–P10 requirement, including:
+>
+> * Rust/GPUI desktop feature parity.
+> * Native voice, video, screen sharing and hardware acceleration.
+> * Controller Pass security, native input and cross-platform integration.
+> * All ten games, native GPU-accelerated 3D rendering and the four-district social world.
+> * Multiplayer, matchmaking, avatars and reconnection.
+> * Local-first architecture, encrypted storage, offline synchronization and E2EE.
+> * Moderation, federation, marketplace and administrative functionality.
+> * Native packaging, installation and secure automatic updates.
+> * Mobile and browser compatibility.
+> * Performance, memory consumption, stability and accessibility.
+>
+> 3. Preserve architectural decisions
+>
+> * Rust + GPUI remains the primary desktop architecture.
+> * Electron remains strictly in maintenance mode until native replacement acceptance passes.
+> * Preserve mediasoup 3.34.0.
+> * Keep MEDIA-11 explicitly open until genuinely resolved.
+> * Preserve compatible TypeScript and Svelte implementations where appropriate.
+> * Do not remove existing functionality or simplify completed implementations.
+>
+> 4. Quality requirements
+>
+> * Zero compilation errors and Clippy warnings.
+> * Resolve actionable security vulnerabilities.
+> * Never weaken tests, suppress genuine warnings or bypass acceptance gates.
+> * Measure performance and verify improvements with reproducible evidence.
+> * Distinguish implemented, tested, verified and hardware-blocked requirements.
+>
+> 5. Autonomous execution
+>
+> * Work in substantial, logically connected batches.
+> * Implement, test, commit and push verified improvements.
+> * Keep the active development branch synchronized with main.
+> * Preserve existing work and avoid unnecessary branches.
+> * Do not use paid infrastructure without approval.
+> * Do not repeatedly ask for routine technical decisions.
+> * If a genuine external blocker appears, document it and continue independent work.
+> * Do not stop after completing individual features or visual improvements.
+>
+> The objective is to complete the entire existing Bridge roadmap, not merely the latest batch.
+> Continue until every actionable requirement is implemented and genuinely verified.
+
+## 26. Account security before the roadmap goes on (2026-12-26)
+
+> Complete the remaining Bridge security and account-management improvements before continuing the main roadmap.
+> 1. Active session and device management
+>
+> * Display all authenticated devices and active sessions.
+> * Show device name, operating system, browser, login time and last activity.
+> * Clearly identify the current session.
+> * Allow individual session revocation and global logout.
+> * Immediately invalidate revoked tokens, socket connections and associated push notification registrations.
+> * Minimize sensitive device metadata collection.
+>
+> 2. Authentication hardening
+>
+> * Require recent authentication for sensitive account changes.
+> * Complete passkey registration, authentication, renaming and removal.
+> * Verify WebAuthn user verification and challenge handling.
+> * Complete TOTP-based two-factor authentication and recovery codes.
+> * Ensure recovery codes are securely generated, stored and single-use.
+> * Verify recovery email ownership before activation.
+> * Prevent authentication bypass, replay attacks and unauthorized account recovery.
+> * Notify users of significant security changes and suspicious logins.
+>
+> 3. Security activity
+>
+> * Display accurate timestamps, device information and event details.
+> * Provide pagination and understandable event descriptions.
+> * Never expose authentication tokens, passwords, recovery codes or other secrets in logs.
+> * Verify that every displayed event corresponds to a genuine backend operation.
+>
+> 4. Interface improvements
+>
+> * Remove redundant logout controls without removing functionality.
+> * Improve field-level validation and password strength feedback.
+> * Prevent notifications from covering buttons or important content.
+> * Add confirmation dialogs for destructive security actions.
+> * Ensure consistent dark and light themes.
+> * Verify accessibility, keyboard navigation, responsive layouts and all supported translations.
+>
+> 5. Cross-platform verification
+>
+> * Maintain feature parity across native Rust/GPUI, web, Android and iOS wherever applicable.
+> * Test session revocation using multiple authenticated clients.
+> * Test passkeys and two-factor authentication on supported real devices when available.
+> * Test expired sessions, invalid credentials, replay attempts and concurrent revocation.
+> * Explicitly document any physical-device verification blockers.
+>
+> 6. Continue autonomous development
+>
+> * Audit existing implementations before adding anything to avoid duplication.
+> * Never weaken security controls or acceptance tests.
+> * Maintain zero compilation errors and Clippy warnings.
+> * Commit and push verified improvements to the active development branch.
+> * Update the master requirements matrix with genuine implementation and test evidence.
+> * Preserve Rust/GPUI as the primary desktop architecture and mediasoup 3.34.0.
+> * Keep Electron strictly in maintenance mode.
+>
+> Once these improvements are complete, automatically resume all remaining P7–P10 requirements and previous master directives.
+> Do not stop at this milestone, repeat completed work, or request routine approval. Continue implementing and verifying the remaining Bridge roadmap.
+
+## 27. Signing in and its limits (2026-12-26)
+
+> Complete the remaining Bridge login, rate-limiting and authentication improvements.
+> 1. Login experience
+>
+> * Display a live countdown showing the remaining rate-limit waiting time.
+> * Use the server-provided Retry-After value instead of a hardcoded duration.
+> * Temporarily disable blocked login actions and automatically restore them when permitted.
+> * Prevent duplicate login requests and repeated submissions.
+> * Display clear, localized and accessible error messages.
+> * Preserve username input without storing passwords insecurely.
+>
+> 2. Authentication security
+>
+> * Audit existing account-based and IP-based rate limiting.
+> * Strengthen protection against brute-force attacks, credential stuffing and distributed login attempts.
+> * Prevent account enumeration and deliberate account-lockout abuse.
+> * Reset failed-attempt counters after successful authentication only when consistent with the existing risk-adaptive security policy.
+> * Verify that passkeys, password recovery and two-factor authentication cannot bypass applicable security controls.
+> * Preserve existing login thresholds unless evidence justifies a stronger policy.
+> * Never log passwords, authentication codes, tokens or sensitive credentials.
+>
+> 3. Backend reliability
+>
+> * Ensure distributed rate limiting works consistently across multiple server instances.
+> * Handle Redis outages securely.
+> * Test concurrent requests, expiration boundaries, reconnects and server restarts.
+> * Prevent race conditions and manipulation of countdown timers.
+> * Keep all authentication restrictions authoritative on the server.
+>
+> 4. Testing
+>
+> * Isolate automated authentication tests from production accounts and rate-limit state.
+> * Use dedicated test accounts and isolated test infrastructure.
+> * Test legitimate users, blocked attempts, distributed attacks, passkey authentication and successful recovery.
+> * Never disable production security mechanisms to make tests pass.
+>
+> 5. Cross-platform consistency
+>
+> * Apply relevant improvements to Rust/GPUI, web, Android and iOS.
+> * Verify dark and light themes, translations, keyboard navigation and accessibility.
+> * Preserve the existing Bridge visual identity.
+> * Keep Electron strictly in maintenance mode.
+>
+> 6. Continue development
+>
+> * Audit existing implementations before adding new code.
+> * Maintain zero compilation errors and Clippy warnings.
+> * Never weaken tests or security requirements.
+> * Commit and push verified changes to feat/p7-p10-continuation.
+> * Update the master requirements matrix and development handoff.
+> * Preserve all previous directives and architectural decisions.
+>
+> After completing these improvements, immediately resume the remaining P7–P10 roadmap autonomously. Do not stop at this milestone or request routine technical approval.
+
+## 28. Advanced security, and everything that is left (2026-12-26)
+
+> Bridge — Advanced Security and Full Development Continuation
+> Continue from the latest repository state. Preserve all previously approved directives, requirements, implementations and architectural decisions.
+> 1. Advanced authentication and account security
+> Audit existing implementations and complete missing functionality:
+>
+> * Risk-adaptive authentication and suspicious-login detection.
+> * Detection of compromised sessions and refresh-token reuse.
+> * Step-up authentication for high-risk operations.
+> * Protection against account takeover and account recovery abuse.
+> * Privacy-preserving compromised-password checks.
+> * Windows Hello, Touch ID, FIDO2 and hardware security key support through supported platform APIs.
+> * Secure QR-based device pairing with explicit confirmation, short expiration and replay protection.
+> * Trusted device management and immediate revocation.
+> * Multiple-account support with strict session, cache and data isolation.
+> * Secure cross-device session authorization without transferring reusable authentication tokens.
+> * OAuth 2.0, OpenID Connect and enterprise SSO.
+> * Optional passwordless accounts with secure recovery mechanisms.
+> * Security notifications and privacy-preserving activity history.
+>
+> Do not create parallel authentication systems. Extend the existing architecture.
+> Never implement custom cryptographic primitives or bypass operating system security protections.
+> 2. Complete the Rust/GPUI transition
+>
+> * Close all remaining native desktop feature-parity gaps.
+> * Complete native messaging, DMs, groups, threads, forums, attachments, notifications and moderation.
+> * Complete accessibility, localization, settings and privacy controls.
+> * Maintain consistent functionality across Windows, Linux and macOS.
+> * Keep Rust + GPUI as the primary desktop architecture.
+> * Keep Electron strictly in security and compatibility maintenance.
+> * Remove Electron only after complete native acceptance.
+>
+> 3. Advanced media engine
+>
+> * Keep mediasoup 3.34.0.
+> * Resolve MEDIA-11 through genuine measurements without changing its acceptance thresholds.
+> * Complete native voice, video, screen sharing and system audio capture.
+> * Improve hardware-accelerated encoding and decoding.
+> * Evaluate H.264, HEVC, VP8, VP9 and AV1 according to hardware support, compatibility and licensing.
+> * Optimize bitrate adaptation, congestion control, latency and packet-loss recovery.
+> * Support high-resolution and high-refresh-rate sharing where hardware and network conditions permit.
+> * Complete device switching, noise suppression, echo cancellation and audio processing.
+> * Verify real cross-platform media interoperability.
+>
+> 4. Bridge World and all ten games
+>
+> * Complete hardware-accelerated native 3D rendering.
+> * Evaluate and integrate wgpu and Rapier where technically appropriate.
+> * Preserve all ten original games and their complete rules.
+> * Verify Rust and TypeScript gameplay parity.
+> * Complete the four-district social world.
+> * Complete avatars, customization, animations, interactions and proximity voice.
+> * Implement persistent world state, matchmaking, reconnection and server-authoritative multiplayer.
+> * Strengthen anti-cheat and moderation.
+> * Verify 16-player sessions under real network conditions.
+> * Optimize rendering, physics and network synchronization.
+>
+> Do not replace working gameplay with simplified demonstrations.
+> 5. Controller Pass
+>
+> * Complete native keyboard, mouse and supported controller input adapters.
+> * Complete host and viewer interfaces.
+> * Preserve application-layer E2EE through the SFU.
+> * Enforce authenticated grants, explicit consent, permission isolation, expiration and replay protection.
+> * Implement immediate revocation, emergency stop and safe input release.
+> * Never persist raw controller input.
+> * Test across Windows, Linux and macOS.
+> * Keep the feature disabled by default until security review and genuine device acceptance pass.
+>
+> 6. Local-first, privacy and distributed infrastructure
+>
+> * Complete encrypted local storage and offline synchronization.
+> * Complete conflict resolution and CRDT requirements.
+> * Complete E2EE and MLS integration where specified.
+> * Preserve forward secrecy, device verification and secure key rotation.
+> * Complete federation, distributed session management and infrastructure resilience.
+> * Improve backup, restoration, migration and disaster recovery.
+> * Complete marketplace, plugin isolation, administration and audit functionality.
+> * Preserve metadata minimization and account portability.
+>
+> 7. Performance and resource efficiency
+> Continue working toward the previously approved targets:
+>
+> * Idle RAM below 100 MB.
+> * Idle CPU usage below 0.5%.
+> * Cold startup below one second.
+> * Local search below 50 ms.
+> * Frame times below 16 ms for applicable workloads.
+> * Adaptive high-refresh-rate support, including 480 Hz and above where supported.
+> * Efficient operation on systems with 4 GB RAM.
+>
+> Measure CPU, RAM, GPU, VRAM, latency, frame pacing, energy consumption and network usage.
+> Report genuine measurements rather than theoretical estimates. Do not sacrifice functionality or security to meet a benchmark.
+> 8. Packaging and release readiness
+>
+> * Complete native installers for Windows, Linux and macOS.
+> * Complete signed builds and secure automatic updates.
+> * Implement rollback, interrupted-update recovery and migration safety.
+> * Verify application installation, upgrade and removal.
+> * Preserve Android and iOS compatibility.
+> * Complete Chromium, Firefox and WebKit acceptance.
+> * Test physical devices and supported hardware configurations whenever available.
+>
+> 9. Complete every historical requirement
+> Read and reconcile:
+>
+> * MASTER-DIRECTIVES.md
+> * MASTER-REQUIREMENTS-MATRIX.md
+> * MASTER-ROADMAP.md
+> * DEVELOPMENT-HANDOFF.md
+> * All historical P7, P8, P9 and P10 requirement documents.
+> * All architecture decisions, acceptance criteria, owner decisions and unresolved defect reports.
+>
+> The requirements listed in this prompt are additional instructions, not replacements for older requirements.
+> Do not silently drop, defer indefinitely or redefine previous requirements.
+> 10. Autonomous execution
+>
+> * Audit before implementing to avoid duplicate work.
+> * Use feat/p7-p10-continuation as the single active development branch.
+> * Preserve all existing work.
+> * Implement, test, commit and push substantial verified batches.
+> * Maintain zero compilation errors and Clippy warnings.
+> * Resolve actionable dependency vulnerabilities.
+> * Never weaken tests or security gates.
+> * Verify required CI checks on the exact commit before proposing a merge.
+> * Do not merge unfinished or unapproved changes into main.
+> * Never use paid infrastructure without approval.
+> * Keep all requirements and handoff documents updated.
+> * Distinguish implemented, tested, independently verified and externally blocked functionality.
+> * Do not repeatedly ask for routine technical decisions.
+> * When an external blocker exists, document it and continue independent work.
+>
+> Finish the remaining authentication improvements, then immediately continue the entire Bridge roadmap.
+> Do not stop after individual milestones, interface refinements, planning, documentation or status reports.
+> Continue until every actionable historical and current requirement is implemented and genuinely verified.
+
+## 29. Look, design system and native experience (2026-12-26)
+
+> Bridge — Comprehensive UI/UX, Design System and Native Experience
+> This directive supplements all previous Bridge requirements. It does not replace, cancel or reduce any existing roadmap item.
+> Audit the current implementation before development. Preserve completed functionality and avoid duplicate implementations.
+> 1. Original Bridge design language
+>
+> * Establish a distinctive, professional and consistent Bridge visual identity.
+> * Create a shared design system covering typography, icons, spacing, colors, components, states and interaction patterns.
+> * Do not copy proprietary interfaces.
+> * Maintain consistency across desktop, web and mobile while respecting platform conventions.
+> * Remove unnecessary visual clutter and repetitive explanatory text.
+> * Make every visible interactive control functional.
+> * Preserve previously approved layouts as supported alternatives where appropriate.
+>
+> 2. Themes and customization
+> Implement or complete:
+>
+> * Light, dark, AMOLED and high-contrast themes.
+> * Automatic system theme synchronization.
+> * Custom accent colors.
+> * Compact, standard and comfortable density modes.
+> * Adjustable font sizes and interface scaling.
+> * Color-vision-deficiency-friendly palettes.
+> * Customizable sidebar, navigation and panel arrangements.
+> * Resizable, collapsible and repositionable panels where useful.
+> * Persistent user preferences.
+> * Reduced-motion settings and individually configurable animations.
+>
+> Validate contrast and readability across every supported theme.
+> 3. Native desktop experience
+>
+> * Prioritize Rust + GPUI for all new desktop functionality.
+> * Implement adaptive layouts for small windows, ultrawide displays, 4K and 8K resolutions.
+> * Support per-monitor DPI scaling and mixed-resolution configurations.
+> * Improve multi-monitor behavior and window-state restoration.
+> * Support multiple windows and detachable panels where technically appropriate.
+> * Provide native context menus, tooltips, dialogs and notifications.
+> * Support smooth scrolling, precise pointer input and touchpads.
+> * Optimize rendering for adaptive and high-refresh-rate displays, including 480 Hz and above where supported.
+> * Use GPU acceleration where beneficial without unnecessarily increasing resource consumption.
+>
+> Keep Electron strictly in security and compatibility maintenance.
+> 4. Messaging and community interface
+> Complete or improve:
+>
+> * Rich Markdown, syntax-highlighted code blocks and mathematical expressions.
+> * Inline image, audio, video and document previews.
+> * Attachment gallery and download management.
+> * Resizable thread and conversation panels.
+> * Message editing, replies, reactions and forwarding.
+> * Pinned messages, bookmarks and conversation navigation.
+> * Unread indicators and efficient notification management.
+> * Clear pending, sent, synchronized, offline and failed message states.
+> * Retry and recovery for failed operations.
+> * Advanced search with filters and contextual results.
+> * Community, channel, role, permission and member management.
+> * Accessible moderation, reporting and administrative interfaces.
+> * Virtualized message lists and efficient large-history navigation.
+>
+> Preserve end-to-end encryption, privacy and local-first behavior.
+> 5. Voice, video and screen sharing
+> Build a complete native multimedia interface:
+>
+> * Grid, focus, theater, compact, floating, fullscreen and picture-in-picture modes.
+> * Active-speaker highlighting.
+> * Resizable and rearrangeable participant tiles.
+> * Individual participant volume control.
+> * Multiple simultaneous screen-share viewing.
+> * Detachable media windows.
+> * Camera, microphone and audio-output device selection.
+> * Native screen, application, window, region and camera capture selection.
+> * Live previews and capture privacy controls.
+> * Share quality settings and adaptive resolution.
+> * Actual FPS, bitrate, codec, latency, packet loss and connection-quality indicators.
+> * Hardware encoding and decoding status.
+> * Clear indicators for muted microphones, disabled cameras, paused shares and connection problems.
+> * Efficiently suspend unnecessary rendering and hidden video subscriptions.
+> * Preserve secure platform permission handling.
+>
+> Keep mediasoup 3.34.0 and do not hide or weaken MEDIA-11 acceptance requirements.
+> 6. Bridge Control Center
+> Create or complete a unified, functional control center containing:
+>
+> * CPU usage.
+> * RAM and private memory consumption.
+> * GPU usage and VRAM consumption.
+> * Rendering FPS, frame timing and display refresh rates.
+> * Hardware acceleration status.
+> * Upload and download throughput.
+> * Latency, jitter and packet loss.
+> * Local storage and cache consumption.
+> * Offline synchronization status.
+> * Active sessions and trusted devices.
+> * Account security and encryption status.
+> * Notification management.
+> * Backup, export and recovery controls.
+> * Application version and update status.
+> * Privacy-preserving diagnostic export.
+>
+> All values must come from genuine measurements or documented platform APIs.
+> Never fabricate telemetry. Show unsupported or unavailable metrics honestly.
+> Collect expensive metrics only when necessary and avoid unnecessary background monitoring.
+> 7. Bridge World and gaming experience
+>
+> * Complete the original four-district 3D social world.
+> * Add an interactive world map and district navigation.
+> * Complete avatar customization, cosmetics, animations and interactions.
+> * Design a unified library for all ten existing games.
+> * Add multiplayer lobbies, room creation, invitations and matchmaking.
+> * Display player status, scores, results, achievements and statistics.
+> * Provide spectator and reconnection interfaces where appropriate.
+> * Integrate proximity voice and in-game communication.
+> * Implement configurable keyboard, mouse and gamepad controls.
+> * Complete accessibility and graphics settings.
+> * Use hardware-accelerated native 3D rendering.
+> * Preserve complete game rules, physics and server-authoritative multiplayer.
+> * Verify responsiveness and 16-player multiplayer acceptance.
+>
+> Do not replace the existing games or social world with simplified demonstrations.
+> 8. Controller Pass interface
+>
+> * Create complete host and viewer control panels.
+> * Clearly display who controls the session and which permissions are granted.
+> * Show explicit consent, session expiration and connection status.
+> * Provide immediately accessible revocation and emergency-stop controls.
+> * Display supported input devices and platform limitations.
+> * Preserve application-layer E2EE, authenticated grants and input isolation.
+> * Keep the feature disabled by default until security and physical-device acceptance pass.
+>
+> 9. Navigation and productivity
+>
+> * Implement a global Ctrl+K / Cmd+K command palette.
+> * Add fast navigation between communities, conversations, settings and activities.
+> * Support customizable keyboard shortcuts.
+> * Add useful context menus and quick actions.
+> * Implement consistent back and forward navigation.
+> * Provide optional first-run onboarding.
+> * Show clear offline and reconnecting states.
+> * Preserve unsaved drafts and user context.
+> * Provide undo or confirmation for destructive actions where appropriate.
+>
+> 10. Accessibility and localization
+>
+> * Screen-reader-compatible interfaces and meaningful accessibility labels.
+> * Full keyboard navigation and logical focus ordering.
+> * Visible focus indicators.
+> * Accessible dialogs and error messages.
+> * Reduced-motion support.
+> * High-contrast and color-vision-deficiency-friendly rendering.
+> * Scalable text without clipping or layout breakage.
+> * Maintain all existing translations.
+> * Remove hardcoded user-facing strings.
+> * Support right-to-left layouts where supported languages require them.
+> * Test long translations, Unicode, input methods and mixed-language content.
+>
+> 11. Performance requirements
+> Preserve the previously approved performance targets:
+>
+> * Idle RAM below 100 MB.
+> * Idle CPU below 0.5%.
+> * Cold startup below one second.
+> * Local search below 50 ms.
+> * Frame times below 16 ms where applicable.
+> * Adaptive high-refresh-rate operation.
+> * Efficient operation on systems with 4 GB RAM.
+>
+> Use virtualized lists, incremental rendering, bounded caches, lazy initialization and GPU acceleration where technically appropriate.
+> Avoid excessive animations, unnecessary background processes, resource leaks and duplicated rendering.
+> Measure actual performance and report regressions honestly.
+> 12. Visual and functional acceptance
+> Test all implemented interfaces on supported platforms:
+>
+> * Windows, Linux and macOS.
+> * Android and iOS.
+> * Chromium, Firefox and WebKit.
+> * Different resolutions, DPI settings and window sizes.
+> * Light, dark, AMOLED and high-contrast themes.
+> * Keyboard, mouse, touchpad, touchscreen and supported gamepad input.
+> * Slow networks, offline conditions and reconnects.
+> * Empty, loading, successful, failed and permission-denied states.
+>
+> Capture genuine screenshots and reproducible test evidence.
+> Fix clipping, overlapping elements, inaccessible controls, incorrect translations, broken layouts and nonfunctional buttons.
+> Never treat screenshots alone as proof of working backend integration.
+> 13. Autonomous development continuation
+>
+> * Read and preserve every previous master directive.
+> * Update MASTER-DIRECTIVES.md, MASTER-REQUIREMENTS-MATRIX.md, MASTER-ROADMAP.md and DEVELOPMENT-HANDOFF.md.
+> * Register each new actionable requirement without losing previous requirements.
+> * Work in substantial, logically connected batches.
+> * Implement, test, commit and push verified improvements to feat/p7-p10-continuation.
+> * Maintain zero compilation errors and Clippy warnings.
+> * Never weaken security controls, tests or acceptance criteria.
+> * Preserve existing architectural decisions.
+> * Avoid unnecessary branches and redundant CI runs.
+> * Do not merge unfinished or unapproved work into main.
+> * Do not use paid infrastructure without approval.
+> * Do not repeatedly request routine technical decisions.
+> * Document genuine external blockers and continue independent work.
+>
+> The objective is a distinctive, polished, accessible, secure and high-performance Bridge platform, not merely an attractive interface.
+> Complete these UI/UX requirements alongside every outstanding historical P7–P10 requirement.
+> Do not stop after visual improvements. Continue autonomously until all actionable requirements are implemented and genuinely verified.
+
+## 30. Profile and presence settings (2026-12-26)
+
+> Refine the existing Bridge profile and presence settings without expanding the approved feature scope.
+>
+> * Improve layout balance, spacing, alignment and responsive behavior.
+> * Make selected presence states visually distinct without relying on color alone.
+> * Enable the Save button only when valid changes exist.
+> * Provide clear saving, success and error feedback.
+> * Warn before discarding unsaved changes.
+> * Validate display names consistently on the client and server.
+> * Verify presence synchronization across multiple authenticated devices.
+> * Preserve invisible status across reconnections and application restarts.
+> * Ensure invisible users do not accidentally expose their online presence.
+> * Verify that Do Not Disturb respects notification preferences.
+> * Test offline changes, failed requests and concurrent updates.
+> * Improve keyboard navigation, accessibility, localization and theme consistency.
+> * Preserve the original Bridge design language and performance targets.
+>
+> Run functional and regression tests, commit and push verified improvements.
+> Do not introduce new product features. After completing this refinement, immediately resume the existing P7–P10 roadmap autonomously.
+
+## 31. Mobile and narrow screens (2026-12-26)
+
+> Refine Bridge's existing mobile and narrow-screen interface without introducing new product features.
+> 1. Notification layout
+>
+> * Fix security notifications overlapping the message composer and bottom navigation.
+> * Position notifications according to the actual available viewport and safe-area insets.
+> * Keep important security warnings visible and actionable without blocking essential controls.
+> * Reduce excessive shadows and unnecessary notification bulk.
+> * Prevent duplicate notifications.
+> * Ensure long translated messages wrap correctly.
+>
+> 2. Responsive layout
+>
+> * Improve vertical and horizontal alignment of empty conversation states.
+> * Make invitation buttons consistent with the existing Bridge design system.
+> * Preserve readable spacing on small screens.
+> * Prevent horizontal overflow, clipping and overlapping elements.
+> * Handle portrait, landscape, tablet and narrow desktop windows.
+> * Preserve the existing bottom navigation structure and functionality.
+>
+> 3. Mobile interaction
+>
+> * Ensure the message composer remains accessible when the virtual keyboard opens.
+> * Handle Android and iOS safe areas and system navigation bars correctly.
+> * Prevent tooltips from remaining visible after touch interactions.
+> * Correct dropdown, popup and dialog positioning.
+> * Ensure adequate touch-target sizes.
+> * Preserve drafts, scroll position and navigation state.
+>
+> 4. Accessibility and consistency
+>
+> * Verify all existing themes.
+> * Test long translations and enlarged text.
+> * Maintain correct focus order and screen-reader labels.
+> * Respect reduced-motion preferences.
+> * Keep colors, corner radii, shadows and spacing consistent with the Bridge design system.
+>
+> 5. Verification
+>
+> * Test multiple viewport sizes, orientations and display scales.
+> * Test Chromium, Firefox, WebKit and relevant native clients.
+> * Verify security notifications during message composition, keyboard opening and navigation.
+> * Add regression tests for overlap, clipping and responsive-layout failures.
+> * Capture genuine before-and-after screenshots.
+>
+> Preserve every existing function and security control. Do not hide warnings to solve layout problems.
+> Maintain performance targets, zero compilation errors and zero Clippy warnings.
+> Commit and push verified improvements to feat/p7-p10-continuation.
+> After completing these refinements, continue the approved P7–P10 roadmap autonomously. Do not expand the current feature scope or stop after this milestone.

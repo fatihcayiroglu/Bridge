@@ -144,4 +144,5 @@
   .ch-settings-btn:hover { background: var(--surface-pressed); color: var(--text-primary); }
   .ch-settings-btn :global(svg) { width: 15px; height: 15px; }
   @media (hover: none), (max-width: 768px) { .ch-settings-btn { opacity: 1; } }
+  @media (pointer: coarse) { .ch-item { padding-block: 0; } .ch-open { min-height: 44px; } .ch-settings-btn { width: 40px; height: 44px; margin-inline-end: -8px; } }
 </style>

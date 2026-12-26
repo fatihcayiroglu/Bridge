@@ -287,10 +287,10 @@ else; what is dropped keeps its row and says so.
 - **MR-10S-04** Reproducible builds where practical
 - **MR-10S-05** Fuzzing and mutation testing
 - **MR-10S-06** Secure plugin permissions — tested on the server: agreed to in each community, not more than that, only there; off by default
-- **MR-10S-07** Abuse protection
-- **MR-10S-08** Session revocation
+- **MR-10S-07** Abuse protection — tested for signing in: by address, name and account, over several servers, with Redis gone
+- **MR-10S-08** Session revocation — tested: tokens, sockets, push registrations, race against renewing
 - **MR-10S-09** Secure secret handling
-- **MR-10S-10** Privacy-safe logs
+- **MR-10S-10** Privacy-safe logs — no password or token found in the log of a lab run (2026-12-26)
 - **MR-10S-11** Independent audit preparation
 
 ### MR-11C Controller Pass (off by default)
@@ -338,7 +338,7 @@ else; what is dropped keeps its row and says so.
 - **MR-13-07** Reduced motion
 - **MR-13-08** Captions
 - **MR-13-09** Optional speech-to-text and text-to-speech
-- **MR-13-10** Accessible notifications
+- **MR-13-10** Accessible notifications — web: nothing to press lies under them, also with the keyboard open (imitated); real phones open
 - **MR-13-11** Dyslexia-friendly presentation
 - **MR-13-12** One-handed and alternative input support
 - **MR-13-13** Switch and eye-tracking compatibility where feasible

@@ -58,6 +58,10 @@ icons! {
     PhoneOff = r#"<path d="M3 15.500c-.5-1.500-.3-3 .8-3.800 4.700-3.600 11.700-3.600 16.400 0 1.100.8 1.300 2.300.8 3.800l-4.300-.8-.6-2.500a13 13 0 0 0-8.200 0l-.6 2.500z"/>"#,
     Video = r#"<rect x="3" y="6.500" width="12.500" height="11" rx="2.500"/><path d="m15.500 10.800 5.500-3v8.400l-5.500-3"/>"#,
     VideoOff = r#"<path d="M6.500 6.500h-1A2.500 2.500 0 0 0 3 9v6a2.500 2.500 0 0 0 2.500 2.500H14M11 6.500h2A2.500 2.500 0 0 1 15.500 9v1.800l5.500-3v8.400M3.500 3.500l17 17"/>"#,
+    Eye = r#"<path d="M2.500 12c2.300-4.300 5.500-6.500 9.500-6.500s7.200 2.200 9.500 6.500c-2.300 4.300-5.500 6.500-9.500 6.500S4.800 16.300 2.500 12z"/><circle cx="12" cy="12" r="3"/>"#,
+    EyeOff = r#"<path d="M9.500 5.800a9.500 9.500 0 0 1 2.500-.3c4 0 7.200 2.200 9.500 6.500a15 15 0 0 1-2.700 3.600M6.500 7.300A14 14 0 0 0 2.500 12c2.300 4.300 5.500 6.500 9.500 6.500 1.600 0 3-.3 4.300-1M10 10a3 3 0 0 0 4 4M3.500 3.500l17 17"/>"#,
+    Handheld = r#"<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M11 18h2"/>"#,
+    Question = r#"<circle cx="12" cy="12" r="8.500"/><path d="M9.700 9.700a2.400 2.400 0 1 1 3.300 2.200c-.7.300-1 .8-1 1.600M12 16.500v.01"/>"#,
     Screen = r#"<rect x="3" y="4.500" width="18" height="12" rx="2"/><path d="M8.500 20.500h7M12 16.500v4"/>"#,
     Hash = r#"<path d="M9.500 4l-2 16M16.500 4l-2 16M4.500 9h16M3.500 15h16"/>"#,
     Speaker = r#"<path d="M4 9.500v5h3.500l5 4.500V5l-5 4.500zM16 9a4.500 4.500 0 0 1 0 6M18.700 6.500a8 8 0 0 1 0 11"/>"#,
@@ -130,11 +134,27 @@ pub fn icon(icon: Icon, size: f32, color: Rgba) -> Svg {
         .text_color(color)
 }
 
+const MARK: &str = "bridge-mark.svg";
+
+/// The sign of Bridge, the same as in the web client. It looks the same in every style of icons.
+pub fn mark(size: f32, color: Rgba) -> Svg {
+    svg()
+        .path(MARK)
+        .size(px(size))
+        .flex_none()
+        .text_color(color)
+}
+
 /// The files inside the program.
 pub struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if path == MARK {
+            return Ok(Some(Cow::Borrowed(
+                br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 32h34M15.500 12v25M32.500 12v25M7 25.500c4.500-1.500 7-6 8.500-13.500 2.500 15 14.500 15 17 0 1.500 7.500 4 12 8.500 13.500"/></svg>"##,
+            )));
+        }
         let source = || {
             let name = path.strip_prefix("icons/")?.strip_suffix(".svg")?;
             let (look, name) = name.split_once('/')?;

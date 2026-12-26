@@ -401,27 +401,15 @@ describe('WebAuthn Routes', () => {
         .expect(400);
     });
 
-    it('username verilirse o kullanıcının credential\'ları listelenmeli', async () => {
+    it('does not say whether a name has passkeys: the answer is the same for a known and an unknown one', async () => {
       const db = require('../db/loader');
-
-      // Test credential ekle
-      mockCredentials.set('cred-1', {
-        _id:          'cred-1',
-        userId:       'test-user-id',
-        credentialId: b64uEncode(crypto.randomBytes(16)),
-        publicKey:    '{}',
-        signCount:    0,
-        transports:   ['usb'],
-        name:         'YubiKey',
-      });
-      db.webauthnCredentials.find.mockResolvedValueOnce([...mockCredentials.values()]);
-
-      const res = await request(app)
-        .post('/api/webauthn/login/begin')
-        .send({ username: 'testuser' })
-        .expect(200);
-
-      expect(res.body.allowCredentials.length).toBeGreaterThan(0);
+      db.webauthnCredentials.find.mockClear();
+      const known = await request(app).post('/api/webauthn/login/begin').send({ username: 'testuser' }).expect(200);
+      const unknown = await request(app).post('/api/webauthn/login/begin').send({ username: 'nobody_here' }).expect(200);
+      expect(known.body.allowCredentials).toEqual([]);
+      expect({ ...known.body, challenge: '' }).toEqual({ ...unknown.body, challenge: '' });
+      expect(known.body.userVerification).toBe('required');
+      expect(db.webauthnCredentials.find).not.toHaveBeenCalled();
     });
 
     it('session cache\'e challenge kaydedilmeli', async () => {
@@ -546,9 +534,8 @@ describe('WebAuthn Routes', () => {
         _id: 'cred-del', userId: 'test-user-id',
         credentialId: 'del-id', name: 'Silinecek',
       };
-      db.webauthnCredentials.findOne.mockResolvedValueOnce(cred);
-      db.webauthnCredentials.remove.mockResolvedValueOnce(undefined);
-      db.webauthnCredentials.find.mockResolvedValueOnce([]); // son credential
+      mockCredentials.set(cred._id, cred); // son credential; hesabi parola da acar
+      mockUsers.set('test-user-id', { _id: 'test-user-id', username: 'testuser', password: 'hash' });
 
       const res = await request(app)
         .delete('/api/webauthn/credentials/cred-del').set(stepUpHeader('test-user-id', 'account-security'))
@@ -576,7 +563,6 @@ describe('WebAuthn Routes', () => {
 
     it('bulunamayan credential → 404', async () => {
       const db = require('../db/loader');
-      db.webauthnCredentials.findOne.mockResolvedValueOnce(null);
 
       await request(app)
         .delete('/api/webauthn/credentials/nonexistent').set(stepUpHeader('test-user-id', 'account-security'))

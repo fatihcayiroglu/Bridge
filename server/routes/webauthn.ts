@@ -19,12 +19,14 @@ const router = express.Router();
 import { Users, Auth } from '../db/repositories';
 import { authMiddleware, makeToken, makeRefreshToken, castAuthed } from '../middleware/auth';
 import { limits } from '../middleware/rateLimit';
-import { newSession, noteActivity } from '../lib/accountSessions';
+import { newSession, noteActivity, noteSignIn } from '../lib/accountSessions';
 import { cache } from '../lib/redisAdapter';
 import logger from '../lib/logger';
 import { setRefreshCookie } from '../lib/authCookies';
 import { setMediaCookie } from '../lib/mediaCookie';
 import { mintSignInGrants, requireStepUp } from '../lib/stepUp';
+import { describePasskey, passkeyPlace } from '../lib/passkeyKinds';
+import { noticeToOwner } from '../lib/accountEmail';
 
 // Crypto & PEM helpers
 import {
@@ -47,6 +49,9 @@ function getAuthedUser(req: import('express').Request) {
   const user = (req as MaybeAuthedRequest).user;
   return { id: String(user?.id ?? user?._id ?? ''), username: user?.username };
 }
+
+/** More than anybody has devices; a bound, so that an account cannot be filled with them. */
+const MOST_PASSKEYS = 25;
 
 type WebAuthnClientCredential = {
   id: string;
@@ -161,7 +166,7 @@ type WebAuthnStoredCredential = {
  *                 ok:           { type: boolean }
  *                 credentialId: { type: string }
  *                 name:         { type: string }
- *                 deviceType:   { type: string, enum: [singleDevice, multiDevice] }
+ *                 deviceType:   { type: string, description: 'Product, or the kind of place' }
  *       400: { description: 'Geçersiz credential' }
  *       401: { $ref: '#/components/responses/Unauthorized' }
  * /webauthn/login/begin:
@@ -234,6 +239,8 @@ type WebAuthnStoredCredential = {
  *                   id:         { type: string }
  *                   name:       { type: string }
  *                   deviceType: { type: string }
+ *                   kind:       { type: string, enum: [device, phone, security_key, password_manager, unknown] }
+ *                   product:    { type: string, nullable: true }
  *                   createdAt:  { type: integer }
  *                   lastUsedAt: { type: integer }
  *                   transports: { type: array, items: { type: string } }
@@ -301,6 +308,7 @@ router.post('/register/begin', authMiddleware, limits.webauthn(), requireStepUp(
 
   // Mevcut credentialler
   const existing = await Auth.findCredentialsByUser(user._id);
+  if (existing.length >= MOST_PASSKEYS) return res.status(409).json({ error: 'Too many passkeys', code: 'PASSKEY_TOO_MANY' });
 
   const challenge = randomChallenge();
   const sessionKey = `webauthn:reg:${user._id}`;
@@ -321,9 +329,11 @@ router.post('/register/begin', authMiddleware, limits.webauthn(), requireStepUp(
     timeout: 60000,
     attestation: 'none', // production'da 'direct' veya 'indirect' kullanılabilir
     authenticatorSelection: {
-      residentKey: 'preferred',
-      userVerification: 'preferred',
-      requireResidentKey: false,
+      // Signing in asks for no name, so the authenticator has to know the account itself; and a passkey stands for the
+      // password and the second factor, so it has to know its person too (fingerprint, face or PIN).
+      residentKey: 'required',
+      userVerification: 'required',
+      requireResidentKey: true,
     },
     excludeCredentials: existing.map(c => ({
       type: 'public-key',
@@ -448,6 +458,7 @@ router.post('/register/complete', authMiddleware, limits.webauthn(), requireStep
   }
 
   if (!parsedAuth.UP) return res.status(400).json({ error: 'User presence flag not set' });
+  if (!parsedAuth.UV) return res.status(400).json({ error: 'User verification required', code: 'PASSKEY_UNVERIFIED' });
   if (!verifyRpIdHash(parsedAuth.rpIdHash)) return res.status(400).json({ error: 'RP ID hash mismatch' });
   if (!parsedAuth.credentialId) return res.status(400).json({ error: 'No credential data in response' });
 
@@ -469,19 +480,10 @@ router.post('/register/complete', authMiddleware, limits.webauthn(), requireStep
     return res.status(400).json({ error: `Unsupported key type: ${err.message}` });
   }
 
-  // AAGUID → device type
-  const aaguidHex = parsedAuth.aaguid ? parsedAuth.aaguid.toString('hex') : '0'.repeat(32);
-  const KNOWN_AAGUIDS: Record<string, string> = {
-    'cb69481e8ff7403993ec0a2729a154a8': 'YubiKey 5',
-    'f8a011f38c0a4d15800617111f9edc7d': 'YubiKey 5 NFC',
-    'd8522d9f575b486688a9ba99fa02f35b': 'YubiKey Bio',
-    'adce000235bcc60a648b0b25f1f05503': 'Chrome TouchID',
-    'b93fd961f2e6462fb1787561011dba26': 'Android Passkey',
-  };
-  const deviceType = KNOWN_AAGUIDS[aaguidHex] ?? (credential.authenticatorAttachment === 'platform' ? 'Platform Authenticator' : 'Security Key');
+  const deviceType = passkeyPlace(parsedAuth.aaguid, credential.authenticatorAttachment, transports);
 
   // Kaydet
-  const credDoc: WebAuthnStoredCredential & { aaguid?: string; createdAt?: number; lastUsedAt?: number | null } = {
+  const credDoc: WebAuthnStoredCredential & { createdAt?: number; lastUsedAt?: number | null } = {
     _id: uuidv4(),
     userId: user._id,
     credentialId: credentialIdB64,
@@ -489,12 +491,11 @@ router.post('/register/complete', authMiddleware, limits.webauthn(), requireStep
     publicKey: JSON.stringify(publicKeyJwk),
     signCount: parsedAuth.signCount,
     counter: parsedAuth.signCount,
-    name: (credName || deviceType).slice(0, 64),
+    name: credName || describePasskey(deviceType).product || '',
     deviceType,
     transports,
     createdAt: Date.now(),
     lastUsedAt: null,
-    aaguid: aaguidHex,
   };
 
   // Canonical PostgreSQL owner only. `users` has no embedded WebAuthn columns.
@@ -513,6 +514,7 @@ router.post('/register/complete', authMiddleware, limits.webauthn(), requireStep
     createdAt:      credDoc.createdAt,
   });
   await noteActivity(_u.id, 'passkey_added');
+  noticeToOwner(user, 'passkey_added');
 
   res.json({ ok: true, credentialId: credentialIdB64, name: credDoc.name, deviceType });
 });
@@ -524,31 +526,15 @@ router.post('/register/complete', authMiddleware, limits.webauthn(), requireStep
 router.post('/login/begin', limits.webauthn(), async (req: import("express").Request, res: import("express").Response) => {
   const parsedUsername = parseOptionalUsername((req.body as Record<string, unknown> | undefined)?.username);
   if (!parsedUsername.ok) return res.status(400).json({ error: 'Invalid username' });
-  const username = parsedUsername.value;
 
   const challenge  = randomChallenge();
   const sessionKey = `webauthn:auth:${b64uEncode(challenge)}`;
 
-  let allowCredentials: Array<{ type: 'public-key'; id: string; transports: string[] }> = [];
-  let userId: string | null = null;
-
-  if (username) {
-    const user = await Users.findByUsername(username);
-    if (user) {
-      userId = user._id;
-      const creds = await Auth.findCredentialsByUser(user._id);
-
-      allowCredentials = creds.map(c => ({
-        type: 'public-key',
-        id: c.credentialId,
-        transports: c.transports || [],
-      }));
-    }
-  }
-
+  // The passkeys of a name are not told: a list for one name and none for another would say who has an account here.
+  // The authenticator knows its accounts and offers them. A name is still accepted from older clients, and ignored.
   await cache.setAuthoritative(sessionKey, {
     challenge: b64uEncode(challenge),
-    userId,
+    userId: null,
     expiresAt: Date.now() + 300_000,
   }, 300);
 
@@ -556,8 +542,8 @@ router.post('/login/begin', limits.webauthn(), async (req: import("express").Req
     challenge: b64uEncode(challenge),
     rpId: RP_ID,
     timeout: 60000,
-    userVerification: 'preferred',
-    allowCredentials,
+    userVerification: 'required',
+    allowCredentials: [],
   });
 });
 
@@ -608,14 +594,7 @@ router.post('/login/complete', limits.webauthn(), async (req: import("express").
     : null;
 
   if (!storedCred || !user)
-    return res.status(401).json({ error: 'Credential not found' });
-
-  // If the ceremony was explicitly started for a username, bind completion to
-  // that account. Discoverable (username-less / unknown-user anti-enumeration)
-  // ceremonies intentionally keep userId=null and may resolve by credential.
-  if (session.userId && storedCred.userId !== session.userId) {
-    return res.status(401).json({ error: 'Credential does not belong to requested account' });
-  }
+    return res.status(401).json({ error: 'Passkey could not be verified', code: 'PASSKEY_REJECTED' });
 
   // Authenticator data doğrula
   let authDataBuf: Buffer;
@@ -629,6 +608,8 @@ router.post('/login/complete', limits.webauthn(), async (req: import("express").
   }
 
   if (!parsedAuth.UP) return res.status(400).json({ error: 'User presence required' });
+  // Touching a key proves that somebody has it, not who: without this a found key would open an account with 2FA.
+  if (!parsedAuth.UV) return res.status(401).json({ error: 'User verification required', code: 'PASSKEY_UNVERIFIED' });
   if (!verifyRpIdHash(parsedAuth.rpIdHash)) return res.status(400).json({ error: 'RP ID mismatch' });
 
   // Sign count replay attack koruması
@@ -706,7 +687,7 @@ router.post('/login/complete', limits.webauthn(), async (req: import("express").
   const refreshToken = await makeRefreshToken(user, signIn);
   setRefreshCookie(res, refreshToken);
   setMediaCookie(res, user, signIn.sid);
-  await noteActivity(user._id, 'sign_in', signIn.client);
+  await noteSignIn(req, user, signIn.client);
 
   res.json({
     ok: true,
@@ -735,8 +716,10 @@ router.get('/credentials', authMiddleware, async (req: import("express").Request
 
   res.json(creds.map(c => ({
     id:         c._id,
-    name:       c.name,
+    // Empty when neither its owner nor its maker gave it a name; earlier versions wrote the kind there.
+    name:       c.name === 'Platform Authenticator' || c.name === 'Security Key' ? '' : c.name ?? '',
     deviceType: c.deviceType,
+    ...describePasskey(c.deviceType),
     createdAt:  c.createdAt,
     lastUsedAt: c.lastUsedAt,
     transports: c.transports,
@@ -745,7 +728,7 @@ router.get('/credentials', authMiddleware, async (req: import("express").Request
 });
 
 // PATCH /api/webauthn/credentials/:id — isim güncelle
-router.patch('/credentials/:id', authMiddleware, async (req: import("express").Request, res: import("express").Response) => {
+router.patch('/credentials/:id', authMiddleware, limits.webauthn(), async (req: import("express").Request, res: import("express").Response) => {
   const _u = getAuthedUser(req);
   const parsedName = parseCredentialName((req.body as Record<string, unknown> | undefined)?.name);
   if (!parsedName.ok || !parsedName.value) return res.status(400).json({ error: 'name required' });
@@ -767,9 +750,14 @@ router.delete('/credentials/:id', authMiddleware, requireStepUp('passkey.remove'
   const user = await Users.findById(_u.id) as WebAuthnUser | null;
   if (!user) return res.status(404).json({ error: 'User not found' });
 
-  const cred = await Auth.findCredentialByDocId(String(req.params.id ?? ''), _u.id);
-  if (!cred) return res.status(404).json({ error: 'Credential not found' });
-  await Auth.deleteCredential(String(req.params.id ?? ''), _u.id);
+  // An account that came through a company sign-in has no password. When that sign-in is switched off here, its last
+  // passkey is the only way in, and stays.
+  const { ssoProvider } = user as { ssoProvider?: unknown };
+  const companyOpens = (ssoProvider === 'oidc' && process.env.OIDC_ENABLED === 'true')
+    || (ssoProvider === 'saml' && process.env.SAML_ENABLED === 'true');
+  const outcome = await Auth.removePasskey(String(req.params.id ?? ''), _u.id, companyOpens);
+  if (outcome === 'missing') return res.status(404).json({ error: 'Credential not found' });
+  if (outcome === 'last') return res.status(409).json({ error: 'This passkey is the only way into the account', code: 'LAST_WAY_IN' });
   await noteActivity(_u.id, 'passkey_removed');
   // No denormalized `webauthnEnabled` flag is persisted; enabled state is
   // derived from whether this canonical table contains credentials.

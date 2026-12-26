@@ -506,7 +506,7 @@ describe('register — girdi doğrulama', () => {
     }));
     setValue('r-username', 'ayse');
     setValue('r-displayname', '');
-    setValue('r-password', 'parola123');
+    setValue('r-password', 'kapi-kolu-7');
     await auth.register();
     expect(localStorage.getItem('token')).toBe('registered');
     expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toMatchObject({ displayName: '' });
@@ -544,7 +544,7 @@ describe('register — girdi doğrulama', () => {
 
     fetchMock.mockRejectedValueOnce(new Error('offline'));
     await auth.register();
-    expect(authMsg()).toBe(t('error_network'));
+    expect(authMsg()).toBe(t('auth_server_unreachable'));
     expect(authMsg()).not.toBe('offline');
 
     fetchMock.mockRejectedValueOnce({ opaque: true });

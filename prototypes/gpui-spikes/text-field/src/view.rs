@@ -201,6 +201,9 @@ pub struct TextField {
     log_to_stderr: bool,
     /// Password mode: see [`TextField::masked`].
     masked: bool,
+    /// The person looks at what they wrote in it. Drawing only: it stays a secret for copying,
+    /// for the input handler and for assistive technology.
+    revealed: bool,
 }
 
 impl EventEmitter<TextFieldEvent> for TextField {}
@@ -227,6 +230,7 @@ impl TextField {
             ime_log: Vec::new(),
             log_to_stderr: std::env::var_os("BRIDGE_TEXT_LOG").is_some(),
             masked: false,
+            revealed: false,
         }
     }
 
@@ -247,9 +251,18 @@ impl TextField {
         self.masked
     }
 
+    pub fn is_revealed(&self) -> bool {
+        self.revealed
+    }
+
+    pub fn reveal(&mut self, revealed: bool, cx: &mut Context<Self>) {
+        self.revealed = self.masked && revealed;
+        cx.notify();
+    }
+
     /// What the field draws for its value: the text, or its mask in password mode.
     pub fn display_text(&self) -> Cow<'_, str> {
-        if self.masked {
+        if self.masked && !self.revealed {
             Cow::Owned(mask::masked(self.model.text()))
         } else {
             Cow::Borrowed(self.model.text())
@@ -308,6 +321,7 @@ impl TextField {
     /// Finish an accepted deferred submission.
     pub fn clear_submitted_text(&mut self, cx: &mut Context<Self>) {
         self.model.reset("");
+        self.revealed = false;
         self.changed(cx);
     }
 
@@ -901,7 +915,8 @@ impl Element for TextFieldElement {
             start += len + 1;
             y += h;
         }
-        let mask_bounds = field.masked.then(|| mask::boundaries(field.model.text()));
+        let hidden = field.masked && !field.revealed;
+        let mask_bounds = hidden.then(|| mask::boundaries(field.model.text()));
         let layout = FieldLayout {
             lines: lines.clone(),
             bounds,

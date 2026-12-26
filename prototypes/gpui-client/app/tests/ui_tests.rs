@@ -1401,7 +1401,14 @@ mod forms {
     #[gpui::test]
     fn signing_in_works_through_the_accessibility_tree_alone(cx: &mut TestAppContext) {
         let mut h = signed_out(cx);
-        assert_eq!(h.form_node(a11y::ROOT).children(), [forms::FORM]);
+        // The form, and the buttons for language and theme, each with a name.
+        let shown = h.form_node(a11y::ROOT).children().to_vec();
+        assert_eq!(shown[0], forms::FORM);
+        for id in &shown[1..] {
+            let button = h.form_node(*id);
+            assert_eq!(button.role(), Role::Button);
+            assert!(button.label().is_some_and(|l| !l.is_empty()));
+        }
         let waiting = h.tree();
         assert_eq!(waiting.focus, a11y::ROOT);
         h.feed(NetEvent::SignInNeeded);
@@ -1451,11 +1458,20 @@ mod forms {
     fn the_sign_in_form_is_usable_with_the_keyboard(cx: &mut TestAppContext) {
         let mut h = signed_out(cx);
         h.feed(NetEvent::SignInNeeded);
-        let order = [Field::Password.id(), Button::SignIn.id(), Field::User.id()];
-        for id in order {
+        for id in [Field::Password.id(), Button::SignIn.id()] {
             h.cx.simulate_keystrokes("tab");
             assert_eq!(h.tree().focus, id);
         }
+        // Then every other button once, and round to the first field.
+        let others = h.form_node(a11y::ROOT).children()[1..].to_vec();
+        let mut reached = vec![];
+        for _ in &others {
+            h.cx.simulate_keystrokes("tab");
+            reached.push(h.tree().focus);
+        }
+        assert_eq!(reached, others);
+        h.cx.simulate_keystrokes("tab");
+        assert_eq!(h.tree().focus, Field::User.id());
         h.cx.simulate_input("ben");
         h.cx.simulate_keystrokes("tab");
         h.cx.simulate_input("parola");

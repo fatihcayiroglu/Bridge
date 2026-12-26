@@ -207,7 +207,9 @@ pub fn interpret(req: &ActionRequest, v: &ClientView) -> Intent {
         return Intent::Form(intent);
     }
     if v.state.sign_in != SignIn::SignedIn {
-        return Intent::None; // Nothing else is on screen.
+        // Only buttons are on screen beside the form.
+        let press = v.interpret_press(req.target_node, req.action);
+        return press.map_or(Intent::None, Intent::Press);
     }
     if let Some(intent) = v.interpret_press(req.target_node, req.action) {
         return Intent::Press(intent);
@@ -578,13 +580,19 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
         nodes = v.form_nodes(form, l, cx);
     }
     if s.sign_in != SignIn::SignedIn {
-        root.set_children(vec![forms::FORM]);
+        let presses = v.press_nodes(None);
+        let mut children = vec![forms::FORM];
+        children.extend(presses.iter().map(|(id, _)| *id));
+        root.set_children(children);
+        nodes.extend(presses);
         nodes.push((ROOT, root));
         return TreeUpdate {
             nodes,
             tree: Some(tree),
             tree_id: TreeId::ROOT,
-            focus: form_focus.unwrap_or(ROOT),
+            focus: form_focus
+                .or_else(|| v.focused_press(window))
+                .unwrap_or(ROOT),
         };
     }
     let mut root_children = vec![SERVERS, CHANNELS, VOICE_CHANNELS, MESSAGES, COMPOSER];

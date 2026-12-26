@@ -1,6 +1,10 @@
 // server/routes/auth.ts
+import { beginVerification, resendTicket, tidyEmail, waitingEmail, type Account, noticeToOwner } from '../lib/accountEmail';
+import { passwordProblem, PASSWORD_PROBLEM_TEXT } from '../lib/passwordPolicy';
+import { tryPasswordOf } from '../lib/loginGuard';
+import { sendWait } from '../lib/sendWait';
 import express from 'express';
-import { clientLabel, endSession, newSession, noteActivity } from '../lib/accountSessions';
+import { clientLabel, endSession, newSession, noteActivity, noteFirstSignIn, noteSignIn, noteWarning } from '../lib/accountSessions';
 import { normalizeServerLocale } from '../lib/serverLocale';
 import { checkAndAwardAutoBadges } from './badges';
 import * as bcrypt from '../lib/passwordHash';
@@ -163,16 +167,19 @@ router.post('/register',
   validateBody(schemas.register),
   async (req: import("express").Request, res: import("express").Response) => {
   const { username, password, displayName } = req.body as Record<string, string>;
+  const emailRequired = process.env.REQUIRE_EMAIL_VERIFICATION === 'true';
+  const givenEmail = (req.body as Record<string, unknown>).email;
+  const email = tidyEmail(givenEmail);
   if (!username || !password)
     return res.status(400).json({ error: 'Username and password required' });
   if (username.length < 3 || username.length > 32)
     return res.status(400).json({ error: 'Username must be 3-32 characters' });
   if (!/^[a-zA-Z0-9_]+$/.test(username))
     return res.status(400).json({ error: 'Username: letters, numbers and underscores only' });
-  if (password.length < 8)
-    return res.status(400).json({ error: 'Password must be at least 8 characters' });
-  if (password.length > 128)
-    return res.status(400).json({ error: 'Password too long (max 128 characters)' });
+  const problem = passwordProblem(password, username);
+  if (problem) return res.status(400).json({ error: PASSWORD_PROBLEM_TEXT[problem], code: problem });
+
+  if (givenEmail ? !email : emailRequired) return res.status(400).json({ error: 'Provide a valid email address', code: 'EMAIL_INVALID' });
 
   const exists = await Users.findByUsername(username);
   if (exists) return res.status(409).json({ error: 'Username already taken' });
@@ -180,7 +187,7 @@ router.post('/register',
   // Final quota admission is atomic. The earlier middleware is a cheap
   // rejection path; this reservation closes concurrent-register TOCTOU races.
   if (!(await captcha.claimRegistrationSlot(captcha._getIp(req)))) {
-    return res.status(429).json({ error: 'Bu IP adresinden son 1 saat içinde çok fazla hesap oluşturuldu. Lütfen bekleyin.', retryAfter: 3600 });
+    return sendWait(res, await captcha.registrationWaitSec(captcha._getIp(req)), { error: 'Bu IP adresinden son 1 saat içinde çok fazla hesap oluşturuldu. Lütfen bekleyin.' });
   }
 
   // ActivityPub RSA anahtar çifti — Mastodon/Fediverse ile iletişim için
@@ -203,7 +210,14 @@ router.post('/register',
     bio:          '',
     tokenVersion: 0,
     createdAt:    Date.now(),
-  }, apKeys.apPublicKey, apKeys.apPrivateKey);
+  }, apKeys.apPublicKey, apKeys.apPrivateKey).catch((err: { code?: string }) => {
+    // Two asked for the same name at the same moment.
+    if (err?.code === '23505') return null;
+    throw err;
+  });
+  if (!user) return res.status(409).json({ error: 'Username already taken' });
+  if (email) await beginVerification(user as Account, email);
+  if (emailRequired) return res.status(202).json({ requiresEmailVerification: true, resendToken: await resendTicket(user._id) });
 
   let token: string;
   let refreshToken: string;
@@ -228,7 +242,7 @@ router.post('/register',
   setRefreshCookie(res, refreshToken);
   // Ozel ek yetkilendirmesi icin medya cerezi (path=/uploads).
   setMediaCookie(res, user, session.sid);
-  await noteActivity(user._id, 'sign_in', session.client);
+  await noteFirstSignIn(req, user._id, session.client);
   checkAndAwardAutoBadges(user._id).catch(() => {});
   // The password was just set: a fresh credential proof (P7 B2 step-up, level 1).
   res.json({ token, user: sanitizeOwnUser(user), stepUp: mintSignInGrants(user, 'password') });
@@ -280,22 +294,30 @@ router.post('/login',
     return res.status(400).json({ error: 'Username and password required' });
 
   const ip = captcha._getIp(req);
+  // Again, and counted: tries sent at the same moment have all passed the check in front of this.
+  const locked = await captcha.takeLoginTry(ip, username);
+  if (locked) return sendWait(res, locked, { error: captcha.GENERIC_LOGIN_ERROR, locked: true });
+  const attempt = await tryPasswordOf(username);
 
-  // Account enumeration koruması: kullanıcı var mı yok mu aynı süre geçirmeli
-  // bcrypt.compare ile sahte hash karşılaştır — timing saldırısını önle
-  const DUMMY_HASH = '$2b$12$invalidhashfortimingprotectionpadding00000000000000000';
+  // Whether there is such an account must not show, neither in the words nor in the time: the hash compared for
+  // nobody has to be a real one (the former was malformed, and bcrypt gave up on it at once: 0 ms against 270).
   const user = await Users.findByUsername(username);
-  const passwordValid = user
-    ? await bcrypt.compare(password, user.password ?? '')
-    : await bcrypt.compare(password, DUMMY_HASH).then(() => false);
+  // Many addresses guessing at one name: with CAPTCHA the middleware above has asked for one, without it only places
+  // this account is known at stay open.
+  if (attempt.over && !captcha.getPublicConfig().enabled && !(user && await captcha.isKnownDevice(req, user._id))) {
+    await bcrypt.compare(password, bcrypt.NOBODYS_HASH);
+    return sendWait(res, await attempt.secondsLeft(), { error: captcha.GENERIC_LOGIN_ERROR, code: 'LOGIN_SLOWED' });
+  }
+  const passwordValid = await bcrypt.compare(password, user?.password || bcrypt.NOBODYS_HASH);
 
-  if (!user || !passwordValid) {
-    await captcha.recordFailedLogin(ip);
+  if (!user?.password || !passwordValid) {
+    // The owner may see it in the history; not waited for, so the time says nothing about the name.
+    if (attempt.last && user) void noteWarning(user._id, 'many_failed_sign_ins').catch(() => undefined);
     // Generic mesaj — hangi alanın yanlış olduğunu söyleme
     return res.status(401).json({ error: captcha.GENERIC_LOGIN_ERROR });
   }
 
-  await captcha.recordSuccessfulLogin(ip);
+  await Promise.all([captcha.recordSuccessfulLogin(ip, username), attempt.right()]);
 
   // Sprint 121 FIX 16: E-posta doğrulama zorunluluğu
   // REQUIRE_EMAIL_VERIFICATION=true ise doğrulanmamış hesaplar giriş yapamaz.
@@ -305,14 +327,10 @@ router.post('/login',
     return res.status(403).json({
       error: 'EMAIL_NOT_VERIFIED',
       message: 'Lütfen giriş yapmadan önce e-posta adresinizi doğrulayın.',
+      // The password was right: they may have the link sent again.
+      ...(waitingEmail(user) ? { resendToken: await resendTicket(user._id) } : {}),
     });
   }
-
-  // Şüpheli giriş kontrolü (yeni IP/cihaz → e-posta uyarısı)
-  void captcha.checkSuspiciousLogin(req, user).catch(() => {
-    // The advisory is non-blocking; its raw error may contain identity data.
-    logger.warn({ event: 'auth.suspicious_login_check_failed' }, 'Suspicious-login advisory check failed');
-  });
 
   // 2FA is a SERVER-ENFORCED authentication stage. A correct password must
   // never mint access/refresh/media credentials while the second factor is
@@ -328,7 +346,7 @@ router.post('/login',
   const session = newSession(req);
   const token        = makeToken(user, session.sid);
   const refreshToken = await makeRefreshToken(user, session);
-  await noteActivity(user._id, 'sign_in', session.client);
+  await noteSignIn(req, user as Account, session.client);
   setRefreshCookie(res, refreshToken);
   // Ozel ek yetkilendirmesi icin medya cerezi (path=/uploads).
   setMediaCookie(res, user, session.sid);
@@ -376,6 +394,7 @@ router.post('/refresh', limits.refresh(), async (req: import("express").Request,
       : reason === 'revoked'
       ? 'Session revoked. Please log in again.'
       : 'Invalid or expired refresh token';
+    if (result && 'error' in result && result.userId) await noteWarning(result.userId, 'token_reuse', result.client);
     return res.status(401).json({ error: msg, reason });
   }
 
@@ -491,22 +510,20 @@ router.post('/change-password', authMiddleware, limits.changePassword(), validat
   const { currentPassword, newPassword } = req.body as Record<string, string>;
   if (!currentPassword || !newPassword)
     return res.status(400).json({ error: 'currentPassword and newPassword required' });
-  if (newPassword.length < 8)
-    return res.status(400).json({ error: 'New password must be at least 8 characters' });
-  if (newPassword.length > 128)
-    return res.status(400).json({ error: 'New password too long (max 128 characters)' });
 
   const user = await Users.findById(_u.id);
   if (!user) return res.status(404).json({ error: 'User not found' });
   if (!(await bcrypt.compare(currentPassword, user.password ?? '')))
     return res.status(400).json({ error: 'Current password is incorrect' });
+  const problem = passwordProblem(newPassword, user.username);
+  if (problem) return res.status(400).json({ error: PASSWORD_PROBLEM_TEXT[problem], code: problem });
 
   const newHash    = await bcrypt.hash(newPassword, 12);
   const newVersion = parseTokenVersion(user.tokenVersion) + 1;
   await Users.update(_u.id, { password: newHash, tokenVersion: newVersion });
   await revokeAllRefreshTokens(_u.id);
   _invalidateTokenCache(_u.id);
-  await disconnectLiveUserSessions(_u.id, 'password_changed');
+  await disconnectLiveUserSessions(_u.id, 'password_changed', _u.sid);
   await endPushForAccount(_u.id, 'password_changed');
 
   const updated = await Users.findById(_u.id);
@@ -516,6 +533,7 @@ router.post('/change-password', authMiddleware, limits.changePassword(), validat
   setRefreshCookie(res, refreshToken);
   setMediaCookie(res, updated, session.sid);
   await noteActivity(_u.id, 'password_changed', session.client);
+  noticeToOwner(updated, 'password_changed');
   res.json({
     message: 'Password changed. All other sessions have been logged out.',
     token: makeToken(updated, session.sid),
@@ -572,13 +590,38 @@ router.post('/logout-all', authMiddleware, async (req: import("express").Request
  *       200: { description: Ended }
  *       404: { description: No such open session of this account }
  */
+const ACTIVITY_PAGE = 30;
 router.get('/me/sessions', authMiddleware, async (req: import("express").Request, res: import("express").Response) => {
   const { id, sid } = castAuthed(req).user;
-  const [sessions, activity] = await Promise.all([Auth.listSessions(id), Auth.listActivity(id, 30)]);
+  const [sessions, activity] = await Promise.all([Auth.listSessions(id), Auth.listActivity(id, ACTIVITY_PAGE)]);
   res.setHeader('Cache-Control', 'no-store');
   res.json({
-    sessions: sessions.map((s) => ({ ...s, current: s.id === sid })),
+    // The one that asks comes first, the others as they were last used.
+    sessions: sessions.map((s) => ({ ...s, current: s.id === sid })).sort((a, b) => Number(b.current) - Number(a.current)),
     activity: activity.map((a) => ({ kind: a.kind, client: a.client ?? null, createdAt: Number(a.createdAt) })),
+  });
+});
+
+/**
+ * @openapi
+ * /me/activity:
+ *   get:
+ *     tags: [Auth]
+ *     summary: Security activity of the caller, page by page (newest first)
+ *     parameters:
+ *       - { in: query, name: before, schema: { type: integer }, description: 'createdAt of the last one shown' }
+ *     responses:
+ *       200: { description: 'Up to 30 events; `more` says whether older ones are kept' }
+ *       400: { description: '`before` is no time' }
+ */
+router.get('/me/activity', authMiddleware, limits.settings(), async (req: import("express").Request, res: import("express").Response) => {
+  const before = req.query.before === undefined ? undefined : Number(req.query.before);
+  if (before !== undefined && (!Number.isSafeInteger(before) || before <= 0)) return res.status(400).json({ error: 'before must be a time' });
+  const found = await Auth.listActivity(castAuthed(req).user.id, ACTIVITY_PAGE + 1, before);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    activity: found.slice(0, ACTIVITY_PAGE).map((a) => ({ kind: a.kind, client: a.client ?? null, createdAt: Number(a.createdAt) })),
+    more: found.length > ACTIVITY_PAGE,
   });
 });
 

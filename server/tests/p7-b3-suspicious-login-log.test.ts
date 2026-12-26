@@ -15,7 +15,7 @@ import type { Request } from 'express';
 import { checkSuspiciousLogin } from '../lib/captcha';
 
 const IP = '203.0.113.77';
-const USER = { _id: 'user-id-42', username: 'alice-private', displayName: 'Alice Private', email: 'alice@example.com' };
+const USER = { _id: 'user-id-42', username: 'alice-private', displayName: 'Alice Private', email: 'alice@example.com', emailVerified: true };
 const req = () => ({
   headers: { 'user-agent': 'Mozilla/5.0 TestBrowser', 'accept-language': 'tr-TR', 'x-forwarded-for': IP },
   method: 'POST', ip: IP, socket: { remoteAddress: IP },

@@ -233,6 +233,7 @@ export async function ipBanMiddleware(
       ? Math.max(0, Math.ceil((ban.expiresAt - Date.now()) / 1000))
       : null;
 
+    if (remaining !== null) res.setHeader('Retry-After', String(Math.max(1, remaining)));
     res.status(403).json({
       error: 'IP adresiniz engellenmiştir.',
       reason: ban.reason,

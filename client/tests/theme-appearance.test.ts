@@ -14,7 +14,7 @@ let appearanceHost: HTMLDivElement;
 let managerHost: HTMLDivElement;
 
 function themeButton(theme: ThemeId): HTMLButtonElement {
-  return [...appearanceHost.querySelectorAll<HTMLButtonElement>('.theme-btn')][THEMES.indexOf(theme)]!;
+  return [...appearanceHost.querySelectorAll<HTMLButtonElement>('.theme-btn:not([data-testid="theme-system"])')][THEMES.indexOf(theme)]!;
 }
 
 beforeEach(async () => {
@@ -55,11 +55,11 @@ afterEach(async () => {
 });
 
 describe('appearance theme contract', () => {
-  it('canonical beş temayı theme-store sırasıyla sunar', () => {
+  it('sistemi ve canonical beş temayı theme-store sırasıyla sunar', () => {
     const labels = [...appearanceHost.querySelectorAll<HTMLButtonElement>('.theme-btn')]
       .map(button => button.textContent?.trim());
 
-    expect(labels).toEqual(['Koyu', 'Açık', 'AMOLED', 'Aurora', 'Gece Yarısı']);
+    expect(labels).toEqual(['Sistemle aynı', 'Koyu', 'Açık', 'AMOLED', 'Aurora', 'Gece Yarısı']);
   });
 
   it('seçimi setTheme sözleşmesiyle html, body ve bridge:theme:v1 anahtarına uygular', () => {
@@ -70,6 +70,19 @@ describe('appearance theme contract', () => {
     expect(document.body.getAttribute('data-theme')).toBe('midnight');
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('midnight');
     expect(themeButton('midnight').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('"Sistemle aynı" saklanan seçimi siler ve sistemin temasına döner', () => {
+    const system = () => appearanceHost.querySelector<HTMLButtonElement>('[data-testid="theme-system"]')!;
+    themeButton('midnight').click();
+    flushSync();
+    expect(system().getAttribute('aria-pressed')).toBe('false');
+    system().click();
+    flushSync();
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(system().getAttribute('aria-pressed')).toBe('true');
+    expect(themeButton('dark').getAttribute('aria-pressed')).toBe('false');
   });
 
   it('registry kaynaklı tema değişikliklerini paralel yerel durum oluşturmadan yansıtır', () => {
@@ -96,6 +109,7 @@ describe('appearance theme contract', () => {
 
   it('ignores malformed theme events instead of desynchronizing the selected control', () => {
     const selected = themeButton('dark');
+    selected.click(); // chosen; otherwise the theme of the system is followed
     document.dispatchEvent(new CustomEvent('bridge:theme-changed', { detail: { theme: 'not-a-theme' } }));
     flushSync();
 

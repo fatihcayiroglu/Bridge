@@ -20,7 +20,7 @@
 
 
 import express from 'express';
-import { newSession, noteActivity } from '../lib/accountSessions';
+import { newSession, noteSignIn } from '../lib/accountSessions';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 const router       = express.Router();
 import crypto from 'crypto';
@@ -370,7 +370,7 @@ async function issueTokens(user: Parameters<typeof makeToken>[0], req: import('e
   const session = newSession(req);
   const accessToken  = makeToken(user, session.sid);
   const refreshToken = await makeRefreshToken(user, session);
-  await noteActivity(user._id, 'sign_in', session.client);
+  await noteSignIn(req, user, session.client);
   // P7 B2: an SSO return is a fresh sign-in, but its assurance is not
   // demonstrated beyond level 1, so these grants never satisfy an account that
   // has 2FA enabled.

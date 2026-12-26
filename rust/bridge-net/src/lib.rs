@@ -90,8 +90,8 @@ pub use polls::{
 };
 pub use reaction_roles::{NewReactionRule, REACTION_MAX, ReactionRule};
 pub use security::{
-    AccountActivity, AccountSession, AccountSessions, Enrolment, PASSWORD_MAX, PASSWORD_MIN,
-    Passkey, Proof, TwoFactor,
+    AccountActivity, AccountSession, AccountSessions, ActivityPage, Enrolment, PASSWORD_MAX,
+    PASSWORD_MIN, Passkey, Proof, TwoFactor,
 };
 pub use settings::{ChannelPlace, ChannelRule, ChannelRules, ChannelSetting, EVERYONE};
 pub use social::{BlockedUser, FriendRequest, MemberPage, SavedDestination, SavedItem, SavedKind};

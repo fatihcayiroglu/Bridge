@@ -8,6 +8,7 @@
     THEMES,
     THEME_LABEL_KEYS,
     currentTheme,
+    followsSystem,
     isTheme,
     type ThemeId,
   } from '../../theme-store';
@@ -71,19 +72,19 @@
   // ThemeManager/theme-store is the single owner of persistence and DOM state.
   // This tab only reflects that state and requests changes through its registry
   // contract; it must not create a second storage key or update one DOM root only.
-  let selectedTheme = $state<ThemeId>(currentTheme());
+  let selectedTheme = $state<ThemeId | 'system'>(followsSystem() ? 'system' : currentTheme());
   let selectedLayout = $state(getLayoutMode());
   let selectedDensity = $state<'comfortable' | 'compact'>(
     BridgeRegistry.call<'comfortable' | 'compact'>('getUiDensity') ?? 'comfortable',
   );
 
-  function requestTheme(id: ThemeId) {
+  function requestTheme(id: ThemeId | 'system') {
     BridgeRegistry.call('setTheme', id);
   }
 
   function onThemeChanged(event: Event) {
     const next = (event as CustomEvent<{ theme?: unknown }>).detail?.theme;
-    if (isTheme(next)) selectedTheme = next;
+    if (isTheme(next)) selectedTheme = followsSystem() ? 'system' : next;
   }
 
   function applyLayout(id: BridgeLayoutMode) {
@@ -97,7 +98,7 @@
   }
 
   onMount(() => {
-    selectedTheme = currentTheme();
+    selectedTheme = followsSystem() ? 'system' : currentTheme();
     document.addEventListener('bridge:theme-changed', onThemeChanged);
   });
 
@@ -113,6 +114,17 @@
   <fieldset class="theme-group">
     <legend class="field-label">{t('markup_tema_6ae1bca', "Tema")}</legend>
     <div class="theme-options">
+      <button
+        type="button"
+        class="theme-btn"
+        class:selected={selectedTheme === 'system'}
+        aria-pressed={selectedTheme === 'system'}
+        data-testid="theme-system"
+        onclick={() => requestTheme('system')}
+      >
+        <span class="theme-preview theme-preview-system"></span>
+        {t('theme_system')}
+      </button>
       {#each THEME_OPTIONS as theme (theme.id)}
         <button
           type="button"
@@ -199,6 +211,7 @@
   .theme-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 10px 12px; color: var(--text-secondary); font-size: var(--text-sm); cursor: pointer; background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--radius-surface); transition: border-color var(--duration-fast), background var(--duration-fast), color var(--duration-fast), transform var(--duration-fast); }
   .theme-btn:hover { border-color: var(--border-strong); background: var(--bg-4); color: var(--text-primary); transform: translateY(-1px); }
   .theme-btn.selected { border-color: var(--brand); background: var(--brand-bg); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--brand-border); }
+  .theme-preview-system { background: linear-gradient(105deg, #f4f6f9 50%, #14171d 50%); }
   .theme-preview { width: 100%; max-width: 64px; aspect-ratio: 1.35; border-radius: var(--radius-chip); border: 1px solid var(--border-strong); box-shadow: var(--shadow-xs); }
   .layout-options { display: flex; flex-direction: column; gap: 8px; }
   .layout-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; max-width: 420px; padding: 12px 14px; color: var(--text-secondary); text-align: left; cursor: pointer; background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--radius-surface); }

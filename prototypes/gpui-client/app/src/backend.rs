@@ -598,6 +598,7 @@ async fn authenticate(
         Credentials(String, Secret),
         Code(Secret),
         Cancel,
+        Reach,
     }
     // The next command that matters for sign-in; everything else is kept for later.
     async fn next(
@@ -618,6 +619,7 @@ async fn authenticate(
                 }
                 Command::TwoFactorCode { code } => return Some(Next::Code(code)),
                 Command::CancelSignIn => return Some(Next::Cancel),
+                Command::LookForServer => return Some(Next::Reach),
                 other => replay.push_back(other),
             }
         }
@@ -630,11 +632,27 @@ async fn authenticate(
             Some(c) => c,
             None => {
                 send(NetEvent::SignInNeeded);
+                // Asked until it has answered once, ever more seldom; then a form that nobody
+                // fills in costs nothing.
+                let (mut wait, mut there) = (Duration::ZERO, false);
                 loop {
-                    match next(peer, shutdown, replay).await? {
-                        Next::Credentials(u, p) => break (u, p),
-                        // No challenge is pending: ignore.
-                        Next::Code(_) | Next::Cancel => {}
+                    let looks = async {
+                        tokio::time::sleep(wait).await;
+                        api.round_trip().await.is_ok()
+                    };
+                    tokio::select! {
+                        biased;
+                        said = next(peer, shutdown, replay) => match said? {
+                            Next::Credentials(u, p) => break (u, p),
+                            Next::Reach => (wait, there) = (Duration::ZERO, false),
+                            // No challenge is pending: ignore.
+                            Next::Code(_) | Next::Cancel => {}
+                        },
+                        found = looks, if !there => {
+                            there = found;
+                            send(NetEvent::ServerThere(there));
+                            wait = (wait * 2).clamp(FIRST_LOOK, LAST_LOOK);
+                        }
                     }
                 }
             }
@@ -650,6 +668,9 @@ async fn authenticate(
             Ok(LoginOutcome::Authenticated(session)) => return Some(session),
             Ok(LoginOutcome::TwoFactorRequired { temp_token }) => temp_token,
             Err(e) => {
+                if let Some(wait) = sign_in_wait(&e, false, &username) {
+                    send(NetEvent::SignInHeld(wait));
+                }
                 send(NetEvent::LoginFailed(sign_in_error(&e)));
                 continue;
             }
@@ -660,7 +681,7 @@ async fn authenticate(
                 Next::Code(code) => code,
                 Next::Cancel => break,
                 // The form is not showing in the code step: ignore.
-                Next::Credentials(..) => continue,
+                Next::Credentials(..) | Next::Reach => continue,
             };
             let checked = tokio::select! {
                 biased;
@@ -669,8 +690,16 @@ async fn authenticate(
             };
             match checked {
                 Ok(session) => return Some(session),
-                Err(ApiError::TwoFactorCodeRejected(reason)) => {
-                    send(NetEvent::TwoFactorRejected(reason));
+                Err(ApiError::TwoFactorCodeRejected(_)) => {
+                    let words = crate::i18n::t(crate::i18n::Msg::CodeRefused);
+                    send(NetEvent::TwoFactorRejected(words.into()));
+                }
+                // The password was right and still counts: only the next code has to wait.
+                Err(e @ ApiError::Http { status: 429, .. }) => {
+                    if let Some(wait) = sign_in_wait(&e, true, &username) {
+                        send(NetEvent::SignInHeld(wait));
+                    }
+                    send(NetEvent::TwoFactorRejected(sign_in_error(&e)));
                 }
                 Err(e) => {
                     // Expired challenge, transport failure, ...: start over with the password.
@@ -686,6 +715,10 @@ async fn authenticate(
         }
     }
 }
+
+/// How long the sign-in form waits before it asks a server that did not answer again.
+const FIRST_LOOK: Duration = Duration::from_secs(2);
+const LAST_LOOK: Duration = Duration::from_secs(30);
 
 /// How a session ended.
 enum Over {
@@ -980,6 +1013,17 @@ async fn session(
                     NetEvent::Connection(ConnState::Reconnecting)
                 }
                 RealtimeEvent::Other { event, payload } => {
+                    if event == "account:notice" {
+                        let text = |key| payload.get(key).and_then(|v| v.as_str());
+                        let notice = NetEvent::Social(social::Event::AccountNotice {
+                            kind: text("kind").unwrap_or_default().into(),
+                            client: text("client").map(str::to_string),
+                        });
+                        if fwd.send(notice).is_err() {
+                            break;
+                        }
+                        continue;
+                    }
                     if let Some(change) = AccessChange::from_realtime(&event, &payload) {
                         if fwd.send(NetEvent::AccessChanged(change)).is_err() {
                             break;
@@ -1274,7 +1318,10 @@ async fn session(
                 break;
             }
             // Already signed in: a late form or code submit has nothing to do.
-            Command::SignIn { .. } | Command::TwoFactorCode { .. } | Command::CancelSignIn => {}
+            Command::SignIn { .. }
+            | Command::TwoFactorCode { .. }
+            | Command::CancelSignIn
+            | Command::LookForServer => {}
             Command::JoinVoice {
                 attempt,
                 server_id,
@@ -2094,6 +2141,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             | Command::SignIn { .. }
             | Command::TwoFactorCode { .. }
             | Command::CancelSignIn
+            | Command::LookForServer
             | Command::JoinVoice { .. }
             | Command::LeaveVoice
             | Command::LoadVoiceActivity { .. }
@@ -2179,7 +2227,28 @@ pub(crate) fn err_text(e: &ApiError) -> String {
 /// The seconds a refusal says to wait.
 fn retry_after(body: &str) -> Option<u64> {
     let body: serde_json::Value = serde_json::from_str(body).ok()?;
-    body.get("retryAfter")?.as_u64()
+    // The second is how an address that is shut out altogether is told.
+    let said = ["retryAfter", "remainingSeconds"].map(|key| body.get(key)?.as_u64());
+    said.into_iter().flatten().next()
+}
+
+/// What `e` says about when to try again, for the form.
+fn sign_in_wait(e: &ApiError, code: bool, name: &str) -> Option<crate::state::SignInWait> {
+    let ApiError::Http { status, body } = e else {
+        return None;
+    };
+    if !matches!(status, 403 | 429) {
+        return None;
+    }
+    const DAY: u64 = 24 * 60 * 60;
+    let seconds = retry_after(body).filter(|s| *s > 0)?.min(DAY);
+    let only = !code && body.contains("LOGIN_SLOWED");
+    Some(crate::state::SignInWait {
+        seconds,
+        code,
+        name: only.then(|| name.trim().to_lowercase()),
+        since: std::time::SystemTime::now(),
+    })
 }
 
 /// Many people behind one address may sign in at the same moment, and the server lets some of
@@ -2207,6 +2276,25 @@ fn sign_in_error(e: &ApiError) -> String {
     match e {
         ApiError::Transport(_) | ApiError::Timeout(_) => {
             crate::i18n::t(crate::i18n::Msg::ServerUnreachable).into()
+        }
+        ApiError::Http { status, body } => {
+            use crate::i18n::{Msg, t, tf};
+            // Never the words of the server: they are not in this person's language.
+            match status {
+                401 => t(Msg::WrongCredentials).into(),
+                403 if body.contains("EMAIL_NOT_VERIFIED") => t(Msg::AccountUnverified).into(),
+                429 | 403 if *status == 429 || retry_after(body).is_some() => {
+                    match retry_after(body).unwrap_or(60) {
+                        long @ 91.. => tf(
+                            Msg::TooManyMinutes,
+                            &[("count", &long.div_ceil(60).to_string())],
+                        ),
+                        _ => err_text(e),
+                    }
+                }
+                500.. => t(Msg::ServerUnreachable).into(),
+                _ => t(Msg::SignInFailed).into(),
+            }
         }
         other => err_text(other),
     }
@@ -2977,6 +3065,7 @@ async fn change_security(
     token: &str,
     change: social::SecurityChange,
 ) -> bridge_net::Result<social::SecurityDone> {
+    use crate::i18n::Msg;
     use social::{SecurityChange as Change, SecurityDone as Done};
     let codes = |codes: Vec<String>| Done::Codes(codes.into_iter().map(Secret::new).collect());
     Ok(match change {
@@ -3006,16 +3095,20 @@ async fn change_security(
             Done::Nothing
         }
         Change::PasskeyDelete { id, proof } => {
-            api.delete_passkey(token, &proof, &id).await?;
-            Done::Nothing
+            let gone = api.delete_passkey(token, &proof, &id).await?;
+            Done::Said(if gone {
+                Msg::PasskeyRemoved
+            } else {
+                Msg::PasskeyLast
+            })
         }
         Change::SessionEnd(id) => {
             api.end_session(token, &id).await?;
-            Done::Nothing
+            Done::Said(Msg::SessionEndedUnsure)
         }
         Change::OtherSessionsEnd => {
             api.end_other_sessions(token).await?;
-            Done::Nothing
+            Done::Said(Msg::SessionsEndedOthers)
         }
         Change::Everywhere => {
             api.sign_out_everywhere(token).await?;
@@ -3624,6 +3717,13 @@ async fn social_exec(
                 me,
             }
         }
+        Cmd::OlderActivity { generation, before } => Event::OlderActivity {
+            generation,
+            result: api
+                .older_activity(token, before)
+                .await
+                .map_err(|e| err_text(&e)),
+        },
         Cmd::Security { generation, change } => {
             let made = match change {
                 None => Ok(social::SecurityDone::Nothing),

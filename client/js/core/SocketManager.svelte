@@ -52,6 +52,8 @@
   const READY_SIGNAL_FALLBACK_MS = 3000;
 
   const MAX_REAUTH_ATTEMPTS = 5;
+  const REPLACEMENT_WAIT_MS = 15_000;
+  const REPLACEMENT_POLL_MS = 100;
   const MAX_AUTHORITY_RECONNECT_ATTEMPTS = 5;
   const BASE_BACKOFF_MS     = 1000;
   const MAX_BACKOFF_MS      = 30_000;
@@ -260,10 +262,24 @@
     // iptali ise gerçekten oturumu bitirir. Eski kod her sebepte yalnız
     // `teardown()` yapıyordu: access token süresi dolunca UI giriş yapmış
     // görünmeye devam ediyor ama realtime kalıcı olarak ölüyordu.
+    socket.on('account:notice', (...args: unknown[]) => {
+      if (_socket === socket) document.dispatchEvent(new CustomEvent('bridge:account-notice', { detail: args[0] }));
+    });
+
     socket.on('auth:revoked', (...args: unknown[]) => {
       if (_socket !== socket) return;
       const payload = args[0] as { reason?: unknown } | undefined;
       const reason = typeof payload?.reason === 'string' ? payload.reason : 'unknown';
+
+      // The password or the second step was changed in this very session: it goes on with the token
+      // in the answer to that request, which may arrive a moment after this.
+      if (reason === 'session_replaced') {
+        log.info('Oturum yenileniyor');
+        const old = _socketToken;
+        teardown();
+        awaitReplacement(old, Date.now() + REPLACEMENT_WAIT_MS);
+        return;
+      }
 
       if (reason === 'token_expired' || reason === 'auth_check_failed') {
         log.warn(`Socket kimliği yeniden doğrulanmalı (${reason})`);
@@ -277,6 +293,14 @@
       teardown();
       logout();
     });
+  }
+
+  function awaitReplacement(old: string | null, until: number): void {
+    const token = readToken();
+    if (!token) return;
+    if (token !== old) { connect(); return; }
+    if (Date.now() >= until) { scheduleReauth(); return; }
+    _reauthTimer = setTimeout(() => { _reauthTimer = null; awaitReplacement(old, until); }, REPLACEMENT_POLL_MS);
   }
 
   function cancelAuthorityReconnect(): void {

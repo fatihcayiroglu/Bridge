@@ -17,14 +17,14 @@ import { Users } from '../db/repositories';
 import { authMiddleware } from '../middleware/auth';
 import { limits } from '../middleware/rateLimit';
 import {
-  STEP_UP_POLICY,
   availableOptions,
   factorsOf,
   isStepUpScope,
   mintStepUpGrant,
   recordFailedStepUpProof,
-  stepUpProofsLocked,
+  stepUpProofsLocked, stepUpProofsWait,
 } from '../lib/stepUp';
+import { sendWait } from '../lib/sendWait';
 import logger from '../lib/logger';
 
 const router = express.Router();
@@ -72,7 +72,8 @@ router.post('/password', authMiddleware, limits.twoFactor(), async (req, res) =>
 
   try {
     if (await stepUpProofsLocked(id)) {
-      return res.status(429).json({ error: 'STEP_UP_LOCKED', retryAfterMs: STEP_UP_POLICY.failedProof.windowMs, methods: ['sign_in'] });
+      const seconds = await stepUpProofsWait(id);
+      return sendWait(res, seconds, { error: 'STEP_UP_LOCKED', retryAfterMs: seconds * 1000, methods: ['sign_in'] });
     }
     if (!(await bcrypt.compare(password, String(user.password)))) {
       const locked = await recordFailedStepUpProof(id);

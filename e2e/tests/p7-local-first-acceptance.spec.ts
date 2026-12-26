@@ -151,7 +151,7 @@ test.describe('P7 cross-pillar gates (real browser)', () => {
       await page.evaluate(() => document.querySelector('[data-bridge-action="openSettingsModal"]')
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
       await page.locator('#tab-security').click();
-      await page.getByTestId('sec-logout').click();
+      await page.getByTestId('settings-logout').click();
       await expect(page.locator('#auth-screen')).toBeVisible({ timeout: 15_000 });
       expect(await plaintextHits(page, secret), 'no plaintext copy after sign-out').toEqual([]);
 

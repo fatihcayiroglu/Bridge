@@ -78,7 +78,7 @@ const ALLOWED_COLUMNS = new Set([
   'locale',
   'createdBy', 'displayName', 'avatarColor', 'avatarUrl', 'bannerColor', 'bannerUrl', 'serverProfile', 'nickname',
   'statusText', 'statusEmoji', 'tokenVersion', 'emailVerified', 'emailToken',
-  'emailTokenExp', 'twoFactorSecret', 'twoFactorEnabled', 'twoFactorBackup', 'twoFactorLastUsedStep',
+  'emailTokenExp', 'emailPending', 'twoFactorSecret', 'twoFactorEnabled', 'twoFactorBackup', 'twoFactorLastUsedStep',
   'isAdmin', 'ssoProvider', 'ssoIssuer', 'ssoId', 'e2ePublicKey', 'e2eKeyVersion', 'e2eAlgorithm', 'e2eKeyUpdatedAt',
   'x3dhIdentityKey', 'x3dhSignedPreKey', 'x3dhOneTimePreKeys', 'x3dhUpdatedAt',
   // ── Auth ──────────────────────────────────────────────────

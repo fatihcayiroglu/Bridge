@@ -34,12 +34,8 @@
 //       Ayrıca eski 3. argüman (`refreshToken`) üretimde YOK — startApp
 //       2 parametrelidir (token, user).
 //
-//   [C] "lockout geri sayımı" → istemcide geri sayım YOK. `login()` 429'u da
-//       diğer hatalar gibi `errorText(payload, ...)` ile gösterir
-//       (auth-compat.ts:165-167). ÖLEN kısım istemci-içi sayaçtır; CANLI kalan
-//       kısım kilit yanıtının kullanıcıya sessizce yutulmadan iletilmesidir.
-//       Test bugünkü davranışı doğrular ve sahte zamanlayıcıyla geri sayımın
-//       GERÇEKTEN olmadığını kanıtlar (mesaj 60 sn sonra değişmez).
+//   [C] Lockout countdown: gone with the old client, back since directive 27 (`auth-wait.ts`). The time comes from
+//       the server's `retryAfter`; the test follows it to its end with false timers.
 //
 // GÜVENLİK: 401 işleme, yenileme başarısızlığı, logout ve ağ hatası izolasyonu
 // zayıflatılmadı. Test edilen fonksiyonların hiçbiri mock'lanmadı; yalnız dış
@@ -106,7 +102,7 @@ function buildAuthDOM(): void {
         <div id="login-credentials">
           <input  id="l-username" value="">
           <input  id="l-password" type="password" value="">
-          <button class="btn-primary">Sign In</button>
+          <button class="btn-primary" data-auth-action="login">Sign In</button>
         </div>
         <div id="twofactor-login-form" style="display:none">
           <input id="l-2fa-code" value="">
@@ -366,9 +362,7 @@ describe('login()', () => {
     }
   });
 
-  it('kilit yanıtı (429) kullanıcıya iletilir — istemci geri sayımı YOKTUR', async () => {
-    // TAŞINMIŞ+DARALMIŞ [C]: istemci-içi retryAfter sayacı üretimde yok.
-    // Canlı kalan güvence: kilit yanıtı sessizce yutulmaz.
+  it('kilit yanıtı (429) kullanıcıya iletilir; süre geri sayılır ve bitince form açılır', async () => {
     vi.useFakeTimers();
     setValue('l-username', 'fatih');
     setValue('l-password', 'wrong');
@@ -382,10 +376,17 @@ describe('login()', () => {
     expect(authMsg().textContent).toBe(t('auth_too_many_attempts'));
     expect(authMsg().className).toBe('auth-error');
 
-    // Geri sayım OLSAYDI metin değişirdi; bugünkü sözleşmede sabit kalır.
-    const afterShow = authMsg().textContent;
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(authMsg().textContent).toBe(afterShow);
+    // The sentence stands still (a screen reader would read every change); the time beside it runs, and then lets go.
+    const timer = () => document.getElementById('auth-wait')?.textContent;
+    expect(timer()).toBe(t('auth_wait_left', undefined, { time: '1:00' }));
+    await vi.advanceTimersByTimeAsync(20_010);
+    expect(authMsg().textContent).toBe(t('auth_too_many_attempts'));
+    expect(timer()).toBe(t('auth_wait_left', undefined, { time: '0:40' }));
+    await login();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(timer()).toBeUndefined();
+    expect(authMsg().textContent).toBe(t('auth_wait_over'));
   });
 
   it('ağ hatası kullanıcıya iletilir, sessizce yutulmaz', async () => {
@@ -396,7 +397,7 @@ describe('login()', () => {
     fetchMock.mockRejectedValueOnce(new Error('Network error'));
     await login();
     // İstisnanın `message`'ı da ham veridir; ağ hatası kanonik metne eşlenir.
-    expect(authMsg().textContent).toBe(t('error_network'));
+    expect(authMsg().textContent).toBe(t('auth_server_unreachable'));
     expect(authMsg().textContent).not.toContain('Network error');
     expect(authMsg().className).toBe('auth-error');
 

@@ -96,7 +96,7 @@ fn two_factor_error(status: u16, body: &str) -> ApiError {
     let challenge_dead = status == 401 && msg.to_ascii_lowercase().contains("challenge");
     if challenge_dead {
         ApiError::TwoFactorChallengeExpired
-    } else if matches!(status, 400 | 401 | 429) {
+    } else if matches!(status, 400 | 401) {
         ApiError::TwoFactorCodeRejected(if msg.is_empty() {
             format!("http {status}")
         } else {

@@ -47,6 +47,7 @@ pub use reaction_roles::{ReactionRoleChange, ReactionRoleDraft, ReactionRoles};
 pub use security::{
     Security, SecurityChange, SecurityDone, SecurityPage, SecurityStep, SecurityWords,
 };
+pub(crate) use security_view::passkey_name;
 pub use servers::{
     Ask, CHANNEL_NAME_MAX, ChannelKind, SERVER_NAME_MAX, SLOW_SECONDS, ServerChange, Servers,
     Writing,
@@ -175,6 +176,11 @@ pub enum Cmd {
     Security {
         generation: u64,
         change: Option<SecurityChange>,
+    },
+    /// Security activity from before this time.
+    OlderActivity {
+        generation: u64,
+        before: i64,
     },
     Bots {
         generation: u64,
@@ -342,6 +348,16 @@ pub enum Event {
         made: Result<SecurityDone, String>,
         me: Option<User>,
         result: Result<SecurityPage, String>,
+    },
+    OlderActivity {
+        /// Of the page it goes on from.
+        generation: u64,
+        result: Result<bridge_net::ActivityPage, String>,
+    },
+    /// The server warns every open session of the account.
+    AccountNotice {
+        kind: String,
+        client: Option<String>,
     },
     Bots {
         generation: u64,
@@ -909,6 +925,10 @@ impl AppState {
                 me,
                 result,
             } => return self.apply_security(generation, made, me, result),
+            Event::OlderActivity { generation, result } => self.apply_older(generation, result),
+            Event::AccountNotice { kind, client } => {
+                return self.account_notice(&kind, client.as_deref());
+            }
             Event::LaterFailed { channel_id } => self.later_failed(&channel_id),
             Event::Failed(why) => self.inbox.notice = Some(why),
             Event::Kept(result) => {

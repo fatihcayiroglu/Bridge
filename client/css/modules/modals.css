@@ -18,7 +18,7 @@
 
 .modal-card {
   width: min(420px, 100%);
-  max-height: min(88vh, calc(100dvh - 32px));
+  max-height: min(88vh, calc(var(--bridge-visual-viewport-height, 100dvh) - 32px));
   padding: clamp(20px, 4vw, 28px);
   overflow-y: auto;
   color: var(--text-primary);
@@ -194,17 +194,24 @@
   text-align: center;
 }
 
+/* What covers the foot of the window (dialog-room.ts) is not for the dialog, but still covered by it. */
+[data-foot-room='loose'] { margin-bottom: var(--foot-room, 0px) !important; }
+[data-foot-room=''] { box-sizing: border-box !important; bottom: 0 !important; height: auto !important; max-height: none !important; border-bottom: var(--foot-room, 0px) solid transparent !important; }
+
 /* TOAST */
 .toast-container {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--toast-foot, 0px));
   z-index: var(--layer-toast);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
   max-width: calc(100vw - 32px);
+  max-height: calc(var(--bridge-visual-viewport-height, 100dvh) * .6);
+  overflow: hidden auto;
+  scrollbar-width: none;
   pointer-events: none;
 }
 
@@ -214,17 +221,17 @@
   box-sizing: border-box;
   width: max-content;
   max-width: min(420px, calc(100vw - 32px));
-  padding: 11px 12px 11px 10px;
+  padding: 8px 8px 8px 10px;
   color: var(--text-primary);
   font-size: var(--text-sm);
   font-weight: 550;
   white-space: normal;
   pointer-events: auto;
-  background: linear-gradient(90deg, var(--toast-tint), var(--bg-2) 46%);
+  background: linear-gradient(90deg, var(--toast-tint), transparent 46%) var(--bg-2);
   border: 1px solid var(--border-strong);
   border-inline-start: 3px solid var(--toast-accent);
   border-radius: var(--radius-surface);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-sm);
   animation: toast-in var(--duration-base) var(--ease-spring);
   transition: opacity var(--duration-base) var(--ease-out), transform var(--duration-base) var(--ease-out);
 }
@@ -274,6 +281,9 @@
 @media (hover: none) {
   .tooltip:hover:not(:focus-visible)::after { opacity: 0; }
 }
+/* A finger or the mouse was used last: focus that comes back to a button, from a closed dialog for one, tells no tip. */
+:root[data-last-input='touch'] .tooltip::after,
+:root[data-last-input='mouse'] .tooltip:focus-visible:not(:hover)::after { opacity: 0; }
 .tooltip[aria-haspopup][aria-expanded='true']:is(:hover, :focus-visible)::after { opacity: 0; }
 
 /* Right-edge header controls opt into a left-anchored tooltip automatically. */
@@ -346,7 +356,7 @@
 
   .modal-card {
     width: 100%;
-    max-height: min(90dvh, calc(100dvh - 20px));
+    max-height: min(90dvh, calc(var(--bridge-visual-viewport-height, 100dvh) - 20px));
     border-right: 0;
     border-bottom: 0;
     border-left: 0;
@@ -362,7 +372,7 @@
     max-height: min(62dvh, 520px);
   }
 
-  .toast-container { right: 12px; bottom: 12px; left: 12px; max-width: none; }
+  .toast-container { right: max(12px, env(safe-area-inset-right)); left: max(12px, env(safe-area-inset-left)); max-width: none; }
   .toast { width: 100%; max-width: none; }
 }
 

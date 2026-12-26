@@ -2,7 +2,8 @@
 //! password is reset with, passkeys, every session, and the end of the account.
 
 use bridge_net::{
-    AccountSessions, Enrolment, PASSWORD_MAX, PASSWORD_MIN, Passkey, Proof, TwoFactor, User,
+    AccountActivity, AccountSessions, ActivityPage, Enrolment, PASSWORD_MAX, PASSWORD_MIN, Passkey,
+    Proof, TwoFactor, User,
 };
 
 use super::{Cmd, Listing, s};
@@ -10,6 +11,10 @@ use crate::i18n::{self, Msg};
 use crate::state::{AppState, Command, Panel, Secret};
 
 const RETRY_MS: i64 = 30_000;
+/// How many events are shown at first, and with each step further back.
+pub(super) const ACTIVITY_STEP: usize = 10;
+/// How many the server sends with the page. Fewer mean that there are no older ones.
+const ACTIVITY_SENT: usize = 30;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SecurityPage {
@@ -31,6 +36,8 @@ pub enum SecurityStep {
     Email,
     PasskeyName(String),
     PasskeyDelete(String),
+    Session(String),
+    OtherSessions,
     Everywhere,
     DeleteAccount,
 }
@@ -40,7 +47,11 @@ impl SecurityStep {
     pub fn proves(&self) -> bool {
         !matches!(
             self,
-            Self::TwoFactorConfirm | Self::PasskeyName(_) | Self::Everywhere
+            Self::TwoFactorConfirm
+                | Self::PasskeyName(_)
+                | Self::Session(_)
+                | Self::OtherSessions
+                | Self::Everywhere
         )
     }
 }
@@ -66,6 +77,7 @@ pub enum SecurityChange {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SecurityDone {
     Nothing,
+    Said(Msg),
     Password,
     /// A message is on its way to the address.
     Email,
@@ -95,6 +107,13 @@ pub struct Security {
     pub refused: Option<String>,
     pub enrolment: Option<Enrolment>,
     pub codes: Option<Vec<Secret>>,
+    /// Activity from before what came with the page.
+    older: Vec<AccountActivity>,
+    /// `None` until the server has said whether there is more.
+    older_more: Option<bool>,
+    pub(super) older_busy: bool,
+    /// Steps shown beyond the first.
+    older_steps: usize,
     pub(crate) clear_fields: bool,
 }
 
@@ -108,6 +127,32 @@ impl Security {
 
     pub fn changing(&self) -> bool {
         self.list.changing
+    }
+
+    fn happened(&self) -> impl Iterator<Item = &AccountActivity> {
+        let page = self.list.items.as_ref();
+        let sent = page.and_then(|page| page.sessions.as_ref());
+        sent.into_iter()
+            .flat_map(|all| &all.activity)
+            .chain(&self.older)
+    }
+
+    /// The events to show, the newest first. Those only a newer server knows are left out.
+    pub(super) fn shown(&self) -> (Vec<(Msg, &AccountActivity)>, bool) {
+        let known = |one: &'_ AccountActivity| super::security_view::activity_name(&one.kind);
+        let mut all: Vec<_> = self
+            .happened()
+            .filter_map(|one| Some((known(one)?, one)))
+            .collect();
+        let most = ACTIVITY_STEP * (self.older_steps + 1);
+        let more = all.len() > most || self.server_has_more();
+        all.truncate(most);
+        (all, more)
+    }
+
+    fn server_has_more(&self) -> bool {
+        self.older_more
+            .unwrap_or_else(|| self.happened().count() >= ACTIVITY_SENT)
     }
 
     pub fn two_factor(&self) -> bool {
@@ -189,13 +234,60 @@ impl AppState {
         self.security(Some(SecurityChange::ResendEmail))
     }
 
-    /// End another sign-in of this account. The own one ends by signing out.
-    pub fn end_session(&mut self, id: String) -> Vec<Command> {
-        self.security(Some(SecurityChange::SessionEnd(id)))
+    pub fn older_activity(&mut self) -> Vec<Command> {
+        let security = &mut self.social.security;
+        if security.older_busy {
+            return vec![];
+        }
+        security.older_steps += 1;
+        let known = security.shown().0.len();
+        let oldest = security.happened().last().map(|one| one.created_at);
+        match oldest {
+            Some(before)
+                if known < ACTIVITY_STEP * (security.older_steps + 1)
+                    && security.server_has_more() =>
+            {
+                security.older_busy = true;
+                let generation = security.list.generation;
+                s(Cmd::OlderActivity { generation, before })
+            }
+            _ => vec![],
+        }
     }
 
-    pub fn end_other_sessions(&mut self) -> Vec<Command> {
-        self.security(Some(SecurityChange::OtherSessionsEnd))
+    pub(super) fn apply_older(&mut self, generation: u64, result: Result<ActivityPage, String>) {
+        let security = &mut self.social.security;
+        // The page was read again meanwhile, and begins anew.
+        if generation != security.list.generation {
+            return;
+        }
+        security.older_busy = false;
+        match result {
+            Ok(page) => {
+                security.older_more = Some(page.more && !page.activity.is_empty());
+                security.older.extend(page.activity);
+            }
+            Err(why) => {
+                security.older_steps -= 1;
+                self.inbox.notice = Some(why);
+            }
+        }
+    }
+
+    /// Said at once, and kept in the history that an open panel then reads again.
+    pub(super) fn account_notice(&mut self, kind: &str, client: Option<&str>) -> Vec<Command> {
+        let Some(what) = super::security_view::activity_name(kind) else {
+            return vec![];
+        };
+        let from = client.map_or_else(String::new, |c| {
+            format!(": {}", super::security_view::client_name(Some(c)))
+        });
+        let where_to = i18n::t(Msg::SecurityActivity);
+        self.inbox.notice = Some(format!("{}{from} · {where_to}", i18n::t(what)));
+        if self.is_panel_open(Panel::Security) && self.social.security.step.is_none() {
+            return self.security(None);
+        }
+        vec![]
     }
 
     pub fn submit_security(&mut self, words: SecurityWords) -> Vec<Command> {
@@ -251,6 +343,9 @@ impl AppState {
             SecurityStep::PasskeyName(_) if text.is_empty() => return Err(Msg::AssetNameNeeded),
             SecurityStep::PasskeyName(id) => SecurityChange::PasskeyName { id, name: text },
             SecurityStep::PasskeyDelete(id) => SecurityChange::PasskeyDelete { id, proof },
+            // The own one ends by signing out.
+            SecurityStep::Session(id) => SecurityChange::SessionEnd(id),
+            SecurityStep::OtherSessions => SecurityChange::OtherSessionsEnd,
             SecurityStep::Everywhere => SecurityChange::Everywhere,
             SecurityStep::DeleteAccount => SecurityChange::DeleteAccount(proof),
         }))
@@ -267,6 +362,10 @@ impl AppState {
         if !self.social.security.list.answer(generation, result) {
             return vec![];
         }
+        let security = &mut self.social.security;
+        security.older.clear();
+        (security.older_more, security.older_busy) = (None, false);
+        security.older_steps = 0;
         let own = self.me.as_ref().map(|me| me.id.clone());
         if let Some(me) = me.filter(|me| own.as_ref() == Some(&me.id)) {
             self.me = Some(me);
@@ -290,6 +389,7 @@ impl AppState {
         let security = &mut self.social.security;
         match done {
             SecurityDone::Nothing => {}
+            SecurityDone::Said(what) => self.say(what),
             SecurityDone::Password => self.say(Msg::PasswordChanged),
             SecurityDone::Email => self.say(Msg::EmailSent),
             SecurityDone::Enrolment(enrolment) => {
@@ -462,14 +562,99 @@ mod tests {
     #[test]
     fn a_session_is_ended_once_and_a_refusal_is_said() {
         let mut s = state(false);
-        let commands = s.end_session("s2".into());
+        // Only after a second look: the first press opens the question.
+        s.step_security(Some(SecurityStep::Session("s2".into())));
+        let commands = s.submit_security(SecurityWords::default());
         assert_eq!(sent(&commands), &SecurityChange::SessionEnd("s2".into()));
-        assert!(s.end_other_sessions().is_empty(), "one thing at a time");
+        let again = s.submit_security(SecurityWords::default());
+        assert!(again.is_empty(), "one thing at a time");
         let generation = s.social.security.list.generation;
         let page = Ok(SecurityPage::default());
         s.apply_security(generation, Err("gone".into()), None, page);
-        assert_eq!(s.inbox.notice.as_deref(), Some("gone"));
-        let commands = s.end_other_sessions();
+        // In the form that asked, which stays open.
+        assert_eq!(s.social.security.refused.as_deref(), Some("gone"));
+        // All the others only after a second look, and without a password.
+        s.step_security(Some(SecurityStep::OtherSessions));
+        let commands = s.submit_security(SecurityWords::default());
         assert_eq!(sent(&commands), &SecurityChange::OtherSessionsEnd);
+        let generation = s.social.security.list.generation;
+        let page = Ok(SecurityPage::default());
+        let done = Ok(SecurityDone::Said(Msg::SessionsEndedOthers));
+        s.apply_security(generation, done, None, page);
+        let said = i18n::t(Msg::SessionsEndedOthers);
+        assert_eq!(s.inbox.notice.as_deref(), Some(said));
+        assert!(s.social.security.step.is_none());
+    }
+
+    fn events(from: i64, count: i64) -> Vec<AccountActivity> {
+        (0..count)
+            .map(|i| AccountActivity {
+                kind: "sign_in".into(),
+                client: None,
+                created_at: from - i,
+            })
+            .collect()
+    }
+
+    fn with_activity(activity: Vec<AccountActivity>) -> AppState {
+        let mut s = state(false);
+        let page = s.social.security.list.items.as_mut().unwrap();
+        page.sessions = Some(AccountSessions {
+            sessions: vec![],
+            activity,
+        });
+        s
+    }
+
+    #[test]
+    fn the_history_goes_on_step_by_step_and_asks_only_for_what_it_lacks() {
+        let mut s = with_activity(events(1000, 30));
+        let shown = |s: &AppState| {
+            (
+                s.social.security.shown().0.len(),
+                s.social.security.shown().1,
+            )
+        };
+        assert_eq!(shown(&s), (10, true));
+        assert!(s.older_activity().is_empty());
+        assert!(s.older_activity().is_empty());
+        assert_eq!(shown(&s), (30, true));
+        let asked = s.older_activity();
+        let generation = s.social.security.list.generation;
+        let Command::Social(Cmd::OlderActivity { before, .. }) = &asked[0] else {
+            panic!("{asked:?}")
+        };
+        assert_eq!(*before, 971);
+        assert!(s.older_activity().is_empty(), "one page at a time");
+        s.apply_older(generation, Err("offline".into()));
+        assert_eq!(s.inbox.notice.as_deref(), Some("offline"));
+        assert_eq!(shown(&s), (30, true));
+        s.older_activity();
+        let page = ActivityPage {
+            activity: events(970, 4),
+            more: false,
+        };
+        s.apply_older(generation + 1, Ok(page.clone()));
+        assert_eq!(shown(&s), (30, true), "of a page that is gone");
+        s.apply_older(generation, Ok(page));
+        assert_eq!(shown(&s), (34, false));
+        // A short history offers nothing more.
+        assert_eq!(shown(&with_activity(events(5, 3))), (3, false));
+    }
+
+    #[test]
+    fn a_warning_is_said_at_once_and_an_open_page_is_read_again() {
+        let mut s = state(false);
+        assert!(s.account_notice("of a newer server", None).is_empty());
+        assert_eq!(s.inbox.notice, None);
+        let read = s.account_notice("sign_in_new", Some("firefox/linux"));
+        assert!(matches!(
+            read[..],
+            [Command::Social(Cmd::Security { change: None, .. })]
+        ));
+        let said = s.inbox.notice.clone().unwrap();
+        assert!(said.contains(i18n::t(Msg::ActivitySignInNew)) && said.contains("Firefox · Linux"));
+        s.toggle_panel(Panel::Security);
+        assert!(s.account_notice("token_reuse", None).is_empty());
     }
 }

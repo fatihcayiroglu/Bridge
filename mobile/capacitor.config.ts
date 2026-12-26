@@ -14,6 +14,8 @@ const config: CapacitorConfig = {
   appId: 'com.bridge.app',
   appName: 'Bridge',
   webDir: 'www',
+  // The owner recognises the app by this among their sessions (server/lib/accountSessions.ts).
+  appendUserAgent: 'BridgeMobile',
   ...(serverUrl ? { server: { url: serverUrl, cleartext: false } } : {}),
   plugins: {
     // Final21 Faz 19 (19-28): paketlenmiş uygulamanın kökeni https://localhost, API başka bir kökendir.

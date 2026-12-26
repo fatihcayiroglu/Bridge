@@ -15,7 +15,7 @@ jest.mock('../db/repositories', () => ({
 jest.mock('../middleware/auth', () => ({ _invalidateTokenCache: invalidateTokenCache, makeRefreshToken, makeToken }));
 jest.mock('../lib/authCookies', () => ({ setRefreshCookie }));
 jest.mock('../lib/mediaCookie', () => ({ setMediaCookie }));
-jest.mock('../lib/sessionRevocation', () => ({ disconnectLiveUserSessions }));
+jest.mock('../lib/sessionRevocation', () => ({ tellLiveSessions: jest.fn(async () => undefined), disconnectLiveUserSessions }));
 
 import { rotateSecuritySession } from '../lib/securitySession';
 
@@ -32,7 +32,7 @@ describe('security-policy credential rotation', () => {
   it('increments tokenVersion, revokes refresh state, replaces cookies, and disconnects live sessions', async () => {
     const user = { _id: 'u-1', username: 'alice', tokenVersion: 4 };
     findById.mockResolvedValue(user);
-    const res = { req: { headers: { 'user-agent': 'Firefox/140.0 (Linux)' } } } as any;
+    const res = { req: { headers: { 'user-agent': 'Firefox/140.0 (Linux)' }, user: { id: 'u-1', sid: 'before' } } } as any;
     await expect(rotateSecuritySession('u-1', res, 'mfa changed')).resolves.toEqual({ token: 'access-new', user });
     expect(incrementTokenVersion).toHaveBeenCalledWith('u-1');
     expect(revokeAllForUser).toHaveBeenCalledWith('u-1');
@@ -43,7 +43,7 @@ describe('security-policy credential rotation', () => {
     const { sid } = makeRefreshToken.mock.calls[0][1];
     expect(setRefreshCookie).toHaveBeenCalledWith(res, 'refresh-new');
     expect(setMediaCookie).toHaveBeenCalledWith(res, user, sid);
-    expect(disconnectLiveUserSessions).toHaveBeenCalledWith('u-1', 'mfa changed');
+    expect(disconnectLiveUserSessions).toHaveBeenCalledWith('u-1', 'mfa changed', 'before');
     expect(makeToken).toHaveBeenCalledWith(user, sid);
   });
 

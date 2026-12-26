@@ -71,6 +71,7 @@ mod share;
 mod shell;
 #[cfg(feature = "shots")]
 pub mod shots;
+mod sign_in;
 pub(crate) use shell::{in_settings, panel_title};
 mod center;
 mod studio;
@@ -458,6 +459,7 @@ pub struct ClientView {
     /// Sign-in form: username, masked password, and the second-factor code.
     pub sign_in_user: Entity<TextField>,
     pub sign_in_password: Entity<TextField>,
+    pub(crate) sign_in: sign_in::Look,
     pub sign_in_code: Entity<TextField>,
     pub(crate) moderation_confirm_focus: FocusHandle,
     pub(crate) moderation_cancel_focus: FocusHandle,
@@ -996,6 +998,7 @@ impl ClientView {
             report_shown: false,
             sign_in_user,
             sign_in_password,
+            sign_in: sign_in::Look::new(cx),
             sign_in_code,
             state: AppState::default(),
             commands,
@@ -1451,7 +1454,11 @@ impl ClientView {
                 )
         );
         let prev_server = self.state.selected_server.clone();
+        let held = matches!(&ev, NetEvent::SignInHeld(_));
         let cmds = self.state.apply(ev);
+        if held {
+            self.count_sign_in_wait(cx);
+        }
         if clear_mod_inputs || prev_server != self.state.selected_server {
             self.clear_moderation_inputs(cx);
         }
@@ -2381,74 +2388,6 @@ impl ClientView {
             self.dispatch(vec![cmd], cx);
         }
         cx.notify();
-    }
-
-    /// Shown until the account is signed in: the username/password form, the code step, or
-    /// a "signing in" line while the backend works.
-    fn sign_in_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let form = forms::current(i18n::locale(), &self.state);
-        // The rest of the window is not shown, so the form owns the keyboard: whenever nothing
-        // in it has focus (first show, after a re-render, after the code step), take it.
-        if let Some(form) = &form
-            && let Some(first) = form.fields.first()
-            && self.form_focused(form, window, cx).is_none()
-        {
-            self.form_intent(forms::Intent::FocusField(*first), window, cx);
-        }
-        let this = cx.entity();
-        div()
-            .id("sign-in-view")
-            .key_context(CTX_ROOT)
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(theme::rgb(theme::FIELD))
-            .text_color(theme::rgb(theme::TEXT))
-            .on_action(cx.listener(|_, _: &FocusNext, w, _| w.focus_next()))
-            .on_action(cx.listener(|_, _: &FocusPrev, w, _| w.focus_prev()))
-            .on_action(cx.listener(|v, _: &WatchFull, w, cx| v.toggle_full(w, cx)))
-            .on_action(cx.listener(|v, _: &SafeLook, _, cx| v.safe_look(cx)))
-            .child(
-                div()
-                    .w(px(380.))
-                    .max_w(gpui::relative(0.94))
-                    .p_6()
-                    .flex()
-                    .flex_col()
-                    .gap_4()
-                    .bg(theme::rgb(theme::PANEL))
-                    .border(kit::line().max(px(1.)))
-                    .border_color(theme::rgb(theme::EDGE))
-                    .rounded(kit::corner(kit::CARD))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_3()
-                            .child(
-                                div()
-                                    .size(px(40.))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .rounded(kit::corner(kit::ROUND))
-                                    .bg(theme::rgb(theme::CHOSEN))
-                                    .child(icons::icon(
-                                        Icon::Message,
-                                        22.,
-                                        theme::rgb(theme::STRONG),
-                                    )),
-                            )
-                            .child(
-                                kit::headline(kit::title("Bridge"))
-                                    .text_size(kit::text(kit::EMOJI)),
-                            ),
-                    )
-                    .children(form.map(|f| self.form_view(&f, cx))),
-            )
-            .child(publish_tree(this))
-            .into_any_element()
     }
 
     fn main_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

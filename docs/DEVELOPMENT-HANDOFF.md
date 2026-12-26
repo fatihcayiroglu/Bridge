@@ -24,6 +24,30 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `scripts/multinode/lib` (reads `/proc`), two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-26 (Apple M2): signing in, sessions, waiting times, phones and narrow windows
+
+Directives 22 to 24, 26, 27 and 31; 25, 28, 29 and 30 are filed and open. Rows `D22-...` to `D31-...` of the register say what is checked.
+
+- **Signing in** (web `auth-screen.ts`, `auth-wait.ts`; native `ui/sign_in.rs`): password rules after length and common words, Caps Lock, show and hide,
+  asking for a mail again, passkeys, second step. A refusal shows how long it lasts, from the server's `Retry-After`; the button is held until then.
+- **Limits** (`lib/loginGuard.ts`, `lib/captcha.ts`): tries are counted **before** the password is compared, together for all servers through Redis. By
+  address, by name (20 in 15 min) and for the second step by account (10 in 15 min, `TWO_FACTOR_ACCOUNT_MAX_FAILURES`). A known device is not held by what
+  strangers try. Redis gone: refused, not let through. All waiting answers, also of the step-up check, say the time that is really left.
+- **Account** (migrations 116, 117): a new recovery address counts once its link was opened; the TOTP secret is kept sealed; history of 90 days, device
+  digests of 30 days; no place is guessed. Ending a session ends its tokens, sockets and push registrations; the race against renewing was tried 40 times, 0 lived on.
+- **Messages** (`toast-place.ts`, `dialog-room.ts`): they stand above the message box, the bars and the keyboard, measured from `visualViewport`. The
+  conversation leaves room for a warning that waits. **Every** dialog ends above the keyboard and the message by one rule (`[data-foot-room]`), no rule of its own needed.
+  A warning is not pushed out by other messages, not doubled, and no longer drawn under old panels (`--layer-toast` 9000).
+- **Narrow**: header tools go into the menu below 861 px, controls of 40 to 44 px for fingers, the empty conversation in the middle, no tip after a touch.
+- **Checked**: Jest 15263 (one contract test did not know the new `userId` and `client` of a reused token; it now asks for them; only that file was run again), PostgreSQL and Redis 14 skipped, 641 passed, 655 total, migrations back and forth; web 6808 tests, `svelte-check` 0; native 458 and `bridge-net` 66 tests, Clippy clean; Chromium and WebKit against the
+  lab: `cross-browser-account` 5, `cross-browser-narrow` 4. No password or token in 2265 lines of the lab's log.
+- **Not checked**: Firefox (does not run without a window on this Mac, so CI); a real keyboard and safe areas of a phone (iOS simulator needs the owner's
+  consent in the app, none came); Android; Touch ID, Windows Hello and security keys by hand; screen readers with people; enlarged text on phones.
+- **Known**: `eslint` in `client` has one old error (`no-eval` in `draw-together-page-remote-strokes.test.ts`). The browser packages need `RL_GLOBAL_MAX`
+  as `scripts/e2e-server.js` sets it (200 in production, unchanged). With it `cross-browser-journeys` passes 6 of 6 in both engines, `cross-browser-product`
+  14 of 15 in Chromium and 13 of 15 in WebKit: the picture test needs `auth-state.json` of the project's own set-up, and WebKit on macOS skips buttons with Tab. Both: CI.
+- **Next**: directive 30 (profile and presence), then 28 (leaked passwords without telling them, pairing by QR code, several accounts), 29, media, games.
+
 ## Batch of 2026-12-25, last (Apple M2): directive 16, a share that can be changed, paused and seen
 
 - **Directive 16** is in `MASTER-DIRECTIVES.md`, its items are `D16-...` in the register. **Directive 17** (up to 8K and 240 pictures a

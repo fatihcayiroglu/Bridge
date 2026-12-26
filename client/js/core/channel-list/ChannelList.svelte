@@ -221,4 +221,5 @@
   .ch-add-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
   .ch-add-btn :global(svg) { width: 15px; height: 15px; }
   @media (hover: none), (max-width: 768px) { .ch-add-btn { opacity: 1; } }
+  @media (pointer: coarse) { .ch-category { padding-block: 0; } .cat-toggle { min-height: 44px; } .ch-add-btn { width: 40px; height: 44px; margin-inline-end: -2px; } }
 </style>

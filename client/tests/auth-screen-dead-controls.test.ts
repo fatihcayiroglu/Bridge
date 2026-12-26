@@ -213,6 +213,10 @@ describe('giris ekrani — CALISAN denetimler bozulmamali', () => {
       'recovery-back',
       'register',
       'reset-save',
+      'retry-connection',
+      'reveal',
+      // Directive 22: the link of an address that has to be verified first, once more.
+      'verify-resend',
     ]);
   });
 

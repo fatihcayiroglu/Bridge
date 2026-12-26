@@ -1,3 +1,4 @@
+import * as captcha from '../lib/captcha';
 import express, { Application, Request, Response, NextFunction } from 'express';
 import { applyTranscriptionWorkerHeaders } from './transcriptionWorkerCsp';
 import cors from 'cors';
@@ -97,6 +98,11 @@ export function createApp(): AppBundle {
   const sentryCdnHosts = process.env.CLIENT_SENTRY_DSN
     ? ['https://browser.sentry-cdn.com']
     : [];
+  // The bot check of a provider comes from the provider; without one switched on nothing from elsewhere is let in.
+  const botProvider = captcha.getPublicConfig().provider;
+  const botHosts = botProvider === 'hcaptcha' ? ['https://hcaptcha.com', 'https://*.hcaptcha.com']
+    : botProvider === 'turnstile' ? ['https://challenges.cloudflare.com'] : [];
+  const botCheck = { script: botHosts, frame: botHosts, connect: botHosts };
   // Sentry ingest endpoint — hataların gönderileceği host (DSN'den türetilir)
   const sentryIngestHosts: string[] = [];
   if (process.env.CLIENT_SENTRY_DSN) {
@@ -112,7 +118,7 @@ export function createApp(): AppBundle {
         useDefaults: false,
         directives: {
           defaultSrc:    ["'self'"],
-          scriptSrc:     ["'self'", ...sentryCdnHosts, (_req, res) => `'nonce-${(res as Response).locals.cspNonce || ''}'`],
+          scriptSrc:     ["'self'", ...sentryCdnHosts, ...botCheck.script, (_req, res) => `'nonce-${(res as Response).locals.cspNonce || ''}'`],
           styleSrc:      ["'self'", (_req, res) => `'nonce-${(res as Response).locals.cspNonce || ''}'`],
           styleSrcElem:  ["'self'", (_req, res) => `'nonce-${(res as Response).locals.cspNonce || ''}'`],
           // Svelte/UI surfaces use bounded dynamic style attributes (position, progress,
@@ -121,7 +127,7 @@ export function createApp(): AppBundle {
           styleSrcAttr:  ["'unsafe-inline'"],
           imgSrc:        ["'self'", 'data:', 'blob:', 'https://media.tenor.com', 'https://media1.tenor.com', ...extraImg],
           mediaSrc:      ["'self'", 'blob:'],
-          connectSrc:    ["'self'", 'wss:', 'ws:', ...sentryIngestHosts, ...extraConnect],
+          connectSrc:    ["'self'", 'wss:', 'ws:', ...botCheck.connect, ...sentryIngestHosts, ...extraConnect],
           fontSrc:       ["'self'", 'https://fonts.gstatic.com'],
           // Round 8 (Activities entegrasyonu): 'none' → 'self'.
           // Sesli kanal içindeki ActivityHostPanel, BİRİNCİ TARAF activity
@@ -133,7 +139,7 @@ export function createApp(): AppBundle {
           // KASITLIDIR: watch-together sunucu senkron arka ucu olmadan
           // mount edilmiyor. Gömülen içerik bu origin'in kendi denetlenen
           // kodudur; harici kaynak açılmaz.
-          frameSrc:      ["'self'"],
+          frameSrc:      ["'self'", ...botCheck.frame],
           // Round 9 (sandbox sertleştirme): activity sayfaları artık
           // allow-same-origin'siz sandbox altında OPAK origin'de çalışır;
           // gönderim hedefi referrer origin'idir (fallback '*'). Bu direktif
@@ -147,7 +153,7 @@ export function createApp(): AppBundle {
           baseUri:       ["'self'"],
           formAction:    ["'self'"],
           workerSrc:     ["'self'", 'blob:'],
-          scriptSrcElem: ["'self'", ...sentryCdnHosts, (_req, res) => `'nonce-${(res as Response).locals.cspNonce || ''}'`],
+          scriptSrcElem: ["'self'", ...sentryCdnHosts, ...botCheck.script, (_req, res) => `'nonce-${(res as Response).locals.cspNonce || ''}'`],
         },
       },
       crossOriginEmbedderPolicy: false,

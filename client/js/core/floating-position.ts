@@ -26,10 +26,13 @@ export function clampFloatingRect(input: FloatingRectInput): FloatingPoint {
   const viewportWidth = visual?.width ?? (typeof window !== 'undefined' ? window.innerWidth : input.width + margin * 2);
   const viewportHeight = visual?.height ?? (typeof window !== 'undefined' ? window.innerHeight : input.height + margin * 2);
 
+  // Messages at the foot stay free as well (toast-place.ts), as far as the menu then still fits.
+  const messages = typeof document !== 'undefined' ? Number.parseFloat(document.documentElement.style.getPropertyValue('--toast-room')) || 0 : 0;
+
   const minLeft = viewportLeft + margin;
   const minTop = viewportTop + margin;
   const maxLeft = Math.max(minLeft, viewportLeft + viewportWidth - input.width - margin);
-  const maxTop = Math.max(minTop, viewportTop + viewportHeight - input.height - margin);
+  const maxTop = Math.max(minTop, viewportTop + viewportHeight - messages - input.height - margin);
 
   return {
     left: Math.min(Math.max(input.left, minLeft), maxLeft),

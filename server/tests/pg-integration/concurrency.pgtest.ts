@@ -291,6 +291,21 @@ RUN('gerçek PostgreSQL — kalıcı MFA/X3DH tek-kullanım durumu', () => {
       [userId],
     )).rejects.toThrow(/users_two_factor_state_valid/);
   });
+
+  it('a sealed TOTP secret turns two-step verification on, and something that only looks sealed does not', async () => {
+    const userId = await makeUser();
+    process.env.AP_ENCRYPTION_KEY = 'ab'.repeat(32);
+    const set = (secret: string) => q(`UPDATE users SET "twoFactorEnabled"=TRUE, "twoFactorSecret"=$2 WHERE _id=$1`, [userId, secret]);
+    const { sealTotpSecret, openTotpSecret } = await import('../../lib/totpSecret');
+    for (const secret of ['JBSWY3DPEHPK3PXP', 'A'.repeat(128)]) {
+      await set(sealTotpSecret(secret, userId));
+      const { rows } = await q('SELECT "twoFactorSecret" AS kept FROM users WHERE _id=$1', [userId]);
+      expect(rows[0].kept).toMatch(/^v1:/);
+      expect(openTotpSecret(rows[0].kept, userId)).toBe(secret);
+    }
+    await expect(set('v1:short')).rejects.toThrow(/users_two_factor_state_valid/);
+    await expect(set(`v1:${'!'.repeat(80)}`)).rejects.toThrow(/users_two_factor_state_valid/);
+  });
 });
 
 RUN('gerçek PostgreSQL — davet son slot yarışı', () => {

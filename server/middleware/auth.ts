@@ -239,7 +239,8 @@ export interface RotateResult {
 }
 
 export type RotateError = 'reuse' | 'expired' | 'not_found' | 'user_not_found' | 'revoked';
-export type RotateResultOrError = RotateResult | { error: RotateError };
+/** `userId` and `client` are known when a used token came back. */
+export type RotateResultOrError = RotateResult | { error: RotateError; userId?: string; client?: string | null };
 
 const _refreshTokenLocks = new Map<string, Promise<void>>();
 
@@ -287,6 +288,7 @@ export async function rotateRefreshToken(oldToken: string): Promise<RotateResult
         { event: 'auth.refresh_token.reuse_detected' },
         'Refresh token reuse detected. Revoking token family.'
       );
+      return { error: 'reuse', userId: atomic.userId, client: atomic.client };
     }
     return { error: atomic.status as RotateError };
   }
@@ -303,7 +305,7 @@ export async function rotateRefreshToken(oldToken: string): Promise<RotateResult
       );
       if (row.family) await Auth.revokeByFamily(row.family);
       else await Auth.revokeAllForUser(row.userId);
-      return { error: 'reuse' as RotateError };
+      return { error: 'reuse', userId: row.userId as string, client: (row.client as string | null) ?? null };
     }
 
     if (!row) return { error: 'not_found' as RotateError };
@@ -373,8 +375,10 @@ export async function revokeRefreshToken(rawToken: string): Promise<void> {
 export async function revokeRefreshSession(rawToken: string): Promise<string | null> {
   if (!rawToken) return null;
   const hash = _hashRefreshToken(rawToken);
-  const row = await Auth.findRefreshToken(hash) as { userId?: unknown } | null;
+  const row = await Auth.findRefreshToken(hash) as { userId?: unknown; family?: unknown } | null;
   await Auth.revokeRefreshToken(hash);
+  // The whole session: a renewal at the same moment must not leave a token behind.
+  if (typeof row?.family === 'string') await Auth.revokeByFamily(row.family);
   return row && typeof row.userId === 'string' && row.userId ? row.userId : null;
 }
 

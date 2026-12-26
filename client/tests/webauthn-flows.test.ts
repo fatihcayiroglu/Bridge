@@ -50,7 +50,7 @@ import {
 
 // ── Yardimcilar ─────────────────────────────────────────────────────────────
 const yanit = (durum: number, govde: unknown): Response =>
-  ({ ok: durum >= 200 && durum < 300, status: durum, json: async () => govde } as Response);
+  ({ ok: durum >= 200 && durum < 300, status: durum, headers: new Headers(), json: async () => govde } as Response);
 
 const b64u = (s: string) => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const buf = (s: string) => {
@@ -487,7 +487,7 @@ describe('kimlik bilgisi yonetimi', () => {
   });
 
   it('bos id ile silme istegi GONDERILMEZ', async () => {
-    await expect(deletePasskey('')).resolves.toBe(false);
+    await expect(deletePasskey('')).resolves.toBe('failed');
     expect(apiFetchCagrilari).toHaveLength(0);
   });
 
@@ -498,11 +498,13 @@ describe('kimlik bilgisi yonetimi', () => {
     expect(apiFetchCagrilari[0].init).toMatchObject({ method: 'DELETE', redirect: 'error' });
   });
 
-  it('silme sunucu reddini ve ağ hatasını false olarak döndürür', async () => {
+  it('silme sunucu reddini, son giriş yolunu ve ağ hatasını ayırt eder', async () => {
     apiFetchYanit = vi.fn()
+      .mockResolvedValueOnce(yanit(409, { code: 'LAST_WAY_IN' }))
       .mockResolvedValueOnce(yanit(403, {}))
       .mockRejectedValueOnce(new Error('offline'));
-    await expect(deletePasskey('a')).resolves.toBe(false);
-    await expect(deletePasskey('b')).resolves.toBe(false);
+    await expect(deletePasskey('l')).resolves.toBe('last');
+    await expect(deletePasskey('a')).resolves.toBe('failed');
+    await expect(deletePasskey('b')).resolves.toBe('failed');
   });
 });

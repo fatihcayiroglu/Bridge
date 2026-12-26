@@ -134,6 +134,15 @@ export function systemTheme(): ThemeId {
   }
 }
 
+/** Following the system is what happens while nothing is chosen; the boot script in index.html reads it the same way. */
+export function followsSystem(): boolean {
+  return readStoredTheme() === null;
+}
+
+export function forgetStoredTheme(): void {
+  try { storage()?.removeItem(THEME_STORAGE_KEY); storage()?.removeItem(LEGACY_STORAGE_KEY); } catch { /* kapalı */ }
+}
+
 /** Uygulanacak başlangıç teması: kayıtlı tercih → sistem → varsayılan. */
 export function resolveInitialTheme(): ThemeId {
   return readStoredTheme() ?? systemTheme();

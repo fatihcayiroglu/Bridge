@@ -112,7 +112,7 @@ describe('durum gosterimi', () => {
     document.body.appendChild(host);
     instance = mount(SecurityTab, { target: host, props: { store: sahteStore } });
     await bekle();
-    expect(el('sec-error')?.textContent).toContain('boom');
+    expect(el('sec-error')?.textContent).toBe('Durum alınamadı.');
   });
 });
 
@@ -150,7 +150,7 @@ describe('etkinlestirme akisi', () => {
     yaz('sec-code', '000000');
     tikla('sec-verify'); await bekle();
 
-    expect(el('sec-error')?.textContent).toContain('Invalid code');
+    expect(el('sec-error')?.textContent).toBe('Kod doğrulanamadı.');
     expect(el('sec-codes')).toBeNull();
     expect(el('sec-state')).toBeNull();       // hala kurulum asamasinda
   });
@@ -207,7 +207,7 @@ describe('devre disi birakma', () => {
     yonlendir = () => yanit(400, { error: 'Invalid credentials' });
     yaz('sec-password', 'yanlis');
     tikla('sec-disable-confirm'); await bekle();
-    expect(el('sec-error')?.textContent).toContain('Invalid credentials');
+    expect(el('sec-error')?.textContent).toBe('Şimdiki parola doğru değil.');
     expect(el('sec-disable-confirm')).not.toBeNull();   // hala onay asamasinda
   });
 
@@ -431,22 +431,30 @@ describe('kurtarma e-postası', () => {
     expect(el('sec-recovery-state')).toBeNull();
     unmount(instance!); instance = null; host.remove();
     await kurEposta({ email: 'ben@example.test', emailVerified: true });
-    expect(el('sec-recovery-state')!.textContent).toMatch(/ben@example\.test — Doğrulandı/);
+    expect(el('sec-recovery-state')!.textContent).toMatch(/ben@example\.test Doğrulandı/);
     expect(el('sec-recovery-resend')).toBeNull();
   });
 
   it('kaydet: adresi gönderir, "bekleniyor" durumuna geçer, yeniden gönder sunar', async () => {
-    await kurEposta({});
+    const me: Record<string, unknown> = {};
+    await kurEposta(me);
+    me.emailPending = 'ben@example.test';
     yaz('sec-recovery-input', '  Ben@Example.test ');
     tikla('sec-recovery-save');
     await bekle();
     const istek = cagrilar.find((c) => c.url.endsWith('/api/email/add'))!;
     expect(JSON.parse(String(istek.init?.body))).toEqual({ email: 'Ben@Example.test' });
     expect(el('sec-recovery-message')!.textContent).toMatch(/gönderildi/);
-    expect(el('sec-recovery-state')!.textContent).toMatch(/ben@example\.test — Doğrulama bekleniyor/);
+    expect(el('sec-recovery-waiting')!.textContent).toMatch(/ben@example\.test — Doğrulama bekleniyor/);
     tikla('sec-recovery-resend');
     await bekle();
     expect(cagrilar.some((c) => c.url.endsWith('/api/email/resend'))).toBe(true);
+  });
+
+  it('yeni adres doğrulanana dek eskisi geçerli kalır ve ikisi de görünür', async () => {
+    await kurEposta({ email: 'eski@example.test', emailVerified: true, emailPending: 'yeni@example.test' });
+    expect(el('sec-recovery-state')!.textContent).toMatch(/eski@example\.test Doğrulandı/);
+    expect(el('sec-recovery-waiting')!.textContent).toMatch(/yeni@example\.test.*eski adres geçerli/);
   });
 
   it('geçersiz adres sunucuya gitmez; Enter da kaydeder', async () => {
@@ -510,6 +518,15 @@ describe('oturumlar', () => {
   it('kapatılan oturum ancak sunucu onaylayınca listeden düşer', async () => {
     await openTab();
     refuse = true;
+    // İlk basış yalnızca sorar; vazgeçilirse hiçbir şey gönderilmez.
+    tikla('sec-session-end');
+    await bekle();
+    expect(el('sec-session-end')!.textContent).toMatch(/Onayla/);
+    tikla('sec-session-end-cancel');
+    await bekle();
+    expect(cagrilar.filter((c) => c.init?.method === 'DELETE')).toHaveLength(0);
+    tikla('sec-session-end');
+    await bekle();
     tikla('sec-session-end');
     await bekle();
     expect(el('sec-sessions-error')!.textContent).not.toMatch(/internal detail/);
@@ -517,10 +534,62 @@ describe('oturumlar', () => {
     refuse = false;
     tikla('sec-session-end');
     await bekle();
+    tikla('sec-session-end');
+    await bekle();
     const last = cagrilar.filter((c) => c.init?.method === 'DELETE').at(-1)!;
     expect(last.url).toBe('/api/me/sessions/s%202');
     expect(el('sec-session-end')).toBeNull();
     expect(el('sec-sessions-end-others')).toBeNull();
+    expect(el('sec-sessions-said')!.textContent).toMatch(/parolanı da değiştir/);
+  });
+
+  it('kapatılan oturum, yeni liste gelmese de hemen kaybolur', async () => {
+    await openTab();
+    const before = yonlendir;
+    yonlendir = (url, init) => {
+      if (init?.method === 'DELETE') return yanit(200, {});
+      if (url.includes('/api/me/sessions')) throw new Error('ağ yok');
+      return before(url, init);
+    };
+    tikla('sec-session-end');
+    await bekle();
+    tikla('sec-session-end');
+    await bekle();
+    expect(el('sec-session-list')!.querySelectorAll('li')).toHaveLength(1);
+  });
+
+  it('liste okunamazsa bunu söyler ve yeniden denenebilir', async () => {
+    let down = true;
+    await openWith(() => (down ? yanit(429, {}) : yanit(200, { sessions: [laptop], activity: [] })));
+    expect(el('sec-sessions-failed')!.getAttribute('role')).toBe('alert');
+    expect(el('sec-session-list')).toBeNull();
+    down = false;
+    tikla('sec-sessions-retry');
+    await bekle();
+    expect(el('sec-sessions-failed')).toBeNull();
+    expect(el('sec-session-list')!.querySelectorAll('li')).toHaveLength(1);
+  });
+
+  it('açık sayfa uyarıyı kendisi söyler ve listeyi yeniler', async () => {
+    await openTab();
+    const reads = () => cagrilar.filter((c) => c.url.endsWith('/api/me/sessions') && !c.init?.method).length;
+    const before = reads();
+    document.dispatchEvent(new CustomEvent('bridge:account-notice', { detail: { kind: 'sign_in_new', client: 'firefox/linux' } }));
+    await bekle();
+    expect(el('sec-sessions-notice')!.textContent).toContain('Firefox · Linux');
+    expect(reads()).toBe(before + 1);
+  });
+
+  it('uzun liste önce kısadır; kullanılan oturum hep görünür', async () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({ id: `s${i}`, client: 'chrome/windows', startedAt: 1, usedAt: i + 1, current: i === 0 }));
+    await openWith(() => yanit(200, { sessions: many, activity: [] }));
+    const rows = () => el('sec-session-list')!.querySelectorAll('li');
+    expect(rows()).toHaveLength(6);
+    expect(rows()[0]!.textContent).toMatch(/Bu oturum/);
+    tikla('sec-sessions-all');
+    await bekle();
+    expect(rows()).toHaveLength(40);
+    expect(el('sec-sessions-all')).toBeNull();
   });
 
   async function openWith(sessions: () => Yanit) {
@@ -539,7 +608,7 @@ describe('oturumlar', () => {
       await openWith(answer);
       expect(el('sec-session-list')).toBeNull();
       expect(el('sec-activity')).toBeNull();
-      expect(host.querySelectorAll('.sec-section').length).toBeGreaterThan(0);
+      expect(host.querySelectorAll('.ui-card').length).toBeGreaterThan(0);
       unmount(instance!);
       instance = null;
       host.remove();
@@ -553,18 +622,22 @@ describe('oturumlar', () => {
       { id: 'c', client: 'safari', startedAt: 1, usedAt: 2, current: true },
     ], activity: [] }));
     const rows = [...el('sec-session-list')!.querySelectorAll('li')].map((row) => row.textContent!);
-    expect(rows[0]).toMatch(/Bilinmeyen uygulama/);
-    expect(rows[0]).toMatch(/Açılış: — · Son kullanım: —/);
+    // The one in use comes first, then as they were last used.
+    expect(rows[2]).toMatch(/Bilinmeyen uygulama/);
+    expect(rows[2]).toMatch(/Açılış: — · Son kullanım: —/);
     expect(rows[1]).toMatch(/Bilinmeyen uygulama/);
     expect(rows[1]).not.toMatch(/yeni-/);
-    expect(rows[2]).toMatch(/Safari/);
-    expect(rows[2]).not.toMatch(/Safari ·/);
+    expect(rows[0]).toMatch(/Safari/);
+    expect(rows[0]).not.toMatch(/Safari ·/);
   });
 
   it('her güvenlik olayının bir adı vardır', async () => {
     const kinds = ['sign_in', 'session_ended', 'other_sessions_ended', 'signed_out_everywhere', 'password_changed',
-      'two_factor_on', 'two_factor_off', 'backup_codes_new', 'passkey_added', 'passkey_removed'];
+      'two_factor_on', 'two_factor_off', 'backup_codes_new', 'passkey_added', 'passkey_removed',
+      'recovery_email_changed', 'sign_in_new', 'token_reuse', 'many_failed_sign_ins'];
     await openWith(() => yanit(200, { sessions: [], activity: kinds.map((kind) => ({ kind, client: 'edge/windows', createdAt: 5 })) }));
+    tikla('sec-activity-more');
+    await bekle();
     const rows = [...el('sec-activity')!.querySelectorAll('li')].map((row) => row.textContent!);
     expect(new Set(rows).size).toBe(kinds.length);
     for (const row of rows) {
@@ -583,6 +656,8 @@ describe('oturumlar', () => {
     };
     const button = el('sec-session-end')!;
     button.click();
+    flushSync();
+    button.click();
     button.click();
     await bekle();
     expect(cagrilar.filter((c) => c.init?.method === 'DELETE' && c.url.endsWith('s%202'))).toHaveLength(1);
@@ -590,10 +665,20 @@ describe('oturumlar', () => {
     expect(el('sec-session-end')).toBeNull();
   });
 
-  it('diğerleri birlikte kapatılır', async () => {
+  it('diğerleri birlikte, ancak onaylanınca kapatılır; vazgeçilebilir', async () => {
     await openTab();
+    const asked = () => cagrilar.some((c) => c.init?.method === 'DELETE');
     tikla('sec-sessions-end-others');
     await bekle();
+    expect(asked()).toBe(false);
+    tikla('sec-sessions-end-others-cancel');
+    await bekle();
+    expect(el('sec-sessions-end-others')!.textContent!.trim()).toBe('Diğer oturumları kapat');
+    tikla('sec-sessions-end-others');
+    await bekle();
+    tikla('sec-sessions-end-others');
+    await bekle();
+    expect(el('sec-sessions-said')!.textContent).toBe('Diğer oturumlar kapatıldı.');
     expect(cagrilar.some((c) => c.init?.method === 'DELETE' && c.url === '/api/me/sessions')).toBe(true);
     expect(el('sec-session-end')).toBeNull();
   });

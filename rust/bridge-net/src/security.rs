@@ -24,10 +24,17 @@ pub struct TwoFactor {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Passkey {
     pub id: String,
+    /// Empty when its owner has given it none.
     pub name: String,
+    /// `device`, `phone`, `security_key`, `password_manager`, or something this client does not know.
+    pub kind: String,
+    /// Which product made it, when that is known for certain.
+    pub product: Option<String>,
+    pub created_at: Option<i64>,
+    pub last_used_at: Option<i64>,
 }
 
 /// One sign-in of this account.
@@ -56,6 +63,13 @@ pub struct AccountSessions {
     pub sessions: Vec<AccountSession>,
     /// What happened lately, the newest first.
     pub activity: Vec<AccountActivity>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct ActivityPage {
+    pub activity: Vec<AccountActivity>,
+    pub more: bool,
 }
 
 /// What an authenticator app needs. Whoever has it has the second factor.
@@ -191,12 +205,23 @@ impl Api {
             .map(drop)
     }
 
-    pub async fn delete_passkey(&self, token: &str, proof: &Proof, id: &str) -> Result<()> {
+    /// False when it stays because it is the only way into the account.
+    pub async fn delete_passkey(&self, token: &str, proof: &Proof, id: &str) -> Result<bool> {
         self.prove(token, proof, ACCOUNT).await?;
         let path = format!("/webauthn/credentials/{}", url_encode(id));
-        self.mutate_scoped::<Value>(Method::DELETE, &path, token, json!({}), Some(ACCOUNT))
+        let gone =
+            self.mutate_scoped::<Value>(Method::DELETE, &path, token, json!({}), Some(ACCOUNT));
+        match gone.await {
+            Ok(_) => Ok(true),
+            Err(ApiError::Http { status: 409, body }) if body.contains("LAST_WAY_IN") => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// What happened before `before`, and whether there is more of it.
+    pub async fn older_activity(&self, token: &str, before: i64) -> Result<ActivityPage> {
+        self.get(&format!("/me/activity?before={before}"), token)
             .await
-            .map(drop)
     }
 
     /// `None` from a server that cannot tell the sessions apart yet.

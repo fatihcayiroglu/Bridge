@@ -129,6 +129,7 @@ fn main() -> ExitCode {
                                     let sound = view.state.keep_sound_in(dir.join("sound.json"));
                                     view.dispatch(sound, cx);
                                     view.state.keep_layout_in(dir.join("layout.json"));
+                                    view.keep_language_in(dir.join("language.json"));
                                     view.keep_looks_in(&dir, cx);
                                     if safe_look {
                                         view.safe_look(cx);

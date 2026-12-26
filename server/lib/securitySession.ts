@@ -1,6 +1,6 @@
 import type { Response } from 'express';
 import { Auth, Users } from '../db/repositories';
-import { _invalidateTokenCache, makeRefreshToken, makeToken } from '../middleware/auth';
+import { _invalidateTokenCache, makeRefreshToken, makeToken, type AuthRequest } from '../middleware/auth';
 import { setRefreshCookie } from './authCookies';
 import { newSession } from './accountSessions';
 import { setMediaCookie } from './mediaCookie';
@@ -24,7 +24,7 @@ export async function rotateSecuritySession(userId: string, res: Response, reaso
   const refreshToken = await makeRefreshToken(updated, session);
   setRefreshCookie(res, refreshToken);
   setMediaCookie(res, updated, session.sid);
-  await disconnectLiveUserSessions(userId, reason);
+  await disconnectLiveUserSessions(userId, reason, (res.req as AuthRequest | undefined)?.user?.sid);
 
   return { token: makeToken(updated, session.sid), user: updated };
 }

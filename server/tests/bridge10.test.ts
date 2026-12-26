@@ -193,7 +193,7 @@ jest.mock('../lib/captcha', () => ({
   progressiveCaptchaMiddleware:    (_req: unknown, _res: unknown, next: () => void) => next(),
   captchaMiddleware:               (_req: unknown, _res: unknown, next: () => void) => next(),
   registrationThrottleMiddleware:  (_req: unknown, _res: unknown, next: () => void) => next(),
-  recordFailedLogin:    jest.fn().mockResolvedValue(undefined),
+  takeLoginTry: jest.fn().mockResolvedValue(0), recordFailedLogin:    jest.fn().mockResolvedValue(undefined),
   recordSuccessfulLogin: jest.fn().mockResolvedValue(undefined),
   checkSuspiciousLogin: jest.fn().mockResolvedValue(undefined),
   recordRegistration:   jest.fn().mockResolvedValue(undefined),
@@ -326,7 +326,7 @@ describe('Token Family — rotateRefreshToken', () => {
 
     // Aynı eski token tekrar kullanmaya çalış — reuse!
     const rot2 = await rotateRefreshToken(token1);
-    expect(rot2).toEqual({ error: 'reuse' }); // reddedildi
+    expect(rot2).toEqual({ error: 'reuse', userId: expect.any(String), client: null }); // reddedildi
 
     // rot1.newToken da geçersiz olmalı (family silindiğinden)
     const newRow = await db.refreshTokens.findOne({ token: refreshHashForTest(rot1.newToken) });

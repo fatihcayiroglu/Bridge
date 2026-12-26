@@ -25,6 +25,7 @@
   import { onMount, onDestroy, type Snippet } from 'svelte';
   import { BridgeRegistry } from './bridge-registry.js';
   import { createLogger } from './logger.js';
+  import { placeToasts } from './toast-place.ts';
   const log = createLogger('ApiErrorToast');
 
   let { children }: { children?: Snippet } = $props();
@@ -36,7 +37,11 @@
     message: string;
     type: ToastType;
     fading: boolean;
+    action?: ToastAction;
   }
+
+  /** One thing to do about it. A message with one stays until it is closed or used. */
+  export interface ToastAction { label: string; run: () => void }
 
   const DEFAULT_TIMEOUT_MS = 3000;
   const FADE_MS            = 500;
@@ -74,7 +79,7 @@
     return value === 'success' || value === 'error' || value === 'warning' ? value : 'info';
   }
 
-  function show(message: unknown, type?: unknown, timeoutMs?: unknown): void {
+  function show(message: unknown, type?: unknown, timeoutMs?: unknown, action?: ToastAction): void {
     const text = String(message ?? '').trim();
     if (!text) return;
 
@@ -84,26 +89,61 @@
 
     // Duplicate bastırma — aynı mesaj+tip kısa aralıkta tekrarlanmasın.
     const key = `${kind}:${safeText}`;
+    // One that still waits for an answer says it already.
+    if (toasts.some(t => t.action && !t.fading && `${t.type}:${t.message}` === key)) return;
     const last = recent.get(key);
-    if (last !== undefined && now - last < DEDUPE_WINDOW_MS) return;
+    // What asks for something is told again as soon as the last one was answered.
+    if (!action && last !== undefined && now - last < DEDUPE_WINDOW_MS) return;
     recent.set(key, now);
 
     const id = nextId++;
-    toasts = [...toasts, { id, message: safeText, type: kind, fading: false }];
+    toasts = [...toasts, { id, message: safeText, type: kind, fading: false, action }];
 
     // Ekranı boğmamak için en eskiler düşürülür.
-    if (toasts.length > MAX_VISIBLE) {
-      const fazla = toasts.slice(0, toasts.length - MAX_VISIBLE);
-      fazla.forEach(t => dismiss(t.id));
-    }
+    // What asks for something is never pushed out by what is only told.
+    const passing = toasts.filter(t => !t.action && !t.fading);
+    const most = Math.max(1, MAX_VISIBLE - toasts.filter(t => t.action && !t.fading).length);
+    passing.slice(0, Math.max(0, passing.length - most)).forEach(t => dismiss(t.id));
 
+    if (action) return;
     const duration = typeof timeoutMs === 'number' && timeoutMs > 0 ? timeoutMs : DEFAULT_TIMEOUT_MS;
     schedule(() => dismiss(id), duration);
   }
 
+  let anchor = $state<HTMLElement>();
+  let shell: HTMLElement | null = null;
+  $effect(() => {
+    const box = anchor?.closest<HTMLElement>('.toast-container');
+    if (!box) return;
+    shell = box;
+    const any = toasts.length > 0;
+    const stays = toasts.some(t => t.action && !t.fading);
+    const place = () => placeToasts(box, any, stays);
+    place();
+    if (!any) return;
+    // Dialogs, drawers, the keyboard and a growing message box change where they stand. Once per picture is enough.
+    let next = 0;
+    const again = () => { cancelAnimationFrame(next); next = requestAnimationFrame(place); };
+    const seen = new MutationObserver(again);
+    seen.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+    const grown = typeof ResizeObserver === 'function' ? new ResizeObserver(again) : null;
+    for (const part of [box, document.getElementById('msg-input-wrap')]) if (part) grown?.observe(part);
+    window.addEventListener('resize', again);
+    document.addEventListener('transitionend', again);
+    window.visualViewport?.addEventListener('resize', again);
+    window.visualViewport?.addEventListener('scroll', again);
+    return () => {
+      seen.disconnect(); grown?.disconnect(); cancelAnimationFrame(next);
+      window.removeEventListener('resize', again);
+      document.removeEventListener('transitionend', again);
+      window.visualViewport?.removeEventListener('resize', again);
+      window.visualViewport?.removeEventListener('scroll', again);
+    };
+  });
+
   onMount(() => {
     // core/utils.ts toast() önce registry'ye bakar (yeni global üretilmez).
-    BridgeRegistry.register('toast', (message: unknown, type?: unknown, timeoutMs?: unknown) => show(message, type, timeoutMs));
+    BridgeRegistry.register('toast', (message: unknown, type?: unknown, timeoutMs?: unknown, action?: ToastAction) => show(message, type, timeoutMs, action));
     BridgeRegistry.register('dismissToasts', () => { toasts = []; });
     log.info('Toast sunucusu hazır');
   });
@@ -113,11 +153,13 @@
     timers.clear();
     recent.clear();
     toasts = [];
+    if (shell) placeToasts(shell, false);
     BridgeRegistry.unregister('toast');
     BridgeRegistry.unregister('dismissToasts');
   });
 </script>
 
+<span bind:this={anchor} hidden></span>
 {#each toasts as item (item.id)}
   <div
     class="toast {item.type}"
@@ -128,6 +170,9 @@
   >
     <span class="toast-icon" aria-hidden="true">{TOAST_ICONS[item.type]}</span>
     <span class="toast-text">{item.message}</span>
+    {#if item.action}{@const action = item.action}
+      <button type="button" class="ui-btn" data-testid="toast-action" onclick={() => { dismiss(item.id); action.run(); }}>{action.label}</button>
+    {/if}
     <button type="button" class="toast-close" aria-label={t('attr_bildirimi_kapat_0192d8d', "Bildirimi kapat")} onclick={() => dismiss(item.id)}>×</button>
   </div>
 {/each}
@@ -137,7 +182,7 @@
 <style>
   .toast {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 10px;
   }
 
@@ -183,6 +228,10 @@
 
   .toast-close:hover { color: var(--text-primary); background: var(--bg-hover); }
   .toast-close:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+
+  @media (pointer: coarse) {
+    .toast-close { flex-basis: 44px; width: 44px; height: 44px; margin: -4px -4px -4px -8px; }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .toast-close { transition: none; }

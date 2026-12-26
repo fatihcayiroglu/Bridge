@@ -40,7 +40,9 @@ export interface User {
   displayName: string;
   email?: string;
   passwordHash?: string;
-  emailToken?: string;
+  emailToken?: string | null;
+  emailPending?: string | null;
+  locale?: string | null;
   emailVerified?: boolean;
   avatarUrl?: string | null;
   avatarColor: string;
@@ -76,7 +78,7 @@ export interface User {
    */
   isAdmin?: boolean;
   tokenVersion?: number;
-  emailTokenExp?: Timestamp;
+  emailTokenExp?: Timestamp | null;
   twoFactorEnabled?: boolean | 0 | 1;
   twoFactorSecret?: string | null;
   twoFactorBackup?: string | string[] | null;

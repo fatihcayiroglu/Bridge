@@ -6,6 +6,11 @@ with invented people (`prototypes/gpui-client/scripts/look-fixture.mjs`). Nothin
 How they are made: a build with the feature `shots` (never on by default, not in a release; a test holds that) draws
 the window into a picture of its own and walks through `BRIDGE_SHOT_STEPS`. See `app/src/ui/shots.rs`.
 
+## 2026-12-26: phones and narrow windows (directive 31, web client)
+
+`2026-12-26/narrow-before-after.png`: before is `mob-before`, after is `mob-after`, taken by Playwright in Chromium and WebKit from the
+running web client on a lab server. The keyboard in the first pair is imitated (its place is the empty lower part). Not a real phone.
+
 ## 2026-12-25: directives 11 and 12, first batch
 
 `2026-12-25/`: community, members, composer, more, palette, dm, group (light); community, members, studio, center,

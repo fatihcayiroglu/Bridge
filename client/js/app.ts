@@ -40,6 +40,7 @@ import { BridgeState }               from './core/state-svelte.ts';
 //
 // Yan etki import'u elision'a UĞRAMAZ; modül her zaman derlemeye girer.
 import './core/socket-svelte.ts';
+import './core/account-notice.ts';
 import './core/api-error-toast-svelte.ts'; // Faz 8: bildirim (toast) sunucusu — 199 çağrı yerinin alıcısı
 // App-level back/forward is registered before canonical channel/DM/GDM owners
 // mount, so their first successful destination can establish the baseline.
@@ -125,6 +126,7 @@ import { loadTheme }                 from './core/theme-svelte.ts';
 // docs/PHANTOM_COMPONENT_FINAL_AUDIT.md icinde ABSENT olarak kayitlidir.
 import { getAPI }                    from './core/globals.ts';
 import './core/auth-compat.ts';
+import './core/auth-screen.ts';
 // PASSKEY / WEBAUTHN — kabuktaki iki dugmenin GERCEK sahibi.
 // Olculdu: `index.html` "Passkey ile giris yap" / "Passkey ile kayit ol"
 // dugmelerini gosteriyordu ve `BridgeWebAuthn` global'ini cagiriyordu; o

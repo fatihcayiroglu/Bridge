@@ -15,7 +15,10 @@ const SERVER_PROFILE_FIELDS = [
   'displayName', 'status', 'bio', 'website', 'location', 'pronouns', 'bannerColor',
   'dmPrivacy', 'presenceVisibility',
 ] as const;
-export type SettingsTab = 'profile' | 'appearance' | 'notifications' | 'privacy' | 'devices' | 'security' | string;
+/** Every page there is, in its order. One list: a second one had lost the security page, and its notice led to the profile. */
+export const SETTINGS_PAGES = ['profile', 'appearance', 'notifications', 'privacy', 'devices', 'security'] as const;
+export type SettingsPage = (typeof SETTINGS_PAGES)[number];
+export type SettingsTab = SettingsPage | string;
 export type BridgeLayoutMode = 'cozy' | 'compact' | 'comfortable' | 'classic' | 'focus' | string;
 export interface SettingsStore {
   activeTab: SettingsTab;

@@ -222,7 +222,7 @@
   /* Input area: larger touch targets */
   .msg-input-wrap { padding: 0 8px 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
   .msg-input-box { padding: 0 4px 0 10px; gap: 2px; }
-  .msg-input-btn { width: 40px; height: 42px; font-size: 20px; }
+  .msg-input-btn { width: 40px; height: 44px; font-size: 20px; }
   textarea.msg-input { font-size: 16px; padding: 12px 0; } /* 16px prevents iOS zoom */
 
   /* User panel: compact */
@@ -249,9 +249,6 @@
   /* Profile card */
   .profile-card { width: 98vw; border-radius: 16px 16px 0 0; }
   .profile-banner { height: 64px; }
-
-  /* Auth card */
-  .auth-card { padding: 32px 20px; width: calc(100vw - 32px); }
 
   /* Modal cards */
   .modal-card {
@@ -293,9 +290,6 @@
     position: static;
     max-height: 85vh;
   }
-
-  /* Toast: bottom above nav */
-  .toast-container { bottom: 68px; }
 
   /* Emoji picker */
   .emoji-picker {

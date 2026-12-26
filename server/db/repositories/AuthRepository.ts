@@ -66,7 +66,15 @@ class AuthRepository {
    */
   async revokeByFamily(family: string) {
     if (!family) return;
-    return this.refreshStore().remove({ family });
+    await this.removeWholeSession({ family });
+  }
+
+  /**
+   * A renewal that runs at the same time holds the row of the old token while it writes the new one. The first removal
+   * waits for it, but cannot see what it wrote; the next one can. Afterwards there is no token left to renew with.
+   */
+  private async removeWholeSession(query: { family: string; userId?: string }): Promise<void> {
+    while (Number((await this.refreshStore().remove(query))?.deleted ?? 0) > 0);
   }
 
   async findByFamily(family: string) {
@@ -105,7 +113,7 @@ class AuthRepository {
   async endSession(userId: string, sid: string): Promise<boolean> {
     if (!sid) return false;
     const open = await this.sessionIsOpen(userId, sid);
-    await this.refreshStore().remove({ family: sid, userId });
+    await this.removeWholeSession({ family: sid, userId });
     return open;
   }
 
@@ -119,8 +127,9 @@ class AuthRepository {
     return this.activityStore().insert({ _id: uuidv4(), userId, kind, client, createdAt: Date.now() });
   }
 
-  async listActivity(userId: string, limit: number) {
-    return this.activityStore().find({ userId }).sort({ createdAt: -1 }).limit(limit);
+  /** The newest first; `before` goes on from the last one that was shown. */
+  async listActivity(userId: string, limit: number, before?: number) {
+    return this.activityStore().find(before ? { userId, createdAt: { $lt: before } } : { userId }).sort({ createdAt: -1 }).limit(limit);
   }
 
   async removeActivityBefore(time: number) {
@@ -148,7 +157,8 @@ class AuthRepository {
     expiresAt: number;
   }): Promise<
     | { status: 'ok'; user: Record<string, unknown>; family: string }
-    | { status: 'reuse' | 'expired' | 'not_found' | 'user_not_found' | 'revoked' }
+    | { status: 'reuse'; userId: string; client: string | null }
+    | { status: 'expired' | 'not_found' | 'user_not_found' | 'revoked' }
     | null
   > {
     if (!input.oldTokenHash || !input.newTokenHash || !input.newFamily ||
@@ -186,12 +196,13 @@ class AuthRepository {
 
       if (row.used === true || row.used === 1) {
         if (row.family) {
-          await client.query('DELETE FROM refresh_tokens WHERE family = $1', [row.family]);
+          // Again until nothing is left, as in removeWholeSession.
+          while ((await client.query('DELETE FROM refresh_tokens WHERE family = $1', [row.family])).rowCount);
         } else {
           await client.query('DELETE FROM refresh_tokens WHERE "userId" = $1', [row.userId]);
         }
         await client.query('COMMIT');
-        return { status: 'reuse' };
+        return { status: 'reuse', userId: row.userId, client: row.client };
       }
 
       let rowExpiresAt: number | null;
@@ -391,6 +402,30 @@ class AuthRepository {
 
   async deleteCredential(id: string, userId: string) {
     return this.webauthnCollection().remove({ _id: id, userId });
+  }
+
+  /**
+   * Takes a passkey away unless nothing else opens the account. The row of the person is held meanwhile, so that two
+   * requests at once cannot each see the passkey that the other one removes.
+   */
+  async removePasskey(id: string, userId: string, opensOtherwise: boolean): Promise<'removed' | 'missing' | 'last'> {
+    const pool = this.logPool('removePasskey');
+    if (pool) {
+      return this.inTransaction(pool, async (client) => {
+        const person = (await client.query('SELECT password FROM users WHERE _id = $1 FOR UPDATE', [userId])).rows[0] as { password?: string } | undefined;
+        const kept = (await client.query('SELECT _id FROM webauthn_credentials WHERE "userId" = $1', [userId])).rows as Array<{ _id: string }>;
+        if (!kept.some((one) => one._id === id)) return 'missing';
+        if (kept.length === 1 && !opensOtherwise && !person?.password) return 'last';
+        await client.query('DELETE FROM webauthn_credentials WHERE _id = $1 AND "userId" = $2', [id, userId]);
+        return 'removed';
+      });
+    }
+    const kept = await this.findCredentialsByUser(userId) as Array<{ _id?: string }>;
+    if (!kept.some((one) => one._id === id)) return 'missing';
+    const person = await db.users.findOne({ _id: userId }) as { password?: string } | null;
+    if (kept.length === 1 && !opensOtherwise && !person?.password) return 'last';
+    await this.deleteCredential(id, userId);
+    return 'removed';
   }
 
   // ── Admin / Audit Logs ─────────────────────────────────────

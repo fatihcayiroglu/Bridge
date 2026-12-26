@@ -510,7 +510,7 @@
       <div class="msg-state msg-state-empty">
         {#if aloneInServer}
           <div><strong>{t('mlp_start_here', 'Sohbet burada başlıyor')}</strong><span>{t('mlp_alone_hint', 'Bu sunucuda şimdilik yalnızsın. Arkadaşlarını davet et ya da ilk mesajı sen gönder.')}</span></div>
-          <button type="button" class="msg-state-cta" onclick={() => BridgeRegistry.call('openInvitePanel')}>{t('inv_title', 'Arkadaşlarını davet et')}</button>
+          <button type="button" class="ui-btn ui-btn--primary msg-state-cta" onclick={() => BridgeRegistry.call('openInvitePanel')}>{t('inv_title', 'Arkadaşlarını davet et')}</button>
         {:else}
           <div><strong>{t('mlp_start_here', 'Sohbet burada başlıyor')}</strong><span>{t('mlp_be_first', 'Bu kanaldaki ilk mesajı sen gönder.')}</span></div>
         {/if}
@@ -544,12 +544,7 @@
     font: inherit; font-size: 12px;
   }
   .msg-state-empty { flex-direction: column; }
-  .msg-state .msg-state-cta {
-    border: 0; background: var(--brand); color: var(--text-on-solid);
-    min-height: 36px; padding: 8px 16px; font-size: 13px; font-weight: 650;
-  }
-  .msg-state .msg-state-cta:hover { background: var(--brand-hover, var(--brand)); }
-  .msg-state .msg-state-cta:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  @media (max-height: 500px) { .msg-state { padding-block: 10px; } .msg-state-empty { gap: 10px; } }
   .msg-state-spinner {
     width: 18px; height: 18px; flex: none; border: 2px solid var(--bg-5);
     border-top-color: var(--brand); border-radius: 50%; animation: msg-spin .7s linear infinite;

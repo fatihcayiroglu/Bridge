@@ -1,6 +1,6 @@
 // Real PostgreSQL: a session keeps its id, name and beginning through renewals, and ends with its pushes.
 import { Auth, Notifications } from '../../db/repositories';
-import { makeRefreshToken, rotateRefreshToken } from '../../middleware/auth';
+import { makeRefreshToken, revokeRefreshSession, rotateRefreshToken } from '../../middleware/auth';
 import { clientLabel } from '../../lib/accountSessions';
 
 const db = require('../../db/loader').default;
@@ -49,6 +49,24 @@ describe('real PostgreSQL: account sessions', () => {
     expect(await q('SELECT _id FROM push_subscriptions WHERE "userId" = $1', [ID])).toEqual([{ _id: 'pgt-web-2' }]);
   });
 
+  it('stays ended when its token is renewed at the same moment', async () => {
+    for (let i = 0; i < 25; i += 1) {
+      const sid = `pgt-race-${i}`;
+      const token = await makeRefreshToken(user, { sid, client: null });
+      const ways = [() => Auth.endSession(ID, sid), () => Auth.revokeByFamily(sid), () => revokeRefreshSession(token)];
+      const [renewed] = await Promise.all([rotateRefreshToken(token), ways[i % 3]!()]);
+      expect(await Auth.sessionIsOpen(ID, sid)).toBe(false);
+      if (renewed && !('error' in renewed)) expect(await rotateRefreshToken(renewed.newToken)).toEqual({ error: 'not_found' });
+    }
+  });
+
+  it('two renewals with one token at once end the session, and say whose it was', async () => {
+    const token = await makeRefreshToken(user, { sid: 'pgt-twice', client: 'firefox/linux' });
+    const results = await Promise.all([rotateRefreshToken(token), rotateRefreshToken(token)]);
+    expect(results.find((r) => r && 'error' in r)).toEqual({ error: 'reuse', userId: ID, client: 'firefox/linux' });
+    expect(await Auth.sessionIsOpen(ID, 'pgt-twice')).toBe(false);
+  });
+
   it('notes activity, newest first, and drops what is old', async () => {
     await Auth.insertActivity(ID, 'sign_in', 'firefox/linux');
     await q('UPDATE account_activity SET "createdAt" = 5 WHERE "userId" = $1', [ID]);
@@ -56,5 +74,23 @@ describe('real PostgreSQL: account sessions', () => {
     expect((await Auth.listActivity(ID, 30)).map((a: { kind: string }) => a.kind)).toEqual(['password_changed', 'sign_in']);
     await Auth.removeActivityBefore(10);
     expect(await Auth.listActivity(ID, 30)).toHaveLength(1);
+  });
+
+  it('gives the history on from where it was read to', async () => {
+    for (const at of [1, 2, 3]) {
+      await Auth.insertActivity(ID, 'sign_in', null);
+      await q('UPDATE account_activity SET "createdAt" = $2 WHERE "userId" = $1 AND "createdAt" > 3', [ID, at]);
+    }
+    expect((await Auth.listActivity(ID, 30, 3)).map((a: { createdAt: unknown }) => Number(a.createdAt))).toEqual([2, 1]);
+  });
+
+  it('keeps the last passkey of an account without a password, also when both are removed at once', async () => {
+    await q(`UPDATE users SET password = '' WHERE _id = $1`, [ID]);
+    for (const n of [1, 2]) await Auth.insertCredential({ _id: `pgt-key-${n}`, userId: ID, credentialId: `pgt-cred-${n}`, publicKey: '{}', counter: 0 });
+    const done = await Promise.all([1, 2].map((n) => Auth.removePasskey(`pgt-key-${n}`, ID, false)));
+    expect(done.sort()).toEqual(['last', 'removed']);
+    const [left] = await q('SELECT _id FROM webauthn_credentials WHERE "userId" = $1', [ID]);
+    expect(await Auth.removePasskey('pgt-key-none', ID, true)).toBe('missing');
+    expect(await Auth.removePasskey(String(left?._id), ID, true)).toBe('removed');
   });
 });

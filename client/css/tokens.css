@@ -238,7 +238,9 @@
   /* Overlay layers describe intent without replacing the stable z-index API. */
   --layer-menu:    var(--z-dropdown);
   --layer-modal:   var(--z-modal);
-  --layer-toast:   var(--z-toast);
+  /* Above every dialog and panel, also those with old numbers of their own (up to 2000): a security
+     warning drawn under a panel was dim and could not be pressed. Calls (9400) stay above it. */
+  --layer-toast:   9000;
   --layer-tooltip: var(--z-tooltip);
 
   /* ── TAM EKRAN PAYLASIM SAHNESI ──────────────────────────────────────────

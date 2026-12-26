@@ -95,6 +95,7 @@ function entry(over: Record<string, unknown> = {}): Record<string, unknown> {
 function res() {
   const captured: { status?: number; body?: unknown } = {};
   const r = {
+    setHeader() { return r; },
     status(code: number) { captured.status = code; return r; },
     json(body: unknown) { captured.body = body; return r; },
   };

@@ -33,7 +33,7 @@ jest.mock('../../routes/admin/middleware', () => ({
   },
   logAction: jest.fn(async () => undefined),
 }));
-jest.mock('../../lib/sessionRevocation', () => ({ disconnectLiveUserSessions: jest.fn(async () => undefined) }));
+jest.mock('../../lib/sessionRevocation', () => ({ tellLiveSessions: jest.fn(async () => undefined), disconnectLiveUserSessions: jest.fn(async () => undefined) }));
 
 import express from 'express';
 import request from 'supertest';

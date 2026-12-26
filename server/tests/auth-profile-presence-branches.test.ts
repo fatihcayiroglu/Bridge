@@ -42,10 +42,11 @@ jest.mock('../lib/captcha', () => ({
   progressiveCaptchaMiddleware: (_req: Request, _res: Response, next: NextFunction) => next(),
   captchaMiddleware: (_req: Request, _res: Response, next: NextFunction) => next(),
   registrationThrottleMiddleware: (_req: Request, _res: Response, next: NextFunction) => next(),
-  recordFailedLogin: jest.fn().mockResolvedValue(undefined),
+  takeLoginTry: jest.fn().mockResolvedValue(0), recordFailedLogin: jest.fn().mockResolvedValue(undefined),
   recordSuccessfulLogin: jest.fn().mockResolvedValue(undefined),
   checkSuspiciousLogin: jest.fn().mockResolvedValue(undefined),
   recordRegistration: jest.fn().mockResolvedValue(undefined),
+  registrationWaitSec: jest.fn().mockResolvedValue(1234),
   claimRegistrationSlot: (...args: unknown[]) => claimRegistrationSlot(...args),
   _getIp: () => '127.0.0.1',
   GENERIC_LOGIN_ERROR: 'Invalid username or password',
@@ -136,7 +137,8 @@ describe('POST /register — kota ve kimlik anahtarı', () => {
       .send({ username: 'kotadolu', password: 'parola-1234' });
 
     expect(res.status).toBe(429);
-    expect(res.body.retryAfter).toBe(3600);
+    expect(res.body.retryAfter).toBe(1234);
+    expect(res.headers['retry-after']).toBe('1234');
     expect(await _db.users.findOne({ username: 'kotadolu' })).toBeFalsy();
   });
 

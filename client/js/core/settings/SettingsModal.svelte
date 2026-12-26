@@ -8,7 +8,7 @@
   import { t } from '../i18n/reactive.svelte.ts';
   import { focusTrap } from '../a11y/focusTrap.ts';
   import { onMount, onDestroy, type Component } from 'svelte';
-  import { createSettingsStore, type SettingsStore, type SettingsTab } from './stores/settingsStore';
+  import { createSettingsStore, SETTINGS_PAGES, type SettingsPage as CanonicalTab, type SettingsStore, type SettingsTab } from './stores/settingsStore';
   import ProfileTab       from './tabs/ProfileTab.svelte';
   import AppearanceTab    from './tabs/AppearanceTab.svelte';
   import NotificationsTab from './tabs/NotificationsTab.svelte';
@@ -26,10 +26,8 @@
   let { initialTab = 'profile', onClose }: Props = $props();
 
   // ── Store ─────────────────────────────────────────────────────────────────
-  type CanonicalTab = 'profile' | 'appearance' | 'notifications' | 'privacy' | 'devices' | 'security';
-  const TAB_IDS: CanonicalTab[] = ['profile', 'appearance', 'notifications', 'privacy', 'devices', 'security'];
   function canonicalTab(value: SettingsTab): CanonicalTab {
-    return TAB_IDS.includes(value as CanonicalTab) ? value as CanonicalTab : 'profile';
+    return SETTINGS_PAGES.includes(value as CanonicalTab) ? value as CanonicalTab : 'profile';
   }
   function getInitialTab(): CanonicalTab { return canonicalTab(initialTab); }
   const store = createSettingsStore(getInitialTab());
@@ -46,7 +44,7 @@
     { id: 'appearance',    label: t("app_appearance", "Görünüm") },
     { id: 'notifications', label: t('ui_notifications_label', 'Bildirimler') },
     { id: 'privacy',       label: t("ui_gizlilik", "Gizlilik") },
-    { id: 'devices',       label: t('ui_devices_label', 'Cihazlar') },
+    { id: 'devices',       label: t('ui_devices_label', 'Ses ve görüntü') },
     // GUVENLIK: sunucu 2FA'yi tam destekliyordu ama uretim istemcisinde
     // hicbir yonetim yuzeyi yoktu (ulasilabilirlik olcumu ortaya cikardi).
     { id: 'security',      label: t("ui_guvenlik", "Güvenlik") },
@@ -238,13 +236,14 @@
   .settings-modal {
     position: relative;
     display: flex;
-    width: min(920px, calc(100vw - (var(--space-6) * 2)));
-    height: min(680px, calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-6) * 2)));
+    width: min(1080px, calc(100vw - (var(--space-6) * 2)));
+    height: min(820px, calc(var(--bridge-visual-viewport-height, 100dvh) - (var(--space-6) * 2)));
     min-height: 480px;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-modal);
     background: var(--bg-2);
-    box-shadow: var(--shadow-xl);
+    /* The dimmed page behind it already sets it apart. */
+    box-shadow: var(--shadow-md);
     overflow: hidden;
     outline: none;
     animation: settings-in var(--duration-base) var(--ease-out);
@@ -322,7 +321,9 @@
 
   .settings-content {
     flex: 1;
-    padding: var(--space-8);
+    min-width: 0;
+    /* The close button has a corner of its own, whatever is scrolled below it. */
+    padding: var(--space-8) calc(var(--space-8) + 28px) var(--space-8) var(--space-8);
     overflow-y: auto;
     color: var(--text-primary);
     scrollbar-gutter: stable;
@@ -381,7 +382,7 @@
     .settings-sidebar li { flex: none; }
     .settings-sidebar-footer { display: none; }
     .settings-tab-btn { width: auto; min-height: 38px; white-space: nowrap; }
-    .settings-content { padding: var(--space-5); }
+    .settings-content { padding: var(--space-4); }
     .settings-close { top: max(var(--space-3), env(safe-area-inset-top)); right: max(var(--space-3), env(safe-area-inset-right)); }
   }
 

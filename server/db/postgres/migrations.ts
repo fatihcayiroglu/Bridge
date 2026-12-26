@@ -841,6 +841,8 @@ const EXTRA_TABLES: string[] = [
   `ALTER TABLE server_bots ADD COLUMN IF NOT EXISTS "grantedScopes" JSONB NOT NULL DEFAULT '["commands"]'::jsonb`,
   // Migration 075 — the language a person reads; NULL until the client reports it.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS locale TEXT`,
+  // 116: a new recovery address waits beside the verified one until its link is opened.
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS "emailPending" TEXT`,
   // Migration 103 — game SDK grants.
   `CREATE TABLE IF NOT EXISTS game_sdk_grants (
   _id TEXT PRIMARY KEY,

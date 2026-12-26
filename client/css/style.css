@@ -4,6 +4,7 @@
 
 @import "./tokens.css";
 @import "./modules/reset-base.css";
+@import "./modules/components.css";
 @import "./modules/auth.css";
 @import "./modules/layout.css";
 @import "./modules/layout-modes.css";

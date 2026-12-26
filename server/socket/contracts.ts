@@ -265,6 +265,9 @@ export interface ServerToClientEvents {
   'error:slowmode': (payload: { remaining: number; channelId: string; ackId?: string; tmpId?: string }) => void;
   'error:timeout': (payload: { remaining: number; ackId?: string; tmpId?: string }) => void;
 
+  /** Something about the security of the account that its open sessions should show at once. */
+  'account:notice': (payload: { kind: 'sign_in_new' | 'token_reuse' | 'many_failed_sign_ins' | string; client: string | null }) => void;
+
   'auth:revoked': (payload: {
     reason: 'token_revoked' | 'ban' | 'session_expired' | string;
   }) => void;

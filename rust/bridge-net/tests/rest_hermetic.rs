@@ -652,13 +652,16 @@ async fn two_factor_check_completes_the_sign_in_with_the_challenge_only() {
 async fn two_factor_failures_say_whether_the_same_challenge_can_be_retried() {
     let (base, _log) = stub().await;
     let api = Api::new(&base).unwrap();
-    for code in ["000000", "111111", "222222"] {
+    for code in ["000000", "111111"] {
         let e = api.two_factor_check("tmp-1", code).await.unwrap_err();
         assert!(
             matches!(&e, ApiError::TwoFactorCodeRejected(msg) if !msg.is_empty()),
             "{code}: {e:?}"
         );
     }
+    // Too many: the answer says how long to wait, and the challenge is not over either.
+    let e = api.two_factor_check("tmp-1", "222222").await.unwrap_err();
+    assert!(matches!(&e, ApiError::Http { status: 429, .. }), "{e:?}");
     for token in ["used", "expired"] {
         let e = api.two_factor_check(token, "123456").await.unwrap_err();
         assert!(

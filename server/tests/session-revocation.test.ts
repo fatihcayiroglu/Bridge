@@ -18,6 +18,16 @@ describe('live session socket revocation', () => {
     }
   });
 
+  it('tells the session that made the change apart, and closes it too', async () => {
+    const own = { emit: jest.fn(), disconnect: jest.fn(), rooms: new Set(['user:u1', 'session:own']) };
+    const other = { emit: jest.fn(), disconnect: jest.fn(), rooms: new Set(['user:u1', 'session:other']) };
+    const io = { in: jest.fn(() => ({ fetchSockets: jest.fn(async () => [own, other]), emit: jest.fn(), disconnectSockets: jest.fn() })) };
+    await disconnectUserSockets(io, 'u1', 'password_changed', 'own');
+    expect(own.emit).toHaveBeenCalledWith('auth:revoked', { reason: 'session_replaced' });
+    expect(other.emit).toHaveBeenCalledWith('auth:revoked', { reason: 'password_changed' });
+    for (const socket of [own, other]) expect(socket.disconnect).toHaveBeenCalledWith(true);
+  });
+
   it('is a no-op before Socket.IO is initialized', async () => {
     await expect(disconnectUserSockets(null, 'u1', 'logout_all')).resolves.toBe(0);
   });

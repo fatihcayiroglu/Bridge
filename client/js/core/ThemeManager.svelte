@@ -21,7 +21,7 @@
   import {
     THEME_ICONS, THEME_LABEL_KEYS,
     applyTheme, currentTheme, getAvailableThemes, isTheme,
-    nextTheme, resolveInitialTheme, writeStoredTheme, readStoredTheme,
+    nextTheme, resolveInitialTheme, writeStoredTheme, forgetStoredTheme, followsSystem, systemTheme,
     type ThemeId,
   } from './theme-store.js';
 
@@ -53,12 +53,14 @@
     button.setAttribute('title', t('theme_switch_aria', undefined, { current: label, next: upcoming }));
   }
 
-  function setTheme(next: unknown): void {
+  /** `system`: nothing is kept, and the theme goes with the operating system. */
+  function setTheme(chosen: unknown): void {
+    const next = chosen === 'system' ? systemTheme() : chosen;
     if (!isTheme(next)) { log.warn('Geçersiz tema yok sayıldı', next); return; }
     theme = next;
     takeOffLook(); // a theme from the marketplace ends when one of Bridge's is chosen
     applyTheme(next);
-    writeStoredTheme(next);
+    if (chosen === 'system') forgetStoredTheme(); else writeStoredTheme(next);
     syncButton();
     // Diğer katmanlar (canvas, harici gömülüler) tepki verebilsin.
     document.dispatchEvent(new CustomEvent('bridge:theme-changed', { detail: { theme: next } }));
@@ -74,11 +76,11 @@
    * Seçim yapıldığı anda bu dinleyici etkisiz kalır (readStoredTheme dolu).
    */
   function onSystemChange(): void {
-    if (readStoredTheme()) return;
-    const next = mediaQuery?.matches ? 'light' : 'dark';
-    theme = next;
-    applyTheme(next);
+    if (!followsSystem() || activeLook()) return;
+    theme = systemTheme();
+    applyTheme(theme);
     syncButton();
+    document.dispatchEvent(new CustomEvent('bridge:theme-changed', { detail: { theme } }));
   }
 
   const onSignIn = (): void => { void checkLook(); };

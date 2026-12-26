@@ -12,18 +12,20 @@ const mockPass = () => (_q: unknown, _s: unknown, next: () => void) => next();
 jest.mock('../lib/captcha', () => ({
   botFilterMiddleware: mockPass, loginLockMiddleware: mockPass(), progressiveCaptchaMiddleware: mockPass(),
   captchaMiddleware: mockPass(), registrationThrottleMiddleware: mockPass(),
-  recordFailedLogin: jest.fn(), recordSuccessfulLogin: jest.fn(), recordRegistration: jest.fn(),
-  checkSuspiciousLogin: jest.fn().mockResolvedValue(undefined),
+  takeLoginTry: jest.fn().mockResolvedValue(0), recordFailedLogin: jest.fn(), recordSuccessfulLogin: jest.fn(), recordRegistration: jest.fn(),
+  checkSuspiciousLogin: (...args: unknown[]) => mockCheck(...args),
   claimRegistrationSlot: jest.fn().mockResolvedValue(true), _getIp: () => '127.0.0.1', GENERIC_LOGIN_ERROR: 'no',
 }));
 jest.mock('../middleware/rateLimit', () => ({ rateLimit: mockPass, limits: new Proxy({}, { get: () => mockPass }) }));
 const mockRoom = { fetchSockets: jest.fn(async () => []), emit: jest.fn(), disconnectSockets: jest.fn() };
 const mockIn = jest.fn((_room: string) => mockRoom);
+const mockCheck = jest.fn(async (..._args: unknown[]): Promise<void> => undefined);
 jest.mock('../socket', () => ({ getIo: () => ({ in: mockIn }) }));
 
 import { router } from '../routes/auth';
 import { Auth, Notifications } from '../db/repositories';
 import { clientLabel } from '../lib/accountSessions';
+import { tryPasswordOf } from '../lib/loginGuard';
 import { makeMediaToken, sessionStillOpen, verifyAccessToken, verifyToken } from '../middleware/auth';
 import { SocketTokenLifetime } from '../socket/socketTokenLifetime';
 
@@ -107,6 +109,47 @@ describe('account sessions', () => {
     expect((await list(laptop)).body.sessions).toHaveLength(1);
   });
 
+  it('come with the one that asks first, then as they were last used', async () => {
+    const { laptop } = await two();
+    const { body } = await list(laptop);
+    expect(body.sessions.map((s: { current: boolean }) => s.current)).toEqual([true, false]);
+  });
+
+  it('a sign-in from a new place is noted as such and told to the open sessions, without where it was', async () => {
+    const { laptop } = await two();
+    mockCheck.mockImplementationOnce(async (...args) => { await (args[2] as (isNew: boolean) => Promise<void>)(true); });
+    await sign('/api/login', `kisi${person}`, PHONE);
+    expect(mockIn).toHaveBeenLastCalledWith(`user:${laptop.id}`);
+    expect(mockRoom.emit).toHaveBeenLastCalledWith('account:notice', { kind: 'sign_in_new', client: 'chrome/android' });
+    expect((await list(laptop)).body.activity.map((a: { kind: string }) => a.kind).sort()).toEqual(['sign_in', 'sign_in', 'sign_in_new']);
+  });
+
+  it('a sign-in is noted once, also when nobody can say whether the place is known', async () => {
+    const { laptop } = await two();
+    mockCheck.mockImplementationOnce(async (...args) => { await (args[2] as (isNew: boolean) => Promise<void>)(false); throw new Error('mail'); });
+    await sign('/api/login', `kisi${person}`, PHONE);
+    mockCheck.mockRejectedValueOnce(new Error('store'));
+    await sign('/api/login', `kisi${person}`, PHONE);
+    expect((await list(laptop)).body.activity.map((a: { kind: string }) => a.kind)).toEqual(['sign_in', 'sign_in', 'sign_in', 'sign_in']);
+  });
+
+  it('signing out ends the whole session, not only the token it was asked with', async () => {
+    const { phone } = await two();
+    const next = await request(app).post('/api/refresh').send({ refreshToken: phone.refresh });
+    await request(app).post('/api/logout').set('Authorization', `Bearer ${phone.token}`).send({ refreshToken: phone.refresh });
+    expect((await list({ ...phone, token: next.body.token })).status).toBe(401);
+  });
+
+  it('many wrong passwords at one name are noted once for its owner', async () => {
+    const { laptop } = await two();
+    for (let i = 1; i < 20; i += 1) expect((await tryPasswordOf(`kisi${person}`)).last).toBe(false);
+    await request(app).post('/api/login').send({ username: `kisi${person}`, password: 'not this one' });
+    await new Promise((r) => setTimeout(r, 20));
+    const kinds = (await list(laptop)).body.activity.map((a: { kind: string }) => a.kind);
+    expect(kinds.filter((k: string) => k === 'many_failed_sign_ins')).toHaveLength(1);
+    expect(mockRoom.emit).toHaveBeenLastCalledWith('account:notice', { kind: 'many_failed_sign_ins', client: null });
+  });
+
   it('of somebody else can be neither ended nor seen', async () => {
     const [mine, other] = [await two(), await two()];
     expect((await end(mine.laptop, other.phone.sid)).status).toBe(404);
@@ -115,10 +158,11 @@ describe('account sessions', () => {
   });
 
   it('end when a used refresh token comes back, with the access token too', async () => {
-    const { phone } = await two();
+    const { laptop, phone } = await two();
     const next = await request(app).post('/api/refresh').send({ refreshToken: phone.refresh });
     expect((await request(app).post('/api/refresh').send({ refreshToken: phone.refresh })).status).toBe(401);
     expect((await list({ ...phone, token: next.body.token })).status).toBe(401);
+    expect((await list(laptop)).body.activity[0]).toMatchObject({ kind: 'token_reuse', client: 'chrome/android' });
   });
 
   it('a live connection is not renewed with the token of another session', async () => {
