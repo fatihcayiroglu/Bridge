@@ -32,6 +32,7 @@ pub mod forum;
 pub mod g7;
 pub mod messaging;
 pub mod models;
+mod pairing;
 pub mod polls;
 mod reaction_roles;
 pub mod realtime;
@@ -84,6 +85,7 @@ pub use bots::{
     BOT_NAME_MAX, BotCommand, FEED_EVENTS, Feed, FeedDraft, ListedBot, ServerBot, Webhook,
 };
 pub use calls::{IceConfig, IceServer};
+pub use pairing::{Pairing, PairingDevice, PairingOffer, shown_pair_code, tidy_pair_code};
 pub use polls::{
     NewPoll, POLL_OPTION_MAX, POLL_OPTIONS, POLL_QUESTION_MAX, Poll, PollOption,
     SCHEDULED_TEXT_MAX, ScheduledMessage,

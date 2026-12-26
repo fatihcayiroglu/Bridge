@@ -208,6 +208,9 @@ describe('giris ekrani — CALISAN denetimler bozulmamali', () => {
       'forgot',
       'forgot-send',
       'login',
+      // Signing in with the help of a device that is signed in.
+      'pair',
+      'pair-again',
       'passkey-login',
       'passkey-register',
       'recovery-back',

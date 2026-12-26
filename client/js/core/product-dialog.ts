@@ -14,6 +14,8 @@ export type ProductDialogTone = 'default' | 'danger';
 export interface ProductConfirmOptions {
   title?: string;
   message: string;
+  /** What could go wrong, set apart from the question itself and read out with it. */
+  warning?: string;
   confirmLabel?: string;
   cancelLabel?: string;
   tone?: ProductDialogTone;
@@ -72,6 +74,14 @@ function mountDialog<T>(
     message.textContent = String(options.message ?? '');
     message.style.whiteSpace = 'pre-line';
     card.setAttribute('aria-describedby', messageId);
+    let warning: HTMLParagraphElement | null = null;
+    if (options.warning) {
+      warning = document.createElement('p');
+      warning.id = `${titleId}-warning`;
+      warning.className = 'ui-note ui-note--warn bridge-product-dialog-warning';
+      warning.textContent = options.warning;
+      card.setAttribute('aria-describedby', `${messageId} ${warning.id}`);
+    }
 
     let input: HTMLInputElement | null = null;
     let label: HTMLLabelElement | null = null;
@@ -122,6 +132,7 @@ function mountDialog<T>(
 
     footer.append(cancelButton, confirmButton);
     card.append(title, message);
+    if (warning) card.append(warning);
     if (label) card.append(label);
     if (input) card.append(input);
     if (problem) card.append(problem);

@@ -1,6 +1,7 @@
 //! Shell-independent client state: a reducer from network events and user intents to state
 //! changes plus backend commands. No GPUI here, so every rule is unit-testable.
 
+use crate::i18n::Said;
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
@@ -62,13 +63,36 @@ pub enum SignIn {
     Pending,
     /// Ask for username and password; `error` explains the last failure.
     Credentials {
-        error: Option<String>,
+        error: Option<Said>,
     },
     /// The password was accepted; ask for the TOTP or backup code.
     TwoFactor {
-        error: Option<String>,
+        error: Option<Said>,
     },
+    /// A device that is signed in lets this one in.
+    Pairing(Pairing),
     SignedIn,
+}
+
+/// The code this device shows. With neither, it is being got.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Pairing {
+    /// As it is read, and as squares.
+    pub shown: Option<(String, Vec<String>)>,
+    /// Until when the server says it is valid.
+    pub until: Option<SystemTime>,
+    /// The server does not answer now; it is asked again.
+    pub lost: bool,
+    /// Why this try is over.
+    pub error: Option<Said>,
+}
+
+impl Pairing {
+    /// Seconds the code is still valid.
+    pub fn left(&self, now: SystemTime) -> Option<u64> {
+        let left = self.until?.duration_since(now).unwrap_or_default();
+        Some(left.as_secs() + u64::from(left.subsec_nanos() > 0))
+    }
 }
 
 /// What the server lets nobody try again before some time has gone by. It alone decides; this only
@@ -118,7 +142,9 @@ pub enum Command {
     TwoFactorCode {
         code: Secret,
     },
-    /// Abandon the pending two-factor challenge and ask for the password again.
+    /// Get a code with which a signed-in device lets this one in, and wait for its answer.
+    PairDevice,
+    /// Abandon the pending two-factor challenge or pairing and ask for the password again.
     CancelSignIn,
     /// Look now whether the server answers, on the sign-in form.
     LookForServer,
@@ -800,15 +826,16 @@ pub enum NetEvent {
     /// The password was accepted and the account needs its second factor.
     TwoFactorNeeded,
     /// The code was not accepted; the same challenge takes another code.
-    TwoFactorRejected(String),
+    TwoFactorRejected(Said),
+    Pairing(Pairing),
     /// The session is over; `error` says why, if this person did not end it.
     SignedOut {
-        error: Option<String>,
+        error: Option<Said>,
     },
     LoggedIn {
         user: User,
     },
-    LoginFailed(String),
+    LoginFailed(Said),
     /// How long the server refuses to look at another try. The reason comes on its own.
     SignInHeld(SignInWait),
     Connection(ConnState),
@@ -3379,7 +3406,7 @@ impl AppState {
         let username = username.trim();
         if username.is_empty() || password.is_empty() {
             self.sign_in = SignIn::Credentials {
-                error: Some(crate::i18n::t(crate::i18n::Msg::SignInMissing).into()),
+                error: Some(crate::i18n::Msg::SignInMissing.into()),
             };
             return None;
         }
@@ -3401,7 +3428,7 @@ impl AppState {
         let code = code.trim();
         if code.is_empty() {
             self.sign_in = SignIn::TwoFactor {
-                error: Some(crate::i18n::t(crate::i18n::Msg::CodeMissing).into()),
+                error: Some(crate::i18n::Msg::CodeMissing.into()),
             };
             return None;
         }
@@ -3438,9 +3465,23 @@ impl AppState {
         true
     }
 
-    /// Leave the code step for the password form.
+    /// Show a code for another device, or a new one when that is over.
+    pub fn pair_device(&mut self) -> Option<Command> {
+        let ready = match &self.sign_in {
+            SignIn::Credentials { .. } => true,
+            SignIn::Pairing(pairing) => pairing.error.is_some(),
+            _ => false,
+        };
+        if !ready {
+            return None;
+        }
+        self.sign_in = SignIn::Pairing(Pairing::default());
+        Some(Command::PairDevice)
+    }
+
+    /// Leave the code step, or the code for another device, for the password form.
     pub fn cancel_two_factor(&mut self) -> Option<Command> {
-        if !matches!(self.sign_in, SignIn::TwoFactor { .. }) {
+        if !matches!(self.sign_in, SignIn::TwoFactor { .. } | SignIn::Pairing(_)) {
             return None;
         }
         self.sign_in = SignIn::Credentials { error: None };
@@ -3625,13 +3666,20 @@ impl AppState {
                 self.server_here = Some(there);
                 // It said that nobody answered, which is over.
                 if back && let SignIn::Credentials { error } = &mut self.sign_in {
-                    let gone = crate::i18n::t(crate::i18n::Msg::ServerUnreachable);
-                    error.take_if(|error| error == gone);
+                    let gone = Said::Msg(crate::i18n::Msg::ServerUnreachable);
+                    error.take_if(|error| *error == gone);
                 }
                 vec![]
             }
             NetEvent::TwoFactorNeeded => {
                 self.sign_in = SignIn::TwoFactor { error: None };
+                vec![]
+            }
+            NetEvent::Pairing(pairing) => {
+                // Whoever went back meanwhile is not brought here again.
+                if matches!(self.sign_in, SignIn::Pairing(_)) {
+                    self.sign_in = SignIn::Pairing(pairing);
+                }
                 vec![]
             }
             NetEvent::TwoFactorRejected(e) => {
@@ -3660,7 +3708,7 @@ impl AppState {
                 self.sign_in = SignIn::Credentials {
                     error: Some(e.clone()),
                 };
-                self.last_error = Some(e);
+                self.last_error = Some(e.to_string());
                 vec![]
             }
             NetEvent::Error(e) => {

@@ -2,8 +2,8 @@
 //! password is reset with, passkeys, every session, and the end of the account.
 
 use bridge_net::{
-    AccountActivity, AccountSessions, ActivityPage, Enrolment, PASSWORD_MAX, PASSWORD_MIN, Passkey,
-    Proof, TwoFactor, User,
+    AccountActivity, AccountSessions, ActivityPage, Enrolment, PASSWORD_MAX, PASSWORD_MIN,
+    PairingDevice, Passkey, Proof, TwoFactor, User, tidy_pair_code,
 };
 
 use super::{Cmd, Listing, s};
@@ -40,6 +40,13 @@ pub enum SecurityStep {
     OtherSessions,
     Everywhere,
     DeleteAccount,
+    /// The code that a new device shows.
+    Pair,
+    /// Whether that device may come in.
+    PairAllow {
+        code: String,
+        device: PairingDevice,
+    },
 }
 
 impl SecurityStep {
@@ -52,25 +59,45 @@ impl SecurityStep {
                 | Self::Session(_)
                 | Self::OtherSessions
                 | Self::Everywhere
+                | Self::Pair
         )
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SecurityChange {
-    Password { old: Secret, new: Secret },
+    Password {
+        old: Secret,
+        new: Secret,
+    },
     TwoFactorOn(Proof),
     TwoFactorConfirm(Secret),
     TwoFactorOff(Proof),
     BackupCodes(Proof),
-    Email { address: String, proof: Proof },
+    Email {
+        address: String,
+        proof: Proof,
+    },
     ResendEmail,
-    PasskeyName { id: String, name: String },
-    PasskeyDelete { id: String, proof: Proof },
+    PasskeyName {
+        id: String,
+        name: String,
+    },
+    PasskeyDelete {
+        id: String,
+        proof: Proof,
+    },
     SessionEnd(String),
     OtherSessionsEnd,
     Everywhere,
     DeleteAccount(Proof),
+    PairLook(String),
+    PairAllow {
+        code: String,
+        request: String,
+        proof: Proof,
+    },
+    PairRefuse(String),
 }
 
 /// What came of a change.
@@ -84,6 +111,14 @@ pub enum SecurityDone {
     Enrolment(Enrolment),
     /// Backup codes, which the server says only once.
     Codes(Vec<Secret>),
+    /// The device that asks with a code.
+    PairAsks {
+        code: String,
+        device: PairingDevice,
+    },
+    PairAllowed(Option<String>),
+    /// The server did not do it, for a reason that has words of its own.
+    Refused(Msg),
     /// This session is over too.
     Over,
 }
@@ -234,6 +269,16 @@ impl AppState {
         self.security(Some(SecurityChange::ResendEmail))
     }
 
+    /// The device that asks is not let in, and its code is worth nothing from now on.
+    pub fn refuse_pairing(&mut self) -> Vec<Command> {
+        match self.social.security.step.clone() {
+            Some(SecurityStep::PairAllow { code, .. }) => {
+                self.security(Some(SecurityChange::PairRefuse(code)))
+            }
+            _ => vec![],
+        }
+    }
+
     pub fn older_activity(&mut self) -> Vec<Command> {
         let security = &mut self.social.security;
         if security.older_busy {
@@ -348,6 +393,14 @@ impl AppState {
             SecurityStep::OtherSessions => SecurityChange::OtherSessionsEnd,
             SecurityStep::Everywhere => SecurityChange::Everywhere,
             SecurityStep::DeleteAccount => SecurityChange::DeleteAccount(proof),
+            SecurityStep::Pair => {
+                SecurityChange::PairLook(tidy_pair_code(&text).ok_or(Msg::PairUnknown)?)
+            }
+            SecurityStep::PairAllow { code, device } => SecurityChange::PairAllow {
+                code,
+                request: device.request,
+                proof,
+            },
         }))
     }
 
@@ -373,6 +426,10 @@ impl AppState {
         if !changed {
             return vec![];
         }
+        let made = made.and_then(|done| match done {
+            SecurityDone::Refused(why) => Err(i18n::t(why).into()),
+            done => Ok(done),
+        });
         let done = match made {
             Ok(done) => done,
             Err(why) => {
@@ -388,7 +445,7 @@ impl AppState {
         self.step_security(None);
         let security = &mut self.social.security;
         match done {
-            SecurityDone::Nothing => {}
+            SecurityDone::Nothing | SecurityDone::Refused(_) => {}
             SecurityDone::Said(what) => self.say(what),
             SecurityDone::Password => self.say(Msg::PasswordChanged),
             SecurityDone::Email => self.say(Msg::EmailSent),
@@ -397,6 +454,13 @@ impl AppState {
                 security.step = Some(SecurityStep::TwoFactorConfirm);
             }
             SecurityDone::Codes(codes) => security.codes = Some(codes),
+            SecurityDone::PairAsks { code, device } => {
+                security.step = Some(SecurityStep::PairAllow { code, device });
+            }
+            SecurityDone::PairAllowed(client) => {
+                let client = super::security_view::client_name(client.as_deref());
+                self.inbox.notice = Some(i18n::tf(Msg::PairAllowed, &[("client", &client)]));
+            }
             SecurityDone::Over => return vec![Command::SignOut],
         }
         vec![]
@@ -449,6 +513,58 @@ mod tests {
             ] => change,
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn a_device_is_let_in_only_after_it_was_named_and_the_owner_has_proved_it() {
+        let mut s = state(false);
+        let answer = |s: &mut AppState, done| {
+            let generation = s.social.security.list.generation;
+            s.apply_security(generation, Ok(done), None, Ok(SecurityPage::default()))
+        };
+        s.step_security(Some(SecurityStep::Pair));
+        assert!(s.submit_security(words("", "", "", "", "BCDF")).is_empty());
+        assert!(s.social.security.refused.is_some());
+        let asked = s.submit_security(words("", "", "", "", "bcdf-ghjk"));
+        assert_eq!(*sent(&asked), SecurityChange::PairLook("BCDFGHJK".into()));
+        answer(&mut s, SecurityDone::Refused(Msg::PairUnknown));
+        assert_eq!(s.social.security.step, Some(SecurityStep::Pair));
+        assert!(s.social.security.refused.is_some());
+
+        let asks = || SecurityDone::PairAsks {
+            code: "BCDFGHJK".into(),
+            device: PairingDevice {
+                client: Some("firefox/linux".into()),
+                request: "r1".into(),
+                other_network: true,
+            },
+        };
+        s.submit_security(words("", "", "", "", "bcdfghjk"));
+        answer(&mut s, asks());
+        let form = crate::forms::security(i18n::Locale::En, &s).unwrap();
+        let hint = form.hint.unwrap();
+        assert!(hint.contains("Firefox · Linux") && hint.contains("BCDF-GHJK"));
+        assert!(hint.contains(i18n::text(i18n::Locale::En, Msg::PairOtherNetwork)));
+        assert!(
+            s.submit_security(words("", "", "", "", "")).is_empty(),
+            "no proof"
+        );
+        let refused = s.refuse_pairing();
+        assert_eq!(
+            *sent(&refused),
+            SecurityChange::PairRefuse("BCDFGHJK".into())
+        );
+        answer(&mut s, SecurityDone::Said(Msg::PairRefusedHere));
+        assert_eq!(s.social.security.step, None);
+        assert!(s.refuse_pairing().is_empty());
+
+        s.step_security(Some(SecurityStep::Pair));
+        s.submit_security(words("", "", "", "", "bcdfghjk"));
+        answer(&mut s, asks());
+        let allowed = s.submit_security(words("parola", "", "", "", ""));
+        assert!(
+            matches!(sent(&allowed), SecurityChange::PairAllow { proof, request, .. } if proof.password == "parola" && request == "r1")
+        );
     }
 
     #[test]

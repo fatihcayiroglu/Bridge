@@ -13,6 +13,7 @@ import { ApiResponseError, isNetworkFailure, safeApiErrorMessage } from './api-e
 import {
   clearOfflineSession, recordOfflineSession, tokenAccountId, unlockOfflineSession, type OfflineUser,
 } from './local-first/offline-session.ts';
+import { startPairing, stopPairing } from './pairing.ts';
 import { passwordProblem } from './password-policy.ts';
 import { registrationProblem } from './registration-rules.ts';
 import { pushTargetsForLogout } from './push-installation.ts';
@@ -935,7 +936,7 @@ export async function consumeSsoSessionHandoff(): Promise<boolean> {
 // istemcide HİÇBİR giriş noktası yoktu: girişte "şifremi unuttum" yoktu, e-postadaki
 // `/reset-password?token=…` bağlantısı API 404 JSON'una düşüyordu ve kullanıcının e-posta
 // ekleyebileceği bir yer de yoktu. Şifresini unutan herkes hesabını KAYBEDİYORDU.
-type RecoveryView = 'none' | 'forgot' | 'reset' | 'verify';
+type RecoveryView = 'none' | 'forgot' | 'reset' | 'verify' | 'pair';
 let resetToken: string | null = null;
 
 function setRecoveryView(view: RecoveryView): void {
@@ -944,19 +945,32 @@ function setRecoveryView(view: RecoveryView): void {
   show('forgot-form', view === 'forgot');
   show('reset-form', view === 'reset');
   show('verify-form', view === 'verify');
+  show('pair-form', view === 'pair');
+  el<HTMLElement>('auth-screen')?.setAttribute('data-view', view);
+  if (view !== 'pair') stopPairing();
   hideCaptcha();
   const tabs = document.querySelector<HTMLElement>('.auth-tabs');
   if (tabs) tabs.style.display = view === 'none' ? '' : 'none';
   const message = el<HTMLElement>('auth-msg');
   if (message) message.style.display = 'none';
   drawWait();
-  const focusId = view === 'forgot' ? 'f-email' : view === 'reset' ? 'rp-password' : view === 'verify' ? 'verify-title' : 'l-username';
+  const focusId = view === 'forgot' ? 'f-email' : view === 'reset' ? 'rp-password' : view === 'verify' ? 'verify-title' : view === 'pair' ? 'pair-title' : 'l-username';
   el<HTMLInputElement>(focusId)?.focus();
 }
 
 export function openForgotPassword(): void {
   switchAuthTab('login');
   setRecoveryView('forgot');
+}
+
+/** A session that another device has allowed; from here on it is a sign-in like any other. */
+function openPairing(): void {
+  setRecoveryView('pair');
+  void startPairing(async ({ token, user }) => {
+    if (typeof token !== 'string' || !isUser(user)) { showAuthMsg(t('auth_service_unavailable')); return; }
+    setRecoveryView('none');
+    await startApp(token, user);
+  });
 }
 
 function leaveRecovery(): void {
@@ -1072,6 +1086,7 @@ function bindAuthShellEvents(): void {
       case 'forgot-send': void sendResetLink(); break;
       case 'reset-save': void saveNewPassword(); break;
       case 'recovery-back': leaveRecovery(); break;
+      case 'pair': case 'pair-again': openPairing(); break;
       case 'verify-resend': void resendVerification(); break;
       case 'reveal': toggleReveal(target); break;
       case 'retry-connection': void checkConnection(); break;

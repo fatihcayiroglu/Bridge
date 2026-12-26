@@ -64,6 +64,10 @@ const DEFAULTS: Record<string, LimitConfig> = {
   twoFactor:      { max: envSafeInt('RL_2FA_MAX', 5),   windowMs: envSafeInt('RL_2FA_WIN', 300_000) },
   passwordReset:  { max: envSafeInt('RL_PWRESET_MAX', 10),  windowMs: envSafeInt('RL_PWRESET_WIN', 300_000) },
   webauthn:       { max: envSafeInt('RL_WEBAUTHN_MAX', 20), windowMs: envSafeInt('RL_WEBAUTHN_WIN', 300_000) },
+  // Pairing a device: one try asks every two seconds, for two minutes at most.
+  pairBegin:      { max: envSafeInt('RL_PAIR_BEGIN_MAX', 10), windowMs: envSafeInt('RL_PAIR_BEGIN_WIN', 300_000) },
+  pairCollect:    { max: envSafeInt('RL_PAIR_COLLECT_MAX', 120), windowMs: envSafeInt('RL_PAIR_COLLECT_WIN', 60_000) },
+  pairAnswer:     { max: envSafeInt('RL_PAIR_ANSWER_MAX', 20), windowMs: envSafeInt('RL_PAIR_ANSWER_WIN', 300_000) },
   dm:             { max: envSafeInt('RL_DM_MAX', 20),  windowMs: envSafeInt('RL_DM_WIN', 60_000)  },
   // As fast as readable direct messages over the socket (`dm:send`, 10 in 10 seconds).
   e2ee:           { max: envSafeInt('RL_E2EE_MAX', 60), windowMs: envSafeInt('RL_E2EE_WIN', 60_000) },
@@ -581,11 +585,14 @@ export const limits = {
   twoFactor:      _ip('twoFactor'),
   passwordReset:  _ip('passwordReset'),
   webauthn:       _ip('webauthn'),
+  pairBegin:      _ip('pairBegin'),
+  pairCollect:    _ip('pairCollect'),
   email:          _ip('email'),
   invite:         _ip('invite'),
 
   // User-only: kişisel kota, VPN arkasındaki kullanıcılar sorunsuz erişsin
   upload:         _u('upload'),
+  pairAnswer:     _u('pairAnswer'),
   uploadChunk:    _u('uploadChunk'),
   messages:       _u('messages'),
   react:          _u('react'),

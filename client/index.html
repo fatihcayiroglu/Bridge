@@ -144,6 +144,7 @@
     <div id="captcha-widget-wrap" role="group" aria-labelledby="captcha-label" hidden><p class="auth-note" id="captcha-label" data-i18n="captcha_prove_human">Verify that you are not a bot</p><div id="captcha-widget"></div></div>
     <div id="login-form" role="tabpanel" aria-labelledby="auth-tab-login">
       <form id="login-credentials" novalidate>
+        <p class="auth-help" id="pair-scanned" data-i18n="pair_sign_in_first" data-testid="pair-scanned" hidden>Sign in here first; then you can let the other device in.</p>
         <div class="form-group"><label for="l-username" data-i18n="username">Username</label><input type="text" id="l-username" name="username" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" data-auth-enter="login" aria-describedby="auth-msg"></div>
         <div class="form-group"><label for="l-password" data-i18n="password">Password</label><div class="auth-secret"><input type="password" id="l-password" name="password" autocomplete="current-password" data-auth-enter="login" aria-describedby="l-password-caps auth-msg"><button type="button" class="auth-reveal" data-auth-action="reveal" aria-controls="l-password" aria-pressed="false" data-i18n-aria-label="auth_show_password" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/><path class="auth-eye-off" d="M4 4l16 16"/></svg></button></div>
         <div class="auth-below"><p class="auth-caps" id="l-password-caps" role="status" hidden data-i18n="auth_caps_lock">Caps Lock is on</p>
@@ -154,6 +155,7 @@
           <div class="auth-divider"><span data-i18n="auth_divider_or">or</span></div>
           <button type="button" class="btn btn-secondary passkey-btn" data-auth-action="passkey-login" aria-describedby="passkey-login-help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="4.500"/><path d="M8 13.500V21M8 17.500h3M12.500 9H21v3.500M17 9v2.500"/></svg><span data-i18n="passkey_sign_in">Sign in with a passkey</span></button>
           <p class="auth-note" id="passkey-login-help" data-i18n="passkey_login_title">Fingerprint, face recognition or a security key</p>
+          <button type="button" class="auth-link auth-pair" data-auth-action="pair" data-i18n="pair_open" data-testid="pair-open">Sign in with another device</button>
         </div>
       </form>
       <form id="twofactor-login-form" style="display:none" novalidate>
@@ -173,6 +175,16 @@
       <h2 class="auth-title" id="verify-title" tabindex="-1" data-i18n="auth_check_mail_title">Check your email</h2>
       <p class="auth-help" id="verify-text"></p>
       <button type="button" class="btn btn-primary" data-auth-action="verify-resend" data-i18n="sec_recovery_resend">Resend the link</button>
+      <button type="button" class="btn btn-secondary" data-auth-action="recovery-back" data-i18n="back">Back</button>
+    </div>
+    <div id="pair-form" class="auth-recovery" style="display:none">
+      <h2 class="auth-title" id="pair-title" tabindex="-1" data-i18n="pair_title">Sign in with another device</h2>
+      <p class="auth-help" data-i18n="pair_help">On a device where you are signed in, scan this with the camera, or type the code under Settings › Security. Then allow it there.</p>
+      <div class="pair-squares" id="pair-squares"></div>
+      <p class="pair-code" id="pair-code" data-testid="pair-code"></p>
+      <p class="auth-note" id="pair-left" role="timer" data-testid="pair-left"></p>
+      <p class="auth-note" id="pair-state" role="status" data-testid="pair-state"></p>
+      <button type="button" class="btn btn-primary" id="pair-again" data-auth-action="pair-again" data-i18n="pair_again" hidden>New code</button>
       <button type="button" class="btn btn-secondary" data-auth-action="recovery-back" data-i18n="back">Back</button>
     </div>
     <form id="reset-form" class="auth-recovery" style="display:none" novalidate>

@@ -105,6 +105,7 @@ pub(super) fn activity_name(kind: &str) -> Option<Msg> {
         "sign_in_new" => Msg::ActivitySignInNew,
         "token_reuse" => Msg::ActivityTokenReuse,
         "many_failed_sign_ins" => Msg::ActivityManyFailed,
+        "device_paired" => Msg::ActivityDevicePaired,
         "password_leaked" => Msg::ActivityPasswordLeaked,
         "recovery_email_changed" => Msg::ActivityRecoveryEmail,
         "session_ended" => Msg::ActivitySessionEnded,
@@ -269,7 +270,11 @@ impl ClientView {
                 row.child(self.step_button("password", Msg::PasswordChange, "", step, cx))
             })
             .child(out)
-            .child(self.step_button("everywhere", Msg::SignOutEverywhere, "", all, cx));
+            .child(self.step_button("everywhere", Msg::SignOutEverywhere, "", all, cx))
+            .when(own, |row| {
+                let step = SecurityStep::Pair;
+                row.child(self.step_button("pair", Msg::PairEnter, "", step, cx))
+            });
         let gone = own.then(|| {
             let name = t(Msg::AccountDelete);
             let look = kit::button(name, kit::Look::Danger);

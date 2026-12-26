@@ -9,6 +9,8 @@
   overflow-y: auto;
   background: var(--bg-1); z-index: 999;
 }
+/* On a very large window everything here grows together, or it would be a stamp in the middle of it. */
+.auth-screen > :is(.auth-card, .auth-prefs) { zoom: var(--large-window); }
 /* One quiet glow and the cables of a bridge. Nothing here moves and nothing is blurred: soft discs
    under `filter: blur()` once cost Android emulators 1.9 s of stalls per page (#209, SF04). */
 .auth-bg { position: fixed; inset: 0; overflow: hidden; pointer-events: none; color: var(--brand);
@@ -19,7 +21,7 @@
   background: var(--bg-3); border: 1px solid var(--border-strong, var(--border));
   border-radius: var(--radius-modal); padding: 32px 36px 28px; width: min(420px, 100%);
   /* Hung from above, not centred: a message or a field more makes it longer and moves nothing that was there. */
-  margin: max(0px, calc(50vh - 350px)) auto auto;
+  margin: max(0px, calc(50vh / var(--large-window) - 350px)) auto auto;
   position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.06), 0 10px 28px rgba(0,0,0,0.12);
   animation: authIn 0.2s var(--ease-out);
 }
@@ -128,6 +130,20 @@
 .auth-link:hover { text-decoration: underline; text-underline-offset: 2px; }
 .auth-help { margin: 0 0 16px; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 
+.auth-pair { margin: 10px auto 0; text-align: center; }
+.auth-pair, #pair-scanned { overflow-wrap: anywhere; }
+/* White in every theme: a camera looks for dark on light. As large as the window allows, never below 164 px, and every
+   square is a whole number of pixels where the browser can round. The light border is part of the picture. */
+.pair-squares { --qr-room: clamp(164px, min(60vw, 100dvh - 400px), calc(256px * var(--large-window))); zoom: calc(1 / var(--large-window)); width: var(--qr-room); margin: 0 auto; aspect-ratio: 1; border-radius: var(--r-md); background: var(--qr-light); overflow: hidden; forced-color-adjust: none; }
+@supports (width: round(down, 10px, 3px)) { .pair-squares { width: round(down, var(--qr-room), calc(var(--qr-count, 41) * 1px)); } }
+.pair-squares svg { display: block; width: 100%; height: 100%; fill: var(--qr-dark); }
+#pair-form[data-state="over"] .pair-squares { opacity: 0.12; }
+.pair-code { min-height: 32px; margin: 8px 0 0; color: var(--text-primary); font-family: var(--font-mono); font-size: 22px; font-weight: 600; letter-spacing: 0.12em; line-height: 32px; text-align: center; user-select: all; }
+#pair-left { min-height: 18px; margin: 0; font-variant-numeric: tabular-nums; }
+#pair-state { min-height: 18px; margin: 0 0 12px; }
+#pair-form[data-state="lost"] #pair-state { color: var(--danger-text); }
+#pair-again[hidden] { display: none; }
+
 .auth-connection { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 16px; padding: 10px 14px; border: 1px solid var(--yellow); border-radius: var(--r-md); background: var(--yellow-bg); color: var(--text-primary); font-size: 13px; line-height: 1.4; }
 .auth-connection[hidden] { display: none; }
 .auth-connection .auth-link { margin: 0 0 0 auto; }
@@ -135,7 +151,8 @@
 /* Before anybody has signed in: the language and the theme of this browser. */
 .auth-prefs { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; }
 .auth-pref { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 12px; }
-.auth-screen .auth-pref select { height: 36px; max-width: 160px; padding: 0 8px; background: var(--bg-3); color: var(--text-primary); border: 1px solid var(--border-strong, var(--border)); border-radius: var(--r-sm-p); font: inherit; font-size: 13px; cursor: pointer; }
+/* The arrow is drawn here: every engine has one of its own, in another place. */
+.auth-screen .auth-pref select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-repeat: no-repeat; background-position: right 15px center, right 10px center; background-size: 5px 5px; text-overflow: ellipsis; height: 36px; max-width: 160px; padding: 0 28px 0 10px; background-color: var(--bg-3); color: var(--text-primary); border: 1px solid var(--border-strong, var(--border)); border-radius: var(--r-sm-p); font: inherit; font-size: 13px; cursor: pointer; }
 
 /* P1 responsive polish — authentication must remain usable on narrow phones,
    landscape keyboards and reduced-motion environments without a horizontal
@@ -170,6 +187,36 @@
   .auth-logo svg { width: 32px; height: 32px; }
   .auth-brand h1 { font-size: 20px; }
   .auth-brand p { margin-top: 0; }
+}
+
+/* The code for another device: on low windows it needs the room of the mark. Language and theme stay in reach below it; each
+   says by itself what it is, so their labels are only read out. */
+@media (max-height: 760px), (max-width: 560px) and (max-height: 860px) {
+  .auth-screen[data-view="pair"] .auth-brand { display: none; }
+  .auth-screen[data-view="pair"] .auth-help { margin-bottom: 8px; line-height: 1.4; }
+}
+@media (max-height: 640px) {
+  .auth-screen[data-view="pair"] { gap: 6px; padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .auth-screen[data-view="pair"] .auth-card { padding: 12px 16px; }
+  .auth-screen[data-view="pair"] .auth-title { margin-bottom: 4px; font-size: 16px; line-height: 1.25; }
+  .auth-screen[data-view="pair"] .pair-code { margin-top: 4px; min-height: 28px; line-height: 28px; }
+  .auth-screen[data-view="pair"] #pair-state { margin-bottom: 6px; }
+  .auth-screen[data-view="pair"] .auth-prefs { flex-wrap: nowrap; width: min(420px, 100%); }
+  .auth-screen[data-view="pair"] .auth-pref { flex: 1 1 0; min-width: 0; }
+  .auth-screen[data-view="pair"] .auth-pref span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .auth-screen[data-view="pair"] .auth-pref select { width: 100%; max-width: none; }
+}
+/* Lying phones: the code on one side, what to do on the other. */
+@media (max-height: 520px) and (min-width: 520px) {
+  .auth-screen[data-view="pair"] .auth-card { width: min(720px, 100%); }
+  #pair-form { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; column-gap: 20px; }
+  #pair-form > * { grid-column: 2; }
+  #pair-form > .pair-squares { --qr-room: clamp(164px, 100dvh - 176px, 256px); grid-column: 1; grid-row: 1 / span 5; }
+  #pair-form > .pair-code { grid-column: 1; grid-row: 6; }
+  #pair-form > #pair-left { grid-column: 1; grid-row: 7; }
+  #pair-form > #pair-state { text-align: left; }
+  #pair-form > #pair-again { grid-row: 4; margin-bottom: 6px; }
+  #pair-form > .btn-secondary { grid-row: 6 / span 2; align-self: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {

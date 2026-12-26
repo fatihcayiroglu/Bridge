@@ -4883,3 +4883,183 @@ In Turkish, as it was given.
 > Maintain performance targets, zero compilation errors and zero Clippy warnings.
 > Commit and push verified improvements to feat/p7-p10-continuation.
 > After completing these refinements, continue the approved P7–P10 roadmap autonomously. Do not expand the current feature scope or stop after this milestone.
+
+## 32. QR pairing and cross-device sign-in (2026-12-26)
+
+> Complete the remaining Bridge QR-based device pairing and cross-device authentication refinements.
+>
+> 1. Responsive interface
+>
+> * Fix vertical overflow observed at 320 px width in the Russian AMOLED layout.
+> * Keep navigation, cancellation and confirmation controls accessible on small screens.
+> * Support viewport widths of 320, 360, 390, 480, 720, 1080 and 1280 pixels, as well as larger desktop layouts.
+> * Dynamically size QR codes without compromising scan reliability.
+> * Preserve QR contrast and quiet zones across all themes.
+> * Handle virtual keyboards, safe-area insets and landscape orientation.
+> * Maintain consistent spacing, typography and accessibility.
+>
+> 2. Localization
+>
+> * Verify all ten supported languages: Turkish, English, German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese.
+> * Fix clipping, overflow, incorrect translations and untranslated strings.
+> * Test long German and Russian text and CJK font rendering.
+> * Preserve translation-key and placeholder parity.
+> * Extend actual interface tests beyond Turkish and English.
+>
+> 3. Pairing experience
+>
+> * Display a live countdown based on server-authoritative expiration.
+> * Clearly communicate waiting, approved, rejected, expired and disconnected states.
+> * Allow secure regeneration of expired codes while invalidating previous challenges.
+> * Provide clear cancellation and recovery behavior.
+> * Prevent duplicate submissions and repeated pairing requests.
+>
+> 4. Security
+>
+> * Require explicit approval from an authenticated source device.
+> * Display sufficient information about the requesting device before approval.
+> * Bind authorization to the intended pairing session.
+> * Enforce short-lived, single-use challenges and replay protection.
+> * Prevent unauthorized session transfer, QR phishing, approval races and brute-force attempts.
+> * Require step-up authentication according to existing security policy.
+> * Never transfer reusable credentials or expose secrets in logs, URLs or test screenshots.
+> * Preserve immediate session revocation.
+> * Keep all authorization decisions server-authoritative.
+>
+> 5. Functional verification
+>
+> * Test genuine pairing between two independent authenticated device contexts.
+> * Test cross-browser compatibility and native Rust/GPUI integration wherever applicable.
+> * Test invalid, expired, reused, cancelled and concurrently approved challenges.
+> * Test slow networks, disconnected devices and server restarts.
+> * Verify that unauthorized clients cannot claim another device's pending session.
+> * Capture reproducible evidence across supported languages, themes and viewport sizes.
+>
+> Never weaken authentication or rate-limiting protections to make tests pass.
+>
+> 6. Continue development
+>
+> * Audit existing implementations before adding anything.
+> * Preserve the current feature-scope freeze.
+> * Maintain zero compilation errors and Clippy warnings.
+> * Manage disk space by cleaning only unused, regenerable build artifacts.
+> * Commit and push verified changes to feat/p7-p10-continuation.
+> * Update the requirements matrix and handoff documents.
+>
+> After completing these refinements, immediately resume all outstanding approved P7–P10 requirements autonomously. Do not introduce unrelated features or stop after this milestone.
+
+## 33. Final refinements of the QR pairing (2026-12-26)
+
+> Complete the final QR device-pairing refinements based on the latest visual test matrix.
+>
+> 1. Fix localization contamination — high priority
+>
+> The screenshots show incorrect languages in the live countdown:
+>
+> * German screens displaying English countdown text.
+> * Russian screens displaying Portuguese countdown text.
+> * Japanese screens displaying Russian countdown text.
+>
+> Investigate the root cause, including shared locale state, asynchronous translation loading, stale closures, timer callbacks, concurrent browser contexts and test isolation.
+>
+> * Ensure every countdown uses its own active locale.
+> * Verify live language switching without restarting the countdown.
+> * Prevent cross-session and cross-context locale contamination.
+> * Test all ten supported languages.
+> * Add regression tests for concurrent authentication flows using different languages.
+> * Preserve complete translation-key and placeholder parity.
+>
+> Do not merely replace the incorrect strings. Resolve the underlying state-management defect.
+>
+> 2. Finish responsive layout
+>
+> * Fix clipped controls at 320×568 and 568×320.
+> * Keep Back, language selection and theme selection accessible.
+> * Handle portrait and landscape layouts independently.
+> * Preserve QR readability and adequate quiet zones.
+> * Prevent horizontal overflow and unintended vertical clipping.
+> * Test enlarged text, safe areas and virtual keyboards.
+> * Keep all security instructions readable.
+>
+> 3. Refine confirmation dialogs
+>
+> * Standardize button dimensions, spacing, alignment and colors.
+> * Maintain clear distinction between approval and rejection.
+> * Keep rejection accessible and make accidental approval difficult.
+> * Preserve device identification, confirmation codes and phishing warnings.
+> * Verify keyboard navigation, focus trapping and screen-reader accessibility.
+> * Maintain consistency across every supported theme.
+>
+> 4. Verify actual functionality
+>
+> * Extend regression tests across Chromium, Firefox and WebKit.
+> * Verify all ten languages and supported themes.
+> * Test simultaneous pairing requests with different locale settings.
+> * Verify expiration, cancellation, approval, rejection and replay protection.
+> * Test genuine cross-device authentication.
+> * Capture updated screenshots without exposing live authentication credentials.
+>
+> 5. Final acceptance and continuation
+>
+> * Fix root causes rather than suppressing symptoms.
+> * Never weaken security controls or tests.
+> * Preserve zero compilation errors and Clippy warnings.
+> * Maintain existing performance targets.
+> * Commit and push verified improvements.
+> * Update the master requirements matrix and development handoff.
+>
+> Keep the current feature scope frozen. Do not add unrelated features or repeatedly redesign completed screens.
+> After resolving these remaining defects, immediately resume the outstanding P7–P10 roadmap autonomously.
+
+## 34. QR kodlu ve cihazlar arası giriş (2026-12-26)
+
+> Bridge'in QR kodlu ve cihazlar arası güvenli giriş sistemini mevcut ekran görüntülerindeki eksiklikleri esas alarak iyileştir.
+>
+> 1. Dil ve yerelleştirme
+>
+> * Kodun süresinin dolması, bağlantı hatası, reddedilme, iptal ve bekleme dahil bütün durum mesajlarını desteklenen dillere çevir.
+> * İngilizceye düşen çevrilmemiş metinleri tespit et.
+> * Uzun Almanca ve Rusça metinlerin, Japonca ve Çince karakterlerin arayüzde taşmasını engelle.
+> * Bütün desteklenen dillerde eksik çeviri anahtarı denetimi yap.
+>
+> 2. Tema sistemi
+>
+> * AMOLED seçiliyken WebKit'te açık tema görünmesi sorununu düzelt.
+> * Light, Dark, Midnight, Aurora, AMOLED ve System temalarını bütün tarayıcılarda tutarlı çalıştır.
+> * Sistem temasındaki değişiklikleri anlık uygula.
+> * Kontrast, okunabilirlik ve tema geçişlerini denetle.
+>
+> 3. Responsive tasarım
+>
+> * 320 piksel genişlikten 8K ekranlara kadar uyumlu tasarım sağla.
+> * Yatay ve dikey ekran yönelimlerini destekle.
+> * Kartların kırpılmasını, metin taşmalarını ve gereksiz boşlukları engelle.
+> * Büyük ekranlarda kartların gereğinden küçük görünmesini düzelt.
+> * QR kodunun okunabilirliğini ve taranabilirliğini koru.
+> * %100–200 tarayıcı yakınlaştırmasında arayüzü test et.
+>
+> 4. Görsel tutarlılık
+>
+> * Chromium, Firefox ve WebKit arasındaki istenmeyen tasarım farklılıklarını gider.
+> * Kartları, düğmeleri, yazı tiplerini, kenar boşluklarını ve açılır menüleri ortak tasarım sistemiyle uyumlu hâle getir.
+> * Cihaz onaylama ekranında risk uyarısını ve onay düğmelerini görsel olarak ayrıştır.
+> * Erişilebilirlik, klavye navigasyonu ve ekran okuyucu desteğini denetle.
+>
+> 5. Güvenlik ve işlevsellik
+>
+> * QR kodlarının tek kullanımlık olmasını, süre aşımını ve tekrar kullanım korumasını doğrula.
+> * Onaylanan cihazın doğru oturumla eşleşmesini sağla.
+> * Sahte, değiştirilmiş veya süresi dolmuş giriş isteklerini reddet.
+> * Eş zamanlı giriş isteklerini, ağ kesintilerini, reddedilmeyi ve yeniden bağlanmayı test et.
+> * Mevcut güvenlik mekanizmalarını gevşetme.
+>
+> 6. Doğrulama
+>
+> * Bütün desteklenen diller, temalar, ekran boyutları ve tarayıcılar için otomatik görsel regresyon matrisi oluştur.
+> * Ekran görüntülerini yalnızca üretmekle kalma; taşma, kırpılma, yanlış tema, eksik çeviri ve kontrast sorunlarını da otomatik denetle.
+> * Mevcut işlevleri bozma ve testleri devre dışı bırakma.
+> * Bütün uygulanabilir eksikleri tek geliştirme paketi içinde tamamla.
+> * Paket sonunda kapsamlı testleri ve CI doğrulamasını gerçekleştir.
+> * Sıfır açıklanamayan hata ve uyarı hedefini koru.
+>
+> Yalnızca yukarıdaki sorunlarla sınırlı kalma. İnceleme sırasında tespit ettiğin diğer tasarım, erişilebilirlik, performans ve güvenlik eksikliklerini de düzelt. Rutin kararlar için yeniden onay bekleme.

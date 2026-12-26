@@ -86,6 +86,7 @@ type ActionSpec = { scope: StepUpScope; when: 'always' | 'burst'; why: string };
 export const STEP_UP_ACTIONS = Object.freeze({
   'email.change': { scope: 'account-security', when: 'always', why: 'Your recovery e-mail controls password reset, so changing it needs a fresh proof.' },
   'passkey.add': { scope: 'account-security', when: 'always', why: 'A new passkey is a permanent way to sign in to your account.' },
+  'device.pair': { scope: 'account-security', when: 'always', why: 'The other device will be signed in to your account.' },
   'passkey.remove': { scope: 'account-security', when: 'always', why: 'Removing a passkey can lock you out of your account.' },
   'two_factor.enable': { scope: 'account-security', when: 'always', why: 'Turning on two-factor sign-in with an unknown authenticator would lock you out.' },
   'two_factor.disable': { scope: 'account-security', when: 'always', why: 'Turning off two-factor sign-in removes your second factor.' },

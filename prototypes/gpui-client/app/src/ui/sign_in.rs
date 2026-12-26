@@ -2,7 +2,7 @@
 //! server it goes to, and language and theme, which somebody needs before they can read the rest.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use gpui::{
     Bounds, ClickEvent, Context, Entity, FocusHandle, Focusable, IntoElement,
@@ -14,7 +14,7 @@ use crate::forms::{self, Button, Field, Form, Line};
 use crate::i18n::{self, Locale, Msg};
 use crate::icons::{self, Icon};
 use crate::press::Press;
-use crate::state::{Command, SignIn};
+use crate::state::{Command, Pairing, SignIn};
 use crate::theme::{self, Theme};
 use crate::{a11y, kept, kit};
 
@@ -42,6 +42,42 @@ fn clock(seconds: u64) -> String {
     match h {
         0 => format!("{m}:{s:02}"),
         _ => format!("{h}:{m:02}:{s:02}"),
+    }
+}
+
+/// How large a code for cameras is drawn, with the white around it.
+const SQUARES: f32 = 208.;
+/// The white that belongs to the code, in squares on each side.
+const QUIET: usize = 4;
+/// The largest code there is.
+const MOST_ROWS: usize = 177;
+
+/// Whole pixels for every square, so that no edge is blurred.
+fn draw_squares(rows: &[String], bounds: Bounds<Pixels>, window: &mut Window) {
+    let count = rows.len();
+    if count == 0 || count > MOST_ROWS {
+        return;
+    }
+    window.paint_quad(gpui::fill(bounds, gpui::white()));
+    let scale = window.scale_factor();
+    let whole = (f32::from(bounds.size.width) * scale / (count + 2 * QUIET) as f32).floor();
+    let one = whole / scale;
+    let rest = (f32::from(bounds.size.width) - one * count as f32) / 2.;
+    let at = |n: usize, from: Pixels| {
+        px((f32::from(from) * scale + rest * scale).round() / scale + one * n as f32)
+    };
+    for (y, row) in rows.iter().enumerate() {
+        let dark = row.as_bytes();
+        let mut x = 0;
+        while x < dark.len().min(count) {
+            let run = dark[x..].iter().take_while(|c| **c == b'1').count();
+            if run > 0 {
+                let corner = point(at(x, bounds.left()), at(y, bounds.top()));
+                let size = gpui::size(px(one * run as f32), px(one));
+                window.paint_quad(gpui::fill(Bounds::new(corner, size), gpui::black()));
+            }
+            x += run.max(1);
+        }
     }
 }
 
@@ -147,41 +183,73 @@ impl ClientView {
         let form = forms::current(i18n::locale(), &self.state);
         let waits = self.state.sign_in == SignIn::Pending;
         match self.state.sign_in {
-            SignIn::Credentials { .. } => self.sign_in.code = false,
+            SignIn::Credentials { .. } | SignIn::Pairing(_) => self.sign_in.code = false,
             SignIn::TwoFactor { .. } => self.sign_in.code = true,
             _ => {}
         }
         self.keep_sign_in_focus(form.as_ref(), window, cx);
         self.begin_presses();
+        let pairing = match &self.state.sign_in {
+            SignIn::Pairing(pairing) => Some(pairing.clone()),
+            _ => None,
+        };
+        let pairs = pairing.is_some();
         let fields: &[Field] = match self.sign_in.code {
             true => &[Field::Code],
             false => &[Field::User, Field::Password],
         };
         let high = f32::from(window.viewport_size().height);
+        let across = f32::from(window.viewport_size().width);
+        // The code needs the room of the mark on low windows, and on those that are wide as well it
+        // stands beside the words. So the way back is seen without scrolling.
+        let low = pairs && high < 740.;
+        let beside = low && high < 520. && across >= 520.;
+        // Said outright: from a largest width the height would be that of the wider card.
+        let wide = (across * 0.94).min(if beside { 680. } else { 420. });
         // From above, not in the middle: what is added makes it longer and moves nothing.
-        let above = ((high - 600.) / 2.).max(16.);
+        let above = ((high - 600.) / 2.).max(if low { 8. } else { 16. });
+        let parts = pairing.as_ref().map(|pairing| {
+            let room = if beside { high - 150. } else { high - 400. };
+            self.pairing_code(pairing, room.clamp(164., SQUARES))
+        });
+        let (code, words) = parts.unwrap_or_default();
         let card = div()
             .flex_none()
-            .w(px(420.))
-            .max_w(gpui::relative(0.94))
+            .w(px(wide))
             .mt(px(above))
-            .mb_4()
-            .p_6()
+            .mb(px(if low { 8. } else { 16. }))
+            .p(px(if low { 14. } else { 24. }))
             .flex()
-            .flex_col()
             .gap_4()
             .bg(theme::rgb(theme::PANEL))
             .border(kit::line().max(px(1.)))
             .border_color(theme::rgb(theme::EDGE))
-            .rounded(kit::corner(kit::CARD))
-            .child(self.sign_in_brand())
-            .children(form.as_ref().map(|form| self.sign_in_server(form, cx)))
-            .child(self.sign_in_fields(fields, waits, window, cx))
+            .rounded(kit::corner(kit::CARD));
+        let mut column = div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .gap(px(if low { 8. } else { 16. }))
+            .children((!low).then(|| self.sign_in_brand()))
+            .children(words);
+        let mut left = None;
+        match (pairs, beside) {
+            (true, true) => left = code,
+            (true, false) => column = column.children(code),
+            (false, _) => {
+                column = column
+                    .children(form.as_ref().map(|form| self.sign_in_server(form, cx)))
+                    .child(self.sign_in_fields(fields, waits, window, cx));
+            }
+        }
+        let column = column
             .child(self.sign_in_buttons(form.as_ref(), waits, cx))
-            .when(!self.sign_in.code, |d| {
+            .when(!self.sign_in.code && !pairs, |d| {
                 d.children(self.sign_in_elsewhere(cx))
             })
             .child(self.sign_in_choices(cx));
+        let card = card.children(left).child(column);
         let this: Entity<Self> = cx.entity();
         div()
             .id("sign-in-view")
@@ -247,6 +315,8 @@ impl ClientView {
             .bg(theme::rgb(theme::CHOSEN))
             .child(icons::mark(36., theme::rgb(theme::STRONG)));
         let words = div()
+            .flex_1()
+            .min_w_0()
             .child(kit::headline(kit::title("Bridge")).text_size(kit::text(kit::HEADLINE)))
             .child(kit::quiet(i18n::t(Msg::SignInTagline)));
         div().flex().items_center().gap_4().child(mark).child(words)
@@ -418,7 +488,9 @@ impl ClientView {
                 let on = view.update(cx, |v, cx| {
                     v.state.end_sign_in_wait();
                     cx.notify();
-                    v.state.sign_in_wait.is_some()
+                    // A code for another device has its time as well.
+                    let pairs = matches!(&v.state.sign_in, SignIn::Pairing(p) if p.until.is_some());
+                    v.state.sign_in_wait.is_some() || pairs
                 });
                 if !on.unwrap_or(false) {
                     return;
@@ -443,7 +515,69 @@ impl ClientView {
             self.press(look, press, cx, move |_, _, cx| cx.open_url(&page))
         });
         let row = div().flex().flex_wrap().justify_between().gap_2();
-        Some(row.text_size(kit::text(kit::LABEL)).children(links))
+        let pair = (self.state.sign_in != SignIn::Pending).then(|| {
+            let name = i18n::t(Msg::PairOpen);
+            let look = kit::button(name, kit::Look::Soft).w_full().justify_center();
+            let press = Press::new("sign-in-pair", name);
+            self.press(look, press, cx, |v, _, cx| v.pair_device(cx))
+        });
+        let row = row.text_size(kit::text(kit::LABEL)).children(links);
+        Some(div().flex().flex_col().gap_2().children(pair).child(row))
+    }
+
+    /// The code with which a device that is signed in lets this one in, and what to do with it.
+    fn pairing_code(&self, pairing: &Pairing, size: f32) -> (Option<gpui::Div>, Option<gpui::Div>) {
+        let note = |words: Msg| {
+            div()
+                .text_size(kit::text(kit::LABEL))
+                .text_color(theme::rgb(theme::MUTED))
+                .child(i18n::t(words))
+        };
+        let all = div()
+            .relative()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(kit::headline(kit::title(i18n::t(Msg::PairOpen))))
+            .child(note(Msg::PairHelp))
+            .child(a11y::track(forms::FORM.0, &self.bounds));
+        let Some((code, rows)) = &pairing.shown else {
+            let gets = pairing.error.is_none();
+            return (
+                None,
+                Some(all.when(gets, |d| d.child(note(Msg::PairGetting)))),
+            );
+        };
+        let rows = rows.clone();
+        // Dark on white in every theme: a camera needs it so.
+        let squares = canvas(
+            |_, _, _| {},
+            move |bounds, _, window, _| draw_squares(&rows, bounds, window),
+        );
+        let code = div()
+            .flex_none()
+            .max_w_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap_1()
+            .child(squares.size(px(size)))
+            .child(kit::strong(code.clone()).text_size(kit::text(kit::HEADLINE)))
+            .children(pairing.left(SystemTime::now()).map(|left| {
+                let time = clock(left);
+                div()
+                    .text_size(kit::text(kit::LABEL))
+                    .child(i18n::tf(Msg::AuthWaitLeft, &[("time", &time)]))
+            }))
+            .child(
+                match pairing.lost {
+                    true => note(Msg::PairLost).text_color(theme::rgb(theme::BAD)),
+                    false => note(Msg::PairWaiting),
+                }
+                .max_w(px(size + 90.))
+                .text_center(),
+            );
+        (Some(code), Some(all))
     }
 
     fn sign_in_choices(&self, cx: &Context<Self>) -> gpui::Div {
@@ -517,7 +651,6 @@ mod tests {
     use super::*;
     use crate::state::{NetEvent, SignInWait};
     use gpui::{TestAppContext, VisualTestContext};
-    use std::time::SystemTime;
 
     fn shown(cx: &mut TestAppContext) -> (Entity<ClientView>, &mut VisualTestContext) {
         cx.update(super::super::bind_keys);
@@ -538,6 +671,63 @@ mod tests {
         let done = cx.update(|window, cx| view.update(cx, |v, cx| v.press_named(key, window, cx)));
         cx.run_until_parked();
         done
+    }
+
+    #[gpui::test]
+    fn another_device_can_let_this_one_in(cx: &mut TestAppContext) {
+        let (view, cx) = shown(cx);
+        assert!(press(&view, cx, "sign-in-pair"));
+        let form = |cx: &mut VisualTestContext| {
+            view.read_with(cx, |v, _| forms::current(Locale::En, &v.state).unwrap())
+        };
+        assert_eq!(form(cx).buttons, [Button::Back]);
+        assert!(!press(&view, cx, "sign-in-pair"), "it is under way");
+        let tell = |cx: &mut VisualTestContext, pairing| {
+            view.update(cx, |v, cx| {
+                v.on_net_event(NetEvent::Pairing(pairing), cx);
+                cx.notify();
+            });
+            cx.run_until_parked();
+        };
+        let shown = Some((
+            "BCDF-GHJK".into(),
+            vec!["101".into(), "010".into(), "1é".into()],
+        ));
+        let until = Some(SystemTime::now() + Duration::from_secs(90));
+        let code = |lost| Pairing {
+            shown: shown.clone(),
+            until,
+            lost,
+            error: None,
+        };
+        tell(cx, code(false));
+        let hint = form(cx).hint.unwrap();
+        assert!(hint.contains("BCDF-GHJK"), "read aloud too");
+        view.read_with(cx, |v, _| assert!(v.sign_in.counting.is_some()));
+        tell(cx, code(true));
+        let lost = i18n::text(Locale::En, Msg::PairLost);
+        assert!(form(cx).hint.unwrap().contains(lost));
+        let over = Pairing {
+            error: Some(Msg::PairOver.into()),
+            ..Pairing::default()
+        };
+        tell(cx, over);
+        assert_eq!(form(cx).buttons, [Button::PairAgain, Button::Back]);
+        // Why it is over is read in whatever language is chosen after it was said.
+        for l in Locale::ALL {
+            let said = view.read_with(cx, |v, _| forms::current(l, &v.state).unwrap().error);
+            assert_eq!(said.as_deref(), Some(i18n::text(l, Msg::PairOver)));
+        }
+        view.update(cx, |v, cx| v.press_form_button(Button::PairAgain, cx));
+        view.read_with(cx, |v, _| {
+            assert_eq!(v.state.sign_in, SignIn::Pairing(Pairing::default()));
+        });
+        view.update(cx, |v, cx| v.press_form_button(Button::Back, cx));
+        // What comes too late brings nobody back to the code.
+        tell(cx, Pairing::default());
+        view.read_with(cx, |v, _| {
+            assert_eq!(v.state.sign_in, SignIn::Credentials { error: None });
+        });
     }
 
     #[gpui::test]

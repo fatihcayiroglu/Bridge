@@ -174,10 +174,17 @@ function onNodeKeyDown(this: HTMLElement, e: KeyboardEvent): void {
   const inside = this.contains(active);
 
   if (e.shiftKey) {
-    if (active === first || !inside) { e.preventDefault(); last.focus(); }
+    if (active === first || !inside) { e.preventDefault(); last.focus(); return; }
   } else {
-    if (active === last || !inside) { e.preventDefault(); first.focus(); }
+    if (active === last || !inside) { e.preventDefault(); first.focus(); return; }
   }
+  // In between the browser's own order counts. But Safari goes past buttons and links unless the person turned that on, and from
+  // there out of the window: no focusin comes, so the guard below would not see it. Then the next one gets the focus.
+  const next = focusable[focusable.indexOf(active as HTMLElement) + (e.shiftKey ? -1 : 1)];
+  setTimeout(() => {
+    if (stack[stack.length - 1] !== top || !this.isConnected || this.contains(document.activeElement)) return;
+    if (next?.isConnected) next.focus(); else focusInside(top);
+  }, 0);
 }
 
 function activate(inst: TrapInstance): void {

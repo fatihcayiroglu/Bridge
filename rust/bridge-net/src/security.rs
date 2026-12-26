@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use crate::rest::{Api, url_encode};
 use crate::{ApiError, Result};
 
-const ACCOUNT: &str = "account-security";
+pub(crate) const ACCOUNT: &str = "account-security";
 const DESTRUCTIVE: &str = "destructive-admin";
 pub const PASSWORD_MIN: usize = 8;
 pub const PASSWORD_MAX: usize = 128;
@@ -121,11 +121,9 @@ impl Api {
         self.get("/webauthn/credentials", token).await
     }
 
-    /// Obtain the server's leave for one group of changes, unless this session has it already.
-    async fn prove(&self, token: &str, proof: &Proof, scope: &str) -> Result<()> {
-        if self.step_up_token(token, scope).is_some() {
-            return Ok(());
-        }
+    /// Obtain the server's leave for one group of changes. What was typed is always checked, also
+    /// while the session has such leave from its sign-in: a wrong password must not pass as right.
+    pub(crate) async fn prove(&self, token: &str, proof: &Proof, scope: &str) -> Result<()> {
         match &proof.code {
             Some(code) => self.step_up_code(token, code, scope).await,
             None => self.step_up_password(token, &proof.password, scope).await,

@@ -102,7 +102,7 @@ describe('the real auth shell exposes every control it renders', () => {
   it('every data-auth-action / data-auth-enter in index.html is one this suite drives', () => {
     const actions = [...new Set([...AUTH_SCREEN.matchAll(/data-auth-action="([^"]+)"/g)].map(m => m[1]))].sort();
     const enters = [...new Set([...AUTH_SCREEN.matchAll(/data-auth-enter="([^"]+)"/g)].map(m => m[1]))].sort();
-    expect(actions).toEqual(['cancel-2fa', 'complete-2fa', 'forgot', 'forgot-send', 'login', 'passkey-login',
+    expect(actions).toEqual(['cancel-2fa', 'complete-2fa', 'forgot', 'forgot-send', 'login', 'pair', 'pair-again', 'passkey-login',
       'passkey-register', 'recovery-back', 'register', 'reset-save', 'retry-connection', 'reveal', 'verify-resend']);
     expect(enters).toEqual(['complete-2fa', 'forgot-send', 'login', 'register', 'reset-save']);
   });
@@ -325,6 +325,32 @@ describe('registration', () => {
     expect(posts().at(-1)).toEqual({ url: 'http://test.local/api/email/resend', body: { resendToken: 'ticket' } });
     press('#verify-form [data-auth-action="recovery-back"]');
     expect(shown('login-credentials')).toBe(true);
+  });
+
+  it('another device signs this one in: code, new code, the way back, and the session', async () => {
+    await freshModule();
+    const asked = (code: string) => reply(200, { secret: 's'.repeat(43), code, rows: ['1'], seconds: 120 });
+    fetchMock.mockResolvedValueOnce(asked('BCDFGHJK'));
+    press('[data-auth-action="pair"]');
+    await settle();
+    expect([shown('pair-form'), shown('login-credentials')]).toEqual([true, false]);
+    expect($('#pair-code').textContent).toBe('BCDF-GHJK');
+    expect(document.activeElement?.id).toBe('pair-title');
+    fetchMock.mockResolvedValueOnce(asked('LMNPQRST'));
+    press('[data-auth-action="pair-again"]');
+    await settle();
+    expect($('#pair-code').textContent).toBe('LMNP-QRST');
+    press('#pair-form [data-auth-action="recovery-back"]');
+    expect(shown('login-credentials')).toBe(true);
+
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockResolvedValueOnce(asked('BCDFGHJK')).mockResolvedValueOnce(reply(200, { token: 'paired-1', user }));
+      press('[data-auth-action="pair"]');
+      await vi.advanceTimersByTimeAsync(2100);
+      expect(localStorage.getItem('token')).toBe('paired-1');
+      expect($('#auth-screen').style.display).toBe('none');
+    } finally { vi.useRealTimers(); }
   });
 
   it('opens the form an address asks for, and says when a link of a mail is too old', async () => {

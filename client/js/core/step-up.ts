@@ -112,6 +112,7 @@ const PROTECTED: ReadonlyArray<{ method: string; path: RegExp; scope: StepUpScop
   protectedRoute('POST', '/email/add', 'account-security'),
   protectedRoute('POST', '/webauthn/register/(?:begin|complete)', 'account-security'),
   protectedRoute('DELETE', '/webauthn/credentials/[^/]+', 'account-security'),
+  protectedRoute('POST', '/pair/allow', 'account-security'),
   protectedRoute('POST', '/2fa/(?:setup|verify|disable|backup-codes/regenerate)', 'account-security'),
   protectedRoute('GET', '/account/(?:portable-)?export', 'sensitive-export'),
   protectedRoute('POST', '/account/portable-import/preview', 'sensitive-export'),
@@ -176,6 +177,7 @@ function explanation(refusal: StepUpRefusal): string {
   switch (refusal.action) {
     case 'email.change': return t('stepup_why_email_change');
     case 'passkey.add': return t('stepup_why_passkey_add');
+    case 'device.pair': return t('stepup_why_device_pair');
     case 'passkey.remove': return t('stepup_why_passkey_remove');
     case 'two_factor.enable': return t('stepup_why_two_factor_enable');
     case 'two_factor.disable': return t('stepup_why_two_factor_disable');

@@ -56,6 +56,7 @@ fail the exit code; a listed check that starts passing fails the run.
 | `realtime` | 3×3 fan-out exactly once, ackId idempotency across nodes, typing, presence, non-member isolation |
 | `presence` | one person on several devices at different nodes: choices and names reach every device, appearing offline is not given away by connecting, leaving, a restart or two devices at once |
 | `stale` | kick / channel-permission revocation decided on one node reaches sockets, voice state and voice roster on another |
+| `pairing` | a new device let in by a signed-in one at another node, with the limits of production: once, for 120 s, bound to what was looked at; races, a killed node, guesses, logout everywhere |
 | `nodedeath` | SIGKILL mid-stream: reconnect, no durable loss/duplicate, quota and auth survive, presence of the dead node's user |
 | `redis` | refused / killed connections / rejected writes / hung / corrupt key: fail-closed, readiness, recovery without restart |
 | `sentinel` | two Redis servers and three sentinels: the master is killed, comes back, the next one hangs; every node moves to the new master without a restart |

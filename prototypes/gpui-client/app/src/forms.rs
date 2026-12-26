@@ -78,6 +78,7 @@ pub enum Field {
     ProofCode,
     EmailAddress,
     PasskeyName,
+    PairCode,
     Icon,
     FeedAddress,
     FeedSecret,
@@ -176,6 +177,9 @@ pub enum Button {
     CancelAppeal,
     SaveReactionRole,
     CancelReactionRole,
+    PairAgain,
+    PairAllow,
+    PairRefuse,
 }
 
 impl Field {
@@ -184,7 +188,7 @@ impl Field {
         matches!(self, Field::MemberMeant | Field::ActionReason)
     }
 
-    pub const ALL: [Field; 66] = [
+    pub const ALL: [Field; 67] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -231,6 +235,7 @@ impl Field {
         Field::ProofCode,
         Field::EmailAddress,
         Field::PasskeyName,
+        Field::PairCode,
         Field::Icon,
         Field::FeedAddress,
         Field::FeedSecret,
@@ -303,6 +308,7 @@ impl Field {
             Field::ProofCode => Msg::TwoFactorCode,
             Field::EmailAddress => Msg::EmailField,
             Field::PasskeyName => Msg::AssetName,
+            Field::PairCode => Msg::TwoFactorCode,
             Field::Icon => Msg::IconField,
             Field::FeedAddress => Msg::FeedAddress,
             Field::FeedSecret => Msg::FeedSecret,
@@ -358,10 +364,11 @@ impl Button {
                 | Button::CancelSecurity
                 | Button::CancelSealed
                 | Button::CancelRule
+                | Button::PairRefuse
         )
     }
 
-    pub const ALL: [Button; 72] = [
+    pub const ALL: [Button; 75] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -434,6 +441,9 @@ impl Button {
         Button::CancelAppeal,
         Button::SaveReactionRole,
         Button::CancelReactionRole,
+        Button::PairAgain,
+        Button::PairAllow,
+        Button::PairRefuse,
     ];
     /// In the order of `Reason::ALL`.
     const REASONS: [Button; 6] = [
@@ -477,6 +487,9 @@ impl Button {
     pub(crate) fn label(self) -> Msg {
         match self {
             Button::SignIn => Msg::SignIn,
+            Button::PairAgain => Msg::PairAgain,
+            Button::PairAllow => Msg::PairAllow,
+            Button::PairRefuse => Msg::PairRefuse,
             Button::Verify => Msg::TwoFactorVerify,
             Button::Back => Msg::TwoFactorBack,
             Button::StepUp | Button::DoSecurity | Button::DoSealed => Msg::StepUpContinue,
@@ -616,14 +629,14 @@ fn server_hint(l: Locale, state: &AppState) -> Option<String> {
 /// The form on screen now, if any.
 pub fn current(l: Locale, state: &AppState) -> Option<Form> {
     let tx = |m| i18n::text(l, m).to_string();
-    let form = |hint, fields: &[Field], buttons: &[Button], error: &Option<String>| Form {
+    let form = |hint, fields: &[Field], buttons: &[Button], error: &Option<i18n::Said>| Form {
         title: tx(Msg::SignIn),
         hint,
         choices: vec![],
         chosen: None,
         fields: fields.to_vec(),
         buttons: buttons.to_vec(),
-        error: error.clone(),
+        error: error.as_ref().map(|error| error.text(l)),
     };
     Some(match &state.sign_in {
         SignIn::Pending => form(Some(tx(Msg::SignInPending)), &[], &[], &None),
@@ -639,6 +652,27 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
             &[Button::Verify, Button::Back],
             error,
         ),
+        SignIn::Pairing(pairing) => {
+            let code = pairing.shown.as_ref().map(|(code, _)| code);
+            let (now, again) = match (&pairing.error, code) {
+                (Some(_), _) => (None, true),
+                (None, Some(code)) => {
+                    let now = if pairing.lost {
+                        Msg::PairLost
+                    } else {
+                        Msg::PairWaiting
+                    };
+                    (Some(format!("{code}. {}", tx(now))), false)
+                }
+                (None, None) => (Some(tx(Msg::PairGetting)), false),
+            };
+            let hint = now.map(|now| format!("{} {now}", tx(Msg::PairHelp)));
+            let all = [Button::PairAgain, Button::Back];
+            Form {
+                title: tx(Msg::PairOpen),
+                ..form(hint, &[], &all[usize::from(!again)..], &pairing.error)
+            }
+        }
         SignIn::SignedIn => {
             let moderation = state.moderation.as_ref();
             let Some(prompt) = moderation.and_then(|m| m.step_up_prompt.as_ref()) else {
@@ -998,10 +1032,24 @@ pub fn security(l: Locale, state: &AppState) -> Option<Form> {
         Step::OtherSessions => (Msg::SessionsEndOthers, Some(tx(Msg::SessionsUnsure))),
         Step::Everywhere => (Msg::SignOutEverywhere, Some(tx(Msg::SignOutEverywhereHint))),
         Step::DeleteAccount => (Msg::AccountDelete, Some(tx(Msg::AccountDeleteHint))),
+        Step::Pair => (Msg::PairEnter, Some(tx(Msg::PairEnterHelp))),
+        Step::PairAllow { code, device } => {
+            let client = crate::social::client_name(device.client.as_deref());
+            let only = tx(Msg::PairAskOnly);
+            let only = only.replace("{code}", &bridge_net::shown_pair_code(code));
+            let asks = tx(Msg::PairAsk).replace("{client}", &client);
+            let hint = format!("{asks}\n\n{only}");
+            let hint = match device.other_network {
+                true => format!("{hint}\n\n{}", tx(Msg::PairOtherNetwork)),
+                false => hint,
+            };
+            (Msg::PairAskTitle, Some(hint))
+        }
     };
     let mut fields = match step {
         Step::Email => vec![Field::EmailAddress],
         Step::PasskeyName(_) => vec![Field::PasskeyName],
+        Step::Pair => vec![Field::PairCode],
         _ => vec![],
     };
     if step.proves() {
@@ -1021,7 +1069,10 @@ pub fn security(l: Locale, state: &AppState) -> Option<Form> {
         _ => None,
     };
     let title = tx(title);
-    let buttons = [Button::CancelSecurity, Button::DoSecurity];
+    let buttons = match step {
+        Step::PairAllow { .. } => [Button::PairRefuse, Button::PairAllow],
+        _ => [Button::CancelSecurity, Button::DoSecurity],
+    };
     Some(Form {
         title: named.map_or(title.clone(), |name| format!("{title}: {name}")),
         hint,
@@ -1447,7 +1498,7 @@ impl ClientView {
             Field::NewPassword => &self.security_fields[1],
             Field::RepeatPassword => &self.security_fields[2],
             Field::ProofCode => &self.security_fields[3],
-            Field::EmailAddress | Field::PasskeyName => &self.security_fields[4],
+            Field::EmailAddress | Field::PasskeyName | Field::PairCode => &self.security_fields[4],
             Field::SealedCode | Field::SealedKey => &self.sealed_field,
             Field::ChannelTopic | Field::Icon => &self.topic_field,
             Field::DisplayName => &self.profile_fields[0],
@@ -1539,7 +1590,9 @@ impl ClientView {
             }
             Button::SaveRole => self.submit_role(cx),
             Button::CancelRole => self.write_role(None, cx),
-            Button::DoSecurity => self.submit_security(cx),
+            Button::DoSecurity | Button::PairAllow => self.submit_security(cx),
+            Button::PairRefuse => self.act(|s| s.refuse_pairing(), cx),
+            Button::PairAgain => self.pair_device(cx),
             Button::CancelSecurity => self.step_security(None, cx),
             Button::DoSealed => self.submit_sealed(cx),
             Button::CancelSealed => self.ask_sealed(None, cx),

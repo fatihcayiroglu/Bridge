@@ -5,6 +5,7 @@
   import { apiFetch } from '../../api-fetch.ts';
   import { logout } from '../../auth-compat.ts';
   import { getAPI } from '../../globals.ts';
+  import { answerCode, type Answered } from '../../pairing.ts';
   import { agoOf, clientIcon, clientKind, clientName, timeOf } from '../session-names.ts';
 
   export interface Session { id: string; client: string | null; startedAt: number | null; usedAt: number | null; current: boolean }
@@ -41,6 +42,18 @@
       await reload();
     } catch { error = t('sec_logout_all_failed', 'Diğer cihazlardaki oturumlar kapatılamadı. Tekrar dene.'); }
     finally { ending = null; }
+  }
+
+  // A new device shows a code; here it is typed and the device let in.
+  let pairCode = $state('');
+  let pairing  = $state(false);
+  let paired   = $state<Answered | null>(null);
+  async function pair(): Promise<void> {
+    if (pairing || !pairCode.trim()) return;
+    pairing = true; paired = null;
+    paired = await answerCode(pairCode);
+    pairing = false;
+    if (paired.ok) { pairCode = ''; await reload(); }
   }
 
   // Two steps, so that a slip of the finger signs nobody out everywhere.
@@ -119,10 +132,23 @@
       <button type="button" class="ui-btn" onclick={() => { everywhere = 'kapali'; }} data-testid="sec-logout-all-cancel">{t('sec_cancel', 'Vazgeç')}</button>
     {/if}
   </div>
+  <form class="pair" onsubmit={(event) => { event.preventDefault(); void pair(); }}>
+    <label class="ui-label" for="sec-pair-code">{t('pair_enter')}</label>
+    <p class="ui-text" id="sec-pair-help">{t('pair_enter_help')}</p>
+    <div class="row">
+      <input class="ui-input" id="sec-pair-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="BCDF-GHJK"
+        aria-describedby="sec-pair-help" bind:value={pairCode} data-testid="sec-pair-code" />
+      <button type="submit" class="ui-btn" disabled={pairing || !pairCode.trim()} aria-busy={pairing} data-testid="sec-pair-go">{t('pair_continue')}</button>
+    </div>
+    {#if paired}<p class={`ui-note ${paired.ok ? 'ui-note--good' : 'ui-note--bad'}`} role={paired.ok ? 'status' : 'alert'} data-testid="sec-pair-said">{paired.text}</p>{/if}
+  </form>
   {#if everywhereError}<p class="ui-note ui-note--bad" role="alert" data-testid="sec-logout-all-error">{everywhereError}</p>{/if}
 </section>
 
 <style>
+  .pair { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .row .ui-input { flex: 1 1 160px; width: auto; }
   /* Wide settings have this at the foot of their sidebar already (SettingsModal.svelte, same width). */
   @media (min-width: 721px) { .leave { display: none; } }
   /* A long list is only laid out where it is looked at. */

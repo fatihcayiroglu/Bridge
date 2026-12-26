@@ -21,8 +21,26 @@ Node 24.20 (22.19 at least), PostgreSQL 16 or 18, Redis; Rust stable for `rust/`
 `client/marketplace.dist.html`, `client/sw.js`): do not commit them by accident.
 
 On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`. Known to fail there and not on Linux:
-`scripts/multinode/lib` (reads `/proc`), two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
+two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
+
+## Batch of 2026-12-26, third (Apple M2): signing in with another device (directives 28 part 1, 32, 33, 34)
+
+- **How it works** (`server/lib/devicePairing.ts`, `routes/pairing.ts`): the new device shows a code as squares and letters, for 120 seconds. A device that is
+  signed in looks it up, sees which program on which system asks and whether it is in another network, and allows or refuses it; allowing needs the password again
+  (`device.pair`). The new device then fetches a **session of its own**: no token goes from one device to the other. Used once; bound to the request that
+  was looked at; a new code ends the one before; Redis gone means refused. No address is kept or shown.
+- **Known limit**: if the one answer that carries the session is lost, the new device says "expired" and the unused session stays in the list, where it can be ended.
+- **Languages mixed up** (`client/js/core/i18n/index.ts`): two languages chosen quickly, or one chosen while the first still loaded, put the table that came last under the
+  other language. The last choice now counts, and language and texts change together. The native client kept errors as words; they are now messages
+  (`i18n::Said`) and follow the language.
+- **Themes** (`theme-store.ts`): buttons and cards faded for 200 ms from the theme before, in WebKit starting late; pictures showed AMOLED as light. All at once now.
+- **Sizes**: 320 px to 8K, lying and standing. `--large-window` lets the lone cards grow on very large windows. The question before a device is let in: warning in a
+  box of its own, both answers of one size, refusing has the focus. In Safari the Tab key left such windows; `focusTrap.ts` brings it back.
+- **Checked**: `cross-browser-pairing.spec.ts` in Chromium and WebKit: ten languages, six themes and 18 sizes in full (1080 each) for what is cut, lies on something, is out of
+  view, has the wrong colour or is in another language; painted pixels; axe; six pages at once in different languages. 360 of 360 pictures of the code read by a
+  QR reader. `PAIR_SHOTS=folder` keeps the pictures. `scripts/multinode` scenario `pairing` 17 of 17. Two native clients against the lab server.
+- **Not checked**: Firefox (does not start on this Mac, runs in CI), cameras and keyboards of real phones, screen readers with people, Windows and Linux.
 
 ## Batch of 2026-12-26, second (Apple M2): profile and presence (directive 30)
 

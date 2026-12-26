@@ -259,6 +259,8 @@ const env = {
   // DEGISTIRILMEDI ve anti-spam korumasi KAPATILMADI — yuk testi o esigin
   // ALTINDA kalarak calisir.
   RL_REGISTER_MAX: process.env.E2E_RL_REGISTER_MAX || '2000',
+  // Three engines pair their devices from one address; how the limits themselves hold is tested on the server.
+  RL_PAIR_BEGIN_MAX: process.env.E2E_RL_PAIR_BEGIN_MAX || '500',
   RL_LOGIN_MAX: process.env.E2E_RL_LOGIN_MAX || '2000',
 
   // ── SAATLIK HESAP ACMA TAVANI (AYRI BIR KORUMA KATMANI) ──────────────────

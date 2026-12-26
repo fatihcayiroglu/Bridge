@@ -460,7 +460,7 @@ impl Api {
         unreachable!("attempt 0 always returns or falls through to attempt 1")
     }
 
-    fn session_from(&self, v: Value) -> Result<Session> {
+    pub(crate) fn session_from(&self, v: Value) -> Result<Session> {
         let token = v
             .get("token")
             .and_then(Value::as_str)

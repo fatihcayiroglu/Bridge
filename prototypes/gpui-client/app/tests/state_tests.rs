@@ -3902,7 +3902,9 @@ fn an_expired_two_factor_challenge_goes_back_to_the_password() {
     s.apply(NetEvent::LoginFailed(
         "two-factor challenge expired; sign in again".into(),
     ));
-    assert!(matches!(&s.sign_in, SignIn::Credentials { error: Some(e) } if e.contains("expired")));
+    assert!(
+        matches!(&s.sign_in, SignIn::Credentials { error: Some(e) } if e.to_string().contains("expired"))
+    );
 }
 
 #[test]
@@ -3932,7 +3934,7 @@ fn a_failed_sign_in_stays_explained_when_the_form_is_asked_for_again() {
     assert!(s.submit_sign_in("ben", "yanlış").is_some());
     s.apply(NetEvent::LoginFailed("wrong password".into()));
     s.apply(NetEvent::SignInNeeded);
-    let error = Some("wrong password".to_string());
+    let error = Some("wrong password".into());
     assert_eq!(s.sign_in, SignIn::Credentials { error });
     // The next attempt starts clean.
     assert!(s.submit_sign_in("ben", "doğru").is_some());

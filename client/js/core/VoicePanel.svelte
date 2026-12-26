@@ -1277,7 +1277,7 @@
 
   <!-- Canonical voice control dock -->
   <div class="vc-dock-wrap">
-  <div class="vc-controls" role="toolbar" aria-label={t('attr_voice_channel_controls_99bc7f5', "Voice channel controls")}>
+  <div class="vc-controls" role="toolbar" aria-label={t('attr_voice_channel_controls_99bc7f5', "Ses kanalı denetimleri")}>
     <button
       id="vc-mute"
       class="vc-btn"

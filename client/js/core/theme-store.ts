@@ -163,12 +163,17 @@ export function applyTheme(theme: ThemeId): void {
   const root = document.documentElement;
   const body = document.body;
 
+  // All at once: buttons that fade while the page around them has changed already show colours of no theme, and for a moment
+  // text that cannot be read. The styles are worked out before the fades are let go again.
+  root.classList.add('theme-changing');
   root.setAttribute('data-theme', theme);
   root.style.colorScheme = theme === 'light' ? 'light' : 'dark';
   if (body) {
     body.setAttribute('data-theme', theme);
     body.classList.toggle('theme-light', theme === 'light');
+    void getComputedStyle(body).color;
   }
+  root.classList.remove('theme-changing');
 }
 
 /** Döngüdeki bir sonraki tema. */

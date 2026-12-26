@@ -56,7 +56,7 @@ covers the production-relevant ones; the rest are tuning knobs with safe default
 | `TRUSTED_PROXY_COUNT` | **Unset ⇒ Bridge does not trust `X-Forwarded-For` at all.** Behind a reverse proxy this makes every client look like one IP, so rate limits and IP bans hit *all users together*. Set it to the exact proxy hop count — too high lets clients forge their own IP. |
 | `ALLOWED_ORIGINS` | CORS allowlist. Never `*` in production. |
 | `WEBAUTHN_ORIGIN` / `WEBAUTHN_RP_ID` | Passkey origin binding. Multi-origin handling was hardened in v1.122.0. |
-| `BASE_URL` / `INSTANCE_URL` | Used in links, federation identity and WebAuthn. A wrong value breaks passkeys and federation trust. |
+| `BASE_URL` / `INSTANCE_URL` | Used in links, in the QR code for another device, federation identity and WebAuthn. A wrong value breaks passkeys and federation trust. |
 | `MAX_WS_PER_IP` (default 10) | Per-IP concurrent socket ceiling — **see §4, this has real NAT consequences**. |
 | `MAX_UNAUTH_WS_PER_IP` (default 3) | Pre-auth socket ceiling. |
 | `MAX_WS_PER_USER` | Per-account socket ceiling. |

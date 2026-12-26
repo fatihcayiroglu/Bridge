@@ -25,7 +25,7 @@ use tokio::{
 use bridge_voice::devices::{self, VoiceControls};
 
 use crate::alerts::Attention;
-use crate::i18n::{self, Msg};
+use crate::i18n::{self, Msg, Said};
 use crate::{
     calls,
     control::{
@@ -579,6 +579,162 @@ pub fn start_network_with(
     ))
 }
 
+/// What somebody wants on the sign-in form.
+enum Next {
+    Credentials(String, Secret),
+    Code(Secret),
+    Cancel,
+    Pair,
+    Reach,
+}
+// The next command that matters for sign-in; everything else is kept for later.
+async fn wanted(
+    peer: &mut BackendPeer,
+    shutdown: &mut oneshot::Receiver<()>,
+    replay: &mut VecDeque<Command>,
+) -> Option<Next> {
+    loop {
+        let cmd = tokio::select! {
+            biased;
+            _ = &mut *shutdown => return None,
+            cmd = peer.commands.recv() => cmd?,
+        };
+        match cmd {
+            Command::Shutdown => return None,
+            Command::SignIn { username, password } => {
+                return Some(Next::Credentials(username, password));
+            }
+            Command::TwoFactorCode { code } => return Some(Next::Code(code)),
+            Command::PairDevice => return Some(Next::Pair),
+            Command::CancelSignIn => return Some(Next::Cancel),
+            Command::LookForServer => return Some(Next::Reach),
+            other => replay.push_back(other),
+        }
+    }
+}
+
+/// How a try to be let in by another device ended.
+enum Paired {
+    In(Box<bridge_net::Session>),
+    /// Back to the form.
+    Back,
+    Shutdown,
+}
+
+/// How often the server is asked whether the other device has answered.
+const PAIRING_LOOK: Duration = Duration::from_secs(2);
+/// So long without an answer is said.
+const PAIRING_SLOW: Duration = Duration::from_secs(6);
+
+/// Show a code and wait until a device that is signed in answers it, again and again for as long
+/// as somebody wants a new one.
+async fn pair(
+    api: &Api,
+    peer: &mut BackendPeer,
+    shutdown: &mut oneshot::Receiver<()>,
+    replay: &mut VecDeque<Command>,
+    send: &impl Fn(NetEvent),
+) -> Paired {
+    use crate::state::Pairing as Shown;
+    let mut offer: Option<bridge_net::PairingOffer> = None;
+    loop {
+        let begun = tokio::select! {
+            biased;
+            said = wanted(peer, shutdown, replay) => Err(said),
+            begun = api.begin_pairing(offer.as_ref()) => Ok(begun),
+        };
+        let said = match begun {
+            Err(said) => said,
+            Ok(Err(why)) => {
+                let error = Some(sign_in_error(&why));
+                send(NetEvent::Pairing(Shown {
+                    error,
+                    ..Shown::default()
+                }));
+                wanted(peer, shutdown, replay).await
+            }
+            Ok(Ok(new)) => {
+                let new = &*offer.insert(new);
+                let tried = tokio::select! {
+                    biased;
+                    said = wanted(peer, shutdown, replay) => Err(said),
+                    tried = let_in(api, new, send) => Ok(tried),
+                };
+                match tried {
+                    Ok(Ok(session)) => return Paired::In(session),
+                    Ok(Err(why)) => {
+                        let error = Some(why.into());
+                        send(NetEvent::Pairing(Shown {
+                            error,
+                            ..Shown::default()
+                        }));
+                        wanted(peer, shutdown, replay).await
+                    }
+                    Err(said) => said,
+                }
+            }
+        };
+        if matches!(said, Some(Next::Pair)) {
+            continue;
+        }
+        // The form is there again, or the window closed: nobody can be let in with this code.
+        if let Some(offer) = &offer {
+            let _ = tokio::time::timeout(PAIRING_LOOK, api.cancel_pairing(offer)).await;
+        }
+        return if said.is_none() {
+            Paired::Shutdown
+        } else {
+            Paired::Back
+        };
+    }
+}
+
+/// Show `offer` and ask until it is answered or over. Says in the end why nobody was let in.
+async fn let_in(
+    api: &Api,
+    offer: &bridge_net::PairingOffer,
+    send: &impl Fn(NetEvent),
+) -> Result<Box<bridge_net::Session>, crate::i18n::Msg> {
+    use crate::i18n::Msg;
+    use bridge_net::Pairing;
+    let now = std::time::SystemTime::now;
+    let shown = (bridge_net::shown_pair_code(&offer.code), offer.rows.clone());
+    let mut until = now() + Duration::from_secs(offer.seconds);
+    let show = |until, lost| {
+        send(NetEvent::Pairing(crate::state::Pairing {
+            shown: Some(shown.clone()),
+            until: Some(until),
+            lost,
+            error: None,
+        }));
+    };
+    show(until, false);
+    loop {
+        tokio::time::sleep(PAIRING_LOOK).await;
+        // Not cut off when it takes long: the answer may be the session, which is given only once.
+        let mut asked = std::pin::pin!(api.collect_pairing(offer));
+        let answer = match tokio::time::timeout(PAIRING_SLOW, &mut asked).await {
+            Ok(answer) => answer,
+            Err(_) => {
+                show(until, true);
+                asked.await
+            }
+        };
+        match answer {
+            Ok(Pairing::Allowed(session)) => return Ok(session),
+            Ok(Pairing::Refused) => return Err(Msg::PairRefused),
+            Ok(Pairing::Over) => return Err(Msg::PairOver),
+            Ok(Pairing::Waiting(left)) => {
+                until = until.min(now() + Duration::from_secs(left));
+                show(until, false);
+            }
+            // The network or the server is away for a moment.
+            Err(_) if now() < until + PAIRING_LOOK => show(until, true),
+            Err(_) => return Err(Msg::PairOver),
+        }
+    }
+}
+
 /// Sign in before anything else. Startup credentials (flags or environment) are tried first;
 /// without them, or after any failure, the UI is asked ([`NetEvent::SignInNeeded`]) and the
 /// form's [`Command::SignIn`] is awaited. An account with two-factor authentication gets
@@ -594,37 +750,6 @@ async fn authenticate(
     replay: &mut VecDeque<Command>,
     send: &impl Fn(NetEvent),
 ) -> Option<bridge_net::Session> {
-    enum Next {
-        Credentials(String, Secret),
-        Code(Secret),
-        Cancel,
-        Reach,
-    }
-    // The next command that matters for sign-in; everything else is kept for later.
-    async fn next(
-        peer: &mut BackendPeer,
-        shutdown: &mut oneshot::Receiver<()>,
-        replay: &mut VecDeque<Command>,
-    ) -> Option<Next> {
-        loop {
-            let cmd = tokio::select! {
-                biased;
-                _ = &mut *shutdown => return None,
-                cmd = peer.commands.recv() => cmd?,
-            };
-            match cmd {
-                Command::Shutdown => return None,
-                Command::SignIn { username, password } => {
-                    return Some(Next::Credentials(username, password));
-                }
-                Command::TwoFactorCode { code } => return Some(Next::Code(code)),
-                Command::CancelSignIn => return Some(Next::Cancel),
-                Command::LookForServer => return Some(Next::Reach),
-                other => replay.push_back(other),
-            }
-        }
-    }
-
     let mut startup = (!creds.username.is_empty() && !creds.password.is_empty())
         .then(|| (creds.username, Secret::new(creds.password)));
     loop {
@@ -642,9 +767,17 @@ async fn authenticate(
                     };
                     tokio::select! {
                         biased;
-                        said = next(peer, shutdown, replay) => match said? {
+                        said = wanted(peer, shutdown, replay) => match said? {
                             Next::Credentials(u, p) => break (u, p),
                             Next::Reach => (wait, there) = (Duration::ZERO, false),
+                            Next::Pair => match pair(api, peer, shutdown, replay, send).await {
+                                Paired::In(session) => return Some(*session),
+                                Paired::Shutdown => return None,
+                                Paired::Back => {
+                                    send(NetEvent::SignInNeeded);
+                                    (wait, there) = (Duration::ZERO, false);
+                                }
+                            },
                             // No challenge is pending: ignore.
                             Next::Code(_) | Next::Cancel => {}
                         },
@@ -677,11 +810,11 @@ async fn authenticate(
         };
         send(NetEvent::TwoFactorNeeded);
         loop {
-            let code = match next(peer, shutdown, replay).await? {
+            let code = match wanted(peer, shutdown, replay).await? {
                 Next::Code(code) => code,
                 Next::Cancel => break,
                 // The form is not showing in the code step: ignore.
-                Next::Credentials(..) | Next::Reach => continue,
+                Next::Credentials(..) | Next::Reach | Next::Pair => continue,
             };
             let checked = tokio::select! {
                 biased;
@@ -691,8 +824,7 @@ async fn authenticate(
             match checked {
                 Ok(session) => return Some(session),
                 Err(ApiError::TwoFactorCodeRejected(_)) => {
-                    let words = crate::i18n::t(crate::i18n::Msg::CodeRefused);
-                    send(NetEvent::TwoFactorRejected(words.into()));
+                    send(NetEvent::TwoFactorRejected(Msg::CodeRefused.into()));
                 }
                 // The password was right and still counts: only the next code has to wait.
                 Err(e @ ApiError::Http { status: 429, .. }) => {
@@ -725,7 +857,7 @@ enum Over {
     /// The window closed.
     Shutdown,
     /// This person signed out, or the server ended the session, which is said on the form.
-    SignedOut(Option<String>),
+    SignedOut(Option<Said>),
 }
 
 /// What stays the same whoever signs in.
@@ -1307,7 +1439,7 @@ async fn session(
                 biased;
                 _ = &mut *shutdown => break,
                 _ = ended.recv() => {
-                    over = Over::SignedOut(Some(err_text(&ApiError::SessionEnded)));
+                    over = Over::SignedOut(Some(Msg::SessionEnded.into()));
                     break;
                 }
                 _ = sends.join_next(), if !sends.is_empty() => continue,
@@ -1328,6 +1460,7 @@ async fn session(
             Command::SignIn { .. }
             | Command::TwoFactorCode { .. }
             | Command::CancelSignIn
+            | Command::PairDevice
             | Command::LookForServer => {}
             Command::JoinVoice {
                 attempt,
@@ -2147,6 +2280,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             | Command::SignOut
             | Command::SignIn { .. }
             | Command::TwoFactorCode { .. }
+            | Command::PairDevice
             | Command::CancelSignIn
             | Command::LookForServer
             | Command::JoinVoice { .. }
@@ -2286,31 +2420,24 @@ where
     ask().await
 }
 
-fn sign_in_error(e: &ApiError) -> String {
+fn sign_in_error(e: &ApiError) -> Said {
     match e {
-        ApiError::Transport(_) | ApiError::Timeout(_) => {
-            crate::i18n::t(crate::i18n::Msg::ServerUnreachable).into()
-        }
-        ApiError::Http { status, body } => {
-            use crate::i18n::{Msg, t, tf};
-            // Never the words of the server: they are not in this person's language.
-            match status {
-                401 => t(Msg::WrongCredentials).into(),
-                403 if body.contains("EMAIL_NOT_VERIFIED") => t(Msg::AccountUnverified).into(),
-                429 | 403 if *status == 429 || retry_after(body).is_some() => {
-                    match retry_after(body).unwrap_or(60) {
-                        long @ 91.. => tf(
-                            Msg::TooManyMinutes,
-                            &[("count", &long.div_ceil(60).to_string())],
-                        ),
-                        _ => err_text(e),
-                    }
+        ApiError::Transport(_) | ApiError::Timeout(_) => Msg::ServerUnreachable.into(),
+        ApiError::SessionEnded => Msg::SessionEnded.into(),
+        // Never the words of the server: they are not in this person's language.
+        ApiError::Http { status, body } => match status {
+            401 => Msg::WrongCredentials.into(),
+            403 if body.contains("EMAIL_NOT_VERIFIED") => Msg::AccountUnverified.into(),
+            429 | 403 if *status == 429 || retry_after(body).is_some() => {
+                match retry_after(body).unwrap_or(60) {
+                    long @ 91.. => Said::Counted(Msg::TooManyMinutes, "count", long.div_ceil(60)),
+                    short => Said::Counted(Msg::TooManyAttempts, "seconds", short),
                 }
-                500.. => t(Msg::ServerUnreachable).into(),
-                _ => t(Msg::SignInFailed).into(),
             }
-        }
-        other => err_text(other),
+            500.. => Msg::ServerUnreachable.into(),
+            _ => Msg::SignInFailed.into(),
+        },
+        other => Said::Words(err_text(other)),
     }
 }
 
@@ -3127,6 +3254,22 @@ async fn change_security(
         Change::Everywhere => {
             api.sign_out_everywhere(token).await?;
             Done::Over
+        }
+        Change::PairLook(code) => match api.look_at_pairing(token, &code).await? {
+            Some(device) => Done::PairAsks { code, device },
+            None => Done::Refused(Msg::PairUnknown),
+        },
+        Change::PairAllow {
+            code,
+            request,
+            proof,
+        } => match api.allow_pairing(token, &proof, &code, &request).await? {
+            Some(device) => Done::PairAllowed(device.client),
+            None => Done::Refused(Msg::PairUnknown),
+        },
+        Change::PairRefuse(code) => {
+            api.refuse_pairing(token, &code).await?;
+            Done::Said(Msg::PairRefusedHere)
         }
         Change::DeleteAccount(proof) => {
             api.delete_account(token, &proof).await?;
@@ -4663,7 +4806,7 @@ mod tests {
         ApiError, CONNECT_ATTEMPTS, ChessPromotion, Duration, chess_move_payload,
         chess_session_scope, connect_pause, err_text, patiently, save_path, sign_in_error,
     };
-    use crate::i18n::{Msg, t, tf};
+    use crate::i18n::{Msg, tf};
 
     #[tokio::test(start_paused = true)]
     async fn a_short_wait_is_waited_out_and_a_long_one_is_told() {
@@ -4713,7 +4856,20 @@ mod tests {
         assert_eq!(err_text(&http(400, r#"{"error":"No name"}"#)), "No name");
         assert_eq!(err_text(&http(502, "<html>nginx</html>")), "http 502");
         let away = ApiError::Transport("error sending request for url (…)".into());
-        assert_eq!(sign_in_error(&away), t(Msg::ServerUnreachable));
+        assert_eq!(sign_in_error(&away), Msg::ServerUnreachable.into());
+        // What shows follows the language that is chosen, with its number.
+        let said = sign_in_error(&http(429, r#"{"retryAfter":600}"#));
+        for (l, words) in [
+            (crate::i18n::Locale::En, "10 minutes"),
+            (crate::i18n::Locale::Tr, "10 dakika"),
+        ] {
+            assert!(said.text(l).contains(words), "{}", said.text(l));
+        }
+        let short = sign_in_error(&http(403, r#"{"remainingSeconds":7}"#));
+        assert_eq!(
+            short,
+            crate::i18n::Said::Counted(Msg::TooManyAttempts, "seconds", 7)
+        );
     }
 
     #[test]

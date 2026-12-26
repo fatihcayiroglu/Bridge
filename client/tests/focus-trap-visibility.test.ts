@@ -138,4 +138,26 @@ describe('top-of-stack authority', () => {
     expect(forward.defaultPrevented).toBe(true);
     delete (document as unknown as Record<string, unknown>).activeElement;
   });
+
+  it('brings the focus to the next control when the browser took it out of the window: Safari goes past buttons', async () => {
+    const node = dialog('<button id="a">A</button><button id="b">B</button><button id="c">C</button>');
+    trap(node);
+    const later = () => new Promise((done) => { setTimeout(done, 5); });
+    const press = async (from: string, shiftKey: boolean, to: (() => void) | null) => {
+      const one = document.getElementById(from)!;
+      one.focus();
+      const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+      one.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      to?.();
+      await later();
+      return document.activeElement!.id;
+    };
+    const out = () => (document.activeElement as HTMLElement).blur();
+    expect(await press('a', false, out)).toBe('b');
+    expect(await press('b', false, out)).toBe('c');
+    expect(await press('b', true, out)).toBe('a');
+    // Where the browser found one inside, it stays there.
+    expect(await press('b', false, () => document.getElementById('a')!.focus())).toBe('a');
+  });
 });

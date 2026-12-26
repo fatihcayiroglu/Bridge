@@ -47,7 +47,7 @@ pub use reaction_roles::{ReactionRoleChange, ReactionRoleDraft, ReactionRoles};
 pub use security::{
     Security, SecurityChange, SecurityDone, SecurityPage, SecurityStep, SecurityWords,
 };
-pub(crate) use security_view::passkey_name;
+pub(crate) use security_view::{client_name, passkey_name};
 pub use servers::{
     Ask, CHANNEL_NAME_MAX, ChannelKind, SERVER_NAME_MAX, SLOW_SECONDS, ServerChange, Servers,
     Writing,

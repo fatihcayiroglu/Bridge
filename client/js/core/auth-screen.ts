@@ -76,7 +76,7 @@ function capsLock(event: KeyboardEvent | MouseEvent): void {
 /** The button of the form that shows. Messages and the bot check stand in front of it, so the fields above never move. */
 export function atButton(): HTMLElement | null {
   const shows = (id: string): boolean => { const form = byId(id); return !!form && form.style.display !== 'none'; };
-  const form = ['reset-form', 'verify-form', 'forgot-form', 'register-form', 'twofactor-login-form'].find(shows) ?? 'login-credentials';
+  const form = ['pair-form', 'reset-form', 'verify-form', 'forgot-form', 'register-form', 'twofactor-login-form'].find(shows) ?? 'login-credentials';
   return byId(form)?.querySelector<HTMLElement>('.btn-primary') ?? null;
 }
 

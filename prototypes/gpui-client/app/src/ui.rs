@@ -1460,7 +1460,11 @@ impl ClientView {
                 )
         );
         let prev_server = self.state.selected_server.clone();
-        let held = matches!(&ev, NetEvent::SignInHeld(_));
+        let held = match &ev {
+            NetEvent::SignInHeld(_) => true,
+            NetEvent::Pairing(pairing) => pairing.until.is_some(),
+            _ => false,
+        };
         let cmds = self.state.apply(ev);
         if held {
             self.count_sign_in_wait(cx);
@@ -2382,6 +2386,13 @@ impl ClientView {
         self.sign_in_code
             .update(cx, |f, cx| f.clear_submitted_text(cx));
         if let Some(cmd) = self.state.submit_two_factor(&code) {
+            self.dispatch(vec![cmd], cx);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn pair_device(&mut self, cx: &mut Context<Self>) {
+        if let Some(cmd) = self.state.pair_device() {
             self.dispatch(vec![cmd], cx);
         }
         cx.notify();

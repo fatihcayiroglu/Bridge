@@ -190,6 +190,45 @@ pub fn tf(msg: Msg, args: &[(&str, &str)]) -> String {
     fill(t(msg), args)
 }
 
+/// What is said for as long as it shows. It is kept as the message, not as its words: these are
+/// looked up when it is drawn, so they follow the language that is chosen meanwhile.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Said {
+    Msg(Msg),
+    /// With the one number it has a place for, by the name of that place.
+    Counted(Msg, &'static str, u64),
+    /// The words of somebody else, which are in no catalogue.
+    Words(String),
+}
+
+impl Said {
+    pub fn text(&self, l: Locale) -> String {
+        match self {
+            Said::Msg(msg) => text(l, *msg).into(),
+            Said::Counted(msg, place, count) => textf(l, *msg, &[(place, &count.to_string())]),
+            Said::Words(words) => words.clone(),
+        }
+    }
+}
+
+impl std::fmt::Display for Said {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text(locale()))
+    }
+}
+
+impl From<Msg> for Said {
+    fn from(msg: Msg) -> Self {
+        Said::Msg(msg)
+    }
+}
+
+impl From<&str> for Said {
+    fn from(words: &str) -> Self {
+        Said::Words(words.into())
+    }
+}
+
 /// "What: why": an error under the name of what it happened to.
 pub fn labeled(label: Msg, error: &str) -> String {
     tf(Msg::LabeledError, &[("label", t(label)), ("error", error)])
