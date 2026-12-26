@@ -1,3 +1,2 @@
 ids	by	since	until	what
-MR-P10-12	mac	2026-12-26T19:51Z	2026-12-27T19:51Z	native Marketplace client (bridge-net packages, app/src/social)
 D22-05-06	cloud	2026-12-26T20:25Z	2026-12-27T02:25Z	e2e test server: passkey offer of the sign-in page got 127.0.0.1 auto-banned (webauthn bucket)
