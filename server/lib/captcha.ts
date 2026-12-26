@@ -2,6 +2,7 @@
 // CAPTCHA & Bot Koruma Katmanı
 
 import crypto from 'crypto';
+import { networkForLog } from './logAddress';
 import { Request, Response, NextFunction } from 'express';
 import type { IpRequestLike } from './clientIp';
 import logger from './logger';
@@ -366,7 +367,7 @@ function _countLogin(ip: string, data: IpData, name: string): void {
   if (key in by || Object.keys(by).length < MOST_NAMES) by[key] = (by[key] ?? 0) + 1;
   if (data.fails >= CFG.maxFailedLogins) {
     data.lockedUntil = Date.now() + CFG.lockoutMs;
-    logger.warn({ ip, fails: data.fails, event: 'captcha.ip.locked' }, '[CAPTCHA] IP kilitlendi');
+    logger.warn({ network: networkForLog(ip), fails: data.fails, event: 'captcha.ip.locked' }, '[CAPTCHA] IP kilitlendi');
   }
 }
 
@@ -626,7 +627,7 @@ export function botFilterMiddleware(threshold: number = 60) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const score = getBotScore(req);
     if (score >= threshold) {
-      logger.warn({ score, ip: _getIp(req), event: 'captcha.bot_filter.blocked' }, '[CAPTCHA] Şüpheli istek engellendi');
+      logger.warn({ score, network: networkForLog(_getIp(req)), event: 'captcha.bot_filter.blocked' }, '[CAPTCHA] Şüpheli istek engellendi');
       res.status(403).json({ error: 'İstek reddedildi' });
       return;
     }

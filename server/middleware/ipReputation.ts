@@ -5,6 +5,7 @@
 //   3. Tor çıkış düğümleri (BLOCK_TOR=true)
 
 import logger from '../lib/logger';
+import { networkForLog } from '../lib/logAddress';
 import https from 'https';
 import fs from 'fs';
 import path from 'path';
@@ -184,7 +185,7 @@ async function _queryAbuseIPDB(ip: string): Promise<AbuseResult | null> {
       totalReports: (data.totalReports as number) ?? 0,
     };
   } catch (err) {
-    logger.warn(`[ipReputation] AbuseIPDB sorgu hatası (${ip}):`, (err as Error).message);
+    logger.warn(`[ipReputation] AbuseIPDB sorgu hatası (${networkForLog(ip)}):`, (err as Error).message);
     return null;
   }
 }

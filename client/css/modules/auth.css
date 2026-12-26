@@ -130,6 +130,13 @@
 .auth-link:hover { text-decoration: underline; text-underline-offset: 2px; }
 .auth-help { margin: 0 0 16px; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 
+.auth-accounts[hidden], .auth-screen[data-view]:not([data-view="none"]) .auth-accounts { display: none; }
+.auth-accounts-title { margin: 0 0 8px; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+.auth-accounts ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.auth-account { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0; text-align: start; }
+.auth-account-picture { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bg-5); color: var(--text-primary); font-size: 11px; font-weight: 600; }
+.auth-account-name { min-width: 0; overflow-wrap: anywhere; }
+.auth-account-name small { display: block; color: var(--text-secondary); font-size: 12px; font-weight: 400; }
 .auth-pair { margin: 10px auto 0; text-align: center; }
 .auth-pair, #pair-scanned { overflow-wrap: anywhere; }
 /* White in every theme: a camera looks for dark on light. As large as the window allows, never below 164 px, and every

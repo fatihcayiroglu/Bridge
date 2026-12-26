@@ -135,6 +135,11 @@
       <span id="auth-connection-text"></span>
       <button type="button" class="auth-link" data-auth-action="retry-connection" data-i18n="retry">Try again</button>
     </div>
+    <section id="auth-accounts" class="auth-accounts" aria-labelledby="auth-accounts-title" hidden>
+      <h2 class="auth-accounts-title" id="auth-accounts-title" data-i18n="acc_continue_title">Signed in in this browser</h2>
+      <ul></ul>
+      <div class="auth-divider"><span data-i18n="auth_divider_or">or</span></div>
+    </section>
     <div class="auth-tabs" role="tablist" data-i18n-aria-label="sign_in" aria-label="Sign In">
       <button type="button" class="auth-tab active" role="tab" id="auth-tab-login" aria-selected="true" aria-controls="login-form" data-auth-tab="login" data-i18n="sign_in" data-testid="auth-tab-login">Sign In</button>
       <button type="button" class="auth-tab" role="tab" id="auth-tab-register" aria-selected="false" aria-controls="register-form" tabindex="-1" data-auth-tab="register" data-i18n="create_account" data-testid="auth-tab-register">Create Account</button>

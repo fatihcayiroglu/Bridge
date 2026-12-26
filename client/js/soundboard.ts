@@ -1,4 +1,5 @@
 import { BridgeRegistry } from './core/bridge-registry.ts';
+import { ownKey } from './core/account-storage.ts';
 import { t } from './core/i18n/index';
 import { resolveLocalAssetUrl } from './core/local-asset-url.ts';
 import { getAPI } from './core/globals.ts';
@@ -155,7 +156,7 @@ function clampVolume(value: unknown): number {
 
 function loadSettings(): SoundboardSettings {
   try {
-    const parsed = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null') as Partial<SoundboardSettings> | null;
+    const parsed = JSON.parse(localStorage.getItem(ownKey(SETTINGS_KEY)) || 'null') as Partial<SoundboardSettings> | null;
     return {
       volume: clampVolume(parsed?.volume ?? 0.8), muted: parsed?.muted === true,
       suppressedUserIds: Array.isArray(parsed?.suppressedUserIds)
@@ -164,8 +165,10 @@ function loadSettings(): SoundboardSettings {
   } catch { return { volume: 0.8, muted: false, suppressedUserIds: [] }; }
 }
 let _settings = loadSettings();
+// Whom somebody does not want to hear is known only once it is known who they are.
+document.addEventListener('bridge:auth-success', () => { _settings = loadSettings(); });
 function saveSettings(): void {
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(_settings)); } catch { /* storage may be disabled */ }
+  try { localStorage.setItem(ownKey(SETTINGS_KEY), JSON.stringify(_settings)); } catch { /* storage may be disabled */ }
 }
 export function setSoundboardVolume(value: number): void {
   _settings = { ..._settings, volume: clampVolume(value) }; saveSettings();
@@ -203,7 +206,7 @@ function syncSettingsControls(): void {
 
 function loadUsage(serverId: string): Record<string, UsageEntry> {
   try {
-    const parsed = JSON.parse(localStorage.getItem(`${USAGE_KEY_PREFIX}${serverId}`) || '{}') as Record<string, UsageEntry>;
+    const parsed = JSON.parse(localStorage.getItem(ownKey(`${USAGE_KEY_PREFIX}${serverId}`)) || '{}') as Record<string, UsageEntry>;
     return parsed && typeof parsed === 'object' ? parsed : {};
   } catch { return {}; }
 }
@@ -213,7 +216,7 @@ function recordLocalUsage(soundId: string): void {
     const usage = loadUsage(_soundboardServerId); const previous = usage[soundId];
     usage[soundId] = { count: Math.max(0, Number(previous?.count) || 0) + 1, lastPlayedAt: Date.now() };
     const bounded = Object.fromEntries(Object.entries(usage).sort(([, a], [, b]) => Number(b.lastPlayedAt) - Number(a.lastPlayedAt)).slice(0, 500));
-    localStorage.setItem(`${USAGE_KEY_PREFIX}${_soundboardServerId}`, JSON.stringify(bounded));
+    localStorage.setItem(ownKey(`${USAGE_KEY_PREFIX}${_soundboardServerId}`), JSON.stringify(bounded));
     const sound = _soundboardSounds.find(item => item._id === soundId);
     if (sound) { sound.playCount = Math.max(sound.playCount, usage[soundId].count); sound.lastPlayedAt = usage[soundId].lastPlayedAt; }
   } catch { /* usage history is a non-authoritative enhancement */ }

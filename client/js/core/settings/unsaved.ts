@@ -29,5 +29,7 @@ export function mayDiscard(): Promise<boolean> {
 }
 
 if (typeof window !== 'undefined') {
+  // Its account is not the one of this browser any more, so it could not be saved.
+  document.addEventListener('bridge:account-left', () => { unsaved = null; });
   window.addEventListener('beforeunload', (event) => { if (hasUnsaved()) event.preventDefault(); });
 }

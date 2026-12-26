@@ -21,6 +21,7 @@
 <script lang="ts">
   import { t } from './i18n/reactive.svelte.ts';
   import { onMount, onDestroy, type Snippet } from 'svelte';
+  import { ownKey } from './account-storage.ts';
   import { BridgeRegistry } from './bridge-registry.js';
   import { createLogger } from './logger.js';
   import { getAPI } from './globals.js';
@@ -154,13 +155,13 @@
 
   function readCollapsed(): string[] {
     try {
-      const parsed = JSON.parse(localStorage.getItem(COLLAPSED_KEY) || '[]') as unknown;
+      const parsed = JSON.parse(localStorage.getItem(ownKey(COLLAPSED_KEY)) || '[]') as unknown;
       return Array.isArray(parsed) ? parsed.filter(safeGroupKey) : [];
     }
     catch { return []; }
   }
   function persistCollapsed(): void {
-    try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...collapsed])); } catch { /* depolama kapalı */ }
+    try { localStorage.setItem(ownKey(COLLAPSED_KEY), JSON.stringify([...collapsed])); } catch { /* depolama kapalı */ }
   }
 
   function channelIconKind(type?: string): string {
@@ -512,6 +513,9 @@
   }
 
   async function onAuthSuccess(): Promise<void> {
+    // Which ones are closed is remembered for each account.
+    collapsed.clear();
+    for (const key of readCollapsed()) collapsed.add(key);
     // auth-success itself advances the HTTP fence too, even when another
     // producer repeats it without auth-transition.
     if (isLoading) onAuthTransition();

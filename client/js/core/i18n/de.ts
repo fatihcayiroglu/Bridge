@@ -3130,6 +3130,22 @@ const translations: Record<string, string> = {
   "pair_scan_hint": "Halte den QR-Code in den Rahmen.",
   "pair_type_instead": "Code stattdessen eintippen",
   "pair_camera_failed": "Die Kamera konnte nicht gestartet werden. Tippe den Code stattdessen ein.",
+  "acc_title": "Konten in diesem Browser",
+  "acc_help": "Du kannst zwischen Konten wechseln, ohne dich neu anzumelden. Es wird immer nur eines verwendet; die anderen senden solange keine Benachrichtigungen.",
+  "acc_in_use": "Aktiv",
+  "acc_use": "Wechseln",
+  "acc_add": "Konto hinzufügen",
+  "acc_forget": "Hier abmelden",
+  "acc_forget_confirm": "Bestätigen: hier abmelden",
+  "acc_forgotten": "{name} ist in diesem Browser abgemeldet.",
+  "acc_continue": "Als {name} fortfahren",
+  "acc_continue_title": "In diesem Browser angemeldet",
+  "acc_again": "Die Sitzung von {name} ist beendet. Melde dich erneut an.",
+  "acc_full": "In diesem Browser können höchstens {count} Konten angemeldet sein. Melde zuerst eines ab.",
+  "acc_failed": "Das Konto konnte nicht gewechselt werden. Versuche es erneut.",
+  "acc_call_title": "Gespräch verlassen?",
+  "acc_call_text": "Beim Kontowechsel verlässt du das laufende Gespräch.",
+  "acc_call_yes": "Verlassen und fortfahren",
 };
 
 export default translations;

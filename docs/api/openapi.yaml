@@ -262,7 +262,7 @@ paths:
       tags:
       - Auth
       summary: Access token yenile (httpOnly cookie ile)
-      description: httpOnly `bridge_refresh` cookie kullanır. Body gerekmez.
+      description: httpOnly `bridge_refresh` cookie kullanır. İsteğe bağlı `account`, çerezin hangi hesaba ait olması gerektiğini söyler.
       operationId: refreshToken
       security: []
       responses:
@@ -278,6 +278,104 @@ paths:
                     description: Yeni JWT access token
         '401':
           description: Geçersiz veya süresi dolmuş refresh token
+        '409':
+          description: 'OTHER_ACCOUNT: the body named an account and the cookie is of another one; nothing was used up'
+  /refresh/accounts:
+    post:
+      tags:
+      - Auth
+      summary: 'The accounts that are signed in in this browser, the one in use first'
+      security: []
+      responses:
+        200:
+          description: 'accounts: id, username, displayName, avatar, avatarColor, active; most: how many there can be'
+        429:
+          description: 'Too many tries'
+      operationId: post_refresh_accounts
+  /refresh/park:
+    post:
+      tags:
+      - Auth
+      summary: 'The account in use waits, so that another one can sign in'
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                push:
+                  type: object
+                  description: 'nativeToken and webEndpoint of this installation; its notifications for the account that is left end'
+      responses:
+        200:
+          description: 'Nobody is in use now'
+        409:
+          description: 'TOO_MANY_ACCOUNTS'
+        429:
+          description: 'Too many tries'
+      operationId: post_refresh_park
+  /refresh/switch:
+    post:
+      tags:
+      - Auth
+      summary: 'Use another account that is signed in here; needs no password and gives no proof for protected actions'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - account
+              properties:
+                account:
+                  type: string
+                push:
+                  type: object
+                  description: 'nativeToken and webEndpoint of this installation; its notifications for the account that is left end'
+      responses:
+        200:
+          description: 'token and user'
+        400:
+          description: 'No account named'
+        401:
+          description: 'ACCOUNT_SIGN_IN_AGAIN: its session has ended; the account in use stays'
+        404:
+          description: 'ACCOUNT_NOT_HERE'
+        429:
+          description: 'Too many tries'
+      operationId: post_refresh_switch
+  /refresh/forget:
+    post:
+      tags:
+      - Auth
+      summary: 'Sign a waiting account out of this browser'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - account
+              properties:
+                account:
+                  type: string
+                push:
+                  type: object
+                  description: 'nativeToken and webEndpoint of this installation; its notifications for the account that is left end'
+      responses:
+        200:
+          description: 'Said also when it was not signed in here'
+        400:
+          description: 'No account named'
+        429:
+          description: 'Too many tries'
+      operationId: post_refresh_forget
   /logout:
     post:
       tags:

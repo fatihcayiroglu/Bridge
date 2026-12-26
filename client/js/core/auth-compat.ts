@@ -16,7 +16,7 @@ import {
 import { startPairing, stopPairing } from './pairing.ts';
 import { passwordProblem } from './password-policy.ts';
 import { registrationProblem } from './registration-rules.ts';
-import { pushTargetsForLogout } from './push-installation.ts';
+import { ACCOUNTS_KEY, pushTargetsForLogout } from './push-installation.ts';
 import { rememberSignInGrants } from './step-up.ts';
 import { sessionAuthority as currentAuthority, setSessionAuthority } from './session-authority.ts';
 
@@ -70,11 +70,50 @@ function text(id: string): string {
 
 /** Oturum token'ı — SocketManager.svelte de aynı depolama anahtarlarını kullanır. */
 export function readToken(): string | null {
+  const token = storedToken();
+  // Another tab may have changed to another account: what this page shows and asks is never sent with that one's token.
+  return token && isOfAnother(token) ? null : token;
+}
+
+function storedToken(): string | null {
   try {
     return localStorage.getItem('token') || localStorage.getItem('bridge_token');
   } catch {
     return null;
   }
+}
+
+function isOfAnother(token: string): boolean {
+  const shown = currentAuthority() === 'none' ? null : sessionUserId();
+  const owner = shown ? tokenAccountId(token) : null;
+  return owner !== null && owner !== shown;
+}
+
+/** Whose page this is: the account that is shown, or, before anything is shown, the one that is stored. */
+export function accountHere(): string | null {
+  return sessionUserId() ?? tokenAccountId(storedToken() ?? '');
+}
+
+/** Everything of an account goes with the page itself: no store, socket or cache outlives it. */
+export const page = {
+  startOver(): void {
+    document.dispatchEvent(new CustomEvent('bridge:account-left'));
+    window.location.replace('/');
+  },
+};
+
+/** This page is done with its account; the next one starts from nothing, with `token` or at the sign-in screen (accounts.ts). */
+export async function leaveAccount(token: string | null): Promise<void> {
+  await clearOfflineSession(sessionUserId()).catch(error => log.warn('Offline grant could not be removed', error));
+  if (token) writeToken(token); else clearToken();
+  page.startOver();
+}
+
+/** Another tab signed out or uses another account now. */
+function followOtherTabs(): void {
+  if (!sessionUserId() || _loggingOut) return;
+  const token = storedToken();
+  if (!token || isOfAnother(token)) page.startOver();
 }
 
 /** The user of the current server-validated or local-only session (session-authority.ts). */
@@ -95,16 +134,20 @@ function recordCurrentOfflineSession(user: AuthUser, token: string): Promise<voi
 
 /** Access token'ı mevcut depolama sözleşmesiyle yazar — api-fetch.ts yenileme sonrası kullanır. */
 export function saveToken(token: string): void {
+  writeToken(token);
+  // A refresh inside a server-validated session moves the offline grant to the
+  // new token; the grant always names the token stored now.
+  if (currentAuthority() === 'server' && sessionUser) {
+    void recordCurrentOfflineSession(sessionUser, token).catch(error => log.warn('Offline grant could not be renewed', error));
+  }
+}
+
+function writeToken(token: string): void {
   try {
     localStorage.setItem('token', token);
     localStorage.setItem('bridge_token', token);
   } catch {
     // Depolama kapalıysa geçerli sayfa oturumu yine çalışabilir.
-  }
-  // A refresh inside a server-validated session moves the offline grant to the
-  // new token; the grant always names the token stored now.
-  if (currentAuthority() === 'server' && sessionUser) {
-    void recordCurrentOfflineSession(sessionUser, token).catch(error => log.warn('Offline grant could not be renewed', error));
   }
 }
 
@@ -489,6 +532,8 @@ export async function startApp(token: string, user: AuthUser, stepUp?: unknown):
   if (authScreen) authScreen.style.display = 'none';
   if (app) app.style.display = 'flex';
 
+  // Nobody who signs out here later may leave a password or a name to the next person.
+  document.querySelectorAll<HTMLInputElement>('#auth-screen input').forEach((input) => { input.value = ''; });
   document.dispatchEvent(new CustomEvent('bridge:auth-success', { detail: user }));
 }
 
@@ -748,10 +793,10 @@ export function logout(): void {
   // yaşıyordu. İstek artık doğrudan kapsamlı uca gider. Gövde, bu kurulumun
   // push hedeflerini adlandırır; sunucu yalnızca oturumun KENDİ kullanıcısına
   // ait olanları siler (bkz. server/routes/auth.ts endPushForInstallation).
-  void fetch(`${getAPI()}/api/refresh/logout`, {
+  const sent = fetch(`${getAPI()}/api/refresh/logout`, {
     method: 'POST', credentials: 'include', redirect: 'error',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ push: pushTargetsForLogout() }),
+    body: JSON.stringify({ push: pushTargetsForLogout(), ...(endedUserId ? { account: endedUserId } : {}) }),
   }).catch(() => {});
   clearToken();
 
@@ -769,6 +814,14 @@ export function logout(): void {
 
   switchAuthTab('login');
   document.dispatchEvent(new CustomEvent('bridge:auth-logout'));
+  void Promise.resolve(sent).then(offerAccounts);
+}
+
+/** Accounts that wait in this browser can go on from the sign-in screen. Nothing is asked where there never was a second one. */
+async function offerAccounts(): Promise<void> {
+  try { if (!localStorage.getItem(ACCOUNTS_KEY)) return; } catch { return; }
+  const { offerWaiting } = await import('./accounts.ts');
+  await offerWaiting(() => currentAuthority() === 'none' && !storedToken());
 }
 
 async function restoreSession(): Promise<void> {
@@ -1121,7 +1174,13 @@ async function bootstrapAuthentication(): Promise<void> {
   if (consumeResetLink()) return;
   if (!await consumeSsoSessionHandoff()) await restoreSession();
   consumeAddress();
+  await offerAccounts();
 }
+
+window.addEventListener('storage', (event) => { if (event.key === 'token' || event.key === null) followOtherTabs(); });
+// A page that was frozen, or comes back from the history, was told nothing.
+window.addEventListener('pageshow', (event) => { if (event.persisted) followOtherTabs(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') followOtherTabs(); });
 
 Object.assign(globalThis as Record<string, unknown>, {
   switchAuthTab,

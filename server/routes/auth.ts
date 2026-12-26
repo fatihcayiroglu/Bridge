@@ -41,7 +41,7 @@ function generateApKeyPair() {
 }
 
 import { Auth, Users, Notifications } from '../db/repositories';
-import { makeToken, makeRefreshToken, rotateRefreshToken, revokeRefreshSession, revokeAllRefreshTokens, authMiddleware, _invalidateTokenCache, } from '../middleware/auth';
+import { makeToken, makeRefreshToken, rotateRefreshToken, refreshSessionOf, revokeRefreshSession, revokeAllRefreshTokens, authMiddleware, _invalidateTokenCache, } from '../middleware/auth';
 import type { RotateResultOrError } from '../middleware/auth';
 import { limits } from '../middleware/rateLimit';
 import captcha from '../lib/captcha';
@@ -57,6 +57,8 @@ import { disconnectLiveUserSessions } from '../lib/sessionRevocation';
 import { uploadRoot } from '../lib/runtimePaths';
 import { parseTokenVersion } from '../lib/tokenVersion';
 import { mintSignInGrants } from '../lib/stepUp';
+import { endWaitingSession } from '../lib/waitingAccounts';
+import { endPushForInstallation, logoutPushTargets } from '../lib/installationPush';
 
 // sanitizeUser artık lib/userUtils.js'de tanımlı — tüm importlar oradan gelsin
 
@@ -390,6 +392,13 @@ router.post('/refresh', limits.refresh(), async (req: import("express").Request,
     return res.status(400).json({ error: 'refreshToken invalid' });
   }
 
+  // A page that still shows one account must not be handed a token of another one (routes/accounts.ts). Nothing is used up by asking.
+  const expected: unknown = req.body?.account;
+  if (typeof expected === 'string') {
+    const owner = await refreshSessionOf(refreshToken);
+    if (owner && owner.user._id !== expected) return res.status(409).json({ error: 'Another account is in use in this browser', code: 'OTHER_ACCOUNT' });
+  }
+
   const result: RotateResultOrError | null = await rotateRefreshToken(refreshToken);
   if (!result || 'error' in result) {
     const reason = result && 'error' in result ? result.error : 'not_found';
@@ -421,40 +430,6 @@ router.post('/refresh', limits.refresh(), async (req: import("express").Request,
  *     responses:
  *       200: { description: Çıkış başarılı }
  */
-// ════════════════════════════════════════════════════════════════════════════
-// P4 — PUSH DELIVERY ENDS WITH THE SESSION
-// ════════════════════════════════════════════════════════════════════════════
-// Push targets (native device tokens, Web Push subscriptions) are not tied to a
-// session. Before P4 nothing removed them on logout, logout-all or a password
-// change: a signed-out phone — or one that was lost and "logged out
-// everywhere" — kept showing the account's DM and mention previews.
-//
-// Logout: the client names the installation it is leaving (`push.nativeToken`,
-// `push.webEndpoint`). Removal is scoped to the refresh session's OWN user, so
-// a request cannot delete another account's targets. Logout-all and password
-// change remove every target of the account; devices that stay signed in
-// re-register on their next start.
-const PUSH_ID_MAX = 4096;
-
-function logoutPushTargets(body: unknown): { nativeToken?: string; webEndpoint?: string } {
-  const push = (body as { push?: unknown } | undefined)?.push;
-  if (!push || typeof push !== 'object') return {};
-  const { nativeToken, webEndpoint } = push as { nativeToken?: unknown; webEndpoint?: unknown };
-  return {
-    ...(typeof nativeToken === 'string' && nativeToken && nativeToken.length <= PUSH_ID_MAX ? { nativeToken } : {}),
-    ...(typeof webEndpoint === 'string' && webEndpoint && webEndpoint.length <= PUSH_ID_MAX ? { webEndpoint } : {}),
-  };
-}
-
-async function endPushForInstallation(userId: string, targets: { nativeToken?: string; webEndpoint?: string }): Promise<void> {
-  try {
-    if (targets.nativeToken) await Notifications.removeNativeTokenForUser(userId, targets.nativeToken);
-    if (targets.webEndpoint) await Notifications.removePushSubscriptionWhere({ userId, endpoint: targets.webEndpoint });
-  } catch (err) {
-    logger.error({ err, userId, event: 'auth.logout.push_cleanup_failed' }, 'Logout could not remove this installation\'s push target');
-  }
-}
-
 async function endPushForAccount(userId: string, reason: string): Promise<void> {
   try {
     const removed = await Notifications.removeAllPushTargetsForUser(userId);
@@ -466,6 +441,16 @@ async function endPushForAccount(userId: string, reason: string): Promise<void> 
 
 async function finishLogout(req: import("express").Request, res: import("express").Response) {
   const refreshToken = req.cookies?.bridge_refresh ?? req.body?.refreshToken;
+  // The page names the account it shows. Where another one came into use meanwhile, that one stays signed in.
+  const leaving: unknown = req.body?.account;
+  if (typeof leaving === 'string' && typeof refreshToken === 'string') {
+    const owner = await refreshSessionOf(refreshToken);
+    if (owner && owner.user._id !== leaving) {
+      await endWaitingSession(req, res, leaving, logoutPushTargets(req.body));
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ ok: true });
+    }
+  }
   if (refreshToken !== undefined && refreshToken !== null && refreshToken !== '') {
     if (typeof refreshToken !== 'string' || refreshToken.length > 512) {
       return res.status(400).json({ error: 'refreshToken invalid' });

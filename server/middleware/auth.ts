@@ -3,6 +3,7 @@
 // JWT_SECRET / REFRESH_SECRET hiçbir zaman hardcoded default kullanmıyor.
 // REFRESH_SECRET: refresh token'ları DB'de HMAC-SHA256 ile pepper'lar (plain text saklanmaz).
 
+import { disconnectLiveSession } from '../lib/sessionRevocation';
 import jwt from 'jsonwebtoken';
 import { attachActor } from '../lib/requestContext';
 import crypto from 'crypto';
@@ -367,6 +368,19 @@ export async function revokeRefreshToken(rawToken: string): Promise<void> {
   await Auth.revokeRefreshToken(_hashRefreshToken(rawToken));
 }
 
+/** Whose session a refresh token opens, without using it up; null when it opens none. */
+export async function refreshSessionOf(rawToken: string): Promise<{ user: UserLike & { _id: string }; sid: string | null } | null> {
+  const row = await _findRefreshTokenRow(rawToken);
+  if (!row || row.used) return null;
+  try {
+    if ((parsePersistedEpochMillis(row.expiresAt) ?? 0) <= Date.now()) return null;
+    const user = await Users.findById(row.userId as string);
+    if (!user || row.tokenVersion === null || row.tokenVersion === undefined) return null;
+    if (parseTokenVersion(row.tokenVersion) !== parseTokenVersion(user.tokenVersion)) return null;
+    return { user: user as unknown as UserLike & { _id: string }, sid: typeof row.family === 'string' ? row.family : null };
+  } catch { return null; } // What cannot be read opens nothing.
+}
+
 /**
  * Revokes one refresh session and reports whose it was (null when the token is
  * unknown or already gone). Logout uses the owner to end push delivery to the
@@ -378,7 +392,11 @@ export async function revokeRefreshSession(rawToken: string): Promise<string | n
   const row = await Auth.findRefreshToken(hash) as { userId?: unknown; family?: unknown } | null;
   await Auth.revokeRefreshToken(hash);
   // The whole session: a renewal at the same moment must not leave a token behind.
-  if (typeof row?.family === 'string') await Auth.revokeByFamily(row.family);
+  if (typeof row?.family === 'string') {
+    await Auth.revokeByFamily(row.family);
+    // Its open connections too, in whatever tab. The session has ended either way; what goes wrong here is logged there.
+    await disconnectLiveSession(row.family, 'signed_out').catch(() => undefined);
+  }
   return row && typeof row.userId === 'string' && row.userId ? row.userId : null;
 }
 

@@ -3130,6 +3130,22 @@ const translations: Record<string, string> = {
   "pair_scan_hint": "QRコードを枠内に合わせてください。",
   "pair_type_instead": "代わりにコードを入力",
   "pair_camera_failed": "カメラを起動できませんでした。代わりにコードを入力してください。",
+  "acc_title": "このブラウザーのアカウント",
+  "acc_help": "サインインし直さずにアカウントを切り替えられます。使うのは一度に一つだけで、待機中のアカウントからは通知が届きません。",
+  "acc_in_use": "使用中",
+  "acc_use": "切り替える",
+  "acc_add": "アカウントを追加",
+  "acc_forget": "ここからサインアウト",
+  "acc_forget_confirm": "確認：ここからサインアウト",
+  "acc_forgotten": "{name} はこのブラウザーからサインアウトしました。",
+  "acc_continue": "{name} として続ける",
+  "acc_continue_title": "このブラウザーでサインイン中",
+  "acc_again": "{name} のセッションは終了しました。もう一度サインインしてください。",
+  "acc_full": "このブラウザーでサインインできるのは最大 {count} アカウントです。先に一つサインアウトしてください。",
+  "acc_failed": "アカウントを切り替えられませんでした。もう一度お試しください。",
+  "acc_call_title": "通話から退出しますか？",
+  "acc_call_text": "アカウントを切り替えると、現在の通話から退出します。",
+  "acc_call_yes": "退出して続ける",
 };
 
 export default translations;

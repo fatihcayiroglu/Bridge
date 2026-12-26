@@ -8,6 +8,7 @@
   import { avatarStyleFromResolved } from './avatar-color.ts';
   import { focusTrap } from './a11y/focusTrap.ts';
   import { onMount, onDestroy } from 'svelte';
+  import { ownKey } from './account-storage.ts';
   import { BridgeRegistry } from './bridge-registry.js';
   import { setSrcObject, remoteAudio } from './voice-actions.js';
   import { getRtc }         from './globals.js';
@@ -129,7 +130,7 @@
     const cached = peerVolumes.get(userId);
     if (cached !== undefined) return cached;
     try {
-      const raw = localStorage.getItem(`${PEER_VOLUME_PREFIX}${userId}`);
+      const raw = localStorage.getItem(ownKey(`${PEER_VOLUME_PREFIX}${userId}`));
       if (raw === null) return 1;
       return clampPeerVolume(Number(raw));
     } catch {
@@ -140,7 +141,7 @@
   function setPeerVolume(userId: string, value: number): void {
     const next = clampPeerVolume(value);
     peerVolumes = new Map(peerVolumes).set(userId, next);
-    try { localStorage.setItem(`${PEER_VOLUME_PREFIX}${userId}`, String(next)); } catch { /* best effort */ }
+    try { localStorage.setItem(ownKey(`${PEER_VOLUME_PREFIX}${userId}`), String(next)); } catch { /* best effort */ }
   }
 
   function baseAudioSocketId(key: string): string {

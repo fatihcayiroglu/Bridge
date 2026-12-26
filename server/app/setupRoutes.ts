@@ -42,6 +42,7 @@ import { router as e2eRouter }              from '../lib/e2e';
 import federationRouter                     from '../routes/federation/index';
 import twoFactorRouter                      from '../routes/twoFactor';
 import stepUpRouter                         from '../routes/stepUp';
+import accountsRouter from '../routes/accounts';
 import pairingRouter from '../routes/pairing';
 import webauthnRouter                       from '../routes/webauthn';
 import emailRouter                          from '../routes/email';
@@ -179,6 +180,7 @@ export function setupRoutes(app: Application): void {
   mountApi('/step-up', stepUpRouter);       // P7 B2: password step-up proof
   mountApi('/webauthn', webauthnRouter);
   mountApi('/pair', pairingRouter);
+  mountApi('/refresh', accountsRouter);     // below the path of the refresh cookies, or the browser does not send them
   mountApi('/email', emailRouter);
   mountApi('/admin/data-requests', adminPersonalDataRequestsRouter); // P10: personal-data access requests
   mountApi('/admin', adminRouter);

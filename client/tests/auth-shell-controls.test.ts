@@ -77,7 +77,8 @@ const user = { _id: 'u1', username: 'alice', displayName: 'Alice Doe' };
 beforeEach(() => {
   localStorage.clear();
   document.body.innerHTML = AUTH_SCREEN + PANEL;
-  fetchMock.mockReset();
+  // A real one always answers, also what nobody waits for (giving up a pairing code).
+  fetchMock.mockReset().mockImplementation(async () => reply(200, {}));
   rules = {};
   // What the server asks of a new account is asked for apart from what this suite counts.
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>

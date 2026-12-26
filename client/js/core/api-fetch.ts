@@ -13,7 +13,8 @@
 // refresh başarısızsa mevcut logout akışına düşülür. Yeni window.* global yok.
 
 import { getAPI, toServerUrl } from './globals.ts';
-import { readToken, saveToken, logout } from './auth-compat.ts';
+import { accountHere, readToken, saveToken, logout } from './auth-compat.ts';
+import { tokenAccountId } from './local-first/offline-session.ts';
 import { isLocalOnlySession } from './session-authority.ts';
 import {
   storageAvailable, tryAcquireLease, releaseLease, publishResult, waitForOtherTab,
@@ -155,13 +156,18 @@ export async function refreshAccessToken(): Promise<boolean> {
     }
 
     try {
-      const response = await fetch(`${getAPI()}/api/refresh`, {
+      const account = accountHere();
+      const send = (path: string): Promise<Response> => fetch(`${getAPI()}/api/refresh${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         credentials: 'include', // httpOnly bridge_refresh cookie'si için zorunlu
-        body: JSON.stringify({}),
+        body: JSON.stringify(account ? { account } : {}),
         signal: job.controller.signal,
       });
+      let response = await send('');
+      // The cookie is of another account while this one is stored: a change that was cut off half way. This one is asked for by
+      // name; a change that is still going on holds the lease, so it is not that.
+      if (response.status === 409 && account && current()) response = await send('/switch');
       if (!current()) return false;
 
       if (!response.ok) {
@@ -170,7 +176,7 @@ export async function refreshAccessToken(): Promise<boolean> {
         // 400 = "refreshToken required": ortada cookie YOK, yani reddedilmiş bir kimlik de
         // yok. 401/403 ise gerçekten reddedilmiş bir kimliktir.
         const anonymous = response.status === 400;
-        const permanent = anonymous || response.status === 401 || response.status === 403;
+        const permanent = anonymous || response.status === 401 || response.status === 403 || response.status === 404;
         _lastRefreshFailure = anonymous ? 'anonymous' : (permanent ? 'permanent' : 'transient');
         if (permanent) _refreshDisabled = true;
         if (anonymous) log.info('Oturum yok — kimlik gerektiren istek reddedildi');
@@ -180,7 +186,8 @@ export async function refreshAccessToken(): Promise<boolean> {
 
       const data = await response.json() as { token?: unknown };
       if (!current()) return false;
-      if (typeof data.token !== 'string' || !data.token) {
+      const owner = typeof data.token === 'string' ? tokenAccountId(data.token) : null;
+      if (typeof data.token !== 'string' || !data.token || (account && owner && owner !== account)) {
         // 2xx fakat bozuk gövde bir sunucu/proxy sözleşme arızasıdır; kullanıcının
         // oturumunun geçersiz olduğunu kanıtlamaz. Oturumu silmek yerine tekrar
         // denenebilir bir bağımlılık hatası olarak kalır.
@@ -219,6 +226,31 @@ export async function refreshAccessToken(): Promise<boolean> {
   });
 
   return _refreshPromise;
+}
+
+/**
+ * Work on the refresh cookies themselves, with nobody else at them: a refresh that is under way ends first, one that is asked for
+ * meanwhile is told to try later, in this tab and in the others. Null when another tab does not let go.
+ */
+export async function withRefreshHeld<T>(work: () => Promise<T>): Promise<T | null> {
+  const shared = storageAvailable();
+  const until = Date.now() + 15_000;
+  // Tabs that are told of the same thing all come at once; whoever is not first waits for its turn.
+  for (;;) {
+    while (_refreshPromise) await _refreshPromise;
+    if (!shared || tryAcquireLease()) break;
+    if (Date.now() >= until) return null;
+    await waitForOtherTab(Date.now());
+  }
+  let free!: () => void;
+  const held = new Promise<boolean>((resolve) => { free = () => resolve(false); });
+  _refreshPromise = held;
+  _lastRefreshFailure = 'transient';
+  try { return await work(); } finally {
+    if (shared) { try { publishResult(true); } finally { releaseLease(); } }
+    if (_refreshPromise === held) _refreshPromise = null;
+    free();
+  }
 }
 
 function withAuth(init: RequestInit, token: string | null, csrf?: string | null, stepUp?: string | null): RequestInit {

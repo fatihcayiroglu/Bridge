@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => {
 vi.mock('../js/core/globals.ts', async (importOriginal) => ({ ...(await importOriginal<typeof import('../js/core/globals.ts')>()), getAPI: () => 'https://bridge.test' }));
 vi.mock('../js/core/auth-compat.ts', () => ({
   readToken: () => mocks.state.token,
+  accountHere: () => null,
   saveToken: mocks.saveToken,
   logout: mocks.logout,
 }));

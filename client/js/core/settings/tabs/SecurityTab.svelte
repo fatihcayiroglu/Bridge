@@ -36,6 +36,7 @@
   import type { SettingsStore } from '../stores/settingsStore';
   import { apiFetch } from '../../api-fetch.ts';
   import { saveToken } from '../../auth-compat.ts';
+  import AccountsPart from './AccountsPart.svelte';
   import HistoryPart, { type Activity } from './HistoryPart.svelte';
   import PasskeysPart from './PasskeysPart.svelte';
   import PasswordPart from './PasswordPart.svelte';
@@ -314,6 +315,7 @@
 </script>
 
 <div class="sec-tab" data-testid="security-tab">
+  <AccountsPart />
   <SessionsPart {sessions} failed={unread} {notice} reload={loadSessions} />
   {#if parolasi}<PasswordPart username={kullaniciAdi} ondone={() => void loadSessions()} />{/if}
 

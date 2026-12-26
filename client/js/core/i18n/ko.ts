@@ -3130,6 +3130,22 @@ const translations: Record<string, string> = {
   "pair_scan_hint": "QR 코드를 틀 안에 맞추세요.",
   "pair_type_instead": "대신 코드 입력",
   "pair_camera_failed": "카메라를 시작할 수 없습니다. 대신 코드를 입력하세요.",
+  "acc_title": "이 브라우저의 계정",
+  "acc_help": "다시 로그인하지 않고 계정을 전환할 수 있습니다. 한 번에 하나만 사용하며, 대기 중인 계정은 알림을 보내지 않습니다.",
+  "acc_in_use": "사용 중",
+  "acc_use": "전환",
+  "acc_add": "계정 추가",
+  "acc_forget": "여기서 로그아웃",
+  "acc_forget_confirm": "확인: 여기서 로그아웃",
+  "acc_forgotten": "{name} 계정이 이 브라우저에서 로그아웃되었습니다.",
+  "acc_continue": "{name}(으)로 계속",
+  "acc_continue_title": "이 브라우저에 로그인됨",
+  "acc_again": "{name}의 세션이 종료되었습니다. 다시 로그인하세요.",
+  "acc_full": "이 브라우저에는 최대 {count}개 계정만 로그인할 수 있습니다. 먼저 하나에서 로그아웃하세요.",
+  "acc_failed": "계정을 전환하지 못했습니다. 다시 시도하세요.",
+  "acc_call_title": "통화에서 나갈까요?",
+  "acc_call_text": "계정을 전환하면 현재 통화에서 나가게 됩니다.",
+  "acc_call_yes": "나가고 계속",
 };
 
 export default translations;

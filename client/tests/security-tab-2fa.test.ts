@@ -31,6 +31,8 @@ vi.mock('../js/core/i18n/reactive.svelte.ts', async () => {
   return { t: real.t, $t: real.t, localeTag: () => 'tr', localeTick: () => 0 };
 });
 vi.mock('../js/core/globals.ts', () => ({ getAPI: () => '' }));
+// The accounts of this browser have tests of their own (accounts.test.ts).
+vi.mock('../js/core/accounts.ts', () => ({ listAccounts: async () => ({ accounts: [], most: 5 }) }));
 vi.mock('../js/core/auth-compat.ts', () => ({ saveToken: tokenKaydet }));
 
 type Yanit = { ok: boolean; status: number; json: () => Promise<unknown> };

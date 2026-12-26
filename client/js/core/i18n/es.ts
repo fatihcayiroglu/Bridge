@@ -3130,6 +3130,22 @@ const translations: Record<string, string> = {
   "pair_scan_hint": "Mantén el código QR dentro del marco.",
   "pair_type_instead": "Escribir el código",
   "pair_camera_failed": "No se pudo iniciar la cámara. Escribe el código.",
+  "acc_title": "Cuentas en este navegador",
+  "acc_help": "Puedes cambiar de cuenta sin volver a iniciar sesión. Solo se usa una a la vez; las demás no envían notificaciones mientras esperan.",
+  "acc_in_use": "En uso",
+  "acc_use": "Cambiar",
+  "acc_add": "Añadir cuenta",
+  "acc_forget": "Cerrar sesión aquí",
+  "acc_forget_confirm": "Confirmar: cerrar sesión aquí",
+  "acc_forgotten": "Se cerró la sesión de {name} en este navegador.",
+  "acc_continue": "Continuar como {name}",
+  "acc_continue_title": "Sesiones abiertas en este navegador",
+  "acc_again": "La sesión de {name} ha terminado. Vuelve a iniciar sesión.",
+  "acc_full": "Este navegador admite como máximo {count} cuentas abiertas. Cierra antes la sesión de una.",
+  "acc_failed": "No se pudo cambiar de cuenta. Inténtalo de nuevo.",
+  "acc_call_title": "¿Salir de la llamada?",
+  "acc_call_text": "Al cambiar de cuenta sales de la llamada actual.",
+  "acc_call_yes": "Salir y continuar",
 };
 
 export default translations;

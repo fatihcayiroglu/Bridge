@@ -15,6 +15,7 @@
 //   Bu davranış DEPLOYMENT_GUIDE.md'ye dokümante edilmeli.
 
 import { Request, Response, NextFunction } from 'express';
+import { networkForLog } from '../lib/logAddress';
 import logger from '../lib/logger';
 import { tryRequire } from '../lib/_optional-require';
 import { envSafeInt } from '../lib/envNumbers';
@@ -503,7 +504,7 @@ export function rateLimit(
               });
               if (_metrics) { try { _metrics.trackAutoBan(keyPrefix); } catch { /* ignore */ } }
               logger.warn(
-                { ip, prefix: keyPrefix, durationMinutes: HTTP_AUTO_BAN_DURATION_MS / 60_000, event: 'ratelimit.auto_ban.applied' },
+                { network: networkForLog(ip), prefix: keyPrefix, durationMinutes: HTTP_AUTO_BAN_DURATION_MS / 60_000, event: 'ratelimit.auto_ban.applied' },
                 'Automatic HTTP IP ban applied due to repeated rate-limit violations.'
               );
               await deleteViolationRecord(ip);

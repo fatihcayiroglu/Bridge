@@ -12,6 +12,7 @@
 // Sprint 108: join/leave/membership mantığı → handlers/members.ts
 
 import { sessionRoom } from '../lib/sessionRevocation';
+import { networkForLog } from '../lib/logAddress';
 import logger from '../lib/logger';
 import { trackShutdownWork } from '../lib/shutdownDrain';
 
@@ -128,7 +129,7 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
         const remaining = ban.expiresAt
           ? Math.max(0, Math.ceil((ban.expiresAt - Date.now()) / 1000))
           : null;
-        logger.warn(`[Socket] Banlı IP bağlantı girişimi: ${ip} reason="${ban.reason}"`);
+        logger.warn(`[Socket] Banlı IP bağlantı girişimi: ${networkForLog(ip)} reason="${ban.reason}"`);
         const err = Object.assign(new Error('IP banned'), { data: { reason: ban.reason, expiresAt: ban.expiresAt, remainingSeconds: remaining } });
         await releaseConnectionLimitReservation(socket);
         return next(err);
@@ -149,7 +150,7 @@ function setupSocket(io: import('socket.io').Server): { voiceRooms: typeof voice
     // Aynı NAT arkasındaki kişiler artık birbirinin bağlantı kotasını tüketmez (Faz 19).
     const allowed = await ipRateCheckFor(ip, 'connect', verifiedTokenSubject(socket.handshake.auth?.token));
     if (!allowed) {
-      logger.warn(`[Socket] IP bağlantı rate limit aşıldı: ${ip}`);
+      logger.warn(`[Socket] IP bağlantı rate limit aşıldı: ${networkForLog(ip)}`);
       const err = Object.assign(new Error('Too many connections'), { data: { retryAfter: Math.ceil(IP_SOCKET_RL.connect.windowMs / 1000) } });
       await releaseConnectionLimitReservation(socket);
       return next(err);

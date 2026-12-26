@@ -3130,6 +3130,22 @@ const translations: Record<string, string> = {
   "pair_scan_hint": "请将二维码放在取景框内。",
   "pair_type_instead": "改为输入代码",
   "pair_camera_failed": "无法启动摄像头，请改为输入代码。",
+  "acc_title": "此浏览器中的账号",
+  "acc_help": "无需重新登录即可切换账号。同一时间只使用一个，其他账号等待期间不会发送通知。",
+  "acc_in_use": "使用中",
+  "acc_use": "切换",
+  "acc_add": "添加账号",
+  "acc_forget": "在此退出登录",
+  "acc_forget_confirm": "确认：在此退出登录",
+  "acc_forgotten": "{name} 已在此浏览器退出登录。",
+  "acc_continue": "以 {name} 的身份继续",
+  "acc_continue_title": "已在此浏览器登录",
+  "acc_again": "{name} 的会话已结束，请重新登录。",
+  "acc_full": "此浏览器最多可登录 {count} 个账号，请先退出其中一个。",
+  "acc_failed": "无法切换账号，请重试。",
+  "acc_call_title": "要离开通话吗？",
+  "acc_call_text": "切换账号会离开当前通话。",
+  "acc_call_yes": "离开并继续",
 };
 
 export default translations;
