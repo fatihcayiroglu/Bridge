@@ -3121,6 +3121,15 @@ const translations: Record<string, string> = {
   "sec_activity_token_reuse": "Se reutilizó una clave de sesión antigua; la sesión se cerró",
   "sec_activity_many_failed": "Muchos intentos con contraseña incorrecta",
   "sec_notice_open": "Revisar",
+  // QR sign-in on a new device (directive 28).
+  "pair_seen": "Tu otro dispositivo ha leído el código. Confírmalo allí.",
+  "pair_taken": "Este código ya está abierto en otro dispositivo. Solo ese dispositivo puede aprobarlo.",
+  "pair_sign_in_again": "Vuelve a iniciar sesión en este dispositivo para aprobar dispositivos nuevos.",
+  "pair_scan": "Escanear el código QR",
+  "pair_scan_view": "Vista de la cámara",
+  "pair_scan_hint": "Mantén el código QR dentro del marco.",
+  "pair_type_instead": "Escribir el código",
+  "pair_camera_failed": "No se pudo iniciar la cámara. Escribe el código.",
 };
 
 export default translations;

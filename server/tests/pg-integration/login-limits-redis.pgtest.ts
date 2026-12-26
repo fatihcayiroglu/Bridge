@@ -6,7 +6,7 @@
 const REDIS_URL = process.env.REDIS_TEST_URL;
 const RUN = REDIS_URL ? describe : describe.skip;
 
-interface Node {
+interface ServerNode {
   adapter: typeof import('../../lib/redisAdapter');
   captcha: typeof import('../../lib/captcha');
   guard: typeof import('../../lib/loginGuard');
@@ -16,10 +16,10 @@ const ENV: Record<string, string> = {
   REDIS_URL: REDIS_URL ?? '', MAX_FAILED_LOGINS: '5', LOGIN_LOCKOUT_MS: '900000', LOGIN_ACCOUNT_MAX_FAILURES: '20', LOGIN_ACCOUNT_WINDOW_SEC: '60',
 };
 
-async function boot(): Promise<Node> {
+async function boot(): Promise<ServerNode> {
   const saved = Object.fromEntries(Object.keys(ENV).map((key) => [key, process.env[key]]));
   Object.assign(process.env, ENV);
-  let node!: Node;
+  let node!: ServerNode;
   try {
     jest.isolateModules(() => {
       node = {
@@ -46,7 +46,7 @@ let made = 0;
 const fresh = (what: string): string => { made += 1; return `${what}-${RUN_ID}-${made}`; };
 
 RUN('limits of signing in, shared by several instances', () => {
-  const nodes: Node[] = [];
+  const nodes: ServerNode[] = [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let raw: any;
 

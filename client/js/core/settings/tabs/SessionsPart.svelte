@@ -1,12 +1,14 @@
 <!-- client/js/core/settings/tabs/SessionsPart.svelte — the places where this account is signed in, one by one. The server
      decides what is open and ends it; nothing leaves this list before the server says so. -->
 <script lang="ts">
+  import { tick } from 'svelte';
   import { t } from '../../i18n/reactive.svelte.ts';
   import { apiFetch } from '../../api-fetch.ts';
   import { logout } from '../../auth-compat.ts';
   import { getAPI } from '../../globals.ts';
   import { answerCode, type Answered } from '../../pairing.ts';
   import { agoOf, clientIcon, clientKind, clientName, timeOf } from '../session-names.ts';
+  import PairScan, { canScan } from './PairScan.svelte';
 
   export interface Session { id: string; client: string | null; startedAt: number | null; usedAt: number | null; current: boolean }
   let { sessions, failed, notice, reload }: { sessions: Session[]; failed: boolean; notice: string | null; reload: () => Promise<void> } = $props();
@@ -48,6 +50,14 @@
   let pairCode = $state('');
   let pairing  = $state(false);
   let paired   = $state<Answered | null>(null);
+  let scanning = $state(false);
+  let codeField = $state<HTMLInputElement>();
+  async function endScan(said: Answered | null = null): Promise<void> {
+    scanning = false; paired = said;
+    await tick();
+    codeField?.focus();
+  }
+  async function scanned(code: string): Promise<void> { pairCode = code; await endScan(); await pair(); }
   async function pair(): Promise<void> {
     if (pairing || !pairCode.trim()) return;
     pairing = true; paired = null;
@@ -135,11 +145,16 @@
   <form class="pair" onsubmit={(event) => { event.preventDefault(); void pair(); }}>
     <label class="ui-label" for="sec-pair-code">{t('pair_enter')}</label>
     <p class="ui-text" id="sec-pair-help">{t('pair_enter_help')}</p>
+    {#if scanning}
+      <PairScan found={(code) => void scanned(code)} failed={() => void endScan({ ok: false, text: t('pair_camera_failed') })} stop={() => void endScan()} />
+    {:else}
     <div class="row">
-      <input class="ui-input" id="sec-pair-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="BCDF-GHJK"
+      <input class="ui-input" id="sec-pair-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="256" bind:this={codeField} placeholder="BCDF-GHJK"
         aria-describedby="sec-pair-help" bind:value={pairCode} data-testid="sec-pair-code" />
       <button type="submit" class="ui-btn" disabled={pairing || !pairCode.trim()} aria-busy={pairing} data-testid="sec-pair-go">{t('pair_continue')}</button>
+      {#if canScan()}<button type="button" class="ui-btn" onclick={() => { paired = null; scanning = true; }} disabled={pairing} data-testid="sec-pair-scan">{t('pair_scan')}</button>{/if}
     </div>
+    {/if}
     {#if paired}<p class={`ui-note ${paired.ok ? 'ui-note--good' : 'ui-note--bad'}`} role={paired.ok ? 'status' : 'alert'} data-testid="sec-pair-said">{paired.text}</p>{/if}
   </form>
   {#if everywhereError}<p class="ui-note ui-note--bad" role="alert" data-testid="sec-logout-all-error">{everywhereError}</p>{/if}

@@ -51,6 +51,12 @@ export async function run({ cluster, record }) {
   const twice = [await collect(A, first.secret), await collect(C, first.secret), await allow(A, owner, first.code, proof)].map((r) => r.status);
   check('PAIR-06', 'neither half works a second time at any node', twice.every((s) => s === 410), twice);
 
+  const held = await begin(A);
+  const mineFirst = await answer(B, owner, 'look', { code: held.code });
+  const others = [await answer(A, stranger, 'look', { code: held.code }), await answer(C, stranger, 'allow', { code: held.code, request: mineFirst.body.request }, foreign), await answer(B, stranger, 'refuse', { code: held.code })];
+  const told = await collect(C, held.secret);
+  check('PAIR-17', 'the first session that opens a code keeps it at every node, and the new device is told that it was opened', others.every((r) => r.status === 409 && r.body?.code === 'PAIRING_TAKEN') && told.status === 202 && told.body.read === true, { others: others.map((r) => r.status), told: told.body });
+
   // ── the session that was given ends at once when the owner ends it ────────
   const list = await request(B, 'GET', '/api/me/sessions', { token: owner.token });
   const other = list.body.sessions.find((s) => !s.current && s.client === 'chrome/windows' && s.id !== undefined && !s.current);

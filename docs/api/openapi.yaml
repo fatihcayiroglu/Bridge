@@ -7639,6 +7639,172 @@ paths:
         200:
           description: Passkey kaydedildi
       operationId: post_webauthn_register_complete
+  /pair/begin:
+    post:
+      tags:
+      - Auth
+      summary: 'A new device asks to be signed in by one that is signed in'
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                previous:
+                  type: string
+      responses:
+        200:
+          description: 'secret (kept by this device only), code, link, rows (the squares of the QR code), seconds'
+        429:
+          description: 'Too many tries'
+        503:
+          description: 'PAIRING_UNAVAILABLE: codes cannot be kept right now'
+      operationId: post_pair_begin
+  /pair/collect:
+    post:
+      tags:
+      - Auth
+      summary: 'The new device asks whether it was allowed; if so it gets a session of its own, once'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - secret
+              properties:
+                secret:
+                  type: string
+      responses:
+        200:
+          description: 'Signed in: token and user; refresh and media cookies are set'
+        202:
+          description: 'waiting, read (somebody has opened the code), seconds'
+        403:
+          description: 'PAIRING_REFUSED'
+        410:
+          description: 'PAIRING_OVER: too late, collected before, or the permission was taken back'
+        429:
+          description: 'Too many tries'
+        503:
+          description: 'PAIRING_UNAVAILABLE: codes cannot be kept right now'
+      operationId: post_pair_collect
+  /pair/cancel:
+    post:
+      tags:
+      - Auth
+      summary: 'The new device gives its code up'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - secret
+              properties:
+                secret:
+                  type: string
+      responses:
+        200:
+          description: 'The code is worth nothing, whether it was there or not'
+        429:
+          description: 'Too many tries'
+        503:
+          description: 'PAIRING_UNAVAILABLE: codes cannot be kept right now'
+      operationId: post_pair_cancel
+  /pair/look:
+    post:
+      tags:
+      - Auth
+      summary: 'Which device asks with this code; from then on only this session can answer it'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              properties:
+                code:
+                  type: string
+      responses:
+        200:
+          description: 'client, askedAt, request, otherNetwork'
+        409:
+          description: 'PAIRING_TAKEN: opened by another session; or PAIRING_SIGN_IN_AGAIN'
+        410:
+          description: 'PAIRING_OVER: no such code, or no longer'
+        429:
+          description: 'Too many tries'
+        503:
+          description: 'PAIRING_UNAVAILABLE: codes cannot be kept right now'
+      operationId: post_pair_look
+  /pair/allow:
+    post:
+      tags:
+      - Auth
+      summary: 'Let the device that was looked at into the account; needs a fresh proof (X-Bridge-Step-Up)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              - request
+              properties:
+                code:
+                  type: string
+                request:
+                  type: string
+      responses:
+        200:
+          description: 'It will be signed in'
+        403:
+          description: 'STEP_UP_REQUIRED'
+        409:
+          description: 'PAIRING_TAKEN: opened by another session; or PAIRING_SIGN_IN_AGAIN'
+        410:
+          description: 'PAIRING_OVER: no such code, or no longer'
+        429:
+          description: 'Too many tries'
+        503:
+          description: 'PAIRING_UNAVAILABLE: codes cannot be kept right now'
+      operationId: post_pair_allow
+  /pair/refuse:
+    post:
+      tags:
+      - Auth
+      summary: 'Refuse the device with this code'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              properties:
+                code:
+                  type: string
+      responses:
+        200:
+          description: 'Its code is worth nothing now'
+        409:
+          description: 'PAIRING_TAKEN: opened by another session; or PAIRING_SIGN_IN_AGAIN'
+        429:
+          description: 'Too many tries'
+        503:
+          description: 'PAIRING_UNAVAILABLE: codes cannot be kept right now'
+      operationId: post_pair_refuse
   /webauthn/login/begin:
     post:
       tags:

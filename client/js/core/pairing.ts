@@ -17,8 +17,9 @@ const EVERY_MS = 2000;
 const SLOW_MS = 6000, BEGIN_MS = 20_000, LAST_MS = 15_000;
 const CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{8}$/;
 
+/** What was typed, scanned or pasted: the letters, or the link that the squares hold. */
 export const tidyCode = (given: string): string | null => {
-  const code = given.toUpperCase().replace(/[\s-]/g, '');
+  const code = given.replace(/^.*#pair=/s, '').toUpperCase().replace(/[\s-]/g, '');
   return CODE.test(code) ? code : null;
 };
 export const shownCode = (code: string): string => `${code.slice(0, 4)}-${code.slice(4)}`;
@@ -27,8 +28,8 @@ export const shownCode = (code: string): string => `${code.slice(0, 4)}-${code.s
 
 const byId = (id: string): HTMLElement | null => document.getElementById(id);
 type Entry = { token: string; user: unknown };
-type State = 'getting' | 'waiting' | 'lost' | 'entering' | 'over';
-interface Asking { stop: AbortController; secret?: string; timer?: ReturnType<typeof setTimeout>; clock?: ReturnType<typeof setInterval>; tick?: () => void }
+type State = 'getting' | 'waiting' | 'read' | 'lost' | 'entering' | 'over';
+interface Asking { stop: AbortController; secret?: string; timer?: ReturnType<typeof setTimeout>; clock?: ReturnType<typeof setInterval>; tick?: () => void; ask?: () => Promise<void> }
 let asking: Asking | null = null;
 
 /** Dark squares as one path; always on white, which cameras need in every theme. */
@@ -115,7 +116,8 @@ export async function startPairing(enter: (entry: Entry) => Promise<void>): Prom
     tick();
     mine.clock = setInterval(tick, 1000);
     const ask = async (): Promise<void> => {
-      if (asking !== mine) return;
+      if (asking !== mine || since) return;
+      clearTimeout(mine.timer);
       since = Date.now();
       try {
         const got = await post('collect', { secret }, { signal: mine.stop.signal });
@@ -132,9 +134,9 @@ export async function startPairing(enter: (entry: Entry) => Promise<void>): Prom
         if (got.status === 403) { over(() => t('pair_refused')); return; }
         if (got.status === 410) { over(() => t('pair_over')); return; }
         if (got.status !== 202) throw new Error('unavailable');
-        const given = Number((await got.json() as { seconds?: unknown }).seconds);
-        if (given > 0) end = Math.min(end, Date.now() + given * 1000);
-        if (asking === mine) say(() => t('pair_waiting'), 'waiting');
+        const { seconds: given, read } = await got.json() as { seconds?: number; read?: boolean };
+        if (given && given > 0) end = Math.min(end, Date.now() + given * 1000);
+        if (asking === mine) { if (read) say(() => t('pair_seen'), 'read'); else say(() => t('pair_waiting'), 'waiting'); }
       } catch {
         // The network or the server was away for a moment: ask again while the code is valid.
         if (asking === mine) say(() => t('pair_lost'), 'lost');
@@ -142,6 +144,7 @@ export async function startPairing(enter: (entry: Entry) => Promise<void>): Prom
       since = 0;
       if (asking === mine) mine.timer = setTimeout(() => void ask(), EVERY_MS);
     };
+    mine.ask = ask;
     mine.timer = setTimeout(() => void ask(), EVERY_MS);
   } catch {
     over(() => t('auth_server_unreachable'));
@@ -154,9 +157,14 @@ export type Answered = { ok: boolean; text: string };
 const tell = (path: string, body: { code: string; request?: string }): Promise<Response> => apiFetch(`${getAPI()}/api/pair/${path}`, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
-const failure = (status: number): Answered => ({
-  ok: false, text: status === 410 ? t('pair_unknown') : status === 429 ? t('auth_too_many_attempts') : t('pair_failed'),
-});
+const failure = async (answer: Response): Promise<Answered> => {
+  const { status } = answer;
+  if (status === 409) {
+    const { code } = await answer.json() as { code?: string };
+    return { ok: false, text: code === 'PAIRING_TAKEN' ? t('pair_taken') : t('pair_sign_in_again') };
+  }
+  return { ok: false, text: status === 410 ? t('pair_unknown') : status === 429 ? t('auth_too_many_attempts') : t('pair_failed') };
+};
 
 let answering = false;
 /** Say who asks with this code and do what the person decides; one question at a time. */
@@ -167,7 +175,7 @@ export async function answerCode(given: string): Promise<Answered> {
   answering = true;
   try {
     const looked = await tell('look', { code });
-    if (!looked.ok) return failure(looked.status);
+    if (!looked.ok) return await failure(looked);
     const { client, request, otherNetwork } = await looked.json() as { client: string | null; request: string; otherNetwork?: boolean };
     const only = t('pair_ask_only', undefined, { code: shownCode(code) });
     const allowed = await confirmProductAction({
@@ -176,7 +184,7 @@ export async function answerCode(given: string): Promise<Answered> {
       confirmLabel: t('pair_allow'), cancelLabel: t('pair_refuse'), tone: 'danger',
     });
     const done = await (allowed ? tell('allow', { code, request }) : tell('refuse', { code }));
-    if (!done.ok) return failure(done.status);
+    if (!done.ok) return await failure(done);
     return allowed ? { ok: true, text: t('pair_allowed', undefined, { client: clientName(client) }) } : { ok: true, text: t('pair_refused_here') };
   } catch { return { ok: false, text: t('ui_sunucuya_ulasilamadi') }; }
   finally { answering = false; }
@@ -214,5 +222,7 @@ if (typeof document !== 'undefined') {
   document.addEventListener('bridge:auth-logout', () => { signedIn = false; scanned = null; showScanned(); });
   // A page that is brought back from the browser's memory must not show a code that was given up.
   window.addEventListener('pagehide', () => { if (asking) { stopPairing(); say(() => t('pair_over'), 'over'); } });
+  // Timers sleep in a page that was put away: whoever comes back is answered at once.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void asking?.ask?.(); });
   window.addEventListener('hashchange', () => { takeLink(); if (signedIn) void answerLink(); });
 }

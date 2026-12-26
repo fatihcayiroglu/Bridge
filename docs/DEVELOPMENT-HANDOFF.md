@@ -10,6 +10,17 @@ security-sensitive switch on by default without the owner. Before you start: `gi
 running CI, and do not work next to somebody else. Local copies of November (`claude/p7-integration-wayland`,
 `1c24c53a`) are out of date and are not to be merged.
 
+**Claim before you build.** Sessions do not see each other; on 2026-12-26 two of them built signing in by QR code at the same time. So, before the first line of code:
+
+```bash
+node scripts/claim-work.js
+node scripts/claim-work.js take D28-01-11 --by mac --what "Several accounts"
+node scripts/claim-work.js done D28-01-11 --by mac
+```
+
+The claim is pushed at once ([`requirements/CLAIMS.tsv`](requirements/CLAIMS.tsv)); one that is refused means that somebody else has it: take something else. It ends by itself after
+24 hours (`--hours`, 72 at most). Work that is only on one computer is seen by nobody: push it at the end of each batch.
+
 ## Start on a new computer
 
 ```bash
@@ -24,7 +35,13 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
-## Batch of 2026-12-26, third (Apple M2): signing in with another device (directives 28 part 1, 32, 33, 34)
+## Batch of 2026-12-26, third (Apple M2 and cloud): signing in with another device (directives 28 part 1, 32, 33, 34)
+
+- **Two implementations became one.** Two sessions had built the same thing. Kept: `/api/pair`, because allowing asks for the password again, the answer is bound to the request
+  that was looked at, another network is warned about, the native client has it, and it was tried with three server processes. Taken over from `/api/device-link`: the code belongs to the first
+  session that opens it, the new device sees that it was read, reading with the camera in the web client, the whole link can be pasted, one minute (not two) to fetch
+  the session, a session without a name cannot allow anything, the descriptions in OpenAPI. Not taken over: its ten-character codes (eight letters under these limits are enough,
+  RFC 8628), its address `/link-device` (`/#pair=CODE` does the same). `/api/device-link` is gone and must not come back; it is in the history at `21e5c71b`.
 
 - **How it works** (`server/lib/devicePairing.ts`, `routes/pairing.ts`): the new device shows a code as squares and letters, for 120 seconds. A device that is
   signed in looks it up, sees which program on which system asks and whether it is in another network, and allows or refuses it; allowing needs the password again
@@ -39,8 +56,12 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
   box of its own, both answers of one size, refusing has the focus. In Safari the Tab key left such windows; `focusTrap.ts` brings it back.
 - **Checked**: `cross-browser-pairing.spec.ts` in Chromium and WebKit: ten languages, six themes and 18 sizes in full (1080 each) for what is cut, lies on something, is out of
   view, has the wrong colour or is in another language; painted pixels; axe; six pages at once in different languages. 360 of 360 pictures of the code read by a
-  QR reader. `PAIR_SHOTS=folder` keeps the pictures. `scripts/multinode` scenario `pairing` 17 of 17. Two native clients against the lab server.
+  QR reader. `PAIR_SHOTS=folder` keeps the pictures. `scripts/multinode` scenario `pairing` 18 of 18. Two native clients against the lab server.
 - **Not checked**: Firefox (does not start on this Mac, runs in CI), cameras and keyboards of real phones, screen readers with people, Windows and Linux.
+- **From the cloud session, kept as it was**: the settings and their tabs load when they are first opened (`settings-modal-svelte.ts`), which brought the first download under its budget;
+  three test files put right for the strict type check; the release contracts look where the code is now.
+- **Coverage of the server**: branches were 88.42 % with a floor of 90, because the marketplace, roles and sealed logs were tested only against PostgreSQL. Now also tested without
+  it (`marketplace-routes`, `marketplace-repository`, `platform-role-repository`, `sealed-logs`, `ratelimit-error-paths`). No floor was moved.
 
 ## Batch of 2026-12-26, second (Apple M2): profile and presence (directive 30)
 

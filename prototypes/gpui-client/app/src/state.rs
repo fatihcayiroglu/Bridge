@@ -83,11 +83,22 @@ pub struct Pairing {
     pub until: Option<SystemTime>,
     /// The server does not answer now; it is asked again.
     pub lost: bool,
+    /// Somebody has opened the code on the other device.
+    pub read: bool,
     /// Why this try is over.
     pub error: Option<Said>,
 }
 
 impl Pairing {
+    /// How it stands, while there is a code.
+    pub fn stands(&self) -> Msg {
+        match (self.lost, self.read) {
+            (true, _) => Msg::PairLost,
+            (_, true) => Msg::PairSeen,
+            _ => Msg::PairWaiting,
+        }
+    }
+
     /// Seconds the code is still valid.
     pub fn left(&self, now: SystemTime) -> Option<u64> {
         let left = self.until?.duration_since(now).unwrap_or_default();

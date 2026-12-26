@@ -5,7 +5,7 @@ import { Users } from '../db/repositories';
 import { clientLabel, newSession, noteSignIn, noteWarning } from '../lib/accountSessions';
 import type { Account } from '../lib/accountEmail';
 import { setRefreshCookie } from '../lib/authCookies';
-import { answerPairing, beginPairing, cancelPairing, collectPairing, lookAtPairing, networkOf, PAIRING_SECONDS, requestOf, tidyCode } from '../lib/devicePairing';
+import { answerPairing, beginPairing, cancelPairing, collectPairing, lookAtPairing, networkOf, PAIRING_SECONDS, requestOf, tidyCode, type Reader } from '../lib/devicePairing';
 import { getClientIp } from '../lib/clientIp';
 import logger from '../lib/logger';
 import { setMediaCookie } from '../lib/mediaCookie';
@@ -25,6 +25,14 @@ const careful = (work: (req: Request, res: Response) => Promise<unknown>) => asy
     if (!res.headersSent) res.status(503).json({ error: 'Pairing is not available right now', code: 'PAIRING_UNAVAILABLE' });
   }
 };
+/** The session that reads and answers. One from before sessions had names cannot hold a code; it signs in again. */
+function readerOf(req: Request, res: Response): Reader | null {
+  const { id, sid } = castAuthed(req).user as { id: string; sid?: string };
+  if (sid) return { userId: id, sid };
+  res.status(409).json({ error: 'Sign in again on this device first', code: 'PAIRING_SIGN_IN_AGAIN' });
+  return null;
+}
+const taken = (res: Response): Response => res.status(409).json({ error: 'This code was opened on another device', code: 'PAIRING_TAKEN' });
 const gone = (res: Response): Response => res.status(410).json({ error: 'This code is not valid any more', code: 'PAIRING_OVER' });
 
 /** The squares of a QR code, row by row: each client draws them itself, the web one without a picture from elsewhere. */
@@ -61,13 +69,13 @@ router.post('/begin', limits.pairBegin(), careful(async (req, res) => {
  *     security: []
  *     responses:
  *       200: { description: Signed in }
- *       202: { description: "{ waiting, seconds }: nobody has answered yet, and how long the code is still valid" }
+ *       202: { description: "{ waiting, read, seconds }: nobody has answered yet, whether somebody has opened the code, and how long it is still valid" }
  *       403: { description: Refused on the other device }
  *       410: { description: Too late, or collected before }
  */
 router.post('/collect', limits.pairCollect(), careful(async (req, res) => {
   const found = await collectPairing((req.body as { secret?: unknown } | undefined)?.secret);
-  if (found.state === 'waiting') return res.status(202).json({ waiting: true, seconds: found.seconds });
+  if (found.state === 'waiting') return res.status(202).json({ waiting: true, read: found.read, seconds: found.seconds });
   if (found.state === 'refused') return res.status(403).json({ error: 'Refused on the other device', code: 'PAIRING_REFUSED' });
   if (found.state !== 'allowed') return gone(res);
   const { user } = found;
@@ -103,14 +111,18 @@ router.post('/cancel', limits.pairCollect(), careful(async (req, res) => {
  * /pair/look:
  *   post:
  *     tags: [Auth]
- *     summary: Which device asks with this code
+ *     summary: Which device asks with this code; from then on only this session can answer it
  *     responses:
  *       200: { description: "{ client, askedAt, request, otherNetwork }" }
+ *       409: { description: PAIRING_TAKEN or PAIRING_SIGN_IN_AGAIN }
  *       410: { description: No such code, or no longer }
  */
 router.post('/look', authMiddleware, limits.pairAnswer(), careful(async (req, res) => {
   const code = tidyCode((req.body as { code?: unknown } | undefined)?.code);
-  const asking = code && await lookAtPairing(code);
+  const reader = readerOf(req, res);
+  if (!reader) return res;
+  const asking = code && await lookAtPairing(code, reader);
+  if (asking === 'taken') return taken(res);
   if (!asking) return gone(res);
   // Only the warning is worth saying: behind some proxies everybody seems to be in one network.
   return res.json({ client: asking.client, askedAt: asking.askedAt, request: requestOf(asking), otherNetwork: asking.network !== networkOf(getClientIp(req)) });
@@ -125,14 +137,17 @@ router.post('/look', authMiddleware, limits.pairAnswer(), careful(async (req, re
  *     responses:
  *       200: { description: It will be signed in }
  *       403: { description: STEP_UP_REQUIRED }
+ *       409: { description: PAIRING_TAKEN or PAIRING_SIGN_IN_AGAIN }
  *       410: { description: No such code, or no longer }
  */
 router.post('/allow', authMiddleware, limits.pairAnswer(), requireStepUp('device.pair'), careful(async (req, res) => {
   const code = tidyCode((req.body as { code?: unknown } | undefined)?.code);
-  const { id, sid } = castAuthed(req).user as { id: string; sid?: string };
-  const user = code && await Users.findById(id);
+  const reader = readerOf(req, res);
+  if (!reader) return res;
+  const user = code && await Users.findById(reader.userId);
   if (!code || !user) return gone(res);
-  const asking = await answerPairing(code, { allowed: true, userId: id, tokenVersion: parseTokenVersion(user.tokenVersion), ...(sid && { sid }) }, (req.body as { request?: unknown }).request);
+  const asking = await answerPairing(code, reader, { allowed: true, ...reader, tokenVersion: parseTokenVersion(user.tokenVersion) }, (req.body as { request?: unknown }).request);
+  if (asking === 'taken') return taken(res);
   return asking ? res.json({ ok: true, client: asking.client }) : gone(res);
 }));
 
@@ -144,10 +159,13 @@ router.post('/allow', authMiddleware, limits.pairAnswer(), requireStepUp('device
  *     summary: Refuse the device with this code
  *     responses:
  *       200: { description: Its code is worth nothing now }
+ *       409: { description: PAIRING_TAKEN or PAIRING_SIGN_IN_AGAIN }
  */
 router.post('/refuse', authMiddleware, limits.pairAnswer(), careful(async (req, res) => {
   const code = tidyCode((req.body as { code?: unknown } | undefined)?.code);
-  if (code) await answerPairing(code, { allowed: false });
+  const reader = readerOf(req, res);
+  if (!reader) return res;
+  if (code && await answerPairing(code, reader, { allowed: false }) === 'taken') return taken(res);
   return res.json({ ok: true });
 }));
 

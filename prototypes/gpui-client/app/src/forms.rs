@@ -657,12 +657,8 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
             let (now, again) = match (&pairing.error, code) {
                 (Some(_), _) => (None, true),
                 (None, Some(code)) => {
-                    let now = if pairing.lost {
-                        Msg::PairLost
-                    } else {
-                        Msg::PairWaiting
-                    };
-                    (Some(format!("{code}. {}", tx(now))), false)
+                    let now = tx(pairing.stands());
+                    (Some(format!("{code}. {now}")), false)
                 }
                 (None, None) => (Some(tx(Msg::PairGetting)), false),
             };

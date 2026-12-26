@@ -4,6 +4,7 @@
 // in device looks the code up, sees who asks, and allows it after a fresh proof of who is there (lib/stepUp.ts). Only then the
 // new device, with its secret, gets a session: its own one, made like after a password. No token of the other device travels,
 // and whoever photographs the code can only ask to be allowed, never collect anything. (The shape of RFC 8628.)
+// The first session that looks a code up is the only one that can answer it: a second reader of the same screen is turned away.
 //
 // Everything lives for two minutes in the shared store and is taken out as it is used: a code is answered once, an answer is
 // collected once. Only digests are keys, so the store holds neither codes nor secrets. The record of the new device (`pair:wait`)
@@ -17,6 +18,8 @@ import { cache } from './redisAdapter';
 import { parseTokenVersion } from './tokenVersion';
 
 export const PAIRING_SECONDS = 120;
+/** So long an answer waits for its device, which asks every two seconds. */
+export const ANSWER_SECONDS = 60;
 /** No vowels, so no words, and nothing that is mistaken for something else. 20^8 codes for two minutes. */
 const SIGNS = 'BCDFGHJKLMNPQRSTVWXZ';
 const CODE = new RegExp(`^[${SIGNS}]{8}$`);
@@ -24,11 +27,14 @@ const SECRET = /^[A-Za-z0-9_-]{43}$/;
 
 export interface Asking { secretKey: string; client: string | null; askedAt: number; network: string }
 interface Waiting { askKey: string; until: number }
-type Answer = { allowed: false } | { allowed: true; userId: string; tokenVersion: number; sid?: string };
+type Answer = { allowed: false } | { allowed: true; userId: string; tokenVersion: number; sid: string };
+/** The session that answers. */
+export interface Reader { userId: string; sid: string }
 
 const digest = (text: string): string => crypto.createHash('sha256').update(text).digest('hex');
 const waitKey = (secretKey: string): string => `pair:wait:${secretKey}`;
 const answerKey = (secretKey: string): string => `pair:answer:${secretKey}`;
+const readKey = (secretKey: string): string => `pair:read:${secretKey}`;
 /** What names one pairing to the device that answers it; it opens nothing. */
 export const requestOf = (asking: Asking): string => asking.secretKey.slice(0, 16);
 const askKey = (code: string): string => `pair:ask:${digest(code)}`;
@@ -72,23 +78,30 @@ export async function cancelPairing(secret: unknown): Promise<void> {
   await cache.delAuthoritative(answerKey(secretKey));
 }
 
-/** Who asks with this code. Looking changes nothing. */
-export const lookAtPairing = (code: string): Promise<Asking | null> => cache.getAuthoritative<Asking>(askKey(code));
+/** Who asks with this code. The first session that looks keeps it; every other one is told that it is taken. */
+export async function lookAtPairing(code: string, reader: Reader): Promise<Asking | 'taken' | null> {
+  const asking = await cache.getAuthoritative<Asking>(askKey(code));
+  if (!asking) return null;
+  const key = readKey(asking.secretKey), me = digest(`${reader.userId}:${reader.sid}`);
+  if (await cache.setIfAbsentAuthoritative(key, me, PAIRING_SECONDS)) return asking;
+  return await cache.getAuthoritative<string>(key) === me ? asking : 'taken';
+}
 
 /**
  * Allow or refuse. Of several answers to one code only the first counts; null when there is nothing (any more) to answer.
  * Allowing names the request that was looked at, so nobody lets in what they were not shown.
  */
-export async function answerPairing(code: string, answer: Answer, request?: unknown): Promise<Asking | null> {
-  const seen = await lookAtPairing(code);
+export async function answerPairing(code: string, reader: Reader, answer: Answer, request?: unknown): Promise<Asking | 'taken' | null> {
+  const seen = await lookAtPairing(code, reader);
+  if (seen === 'taken') return seen;
   if (!seen || (answer.allowed && request !== requestOf(seen))) return null;
   const asking = await cache.takeAuthoritative<Asking>(askKey(code));
   if (!asking || asking.secretKey !== seen.secretKey) return null;
-  await cache.setAuthoritative(answerKey(asking.secretKey), answer, PAIRING_SECONDS);
+  await cache.setAuthoritative(answerKey(asking.secretKey), answer, ANSWER_SECONDS);
   return asking;
 }
 
-export type Collected = { state: 'waiting'; seconds: number } | { state: 'refused' | 'over' } | { state: 'allowed'; user: NonNullable<Awaited<ReturnType<typeof Users.findById>>> };
+export type Collected = { state: 'waiting'; seconds: number; read: boolean } | { state: 'refused' | 'over' } | { state: 'allowed'; user: NonNullable<Awaited<ReturnType<typeof Users.findById>>> };
 
 /** What became of it, asked by the new device. Allowed is said once; the second time it is over. */
 export async function collectPairing(secret: unknown): Promise<Collected> {
@@ -99,7 +112,8 @@ export async function collectPairing(secret: unknown): Promise<Collected> {
   const answer = await cache.takeAuthoritative<Answer>(answerKey(key));
   if (!answer) {
     const seconds = Math.ceil((waiting.until - Date.now()) / 1000);
-    return seconds > 0 ? { state: 'waiting', seconds } : { state: 'over' };
+    if (seconds <= 0) return { state: 'over' };
+    return { state: 'waiting', seconds, read: await cache.getAuthoritative(readKey(key)) !== null };
   }
   // Whoever takes this last record away is the one who gets in; a device that gave up meanwhile has taken it before.
   if (!await cache.takeAuthoritative(waitKey(key))) return { state: 'over' };

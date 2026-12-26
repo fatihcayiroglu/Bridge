@@ -95,6 +95,8 @@ test('a typed code: refused, then allowed; the new device has a session of its o
   await openSecurity(old);
   await old.getByTestId('sec-pair-code').fill(first.toLowerCase());
   await old.getByTestId('sec-pair-go').click();
+  // The new device says that its code was opened, and that the answer is given there.
+  await expect(fresh.locator('#pair-form')).toHaveAttribute('data-state', 'read', { timeout: 10_000 });
   await decide(old, 'cancel', first, who.password);
   await expect(fresh.locator('#pair-again')).toBeVisible({ timeout: 10_000 });
   await expect(fresh.getByTestId('pair-code')).toHaveText('');

@@ -570,12 +570,10 @@ impl ClientView {
                     .child(i18n::tf(Msg::AuthWaitLeft, &[("time", &time)]))
             }))
             .child(
-                match pairing.lost {
-                    true => note(Msg::PairLost).text_color(theme::rgb(theme::BAD)),
-                    false => note(Msg::PairWaiting),
-                }
-                .max_w(px(size + 90.))
-                .text_center(),
+                note(pairing.stands())
+                    .when(pairing.lost, |d| d.text_color(theme::rgb(theme::BAD)))
+                    .max_w(px(size + 90.))
+                    .text_center(),
             );
         (Some(code), Some(all))
     }
@@ -694,17 +692,21 @@ mod tests {
             vec!["101".into(), "010".into(), "1é".into()],
         ));
         let until = Some(SystemTime::now() + Duration::from_secs(90));
-        let code = |lost| Pairing {
+        let code = |lost, read| Pairing {
             shown: shown.clone(),
             until,
             lost,
+            read,
             error: None,
         };
-        tell(cx, code(false));
+        tell(cx, code(false, false));
         let hint = form(cx).hint.unwrap();
         assert!(hint.contains("BCDF-GHJK"), "read aloud too");
         view.read_with(cx, |v, _| assert!(v.sign_in.counting.is_some()));
-        tell(cx, code(true));
+        tell(cx, code(false, true));
+        let read = i18n::text(Locale::En, Msg::PairSeen);
+        assert!(form(cx).hint.unwrap().contains(read));
+        tell(cx, code(true, true));
         let lost = i18n::text(Locale::En, Msg::PairLost);
         assert!(form(cx).hint.unwrap().contains(lost));
         let over = Pairing {

@@ -6,15 +6,25 @@
 // BridgeRegistry contract and mounts the real SettingsModal only while open.
 
 import { mount, unmount } from 'svelte';
-import SettingsModal from './settings/SettingsModal.svelte';
 import { SETTINGS_PAGES, type SettingsTab } from './settings/stores/settingsStore.ts';
 import { BridgeRegistry } from './bridge-registry.ts';
 import { mayDiscard } from './settings/unsaved.ts';
 import { createLogger } from './logger.ts';
+import { t } from './i18n/index.ts';
 
 const log = createLogger('SettingsModalShim');
 
 const SETTINGS_TABS = new Set<SettingsTab>(SETTINGS_PAGES);
+
+// The modal and its tabs are fetched the first time settings open, not with the app: about 100 KB that
+// nobody needs to read a conversation (bundle budget, scripts/check-bundle-budget.js).
+type ModalComponent = typeof import('./settings/SettingsModal.svelte').default;
+let _modal: Promise<ModalComponent> | null = null;
+function loadModal(): Promise<ModalComponent> {
+  _modal ??= import('./settings/SettingsModal.svelte').then((module) => module.default)
+    .catch((error: unknown) => { _modal = null; throw error; });
+  return _modal;
+}
 
 type ModalInstance = ReturnType<typeof mount>;
 
@@ -99,6 +109,16 @@ export function openSettingsModal(
     if (_instance) {
       if (!await mayDiscard()) return;
       await destroyModal(false);
+    }
+
+    let SettingsModal: ModalComponent;
+    try {
+      SettingsModal = await loadModal();
+    } catch (error) {
+      // A network that went away between pages: nothing opens, and the next press tries again.
+      log.warn('Ayarlar yüklenemedi', error);
+      if (BridgeRegistry.has('toast')) BridgeRegistry.call('toast', t('ui_sunucuya_ulasilamadi'), 'error');
+      return;
     }
 
     _trigger = explicitTrigger

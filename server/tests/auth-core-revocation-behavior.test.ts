@@ -178,8 +178,9 @@ describe('PostgreSQL atomic rotation result mapping', () => {
   });
 
   test('an atomic "reuse" is reported and logged as a replay', async () => {
-    jest.spyOn(Auth, 'rotateRefreshTokenAtomic').mockResolvedValue({ status: 'reuse' });
-    expect(await rotateRefreshToken('replayed')).toEqual({ error: 'reuse' });
+    jest.spyOn(Auth, 'rotateRefreshTokenAtomic').mockResolvedValue({ status: 'reuse', userId: 'u-replayed', client: null });
+    // Whose token came back, so that the owner can be told; nothing else of the row.
+    expect(await rotateRefreshToken('replayed')).toEqual({ error: 'reuse', userId: 'u-replayed', client: null });
     expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ event: 'auth.refresh_token.reuse_detected' }), expect.any(String));
   });
 

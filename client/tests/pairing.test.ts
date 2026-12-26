@@ -53,6 +53,20 @@ describe('the new device', () => {
     expect(byId('pair-left').textContent).toMatch(/0:49/);
   });
 
+  it('says when the other device has read the code, and asks at once when the page comes back', async () => {
+    net.mockResolvedValueOnce(answer(200, asked)).mockResolvedValueOnce(waits()).mockResolvedValue(answer(202, { waiting: true, read: true, seconds: 90 }));
+    await startPairing(vi.fn());
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(byId('pair-state').textContent).toBe(t('pair_waiting'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(byId('pair-state').textContent).toBe(t('pair_seen'));
+    expect(paths()).toEqual(['begin', 'collect', 'collect']);
+    // Coming back does not start a second round of questions beside the first.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(paths()).toHaveLength(4);
+  });
+
   it('says everything in the language that is chosen, at once and without starting the time again', async () => {
     net.mockResolvedValueOnce(answer(200, asked)).mockImplementation(async () => waits(9999));
     await startPairing(vi.fn());
@@ -179,6 +193,17 @@ describe('the device that is signed in', () => {
     expect(h.confirm).toHaveBeenCalledOnce();
     decide(false);
     expect((await first).ok).toBe(true);
+  });
+
+  it.each([['PAIRING_TAKEN', 'pair_taken'], ['PAIRING_SIGN_IN_AGAIN', 'pair_sign_in_again']])('%s is said in words of its own', async (code, words) => {
+    h.api.mockResolvedValue(answer(409, { code }));
+    expect(await answerCode('BCDFGHJK')).toEqual({ ok: false, text: t(words) });
+    expect(h.confirm).not.toHaveBeenCalled();
+  });
+
+  it('takes the whole link, as a camera or the clipboard gives it', () => {
+    expect(tidyCode('https://bridge.example/#pair=bcdf-ghjk')).toBe('BCDFGHJK');
+    expect(tidyCode('https://bridge.example/#other=BCDFGHJK')).toBeNull();
   });
 
   it('a refusal spends the code', async () => {

@@ -257,7 +257,9 @@ export async function offerPasskeys(): Promise<void> {
   try {
     if (await possible.call(window.PublicKeyCredential)) await girisYap(undefined, mine.signal);
   } catch (err) {
-    if (!mine.signal.aborted) log.info('passkey önerisi sonuçsuz', { name: (err as { name?: string })?.name });
+    // Only the kind of the refusal (NotAllowedError, AbortError…), which names nobody.
+    const kind = (err as { name?: string })?.name ?? 'unknown';
+    if (!mine.signal.aborted) log.info('passkey önerisi sonuçsuz', { kind });
   } finally {
     clearTimeout(forget);
     if (offering === mine) offering = null;

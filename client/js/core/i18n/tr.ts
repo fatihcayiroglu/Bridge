@@ -3092,5 +3092,14 @@ const translations: Record<string, string> = {
   "sec_activity_token_reuse": "Eski bir oturum anahtarı yeniden kullanıldı; oturum kapatıldı",
   "sec_activity_many_failed": "Çok sayıda hatalı parola denemesi",
   "sec_notice_open": "İncele",
+  // QR sign-in on a new device (directive 28).
+  "pair_seen": "Diğer cihazın kodu okudu. Onayı orada ver.",
+  "pair_taken": "Bu kod başka bir cihazda açılmış. Onu yalnızca o cihaz onaylayabilir.",
+  "pair_sign_in_again": "Yeni cihazları onaylamak için bu cihazda yeniden giriş yap.",
+  "pair_scan": "QR kodu tara",
+  "pair_scan_view": "Kamera görüntüsü",
+  "pair_scan_hint": "QR kodu çerçevenin içinde tut.",
+  "pair_type_instead": "Bunun yerine kodu yaz",
+  "pair_camera_failed": "Kamera başlatılamadı. Bunun yerine kodu yaz.",
 };
 export default translations;

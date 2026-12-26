@@ -24,8 +24,8 @@ jest.mock('../socket', () => ({ getIo: () => ({ in: () => mockRoom }) }));
 import pairing from '../routes/pairing';
 import { router as auth } from '../routes/auth';
 import { cache } from '../lib/redisAdapter';
-import { networkOf, PAIRING_SECONDS, tidyCode } from '../lib/devicePairing';
-import { verifyToken } from '../middleware/auth';
+import { ANSWER_SECONDS, networkOf, PAIRING_SECONDS, tidyCode } from '../lib/devicePairing';
+import { makeToken, verifyToken } from '../middleware/auth';
 
 const app = express();
 app.use(express.json(), cookieParser());
@@ -62,14 +62,16 @@ it('signs the new device in with a session of its own, once, and tells the owner
   expect(asked.rows.every((row) => row.length === asked.rows.length && /^[01]+$/.test(row))).toBe(true);
   // What is shown to everybody does not hold what collects the session.
   expect(asked.link + asked.code).not.toContain(asked.secret);
-  expect((await collect(asked.secret)).status).toBe(202);
+  const before = await collect(asked.secret);
+  expect([before.status, before.body.read]).toEqual([202, false]);
 
   const looked = await as(owner, 'pair/look', { code: asked.code.toLowerCase().replace(/(.{4})/, '$1-') });
   expect([looked.status, looked.body.client, looked.body.otherNetwork]).toEqual([200, 'firefox/linux', false]);
   // What names the request opens nothing.
   expect((await collect(looked.body.request)).status).toBe(410);
-  // Looking alone allows nothing.
-  expect((await collect(asked.secret)).status).toBe(202);
+  // Looking alone allows nothing, but the new device can say that it was looked at.
+  const seen = await collect(asked.secret);
+  expect([seen.status, seen.body.read]).toEqual([202, true]);
 
   expect((await allow(owner, asked.code)).status).toBe(200);
   mockRoom.emit.mockClear();
@@ -112,7 +114,10 @@ it('of two answers at the same time only one counts', async () => {
   const [one, two] = [await somebody(), await somebody()];
   const asked = await begin();
   const answers = await Promise.all([allow(one, asked.code), allow(two, asked.code)]);
-  expect(answers.map((a) => a.status).sort()).toEqual([200, 410]);
+  // The other one finds the code opened by somebody else, or answered already.
+  const [first, second] = answers.map((a) => a.status).sort();
+  expect(first).toBe(200);
+  expect([409, 410]).toContain(second);
   const winner = answers[0]!.status === 200 ? one : two;
   expect(verifyToken((await collect(asked.secret)).body.token)?.id).toBe(winner.id);
 });
@@ -143,6 +148,44 @@ it('lets in only what was looked at', async () => {
   for (const named of [undefined, '', seen.body.request]) expect((await as(owner, 'pair/allow', { code: asked.code, request: named })).status).toBe(410);
   expect((await collect(asked.secret)).status).toBe(202);
   expect((await allow(owner, asked.code)).status).toBe(200);
+});
+
+it('belongs to the session that opened it first: nobody who reads the same screen can answer or refuse it', async () => {
+  const [owner, other] = [await somebody(), await somebody()];
+  const asked = await begin();
+  const { body } = await as(owner, 'pair/look', { code: asked.code });
+  // The same account in another session is somebody else here, too.
+  const twin = { ...owner, token: (await request(app).post('/api/login').send({ username: `esles${person - 1}`, password: 'long-enough-1' })).body.token as string };
+  for (const who of [other, twin]) {
+    for (const [what, more] of [['look', {}], ['allow', { request: body.request }], ['refuse', {}]] as const) {
+      const got = await as(who, `pair/${what}`, { code: asked.code, ...more });
+      expect([what, got.status, got.body.code]).toEqual([what, 409, 'PAIRING_TAKEN']);
+      expect(JSON.stringify(got.body)).not.toContain('firefox');
+    }
+  }
+  expect((await collect(asked.secret)).status).toBe(202);
+  // The one who opened it can look again and answer.
+  expect((await allow(owner, asked.code)).status).toBe(200);
+});
+
+it('a session without a name of its own is asked to sign in again', async () => {
+  const owner = await somebody();
+  const asked = await begin();
+  const nameless = makeToken({ _id: owner.id, username: `esles${person}`, displayName: 'x', tokenVersion: 0 });
+  for (const what of ['look', 'allow', 'refuse']) {
+    const got = await as({ ...owner, token: nameless }, `pair/${what}`, { code: asked.code });
+    expect([got.status, got.body.code]).toEqual([409, 'PAIRING_SIGN_IN_AGAIN']);
+  }
+});
+
+it('a permission that nobody collects is gone after a minute', async () => {
+  const owner = await somebody();
+  const asked = await begin();
+  await allow(owner, asked.code);
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + (ANSWER_SECONDS + 1) * 1000);
+  const got = await collect(asked.secret);
+  clock.mockRestore();
+  expect(got.status).not.toBe(200);
 });
 
 it('says how long the code is still valid, and ends when it is not', async () => {

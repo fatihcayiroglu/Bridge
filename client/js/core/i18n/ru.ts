@@ -3121,6 +3121,15 @@ const translations: Record<string, string> = {
   "sec_activity_token_reuse": "Повторно использован старый ключ сеанса; сеанс завершён",
   "sec_activity_many_failed": "Много попыток с неверным паролем",
   "sec_notice_open": "Проверить",
+  // QR sign-in on a new device (directive 28).
+  "pair_seen": "Другое устройство прочитало код. Подтвердите вход там.",
+  "pair_taken": "Этот код уже открыт на другом устройстве. Подтвердить его может только оно.",
+  "pair_sign_in_again": "Войдите на этом устройстве ещё раз, чтобы подтверждать новые устройства.",
+  "pair_scan": "Сканировать QR-код",
+  "pair_scan_view": "Изображение с камеры",
+  "pair_scan_hint": "Держите QR-код в рамке.",
+  "pair_type_instead": "Ввести код вручную",
+  "pair_camera_failed": "Не удалось включить камеру. Введите код вручную.",
 };
 
 export default translations;

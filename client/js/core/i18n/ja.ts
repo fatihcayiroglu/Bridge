@@ -3121,6 +3121,15 @@ const translations: Record<string, string> = {
   "sec_activity_token_reuse": "古いセッションキーが再使用されたため、セッションを終了しました",
   "sec_activity_many_failed": "パスワードの誤入力が多数ありました",
   "sec_notice_open": "確認する",
+  // QR sign-in on a new device (directive 28).
+  "pair_seen": "もう一方のデバイスがコードを読み取りました。そちらで確認してください。",
+  "pair_taken": "このコードは別のデバイスで開かれています。承認できるのはそのデバイスだけです。",
+  "pair_sign_in_again": "新しいデバイスを承認するには、このデバイスで再度ログインしてください。",
+  "pair_scan": "QRコードを読み取る",
+  "pair_scan_view": "カメラの映像",
+  "pair_scan_hint": "QRコードを枠内に合わせてください。",
+  "pair_type_instead": "代わりにコードを入力",
+  "pair_camera_failed": "カメラを起動できませんでした。代わりにコードを入力してください。",
 };
 
 export default translations;

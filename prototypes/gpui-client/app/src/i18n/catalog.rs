@@ -1703,6 +1703,9 @@ pub enum Msg {
     PairOtherNetwork,
     ActivityDevicePaired,
     PairAskOnly,
+    PairSeen,
+    PairTaken,
+    PairSignInAgain,
 }
 
 pub struct Entry {
@@ -1718,7 +1721,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1688] = [
+pub static CATALOG: [Entry; 1691] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -28589,6 +28592,54 @@ pub static CATALOG: [Entry; 1688] = [
             "N’autorisez que si vous voyez le code {code} sur votre propre appareil, devant vous. Si quelqu’un vous a envoyé ce code, refusez : on tente peut-être de prendre le contrôle de votre compte.",
         ],
     ),
+    e(
+        Msg::PairSeen,
+        Some("pair_seen"),
+        [
+            "Diğer cihazın kodu okudu. Onayı orada ver.",
+            "Your other device has read the code. Confirm there.",
+            "Tu otro dispositivo ha leído el código. Confírmalo allí.",
+            "Другое устройство прочитало код. Подтвердите вход там.",
+            "もう一方のデバイスがコードを読み取りました。そちらで確認してください。",
+            "다른 기기에서 코드를 읽었습니다. 그 기기에서 확인하세요.",
+            "你的另一台设备已读取代码。请在那台设备上确认。",
+            "O seu outro dispositivo leu o código. Confirme lá.",
+            "Dein anderes Gerät hat den Code gelesen. Bestätige dort.",
+            "Votre autre appareil a lu le code. Confirmez sur celui-ci.",
+        ],
+    ),
+    e(
+        Msg::PairTaken,
+        Some("pair_taken"),
+        [
+            "Bu kod başka bir cihazda açılmış. Onu yalnızca o cihaz onaylayabilir.",
+            "This code is already open on another device. Only that device can approve it.",
+            "Este código ya está abierto en otro dispositivo. Solo ese dispositivo puede aprobarlo.",
+            "Этот код уже открыт на другом устройстве. Подтвердить его может только оно.",
+            "このコードは別のデバイスで開かれています。承認できるのはそのデバイスだけです。",
+            "이 코드는 이미 다른 기기에서 열려 있습니다. 그 기기에서만 승인할 수 있습니다.",
+            "此代码已在另一台设备上打开，只有那台设备可以批准。",
+            "Este código já está aberto em outro dispositivo. Só esse dispositivo pode aprová-lo.",
+            "Dieser Code ist bereits auf einem anderen Gerät geöffnet. Nur dieses Gerät kann ihn bestätigen.",
+            "Ce code est déjà ouvert sur un autre appareil. Seul cet appareil peut le valider.",
+        ],
+    ),
+    e(
+        Msg::PairSignInAgain,
+        Some("pair_sign_in_again"),
+        [
+            "Yeni cihazları onaylamak için bu cihazda yeniden giriş yap.",
+            "Sign in again on this device to approve new devices.",
+            "Vuelve a iniciar sesión en este dispositivo para aprobar dispositivos nuevos.",
+            "Войдите на этом устройстве ещё раз, чтобы подтверждать новые устройства.",
+            "新しいデバイスを承認するには、このデバイスで再度ログインしてください。",
+            "새 기기를 승인하려면 이 기기에서 다시 로그인하세요.",
+            "请在此设备上重新登录，以便批准新设备。",
+            "Entre novamente neste dispositivo para aprovar novos dispositivos.",
+            "Melde dich auf diesem Gerät erneut an, um neue Geräte zu bestätigen.",
+            "Reconnectez-vous sur cet appareil pour valider de nouveaux appareils.",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -28615,7 +28666,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::PairAskOnly as usize + 1,
+            Msg::PairSignInAgain as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

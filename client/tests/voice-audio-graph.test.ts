@@ -85,6 +85,8 @@ describe('A — yerel mikrofon yerel olarak ÇALINMAZ', () => {
       '/js/core/DmCallPanel.svelte',
       '/js/core/EmptyServerStart.svelte',
       '/js/core/group-dm-voice.ts',
+      // Directive 28: reading the QR code of a new device (camera only, never sound).
+      '/js/core/settings/tabs/PairScan.svelte',
       '/js/core/voice-actions.ts',
     ]);
   }, 60_000);
@@ -99,6 +101,13 @@ describe('A — yerel mikrofon yerel olarak ÇALINMAZ', () => {
     const qr = read('js', 'core', 'EmptyServerStart.svelte');
     expect(qr).toMatch(/audio:\s*false/);
     const tag = qr.slice(qr.indexOf('bind:this={videoEl}'));
+    expect(tag.slice(0, 120)).toMatch(/\bmuted\b/);
+  });
+
+  it('the QR reader of a new device asks for no sound and its picture is muted', () => {
+    const qr = read('js', 'core', 'settings', 'tabs', 'PairScan.svelte');
+    expect(qr).toMatch(/audio:\s*false/);
+    const tag = qr.slice(qr.indexOf('<video'));
     expect(tag.slice(0, 120)).toMatch(/\bmuted\b/);
   });
 

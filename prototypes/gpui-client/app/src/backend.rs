@@ -689,6 +689,15 @@ async fn pair(
     }
 }
 
+fn not_paired(why: bridge_net::PairingRefusal) -> crate::i18n::Msg {
+    use crate::i18n::Msg;
+    match why {
+        bridge_net::PairingRefusal::Unknown => Msg::PairUnknown,
+        bridge_net::PairingRefusal::Taken => Msg::PairTaken,
+        bridge_net::PairingRefusal::SignInAgain => Msg::PairSignInAgain,
+    }
+}
+
 /// Show `offer` and ask until it is answered or over. Says in the end why nobody was let in.
 async fn let_in(
     api: &Api,
@@ -700,15 +709,17 @@ async fn let_in(
     let now = std::time::SystemTime::now;
     let shown = (bridge_net::shown_pair_code(&offer.code), offer.rows.clone());
     let mut until = now() + Duration::from_secs(offer.seconds);
-    let show = |until, lost| {
+    let show = |until, lost, read| {
         send(NetEvent::Pairing(crate::state::Pairing {
             shown: Some(shown.clone()),
             until: Some(until),
             lost,
+            read,
             error: None,
         }));
     };
-    show(until, false);
+    show(until, false, false);
+    let mut opened = false;
     loop {
         tokio::time::sleep(PAIRING_LOOK).await;
         // Not cut off when it takes long: the answer may be the session, which is given only once.
@@ -716,7 +727,7 @@ async fn let_in(
         let answer = match tokio::time::timeout(PAIRING_SLOW, &mut asked).await {
             Ok(answer) => answer,
             Err(_) => {
-                show(until, true);
+                show(until, true, opened);
                 asked.await
             }
         };
@@ -724,12 +735,13 @@ async fn let_in(
             Ok(Pairing::Allowed(session)) => return Ok(session),
             Ok(Pairing::Refused) => return Err(Msg::PairRefused),
             Ok(Pairing::Over) => return Err(Msg::PairOver),
-            Ok(Pairing::Waiting(left)) => {
+            Ok(Pairing::Waiting { left, read }) => {
+                opened = read;
                 until = until.min(now() + Duration::from_secs(left));
-                show(until, false);
+                show(until, false, opened);
             }
             // The network or the server is away for a moment.
-            Err(_) if now() < until + PAIRING_LOOK => show(until, true),
+            Err(_) if now() < until + PAIRING_LOOK => show(until, true, opened),
             Err(_) => return Err(Msg::PairOver),
         }
     }
@@ -3256,21 +3268,21 @@ async fn change_security(
             Done::Over
         }
         Change::PairLook(code) => match api.look_at_pairing(token, &code).await? {
-            Some(device) => Done::PairAsks { code, device },
-            None => Done::Refused(Msg::PairUnknown),
+            Ok(device) => Done::PairAsks { code, device },
+            Err(why) => Done::Refused(not_paired(why)),
         },
         Change::PairAllow {
             code,
             request,
             proof,
         } => match api.allow_pairing(token, &proof, &code, &request).await? {
-            Some(device) => Done::PairAllowed(device.client),
-            None => Done::Refused(Msg::PairUnknown),
+            Ok(device) => Done::PairAllowed(device.client),
+            Err(why) => Done::Refused(not_paired(why)),
         },
-        Change::PairRefuse(code) => {
-            api.refuse_pairing(token, &code).await?;
-            Done::Said(Msg::PairRefusedHere)
-        }
+        Change::PairRefuse(code) => match api.refuse_pairing(token, &code).await? {
+            Ok(()) => Done::Said(Msg::PairRefusedHere),
+            Err(why) => Done::Refused(not_paired(why)),
+        },
         Change::DeleteAccount(proof) => {
             api.delete_account(token, &proof).await?;
             Done::Over

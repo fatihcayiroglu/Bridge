@@ -3121,6 +3121,15 @@ const translations: Record<string, string> = {
   "sec_activity_token_reuse": "旧的会话密钥被再次使用；会话已结束",
   "sec_activity_many_failed": "多次密码错误尝试",
   "sec_notice_open": "查看",
+  // QR sign-in on a new device (directive 28).
+  "pair_seen": "你的另一台设备已读取代码。请在那台设备上确认。",
+  "pair_taken": "此代码已在另一台设备上打开，只有那台设备可以批准。",
+  "pair_sign_in_again": "请在此设备上重新登录，以便批准新设备。",
+  "pair_scan": "扫描二维码",
+  "pair_scan_view": "摄像头画面",
+  "pair_scan_hint": "请将二维码放在取景框内。",
+  "pair_type_instead": "改为输入代码",
+  "pair_camera_failed": "无法启动摄像头，请改为输入代码。",
 };
 
 export default translations;

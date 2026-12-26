@@ -36,13 +36,31 @@ impl fmt::Debug for PairingOffer {
 /// What became of an offer.
 #[derive(Debug)]
 pub enum Pairing {
-    /// Nobody has answered yet; the code is valid for so many seconds more.
-    Waiting(u64),
+    /// Nobody has answered yet; the code is valid for `left` seconds more. `read`: somebody has
+    /// opened it on the other device.
+    Waiting {
+        left: u64,
+        read: bool,
+    },
     Refused,
     /// Too late, or collected before.
     Over,
     Allowed(Box<Session>),
 }
+
+/// Why a code cannot be answered here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PairingRefusal {
+    /// No such code, or no longer.
+    Unknown,
+    /// Another session opened it first; only that one can answer.
+    Taken,
+    /// This session is from before sessions had names.
+    SignInAgain,
+}
+
+/// What the server says about a code, or why it says nothing.
+pub type Answered<T> = std::result::Result<T, PairingRefusal>;
 
 /// The device that asks to be let in.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -70,11 +88,16 @@ pub fn shown_pair_code(code: &str) -> String {
     }
 }
 
-/// `None` for a code that is not valid, or no longer.
-fn known<T>(answer: Result<T>) -> Result<Option<T>> {
+fn known<T>(answer: Result<T>) -> Result<Answered<T>> {
     match answer {
-        Ok(found) => Ok(Some(found)),
-        Err(ApiError::Http { status: 410, .. }) => Ok(None),
+        Ok(found) => Ok(Ok(found)),
+        Err(ApiError::Http { status: 410, .. }) => Ok(Err(PairingRefusal::Unknown)),
+        Err(ApiError::Http { status: 409, body }) => {
+            Ok(Err(match body.contains("PAIRING_TAKEN") {
+                true => PairingRefusal::Taken,
+                false => PairingRefusal::SignInAgain,
+            }))
+        }
         Err(error) => Err(error),
     }
 }
@@ -96,7 +119,10 @@ impl Api {
         match sent.await {
             Ok((status, answer)) if status.as_u16() == 202 => {
                 let left = answer.get("seconds").and_then(Value::as_u64);
-                Ok(Pairing::Waiting(left.unwrap_or(offer.seconds)))
+                Ok(Pairing::Waiting {
+                    left: left.unwrap_or(offer.seconds),
+                    read: answer.get("read").and_then(Value::as_bool) == Some(true),
+                })
             }
             Ok((_, answer)) => {
                 let session = self.session_from(answer)?;
@@ -116,8 +142,12 @@ impl Api {
         sent.await.map(drop)
     }
 
-    /// Which device asks with `code`.
-    pub async fn look_at_pairing(&self, token: &str, code: &str) -> Result<Option<PairingDevice>> {
+    /// Which device asks with `code`. From then on only this session can answer it.
+    pub async fn look_at_pairing(
+        &self,
+        token: &str,
+        code: &str,
+    ) -> Result<Answered<PairingDevice>> {
         let body = json!({ "code": code });
         known(self.mutate(Method::POST, "/pair/look", token, body).await)
     }
@@ -129,18 +159,17 @@ impl Api {
         proof: &Proof,
         code: &str,
         request: &str,
-    ) -> Result<Option<PairingDevice>> {
+    ) -> Result<Answered<PairingDevice>> {
         self.prove(token, proof, ACCOUNT).await?;
         let (post, body) = (Method::POST, json!({ "code": code, "request": request }));
         let sent = self.mutate_scoped(post, "/pair/allow", token, body, Some(ACCOUNT));
         known(sent.await)
     }
 
-    pub async fn refuse_pairing(&self, token: &str, code: &str) -> Result<()> {
+    pub async fn refuse_pairing(&self, token: &str, code: &str) -> Result<Answered<()>> {
         let body = json!({ "code": code });
-        self.mutate::<Value>(Method::POST, "/pair/refuse", token, body)
-            .await
-            .map(drop)
+        let sent = self.mutate::<Value>(Method::POST, "/pair/refuse", token, body);
+        known(sent.await.map(drop))
     }
 }
 
@@ -158,6 +187,22 @@ mod tests {
         }
         assert_eq!(shown_pair_code("BCDFGHJK"), "BCDF-GHJK");
         assert_eq!(shown_pair_code("é"), "é");
+    }
+
+    #[test]
+    fn why_a_code_cannot_be_answered() {
+        let says = |status, body: &str| {
+            known::<()>(Err(ApiError::Http {
+                status,
+                body: body.into(),
+            }))
+        };
+        let taken = r#"{"error":"x","code":"PAIRING_TAKEN"}"#;
+        let again = r#"{"error":"x","code":"PAIRING_SIGN_IN_AGAIN"}"#;
+        assert_eq!(says(409, taken).unwrap(), Err(PairingRefusal::Taken));
+        assert_eq!(says(409, again).unwrap(), Err(PairingRefusal::SignInAgain));
+        assert_eq!(says(410, "").unwrap(), Err(PairingRefusal::Unknown));
+        assert!(says(503, "").is_err());
     }
 
     #[test]
