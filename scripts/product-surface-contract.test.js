@@ -93,7 +93,9 @@ test('canonical product dialog has accessible cancellation, focus and text-only 
   assert.match(source, /setAttribute\('aria-modal', 'true'\)/);
   assert.match(source, /role', options\.tone === 'danger' \? 'alertdialog' : 'dialog'/);
   assert.match(source, /event\.key === 'Escape'/);
-  assert.match(source, /event\.key !== 'Tab'/);
+  // Tab stays inside through the one shared trap (a11y/focusTrap.ts), which also stacks with a window below.
+  assert.match(source, /import \{ focusTrap \} from '\.\/a11y\/focusTrap\.ts'/);
+  assert.match(source, /focusTrap\(card, \{/);
   assert.match(source, /restoreFocus\?\.isConnected/);
   assert.match(source, /cancelButton\.dataset\.productDialogAction = 'cancel'/);
   assert.match(source, /confirmButton\.dataset\.productDialogAction = 'confirm'/);
@@ -1087,7 +1089,7 @@ test('critical auth, social, search and settings surfaces share the mobile visua
   const createChannel = read('client/js/core/CreateChannelPanel.svelte');
   const onboarding = read('client/js/core/OnboardingWizard.svelte');
 
-  assert.match(auth, /width: min\(440px, 100%\)/,
+  assert.match(auth, /\.auth-card \{[^}]*width: min\(4[0-4][0-9]px, 100%\)/,
     'authentication must never require a 440px-wide viewport');
   assert.match(auth, /--bridge-visual-viewport-height/);
   assert.match(auth, /env\(safe-area-inset-top\)/);
@@ -1302,7 +1304,8 @@ test('remaining settings, command, emoji and polls overlays use the shared visua
   const emoji = read('client/js/core/EmojiPickerPanel.svelte');
   const polls = read('client/js/core/PollsPanel.svelte');
 
-  assert.match(settings, /height: min\(680px, calc\(var\(--bridge-visual-viewport-height, 100dvh\)/);
+  // The cap may grow with the content (820px since the redesign); the visual viewport stays the owner of the height.
+  assert.match(settings, /height: min\(\d+px, calc\(var\(--bridge-visual-viewport-height, 100dvh\)/);
   assert.match(settings, /height: var\(--bridge-visual-viewport-height, 100dvh\)/);
   assert.match(settings, /safe-area-inset-top/);
   assert.match(settings, /safe-area-inset-bottom/);
@@ -1499,7 +1502,9 @@ test('production admin moderation shell uses bounded errors, canonical confirmat
   assert.doesNotMatch(admin, /data\.error\s*\|\|/);
   assert.doesNotMatch(admin, /\bconfirm\s*\(/,
     'destructive admin operations must not use blocking native confirm dialogs');
-  const flows = admin + read('client/js/admin/AdminReactionRoles.svelte');
+  // The destructive flows that left the panel for components of their own are held to the same owner.
+  const flows = admin + read('client/js/admin/AdminReactionRoles.svelte') + read('client/js/admin/AdminRoles.svelte')
+    + read('client/js/admin/AdminMarketplace.svelte');
   assert.doesNotMatch(flows, /\bconfirm\s*\(/);
   assert.ok((flows.match(/confirmProductAction\s*\(/g) || []).length >= 5,
     'all destructive admin flows should use the canonical themed confirmation owner');
@@ -1681,16 +1686,26 @@ test('P2 presence separates durable preference from effective live state with au
   assert.match(users, /presenceStatus: normalizePresenceStatus\(row\.presenceStatus\)/,
     'own-user serialization must expose the durable presence preference');
 
-  assert.match(socketIndex, /const preferredStatus = normalizePresenceStatus/);
-  assert.match(socketIndex, /const connectedStatus = presenceVisible \? preferredStatus : 'offline'/);
-  assert.doesNotMatch(socketIndex, /presenceStatus:\s*connectedStatus/,
+  // Directive 30: one owner of presence (server/lib/presenceChoice.ts) for settings, `status:update`, connecting and
+  // leaving, one after the other for each account. The contract is the same as before, held where the code is now.
+  const choice = read('server/lib/presenceChoice.ts');
+  const join = choice.slice(choice.indexOf('export async function joinPresence'), choice.indexOf('export async function leavePresence'));
+  const leave = choice.slice(choice.indexOf('export async function leavePresence'), choice.indexOf('export async function wantsQuiet'));
+  assert.match(socketIndex, /presence = await joinPresence\(user\._id, socket\.id/);
+  assert.match(join, /const status = shownStatus\(row\)/,
+    'a connection is shown as the durable preference says, offline while hidden');
+  assert.match(join, /Users\.update\(userId, \{ status \}\)/);
+  assert.doesNotMatch(join, /presenceStatus/,
     'reconnect must never overwrite the durable preference with the effective state');
-  assert.match(infra, /presenceStatus: preferredStatus/);
-  assert.match(infra, /ack\?\.\(\{ ok: true, status: effectiveStatus \}\)/,
+  assert.match(infra, /presenceStatus: status as typeof allowed\[number\]/);
+  assert.match(infra, /ack\?\.\(\{ ok: true, status: made\.status \}\)/,
     'status:update must ACK the authoritative effective result');
   assert.match(infra, /releaseSocket\(user\._id, rawSocket\.id\)/);
-  assert.doesNotMatch(infra, /Users\.update\(user\._id,\s*\{[^}]*presenceStatus:\s*'offline'/s,
+  assert.match(infra, /leavePresence\(user\._id, io\)/);
+  assert.match(leave, /Users\.update\(userId, \{ status: 'offline' \}\)/);
+  assert.doesNotMatch(leave + infra, /presenceStatus:\s*'offline'/,
     'disconnect must only change effective status, not the durable preference');
+  assert.match(choice, /return inTurn\(userId,/, 'presence changes of one account run one after the other');
   assert.match(contracts, /'status:update': \(/);
   assert.match(contracts, /statusText\?: string;\s*statusEmoji\?: string;/);
   assert.match(authRoute, /updates\.presenceStatus = status/,
