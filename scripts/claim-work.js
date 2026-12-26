@@ -3,8 +3,8 @@
 // Who works on what, for sessions that do not see each other: docs/requirements/CLAIMS.tsv on the shared branch. A claim is pushed
 // BEFORE the work starts; a push that is refused means that somebody else was faster, and nothing was claimed.
 //   node scripts/claim-work.js                                          what is claimed, and whether this copy is behind
-//   node scripts/claim-work.js take D28-01-11 --by mac --what "Several accounts" [--hours 24]
-//   node scripts/claim-work.js done D28-01-11 --by mac
+//   node scripts/claim-work.js take D28-01-09 --by mac --what "Several accounts" [--hours 24]
+//   node scripts/claim-work.js done D28-01-09 --by mac
 // Ids are those of docs/requirements/REGISTER.tsv or MR- rows; D28-01 stands for everything below it. The working tree is not touched
 // except that a copy without commits of its own is moved forward to the claim.
 
@@ -48,7 +48,7 @@ function options(args) {
     if (args[i].startsWith('--')) { said[args[i].slice(2)] = args[i + 1]; i += 1; } else ids.push(args[i]);
   }
   const by = String(said.by ?? '').trim(), what = String(said.what ?? '').replace(/\s+/g, ' ').trim(), hours = Number(said.hours ?? 24);
-  if (!ids.length || ids.some((id) => !ID.test(id))) throw new Error('Say which ids: D28-01-11, D28-01, MR-13 …');
+  if (!ids.length || ids.some((id) => !ID.test(id))) throw new Error('Say which ids: D28-01-09, D28-01, MR-13 …');
   if (!/^[a-z0-9][a-z0-9-]{1,30}$/.test(by)) throw new Error('--by: a short name for this session, a-z, 0-9 and hyphens (no personal data: the repository is public)');
   if (!(hours > 0 && hours <= MOST_HOURS)) throw new Error(`--hours: 1 to ${MOST_HOURS}`);
   return { ids: [...new Set(ids)], by, what, hours };

@@ -14,8 +14,8 @@ running CI, and do not work next to somebody else. Local copies of November (`cl
 
 ```bash
 node scripts/claim-work.js
-node scripts/claim-work.js take D28-01-11 --by mac --what "Several accounts"
-node scripts/claim-work.js done D28-01-11 --by mac
+node scripts/claim-work.js take D28-01-09 --by mac --what "Several accounts"
+node scripts/claim-work.js done D28-01-09 --by mac
 ```
 
 The claim is pushed at once ([`requirements/CLAIMS.tsv`](requirements/CLAIMS.tsv)); one that is refused means that somebody else has it: take something else. It ends by itself after
@@ -62,6 +62,9 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
   three test files put right for the strict type check; the release contracts look where the code is now.
 - **Coverage of the server**: branches were 88.42 % with a floor of 90, because the marketplace, roles and sealed logs were tested only against PostgreSQL. Now also tested without
   it (`marketplace-routes`, `marketplace-repository`, `platform-role-repository`, `sealed-logs`, `ratelimit-error-paths`). No floor was moved.
+- **Checked after the two became one**: Jest 15445 with coverage (statements 95.2, branches 90.42, functions 94.06, lines 96.8), PostgreSQL and Redis 641 passed, 14 skipped, migrations back and
+  forth; web 6888; all type gates, lint, translations, OpenAPI, download budget (94 %); `pairing` with three servers 18 of 18; Chromium and WebKit 6 of 6 each; native tests and Clippy, two native
+  clients against the lab. `test:release-integrity`: 5 of 326 need `npm ci` in `electron/`, which this Mac does not have; they run in CI.
 
 ## Batch of 2026-12-26, second (Apple M2): profile and presence (directive 30)
 

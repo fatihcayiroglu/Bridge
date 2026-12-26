@@ -171,7 +171,7 @@ it('belongs to the session that opened it first: nobody who reads the same scree
 it('a session without a name of its own is asked to sign in again', async () => {
   const owner = await somebody();
   const asked = await begin();
-  const nameless = makeToken({ _id: owner.id, username: `esles${person}`, displayName: 'x', tokenVersion: 0 });
+  const nameless = makeToken({ _id: owner.id, username: `esles${person}`, tokenVersion: 0 });
   for (const what of ['look', 'allow', 'refuse']) {
     const got = await as({ ...owner, token: nameless }, `pair/${what}`, { code: asked.code });
     expect([got.status, got.body.code]).toEqual([409, 'PAIRING_SIGN_IN_AGAIN']);
