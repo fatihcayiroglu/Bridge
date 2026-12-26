@@ -3026,6 +3026,8 @@ const translations: Record<string, string> = {
   "auth_strength_tip": "长度最重要：几个互不相关的词就是好密码。",
   "auth_err_password_common": "这是攻击者最先尝试的密码之一。请换一个。",
   "auth_err_password_is_name": "密码不能与用户名相同。",
+  "auth_err_password_leaked": "此密码出现在已公开的泄露名单中。请换一个。",
+  "sec_activity_password_leaked": "你的密码出现在已公开的泄露名单中，请更换",
   "auth_check_mail_title": "请查看邮箱",
   "auth_check_mail_text": "我们已向 {email} 发送验证链接，24 小时内有效。验证地址后即可登录。",
   "auth_unverified": "此 Bridge 服务器要求先验证邮箱才能登录。请打开收件箱中的链接，或申请新的链接。",

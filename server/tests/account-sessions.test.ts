@@ -1,4 +1,5 @@
 // Sessions one by one: what is listed, and that ending one ends every token made for it, and nothing else.
+import { createHash } from 'node:crypto';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
@@ -20,6 +21,8 @@ jest.mock('../middleware/rateLimit', () => ({ rateLimit: mockPass, limits: new P
 const mockRoom = { fetchSockets: jest.fn(async () => []), emit: jest.fn(), disconnectSockets: jest.fn() };
 const mockIn = jest.fn((_room: string) => mockRoom);
 const mockCheck = jest.fn(async (..._args: unknown[]): Promise<void> => undefined);
+const mockAsk = jest.fn();
+jest.mock('../lib/outboundBreaker', () => ({ guardedFetch: (...args: unknown[]) => mockAsk(...args) }));
 jest.mock('../socket', () => ({ getIo: () => ({ in: mockIn }) }));
 
 import { router } from '../routes/auth';
@@ -138,6 +141,47 @@ describe('account sessions', () => {
     const next = await request(app).post('/api/refresh').send({ refreshToken: phone.refresh });
     await request(app).post('/api/logout').set('Authorization', `Bearer ${phone.token}`).send({ refreshToken: phone.refresh });
     expect((await list({ ...phone, token: next.body.token })).status).toBe(401);
+  });
+
+  describe('with a list of leaked passwords', () => {
+    const leaked = (password: string) => new Response(`${createHash('sha1').update(password).digest('hex').toUpperCase().slice(5)}:4`);
+    const told = async (s: Signed) => (await list(s)).body.activity.filter((a: { kind: string }) => a.kind === 'password_leaked').length;
+    beforeEach(() => { process.env.LEAKED_PASSWORD_RANGE_URL = 'https://list.example/range/'; mockAsk.mockReset(); });
+    afterEach(() => { delete process.env.LEAKED_PASSWORD_RANGE_URL; });
+
+    it('a new account and a changed password cannot take one', async () => {
+      mockAsk.mockImplementation(async () => leaked('leaked-long-ago'));
+      const refused = await request(app).post('/api/register').send({ username: 'sizmis', password: 'leaked-long-ago' });
+      expect([refused.status, refused.body.code]).toEqual([400, 'PASSWORD_LEAKED']);
+      const { laptop } = await two();
+      const change = await request(app).post('/api/change-password').set('Authorization', `Bearer ${laptop.token}`)
+        .send({ currentPassword: 'long-enough-1', newPassword: 'leaked-long-ago' });
+      expect([change.status, change.body.code]).toEqual([400, 'PASSWORD_LEAKED']);
+      // Nothing was changed: the session goes on, the old password still opens the account.
+      expect((await list(laptop)).status).toBe(200);
+      await sign('/api/login', `kisi${person}`, PHONE);
+    });
+
+    it('who signs in with one gets in and is told once', async () => {
+      mockAsk.mockImplementation(async () => new Response(''));
+      const { laptop } = await two();
+      mockAsk.mockImplementation(async () => leaked('long-enough-1'));
+      for (let i = 0; i < 2; i += 1) {
+        await sign('/api/login', `kisi${person}`, PHONE);
+        await new Promise((r) => setTimeout(r, 30));
+        expect(await told(laptop)).toBe(1);
+      }
+      expect(mockRoom.emit).toHaveBeenCalledWith('account:notice', { kind: 'password_leaked', client: null });
+    });
+
+    it('a wrong password is not looked up, and a list that is down holds nobody up', async () => {
+      mockAsk.mockRejectedValue(new Error('down'));
+      const { laptop } = await two();
+      mockAsk.mockClear();
+      await request(app).post('/api/login').send({ username: `kisi${person}`, password: 'not this one' });
+      expect(mockAsk).not.toHaveBeenCalled();
+      expect(await told(laptop)).toBe(0);
+    });
   });
 
   it('many wrong passwords at one name are noted once for its owner', async () => {

@@ -3026,6 +3026,8 @@ const translations: Record<string, string> = {
   "auth_strength_tip": "길이가 가장 중요합니다. 서로 관련 없는 단어 몇 개면 좋은 비밀번호가 됩니다.",
   "auth_err_password_common": "공격자가 가장 먼저 시도하는 비밀번호입니다. 다른 비밀번호를 선택하세요.",
   "auth_err_password_is_name": "비밀번호는 사용자 이름과 같을 수 없습니다.",
+  "auth_err_password_leaked": "공개된 유출 목록에 있는 비밀번호입니다. 다른 비밀번호를 선택하세요.",
+  "sec_activity_password_leaked": "비밀번호가 공개된 유출 목록에 있습니다. 변경하세요",
   "auth_check_mail_title": "이메일을 확인하세요",
   "auth_check_mail_text": "{email} 주소로 확인 링크를 보냈습니다. 링크는 24시간 동안 유효합니다. 주소를 확인하면 로그인할 수 있습니다.",
   "auth_unverified": "이 Bridge 서버에서는 이메일 주소를 확인해야 로그인할 수 있습니다. 받은 편지함의 링크를 열거나 새 링크를 요청하세요.",

@@ -2220,6 +2220,13 @@ pub(crate) fn err_text(e: &ApiError) -> String {
         ApiError::Http { status, body } => {
             // The server's own sentence; never its raw answer.
             let answer = serde_json::from_str::<serde_json::Value>(body).unwrap_or_default();
+            // What is wrong with a new password is said in the person's own language.
+            match answer.get("code").and_then(serde_json::Value::as_str) {
+                Some("PASSWORD_COMMON") => return i18n::t(Msg::PasswordCommon).into(),
+                Some("PASSWORD_IS_NAME") => return i18n::t(Msg::PasswordIsName).into(),
+                Some("PASSWORD_LEAKED") => return i18n::t(Msg::PasswordLeaked).into(),
+                _ => {}
+            }
             let words = ["message", "error"].map(|key| answer.get(key)?.as_str());
             match words.into_iter().flatten().find(|w| !w.is_empty()) {
                 Some(words) => words.chars().take(300).collect(),

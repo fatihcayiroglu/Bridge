@@ -70,3 +70,8 @@ When bringing in a GPUI security update, compare its window APIs with the Bridge
   by default: `Window::save_picture` draws the window into a picture of its own, also when it cannot be seen. The Metal
   drawing takes the texture it draws into in place of the drawable; that part is there without the feature as well.
 - `platform/mac/{window,metal_renderer}.rs`: name of the graphics card and the memory held through Metal, in place of "unknown".
+
+## Memory (2026-12-26)
+
+- `platform/mac/metal_renderer.rs`: the texture with four samples for each pixel, used for smooth curves, is memoryless on Apple GPUs. It is
+  cleared, drawn and resolved within one pass and never read later. A window of 1100 × 800 points holds 56 MB less.

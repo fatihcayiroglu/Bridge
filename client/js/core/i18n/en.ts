@@ -2992,6 +2992,8 @@ const translations: Record<string, string> = {
   "auth_strength_tip": "Length helps most: a few unrelated words make a good password.",
   "auth_err_password_common": "This password is among the first ones attackers try. Choose another.",
   "auth_err_password_is_name": "The password must not be the username.",
+  "auth_err_password_leaked": "This password appears in published lists of leaked passwords. Choose another.",
+  "sec_activity_password_leaked": "Your password is in a published list of leaked ones; change it",
   "auth_check_mail_title": "Check your email",
   "auth_check_mail_text": "We sent a verification link to {email}. It works for 24 hours. Once your address is verified you can sign in.",
   "auth_unverified": "This Bridge server lets you sign in once your email address is verified. Open the link in your inbox, or ask for a new one.",

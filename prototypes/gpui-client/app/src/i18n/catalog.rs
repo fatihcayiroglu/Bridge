@@ -1679,6 +1679,10 @@ pub enum Msg {
     NothingChanged,
     ProfileUnsaved,
     ProfileUndo,
+    PasswordCommon,
+    PasswordIsName,
+    PasswordLeaked,
+    ActivityPasswordLeaked,
 }
 
 pub struct Entry {
@@ -1694,7 +1698,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1664] = [
+pub static CATALOG: [Entry; 1668] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -28181,6 +28185,70 @@ pub static CATALOG: [Entry; 1664] = [
             "Annuler les modifications",
         ],
     ),
+    e(
+        Msg::PasswordCommon,
+        Some("auth_err_password_common"),
+        [
+            "Bu şifre saldırganların ilk denediği şifrelerden. Başka bir şifre seç.",
+            "This password is among the first ones attackers try. Choose another.",
+            "Esta contraseña es de las primeras que prueban los atacantes. Elige otra.",
+            "Этот пароль злоумышленники пробуют одним из первых. Выберите другой.",
+            "このパスワードは攻撃者が最初に試すものの一つです。別のものを選んでください。",
+            "공격자가 가장 먼저 시도하는 비밀번호입니다. 다른 비밀번호를 선택하세요.",
+            "这是攻击者最先尝试的密码之一。请换一个。",
+            "Esta senha está entre as primeiras que os invasores tentam. Escolha outra.",
+            "Dieses Passwort probieren Angreifer mit als Erstes. Wähle ein anderes.",
+            "Ce mot de passe est parmi les premiers que les attaquants essaient. Choisissez-en un autre.",
+        ],
+    ),
+    e(
+        Msg::PasswordIsName,
+        Some("auth_err_password_is_name"),
+        [
+            "Şifre kullanıcı adıyla aynı olamaz.",
+            "The password must not be the username.",
+            "La contraseña no puede ser el nombre de usuario.",
+            "Пароль не должен совпадать с именем пользователя.",
+            "ユーザー名と同じパスワードは使えません。",
+            "비밀번호는 사용자 이름과 같을 수 없습니다.",
+            "密码不能与用户名相同。",
+            "A senha não pode ser igual ao nome de usuário.",
+            "Das Passwort darf nicht der Benutzername sein.",
+            "Le mot de passe ne peut pas être le nom d’utilisateur.",
+        ],
+    ),
+    e(
+        Msg::PasswordLeaked,
+        Some("auth_err_password_leaked"),
+        [
+            "Bu şifre yayımlanmış sızıntı listelerinde geçiyor. Başka bir şifre seç.",
+            "This password appears in published lists of leaked passwords. Choose another.",
+            "Esta contraseña aparece en listas publicadas de contraseñas filtradas. Elige otra.",
+            "Этот пароль есть в опубликованных списках утечек. Выберите другой.",
+            "このパスワードは公開されている漏えいリストに含まれています。別のものを選んでください。",
+            "공개된 유출 목록에 있는 비밀번호입니다. 다른 비밀번호를 선택하세요.",
+            "此密码出现在已公开的泄露名单中。请换一个。",
+            "Esta senha aparece em listas publicadas de senhas vazadas. Escolha outra.",
+            "Dieses Passwort steht in veröffentlichten Listen geleakter Passwörter. Wähle ein anderes.",
+            "Ce mot de passe figure dans des listes publiées de mots de passe divulgués. Choisissez-en un autre.",
+        ],
+    ),
+    e(
+        Msg::ActivityPasswordLeaked,
+        Some("sec_activity_password_leaked"),
+        [
+            "Şifren yayımlanmış bir sızıntı listesinde geçiyor; değiştir",
+            "Your password is in a published list of leaked ones; change it",
+            "Tu contraseña está en una lista publicada de filtraciones; cámbiala",
+            "Ваш пароль есть в опубликованном списке утечек; смените его",
+            "パスワードが公開された漏えいリストにあります。変更してください",
+            "비밀번호가 공개된 유출 목록에 있습니다. 변경하세요",
+            "你的密码出现在已公开的泄露名单中，请更换",
+            "Sua senha está em uma lista publicada de vazamentos; troque-a",
+            "Dein Passwort steht in einer veröffentlichten Leak-Liste; ändere es",
+            "Votre mot de passe figure dans une liste publiée de fuites ; changez-le",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -28207,7 +28275,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::ProfileUndo as usize + 1,
+            Msg::ActivityPasswordLeaked as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

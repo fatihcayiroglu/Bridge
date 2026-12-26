@@ -132,6 +132,11 @@ class AuthRepository {
     return this.activityStore().find(before ? { userId, createdAt: { $lt: before } } : { userId }).sort({ createdAt: -1 }).limit(limit);
   }
 
+  async lastActivityAt(userId: string, kind: string): Promise<number> {
+    const [last] = await this.activityStore().find({ userId, kind }).sort({ createdAt: -1 }).limit(1);
+    return Number(last?.createdAt ?? 0);
+  }
+
   async removeActivityBefore(time: number) {
     return this.activityStore().remove({ createdAt: { $lt: time } });
   }

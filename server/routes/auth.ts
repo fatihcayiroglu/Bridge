@@ -1,6 +1,7 @@
 // server/routes/auth.ts
 import { beginVerification, resendTicket, tidyEmail, waitingEmail, type Account, noticeToOwner } from '../lib/accountEmail';
 import { passwordProblem, PASSWORD_PROBLEM_TEXT } from '../lib/passwordPolicy';
+import { isLeaked, LEAKED_TEXT, warnIfLeaked } from '../lib/leakedPassword';
 import { tryPasswordOf } from '../lib/loginGuard';
 import { sendWait } from '../lib/sendWait';
 import express from 'express';
@@ -184,6 +185,7 @@ router.post('/register',
 
   const exists = await Users.findByUsername(username);
   if (exists) return res.status(409).json({ error: 'Username already taken' });
+  if (await isLeaked(password)) return res.status(400).json({ error: LEAKED_TEXT, code: 'PASSWORD_LEAKED' });
 
   // Final quota admission is atomic. The earlier middleware is a cheap
   // rejection path; this reservation closes concurrent-register TOCTOU races.
@@ -319,6 +321,8 @@ router.post('/login',
   }
 
   await Promise.all([captcha.recordSuccessfulLogin(ip, username), attempt.right()]);
+  // Only here is the password known; a list that is slow or down holds nobody up.
+  void warnIfLeaked(user._id, password);
 
   // Sprint 121 FIX 16: E-posta doğrulama zorunluluğu
   // REQUIRE_EMAIL_VERIFICATION=true ise doğrulanmamış hesaplar giriş yapamaz.
@@ -519,6 +523,8 @@ router.post('/change-password', authMiddleware, limits.changePassword(), validat
     return res.status(400).json({ error: 'Current password is incorrect' });
   const problem = passwordProblem(newPassword, user.username);
   if (problem) return res.status(400).json({ error: PASSWORD_PROBLEM_TEXT[problem], code: problem });
+
+  if (await isLeaked(newPassword)) return res.status(400).json({ error: LEAKED_TEXT, code: 'PASSWORD_LEAKED' });
 
   const newHash    = await bcrypt.hash(newPassword, 12);
   const newVersion = parseTokenVersion(user.tokenVersion) + 1;

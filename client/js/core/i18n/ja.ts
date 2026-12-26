@@ -3026,6 +3026,8 @@ const translations: Record<string, string> = {
   "auth_strength_tip": "大切なのは長さです。関連のない単語をいくつか並べると良いパスワードになります。",
   "auth_err_password_common": "このパスワードは攻撃者が最初に試すものの一つです。別のものを選んでください。",
   "auth_err_password_is_name": "ユーザー名と同じパスワードは使えません。",
+  "auth_err_password_leaked": "このパスワードは公開されている漏えいリストに含まれています。別のものを選んでください。",
+  "sec_activity_password_leaked": "パスワードが公開された漏えいリストにあります。変更してください",
   "auth_check_mail_title": "メールを確認してください",
   "auth_check_mail_text": "{email} に確認用リンクを送信しました。有効期間は 24 時間です。アドレスを確認するとログインできます。",
   "auth_unverified": "この Bridge サーバーでは、メールアドレスを確認するとログインできます。受信トレイのリンクを開くか、新しいリンクを請求してください。",

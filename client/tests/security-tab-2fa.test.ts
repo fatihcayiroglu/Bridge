@@ -634,7 +634,7 @@ describe('oturumlar', () => {
   it('her güvenlik olayının bir adı vardır', async () => {
     const kinds = ['sign_in', 'session_ended', 'other_sessions_ended', 'signed_out_everywhere', 'password_changed',
       'two_factor_on', 'two_factor_off', 'backup_codes_new', 'passkey_added', 'passkey_removed',
-      'recovery_email_changed', 'sign_in_new', 'token_reuse', 'many_failed_sign_ins'];
+      'recovery_email_changed', 'sign_in_new', 'token_reuse', 'many_failed_sign_ins', 'password_leaked'];
     await openWith(() => yanit(200, { sessions: [], activity: kinds.map((kind) => ({ kind, client: 'edge/windows', createdAt: 5 })) }));
     tikla('sec-activity-more');
     await bekle();

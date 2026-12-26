@@ -588,6 +588,7 @@ function problemText(problem: unknown): string | null {
     case 'PASSWORD_LONG':    return t('auth_err_password_long');
     case 'PASSWORD_COMMON':  return t('auth_err_password_common');
     case 'PASSWORD_IS_NAME': return t('auth_err_password_is_name');
+    case 'PASSWORD_LEAKED':  return t('auth_err_password_leaked');
     default: return null;
   }
 }

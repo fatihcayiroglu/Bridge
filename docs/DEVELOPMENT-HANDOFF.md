@@ -42,9 +42,12 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
   web 6845; native 462 unit, 72 window and all other tests, Clippy clean.
 - The database suites depended on the order of the run before (tables missing on an empty database): `tests/pg-integration/sequencer.cjs`.
 - **Measured** (three rounds, lab): first picture 1843 ms right after the build, then 171 and 177 ms; at rest 0.13, 0.13, 0.10 % of a core.
-  **Open: 126 to 129 MB of memory**, goal 100 MB, 78 to 81 MB on 2026-12-25.
+  126 to 129 MB of memory, over the goal of 100 MB: 56 MB of it was the four samples of every pixel for smooth curves. They now stay in the tile
+  memory of the chip (`vendor/gpui`, Metal): **63 to 65 MB**; the page with the most curves is the same, byte for byte.
+- **Leaked passwords** (`server/lib/leakedPassword.ts`, `LEAKED_PASSWORD_RANGE_URL`, off by default): new passwords found in a published list are refused, whoever signs in with
+  one is told once. Five signs of the digest leave the server, nothing else. Asked the real list once: right both times, 311 ms for two.
 - **Not checked**: Firefox (CI), a real push on a phone, screen readers with people, Windows and Linux.
-- **Next**: the memory, then directive 28 (leaked passwords, pairing by QR code, several accounts).
+- **Next**: directive 28 (pairing by QR code, several accounts).
 
 ## Batch of 2026-12-26 (Apple M2): signing in, sessions, waiting times, phones and narrow windows
 

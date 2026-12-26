@@ -2997,6 +2997,8 @@ const translations: Record<string, string> = {
   "auth_strength_tip": "En çok uzunluk işe yarar: birbiriyle ilgisiz birkaç kelime iyi bir şifredir.",
   "auth_err_password_common": "Bu şifre saldırganların ilk denediği şifrelerden. Başka bir şifre seç.",
   "auth_err_password_is_name": "Şifre kullanıcı adıyla aynı olamaz.",
+  "auth_err_password_leaked": "Bu şifre yayımlanmış sızıntı listelerinde geçiyor. Başka bir şifre seç.",
+  "sec_activity_password_leaked": "Şifren yayımlanmış bir sızıntı listesinde geçiyor; değiştir",
   "auth_check_mail_title": "E-postanı kontrol et",
   "auth_check_mail_text": "{email} adresine bir doğrulama bağlantısı gönderdik. Bağlantı 24 saat geçerlidir. Adresini doğruladıktan sonra giriş yapabilirsin.",
   "auth_unverified": "Bu Bridge sunucusunda giriş yapmadan önce e-posta adresini doğrulaman gerekiyor. Gelen kutundaki bağlantıyı aç veya yenisini iste.",

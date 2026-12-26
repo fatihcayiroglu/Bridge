@@ -8,6 +8,7 @@ import { authMiddleware, revokeAllRefreshTokens, _invalidateTokenCache } from '.
 import { sendSecurityNotice } from '../lib/mailer';
 import { beginReset, beginVerification, holderOf, isVerified, kept, later, PAUSE_SEC, RESET, tidyEmail, VERIFY, waitingEmail } from '../lib/accountEmail';
 import { noteActivity } from '../lib/accountSessions';
+import { isLeaked, LEAKED_TEXT } from '../lib/leakedPassword';
 import { passwordProblem, PASSWORD_PROBLEM_TEXT } from '../lib/passwordPolicy';
 import type { Response } from 'express';
 import { limits } from '../middleware/rateLimit';
@@ -203,6 +204,7 @@ router.post('/reset-password', limits.passwordReset(), async (req, res) => {
   }
   const isName = passwordProblem(newPassword, user.username);
   if (isName) return res.status(400).json({ error: PASSWORD_PROBLEM_TEXT[isName], code: isName });
+  if (await isLeaked(newPassword)) return res.status(400).json({ error: LEAKED_TEXT, code: 'PASSWORD_LEAKED' });
 
   // Second factor and passkeys stay as they are: a mailbox alone does not open an account that has them.
   if (!await Users.resetPasswordByLink(user._id, await bcrypt.hash(newPassword, 12), kept(token))) return refuse();

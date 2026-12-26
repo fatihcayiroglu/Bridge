@@ -3026,6 +3026,8 @@ const translations: Record<string, string> = {
   "auth_strength_tip": "Am meisten hilft die Länge: ein paar Wörter ohne Zusammenhang sind ein gutes Passwort.",
   "auth_err_password_common": "Dieses Passwort probieren Angreifer mit als Erstes. Wähle ein anderes.",
   "auth_err_password_is_name": "Das Passwort darf nicht der Benutzername sein.",
+  "auth_err_password_leaked": "Dieses Passwort steht in veröffentlichten Listen geleakter Passwörter. Wähle ein anderes.",
+  "sec_activity_password_leaked": "Dein Passwort steht in einer veröffentlichten Leak-Liste; ändere es",
   "auth_check_mail_title": "Sieh in deinem Postfach nach",
   "auth_check_mail_text": "Wir haben einen Bestätigungslink an {email} gesendet. Er gilt 24 Stunden. Sobald deine Adresse bestätigt ist, kannst du dich anmelden.",
   "auth_unverified": "Auf diesem Bridge-Server kannst du dich anmelden, sobald deine E-Mail-Adresse bestätigt ist. Öffne den Link in deinem Postfach oder fordere einen neuen an.",

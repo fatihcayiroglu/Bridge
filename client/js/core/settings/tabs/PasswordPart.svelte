@@ -36,6 +36,7 @@
       const answer = await res.json().catch(() => ({})) as { token?: unknown; code?: unknown };
       if (!res.ok) {
         if (res.status === 429) refuse(t('auth_too_many_attempts'));
+        else if (answer.code === 'PASSWORD_LEAKED') refuse(t('auth_err_password_leaked'), 'next');
         else if (typeof answer.code === 'string') refuse(passwordAdvice(next, username), 'next');
         else if (res.status === 400) refuse(t('sec_password_wrong'), 'current');
         else refuse(t('sec_password_failed'));

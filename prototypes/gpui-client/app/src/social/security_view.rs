@@ -105,6 +105,7 @@ pub(super) fn activity_name(kind: &str) -> Option<Msg> {
         "sign_in_new" => Msg::ActivitySignInNew,
         "token_reuse" => Msg::ActivityTokenReuse,
         "many_failed_sign_ins" => Msg::ActivityManyFailed,
+        "password_leaked" => Msg::ActivityPasswordLeaked,
         "recovery_email_changed" => Msg::ActivityRecoveryEmail,
         "session_ended" => Msg::ActivitySessionEnded,
         "other_sessions_ended" => Msg::ActivityOthersEnded,
