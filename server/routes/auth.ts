@@ -5,7 +5,7 @@ import { isLeaked, LEAKED_TEXT, warnIfLeaked } from '../lib/leakedPassword';
 import { tryPasswordOf } from '../lib/loginGuard';
 import { sendWait } from '../lib/sendWait';
 import express from 'express';
-import { clientLabel, endSession, newSession, noteActivity, noteFirstSignIn, noteSignIn, noteWarning } from '../lib/accountSessions';
+import { clientLabel, endOtherSessions, endSession, newSession, noteActivity, noteFirstSignIn, noteSignIn, noteWarning } from '../lib/accountSessions';
 import { normalizeServerLocale } from '../lib/serverLocale';
 import { checkAndAwardAutoBadges } from './badges';
 import * as bcrypt from '../lib/passwordHash';
@@ -56,7 +56,7 @@ import { issueTwoFactorLoginChallenge } from '../lib/twoFactorLoginChallenge';
 import { disconnectLiveUserSessions } from '../lib/sessionRevocation';
 import { uploadRoot } from '../lib/runtimePaths';
 import { parseTokenVersion } from '../lib/tokenVersion';
-import { mintSignInGrants } from '../lib/stepUp';
+import { mintSignInGrants, requireStepUp } from '../lib/stepUp';
 import { endWaitingSession } from '../lib/waitingAccounts';
 import { endPushForInstallation, logoutPushTargets } from '../lib/installationPush';
 
@@ -488,13 +488,14 @@ router.post('/logout', async (req: import("express").Request, res: import("expre
  *         application/json:
  *           schema:
  *             type: object
- *             required: [oldPassword, newPassword]
+ *             required: [currentPassword, newPassword]
  *             properties:
- *               oldPassword: { type: string, format: password }
+ *               currentPassword: { type: string, format: password }
  *               newPassword: { type: string, format: password }
  *     responses:
  *       200: { description: Şifre değiştirildi }
- *       401: { description: Eski şifre yanlış }
+ *       400: { description: The present password is wrong, or the new one is refused }
+ *       409: { description: CHANGED_MEANWHILE }
  */
 router.post('/change-password', authMiddleware, limits.changePassword(), validateBody(schemas.changePassword), async (req: import("express").Request, res: import("express").Response) => {
   const _u = castAuthed(req).user;
@@ -511,26 +512,76 @@ router.post('/change-password', authMiddleware, limits.changePassword(), validat
 
   if (await isLeaked(newPassword)) return res.status(400).json({ error: LEAKED_TEXT, code: 'PASSWORD_LEAKED' });
 
-  const newHash    = await bcrypt.hash(newPassword, 12);
-  const newVersion = parseTokenVersion(user.tokenVersion) + 1;
-  await Users.update(_u.id, { password: newHash, tokenVersion: newVersion });
-  await revokeAllRefreshTokens(_u.id);
-  _invalidateTokenCache(_u.id);
-  await disconnectLiveUserSessions(_u.id, 'password_changed', _u.sid);
-  await endPushForAccount(_u.id, 'password_changed');
+  if (!await Users.replacePassword(_u.id, user.password ?? '', await bcrypt.hash(newPassword, 12))) return changedMeanwhile(res);
+  return startAfresh(req, res, 'password_changed', 'Password changed. All other sessions have been logged out.');
+});
 
-  const updated = await Users.findById(_u.id);
+/** Two devices at once: the first change counts, and it has ended the session of this one. */
+const changedMeanwhile = (res: import("express").Response) => res.status(409).json({ error: 'The password was changed at the same moment', code: 'CHANGED_MEANWHILE' });
+
+/** What opens the account is another thing now, and every token has just lost its worth: this device gets a new session, the others end. */
+async function startAfresh(req: import("express").Request, res: import("express").Response, kind: 'password_changed' | 'password_removed', message: string) {
+  const { id, sid } = castAuthed(req).user;
+  await revokeAllRefreshTokens(id);
+  _invalidateTokenCache(id);
+  await disconnectLiveUserSessions(id, kind, sid);
+  await endPushForAccount(id, kind);
+
+  const updated = await Users.findById(id);
   if (!updated) return res.status(404).json({ error: 'User not found after update' });
   const session = newSession(req);
   const refreshToken = await makeRefreshToken(updated, session);
   setRefreshCookie(res, refreshToken);
   setMediaCookie(res, updated, session.sid);
-  await noteActivity(_u.id, 'password_changed', session.client);
-  noticeToOwner(updated, 'password_changed');
-  res.json({
-    message: 'Password changed. All other sessions have been logged out.',
-    token: makeToken(updated, session.sid),
-  });
+  await noteActivity(id, kind, session.client);
+  noticeToOwner(updated, kind);
+  return res.json({ message, token: makeToken(updated, session.sid) });
+}
+
+/**
+ * @openapi
+ * /password/remove:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Sign in with passkeys only from now on; needs a fresh proof and two ways in that stay
+ *     responses:
+ *       200: { description: "token of the only session that is left" }
+ *       403: { description: STEP_UP_REQUIRED }
+ *       409: { description: "PASSKEY_NEEDED, SECOND_WAY_NEEDED (a verified address, or a passkey in another place) or NO_PASSWORD" }
+ */
+router.post('/password/remove', authMiddleware, requireStepUp('password.remove'), limits.changePassword(), async (req: import("express").Request, res: import("express").Response) => {
+  const outcome = await Auth.removePassword(castAuthed(req).user.id);
+  if (outcome === 'none') return res.status(409).json({ error: 'This account has no password', code: 'NO_PASSWORD' });
+  if (outcome === 'passkey') return res.status(409).json({ error: 'Add a passkey first', code: 'PASSKEY_NEEDED' });
+  if (outcome === 'second') return res.status(409).json({ error: 'Verify a recovery address or add a passkey in another place first', code: 'SECOND_WAY_NEEDED' });
+  return startAfresh(req, res, 'password_removed', 'Password removed. All other sessions have been logged out.');
+});
+
+/**
+ * @openapi
+ * /password/set:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Give an account without a password one; needs a fresh proof
+ *     responses:
+ *       200: { description: "token of the only session that is left" }
+ *       400: { description: The password is refused }
+ *       403: { description: STEP_UP_REQUIRED }
+ *       409: { description: "HAS_PASSWORD (use /change-password), COMPANY_ACCOUNT or CHANGED_MEANWHILE" }
+ */
+router.post('/password/set', authMiddleware, requireStepUp('password.set'), limits.changePassword(), async (req: import("express").Request, res: import("express").Response) => {
+  const { id } = castAuthed(req).user;
+  const newPassword: unknown = req.body?.newPassword;
+  if (typeof newPassword !== 'string') return res.status(400).json({ error: 'newPassword required' });
+  const user = await Users.findById(id);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  if (user.password) return res.status(409).json({ error: 'This account has a password', code: 'HAS_PASSWORD' });
+  if (user.ssoProvider) return res.status(409).json({ error: 'This account signs in through a company', code: 'COMPANY_ACCOUNT' });
+  const problem = passwordProblem(newPassword, user.username);
+  if (problem) return res.status(400).json({ error: PASSWORD_PROBLEM_TEXT[problem], code: problem });
+  if (await isLeaked(newPassword)) return res.status(400).json({ error: LEAKED_TEXT, code: 'PASSWORD_LEAKED' });
+  if (!await Users.replacePassword(id, '', await bcrypt.hash(newPassword, 12))) return changedMeanwhile(res);
+  return startAfresh(req, res, 'password_changed', 'Password set. All other sessions have been logged out.');
 });
 
 // POST /api/logout-all
@@ -621,10 +672,7 @@ router.get('/me/activity', authMiddleware, limits.settings(), async (req: import
 router.delete('/me/sessions', authMiddleware, limits.settings(), async (req: import("express").Request, res: import("express").Response) => {
   const { id, sid } = castAuthed(req).user;
   if (!sid) return res.status(409).json({ error: 'Sign in again to end the other sessions' });
-  let ended = 0;
-  for (const other of await Auth.listSessions(id)) {
-    if (other.id !== sid && await endSession(id, other.id, 'session_ended')) ended += 1;
-  }
+  const ended = await endOtherSessions(id, sid, 'session_ended');
   if (ended) await noteActivity(id, 'other_sessions_ended', clientLabel(req.headers['user-agent']));
   res.json({ ended });
 });

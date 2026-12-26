@@ -346,7 +346,9 @@ worker.addEventListener('fetch', (event: FetchEvent) => {
 
       try {
         const response = await fetch(event.request);
-        if (response.status === 200 && response.type === 'basic') {
+        // The address of a page may carry a secret (the link of a mail, the way back from a company's sign-in): it is not kept.
+        const secret = event.request.mode === 'navigate' && url.search !== '';
+        if (response.status === 200 && response.type === 'basic' && !secret) {
           const clone = response.clone();
           void caches.open(worker.CURRENT_CACHE ?? STATIC_CACHE_PREFIX)
             .then(cache => cache.put(event.request, clone));

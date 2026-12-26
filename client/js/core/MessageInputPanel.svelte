@@ -456,6 +456,9 @@
     return entry;
   }
 
+  /** Channels where something new was written after the last send: what is kept as their draft is that, not what was sent. */
+  const writtenSince = new Set<string>();
+
   // ── Gönderme ───────────────────────────────────────────────────────────────
   function sendMessage(): void {
     if (!input) return;
@@ -535,6 +538,7 @@
     // ── Teslim durum makinesi: queued → sending → sent | failed → retry ──────
     const serverId = channel.serverId ?? BridgeRegistry.call<{ _id?: string } | null>('getCurrentServer')?._id;
     if (!serverId) { sendError = t("ui_sunucu_baglami_bulunamadi", "Sunucu bağlamı bulunamadı."); syncComposerState(); return; }
+    writtenSince.delete(channel._id);
     const entry = queueOutboxEntry({
       channelId: channel._id,
       serverId,
@@ -790,7 +794,7 @@
     // Faz 8.2: taslak YALNIZCA burada temizlenir. Gönderim anındaki kanal
     // kullanılır — ACK gecikirse kullanıcı başka kanala geçmiş olabilir ve
     // yanlış kanalın taslağı silinmemeli.
-    if (entry) dropDraft(entry.entry.channelId, entry.entry.draftKind, entry.entry.serverId);
+    if (entry && !writtenSince.has(entry.entry.channelId)) dropDraft(entry.entry.channelId, entry.entry.draftKind, entry.entry.serverId);
   }
 
   /** Sunucu handler'ı hata verdi (error:message) → pending kaydı failed yap. */
@@ -1273,7 +1277,11 @@
     // Faz 8.2: taslak kaydı (DraftManager debounce uygular).
     // Düzenleme modunda kaydedilmez — düzenlenen mesajın içeriği taslak
     // değildir, aksi halde Esc sonrası eski mesaj metni taslak olarak kalırdı.
-    if (input && !editTarget) saveDraft(input.value);
+    if (input && !editTarget) {
+      saveDraft(input.value);
+      const channel = currentChannel();
+      if (channel?._id && input.value.trim()) writtenSince.add(channel._id);
+    }
     syncComposerState();
   }
 

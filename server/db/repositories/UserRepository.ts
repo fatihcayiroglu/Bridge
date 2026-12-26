@@ -188,6 +188,22 @@ class UserRepository {
       });
   }
 
+  /**
+   * Another password in the place of the one that was just checked (`''`: none), and ends every token made before it. False when
+   * it is not that one any more: of two changes at once the first counts, and the other is told so.
+   */
+  async replacePassword(userId: string, from: string, to: string): Promise<boolean> {
+    const rawPool = (db as unknown as { _pool?: { query: (sql: string, params: unknown[]) => Promise<{ rowCount?: number }> } })._pool;
+    const pool = postgresPoolOrTestFallback(typeof rawPool?.query === 'function' ? rawPool : null, 'UserRepository replacePassword');
+    if (pool) {
+      return ((await pool.query(`UPDATE users SET password = $3, "tokenVersion" = "tokenVersion" + 1 WHERE _id = $1 AND COALESCE(password, '') = $2`, [userId, from, to])).rowCount ?? 0) === 1;
+    }
+    const user = await db.users.findOne({ _id: userId }) as Record<string, unknown> | null;
+    if (!user || (user.password ?? '') !== from) return false;
+    await db.users.update({ _id: userId }, { $set: { password: to, tokenVersion: parsePersistedNonNegativeInteger(user.tokenVersion ?? 0, 'tokenVersion') + 1 } });
+    return true;
+  }
+
   /** Sets the password a reset link asked for, once, and ends every token made before it. */
   async resetPasswordByLink(userId: string, passwordHash: string, link: string): Promise<boolean> {
     return this.spendEmailLink(userId, link, 'UserRepository resetPasswordByLink',

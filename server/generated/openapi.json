@@ -4169,11 +4169,11 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "oldPassword",
+                  "currentPassword",
                   "newPassword"
                 ],
                 "properties": {
-                  "oldPassword": {
+                  "currentPassword": {
                     "type": "string",
                     "format": "password"
                   },
@@ -4188,13 +4188,78 @@
         },
         "responses": {
           "200": {
-            "description": "Şifre değiştirildi"
+            "description": "The password is another one, every other session ended; a token for this one"
           },
-          "401": {
-            "description": "Eski şifre yanlış"
+          "400": {
+            "description": "The present password is wrong, or the new one is refused"
+          },
+          "409": {
+            "description": "CHANGED_MEANWHILE, another device was first"
           }
         },
         "operationId": "post_change_password"
+      }
+    },
+    "/password/remove": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign in with passkeys only from now on; needs a fresh proof and two ways in that stay",
+        "responses": {
+          "200": {
+            "description": "The password is gone, every other session ended; a token for this one"
+          },
+          "403": {
+            "description": "STEP_UP_REQUIRED"
+          },
+          "409": {
+            "description": "PASSKEY_NEEDED, SECOND_WAY_NEEDED (a verified address, or a passkey in another place) or NO_PASSWORD"
+          }
+        },
+        "operationId": "post_password_remove"
+      }
+    },
+    "/password/set": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Give an account without a password one; needs a fresh proof",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "newPassword"
+                ],
+                "properties": {
+                  "newPassword": {
+                    "type": "string",
+                    "format": "password"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The password is set, every other session ended; a token for this one"
+          },
+          "400": {
+            "description": "The password is refused"
+          },
+          "403": {
+            "description": "STEP_UP_REQUIRED"
+          },
+          "409": {
+            "description": "HAS_PASSWORD (use /change-password), COMPANY_ACCOUNT or CHANGED_MEANWHILE"
+          }
+        },
+        "operationId": "post_password_set"
       }
     },
     "/logout-all": {

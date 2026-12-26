@@ -35,6 +35,24 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 two tests of `scripts/disk` (need GNU `tar`); five tests need `npm ci` in `electron/`.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-26, fourth (Apple M2): several accounts, no password, the settings of the security (directives 28 part 1, 35)
+
+- **Several accounts in one browser** (`server/routes/accounts.ts`, `client/js/core/accounts.ts`): one is in use, the others wait with a renewal cookie of their own that no script can read.
+  Changing starts the page over, so no store, socket or cache of one is there for the other. **A waiting account gets no push.** What is kept in plain text has the id of its owner in
+  the key: use `ownKey()` (`account-storage.ts`) for anything new. History, drafts and queues are encrypted with the key of the account.
+- **Without a password** (`POST /api/password/remove`, `/set`): both need a fresh proof. Decided in one transaction under a lock on the account (`AuthRepository.weigh`): a passkey that can open the
+  account, and either a verified address or passkeys in **two different places**. Two on one device or in one password manager are one place (`passkeyKinds.ts` `waysIn`); passkeys from before
+  they were kept as discoverable do not count. Deleting a passkey is refused when nothing would be left or the account would be less safe than before.
+- **Sessions**: another password, none any more, one again, or a passkey deleted ends every other session at once; this one gets a new token. Two changes at the same time: one gets 409 `CHANGED_MEANWHILE`.
+- **Strength of a password**: colour, four parts and words are one assessment at the same moment. The colour used to fade in after the width (a transition on everything). A password the server refused as
+  leaked is weak from then on. A change of language no longer replaces the words.
+- **What was said** goes when something else about the account changed (`settings/tabs/change.ts`), also when it changed on another device or by the link of a mail.
+- **Mended on the way**: a draft written before the message before it was acknowledged was thrown away; recent searches were shared by all accounts of a browser; signing out of one account deleted the unsent voice
+  messages and transcripts of the others; the service worker kept addresses with a query, such as the link of a reset mail; rows of sessions changed their height while the page opened, so that in Safari a
+  press on the button below went beside it.
+- **Native client**: shows an account without a password and the new words; removing and setting are done on the web, because it has no way to ask for a passkey yet.
+- **Not checked**: Firefox (CI), real fingerprint readers and security keys (Chromium's virtual ones only), phones in the hand, screen readers with people.
+
 ## Batch of 2026-12-26, third (Apple M2 and cloud): signing in with another device (directives 28 part 1, 32, 33, 34)
 
 - **Two implementations became one.** Two sessions had built the same thing. Kept: `/api/pair`, because allowing asks for the password again, the answer is bound to the request

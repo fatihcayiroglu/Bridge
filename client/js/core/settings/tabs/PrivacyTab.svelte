@@ -25,6 +25,7 @@
     presenceVisibility?: 'visible' | 'hidden';
     /** P7 B2: false for an SSO-only account (no password to type). */
     hasPassword?: boolean;
+    companyAccount?: boolean;
     [key: string]: unknown;
   }
   const me = BridgeRegistry.get<() => Me | null>('getMe')?.() ?? null;
@@ -631,7 +632,7 @@
     {:else}
       <form class="delete-form" onsubmit={(e) => { e.preventDefault(); void confirmDeletion(); }}>
         {#if passwordless}
-          <p class="field-note" data-testid="delete-account-sso-note">{t('privacy_delete_sso_note')}</p>
+          <p class="field-note" data-testid="delete-account-sso-note">{me?.companyAccount ? t('privacy_delete_sso_note') : t('privacy_delete_passkey_note')}</p>
         {:else}
           <label class="field-label" for="delete-account-password">{t('privacy_delete_password')}</label>
           <input id="delete-account-password" class="field-input" type="password" autocomplete="current-password"

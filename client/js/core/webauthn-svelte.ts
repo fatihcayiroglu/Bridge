@@ -341,15 +341,18 @@ async function girisYap(username?: string, signal?: AbortSignal): Promise<boolea
 
 // ── Kimlik bilgisi yönetimi (ayarlar yüzeyi için) ───────────────────────────
 
-export async function listPasskeys(): Promise<unknown[]> {
+export const listPasskeys = async (): Promise<unknown[]> => await readPasskeys() ?? [];
+
+/** Null when the server did not say. */
+export async function readPasskeys(): Promise<unknown[] | null> {
   try {
     const res = await apiFetch(`${API}/api/webauthn/credentials`, { redirect: 'error' });
     const payload = await govde(res as unknown as Response);
     const list = payload.credentials ?? payload;
-    return Array.isArray(list) ? list : [];
+    return Array.isArray(list) ? list : null;
   } catch (err) {
     log.warn('passkey listesi alınamadı', err);
-    return [];
+    return null;
   }
 }
 

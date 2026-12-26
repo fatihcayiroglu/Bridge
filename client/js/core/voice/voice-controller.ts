@@ -167,9 +167,9 @@ export class VoiceController {
   async flush(): Promise<void> { await this.deps.queue.flush(); await this.refreshPending(); }
 
   /** Sign-out: stop recording without sending, and delete every pending recording. */
-  async onSignOut(): Promise<void> {
+  async onSignOut(account?: string | null): Promise<void> {
     this.cancel();
-    await this.deps.queue.purgeAll();
+    await this.deps.queue.purgeAll(account);
     await this.refreshPending();
   }
 

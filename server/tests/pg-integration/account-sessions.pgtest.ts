@@ -1,5 +1,5 @@
 // Real PostgreSQL: a session keeps its id, name and beginning through renewals, and ends with its pushes.
-import { Auth, Notifications } from '../../db/repositories';
+import { Auth, Notifications, Users } from '../../db/repositories';
 import { makeRefreshToken, revokeRefreshSession, rotateRefreshToken } from '../../middleware/auth';
 import { clientLabel } from '../../lib/accountSessions';
 
@@ -92,5 +92,37 @@ describe('real PostgreSQL: account sessions', () => {
     const [left] = await q('SELECT _id FROM webauthn_credentials WHERE "userId" = $1', [ID]);
     expect(await Auth.removePasskey('pgt-key-none', ID, true)).toBe('missing');
     expect(await Auth.removePasskey(String(left?._id), ID, true)).toBe('removed');
+  });
+
+  it('a password goes only while two ways in stay, also when a passkey is removed at the same moment', async () => {
+    const version = async () => Number((await q('SELECT "tokenVersion" FROM users WHERE _id = $1', [ID]))[0]?.tokenVersion);
+    await q(`UPDATE users SET password = 'x', email = NULL, "emailVerified" = FALSE WHERE _id = $1`, [ID]);
+    expect(await Auth.removePassword(ID)).toBe('passkey');
+    await Auth.insertCredential({ _id: 'pgt-way-1', userId: ID, credentialId: 'pgt-way-1', publicKey: '{}', counter: 0 });
+    expect(await Auth.removePassword(ID)).toBe('second');
+    // Another one in the same kind of place may be in the same device, and is lost with it.
+    await Auth.insertCredential({ _id: 'pgt-way-3', userId: ID, credentialId: 'pgt-way-3', publicKey: '{}', counter: 0, deviceType: 'device' });
+    await q(`UPDATE webauthn_credentials SET "deviceType" = 'device' WHERE _id = 'pgt-way-1'`, []);
+    expect(await Auth.removePassword(ID)).toBe('second');
+    expect(await Auth.removePasskey('pgt-way-3', ID, false)).toBe('removed');
+    await Auth.insertCredential({ _id: 'pgt-way-2', userId: ID, credentialId: 'pgt-way-2', publicKey: '{}', counter: 0, deviceType: 'security_key' });
+    const before = await version();
+    const [password, passkey] = await Promise.all([Auth.removePassword(ID), Auth.removePasskey('pgt-way-1', ID, false)]);
+    const [person] = await q('SELECT password FROM users WHERE _id = $1', [ID]);
+    // Whichever came first: one of them goes and the other stays.
+    expect([password, passkey, person?.password, await version() - before]).toEqual(password === 'removed' ? ['removed', 'last', '', 1] : ['second', 'removed', 'x', 0]);
+    await q(`UPDATE users SET password = 'x', email = 'pgt-way@example.com', "emailVerified" = TRUE WHERE _id = $1`, [ID]);
+    await q(`DELETE FROM webauthn_credentials WHERE _id = 'pgt-way-1'`, []);
+    expect(await Auth.removePassword(ID)).toBe('removed');
+    expect(await Auth.removePassword(ID)).toBe('none');
+    expect(await Auth.removePasskey('pgt-way-2', ID, false)).toBe('last');
+    // Two devices change the password at once: one of them is told that it was too late.
+    await q(`UPDATE users SET password = 'x' WHERE _id = $1`, [ID]);
+    const was = await version();
+    const changed = await Promise.all(['a', 'b', 'c'].map((to) => Users.replacePassword(ID, 'x', to)));
+    expect([changed.filter(Boolean).length, await version() - was]).toEqual([1, 1]);
+    expect(await Users.replacePassword(ID, 'x', 'd')).toBe(false);
+    await q('DELETE FROM webauthn_credentials WHERE "userId" = $1', [ID]);
+    await q('UPDATE users SET email = NULL, "emailVerified" = FALSE WHERE _id = $1', [ID]);
   });
 });

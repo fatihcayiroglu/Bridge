@@ -284,6 +284,9 @@ describe('transcription runtime', () => {
     setTranscriptionRuntime(rt);
     const cancel = vi.spyOn(rt.service, 'cancel');
     await store.put(row('other', 'm9'));
+    onTranscriptionSignOut(s, 'acct1');
+    expect(await store.get('acct1', 'm2')).toBeNull();
+    expect(await store.get('other', 'm9')).not.toBeNull();
     onTranscriptionSignOut(s);
     expect(cancel).toHaveBeenCalled();
     expect(s.length).toBe(0);

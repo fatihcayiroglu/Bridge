@@ -64,6 +64,7 @@ export function activityName(kind: string): string {
     case 'other_sessions_ended': return t('sec_activity_other_sessions_ended', 'Diğer oturumlar kapatıldı');
     case 'signed_out_everywhere': return t('sec_activity_signed_out_everywhere', 'Tüm cihazlardan çıkıldı');
     case 'password_changed': return t('sec_activity_password_changed', 'Parola değiştirildi');
+    case 'password_removed': return t('sec_activity_password_removed');
     case 'two_factor_on': return t('sec_activity_two_factor_on', 'İki adımlı doğrulama açıldı');
     case 'two_factor_off': return t('sec_activity_two_factor_off', 'İki adımlı doğrulama kapatıldı');
     case 'backup_codes_new': return t('sec_activity_backup_codes_new', 'Yedek kodlar yenilendi');
@@ -83,7 +84,7 @@ export function activityIcon(kind: string): string {
     case 'sign_in': case 'sign_in_new': case 'device_paired': return IN;
     case 'token_reuse': case 'many_failed_sign_ins': case 'password_leaked': return 'M12 4l9 16H3zM12 10v4M12 17h.01';
     case 'session_ended': case 'other_sessions_ended': case 'signed_out_everywhere': return OUT;
-    case 'password_changed': return 'M6 10.500h12v9H6zM8.5 10.500V8a3.5 3.5 0 0 1 7 0v2.500M12 14v2.5';
+    case 'password_changed': case 'password_removed': return 'M6 10.500h12v9H6zM8.5 10.500V8a3.5 3.5 0 0 1 7 0v2.500M12 14v2.5';
     case 'passkey_added': case 'passkey_removed': return KEY;
     case 'backup_codes_new': return 'M5 5h14v14H5zM8 9h3M8 12h3M8 15h3M14 9h2M14 12h2M14 15h2';
     case 'recovery_email_changed': return 'M4 6h16v12H4zM4 7l8 6 8-6';

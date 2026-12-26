@@ -6,7 +6,7 @@ import { getAPI } from './globals.ts';
 import { createLogger } from './logger.ts';
 import { BridgeRegistry } from './bridge-registry.ts';
 import { captchaToken, hideCaptcha, knownSignUpRules, showCaptcha, signUpRules } from './auth-captcha.ts';
-import { atButton, checkConnection, drawTerms, toggleReveal, unreachableText } from './auth-screen.ts';
+import { atButton, checkConnection, drawStrength, drawTerms, toggleReveal, unreachableText } from './auth-screen.ts';
 import { drawWait, noteRefusal, waitOf } from './auth-wait.ts';
 import { t } from './i18n/index.ts';
 import { ApiResponseError, isNetworkFailure, safeApiErrorMessage } from './api-error.ts';
@@ -15,7 +15,7 @@ import {
 } from './local-first/offline-session.ts';
 import { startPairing, stopPairing } from './pairing.ts';
 import { passwordProblem } from './password-policy.ts';
-import { registrationProblem } from './registration-rules.ts';
+import { noteLeaked, registrationProblem } from './registration-rules.ts';
 import { ACCOUNTS_KEY, pushTargetsForLogout } from './push-installation.ts';
 import { rememberSignInGrants } from './step-up.ts';
 import { sessionAuthority as currentAuthority, setSessionAuthority } from './session-authority.ts';
@@ -729,7 +729,9 @@ export async function register(): Promise<void> {
     if (!response.ok) {
       if (rules?.enabled) await showCaptcha(atButton());
       const why = authResponseText(response, t('auth_register_failed', 'Kayıt oluşturulamadı.'), 'register', payload);
-      if (response.status === 409) complain(why, 'r-username'); else showAuthMsg(why);
+      if (response.status === 409) complain(why, 'r-username');
+      else if (payload.code === 'PASSWORD_LEAKED') { noteLeaked(password); drawStrength(); complain(why, 'r-password'); }
+      else showAuthMsg(why);
       return;
     }
     if (payload.requiresEmailVerification === true) {
@@ -813,7 +815,7 @@ export function logout(): void {
   if (authScreen) authScreen.style.display = '';
 
   switchAuthTab('login');
-  document.dispatchEvent(new CustomEvent('bridge:auth-logout'));
+  document.dispatchEvent(new CustomEvent('bridge:auth-logout', { detail: { account: endedUserId } }));
   void Promise.resolve(sent).then(offerAccounts);
 }
 
@@ -1070,6 +1072,7 @@ export async function saveNewPassword(): Promise<void> {
   try {
     const { response, payload } = await postAuth('/api/email/reset-password', { token: resetToken, newPassword: password });
     if (!response.ok) {
+      if (payload.code === 'PASSWORD_LEAKED') { noteLeaked(password); drawStrength(); }
       showAuthMsg(problemText(payload.code) ?? (response.status === 400
         ? t('auth_reset_invalid', 'Bu bağlantı geçersiz ya da süresi dolmuş. Yeni bir sıfırlama bağlantısı iste.')
         : authResponseText(response, t('auth_service_unavailable', 'Kimlik doğrulama hizmeti şu anda kullanılamıyor. Birazdan tekrar dene.'), 'recovery', payload)));
@@ -1077,6 +1080,7 @@ export async function saveNewPassword(): Promise<void> {
     }
     const input = el<HTMLInputElement>('rp-password');
     if (input) input.value = '';
+    drawStrength();
     leaveRecovery();
     showAuthMsg(t('auth_reset_done', 'Şifren güncellendi. Yeni şifrenle giriş yap.'), 'success');
   } catch (error) {

@@ -1706,6 +1706,7 @@ pub enum Msg {
     PairSeen,
     PairTaken,
     PairSignInAgain,
+    ActivityPasswordRemoved,
 }
 
 pub struct Entry {
@@ -1721,7 +1722,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1691] = [
+pub static CATALOG: [Entry; 1692] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -16046,16 +16047,16 @@ pub static CATALOG: [Entry; 1691] = [
         Msg::NoPassword,
         None,
         [
-            "Bu hesabın parolası yok; başka bir hizmetle giriş yapıyor. Kimlik isteyen değişiklikler web sürümünden yapılır.",
-            "This account has no password; it signs in through another service. Changes that need proof are made in the web version.",
-            "Esta cuenta no tiene contraseña; entra mediante otro servicio. Los cambios que piden confirmación se hacen en la versión web.",
-            "У этого аккаунта нет пароля: вход через другой сервис. Изменения, требующие подтверждения, делаются в веб-версии.",
-            "このアカウントにはパスワードがなく、別のサービスでサインインします。本人確認が必要な変更はウェブ版で行ってください。",
-            "이 계정에는 비밀번호가 없고 다른 서비스로 로그인합니다. 본인 확인이 필요한 변경은 웹 버전에서 하세요.",
-            "此账户没有密码，通过其他服务登录。需要验证身份的更改请在网页版进行。",
-            "Esta conta não tem senha; ela entra por outro serviço. Mudanças que exigem confirmação são feitas na versão web.",
-            "Dieses Konto hat kein Passwort; es meldet sich über einen anderen Dienst an. Änderungen mit Nachweis gehen in der Webversion.",
-            "Ce compte n’a pas de mot de passe ; il se connecte par un autre service. Les changements à confirmer se font dans la version web.",
+            "Bu hesabın parolası yok; geçiş anahtarıyla veya başka bir hizmetle giriş yapıyor. Kimlik isteyen değişiklikler web sürümünden yapılır.",
+            "This account has no password; it signs in with a passkey or through another service. Changes that need proof are made in the web version.",
+            "Esta cuenta no tiene contraseña; entra con una clave de acceso o mediante otro servicio. Los cambios que piden confirmación se hacen en la versión web.",
+            "У этого аккаунта нет пароля: вход с ключом доступа или через другой сервис. Изменения, требующие подтверждения, делаются в веб-версии.",
+            "このアカウントにはパスワードがなく、パスキーまたは別のサービスでサインインします。本人確認が必要な変更はウェブ版で行ってください。",
+            "이 계정에는 비밀번호가 없고 패스키나 다른 서비스로 로그인합니다. 본인 확인이 필요한 변경은 웹 버전에서 하세요.",
+            "此账户没有密码，通过通行密钥或其他服务登录。需要验证身份的更改请在网页版进行。",
+            "Esta conta não tem senha; ela entra com uma chave de acesso ou por outro serviço. Mudanças que exigem confirmação são feitas na versão web.",
+            "Dieses Konto hat kein Passwort; es meldet sich mit einem Passkey oder über einen anderen Dienst an. Änderungen mit Nachweis gehen in der Webversion.",
+            "Ce compte n’a pas de mot de passe ; il se connecte avec une clé d’accès ou par un autre service. Les changements à confirmer se font dans la version web.",
         ],
     ),
     e(
@@ -22347,18 +22348,18 @@ pub static CATALOG: [Entry; 1691] = [
     ),
     e(
         Msg::PasskeyLast,
-        None,
+        Some("sec_passkeys_last"),
         [
-            "Bu, hesabına girmenin tek yolu; bu yüzden silinmedi. Önce başka bir geçiş anahtarı ekle.",
-            "This is the only way into your account, so it was kept. Add another passkey first.",
-            "Es la única forma de entrar en tu cuenta, así que se ha conservado. Añade antes otra clave de acceso.",
-            "Это единственный способ войти в аккаунт, поэтому ключ сохранён. Сначала добавьте другой ключ доступа.",
-            "アカウントに入る唯一の手段のため、削除しませんでした。先に別のパスキーを追加してください。",
-            "계정에 들어가는 유일한 방법이므로 삭제하지 않았습니다. 먼저 다른 패스키를 추가하세요.",
-            "这是进入你账户的唯一方式，因此已保留。请先添加另一个通行密钥。",
-            "Esta é a única forma de entrar na sua conta, por isso foi mantida. Adicione antes outra chave de acesso.",
-            "Das ist der einzige Weg in dein Konto, deshalb bleibt er erhalten. Füge zuerst einen anderen Passkey hinzu.",
-            "C’est le seul moyen d’accéder à votre compte ; la clé a donc été conservée. Ajoutez d’abord une autre clé d’accès.",
+            "Bu geçiş anahtarı silinmedi: onsuz hesabına giremeyebilirsin. Önce parola belirle, kurtarma e-postanı doğrula ya da başka bir yere geçiş anahtarı ekle.",
+            "This passkey was kept: without it you could be locked out of your account. First set a password, verify your recovery email or add a passkey in another place.",
+            "Esta clave de acceso se ha conservado: sin ella podrías perder el acceso a tu cuenta. Antes crea una contraseña, verifica tu correo de recuperación o añade una clave en otro lugar.",
+            "Этот ключ доступа сохранён: без него вы можете потерять доступ к аккаунту. Сначала задайте пароль, подтвердите почту для восстановления или добавьте ключ в другом месте.",
+            "このパスキーは削除しませんでした。これがないとアカウントに入れなくなるおそれがあります。先にパスワードを設定するか、復旧用メールアドレスを確認するか、別の場所にパスキーを追加してください。",
+            "이 패스키는 삭제하지 않았습니다. 없으면 계정에 들어가지 못할 수 있습니다. 먼저 비밀번호를 설정하거나 복구 이메일을 인증하거나 다른 곳에 패스키를 추가하세요.",
+            "此通行密钥已保留：没有它，你可能无法进入账户。请先设置密码、验证恢复邮箱，或在其他位置添加通行密钥。",
+            "Esta chave de acesso foi mantida: sem ela você poderia perder o acesso à conta. Antes defina uma senha, verifique o seu e-mail de recuperação ou adicione uma chave em outro lugar.",
+            "Dieser Passkey bleibt erhalten: Ohne ihn könntest du dich aus deinem Konto aussperren. Lege zuerst ein Passwort fest, bestätige deine Wiederherstellungsadresse oder füge an einem anderen Ort einen Passkey hinzu.",
+            "Cette clé d’accès a été conservée : sans elle, vous pourriez perdre l’accès à votre compte. Définissez d’abord un mot de passe, vérifiez votre adresse de récupération ou ajoutez une clé à un autre endroit.",
         ],
     ),
     e(
@@ -22379,18 +22380,18 @@ pub static CATALOG: [Entry; 1691] = [
     ),
     e(
         Msg::PasskeyRemoved,
-        None,
+        Some("sec_passkeys_removed"),
         [
-            "Geçiş anahtarı silindi.",
-            "The passkey was removed.",
-            "Se ha eliminado la clave de acceso.",
-            "Ключ доступа удалён.",
-            "パスキーを削除しました。",
-            "패스키를 삭제했습니다.",
-            "通行密钥已移除。",
-            "A chave de acesso foi removida.",
-            "Der Passkey wurde entfernt.",
-            "La clé d’accès a été supprimée.",
+            "Geçiş anahtarı silindi. Diğer oturumlar kapatıldı.",
+            "The passkey was removed. Other sessions were signed out.",
+            "Se ha eliminado la clave de acceso. Se cerraron las demás sesiones.",
+            "Ключ доступа удалён. Остальные сеансы завершены.",
+            "パスキーを削除しました。ほかのセッションはサインアウトされました。",
+            "패스키를 삭제했습니다. 다른 세션은 로그아웃되었습니다.",
+            "通行密钥已移除，其他会话已退出登录。",
+            "A chave de acesso foi removida. As outras sessões foram encerradas.",
+            "Der Passkey wurde entfernt. Andere Sitzungen wurden abgemeldet.",
+            "La clé d’accès a été supprimée. Les autres sessions ont été fermées.",
         ],
     ),
     e(
@@ -28640,6 +28641,22 @@ pub static CATALOG: [Entry; 1691] = [
             "Reconnectez-vous sur cet appareil pour valider de nouveaux appareils.",
         ],
     ),
+    e(
+        Msg::ActivityPasswordRemoved,
+        Some("sec_activity_password_removed"),
+        [
+            "Parola kaldırıldı",
+            "Password removed",
+            "Contraseña eliminada",
+            "Пароль удалён",
+            "パスワードを削除しました",
+            "비밀번호가 제거됨",
+            "密码已移除",
+            "Senha removida",
+            "Passwort entfernt",
+            "Mot de passe supprimé",
+        ],
+    ),
 ];
 
 const fn e(msg: Msg, web: Option<&'static str>, texts: [&'static str; 10]) -> Entry {
@@ -28666,7 +28683,7 @@ mod tests {
             assert_eq!(entry(en.msg).msg, en.msg);
         }
         assert_eq!(
-            Msg::PairSignInAgain as usize + 1,
+            Msg::ActivityPasswordRemoved as usize + 1,
             CATALOG.len(),
             "every Msg has an entry"
         );

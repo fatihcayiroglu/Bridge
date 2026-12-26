@@ -40,6 +40,7 @@
   import HistoryPart, { type Activity } from './HistoryPart.svelte';
   import PasskeysPart from './PasskeysPart.svelte';
   import PasswordPart from './PasswordPart.svelte';
+  import type { Change } from './change.ts';
   import SecretField from './SecretField.svelte';
   import SessionsPart, { type Session } from './SessionsPart.svelte';
   import { getAPI } from '../../globals.ts';
@@ -142,6 +143,7 @@
       enabled = true;
       kalanYedek = kodlar.length;
       asama = 'kodlar';
+      happened('two_factor');
     } catch { hata = t("ui_sunucuya_ulasilamadi", "Sunucuya ulaşılamadı."); }
     finally { mesgul = false; }
   }
@@ -184,6 +186,8 @@
   // ── Devre disi birakma ───────────────────────────────────────────────────
   /** An account that signs in through a company has no password; there a code of the app turns it off. */
   let parolasi = $state(true);
+  /** The company opens it, and there it is given no password here. */
+  let sirket = $state(false);
   async function devreDisiBirak(): Promise<void> {
     if (!parola) { hata = parolasi ? t("ui_parolanizi_girin", "Parolanızı girin.") : t("ui_dogrulama_kodunu_girin", "Doğrulama kodunu girin."); return; }
     mesgul = true; hata = null;
@@ -210,6 +214,7 @@
       enabled = false;
       kalanYedek = null;
       asama = 'kapali';
+      happened('two_factor');
     } catch { hata = t("ui_sunucuya_ulasilamadi", "Sunucuya ulaşılamadı."); }
     finally { mesgul = false; }
   }
@@ -229,18 +234,42 @@
   let epostaHata       = $state<string | null>(null);
   let epostaMesgul     = $state(false);
 
-  async function epostaYukle(): Promise<void> {
+  // ── What one part changed, the others may have words about ────────────────
+  let changed = $state<Change | null>(null);
+  function happened(by: Change['by']): void {
+    changed = { by, at: (changed?.at ?? 0) + 1 };
+    if (by !== 'two_factor') { hata = null; if (asama === 'acik' || asama === 'kapali') void durumYukle(); }
+    if (by !== 'email') epostaMesaj = epostaHata = null;
+    if (by !== 'elsewhere') notice = null;
+    void loadSessions();
+    void epostaYukle(by);
+  }
+  /** How the account is opened, as last read; when it differs without anybody here having changed it, somebody else did. */
+  let kept = '';
+  let asked = 0;
+
+  async function epostaYukle(by: Change['by'] = 'elsewhere'): Promise<void> {
+    const mine = ++asked;
     try {
       const res = await apiFetch(`${API}/api/me`);
       if (!res.ok) return;
       const p = await govde(res);
+      // An answer from before the one that is asked for now says how it was.
+      if (mine !== asked) return;
       kullaniciAdi = typeof p.username === 'string' ? p.username : '';
+      // A password that was typed belongs to how it was before.
+      if (parolasi !== (p.hasPassword !== false)) parola = '';
       parolasi = p.hasPassword !== false;
+      sirket = p.companyAccount === true;
       epostaKayitli = typeof p.email === 'string' && p.email ? p.email : null;
       epostaDogrulandi = p.emailVerified === true;
       epostaBekleyen = typeof p.emailPending === 'string' && p.emailPending ? p.emailPending
         : epostaKayitli && !epostaDogrulandi ? epostaKayitli : null;
       epostaYuklendi = true;
+      const now = JSON.stringify([parolasi, epostaKayitli, epostaDogrulandi, epostaBekleyen]);
+      const differs = kept !== '' && kept !== now;
+      kept = now;
+      if (differs && by === 'elsewhere') happened('elsewhere');
     } catch { /* bölüm boş kalır; 2FA etkilenmez */ }
   }
 
@@ -276,7 +305,7 @@
     }
     if (await epostaGonder('/api/email/add', { email })) {
       epostaGirdi = '';
-      await epostaYukle();
+      happened('email');
     }
   }
 
@@ -297,12 +326,15 @@
   }
 
   // ── Yasam dongusu ────────────────────────────────────────────────────────
-  const yenile = (event: Event) => { notice = accountNoticeText(event); void loadSessions(); };
+  const yenile = (event: Event) => { notice = accountNoticeText(event); void loadSessions(); void epostaYukle(); };
+  // The link of a mail is opened in another tab, a passkey is taken away on another device.
+  const geriGelindi = () => { if (document.visibilityState === 'visible') { void loadSessions(); void epostaYukle(); } };
   const cikisDinleyici = () => { hassasiTemizle(); enabled = false; asama = 'kapali'; };
 
   onMount(() => {
     document.addEventListener('bridge:auth-logout', cikisDinleyici);
     document.addEventListener('bridge:account-notice', yenile);
+    document.addEventListener('visibilitychange', geriGelindi);
     void durumYukle();
     void epostaYukle();
     void loadSessions();
@@ -310,16 +342,17 @@
   onDestroy(() => {
     document.removeEventListener('bridge:auth-logout', cikisDinleyici);
     document.removeEventListener('bridge:account-notice', yenile);
+    document.removeEventListener('visibilitychange', geriGelindi);
     hassasiTemizle();
   });
 </script>
 
 <div class="sec-tab" data-testid="security-tab">
   <AccountsPart />
-  <SessionsPart {sessions} failed={unread} {notice} reload={loadSessions} />
-  {#if parolasi}<PasswordPart username={kullaniciAdi} ondone={() => void loadSessions()} />{/if}
+  <SessionsPart {sessions} failed={unread} {notice} change={changed} reload={loadSessions} />
+  {#if parolasi || (epostaYuklendi && !sirket)}<PasswordPart username={kullaniciAdi} has={parolasi} change={changed} ondone={() => happened('password')} />{/if}
 
-  <PasskeysPart />
+  <PasskeysPart change={changed} ondone={() => happened('passkeys')} />
 
   <section class="ui-card" data-testid="sec-two-factor">
   <h3>{t('sec_2fa_title', 'İki Adımlı Doğrulama')}</h3>

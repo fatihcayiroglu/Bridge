@@ -29,11 +29,15 @@ export function registrationProblem(username: string, password: string): Registr
   return passwordProblem(password, username);
 }
 
+/** The last one the server found in a list of leaked passwords: however long it is, it is worth nothing. */
+let leaked = '';
+export function noteLeaked(password: string): void { leaked = password; }
+
 export type PasswordStrength = 'weak' | 'fair' | 'good' | 'strong';
 
 /** A hint, not a gate: how long it is and how much of it repeats. What may not be used at all is `passwordProblem`. */
 export function passwordStrength(password: string, username = ''): PasswordStrength {
-  if (passwordProblem(password, username)) return 'weak';
+  if (passwordProblem(password, username) || password === leaked) return 'weak';
   const name = username.trim().toLowerCase();
   const own = name.length >= 3 ? password.toLowerCase().split(name).join('') : password;
   const signs = new Set(own).size;
@@ -48,7 +52,8 @@ export function passwordAdvice(password: string, username = ''): string {
     case 'PASSWORD_LONG': return t('auth_err_password_long');
     case 'PASSWORD_COMMON': return t('auth_err_password_common');
     case 'PASSWORD_IS_NAME': return t('auth_err_password_is_name');
-    default: return passwordStrength(password, username) === 'fair' ? t('auth_strength_tip') : '';
+    default: if (password === leaked) return t('auth_err_password_leaked');
+      return passwordStrength(password, username) === 'fair' ? t('auth_strength_tip') : '';
   }
 }
 

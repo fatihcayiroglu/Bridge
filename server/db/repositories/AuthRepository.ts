@@ -1,6 +1,7 @@
 // server/db/repositories/AuthRepository.ts
 // Kimlik doğrulama nesneleri (refresh token, WebAuthn, audit log) sorgularını toplar.
 
+import { waysIn } from '../../lib/passkeyKinds';
 import { v4 as uuidv4 } from 'uuid';
 import db from '../loader';
 import { postgresPoolOrTestFallback } from './postgresInvariant';
@@ -14,6 +15,12 @@ import { auditLogNames, checkAdminLog, checkAuditLog, insertSealedAdmin, insertS
 
 type Client = import('pg').PoolClient;
 const SNAPSHOT = 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY';
+
+interface PasswordHolder { password?: string; email?: string | null; emailVerified?: unknown; tokenVersion?: unknown }
+type Ways = ReturnType<typeof waysIn>;
+const isVerified = (value: unknown): boolean => value === true || value === 1 || value === '1' || value === 't';
+/** Whether the owner still gets in when one of the things that open the account is lost. */
+const survivesALoss = (person: PasswordHolder | null, ways: Ways): boolean => ways.places >= 2 || (ways.usable > 0 && !!person?.email && isVerified(person.emailVerified));
 
 class AuthRepository {
   private refreshStore() {
@@ -410,27 +417,56 @@ class AuthRepository {
   }
 
   /**
-   * Takes a passkey away unless nothing else opens the account. The row of the person is held meanwhile, so that two
-   * requests at once cannot each see the passkey that the other one removes.
+   * One passkey goes, unless the account is worse off than its owner can mend: with no password and nothing else that opens it
+   * (`opensOtherwise`), one that works has to stay, and where losing one thing could be survived before, it still can be after.
+   * Everything is read behind the lock of the account's row, so that several requests at once see one another.
    */
   async removePasskey(id: string, userId: string, opensOtherwise: boolean): Promise<'removed' | 'missing' | 'last'> {
-    const pool = this.logPool('removePasskey');
+    return this.weigh('removePasskey', userId, async (person, kept, write) => {
+      const after = kept.filter((one) => one._id !== id);
+      if (after.length === kept.length) return 'missing';
+      if (!opensOtherwise && !person?.password) {
+        const [before, left] = [kept, after].map((all) => waysIn(all.map((one) => one.deviceType))) as [Ways, Ways];
+        if (after.length === 0 || (left.usable === 0 && before.usable > 0) || (survivesALoss(person, before) && !survivesALoss(person, left))) return 'last';
+      }
+      await write.passkey(id);
+      return 'removed';
+    });
+  }
+
+  /**
+   * Takes the password away and ends every token made before. Only where a passkey opens the account and one lost thing does not
+   * lose it: a verified address, by which a password can be set again, or passkeys in two places.
+   */
+  async removePassword(userId: string): Promise<'removed' | 'none' | 'passkey' | 'second'> {
+    return this.weigh('removePassword', userId, async (person, kept, write) => {
+      const ways = waysIn(kept.map((one) => one.deviceType));
+      if (!person?.password) return 'none';
+      if (ways.usable === 0) return 'passkey';
+      if (!survivesALoss(person, ways)) return 'second';
+      await write.noPassword(person);
+      return 'removed';
+    });
+  }
+
+  private async weigh<T>(what: string, userId: string, judge: (person: PasswordHolder | null, kept: Array<{ _id: string; deviceType?: unknown }>, write: {
+    passkey(id: string): Promise<unknown>; noPassword(person: PasswordHolder): Promise<unknown>;
+  }) => Promise<T>): Promise<T> {
+    const pool = this.logPool(what);
     if (pool) {
       return this.inTransaction(pool, async (client) => {
-        const person = (await client.query('SELECT password FROM users WHERE _id = $1 FOR UPDATE', [userId])).rows[0] as { password?: string } | undefined;
-        const kept = (await client.query('SELECT _id FROM webauthn_credentials WHERE "userId" = $1', [userId])).rows as Array<{ _id: string }>;
-        if (!kept.some((one) => one._id === id)) return 'missing';
-        if (kept.length === 1 && !opensOtherwise && !person?.password) return 'last';
-        await client.query('DELETE FROM webauthn_credentials WHERE _id = $1 AND "userId" = $2', [id, userId]);
-        return 'removed';
+        const person = (await client.query('SELECT password, email, "emailVerified" FROM users WHERE _id = $1 FOR UPDATE', [userId])).rows[0] as PasswordHolder | undefined;
+        const kept = (await client.query('SELECT _id, "deviceType" FROM webauthn_credentials WHERE "userId" = $1', [userId])).rows as Array<{ _id: string; deviceType?: unknown }>;
+        return judge(person ?? null, kept, {
+          passkey: (id) => client.query('DELETE FROM webauthn_credentials WHERE _id = $1 AND "userId" = $2', [id, userId]),
+          noPassword: () => client.query(`UPDATE users SET password = '', "tokenVersion" = "tokenVersion" + 1 WHERE _id = $1`, [userId]),
+        });
       });
     }
-    const kept = await this.findCredentialsByUser(userId) as Array<{ _id?: string }>;
-    if (!kept.some((one) => one._id === id)) return 'missing';
-    const person = await db.users.findOne({ _id: userId }) as { password?: string } | null;
-    if (kept.length === 1 && !opensOtherwise && !person?.password) return 'last';
-    await this.deleteCredential(id, userId);
-    return 'removed';
+    return judge(await db.users.findOne({ _id: userId }) as PasswordHolder | null, await this.findCredentialsByUser(userId) as Array<{ _id: string; deviceType?: unknown }>, {
+      passkey: (id) => this.deleteCredential(id, userId),
+      noPassword: (person) => db.users.update({ _id: userId }, { $set: { password: '', tokenVersion: Number(person.tokenVersion ?? 0) + 1 } }),
+    });
   }
 
   // ── Admin / Audit Logs ─────────────────────────────────────

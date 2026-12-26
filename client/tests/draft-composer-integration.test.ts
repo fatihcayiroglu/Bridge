@@ -227,6 +227,17 @@ describe('gönderim semantiği', () => {
     expect((peekLocalFirstDraft(channelDraft('ch-1'))?.text ?? '')).toBe('');
   });
 
+  it('onay beklenirken yazılan YENİ metin, önceki iletinin onayıyla silinmez', () => {
+    type('birinci'); settle();
+    pressEnter();
+    type('yarım kalan ikinci'); settle();
+    ackLastSend();
+    expect(peekLocalFirstDraft(channelDraft('ch-1'))?.text).toBe('yarım kalan ikinci');
+    selectChannel({ _id: 'ch-2', type: 'text' });
+    selectChannel({ _id: 'ch-1', type: 'text' });
+    expect(input().value).toBe('yarım kalan ikinci');
+  });
+
   it('gönderilen metin kanal dönüşünde taslak olarak GERİ GELMEZ', () => {
     type('gönderildi'); settle();
     pressEnter();

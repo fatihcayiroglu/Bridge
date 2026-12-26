@@ -17,6 +17,8 @@ const mockCredentials = new Map();
 const mockCacheStore = new Map();
 
 jest.mock('../db/loader', () => ({
+  // No other session is open here; that they end is shown in passwordless.test.ts.
+  refreshTokens: { find: jest.fn(async () => []) },
   users: {
     findOne: jest.fn(async (q) => {
       if (q._id) return mockUsers.get(q._id) || null;

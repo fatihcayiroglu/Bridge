@@ -88,6 +88,8 @@ export const STEP_UP_ACTIONS = Object.freeze({
   'passkey.add': { scope: 'account-security', when: 'always', why: 'A new passkey is a permanent way to sign in to your account.' },
   'device.pair': { scope: 'account-security', when: 'always', why: 'The other device will be signed in to your account.' },
   'passkey.remove': { scope: 'account-security', when: 'always', why: 'Removing a passkey can lock you out of your account.' },
+  'password.set': { scope: 'account-security', when: 'always', why: 'A password is one more way to sign in to your account.' },
+  'password.remove': { scope: 'account-security', when: 'always', why: 'Without a password only your passkeys open your account.' },
   'two_factor.enable': { scope: 'account-security', when: 'always', why: 'Turning on two-factor sign-in with an unknown authenticator would lock you out.' },
   'two_factor.disable': { scope: 'account-security', when: 'always', why: 'Turning off two-factor sign-in removes your second factor.' },
   'backup_codes.regenerate': { scope: 'account-security', when: 'always', why: 'New backup codes can be used instead of your second factor.' },

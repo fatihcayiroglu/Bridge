@@ -5,7 +5,8 @@
 // and sizes. With ACCOUNT_SHOTS=<folder> pictures are kept.
 
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { registerFreshUser, loginViaUI } from '../helpers/bridge';
+import { createTestChannel, createTestServer, registerFreshUser, loginViaUI } from '../helpers/bridge';
+import { closeSockets, joinChannelConfirmed, openSocket } from '../helpers/socket';
 import tr from '../../client/js/core/i18n/tr';
 import en from '../../client/js/core/i18n/en';
 import de from '../../client/js/core/i18n/de';
@@ -125,6 +126,85 @@ test('a second tab follows, and nothing of one account goes out as the other', a
   await page.evaluate(() => (globalThis as unknown as { logout(): void }).logout());
   await expect(tab.locator('#auth-screen')).toBeVisible({ timeout: 25_000 });
   await expect(tab.getByTestId('auth-account')).toContainText(other.username, { timeout: 15_000 });
+  await context.close();
+});
+
+/** Everything a script of this page can read of what is kept in the browser. */
+const kept = (page: Page) => page.evaluate(async () => {
+  const text: string[] = [];
+  const keys: Array<{ userId: string; extractable: boolean }> = [];
+  for (const { name } of await indexedDB.databases()) {
+    const db = await new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open(name!); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    for (const store of Array.from(db.objectStoreNames)) {
+      const rows = await new Promise<unknown[]>((ok) => { const r = db.transaction(store).objectStore(store).getAll(); r.onsuccess = () => ok(r.result); });
+      for (const row of rows as Array<{ userId?: string; key?: unknown }>) {
+        if (row?.key instanceof CryptoKey) keys.push({ userId: row.userId!, extractable: row.key.extractable });
+        text.push(`${name}/${store} ${JSON.stringify(row)}`);
+      }
+    }
+    db.close();
+  }
+  const cached: string[] = [];
+  for (const name of await caches.keys()) for (const one of await (await caches.open(name)).keys()) cached.push(one.url);
+  return { text, keys, cached, stored: Object.entries({ ...localStorage, ...sessionStorage }) as Array<[string, string]>, page: document.documentElement.outerHTML };
+});
+
+test('nothing of one account is seen, kept readable or received by the other one', async ({ browser, request }) => {
+  const { context, page, other } = await two(browser, request);
+  const mark = `sir${Date.now()}`;
+  const server = await createTestServer(request, other.token, `Ev ${mark}`);
+  const channel = await createTestChannel(request, other.token, server!._id ?? server!.id, `oda-${mark}`);
+  await page.reload();
+  await shows(page, other.username);
+  await page.locator(`button.server-icon[aria-label="Ev ${mark}"]`).click();
+  await page.getByText(`oda-${mark}`).first().click();
+  const box = page.locator('#msg-input');
+  await expect(box).toBeVisible();
+  await box.fill(`ileti ${mark}`);
+  await box.press('Enter');
+  await expect(page.locator('#messages-area').getByText(`ileti ${mark}`)).toBeVisible({ timeout: 15_000 });
+  await box.fill(`taslak ${mark}`);
+  await page.waitForTimeout(1500);
+  const mine = (await whose(page)).id!;
+
+  await security(page);
+  const frames: string[] = [];
+  page.on('websocket', (socket) => socket.on('framereceived', (frame) => frames.push(String(frame.payload))));
+  await page.getByTestId('sec-account-use').click();
+  await expect.poll(async () => (await whose(page).catch(() => null))?.id, { timeout: 25_000 }).not.toBe(mine);
+  await signedIn(page);
+  const theirs = (await whose(page)).id!;
+  expect(theirs).not.toBe(mine);
+  // It goes on being written there, and none of it arrives here.
+  const channelId = String(channel!._id ?? channel!.id);
+  const elsewhere = await openSocket(other.token);
+  await joinChannelConfirmed(elsewhere, channelId, String(server!._id ?? server!.id), other.username);
+  closeSockets(elsewhere);
+  await page.waitForTimeout(2500);
+  expect(frames.length).toBeGreaterThan(0);
+  expect(frames.filter((frame) => frame.includes(mark) || frame.includes(channelId))).toEqual([]);
+  // Nor may it be asked for: the server knows whose request it is.
+  const asked = await page.evaluate(async (id) => (await fetch(`/api/channels/${id}/messages`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } })).status, channelId);
+  expect([403, 404]).toContain(asked);
+
+  const now = await kept(page);
+  expect(now.page).not.toContain(mark);
+  // History and drafts are kept encrypted, each with the key of its account, which no script can read.
+  expect(now.text.filter((row) => row.includes(mark))).toEqual([]);
+  expect(now.keys.length).toBeGreaterThan(0);
+  expect(now.keys.filter((key) => key.extractable)).toEqual([]);
+  expect(new Set(now.keys.map((key) => key.userId)).size).toBe(now.keys.length);
+  // What is in plain text says whose it is.
+  expect(now.stored.filter(([key, value]) => value.includes(mark) && !key.includes(mine))).toEqual([]);
+  expect(now.cached.filter((url) => /\/api\/|\/uploads\/|token=/.test(url))).toEqual([]);
+
+  // Back again: the draft was only out of sight.
+  await security(page);
+  await page.getByTestId('sec-account-use').click();
+  await shows(page, other.username);
+  await page.locator(`button.server-icon[aria-label="Ev ${mark}"]`).click();
+  await page.getByText(`oda-${mark}`).first().click();
+  await expect(page.locator('#msg-input')).toHaveValue(`taslak ${mark}`, { timeout: 15_000 });
   await context.close();
 });
 

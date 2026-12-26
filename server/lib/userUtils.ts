@@ -138,6 +138,8 @@ export type OwnUser = SafeUser & {
   emailPending: string | null;
   /** P7 B2: the account has a password (SSO-only accounts do not). The hash is never returned. */
   hasPassword: boolean;
+  /** Signs in through a company (SSO); such an account is given no password here. */
+  companyAccount: boolean;
 };
 
 /** Private preferences are returned only on self-auth surfaces. */
@@ -161,5 +163,6 @@ export function sanitizeOwnUser(u: object): OwnUser {
     // the owner's settings can offer deletion through a sign-in proof instead. Only the
     // fact is returned — never the hash.
     hasPassword: typeof row.password === 'string' && row.password.length > 0,
+    companyAccount: typeof row.ssoProvider === 'string' && row.ssoProvider.length > 0,
   };
 }

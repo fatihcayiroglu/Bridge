@@ -5063,3 +5063,26 @@ In Turkish, as it was given.
 > * Sıfır açıklanamayan hata ve uyarı hedefini koru.
 >
 > Yalnızca yukarıdaki sorunlarla sınırlı kalma. İnceleme sırasında tespit ettiğin diğer tasarım, erişilebilirlik, performans ve güvenlik eksikliklerini de düzelt. Rutin kararlar için yeniden onay bekleme.
+
+## 35. Final refinements of passwordless sign-in and security settings (2026-12-26)
+
+> Complete the final Bridge passwordless authentication and security-settings refinements without expanding the approved feature scope.
+>
+> * Fix the password strength indicator: its color, label and progress must consistently represent the actual strength assessment across all themes.
+> * Ensure password strength indicators are accessible without relying on color alone.
+> * Remove stale error and success messages when the underlying account state changes.
+> * Enforce password-removal prerequisites on the server, not merely in the interface.
+> * Prevent removal of the last usable authentication method or required recovery mechanism.
+> * Verify that multiple passkeys do not create a false sense of recovery redundancy.
+> * Require appropriate step-up authentication before removing or restoring passwords and deleting passkeys.
+> * Verify immediate revocation of other sessions after sensitive credential changes.
+> * Ensure the authorized current session reconnects securely without retaining invalid credentials.
+> * Test concurrent credential changes, expired sessions, account recovery, passkey deletion and unauthorized requests.
+> * Verify account isolation during multi-account switching, including messages, caches, notifications and encryption keys.
+> * Preserve consistency across native Rust/GPUI, web and mobile clients.
+> * Test all ten languages, supported themes and screen resolutions.
+>
+> Never weaken authentication, recovery protections, rate limits or existing acceptance criteria.
+> Maintain zero compilation errors and Clippy warnings. Commit and push verified changes.
+> After completing these refinements, close the verified authentication workstream and immediately resume the remaining approved P7–P10 requirements autonomously.
+> Do not introduce new features or repeatedly redesign completed interfaces.

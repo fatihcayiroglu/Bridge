@@ -112,6 +112,7 @@ pub(super) fn activity_name(kind: &str) -> Option<Msg> {
         "other_sessions_ended" => Msg::ActivityOthersEnded,
         "signed_out_everywhere" => Msg::ActivityEverywhere,
         "password_changed" => Msg::ActivityPassword,
+        "password_removed" => Msg::ActivityPasswordRemoved,
         "two_factor_on" => Msg::ActivityTwoOn,
         "two_factor_off" => Msg::ActivityTwoOff,
         "backup_codes_new" => Msg::ActivityCodes,

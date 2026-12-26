@@ -55,3 +55,21 @@ export function describePasskey(kept: unknown): { kind: PasskeyKind; product: st
   if (word === 'Security Key') return { kind: 'security_key', product: null };
   return { kind: 'unknown', product: null };
 }
+
+/**
+ * What the passkeys of an account are worth when no password opens it. `usable`: those that sign in without a name being typed;
+ * the ones earlier versions made are not surely so. `places`: in how many separate places they live, as far as that is known.
+ * Two in the same device, or in the same password manager, are lost together, and nothing tells two devices of one kind apart,
+ * so they count once. A security key holds one passkey of an account, so two of them are two things.
+ */
+export function waysIn(kept: readonly unknown[]): { usable: number; places: number } {
+  const usable = kept.filter((word) => word !== 'Platform Authenticator' && word !== 'Security Key');
+  const places = new Set<unknown>();
+  usable.forEach((word, i) => {
+    const { kind } = describePasskey(word);
+    if (kind === 'security_key') places.add(i);
+    else if (kind === 'password_manager') places.add(word);
+    else if (kind !== 'unknown') places.add(kind);
+  });
+  return { usable: usable.length, places: places.size || Math.min(usable.length, 1) };
+}

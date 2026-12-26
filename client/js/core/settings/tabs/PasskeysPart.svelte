@@ -3,14 +3,18 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { t } from '../../i18n/reactive.svelte.ts';
-  import { deletePasskey, isSupported, listPasskeys, registerPasskey, renamePasskey } from '../../webauthn-svelte.ts';
+  import { deletePasskey, isSupported, readPasskeys, registerPasskey, renamePasskey } from '../../webauthn-svelte.ts';
   import { timeOf } from '../session-names.ts';
+  import { forgetOn, type Change } from './change.ts';
 
   interface Passkey { id: string; name: string; kind?: string; product?: string | null; createdAt: number | null; lastUsedAt: number | null }
 
+  let { change: changed = null, ondone = () => undefined }: { change?: Change | null; ondone?: () => void } = $props();
   const here = isSupported();
   let keys     = $state<Passkey[]>([]);
   let loaded   = $state(false);
+  /** Not known is not the same as none. */
+  let unread   = $state(false);
   let busy     = $state<string | null>(null);
   let said     = $state<{ text: string; good: boolean } | null>(null);
   let removing = $state<string | null>(null);
@@ -37,8 +41,9 @@
   const placeOf = (key: Passkey) => [key.product, kindName(key.kind)].filter((word) => word && word !== nameOf(key)).join(' · ');
 
   async function load(): Promise<void> {
-    keys = (await listPasskeys() as Passkey[]).filter((key) => typeof key?.id === 'string');
-    loaded = true;
+    const read = await readPasskeys() as Passkey[] | null;
+    unread = !read;
+    if (read) { keys = read.filter((key) => typeof key?.id === 'string'); loaded = true; }
   }
   /** The control that was used has gone, so the keyboard goes on from here. */
   async function focusOn(testid: string): Promise<void> { await tick(); part?.querySelector<HTMLElement>(`[data-testid="${testid}"]`)?.focus(); }
@@ -53,6 +58,7 @@
   const add = () => change('add', async () => {
     const before = new Set(keys.map((key) => key.id));
     if (!await registerPasskey(undefined, (text, type) => { said = { text, good: type === 'success' }; })) return;
+    ondone();
     await load();
     // A name of one's own is what tells several apart later.
     const fresh = keys.find((key) => !before.has(key.id));
@@ -69,10 +75,12 @@
     said = outcome === 'removed' ? { text: t('sec_passkeys_removed'), good: true }
       : { text: outcome === 'last' ? t('sec_passkeys_last') : t('sec_passkeys_failed'), good: false };
     removing = null;
+    if (outcome === 'removed') ondone();
     void focusOn('sec-passkey-said');
   });
 
   onMount(() => { void load(); });
+  $effect(() => forgetOn(changed, 'passkeys', () => { said = null; removing = null; if (!busy) void load(); }));
 </script>
 
 <section class="ui-card" data-testid="sec-passkeys" bind:this={part}>
@@ -126,6 +134,7 @@
   {:else if loaded}
     <p class="ui-text" data-testid="sec-passkey-none">{t('sec_passkeys_none')}</p>
   {/if}
+  {#if unread}<p class="ui-note ui-note--bad" role="alert" data-testid="sec-passkey-unread">{t('ui_sunucuya_ulasilamadi')}</p>{/if}
   {#if said}<p class={`ui-note ${said.good ? 'ui-note--good' : 'ui-note--bad'}`} role={said.good ? 'status' : 'alert'} tabindex="-1" data-testid="sec-passkey-said">{said.text}</p>{/if}
   {#if here}
     <div class="ui-actions">

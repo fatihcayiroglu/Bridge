@@ -279,7 +279,7 @@ describe('without a pool (only in tests) and passkeys', () => {
     ['the last one beside another way', ['k1'], undefined, true, 'removed'],
     ['one of two', ['k1', 'k2'], undefined, false, 'removed'],
   ])('removing a passkey: %s', async (_name, kept, password, otherwise, answer) => {
-    sql.on(/^SELECT password FROM users .* FOR UPDATE$/, [{ password }]).on(/^SELECT _id FROM webauthn_credentials/, kept.map((_id) => ({ _id }))).on(/^DELETE FROM webauthn_credentials/, []);
+    sql.on(/^SELECT password, email, "emailVerified" FROM users .* FOR UPDATE$/, [{ password }]).on(/^SELECT _id, "deviceType" FROM webauthn_credentials/, kept.map((_id) => ({ _id }))).on(/^DELETE FROM webauthn_credentials/, []);
     expect(await Auth.removePasskey('k1', 'u', otherwise)).toBe(answer);
     expect(sql.changes()).toEqual(answer === 'removed' ? ['DELETE FROM webauthn_credentials'] : []);
   });

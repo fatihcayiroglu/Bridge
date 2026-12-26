@@ -10,7 +10,7 @@
 // Privacy rules enforced here:
 //   · every record carries the owning userId; `list`/`flush` only ever see the
 //     current user's records,
-//   · `purgeAll()` (logout / account switch) deletes every record and blob,
+//   · `purgeAll(account)` (logout) deletes every record and blob of it,
 //   · a record is deleted the moment the server confirms it, and on discard,
 //   · nothing leaves the device except through the injected `send`.
 //
@@ -269,12 +269,13 @@ export class VoiceSendQueue {
     this.deps.onChange?.();
   }
 
-  /** Logout / account switch: every recording and blob is deleted, in-flight work aborted. */
-  async purgeAll(): Promise<void> {
+  /** Logout: every recording and blob of the account is deleted, in-flight work aborted. When it is not known whose they are, all of them. */
+  async purgeAll(account?: string | null): Promise<void> {
     this.generation += 1;
     this.controller?.abort();
     this.cancelTimer?.(); this.cancelTimer = null;
-    await this.deps.store.clear();
+    if (!account) await this.deps.store.clear();
+    else for (const one of await this.deps.store.list()) if (one.userId === account) await this.deps.store.remove(one.id);
     this.deps.onChange?.();
   }
 }

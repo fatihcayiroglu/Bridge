@@ -39,7 +39,7 @@ export function newSession(req: Pick<Request, 'headers'> | null | undefined): Ne
 }
 
 export type ActivityKind = 'sign_in' | 'session_ended' | 'other_sessions_ended' | 'signed_out_everywhere'
-  | 'password_changed' | 'two_factor_on' | 'two_factor_off' | 'backup_codes_new' | 'passkey_added' | 'passkey_removed'
+  | 'password_changed' | 'password_removed' | 'two_factor_on' | 'two_factor_off' | 'backup_codes_new' | 'passkey_added' | 'passkey_removed'
   | 'recovery_email_changed' | 'sign_in_new' | 'token_reuse' | 'many_failed_sign_ins' | 'password_leaked' | 'device_paired';
 
 /** The change itself has succeeded by now, so a log that cannot be written must not undo it. */
@@ -97,4 +97,13 @@ export async function endSession(userId: string, sid: string, reason: string): P
   }
   await disconnectLiveSession(sid, reason);
   return true;
+}
+
+/** Every session but the one that asks. How many there were. */
+export async function endOtherSessions(userId: string, keep: string | undefined, reason: string): Promise<number> {
+  let ended = 0;
+  for (const other of await Auth.listSessions(userId)) {
+    if (other.id !== keep && await endSession(userId, other.id, reason)) ended += 1;
+  }
+  return ended;
 }

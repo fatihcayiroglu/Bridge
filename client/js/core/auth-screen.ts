@@ -99,7 +99,7 @@ export function drawTerms(rules: { termsUrl: string | null; privacyUrl: string |
 
 // ── How good a new password is ──────────────────────────────────────────────
 
-function drawStrength(): void {
+export function drawStrength(): void {
   document.querySelectorAll<HTMLElement>('#auth-screen [data-strength-for]').forEach((line) => {
     const password = byId<HTMLInputElement>(line.dataset.strengthFor ?? '')?.value ?? '';
     const name = byId<HTMLInputElement>(line.dataset.strengthName ?? '')?.value ?? '';
@@ -107,6 +107,8 @@ function drawStrength(): void {
     const level = password ? passwordStrength(password, name) : null;
     if (level) line.dataset.level = level; else delete line.dataset.level;
     const said = strengthText(password, name);
+    // From here on these words are ours: a translation of what the page came with would take the assessment away.
+    words?.removeAttribute('data-i18n');
     if (words && words.textContent !== said) words.textContent = said;
   });
 }
@@ -191,7 +193,7 @@ function bind(): void {
   });
   window.addEventListener('offline', () => void checkConnection());
   window.addEventListener('online', () => void checkConnection());
-  document.addEventListener('bridge:auth-success', () => { showConnection(''); hidePasswords(); });
+  document.addEventListener('bridge:auth-success', () => { showConnection(''); hidePasswords(); drawStrength(); });
   // Also draws them the first time.
   locale.subscribe(() => { drawPreferences(); hidePasswords(); drawStrength(); });
   document.addEventListener('bridge:theme-changed', drawPreferences);

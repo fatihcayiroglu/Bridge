@@ -634,7 +634,7 @@ describe('oturumlar', () => {
   });
 
   it('her güvenlik olayının bir adı vardır', async () => {
-    const kinds = ['sign_in', 'session_ended', 'other_sessions_ended', 'signed_out_everywhere', 'password_changed',
+    const kinds = ['sign_in', 'session_ended', 'other_sessions_ended', 'signed_out_everywhere', 'password_changed', 'password_removed',
       'two_factor_on', 'two_factor_off', 'backup_codes_new', 'passkey_added', 'passkey_removed',
       'recovery_email_changed', 'sign_in_new', 'token_reuse', 'many_failed_sign_ins', 'password_leaked', 'device_paired'];
     await openWith(() => yanit(200, { sessions: [], activity: kinds.map((kind) => ({ kind, client: 'edge/windows', createdAt: 5 })) }));
@@ -683,5 +683,36 @@ describe('oturumlar', () => {
     expect(el('sec-sessions-said')!.textContent).toBe('Diğer oturumlar kapatıldı.');
     expect(cagrilar.some((c) => c.init?.method === 'DELETE' && c.url === '/api/me/sessions')).toBe(true);
     expect(el('sec-session-end')).toBeNull();
+  });
+});
+
+describe('eskiyen iletiler', () => {
+  it('hesap başka yerde değişince önceki iletiler kalkar ve yeni durum görünür', async () => {
+    await kur();
+    let me: Record<string, unknown> = { username: 'ayse', hasPassword: true, email: 'a@b.co', emailVerified: false };
+    yonlendir = (url) => {
+      if (url.endsWith('/api/me')) return yanit(200, me);
+      if (url.endsWith('/password/remove')) return yanit(409, { code: 'SECOND_WAY_NEEDED' });
+      return url.includes('/status') ? yanit(200, { enabled: false }) : yanit(200, {});
+    };
+    const lookAgain = async () => { document.dispatchEvent(new Event('visibilitychange')); await bekle(); };
+    await lookAgain();
+    tikla('sec-recovery-resend'); await bekle();
+    expect(el('sec-recovery-message')).toBeTruthy();
+    tikla('sec-password-remove'); tikla('sec-password-remove'); await bekle();
+    expect(el('sec-password-said')).toBeTruthy();
+    // Nothing changed: what was said is still true.
+    await lookAgain();
+    expect(el('sec-password-said')).toBeTruthy();
+    // The link was opened in another tab.
+    me = { ...me, emailVerified: true };
+    await lookAgain();
+    expect(el('sec-recovery-state')!.textContent).toContain('a@b.co');
+    expect(el('sec-recovery-message')).toBeNull();
+    expect(el('sec-password-said')).toBeNull();
+    // And the password was taken away on another device.
+    me = { ...me, hasPassword: false };
+    await lookAgain();
+    expect(el('sec-password-remove')).toBeNull();
   });
 });

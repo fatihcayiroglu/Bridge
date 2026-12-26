@@ -19,7 +19,7 @@ const router = express.Router();
 import { Users, Auth } from '../db/repositories';
 import { authMiddleware, makeToken, makeRefreshToken, castAuthed } from '../middleware/auth';
 import { limits } from '../middleware/rateLimit';
-import { newSession, noteActivity, noteSignIn } from '../lib/accountSessions';
+import { endOtherSessions, newSession, noteActivity, noteSignIn } from '../lib/accountSessions';
 import { cache } from '../lib/redisAdapter';
 import logger from '../lib/logger';
 import { setRefreshCookie } from '../lib/authCookies';
@@ -757,7 +757,9 @@ router.delete('/credentials/:id', authMiddleware, requireStepUp('passkey.remove'
     || (ssoProvider === 'saml' && process.env.SAML_ENABLED === 'true');
   const outcome = await Auth.removePasskey(String(req.params.id ?? ''), _u.id, companyOpens);
   if (outcome === 'missing') return res.status(404).json({ error: 'Credential not found' });
-  if (outcome === 'last') return res.status(409).json({ error: 'This passkey is the only way into the account', code: 'LAST_WAY_IN' });
+  if (outcome === 'last') return res.status(409).json({ error: 'Without this passkey the account could be lost', code: 'LAST_WAY_IN' });
+  // Whoever signed in with it may still be signed in, on a lost device for one.
+  await endOtherSessions(_u.id, (_u as { sid?: string }).sid, 'passkey_removed');
   await noteActivity(_u.id, 'passkey_removed');
   // No denormalized `webauthnEnabled` flag is persisted; enabled state is
   // derived from whether this canonical table contains credentials.

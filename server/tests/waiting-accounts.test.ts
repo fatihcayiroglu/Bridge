@@ -17,8 +17,9 @@ jest.mock('../lib/captcha', () => ({
   claimRegistrationSlot: jest.fn().mockResolvedValue(true), _getIp: () => '127.0.0.1', GENERIC_LOGIN_ERROR: 'no',
 }));
 jest.mock('../middleware/rateLimit', () => ({ rateLimit: mockPass, limits: new Proxy({}, { get: () => mockPass }) }));
-const mockRoom = { fetchSockets: jest.fn(async () => []), emit: jest.fn(), disconnectSockets: jest.fn() };
-jest.mock('../socket', () => ({ getIo: () => ({ in: () => mockRoom }) }));
+const mockOpen = { emit: jest.fn(), disconnect: jest.fn() };
+const mockIn = jest.fn((_room: string) => ({ fetchSockets: async () => [mockOpen], emit: jest.fn(), disconnectSockets: jest.fn() }));
+jest.mock('../socket', () => ({ getIo: () => ({ in: mockIn }) }));
 
 import accounts from '../routes/accounts';
 import { router as auth } from '../routes/auth';
@@ -136,10 +137,11 @@ it('forgetting signs only that account out; leaving the one in use leaves the ot
   expect(await b.here()).toEqual([[first.id, false]]);
   expect((await b.post('refresh/switch', { account: first.id })).status).toBe(200);
   await b.post('refresh/park');
-  mockRoom.disconnectSockets.mockClear();
+  mockIn.mockClear(); mockOpen.disconnect.mockClear();
   expect((await b.post('refresh/forget', { account: first.id })).status).toBe(200);
   // Its open connections are cut as well.
-  expect(mockRoom.disconnectSockets).toHaveBeenCalled();
+  expect(mockIn.mock.calls).toEqual([[`session:${first.sid}`]]);
+  expect(mockOpen.disconnect).toHaveBeenCalledWith(true);
   expect(await b.here()).toEqual([]);
   expect(await Auth.sessionIsOpen(first.id, first.sid)).toBe(false);
   expect((await b.post('refresh/forget', { account: first.id })).status).toBe(200);

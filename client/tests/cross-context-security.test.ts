@@ -61,6 +61,12 @@ describe('cross-context security boundaries', () => {
     expect(read('js', 'core', 'api-error.ts')).toContain("response.headers.get('X-Bridge-Offline') === '1'");
   });
 
+  it('keeps no address of a page that may carry a secret, such as the link of a reset mail', () => {
+    const src = read('sw.ts');
+    expect(src).toContain("const secret = event.request.mode === 'navigate' && url.search !== '';");
+    expect(src).toContain("if (response.status === 200 && response.type === 'basic' && !secret) {");
+  });
+
   it('keeps a network-first copy of the Socket.IO client script only, never of the transport', () => {
     const src = read('sw.ts');
     const block = src.slice(src.indexOf("url.pathname === '/socket.io/socket.io.js'"), src.indexOf("if (url.pathname.startsWith('/socket.io/')) return;"));

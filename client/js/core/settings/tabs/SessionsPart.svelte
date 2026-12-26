@@ -8,10 +8,11 @@
   import { getAPI } from '../../globals.ts';
   import { answerCode, type Answered } from '../../pairing.ts';
   import { agoOf, clientIcon, clientKind, clientName, timeOf } from '../session-names.ts';
+  import { forgetOn, type Change } from './change.ts';
   import PairScan, { canScan } from './PairScan.svelte';
 
   export interface Session { id: string; client: string | null; startedAt: number | null; usedAt: number | null; current: boolean }
-  let { sessions, failed, notice, reload }: { sessions: Session[]; failed: boolean; notice: string | null; reload: () => Promise<void> } = $props();
+  let { sessions, failed, notice, change: changed = null, reload }: { sessions: Session[]; failed: boolean; notice: string | null; change?: Change | null; reload: () => Promise<void> } = $props();
   const API = getAPI();
 
   /** Ended here, and gone from the list before the new one has come. */
@@ -27,6 +28,8 @@
   let asked  = $state<string | null>(null);
   const askOthers = $derived(asked === 'others');
   let error  = $state<string | null>(null);
+
+  $effect(() => forgetOn(changed, 'sessions', () => { said = error = asked = paired = null; }));
 
   async function end(id?: string): Promise<void> {
     if (ending) return;
@@ -166,6 +169,7 @@
   .row .ui-input { flex: 1 1 160px; width: auto; }
   /* Wide settings have this at the foot of their sidebar already (SettingsModal.svelte, same width). */
   @media (min-width: 721px) { .leave { display: none; } }
-  /* A long list is only laid out where it is looked at. */
-  .ui-item { content-visibility: auto; contain-intrinsic-size: auto 82px; }
+  /* A long list is only laid out where it is looked at. Not the first ones (FEW): a guessed height that turns out to be another
+     one moves the buttons below from under the finger. */
+  .ui-item:nth-child(n + 7) { content-visibility: auto; contain-intrinsic-size: auto 61px; }
 </style>

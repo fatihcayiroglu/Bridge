@@ -9,7 +9,7 @@ vi.mock('../js/core/globals.ts', () => ({ getAPI: () => '' }));
 import PasswordPart from '../js/core/settings/tabs/PasswordPart.svelte';
 import HistoryPart from '../js/core/settings/tabs/HistoryPart.svelte';
 import { agoOf, clientIcon, clientKind, clientName } from '../js/core/settings/session-names.ts';
-import { strengthText } from '../js/core/registration-rules.ts';
+import { noteLeaked, passwordStrength, strengthText } from '../js/core/registration-rules.ts';
 import { t } from '../js/core/i18n/index.ts';
 import { BridgeRegistry } from '../js/core/bridge-registry.ts';
 import ApiErrorToast from '../js/core/ApiErrorToast.svelte';
@@ -26,7 +26,7 @@ afterEach(() => { if (part) unmount(part); part = null; document.body.replaceChi
 
 const ondone = vi.fn();
 const openForm = (current: string, next: string) => {
-  show(PasswordPart as never, { username: 'ayse', ondone });
+  show(PasswordPart as never, { username: 'ayse', has: true, ondone });
   el('sec-password-open')!.click(); flushSync();
   type('sec-password-current', current); type('sec-password-next', next);
 };
@@ -151,4 +151,62 @@ it('a warning about the account stays until it is seen to, and leads to the secu
   expect(document.querySelector('.toast')).toBeNull();
   BridgeRegistry.unregister('openSettingsModal');
   vi.useRealTimers();
+});
+
+it('taking the password away is asked twice, says what is missing, and is done with an empty request', async () => {
+  show(PasswordPart as never, { username: 'ayse', has: true, ondone });
+  el('sec-password-remove')!.click(); flushSync();
+  expect(net.apiFetch).not.toHaveBeenCalled();
+  expect(el('sec-password-remove')!.textContent).toBe(t('sec_password_remove_confirm'));
+  for (const [code, key] of [['PASSKEY_NEEDED', 'sec_password_need_passkey'], ['SECOND_WAY_NEEDED', 'sec_password_need_second']] as const) {
+    net.apiFetch.mockResolvedValueOnce(answer(409, { code }));
+    if (el('sec-password-remove')!.textContent === t('sec_password_remove')) { el('sec-password-remove')!.click(); flushSync(); }
+    el('sec-password-remove')!.click(); await settle();
+    expect(el('sec-password-said')!.textContent).toBe(t(key));
+  }
+  net.apiFetch.mockResolvedValueOnce(answer(200, { token: 'new' }));
+  el('sec-password-remove')!.click(); flushSync(); el('sec-password-remove')!.click(); await settle();
+  expect(net.apiFetch).toHaveBeenLastCalledWith('/api/password/remove', expect.objectContaining({ method: 'POST', body: '{}' }));
+  expect(net.saveToken).toHaveBeenCalledWith('new');
+  expect(el('sec-password-said')!.textContent).toBe(t('sec_password_removed'));
+});
+
+it('an account without a password sets one without being asked for the old', async () => {
+  show(PasswordPart as never, { username: 'ayse', has: false, ondone });
+  expect(el('sec-password-remove')).toBeNull();
+  el('sec-password-open')!.click(); flushSync();
+  expect(el('sec-password-current')).toBeNull();
+  type('sec-password-next', 'kestane vapur 7');
+  net.apiFetch.mockResolvedValueOnce(answer(200, { token: 'new' }));
+  el('sec-password-save')!.click(); await settle();
+  expect(net.apiFetch).toHaveBeenCalledWith('/api/password/set', expect.objectContaining({ body: JSON.stringify({ newPassword: 'kestane vapur 7' }) }));
+  expect(el('sec-password-said')!.textContent).toBe(t('sec_password_set_done'));
+});
+
+it('a leaked password is weak from the moment the server said so, in the bar and in the words, and another one is not', async () => {
+  openForm('the old one', 'mavi kapı yağmur 42');
+  expect(el('sec-password-strength')!.dataset.level).toBe('strong');
+  net.apiFetch.mockResolvedValueOnce(answer(400, { code: 'PASSWORD_LEAKED' }));
+  el('sec-password-save')!.click(); await settle();
+  expect(el('sec-password-strength')!.dataset.level).toBe('weak');
+  expect(el('sec-password-strength')!.textContent).toContain(t('auth_strength_weak'));
+  expect(el('sec-password-strength')!.textContent).toContain(t('auth_err_password_leaked'));
+  // What was wrong is being corrected: neither the error nor the assessment of the one before stays.
+  type('sec-password-next', 'mavi kapı yağmur 43');
+  expect(el('sec-password-said')).toBeNull();
+  expect(el('sec-password-strength')!.dataset.level).toBe('strong');
+  expect(passwordStrength('mavi kapı yağmur 42')).toBe('weak');
+  noteLeaked('');
+});
+
+it('what was said goes when something else about the account changed, and stays when it is about this change', async () => {
+  net.apiFetch.mockResolvedValue(answer(409, { code: 'PASSKEY_NEEDED' }));
+  const props = $state({ username: 'ayse', has: true, change: null as null | { by: string; at: number }, ondone });
+  show(PasswordPart as never, props);
+  el('sec-password-remove')!.click(); flushSync(); el('sec-password-remove')!.click(); await settle();
+  expect(el('sec-password-said')).toBeTruthy();
+  props.change = { by: 'password', at: 1 }; flushSync();
+  expect(el('sec-password-said')).toBeTruthy();
+  props.change = { by: 'passkeys', at: 2 }; flushSync();
+  expect(el('sec-password-said')).toBeNull();
 });

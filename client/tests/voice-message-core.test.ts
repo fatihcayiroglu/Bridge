@@ -379,6 +379,19 @@ describe('VoiceSendQueue', () => {
     await expect(h.q.enqueue(recording(), target)).rejects.toThrow('not signed in');
   });
 
+  it('signing out of one account leaves what another one of this browser has not sent yet', async () => {
+    const store = new MemoryVoiceStore();
+    let me: string | null = 'u1';
+    const q = new VoiceSendQueue({ store, currentUserId: () => me, isOnline: () => false, schedule: () => () => {}, send: async () => ({ ok: true }) });
+    await q.enqueue(recording(), target);
+    me = 'u2';
+    await q.enqueue(recording(), target);
+    await q.purgeAll('u2');
+    expect((await store.list()).map((one) => one.userId)).toEqual(['u1']);
+    await q.purgeAll(null);
+    expect(await store.list()).toEqual([]);
+  });
+
   it('purgeAll() deletes every record and an upload finishing afterwards cannot resurrect one', async () => {
     const store = new MemoryVoiceStore();
     let release!: (o: SendOutcome) => void;
