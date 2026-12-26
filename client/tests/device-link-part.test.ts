@@ -125,3 +125,88 @@ it('offers the camera only where it can scan, and cancel goes back to the start'
   expect(el('dl-start')).toBeTruthy();
   expect(document.activeElement).toBe(el('dl-start'));
 });
+
+// ── The camera ──────────────────────────────────────────────────────────────
+type Track = { stop: ReturnType<typeof vi.fn> };
+function withCamera(found: string[][], fail = false): { tracks: Track[]; detect: ReturnType<typeof vi.fn> } {
+  const tracks: Track[] = [{ stop: vi.fn() }];
+  const detect = vi.fn(async () => (found.shift() ?? []).map((rawValue) => ({ rawValue })));
+  class FakeDetector { constructor(public options: { formats: string[] }) {} detect = detect; }
+  vi.stubGlobal('BarcodeDetector', FakeDetector);
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { getUserMedia: vi.fn(async (constraints: MediaStreamConstraints) => {
+      if (fail) throw new DOMException('denied', 'NotAllowedError');
+      expect(constraints.audio).toBe(false);
+      return { getTracks: () => tracks } as unknown as MediaStream;
+    }) },
+  });
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  return { tracks, detect };
+}
+afterEach(() => { vi.unstubAllGlobals(); Reflect.deleteProperty(navigator, 'mediaDevices'); });
+
+it('reads the QR code with the camera, lets the camera go at once and shows what asks', async () => {
+  const { tracks, detect } = withCamera([[], ['https://somewhere.example/not-a-code'], ['https://bridge.example/link-device#ABCDE-12345']]);
+  net.apiFetch.mockResolvedValueOnce(answer(200, opened));
+  await show();
+  el('dl-start')!.click(); await settle();
+  el('dl-scan')!.click(); await settle();
+  expect(el('dl-video')).toBeTruthy();
+  for (let i = 0; i < 6 && !el('dl-approve'); i += 1) { await new Promise((r) => setTimeout(r, 260)); await settle(); }
+  expect(detect).toHaveBeenCalledTimes(3);
+  expect(tracks[0]!.stop).toHaveBeenCalled();
+  expect(sent()).toEqual([['/api/device-link/open', { code: 'ABCDE12345' }]]);
+  expect(el('dl-approve')).toBeTruthy();
+});
+
+it('a camera that is refused says so and leaves typing open; leaving the camera stops it', async () => {
+  withCamera([], true);
+  await show();
+  el('dl-start')!.click(); await settle();
+  el('dl-scan')!.click(); await settle(); await settle();
+  expect(el('dl-error')!.textContent).toBe(t('dl_camera_failed'));
+  expect(el('dl-code')).toBeTruthy();
+
+  const { tracks } = withCamera([]);
+  el('dl-scan')!.click(); await settle();
+  el('dl-scan-stop')!.click(); await settle();
+  expect(tracks[0]!.stop).toHaveBeenCalled();
+  expect(document.activeElement).toBe(el('dl-code'));
+});
+
+it('a lost network is said in words on reading and on deciding', async () => {
+  net.apiFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  await show();
+  el('dl-start')!.click(); await settle();
+  type('ABCDE-12345'); el('dl-read')!.click(); await settle();
+  expect(el('dl-error')!.textContent).toBe(t('dl_err_unavailable'));
+  net.apiFetch.mockResolvedValueOnce(answer(200, opened)).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  el('dl-read')!.click(); await settle();
+  el('dl-deny')!.click(); await settle();
+  expect(el('dl-error')!.textContent).toBe(t('dl_err_unavailable'));
+  expect(el('dl-deny')).toBeTruthy();
+});
+
+it('after a decision another device can be signed in, or the card closed', async () => {
+  net.apiFetch.mockResolvedValueOnce(answer(200, opened)).mockResolvedValueOnce(answer(200, { ok: true, state: 'approved' }));
+  await show();
+  el('dl-start')!.click(); await settle();
+  type('ABCDE-12345'); el('dl-read')!.click(); await settle();
+  el('dl-approve')!.click(); await settle();
+  el('dl-again')!.click(); await settle();
+  expect(el<HTMLInputElement>('dl-code')!.value).toBe('');
+  el('dl-cancel')!.click(); await settle();
+  expect(el('dl-start')).toBeTruthy();
+});
+
+it('a code that arrives while the card is open (a second link opened) is read too', async () => {
+  await show();
+  window.history.replaceState(null, '', '/link-device#FGHJK-67890');
+  readLinkAddress();
+  net.apiFetch.mockResolvedValueOnce(answer(200, { ...opened, code: 'FGHJK-67890' }));
+  document.dispatchEvent(new CustomEvent('bridge:device-link-pending'));
+  await settle();
+  expect(sent()).toEqual([['/api/device-link/open', { code: 'FGHJK67890' }]]);
+  window.history.replaceState(null, '', '/');
+});

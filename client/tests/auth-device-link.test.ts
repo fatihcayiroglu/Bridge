@@ -222,4 +222,51 @@ describe('the new device', () => {
     expect(window.location.hash).toBe('');
     expect($('#auth-msg').textContent).toBe(t('dl_sign_in_first'));
   });
+
+  it('a busy server is said and asked again; a tab that comes back asks at once', async () => {
+    await freshModule();
+    fetchMock.mockResolvedValueOnce(started())
+      .mockResolvedValueOnce(reply(503, { error: 'busy' }))
+      .mockResolvedValueOnce(reply(202, { state: 'waiting' }))
+      .mockResolvedValue(reply(202, { state: 'seen' }));
+    await openPanel();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(status()).toBe(t('dl_err_unavailable'));
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(status()).toBe(t('dl_new_waiting'));
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(status()).toBe(t('dl_new_seen'));
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    Reflect.deleteProperty(document, 'visibilityState');
+  });
+
+  it('no server at all, or an answer that is no code, is said and a new try offered', async () => {
+    await freshModule();
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await openPanel();
+    expect(status()).toBe(t('auth_server_unreachable'));
+    expect($<HTMLButtonElement>('#device-link-renew').hidden).toBe(false);
+
+    fetchMock.mockResolvedValueOnce(reply(201, { nothing: true }));
+    $('#device-link-renew').click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(status()).toBe(t('dl_err_unavailable'));
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    $('#device-link-renew').click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(status()).toBe(t('auth_offline'));
+  });
+
+  it('a picture that is no SVG is not shown; the letters still are', async () => {
+    await freshModule();
+    fetchMock.mockResolvedValueOnce(reply(201, { code: 'ABCDE-12345', pollToken: 'p'.repeat(43), ttlSeconds: 120, qrSvg: '<img src=x onerror=alert(1)>' }))
+      .mockResolvedValue(reply(202, { state: 'waiting' }));
+    await openPanel();
+    expect($<HTMLImageElement>('#device-link-qr-img').hidden).toBe(true);
+    expect($('#device-link-code').textContent).toBe('ABCDE12345');
+  });
 });

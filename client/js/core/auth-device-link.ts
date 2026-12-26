@@ -107,9 +107,11 @@ function showCode(code: string, picture: unknown): void {
   const image = byId<HTMLImageElement>('device-link-qr-img');
   if (image) {
     // The server's own drawing, shown as a picture: nothing in it can run.
-    image.src = typeof picture === 'string' && picture.startsWith('<svg')
+    const url = typeof picture === 'string' && picture.startsWith('<svg')
       ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(picture)}` : '';
-    image.hidden = !image.src;
+    // An empty `src` reads back as the page's own address, so whether there is a picture is decided here.
+    if (url) image.src = url; else image.removeAttribute('src');
+    image.hidden = !url;
   }
 }
 
