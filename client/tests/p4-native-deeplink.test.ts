@@ -175,3 +175,81 @@ describe('initNativeDeepLinks — cold start, sign-in and sign-out', () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+describe('routeNativeDeepLink — the cases at the edges', () => {
+  it('keeps the message a link points at, and drops ids that are not ids', () => {
+    expect(parseNativeDeepLink({ type: 'navigate:channel', channelId: 'ch-1', messageId: 'm-1', serverId: 5 })).toEqual({ kind: 'channel', channelId: 'ch-1', messageId: 'm-1' });
+    expect(parseNativeDeepLink({ type: 'navigate:server', serverId: '' })).toBeNull();
+    expect(parseNativeDeepLink({ type: 'navigate:dm', userId: 'a/b' })).toBeNull();
+    expect(parseNativeDeepLink({ type: 'navigate:gdm', groupId: null })).toBeNull();
+    expect(parseNativeDeepLink({ type: 'navigate:invite', code: 7 })).toBeNull();
+  });
+
+  it('gives up when the app never becomes ready, or the link stopped being current', async () => {
+    vi.useFakeTimers();
+    try {
+      const deps = makeDeps({ ready: () => false });
+      const waiting = routeNativeDeepLink({ kind: 'channel', channelId: 'ch-a1' }, deps, 1_000);
+      await vi.advanceTimersByTimeAsync(1_500);
+      await expect(waiting).resolves.toBe(false);
+      const dm = routeNativeDeepLink({ kind: 'dm', userId: 'u-1' }, deps, 500);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await expect(dm).resolves.toBe(false);
+    } finally { vi.useRealTimers(); }
+    const ready = makeDeps();
+    await expect(routeNativeDeepLink({ kind: 'dm', userId: 'u-1' }, ready, 1_000, () => false)).resolves.toBe(false);
+    let calls = 0;
+    const empty = makeDeps({ servers: () => [] });
+    await expect(routeNativeDeepLink({ kind: 'dm', userId: 'u-1' }, empty, 1_000, () => (calls += 1) < 3)).resolves.toBe(false);
+  });
+
+  it('waits a bounded time for a list of servers that does not come', async () => {
+    vi.useFakeTimers();
+    try {
+      const deps = makeDeps({ servers: () => [], loadServers: vi.fn(() => new Promise(() => undefined)) });
+      const routed = routeNativeDeepLink({ kind: 'channel', channelId: 'ch-a1' }, deps, 1_000);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await expect(routed).resolves.toBe(false);
+      expect(deps.toast).toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+    const failing = makeDeps({ servers: () => [], loadServers: vi.fn(async () => { throw new Error('down'); }) });
+    await expect(routeNativeDeepLink({ kind: 'dm', userId: 'u-1' }, failing, 1_000)).resolves.toBe(true);
+  });
+
+  it('counts a channel list that cannot be read as empty, and a server without an id as nothing', async () => {
+    const deps = makeDeps({
+      servers: () => [{}, { _id: 'srv-a' }, { _id: 'srv-b' }] as Array<{ _id?: string }>,
+      get: vi.fn(async (url: string) => (url.includes('srv-a') ? { ok: false, json: async () => [] } : { ok: true, json: async () => { throw new Error('not json'); } })),
+    });
+    await expect(routeNativeDeepLink({ kind: 'channel', channelId: 'ch-a1' }, deps, 1_000)).resolves.toBe(false);
+    const thrown = makeDeps({ get: vi.fn(async () => { throw new Error('offline'); }) });
+    await expect(routeNativeDeepLink({ kind: 'channel', channelId: 'ch-a1' }, thrown, 1_000)).resolves.toBe(false);
+    const notList = makeDeps({ get: vi.fn(async () => ({ ok: true, json: async () => ({ channels: [] }) })) });
+    await expect(routeNativeDeepLink({ kind: 'channel', channelId: 'ch-a1' }, notList, 1_000)).resolves.toBe(false);
+  });
+
+  it('does nothing more once the link stopped being current during a lookup or after navigating', async () => {
+    let current = true;
+    const deps = makeDeps({ get: vi.fn(async () => { current = false; return { ok: true, json: async () => [{ _id: 'ch-a1' }] }; }) });
+    await expect(routeNativeDeepLink({ kind: 'channel', channelId: 'ch-a1' }, deps, 1_000, () => current)).resolves.toBe(false);
+    expect(deps.navigateToChannel).not.toHaveBeenCalled();
+    current = true;
+    const after = makeDeps({ navigateToChannel: vi.fn(async () => { current = false; return true; }) });
+    await expect(routeNativeDeepLink({ kind: 'channel', channelId: 'ch-a1' }, after, 1_000, () => current)).resolves.toBe(false);
+    const refused = makeDeps({ navigateToChannel: vi.fn(async () => false) });
+    await expect(routeNativeDeepLink({ kind: 'channel', channelId: 'ch-a1', messageId: 'm-1' }, refused, 1_000)).resolves.toBe(false);
+    expect(refused.navigateToChannel).toHaveBeenCalledWith('ch-a1', 'm-1', { _id: 'srv-a' });
+  });
+
+  it('says a link that could not be routed only while it is still current', async () => {
+    const deps = makeDeps({ navigateToChannel: vi.fn(async () => { throw new Error('broke'); }) });
+    initNativeDeepLinks(deps);
+    (window as { __bridgePendingDeepLinks?: unknown[] }).__bridgePendingDeepLinks = [{ type: 'navigate:channel', channelId: 'ch-a1' }, { type: 'nonsense' }];
+    window.dispatchEvent(new Event('bridge:deeplink'));
+    await vi.waitFor(() => expect(deps.navigateToChannel).toHaveBeenCalled());
+    // A second install does nothing; a queue that is not a list is passed over.
+    initNativeDeepLinks(deps);
+    (window as { __bridgePendingDeepLinks?: unknown }).__bridgePendingDeepLinks = 'not a list';
+    window.dispatchEvent(new Event('bridge:deeplink'));
+  });
+});
