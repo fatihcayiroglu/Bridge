@@ -137,6 +137,8 @@ final class Session: ObservableObject {
     @Published private(set) var directs: [DirectRow] = []
     @Published private(set) var talks: [String: TalkView] = [:]
     @Published var problem: Problem?
+    /// A sound is due (the core decides when, rust/bridge-mobile/src/cues.rs); `from` names who wrote.
+    var onSound: (@MainActor (Cue, String) -> Void)?
 
     private let vault: Vault
     private let defaults: UserDefaults
@@ -163,6 +165,7 @@ final class Session: ObservableObject {
         case .directs: directs = bridge.directs()
         case .talk(let place): talks[place.key] = bridge.talk(place: place)
         case .signedOut: signedOut(.signedOut)
+        case .sound(let cue, let from): onSound?(cue, from)
         }
     }
 

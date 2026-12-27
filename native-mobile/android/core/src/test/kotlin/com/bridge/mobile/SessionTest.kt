@@ -1,9 +1,11 @@
 package com.bridge.mobile
 
+import com.bridge.core.Cue
 import com.bridge.core.Link
 import com.bridge.core.Place
 import com.bridge.core.Trouble
 import com.bridge.core.Vault
+import com.bridge.core.cueSound
 import com.bridge.core.serverAddress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +39,17 @@ class MemoryAddress(var value: String? = null) : KeptAddress {
 
 /** The Kotlin bindings, generated from rust/bridge-mobile, against the library built for this computer. */
 class SessionTest {
+    @Test
+    fun `the core makes the sounds, short and never clipping, each its own`() {
+        val made = Cue.entries.map { cueSound(it) }
+        for ((cue, pcm) in Cue.entries.zip(made)) {
+            val peak = pcm.maxOf { kotlin.math.abs(it.toInt()) }
+            assertTrue(peak in 1501..32766, "$cue $peak")
+            assertTrue(pcm.size <= 48_000 / 2, "$cue lasts at most half a second")
+        }
+        assertEquals(made.size, made.toSet().size)
+    }
+
     @Test
     fun `the core is loaded and checks addresses`() {
         assertEquals("https://bridge.example", serverAddress(" Bridge.Example/ "))

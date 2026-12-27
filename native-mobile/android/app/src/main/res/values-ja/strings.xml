@@ -86,4 +86,8 @@
     <string name="session_desktop" formatted="false">Bridge デスクトップ</string>
     <string name="session_mobile" formatted="false">Bridge モバイル</string>
     <string name="session_unknown" formatted="false">不明なアプリ</string>
+    <string name="cue_message">%1$s からのメッセージ</string>
+    <string name="cue_connect_lost" formatted="false">接続が切れました。再接続しています…</string>
+    <string name="cue_connect_back" formatted="false">再接続しました</string>
+    <string name="cue_somebody" formatted="false">誰か</string>
 </resources>

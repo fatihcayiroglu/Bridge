@@ -86,4 +86,8 @@
     <string name="session_desktop" formatted="false">Bridge masaüstü</string>
     <string name="session_mobile" formatted="false">Bridge mobil</string>
     <string name="session_unknown" formatted="false">Bilinmeyen uygulama</string>
+    <string name="cue_message">%1$s kişisinden mesaj</string>
+    <string name="cue_connect_lost" formatted="false">Bağlantı koptu. Yeniden deneniyor…</string>
+    <string name="cue_connect_back" formatted="false">Yeniden bağlandı</string>
+    <string name="cue_somebody" formatted="false">Biri</string>
 </resources>

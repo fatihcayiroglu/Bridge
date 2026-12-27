@@ -86,3 +86,7 @@ pair_sign_in_again PairSignInAgain
 session_desktop SessionDesktop
 session_mobile SessionMobile
 session_unknown SessionUnknown
+cue_message CueMessage
+cue_connect_lost CueConnectLost
+cue_connect_back CueConnectBack
+cue_somebody CueSomebody

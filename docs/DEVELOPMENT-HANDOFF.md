@@ -51,8 +51,9 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
   `bridge-cue:<kind>` through the soundboard's player, said through a live status node (`a11y::CUE_STATUS`); kept
   in `cues.json`; on and off, and heard once, in the notification settings. The window loop asks `take_cues` every
   250 ms. No volume control on the desktop yet (60 %).
-- **Not on the phones** (NATIVE-PARITY A10b). Sounds are on by default; whether that suits the default identity
-  (D10-42-17) is the owner's to say.
+- **Phones**: the core says when a sound is due (`Changed::Cue`, `bridge-mobile/src/cues.rs`) and makes it
+  (`cue_sound`); the phones play it on the notification stream. Sounds are on by default: the owner's decision of
+  2026-12-27 (D10-42-17).
 - Tested here: web 7213 of 7215 (the two others need `node:sqlite` of Node 24 and `npm ci` in `electron/`, as before),
   type checks, svelte-check, ESLint, i18n gates; desktop library 521 tests and Clippy.
 

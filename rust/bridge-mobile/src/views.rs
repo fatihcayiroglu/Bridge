@@ -29,6 +29,11 @@ pub enum Changed {
     },
     /// The server ended the sign-in.
     SignedOut,
+    /// A sound is due ([`crate::cue_sound`]); `from` names who wrote, for the words a screen reader says.
+    Sound {
+        cue: crate::Cue,
+        from: String,
+    },
 }
 
 /// Where messages are written.

@@ -86,4 +86,8 @@
     <string name="session_desktop" formatted="false">Bridge 桌面版</string>
     <string name="session_mobile" formatted="false">Bridge 移动版</string>
     <string name="session_unknown" formatted="false">未知应用</string>
+    <string name="cue_message">来自 %1$s 的消息</string>
+    <string name="cue_connect_lost" formatted="false">连接已断开，正在重试…</string>
+    <string name="cue_connect_back" formatted="false">已重新连接</string>
+    <string name="cue_somebody" formatted="false">有人</string>
 </resources>

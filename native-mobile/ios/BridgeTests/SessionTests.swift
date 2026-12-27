@@ -64,6 +64,18 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(session.screen, .signIn(address: "", problem: nil, busy: false))
     }
 
+    func testTheSoundsComeFromTheCoreAndHaveWords() {
+        for cue in [Cue.message, .connectLost, .connectBack] {
+            let pcm = cueSound(cue: cue)
+            XCTAssertFalse(pcm.isEmpty)
+            XCTAssertLessThanOrEqual(pcm.count, 24_000, "at most half a second")
+            XCTAssertLessThan(pcm.map { abs(Int($0)) }.max() ?? 0, 32_767)
+            XCTAssertFalse(Cues.words(cue, from: "Ada").hasPrefix("cue_"))
+        }
+        XCTAssertTrue(Cues.words(.message, from: "Ada").contains("Ada"))
+        XCTAssertEqual(Cues.words(.message, from: " "), String(format: String(localized: "cue_message"), String(localized: "cue_somebody")))
+    }
+
     func testAClientIsCalledAsOnTheDesktop() {
         XCTAssertEqual(PairAsk(code: "X", app: "Chrome", system: "Android", otherNetwork: false).client, "Chrome · Android")
         XCTAssertEqual(PairAsk(code: "X", app: "unknown", system: "", otherNetwork: false).client, String(localized: "session_unknown"))

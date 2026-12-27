@@ -84,3 +84,7 @@
 "session_desktop" = "Bridge de escritorio";
 "session_mobile" = "Bridge móvil";
 "session_unknown" = "Aplicación desconocida";
+"cue_message" = "Mensaje de %1$@";
+"cue_connect_lost" = "Se perdió la conexión. Reintentando…";
+"cue_connect_back" = "Conectado de nuevo";
+"cue_somebody" = "Alguien";

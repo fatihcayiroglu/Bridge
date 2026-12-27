@@ -2,6 +2,7 @@ package com.bridge.mobile
 
 import com.bridge.core.Bridge
 import com.bridge.core.Changed
+import com.bridge.core.Cue
 import com.bridge.core.ChannelSection
 import com.bridge.core.DirectRow
 import com.bridge.core.Entered
@@ -95,6 +96,9 @@ class Session(
     private val _problem = MutableStateFlow<Shown?>(null)
     val problem: StateFlow<Shown?> = _problem.asStateFlow()
 
+    /** A sound is due (the core decides when, rust/bridge-mobile/src/cues.rs); `from` names who wrote. */
+    var onSound: ((Cue, String) -> Unit)? = null
+
     private val watcher = object : Watcher {
         // On a thread of the core: only take note.
         override fun changed(what: Changed) {
@@ -115,6 +119,7 @@ class Session(
             is Changed.Directs -> _directs.value = bridge.directs()
             is Changed.Talk -> _talks.update { it + (what.place.key to bridge.talk(what.place)) }
             is Changed.SignedOut -> signedOut(Shown(Problem.SignedOut))
+            is Changed.Sound -> onSound?.invoke(what.cue, what.from)
         }
     }
 

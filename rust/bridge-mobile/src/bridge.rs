@@ -92,6 +92,8 @@ pub(crate) struct Inner {
     live: watch::Sender<Option<Arc<Realtime>>>,
     /// The app is in front of a person.
     awake: watch::Sender<bool>,
+    /// What was heard lately, and whether a lost connection was said (crate::cues).
+    cues: Mutex<(crate::cues::Gate, bool)>,
 }
 
 /// One server, and whoever is signed in there.
@@ -122,6 +124,47 @@ impl Inner {
 
     fn tell(&self, what: Changed) {
         self.watcher.changed(what);
+    }
+
+    /// A sound, when the app is in front and the last ones allow it.
+    fn cue(&self, cue: crate::Cue, from: String) {
+        if !*self.awake.borrow() {
+            return;
+        }
+        let may = self
+            .cues
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .0
+            .may(cue, std::time::Instant::now());
+        if may {
+            self.tell(Changed::Sound { cue, from });
+        }
+    }
+
+    /// The connection is gone: a sound once it stays away, and another when it is back.
+    fn cue_lost(self: &Arc<Self>) {
+        let this = self.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(crate::cues::LOST_AFTER).await;
+            if this.state().link != Some(Link::Offline) {
+                return;
+            }
+            let fresh = !std::mem::replace(
+                &mut this.cues.lock().unwrap_or_else(PoisonError::into_inner).1,
+                true,
+            );
+            if fresh {
+                this.cue(crate::Cue::ConnectLost, String::new());
+            }
+        });
+    }
+
+    fn cue_back(&self) {
+        let said = std::mem::take(&mut self.cues.lock().unwrap_or_else(PoisonError::into_inner).1);
+        if said {
+            self.cue(crate::Cue::ConnectBack, String::new());
+        }
     }
 
     pub(crate) fn session(&self) -> Result<String, Trouble> {
@@ -414,11 +457,15 @@ impl Inner {
         match event {
             RealtimeEvent::Authenticated { generation } => {
                 self.link(Link::Online);
+                self.cue_back();
                 if generation > 1 {
                     tokio::spawn(self.clone().caught_up());
                 }
             }
-            RealtimeEvent::Disconnected { .. } => self.link(Link::Offline),
+            RealtimeEvent::Disconnected { .. } => {
+                self.link(Link::Offline);
+                self.cue_lost();
+            }
             RealtimeEvent::SessionEnded => self.over(),
             RealtimeEvent::MessageNew(message) => {
                 let place = message.server_id.clone().map(|server_id| Place::Channel {
@@ -477,6 +524,10 @@ impl Inner {
                 self.state()
                     .direct_news(&place, message.created_at, !mine && !looked_at);
                 self.tell(Changed::Directs);
+                if !mine && !looked_at {
+                    let from = message.author_name.clone();
+                    self.cue(crate::Cue::Message, from);
+                }
                 if looked_at
                     && !mine
                     && let Ok(rt) = self.live()
@@ -684,6 +735,7 @@ impl Bridge {
             state: Mutex::default(),
             live: watch::Sender::new(None),
             awake: watch::Sender::new(true),
+            cues: Mutex::default(),
         }))))
     }
 

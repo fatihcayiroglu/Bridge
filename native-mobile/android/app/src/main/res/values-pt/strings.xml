@@ -86,4 +86,8 @@
     <string name="session_desktop" formatted="false">Bridge para desktop</string>
     <string name="session_mobile" formatted="false">Bridge móvel</string>
     <string name="session_unknown" formatted="false">App desconhecido</string>
+    <string name="cue_message">Mensagem de %1$s</string>
+    <string name="cue_connect_lost" formatted="false">Conexão perdida. Tentando de novo…</string>
+    <string name="cue_connect_back" formatted="false">Conectado de novo</string>
+    <string name="cue_somebody" formatted="false">Alguém</string>
 </resources>

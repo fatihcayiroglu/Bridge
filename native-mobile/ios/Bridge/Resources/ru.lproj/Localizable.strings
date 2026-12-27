@@ -84,3 +84,7 @@
 "session_desktop" = "Bridge для компьютера";
 "session_mobile" = "Bridge для телефона";
 "session_unknown" = "Неизвестное приложение";
+"cue_message" = "Сообщение от %1$@";
+"cue_connect_lost" = "Соединение потеряно. Пробуем снова…";
+"cue_connect_back" = "Снова на связи";
+"cue_somebody" = "Кто-то";

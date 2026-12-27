@@ -84,3 +84,7 @@
 "session_desktop" = "Bridge デスクトップ";
 "session_mobile" = "Bridge モバイル";
 "session_unknown" = "不明なアプリ";
+"cue_message" = "%1$@ からのメッセージ";
+"cue_connect_lost" = "接続が切れました。再接続しています…";
+"cue_connect_back" = "再接続しました";
+"cue_somebody" = "誰か";

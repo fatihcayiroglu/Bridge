@@ -38,7 +38,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | none | none |
 | A9 | One-to-one calls | none | none |
 | A10 | Friends, profile, presence, privacy, notification rules, quiet hours | none | none |
-| A10b | Sounds of messages, mentions, calls and the connection, with the line said to the screen reader (web `core/cues`, desktop `cues.rs`; the notes are in `cue-tones.ts`) | none | none |
+| A10b | Sounds of messages, mentions, calls and the connection, with the line said to the screen reader (web `core/cues`, desktop `cues.rs`; the notes are in `cue-tones.ts`) | built⁸ | built⁸ |
 | A11 | Discover, invitations, joining, onboarding | none | none |
 | A12 | Server settings: general, roles, members, moderation, automation, emoji, media, plugins, portable copy, SSO, webhooks, audit log, analytics, boost, health | none | none |
 | A13 | Marketplace: packages and bots, installing with the permissions shown | none | none |
@@ -65,3 +65,5 @@ architecture and an iOS simulator; that is not `run` (no journey through the scr
 
 Cold start, memory at rest and in a long conversation, frames while scrolling, battery in an hour of voice and in a night
 of rest. The last two need a real phone; an emulator has no battery.
+
+⁸ Direct and group messages and the connection: the core decides (`bridge-mobile/src/cues.rs`) and makes the sound; the phone plays it as a notification sound and says it to TalkBack or VoiceOver. Mentions and calls come with A7 and A9. No setting of its own: the phone's sound mode decides. Compiled and tested only in CI.

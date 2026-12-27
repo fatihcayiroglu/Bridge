@@ -30,10 +30,18 @@ sealed interface Route {
 }
 
 class MainActivity : ComponentActivity() {
+    override fun onDestroy() {
+        // A sound is for the activity that is on screen.
+        (application as BridgeApplication).session.onSound = null
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val app = application as BridgeApplication
+        val cues = Cues(this)
+        app.session.onSound = { cue, from -> cues.play(cue, from, window?.decorView) }
         setContent {
             val look by app.look.collectAsStateWithLifecycle()
             BridgeTheme(look) {

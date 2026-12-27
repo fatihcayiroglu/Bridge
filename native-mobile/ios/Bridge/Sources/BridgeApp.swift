@@ -56,7 +56,11 @@ struct BridgeApp: App {
         WindowGroup {
             Root(look: $look)
                 .environmentObject(session)
-                .task { await session.start() }
+                .task {
+                    let cues = Cues()
+                    session.onSound = { cue, from in cues.play(cue, from: from) }
+                    await session.start()
+                }
         }
         .onChange(of: phase) { _, now in session.awake(now == .active) }
     }

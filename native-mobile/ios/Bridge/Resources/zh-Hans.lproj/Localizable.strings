@@ -84,3 +84,7 @@
 "session_desktop" = "Bridge 桌面版";
 "session_mobile" = "Bridge 移动版";
 "session_unknown" = "未知应用";
+"cue_message" = "来自 %1$@ 的消息";
+"cue_connect_lost" = "连接已断开，正在重试…";
+"cue_connect_back" = "已重新连接";
+"cue_somebody" = "有人";

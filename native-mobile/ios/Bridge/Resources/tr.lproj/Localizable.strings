@@ -84,3 +84,7 @@
 "session_desktop" = "Bridge masaüstü";
 "session_mobile" = "Bridge mobil";
 "session_unknown" = "Bilinmeyen uygulama";
+"cue_message" = "%1$@ kişisinden mesaj";
+"cue_connect_lost" = "Bağlantı koptu. Yeniden deneniyor…";
+"cue_connect_back" = "Yeniden bağlandı";
+"cue_somebody" = "Biri";

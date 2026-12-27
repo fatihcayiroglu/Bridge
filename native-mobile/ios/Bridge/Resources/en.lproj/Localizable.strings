@@ -84,3 +84,7 @@
 "session_desktop" = "Bridge desktop";
 "session_mobile" = "Bridge mobile";
 "session_unknown" = "Unknown app";
+"cue_message" = "Message from %1$@";
+"cue_connect_lost" = "Connection lost. Trying again…";
+"cue_connect_back" = "Connected again";
+"cue_somebody" = "Somebody";

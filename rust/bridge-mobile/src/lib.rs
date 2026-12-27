@@ -8,6 +8,7 @@
 
 mod address;
 mod bridge;
+mod cues;
 mod pairing;
 mod talk;
 mod trouble;
@@ -15,6 +16,7 @@ mod views;
 
 pub use address::server_address;
 pub use bridge::{Bridge, Entered, Vault, VaultError, Watcher};
+pub use cues::{CUE_RATE, Cue, cue_sound};
 pub use pairing::{PairAsk, PairOffer, Paired};
 pub use trouble::Trouble;
 pub use views::{

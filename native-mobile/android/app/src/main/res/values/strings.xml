@@ -86,4 +86,8 @@
     <string name="session_desktop" formatted="false">Bridge desktop</string>
     <string name="session_mobile" formatted="false">Bridge mobile</string>
     <string name="session_unknown" formatted="false">Unknown app</string>
+    <string name="cue_message">Message from %1$s</string>
+    <string name="cue_connect_lost" formatted="false">Connection lost. Trying again…</string>
+    <string name="cue_connect_back" formatted="false">Connected again</string>
+    <string name="cue_somebody" formatted="false">Somebody</string>
 </resources>

@@ -86,4 +86,8 @@
     <string name="session_desktop" formatted="false">Bridge для компьютера</string>
     <string name="session_mobile" formatted="false">Bridge для телефона</string>
     <string name="session_unknown" formatted="false">Неизвестное приложение</string>
+    <string name="cue_message">Сообщение от %1$s</string>
+    <string name="cue_connect_lost" formatted="false">Соединение потеряно. Пробуем снова…</string>
+    <string name="cue_connect_back" formatted="false">Снова на связи</string>
+    <string name="cue_somebody" formatted="false">Кто-то</string>
 </resources>
