@@ -2191,120 +2191,120 @@ D16-11-12	Çalışma kuralları	Uygun kontrol noktalarında commit, push ve CI d
 D16-11-13	Çalışma kuralları	İzinsiz main birleştirmesi yapma.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D16-11-14	Çalışma kuralları	Bu yönergeyi tamamladıktan sonra durma. Önceki bütün yönergelerdeki eksik P7–P10 geliştirmelerine ve Bridge'in genel yol haritasına devam et.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D16-11-15	Çalışma kuralları	İlerleme raporlarını Türkçe ver. Tamamlanan, kısmen tamamlanan ve henüz doğrulanmayan özellikleri açıkça ayır.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
-D17-01-01	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	360p — 640 × 360	unchecked	MR-P8			
-D17-01-02	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	480p — 854 × 480	unchecked	MR-P8			
-D17-01-03	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	720p — 1280 × 720	unchecked	MR-P8			
-D17-01-04	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	1080p — 1920 × 1080	unchecked	MR-P8			
-D17-01-05	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	1440p (QHD) — 2560 × 1440	unchecked	MR-P8			
-D17-01-06	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	2160p (4K) — 3840 × 2160	unchecked	MR-P8			
-D17-01-07	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	4320p (8K) — 7680 × 4320	unchecked	MR-P8			
-D17-01-08	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	Kaynağın doğal çözünürlüğü	unchecked	MR-P8			
-D17-01-09	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	Özel çözünürlük	unchecked	MR-P8			
-D17-01-10	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	Ultrawide ve standart dışı ekran oranları	unchecked	MR-P8			
-D17-01-11	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	15 FPS	unchecked	MR-P8			
-D17-01-12	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	24 FPS	unchecked	MR-P8			
-D17-01-13	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	30 FPS	unchecked	MR-P8			
-D17-01-14	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	48 FPS	unchecked	MR-P8			
-D17-01-15	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	60 FPS	unchecked	MR-P8			
-D17-01-16	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	90 FPS	unchecked	MR-P8			
-D17-01-17	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	120 FPS	unchecked	MR-P8			
-D17-01-18	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	144 FPS	unchecked	MR-P8			
-D17-01-19	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	240 FPS	unchecked	MR-P8			
-D17-01-20	Gelişmiş çözünürlük ve FPS desteği	Her çözünürlük ve FPS kombinasyonunun desteklenmesi zorunlu değildir. Donanımın gerçek kapasitesini algıla ve desteklenmeyen kombinasyonları gerekçesiyle devre dışı bırak.	unchecked	MR-P8			
-D17-01-21	Gelişmiş çözünürlük ve FPS desteği	4K ve 8K desteği yalnızca arayüzde bir seçenek olarak kalmasın. Yakalama, kodlama, ağ aktarımı, çözme ve görüntüleme zincirinin tamamını doğrula.	unchecked	MR-P8			
-D17-01-22	Gelişmiş çözünürlük ve FPS desteği	Düşük çözünürlüklü bir kaynağı yapay olarak büyüterek gerçek 8K yayın olarak gösterme.	unchecked	MR-P8			
-D17-02-01	Yüksek çözünürlüklü yayın optimizasyonu	Donanımsal video kodlama ve çözme kullan.	unchecked	MR-P8			
-D17-02-02	Yüksek çözünürlüklü yayın optimizasyonu	AV1, HEVC, H.264, VP9 ve VP8 seçeneklerini uyumluluk, lisans, performans ve gecikme açısından değerlendir.	unchecked	MR-P8			
-D17-02-03	Yüksek çözünürlüklü yayın optimizasyonu	Zero-copy veya minimum kopyalama kullanan GPU yüzeylerini tercih et.	unchecked	MR-P8			
-D17-02-04	Yüksek çözünürlüklü yayın optimizasyonu	HDR10, 10-bit renk ve SDR dönüşümünü desteklenen donanımlarda değerlendir.	unchecked	MR-P8			
-D17-02-05	Yüksek çözünürlüklü yayın optimizasyonu	Dinamik bitrate, çözünürlük ve FPS yönetimi uygula.	unchecked	MR-P8			
-D17-02-06	Yüksek çözünürlüklü yayın optimizasyonu	VRAM, RAM, CPU, GPU ve ağ kullanımını sınırlandır.	unchecked	MR-P8			
-D17-02-07	Yüksek çözünürlüklü yayın optimizasyonu	Yüksek çözünürlüklü yayınlarda ses kalitesini ve bağlantı kararlılığını koru.	unchecked	MR-P8			
-D17-02-08	Yüksek çözünürlüklü yayın optimizasyonu	Küçük önizlemelerde gereksiz yere 4K veya 8K çözme işlemi yapma.	unchecked	MR-P8			
-D17-02-09	Yüksek çözünürlüklü yayın optimizasyonu	Yüksek çözünürlüğü yalnızca ihtiyaç duyan izleyicilere uygun katman veya akış üzerinden gönder.	unchecked	MR-P8			
-D17-02-10	Yüksek çözünürlüklü yayın optimizasyonu	Desteklenmeyen donanımlarda güvenli fallback kullan.	unchecked	MR-P8			
-D17-02-11	Yüksek çözünürlüklü yayın optimizasyonu	Büyük kare boyutları için taşma, bellek tüketimi ve kaynak tüketimi saldırılarına karşı güvenlik sınırları uygula.	unchecked	MR-P8			
-D17-03-01	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Kaynak seçim ekranındaki gereksiz boşlukları azalt.	unchecked	MR-P8			
-D17-03-02	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Kaynak listesi ile önizleme panelinin genişliğini dinamik ve ayarlanabilir yap.	unchecked	MR-P8			
-D17-03-03	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Pencere boyutuna göre kaynak kartlarının sayısını otomatik ayarla.	unchecked	MR-P8			
-D17-03-04	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Uzun uygulama ve pencere isimlerini iki satır ve tooltip ile göster.	unchecked	MR-P8			
-D17-03-05	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Uygulama simgelerinin, kaynak isimlerinin ve çözünürlük bilgilerinin hizasını düzelt.	unchecked	MR-P8			
-D17-03-06	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Dar pencerelerde sekmelerin düzensiz şekilde alt satıra geçmesini önle.	unchecked	MR-P8			
-D17-03-07	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Gerektiğinde erişilebilir bir açılır sekme menüsü kullan.	unchecked	MR-P8			
-D17-03-08	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Arama kutusunun her pencere boyutunda kullanılabilir kalmasını sağla.	unchecked	MR-P8			
-D17-03-09	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Paylaşım başlatma ve iptal düğmelerini görünür tut.	unchecked	MR-P8			
-D17-03-10	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Kaynak seçilmediğinde sağ paneldeki boş alanı daha işlevsel kullan.	unchecked	MR-P8			
-D17-04-01	Yayın ayarları paneli	Sağ taraftaki ayarları daha kompakt ve mantıksal gruplara ayır.	unchecked	MR-P8			
-D17-04-02	Yayın ayarları paneli	Çözünürlük, FPS, codec, bitrate, ses ve gizlilik seçeneklerini düzenle.	unchecked	MR-P8			
-D17-04-03	Yayın ayarları paneli	Basit ve gelişmiş ayarlar arasında geçiş ekle.	unchecked	MR-P8			
-D17-04-04	Yayın ayarları paneli	4K ve 8K seçenekleri için tahmini bant genişliği ve donanım gereksinimlerini göster.	unchecked	MR-P8			
-D17-04-05	Yayın ayarları paneli	Ölçülen ve tahmin edilen değerleri birbirinden ayır.	unchecked	MR-P8			
-D17-04-06	Yayın ayarları paneli	Desteklenmeyen ayarların neden kullanılamadığını açıkla.	unchecked	MR-P8			
-D17-04-07	Yayın ayarları paneli	Kullanıcının son yayın tercihlerini kaydet.	unchecked	MR-P8			
-D17-04-08	Yayın ayarları paneli	Yayın sırasında kalite değiştirildiğinde gereksiz bağlantı kesintilerini önle.	unchecked	MR-P8			
-D17-05-01	Gelişmiş bölgesel ekran paylaşımı	Bölge seçim önizlemesini büyütülebilir yap.	unchecked	MR-P8			
-D17-05-02	Gelişmiş bölgesel ekran paylaşımı	Fareyle sürükleyerek bölge seçimini destekle.	unchecked	MR-P8			
-D17-05-03	Gelişmiş bölgesel ekran paylaşımı	Seçilen alanın kenarlarından yeniden boyutlandırılmasını sağla.	unchecked	MR-P8			
-D17-05-04	Gelişmiş bölgesel ekran paylaşımı	Seçim koordinatlarının doğrudan girilebilmesini destekle.	unchecked	MR-P8			
-D17-05-05	Gelişmiş bölgesel ekran paylaşımı	Sol, sağ, üst ve alt yarım ekran seçenekleri ekle.	unchecked	MR-P8			
-D17-05-06	Gelişmiş bölgesel ekran paylaşımı	Çeyrek ekran ve özel bölge seçenekleri sun.	unchecked	MR-P8			
-D17-05-07	Gelişmiş bölgesel ekran paylaşımı	Seçilen alanın gerçek piksel çözünürlüğünü göster.	unchecked	MR-P8			
-D17-05-08	Gelişmiş bölgesel ekran paylaşımı	HiDPI, farklı DPI değerleri ve çoklu monitör koordinatlarını doğru hesapla.	unchecked	MR-P8			
-D17-05-09	Gelişmiş bölgesel ekran paylaşımı	Seçilen bölgenin dışındaki özel bilgilerin hiçbir karede yayınlanmamasını doğrula.	unchecked	MR-P8			
-D17-06-01	Aktif yayın kontrol paneli	Yayın durumunu daha okunabilir hale getir.	unchecked	MR-P8			
-D17-06-02	Aktif yayın kontrol paneli	Gerçek çözünürlük, FPS ve bağlantı kalitesini göster.	unchecked	MR-P8			
-D17-06-03	Aktif yayın kontrol paneli	Duraklatma, devam ettirme, kaynak değiştirme ve durdurma düğmelerini belirginleştir.	unchecked	MR-P8			
-D17-06-04	Aktif yayın kontrol paneli	Yayın ayarlarına hızlı erişim sağla.	unchecked	MR-P8			
-D17-06-05	Aktif yayın kontrol paneli	Kamera ve ekran paylaşımı eşzamanlı çalışırken durumlarını ayrı ayrı göster.	unchecked	MR-P8			
-D17-06-06	Aktif yayın kontrol paneli	Yayının duraklatıldığı veya bağlantısının kesildiği durumları açıkça belirt.	unchecked	MR-P8			
-D17-06-07	Aktif yayın kontrol paneli	Yayın durdurulduğunda ilgili bütün kaynakları serbest bırak.	unchecked	MR-P8			
-D17-07-01	Ses kanalı ve katılımcı paneli	Yayın kontrollerinin katılımcı listesini sıkıştırmasını önle.	unchecked	MR-P8			
-D17-07-02	Ses kanalı ve katılımcı paneli	Ayarlanabilir panel yüksekliği ekle.	unchecked	MR-P8			
-D17-07-03	Ses kanalı ve katılımcı paneli	Katılımcı listesinin bağımsız kaydırılabilmesini sağla.	unchecked	MR-P8			
-D17-07-04	Ses kanalı ve katılımcı paneli	Büyük katılımcı listelerinde sanallaştırma kullan.	unchecked	MR-P8			
-D17-07-05	Ses kanalı ve katılımcı paneli	Dar pencerelerde kompakt ses kontrol paneli oluştur.	unchecked	MR-P8			
-D17-07-06	Ses kanalı ve katılımcı paneli	Mikrofon, hoparlör, kamera ve ekran paylaşımı kontrollerinin her zaman erişilebilir olmasını sağla.	unchecked	MR-P8			
-D17-08-01	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Düşük veri tüketimi	unchecked	MR-P8 MR-9			
-D17-08-02	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Performans	unchecked	MR-P8 MR-9			
-D17-08-03	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Dengeli	unchecked	MR-P8 MR-9			
-D17-08-04	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Yazılım geliştirme ve metin paylaşımı	unchecked	MR-P8 MR-9			
-D17-08-05	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Film ve video	unchecked	MR-P8 MR-9			
-D17-08-06	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Düşük gecikmeli oyun yayını	unchecked	MR-P8 MR-9			
-D17-08-07	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Yüksek yenileme hızlı yayın	unchecked	MR-P8 MR-9			
-D17-08-08	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	4K profesyonel yayın	unchecked	MR-P8 MR-9			
-D17-08-09	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	8K ultra yüksek çözünürlüklü yayın	unchecked	MR-P8 MR-9			
-D17-08-10	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Özel kullanıcı profili	unchecked	MR-P8 MR-9			
-D17-08-11	Akıllı kalite profilleri	Otomatik kalite yönetimi, kaynak kapasitesini ve izleyicilerin bağlantı koşullarını dikkate alsın. Kalite değişikliklerinde sürekli çözünürlük sıçramalarını önle.	unchecked	MR-P8 MR-9			
-D17-09-01	Gerçek performans ve doğrulama	720p, 1080p, 1440p, 4K ve 8K yayınları desteklenen ortamlarda ölç.	unchecked	MR-P8 MR-8			
-D17-09-02	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Gerçek çözünürlük ve FPS	unchecked	MR-P8 MR-8			
-D17-09-03	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	CPU ve GPU kullanımı	unchecked	MR-P8 MR-8			
-D17-09-04	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	RAM ve VRAM tüketimi	unchecked	MR-P8 MR-8			
-D17-09-05	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Bitrate	unchecked	MR-P8 MR-8			
-D17-09-06	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Kodlama ve çözme süreleri	unchecked	MR-P8 MR-8			
-D17-09-07	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Kare kaybı	unchecked	MR-P8 MR-8			
-D17-09-08	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Uçtan uca gecikme	unchecked	MR-P8 MR-8			
-D17-09-09	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Ses ve görüntü senkronizasyonu	unchecked	MR-P8 MR-8			
-D17-09-10	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Donanımsal hızlandırma durumu	unchecked	MR-P8 MR-8			
-D17-09-11	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Uzun süreli kararlılık	unchecked	MR-P8 MR-8			
-D17-09-12	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Sıcaklık ve güç tüketimi	unchecked	MR-P8 MR-8			
-D17-09-13	Gerçek performans ve doğrulama	Windows, macOS ve Linux üzerinde uygun donanım yollarını doğrula. Gerçek 8K kaynak veya uyumlu donanım bulunmuyorsa bunu açık bir doğrulama engeli olarak kaydet. Sentetik testleri fiziksel donanım kabulüyle karıştırma.	unchecked	MR-P8 MR-8			
-D17-10-01	Mimari ve geliştirme kuralları	Rust + GPUI yerel masaüstü mimarisini koru.	unchecked	MR-14R			
-D17-10-02	Mimari ve geliştirme kuralları	Electron veya gereksiz WebView bağımlılığı ekleme.	unchecked	MR-14R			
-D17-10-03	Mimari ve geliştirme kuralları	Mevcut on temayı, görünüm düzenlerini ve on dil desteğini koru.	unchecked	MR-14R			
-D17-10-04	Mimari ve geliştirme kuralları	Appearance Studio ve Control Center entegrasyonunu tamamla.	unchecked	MR-14R			
-D17-10-05	Mimari ve geliştirme kuralları	E2EE, gizlilik, izinler ve medya güvenliği gereksinimlerini gevşetme.	unchecked	MR-14R			
-D17-10-06	Mimari ve geliştirme kuralları	MEDIA-11 kabul koşullarını koru.	unchecked	MR-14R			
-D17-10-07	Mimari ve geliştirme kuralları	Controller Pass varsayılan olarak kapalı kalmalı.	unchecked	MR-14R			
-D17-10-08	Mimari ve geliştirme kuralları	Mevcut performans hedeflerini koru.	unchecked	MR-14R			
-D17-10-09	Mimari ve geliştirme kuralları	Uyarıları gizleme, testleri kaldırma veya kabul eşiklerini düşürme.	unchecked	MR-14R			
-D17-10-10	Mimari ve geliştirme kuralları	Mevcut geliştirme dalında ilerle.	unchecked	MR-14R			
-D17-10-11	Mimari ve geliştirme kuralları	Büyük ve tutarlı geliştirme paketleri oluştur.	unchecked	MR-14R			
-D17-10-12	Mimari ve geliştirme kuralları	Ara aşamalarda hedefli testler yap; kapsamlı regresyon ve CI işlemlerini paket tamamlandığında gerçekleştir.	unchecked	MR-14R			
-D17-10-13	Mimari ve geliştirme kuralları	Bu yönergeyi ana gereksinim belgelerine ekle.	unchecked	MR-14R			
-D17-10-14	Mimari ve geliştirme kuralları	Önceki ve sonraki gerçek ekran görüntülerini, ölçümleri, test sonuçlarını ve kod değişikliklerini raporla.	unchecked	MR-14R			
-D17-10-15	Mimari ve geliştirme kuralları	Bu paket tamamlandığında durma. Önceden verilen bütün Bridge geliştirme yönergelerine ve P7–P10 yol haritasına devam et.	unchecked	MR-14R			
-D17-10-16	Mimari ve geliştirme kuralları	Hedefimiz düşük donanımlı bilgisayarlarda verimli çalışan, güçlü donanımlarda ise 4K, 8K ve yüksek FPS yayın kapasitesinden yararlanabilen profesyonel bir iletişim platformudur.	unchecked	MR-14R			
-D17-10-17	Mimari ve geliştirme kuralları	İlerleme raporlarını Türkçe sun.	unchecked	MR-14R			
+D17-01-01	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	360p — 640 × 360	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	Offered where the source is at least that large and this computer encodes it; nothing is made larger.
+D17-01-02	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	480p — 854 × 480	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	Offered where the source is at least that large and this computer encodes it; nothing is made larger.
+D17-01-03	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	720p — 1280 × 720	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	Offered where the source is at least that large and this computer encodes it; nothing is made larger.
+D17-01-04	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	1080p — 1920 × 1080	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	Offered where the source is at least that large and this computer encodes it; nothing is made larger.
+D17-01-05	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	1440p (QHD) — 2560 × 1440	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	Offered where the source is at least that large and this computer encodes it; nothing is made larger.
+D17-01-06	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	2160p (4K) — 3840 × 2160	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	Offered where the source is at least that large and this computer encodes it; nothing is made larger.
+D17-01-07	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	4320p (8K) — 7680 × 4320	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	Offered where the source is at least that large and this computer encodes it; nothing is made larger.
+D17-01-08	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	Kaynağın doğal çözünürlüğü	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs	prototypes/gpui-client/app/src/media/size.rs	
+D17-01-09	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	Özel çözünürlük	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share/settings.rs		A height of their own, 144 to 4320.
+D17-01-10	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki yayın çözünürlüklerini destekle	Ultrawide ve standart dışı ekran oranları	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs	prototypes/gpui-client/app/src/media/size.rs	The long side may be up to 32:9 of the short one.
+D17-01-11	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	15 FPS	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	15, 24, 30, 48, 60, 90, 120, 144, 240, 360 and 480, where the source and this computer manage them.
+D17-01-12	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	24 FPS	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	15, 24, 30, 48, 60, 90, 120, 144, 240, 360 and 480, where the source and this computer manage them.
+D17-01-13	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	30 FPS	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	15, 24, 30, 48, 60, 90, 120, 144, 240, 360 and 480, where the source and this computer manage them.
+D17-01-14	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	48 FPS	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	15, 24, 30, 48, 60, 90, 120, 144, 240, 360 and 480, where the source and this computer manage them.
+D17-01-15	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	60 FPS	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	15, 24, 30, 48, 60, 90, 120, 144, 240, 360 and 480, where the source and this computer manage them.
+D17-01-16	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	90 FPS	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	15, 24, 30, 48, 60, 90, 120, 144, 240, 360 and 480, where the source and this computer manage them.
+D17-01-17	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	120 FPS	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	15, 24, 30, 48, 60, 90, 120, 144, 240, 360 and 480, where the source and this computer manage them.
+D17-01-18	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	144 FPS	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	15, 24, 30, 48, 60, 90, 120, 144, 240, 360 and 480, where the source and this computer manage them.
+D17-01-19	Gelişmiş çözünürlük ve FPS desteği / Aşağıdaki FPS seçeneklerini donanım, codec ve ağ kapasitesine göre desteklemeyi hedefle	240 FPS	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	15, 24, 30, 48, 60, 90, 120, 144, 240, 360 and 480, where the source and this computer manage them.
+D17-01-20	Gelişmiş çözünürlük ve FPS desteği	Her çözünürlük ve FPS kombinasyonunun desteklenmesi zorunlu değildir. Donanımın gerçek kapasitesini algıla ve desteklenmeyen kombinasyonları gerekçesiyle devre dışı bırak.	rule	MR-P8	prototypes/gpui-client/app/src/media/size.rs		
+D17-01-21	Gelişmiş çözünürlük ve FPS desteği	4K ve 8K desteği yalnızca arayüzde bir seçenek olarak kalmasın. Yakalama, kodlama, ağ aktarımı, çözme ve görüntüleme zincirinin tamamını doğrula.	partial	MR-P8	prototypes/gpui-client/app/src/media/size.rs		Capture, encoding and sending take these sizes; real 4K and 8K sharing is not measured.
+D17-01-22	Gelişmiş çözünürlük ve FPS desteği	Düşük çözünürlüklü bir kaynağı yapay olarak büyüterek gerçek 8K yayın olarak gösterme.	tested	MR-P8	prototypes/gpui-client/app/src/media/size.rs	prototypes/gpui-client/app/src/media/size.rs	Nothing is made larger than the source.
+D17-02-01	Yüksek çözünürlüklü yayın optimizasyonu	Donanımsal video kodlama ve çözme kullan.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/speeds.rs prototypes/gpui-client/bridge-voice/src/video/videotoolbox.rs		Encoding speed is measured once; software VP8 is the fallback. Same as D14-04-05.
+D17-02-02	Yüksek çözünürlüklü yayın optimizasyonu	AV1, HEVC, H.264, VP9 ve VP8 seçeneklerini uyumluluk, lisans, performans ve gecikme açısından değerlendir.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/codec.rs	prototypes/gpui-client/bridge-voice/src/video/codec.rs	VP8 and H.264; VP9 and AV1 not evaluated. Same as D14-04-07.
+D17-02-03	Yüksek çözünürlüklü yayın optimizasyonu	Zero-copy veya minimum kopyalama kullanan GPU yüzeylerini tercih et.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		One conversion per frame; not zero-copy. Same as D14-04-06.
+D17-02-04	Yüksek çözünürlüklü yayın optimizasyonu	HDR10, 10-bit renk ve SDR dönüşümünü desteklenen donanımlarda değerlendir.	none	MR-P8			
+D17-02-05	Yüksek çözünürlüklü yayın optimizasyonu	Dinamik bitrate, çözünürlük ve FPS yönetimi uygula.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/congestion.mjs	Same as D13-08-01.
+D17-02-06	Yüksek çözünürlüklü yayın optimizasyonu	VRAM, RAM, CPU, GPU ve ağ kullanımını sınırlandır.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/video/speeds.rs		Follows the network and the measured encoder; not CPU, GPU or RAM. Same as D14-02-06.
+D17-02-07	Yüksek çözünürlüklü yayın optimizasyonu	Yüksek çözünürlüklü yayınlarda ses kalitesini ve bağlantı kararlılığını koru.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/audio-cost.mjs	No audio cost from 300 kbit/s up; one remains at 150 kbit/s. Same as D13-08-12.
+D17-02-08	Yüksek çözünürlüklü yayın optimizasyonu	Küçük önizlemelerde gereksiz yere 4K veya 8K çözme işlemi yapma.	implemented	MR-P8	prototypes/gpui-client/app/src/video/mod.rs server/socket/handlers/mediasoup/index.ts		Small tiles ask for a lower layer (sfu:set-preferred-layer). Same as D14-02-05.
+D17-02-09	Yüksek çözünürlüklü yayın optimizasyonu	Yüksek çözünürlüğü yalnızca ihtiyaç duyan izleyicilere uygun katman veya akış üzerinden gönder.	tested	MR-P8	server/socket/handlers/mediasoup/encodings.ts	server/tests/mediasoup-encodings.test.ts	Simulcast for cameras, a single SVC encoding where asked. Same as D13-06-05.
+D17-02-10	Yüksek çözünürlüklü yayın optimizasyonu	Desteklenmeyen donanımlarda güvenli fallback kullan.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/coder.rs prototypes/gpui-client/bridge-voice/src/video/speeds.rs		VP8 in software when there is no chip. Same as D13-05-19.
+D17-02-11	Yüksek çözünürlüklü yayın optimizasyonu	Büyük kare boyutları için taşma, bellek tüketimi ve kaynak tüketimi saldırılarına karşı güvenlik sınırları uygula.	tested	MR-P8	prototypes/gpui-client/bridge-voice/src/video/frame.rs	prototypes/gpui-client/bridge-voice/src/video/frame.rs	Frame size and area are bounded (MOST_SIDE, MOST_AREA).
+D17-03-01	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Kaynak seçim ekranındaki gereksiz boşlukları azalt.	tested	MR-P8	prototypes/gpui-client/app/src/ui/share.rs	prototypes/gpui-client/app/src/ui/share.rs	The picker groups sources by kind with pictures.
+D17-03-02	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Kaynak listesi ile önizleme panelinin genişliğini dinamik ve ayarlanabilir yap.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share.rs		The border between list and picture is dragged.
+D17-03-03	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Pencere boyutuna göre kaynak kartlarının sayısını otomatik ayarla.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share.rs		As many choices stand side by side as fit.
+D17-03-04	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Uzun uygulama ve pencere isimlerini iki satır ve tooltip ile göster.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share.rs		Names are shortened to fit.
+D17-03-05	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Uygulama simgelerinin, kaynak isimlerinin ve çözünürlük bilgilerinin hizasını düzelt.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share.rs		Program icons beside sources.
+D17-03-06	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Dar pencerelerde sekmelerin düzensiz şekilde alt satıra geçmesini önle.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share.rs		Tabs fold into a menu where there is no room.
+D17-03-07	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Gerektiğinde erişilebilir bir açılır sekme menüsü kullan.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share.rs		The list scrolls.
+D17-03-08	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Arama kutusunun her pencere boyutunda kullanılabilir kalmasını sağla.	partial	MR-P8	prototypes/gpui-client/app/src/ui/share.rs		No search box among sources.
+D17-03-09	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Paylaşım başlatma ve iptal düğmelerini görünür tut.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share.rs		Share and cancel stay at the bottom.
+D17-03-10	Ekran paylaşımı seçim arayüzü / Son ekran görüntülerinde görülen arayüzü iyileştir	Kaynak seçilmediğinde sağ paneldeki boş alanı daha işlevsel kullan.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share.rs		A note stands where nothing is chosen yet.
+D17-04-01	Yayın ayarları paneli	Sağ taraftaki ayarları daha kompakt ve mantıksal gruplara ayır.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share/settings.rs		Settings in groups.
+D17-04-02	Yayın ayarları paneli	Çözünürlük, FPS, codec, bitrate, ses ve gizlilik seçeneklerini düzenle.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share/settings.rs		Size, rate, bit rate, codec, sound and what stays out.
+D17-04-03	Yayın ayarları paneli	Basit ve gelişmiş ayarlar arasında geçiş ekle.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share/settings.rs		Simple and advanced.
+D17-04-04	Yayın ayarları paneli	4K ve 8K seçenekleri için tahmini bant genişliği ve donanım gereksinimlerini göster.	tested	MR-P8	prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	What a choice wants of the line and of this computer is shown.
+D17-04-05	Yayın ayarları paneli	Ölçülen ve tahmin edilen değerleri birbirinden ayır.	partial	MR-P8	prototypes/gpui-client/app/src/ui/share/settings.rs		What is planned is shown before; what is measured is in the control center.
+D17-04-06	Yayın ayarları paneli	Desteklenmeyen ayarların neden kullanılamadığını açıkla.	tested	MR-P8	prototypes/gpui-client/app/src/ui/share/settings.rs	prototypes/gpui-client/app/src/media/size.rs	Every choice that is not possible says why.
+D17-04-07	Yayın ayarları paneli	Kullanıcının son yayın tercihlerini kaydet.	tested	MR-P8	prototypes/gpui-client/app/src/ui/share/settings.rs prototypes/gpui-client/app/src/media/mod.rs	prototypes/gpui-client/app/src/media/size.rs	Remembered on this computer.
+D17-04-08	Yayın ayarları paneli	Yayın sırasında kalite değiştirildiğinde gereksiz bağlantı kesintilerini önle.	partial	MR-P8	prototypes/gpui-client/app/src/ui/share/settings.rs		Quality changes retune the encoder; not checked for gaps.
+D17-05-01	Gelişmiş bölgesel ekran paylaşımı	Bölge seçim önizlemesini büyütülebilir yap.	tested	MR-P8	prototypes/gpui-client/app/src/ui/share/part.rs	prototypes/gpui-client/app/src/ui/share/part.rs	The part can be shown large.
+D17-05-02	Gelişmiş bölgesel ekran paylaşımı	Fareyle sürükleyerek bölge seçimini destekle.	tested	MR-P8	prototypes/gpui-client/app/src/ui/share/part.rs	prototypes/gpui-client/app/src/ui/share/part.rs	Drawn with the mouse.
+D17-05-03	Gelişmiş bölgesel ekran paylaşımı	Seçilen alanın kenarlarından yeniden boyutlandırılmasını sağla.	tested	MR-P8	prototypes/gpui-client/app/src/ui/share/part.rs	prototypes/gpui-client/app/src/ui/share/part.rs	Taken by its edges and corners.
+D17-05-04	Gelişmiş bölgesel ekran paylaşımı	Seçim koordinatlarının doğrudan girilebilmesini destekle.	tested	MR-P8	prototypes/gpui-client/app/src/ui/share/part.rs	prototypes/gpui-client/app/src/ui/share/part.rs	Set by the pixel.
+D17-05-05	Gelişmiş bölgesel ekran paylaşımı	Sol, sağ, üst ve alt yarım ekran seçenekleri ekle.	tested	MR-P8	prototypes/gpui-client/app/src/ui/share/part.rs	prototypes/gpui-client/app/src/ui/share/part.rs	Halves.
+D17-05-06	Gelişmiş bölgesel ekran paylaşımı	Çeyrek ekran ve özel bölge seçenekleri sun.	tested	MR-P8	prototypes/gpui-client/app/src/ui/share/part.rs	prototypes/gpui-client/app/src/ui/share/part.rs	Quarters and shapes of their own.
+D17-05-07	Gelişmiş bölgesel ekran paylaşımı	Seçilen alanın gerçek piksel çözünürlüğünü göster.	tested	MR-P8	prototypes/gpui-client/app/src/ui/share/part.rs	prototypes/gpui-client/app/src/ui/share/part.rs	The size in pixels is shown.
+D17-05-08	Gelişmiş bölgesel ekran paylaşımı	HiDPI, farklı DPI değerleri ve çoklu monitör koordinatlarını doğru hesapla.	partial	MR-P8	prototypes/gpui-client/app/src/ui/share/part.rs	prototypes/gpui-client/app/src/ui/share/part.rs	Parts are in the picture's own pixels; not checked on mixed scaling.
+D17-05-09	Gelişmiş bölgesel ekran paylaşımı	Seçilen bölgenin dışındaki özel bilgilerin hiçbir karede yayınlanmamasını doğrula.	partial	MR-P8	prototypes/gpui-client/app/src/ui/share/part.rs		The part is cut before encoding; not checked frame by frame on real screens.
+D17-06-01	Aktif yayın kontrol paneli	Yayın durumunu daha okunabilir hale getir.	tested	MR-P8	prototypes/gpui-client/app/src/ui/share/strip.rs	prototypes/gpui-client/app/src/ui/share/strip.rs	The strip in the voice card.
+D17-06-02	Aktif yayın kontrol paneli	Gerçek çözünürlük, FPS ve bağlantı kalitesini göster.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share/strip.rs		Connection quality as good, fair or poor.
+D17-06-03	Aktif yayın kontrol paneli	Duraklatma, devam ettirme, kaynak değiştirme ve durdurma düğmelerini belirginleştir.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share/strip.rs		Pause, resume, change and stop.
+D17-06-04	Aktif yayın kontrol paneli	Yayın ayarlarına hızlı erişim sağla.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share/strip.rs		Change opens the settings.
+D17-06-05	Aktif yayın kontrol paneli	Kamera ve ekran paylaşımı eşzamanlı çalışırken durumlarını ayrı ayrı göster.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share/strip.rs		Camera and screen each have their own line.
+D17-06-06	Aktif yayın kontrol paneli	Yayının duraklatıldığı veya bağlantısının kesildiği durumları açıkça belirt.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share/strip.rs		Paused is said.
+D17-06-07	Aktif yayın kontrol paneli	Yayın durdurulduğunda ilgili bütün kaynakları serbest bırak.	implemented	MR-P8	prototypes/gpui-client/app/src/ui/share/strip.rs		Stopping ends capture and encoding.
+D17-07-01	Ses kanalı ve katılımcı paneli	Yayın kontrollerinin katılımcı listesini sıkıştırmasını önle.	partial	MR-P8	prototypes/gpui-client/app/src/ui/room.rs		Not checked at every height.
+D17-07-02	Ses kanalı ve katılımcı paneli	Ayarlanabilir panel yüksekliği ekle.	partial	MR-P8	prototypes/gpui-client/app/src/ui/room.rs		No adjustable height for the voice panel.
+D17-07-03	Ses kanalı ve katılımcı paneli	Katılımcı listesinin bağımsız kaydırılabilmesini sağla.	partial	MR-P8	prototypes/gpui-client/app/src/ui/room.rs		Not checked.
+D17-07-04	Ses kanalı ve katılımcı paneli	Büyük katılımcı listelerinde sanallaştırma kullan.	partial	MR-P8	prototypes/gpui-client/app/src/ui/room.rs		The member list has paged rows; the voice list is not virtualized.
+D17-07-05	Ses kanalı ve katılımcı paneli	Dar pencerelerde kompakt ses kontrol paneli oluştur.	partial	MR-P8	prototypes/gpui-client/app/src/ui/room.rs		Not checked in narrow windows.
+D17-07-06	Ses kanalı ve katılımcı paneli	Mikrofon, hoparlör, kamera ve ekran paylaşımı kontrollerinin her zaman erişilebilir olmasını sağla.	partial	MR-P8	prototypes/gpui-client/app/src/ui/room.rs		The controls stay at the bottom of the room.
+D17-08-01	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Düşük veri tüketimi	implemented	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/share/settings.rs		A saving profile; sound also goes first on narrow links. Same as D14-05-06.
+D17-08-02	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Performans	implemented	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/share/settings.rs		Saving, performance, balanced and highest profiles, plus the best this computer manages. Same as D14-05-07.
+D17-08-03	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Dengeli	implemented	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/share/settings.rs		Saving, performance, balanced and highest profiles, plus the best this computer manages. Same as D14-05-07.
+D17-08-04	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Yazılım geliştirme ve metin paylaşımı	implemented	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/share/settings.rs		A profile for text, at the size of the source. Same as D14-05-04.
+D17-08-05	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Film ve video	implemented	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/share/settings.rs		A profile for films. Same as D14-05-05.
+D17-08-06	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Düşük gecikmeli oyun yayını	implemented	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/share/settings.rs		A profile for games, 1080p at 60. Same as D14-05-03.
+D17-08-07	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Yüksek yenileme hızlı yayın	implemented	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/share/settings.rs		The fast profile at 120 a second.
+D17-08-08	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	4K profesyonel yayın	implemented	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/share/settings.rs		4K at 30.
+D17-08-09	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	8K ultra yüksek çözünürlüklü yayın	implemented	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/share/settings.rs		8K at 30, where the source and computer allow.
+D17-08-10	Akıllı kalite profilleri / Mevcut kalite profillerini geliştir ve aşağıdaki kullanım senaryolarını destekle	Özel kullanıcı profili	implemented	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/share/settings.rs		A profile of their own. Same as D16-04-06.
+D17-08-11	Akıllı kalite profilleri	Otomatik kalite yönetimi, kaynak kapasitesini ve izleyicilerin bağlantı koşullarını dikkate alsın. Kalite değişikliklerinde sürekli çözünürlük sıçramalarını önle.	partial	MR-P8 MR-9	prototypes/gpui-client/bridge-voice/src/video/speeds.rs		Follows the network and the measured encoder; not CPU, GPU or RAM. Same as D14-02-06.
+D17-09-01	Gerçek performans ve doğrulama	720p, 1080p, 1440p, 4K ve 8K yayınları desteklenen ortamlarda ölç.	partial	MR-P8 MR-8	prototypes/gpui-client/app/src/media/size.rs		Capture, encoding and sending take these sizes; real 4K and 8K sharing is not measured. Same as D17-01-21.
+D17-09-02	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Gerçek çözünürlük ve FPS	live	MR-P8 MR-8	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Frames per second as received. Same as D14-06-02.
+D17-09-03	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	CPU ve GPU kullanımı	partial	MR-P8 MR-8	prototypes/gpui-client/app/src/ui/vitals.rs		Processor and memory; no GPU or VRAM. Same as D14-06-09.
+D17-09-04	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	RAM ve VRAM tüketimi	partial	MR-P8 MR-8	prototypes/gpui-client/app/src/ui/vitals.rs		Processor and memory; no GPU or VRAM. Same as D14-06-09.
+D17-09-05	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Bitrate	live	MR-P8 MR-8	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Bit rate per stream. Same as D14-06-03.
+D17-09-06	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Kodlama ve çözme süreleri	tested	MR-P8 MR-8	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Encoding and decoding time per picture. Same as D14-06-05.
+D17-09-07	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Kare kaybı	tested	MR-P8 MR-8	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Pictures left out. Same as D14-06-06.
+D17-09-08	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Uçtan uca gecikme	none	MR-P8 MR-8			
+D17-09-09	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Ses ve görüntü senkronizasyonu	partial	MR-P8 MR-8	docs/MEDIA_RELIABILITY.md		Not measured. Same as D13-08-10.
+D17-09-10	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Donanımsal hızlandırma durumu	tested	MR-P8 MR-8	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	Hardware for H.264 (VideoToolbox), software for VP8. Same as D14-06-08.
+D17-09-11	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Uzun süreli kararlılık	live	MR-P8 MR-8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/soak.mjs	Same as D14-09-09.
+D17-09-12	Gerçek performans ve doğrulama / Her senaryoda aşağıdaki değerleri raporla	Sıcaklık ve güç tüketimi	physical	MR-P8 MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md). Same as D13-11-22.
+D17-09-13	Gerçek performans ve doğrulama	Windows, macOS ve Linux üzerinde uygun donanım yollarını doğrula. Gerçek 8K kaynak veya uyumlu donanım bulunmuyorsa bunu açık bir doğrulama engeli olarak kaydet. Sentetik testleri fiziksel donanım kabulüyle karıştırma.	physical	MR-P8 MR-8	docs/acceptance/PLATFORM-MATRIX.md		Needs real 4K and 8K sources and the hardware for them.
+D17-10-01	Mimari ve geliştirme kuralları	Rust + GPUI yerel masaüstü mimarisini koru.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D17-10-02	Mimari ve geliştirme kuralları	Electron veya gereksiz WebView bağımlılığı ekleme.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D17-10-03	Mimari ve geliştirme kuralları	Mevcut on temayı, görünüm düzenlerini ve on dil desteğini koru.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D17-10-04	Mimari ve geliştirme kuralları	Appearance Studio ve Control Center entegrasyonunu tamamla.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D17-10-05	Mimari ve geliştirme kuralları	E2EE, gizlilik, izinler ve medya güvenliği gereksinimlerini gevşetme.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D17-10-06	Mimari ve geliştirme kuralları	MEDIA-11 kabul koşullarını koru.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D17-10-07	Mimari ve geliştirme kuralları	Controller Pass varsayılan olarak kapalı kalmalı.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D17-10-08	Mimari ve geliştirme kuralları	Mevcut performans hedeflerini koru.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D17-10-09	Mimari ve geliştirme kuralları	Uyarıları gizleme, testleri kaldırma veya kabul eşiklerini düşürme.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D17-10-10	Mimari ve geliştirme kuralları	Mevcut geliştirme dalında ilerle.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D17-10-11	Mimari ve geliştirme kuralları	Büyük ve tutarlı geliştirme paketleri oluştur.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D17-10-12	Mimari ve geliştirme kuralları	Ara aşamalarda hedefli testler yap; kapsamlı regresyon ve CI işlemlerini paket tamamlandığında gerçekleştir.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D17-10-13	Mimari ve geliştirme kuralları	Bu yönergeyi ana gereksinim belgelerine ekle.	implemented	MR-14R	docs/MASTER-DIRECTIVES.md docs/requirements/REGISTER.tsv		
+D17-10-14	Mimari ve geliştirme kuralları	Önceki ve sonraki gerçek ekran görüntülerini, ölçümleri, test sonuçlarını ve kod değişikliklerini raporla.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D17-10-15	Mimari ve geliştirme kuralları	Bu paket tamamlandığında durma. Önceden verilen bütün Bridge geliştirme yönergelerine ve P7–P10 yol haritasına devam et.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D17-10-16	Mimari ve geliştirme kuralları	Hedefimiz düşük donanımlı bilgisayarlarda verimli çalışan, güçlü donanımlarda ise 4K, 8K ve yüksek FPS yayın kapasitesinden yararlanabilen profesyonel bir iletişim platformudur.	context	MR-14R			
+D17-10-17	Mimari ve geliştirme kuralları	İlerleme raporlarını Türkçe sun.	rule	MR-14R	docs/DEVELOPMENT-HANDOFF.md		
 D18-01-01	Dinamik panel yerleşimi	Tek ekran veya az sayıda kaynak bulunduğunda sol panelin gereksiz boş alan kaplamasını önle.	unchecked	MR-P8 MR-6U			
 D18-01-02	Dinamik panel yerleşimi	Kaynak sayısına ve pencere genişliğine göre panel boyutlarını otomatik ayarla.	unchecked	MR-P8 MR-6U			
 D18-01-03	Dinamik panel yerleşimi	Sol ve sağ panel arasındaki sınırı sürükleyerek değiştirme desteği ekle.	unchecked	MR-P8 MR-6U			
