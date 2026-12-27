@@ -1029,24 +1029,24 @@ D10-39-20	Infrastructure and operations / Complete	Safe deployment.	implemented	
 D10-39-21	Infrastructure and operations / Complete	Rollback.	tested	MR-14I	docs/RUNBOOK-ROLLBACK.md server/scripts/verify-migration-rollback.js	scripts/release-integrity.test.js	every migration has a checked way back (verify-migration-rollback.js --ordered)
 D10-39-22	Infrastructure and operations / Complete	Supply-chain security.	tested	MR-14I	scripts/dependency-advisory-floor.test.js	scripts/dependency-advisory-floor.test.js	locked dependencies, a floor of patched versions, and the security audit job of CI; no signed provenance of builds yet (D10-30-35)
 D10-39-23	Infrastructure and operations	Perform load tests only against authorized environments.	rule	MR-14I			
-D10-40-01	Developer ecosystem / Complete	Public developer portal.	unchecked	MR-15D			
-D10-40-02	Developer ecosystem / Complete	Rust SDK.	unchecked	MR-15D			
-D10-40-03	Developer ecosystem / Complete	TypeScript SDK.	unchecked	MR-15D			
-D10-40-04	Developer ecosystem / Complete	Bot SDK.	unchecked	MR-15D-03			
-D10-40-05	Developer ecosystem / Complete	Game SDK.	unchecked	MR-5P-09 MR-15D-04			
-D10-40-06	Developer ecosystem / Complete	Plugin SDK.	unchecked	MR-15D-05			
-D10-40-07	Developer ecosystem / Complete	Webhooks.	unchecked	MR-15D-06			
-D10-40-08	Developer ecosystem / Complete	API documentation.	unchecked	MR-15D			
-D10-40-09	Developer ecosystem / Complete	API versioning.	unchecked	MR-15D-07			
-D10-40-10	Developer ecosystem / Complete	Permission scopes.	unchecked	MR-15D-08			
-D10-40-11	Developer ecosystem / Complete	Rate limits.	unchecked	MR-15D			
-D10-40-12	Developer ecosystem / Complete	Developer examples.	unchecked	MR-15D-09			
-D10-40-13	Developer ecosystem / Complete	Sandbox environments.	unchecked	MR-15D			
-D10-40-14	Developer ecosystem / Complete	Package signing.	unchecked	MR-15D			
-D10-40-15	Developer ecosystem / Complete	Revocation.	unchecked	MR-15D			
-D10-40-16	Developer ecosystem / Complete	Compatibility testing.	unchecked	MR-15D			
-D10-40-17	Developer ecosystem / Complete	Marketplace foundations.	unchecked	MR-15D-11			
-D10-40-18	Developer ecosystem	Maintain secure defaults and clear developer documentation.	unchecked	MR-15D			
+D10-40-01	Developer ecosystem / Complete	Public developer portal.	none	MR-15D			there is no public developer portal; the API is described in docs/api/openapi.yaml and server/generated/openapi.json
+D10-40-02	Developer ecosystem / Complete	Rust SDK.	none	MR-15D			no Rust SDK for others: rust/ holds the clients' own crates (bridge-net is not published or documented for outside use)
+D10-40-03	Developer ecosystem / Complete	TypeScript SDK.	partial	MR-15D	bot-sdk/src	bot-sdk/tests/sdk.test.ts	the bot SDK is TypeScript; there is no general TypeScript SDK for the API beyond it
+D10-40-04	Developer ecosystem / Complete	Bot SDK.	tested	MR-15D-03	bot-sdk/src server/routes/bots.ts	bot-sdk/tests/sdk.test.ts server/tests/bot-scopes.test.ts	with an example (bot-sdk/examples/welcomebot)
+D10-40-05	Developer ecosystem / Complete	Game SDK.	tested	MR-5P-09 MR-15D-04	server/routes/gameSdk.ts	server/tests/game-sdk.test.ts server/tests/game-sdk-repository.test.ts	the server side of games made by others; no packaged SDK for their authors
+D10-40-06	Developer ecosystem / Complete	Plugin SDK.	tested	MR-15D-05	plugins/loader.ts plugins/lifecycle.ts plugins/registry.ts	server/tests/plugin-loader-behavior.test.ts server/tests/plugin-registry-isolation.test.ts server/tests/plugin-production-contract.test.ts	plugins run in a sandbox with no direct database; documented in plugins/README.md (Turkish only)
+D10-40-07	Developer ecosystem / Complete	Webhooks.	tested	MR-15D-06	server/routes/webhooks.ts	server/tests/webhooks.test.ts server/tests/webhook-signature.test.ts server/tests/outgoingWebhooks.test.ts server/tests/outgoing-webhook-durability.test.ts	incoming and signed outgoing webhooks, kept until delivered
+D10-40-08	Developer ecosystem / Complete	API documentation.	tested	MR-15D	docs/api/openapi.yaml	scripts/release-integrity.test.js	an OpenAPI document that a release gate keeps equal to the routes; not published as a site
+D10-40-09	Developer ecosystem / Complete	API versioning.	partial	MR-15D-07	plugins/loader.ts	server/tests/plugin-api-version.test.ts	plugins state the API version they need; the HTTP API itself has no versions
+D10-40-10	Developer ecosystem / Complete	Permission scopes.	tested	MR-15D-08	server/routes/bots.ts	server/tests/bot-scopes.test.ts server/tests/media-token-scope.test.ts	
+D10-40-11	Developer ecosystem / Complete	Rate limits.	tested	MR-15D	server/middleware/rateLimit.ts	server/tests/botRateLimit.test.ts server/tests/global-ratelimit-identity.test.ts	
+D10-40-12	Developer ecosystem / Complete	Developer examples.	implemented	MR-15D-09	bot-sdk/examples/welcomebot plugins/welcome-bot plugins/auto-role		two plugins and one bot; not run as tests of their own
+D10-40-13	Developer ecosystem / Complete	Sandbox environments.	none	MR-15D			no sandbox environment for developers; the self-hosting install (install.sh) is the nearest thing
+D10-40-14	Developer ecosystem / Complete	Package signing.	tested	MR-15D	scripts/marketplace/package.mjs server/routes/marketplace.ts	scripts/marketplace-package.test.js server/tests/marketplace-package.test.ts	publishers sign packages with a key of their own; the server checks it
+D10-40-15	Developer ecosystem / Complete	Revocation.	tested	MR-15D	server/routes/marketplace.ts	server/tests/marketplace-package.test.ts	a marketplace package can be revoked; publishing to the marketplace stays the owner's
+D10-40-16	Developer ecosystem / Complete	Compatibility testing.	partial	MR-15D	plugins/loader.ts	server/tests/plugin-api-version.test.ts	a plugin that needs another API version is refused; no matrix of versions is tested
+D10-40-17	Developer ecosystem / Complete	Marketplace foundations.	partial	MR-15D-11	server/routes/marketplace.ts scripts/marketplace/package.mjs	server/tests/marketplace-package.test.ts	signed packages and their review exist; payments and publishing wait for the owner
+D10-40-18	Developer ecosystem	Maintain secure defaults and clear developer documentation.	rule	MR-15D			
 D10-41-01	Economics and sustainability / Preserve adjustable cost models for	100 users.	unchecked	MR-15C-01			
 D10-41-02	Economics and sustainability / Preserve adjustable cost models for	1,000 users.	unchecked	MR-15C-02			
 D10-41-03	Economics and sustainability / Preserve adjustable cost models for	10,000 users.	unchecked	MR-15C-03			
