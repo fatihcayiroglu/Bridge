@@ -875,6 +875,45 @@ impl Api {
         .await
     }
 
+    /// `POST /servers/:serverId/voice/:channelId/members/:userId/mute` — mute someone for everyone in a
+    /// call, or lift it. The server checks MUTE_MEMBERS in that channel and the rank.
+    pub async fn moderation_voice_mute(
+        &self,
+        token: &str,
+        server_id: &str,
+        channel_id: &str,
+        user_id: &str,
+        muted: bool,
+    ) -> Result<ModerationActionResult> {
+        let path = format!(
+            "/servers/{}/voice/{}/members/{}/mute",
+            crate::rest::url_encode(server_id),
+            crate::rest::url_encode(channel_id),
+            crate::rest::url_encode(user_id),
+        );
+        let body = serde_json::json!({ "muted": muted });
+        self.mutate(Method::POST, &path, token, body).await
+    }
+
+    /// `POST /servers/:serverId/voice/:channelId/members/:userId/remove` — end someone's place in a
+    /// call. They may join again. The server checks MOVE_MEMBERS in that channel and the rank.
+    pub async fn moderation_voice_remove(
+        &self,
+        token: &str,
+        server_id: &str,
+        channel_id: &str,
+        user_id: &str,
+    ) -> Result<ModerationActionResult> {
+        let path = format!(
+            "/servers/{}/voice/{}/members/{}/remove",
+            crate::rest::url_encode(server_id),
+            crate::rest::url_encode(channel_id),
+            crate::rest::url_encode(user_id),
+        );
+        self.mutate(Method::POST, &path, token, serde_json::json!({}))
+            .await
+    }
+
     /// `GET /servers/:serverId/bans` — ban list.
     pub async fn moderation_bans(&self, token: &str, server_id: &str) -> Result<Vec<BanEntry>> {
         let path = format!("/servers/{}/bans", crate::rest::url_encode(server_id));

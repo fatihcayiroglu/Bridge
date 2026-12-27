@@ -233,6 +233,21 @@ pub enum Cmd {
         reason: String,
         generation: u64,
     },
+    /// Mute someone for everyone in a call, or lift it.
+    VoiceMute {
+        server_id: String,
+        channel_id: String,
+        user_id: String,
+        muted: bool,
+        generation: u64,
+    },
+    /// End someone's place in a call.
+    VoiceRemove {
+        server_id: String,
+        channel_id: String,
+        user_id: String,
+        generation: u64,
+    },
     /// Load ban list for a server.
     LoadBans { server_id: String, generation: u64 },
     /// Ban a member.
@@ -771,6 +786,9 @@ pub(crate) fn action_name(action: &str) -> &'static str {
         "unban" => Msg::UnbanMember,
         "assign_role" => Msg::ModerationAssignRole,
         "remove_role" => Msg::ModerationRemoveRole,
+        "voice_mute" => Msg::VoiceMuteForAll,
+        "voice_unmute" => Msg::VoiceUnmuteForAll,
+        "voice_remove" => Msg::VoiceRemoveFromCall,
         _ => Msg::Moderation,
     })
 }
@@ -906,6 +924,47 @@ impl crate::state::AppState {
             reason: reason.to_string(),
             generation,
         })]
+    }
+
+    /// Mute someone in the call this person is in, for everyone, or lift it. The server decides.
+    pub fn voice_mute(&mut self, user_id: &str, muted: bool) -> Vec<Command> {
+        let (Some(server_id), Some(channel_id)) =
+            (self.selected_server.clone(), self.voice_channel_id())
+        else {
+            return vec![];
+        };
+        vec![m(Cmd::VoiceMute {
+            server_id,
+            channel_id,
+            user_id: user_id.to_string(),
+            muted,
+            generation: next_generation(),
+        })]
+    }
+
+    /// Remove someone from the call this person is in. They may join again.
+    pub fn voice_remove(&mut self, user_id: &str) -> Vec<Command> {
+        let (Some(server_id), Some(channel_id)) =
+            (self.selected_server.clone(), self.voice_channel_id())
+        else {
+            return vec![];
+        };
+        vec![m(Cmd::VoiceRemove {
+            server_id,
+            channel_id,
+            user_id: user_id.to_string(),
+            generation: next_generation(),
+        })]
+    }
+
+    fn voice_channel_id(&self) -> Option<String> {
+        let voice = self.voice.as_ref()?;
+        let here = self.selected_server.as_deref()?;
+        // The call has to be in the community on screen, whose permissions are known.
+        let of = self.channels.get(here)?;
+        of.iter()
+            .any(|c| c.id == voice.channel_id)
+            .then(|| voice.channel_id.clone())
     }
 
     /// Load the ban list for a server.
@@ -2422,6 +2481,68 @@ mod tests {
             assert_eq!(commands.len(), reads, "{action}");
         }
         assert_eq!(s.moderation.unwrap().last_action_error, None);
+    }
+
+    #[test]
+    fn a_moderator_mutes_or_removes_somebody_in_the_call_they_are_in() {
+        use crate::state::{NetEvent, VoicePhase, VoiceUi};
+        let mut s = AppState::default();
+        s.me = Some(
+            serde_json::from_value(serde_json::json!({"_id": "u1", "username": "u1"})).unwrap(),
+        );
+        s.selected_server = Some("s1".into());
+        assert!(s.voice_mute("u2", true).is_empty(), "not in a call");
+        let channels =
+            serde_json::json!([{"_id": "v1", "serverId": "s1", "name": "lobi", "type": "voice"}]);
+        s.channels
+            .insert("s1".into(), serde_json::from_value(channels).unwrap());
+        s.voice = Some(VoiceUi {
+            channel_id: "v1".into(),
+            phase: VoicePhase::Connected,
+            sent_frames: 0,
+            peers: 1,
+            received_rtp: 0,
+            lost_rtp: 0,
+        });
+        assert!(
+            !s.mutes_members() && !s.moves_members(),
+            "nothing is offered without the permission"
+        );
+        s.social.permissions = Some(("s1".into(), 1 << 18));
+        assert!(s.mutes_members() && !s.moves_members());
+        let sent = s.voice_mute("u2", true);
+        assert!(
+            matches!(&sent[..], [Command::Moderation(Cmd::VoiceMute { server_id, channel_id, user_id, muted: true, .. })]
+            if server_id == "s1" && channel_id == "v1" && user_id == "u2")
+        );
+        let sent = s.voice_remove("u2");
+        assert!(
+            matches!(&sent[..], [Command::Moderation(Cmd::VoiceRemove { channel_id, user_id, .. })]
+            if channel_id == "v1" && user_id == "u2")
+        );
+        // What the room is told.
+        let told = |muted, user: &str, channel: &str| NetEvent::VoiceServerMuted {
+            channel_id: channel.into(),
+            user_id: user.into(),
+            muted,
+        };
+        s.apply(told(true, "u2", "v9"));
+        assert!(s.voice_server_muted.is_empty(), "another call");
+        s.apply(told(true, "u2", "v1"));
+        assert!(s.voice_server_muted.contains("u2"));
+        assert!(s.inbox.notice.is_none(), "only the one muted is told");
+        s.apply(told(true, "u1", "v1"));
+        assert_eq!(
+            s.inbox.notice.as_deref(),
+            Some(crate::i18n::t(crate::i18n::Msg::VoiceMutedByModerator))
+        );
+        s.apply(told(false, "u2", "v1"));
+        assert!(!s.voice_server_muted.contains("u2"));
+        s.selected_server = Some("s2".into());
+        assert!(
+            s.voice_mute("u2", false).is_empty(),
+            "the call is in another community"
+        );
     }
 
     #[test]

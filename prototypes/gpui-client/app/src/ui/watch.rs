@@ -1038,6 +1038,31 @@ impl ClientView {
                 )
                 .detail(if percent == now { "✓" } else { "" })
             }));
+            let me = self.state.me.as_ref().is_some_and(|me| me.id == user);
+            if !me && self.state.mutes_members() {
+                let muted = self.state.voice_server_muted.contains(user);
+                let (name, sign) = match muted {
+                    true => (Msg::VoiceUnmuteForAll, Icon::Mic),
+                    false => (Msg::VoiceMuteForAll, Icon::MicOff),
+                };
+                let user = user.to_string();
+                items.push(Item::new(
+                    "mute-for-all",
+                    sign,
+                    i18n::t(name),
+                    move |v, _, cx| v.act(|s| s.voice_mute(&user, !muted), cx),
+                ));
+            }
+            if !me && self.state.moves_members() {
+                let user = user.to_string();
+                let name = i18n::t(Msg::VoiceRemoveFromCall);
+                items.push(Item::new(
+                    "remove-from-call",
+                    Icon::Leave,
+                    name,
+                    move |v, _, cx| v.act(|s| s.voice_remove(&user), cx),
+                ));
+            }
         }
         items
     }

@@ -1391,6 +1391,17 @@ async fn session(
                             }
                             false
                         });
+                    } else if event == "voice:server-muted" {
+                        let channel_id = json_str(&payload, "channelId").map(str::to_string);
+                        let user_id = json_str(&payload, "userId").map(str::to_string);
+                        if let (Some(channel_id), Some(user_id)) = (channel_id, user_id) {
+                            let muted = payload["muted"].as_bool().unwrap_or(true);
+                            let _ = fwd.send(NetEvent::VoiceServerMuted {
+                                channel_id,
+                                user_id,
+                                muted,
+                            });
+                        }
                     } else if event == "e2ee:log" {
                         if let Some(id) = json_str(&payload, "conversationId") {
                             let conversation = id.to_string();
@@ -4577,6 +4588,52 @@ async fn moderation_exec(
                 ));
             }
         },
+        ModerationCmd::VoiceMute {
+            server_id,
+            channel_id,
+            user_id,
+            muted,
+            generation,
+        } => {
+            let action = if muted { "voice_mute" } else { "voice_unmute" };
+            let done = api
+                .moderation_voice_mute(token, &server_id, &channel_id, &user_id, muted)
+                .await;
+            let _ = ev.send(crate::state::NetEvent::Moderation(match done {
+                Ok(_) => moderation::Event::MemberActioned {
+                    action: action.into(),
+                    user_id,
+                    generation,
+                },
+                Err(e) => moderation::Event::MemberActionFailed {
+                    action: action.into(),
+                    error: err_text(&e),
+                    generation,
+                },
+            }));
+        }
+        ModerationCmd::VoiceRemove {
+            server_id,
+            channel_id,
+            user_id,
+            generation,
+        } => {
+            let done = api
+                .moderation_voice_remove(token, &server_id, &channel_id, &user_id)
+                .await;
+            let _ = ev.send(crate::state::NetEvent::Moderation(match done {
+                Ok(_) => moderation::Event::MemberActioned {
+                    action: "voice_remove".into(),
+                    user_id,
+                    generation,
+                },
+                Err(e) => moderation::Event::MemberActionFailed {
+                    action: "voice_remove".into(),
+                    error: err_text(&e),
+                    generation,
+                },
+            }));
+        }
         ModerationCmd::LoadBans {
             server_id,
             generation,

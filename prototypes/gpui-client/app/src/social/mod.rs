@@ -87,6 +87,8 @@ use view::when;
 
 const ADMINISTRATOR: u64 = 1 << 30;
 const MANAGE_MESSAGES: u64 = 1 << 9;
+const MUTE_MEMBERS: u64 = 1 << 18;
+const MOVE_MEMBERS: u64 = 1 << 20;
 const MANAGE_CHANNELS: u64 = 1 << 1;
 const MANAGE_SERVER: u64 = 1 << 3;
 
@@ -552,7 +554,7 @@ pub struct Social {
     pub members: Members,
     pub saved: Listing<Vec<SavedItem>>,
     /// The caller's permission bits, by server.
-    permissions: Option<(String, u64)>,
+    pub(crate) permissions: Option<(String, u64)>,
     permissions_asked: Option<String>,
     pub forum: Forum,
     pub games: Games,
@@ -788,6 +790,16 @@ impl AppState {
     /// The server decides; this only keeps a button that cannot work off the screen.
     pub fn can_pin(&self) -> bool {
         self.inbox.selected.is_none() && self.manages_messages()
+    }
+
+    /// Whether a call's people can be muted for everyone here. The server checks it again, in the channel.
+    pub fn mutes_members(&self) -> bool {
+        self.may(MUTE_MEMBERS)
+    }
+
+    /// Whether a call's people can be removed from it here. The server checks it again, in the channel.
+    pub fn moves_members(&self) -> bool {
+        self.may(MOVE_MEMBERS)
     }
 
     fn manages_messages(&self) -> bool {

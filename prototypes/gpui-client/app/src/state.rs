@@ -906,6 +906,12 @@ pub enum NetEvent {
         attempt: u64,
         channel_id: String,
     },
+    /// A moderator muted somebody in a call for everyone, or lifted it.
+    VoiceServerMuted {
+        channel_id: String,
+        user_id: String,
+        muted: bool,
+    },
     VoiceActivity {
         attempt: u64,
         query: u64,
@@ -1236,6 +1242,8 @@ pub struct AppState {
     voice_attempt: u64,
     /// The others in the voice channel. Empty while it is not connected.
     pub voice_people: Vec<VoicePerson>,
+    /// Who a moderator muted for everyone in this call, as far as this client heard.
+    pub voice_server_muted: std::collections::BTreeSet<String>,
     /// The attempt that was connected once: joining again in it is coming back.
     voice_heard: Option<u64>,
     local_talk_held: bool,
@@ -1455,6 +1463,7 @@ impl AppState {
         self.voice_attempt += 1;
         self.world_return = None;
         self.voice_people.clear();
+        self.voice_server_muted.clear();
         self.clear_talk_keys();
         self.clear_voice_activity();
         self.capture_status = CaptureStatus::default();
@@ -4024,6 +4033,30 @@ impl AppState {
                         commands.extend(self.return_to_world());
                         return commands;
                     }
+                }
+                vec![]
+            }
+            NetEvent::VoiceServerMuted {
+                channel_id,
+                user_id,
+                muted,
+            } => {
+                if self.voice.as_ref().map(|v| v.channel_id.as_str()) != Some(channel_id.as_str()) {
+                    return vec![];
+                }
+                let me = self.me.as_ref().is_some_and(|me| me.id == user_id);
+                let changed = match muted {
+                    true => self.voice_server_muted.insert(user_id),
+                    false => self.voice_server_muted.remove(&user_id),
+                };
+                if me && changed {
+                    self.inbox.notice = Some(
+                        crate::i18n::t(match muted {
+                            true => crate::i18n::Msg::VoiceMutedByModerator,
+                            false => crate::i18n::Msg::VoiceUnmutedByModerator,
+                        })
+                        .to_string(),
+                    );
                 }
                 vec![]
             }
