@@ -178,7 +178,7 @@ pub const FONTS: [(&str, Msg); 3] = [
 ];
 
 /// The panels that may have a button above the conversation. The others stay in the menu next to them.
-pub const HEADER: [(&str, Panel); 12] = [
+pub const HEADER: [(&str, Panel); 13] = [
     ("pins", Panel::Pins),
     ("notifications", Panel::Notifications),
     ("search", Panel::Search),
@@ -187,6 +187,7 @@ pub const HEADER: [(&str, Panel); 12] = [
     ("groups", Panel::Groups),
     ("saved", Panel::Saved),
     ("events", Panel::Events),
+    ("pages", Panel::Pages),
     ("polls", Panel::Polls),
     ("later", Panel::Later),
     ("stickers", Panel::Stickers),

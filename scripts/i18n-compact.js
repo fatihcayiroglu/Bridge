@@ -11,6 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { shortKeys, shorten, sourcesOf } = require('./i18n-short-keys.js');
 
 const LOCALES = ['tr', 'en', 'es', 'ru', 'ja', 'ko', 'zh', 'pt', 'de', 'fr'];
 const KEYS_MODULE = 'bridge:i18n-keys';
@@ -71,21 +72,29 @@ function compactLocaleModule(table, keys) {
 
 /** esbuild plugin; keys are re-read on every build so watch mode never ships a stale list. */
 function i18nCompactPlugin(i18nDir) {
-  return {
+  const clientDir = path.join(i18nDir, '../../..');
+  let keys = null;
+  let short = null;
+  const current = () => (keys ??= canonicalKeys(i18nDir));
+  const names = () => (short ??= shortKeys(current(), sourcesOf(clientDir).map((file) => ({ name: file, text: fs.readFileSync(file, 'utf8') }))));
+  const plugin = {
     name: 'bridge-i18n-compact',
     setup(build) {
-      let keys = null;
-      build.onStart(() => { keys = null; });
-      const current = () => (keys ??= canonicalKeys(i18nDir));
+      build.onStart(() => { keys = null; short = null; });
       build.onResolve({ filter: /^bridge:i18n-keys$/ }, () => ({ path: 'i18n-keys', namespace: 'bridge-i18n' }));
-      build.onLoad({ filter: /.*/, namespace: 'bridge-i18n' }, () => ({ contents: keysModule(current()), loader: 'js' }));
+      build.onLoad({ filter: /.*/, namespace: 'bridge-i18n' }, () => ({ contents: keysModule(current().map((key) => names().get(key) ?? key)), loader: 'js' }));
       build.onLoad({ filter: LOCALE_FILE }, (args) => ({
         contents: compactLocaleModule(readTable(args.path), current()),
         loader: 'js',
         watchFiles: [path.join(i18nDir, 'en.ts')],
       }));
+      build.onLoad({ filter: /\.ts$/ }, (args) => (args.path.startsWith(clientDir + path.sep) && !args.path.endsWith('.svelte.ts')
+        ? { contents: shorten(fs.readFileSync(args.path, 'utf8'), names()), loader: 'ts' }
+        : undefined));
     },
   };
+  // The Svelte plugin loads the components itself; this does the same for them.
+  return { plugin, preprocess: { markup: ({ content }) => ({ code: shorten(content, names()) }) } };
 }
 
 module.exports = { LOCALES, KEYS_MODULE, LOCALE_FILE, readTable, canonicalKeys, keysModule, compactLocaleModule, i18nCompactPlugin };

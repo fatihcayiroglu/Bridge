@@ -168,12 +168,13 @@ pub(super) const SERVER: [Entry; 7] = [
     (Panel::Bots, Icon::Bot, Msg::Bots),
     (Panel::Community, Icon::Globe, Msg::Community),
 ];
-pub(super) const BESIDE: [Entry; 12] = [
+pub(super) const BESIDE: [Entry; 13] = [
     (Panel::Search, Icon::Search, Msg::SearchPanel),
     (Panel::Notifications, Icon::Bell, Msg::Notifications),
     (Panel::Members, Icon::User, Msg::Members),
     (Panel::Pins, Icon::Pin, Msg::PinnedMessages),
     (Panel::Saved, Icon::Bookmark, Msg::Saved),
+    (Panel::Pages, Icon::Page, Msg::NotesAndTasks),
     (Panel::Polls, Icon::Poll, Msg::Polls),
     (Panel::Later, Icon::Clock, Msg::Later),
     (Panel::Events, Icon::Calendar, Msg::Events),
@@ -1502,6 +1503,7 @@ impl ClientView {
             Panel::Members => Some(self.members_panel(cx)),
             Panel::Pins => Some(self.pins_panel(cx)),
             Panel::Saved => Some(self.saved_panel(cx)),
+            Panel::Pages => Some(self.pages_panel(cx)),
             Panel::Polls => Some(self.polls_panel(cx)),
             Panel::Later => Some(self.later_panel(cx)),
             Panel::Profile => Some(self.profile_panel(cx)),
@@ -1833,6 +1835,6 @@ mod tests {
         for (i, panel) in all.iter().enumerate() {
             assert!(!all[..i].contains(panel), "{panel:?}");
         }
-        assert_eq!(all.len(), 27);
+        assert_eq!(all.len(), 28);
     }
 }

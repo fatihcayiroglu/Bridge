@@ -17,7 +17,7 @@ const THEMES = ['dark', 'light', 'amoled', 'aurora', 'midnight'] as const;
 const SIZES = [[320, 568], [568, 320], [768, 1024], [1366, 768], [3840, 2160], [7680, 4320]] as const;
 const ALL = ['openSettingsModal', 'openServerSettings', 'openServerMenu', 'showDmPanel', 'showGroupDmPanel', 'showFriendsPanel', 'showInbox', 'showSaved', 'openPinnedMessages',
   'openGlobalSearch', 'openChannelSearch', 'openSearchFromShell', 'openCommandPalette', 'openCreateChannel', 'openCurrentChannelPermissions', 'openDiscoverPanel', 'openInvitePanel', 'openNotificationPrefs',
-  'openServerStart', 'openSoundboard', 'openStickerPanel', 'openVoiceCheck', 'openPolls', 'openServerEvents', 'openEmojiPicker', 'openBotMarketplace', 'showRemoteDmPanel'];
+  'openServerStart', 'openSoundboard', 'openStickerPanel', 'openVoiceCheck', 'openPolls', 'openChannelPages', 'openServerEvents', 'openEmojiPicker', 'openBotMarketplace', 'showRemoteDmPanel'];
 const SURFACES = ONLY ?? ALL;
 
 test.use({ storageState: { cookies: [], origins: [] }, reducedMotion: 'reduce', serviceWorkers: 'block' } as Parameters<typeof test.use>[0]);

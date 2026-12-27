@@ -156,6 +156,12 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   { key: 'moderationAppeals',  table: 'moderation_appeals', column: 'appellantId',
     columns: ['_id', 'serverId', 'decisionId', 'action', 'statement', 'appealState', 'decidedAt', 'submittedAt', 'resolvedAt',
               'reasonCode', 'answer'] },
+  // Of the pages of channels what the person wrote last: the words that are there now, and earlier versions.
+  { key: 'channelPages',       table: 'channel_pages',      column: 'updatedBy',
+    columns: ['_id', 'serverId', 'channelId', 'title', 'body', 'version', 'updatedAt'] },
+  { key: 'channelPageVersions', table: 'channel_page_versions', column: 'savedBy' },
+  { key: 'channelTasks',       table: 'channel_tasks',      column: 'createdBy',
+    columns: ['_id', 'serverId', 'channelId', 'title', 'done', 'dueAt', 'createdAt', 'updatedAt'] },
   { key: 'platformRoles',      table: 'platform_role_grants', column: 'userId',
     columns: ['roleId', 'grantedAt', 'expiresAt'] },
   // Encrypted conversations: when and where the person wrote. Only their own devices can read what.

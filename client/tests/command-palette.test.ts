@@ -113,6 +113,21 @@ describe('command palette (CommandPalettePanel)', () => {
     screen.remove();
   });
 
+  it('Ctrl+, ayarları açar ve altında açık panel bırakmaz', () => {
+    const [settings, pages] = [vi.fn(), vi.fn()];
+    BridgeRegistry.register('openSettingsModal', settings);
+    BridgeRegistry.register('closeChannelPages', pages);
+    try {
+      pressGlobal('k', { ctrlKey: true });
+      expect(pressGlobal(',', { ctrlKey: true }).defaultPrevented).toBe(true);
+      expect(settings).toHaveBeenCalledOnce();
+      expect(pages).toHaveBeenLastCalledWith(false);
+      expect(panel()).toBeNull();
+      pressGlobal(',');
+      expect(settings).toHaveBeenCalledOnce();
+    } finally { BridgeRegistry.unregister('openSettingsModal'); BridgeRegistry.unregister('closeChannelPages'); }
+  });
+
   it('Cmd+K (macOS) da paleti açar', () => {
     pressGlobal('k', { metaKey: true });
     expect(panel()).not.toBeNull();

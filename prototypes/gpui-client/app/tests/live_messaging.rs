@@ -19,7 +19,7 @@ use bridge_gpui_client::{
     state::{AppState, ChannelLog, Command, ConnState, Delivery, Panel, Row},
     video::VideoTiles,
 };
-use bridge_net::{Api, LoginOutcome, PostFlag, random_id};
+use bridge_net::{Api, LoginOutcome, PostFlag, TaskPart, random_id};
 use cable::Cable;
 
 fn now_ms() -> f64 {
@@ -124,8 +124,8 @@ impl Lab {
                     let s = &c.state;
                     let errors = s.moderation.as_ref().map(|m| &m.last_action_error);
                     eprintln!(
-                        "{:?} {:?} {errors:?} {:?}",
-                        s.last_error, s.inbox.notice, s.inbox.report
+                        "{:?} {:?} {errors:?} {:?} {:?}",
+                        s.last_error, s.inbox.notice, s.inbox.report, s.social.pages.list.error
                     );
                     eprintln!("  {:?}", s.current_log().map(|l| &l.rows));
                 }
@@ -1609,6 +1609,230 @@ fn kick_and_come_back(lab: &mut Lab, server: &str, member: &str, invite: &str) {
     });
     lab.0[1].act(|s| s.submit("geri geldim", now_ms()));
     lab.wait("and writes again", |a, _| a.sent("geri geldim").is_some());
+}
+
+/// Two people write the same page of a channel, and a task goes from one to the other.
+#[test]
+fn a_page_and_a_task_are_shared() {
+    let base = env::var("BRIDGE_G6_URL").expect("disposable loopback lab URL");
+    let unique = random_id("p1");
+    let names = ["p1a", "p1b"].map(|prefix| format!("{prefix}{}", &unique[3..13]));
+    let password = random_id("P1test!");
+    let [_, channel, _] = fixture(&base, &names, &password);
+    let connect = |name: &String| Client::connect(&base, name, &password);
+    let mut lab = Lab([connect(&names[0]), connect(&names[1])]);
+    let open = |c: &Client| c.state.current_log().is_some_and(|l| l.loaded);
+    lab.wait("both see the channel", |a, b| {
+        [a, b].iter().all(|c| c.state.channel(&channel).is_some())
+    });
+    for client in &mut lab.0 {
+        client.act(|s| s.select_channel(&channel));
+    }
+    lab.wait("and open it", |a, b| open(a) && open(b));
+    for client in &mut lab.0 {
+        client.state.toggle_panel(Panel::Pages);
+        client.act(|s| s.open_pages(now_ms() as i64));
+    }
+    let known = |c: &Client| c.state.social.pages.list.items.is_some();
+    lab.wait("both have the panel", |a, b| known(a) && known(b));
+
+    lab.0[0].state.new_page("");
+    lab.0[0].act(|s| s.save_page(["Kurallar", "bir"]));
+    let body = |c: &Client| {
+        let page = c.state.social.pages.open.as_ref()?;
+        Some((page.version, page.body.clone()))
+    };
+    let is = |c: &Client, version: u32, text: &str| body(c) == Some((version, text.into()));
+    lab.wait("a page is written", |a, _| is(a, 1, "bir"));
+    let id = lab.0[0].state.social.pages.open.clone().unwrap().id;
+    // What a tick of the window does: news of others are read.
+    fn tick(lab: &mut Lab) {
+        thread::sleep(Duration::from_millis(2100));
+        for client in &mut lab.0 {
+            client.pump();
+            let due = client.state.social_due();
+            client.send(due);
+        }
+    }
+    tick(&mut lab);
+    lab.wait("the other one is told of it", |_, b| {
+        b.state.social.pages.page_called("kurallar").is_some()
+    });
+    lab.0[1].act(|s| s.show_page(&id));
+    lab.wait("and reads it", |_, b| is(b, 1, "bir"));
+
+    lab.0[0].state.change_page();
+    lab.0[1].state.change_page();
+    lab.0[0].act(|s| s.save_page(["Kurallar", "iki"]));
+    lab.wait("one is faster", |a, _| is(a, 2, "iki"));
+    lab.0[1].act(|s| s.save_page(["Kurallar", "üç"]));
+    lab.wait("the other one sees what is there now", |_, b| {
+        let pages = &b.state.social.pages;
+        pages.draft.is_some() && pages.theirs.as_ref().is_some_and(|p| p.body == "iki")
+    });
+    lab.0[1].act(|s| s.save_page(["Kurallar", "iki, üç"]));
+    lab.wait("and saves over it knowingly", |_, b| is(b, 3, "iki, üç"));
+    tick(&mut lab);
+    lab.wait("the open page follows", |a, _| is(a, 3, "iki, üç"));
+    lab.0[0].act(|s| s.show_page_versions());
+    lab.wait("both earlier versions are kept", |a, _| {
+        let all = a.state.social.pages.versions.as_ref();
+        all.is_some_and(|all| all.iter().map(|v| v.version).eq([2, 1]))
+    });
+    lab.0[0].act(|s| s.bring_page_back(1));
+    lab.wait("the first one is there to be changed", |a, _| {
+        a.state.social.pages.draft.is_some()
+    });
+    lab.0[0].act(|s| s.save_page(["Kurallar", "bir"]));
+    lab.wait("and becomes the newest", |a, _| is(a, 4, "bir"));
+
+    lab.0[0].act(|s| s.add_task("süpür"));
+    let task = |c: &Client| {
+        c.state
+            .social
+            .pages
+            .list
+            .items
+            .as_ref()?
+            .tasks
+            .first()
+            .cloned()
+    };
+    lab.wait("a task", |a, _| task(a).is_some());
+    let task_id = task(&lab.0[0]).unwrap().id;
+    let other = lab.0[1].me();
+    lab.0[0].act(|s| s.change_task(&task_id, TaskPart::Assignee(Some(other.clone()))));
+    lab.wait("for the other one", |a, _| {
+        task(a).is_some_and(|t| t.assignee_id.as_ref() == Some(&other))
+    });
+    tick(&mut lab);
+    lab.wait("who hears of it", |_, b| {
+        task(b).is_some_and(|t| t.assignee_id.as_ref() == Some(&other))
+    });
+    lab.0[1].act(|s| s.change_task(&task_id, TaskPart::Done(true)));
+    lab.wait("and does it", |_, b| task(b).is_some_and(|t| t.done));
+    // The first one did not hear of it yet: their change names an old version.
+    lab.0[0].act(|s| s.change_task(&task_id, TaskPart::Due(Some(4_102_444_800_000))));
+    lab.wait("an outdated change is refused and told", |a, _| {
+        a.state.inbox.notice.is_some() && task(a).is_some_and(|t| t.done && t.due_at.is_none())
+    });
+    assert!(!lab.0[1].state.may_remove_note(Some(&lab.0[0].me())));
+    lab.0[0]
+        .state
+        .ask_removal(Some(social::Removal::Page(id.clone())));
+    lab.0[0].act(|s| s.remove_note());
+    lab.wait("the page is gone", |a, _| {
+        let pages = &a.state.social.pages;
+        pages.open.is_none() && pages.page_called("Kurallar").is_none()
+    });
+    for client in lab.0 {
+        client.runtime.shutdown().expect("clean shutdown");
+    }
+}
+
+/// A page is saved while there is no connection, somebody else goes on with it meanwhile, and at the end
+/// the channel is closed to the one who wrote it.
+#[test]
+fn a_page_waits_for_the_connection_and_is_gone_with_the_channel() {
+    let base = env::var("BRIDGE_G6_URL").expect("disposable loopback lab URL");
+    let unique = random_id("w1");
+    let names = ["w1a", "w1b"].map(|prefix| format!("{prefix}{}", &unique[3..13]));
+    let password = random_id("W1test!");
+    let [server, channel, _] = fixture(&base, &names, &password);
+    let cable = Cable::default();
+    let addresses = [base.clone(), cable.to(&base)];
+    let mut lab = Lab([0, 1].map(|i| Client::connect(&addresses[i], &names[i], &password)));
+    lab.wait("both see the channel", |a, b| {
+        [a, b].iter().all(|c| c.state.channel(&channel).is_some())
+    });
+    for client in &mut lab.0 {
+        client.act(|s| s.select_channel(&channel));
+        client.state.toggle_panel(Panel::Pages);
+        client.act(|s| s.open_pages(now_ms() as i64));
+    }
+    lab.wait("both have the panel", |a, b| {
+        [a, b]
+            .iter()
+            .all(|c| c.state.social.pages.list.items.is_some())
+    });
+    let is = |c: &Client, version: u32, text: &str| {
+        let page = c.state.social.pages.open.as_ref();
+        page.is_some_and(|page| page.version == version && page.body == text)
+    };
+    fn tick(lab: &mut Lab) {
+        thread::sleep(Duration::from_millis(2100));
+        for client in &mut lab.0 {
+            client.pump();
+            let due = client.state.social_due();
+            client.send(due);
+        }
+    }
+
+    cable.pull();
+    lab.0[1].state.new_page("Plan");
+    lab.0[1].state.page_written(["Plan", "unterwegs"]);
+    lab.0[1].act(|s| s.save_page(["Plan", "unterwegs"]));
+    lab.wait_for(60, "it is said that it waits", |_, b| {
+        let pages = &b.state.social.pages;
+        pages.draft.is_some() && pages.changing() && b.state.conn != Some(ConnState::Online)
+    });
+    cable.plug_in();
+    lab.wait_for(60, "the connection is back", |_, b| {
+        b.state.conn == Some(ConnState::Online) && b.state.channel(&channel).is_some()
+    });
+    tick(&mut lab);
+    lab.wait("and the page is there by itself, once", |_, b| {
+        is(b, 1, "unterwegs") && b.state.social.pages.draft.is_none()
+    });
+    tick(&mut lab);
+    lab.wait("also for the other one", |a, _| {
+        a.state.social.pages.page_called("plan").is_some()
+    });
+
+    // What happened while one was away is seen without asking.
+    let id = lab.0[1].state.social.pages.open.clone().unwrap().id;
+    lab.0[0].act(|s| s.show_page(&id));
+    lab.wait("who reads it", |a, _| is(a, 1, "unterwegs"));
+    cable.pull();
+    lab.wait_for(60, "one is away again", |_, b| {
+        b.state.conn != Some(ConnState::Online)
+    });
+    lab.0[0].state.change_page();
+    lab.0[0].act(|s| s.save_page(["Plan", "zu Hause"]));
+    lab.wait("the other one goes on", |a, _| is(a, 2, "zu Hause"));
+    cable.plug_in();
+    lab.wait_for(60, "back again", |_, b| {
+        b.state.conn == Some(ConnState::Online) && b.state.channel(&channel).is_some()
+    });
+    tick(&mut lab);
+    lab.wait("the open page is the new one", |_, b| is(b, 2, "zu Hause"));
+
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let api = Api::new(&base).unwrap();
+    runtime.block_on(async {
+        let session = match api.login(&names[0], &password).await.unwrap() {
+            LoginOutcome::Authenticated(session) => session,
+            other => panic!("{other:?}"),
+        };
+        let rule = bridge_net::ChannelRule {
+            role_id: bridge_net::EVERYONE.into(),
+            allow: 0,
+            // VIEW_CHANNELS
+            deny: 1,
+        };
+        api.set_channel_rule(&session.token, &server, &channel, &rule)
+            .await
+            .unwrap();
+    });
+    lab.0[1].act(|s| s.show_page(&id));
+    tick(&mut lab);
+    lab.wait("nothing is left of it where it may not be seen", |_, b| {
+        let pages = &b.state.social.pages;
+        pages.open.is_none() && pages.list.items.is_none()
+    });
+    for client in lab.0 {
+        client.runtime.shutdown().expect("clean shutdown");
+    }
 }
 
 /// The connection breaks in the middle of a large file. The row says so, and one press sends the rest

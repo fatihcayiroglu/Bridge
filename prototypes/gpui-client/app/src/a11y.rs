@@ -136,12 +136,80 @@ pub fn chess_square_id(index: usize) -> NodeId {
     NodeId(CHESS_SQUARE_BASE + index as u64)
 }
 
+thread_local! {
+    /// What is not wholly on the screen, and the part of the window that shows it.
+    static CUT: std::cell::RefCell<std::collections::HashMap<u64, Bounds<Pixels>>> = Default::default();
+    /// The parts that scroll, by their name, and whether they are in this picture.
+    static SCROLLERS: std::cell::RefCell<std::collections::HashMap<&'static str, (gpui::ScrollHandle, bool)>> =
+        Default::default();
+}
+
+/// How a part scrolls that goes with the keyboard.
+pub(crate) fn scroller(id: &'static str) -> gpui::ScrollHandle {
+    SCROLLERS.with_borrow_mut(|all| {
+        let one = all.entry(id).or_default();
+        one.1 = true;
+        one.0.clone()
+    })
+}
+
+/// Brings what has the keyboard now onto the screen. Whether something moved.
+pub(crate) fn reveal(node: NodeId, map: &BoundsMap) -> bool {
+    let cut = CUT.with_borrow(|all| all.get(&node.0).copied());
+    let at = map.borrow().get(&node.0).copied();
+    let (Some(seen), Some(at)) = (cut, at) else {
+        return false;
+    };
+    // A long text goes with its caret instead.
+    if at.size.height > seen.size.height {
+        return false;
+    }
+    SCROLLERS.with_borrow(|all| {
+        let around = all.values().filter(|(_, shown)| *shown).map(|(one, _)| one);
+        let mut around = around.filter(|one| one.bounds().intersect(&seen) == seen);
+        around.next().is_some_and(|one| {
+            let by = way_to(at.top(), at.size.height, seen);
+            scroll_by(one, by)
+        })
+    })
+}
+
+pub(crate) fn scroll_by(one: &gpui::ScrollHandle, by: Pixels) -> bool {
+    let mut offset = one.offset();
+    offset.y += by;
+    one.set_offset(offset);
+    by != gpui::px(0.)
+}
+
+/// The next picture says anew what scrolls in it.
+pub(crate) fn end_scrollers() {
+    SCROLLERS.with_borrow_mut(|all| all.values_mut().for_each(|one| one.1 = false));
+}
+
+/// How far a part has to move for a line to be on it.
+pub(crate) fn way_to(line: Pixels, height: Pixels, seen: Bounds<Pixels>) -> Pixels {
+    let room = gpui::px(8.);
+    if line < seen.top() + room {
+        seen.top() + room - line
+    } else if line + height + room > seen.bottom() {
+        seen.bottom() - room - height - line
+    } else {
+        gpui::px(0.)
+    }
+}
+
 /// Overlay that records its parent's bounds for node `id` (parent must be `.relative()`).
 pub fn track(id: u64, map: &BoundsMap) -> impl IntoElement {
     let map = map.clone();
     canvas(
-        move |b, _, _| {
+        move |b, window, _| {
             map.borrow_mut().insert(id, b);
+            let seen = window.content_mask().bounds;
+            let cut = b.top() < seen.top() || b.bottom() > seen.bottom();
+            CUT.with_borrow_mut(|all| match cut {
+                true => all.insert(id, seen),
+                false => all.remove(&id),
+            });
         },
         |_, _, _, _| {},
     )

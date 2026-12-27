@@ -35,6 +35,31 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-27, fifth (Apple M2): last checks of pages and tasks (directive 42)
+
+- Below a page stands what is to be done with it (Save, Cancel, Edit, Delete), however long it is: `.pg-foot` in the browser,
+  `footed()` in `social/page_view.rs` on the desktop.
+- Desktop: `a11y::scroller(id)` names a part that scrolls, `a11y::reveal` brings into it what has just got the keyboard. Every panel
+  made with `panel()` or `page()` has it.
+- `app/tests/pages_ui.rs` is a program of its own because the language belongs to the whole process.
+- Browser: a half typed task and a title that is being changed outlive the settings. `Ctrl+,` opens the settings (the palette had
+  promised it); the palette no longer promises `Ctrl+Shift+T`, which browsers keep for themselves.
+
+## Batch of 2026-12-27, fourth (Apple M2): notes, a wiki and tasks of a channel, in every client (directive 41)
+
+- **What it is**: migration 119 (`channel_pages`, `channel_page_versions`, `channel_tasks`), `server/routes/channelPages.ts`, `ChannelPagesPanel.svelte` (web and phone),
+  `social/pages.rs` and `social/page_view.rs` (desktop). How two people write at once, and why there is no CRDT: [ADR-0017](ADR-0017-shared-pages-and-merging.md).
+- **A page that is being written stays on the device**, encrypted (`page-draft` in the local-first store of both clients), outlives a reload and a lost connection, and is
+  sent by itself when the connection is back. It goes with the channel, with saving and with throwing it away. Tasks do not wait: they say that they were not sent.
+- **Defects the tests found**: `apiFetch` answers 503 itself without a connection, so a page was "refused" instead of kept; an open panel heard nothing of a permission that was
+  taken away; a first save whose answer was lost was "title taken" the second time; what was typed during a save was thrown away; the desktop could not change the title or the day of a
+  task; the tabs above a panel were cut off; a field was as narrow as its label; a long page did not go with the caret.
+- **Tests**: `channel-pages.pgtest.ts` (13), `channel-pages-panel.test.ts` (19), `cross-browser-pages.spec.ts` (Chromium, WebKit, and Firefox in CI), two live tests of two desktop
+  clients (`a_page_and_a_task_are_shared`, `a_page_waits_for_the_connection_and_is_gone_with_the_channel`).
+- **A desktop build that is not signed the same way** makes macOS ask before it reads the key of an account that an earlier build made, and the window waits for the answer. For pictures of a new build take a new account.
+- **Bundle**: the keys of the texts are written short in what is delivered (`scripts/i18n-short-keys.js`); the sources keep their names.
+- Register: D10-14 to D10-24 and D41 assessed. Next: D10-25.
+
 ## Batch of 2026-12-27, third (Apple M2): the browser failures of CI on `290e7bde`, and the register up to D10-07
 
 - **In the product**: the button that closes the search left the window at 320 px, the refresh button of the health tab was

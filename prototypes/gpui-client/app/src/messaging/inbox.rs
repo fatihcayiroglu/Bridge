@@ -1266,6 +1266,10 @@ impl AppState {
                 self.polls_changed(&channel_id);
                 vec![]
             }
+            MessagingEvent::PagesChanged { channel_id, id } => {
+                self.pages_changed(&channel_id, &id);
+                vec![]
+            }
             MessagingEvent::SoundsChanged { server_id } => {
                 self.sounds_changed(&server_id);
                 vec![]

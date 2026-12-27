@@ -5492,3 +5492,58 @@ In Turkish, as it was given.
 > Provide a final requirement-by-requirement report, test results, CI results, commit hashes, language-specific code statistics and remaining physical-device acceptance requirements.
 > Do not claim 100% completion or production readiness without evidence.
 > The objective is to finish Bridge, not to produce another plan. Begin immediately and continue until no independently actionable work remains.
+
+## 41. Notes, tasks and wiki in every client (2026-12-27)
+
+> Complete the final Notes, Tasks and Wiki implementation across Bridge web, mobile and native Rust/GPUI clients.
+> 1. Interface and localization
+>
+> * Fix the incorrect Turkish task creation label "Saat aralığını ekle". Use the appropriate task creation translation in all ten languages.
+> * Fix truncated navigation tabs in the native sidebar.
+> * Ensure all navigation options remain accessible at narrow window widths.
+> * Improve task forms, page editors, spacing and visual consistency using existing Bridge components.
+> * Handle long titles, descriptions, usernames and translated labels.
+> * Verify responsive layouts, all themes, HiDPI scaling and keyboard accessibility.
+> 2. Functional completion
+> Verify every previously approved Notes, Tasks and Wiki requirement:
+>
+> * Page creation, editing, deletion and version restoration.
+> * Task creation, editing, assignment, due dates and completion.
+> * Channel-level access permissions and account isolation.
+> * Concurrent editing and conflict resolution.
+> * Real-time synchronization across clients.
+> * Offline recovery and synchronization where required by the roadmap.
+> * Persistence, export and deletion behavior.
+> * Loading, empty, disconnected and error states.
+>
+> Preserve all existing functionality. Do not introduce unrelated features.
+> 3. Security and testing
+>
+> * Enforce permissions on the server for every operation.
+> * Prevent unauthorized access, cross-channel data leakage and stale updates.
+> * Verify content sanitization and safe rendering.
+> * Test concurrent updates, revoked permissions and network interruptions.
+> * Run real multi-client tests against PostgreSQL.
+> * Verify Chromium, Firefox, WebKit and native GPUI compatibility.
+> * Add regression tests for confirmed defects.
+> * Preserve existing bundle-size budgets, coverage thresholds and security gates.
+> 4. Continue development
+> Maintain zero compilation errors and zero Clippy warnings.
+> Commit and push verified changes to `feat/p7-p10-continuation`.
+> After completing this workstream, immediately resume all remaining approved P7–P10 requirements and the requirements register.
+> Do not stop for routine approvals or repeatedly redesign completed interfaces. Preserve all previous directives, architectural decisions and main-branch merge authorization requirements.
+> Continue until every independently actionable requirement is implemented and verified.
+
+## 42. Final validation of notes, pages, wiki and tasks (2026-12-27)
+
+> Perform the final validation of the Notes, Pages, Wiki and Tasks module:
+>
+> * Verify scrolling and access to Save, Cancel and Delete controls with extremely long content.
+> * Verify responsive side-panel behavior on narrow windows, without unintended clipping or horizontal overflow.
+> * Ensure unsaved edits survive language changes, theme previews and window resizing.
+> * Verify keyboard navigation, focus management and accessibility in all supported themes and languages.
+> * Confirm persistence, permissions and synchronization between clients.
+> * Fix only remaining defects and run targeted regression tests.
+>
+> Preserve the existing Bridge design and working functionality. Do not unnecessarily redesign this module or repeat completed work.
+> Once validated, update the requirements register with actual evidence and continue automatically with Bridge World, 3D games and all remaining approved P7–P10 requirements. Do not wait for routine approval.

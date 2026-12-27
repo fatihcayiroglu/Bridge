@@ -450,6 +450,12 @@
         available: () => BridgeRegistry.has('openPolls') && Boolean(BridgeRegistry.call<{ _id?: string } | null>('getCurrentChannel')?._id),
       },
       {
+        id: 'open-channel-pages', label: t('pg_title'), description: t('pg_show'),
+        icon: 'saved', category: t('cp_category_app'), keywords: ['not', 'note', 'wiki', 'görev', 'task', 'sayfa', 'page'],
+        action: () => BridgeRegistry.call('openChannelPages'),
+        available: () => BridgeRegistry.has('openChannelPages') && Boolean(BridgeRegistry.call<{ _id?: string } | null>('getCurrentChannel')?._id),
+      },
+      {
         // FAZ K/5 — bildirim tercihleri artik GERCEK bir panel; acilis yolu da olmali.
         id: 'open-notification-prefs', label: t("ui_bildirim_ayarlari", "Bildirim Ayarları"),
         description: t("ui_sunucu_ve_kanal_bazli_bildirim_duzeyi_sessize_alma", "Sunucu ve kanal bazlı bildirim düzeyi, sessize alma"),
@@ -481,7 +487,7 @@
       },
       {
         id: 'theme-toggle', label: t("tip_theme", "Temayı Değiştir"), description: t("ui_uygulama_temasini_degistir", "Uygulama temasını değiştir"),
-        icon: 'theme', category: t('cp_category_app'), shortcut: 'Ctrl+Shift+T',
+        icon: 'theme', category: t('cp_category_app'),
         keywords: ['switch theme', 'theme', 'dark', 'light', 'karanlık', 'aydınlık', 'tema'],
         action: () => BridgeRegistry.call('cycleTheme'),
         available: () => BridgeRegistry.has('cycleTheme'),
@@ -609,6 +615,15 @@
       if (signInShown()) return;
       e.preventDefault();
       isVisible ? close() : open();
+      return;
+    }
+
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key === ',' && BridgeRegistry.has('openSettingsModal')) {
+      if (signInShown()) return;
+      e.preventDefault();
+      // Ayarlar açık bir panelin ALTINDA açılmaz.
+      closeExclusivePeers('command'); close(false);
+      BridgeRegistry.call('openSettingsModal');
       return;
     }
 

@@ -236,8 +236,8 @@ async function buildJS() {
     // dosyasi olarak baglanir; boylece katı politika oldugu gibi kalir.
     plugins: [
       mediasoupUnusedPlugin,
-      i18nCompact,
-      ...(esbuildSvelte ? [esbuildSvelte({ compilerOptions: { css: 'external', runes: true, cssHash: shortScopes(path.join(__dirname, '..')) } })] : []),
+      i18nCompact.plugin,
+      ...(esbuildSvelte ? [esbuildSvelte({ preprocess: [i18nCompact.preprocess], compilerOptions: { css: 'external', runes: true, cssHash: shortScopes(path.join(__dirname, '..')) } })] : []),
     ],
   });
 

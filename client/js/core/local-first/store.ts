@@ -23,7 +23,8 @@ export type LocalFirstNamespace =
   | 'oplog'
   | 'search-meta'
   | 'session'
-  | 'navigation';
+  | 'navigation'
+  | 'page-draft';
 
 export interface EncryptedLocalRecord {
   id: string;

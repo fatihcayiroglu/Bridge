@@ -28,8 +28,16 @@ export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   signature: '115 marketplace_*: raw parameterized SQL in db/repositories/MarketplaceRepository.ts only',
   suspendedAt: '115 marketplace_*: raw parameterized SQL in db/repositories/MarketplaceRepository.ts only',
   verifiedAt: '115 marketplace_*: raw parameterized SQL in db/repositories/MarketplaceRepository.ts only',
-  version: '115 marketplace_*: raw parameterized SQL in db/repositories/MarketplaceRepository.ts only',
+  version: '115 marketplace_* (db/repositories/MarketplaceRepository.ts) and 119 channel_pages/_versions, channel_tasks (db/repositories/ChannelPageRepository.ts): raw parameterized SQL only',
   versionId: '115 marketplace_*: raw parameterized SQL in db/repositories/MarketplaceRepository.ts only',
+  // Migration 119: a change names the version it was made from; a generic write would skip that check.
+  body: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
+  updatedBy: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
+  pageId: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
+  savedBy: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
+  savedAt: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
+  done: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
+  assigneeId: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
   // Created by migration 006 and DROPPED by 009 (plaintext private key). Never allowlist it.
   apPrivateKey: 'plaintext ActivityPub private key column, dropped by migration 009',
   token_hash: '081 portable_import_approvals: sensitive, dedicated parameterized SQL only; do not expose via generic PgCollection',

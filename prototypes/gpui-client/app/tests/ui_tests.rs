@@ -2824,6 +2824,205 @@ mod presses {
     }
 
     #[gpui::test]
+    fn pages_and_tasks_are_used_without_a_mouse(cx: &mut TestAppContext) {
+        use bridge_gpui_client::social::{PageAsk, PageDone, PageRefused, PageWhy};
+        use bridge_net::{ChannelNotes, ChannelPage, TaskPart};
+        let mut h = with_messages(cx);
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Pages, cx));
+        h.cx.run_until_parked();
+        let asked = |h: &mut Harness| {
+            let pages = h.drain().into_iter().find_map(|c| match c {
+                Command::Social(SocialCmd::Pages {
+                    generation, ask, ..
+                }) => Some((generation, ask)),
+                _ => None,
+            });
+            pages.expect("the pages are asked for")
+        };
+        let page = |version: u32, body: &str| -> ChannelPage {
+            serde_json::from_value(json!({"id": "p1", "title": "Kurallar", "body": body,
+                "version": version, "updatedAt": 0, "createdBy": "u1"}))
+            .unwrap()
+        };
+        let answer = |generation, ask, done: Result<PageDone, PageRefused>| {
+            NetEvent::Social(SocialEvent::Pages {
+                generation,
+                ask,
+                done,
+                result: Ok(ChannelNotes {
+                    pages: serde_json::from_value(json!([
+                        {"id": "p1", "title": "Kurallar", "version": 1, "updatedAt": 0}]))
+                    .unwrap(),
+                    tasks: serde_json::from_value(json!([{"id": "t1", "title": "süpür",
+                        "done": false, "assigneeId": null, "dueAt": null, "version": 3,
+                        "createdBy": "u1"}]))
+                    .unwrap(),
+                    may: serde_json::from_value(json!({"write": true, "moderate": true})).unwrap(),
+                }),
+            })
+        };
+        let press = |h: &mut Harness, name: &str| {
+            let button = h.button(name).unwrap_or_else(|| panic!("{name}"));
+            h.ask(button, Action::Click);
+        };
+        let (generation, ask) = asked(&mut h);
+        h.feed(answer(generation, ask, Ok(PageDone::Nothing)));
+
+        // A page is opened, changed, and somebody else was faster.
+        let (nodes, _) = h.nodes();
+        let row = nodes
+            .iter()
+            .find(|(_, n)| n.label().is_some_and(|l| l.starts_with("Kurallar, ")));
+        let row = row.expect("a page is a button").0;
+        h.ask(row, Action::Click);
+        let (generation, ask) = asked(&mut h);
+        assert_eq!(ask, Some(PageAsk::Open("p1".into())));
+        let old = page(1, "# Baş\nbak: [[Plan]]");
+        h.feed(answer(generation, ask, Ok(PageDone::Page(old))));
+        assert!(h.button("+ Plan").is_some(), "a page that is not there yet");
+        press(&mut h, "Düzenle: Kurallar");
+        let text = field(&mut h, "Metin").expect("in the tree");
+        h.ask(text, Action::Focus);
+        h.keys("end enter");
+        h.cx.simulate_input("benim");
+        assert!(h.drain().is_empty(), "Enter is a new line in a page");
+        press(&mut h, "Kaydet");
+        let (generation, ask) = asked(&mut h);
+        let Some(PageAsk::Save { from, text, .. }) = &ask else {
+            panic!("{ask:?}")
+        };
+        assert_eq!(from, &Some(("p1".to_string(), 1)));
+        assert!(text.contains("\nbenim"), "{text}");
+        let faster = PageRefused {
+            words: "Bu sayfa bu arada değişti.".into(),
+            now: Some(page(2, "onların")),
+            why: PageWhy::Other,
+        };
+        h.feed(answer(generation, ask, Err(faster)));
+        assert!(alerts(&mut h).contains(&"Bu sayfa bu arada değişti.".to_string()));
+        press(&mut h, "Benimkini kaydet");
+        let (generation, ask) = asked(&mut h);
+        let Some(PageAsk::Save { from, text, .. }) = &ask else {
+            panic!("{ask:?}")
+        };
+        assert_eq!(from, &Some(("p1".to_string(), 2)), "what was shown");
+        assert!(text.contains("benim"));
+        h.feed(answer(
+            generation,
+            ask,
+            Ok(PageDone::Page(page(3, "benim"))),
+        ));
+        assert!(field(&mut h, "Metin").is_none());
+        assert_ne!(h.focused(), "", "the keyboard is not lost with the form");
+
+        press(&mut h, "Sil: Kurallar");
+        assert!(h.drain().is_empty(), "asked first");
+        press(&mut h, "İptal: Kurallar");
+
+        // Tasks: made, ticked, given to somebody.
+        press(&mut h, "Görevler");
+        let title = field(&mut h, "Ne yapılacak?").unwrap();
+        h.ask(title, Action::Focus);
+        h.cx.simulate_input("paspasla");
+        press(&mut h, "Ekle");
+        let (generation, ask) = asked(&mut h);
+        assert_eq!(ask, Some(PageAsk::AddTask("paspasla".into())));
+        h.feed(answer(generation, ask, Ok(PageDone::Nothing)));
+        press(&mut h, "süpür");
+        let (generation, ask) = asked(&mut h);
+        let change = |part| {
+            Some(PageAsk::ChangeTask {
+                id: "t1".into(),
+                version: 3,
+                part,
+            })
+        };
+        assert_eq!(ask, change(TaskPart::Done(true)));
+        h.feed(answer(generation, ask, Ok(PageDone::Nothing)));
+        press(&mut h, "Düzenle: süpür");
+        press(&mut h, "Süresiz: Son gün");
+        let (generation, ask) = asked(&mut h);
+        assert_eq!(ask, change(TaskPart::Due(None)));
+        h.feed(answer(generation, ask, Ok(PageDone::Nothing)));
+
+        // Its words and its day are changed with the keyboard; a day that is none is said.
+        let day = field(&mut h, "Son gün").expect("in the tree");
+        h.ask(day, Action::Focus);
+        h.cx.simulate_input("yarın");
+        h.keys("enter");
+        assert!(h.drain().is_empty());
+        assert!(
+            alerts(&mut h)
+                .iter()
+                .any(|a| a.contains("Zamanı şöyle yaz"))
+        );
+        h.keys("cmd-a");
+        h.cx.simulate_input("2027-02-03");
+        h.keys("enter");
+        let (generation, ask) = asked(&mut h);
+        let Some(PageAsk::ChangeTask {
+            part: TaskPart::Written { title, due_at },
+            ..
+        }) = &ask
+        else {
+            panic!("{ask:?}")
+        };
+        assert_eq!((&title[..], due_at.is_some()), ("süpür", true));
+        h.feed(answer(generation, ask, Ok(PageDone::Nothing)));
+        assert!(field(&mut h, "Son gün").is_none());
+    }
+
+    #[gpui::test]
+    fn a_long_page_goes_with_the_caret(cx: &mut TestAppContext) {
+        use bridge_gpui_client::social::PageDone;
+        use bridge_net::ChannelNotes;
+        let mut h = with_messages(cx);
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Pages, cx));
+        h.cx.run_until_parked();
+        let asked = h.drain().into_iter().find_map(|c| match c {
+            Command::Social(SocialCmd::Pages {
+                generation, ask, ..
+            }) => Some((generation, ask)),
+            _ => None,
+        });
+        let (generation, ask) = asked.unwrap();
+        h.feed(NetEvent::Social(SocialEvent::Pages {
+            generation,
+            ask,
+            done: Ok(PageDone::Nothing),
+            result: Ok(ChannelNotes {
+                pages: vec![],
+                tasks: vec![],
+                may: serde_json::from_value(json!({"write": true, "moderate": true})).unwrap(),
+            }),
+        }));
+        h.cx.simulate_resize(gpui::size(gpui::px(1280.), gpui::px(800.)));
+        let new = h.button("Yeni sayfa").unwrap();
+        h.ask(new, Action::Click);
+        let text = field(&mut h, "Metin").unwrap();
+        h.ask(text, Action::Focus);
+        h.cx.simulate_input("a");
+        for _ in 0..120 {
+            h.keys("enter");
+        }
+        h.cx.run_until_parked();
+        let seen = |h: &mut Harness| {
+            h.view.read_with(h.cx, |v, cx| {
+                let field = v.page_fields[1].read(cx);
+                let layout = field.layout().unwrap();
+                let caret = layout.position_for_offset(field.cursor()).unwrap();
+                caret.y > gpui::px(0.) && caret.y + layout.line_height < gpui::px(800.)
+            })
+        };
+        assert!(seen(&mut h), "the end is on the screen");
+        h.keys("secondary-home");
+        h.cx.run_until_parked();
+        assert!(seen(&mut h), "and so is the beginning");
+    }
+
+    #[gpui::test]
     fn a_voice_message_is_made_and_heard_without_a_mouse(cx: &mut TestAppContext) {
         use bridge_gpui_client::notes::{Cmd, Event, To};
         use std::time::Duration;

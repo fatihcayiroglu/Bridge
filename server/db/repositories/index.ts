@@ -20,6 +20,7 @@ import GroupDms          from './GroupDmRepository';
 import E2ee              from './E2eeRepository';
 import Appeals           from './AppealRepository';
 import PlatformRoles     from './PlatformRoleRepository';
+import ChannelPages      from './ChannelPageRepository';
 import { Marketplace }   from './MarketplaceRepository';
 import Bots              from './BotRepository';
 import Threads           from './ThreadRepository';
@@ -60,6 +61,7 @@ export {
   E2ee,
   Appeals,
   PlatformRoles,
+  ChannelPages,
   Marketplace,
   Threads,
   ScheduledMessages,

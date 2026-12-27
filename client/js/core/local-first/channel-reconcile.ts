@@ -24,6 +24,7 @@ import {
   readLocalFirstOutbox,
   removeLocalFirstOutboxEntry,
 } from './outbox-runtime.ts';
+import { dropPageDraftsOutside } from './page-drafts.ts';
 import { localFirstChannelDraftIds, purgeLocalFirstDraft } from './draft-runtime.ts';
 
 export interface StaleLocalChannels {
@@ -72,6 +73,8 @@ export interface ReconcileDeps {
   removeOutbox(userId: string, ackId: string): void;
   listDraftChannels(userId: string, serverId: string): Promise<string[]>;
   clearDraft(userId: string, serverId: string, channelId: string): void;
+  /** Pages somebody was writing in channels of the server that are not live. */
+  clearPageDrafts(userId: string, serverId: string, liveChannelIds: readonly string[]): Promise<unknown>;
 }
 
 const runtimeDeps: ReconcileDeps = {
@@ -82,6 +85,7 @@ const runtimeDeps: ReconcileDeps = {
   listDraftChannels: localFirstChannelDraftIds,
   clearDraft: (userId, serverId, channelId) =>
     purgeLocalFirstDraft({ userId, kind: 'channel', serverId, conversationId: channelId }),
+  clearPageDrafts: dropPageDraftsOutside,
 };
 
 /**
@@ -99,5 +103,6 @@ export async function reconcileLocalChannels(
   for (const ackId of stale.outbox) deps.removeOutbox(userId, ackId);
   for (const channelId of stale.drafts) deps.clearDraft(userId, serverId, channelId);
   for (const channelId of stale.history) await deps.clearHistory(userId, channelId);
+  await deps.clearPageDrafts(userId, serverId, liveChannelIds);
   return stale;
 }

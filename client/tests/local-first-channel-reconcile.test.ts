@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { dropPageDraftsOutside, keepPageDraft, readPageDraft } from '../js/core/local-first/page-drafts.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OutboxEntry } from '../js/core/outbox-store.ts';
 import type { LocalHistorySnapshot } from '../js/core/local-first/history.ts';
@@ -21,6 +22,14 @@ import {
   resetLocalFirstHistoryRuntimeForTests,
   clearLocalFirstHistoryChannel,
 } from '../js/core/local-first/history-runtime.ts';
+
+// jsdom has no IndexedDB: the same encrypted store over memory that outlives its handles (the browser tests use the real one).
+vi.mock('../js/core/local-first/indexeddb.ts', async (original) => {
+  const { EncryptedLocalStore, MemoryKeyProvider, MemoryRecordBackend } = await import('../js/core/local-first/store.ts');
+  const [records, keys] = [new MemoryRecordBackend(), new MemoryKeyProvider()];
+  const store = (user: string) => Object.assign(new EncryptedLocalStore(user, records, keys), { close: () => undefined });
+  return { ...await original<object>(), createBrowserLocalFirstStore: async (user: string) => ({ store: store(user), durable: true, backend: 'indexeddb' }), openExistingBrowserLocalFirstStore: async (user: string) => store(user) };
+});
 
 const snapshot = (channelId: string, serverId?: string): LocalHistorySnapshot => ({
   v: 1,
@@ -76,6 +85,7 @@ describe('P7 D2 reconcileLocalChannels against the encrypted history runtime', (
       removeOutbox: (_user, ackId) => { removed.push(ackId); outbox = outbox.filter(e => e.ackId !== ackId); },
       listDraftChannels: async () => [],
       clearDraft: () => undefined,
+      clearPageDrafts: async () => undefined,
     });
 
     expect(result).toEqual({ history: ['gone'], outbox: ['q-gone'], drafts: [] });
@@ -96,6 +106,8 @@ describe('P7 D2 reconcileLocalChannels purges drafts of vanished channels', () =
     persistLocalFirstDraftText(id('s1', 'gone'), 'secret plan for the ephemeral room');
     persistLocalFirstDraftText(id('s1', 'live'), 'keep me');
     persistLocalFirstDraftText(id('s2', 'gone'), 'other server, same channel id');
+    const page = { id: null, title: 'Plan', body: 'secret page', version: 0, was: '\n' };
+    for (const [server, channel] of [['s1', 'gone'], ['s1', 'live'], ['s2', 'elsewhere']]) await keepPageDraft(user, server!, channel!, page);
     await flushLocalFirstDraft(id('s1', 'gone'));
     await flushLocalFirstDraft(id('s1', 'live'));
     await flushLocalFirstDraft(id('s2', 'gone'));
@@ -109,6 +121,7 @@ describe('P7 D2 reconcileLocalChannels purges drafts of vanished channels', () =
       listDraftChannels: localFirstChannelDraftIds,
       clearDraft: (userId, serverId, channelId) =>
         purgeLocalFirstDraft({ userId, kind: 'channel', serverId, conversationId: channelId }),
+      clearPageDrafts: dropPageDraftsOutside,
     });
     expect(result.drafts).toEqual(['gone', 'legacy-gone']);
     await flushLocalFirstDraft(id('s1', 'gone'));
@@ -118,5 +131,8 @@ describe('P7 D2 reconcileLocalChannels purges drafts of vanished channels', () =
     expect((await hydrateLocalFirstDraft(id('s1', 'live')))?.text).toBe('keep me');
     expect((await hydrateLocalFirstDraft(id('s2', 'gone')))?.text).toBe('other server, same channel id');
     expect(await localFirstChannelDraftIds(user, 's1')).toEqual(['live']);
+    expect(await readPageDraft(user, 'gone')).toBeNull();
+    expect(await readPageDraft(user, 'live')).toEqual(page);
+    expect(await readPageDraft(user, 'elsewhere')).toEqual(page);
   });
 });

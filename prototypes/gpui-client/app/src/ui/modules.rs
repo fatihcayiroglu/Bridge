@@ -50,7 +50,7 @@ modules! {
     Play "play" Gamepad ModulePlay [];
     World "world" Cube WorldTitle [];
     Workspace "workspace" Calendar ModuleWorkspace [Events, Polls, Later];
-    Knowledge "knowledge" Bookmark ModuleKnowledge [Saved, Pins, Search];
+    Knowledge "knowledge" Bookmark ModuleKnowledge [Pages, Saved, Pins, Search];
     Media "media" Sound ModuleMedia [Sounds, Stickers];
     Automation "automation" Bot ModuleAutomation [Bots, AutoMod];
     Safety "safety" Shield Moderation [Moderation, Roles, Appeals];
@@ -199,10 +199,12 @@ impl ClientView {
             let on = target == panel;
             let name = shell::panel_title(target).map_or("", i18n::t);
             let look = div()
-                .flex_1()
+                // As wide as its words. What does not fit beside the others goes below them.
+                .flex_auto()
                 .min_w_0()
-                .h(px(28.))
-                .px_1()
+                .max_w_full()
+                .min_h(px(28.))
+                .px_2()
                 .flex()
                 .items_center()
                 .justify_center()
@@ -223,6 +225,7 @@ impl ClientView {
         Some(
             div()
                 .flex()
+                .flex_wrap()
                 .flex_none()
                 .mx_2()
                 .mt_2()

@@ -19,6 +19,8 @@ mod member_view;
 mod members;
 mod package_view;
 mod packages;
+mod page_view;
+mod pages;
 mod polls;
 mod profile;
 mod reaction_role_view;
@@ -45,6 +47,8 @@ pub use packages::{
     Examined, Integrity, PackageChange, PackageDone, PackageRefusal, PackageView, PackageWriting,
     Packages, Shelf,
 };
+pub(crate) use pages::refusal as page_refused;
+pub use pages::{Draft, PageAsk, PageDone, PageRefused, PageWhy, Pages, Removal, TaskEdit};
 pub use polls::{PollChange, Polls};
 pub use profile::{
     BIO_MAX, DM_FROM, NAME_MAX, PRESENCES, PRONOUNS_MAX, Profile, ProfileChange, STATUS_MAX,
@@ -61,9 +65,10 @@ pub use servers::{
 };
 
 use bridge_net::{
-    BlockedUser, ChannelRule, ChannelRules, EventScope, ForumPosts, ForumQuery, FriendRequest,
-    GroupDm, InstalledPackage, Message, PackageQuery, Poll, ReactionRule, SavedDestination,
-    SavedItem, SavedKind, ScheduledMessage, Sound, SoundQuery, StickerPack, Thread, User,
+    BlockedUser, ChannelNotes, ChannelRule, ChannelRules, EventScope, ForumPosts, ForumQuery,
+    FriendRequest, GroupDm, InstalledPackage, Message, PackageQuery, Poll, ReactionRule,
+    SavedDestination, SavedItem, SavedKind, ScheduledMessage, Sound, SoundQuery, StickerPack,
+    Thread, User,
 };
 
 use crate::i18n::{self, Msg};
@@ -120,6 +125,12 @@ pub enum Cmd {
         channel_id: String,
         query: ForumQuery,
         change: Option<ForumChange>,
+    },
+    /// Do this, if anything, then read the pages and tasks of the channel.
+    Pages {
+        generation: u64,
+        channel_id: String,
+        ask: Option<PageAsk>,
     },
     /// Make the change, if any, then read the polls.
     Polls {
@@ -288,6 +299,12 @@ pub enum Event {
         /// Why the change was refused.
         refused: Option<String>,
         result: Result<ForumPosts, String>,
+    },
+    Pages {
+        generation: u64,
+        ask: Option<PageAsk>,
+        done: Result<PageDone, PageRefused>,
+        result: Result<ChannelNotes, PageRefused>,
     },
     Polls {
         generation: u64,
@@ -495,6 +512,7 @@ pub struct Social {
     permissions: Option<(String, u64)>,
     permissions_asked: Option<String>,
     pub forum: Forum,
+    pub pages: Pages,
     pub polls: Polls,
     pub later: Later,
     pub events: Events,
@@ -526,6 +544,7 @@ impl Social {
         };
         // What was being written belongs to the last account.
         self.polls.clear_fields = true;
+        self.pages = Pages::of_another_account();
         self.later = Later::of_another_account();
         self.events = Events::of_another_account();
         self.servers = Servers::of_another_account();
@@ -550,6 +569,7 @@ impl Social {
         self.saved.changing = false;
         self.members.interrupted();
         self.forum.interrupted();
+        self.pages.interrupted();
         self.polls.interrupted();
         self.later.interrupted();
         self.appeals.interrupted();
@@ -796,6 +816,7 @@ impl AppState {
         let mut due = if online {
             let mut due = self.security_due(now);
             due.extend(self.lists_due(now));
+            self.pages_of_no_channel();
             due.extend(self.appeals_due(now));
             due
         } else {
@@ -820,6 +841,7 @@ impl AppState {
         due.extend(self.members_due());
         due.extend(self.seek_due());
         due.extend(self.forum_due());
+        due.extend(self.pages_due(now));
         due.extend(self.polls_due(now));
         due.extend(self.events_due(now));
         due.extend(self.later_due(now));
@@ -868,6 +890,12 @@ impl AppState {
                 refused,
                 result,
             } => return self.apply_forum(generation, created, refused, result),
+            Event::Pages {
+                generation,
+                ask,
+                done,
+                result,
+            } => self.apply_pages(generation, ask, done, result),
             Event::Polls {
                 generation,
                 change,

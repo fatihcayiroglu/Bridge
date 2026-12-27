@@ -54,6 +54,7 @@ pub(crate) fn panel(id: &'static str) -> gpui::Stateful<gpui::Div> {
         .id(id)
         .size_full()
         .overflow_y_scroll()
+        .track_scroll(&crate::a11y::scroller(id))
         .flex()
         .flex_col()
         .gap_1p5()
@@ -1847,6 +1848,27 @@ impl ClientView {
             for field in &self.poll_fields {
                 field.update(cx, |f, cx| f.set_text("", cx));
             }
+        }
+        if let Some(texts) = social.pages.fill.take() {
+            for (field, text) in self.page_fields.iter().zip(texts) {
+                field.update(cx, |f, cx| f.set_text(&text, cx));
+            }
+        }
+        if let Some(texts) = social.pages.fill_task.take() {
+            let filled = self.task_fields.iter().zip(texts);
+            for (field, text) in filled.filter_map(|(field, text)| Some((field, text?))) {
+                field.update(cx, |f, cx| f.set_text(&text, cx));
+            }
+        }
+        if let (Some(channel), Some(drafts)) = (social.pages.dropped.take(), &self.drafts) {
+            let _ = drafts.drop_page(&channel);
+        }
+        if std::mem::take(&mut social.pages.look_up) {
+            self.resume_page(cx);
+        }
+        let social = &mut self.state.social;
+        if std::mem::take(&mut social.pages.clear_task) {
+            self.task_field.update(cx, |f, cx| f.set_text("", cx));
         }
         if std::mem::take(&mut social.later.clear_fields) {
             self.later_fields[0].update(cx, |f, cx| f.set_text("", cx));

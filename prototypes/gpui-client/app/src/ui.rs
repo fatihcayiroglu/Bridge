@@ -445,6 +445,11 @@ pub struct ClientView {
     pub search_text: Entity<TextField>,
     /// Question and options of a new poll.
     pub poll_fields: [Entity<TextField>; 2],
+    /// Title and text of a page.
+    pub page_fields: [Entity<TextField>; 2],
+    pub task_field: Entity<TextField>,
+    /// Title and day of a task that is being changed.
+    pub task_fields: [Entity<TextField>; 2],
     /// Text and time of a message to send later.
     pub later_fields: [Entity<TextField>; 2],
     /// The name of a new server or channel, or an invite.
@@ -469,6 +474,10 @@ pub struct ClientView {
     /// Name, about, pronouns, the words of the status.
     pub profile_fields: [Entity<TextField>; 4],
     pub forum_scroll: gpui::ScrollHandle,
+    /// Where the caret of the page that is being written was seen last.
+    /// What had the keyboard in the last picture.
+    pub(crate) last_focus: Option<gpui::accessibility::accesskit::NodeId>,
+    pub(crate) page_caret: std::rc::Rc<std::cell::Cell<usize>>,
     pub(crate) report_shown: bool,
     /// Sign-in form: username, masked password, and the second-factor code.
     pub sign_in_user: Entity<TextField>,
@@ -641,6 +650,49 @@ impl ClientView {
             }
         };
         let post_text = cx.new(several_lines(bridge_net::POST_TEXT_MAX));
+        let page_fields = [
+            cx.new(single_line("", bridge_net::PAGE_TITLE_MAX)),
+            cx.new(several_lines(bridge_net::PAGE_TEXT_MAX)),
+        ];
+        // Every edit is kept, as in the composer.
+        cx.subscribe(
+            &page_fields[0],
+            |this, _, ev: &TextFieldEvent, cx| match ev {
+                TextFieldEvent::Submitted(_) => this.submit_page(cx),
+                TextFieldEvent::Changed => this.keep_page(cx),
+            },
+        )
+        .detach();
+        // In the text of a page Enter is a new line; the button saves it.
+        cx.subscribe(
+            &page_fields[1],
+            |this, field, ev: &TextFieldEvent, cx| match ev {
+                TextFieldEvent::Submitted(_) => {
+                    field.update(cx, |f, cx| f.replace_selection("\n", cx));
+                }
+                TextFieldEvent::Changed => this.keep_page(cx),
+            },
+        )
+        .detach();
+        let task_fields = [
+            cx.new(single_line("", bridge_net::TASK_TITLE_MAX)),
+            cx.new(single_line("", 10)),
+        ];
+        for field in &task_fields {
+            cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
+                if let TextFieldEvent::Submitted(_) = ev {
+                    this.save_task(cx);
+                }
+            })
+            .detach();
+        }
+        let task_field = cx.new(single_line("", bridge_net::TASK_TITLE_MAX));
+        cx.subscribe(&task_field, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_task(cx);
+            }
+        })
+        .detach();
         let poll_fields = [
             cx.new(single_line("", bridge_net::POLL_QUESTION_MAX)),
             cx.new(several_lines(
@@ -1035,6 +1087,9 @@ impl ClientView {
             member_filter,
             search_text,
             poll_fields,
+            page_fields,
+            task_field,
+            task_fields,
             later_fields,
             event_fields,
             event_guest,
@@ -1051,6 +1106,8 @@ impl ClientView {
             topic_field,
             profile_fields,
             forum_scroll: gpui::ScrollHandle::new(),
+            last_focus: None,
+            page_caret: Default::default(),
             report_shown: false,
             sign_in_user,
             sign_in_password,
@@ -1541,6 +1598,9 @@ impl ClientView {
         self.sync_world(cx);
         if became_online {
             self.start_outbox_replay(cx);
+        }
+        if channels_arrived {
+            self.forget_pages();
         }
         if became_online || channels_arrived {
             self.recover_upload_sessions(cx);
@@ -2424,6 +2484,7 @@ impl ClientView {
                     self.state.refresh_sealed()
                 }
                 Panel::Saved => self.state.load_saved(),
+                Panel::Pages => self.state.open_pages(now_ms() as i64),
                 Panel::Polls => self.state.open_polls(now_ms() as i64),
                 Panel::Servers => {
                     self.write_server(None, cx);
@@ -3290,6 +3351,15 @@ fn publish_tree(view: Entity<ClientView>) -> impl IntoElement {
         move |_, _, window, cx| {
             let tree = a11y::build_tree(view.read(cx), window, cx);
             view.read(cx).end_presses();
+            if view.read(cx).last_focus != Some(tree.focus) {
+                let moved = a11y::reveal(tree.focus, &view.read(cx).bounds);
+                view.update(cx, |v, _| v.last_focus = Some(tree.focus));
+                if moved {
+                    let me = view.entity_id();
+                    cx.defer(move |cx| cx.notify(me));
+                }
+            }
+            a11y::end_scrollers();
             let key = format!("{tree:?}");
             if view.read(cx).last_a11y.as_deref() != Some(key.as_str()) {
                 window.set_accessibility_tree(tree);

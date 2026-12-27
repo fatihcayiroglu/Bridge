@@ -137,6 +137,8 @@ pub fn plate(look: Look) -> Div {
 pub fn chip(label: impl Into<SharedString>, on: bool) -> Div {
     div()
         .flex()
+        // A long name goes on in the next line.
+        .max_w_full()
         .items_center()
         .min_h(px(26.))
         .px_2p5()
@@ -146,7 +148,7 @@ pub fn chip(label: impl Into<SharedString>, on: bool) -> Div {
         // Seen where it has an edge, as every button has.
         .when(on, |d| d.border_color(theme::rgb(theme::CHOSEN_EDGE)))
         .text_size(text(LABEL))
-        .child(label.into())
+        .child(div().min_w_0().child(label.into()))
 }
 
 /// How many wait.

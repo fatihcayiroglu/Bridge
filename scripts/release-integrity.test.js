@@ -520,8 +520,28 @@ test('i18n compaction: every compacted locale module rebuilds exactly its source
   const extra = new Function('I18N_KEYS', c.compactLocaleModule({ a: 'A', only_here: 'X' }, ['a', 'b']).replace(/^import[^\n]*\n/, '').replace('export default translations;', 'return translations;'))(['a', 'b']);
   assert.deepEqual(extra, { a: 'A', only_here: 'X' });
   const src = fs.readFileSync(path.join(__dirname, 'build.js'), 'utf8');
-  assert.match(src, /plugins: \[\s+mediasoupUnusedPlugin,\s+i18nCompact,/);
+  assert.match(src, /plugins: \[\s+mediasoupUnusedPlugin,\s+i18nCompact\.plugin,/);
   assert.match(fs.readFileSync(path.join(__dirname, 'i18n-compact.js'), 'utf8'), /LOCALE_FILE = \/\[\\\\\/\]client\[\\\\\/\]js\[\\\\\/\]core\[\\\\\/\]i18n\[\\\\\/\]\(tr\|en\|es\|ru\|ja\|ko\|zh\|pt\|de\|fr\)\\\.ts\$\//);
+});
+
+test('short names of translation keys: only for a key that is always written out as the argument of t()', () => {
+  const { shortKeys, shorten, sourcesOf } = require('./i18n-short-keys.js');
+  const keys = ['plain_key', 'day_one', 'role_title', 'kept_in_list', 'on_a_page', 'in_runes', 'never_used', 'quoted_too', 'ab'];
+  const sources = [
+    { name: 'a.ts', text: "t('plain_key', 'x'); t( \"plain_key\" ); t('day_one'); t(`day_${n}`); t('role_title'); t(`${kind}_title`); t('ab');" },
+    { name: 'b.svelte', text: "const all = ['kept_in_list']; t('kept_in_list'); x.t('quoted_too'); t('quoted_too')" },
+    { name: 'c.html', text: '<p data-i18n="on_a_page">' }, { name: 'd.ts', text: "t('on_a_page')" },
+    { name: 'e.svelte.ts', text: "t('in_runes')" },
+  ];
+  const short = shortKeys(keys, sources);
+  assert.deepEqual([...short.keys()], ['plain_key']);
+  assert.equal(shorten("t('plain_key', 'plain_key') + x.t('plain_key') + t('day_one')", short), `t('${short.get('plain_key')}', 'plain_key') + x.t('plain_key') + t('day_one')`);
+  // The real client: no two keys have the same name, and none has the name of another key.
+  const c = require('./i18n-compact.js');
+  const real = c.canonicalKeys(path.join(__dirname, '..', 'client', 'js', 'core', 'i18n'));
+  const all = shortKeys(real, sourcesOf(path.join(__dirname, '..', 'client')).map((file) => ({ name: file, text: fs.readFileSync(file, 'utf8') })));
+  assert.ok(all.size > 2000, `only ${all.size}`);
+  assert.equal(new Set(real.map((key) => all.get(key) ?? key)).size, real.length);
 });
 
 test('i18n compaction negative controls: a non-string value or code outside the table is refused', () => {

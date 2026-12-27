@@ -1,0 +1,453 @@
+<!-- client/js/core/ChannelPagesPanel.svelte
+     Notes, a wiki and tasks of a channel (server/routes/channelPages.ts). The server decides who may do what and says so with
+     every list. A change names the version it was made from: what somebody else wrote meanwhile is never lost unseen. -->
+<script lang="ts">
+  import { onMount, onDestroy } from 'svelte';
+  import { t, localeTag } from './i18n/reactive.svelte.ts';
+  import { focusTrap } from './a11y/focusTrap.ts';
+  import { BridgeRegistry } from './bridge-registry.ts';
+  import { closeExclusivePeers } from './exclusive-surface.ts';
+  import { formatMessage, type FormatNode } from './messages/message-format.ts';
+  import { confirmProductAction } from './product-dialog.ts';
+  import { dropPageDraft, keepPageDraft, readPageDraft, type PageDraft } from './local-first/page-drafts.ts';
+
+  interface Head { id: string; title: string; version: number; updatedAt: number }
+  interface Page extends Head { body: string; createdBy: string | null }
+  interface Version { version: number; title: string; savedAt: number }
+  interface Task { id: string; title: string; done: boolean; assigneeId: string | null; dueAt: number | null; version: number; createdBy: string | null }
+  interface Person { id: string; name: string }
+  interface SocketLike { on(event: string, handler: (payload: unknown) => void): unknown; off?(event: string, handler: (payload: unknown) => void): unknown }
+
+  let visible = $state(false);
+  let tab = $state<'pages' | 'tasks'>('pages');
+  let loading = $state(false);
+  let busy = $state(false);
+  let error = $state('');
+  let channelId = $state('');
+  let channelName = $state('');
+  let may = $state({ write: false, moderate: false });
+  let pages = $state<Head[]>([]);
+  let page = $state<Page | null>(null);
+  let versions = $state<Version[] | null>(null);
+  let draft = $state<PageDraft | null>(null);
+  let theirs = $state<Page | null>(null);
+  let tasks = $state<Task[]>([]);
+  let people = $state<Person[]>([]);
+  let newTask = $state('');
+  /** What is written is sent once the connection is back. */
+  let waiting = $state(false);
+  let owner = '';
+  let serverId = '';
+  let loads = 0;
+  let keepTimer: ReturnType<typeof setTimeout> | undefined;
+  let returnFocus: HTMLElement | null = null;
+  let socket: SocketLike | null = null;
+
+  const me = (): string => {
+    const who = BridgeRegistry.has('getMe') ? BridgeRegistry.call<{ _id?: string; id?: string } | null>('getMe') : null;
+    return who?._id ?? who?.id ?? '';
+  };
+  const written = (d: PageDraft): string => `${d.title}\n${d.body}`;
+  const when = (at: number): string => new Intl.DateTimeFormat(localeTag(), { dateStyle: 'medium', timeStyle: 'short' }).format(at);
+  /** The day of a due time for the date field, and back: the end of that day where the person is. */
+  const dayOf = (at: number | null): string => {
+    if (!at) return '';
+    const d = new Date(at);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const endOf = (day: string): number | null => { const at = day ? new Date(`${day}T23:59:00`).getTime() : NaN; return Number.isFinite(at) ? at : null; };
+
+  type Answer = { status: number; body: Record<string, unknown> };
+  async function ask(method: string, path: string, body?: object): Promise<Answer> {
+    const fetcher = BridgeRegistry.get<(url: string, init?: RequestInit) => Promise<Response>>('apiFetch');
+    if (!fetcher || me() !== owner) return { status: 0, body: {} };
+    try {
+      const response = await fetcher(`/api/channels/${encodeURIComponent(channelId)}/${path}`, body
+        ? { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { method });
+      // Without a connection `apiFetch` answers 503 itself; a proxy says the same of a server that is away.
+      return { status: [502, 503, 504].includes(response.status) ? 0 : response.status, body: (await response.json().catch(() => ({}))) as Record<string, unknown> };
+    } catch { return { status: 0, body: {} }; }
+  }
+  const ok = (a: Answer): boolean => a.status >= 200 && a.status < 300;
+  /** `waits`: it is asked again by itself once there is a connection. */
+  function why(a: Answer, waits = false): string {
+    if (a.status === 0) return t(waits ? 'ui_offline_waiting' : 'pg_failed');
+    if (a.body.code === 'TITLE_TAKEN') return t('pg_taken');
+    if (a.body.code === 'FULL') return t('pg_full');
+    if (a.body.code === 'CHANNEL_ENCRYPTED') return t('pg_encrypted');
+    if (a.status === 422) return t('pg_refused');
+    if (a.status === 403) return t('ui_bu_kanalda_bu_islem_icin_yetkin_yok');
+    if (a.status === 404) return t('pg_gone');
+    if (a.status === 429) return t('ui_cok_hizli_islem_yapiliyor_biraz_sonra_tekrar_dene');
+    return t('pg_failed');
+  }
+
+  function shut(): void { pages = []; tasks = []; page = null; versions = null; theirs = null; may = { write: false, moderate: false }; }
+  /** The list of the open tab. What was asked for another channel meanwhile is not shown in this one. */
+  async function load(): Promise<void> {
+    const [asked, what] = [++loads, tab];
+    loading = true;
+    const a = await ask('GET', what);
+    if (asked !== loads || !visible) return;
+    loading = false;
+    if (!ok(a)) {
+      error = why(a, true);
+      // Nothing is left on the screen of what one may no longer see. One's own words stay.
+      if (a.status === 403 || a.status === 404) shut();
+      return;
+    }
+    may = a.body.may as typeof may;
+    if (what === 'pages') pages = a.body.pages as Head[];
+    else tasks = a.body.tasks as Task[];
+  }
+  async function show(id: string, again = false): Promise<void> {
+    if (!await leaveDraft()) return;
+    if (!again) { error = ''; versions = null; }
+    const channel = channelId;
+    const a = await ask('GET', `pages/${encodeURIComponent(id)}`);
+    if (channel !== channelId || (again && (draft || page?.id !== id))) return;
+    if (again && a.status === 0) return;
+    if (ok(a)) page = a.body as unknown as Page;
+    else { error = why(a); page = null; void load(); }
+  }
+  /** Whether what is written may go: nothing changed, or the person says so. */
+  async function leaveDraft(): Promise<boolean> {
+    if (draft && written(draft) !== draft.was && !await confirmProductAction({
+      title: t('pg_discard'), message: draft.title || t('pg_new'), confirmLabel: t('pg_discard_yes'), tone: 'danger',
+    })) return false;
+    if (draft) endWriting();
+    return true;
+  }
+  function endWriting(): void {
+    clearTimeout(keepTimer);
+    draft = null; theirs = null; waiting = false;
+    void dropPageDraft(owner, channelId);
+  }
+  /** Kept on this device a moment after the last key, and at once when the page is left. */
+  function keep(): void {
+    clearTimeout(keepTimer);
+    if (!draft) return;
+    if (written(draft) === draft.was) void dropPageDraft(owner, channelId);
+    else void keepPageDraft(owner, serverId, channelId, $state.snapshot(draft));
+  }
+  const keepSoon = (): void => { clearTimeout(keepTimer); keepTimer = setTimeout(keep, 300); };
+  function write(from: Page | null, title = '', body = ''): void {
+    error = ''; versions = null; theirs = null;
+    const start = from ? { id: from.id, title: from.title, body: from.body, version: from.version } : { id: null, title, body, version: 0 };
+    draft = { ...start, was: `${start.title}\n${start.body}` };
+  }
+  async function save(): Promise<void> {
+    if (!draft || busy) return;
+    if (!draft.title.trim()) { error = t('pg_needs_title'); return; }
+    busy = true; error = ''; waiting = false;
+    keep();
+    const words = { title: draft.title, body: draft.body };
+    const sent = written(draft);
+    const a = draft.id
+      ? await ask('PUT', `pages/${encodeURIComponent(draft.id)}`, { ...words, version: draft.version })
+      : await ask('POST', 'pages', words);
+    busy = false;
+    if (!draft) return;
+    const now = a.body.code === 'CHANGED' ? a.body.current as Page : null;
+    // The answer to an earlier try was lost, not the words.
+    const there = !!now && now.title === words.title.trim() && now.body === words.body;
+    if (ok(a) || there) {
+      const saved = (ok(a) ? a.body : now) as unknown as Page;
+      page = saved; void load();
+      // What was typed since goes on from there.
+      if (written(draft) === sent) endWriting();
+      else { draft.id = saved.id; draft.version = saved.version; draft.was = `${saved.title}\n${saved.body}`; theirs = null; keep(); }
+      return;
+    }
+    if (now) theirs = now;
+    waiting = a.status === 0;
+    error = theirs ? t('pg_changed') : why(a, true);
+  }
+  const takeTheirs = (): void => { page = theirs; endWriting(); error = ''; };
+  /** The person has seen what is there now and wants their own words: they are made from that version. */
+  const keepMine = (): void => { if (draft && theirs) { draft.version = theirs.version; theirs = null; void save(); } };
+
+  async function remove(path: string, name: string): Promise<boolean> {
+    if (!await confirmProductAction({ title: t('pg_delete_ask'), message: name, confirmLabel: t('msg_action_delete'), tone: 'danger' })) return false;
+    const a = await ask('DELETE', path);
+    error = ok(a) ? '' : why(a);
+    void load();
+    return ok(a);
+  }
+  async function showVersions(): Promise<void> {
+    if (!page) return;
+    if (versions) { versions = null; return; }
+    const a = await ask('GET', `pages/${encodeURIComponent(page.id)}/versions`);
+    if (ok(a)) versions = a.body.versions as Version[]; else error = why(a);
+  }
+  /** An earlier version comes back as something one can still look at and change before it is saved. */
+  async function bringBack(version: number): Promise<void> {
+    if (!page) return;
+    const from = page;
+    const a = await ask('GET', `pages/${encodeURIComponent(from.id)}/versions/${version}`);
+    if (!ok(a)) { error = why(a); return; }
+    write(from);
+    if (draft) { draft.title = String(a.body.title); draft.body = String(a.body.body); keep(); }
+  }
+
+  async function addTask(): Promise<void> {
+    const title = newTask.trim();
+    if (!title || busy) return;
+    busy = true;
+    const a = await ask('POST', 'tasks', { title });
+    busy = false; error = ok(a) ? '' : why(a);
+    if (ok(a)) newTask = '';
+    void load();
+  }
+  async function changeTask(task: Task, change: Partial<Task>, back: () => void): Promise<void> {
+    const a = await ask('PATCH', `tasks/${encodeURIComponent(task.id)}`, { ...change, version: task.version });
+    error = ok(a) ? '' : a.body.code === 'CHANGED' ? t('pg_task_changed') : why(a);
+    // A field that shows what was refused goes back to what is true.
+    if (ok(a)) tasks = tasks.map((one) => (one.id === task.id ? a.body as unknown as Task : one));
+    else back();
+    void load();
+  }
+
+  async function turn(to: typeof tab): Promise<void> {
+    if (to === tab || !await leaveDraft()) return;
+    tab = to; error = ''; page = null; versions = null;
+    void load();
+  }
+  /** What somebody may do here changed: the server is asked again; what is closed to them is gone at once. */
+  const ACCESS = ['channel:access-revoked', 'membership:revoked', 'permissions:updated', 'role:granted', 'role:revoked'] as const;
+  function onAccess(payload: unknown): void {
+    const at = payload as { serverId?: string; channelId?: string | null } | null;
+    if (!visible || (at?.channelId ? at.channelId !== channelId : !!at?.serverId && at.serverId !== serverId)) return;
+    void load();
+  }
+  /** Lines with `#` are headings; what is between them is formatted like a message. */
+  function parts(body: string): Array<{ heading: string; nodes: FormatNode[] }> {
+    const out: Array<{ heading: string; nodes: FormatNode[] }> = [];
+    let lines: string[] = [];
+    let code = false;
+    const flush = () => { if (lines.join('').trim()) out.push({ heading: '', nodes: formatMessage(lines.join('\n')) }); lines = []; };
+    for (const line of body.split('\n')) {
+      if (line.startsWith('```')) code = !code;
+      const heading = code ? null : /^#{1,3} +(.+)$/.exec(line);
+      if (heading) { flush(); out.push({ heading: heading[1]!, nodes: [] }); } else lines.push(line);
+    }
+    flush();
+    return out;
+  }
+  const named = (title: string): Head | undefined => pages.find((one) => one.title.toLowerCase() === title.trim().toLowerCase());
+  function follow(title: string): void {
+    const to = named(title);
+    if (to) void show(to.id); else if (may.write) write(null, title.trim());
+  }
+
+  function open(): void {
+    const channel = BridgeRegistry.has('getCurrentChannel') ? BridgeRegistry.call<{ _id?: string; name?: string; serverId?: string } | null>('getCurrentChannel') : null;
+    if (!channel?._id) { BridgeRegistry.call('toast', t('pg_channel_first'), 'error'); return; }
+    closeExclusivePeers('pages');
+    returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // A task that was half typed is still there after a look at the settings.
+    if (channel._id !== channelId || me() !== owner) newTask = '';
+    channelId = channel._id; channelName = channel.name ?? '';
+    pages = []; tasks = []; page = null; draft = null; theirs = null; versions = null; error = ''; waiting = false; loading = false; may = { write: false, moderate: false };
+    const members = BridgeRegistry.has('getCurrentServerMembers') ? BridgeRegistry.call<Array<Record<string, unknown>>>('getCurrentServerMembers') ?? [] : [];
+    people = members.map((m) => ({ id: String(m.userId ?? m._id ?? ''), name: String(m.nickname || m.displayName || m.username || '') })).filter((m) => m.id && m.name);
+    visible = true;
+    owner = me(); serverId = channel.serverId ?? '';
+    void load();
+    void resume(channelId);
+  }
+  /** What was being written here when Bridge was closed or the connection was lost. */
+  async function resume(channel: string): Promise<void> {
+    const kept = await readPageDraft(owner, channel);
+    if (!kept || !visible || channel !== channelId || draft) return;
+    tab = 'pages'; draft = kept;
+    void load();
+  }
+  function close(restore = true): void {
+    if (visible) keep();
+    // A title that was being changed is saved as when one leaves its field.
+    const at = document.activeElement;
+    if (visible && at instanceof HTMLElement && at.matches('.pg-task-title')) at.blur();
+    visible = false; loads++; draft = null; theirs = null;
+    if (restore && returnFocus?.isConnected) queueMicrotask(() => returnFocus?.focus());
+    returnFocus = null;
+  }
+  const leave = async (): Promise<void> => { if (await leaveDraft()) close(); };
+  /** Somebody changed something here. What one is writing stays; saving says whether it is still up to date. */
+  function onChanged(payload: unknown): void {
+    const what = payload as { channelId?: unknown; kind?: unknown; id?: unknown } | null;
+    if (!visible || what?.channelId !== channelId) return;
+    if (what.kind === (tab === 'pages' ? 'page' : 'task')) void load();
+    if (page && !draft && what.id === page.id) void show(page.id, true);
+  }
+  /** What happened while the connection was gone was told to nobody here. */
+  function onConnected(): void {
+    if (!visible) return;
+    if (waiting) { void save(); return; }
+    if (!draft) error = '';
+    void load();
+    if (page && !draft) void show(page.id, true);
+  }
+  const onSessionEnded = (): void => { close(false); newTask = ''; };
+
+  onMount(() => {
+    BridgeRegistry.register('openChannelPages', open); BridgeRegistry.register('closeChannelPages', close);
+    socket = BridgeRegistry.get<SocketLike>('socket') ?? null;
+    socket?.on('channel:pages', onChanged); socket?.on('connect', onConnected);
+    for (const event of ACCESS) socket?.on(event, onAccess);
+    window.addEventListener('pagehide', keep); window.addEventListener('online', onConnected);
+    document.addEventListener('bridge:auth-logout', onSessionEnded, { capture: true });
+  });
+  onDestroy(() => {
+    BridgeRegistry.unregister('openChannelPages'); BridgeRegistry.unregister('closeChannelPages');
+    socket?.off?.('channel:pages', onChanged); socket?.off?.('connect', onConnected);
+    for (const event of ACCESS) socket?.off?.(event, onAccess);
+    window.removeEventListener('pagehide', keep); window.removeEventListener('online', onConnected);
+    document.removeEventListener('bridge:auth-logout', onSessionEnded, true);
+    clearTimeout(keepTimer);
+  });
+</script>
+
+{#snippet formatted(nodes: FormatNode[])}
+  {#each nodes as node, index (index)}
+    {#if node.kind === 'text'}{#each node.text.split(/\[\[([^[\]\n]{1,120})\]\]/) as piece, at (at)}{#if at % 2}<button type="button" class="pg-link" class:missing={!named(piece)} disabled={!named(piece) && !may.write} title={named(piece) ? undefined : t('pg_new')} onclick={() => follow(piece)}>{piece}</button>{:else}{piece}{/if}{/each}{:else if node.kind === 'strong'}<strong>{@render formatted(node.children)}</strong>{:else if node.kind === 'em'}<em>{@render formatted(node.children)}</em>{:else if node.kind === 'underline'}<u>{@render formatted(node.children)}</u>{:else if node.kind === 'strike'}<s>{@render formatted(node.children)}</s>{:else if node.kind === 'code'}<code>{node.text}</code>{:else if node.kind === 'codeblock'}<pre><code>{node.text}</code></pre>{:else if node.kind === 'quote'}<blockquote>{@render formatted(node.children)}</blockquote>{:else if node.kind === 'link'}<a href={node.href} target="_blank" rel="noopener noreferrer">{node.text}</a>{/if}
+  {/each}
+{/snippet}
+
+{#if visible}
+<div class="pg-overlay" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) void leave(); }}>
+  <div class="pg-panel" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="pg-title" use:focusTrap={{ initialFocus: '.pg-close' }} onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); void leave(); } }}>
+    <header>
+      <h2 id="pg-title">{t('pg_title')} <span>#{channelName}</span></h2>
+      <button class="pg-close" type="button" onclick={() => void leave()} aria-label={t('close')}>✕</button>
+    </header>
+    <div class="pg-tabs" role="group" aria-labelledby="pg-title">
+      <button type="button" aria-pressed={tab === 'pages'} onclick={() => void turn('pages')}>{t('pg_pages')}</button>
+      <button type="button" aria-pressed={tab === 'tasks'} onclick={() => void turn('tasks')}>{t('pg_tasks')}</button>
+    </div>
+    <div class="pg-body">
+      {#if error}<p class="pg-error" role="alert">{error}</p>{/if}
+      {#if tab === 'pages'}
+        {#if draft}
+          <form oninput={keepSoon} onsubmit={(e) => { e.preventDefault(); void save(); }}>
+            <label>{t('forum_title')}<input maxlength="120" bind:value={draft.title} /></label>
+            <label>{t('pg_text')}<textarea rows="12" maxlength="50000" bind:value={draft.body}></textarea></label>
+            <p class="pg-muted">{t('pg_hint')}</p>
+            {#if theirs}
+              <section class="pg-theirs" aria-label={t('pg_theirs')}><h3>{t('pg_theirs')}: {theirs.title}</h3><pre>{theirs.body}</pre></section>
+              <div class="pg-row"><button type="button" onclick={takeTheirs}>{t('pg_take')}</button><button type="button" class="main" disabled={busy} onclick={keepMine}>{t('pg_keep')}</button></div>
+            {:else}
+              <div class="pg-row pg-foot"><button type="button" onclick={() => void leaveDraft()}>{t('cancel')}</button><button type="submit" class="main" disabled={busy}>{busy ? t('ui_saving') : t('save')}</button></div>
+            {/if}
+          </form>
+        {:else if page}
+          <article>
+            <button type="button" onclick={() => { page = null; versions = null; error = ''; }}>← {t('pg_pages')}</button>
+            <h3>{page.title}</h3>
+            <p class="pg-muted">{t('pg_version', undefined, { version: page.version, date: when(page.updatedAt) })}</p>
+            <div class="pg-text">
+              {#each parts(page.body) as part, index (index)}{#if part.heading}<h4>{part.heading}</h4>{:else}<div class="pg-words">{@render formatted(part.nodes)}</div>{/if}{/each}
+            </div>
+            <div class="pg-row pg-foot">
+              {#if page.version > 1}<button type="button" aria-expanded={!!versions} onclick={() => void showVersions()}>{t('pg_versions')}</button>{/if}
+              {#if page.createdBy === me() || may.moderate}<button type="button" class="danger" onclick={async () => { if (page && await remove(`pages/${encodeURIComponent(page.id)}`, page.title)) page = null; }}>{t('msg_action_delete')}</button>{/if}
+              {#if may.write}<button type="button" class="main" onclick={() => write(page)}>{t('pg_edit')}</button>{/if}
+            </div>
+            {#if versions}
+              <ul>{#each versions as one (one.version)}<li><span>{one.title}<small>{t('pg_version', undefined, { version: one.version, date: when(one.savedAt) })}</small></span>{#if may.write}<button type="button" onclick={() => void bringBack(one.version)}>{t('pg_bring_back')}</button>{/if}</li>{/each}</ul>
+            {/if}
+          </article>
+        {:else}
+          {#if may.write}<div class="pg-row"><button type="button" class="main" onclick={() => write(null)}>{t('pg_new')}</button></div>{/if}
+          {#if loading && !pages.length}<p class="pg-muted" role="status">{t('loading')}</p>
+          {:else if !pages.length && !error}<p class="pg-muted">{t('pg_none')}</p>{/if}
+          <ul>{#each pages as one (one.id)}<li><button type="button" class="pg-open" onclick={() => void show(one.id)}>{one.title}<small>{when(one.updatedAt)}</small></button></li>{/each}</ul>
+        {/if}
+      {:else}
+        {#if may.write}
+          <form class="pg-add" onsubmit={(e) => { e.preventDefault(); void addTask(); }}>
+            <input maxlength="300" bind:value={newTask} placeholder={t('pg_task')} aria-label={t('pg_task')} />
+            <button type="submit" class="main" disabled={busy || !newTask.trim()}>{t('markup_ekle_eeeb1da')}</button>
+          </form>
+        {/if}
+        {#if loading && !tasks.length}<p class="pg-muted" role="status">{t('loading')}</p>
+        {:else if !tasks.length && !error}<p class="pg-muted">{t('pg_no_tasks')}</p>{/if}
+        <ul>
+          {#each tasks as task (task.id)}
+            <li class="pg-task" class:done={task.done}>
+              <input type="checkbox" checked={task.done} disabled={!may.write} aria-label={task.title} onchange={(e) => { const el = e.currentTarget; void changeTask(task, { done: el.checked }, () => { el.checked = task.done; }); }} />
+              <textarea class="pg-task-title" rows={Math.min(5, Math.ceil(task.title.length / 34) || 1)} value={task.title} maxlength="300" readonly={!may.write} aria-label={t('pg_task')} onkeydown={(e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.currentTarget.blur(); } }} onchange={(e) => { const el = e.currentTarget; const back = () => { el.value = task.title; }; if (el.value.trim()) void changeTask(task, { title: el.value }, back); else back(); }}></textarea>
+              <select value={task.assigneeId ?? ''} disabled={!may.write} aria-label={t('pg_who')} onchange={(e) => { const el = e.currentTarget; void changeTask(task, { assigneeId: el.value || null }, () => { el.value = task.assigneeId ?? ''; }); }}>
+                <option value="">{t('markup_kimse_57f657e')}</option>
+                {#if task.assigneeId && !people.some((one) => one.id === task.assigneeId)}<option value={task.assigneeId}>{t('pg_somebody')}</option>{/if}
+                {#each people as one (one.id)}<option value={one.id}>{one.name}</option>{/each}
+              </select>
+              <input type="date" class:late={!task.done && !!task.dueAt && task.dueAt < Date.now()} value={dayOf(task.dueAt)} disabled={!may.write} aria-label={t('pg_due')} onchange={(e) => { const el = e.currentTarget; void changeTask(task, { dueAt: endOf(el.value) }, () => { el.value = dayOf(task.dueAt); }); }} />
+              {#if may.write && (task.createdBy === me() || may.moderate)}<button type="button" class="danger" aria-label={`${t('msg_action_delete')}: ${task.title}`} onclick={() => void remove(`tasks/${encodeURIComponent(task.id)}`, task.title)}>✕</button>{/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  </div>
+</div>
+{/if}
+
+<style>
+.pg-overlay{position:fixed;inset:0;z-index:var(--layer-modal);display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));background:color-mix(in srgb,var(--bg-0) 82%,transparent)}
+.pg-panel{width:min(820px,100%);height:min(760px,calc(var(--bridge-visual-viewport-height,100dvh) - 48px));display:flex;flex-direction:column;overflow:hidden;color:var(--text-primary);background:var(--bg-2);border:1px solid var(--border-strong);border-radius:var(--radius-modal);box-shadow:var(--shadow-xl)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px}
+h2{margin:0;font-size:var(--text-lg);overflow-wrap:anywhere}
+h2 span,small,.pg-muted{color:var(--text-muted);font-size:var(--text-sm);font-weight:400}
+.pg-tabs{display:flex;gap:6px;padding:0 18px 12px;border-bottom:1px solid var(--border)}
+.pg-body{flex:1;padding:16px 18px 20px;overflow:auto;scroll-padding-bottom:72px}
+button,input,select,textarea{font:inherit;color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-control)}
+button{min-height:32px;padding:6px 11px;background:var(--bg-3);cursor:pointer}
+button[aria-pressed='true']{color:var(--brand-ink);background:var(--brand-bg);font-weight:700}
+.main{color:var(--text-on-solid);background:var(--brand-ink);border-color:transparent;font-weight:700}
+.danger{color:var(--danger-text);background:var(--danger-bg)}
+button:disabled{opacity:.55;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+input,select,textarea{padding:7px 9px;background:var(--bg-input);min-width:0;box-sizing:border-box}
+label{display:grid;gap:5px;margin-bottom:12px;color:var(--text-secondary);font-size:var(--text-sm)}
+textarea{resize:vertical;line-height:1.5}
+.pg-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin:12px 0}
+/* What is to be done with a page stays there however long it is. */
+.pg-foot{position:sticky;bottom:-20px;margin:0;padding:10px 0;background:var(--bg-2);border-top:1px solid var(--border)}
+ul{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+li{display:flex;align-items:center;gap:8px;justify-content:space-between;min-width:0}
+li>span{min-width:0;overflow-wrap:anywhere}
+li>button{flex:none}
+li>.pg-open{flex:1}
+.pg-task-title{resize:none;overflow-wrap:anywhere}
+li small{display:block}
+.pg-open{flex:1;min-width:0;padding:10px 12px;text-align:start;overflow-wrap:anywhere}
+.pg-text{margin:12px 0;line-height:1.55;overflow-wrap:anywhere}
+.pg-words{white-space:pre-wrap}
+.pg-text pre,.pg-theirs pre{margin:6px 0;padding:10px;overflow:auto;white-space:pre-wrap;background:var(--bg-1);border-radius:var(--radius-control)}
+.pg-text blockquote{margin:4px 0;padding-inline-start:10px;border-inline-start:3px solid var(--border-strong)}
+.pg-text a,.pg-link{color:var(--brand-ink)}
+.pg-link{display:inline;min-height:24px;padding:0 3px;background:none;border:0;text-decoration:underline}
+.pg-link.missing{text-decoration-style:dashed}
+.pg-theirs{max-height:220px;overflow:auto}
+h3,h4{margin:12px 0 4px;overflow-wrap:anywhere}
+.pg-add{display:flex;gap:8px;margin-bottom:14px}
+.pg-add input,.pg-task-title{flex:1}
+.pg-task select{max-width:150px}
+.pg-task input[type='checkbox']{width:24px;height:24px;flex:none}
+.pg-task.done .pg-task-title{color:var(--text-muted);text-decoration:line-through}
+.late{color:var(--danger-text)}
+.pg-error{margin:0 0 12px;padding:9px 11px;color:var(--danger-text);background:var(--danger-bg);border-radius:var(--radius-control)}
+@media(max-width:620px){
+  .pg-overlay{padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  .pg-panel{height:var(--bridge-visual-viewport-height,100dvh);border:0;border-radius:0}
+  header{padding-top:max(14px,env(safe-area-inset-top))}
+  .pg-body{padding-bottom:max(20px,env(safe-area-inset-bottom))}
+  .pg-foot{bottom:calc(-1*max(20px,env(safe-area-inset-bottom)));padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  button{min-height:44px}
+  .pg-link{min-height:24px}
+  .pg-task{flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--border)}
+  .pg-task-title{flex-basis:calc(100% - 40px)}
+  .pg-task select{flex:1;max-width:none}
+}
+</style>

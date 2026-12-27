@@ -43,6 +43,11 @@ pub enum Field {
     PostText,
     PostTags,
     ForumSearch,
+    PageTitle,
+    PageText,
+    TaskTitle,
+    TaskName,
+    TaskDue,
     PollQuestion,
     PollOptions,
     LaterText,
@@ -127,6 +132,13 @@ pub enum Button {
     CreatePost,
     CancelPost,
     SearchForum,
+    SavePage,
+    /// Over what somebody else wrote meanwhile, which was shown.
+    KeepPage,
+    CancelPage,
+    AddTask,
+    SaveTask,
+    CancelTask,
     CreatePoll,
     CancelPoll,
     SendLater,
@@ -200,7 +212,7 @@ impl Field {
         )
     }
 
-    pub const ALL: [Field; 71] = [
+    pub const ALL: [Field; 76] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -211,6 +223,11 @@ impl Field {
         Field::PostText,
         Field::PostTags,
         Field::ForumSearch,
+        Field::PageTitle,
+        Field::PageText,
+        Field::TaskTitle,
+        Field::TaskName,
+        Field::TaskDue,
         Field::PollQuestion,
         Field::PollOptions,
         Field::LaterText,
@@ -290,6 +307,10 @@ impl Field {
             Field::PostText => Msg::ForumFirstMessage,
             Field::PostTags => Msg::ForumTags,
             Field::ForumSearch => Msg::ForumSearch,
+            Field::PageTitle => Msg::PageTitle,
+            Field::PageText => Msg::PageText,
+            Field::TaskTitle | Field::TaskName => Msg::TaskTitle,
+            Field::TaskDue => Msg::DueDate,
             Field::PollQuestion => Msg::PollQuestion,
             Field::PollOptions => Msg::PollOptionsField,
             Field::LaterText => Msg::LaterText,
@@ -373,6 +394,8 @@ impl Button {
                 | Button::CancelStepUp
                 | Button::CancelReport
                 | Button::CancelPost
+                | Button::CancelPage
+                | Button::CancelTask
                 | Button::CancelPoll
                 | Button::CancelServer
                 | Button::CancelGroup
@@ -389,7 +412,7 @@ impl Button {
         )
     }
 
-    pub const ALL: [Button; 79] = [
+    pub const ALL: [Button; 85] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -407,6 +430,12 @@ impl Button {
         Button::CreatePost,
         Button::CancelPost,
         Button::SearchForum,
+        Button::SavePage,
+        Button::KeepPage,
+        Button::CancelPage,
+        Button::AddTask,
+        Button::SaveTask,
+        Button::CancelTask,
         Button::CreatePoll,
         Button::CancelPoll,
         Button::SendLater,
@@ -521,6 +550,8 @@ impl Button {
             Button::CancelStepUp
             | Button::CancelReport
             | Button::CancelPost
+            | Button::CancelPage
+            | Button::CancelTask
             | Button::CancelPoll
             | Button::CancelServer
             | Button::CancelGroup
@@ -575,6 +606,9 @@ impl Button {
             Button::SaveRule => Msg::SaveRole,
             Button::CancelRule => Msg::ModerationCancel,
             Button::SaveStatus => Msg::ProfileStatusSave,
+            Button::SavePage | Button::SaveTask => Msg::Save,
+            Button::KeepPage => Msg::PageKeep,
+            Button::AddTask => Msg::TaskAdd,
             Button::CreatePoll => Msg::PollCreate,
             Button::SendLater => Msg::LaterAdd,
             Button::CreatePost => Msg::ForumCreatePost,
@@ -709,6 +743,9 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                     .or_else(|| role(l, state))
                     .or_else(|| security(l, state))
                     .or_else(|| friend(l, state))
+                    .or_else(|| page(l, state))
+                    .or_else(|| task(l, state))
+                    .or_else(|| task_edit(l, state))
                     .or_else(|| poll(l, state))
                     .or_else(|| later(l, state))
                     .or_else(|| appeal(l, state))
@@ -780,6 +817,67 @@ fn covered(state: &AppState) -> bool {
 fn outside(state: &AppState) -> bool {
     let step_up = (state.moderation.as_ref()).is_some_and(|m| m.step_up_prompt.is_some());
     state.inbox.report.is_some() || step_up
+}
+
+/// A page that is being written.
+pub fn page(l: Locale, state: &AppState) -> Option<Form> {
+    let pages = &state.social.pages;
+    if !state.is_panel_open(Panel::Pages) || pages.draft.is_none() || covered(state) {
+        return None;
+    }
+    let save = match pages.theirs {
+        Some(_) => Button::KeepPage,
+        None => Button::SavePage,
+    };
+    Some(Form {
+        title: i18n::text(l, Msg::NotesAndTasks).into(),
+        hint: Some(i18n::text(l, Msg::PageHint).into()),
+        choices: vec![],
+        chosen: None,
+        fields: vec![Field::PageTitle, Field::PageText],
+        buttons: [save, Button::CancelPage][usize::from(pages.changing())..].to_vec(),
+        error: pages.refused.clone(),
+    })
+}
+
+/// A new task for the open channel.
+pub fn task(l: Locale, state: &AppState) -> Option<Form> {
+    let pages = &state.social.pages;
+    let here = state.is_panel_open(Panel::Pages) && state.channel_on_screen().is_some();
+    let writes = (pages.list.items.as_ref()).is_some_and(|notes| notes.may.write);
+    let busy = pages.draft.is_some() || pages.task.is_some();
+    if !here || !pages.tasks || busy || !writes || covered(state) {
+        return None;
+    }
+    let button = (!pages.changing()).then_some(Button::AddTask);
+    Some(Form {
+        title: i18n::text(l, Msg::Tasks).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![Field::TaskTitle],
+        buttons: button.into_iter().collect(),
+        error: None,
+    })
+}
+
+/// The title and the day of a task that is being changed.
+pub fn task_edit(l: Locale, state: &AppState) -> Option<Form> {
+    let pages = &state.social.pages;
+    let here = state.is_panel_open(Panel::Pages) && state.channel_on_screen().is_some();
+    let writes = (pages.list.items.as_ref()).is_some_and(|notes| notes.may.write);
+    if !here || !pages.tasks || pages.task.is_none() || !writes || covered(state) {
+        return None;
+    }
+    Some(Form {
+        title: i18n::text(l, Msg::Edit).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![Field::TaskName, Field::TaskDue],
+        buttons: [Button::SaveTask, Button::CancelTask][usize::from(pages.changing())..].to_vec(),
+        error: pages.refused.clone(),
+    })
 }
 
 /// A new poll for the open channel, in the polls panel.
@@ -1514,6 +1612,11 @@ impl ClientView {
             Field::PostText => &self.post_fields[1],
             Field::PostTags => &self.post_fields[2],
             Field::ForumSearch => &self.forum_search,
+            Field::PageTitle => &self.page_fields[0],
+            Field::PageText => &self.page_fields[1],
+            Field::TaskTitle => &self.task_field,
+            Field::TaskName => &self.task_fields[0],
+            Field::TaskDue => &self.task_fields[1],
             Field::PollQuestion => &self.poll_fields[0],
             Field::PollOptions => &self.poll_fields[1],
             Field::LaterText => &self.later_fields[0],
@@ -1607,6 +1710,14 @@ impl ClientView {
             Button::AddFriend => self.submit_friend(cx),
             Button::CreatePost | Button::SavePost => self.submit_post(cx),
             Button::SearchForum => self.submit_forum_search(cx),
+            Button::SavePage | Button::KeepPage => self.submit_page(cx),
+            Button::CancelPage => self.leave_page(cx),
+            Button::AddTask => self.submit_task(cx),
+            Button::SaveTask => self.save_task(cx),
+            Button::CancelTask => {
+                self.state.edit_task(None);
+                self.fill_now(cx);
+            }
             Button::CreatePoll => self.submit_poll(cx),
             Button::CancelPoll => {
                 self.state.write_poll(false);
@@ -1798,8 +1909,11 @@ impl ClientView {
 
     /// The panel has this title already.
     pub(crate) fn panel_says(&self, words: &str) -> bool {
-        let title = self.state.active_panel.and_then(crate::ui::panel_title);
-        title.is_some_and(|title| i18n::t(title) == words)
+        let panel = self.state.active_panel;
+        // There the choice above the form says it.
+        let tasks = panel == Some(Panel::Pages) && words == i18n::t(Msg::Tasks);
+        let title = panel.and_then(crate::ui::panel_title);
+        tasks || title.is_some_and(|title| i18n::t(title) == words)
     }
 
     /// The report on screen, unless a password is asked first.
@@ -1863,12 +1977,13 @@ impl ClientView {
         card.into_any_element()
     }
 
-    fn form_with(
+    /// Some of the buttons of a form, beside each other.
+    pub(crate) fn form_buttons(
         &self,
         form: &Form,
-        more: Option<gpui::AnyElement>,
+        buttons: &[Button],
         cx: &Context<Self>,
-    ) -> gpui::AnyElement {
+    ) -> gpui::Div {
         let map = &self.bounds;
         let button = |button: Button| {
             let at = button as usize;
@@ -1904,26 +2019,37 @@ impl ClientView {
                     v.press_form_button(button, cx);
                 }))
         };
+        let buttons = buttons.iter().copied().map(button);
+        div().flex().flex_wrap().gap_2().children(buttons)
+    }
+
+    fn form_with(
+        &self,
+        form: &Form,
+        more: Option<gpui::AnyElement>,
+        cx: &Context<Self>,
+    ) -> gpui::AnyElement {
+        let map = &self.bounds;
         let field = |f: &Field| {
             // A filled field no longer says what it is for.
             let name = div()
                 .text_color(theme::rgb(theme::MUTED))
                 .child(i18n::t(f.label()));
-            div().child(name).child(
+            // As wide as the form, not as its own words.
+            div().w_full().child(name).child(
                 div()
                     .relative()
+                    .w_full()
                     .child(self.form_field(*f).clone())
                     .child(a11y::track(f.id().0, map)),
             )
         };
-        let row = |buttons: &[Button]| {
-            let buttons = buttons.iter().copied().map(button);
-            div().flex().flex_wrap().gap_2().children(buttons)
-        };
+        let row = |buttons: &[Button]| self.form_buttons(form, buttons, cx);
         div()
             .relative()
             .flex()
             .flex_col()
+            .w_full()
             .gap_2()
             .text_size(crate::kit::text(crate::kit::NOTE))
             .when(!self.panel_says(&form.title), |d| {
@@ -1942,7 +2068,7 @@ impl ClientView {
                     .text_color(theme::rgb(theme::BAD))
                     .child(format!("✗ {e}"))
             }))
-            .child(row(&form.buttons))
+            .children((!form.buttons.is_empty()).then(|| row(&form.buttons)))
             .child(a11y::track(FORM.0, map))
             .into_any_element()
     }

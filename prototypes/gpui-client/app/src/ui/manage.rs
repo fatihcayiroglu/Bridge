@@ -18,6 +18,7 @@ pub(super) fn page(id: &'static str) -> gpui::Stateful<Div> {
         .id(id)
         .size_full()
         .overflow_y_scroll()
+        .track_scroll(&crate::a11y::scroller(id))
         .flex()
         .flex_col()
         .gap_2()

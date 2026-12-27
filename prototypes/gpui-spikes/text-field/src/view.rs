@@ -273,6 +273,11 @@ impl TextField {
         self.model.text()
     }
 
+    /// Where the next letter goes.
+    pub fn cursor(&self) -> usize {
+        self.model.cursor()
+    }
+
     pub fn layout(&self) -> Option<&FieldLayout> {
         self.layout.as_ref()
     }

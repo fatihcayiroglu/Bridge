@@ -44,7 +44,7 @@ impl ClientView {
     }
 
     /// Something could not be read or written. Why is looked up once.
-    pub(super) fn not_kept(&mut self) {
+    pub(crate) fn not_kept(&mut self) {
         if self.unkept.is_none() {
             let user = self.state.me.as_ref().map_or("", |me| me.id.as_str());
             let user = if user.is_empty() { "bridge" } else { user };

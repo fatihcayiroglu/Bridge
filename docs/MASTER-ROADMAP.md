@@ -90,9 +90,9 @@ Priorities guide; work that can go on does not wait for work that is blocked.
 | C4 Identity: a profile per community, who sees what | partial (server member profile) | visibility rules and preview | — |
 | C5 Wellbeing: quiet hours, summaries, priority people | partial (notification settings) | quiet hours and exceptions | — |
 | C6 Continuity: drafts, read positions, moving a call | partial (read positions) | drafts across devices; device trust ADR | device trust review |
-| C7 Knowledge: notes, tags, links, from message to note | partial (saved messages) | local notes first | — |
+| C7 Knowledge: notes, tags, links, from message to note | partial: pages of a channel with links to one another and earlier versions, in every client ([ADR-0017](ADR-0017-shared-pages-and-merging.md)); no personal notes, tags or backlinks | local notes first | — |
 | C8 Media together | partial (watching together, soundboard) | queue and handing over the host | rights for each source |
-| C9 Workspace: documents, tasks, calendar, whiteboard | partial (events, drawing) | ADR on merging edits, then notes and tasks | C7 |
+| C9 Workspace: documents, tasks, calendar, whiteboard | partial (events, drawing, pages and tasks of a channel) | ADR on merging edits, then notes and tasks | C7 |
 
 ### D. Creators and other systems
 

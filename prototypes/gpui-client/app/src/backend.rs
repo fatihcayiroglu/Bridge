@@ -3543,6 +3543,50 @@ async fn social_exec(
                 result: posts.map_err(|e| err_text(&e)),
             }
         }
+        Cmd::Pages {
+            generation,
+            channel_id,
+            ask,
+        } => {
+            use social::{PageAsk, PageDone};
+            let channel = &channel_id;
+            let nothing = |()| PageDone::Nothing;
+            let done = match &ask {
+                None => Ok(PageDone::Nothing),
+                Some(PageAsk::Open(id)) => api.page(token, channel, id).await.map(PageDone::Page),
+                Some(PageAsk::Versions(id)) => {
+                    let all = api.page_versions(token, channel, id).await;
+                    all.map(PageDone::Versions)
+                }
+                Some(PageAsk::Bring { id, version }) => {
+                    let words = api.page_version(token, channel, id, *version).await;
+                    words.map(|(title, text)| PageDone::Words { title, text })
+                }
+                Some(PageAsk::Save { from, title, text }) => {
+                    let from = from.as_ref().map(|(id, version)| (&id[..], *version));
+                    let saved = api.page_save(token, channel, from, title, text).await;
+                    saved.map(PageDone::Page)
+                }
+                Some(PageAsk::Delete(id)) => api.page_delete(token, channel, id).await.map(nothing),
+                Some(PageAsk::AddTask(title)) => {
+                    api.task_add(token, channel, title).await.map(nothing)
+                }
+                Some(PageAsk::ChangeTask { id, version, part }) => {
+                    let changed = api.task_change(token, channel, id, *version, part).await;
+                    changed.map(nothing)
+                }
+                Some(PageAsk::DeleteTask(id)) => {
+                    api.task_delete(token, channel, id).await.map(nothing)
+                }
+            };
+            Event::Pages {
+                generation,
+                ask,
+                done: done.map_err(|e| social::page_refused(&e, err_text(&e))),
+                result: (api.channel_notes(token, channel).await)
+                    .map_err(|e| social::page_refused(&e, err_text(&e))),
+            }
+        }
         Cmd::Polls {
             generation,
             channel_id,

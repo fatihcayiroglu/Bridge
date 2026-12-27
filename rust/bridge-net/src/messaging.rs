@@ -1220,6 +1220,8 @@ pub enum MessagingEvent {
     ForumChanged { deleted: Option<String> },
     /// `poll:{created,updated,deleted}`: the polls of a channel changed.
     PollsChanged { channel_id: String },
+    /// `channel:pages`: a page or a task of a channel, `id`, changed or is gone.
+    PagesChanged { channel_id: String, id: String },
     /// `soundboard:{created,updated,deleted}`: the sounds of a server changed.
     SoundsChanged { server_id: String },
     /// Somebody else in the voice channel played a sound.
@@ -1282,6 +1284,10 @@ pub fn classify(event: &str, v: &Value) -> Option<MessagingEvent> {
         },
         "poll:created" | "poll:updated" | "poll:deleted" => MessagingEvent::PollsChanged {
             channel_id: s("channelId")?,
+        },
+        "channel:pages" => MessagingEvent::PagesChanged {
+            channel_id: s("channelId")?,
+            id: s("id")?,
         },
         "soundboard:created" | "soundboard:updated" | "soundboard:deleted" => {
             MessagingEvent::SoundsChanged {

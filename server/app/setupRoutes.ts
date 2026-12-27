@@ -32,6 +32,7 @@ import bridgeRouter                         from '../routes/bridge';
 import botMarketplaceRouter                 from '../routes/bot-marketplace'; // Sprint 83
 import webhooksRouter                       from '../routes/webhooks';
 import pollsRouter                          from '../routes/polls';
+import channelPagesRouter                   from '../routes/channelPages';
 import soundboardRouter                     from '../routes/soundboard';
 import discoverRouter, { adminDiscoverRouter } from '../routes/discover';
 import badgesRouter                         from '../routes/badges';
@@ -166,6 +167,7 @@ export function setupRoutes(app: Application): void {
   mountApi('/bots/marketplace', botMarketplaceRouter); // Sprint 83: marketplace catalog
   mountApi('/push', pushRouter);
   mountApi('/channels', pollsRouter);
+  mountApi('/channels', channelPagesRouter);
   mountApi('/polls', pollsRouter);
   mountApi('/servers/:sid/soundboard', soundboardRouter);
   mountApi('/discover', discoverRouter);

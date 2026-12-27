@@ -1142,6 +1142,8 @@ pub enum Panel {
     Friends,
     Pins,
     Saved,
+    /// Pages and tasks of the open channel.
+    Pages,
     Polls,
     Later,
     Events,
