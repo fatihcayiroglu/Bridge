@@ -713,7 +713,7 @@ router.post('/members/:userId/timeout', authMiddleware, limits.moderation(), asy
 // Directive 13: host and moderator controls in a call. The permission is checked in the channel itself, so a
 // channel override can give or take it; the server owner can never be acted on, and nobody can act on themselves
 // or on someone who outranks them. Every action is written to the audit log.
-async function voiceTarget(req: express.Request, res: express.Response, permission: number): Promise<{ actor: JwtPayload; serverId: string; channelId: string; userId: string; name: string } | null> {
+async function requireVoiceTarget(req: express.Request, res: express.Response, permission: number): Promise<{ actor: JwtPayload; serverId: string; channelId: string; userId: string; name: string } | null> {
   const actor = castAuthed(req).user;
   const serverId = String(req.params.serverId ?? '');
   const channelId = String(req.params.channelId ?? '');
@@ -736,7 +736,7 @@ async function voiceTarget(req: express.Request, res: express.Response, permissi
 
 router.post('/voice/:channelId/members/:userId/mute', authMiddleware, limits.moderation(), async (req, res) => {
   const muted = (req.body as { muted?: unknown } | undefined)?.muted !== false;
-  const t = await voiceTarget(req, res, PERMS.MUTE_MEMBERS);
+  const t = await requireVoiceTarget(req, res, PERMS.MUTE_MEMBERS);
   if (!t) return;
   try {
     await setServerMuted(t.channelId, t.userId, muted);
@@ -751,7 +751,7 @@ router.post('/voice/:channelId/members/:userId/mute', authMiddleware, limits.mod
 });
 
 router.post('/voice/:channelId/members/:userId/remove', authMiddleware, limits.moderation(), async (req, res) => {
-  const t = await voiceTarget(req, res, PERMS.MOVE_MEMBERS);
+  const t = await requireVoiceTarget(req, res, PERMS.MOVE_MEMBERS);
   if (!t) return;
   await evictVoiceEverywhere(req.app.get('io'), t.userId, [t.channelId]);
   await writeAudit(t.serverId, t.actor, 'voice_remove', t.userId, t.name);
