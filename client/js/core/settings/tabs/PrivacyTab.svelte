@@ -13,6 +13,7 @@
   import { BridgeRegistry } from '../../bridge-registry.js';
   import FilePick from '../../ui/FilePick.svelte';
   import TranscriptionSettings from '../../voice/transcription/TranscriptionSettings.svelte';
+  import ParentalControls from '../ParentalControls.svelte';
   let gameActivityOpen = $state(false);
   let listeningActivityOpen = $state(false);
   let gameSdkOpen = $state(false);
@@ -35,6 +36,8 @@
   let directMessages  = $state<'everyone' | 'friends' | 'none'>(me?.dmPrivacy ?? 'everyone');
   let onlineStatus    = $state(me?.presenceVisibility !== 'hidden');
   const dirty = $derived(directMessages !== initialDm || onlineStatus !== (initialPresence !== 'hidden'));
+  // Parental controls: a guardian's lock keeps direct messages to friends or fewer (server/lib/guardians.ts).
+  let dmLocked = $state(false);
 
   let saving  = $state(false);
   let saved   = $state(false);
@@ -456,7 +459,7 @@
       bind:value={directMessages}
       aria-describedby="dm-perm-note"
     >
-      <option value="everyone">{t('markup_herkes_20fc39a', "Herkes")}</option>
+      <option value="everyone" disabled={dmLocked}>{t('markup_herkes_20fc39a', "Herkes")}</option>
       <option value="friends">{t('priv_friends_only', 'Yalnızca arkadaşlar')}</option>
       <option value="none">{t('markup_kimse_57f657e', "Kimse")}</option>
     </select>
@@ -497,6 +500,11 @@
     </div>
     <span class="ui-badge">{t('priv_not_collected')}</span>
   </div>
+
+  <ParentalControls ageBand={typeof me?.ageBand === 'string' ? me.ageBand : 'undeclared'} onLocks={(locks) => { dmLocked = locks.dmFriends; }} />
+  {#if dmLocked}
+    <p class="field-note" data-testid="guardian-dm-locked">{t('guardian_dm_locked_note', 'Your guardian keeps direct messages to friends.')}</p>
+  {/if}
 
   <section class="data-controls" aria-labelledby="privacy-control-heading">
     <h3 id="privacy-control-heading">{t("privacy_data_controls")}</h3>

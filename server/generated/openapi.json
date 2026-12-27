@@ -6433,6 +6433,130 @@
         "operationId": "get_account_export"
       }
     },
+    "/guardian": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "The caller's parental-control links, as teen and as guardian",
+        "responses": {
+          "200": {
+            "description": "The links; for a guardian also the teen's two settings that the locks cover"
+          }
+        },
+        "operationId": "get_guardian"
+      }
+    },
+    "/guardian/invite": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "A teen asks an adult to be their guardian",
+        "responses": {
+          "201": {
+            "description": "Asked"
+          },
+          "400": {
+            "description": "No username"
+          },
+          "403": {
+            "description": "Not a teen, or the other is not an adult"
+          },
+          "404": {
+            "description": "No such account"
+          },
+          "409": {
+            "description": "Asked already, or two guardians already"
+          }
+        },
+        "operationId": "post_guardian_invite"
+      }
+    },
+    "/guardian/{id}/accept": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "The asked adult accepts; the locks hold from now on",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The link"
+          },
+          "404": {
+            "description": "No such ask for the caller"
+          }
+        },
+        "operationId": "post_guardian_accept"
+      }
+    },
+    "/guardian/{id}/locks": {
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "The guardian sets the locks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The link"
+          },
+          "400": {
+            "description": "Not two booleans"
+          },
+          "404": {
+            "description": "No working link of the caller"
+          }
+        },
+        "operationId": "put_guardian_locks"
+      }
+    },
+    "/guardian/{id}": {
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "End a link; a teen who ends it leaves it visible to the guardian as ended",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ended, withdrawn or removed"
+          },
+          "404": {
+            "description": "No such link of the caller"
+          }
+        },
+        "operationId": "delete_guardian"
+      }
+    },
     "/account/age": {
       "get": {
         "tags": [

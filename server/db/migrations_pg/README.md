@@ -105,6 +105,7 @@ DATABASE_URL=postgresql://... node -r ts-node/register db/migrate-postgres.ts do
 | 121 | game_tournaments | Tournaments of the games: who takes part, their places by lot, and the rounds that decided a pairing |
 | 122 | user_saved_look | Nullable `users.savedLook` (JSONB): the look of the interface that a person keeps in the account for their other devices |
 | 123 | account_age | Nullable `users.adultOn` (DATE), `ageAssurance`, `ageDeclaredAt`: the age policy (server/lib/ageAssurance.ts); no birth date is kept |
+| 124 | guardian_links | Parental controls: a teen links an adult guardian, whose locks (friends-only direct messages, no friend suggestions) hold until 18 (server/lib/guardians.ts) |
 
 > 085 is taken by B5 #345 (`085_message_report_evidence`); D2 was renumbered to
 > 086/087 so the two branches merge in either order. Every number must be unique

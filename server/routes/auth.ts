@@ -48,7 +48,9 @@ import captcha from '../lib/captcha';
 import { validateBody, schemas } from '../middleware/validate';
 
 import { sanitizeOwnUser, sanitizeUser, shownStatus } from '../lib/userUtils';
-import { declare as declareAge, minimumAge, TEEN_DEFAULTS } from '../lib/ageAssurance';
+import { ageBand, declare as declareAge, minimumAge, TEEN_DEFAULTS, type AgeFields } from '../lib/ageAssurance';
+import { Guardians } from '../db/repositories/GuardianRepository';
+import { lockedChange } from '../lib/guardians';
 import { changePresence, tellOwnDevices, PresenceUnavailableError } from '../lib/presenceChoice';
 import { generateCsrfToken } from '../lib/security';
 import { AVATAR_COLORS } from '../lib/brandDefaults';
@@ -791,6 +793,13 @@ router.patch('/me', authMiddleware, limits.settings(), async (req: import("expre
   }
   if (typeof presenceVisibility === 'string' && allowedPresence.includes(presenceVisibility)) updates.presenceVisibility = presenceVisibility;
   if (typeof dmPrivacy === 'string' && allowedDmPrivacy.includes(dmPrivacy)) updates.dmPrivacy = dmPrivacy;
+  // Parental controls (lib/guardians.ts): a guardian's lock keeps a teen's direct messages to friends or fewer.
+  if (updates.dmPrivacy === 'everyone') {
+    const me = await Users.findById(_u.id) as AgeFields | null;
+    if (ageBand(me) === 'teen' && lockedChange({ dmPrivacy: 'everyone' }, await Guardians.locksFor(_u.id))) {
+      return res.status(403).json({ error: 'Your guardian keeps direct messages to friends.', code: 'GUARDIAN_LOCKED' });
+    }
+  }
   if (typeof bio === 'string') updates.bio = bio.trim().slice(0, 180);
   if (typeof website === 'string') updates.website = website.trim().slice(0, 120);
   if (typeof location === 'string') updates.location = location.trim().slice(0, 60);

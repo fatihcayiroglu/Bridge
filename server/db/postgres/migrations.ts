@@ -1226,6 +1226,21 @@ const EXTRA_TABLES: string[] = [
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "adultOn" DATE`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "ageAssurance" TEXT`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS "ageDeclaredAt" BIGINT`,
+  // Migration 124 — parental controls (lib/guardians.ts).
+  `CREATE TABLE IF NOT EXISTS guardian_links (
+    _id TEXT PRIMARY KEY,
+    "teenId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+    "guardianId" TEXT NOT NULL REFERENCES users(_id) ON DELETE CASCADE,
+    "linkState" TEXT NOT NULL CHECK ("linkState" IN ('invited', 'active', 'ended')),
+    "lockDmFriends" BOOLEAN NOT NULL DEFAULT TRUE,
+    "lockSuggestionsOff" BOOLEAN NOT NULL DEFAULT TRUE,
+    "createdAt" BIGINT NOT NULL,
+    "activeAt" BIGINT,
+    "endedAt" BIGINT,
+    CHECK ("teenId" <> "guardianId")
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_guardian_links_pair ON guardian_links("teenId", "guardianId")`,
+  `CREATE INDEX IF NOT EXISTS idx_guardian_links_guardian ON guardian_links("guardianId")`,
   // Migration 074 — storage format of channel message text (0 legacy sanitized, 1 raw).
   // Mirrored here so a booting instance never writes `contentFormat` into a table without it.
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "contentFormat" SMALLINT NOT NULL DEFAULT 0`,

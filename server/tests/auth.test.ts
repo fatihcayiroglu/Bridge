@@ -42,6 +42,11 @@ jest.mock('../lib/captcha', () => ({
   GENERIC_LOGIN_ERROR:            'Invalid username or password',
 }));
 
+const guardianLocks = { dmFriends: false, suggestionsOff: false };
+jest.mock('../db/repositories/GuardianRepository', () => ({
+  Guardians: { locksFor: jest.fn(async () => ({ ...guardianLocks })) },
+}));
+
 jest.mock('../middleware/rateLimit', () => ({
   rateLimit: () => (_req: Request, _res: Response, next: NextFunction) => next(),
   limits: new Proxy({}, { get: () => () => (_req: Request, _res: Response, next: NextFunction) => next() }),
@@ -270,6 +275,26 @@ describe('PATCH /api/me — privacy preferences', () => {
     const me = await request(app).get('/api/me').set('Authorization', `Bearer ${token}`);
     expect(me.body.dmPrivacy).toBe('friends');
     expect(me.body.presenceVisibility).toBe('hidden');
+  }, 30_000);
+
+  it('a guardian lock keeps a teen from opening direct messages to everyone; stricter choices still pass', async () => {
+    const now = new Date();
+    const birthDate = new Date(Date.UTC(now.getUTCFullYear() - 15, now.getUTCMonth(), now.getUTCDate())).toISOString().slice(0, 10);
+    const registered = await request(app).post('/api/register').send({ birthDate, username: 'lockedteen', password: 'securepass123' });
+    const token = registered.body.token;
+    guardianLocks.dmFriends = true;
+    try {
+      const refused = await request(app).patch('/api/me').set('Authorization', `Bearer ${token}`).send({ dmPrivacy: 'everyone' });
+      expect(refused.status).toBe(403);
+      expect(refused.body.code).toBe('GUARDIAN_LOCKED');
+      const stricter = await request(app).patch('/api/me').set('Authorization', `Bearer ${token}`).send({ dmPrivacy: 'none' });
+      expect(stricter.status).toBe(200);
+      guardianLocks.dmFriends = false;
+      const free = await request(app).patch('/api/me').set('Authorization', `Bearer ${token}`).send({ dmPrivacy: 'everyone' });
+      expect(free.status).toBe(200);
+    } finally {
+      guardianLocks.dmFriends = false;
+    }
   }, 30_000);
 
   it('malformed profile payload 500 üretmez ve storage-owned bannerUrl enjekte edilemez', async () => {

@@ -10,7 +10,11 @@ const users = new Map<string, Record<string, unknown>>([
   ['me', { _id: 'me', username: 'me', tokenVersion: 0 }],
   ['ada', { _id: 'ada', username: 'ada', displayName: 'Ada', email: 'ada@example.test', password: 'hash', friendSuggestions: true }],
   ['bob', { _id: 'bob', username: 'bob', displayName: 'Bob' }],
+  ['tia', { _id: 'tia', username: 'tia', adultOn: '2099-01-01', ageAssurance: 'self_declared', tokenVersion: 0 }],
+  ['tom', { _id: 'tom', username: 'tom', adultOn: '2099-01-01', ageAssurance: 'self_declared' }],
 ]);
+const mockGuardians = { locksFor: jest.fn() };
+jest.mock('../db/repositories/GuardianRepository', () => ({ Guardians: mockGuardians }));
 jest.mock('../db/repositories', () => ({
   Users: {
     findById: async (id: string) => users.get(id) ?? null,
@@ -41,6 +45,20 @@ beforeEach(() => {
 });
 
 describe('suggestion settings', () => {
+  test('a guardian lock keeps a teen from turning suggestions on, never from turning them off', async () => {
+    const teen = jwt.sign({ id: 'tia', v: 0 }, process.env.JWT_SECRET!, { expiresIn: '1h' });
+    const putAs = (body: unknown) => request(app()).put('/api/friends/suggestions/settings').set('Authorization', `Bearer ${teen}`).send(body as object);
+    mockGuardians.locksFor.mockResolvedValue({ dmFriends: true, suggestionsOff: true });
+    const locked = await putAs({ enabled: true });
+    expect(locked.status).toBe(403);
+    expect(locked.body.code).toBe('GUARDIAN_LOCKED');
+    expect(mockRepo.setOptIn).not.toHaveBeenCalled();
+    expect((await putAs({ enabled: false })).status).toBe(200);
+    mockGuardians.locksFor.mockResolvedValue({ dmFriends: true, suggestionsOff: false });
+    expect((await putAs({ enabled: true })).status).toBe(200);
+    expect(mockGuardians.locksFor).toHaveBeenCalledWith('tia');
+  });
+
   test('reads and writes the account opt-in', async () => {
     mockRepo.getOptIn.mockResolvedValueOnce(false);
     expect((await get('/suggestions/settings')).body).toEqual({ enabled: false });
@@ -64,6 +82,19 @@ describe('suggestion settings', () => {
 });
 
 describe('GET /friends/suggestions', () => {
+  test('the age policy: adults are shown no teens, and a teen is shown only teens', async () => {
+    const rows = [
+      { userId: 'ada', mutualFriends: 3, sharedCommunities: 1 },
+      { userId: 'tom', mutualFriends: 2, sharedCommunities: 0 },
+    ];
+    mockRepo.suggestionsFor.mockResolvedValueOnce(rows);
+    expect((await get('/suggestions')).body.suggestions.map((x: { user: { _id: string } }) => x.user._id)).toEqual(['ada']);
+    mockRepo.suggestionsFor.mockResolvedValueOnce(rows);
+    const teen = jwt.sign({ id: 'tia', v: 0 }, process.env.JWT_SECRET!, { expiresIn: '1h' });
+    const res = await request(app()).get('/api/friends/suggestions').set('Authorization', `Bearer ${teen}`);
+    expect(res.body.suggestions.map((x: { user: { _id: string } }) => x.user._id)).toEqual(['tom']);
+  });
+
   test('not opted in: nothing is computed and nothing is returned', async () => {
     mockRepo.getOptIn.mockResolvedValueOnce(false);
     expect((await get('/suggestions')).body).toEqual({ enabled: false, suggestions: [] });

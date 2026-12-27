@@ -170,6 +170,11 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   { key: 'gameTournaments',    table: 'game_tournament_players', column: 'userId' },
   { key: 'gameTournamentWins', table: 'game_tournament_wins', column: 'winnerId' },
   { key: 'gameTournamentsCreated', table: 'game_tournaments', column: 'createdBy' },
+  // Parental controls: the links where the person is the teen, and where they are the guardian.
+  { key: 'guardianLinksAsTeen', table: 'guardian_links', column: 'teenId',
+    columns: ['_id', 'guardianId', 'linkState', 'lockDmFriends', 'lockSuggestionsOff', 'createdAt', 'activeAt', 'endedAt'] },
+  { key: 'guardianLinksAsGuardian', table: 'guardian_links', column: 'guardianId',
+    columns: ['_id', 'teenId', 'linkState', 'lockDmFriends', 'lockSuggestionsOff', 'createdAt', 'activeAt', 'endedAt'] },
   { key: 'platformRoles',      table: 'platform_role_grants', column: 'userId',
     columns: ['roleId', 'grantedAt', 'expiresAt'] },
   // Encrypted conversations: when and where the person wrote. Only their own devices can read what.

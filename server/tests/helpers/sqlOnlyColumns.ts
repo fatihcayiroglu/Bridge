@@ -12,6 +12,12 @@ export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   // P9-D migration 097: the durable fence is written only by lib/pgFencing.ts (raw parameterized SQL).
   resource: '097 job_fences: raw parameterized SQL in lib/pgFencing.ts only; no generic PgCollection writes',
   owner: '097 job_fences: raw parameterized SQL in lib/pgFencing.ts only; no generic PgCollection writes',
+  teenId: '124 guardian_links: raw parameterized SQL in db/repositories/GuardianRepository.ts only',
+  guardianId: '124 guardian_links: raw parameterized SQL in db/repositories/GuardianRepository.ts only',
+  linkState: '124 guardian_links: raw parameterized SQL in db/repositories/GuardianRepository.ts only',
+  lockDmFriends: '124 guardian_links: raw parameterized SQL in db/repositories/GuardianRepository.ts only',
+  lockSuggestionsOff: '124 guardian_links: raw parameterized SQL in db/repositories/GuardianRepository.ts only',
+  activeAt: '124 guardian_links: raw parameterized SQL in db/repositories/GuardianRepository.ts only',
   cutSeal: '114 audit_log_cuts: raw parameterized SQL in db/repositories/sealedAudit.ts only',
   cutKey: '114 audit_log_cuts: raw parameterized SQL in db/repositories/sealedAudit.ts only',
   cutAt: '114 audit_log_cuts: raw parameterized SQL in db/repositories/sealedAudit.ts only',

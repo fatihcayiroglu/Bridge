@@ -1,7 +1,9 @@
 // server/routes/friends.ts — Session 18: @openapi annotation eklendi
 // Mevcut mantık değişmedi; sadece JSDoc blokları eklendi.
 
-import { mayStartContact, type AgeFields } from '../lib/ageAssurance';
+import { ageBand, mayStartContact, type AgeFields } from '../lib/ageAssurance';
+import { Guardians } from '../db/repositories/GuardianRepository';
+import { lockedChange } from '../lib/guardians';
 import express from 'express';
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 const router  = express.Router();
@@ -451,6 +453,11 @@ router.put('/suggestions/settings', authMiddleware, limits.friends(), async (req
   const enabled = (req.body as { enabled?: unknown } | undefined)?.enabled;
   if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled must be a boolean' });
   try {
+    // Parental controls (lib/guardians.ts): a guardian's lock keeps a teen's suggestions off.
+    if (enabled && ageBand(await Users.findById(_u.id) as AgeFields | null) === 'teen'
+        && lockedChange({ friendSuggestions: true }, await Guardians.locksFor(_u.id))) {
+      return res.status(403).json({ error: 'Your guardian keeps friend suggestions off.', code: 'GUARDIAN_LOCKED' });
+    }
     if (!(await FriendSuggestions.setOptIn(_u.id, enabled))) return res.status(404).json({ error: 'User not found' });
     return res.json({ enabled });
   } catch {
@@ -488,8 +495,12 @@ router.get('/suggestions', authMiddleware, async (req, res) => {
     const rows = await FriendSuggestions.suggestionsFor(_u.id, limit);
     const users = rows.length ? await Users.findByIds(rows.map(r => r.userId)) : [];
     const byId = new Map(users.map(u => [String((u as { _id?: unknown })._id), u]));
+    // The age policy: a teen is suggested only to another teen, and a teen is shown no adults (lib/ageAssurance.ts).
+    const me = await Users.findById(_u.id) as AgeFields | null;
+    const teen = ageBand(me) === 'teen';
     const suggestions = rows
       .filter(r => byId.has(r.userId))
+      .filter(r => (ageBand(byId.get(r.userId) as AgeFields) === 'teen') === teen)
       .map(r => ({ user: sanitizeUser(byId.get(r.userId)!), mutualFriends: r.mutualFriends, sharedCommunities: r.sharedCommunities }));
     return res.json({ enabled: true, suggestions });
   } catch {
