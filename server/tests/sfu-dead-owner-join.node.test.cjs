@@ -83,6 +83,7 @@ function fixture({ currentOwner = 'dead-node', ownerAlive = false, claimError = 
       ? { serverId: 'srv-1', isGroup: false, channelType: 'voice' } : null },
     '../../mediaExpiryEviction': { async armMediaExpiryEviction() {} },
     '../../activityDetach': { async detachActivitiesForVoiceChannel() {} },
+    '../../../lib/voiceModeration': { async isServerMuted() { return false; } },
   };
   const module = { exports: {} };
   deps['./encodings'] = loadEncodings(deps['./config']);

@@ -93,6 +93,7 @@ function fixture() {
     './estimateWatch': { watchEstimate() {} }, './authority':{async authorizeChannelMediaRoom(){const call=++authCalls;const gate=authGates.shift();if(gate)await gate.promise;if(call===failAuthCall)throw new Error('authority backend unavailable');return allowed?{serverId:'server-1',isGroup:false,channelType:stageParticipantGate ? 'stage' : 'voice'}:null}},
     '../../mediaExpiryEviction':{async armMediaExpiryEviction(){if(failExpiry)throw new Error('expiry scheduler unavailable')}},
     '../../activityDetach':{async detachActivitiesForVoiceChannel(){}},
+    '../../../lib/voiceModeration': { async isServerMuted() { return false; } },
   };
   const module={exports:{}};
   dependencies['./encodings']=loadEncodings(dependencies['./config']);

@@ -79,6 +79,7 @@ function fixture() {
     './estimateWatch': { watchEstimate() {} }, './authority':{async authorizeChannelMediaRoom(){return allowed?{serverId:'server-1',isGroup:false,channelType:'voice'}:null}},
     '../../mediaExpiryEviction':{async armMediaExpiryEviction(){}},
     '../../activityDetach':{async detachActivitiesForVoiceChannel(){}},
+    '../../../lib/voiceModeration': { async isServerMuted() { return false; } },
   };
   const module={exports:{}};
   dependencies['./encodings']=loadEncodings(dependencies['./config']);

@@ -87,6 +87,7 @@ const rules = [
   // Sunucu ayarları
   int('PORT',           { min: 1, max: 65535, default: 3001 }),
   int('PG_POOL_MAX',    { min: 1, max: 100 }),
+  int('PG_POOL_IDLE_MS', { min: 100, max: 600_000 }),
   int('MAX_FILE_SIZE_MB', { min: 1, max: 10240 }),  // max 10 GB hardcap
   int('MAX_CHANNELS_PER_SERVER', { min: 1, max: 2000, default: 500 }),
   int('MAX_SERVERS_PER_USER',   { min: 1, max: 1000, default: 100 }),

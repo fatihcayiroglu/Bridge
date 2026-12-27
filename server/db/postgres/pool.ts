@@ -58,7 +58,9 @@ function regionalClient(finder: PrimaryFinder) {
 const pool = new Pool({
   connectionString:        process.env.DATABASE_URL,
   max:                     envSafeInt('PG_POOL_MAX', 20, { min: 1, max: 1_000 }),
-  idleTimeoutMillis:       30_000,
+  // An idle connection is given back after this long; the PostgreSQL test suite shortens it, because each of its
+  // files has a pool of its own and a hundred files would otherwise hold more connections than the server allows.
+  idleTimeoutMillis:       envSafeInt('PG_POOL_IDLE_MS', 30_000, { min: 100, max: 600_000 }),
   connectionTimeoutMillis: 5_000,
   ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : false,
   ...(primaryFinder ? { Client: regionalClient(primaryFinder) } : {}),

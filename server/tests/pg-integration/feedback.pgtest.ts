@@ -17,6 +17,9 @@ d('feedback', () => {
     await c.query(`DELETE FROM feedback WHERE body LIKE $1`, [`${user}%`]);
     await c.query('DELETE FROM users WHERE _id = $1', [user]);
     await c.end();
+    // The repository's pool too, so that the suites after this one find connections free.
+    const { db } = await import('../../db/postgres');
+    try { await db._pool.end(); } catch { /* already closed */ }
   });
 
   it('keeps, lists, closes once, and forgets the account that is deleted', async () => {

@@ -28,5 +28,7 @@ process.env.DATABASE_URL = process.env.PG_TEST_URL ?? '';
 process.env.JWT_SECRET = process.env.JWT_SECRET ?? 'pg-integration-jwt-secret-'.padEnd(64, 'x');
 process.env.REFRESH_SECRET = process.env.REFRESH_SECRET ?? 'pg-integration-refresh-secret-'.padEnd(64, 'y');
 process.env.REDIS_URL = process.env.REDIS_URL ?? '';
+// Every test file has a pool of its own; idle connections go back at once so that later files find room.
+process.env.PG_POOL_IDLE_MS = process.env.PG_POOL_IDLE_MS ?? '1000';
 
 export {};
