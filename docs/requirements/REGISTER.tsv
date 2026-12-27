@@ -1687,21 +1687,21 @@ D13-05-16	Native GPU acceleration / Evaluate platform-specific acceleration	NVID
 D13-05-17	Native GPU acceleration	Select technologies based on actual compatibility, performance, reliability and maintainability.	rule	MR-P8	prototypes/gpui-client/bridge-voice/src/video/speeds.rs		
 D13-05-18	Native GPU acceleration	Do not introduce Electron or unnecessary WebViews.	rule	MR-P8	prototypes/gpui-client/app/src/main.rs		
 D13-05-19	Native GPU acceleration	Maintain a safe software fallback.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/coder.rs prototypes/gpui-client/bridge-voice/src/video/speeds.rs		VP8 in software when there is no chip.
-D13-06-01	Multi-stream resource optimization	Optimize Bridge for simultaneous media streams.	unchecked	MR-P8			
+D13-06-01	Multi-stream resource optimization	Optimize Bridge for simultaneous media streams.	partial	MR-P8	docs/MEDIA_RELIABILITY.md		Measured with up to the multi-user lab; not with 16 streams.
 D13-06-02	Multi-stream resource optimization / Implement	Visibility-aware video subscriptions.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs prototypes/gpui-client/bridge-voice/src/session.rs server/socket/handlers/mediasoup/index.ts	prototypes/gpui-client/app/src/ui/watch.rs server/tests/mediasoup-handlers.test.ts	sfu:pause-consumer is new; an older server goes on sending
 D13-06-03	Multi-stream resource optimization / Implement	Adaptive per-stream resolution.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/session.rs		open: the small layer is asked for where a sender sends several sizes; the native client sends one, not seen with a web sender
-D13-06-04	Multi-stream resource optimization / Implement	Adaptive per-stream frame rate.	unchecked	MR-P8			
-D13-06-05	Multi-stream resource optimization / Implement	Simulcast and SVC where appropriate.	unchecked	MR-P8			
-D13-06-06	Multi-stream resource optimization / Implement	Active-speaker prioritization.	unchecked	MR-P8			
+D13-06-04	Multi-stream resource optimization / Implement	Adaptive per-stream frame rate.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/coder.rs		The encoder retunes its rate.
+D13-06-05	Multi-stream resource optimization / Implement	Simulcast and SVC where appropriate.	tested	MR-P8	server/socket/handlers/mediasoup/encodings.ts	server/tests/mediasoup-encodings.test.ts	Simulcast for cameras, a single SVC encoding where asked.
+D13-06-06	Multi-stream resource optimization / Implement	Active-speaker prioritization.	partial	MR-P8	server/socket/handlers/mediasoup/index.ts		Speaking activity is relayed; layers are not chosen by who speaks.
 D13-06-07	Multi-stream resource optimization / Implement	Focused-stream prioritization.	partial	MR-P8	prototypes/gpui-client/bridge-voice/src/session.rs		open: as D13-06-03
 D13-06-08	Multi-stream resource optimization / Implement	Reduced processing for minimized or hidden streams.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs	prototypes/gpui-client/app/src/video/mod.rs	in calls between two it is decoded and thrown away
-D13-06-09	Multi-stream resource optimization / Implement	Bounded memory usage.	unchecked	MR-P8			
-D13-06-10	Multi-stream resource optimization / Implement	Decoder resource management.	unchecked	MR-P8			
-D13-06-11	Multi-stream resource optimization / Implement	GPU resource reclamation.	unchecked	MR-P8			
-D13-06-12	Multi-stream resource optimization / Implement	Network bandwidth allocation.	unchecked	MR-P8			
-D13-06-13	Multi-stream resource optimization / Implement	Thermal and battery awareness.	unchecked	MR-P8			
+D13-06-09	Multi-stream resource optimization / Implement	Bounded memory usage.	implemented	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		Old images are released and unpresented frames dropped.
+D13-06-10	Multi-stream resource optimization / Implement	Decoder resource management.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		Tiles that are not wanted are not decoded; not measured.
+D13-06-11	Multi-stream resource optimization / Implement	GPU resource reclamation.	partial	MR-P8	prototypes/gpui-client/app/src/video/mod.rs		Images are released from the atlas.
+D13-06-12	Multi-stream resource optimization / Implement	Network bandwidth allocation.	tested	MR-P8	server/socket/handlers/mediasoup/estimateWatch.ts	server/tests/sfu-estimate-release.test.ts	
+D13-06-13	Multi-stream resource optimization / Implement	Thermal and battery awareness.	partial	MR-P8	prototypes/gpui-client/shell/src/heat.rs prototypes/gpui-client/app/src/ui/vitals.rs		Heat and power are shown; media does not yet slow down for them.
 D13-06-14	Multi-stream resource optimization	Do not decode every hidden stream at maximum quality unnecessarily.	live	MR-P8	prototypes/gpui-client/app/src/video/mod.rs server/socket/handlers/mediasoup/index.ts	server/tests/mediasoup-handlers.test.ts	in channels; not in calls between two
-D13-06-15	Multi-stream resource optimization	Ensure audio remains reliable when video workloads increase.	unchecked	MR-P8			
+D13-06-15	Multi-stream resource optimization	Ensure audio remains reliable when video workloads increase.	live	MR-P8	docs/MEDIA_RELIABILITY.md scripts/medialab/scenarios/impair.mjs	scripts/medialab/scenarios/impair.mjs	On a narrow link sound goes first and the picture waits (media lab).
 D13-07-01	Media statistics and Control Center / Provide optional real-time statistics for	Resolution.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
 D13-07-02	Media statistics and Control Center / Provide optional real-time statistics for	Actual FPS.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
 D13-07-03	Media statistics and Control Center / Provide optional real-time statistics for	Codec.	implemented	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs		named in words; it is always Opus and VP8; seen in the lab, no test of its own
@@ -1723,102 +1723,102 @@ D13-07-18	Media statistics and Control Center / Provide optional real-time stati
 D13-07-19	Media statistics and Control Center	Integrate these metrics with Bridge Control Center.	live	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	
 D13-07-20	Media statistics and Control Center	Distinguish measured values, estimates and unavailable metrics.	partial	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	open: measured and unknown are told apart; there are no estimates to mark
 D13-07-21	Media statistics and Control Center	Avoid expensive continuous monitoring when statistics are not visible.	tested	MR-P8 MR-9	prototypes/gpui-client/app/src/ui/vitals.rs	prototypes/gpui-client/app/src/ui/vitals.rs	asked only while the Control Center is open
-D13-08-01	Network adaptation and audio protection / Preserve and improve	Adaptive bitrate.	unchecked	MR-P8			
-D13-08-02	Network adaptation and audio protection / Preserve and improve	Congestion control.	unchecked	MR-P8			
-D13-08-03	Network adaptation and audio protection / Preserve and improve	Jitter buffering.	unchecked	MR-P8			
-D13-08-04	Network adaptation and audio protection / Preserve and improve	Packet-loss recovery.	unchecked	MR-P8			
-D13-08-05	Network adaptation and audio protection / Preserve and improve	Network switching.	unchecked	MR-P8			
-D13-08-06	Network adaptation and audio protection / Preserve and improve	Reconnection.	unchecked	MR-P8			
-D13-08-07	Network adaptation and audio protection / Preserve and improve	Regional SFU routing.	unchecked	MR-P8			
-D13-08-08	Network adaptation and audio protection / Preserve and improve	Audio prioritization.	unchecked	MR-P8			
-D13-08-09	Network adaptation and audio protection / Preserve and improve	Video recovery.	unchecked	MR-P8			
-D13-08-10	Network adaptation and audio protection / Preserve and improve	Synchronization between audio and video.	unchecked	MR-P8			
-D13-08-11	Network adaptation and audio protection	Test constrained bandwidth, unstable connections, packet loss, high latency and temporary disconnections.	unchecked	MR-P8			
-D13-08-12	Network adaptation and audio protection	Prevent video recovery from degrading audio quality.	unchecked	MR-P8			
-D13-08-13	Network adaptation and audio protection	Preserve all existing security boundaries and media acceptance thresholds.	unchecked	MR-P8			
-D13-09-01	Media security	Preserve all previously approved communication security requirements.	unchecked	MR-P8			
-D13-09-02	Media security / Verify	Authorized stream access.	unchecked	MR-P8			
-D13-09-03	Media security / Verify	Participant identity.	unchecked	MR-P8			
-D13-09-04	Media security / Verify	Session authorization.	unchecked	MR-P8			
-D13-09-05	Media security / Verify	Encryption.	unchecked	MR-P8			
-D13-09-06	Media security / Verify	Permission revocation.	unchecked	MR-P8			
-D13-09-07	Media security / Verify	Unauthorized subscription prevention.	unchecked	MR-P8			
-D13-09-08	Media security / Verify	Stream isolation.	unchecked	MR-P8			
-D13-09-09	Media security / Verify	Recording consent.	unchecked	MR-P8			
-D13-09-10	Media security / Verify	Screen-sharing consent.	unchecked	MR-P8			
-D13-09-11	Media security / Verify	Secure reconnection.	unchecked	MR-P8			
-D13-09-12	Media security / Verify	Fail-closed behavior.	unchecked	MR-10E-17			
-D13-09-13	Media security	MEDIA-11 must remain open until all remaining evidence and owner-controlled acceptance requirements are satisfied.	unchecked	MR-P8			
-D13-09-14	Media security	Preserve mediasoup 3.34.0 and existing acceptance thresholds unless an alternative is explicitly approved based on evidence.	unchecked	MR-P8			
-D13-09-15	Media security	Controller Pass must remain disabled by default until its complete security and physical-device acceptance requirements are satisfied.	unchecked	MR-P8			
-D13-09-16	Media security	Never bypass these restrictions to simplify development.	unchecked	MR-P8			
+D13-08-01	Network adaptation and audio protection / Preserve and improve	Adaptive bitrate.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/congestion.mjs	
+D13-08-02	Network adaptation and audio protection / Preserve and improve	Congestion control.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/congestion.mjs	MEDIA-11 stays open at 150 kbit/s.
+D13-08-03	Network adaptation and audio protection / Preserve and improve	Jitter buffering.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/impair.mjs	Jitter profiles in the lab.
+D13-08-04	Network adaptation and audio protection / Preserve and improve	Packet-loss recovery.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/impair.mjs	
+D13-08-05	Network adaptation and audio protection / Preserve and improve	Network switching.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/netchange.mjs	
+D13-08-06	Network adaptation and audio protection / Preserve and improve	Reconnection.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/failover.mjs	
+D13-08-07	Network adaptation and audio protection / Preserve and improve	Regional SFU routing.	partial	MR-P8	server/lib/sfuRegistry.ts		Rooms are owned by one node; regional routing of rooms is not built.
+D13-08-08	Network adaptation and audio protection / Preserve and improve	Audio prioritization.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/impair.mjs	
+D13-08-09	Network adaptation and audio protection / Preserve and improve	Video recovery.	partial	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/imp04diag.mjs	IMP-04 (MEDIA-11) is the open part.
+D13-08-10	Network adaptation and audio protection / Preserve and improve	Synchronization between audio and video.	partial	MR-P8	docs/MEDIA_RELIABILITY.md		Not measured.
+D13-08-11	Network adaptation and audio protection	Test constrained bandwidth, unstable connections, packet loss, high latency and temporary disconnections.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/impair.mjs	Real networks, as opposed to the lab, are not verified (MEDIA-11).
+D13-08-12	Network adaptation and audio protection	Prevent video recovery from degrading audio quality.	live	MR-P8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/audio-cost.mjs	No audio cost from 300 kbit/s up; one remains at 150 kbit/s.
+D13-08-13	Network adaptation and audio protection	Preserve all existing security boundaries and media acceptance thresholds.	rule	MR-P8	docs/quality/floors.json		
+D13-09-01	Media security	Preserve all previously approved communication security requirements.	rule	MR-P8	docs/MEDIA_RELIABILITY.md		
+D13-09-02	Media security / Verify	Authorized stream access.	tested	MR-P8	server/socket/handlers/mediasoup/authority.ts	server/tests/mediasoup-room-authority.test.ts server/tests/media-token-scope.test.ts	
+D13-09-03	Media security / Verify	Participant identity.	tested	MR-P8	server/socket/handlers/mediasoup/authority.ts	server/tests/voice-authorization.test.ts	
+D13-09-04	Media security / Verify	Session authorization.	tested	MR-P8	server/socket/handlers/mediasoup/authority.ts	server/tests/mediasoup-room-authority.test.ts server/tests/media-token-renewal.test.ts	
+D13-09-05	Media security / Verify	Encryption.	partial	MR-P8	server/socket/handlers/voice.ts		DTLS-SRTP to the SFU; end-to-end media encryption is not on by default.
+D13-09-06	Media security / Verify	Permission revocation.	tested	MR-P8	server/lib/liveMembership.ts	server/tests/live-voice-access-revocation.test.ts server/tests/voice-eviction-cross-node.test.ts server/tests/voice-moderation.test.ts	
+D13-09-07	Media security / Verify	Unauthorized subscription prevention.	tested	MR-P8	server/socket/handlers/mediasoup/index.ts	server/tests/mediasoup-room-authority.test.ts	
+D13-09-08	Media security / Verify	Stream isolation.	tested	MR-P8	server/socket/handlers/mediasoup/rooms.ts	server/tests/voice-leave-tenancy.test.ts server/tests/sfu-room-generation.node.test.cjs	
+D13-09-09	Media security / Verify	Recording consent.	partial	MR-P8	server/socket/handlers/voice.ts		Recording consent is not a separate flow.
+D13-09-10	Media security / Verify	Screen-sharing consent.	implemented	MR-P8	prototypes/gpui-client/bridge-voice/src/video/portal.rs		The operating system asks before a screen is captured.
+D13-09-11	Media security / Verify	Secure reconnection.	tested	MR-P8	server/socket/handlers/mediasoup/index.ts	server/tests/sfu-session-transition.node.test.cjs server/tests/mediasoup-async-session.test.ts	
+D13-09-12	Media security / Verify	Fail-closed behavior.	tested	MR-10E-17	server/lib/voiceModeration.ts	server/tests/voice-join-revocation-race.test.ts server/tests/mediasoup-handlers.test.ts	
+D13-09-13	Media security	MEDIA-11 must remain open until all remaining evidence and owner-controlled acceptance requirements are satisfied.	rule	MR-P8	docs/quality/floors.json		
+D13-09-14	Media security	Preserve mediasoup 3.34.0 and existing acceptance thresholds unless an alternative is explicitly approved based on evidence.	rule	MR-P8	docs/quality/floors.json		
+D13-09-15	Media security	Controller Pass must remain disabled by default until its complete security and physical-device acceptance requirements are satisfied.	rule	MR-P8	docs/quality/floors.json		
+D13-09-16	Media security	Never bypass these restrictions to simplify development.	rule	MR-P8	docs/quality/floors.json		
 D13-10-01	Appearance Studio integration / Support customization of	Video grid spacing.	implemented	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui/watch.rs		
 D13-10-02	Appearance Studio integration / Support customization of	Participant tile sizes.	implemented	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui/watch.rs		as the part of the window for all pictures
 D13-10-03	Appearance Studio integration / Support customization of	Corner radii.	implemented	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui/watch.rs		seen in the lab, no test of its own
 D13-10-04	Appearance Studio integration / Support customization of	Participant name placement.	implemented	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui/watch.rs		below, above, or only under the mouse
 D13-10-05	Appearance Studio integration / Support customization of	Active-speaker highlighting.	partial	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui/watch.rs		open: a ring in the colour of the theme; it cannot be chosen
-D13-10-06	Appearance Studio integration / Support customization of	Video background colors.	unchecked	MR-P8 MR-6A			
-D13-10-07	Appearance Studio integration / Support customization of	Control placement.	unchecked	MR-P8 MR-6A			
+D13-10-06	Appearance Studio integration / Support customization of	Video background colors.	partial	MR-P8 MR-6A	prototypes/gpui-client/app/src/appearance.rs		Gradient and picture backgrounds exist; video tiles have no colour of their own.
+D13-10-07	Appearance Studio integration / Support customization of	Control placement.	partial	MR-P8 MR-6A	prototypes/gpui-client/app/src/appearance.rs		The composer and rail can be placed; call controls cannot.
 D13-10-08	Appearance Studio integration / Support customization of	Compact and expanded layouts.	live	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	
-D13-10-09	Appearance Studio integration / Support customization of	Overlay visibility.	unchecked	MR-P8 MR-6A			
-D13-10-10	Appearance Studio integration / Support customization of	Animation preferences.	unchecked	MR-P8 MR-6A			
+D13-10-09	Appearance Studio integration / Support customization of	Overlay visibility.	tested	MR-P8 MR-6A	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	Video names can sit at the top, bottom or on hover.
+D13-10-10	Appearance Studio integration / Support customization of	Animation preferences.	tested	MR-P8 MR-6A	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	Motion speed and calm motion.
 D13-10-11	Appearance Studio integration / Support customization of	Default viewing mode.	live	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui/watch.rs	prototypes/gpui-client/app/src/ui/watch.rs	part of the look
-D13-10-12	Appearance Studio integration	Support all previously approved themes and layouts.	unchecked	MR-P8 MR-6A			
+D13-10-12	Appearance Studio integration	Support all previously approved themes and layouts.	tested	MR-P8 MR-6A	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	
 D13-10-13	Appearance Studio integration	Preserve accessibility and mandatory security indicators.	live	MR-P8 MR-6A	prototypes/gpui-client/app/src/ui.rs	prototypes/gpui-client/app/src/ui/watch.rs	warnings, call and voice card stay above the pictures in full screen, with the microphone
-D13-11-01	Real performance benchmarks / Measure equivalent workloads using	Audio-only calls.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-02	Real performance benchmarks / Measure equivalent workloads using	One video stream.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-03	Real performance benchmarks / Measure equivalent workloads using	Two simultaneous video streams.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-04	Real performance benchmarks / Measure equivalent workloads using	Four simultaneous video streams.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-05	Real performance benchmarks / Measure equivalent workloads using	Eight simultaneous video streams.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-06	Real performance benchmarks / Measure equivalent workloads using	Sixteen simultaneous video streams where supported.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-07	Real performance benchmarks / Measure equivalent workloads using	Multiple screen shares.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-08	Real performance benchmarks / Measure equivalent workloads using	Video calls combined with text messaging.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-09	Real performance benchmarks / Measure equivalent workloads using	Video calls combined with games.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-10	Real performance benchmarks / Measure equivalent workloads using	Extended media sessions.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-11	Real performance benchmarks / Measure	CPU.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-12	Real performance benchmarks / Measure	RAM.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-13	Real performance benchmarks / Measure	GPU.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-14	Real performance benchmarks / Measure	VRAM.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-15	Real performance benchmarks / Measure	FPS.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-16	Real performance benchmarks / Measure	Frame times.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-17	Real performance benchmarks / Measure	Network bandwidth.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-18	Real performance benchmarks / Measure	Audio latency.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-19	Real performance benchmarks / Measure	Video latency.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-20	Real performance benchmarks / Measure	Dropped frames.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-21	Real performance benchmarks / Measure	Battery consumption.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-22	Real performance benchmarks / Measure	Thermal behavior.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-23	Real performance benchmarks	Compare hardware acceleration and software fallback under equivalent conditions.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-24	Real performance benchmarks / Preserve existing idle performance targets	RAM below 100 MB.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-25	Real performance benchmarks / Preserve existing idle performance targets	CPU below 0.5%.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-26	Real performance benchmarks / Preserve existing idle performance targets	Cold startup below one second.	unchecked	MR-8-03			
-D13-11-27	Real performance benchmarks / Preserve existing idle performance targets	No unnecessary idle rendering.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-28	Real performance benchmarks	Define separate evidence-backed resource budgets for active media workloads.	unchecked	MR-P8 MR-3D MR-8			
-D13-11-29	Real performance benchmarks	Do not confuse idle performance targets with active video-call resource requirements.	unchecked	MR-P8 MR-3D MR-8			
-D13-12-01	Cross-platform acceptance / Verify actual functionality on	Windows.	unchecked	MR-P8			
-D13-12-02	Cross-platform acceptance / Verify actual functionality on	macOS ARM64.	unchecked	MR-P8			
-D13-12-03	Cross-platform acceptance / Verify actual functionality on	Linux X11.	unchecked	MR-P8			
-D13-12-04	Cross-platform acceptance / Verify actual functionality on	Linux Wayland.	unchecked	MR-P8			
-D13-12-05	Cross-platform acceptance / Verify actual functionality on	Android.	unchecked	MR-P8			
-D13-12-06	Cross-platform acceptance / Verify actual functionality on	iOS.	unchecked	MR-P8			
-D13-12-07	Cross-platform acceptance / Verify actual functionality on	Chromium.	unchecked	MR-P8			
-D13-12-08	Cross-platform acceptance / Verify actual functionality on	Firefox.	unchecked	MR-P8			
-D13-12-09	Cross-platform acceptance / Verify actual functionality on	WebKit.	unchecked	MR-P8			
-D13-12-10	Cross-platform acceptance	Use physical cameras, microphones, displays and GPUs where required.	unchecked	MR-P8			
-D13-12-11	Cross-platform acceptance	Test actual media transmission between independent devices.	unchecked	MR-P8			
-D13-12-12	Cross-platform acceptance	Synthetic video tests are useful for regression testing but cannot replace real camera, screen-sharing and network acceptance.	unchecked	MR-P8			
-D13-12-13	Cross-platform acceptance	Capture screenshots, raw measurements and reproducible test evidence.	unchecked	MR-P8			
-D13-12-14	Cross-platform acceptance	Record unavailable hardware as an explicit acceptance blocker and continue all independent work.	unchecked	MR-P8			
-D13-13-01	Development continuity	Save this directive in the existing master requirements documents.	unchecked	MR-P8 MR-14R			
-D13-13-02	Development continuity	Preserve all earlier Bridge requirements and architecture decisions.	unchecked	MR-P8 MR-14R			
-D13-13-03	Development continuity	Do not restart completed implementations.	unchecked	MR-P8 MR-14R			
-D13-13-04	Development continuity	Do not create competing development branches.	unchecked	MR-P8 MR-14R			
-D13-13-05	Development continuity	Do not weaken existing tests or acceptance thresholds.	unchecked	MR-P8 MR-14R			
-D13-13-06	Development continuity	Do not introduce unnecessary dependencies or paid services.	unchecked	MR-P8 MR-14R			
-D13-13-07	Development continuity	Continue security, E2EE, native parity, Marketplace and all remaining P7–P10 development alongside this work.	unchecked	MR-P8 MR-14R			
-D13-13-08	Development continuity	Implement improvements in substantial, coherent development batches.	unchecked	MR-P8 MR-14R			
-D13-13-09	Development continuity	Do not repeatedly request routine approval.	unchecked	MR-P8 MR-14R			
-D13-13-10	Development continuity	Report implementation changes, screenshots, actual performance measurements, test results, CI status and remaining limitations in Turkish.	unchecked	MR-P8 MR-14R			
-D13-13-11	Development continuity	The objective is a professional, highly customizable, secure and exceptionally resource-efficient native voice, video and screen-sharing experience that can compete with leading communication platforms through measured technical quality rather than unsupported claims.	unchecked	MR-P8 MR-14R			
+D13-11-01	Real performance benchmarks / Measure equivalent workloads using	Audio-only calls.	partial	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/multiuser.mjs	Measured in the media lab with synthetic sources.
+D13-11-02	Real performance benchmarks / Measure equivalent workloads using	One video stream.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-03	Real performance benchmarks / Measure equivalent workloads using	Two simultaneous video streams.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-04	Real performance benchmarks / Measure equivalent workloads using	Four simultaneous video streams.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-05	Real performance benchmarks / Measure equivalent workloads using	Eight simultaneous video streams.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-06	Real performance benchmarks / Measure equivalent workloads using	Sixteen simultaneous video streams where supported.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-07	Real performance benchmarks / Measure equivalent workloads using	Multiple screen shares.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-08	Real performance benchmarks / Measure equivalent workloads using	Video calls combined with text messaging.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-09	Real performance benchmarks / Measure equivalent workloads using	Video calls combined with games.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-10	Real performance benchmarks / Measure equivalent workloads using	Extended media sessions.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-11	Real performance benchmarks / Measure	CPU.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-12	Real performance benchmarks / Measure	RAM.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-13	Real performance benchmarks / Measure	GPU.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-14	Real performance benchmarks / Measure	VRAM.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-15	Real performance benchmarks / Measure	FPS.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-16	Real performance benchmarks / Measure	Frame times.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-17	Real performance benchmarks / Measure	Network bandwidth.	partial	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/multiuser.mjs	Measured in the media lab with synthetic sources.
+D13-11-18	Real performance benchmarks / Measure	Audio latency.	partial	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/multiuser.mjs	Measured in the media lab with synthetic sources.
+D13-11-19	Real performance benchmarks / Measure	Video latency.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-20	Real performance benchmarks / Measure	Dropped frames.	partial	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md	scripts/medialab/scenarios/multiuser.mjs	Measured in the media lab with synthetic sources.
+D13-11-21	Real performance benchmarks / Measure	Battery consumption.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-22	Real performance benchmarks / Measure	Thermal behavior.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-23	Real performance benchmarks	Compare hardware acceleration and software fallback under equivalent conditions.	physical	MR-P8 MR-3D MR-8	docs/MEDIA_RELIABILITY.md		Needs real cameras and machines; the lab measures media on synthetic sources (docs/MEDIA_RELIABILITY.md).
+D13-11-24	Real performance benchmarks / Preserve existing idle performance targets	RAM below 100 MB.	live	MR-P8 MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	45 to 65 MB at rest.
+D13-11-25	Real performance benchmarks / Preserve existing idle performance targets	CPU below 0.5%.	live	MR-P8 MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	
+D13-11-26	Real performance benchmarks / Preserve existing idle performance targets	Cold startup below one second.	partial	MR-8-03	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		Coldest start measured 1.9 s.
+D13-11-27	Real performance benchmarks / Preserve existing idle performance targets	No unnecessary idle rendering.	live	MR-P8 MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md	prototypes/gpui-client/scripts/measure-macos.mjs	
+D13-11-28	Real performance benchmarks	Define separate evidence-backed resource budgets for active media workloads.	none	MR-P8 MR-3D MR-8			
+D13-11-29	Real performance benchmarks	Do not confuse idle performance targets with active video-call resource requirements.	rule	MR-P8 MR-3D MR-8	docs/p7-p10-offline/NATIVE-UI-PERFORMANCE-20261224.md		
+D13-12-01	Cross-platform acceptance / Verify actual functionality on	Windows.	partial	MR-P8	docs/acceptance/platform-matrix.json	scripts/acceptance/platform-matrix.test.mjs	Voice, video and screen sharing on windows: see docs/acceptance/PLATFORM-MATRIX.md; real devices are needed.
+D13-12-02	Cross-platform acceptance / Verify actual functionality on	macOS ARM64.	partial	MR-P8	docs/acceptance/platform-matrix.json	scripts/acceptance/platform-matrix.test.mjs	Voice, video and screen sharing on macos: see docs/acceptance/PLATFORM-MATRIX.md; real devices are needed.
+D13-12-03	Cross-platform acceptance / Verify actual functionality on	Linux X11.	partial	MR-P8	docs/acceptance/platform-matrix.json	scripts/acceptance/platform-matrix.test.mjs	Voice, video and screen sharing on linux-x11: see docs/acceptance/PLATFORM-MATRIX.md; real devices are needed.
+D13-12-04	Cross-platform acceptance / Verify actual functionality on	Linux Wayland.	partial	MR-P8	docs/acceptance/platform-matrix.json	scripts/acceptance/platform-matrix.test.mjs	Voice, video and screen sharing on linux-wayland: see docs/acceptance/PLATFORM-MATRIX.md; real devices are needed.
+D13-12-05	Cross-platform acceptance / Verify actual functionality on	Android.	partial	MR-P8	docs/acceptance/platform-matrix.json	scripts/acceptance/platform-matrix.test.mjs	Voice, video and screen sharing on android: see docs/acceptance/PLATFORM-MATRIX.md; real devices are needed.
+D13-12-06	Cross-platform acceptance / Verify actual functionality on	iOS.	partial	MR-P8	docs/acceptance/platform-matrix.json	scripts/acceptance/platform-matrix.test.mjs	Voice, video and screen sharing on ios: see docs/acceptance/PLATFORM-MATRIX.md; real devices are needed.
+D13-12-07	Cross-platform acceptance / Verify actual functionality on	Chromium.	partial	MR-P8	docs/acceptance/platform-matrix.json	scripts/acceptance/platform-matrix.test.mjs	Voice, video and screen sharing on chromium: see docs/acceptance/PLATFORM-MATRIX.md; real devices are needed.
+D13-12-08	Cross-platform acceptance / Verify actual functionality on	Firefox.	partial	MR-P8	docs/acceptance/platform-matrix.json	scripts/acceptance/platform-matrix.test.mjs	Voice, video and screen sharing on firefox: see docs/acceptance/PLATFORM-MATRIX.md; real devices are needed.
+D13-12-09	Cross-platform acceptance / Verify actual functionality on	WebKit.	partial	MR-P8	docs/acceptance/platform-matrix.json	scripts/acceptance/platform-matrix.test.mjs	Voice, video and screen sharing on webkit: see docs/acceptance/PLATFORM-MATRIX.md; real devices are needed.
+D13-12-10	Cross-platform acceptance	Use physical cameras, microphones, displays and GPUs where required.	rule	MR-P8	docs/acceptance/PLATFORM-MATRIX.md		
+D13-12-11	Cross-platform acceptance	Test actual media transmission between independent devices.	rule	MR-P8	docs/acceptance/PLATFORM-MATRIX.md		
+D13-12-12	Cross-platform acceptance	Synthetic video tests are useful for regression testing but cannot replace real camera, screen-sharing and network acceptance.	rule	MR-P8	docs/acceptance/PLATFORM-MATRIX.md		
+D13-12-13	Cross-platform acceptance	Capture screenshots, raw measurements and reproducible test evidence.	rule	MR-P8	docs/acceptance/PLATFORM-MATRIX.md		
+D13-12-14	Cross-platform acceptance	Record unavailable hardware as an explicit acceptance blocker and continue all independent work.	rule	MR-P8	docs/acceptance/PLATFORM-MATRIX.md		
+D13-13-01	Development continuity	Save this directive in the existing master requirements documents.	implemented	MR-P8 MR-14R	docs/MASTER-DIRECTIVES.md docs/requirements/REGISTER.tsv		
+D13-13-02	Development continuity	Preserve all earlier Bridge requirements and architecture decisions.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D13-13-03	Development continuity	Do not restart completed implementations.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D13-13-04	Development continuity	Do not create competing development branches.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D13-13-05	Development continuity	Do not weaken existing tests or acceptance thresholds.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D13-13-06	Development continuity	Do not introduce unnecessary dependencies or paid services.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D13-13-07	Development continuity	Continue security, E2EE, native parity, Marketplace and all remaining P7–P10 development alongside this work.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D13-13-08	Development continuity	Implement improvements in substantial, coherent development batches.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D13-13-09	Development continuity	Do not repeatedly request routine approval.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D13-13-10	Development continuity	Report implementation changes, screenshots, actual performance measurements, test results, CI status and remaining limitations in Turkish.	rule	MR-P8 MR-14R	docs/DEVELOPMENT-HANDOFF.md		
+D13-13-11	Development continuity	The objective is a professional, highly customizable, secure and exceptionally resource-efficient native voice, video and screen-sharing experience that can compete with leading communication platforms through measured technical quality rather than unsupported claims.	context	MR-P8 MR-14R			
 D14-01-01	Gelişmiş yayın yerleşimi	Küçük yayın pencereleri sürüklenerek istenilen konuma taşınabilsin.	unchecked	MR-P8			
 D14-01-02	Gelişmiş yayın yerleşimi	Yayın pencereleri yeniden boyutlandırılabilsin.	unchecked	MR-P8			
 D14-01-03	Gelişmiş yayın yerleşimi	Yayın alanı ile mesajlaşma alanı arasındaki sınır ayarlanabilsin.	tested	MR-P8	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	prototypes/gpui-client/app/src/ui/watch.rs prototypes/gpui-client/app/src/layout.rs	handle, by mouse and keys
