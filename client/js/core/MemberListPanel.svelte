@@ -41,8 +41,17 @@
   };
   let boundSocket: SocketLike | null = null;
 
-  const online = $derived(members.filter(member => member.status !== 'offline'));
-  const offline = $derived(members.filter(member => member.status === 'offline'));
+  // Directive 11 (member list): search, groups that fold, and no more rows drawn than are useful at once.
+  const PAGE = 150;
+  let query = $state('');
+  let folded = $state<{ online: boolean; offline: boolean }>({ online: false, offline: false });
+  let shown = $state<{ online: number; offline: number }>({ online: PAGE, offline: PAGE });
+  const needle = $derived(query.trim().toLocaleLowerCase());
+  const matches = (member: Member): boolean => !needle
+    || [member.displayName, member.nickname, member.username].some((v) => typeof v === 'string' && v.toLocaleLowerCase().includes(needle));
+  const online = $derived(members.filter(member => member.status !== 'offline' && matches(member)));
+  const offline = $derived(members.filter(member => member.status === 'offline' && matches(member)));
+  $effect(() => { void needle; shown = { online: PAGE, offline: PAGE }; });
 
   /**
    * UX — ÜYEDEN DOĞRUDAN MESAJ (P0).
@@ -303,44 +312,46 @@
   {:else if members.length === 0}
     <div class="member-state">{t('members_empty', 'Gösterilecek üye yok.')}</div>
   {:else}
-    {#if online.length > 0}
-      <div class="member-cat">{t('members_online', 'Çevrimiçi')} — {online.length}</div>
-      {#each online as member (memberId(member))}
-        {@const name = memberName(member)}
-        {@const avatar = safeAvatar(member.avatarUrl)}
-        <button class="member-row" type="button" onclick={() => openProfile(member)}
-                title={`${name} — ${statusLabel(member.status)} · ${t('open_profile', 'Profili aç')}`}
-                aria-label={`${name} — ${t('open_profile', 'Profili aç')}`}>
-          <span class="member-avatar" style={avatarStyle(member.avatarColor)}>
-            {#if avatar}<img src={avatar} alt="" loading="lazy" />{:else}{initials(name)}{/if}
-            <span class="m-status {member.status || 'online'}"></span>
-          </span>
-          <span class="member-copy">
-            <span class="member-name is-online">{name}</span>
-            {#if member.activity}<span class="member-activity">{member.activity}</span>{/if}
-          </span>
-          {#if member.badge}<span class="member-badge">{member.badge}</span>{/if}
-        </button>
-      {/each}
+    <div class="member-search">
+      <input type="search" class="member-search-input" bind:value={query}
+             placeholder={t('members_search', 'Üye ara')} aria-label={t('members_search', 'Üye ara')} />
+    </div>
+    {#if online.length === 0 && offline.length === 0}
+      <div class="member-state" role="status">{t('members_no_match', 'Bu aramaya uyan üye yok.')}</div>
     {/if}
-
-    {#if offline.length > 0}
-      <div class="member-cat member-cat-offline">{t('members_offline', 'Çevrimdışı')} — {offline.length}</div>
-      {#each offline as member (memberId(member))}
-        {@const name = memberName(member)}
-        {@const avatar = safeAvatar(member.avatarUrl)}
-        <button class="member-row member-row-offline" type="button" onclick={() => openProfile(member)}
-                title={`${name} — ${statusLabel(member.status)} · ${t('open_profile', 'Profili aç')}`}
-                aria-label={`${name} — ${t('open_profile', 'Profili aç')}`}>
-          <span class="member-avatar" style={avatarStyle(member.avatarColor)}>
-            {#if avatar}<img src={avatar} alt="" loading="lazy" />{:else}{initials(name)}{/if}
-            <span class="m-status offline"></span>
-          </span>
-          <span class="member-copy"><span class="member-name">{name}</span></span>
-          {#if member.badge}<span class="member-badge">{member.badge}</span>{/if}
+    {#each [{ key: 'online' as const, list: online, label: t('members_online', 'Çevrimiçi') }, { key: 'offline' as const, list: offline, label: t('members_offline', 'Çevrimdışı') }] as group (group.key)}
+      {#if group.list.length > 0}
+        <button type="button" class="member-cat" class:member-cat-offline={group.key === 'offline'}
+                aria-expanded={!folded[group.key]} onclick={() => { folded = { ...folded, [group.key]: !folded[group.key] }; }}>
+          <span class="member-cat-arrow" aria-hidden="true">{folded[group.key] ? '▸' : '▾'}</span>{group.label} — {group.list.length}
         </button>
-      {/each}
-    {/if}
+        {#if !folded[group.key]}
+          {#each group.list.slice(0, shown[group.key]) as member (memberId(member))}
+            {@const name = memberName(member)}
+            {@const avatar = safeAvatar(member.avatarUrl)}
+            {@const isOffline = group.key === 'offline'}
+            <button class="member-row" class:member-row-offline={isOffline} type="button" onclick={() => openProfile(member)}
+                    title={`${name} — ${statusLabel(member.status)} · ${t('open_profile', 'Profili aç')}`}
+                    aria-label={`${name} — ${t('open_profile', 'Profili aç')}`}>
+              <span class="member-avatar" style={avatarStyle(member.avatarColor)}>
+                {#if avatar}<img src={avatar} alt="" loading="lazy" />{:else}{initials(name)}{/if}
+                <span class="m-status {isOffline ? 'offline' : (member.status || 'online')}"></span>
+              </span>
+              <span class="member-copy">
+                <span class="member-name" class:is-online={!isOffline}>{name}</span>
+                {#if !isOffline && member.activity}<span class="member-activity">{member.activity}</span>{/if}
+              </span>
+              {#if member.badge}<span class="member-badge">{member.badge}</span>{/if}
+            </button>
+          {/each}
+          {#if group.list.length > shown[group.key]}
+            <button type="button" class="member-more" onclick={() => { shown = { ...shown, [group.key]: shown[group.key] + PAGE }; }}>
+              {t('members_show_more', '{count} üye daha göster', { count: Math.min(PAGE, group.list.length - shown[group.key]) })}
+            </button>
+          {/if}
+        {/if}
+      {/if}
+    {/each}
   {/if}
 </div>
 
@@ -362,9 +373,16 @@
     color: var(--text-muted); background: var(--bg-3); font-size: var(--type-caption); font-weight: 700;
   }
   .member-cat {
+    display: flex; align-items: center; gap: 4px; width: 100%; border: 0; background: none; text-align: start; cursor: pointer;
     padding: 18px 14px 6px; color: var(--text-muted); font-size: var(--type-caption);
     font-weight: 750; letter-spacing: .075em; text-transform: uppercase;
   }
+  .member-cat:hover, .member-cat:focus-visible { color: var(--text-2); }
+  .member-cat-arrow { width: 1em; }
+  .member-search { padding: 10px 12px 0; }
+  .member-search-input { width: 100%; box-sizing: border-box; padding: 6px 9px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-3); color: var(--text-primary); font-size: var(--type-body-sm); }
+  .member-search-input:focus-visible { outline: 2px solid var(--focus-ring, var(--brand)); outline-offset: 1px; }
+  .member-more { margin: 6px 14px; border: 0; background: none; color: var(--brand-ink, var(--brand)); font-size: var(--type-body-sm); cursor: pointer; }
   .member-cat-offline { padding-top: 22px; }
   .member-row {
     width: calc(100% - 12px); min-height: 42px; margin: 1px 6px; padding: 5px 8px;

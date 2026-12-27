@@ -1313,93 +1313,93 @@ D11-03-07	Typography and readability	Maintain appropriate contrast in every them
 D11-03-08	Typography and readability	Support user-controlled font scaling.	tested	MR-6U MR-6A	client/css/tokens.css client/js/core/product-preferences.ts client/js/core/settings/tabs/AppearanceTab.svelte	client/tests/text-size.test.ts	
 D11-03-09	Typography and readability	Avoid excessively small text.	tested	MR-6U MR-6A	client/css/tokens.css	client/tests/text-size.test.ts	Every stylesheet font size follows the text size; 10 px is kept for numeric badges only.
 D11-03-10	Typography and readability	Verify readability on standard and high-DPI displays.	physical	MR-6U MR-6A	client/css/tokens.css client/js/core/product-preferences.ts client/js/core/settings/tabs/AppearanceTab.svelte		Needs a person on standard and high-DPI displays.
-D11-04-01	Message composer	Redesign and refine the message input area.	unchecked	MR-6U MR-6A			
-D11-04-02	Message composer	Replace the excessively prominent orange outline with a more balanced focus indicator.	unchecked	MR-6U MR-6A			
-D11-04-03	Message composer	Preserve customizable accent colors.	unchecked	MR-6U MR-6A			
-D11-04-04	Message composer	Improve internal padding and vertical alignment.	unchecked	MR-6U MR-6A			
-D11-04-05	Message composer	Improve attachment, emoji, microphone, scheduling and send controls.	unchecked	MR-6U MR-6A			
-D11-04-06	Message composer	Clearly distinguish focused, inactive, disabled and error states.	unchecked	MR-6U MR-6A			
-D11-04-07	Message composer	Support multiline messages naturally.	unchecked	MR-6U MR-6A			
-D11-04-08	Message composer	Improve reply, edit, attachment and upload previews.	unchecked	MR-6U MR-6A			
-D11-04-09	Message composer	Preserve keyboard shortcuts and accessibility.	unchecked	MR-6U MR-6A			
-D11-04-10	Message composer	Maintain a clean appearance without sacrificing functionality.	unchecked	MR-6U MR-6A			
-D11-05-01	Community and channel navigation	Improve the left navigation panels.	unchecked	MR-6U MR-6A			
-D11-05-02	Community and channel navigation	Refine community icons.	unchecked	MR-6U MR-6A			
-D11-05-03	Community and channel navigation	Improve selected and hovered states.	unchecked	MR-6U MR-6A			
-D11-05-04	Community and channel navigation	Improve channel grouping.	unchecked	MR-6U MR-6A			
-D11-05-05	Community and channel navigation	Improve unread indicators.	unchecked	MR-6U MR-6A			
-D11-05-06	Community and channel navigation	Improve notification badges.	unchecked	MR-6U MR-6A			
-D11-05-07	Community and channel navigation	Improve voice-channel presentation.	unchecked	MR-6U MR-6A			
-D11-05-08	Community and channel navigation	Support adjustable panel widths.	unchecked	MR-6U MR-6A			
-D11-05-09	Community and channel navigation	Support collapsing and expanding panels.	unchecked	MR-6U MR-6A			
-D11-05-10	Community and channel navigation	Preserve drag-and-drop organization.	unchecked	MR-6U MR-6A			
-D11-05-11	Community and channel navigation	Make large community lists efficient through virtualization.	unchecked	MR-6U MR-6A			
-D11-05-12	Community and channel navigation	Improve the bottom user profile and audio controls.	unchecked	MR-6U MR-6A			
-D11-06-01	Conversation area	Improve the main messaging experience.	unchecked	MR-6U MR-6A			
-D11-06-02	Conversation area	Balance empty space and message density.	unchecked	MR-6U MR-6A			
-D11-06-03	Conversation area	Improve avatar alignment.	unchecked	MR-6U MR-6A			
-D11-06-04	Conversation area	Improve username and timestamp presentation.	unchecked	MR-6U MR-6A			
-D11-06-05	Conversation area	Improve message grouping.	unchecked	MR-6U MR-6A			
-D11-06-06	Conversation area	Add polished date separators.	unchecked	MR-6U MR-6A			
-D11-06-07	Conversation area	Improve unread-message separators.	unchecked	MR-6U MR-6A			
-D11-06-08	Conversation area	Improve reply previews.	unchecked	MR-6U MR-6A			
-D11-06-09	Conversation area	Improve reactions.	unchecked	MR-6U MR-6A			
-D11-06-10	Conversation area	Improve bot and system message presentation.	unchecked	MR-6U MR-6A			
-D11-06-11	Conversation area	Improve attachment and media previews.	unchecked	MR-6U MR-6A			
-D11-06-12	Conversation area	Improve loading, empty and error states.	unchecked	MR-6U MR-6A			
-D11-06-13	Conversation area	Preserve efficient rendering for large message histories.	unchecked	MR-6U MR-6A			
-D11-06-14	Conversation area	Support all previously approved message presentation styles through Appearance Studio.	unchecked	MR-6U MR-6A			
-D11-07-01	Member list	Refine the right-side community member panel.	unchecked	MR-6U MR-6A			
-D11-07-02	Member list	Improve online and offline grouping.	unchecked	MR-6U MR-6A			
-D11-07-03	Member list	Improve role presentation.	unchecked	MR-6U MR-6A			
-D11-07-04	Member list	Improve presence indicators.	unchecked	MR-6U MR-6A			
-D11-07-05	Member list	Improve avatar and username alignment.	unchecked	MR-6U MR-6A			
-D11-07-06	Member list	Support member search and filtering.	unchecked	MR-6U MR-6A			
-D11-07-07	Member list	Support collapsible role groups.	unchecked	MR-6U MR-6A			
-D11-07-08	Member list	Support adjustable width and optional hiding.	unchecked	MR-6U MR-6A			
-D11-07-09	Member list	Avoid unnecessary rendering for large communities.	unchecked	MR-6U MR-6A			
-D11-08-01	Design system / Create or refine a unified semantic design system covering	Background colors.	unchecked	MR-6U MR-6A			
-D11-08-02	Design system / Create or refine a unified semantic design system covering	Surface colors.	unchecked	MR-6U MR-6A			
-D11-08-03	Design system / Create or refine a unified semantic design system covering	Accent colors.	unchecked	MR-6U MR-6A			
-D11-08-04	Design system / Create or refine a unified semantic design system covering	Text colors.	unchecked	MR-6U MR-6A			
-D11-08-05	Design system / Create or refine a unified semantic design system covering	Borders.	unchecked	MR-6U MR-6A			
-D11-08-06	Design system / Create or refine a unified semantic design system covering	Focus indicators.	unchecked	MR-6U MR-6A			
-D11-08-07	Design system / Create or refine a unified semantic design system covering	Shadows.	unchecked	MR-6U MR-6A			
-D11-08-08	Design system / Create or refine a unified semantic design system covering	Corner radii.	unchecked	MR-6U MR-6A			
-D11-08-09	Design system / Create or refine a unified semantic design system covering	Spacing.	unchecked	MR-6U MR-6A			
-D11-08-10	Design system / Create or refine a unified semantic design system covering	Typography.	unchecked	MR-15B-04			
-D11-08-11	Design system / Create or refine a unified semantic design system covering	Icons.	unchecked	MR-6U MR-6A			
-D11-08-12	Design system / Create or refine a unified semantic design system covering	Animations.	unchecked	MR-6U MR-6A			
-D11-08-13	Design system / Create or refine a unified semantic design system covering	Component states.	unchecked	MR-6U MR-6A			
-D11-08-14	Design system	Use shared design tokens instead of inconsistent hardcoded values.	unchecked	MR-6U MR-6A			
-D11-08-15	Design system	Ensure all Bridge modules use the same visual language.	unchecked	MR-6U MR-6A			
-D11-08-16	Design system	Avoid excessive gradients, glow effects, transparency and decorative animations.	unchecked	MR-6U MR-6A			
-D11-09-01	Appearance Studio integration / Preserve and complete all previously approved themes	System	unchecked	MR-6A			
-D11-09-02	Appearance Studio integration / Preserve and complete all previously approved themes	Dark	unchecked	MR-6A			
-D11-09-03	Appearance Studio integration / Preserve and complete all previously approved themes	Light	unchecked	MR-6A			
-D11-09-04	Appearance Studio integration / Preserve and complete all previously approved themes	AMOLED	unchecked	MR-6A			
-D11-09-05	Appearance Studio integration / Preserve and complete all previously approved themes	Aurora	unchecked	MR-6A			
-D11-09-06	Appearance Studio integration / Preserve and complete all previously approved themes	Midnight	unchecked	MR-6A			
-D11-09-07	Appearance Studio integration / Preserve and complete all previously approved themes	High Contrast	unchecked	MR-13-05			
-D11-09-08	Appearance Studio integration / Preserve and complete all previously approved themes	Minimal	unchecked	MR-6A			
-D11-09-09	Appearance Studio integration / Preserve and complete all previously approved themes	Glass	unchecked	MR-6A			
-D11-09-10	Appearance Studio integration / Preserve and complete all previously approved themes	Classic	unchecked	MR-6A			
-D11-09-11	Appearance Studio integration	Preserve all eight approved layouts and six message presentation styles.	unchecked	MR-6A			
-D11-09-12	Appearance Studio integration / Support	Custom accent colors.	unchecked	MR-6A			
-D11-09-13	Appearance Studio integration / Support	Adjustable panel widths.	unchecked	MR-6A			
-D11-09-14	Appearance Studio integration / Support	Drag-and-drop panels.	unchecked	MR-6A-04			
-D11-09-15	Appearance Studio integration / Support	Configurable toolbars.	unchecked	MR-6A			
-D11-09-16	Appearance Studio integration / Support	Typography customization.	unchecked	MR-6A			
-D11-09-17	Appearance Studio integration / Support	Interface density.	unchecked	MR-6A			
-D11-09-18	Appearance Studio integration / Support	Corner radius customization.	unchecked	MR-6A			
-D11-09-19	Appearance Studio integration / Support	Animation preferences.	unchecked	MR-6A			
-D11-09-20	Appearance Studio integration / Support	Live preview.	unchecked	MR-6A-11			
-D11-09-21	Appearance Studio integration / Support	Undo and redo.	unchecked	MR-6A			
-D11-09-22	Appearance Studio integration / Support	Apply, cancel and reset.	unchecked	MR-6A-13			
-D11-09-23	Appearance Studio integration / Support	Appearance profiles.	unchecked	MR-6A-10			
-D11-09-24	Appearance Studio integration / Support	Import and export.	unchecked	MR-6A			
-D11-09-25	Appearance Studio integration / Support	Safe recovery from invalid configurations.	unchecked	MR-6A			
-D11-09-26	Appearance Studio integration	Keep simple customization separate from advanced customization.	unchecked	MR-6A			
+D11-04-01	Message composer	Redesign and refine the message input area.	partial	MR-6U MR-6A	client/js/core/MessageInputPanel.svelte client/css/modules/messages.css	client/tests/composer-states.test.ts	Focus and states refined; the controls and previews were not redesigned.
+D11-04-02	Message composer	Replace the excessively prominent orange outline with a more balanced focus indicator.	tested	MR-6U MR-6A	client/css/modules/messages.css	client/tests/composer-states.test.ts	One calm ring in the accent colour, stronger for keyboard focus.
+D11-04-03	Message composer	Preserve customizable accent colors.	tested	MR-6U MR-6A	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/theme.rs	prototypes/gpui-client/app/src/appearance.rs	Accent colours stay customizable in the Appearance Studio of the desktop client.
+D11-04-04	Message composer	Improve internal padding and vertical alignment.	partial	MR-6U MR-6A	client/css/modules/messages.css		Padding not changed in this package.
+D11-04-05	Message composer	Improve attachment, emoji, microphone, scheduling and send controls.	partial	MR-6U MR-6A	client/js/core/MessageInputPanel.svelte	client/tests/message-input-deep-coverage.test.ts	Attachment, emoji, voice, schedule and send controls exist; their look was not redesigned.
+D11-04-06	Message composer	Clearly distinguish focused, inactive, disabled and error states.	tested	MR-6U MR-6A	client/css/modules/messages.css	client/tests/composer-states.test.ts	Focused, inactive, disabled and error each look different.
+D11-04-07	Message composer	Support multiline messages naturally.	tested	MR-6U MR-6A	client/js/core/MessageInputPanel.svelte	client/tests/message-input-deep-coverage.test.ts	Shift+Enter adds a line; Enter sends.
+D11-04-08	Message composer	Improve reply, edit, attachment and upload previews.	partial	MR-6U MR-6A	client/js/core/MessageInputPanel.svelte	client/tests/message-input-deep-coverage.test.ts	Reply, edit and attachment previews exist; not redesigned.
+D11-04-09	Message composer	Preserve keyboard shortcuts and accessibility.	rule	MR-6U MR-6A	client/js/core/MessageInputPanel.svelte		
+D11-04-10	Message composer	Maintain a clean appearance without sacrificing functionality.	rule	MR-6U MR-6A	client/css/modules/messages.css		
+D11-05-01	Community and channel navigation	Improve the left navigation panels.	partial	MR-6U MR-6A	client/js/core/ChannelListManager.svelte		Not redesigned in this package.
+D11-05-02	Community and channel navigation	Refine community icons.	partial	MR-6U MR-6A	client/js/core/ChannelListManager.svelte		Not redesigned in this package.
+D11-05-03	Community and channel navigation	Improve selected and hovered states.	partial	MR-6U MR-6A	client/js/core/ChannelListManager.svelte		Not redesigned in this package.
+D11-05-04	Community and channel navigation	Improve channel grouping.	partial	MR-6U MR-6A	client/js/core/ChannelListManager.svelte		Categories exist; grouping not redesigned.
+D11-05-05	Community and channel navigation	Improve unread indicators.	partial	MR-6U MR-6A	client/js/core/ChannelListManager.svelte		Unread marks exist; not redesigned.
+D11-05-06	Community and channel navigation	Improve notification badges.	partial	MR-6U MR-6A	client/js/core/ChannelListManager.svelte		Badges exist; not redesigned.
+D11-05-07	Community and channel navigation	Improve voice-channel presentation.	partial	MR-6U MR-6A	client/js/core/ChannelListManager.svelte		Voice channels list who is in them; not redesigned.
+D11-05-08	Community and channel navigation	Support adjustable panel widths.	partial	MR-6U MR-6A	prototypes/gpui-client/app/src/appearance.rs		No adjustable widths in the web client or the desktop client yet.
+D11-05-09	Community and channel navigation	Support collapsing and expanding panels.	partial	MR-6U MR-6A	client/js/core/layout-prefs.ts prototypes/gpui-client/app/src/appearance.rs		The web client has focus and compact layouts; panels do not fold one by one.
+D11-05-10	Community and channel navigation	Preserve drag-and-drop organization.	rule	MR-6U MR-6A	client/js/core/ChannelListManager.svelte		
+D11-05-11	Community and channel navigation	Make large community lists efficient through virtualization.	partial	MR-6U MR-6A	client/js/core/ChannelListManager.svelte		The community and channel lists are not virtualized; the member list is drawn in pages.
+D11-05-12	Community and channel navigation	Improve the bottom user profile and audio controls.	partial	MR-6U MR-6A	client/index.html		Not redesigned in this package.
+D11-06-01	Conversation area	Improve the main messaging experience.	partial	MR-6U MR-6A	client/css/modules/messages.css		Larger default text; message layout not redesigned.
+D11-06-02	Conversation area	Balance empty space and message density.	partial	MR-6U MR-6A	client/js/core/product-preferences.ts	client/tests/text-size.test.ts	Density and text size settings; spacing not redesigned.
+D11-06-03	Conversation area	Improve avatar alignment.	partial	MR-6U MR-6A	client/css/modules/messages.css		Not changed in this package.
+D11-06-04	Conversation area	Improve username and timestamp presentation.	partial	MR-6U MR-6A	client/css/modules/messages.css		They follow the text size; not redesigned.
+D11-06-05	Conversation area	Improve message grouping.	partial	MR-6U MR-6A	client/css/modules/messages.css		Grouping exists; not redesigned.
+D11-06-06	Conversation area	Add polished date separators.	partial	MR-6U MR-6A	client/css/modules/messages.css		Not changed in this package.
+D11-06-07	Conversation area	Improve unread-message separators.	partial	MR-6U MR-6A	client/css/modules/messages.css		Not changed in this package.
+D11-06-08	Conversation area	Improve reply previews.	partial	MR-6U MR-6A	client/css/modules/messages.css		Not changed in this package.
+D11-06-09	Conversation area	Improve reactions.	partial	MR-6U MR-6A	client/css/modules/messages.css		Not changed in this package.
+D11-06-10	Conversation area	Improve bot and system message presentation.	partial	MR-6U MR-6A	client/css/modules/messages.css		Not changed in this package.
+D11-06-11	Conversation area	Improve attachment and media previews.	partial	MR-6U MR-6A	client/css/modules/messages.css		Not changed in this package.
+D11-06-12	Conversation area	Improve loading, empty and error states.	partial	MR-6U MR-6A	client/css/modules/messages.css		Not changed in this package.
+D11-06-13	Conversation area	Preserve efficient rendering for large message histories.	rule	MR-6U MR-6A	client/css/modules/messages.css		
+D11-06-14	Conversation area	Support all previously approved message presentation styles through Appearance Studio.	tested	MR-6U MR-6A	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	Six message styles in the desktop Appearance Studio; the web client has one style with two densities.
+D11-07-01	Member list	Refine the right-side community member panel.	tested	MR-6U MR-6A	client/js/core/MemberListPanel.svelte	client/tests/MemberListPanel.test.ts	Search, folding groups and paged rows.
+D11-07-02	Member list	Improve online and offline grouping.	tested	MR-6U MR-6A	client/js/core/MemberListPanel.svelte	client/tests/MemberListPanel.test.ts	
+D11-07-03	Member list	Improve role presentation.	partial	MR-6U MR-6A	client/js/core/MemberListPanel.svelte		A role badge is shown; members are not grouped by role.
+D11-07-04	Member list	Improve presence indicators.	implemented	MR-6U MR-6A	client/js/core/MemberListPanel.svelte		
+D11-07-05	Member list	Improve avatar and username alignment.	implemented	MR-6U MR-6A	client/js/core/MemberListPanel.svelte		
+D11-07-06	Member list	Support member search and filtering.	tested	MR-6U MR-6A	client/js/core/MemberListPanel.svelte	client/tests/MemberListPanel.test.ts	Search by display name, nickname or user name.
+D11-07-07	Member list	Support collapsible role groups.	partial	MR-6U MR-6A	client/js/core/MemberListPanel.svelte	client/tests/MemberListPanel.test.ts	Online and offline groups fold; there are no role groups yet.
+D11-07-08	Member list	Support adjustable width and optional hiding.	partial	MR-6U MR-6A	client/js/core/MemberListPanel.svelte	client/tests/MemberListPanel.test.ts	Can be hidden; the width is fixed.
+D11-07-09	Member list	Avoid unnecessary rendering for large communities.	tested	MR-6U MR-6A	client/js/core/MemberListPanel.svelte	client/tests/MemberListPanel.test.ts	At most 150 rows per group are drawn until more are asked for.
+D11-08-01	Design system / Create or refine a unified semantic design system covering	Background colors.	partial	MR-6U MR-6A	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Tokens exist and new components may not use raw colours; not every module uses them yet.
+D11-08-02	Design system / Create or refine a unified semantic design system covering	Surface colors.	partial	MR-6U MR-6A	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Tokens exist and new components may not use raw colours; not every module uses them yet.
+D11-08-03	Design system / Create or refine a unified semantic design system covering	Accent colors.	partial	MR-6U MR-6A	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Tokens exist and new components may not use raw colours; not every module uses them yet.
+D11-08-04	Design system / Create or refine a unified semantic design system covering	Text colors.	partial	MR-6U MR-6A	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Tokens exist and new components may not use raw colours; not every module uses them yet.
+D11-08-05	Design system / Create or refine a unified semantic design system covering	Borders.	partial	MR-6U MR-6A	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Tokens exist and new components may not use raw colours; not every module uses them yet.
+D11-08-06	Design system / Create or refine a unified semantic design system covering	Focus indicators.	partial	MR-6U MR-6A	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Tokens exist and new components may not use raw colours; not every module uses them yet.
+D11-08-07	Design system / Create or refine a unified semantic design system covering	Shadows.	partial	MR-6U MR-6A	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Tokens exist and new components may not use raw colours; not every module uses them yet.
+D11-08-08	Design system / Create or refine a unified semantic design system covering	Corner radii.	partial	MR-6U MR-6A	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Tokens exist and new components may not use raw colours; not every module uses them yet.
+D11-08-09	Design system / Create or refine a unified semantic design system covering	Spacing.	partial	MR-6U MR-6A	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Tokens exist and new components may not use raw colours; not every module uses them yet.
+D11-08-10	Design system / Create or refine a unified semantic design system covering	Typography.	partial	MR-15B-04	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Tokens exist and new components may not use raw colours; not every module uses them yet.
+D11-08-11	Design system / Create or refine a unified semantic design system covering	Icons.	partial	MR-6U MR-6A	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Tokens exist and new components may not use raw colours; not every module uses them yet.
+D11-08-12	Design system / Create or refine a unified semantic design system covering	Animations.	partial	MR-6U MR-6A	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Tokens exist and new components may not use raw colours; not every module uses them yet.
+D11-08-13	Design system / Create or refine a unified semantic design system covering	Component states.	partial	MR-6U MR-6A	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Tokens exist and new components may not use raw colours; not every module uses them yet.
+D11-08-14	Design system	Use shared design tokens instead of inconsistent hardcoded values.	tested	MR-6U MR-6A	client/css/tokens.css	client/tests/design-system-tokens.test.ts	New components cannot use raw colours; older ones still have some.
+D11-08-15	Design system	Ensure all Bridge modules use the same visual language.	partial	MR-6U MR-6A	client/css/tokens.css		The web and desktop clients use separate token sets.
+D11-08-16	Design system	Avoid excessive gradients, glow effects, transparency and decorative animations.	rule	MR-6U MR-6A	client/css/tokens.css		
+D11-09-01	Appearance Studio integration / Preserve and complete all previously approved themes	System	tested	MR-6A	prototypes/gpui-client/app/src/theme.rs prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/theme.rs	System is in the desktop Appearance Studio (follows the system by a profile rule).
+D11-09-02	Appearance Studio integration / Preserve and complete all previously approved themes	Dark	tested	MR-6A	prototypes/gpui-client/app/src/theme.rs prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/theme.rs	Dark is in the desktop Appearance Studio.
+D11-09-03	Appearance Studio integration / Preserve and complete all previously approved themes	Light	tested	MR-6A	prototypes/gpui-client/app/src/theme.rs prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/theme.rs	Light is in the desktop Appearance Studio.
+D11-09-04	Appearance Studio integration / Preserve and complete all previously approved themes	AMOLED	tested	MR-6A	prototypes/gpui-client/app/src/theme.rs prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/theme.rs	AMOLED is in the desktop Appearance Studio.
+D11-09-05	Appearance Studio integration / Preserve and complete all previously approved themes	Aurora	tested	MR-6A	prototypes/gpui-client/app/src/theme.rs prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/theme.rs	Aurora is in the desktop Appearance Studio.
+D11-09-06	Appearance Studio integration / Preserve and complete all previously approved themes	Midnight	tested	MR-6A	prototypes/gpui-client/app/src/theme.rs prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/theme.rs	Midnight is in the desktop Appearance Studio.
+D11-09-07	Appearance Studio integration / Preserve and complete all previously approved themes	High Contrast	tested	MR-13-05	prototypes/gpui-client/app/src/theme.rs prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/theme.rs	High Contrast is in the desktop Appearance Studio.
+D11-09-08	Appearance Studio integration / Preserve and complete all previously approved themes	Minimal	tested	MR-6A	prototypes/gpui-client/app/src/theme.rs prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/theme.rs	Minimal is in the desktop Appearance Studio.
+D11-09-09	Appearance Studio integration / Preserve and complete all previously approved themes	Glass	tested	MR-6A	prototypes/gpui-client/app/src/theme.rs prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/theme.rs	Glass is in the desktop Appearance Studio.
+D11-09-10	Appearance Studio integration / Preserve and complete all previously approved themes	Classic	tested	MR-6A	prototypes/gpui-client/app/src/theme.rs prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/theme.rs	Classic is in the desktop Appearance Studio.
+D11-09-11	Appearance Studio integration	Preserve all eight approved layouts and six message presentation styles.	tested	MR-6A	prototypes/gpui-client/app/src/appearance.rs	prototypes/gpui-client/app/src/appearance.rs	Nine arrangements (eight approved and the original) and six message styles in the desktop client.
+D11-09-12	Appearance Studio integration / Support	Custom accent colors.	tested	MR-6A	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	Custom accent colours (desktop client).
+D11-09-13	Appearance Studio integration / Support	Adjustable panel widths.	partial	MR-6A	prototypes/gpui-client/app/src/appearance.rs		Panel widths cannot be adjusted yet.
+D11-09-14	Appearance Studio integration / Support	Drag-and-drop panels.	tested	MR-6A-04	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	Parts are dragged into place (desktop client).
+D11-09-15	Appearance Studio integration / Support	Configurable toolbars.	tested	MR-6A	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	Header buttons are dragged and arranged (desktop client).
+D11-09-16	Appearance Studio integration / Support	Typography customization.	tested	MR-6A	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	Text size, line height, weight and font (desktop client).
+D11-09-17	Appearance Studio integration / Support	Interface density.	tested	MR-6A	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	Spacing and compact styles (desktop client).
+D11-09-18	Appearance Studio integration / Support	Corner radius customization.	tested	MR-6A	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	Corner dial (desktop client).
+D11-09-19	Appearance Studio integration / Support	Animation preferences.	tested	MR-6A	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	Motion speed and calm motion (desktop client).
+D11-09-20	Appearance Studio integration / Support	Live preview.	tested	MR-6A-11	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	The studio stands beside the conversation (desktop client).
+D11-09-21	Appearance Studio integration / Support	Undo and redo.	tested	MR-6A	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	Undo and redo (desktop client).
+D11-09-22	Appearance Studio integration / Support	Apply, cancel and reset.	tested	MR-6A-13	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	A trial is kept only when applied; each dial resets (desktop client).
+D11-09-23	Appearance Studio integration / Support	Appearance profiles.	tested	MR-6A-10	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	Named profiles with rules (desktop client).
+D11-09-24	Appearance Studio integration / Support	Import and export.	tested	MR-6A	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	Import and export of a look (desktop client).
+D11-09-25	Appearance Studio integration / Support	Safe recovery from invalid configurations.	tested	MR-6A	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	A look that cannot be used gives way to the last good one (desktop client).
+D11-09-26	Appearance Studio integration	Keep simple customization separate from advanced customization.	tested	MR-6A	prototypes/gpui-client/app/src/appearance.rs prototypes/gpui-client/app/src/ui/studio.rs	prototypes/gpui-client/app/src/appearance.rs	The studio has a simple and an advanced mode (desktop client).
 D11-10-01	Responsive and adaptive interface / Ensure the interface remains usable across	Small laptop displays.	unchecked	MR-6U MR-6A			
 D11-10-02	Responsive and adaptive interface / Ensure the interface remains usable across	Standard desktop monitors.	unchecked	MR-6U MR-6A			
 D11-10-03	Responsive and adaptive interface / Ensure the interface remains usable across	High-DPI displays.	unchecked	MR-6U MR-6A			

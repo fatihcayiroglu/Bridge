@@ -407,4 +407,28 @@ describe('MemberListPanel — canonical production owner', () => {
     panel.remove();
     await expect(Promise.resolve(registry.toggleMemberList())).resolves.toBeUndefined();
   });
+
+  it('directive 11: members can be searched, a group folds away, and a large list is drawn in pages', async () => {
+    const many = Array.from({ length: 160 }, (_, i) => ({ id: `u${i}`, displayName: `Person ${i}`, status: 'offline' }));
+    apiFetch.mockResolvedValue(response([{ id: 'alice', displayName: 'Alice', username: 'ally', status: 'online' }, ...many]));
+    const view = render(MemberListPanel);
+    document.dispatchEvent(new CustomEvent('bridge:load-members', { detail: { serverId: 'big-server' } }));
+    await view.findByText('Alice');
+    // 150 offline rows at first, then the rest on request.
+    expect(view.container.querySelectorAll('.member-row-offline')).toHaveLength(150);
+    await fireEvent.click(view.getByText('Show 10 more members'));
+    expect(view.container.querySelectorAll('.member-row-offline')).toHaveLength(160);
+    // Folding a group hides its rows; its header says so.
+    const offlineHeader = view.getByRole('button', { name: /Offline — 160/ });
+    await fireEvent.click(offlineHeader);
+    expect(offlineHeader.getAttribute('aria-expanded')).toBe('false');
+    expect(view.container.querySelectorAll('.member-row-offline')).toHaveLength(0);
+    // Search matches the user name too, and says when nothing matches.
+    const search = view.getByLabelText('Search members') as HTMLInputElement;
+    await fireEvent.input(search, { target: { value: 'ALLY' } });
+    expect(view.queryByText('Alice')).not.toBeNull();
+    expect(view.queryByRole('button', { name: /Offline/ })).toBeNull();
+    await fireEvent.input(search, { target: { value: 'nobody here' } });
+    expect(view.getByText('No member matches this search.')).toBeTruthy();
+  });
 });
