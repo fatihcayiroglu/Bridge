@@ -271,3 +271,18 @@
   border-color: var(--green);
   animation: speakGlow 0.8s ease-in-out infinite;
 }
+
+/* Cues (core/cues/cue-player.ts): the visible line of a sound, also shown when the sound is off. */
+.bridge-cue-line {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-toast);
+  transform: translateX(-50%); max-width: min(90vw, 480px); padding: 8px 14px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-md, 8px);
+  background: var(--bg-3); color: var(--text-primary); font-size: 13px; line-height: 1.4;
+  box-shadow: var(--shadow-md, none); pointer-events: none;
+  animation: bridge-cue-in 160ms ease-out;
+}
+.bridge-cue-line[hidden] { display: none; }
+.bridge-cue-line[data-kind="mention"], .bridge-cue-line[data-kind="call"] { border-color: var(--brand); }
+.bridge-cue-line[data-kind="connectLost"] { border-color: var(--warning); }
+@keyframes bridge-cue-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .bridge-cue-line { animation: none; } }

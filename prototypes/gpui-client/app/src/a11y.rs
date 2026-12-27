@@ -68,6 +68,8 @@ pub const DRAW_ACTIVITY_BOARD: NodeId = NodeId(19);
 pub const CALL_STATUS: NodeId = NodeId(9_000_290);
 /// The voice message being recorded.
 pub const NOTE_STATUS: NodeId = NodeId(9_000_291);
+/// What the last sound of the client was about (crate::cues), for a screen reader.
+pub const CUE_STATUS: NodeId = NodeId(9_000_293);
 /// Controller Pass: what is going on, and the pad that captures keyboard and mouse.
 pub const CONTROL_STATUS: NodeId = NodeId(9_000_000);
 pub const CONTROL_PAD: NodeId = NodeId(9_000_001);
@@ -697,6 +699,13 @@ pub fn build_tree(v: &ClientView, window: &Window, cx: &App) -> TreeUpdate {
             status.set_bounds(r)
         }
         nodes.push((CALL_STATUS, status));
+    }
+    if let Some((words, _)) = s.cues.said.as_ref().filter(|_| s.cues.announce) {
+        root_children.push(CUE_STATUS);
+        let mut status = Node::new(Role::Status);
+        status.set_live(Live::Polite);
+        status.set_label(words.clone());
+        nodes.push((CUE_STATUS, status));
     }
     if let Some(draft) = &s.notes.draft {
         root_children.push(NOTE_STATUS);

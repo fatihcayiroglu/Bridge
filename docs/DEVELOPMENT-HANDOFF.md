@@ -35,6 +35,27 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-27, night (cloud, the Duet that took over): two red phone jobs, and Bridge's sounds (directive 42)
+
+- **Red at `98df8003`, repaired in `3cd206d`**: Android lint (Typos) refused "signed in in a moment" in `pair_allowed`
+  (catalogue, web `en.ts` and the generated phone texts now say "signed in shortly"); the iOS job asked for ten Swift
+  tests and there were nine, the tenth is a real one about the refusals of letting a device in.
+- **Sounds, web** (`client/js/core/cues/`): `cue-tones.ts` (the notes; made from tones when played, no recording, so
+  nothing to license), `cue-policy.ts` (what sounds, kept in `bridge_cues_v1` on the device), `cue-player.ts`
+  (Web Audio after the first touch; a line on the screen and an `aria-live` line for screen readers, each on while
+  the sound is off; vibration), `cue-wiring.ts` (which events). Settings › Notifications › Sounds. Rings come from the
+  call panels (`bridge:cue-ring`, `bridge:cue-ring-stop`), so a call refused as busy never rings; others joining the
+  voice channel come from `webrtc-sfu.ts` as `bridge:voice-peer`. Do not disturb and quiet hours of the device
+  silence them; the conversation on screen makes none.
+- **Sounds, desktop** (`app/src/cues.rs`): the same notes (a test reads `cue-tones.ts`), the same rules, played as
+  `bridge-cue:<kind>` through the soundboard's player, said through a live status node (`a11y::CUE_STATUS`); kept
+  in `cues.json`; on and off, and heard once, in the notification settings. The window loop asks `take_cues` every
+  250 ms. No volume control on the desktop yet (60 %).
+- **Not on the phones** (NATIVE-PARITY A10b). Sounds are on by default; whether that suits the default identity
+  (D10-42-17) is the owner's to say.
+- Tested here: web 7213 of 7215 (the two others need `node:sqlite` of Node 24 and `npm ci` in `electron/`, as before),
+  type checks, svelte-check, ESLint, i18n gates; desktop library 521 tests and Clippy.
+
 ## Batch of 2026-12-27, evening (cloud): the native phones on the shared core (directive 45, ADR-0018)
 
 Built on the Mac session's `rust/bridge-mobile`; nothing of the Capacitor clients is touched or removed.

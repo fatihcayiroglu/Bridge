@@ -290,20 +290,25 @@ function showIncomingCall(payload: IncomingPayload): void {
 
   const actions = document.createElement('div');
   actions.style.cssText = 'display:flex;gap:8px';
+  const stopRing = () => document.dispatchEvent(new CustomEvent('bridge:cue-ring-stop', { detail: { id: payload.groupId } }));
   actions.appendChild(createButton(t('gdm_answer', 'Yanıtla'), t('gdm_join_call', 'Aramaya katıl'), () => {
+    stopRing();
     popup.remove();
     if (_incomingTimer) { clearTimeout(_incomingTimer); _incomingTimer = null; }
     void joinGroupDmVoice(type, payload.groupId as string);
   }));
   actions.appendChild(createButton(t('gdm_reject', 'Reddet'), t('gdm_reject_call', 'Aramayı reddet'), () => {
+    stopRing();
     popup.remove();
     if (_incomingTimer) { clearTimeout(_incomingTimer); _incomingTimer = null; }
   }, true));
   popup.appendChild(actions);
   document.body.appendChild(popup);
   _incomingGroupId = payload.groupId;
+  document.dispatchEvent(new CustomEvent('bridge:cue-ring', { detail: { id: payload.groupId, name: caller, shown: true } }));
 
   _incomingTimer = setTimeout(() => {
+    stopRing();
     popup.remove();
     _incomingTimer = null;
   }, 30_000);

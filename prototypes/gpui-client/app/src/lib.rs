@@ -7,6 +7,7 @@ pub mod calls;
 mod chess_ui;
 pub mod control;
 pub mod control_ui;
+pub mod cues;
 pub mod desktop;
 pub mod drafts;
 pub mod draw_ui;

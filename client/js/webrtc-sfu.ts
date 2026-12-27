@@ -1924,11 +1924,14 @@ class BridgeRTC {
     });
 
     this._onSocket(socket, 'voice:peer-joined', (raw: unknown) => {
+      // Sent in both modes, once per person: the sound of somebody coming in (core/cues).
+      document.dispatchEvent(new CustomEvent('bridge:voice-peer', { detail: { ...(raw as object), joined: true } }));
       if (this._sfuAvailable) return;
       _app()?.renderVoicePeer(raw as PeerInfo, false);
     });
 
     this._onSocket(socket, 'voice:peer-left', (raw: unknown) => {
+      document.dispatchEvent(new CustomEvent('bridge:voice-peer', { detail: { ...(raw as object), joined: false } }));
       if (this._sfuAvailable) return;
       const { socketId } = raw as { socketId: string };
       this._p2pRemovePeer(socketId);

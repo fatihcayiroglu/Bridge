@@ -624,6 +624,8 @@
       return openConversation(userId, displayName, avatarColor, messageId);
     });
     BridgeRegistry.register('closeDmPanel', close);
+    // Which conversation is on screen, so that its own messages make no sound (core/cues).
+    BridgeRegistry.register('getOpenDmId', () => (isVisible && active ? convId(active) : null));
     void loadConversations();
     log.info('DmPanel mounted');
   });

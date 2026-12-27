@@ -194,6 +194,8 @@
     remoteUser = { username: callerName };
     callStatus = 'ringing';
     BridgeRegistry.call('toast', t('call_incoming_from', '{name} sizi arıyor…', { name: callerName }), 'info');
+    // The ring itself (core/cues): only for a call this panel took, never for one it refused as busy.
+    document.dispatchEvent(new CustomEvent('bridge:cue-ring', { detail: { id: call.callId, name: callerName, shown: true } }));
   }
 
   /** Sunucunun urettigi KANONIK `callId` — istemcininki degil. */
@@ -337,6 +339,7 @@
   }
 
   function _endLocally(): void {
+    document.dispatchEvent(new CustomEvent('bridge:cue-ring-stop', { detail: { id: _session?.callId ?? '' } }));
     _cleanup();
     callStatus = 'ended';
     if (_endedResetTimer) clearTimeout(_endedResetTimer);
@@ -454,6 +457,7 @@
   /** Kabul: sunucu el sikismayi baslatir ve iki tarafa `ready` yayar. */
   async function acceptCall(): Promise<void> {
     if (!_session || _session.role !== 'callee') return;
+    document.dispatchEvent(new CustomEvent('bridge:cue-ring-stop', { detail: { id: _session.callId } }));
     callStatus = 'connecting';
     const epoch = _sessionEpoch;
     try {

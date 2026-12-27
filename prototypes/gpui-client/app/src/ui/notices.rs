@@ -286,6 +286,7 @@ impl ClientView {
         };
         let panel = page("notification-prefs-panel")
             .child(card().child(system))
+            .child(self.cues_card(cx))
             .children(state);
         let Some(prefs) = &notices.prefs else {
             return Some(panel.into_any_element());
@@ -313,6 +314,42 @@ impl ClientView {
             .children(channel.map(|wish| self.wish_card(wish, cx)))
             .child(self.watch_words_card(notices, &prefs.watch_words, cx));
         Some(panel.into_any_element())
+    }
+
+    /// The sounds of this computer (crate::cues): each one on or off and heard once, and whether a
+    /// screen reader is told of each.
+    fn cues_card(&self, cx: &Context<Self>) -> Div {
+        let t = i18n::t;
+        let rows = crate::cues::CueKind::ALL.into_iter().map(|kind| {
+            let on = self.state.cues.sounds(kind);
+            let label = t(kind.label());
+            let press = Press::new(format!("cue-{}", kind.name()), label).on(on);
+            let toggle = self.press(kit::tick(label, on), press, cx, move |v, _, cx| {
+                v.state.toggle_cue(kind);
+                cx.notify();
+            });
+            let words = t(Msg::SoundPlay);
+            let press = Press::new(
+                format!("cue-try-{}", kind.name()),
+                format!("{words}: {label}"),
+            );
+            let sample = self.press(kit::chip(words, false), press, cx, move |v, _, cx| {
+                let cmds = v.state.try_cue(kind);
+                v.dispatch(cmds, cx);
+            });
+            row().child(toggle).child(sample)
+        });
+        let announce = self.state.cues.announce;
+        let label = t(Msg::CueAnnounce);
+        let press = Press::new("cue-announce", label).on(announce);
+        let tell = self.press(kit::tick(label, announce), press, cx, |v, _, cx| {
+            v.state.toggle_cue_announce();
+            cx.notify();
+        });
+        card()
+            .child(kit::title(t(Msg::CueTitle)))
+            .children(rows)
+            .child(tell)
     }
 
     fn wish_card(&self, wish: Wish, cx: &Context<Self>) -> Div {

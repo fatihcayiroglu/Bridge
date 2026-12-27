@@ -38,6 +38,7 @@ and system service are there) · `run` (the whole journey ran on an emulator or 
 | A8 | Voice, video, stage, looking at a shared screen, sharing one's own, soundboard, spatial voice, captions | none | none |
 | A9 | One-to-one calls | none | none |
 | A10 | Friends, profile, presence, privacy, notification rules, quiet hours | none | none |
+| A10b | Sounds of messages, mentions, calls and the connection, with the line said to the screen reader (web `core/cues`, desktop `cues.rs`; the notes are in `cue-tones.ts`) | none | none |
 | A11 | Discover, invitations, joining, onboarding | none | none |
 | A12 | Server settings: general, roles, members, moderation, automation, emoji, media, plugins, portable copy, SSO, webhooks, audit log, analytics, boost, health | none | none |
 | A13 | Marketplace: packages and bots, installing with the permissions shown | none | none |

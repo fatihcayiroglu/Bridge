@@ -127,6 +127,7 @@ fn main() -> ExitCode {
                                     view.set_avatar_file(dir.join("avatar.json"));
                                     view.set_controls_file(dir.join("controls.json"));
                                     view.state.keep_alerts_in(dir.join("notices.json"));
+                                    view.state.keep_cues_in(dir.join("cues.json"));
                                     view.state.keep_parts_in(dir.join("parts.json"));
                                     let sound = view.state.keep_sound_in(dir.join("sound.json"));
                                     view.dispatch(sound, cx);
@@ -289,6 +290,18 @@ fn main() -> ExitCode {
                                 Alert::Show(_) => {}
                                 Alert::Withdraw(tag) => notifier.withdraw(&tag),
                             }
+                        }
+                        let said = view
+                            .state
+                            .cues
+                            .said
+                            .as_ref()
+                            .map(|(words, _)| words.clone());
+                        let cues = view.state.take_cues(std::time::Instant::now(), !behind);
+                        view.dispatch(cues, cx);
+                        if view.state.cues.said.as_ref().map(|(words, _)| words) != said.as_ref() {
+                            // A screen reader hears it from the tree of the next picture.
+                            cx.notify();
                         }
                         for tag in &clicked {
                             let cmds = view.state.open_alert(tag);

@@ -105,6 +105,8 @@ impl AppState {
         } = attention;
         let place = self.channel(&channel_id).map(|c| format!("#{}", c.name));
         let title = i18n::tf(kind, &[("name", &from)]);
+        let about = crate::cues::About::Channel(channel_id.clone());
+        self.cue(crate::cues::CueKind::Mention, about, title.clone());
         self.alert(
             format!("channel:{channel_id}"),
             title,
@@ -129,6 +131,8 @@ impl AppState {
             }
         };
         let title = i18n::tf(Msg::AlertMessage, &[("name", &msg.author_name)]);
+        let about = crate::cues::About::Conversation(key.clone());
+        self.cue(crate::cues::CueKind::Message, about, title.clone());
         self.alert(tag, title, group.unwrap_or_default());
     }
 

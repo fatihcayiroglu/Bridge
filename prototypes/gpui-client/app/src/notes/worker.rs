@@ -236,8 +236,16 @@ impl Worker {
                 }
                 let (api, token, done) = (self.api.clone(), self.token.clone(), done.clone());
                 tasks.spawn(async move {
+                    let cue = url
+                        .strip_prefix("bridge-cue:")
+                        .map(crate::cues::CueKind::from_name);
                     let sound = match url.strip_prefix("bridge-sound:") {
                         Some(name) => tones(name).ok_or_else(|| url.clone()),
+                        // The client's own sounds (crate::cues), never fetched.
+                        None if cue.is_some() => cue
+                            .flatten()
+                            .map(crate::cues::samples)
+                            .ok_or_else(|| url.clone()),
                         None => match api.download(&token, &url).await {
                             Ok((_, file)) => blocking(move || decode(file)).await,
                             Err(e) => Err(err_text(&e)),

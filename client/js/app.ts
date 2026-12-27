@@ -63,6 +63,9 @@ import './core/dead-control-guard.ts';
 // import edilmiyordu; kullanıcı bağlantı kaybında HİÇBİR gösterge görmüyordu.
 // Shim `_instance` koruması ile tek örnek garantisi verir.
 import './core/offline-banner-svelte.ts';
+// Sounds of messages, mentions, calls and the connection, each also shown and said (core/cues).
+import { startCues } from './core/cues/cue-wiring.ts';
+startCues();
 // Faz 8.3: kanal sahne yönlendiricisi — seçili kanalın türüne göre hangi ana
 // içeriğin görüneceğine karar verir (mesaj/socket işini duplicate etmez).
 import './core/channel-stage-svelte.ts';

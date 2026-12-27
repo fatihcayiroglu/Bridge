@@ -1190,6 +1190,10 @@ pub struct AppState {
     pub(crate) hidden_in_tray: bool,
     /// For the notices of the operating system.
     pub alerts: crate::alerts::Alerts,
+    /// Sounds of messages, mentions, calls and the connection, and what a screen reader is told of them.
+    pub cues: crate::cues::Cues,
+    /// The voice attempt whose people are known, so that those already there make no sound.
+    pub(crate) cue_people_of: Option<u64>,
     pub(crate) refresh_history_on_restore: bool,
     pub me: Option<User>,
     pub sign_in: SignIn,
@@ -1367,6 +1371,7 @@ impl AppState {
         let old = std::mem::take(self);
         self.hidden_in_tray = old.hidden_in_tray;
         self.alerts = old.alerts.of_another_account();
+        self.cues = old.cues.of_another_account();
         self.update_ready = old.update_ready;
         self.restart_wanted = old.restart_wanted;
         self.voice_prefs = old.voice_prefs;
@@ -1505,6 +1510,7 @@ impl AppState {
 
     pub(crate) fn end_voice(&mut self) -> Vec<Command> {
         if self.voice.take().is_some() {
+            self.cue_own_voice(false);
             self.world_return = None;
             self.clear_talk_keys();
             self.clear_voice_activity();
@@ -3638,6 +3644,9 @@ impl AppState {
             }
             NetEvent::Sealed(ev) => self.apply_sealed(ev),
             NetEvent::Connection(now) => {
+                if self.me.is_some() {
+                    self.cue_connection(now == ConnState::Online, std::time::Instant::now());
+                }
                 let mut cmds = self.apply_core(NetEvent::Connection(now));
                 cmds.extend(self.stage_connection(now));
                 cmds
@@ -3976,6 +3985,7 @@ impl AppState {
             }
             NetEvent::VoicePeople { attempt, people } => {
                 if attempt == self.voice_attempt && self.voice_connected() {
+                    self.cue_voice_people(attempt, &people);
                     self.voice_people = people;
                 }
                 vec![]
@@ -3996,6 +4006,9 @@ impl AppState {
                 {
                     let connected =
                         status.phase == VoicePhase::Connected && !self.voice_connected();
+                    if connected {
+                        self.cue_own_voice(true);
+                    }
                     if status.phase != VoicePhase::Connected {
                         self.voice_people.clear();
                         self.clear_talk_keys();
