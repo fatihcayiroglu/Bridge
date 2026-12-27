@@ -171,14 +171,23 @@ of NATIVE-PARITY.md is met and real devices have been accepted. Identifier until
 - "Several people pair at the same time" hung once in Firefox; not explained.
 - The desktop window waits while macOS asks for a key of the key store.
 - The desktop client lacks administration of the platform, forwarding and moderation of voice; several accounts with passkeys, and SSO with a real company, are open.
-- Nothing speaks text aloud (D10-34-11); no choice for dyslexia, colour vision or one hand (14 to 16); a full disk is not handled (D10-33-08); builds are not reproducible (D10-30-35).
+- Nothing speaks text aloud (D10-34-11); no choice for dyslexia, colour vision or one hand (14 to 16); only the server archive and the web build are reproducible, not the installers (D10-30-35).
 - World and games: rooms that people furnish, a match that outlives its node, environments made by communities, 16 real people at once.
 - Never tried by hand: a real gamepad, Touch ID, Windows Hello and security keys, screen readers with people, Windows and Linux, telephones, graphics cards other than the M2.
 
 ### What is left
 
-The register counts it: `node scripts/requirements-register.js`. On this push: 2065 unchecked, 116 not there, 269 partial, 40 blocked, 3 waiting for the owner. "Unchecked" means that nobody
-compared it with the code, not that it is missing; every row has been compared with the code (0 unchecked). Next: the rows marked none that can be built here.
+The register counts it: `node scripts/requirements-register.js`. Every row has now been compared with the code: 0 unchecked,
+145 not there, 871 partial, 314 implemented, 1056 tested, 421 live, 80 needing physical devices, 41 blocked, 10 waiting for
+the owner, 727 rules, 25 context. Most rows still "not there" are D10 ecosystem modules (spaces, automation editor, creator
+studio, knowledge graphs, feature channels and the like); D32, D33, D37 and D40 froze the feature scope, so they wait for the
+owner to lift the freeze rather than being built unasked. Most partial rows need real hardware or are umbrellas whose parts
+are other rows.
+
+Built in the last package (local commits, then one push): moderators mute someone for everyone or remove them from a call
+(server, SFU and desktop); the desktop control center names each picture stream's codec and whether a chip writes it; desktop
+messages show bold, slanted, underlined, struck and code marks as the web does; a full disk is answered 507 before an upload
+is written (`DISK_MIN_FREE_MB`); the web client warns before an odd link opens.
 
 - **D10-43 (feedback and measurements):** one redactor (`server/lib/redact.ts`) now covers client error reports and
   in-app feedback (`/api/feedback`, migration 125, `feedback.read` for support, card in Settings → Privacy with the
