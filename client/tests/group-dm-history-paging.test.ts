@@ -14,6 +14,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { BridgeRegistry } from '../js/core/bridge-registry.ts';
 import { mountGroupDmPanel, unmountGroupDmPanel } from '../js/core/group-dm-svelte.ts';
+import '../js/core/composition-guard.ts';
 
 type Handler = (payload: unknown) => void;
 
@@ -196,5 +197,112 @@ describe('grup DM — okuma yeri ve yan liste', () => {
     await vi.waitFor(() => { flushSync(); expect(document.querySelector('.gdm-unread')?.textContent?.trim()).toBe('3'); });
     expect(listCalls()).toBe(before + 1);
     expect(rowIds()).toHaveLength(3);
+  });
+});
+
+describe('grup DM — yüklenemeyen geçmiş', () => {
+  it('reddedilen veya bozuk sayfa söylenir, okunan kalır ve yeniden istenebilir', async () => {
+    const toast = vi.fn();
+    BridgeRegistry.register('toast', toast);
+    const first = history(50, 1_700_000_100_000);
+    const oldestAt = String(first[0]!.createdAt);
+    pages.set('', first);
+    pages.set(oldestAt, { error: 'dizi değil' });
+    await openGroup();
+    olderButton()!.click();
+    await vi.waitFor(() => { flushSync(); expect(toast).toHaveBeenCalledTimes(1); });
+    expect(rowIds()).toEqual(first.map(m => m._id));
+
+    const answer = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: unknown) => (String(url).includes('before=') ? ok({}, 503) : answer(url)));
+    olderButton()!.click();
+    await vi.waitFor(() => { flushSync(); expect(toast).toHaveBeenCalledTimes(2); });
+
+    fetchMock.mockImplementation(answer);
+    pages.set(oldestAt, history(2, Number(oldestAt) - 1000, 'o'));
+    olderButton()!.click();
+    await vi.waitFor(() => { flushSync(); expect(rowIds()).toHaveLength(52); });
+    expect(toast).toHaveBeenCalledTimes(2);
+  });
+
+  it('geç gelen eski sayfa artık açık olmayan grubun altına eklenmez', async () => {
+    const first = history(50, 1_700_000_100_000);
+    pages.set('', first);
+    await openGroup();
+    const answer = fetchMock.getMockImplementation()!;
+    let give!: (r: Response) => void;
+    fetchMock.mockImplementation((url: unknown) => (String(url).includes('before=') ? new Promise<Response>(done => { give = done; }) : answer(url)));
+    olderButton()!.click();
+    await (BridgeRegistry.get('groupDmPanel:openGroupDm') as (g: unknown) => Promise<boolean>)(groups[1]);
+    give(ok(history(2, 1_600_000_000_000, 'o')));
+    await new Promise(resolve => setTimeout(resolve, 5));
+    flushSync();
+    expect(rowIds()).toEqual([]);
+  });
+});
+
+describe('grup DM — gönderilemeyen mesaj', () => {
+  type Sent = { groupId: string; content: string; clientNonce: string };
+  const emitted = (): Sent[] => (BridgeRegistry.get('socket') as unknown as { emit: ReturnType<typeof vi.fn> }).emit.mock.calls
+    .filter(([event]) => event === 'gdm:send').map(([, body]) => body as Sent);
+  const failed = (): string | undefined => document.querySelector('.gdm-send-state.failed')?.textContent?.trim();
+  const enter = (init: KeyboardEventInit = {}): void => {
+    document.getElementById('dm-input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }));
+    flushSync();
+  };
+  function write(text: string): void {
+    const field = document.getElementById('dm-input') as HTMLInputElement;
+    field.value = text;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+  }
+  async function send(text: string): Promise<Sent> {
+    write(text);
+    enter();
+    return emitted().at(-1)!;
+  }
+
+  it('sözcük seçen Enter (Japonca, Korece, Çince) yarım mesaj göndermez', async () => {
+    await openGroup();
+    write('にほ');
+    enter({ isComposing: true });
+    enter({ keyCode: 229 }); // Safari
+    expect(emitted()).toEqual([]);
+    write('日本');
+    enter();
+    expect(emitted().map(m => m.content)).toEqual(['日本']);
+  });
+
+  it('sunucunun reddi yalnız o mesajda görünür; yeniden deneme AYNI kimlikle gider ve tek mesaj kalır', async () => {
+    await openGroup();
+    const { clientNonce } = await send('merhaba');
+    fire('error:message', { event: 'dm:send', clientNonce });
+    fire('error:message', { event: 'gdm:send', clientNonce: 'başkası' });
+    fire('error:message', null);
+    flushSync();
+    expect(failed()).toBeUndefined();
+
+    fire('error:gdm_rate', { event: 'gdm:send', clientNonce, code: 'RATE_LIMITED' });
+    flushSync();
+    expect(failed()).toBeTruthy();
+
+    document.querySelector<HTMLButtonElement>('.gdm-retry')!.click();
+    flushSync();
+    expect(failed()).toBeUndefined();
+    expect(emitted()).toEqual([1, 2].map(() => ({ groupId: 'gdm-A', content: 'merhaba', clientNonce })));
+
+    fire('gdm:message', { _id: 'real', groupId: 'gdm-A', userId: 'u1', content: 'merhaba', clientNonce, createdAt: Date.now() });
+    flushSync();
+    expect(rowIds()).toEqual(['real']);
+  });
+
+  it('bağlantı kopunca teslim edilmemiş mesaj kaybolmaz, yeniden denenebilir', async () => {
+    await openGroup();
+    await send('bir');
+    await send('iki');
+    fire('disconnect', 'transport close');
+    flushSync();
+    expect(document.querySelectorAll('.gdm-retry')).toHaveLength(2);
+    expect(rowIds()).toHaveLength(2);
   });
 });

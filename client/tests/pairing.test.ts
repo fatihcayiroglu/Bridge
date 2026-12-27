@@ -167,6 +167,43 @@ describe('the new device', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(paths()).toEqual(['begin', 'begin', 'collect']);
   });
+
+  it.each([
+    ['too many were asked for', async () => answer(429), 'auth_too_many_attempts'],
+    ['the server does not give one', async () => answer(503), 'auth_service_unavailable'],
+    ['the server is not reached', () => Promise.reject(new TypeError('offline')), 'auth_server_unreachable'],
+  ])('says why there is no code when %s, and offers to try again', async (_what, begin, key) => {
+    net.mockImplementation(begin);
+    await startPairing(vi.fn());
+    expect(byId('pair-state').textContent).toBe(t(key));
+    expect(byId('pair-code').textContent).toBe('');
+    expect(byId('pair-again').hidden).toBe(false);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(net).toHaveBeenCalledOnce();
+  });
+
+  it('a code that comes after the screen was left is given up and never shown', async () => {
+    let give!: (r: Response) => void;
+    net.mockReturnValueOnce(new Promise((done) => { give = done; }));
+    const started = startPairing(vi.fn());
+    stopPairing();
+    give(answer(200, asked));
+    await started;
+    expect(paths()).toEqual(['begin', 'cancel']);
+    expect(JSON.parse(net.mock.calls[1]![1].body)).toEqual({ secret: asked.secret });
+    expect(byId('pair-code').textContent).toBe('');
+  });
+
+  it('a page that is put away gives its code up and does not show it when it comes back', async () => {
+    net.mockResolvedValueOnce(answer(200, asked));
+    await startPairing(vi.fn());
+    window.dispatchEvent(new Event('pagehide'));
+    expect(paths()).toEqual(['begin', 'cancel']);
+    expect([byId('pair-code').textContent, byId('pair-form').dataset.state]).toEqual(['', 'over']);
+    // Without a code there is nothing to give up.
+    window.dispatchEvent(new Event('pagehide'));
+    expect(net).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('the device that is signed in', () => {
@@ -219,6 +256,31 @@ describe('the device that is signed in', () => {
     h.api.mockResolvedValue(answer(410));
     expect((await answerCode('BCDFGHJK')).ok).toBe(false);
     expect(h.confirm).not.toHaveBeenCalled();
+  });
+
+  it.each([[410, 'pair_unknown'], [429, 'auth_too_many_attempts'], [500, 'pair_failed']])('does not say that it was allowed when the server answers %i', async (status, key) => {
+    h.api.mockResolvedValueOnce(answer(200, { client: null, request: 'r1' })).mockResolvedValueOnce(answer(status));
+    h.confirm.mockResolvedValue(true);
+    expect(await answerCode('BCDFGHJK')).toEqual({ ok: false, text: t(key) });
+  });
+
+  it('without a connection it says so, and the next code can be answered', async () => {
+    h.api.mockRejectedValueOnce(new TypeError('offline'));
+    expect(await answerCode('BCDFGHJK')).toEqual({ ok: false, text: t('ui_sunucuya_ulasilamadi') });
+    h.api.mockResolvedValue(answer(200, { client: null }));
+    h.confirm.mockResolvedValue(false);
+    expect((await answerCode('BCDFGHJK')).ok).toBe(true);
+  });
+
+  it('a scanned link is forgotten when the person signs out: it is not answered for the next one', async () => {
+    window.location.hash = '#pair=BCDFGHJK';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    document.dispatchEvent(new CustomEvent('bridge:auth-logout'));
+    expect(byId('pair-scanned').hidden).toBe(true);
+    document.dispatchEvent(new CustomEvent('bridge:auth-success'));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(h.api).not.toHaveBeenCalled();
+    document.dispatchEvent(new CustomEvent('bridge:auth-logout'));
   });
 
   it('a scanned link waits for the sign-in and leaves the address at once', async () => {

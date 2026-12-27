@@ -30,7 +30,8 @@ const open = async () => { render(ChannelPagesPanel); await tick(); BridgeRegist
 const press = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('button', { name }));
 
 describe('ChannelPagesPanel', () => {
-  beforeAll(async () => { await localeReady; await setLocale('en'); });
+  // The other language is read from disk once here: how long that takes is not what a test below is about.
+  beforeAll(async () => { await localeReady; await setLocale('de'); await setLocale('en'); }, 60_000);
   beforeEach(() => {
     confirm.mockClear(); confirm.mockResolvedValue(true);
     sent = []; heard = {};
@@ -305,5 +306,142 @@ describe('ChannelPagesPanel', () => {
     await open();
     document.dispatchEvent(new Event('bridge:auth-logout'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('writes every kind of formatting a message has, and leaves headings inside of code alone', async () => {
+    replies['GET pages/p1'] = [200, { ...PAGE, body: '*slanted* __under__ ~~gone~~ `x = 1`\n> said\n\n```\n# no heading\n```\nhttps://example.org/a' }];
+    await open(); await press(/^Rules/);
+    expect((await screen.findByText('slanted')).tagName).toBe('EM');
+    expect(screen.getByText('under').tagName).toBe('U');
+    expect(screen.getByText('gone').tagName).toBe('S');
+    expect(screen.getByText('x = 1').tagName).toBe('CODE');
+    expect(screen.getByText('said').closest('blockquote')).toBeTruthy();
+    expect(screen.getByText(/# no heading/).closest('pre')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'no heading' })).toBeNull();
+    const link = screen.getByRole('link', { name: 'https://example.org/a' });
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('a page is deleted only after a yes, and stays on the screen when the server refuses', async () => {
+    replies['DELETE pages/p1'] = [403, {}];
+    await open(); await press(/^Rules/);
+    confirm.mockResolvedValueOnce(false);
+    await press('Delete');
+    expect(sent.some((s) => s.what.startsWith('DELETE'))).toBe(false);
+    await press('Delete');
+    expect((await screen.findByRole('alert')).textContent).toContain('do not have permission');
+    expect(screen.getByRole('heading', { name: 'Rules' })).toBeTruthy();
+    replies['DELETE pages/p1'] = [200, {}];
+    await press('Delete');
+    expect(await screen.findByRole('button', { name: 'New page' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('who moderates deletes the task of somebody else; its keeper is named even when they are gone', async () => {
+    replies['GET tasks'] = [200, { tasks: [{ ...TASK, assigneeId: 'gone', dueAt: 86_400_000 }], may: { write: true, moderate: true } }];
+    replies['DELETE tasks/t1'] = [200, {}];
+    replies['PATCH tasks/t1'] = (body) => [200, { ...TASK, ...body }];
+    await open(); await press('Tasks');
+    const who = await screen.findByLabelText('Who does it') as HTMLSelectElement;
+    expect(who.selectedOptions[0]!.textContent).toBe('Somebody who is not here any more');
+    const due = screen.getByLabelText('Due date') as HTMLInputElement;
+    expect(due.classList.contains('late')).toBe(true);
+    await fireEvent.change(who, { target: { value: '' } });
+    await fireEvent.change(due, { target: { value: '' } });
+    await waitFor(() => expect(sent.filter((s) => s.what === 'PATCH tasks/t1').map((s) => s.body)).toEqual([
+      { assigneeId: null, version: 1 }, { dueAt: null, version: 1 }]));
+    await press('Delete: sweep');
+    await waitFor(() => expect(sent.some((s) => s.what === 'DELETE tasks/t1')).toBe(true));
+  });
+
+  it('a refused date, keeper or empty title goes back to what is true', async () => {
+    replies['GET tasks'] = [200, { tasks: [{ ...TASK, assigneeId: 'u2', dueAt: new Date('2027-01-02T23:59:00').getTime() }], may: MAY }];
+    replies['PATCH tasks/t1'] = [429, {}];
+    await open(); await press('Tasks');
+    const who = await screen.findByLabelText('Who does it') as HTMLSelectElement;
+    await fireEvent.change(who, { target: { value: '' } });
+    expect((await screen.findByRole('alert')).textContent).toContain('too quickly');
+    expect(who.value).toBe('u2');
+    const due = screen.getByLabelText('Due date') as HTMLInputElement;
+    await fireEvent.change(due, { target: { value: '' } });
+    await waitFor(() => expect(due.value).toBe('2027-01-02'));
+    const before = sent.length;
+    const title = screen.getByDisplayValue('sweep') as HTMLTextAreaElement;
+    await fireEvent.input(title, { target: { value: '  ' } });
+    await fireEvent.change(title);
+    expect([title.value, sent.length]).toEqual(['sweep', before]);
+  });
+
+  it('a page that is gone says so and the list is read again; versions say why they do not come', async () => {
+    replies['GET pages/p2'] = [404, {}];
+    await open(); await press(/^Plan/);
+    await waitFor(() => expect(sent.filter((s) => s.what === 'GET pages')).toHaveLength(2));
+    await press(/^Rules/); await press('Earlier versions');
+    expect((await screen.findByRole('alert')).textContent).toContain('did not work');
+    replies['GET pages/p1/versions'] = [200, { versions: [{ version: 1, title: 'Old', savedAt: 1 }] }];
+    replies['GET pages/p1/versions/1'] = [404, {}];
+    await press('Earlier versions'); await press('Edit this version');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('does not exist any more'));
+    expect(screen.queryByLabelText('Text')).toBeNull();
+    await press('Earlier versions');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit this version' })).toBeNull());
+  });
+
+  it('when what somebody may do here changes the server is asked again, not for another channel or community', async () => {
+    BridgeRegistry.register('getCurrentChannel', () => ({ _id: 'c/1', name: 'general', serverId: 's1' }));
+    await open(); await screen.findByRole('button', { name: 'New page' });
+    const asked = () => sent.filter((s) => s.what === 'GET pages').length;
+    const before = asked();
+    heard['permissions:updated']!({ serverId: 's2' });
+    heard['channel:access-revoked']!({ serverId: 's1', channelId: 'other' });
+    expect(asked()).toBe(before);
+    replies['GET pages'] = [200, { pages: [PAGE], may: { write: false, moderate: false } }];
+    heard['role:revoked']!({ serverId: 's1' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'New page' })).toBeNull());
+    heard['channel:access-revoked']!({ serverId: 's1', channelId: 'c/1' });
+    heard['membership:revoked']!(null);
+    expect(asked()).toBe(before + 3);
+  });
+
+  it('an open page is read again when the connection is back, and a closed window asks for nothing', async () => {
+    await open(); await press(/^Rules/); await screen.findByRole('heading', { name: 'Rules' });
+    replies['GET pages/p1'] = [200, { ...PAGE, body: 'written meanwhile', version: 3 }];
+    window.dispatchEvent(new Event('online'));
+    expect(await screen.findByText('written meanwhile')).toBeTruthy();
+    // It went away again: what is on the screen stays.
+    replies['GET pages/p1'] = [503, {}];
+    heard.connect!(undefined);
+    await waitFor(() => expect(sent.filter((s) => s.what === 'GET pages/p1')).toHaveLength(3));
+    expect(screen.getByText('written meanwhile')).toBeTruthy();
+    await fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const before = sent.length;
+    heard.connect!(undefined); heard['channel:pages']!({ channelId: 'c/1', kind: 'page', id: 'p1' }); heard['role:granted']!(null);
+    expect(sent.length).toBe(before);
+  });
+
+  it('without a channel it says so and stays closed; a click beside the window closes it', async () => {
+    BridgeRegistry.register('getCurrentChannel', () => null);
+    const toast = vi.fn();
+    BridgeRegistry.register('toast', toast);
+    render(ChannelPagesPanel); await tick();
+    BridgeRegistry.call('openChannelPages'); await tick();
+    expect(toast).toHaveBeenCalledWith('Choose a channel first.', 'error');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    BridgeRegistry.register('getCurrentChannel', () => ({ _id: 'c/1' }));
+    BridgeRegistry.call('openChannelPages');
+    const dialog = await screen.findByRole('dialog');
+    await fireEvent.click(dialog);
+    expect(screen.queryByRole('dialog')).toBeTruthy();
+    await fireEvent.click(dialog.parentElement!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('people are offered under the name they have here, and not without one', async () => {
+    BridgeRegistry.register('getCurrentServerMembers', () => [
+      { _id: 'a', nickname: 'Nick', displayName: 'Shown' }, { userId: 'b', username: 'plain' }, { userId: 'c' }, { displayName: 'nobody' }]);
+    await open(); await press('Tasks');
+    const who = await screen.findByLabelText('Who does it') as HTMLSelectElement;
+    expect([...who.options].map((o) => [o.value, o.textContent])).toEqual([['', 'Nobody'], ['a', 'Nick'], ['b', 'plain']]);
   });
 });

@@ -22,6 +22,7 @@
 // Boot sırası önemlidir (Faz 1): state-svelte → socket-svelte → auth-compat.
 // AppState registry kayıtlarını yapmadan SocketManager bağlanırsa durum
 // güncellemeleri sessizce kaybolur.
+import './core/composition-guard.ts'; // before every other listener for keys
 import { BridgeState }               from './core/state-svelte.ts';
 // ─── YAN ETKİ IMPORT'U — SİLMEYİN, `{ socket }` ile DEĞİŞTİRMEYİN ──────────
 // KAPATILAN GERÇEK KUSUR (P0): burada yalnızca `import { socket } from

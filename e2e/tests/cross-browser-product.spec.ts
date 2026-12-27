@@ -132,6 +132,36 @@ test.describe('çapraz tarayıcı — ürün yüzeyi', () => {
     ).toBe('');
   });
 
+  test('sözcük seçen Enter (Japonca, Korece, Çince) yarım mesaj GÖNDERMEZ', async ({ page, browserName }) => {
+    await enterChannel(page);
+    const composer = page.locator('#msg-input');
+    const stamp = Date.now().toString(36);
+    await composer.fill(stamp);
+    await composer.press('End');
+    if (browserName === 'chromium') {
+      // The way of a real input method: the browser itself says that a word is being composed.
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Input.imeSetComposition', { text: 'にほん', selectionStart: 3, selectionEnd: 3 });
+      await expect(composer).toHaveValue(`${stamp}にほん`);
+      await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 229 });
+      await expect(composer).toHaveValue(`${stamp}にほん`);
+      await cdp.send('Input.insertText', { text: '日本' });
+    } else {
+      // The other engines cannot be given a composition from outside: the same event, as they report it.
+      await composer.evaluate((field) => {
+        const enter = (init: KeyboardEventInit) => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }));
+        enter({ isComposing: true });
+        enter({ keyCode: 229 });
+      });
+      await expect(composer).toHaveValue(stamp);
+      await composer.fill(`${stamp}日本`);
+    }
+    await expect(page.locator('.msg', { hasText: stamp })).toHaveCount(0);
+    await composer.press('Enter');
+    await expect(page.locator('.msg', { hasText: `${stamp}日本` }).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.msg', { hasText: stamp })).toHaveCount(1);
+  });
+
   // ── Yanıtlama ──────────────────────────────────────────────────────────
   test('YANITLA composer’ı yanıt kipine alır', async ({ page }) => {
     await enterChannel(page);
