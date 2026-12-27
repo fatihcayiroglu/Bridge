@@ -2,7 +2,7 @@
 //!
 //! Mirrors `client/staging/bridge-core/activities/online/arcade/renderer.mjs`:
 //! the same unit meshes, orbit camera (`cameraEye`), `perspective(0.9)`,
-//! `translate · rotateY · scale` model matrix and Lambert term
+//! `translate · rotateY · rotateZ · scale` model matrix and Lambert term
 //! `c * (0.38 + 0.62 * max(n·l, 0))`. It adds near-plane clipping and a
 //! depth buffer. Output is tightly packed RGBA8.
 //!
@@ -244,18 +244,19 @@ fn look_at(eye: V3, target: V3) -> M4 {
     ]
 }
 
-/// `translate · rotateY · scale` for one primitive.
+/// `translate · rotateY · rotateZ · scale` for one primitive (`r` about Y, the tilt `t` about Z).
 pub fn model(p: &Prim) -> M4 {
     let (c, s) = ((p.r as f32).cos(), (p.r as f32).sin());
+    let (ct, st) = ((p.t as f32).cos(), (p.t as f32).sin());
     let d = [p.d[0] as f32, p.d[1] as f32, p.d[2] as f32];
     [
-        c * d[0],
+        c * ct * d[0],
+        st * d[0],
+        -s * ct * d[0],
         0.,
-        -s * d[0],
-        0.,
-        0.,
-        d[1],
-        0.,
+        -c * st * d[1],
+        ct * d[1],
+        s * st * d[1],
         0.,
         s * d[2],
         0.,

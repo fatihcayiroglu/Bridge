@@ -21,10 +21,10 @@ export function lookAt(eye,target){
   const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   return new Float32Array([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -dot(x,eye),-dot(y,eye),-dot(z,eye),1]);
 }
-/** Model matrix: translate · rotateY · scale. */
-export function model(p,d,r=0){
-  const c=Math.cos(r),s=Math.sin(r);
-  return new Float32Array([c*d[0],0,-s*d[0],0, 0,d[1],0,0, s*d[2],0,c*d[2],0, p[0],p[1],p[2],1]);
+/** Model matrix: translate · rotateY · rotateZ · scale (`r` about Y, the tilt `t` about Z). */
+export function model(p,d,r=0,t=0){
+  const c=Math.cos(r),s=Math.sin(r),ct=Math.cos(t),st=Math.sin(t);
+  return new Float32Array([c*ct*d[0],st*d[0],-s*ct*d[0],0, -c*st*d[1],ct*d[1],s*st*d[1],0, s*d[2],0,c*d[2],0, p[0],p[1],p[2],1]);
 }
 /** Camera eye for an orbit around the scene focus. */
 export function cameraEye(focus,zoom,yaw,pitch=0.75){
@@ -101,7 +101,7 @@ export class ArcadeRenderer {
       gl.enableVertexAttribArray(this.loc.n);gl.vertexAttribPointer(this.loc.n,3,gl.FLOAT,false,24,12);
       for(const prim of scene.prims){
         if(prim.s!==shape)continue;
-        const m=model(prim.p,prim.d,prim.r??0);
+        const m=model(prim.p,prim.d,prim.r??0,prim.t??0);
         gl.uniformMatrix4fv(this.loc.mvp,false,multiply(vp,m));
         gl.uniformMatrix4fv(this.loc.m,false,m);
         gl.uniform3fv(this.loc.c,prim.c);

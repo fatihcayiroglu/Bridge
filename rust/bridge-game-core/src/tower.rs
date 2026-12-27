@@ -61,10 +61,10 @@ pub fn land_block(stack: &[Block], block: Block) -> Landing {
     Landing::Ok
 }
 
-const BLOCK_H: f64 = 0.8;
-const BASE_W: f64 = 4.0;
-const GRAVITY: f64 = 20.0;
-const DROP_HEIGHT: f64 = 6.0;
+pub const BLOCK_H: f64 = 0.8;
+pub const BASE_W: f64 = 4.0;
+pub const GRAVITY: f64 = 20.0;
+pub const DROP_HEIGHT: f64 = 6.0;
 pub const TURN_SECONDS: f64 = 8.0;
 const LIVES: i32 = 3;
 pub const WIN_HEIGHT: usize = 30;
@@ -80,6 +80,10 @@ pub struct Placed {
     pub x: f64,
     pub w: f64,
     pub owner: String,
+    /// With rigid bodies (`tower_physics`): the centre's height, and the tilt in radians. Without them
+    /// a block sits upright at its level, and neither is sent.
+    pub y: Option<f64>,
+    pub a: Option<f64>,
 }
 
 impl Placed {
@@ -133,6 +137,8 @@ pub struct ViewFalling {
     pub y: f64,
     pub w: f64,
     pub owner: String,
+    /// The tilt in radians, with rigid bodies only.
+    pub a: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -171,6 +177,8 @@ impl Tower {
                 x: 0.0,
                 w: BASE_W,
                 owner: String::new(),
+                y: None,
+                a: None,
             }],
             time: 0.0,
             turn_time: 0.0,
@@ -190,15 +198,15 @@ impl Tower {
         js_sin(self.time * speed) * amp
     }
 
-    fn index_of(&self, player: &str) -> Option<usize> {
+    pub(crate) fn index_of(&self, player: &str) -> Option<usize> {
         self.order.iter().position(|p| p == player)
     }
 
-    fn alive(&self) -> usize {
+    pub(crate) fn alive(&self) -> usize {
         self.lives.iter().filter(|&&l| l > 0).count()
     }
 
-    fn advance_turn(&mut self) {
+    pub(crate) fn advance_turn(&mut self) {
         let n = self.order.len();
         for i in 1..=n {
             let idx = (self.turn + i) % n;
@@ -271,6 +279,8 @@ impl Tower {
                 x: f.x,
                 w: f.w,
                 owner: f.owner.clone(),
+                y: None,
+                a: None,
             });
             if let Some(i) = owner {
                 self.placed[i] += 1;
@@ -369,6 +379,8 @@ impl Tower {
                     x: round4(b.x),
                     w: round4(b.w),
                     owner: b.owner.clone(),
+                    y: b.y.map(round4),
+                    a: b.a.map(round4),
                 })
                 .collect(),
             falling: self.falling.as_ref().map(|f| ViewFalling {
@@ -376,6 +388,7 @@ impl Tower {
                 y: round4(f.y),
                 w: round4(f.w),
                 owner: f.owner.clone(),
+                a: None,
             }),
         }
     }
@@ -433,23 +446,28 @@ pub fn scene(v: &View) -> Scene {
     let mut prims: Vec<Prim> = vec![cube(0.0, -0.25, 0.0, 16.0, 0.5, 8.0, GROUND)];
     for (i, b) in v.stack.iter().enumerate() {
         let c = if i == 0 { BASE } else { colour_of(&b.owner) };
-        let y = count(i) * BLOCK_H + BLOCK_H / 2.0;
-        prims.push(cube(b.x, y, 0.0, b.w, BLOCK_H, 2.4, c));
+        let y = b.y.unwrap_or(count(i) * BLOCK_H + BLOCK_H / 2.0);
+        let mut block = cube(b.x, y, 0.0, b.w, BLOCK_H, 2.4, c);
+        block.t = b.a.unwrap_or(0.0);
+        prims.push(block);
     }
     let top = count(v.stack.len()) * BLOCK_H;
     let crane_y = top + DROP_HEIGHT + 1.2;
     prims.push(cube(0.0, crane_y + 0.6, 0.0, 12.0, 0.25, 0.4, BEAM));
     prims.push(cylinder(v.crane, crane_y, 0.0, 0.12, 1.2, CABLE));
     prims.push(match &v.falling {
-        Some(f) => cube(
-            f.x,
-            f.y + BLOCK_H / 2.0,
-            0.0,
-            f.w,
-            BLOCK_H,
-            2.4,
-            colour_of(&f.owner),
-        ),
+        Some(f) => Prim {
+            t: f.a.unwrap_or(0.0),
+            ..cube(
+                f.x,
+                f.y + BLOCK_H / 2.0,
+                0.0,
+                f.w,
+                BLOCK_H,
+                2.4,
+                colour_of(&f.owner),
+            )
+        },
         None => cube(
             v.crane,
             crane_y - 1.0,

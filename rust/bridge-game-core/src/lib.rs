@@ -27,4 +27,6 @@ pub mod pool;
 pub mod protocol;
 pub mod scene;
 pub mod tower;
+#[cfg(feature = "rapier")]
+pub mod tower_physics;
 pub mod world;

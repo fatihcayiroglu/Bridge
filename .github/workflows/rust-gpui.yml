@@ -187,6 +187,11 @@ jobs:
           BRIDGE_GAME_WASM: target/wasm32-unknown-unknown/release/bridge_game_wasm.wasm
         run: node --test bridge-game-wasm/web/scenes.test.mjs
 
+      # ADR-0019: Tower Chaos with Rapier gives the recorded match to the bit on x86-64 here, on AArch64 in the macOS
+      # job, and in WebAssembly in the server's engine test.
+      - name: Rigid bodies to the bit (x86-64)
+        run: cargo test --locked -p bridge-game-core --features rapier,wire --test tower_physics
+
   # Controller Pass input on a real Windows desktop: the test opens windows, injects with SendInput
   # and checks what each window received, which no Linux job can show.
   windows-game-input:
@@ -237,6 +242,9 @@ jobs:
 
       - name: Rules and system calls
         run: cargo test --locked -p bridge-game-input -- --nocapture
+
+      - name: Rigid bodies to the bit (AArch64)
+        run: cargo test --locked -p bridge-game-core --features rapier,wire --test tower_physics
 
   # The installers, the launcher and the update path on each system, up to a rollback. The packages
   # are unsigned and hold a stand-in for the app, so this job does not wait for the client to build.

@@ -10,7 +10,7 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-bridge-game-core = { path = "../bridge-game-core" }
+bridge-game-core = { path = "../bridge-game-core", features = ["rapier"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 
 # As the workspace, but `forbid` cannot make the one exception exporting a function needs:

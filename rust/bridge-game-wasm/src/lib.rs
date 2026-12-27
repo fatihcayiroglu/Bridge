@@ -68,7 +68,12 @@ pub fn picture(input: &[u8]) -> Option<Vec<u8>> {
             Shape::Ball => "ball",
             Shape::Cyl => "cyl",
         };
-        json!({ "s": shape, "p": p.p, "d": p.d, "c": p.c, "r": p.r })
+        let mut prim = json!({ "s": shape, "p": p.p, "d": p.d, "c": p.c, "r": p.r });
+        // Only a block that tips has a tilt, as in the TypeScript scenes.
+        if p.t != 0.0 {
+            prim["t"] = json!(p.t);
+        }
+        prim
     });
     let scene = json!({
         "prims": prims.collect::<Vec<_>>(),

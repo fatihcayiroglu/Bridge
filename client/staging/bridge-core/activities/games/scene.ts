@@ -8,7 +8,7 @@ import { at } from './kit.ts';
 import { cos, sin } from './trig.ts';
 export type Rgb = readonly [number, number, number];
 export interface Prim {
-  /** box: axis-aligned (with optional Y rotation); ball: sphere; cyl: vertical cylinder. */
+  /** box: axis-aligned (with optional Y rotation and Z tilt); ball: sphere; cyl: vertical cylinder. */
   readonly s: 'box' | 'ball' | 'cyl';
   /** Centre position x, y, z. */
   readonly p: readonly [number, number, number];
@@ -17,6 +17,8 @@ export interface Prim {
   readonly c: Rgb;
   /** Rotation about Y in radians. */
   readonly r?: number;
+  /** Tilt about the depth axis (Z) in radians, before the rotation about Y: a block that tips over. */
+  readonly t?: number;
 }
 export interface Scene {
   readonly prims: readonly Prim[];

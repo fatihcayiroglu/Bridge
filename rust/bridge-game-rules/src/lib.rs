@@ -11,6 +11,7 @@ pub mod door;
 use bridge_game_core::games::{Game, View, lookup};
 use bridge_game_core::kit::round4;
 use bridge_game_core::protocol::{Intent, Outcome};
+use bridge_game_core::tower_physics::TowerPhysics;
 use bridge_game_core::{dodgeball, escape, football, golf, hideseek, kart, lastone, pool};
 use serde_json::{Map, Value, json};
 
@@ -95,9 +96,9 @@ fn record<T: Into<Value>>(entries: impl IntoIterator<Item = (String, T)>) -> Val
     Value::Object(entries.into_iter().map(|(k, v)| (k, v.into())).collect())
 }
 
-/// The view `game.view(viewer)` in the wire shape of the TypeScript `view()`.
-pub fn wire_view(game: &Game, viewer: &str) -> Value {
-    match game.view(viewer) {
+/// A view in the wire shape of the TypeScript `view()`. A tower of bodies adds `y` and `a` to its blocks.
+pub fn wire_view(view: View) -> Value {
+    match view {
         View::Golf(v) => {
             let hole = &golf::HOLES[v.hole.min(golf::HOLES.len() - 1)];
             json!({
@@ -117,8 +118,21 @@ pub fn wire_view(game: &Game, viewer: &str) -> Value {
             "lives": record(v.order.iter().cloned().zip(v.lives.iter().copied())),
             "placed": record(v.order.iter().cloned().zip(v.placed.iter().copied())),
             "viewer": v.viewer, "event": v.event, "crane": v.crane, "nextWidth": v.next_width, "timeLeft": v.time_left,
-            "stack": v.stack.iter().map(|b| json!({"x": round4(b.x), "w": round4(b.w), "owner": b.owner})).collect::<Vec<_>>(),
-            "falling": v.falling.map(|f| json!({"x": f.x, "y": f.y, "w": f.w, "owner": f.owner})),
+            "stack": v.stack.iter().map(|b| {
+                let mut block = json!({"x": round4(b.x), "w": round4(b.w), "owner": b.owner});
+                if let (Some(y), Some(a)) = (b.y, b.a) {
+                    block["y"] = json!(y);
+                    block["a"] = json!(a);
+                }
+                block
+            }).collect::<Vec<_>>(),
+            "falling": v.falling.map(|f| {
+                let mut block = json!({"x": f.x, "y": f.y, "w": f.w, "owner": f.owner});
+                if let Some(a) = f.a {
+                    block["a"] = json!(a);
+                }
+                block
+            }),
         }),
         View::Kart(v) => json!({
             "viewer": v.viewer, "time": v.time, "laps": kart::LAPS, "ranking": v.ranking,
@@ -168,41 +182,72 @@ pub fn wire_result(o: &Outcome) -> Value {
     v
 }
 
+/// The rules of one match: a game of the core, or Tower Chaos with rigid bodies (ADR-0019 point 5).
+#[derive(Debug)]
+enum Play {
+    Core(Box<Game>),
+    Tower(Box<TowerPhysics>),
+}
+
 /// One game on the server: what `GameModule` asks of it.
 #[derive(Debug)]
 pub struct Rules {
-    game: Game,
+    id: &'static str,
+    play: Play,
 }
 
 impl Rules {
     pub fn new(id: &str, players: &[&str], seed: u32) -> Result<Rules, &'static str> {
-        Game::new(id, players, seed).map(|game| Rules { game })
+        let game = Game::new(id, players, seed)?;
+        let id = game.info().id;
+        let play = match game {
+            // Same order and widths from the same seed; only landing and collapse are bodies.
+            Game::Tower(rules) => Play::Tower(Box::new(TowerPhysics::new(rules))),
+            other => Play::Core(Box::new(other)),
+        };
+        Ok(Rules { id, play })
     }
 
     pub fn id(&self) -> &'static str {
-        self.game.info().id
+        self.id
     }
 
     /// `Err(None)` when the input is not one this game reads, `Err(Some(code))` when the rules refuse it.
     pub fn apply(&mut self, player: &str, raw: &Value) -> Result<(), Option<&'static str>> {
-        let intent = parse_input(self.id(), raw).ok_or(None)?;
-        self.game.apply(player, intent).map_err(Some)
+        let intent = parse_input(self.id, raw).ok_or(None)?;
+        match &mut self.play {
+            Play::Core(g) => g.apply(player, intent),
+            Play::Tower(t) => t.apply(player, intent),
+        }
+        .map_err(Some)
     }
 
     pub fn tick(&mut self, dt: f64) {
-        self.game.tick(dt);
+        match &mut self.play {
+            Play::Core(g) => g.tick(dt),
+            Play::Tower(t) => t.tick(dt),
+        }
     }
 
     pub fn remove(&mut self, player: &str) {
-        self.game.remove(player);
+        match &mut self.play {
+            Play::Core(g) => g.remove(player),
+            Play::Tower(t) => t.remove(player),
+        }
     }
 
     pub fn result(&self) -> Value {
-        wire_result(&self.game.result())
+        wire_result(&match &self.play {
+            Play::Core(g) => g.result(),
+            Play::Tower(t) => t.result(),
+        })
     }
 
     pub fn view(&self, viewer: &str) -> Value {
-        wire_view(&self.game, viewer)
+        match &self.play {
+            Play::Core(g) => wire_view(g.view(viewer)),
+            Play::Tower(t) => wire_view(View::Tower(t.view(viewer))),
+        }
     }
 }
 

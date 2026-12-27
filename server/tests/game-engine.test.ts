@@ -11,7 +11,7 @@ import { GAME_MODULES } from '../lib/social-world/games/index';
 import { Rng } from '../lib/social-world/games/kit';
 import type { AnyGameModule } from '../lib/social-world/games/match';
 import {
-  RustRules, chooseEngine, firstDifference, rustModule, shadowDivergences, shadowModule,
+  DIFFERENT_ON_PURPOSE, RustRules, chooseEngine, firstDifference, rustModule, shadowDivergences, shadowModule,
 } from '../lib/social-world/game-engine';
 
 const WASM = process.env.SOCIAL_GAMES_WASM
@@ -62,7 +62,10 @@ const refusal = (step: () => void): string | null => {
 describe('the Rust rules decide as the TypeScript rules (ADR-0019)', () => {
   const rules = load();
 
-  it.each(GAME_MODULES.map(m => [m.id, m] as const))('%s: random matches step by step', (_id, ts) => {
+  const SAME = GAME_MODULES.filter(m => !DIFFERENT_ON_PURPOSE.has(m.id));
+  it('only Tower Chaos differs on purpose', () => expect([...DIFFERENT_ON_PURPOSE]).toEqual(['tower-chaos']));
+
+  it.each(SAME.map(m => [m.id, m] as const))('%s: random matches step by step', (_id, ts) => {
     const rust = rustModule(rules, ts);
     const MATCHES = 12;
     const STEPS = 600;
@@ -109,6 +112,43 @@ describe('the Rust rules decide as the TypeScript rules (ADR-0019)', () => {
     }
   });
 
+  it('Tower Chaos with rigid bodies plays the recorded match to the bit (as natively on every processor)', () => {
+    type Kept = { seed: number; players: string[]; waits: number[]; frames: unknown[] };
+    const kept = JSON.parse(readFileSync(join(__dirname, '../../rust/bridge-game-core/vectors/tower-physics.json'), 'utf8')) as Kept;
+    const tower = rustModule(rules, GAME_MODULES.find(m => m.id === 'tower-chaos')!);
+    const s = tower.create(kept.players, new Rng(kept.seed));
+    type V = { turn: string; event: string; lives: Record<string, number>; order: string[];
+      stack: { x: number; y?: number; a?: number; w: number }[]; falling: { x: number; y: number; a?: number; w: number } | null };
+    const view = (): V => tower.view(s, '') as V;
+    const frames: unknown[] = [];
+    const frame = (tick: number): unknown => {
+      const v = view();
+      return { tick, event: v.event, lives: v.order.map(p => v.lives[p]), stack: v.stack.map(b => [b.x, b.y, b.a, b.w]),
+        falling: v.falling ? [v.falling.x, v.falling.y, v.falling.a, v.falling.w] : null };
+    };
+    let tick = 0;
+    for (const wait of kept.waits) {
+      if ((tower.result(s) as { finished: boolean }).finished) break;
+      for (let i = 0; i < wait; i++) { tower.tick(s, 0.05); tick++; }
+      refusal(() => tower.apply(s, view().turn, { kind: 'drop' }));
+      let n = 0;
+      while (view().falling !== null && n < 400) {
+        tower.tick(s, 0.05); tick++; n++;
+        if (n % 5 === 0) frames.push(frame(tick));
+      }
+      frames.push(frame(tick));
+    }
+    expect(frames.length).toBe(kept.frames.length);
+    frames.forEach((f, i) => expect([i, f]).toEqual([i, kept.frames[i]]));
+  });
+
+  it('a tower of bodies is drawn leaning: the scene carries the tilt', () => {
+    const tower = rustModule(rules, GAME_MODULES.find(m => m.id === 'tower-chaos')!);
+    const s = tower.create(['aaaa', 'bbbb'], new Rng(3));
+    const v = tower.view(s, 'aaaa') as { stack: { y?: number; a?: number }[] };
+    expect(v.stack[0]).toEqual(expect.objectContaining({ y: 0.4, a: 0 }));
+  });
+
   it('refuses what is not a game, and frees what nobody holds', () => {
     expect(() => rules.create('no-game', ['a', 'b'], 1, {})).toThrow('unknown_game');
     expect(() => rules.create('mini-golf', ['a'], 1, {})).toThrow('bad_player_count');
@@ -136,7 +176,7 @@ describe('the Rust rules decide as the TypeScript rules (ADR-0019)', () => {
 
   it('shadow mode with equal engines reports nothing', () => {
     const before = shadowDivergences();
-    for (const ts of GAME_MODULES) {
+    for (const ts of SAME) {
       const shadow = shadowModule(rules, ts);
       const players = Array.from({ length: ts.minPlayers }, (_, i) => `s${i}aaa`);
       const s = shadow.create(players, new Rng(99));
@@ -176,7 +216,10 @@ describe('the engine of a server', () => {
       const pool = chosen.modules.get('eight-ball-pool')!;
       const ts = GAME_MODULES.find(m => m.id === 'eight-ball-pool')!;
       expect([pool.minPlayers, pool.maxPlayers, pool.realtime, pool.maxInputsPerSecond]).toEqual([ts.minPlayers, ts.maxPlayers, ts.realtime, ts.maxInputsPerSecond]);
-      expect(chooseEngine(GAME_MODULES, 'shadow').engine).toBe('shadow');
+      const shadow = chooseEngine(GAME_MODULES, 'shadow');
+      expect(shadow.engine).toBe('shadow');
+      // Different on purpose: the TypeScript tower alone under shadow.
+      expect(shadow.modules.get('tower-chaos')).toBe(GAME_MODULES.find(m => m.id === 'tower-chaos'));
       expect(chosen.modules.get('hide-and-seek')!.secret).toBe(true);
     } finally {
       if (saved === undefined) delete process.env.SOCIAL_GAMES_WASM; else process.env.SOCIAL_GAMES_WASM = saved;

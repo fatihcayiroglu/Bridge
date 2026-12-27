@@ -242,6 +242,12 @@ function wasmPath(): string | null {
   return candidates.find(p => existsSync(p)) ?? null;
 }
 
+/**
+ * Games whose Rust rules differ from the TypeScript ones on purpose (ADR-0019 point 7): Tower Chaos stacks rigid bodies
+ * with Rapier. Under `shadow` they keep the TypeScript rules alone; under `wasm` the Rust ones decide.
+ */
+export const DIFFERENT_ON_PURPOSE: ReadonlySet<string> = new Set(['tower-chaos']);
+
 let loaded: { engine: Engine; modules: Map<string, AnyGameModule> } | null = null;
 
 /** The engine named in the environment, or the TypeScript one when it is not set, unknown or cannot be loaded. */
@@ -265,9 +271,12 @@ export function chooseEngine(typescript: readonly AnyGameModule[], env: string |
     logger.error({ event: 'socialworld.games_engine', error: (e as Error).message }, '[games] game-rules.wasm could not be loaded; the TypeScript rules decide');
     return plain;
   }
-  const wrap = wanted === 'wasm' ? rustModule : shadowModule;
+  const wrap = (m: AnyGameModule): AnyGameModule => {
+    if (wanted === 'wasm') return rustModule(rules, m);
+    return DIFFERENT_ON_PURPOSE.has(m.id) ? m : shadowModule(rules, m);
+  };
   logger.info({ event: 'socialworld.games_engine', engine: wanted, path }, '[games] rules engine');
-  return { engine: wanted, modules: new Map(typescript.map(m => [m.id, wrap(rules, m)])) };
+  return { engine: wanted, modules: new Map(typescript.map(m => [m.id, wrap(m)])) };
 }
 
 /** The module that decides `game` in this process. */

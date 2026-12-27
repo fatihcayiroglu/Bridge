@@ -1930,6 +1930,8 @@ fn tower_full_game_replays_typescript_drops_exactly() {
                                 x: 0.0,
                                 w: 2.0,
                                 owner: id.to_owned(),
+                                y: None,
+                                a: None,
                             }))
                             .collect();
                     }

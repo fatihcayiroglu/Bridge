@@ -151,7 +151,7 @@ fn drawable(scene: &Scene) -> bool {
         && near(&scene.zoom)
         && scene.prims.iter().all(|p| {
             let numbers = p.p.iter().chain(&p.d);
-            numbers.chain([&p.r]).all(near)
+            numbers.chain([&p.r, &p.t]).all(near)
         })
 }
 
@@ -556,6 +556,7 @@ fn between(from: &Scene, to: &Scene, t: f64) -> Scene {
             let turn = (new.r - old.r + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
                 - std::f64::consts::PI;
             new.r = old.r + turn * t;
+            new.t = mix(old.t, new.t, t);
         }
     }
     for i in 0..3 {
