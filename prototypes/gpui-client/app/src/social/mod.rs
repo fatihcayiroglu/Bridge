@@ -11,6 +11,8 @@ mod assets;
 mod bot_view;
 mod bots;
 mod channels;
+mod cup_view;
+mod cups;
 mod events;
 mod forum;
 mod game_view;
@@ -39,9 +41,11 @@ pub use assets::{
 };
 pub use bots::{BotChange, BotPage, BotScope, BotWriting, Bots};
 pub use channels::{BITRATES, CategoryChange, Rules, heading_above};
+pub(crate) use cups::refusal as cup_refused;
+pub use cups::{CupAsk, CupChange, Cups, opponent};
 pub use events::{EventChange, EventPage, EventRef, EventWriting, Events, event_ref};
 pub use forum::{Forum, ForumChange};
-pub use games::{Found, Games, SeekEvent};
+pub use games::{Found, Games, How, SeekEvent};
 pub use groups::{GROUP_MOST, GroupAsk, GroupChange, GroupWriting, Groups};
 pub use later::{Later, LaterChange};
 pub use members::{Member, MemberChange, Members};
@@ -133,6 +137,11 @@ pub enum Cmd {
     Games {
         generation: u64,
         server_id: String,
+    },
+    Cups {
+        generation: u64,
+        server_id: String,
+        change: Option<CupChange>,
     },
     /// Do this, if anything, then read the pages and tasks of the channel.
     Pages {
@@ -307,6 +316,16 @@ pub enum Event {
         /// Why the change was refused.
         refused: Option<String>,
         result: Result<ForumPosts, String>,
+    },
+    Cups {
+        generation: u64,
+        change: Option<CupChange>,
+        refused: Option<String>,
+        result: Result<bridge_net::Tournaments, String>,
+    },
+    /// Something about the tournaments of a community is different now.
+    CupsChanged {
+        server_id: String,
     },
     Games {
         generation: u64,
@@ -525,6 +544,7 @@ pub struct Social {
     permissions_asked: Option<String>,
     pub forum: Forum,
     pub games: Games,
+    pub cups: Cups,
     pub pages: Pages,
     pub polls: Polls,
     pub later: Later,
@@ -584,6 +604,7 @@ impl Social {
         self.forum.interrupted();
         self.pages.interrupted();
         self.polls.interrupted();
+        self.cups.interrupted();
         self.later.interrupted();
         self.appeals.interrupted();
         self.reaction_roles.interrupted();
@@ -881,6 +902,7 @@ impl AppState {
             self.pages_of_no_channel();
             due.extend(self.appeals_due(now));
             due.extend(self.games_due());
+            due.extend(self.cups_due());
             due
         } else {
             vec![]
@@ -954,6 +976,13 @@ impl AppState {
                 result,
             } => return self.apply_forum(generation, created, refused, result),
             Event::Games { generation, result } => self.apply_games(generation, result),
+            Event::CupsChanged { server_id } => self.cups_changed(&server_id),
+            Event::Cups {
+                generation,
+                change,
+                refused,
+                result,
+            } => self.apply_cups(generation, change, refused, result),
             Event::Pages {
                 generation,
                 ask,

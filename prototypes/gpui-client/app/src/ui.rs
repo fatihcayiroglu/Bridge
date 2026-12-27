@@ -445,6 +445,7 @@ pub struct ClientView {
     pub search_text: Entity<TextField>,
     /// Question and options of a new poll.
     pub poll_fields: [Entity<TextField>; 2],
+    pub cup_field: Entity<TextField>,
     /// Title and text of a page.
     pub page_fields: [Entity<TextField>; 2],
     pub task_field: Entity<TextField>,
@@ -699,6 +700,7 @@ impl ClientView {
                 (bridge_net::POLL_OPTION_MAX + 1) * bridge_net::POLL_OPTIONS.end(),
             )),
         ];
+        let cup_field = cx.new(single_line("", bridge_net::TOURNAMENT_NAME_MAX));
         let later_fields = [
             cx.new(several_lines(bridge_net::SCHEDULED_TEXT_MAX)),
             cx.new(single_line("", 32)),
@@ -886,6 +888,12 @@ impl ClientView {
             })
             .detach();
         }
+        cx.subscribe(&cup_field, |this, _, ev: &TextFieldEvent, cx| {
+            if let TextFieldEvent::Submitted(_) = ev {
+                this.submit_cup(cx);
+            }
+        })
+        .detach();
         for field in &later_fields {
             cx.subscribe(field, |this, _, ev: &TextFieldEvent, cx| {
                 if let TextFieldEvent::Submitted(_) = ev {
@@ -1087,6 +1095,7 @@ impl ClientView {
             member_filter,
             search_text,
             poll_fields,
+            cup_field,
             page_fields,
             task_field,
             task_fields,

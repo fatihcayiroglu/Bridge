@@ -48,6 +48,12 @@ export const LIFECYCLE: LifecycleRule[] = [
   // ── Kimlik ve oturum: KOŞULSUZ SİLİNİR ────────────────────────────────
   { table: 'game_result_players',   columns: ['userId'],   disposition: 'DELETE',
     why: 'Kişinin oyun sonuçları; hesapla birlikte gider, turu oynayan ötekilerinki kalır.' },
+  { table: 'game_tournament_players', columns: ['userId'], disposition: 'DELETE',
+    why: 'Turnuvaya katılım; hesap silinince rakibi bir sonraki tura geçer.' },
+  { table: 'game_tournament_wins',  columns: ['winnerId'], disposition: 'DELETE',
+    why: 'Kişinin kazandığı eşleşmeler; hesapla birlikte gider.' },
+  { table: 'game_tournaments',      columns: ['createdBy', 'winnerId'], disposition: 'ANONYMIZE',
+    why: 'Turnuva topluluğundur ve öteki oyuncular için kalır; kimin açtığı ve kazandığı silinir.' },
   { table: 'refresh_tokens',        columns: ['userId'],   disposition: 'DELETE',
     why: 'Oturum sürdürme. Hesap gidince hiçbir anlamı yok.' },
   { table: 'e2ee_devices',          columns: ['userId'],   disposition: 'DELETE',

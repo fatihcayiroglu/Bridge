@@ -206,6 +206,25 @@ fn route(request: &Request) -> Reply {
         ("PATCH", "/api/v1/threads/t1/pin" | "/api/v1/threads/t1/lock") if csrf_ok => {
             ok(json!({"ok": true}))
         }
+        ("GET", "/api/v1/servers/s1/tournaments") => ok(json!({"manages": true,
+            "tournaments": [{"id": "t1", "name": "Cup", "game": "mini-golf", "places": 4,
+                "state": "running", "createdBy": "u1", "createdAt": 1, "startedAt": 2,
+                "endedAt": null, "winnerId": null,
+                "players": [{"userId": "u1", "name": "Ada", "inIt": true}],
+                "pairings": [{"round": 0, "slot": 0, "a": "u1", "b": null, "winner": "u1",
+                    "state": "done"}]}]})),
+        ("POST", "/api/v1/servers/s1/tournaments") if csrf_ok => ok(
+            json!({"id": "t2", "name": "Cup", "game": "mini-golf", "places": 8,
+                "state": "open", "winnerId": null, "players": [], "pairings": []}),
+        ),
+        ("POST", "/api/v1/servers/s1/tournaments/t1/start")
+        | ("POST", "/api/v1/servers/s1/tournaments/t1/players")
+        | ("DELETE", "/api/v1/servers/s1/tournaments/t1/players/u1")
+        | ("DELETE", "/api/v1/servers/s1/tournaments/t1")
+            if csrf_ok =>
+        {
+            ok(json!({"ok": true}))
+        }
         ("GET", "/api/v1/channels/c1/polls") => ok(json!([{"_id": "p1", "channelId": "c1",
             "serverId": "s1", "createdBy": "u1", "question": "Ne zaman?", "multiSelect": true,
             "allowVoteChange": false, "expiresAt": 9, "closed": false, "createdAt": 1,
@@ -892,6 +911,31 @@ async fn calls_learn_how_to_connect_and_a_server_is_left() {
     assert_eq!((&turn.username[..], &turn.credential[..]), ("u", "gizli"));
     assert!(!format!("{ice:?}").contains("gizli"), "not in a log");
     api.leave_server("t", "s/1").await.unwrap();
+}
+
+#[tokio::test]
+async fn tournaments_use_the_servers_contract() {
+    use bridge_net::{PairingState, TournamentState};
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let read = api.tournaments("t", "s1").await.unwrap();
+    let cup = &read.tournaments[0];
+    assert!(read.manages && cup.players[0].in_it);
+    assert_eq!(cup.state, TournamentState::Running);
+    assert_eq!(cup.pairings[0].state, PairingState::Done);
+    let made = api
+        .tournament_create("t", "s1", "Cup", "mini-golf", 8)
+        .await;
+    assert_eq!(made.unwrap().id, "t2");
+    api.tournament_join("t", "s1", "t1").await.unwrap();
+    api.tournament_start("t", "s1", "t1").await.unwrap();
+    api.tournament_leave("t", "s1", "t1", "u1").await.unwrap();
+    api.tournament_remove("t", "s1", "t1").await.unwrap();
+    let sent = requests_to(&log, "/api/v1/servers/s1/tournaments");
+    assert_eq!(
+        sent[1].body,
+        json!({"name": "Cup", "game": "mini-golf", "places": 8})
+    );
 }
 
 #[tokio::test]

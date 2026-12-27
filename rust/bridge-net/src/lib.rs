@@ -89,7 +89,10 @@ pub use bots::{
     Webhook,
 };
 pub use calls::{IceConfig, IceServer};
-pub use games::{Achievement, GameRecord, GameResults, Standing};
+pub use games::{
+    Achievement, GameRecord, GameResults, Match, PairingState, Standing, TOURNAMENT_NAME_MAX,
+    TOURNAMENT_PLACES, Tournament, TournamentPlayer, TournamentState, Tournaments,
+};
 pub use packages::{
     InstalledPackage, PACKAGE_REPORT_MAX, Package, PackageConsent, PackageDetail, PackageKind,
     PackagePage, PackageQuery, Publisher,

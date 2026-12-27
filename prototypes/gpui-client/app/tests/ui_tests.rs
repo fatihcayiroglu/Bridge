@@ -1986,7 +1986,7 @@ mod world {
             tree.nodes.iter().filter_map(label).collect()
         }
 
-        fn has(&mut self, label: &str) -> bool {
+        pub(super) fn has(&mut self, label: &str) -> bool {
             self.labels().iter().any(|(_, l)| l == label)
         }
 
@@ -1998,7 +1998,7 @@ mod world {
         }
     }
 
-    const WORLD: Features = Features {
+    pub(super) const WORLD: Features = Features {
         controller_pass: false,
         social_world: true,
     };
@@ -2119,7 +2119,7 @@ mod world {
 
     #[gpui::test]
     fn somebody_to_play_with_is_looked_for_and_a_match_is_accepted(cx: &mut TestAppContext) {
-        use bridge_gpui_client::social::{Cmd, Found, SeekEvent};
+        use bridge_gpui_client::social::{Cmd, Found, How, SeekEvent};
         use bridge_gpui_client::state::{Panel, SeekOf};
         let mut h = setup(cx);
         let room: Channel = serde_json::from_value(
@@ -2164,6 +2164,7 @@ mod world {
                 server_id: "s1".into(),
                 game,
                 channel_id: "v1".into(),
+                how: How::Sought,
                 players: vec![player("u1", "Ben"), player("user-u2ab", "Ayşe")],
             }))
         };
@@ -2929,6 +2930,151 @@ mod presses {
         alerts
             .filter_map(|(_, n)| n.label().map(str::to_string))
             .collect()
+    }
+
+    #[gpui::test]
+    fn a_tournament_is_made_and_the_opponent_invited(cx: &mut TestAppContext) {
+        use bridge_gpui_client::social::{Cmd, CupChange, Found, How, SeekEvent};
+        use bridge_gpui_client::state::{Panel, SeekOf};
+        let mut h = setup(cx);
+        h.feed(NetEvent::Features(super::world::WORLD));
+        h.view
+            .update(h.cx, |v, cx| v.toggle_panel(Panel::Games, cx));
+        h.cx.run_until_parked();
+        let press = |h: &mut Harness, label: &str| {
+            let button = h.button_like(label).unwrap_or_else(|| panic!("{label}"));
+            h.ask(button, Action::Click);
+        };
+        // What was asked, answered with `cups`.
+        let answer = |h: &mut Harness, cups: serde_json::Value, refused: Option<&str>| {
+            let asked = h.drain().into_iter().find_map(|c| match c {
+                Command::Social(Cmd::Cups {
+                    generation, change, ..
+                }) => Some((generation, change)),
+                _ => None,
+            });
+            let (generation, change) = asked.expect("the server is asked");
+            h.feed(NetEvent::Social(SocialEvent::Cups {
+                generation,
+                change: change.clone(),
+                refused: refused.map(str::to_string),
+                result: Ok(serde_json::from_value(cups).unwrap()),
+            }));
+            change
+        };
+        let cup = |state: &str, players: &[&str], pairings: serde_json::Value| {
+            let name = |id: &str| if id == "u1" { "Ben" } else { "Ayşe" };
+            let players: Vec<_> = (players.iter())
+                .map(|id| json!({"userId": id, "name": name(id), "inIt": true}))
+                .collect();
+            json!({"manages": true, "tournaments": [{"id": "t1", "name": "Kupa",
+                "game": "mini-golf", "places": 4, "state": state, "winnerId": null,
+                "players": players, "pairings": pairings}]})
+        };
+
+        // Whoever does not manage the community cannot make one.
+        answer(&mut h, json!({"manages": false, "tournaments": []}), None);
+        assert!(!h.has("Turnuva aç"));
+        let news = |server_id: &str| {
+            let server_id = server_id.into();
+            NetEvent::Social(SocialEvent::CupsChanged { server_id })
+        };
+        h.feed(news("elsewhere"));
+        assert!(h.drain().is_empty(), "of another community");
+        h.feed(news("s1"));
+        answer(&mut h, json!({"manages": true, "tournaments": []}), None);
+
+        press(&mut h, "Turnuva aç");
+        press(&mut h, "Turnuva aç");
+        assert!(h.has("Turnuvaya en çok 60 karakterlik bir ad ver."));
+        let name = field(&mut h, "Turnuvanın adı").unwrap();
+        h.ask(name, Action::Focus);
+        h.cx.simulate_input("Kupa");
+        press(&mut h, "4 yer");
+        press(&mut h, "Turnuva aç");
+        let made = answer(&mut h, cup("open", &[], json!([])), None);
+        let create = CupChange::Create {
+            name: "Kupa".into(),
+            game: "mini-golf",
+            places: 4,
+        };
+        assert_eq!(made, Some(create));
+        assert!(field(&mut h, "Turnuvanın adı").is_none(), "it was made");
+
+        press(&mut h, "Katıl: Kupa");
+        let joined = answer(&mut h, cup("open", &["u1"], json!([])), None);
+        assert_eq!(joined, Some(CupChange::Join("t1".into())));
+        assert!(!h.has("Turnuvayı başlat: Kupa"), "one is too few");
+        // Somebody else joined; the server says that something is different.
+        h.feed(news("s1"));
+        answer(&mut h, cup("open", &["u1", "u9"], json!([])), None);
+        press(&mut h, "Turnuvayı başlat: Kupa");
+        let ready = json!([{"round": 0, "slot": 0, "a": "u1", "b": "u9", "winner": null,
+            "state": "ready"}]);
+        let running = cup("running", &["u1", "u9"], ready);
+        let started = answer(&mut h, running.clone(), None);
+        assert_eq!(started, Some(CupChange::Start("t1".into())));
+        let card = "Kupa, Mini Golf 3D · sürüyor, 1. tur: Ben – Ayşe, Rakibin: Ayşe";
+        assert!(h.button(card).is_some());
+        press(&mut h, "Davet et: Ayşe");
+        let of = SeekOf {
+            server_id: "s1".into(),
+            game: "mini-golf",
+        };
+        let invited = h.drain().into_iter().any(|c| match c {
+            Command::Invite { of: to, user_id } => to == of && user_id == "u9",
+            _ => false,
+        });
+        assert!(invited);
+        // Of somebody else there is nothing to accept.
+        let told = |user_id: &str| {
+            NetEvent::Seek(SeekEvent::Invited {
+                server_id: "s1".into(),
+                game: "mini-golf",
+                channel_id: "v1".into(),
+                user_id: user_id.into(),
+            })
+        };
+        h.feed(told("u8"));
+        let met = "Katıl ve oyna: Ayşe, Mini Golf 3D için davet edildi.";
+        assert!(h.button_like(met).is_none());
+        h.feed(told("u9"));
+        assert!(h.button_like(met).is_some());
+        press(&mut h, "Şimdi değil: Mini Golf 3D");
+
+        // To leave is asked about, and a refusal is said.
+        press(&mut h, "Ayrıl: Kupa");
+        assert!(
+            !h.drain()
+                .iter()
+                .any(|c| matches!(c, Command::Social(Cmd::Cups { .. })))
+        );
+        press(&mut h, "Ayrıl: Turnuvadan ayrılıyor musun?");
+        let left = answer(&mut h, running, Some("olmadı"));
+        let leave = CupChange::Leave {
+            id: "t1".into(),
+            user_id: "u1".into(),
+        };
+        assert_eq!(left, Some(leave));
+
+        // Asked by somebody, in a community this person is in or in another one.
+        let asked = |server: &str| {
+            NetEvent::Seek(SeekEvent::Found(Found {
+                server_id: server.into(),
+                game: "tower-chaos",
+                channel_id: "v1".into(),
+                how: How::AskedBy("Can".into()),
+                players: vec![],
+            }))
+        };
+        h.feed(asked("elsewhere"));
+        let found = |h: &mut Harness| {
+            h.view
+                .read_with(h.cx, |v, _| v.state.social.games.found.clone())
+        };
+        assert!(found(&mut h).is_none());
+        h.feed(asked("s1"));
+        assert!(found(&mut h).is_some());
     }
 
     #[gpui::test]

@@ -25,7 +25,8 @@ use bridge_game_core::{
 };
 use bridge_gpui_client::{
     i18n::Locale,
-    state::ConnState,
+    social::{CupChange, opponent},
+    state::{ConnState, Panel},
     world::{
         WorldCommand,
         game::{GameUi, Phase, Press},
@@ -74,7 +75,7 @@ fn play<const N: usize>(
     id: &'static str,
     players: usize,
     secs: u64,
-    mut player: impl FnMut(usize, &mut GameUi) -> Move,
+    player: impl FnMut(usize, &mut GameUi) -> Move,
     done: impl Fn(&[Client]) -> bool,
 ) {
     let portal = PORTALS.iter().find(|p| p.game == id).unwrap();
@@ -102,6 +103,18 @@ fn play<const N: usize>(
     lab.wait(&format!("{id}: all sit at one match"), |c| {
         c[..players].iter().all(seated)
     });
+    round(lab, id, players, secs, player, done);
+}
+
+/// The host starts, and those who sit there play.
+fn round<const N: usize>(
+    lab: &mut Lab<N>,
+    id: &'static str,
+    players: usize,
+    secs: u64,
+    mut player: impl FnMut(usize, &mut GameUi) -> Move,
+    done: impl Fn(&[Client]) -> bool,
+) {
     let hosts = |c: &Client| game(c).is_some_and(GameUi::can_start);
     let host = lab.clients.iter().position(hosts).expect("a host");
     lab.clients[host].act(WorldCommand::GameStart);
@@ -415,7 +428,11 @@ fn hiding_escaping_and_standing() {
         finished,
     );
     let me = game(&lab.clients[0]).unwrap().state.you.clone();
-    assert_eq!(winners(&lab, 3), [me.clone()], "the one who kept moving");
+    assert_eq!(
+        winners(&lab, 3),
+        std::slice::from_ref(&me),
+        "the one who kept moving"
+    );
 
     // The server kept all three rounds, and everybody reads the same of them.
     for client in &mut lab.clients {
@@ -798,6 +815,103 @@ fn two_who_look_for_the_same_game_meet_at_it() {
             .all(|c| game(c).is_some_and(|g| g.state.players.len() == 2))
     });
     println!("GAME_PASS matchmaking");
+    leave(&mut lab);
+    close(lab);
+}
+
+/// Reads what is open in the panel as often as the window would, and waits for it.
+fn with_panel<const N: usize>(lab: &mut Lab<N>, phase: &str, ready: impl Fn(&Client) -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !lab.clients.iter().all(&ready) {
+        let shown = |c: &Client| format!("{:?} {:?}", c.state.social.cups, c.state.inbox.notice);
+        assert!(
+            Instant::now() < deadline,
+            "timed out: {phase}: {:?}",
+            lab.clients.each_ref().map(shown)
+        );
+        for client in &mut lab.clients {
+            let due = client.state.social_due();
+            client.send(due);
+        }
+        lab.step();
+    }
+    println!("WORLD_PHASE_PASS {phase}");
+}
+
+fn cup(c: &Client) -> Option<&bridge_net::Tournament> {
+    c.state.social.cups.list.items.as_ref()?.tournaments.first()
+}
+
+#[test]
+fn a_tournament_is_decided_by_the_round_the_two_play() {
+    let mut lab = voice_room::<2>(direct);
+    for client in &mut lab.clients {
+        let leave = client.state.leave_voice();
+        client.send(leave);
+        let server = client.state.channels.keys().next().cloned().unwrap();
+        client.state.selected_server = Some(server);
+        client.state.toggle_panel(Panel::Games);
+    }
+    with_panel(&mut lab, "there are none", |c| {
+        c.state.social.cups.list.items.is_some()
+    });
+    let manages = |c: &Client| c.state.social.cups.list.items.as_ref().unwrap().manages;
+    assert_eq!(lab.clients.each_ref().map(manages), [true, false]);
+
+    lab.clients[0].state.social.cups.game = "last-one-standing";
+    let make = lab.clients[0].state.create_cup("Fixture Cup");
+    lab.clients[0].send(make);
+    with_panel(&mut lab, "both see the new one", |c| cup(c).is_some());
+    let id = cup(&lab.clients[0]).unwrap().id.clone();
+    for client in &mut lab.clients {
+        let join = client.state.change_cup(Some(CupChange::Join(id.clone())));
+        assert!(!join.is_empty(), "nothing else is on its way");
+        client.send(join);
+    }
+    with_panel(&mut lab, "both take part", |c| {
+        cup(c).unwrap().players.len() == 2 && !c.state.social.cups.changing()
+    });
+    let start = (lab.clients[0].state).change_cup(Some(CupChange::Start(id)));
+    lab.clients[0].send(start);
+    let me = |c: &Client| c.state.me.as_ref().unwrap().id.clone();
+    let rival = |c: &Client| opponent(cup(c)?, &me(c)).map(str::to_string);
+    with_panel(&mut lab, "each is told whom to play", |c| {
+        rival(c).is_some()
+    });
+    let other = rival(&lab.clients[0]).unwrap();
+    assert_eq!(other, me(&lab.clients[1]));
+
+    let server = lab.clients[0].state.selected_server.clone().unwrap();
+    let ask = (lab.clients[0].state).invite_to_game(&server, "last-one-standing", &other, "Rival");
+    lab.clients[0].send(ask);
+    with_panel(&mut lab, "both are told where to meet", |c| {
+        c.state.social.games.found.is_some()
+    });
+    for client in &mut lab.clients {
+        let go = client.state.accept_match();
+        client.send(go);
+    }
+    lab.wait_for("both sit at the game", 40, |c| {
+        c.iter()
+            .all(|c| game(c).is_some_and(|g| g.state.players.len() == 2))
+    });
+    round(
+        &mut lab,
+        "last-one-standing",
+        2,
+        120,
+        |i, ui| match &ui.state.view {
+            Some(View::LastOne(v)) if i == 0 => over_whole_tiles(v),
+            _ => REST,
+        },
+        finished,
+    );
+    let won = winners(&lab, 2);
+    assert_eq!(won.len(), 1, "one of them won");
+    with_panel(&mut lab, "the tournament is over for both", |c| {
+        cup(c).unwrap().winner_id.as_ref() == won.first()
+    });
+    println!("GAME_PASS tournament");
     leave(&mut lab);
     close(lab);
 }

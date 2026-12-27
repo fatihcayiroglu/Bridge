@@ -1849,6 +1849,9 @@ impl ClientView {
                 field.update(cx, |f, cx| f.set_text("", cx));
             }
         }
+        if std::mem::take(&mut social.cups.clear_field) {
+            (self.cup_field).update(cx, |f, cx| f.set_text("", cx));
+        }
         if let Some(texts) = social.pages.fill.take() {
             for (field, text) in self.page_fields.iter().zip(texts) {
                 field.update(cx, |f, cx| f.set_text(&text, cx));

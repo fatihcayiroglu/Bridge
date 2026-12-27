@@ -39,6 +39,14 @@ async function underLock<T>(serverId: string, fn: (list: Seeker[], now: number) 
   }, { leaseSeconds: 10, waitMs: 5_000, retryMs: 10 });
 }
 
+const voiceChannels = async (serverId: string): Promise<string[]> =>
+  (await Channels.findByServer(serverId)).filter((c) => c.type === 'voice').map((c) => String(c._id));
+
+/** Keeps the game in a channel for whom `by` brings there; somebody else may be keeping it already. */
+async function hold(channelId: string, game: string, by: string): Promise<boolean> {
+  return await cache.setIfAbsentAuthoritative(heldKey(channelId, game), by, HELD_S) || await cache.getAuthoritative<string>(heldKey(channelId, game)) === by;
+}
+
 /** The voice channels of a community this person may see and join. */
 async function openTo(userId: string, serverId: string, channelIds: readonly string[]): Promise<string[]> {
   const open: string[] = [];
@@ -55,8 +63,7 @@ export async function seek(
 ): Promise<Sought> {
   const module = GAME_MODULES.find((m) => m.id === me.game);
   if (!module) throw new Error('unknown game');
-  const voice = (await Channels.findByServer(serverId)).filter((c) => c.type === 'voice').map((c) => String(c._id));
-  const mine = await openTo(me.userId, serverId, voice);
+  const mine = await openTo(me.userId, serverId, await voiceChannels(serverId));
   if (!mine.length) return { refused: 'NO_CHANNEL' };
   return underLock<Sought>(serverId, async (list, now) => {
     const before = list.find((s) => s.userId === me.userId && s.game === me.game);
@@ -78,12 +85,26 @@ export async function seek(
     if (group.length < module.minPlayers) return waiting;
     for (const channelId of rooms) {
       if (!await free(channelId, me.game, group.length)) continue;
-      if (!await cache.setIfAbsentAuthoritative(heldKey(channelId, me.game), me.userId, HELD_S)) continue;
+      if (!await hold(channelId, me.game, me.userId)) continue;
       for (const one of group) await cache.setAuthoritative(ticketKey(channelId, one.userId), me.game, HELD_S);
       return { list: others.filter((s) => !group.includes(s)), result: { found: { channelId, players: group } } };
     }
     return waiting;
   });
+}
+
+/** Keeps a place for `by` and `other` where both may go. `tells`: whether the other one is to be asked. */
+export async function invite(
+  serverId: string, by: string, other: string, game: string, free: (channelId: string, game: string, people: number) => Promise<boolean>,
+): Promise<{ channelId: string; tells: boolean } | { refused: 'NO_CHANNEL' }> {
+  const both = await openTo(other, serverId, await openTo(by, serverId, await voiceChannels(serverId)));
+  for (const channelId of both) {
+    if (!await free(channelId, game, 2) || !await hold(channelId, game, by)) continue;
+    const tells = !await isDmBlocked(by, other);
+    for (const userId of tells ? [by, other] : [by]) await cache.setAuthoritative(ticketKey(channelId, userId), game, HELD_S);
+    return { channelId, tells };
+  }
+  return { refused: 'NO_CHANNEL' };
 }
 
 /** Stops looking. Another connection of the same person that took over goes on. */

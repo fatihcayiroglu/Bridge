@@ -26,8 +26,8 @@ import { cache } from '../../lib/redisAdapter';
 import logger from '../../lib/logger';
 import { PERMS, canActOn, hasAnyPermission, hasPermission, resolvePermissions } from '../../lib/permissions';
 import { isWalkableWorldSegment, isWorldPosition, nearbyWorldPortal, type WorldPoint } from '../../lib/social-world/world-map';
-import { GameRefusal, disconnectGame, enterGame, holdsSeat, isGame, leaveGame, playGame, startGame } from '../../lib/social-world/game-host';
-import { broughtHere, seek, stopSeeking } from '../../lib/social-world/matchmaking';
+import { GameRefusal, disconnectGame, enterGame, holdsSeat, isGame, leaveGame, onTournamentMoved, playGame, startGame, tournamentsChanged } from '../../lib/social-world/game-host';
+import { broughtHere, invite, seek, stopSeeking } from '../../lib/social-world/matchmaking';
 import { parseAppearance, parseEmote, type Appearance, type Emote } from '../../lib/social-world/avatar';
 
 export const MAX_OCCUPANTS = 16;
@@ -258,6 +258,8 @@ export function registerSocialWorldHandlers(
   onWorld('world:game-input', async (channelId, { sequence, input }) => playGame(channelId, me, socket, sequence, input));
   onWorld('world:game-leave', async channelId => leaveGame(channelId, me, socket));
 
+  onTournamentMoved((serverId) => tournamentsChanged(io, serverId));
+
   /** The community in which this connection looks for somebody to play with. */
   let seekingIn: string | null = null;
   const stopLooking = async (): Promise<void> => {
@@ -281,6 +283,24 @@ export function registerSocialWorldHandlers(
       for (const player of players) io.to(player.socketId).emit('games:found', found);
     } catch (err) {
       logger.warn({ event: 'socialworld.seek_failed', serverId, err }, '[socialworld] looking for players failed');
+      no('UNAVAILABLE');
+    }
+  }));
+  // One person asks another one. Both are told where; the other one joins, or does not.
+  socket.on('games:invite', isolateSocketHandler(socket, 'games:invite', async (raw: unknown) => {
+    const { serverId, game, userId } = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    if (!id(serverId) || !isGame(game) || !id(userId) || userId === me) return;
+    const no = (code: string): void => { socket.emit('games:refused', { serverId, game, code }); };
+    try {
+      if (!await Members.findOne(me, serverId) || !await Members.findOne(userId, serverId)) return no('FORBIDDEN');
+      const asked = await invite(serverId, me, userId, game, hasRoom);
+      if ('refused' in asked) return no(asked.refused);
+      const { channelId } = asked;
+      socket.emit('games:invited', { serverId, game, channelId, userId });
+      // Whoever blocked the other is not asked, and it is not said that they were not.
+      if (asked.tells) io.to(`user:${userId}`).emit('games:invitation', { serverId, game, channelId, from: { userId: me, name } });
+    } catch (err) {
+      logger.warn({ event: 'socialworld.invite_failed', serverId, err }, '[socialworld] an invitation to a game failed');
       no('UNAVAILABLE');
     }
   }));

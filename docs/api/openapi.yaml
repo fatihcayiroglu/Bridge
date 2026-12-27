@@ -8358,6 +8358,204 @@ paths:
         '403':
           description: Sunucu uyesi degil
       operationId: get_search_servers_serverId_members_search
+  /servers/{sid}/tournaments:
+    get:
+      tags:
+      - Activity
+      summary: Tournaments of the games of a community, with who meets whom
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Tournaments and whether the caller manages them
+        '401':
+          description: Not signed in
+        '403':
+          description: Not a member
+        '404':
+          description: The games are switched off
+    post:
+      tags:
+      - Activity
+      summary: Make a tournament (MANAGE_SERVER)
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - game
+              - places
+              properties:
+                name:
+                  type: string
+                  maxLength: 60
+                game:
+                  type: string
+                  enum:
+                  - mini-golf
+                  - eight-ball-pool
+                  - tower-chaos
+                  - mini-kart-racing
+                  - parkour-party
+                  - mini-football
+                  - dodgeball-arena
+                  - last-one-standing
+                places:
+                  type: integer
+                  enum:
+                  - 4
+                  - 8
+                  - 16
+                  - 32
+      responses:
+        '201':
+          description: The tournament
+        '400':
+          description: The name, the game or the number of places cannot be used
+        '401':
+          description: Not signed in
+        '403':
+          description: Not a member or without the permission
+        '404':
+          description: The games are switched off
+        '409':
+          description: There are too many already
+  /servers/{sid}/tournaments/{id}:
+    delete:
+      tags:
+      - Activity
+      summary: Remove a tournament (MANAGE_SERVER)
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Removed
+        '401':
+          description: Not signed in
+        '403':
+          description: Not a member or without the permission
+        '404':
+          description: Not found, or the games are switched off
+  /servers/{sid}/tournaments/{id}/start:
+    post:
+      tags:
+      - Activity
+      summary: Draw the places by lot and begin (MANAGE_SERVER)
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The tournament
+        '401':
+          description: Not signed in
+        '403':
+          description: Not a member or without the permission
+        '404':
+          description: Not found, or the games are switched off
+        '409':
+          description: It has started or has too few players
+  /servers/{sid}/tournaments/{id}/players:
+    post:
+      tags:
+      - Activity
+      summary: Take part in a tournament
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The tournament
+        '401':
+          description: Not signed in
+        '403':
+          description: Not a member
+        '404':
+          description: Not found, or the games are switched off
+        '409':
+          description: It has started or is full
+  /servers/{sid}/tournaments/{id}/players/{userId}:
+    delete:
+      tags:
+      - Activity
+      summary: Leave a tournament, or take somebody out (MANAGE_SERVER)
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: sid
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The tournament
+        '401':
+          description: Not signed in
+        '403':
+          description: Not a member or without the permission
+        '404':
+          description: Not found, or the games are switched off
+        '409':
+          description: It is over
   /servers/{sid}/games:
     get:
       tags:

@@ -6,6 +6,8 @@ jest.mock('../lib/logger', () => {
 });
 const mockAudit = jest.fn(async (_row: Record<string, unknown>) => undefined);
 const mockKeep = jest.fn(async (_round: Record<string, unknown>): Promise<string | null> => 'r1');
+/** The community in whose tournament a kept round decided something. */
+const mockDecide = jest.fn(async (_id: string): Promise<string | null> => null);
 const mockAccounts = new Map<string, { worldAppearance?: unknown }>();
 let mockAccountsDown = false;
 const mockAccount = (id: string) => { if (mockAccountsDown) throw new Error('down'); return mockAccounts.get(id) ?? null; };
@@ -15,6 +17,7 @@ jest.mock('../db/repositories', () => ({
     update: async (id: string, fields: object) => { mockAccounts.set(id, { ...mockAccount(id), ...fields }); },
   },
   GameResults: { keep: (round: Record<string, unknown>) => mockKeep(round) },
+  Tournaments: { decideBy: (id: string) => mockDecide(id) },
   Auth: { insertAuditLog: (row: Record<string, unknown>) => mockAudit(row) },
   Channels: {
     findById: async (id: string) => (id.startsWith('ch-') ? { _id: id, serverId: 'srv' } : null),
@@ -544,6 +547,12 @@ describe('games behind the portals', () => {
     const { winners } = alice!.last('game')!.result as { winners: string[] };
     expect(kept.players.filter(p => p.won).map(p => p.userId).sort()).toEqual([...winners].sort());
 
+    // Nobody is told of a round that decided nothing in a tournament; everybody who is there of one that did.
+    alice!.rooms.add('server:srv');
+    await new Promise(setImmediate);
+    expect(mockDecide).toHaveBeenLastCalledWith('r1');
+    expect(alice!.told('tournaments:changed')).toEqual([]);
+
     mockKeep.mockRejectedValueOnce(new Error('down'));
     await alice!.send('game-start');
     await bob!.send('game-leave');
@@ -553,6 +562,17 @@ describe('games behind the portals', () => {
     expect(alice!.last('game')).toMatchObject({ phase: 'finished' });
     await alice!.send('game-leave');
     expect(mockKeep).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells the community when a round decided something in one of its tournaments', async () => {
+    const { players: [alice, bob] } = await table('last-one-standing', 'alice', 'bob');
+    alice!.rooms.add('server:srv');
+    mockDecide.mockResolvedValueOnce('srv');
+    await alice!.send('game-start');
+    await bob!.send('game-leave');
+    await new Promise(setImmediate);
+    expect(alice!.told('tournaments:changed')).toEqual([{ serverId: 'srv' }]);
+    await alice!.send('game-leave');
   });
 
   it('a player who only thinks stays connected', async () => {
@@ -703,6 +723,50 @@ describe('looking for somebody to play with', () => {
     await look(bob!);
     expect(bob!.told('games:found')).toEqual([]);
     expect(bob!.told('games:seeking').at(-1)).toMatchObject({ waiting: 1 });
+  });
+
+  it('one member asks another one: both know where, nobody is moved, and only those two have a ticket', async () => {
+    const { channelId, outside } = lobby();
+    const [alice, bob, carol] = [outside('alice'), outside('bob'), outside('carol')];
+    await alice.raw('games:invite', { serverId, game: GOLF, userId: 'bob' });
+    expect(alice.told('games:invited')).toEqual([{ serverId, game: GOLF, channelId, userId: 'bob' }]);
+    expect(bob.told('games:invitation')).toEqual([{ serverId, game: GOLF, channelId, from: { userId: 'alice', name: 'ALICE' } }]);
+    // Asked once more, the same place is still kept for them; somebody else does not get it.
+    await alice.raw('games:invite', { serverId, game: GOLF, userId: 'bob' });
+    expect(alice.told('games:invited')).toHaveLength(2);
+    await carol.raw('games:invite', { serverId, game: GOLF, userId: 'bob' });
+    expect(carol.told('games:refused')).toEqual([{ serverId, game: GOLF, code: 'NO_CHANNEL' }]);
+    for (const s of [alice, bob, carol]) {
+      expect(s.rooms.has(`voice:${channelId}`)).toBe(false);
+      s.rooms.add(`voice:${channelId}`);
+      await s.send('join', { appearance: LOOK });
+      await s.send('portal', { game: GOLF });
+    }
+    expect(alice.last('game')).toMatchObject({ players: [{ id: 'alice' }, { id: 'bob' }] });
+    expect(carol.code()).toBe('TOO_FAR');
+    await alice.send('game-leave'); await bob.send('game-leave');
+  });
+
+  it('whoever blocked somebody is not asked by them, and it looks the same to them', async () => {
+    const { channelId, outside } = lobby();
+    const [alice, bob] = [outside('alice'), outside('bob')];
+    mockBlocks.add('bob>alice');
+    await alice.raw('games:invite', { serverId, game: GOLF, userId: 'bob' });
+    expect(alice.received).toEqual([['games:invited', { serverId, game: GOLF, channelId, userId: 'bob' }]]);
+    expect(bob.received).toEqual([]);
+  });
+
+  it('asks only members, into a channel both may join', async () => {
+    const { outside } = lobby();
+    const [alice, bob, stranger] = [outside('alice'), outside('bob'), outside('stranger')];
+    for (const [who, userId] of [[alice, 'stranger'], [stranger, 'bob'], [alice, 'alice'], [alice, 'b b'], [alice, 7]] as const) await who.raw('games:invite', { serverId, game: GOLF, userId });
+    await alice.raw('games:invite', { serverId, game: 'chess', userId: 'bob' });
+    await alice.raw('games:invite');
+    mockPerms.set('bob', PERMS.VIEW_CHANNELS);
+    await alice.raw('games:invite', { serverId, game: GOLF, userId: 'bob' });
+    expect(alice.told('games:refused').map(r => r.code)).toEqual(['FORBIDDEN', 'NO_CHANNEL']);
+    expect(stranger.told('games:refused').map(r => r.code)).toEqual(['FORBIDDEN']);
+    expect(bob.received).toEqual([]);
   });
 
   it('a second device takes over; what the first one does then ends nothing', async () => {

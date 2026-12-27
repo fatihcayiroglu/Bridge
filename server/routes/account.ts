@@ -163,6 +163,9 @@ const EXPORT_SOURCES: Array<{ key: string; table: string; column: string; column
   { key: 'channelTasks',       table: 'channel_tasks',      column: 'createdBy',
     columns: ['_id', 'serverId', 'channelId', 'title', 'done', 'dueAt', 'createdAt', 'updatedAt'] },
   { key: 'gameResults',        table: 'game_result_players', column: 'userId' },
+  { key: 'gameTournaments',    table: 'game_tournament_players', column: 'userId' },
+  { key: 'gameTournamentWins', table: 'game_tournament_wins', column: 'winnerId' },
+  { key: 'gameTournamentsCreated', table: 'game_tournaments', column: 'createdBy' },
   { key: 'platformRoles',      table: 'platform_role_grants', column: 'userId',
     columns: ['roleId', 'grantedAt', 'expiresAt'] },
   // Encrypted conversations: when and where the person wrote. Only their own devices can read what.

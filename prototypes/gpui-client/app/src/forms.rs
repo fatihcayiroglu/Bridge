@@ -50,6 +50,7 @@ pub enum Field {
     TaskDue,
     PollQuestion,
     PollOptions,
+    CupName,
     LaterText,
     LaterTime,
     AppealText,
@@ -141,6 +142,8 @@ pub enum Button {
     CancelTask,
     CreatePoll,
     CancelPoll,
+    CreateCup,
+    CancelCup,
     SendLater,
     CreateServer,
     JoinServer,
@@ -212,7 +215,7 @@ impl Field {
         )
     }
 
-    pub const ALL: [Field; 76] = [
+    pub const ALL: [Field; 77] = [
         Field::User,
         Field::Password,
         Field::Code,
@@ -230,6 +233,7 @@ impl Field {
         Field::TaskDue,
         Field::PollQuestion,
         Field::PollOptions,
+        Field::CupName,
         Field::LaterText,
         Field::LaterTime,
         Field::AppealText,
@@ -312,6 +316,7 @@ impl Field {
             Field::TaskTitle | Field::TaskName => Msg::TaskTitle,
             Field::TaskDue => Msg::DueDate,
             Field::PollQuestion => Msg::PollQuestion,
+            Field::CupName => Msg::CupName,
             Field::PollOptions => Msg::PollOptionsField,
             Field::LaterText => Msg::LaterText,
             Field::AppealText => Msg::AppealText,
@@ -397,6 +402,7 @@ impl Button {
                 | Button::CancelPage
                 | Button::CancelTask
                 | Button::CancelPoll
+                | Button::CancelCup
                 | Button::CancelServer
                 | Button::CancelGroup
                 | Button::CancelEvent
@@ -412,7 +418,7 @@ impl Button {
         )
     }
 
-    pub const ALL: [Button; 85] = [
+    pub const ALL: [Button; 87] = [
         Button::SignIn,
         Button::Verify,
         Button::Back,
@@ -438,6 +444,8 @@ impl Button {
         Button::CancelTask,
         Button::CreatePoll,
         Button::CancelPoll,
+        Button::CreateCup,
+        Button::CancelCup,
         Button::SendLater,
         Button::CreateServer,
         Button::JoinServer,
@@ -553,6 +561,7 @@ impl Button {
             | Button::CancelPage
             | Button::CancelTask
             | Button::CancelPoll
+            | Button::CancelCup
             | Button::CancelServer
             | Button::CancelGroup
             | Button::CancelEvent
@@ -610,6 +619,7 @@ impl Button {
             Button::KeepPage => Msg::PageKeep,
             Button::AddTask => Msg::TaskAdd,
             Button::CreatePoll => Msg::PollCreate,
+            Button::CreateCup => Msg::CupNew,
             Button::SendLater => Msg::LaterAdd,
             Button::CreatePost => Msg::ForumCreatePost,
             Button::SearchForum => Msg::ForumSearch,
@@ -747,6 +757,7 @@ pub fn current(l: Locale, state: &AppState) -> Option<Form> {
                     .or_else(|| task(l, state))
                     .or_else(|| task_edit(l, state))
                     .or_else(|| poll(l, state))
+                    .or_else(|| cup(l, state))
                     .or_else(|| later(l, state))
                     .or_else(|| appeal(l, state))
                     .or_else(|| server(l, state))
@@ -897,6 +908,25 @@ pub fn poll(l: Locale, state: &AppState) -> Option<Form> {
         // Nothing to send twice while the server answers.
         buttons: all[usize::from(polls.changing())..].to_vec(),
         error: polls.refused.clone(),
+    })
+}
+
+/// A new tournament, in the panel of the games.
+pub fn cup(l: Locale, state: &AppState) -> Option<Form> {
+    let cups = &state.social.cups;
+    if !state.is_panel_open(Panel::Games) || !cups.writing || covered(state) {
+        return None;
+    }
+    let all = [Button::CreateCup, Button::CancelCup];
+    Some(Form {
+        title: i18n::text(l, Msg::CupNew).into(),
+        hint: None,
+        choices: vec![],
+        chosen: None,
+        fields: vec![Field::CupName],
+        // Nothing to send twice while the server answers.
+        buttons: all[usize::from(cups.changing())..].to_vec(),
+        error: cups.refused.clone(),
     })
 }
 
@@ -1618,6 +1648,7 @@ impl ClientView {
             Field::TaskName => &self.task_fields[0],
             Field::TaskDue => &self.task_fields[1],
             Field::PollQuestion => &self.poll_fields[0],
+            Field::CupName => &self.cup_field,
             Field::PollOptions => &self.poll_fields[1],
             Field::LaterText => &self.later_fields[0],
             Field::LaterTime => &self.later_fields[1],
@@ -1719,6 +1750,11 @@ impl ClientView {
                 self.fill_now(cx);
             }
             Button::CreatePoll => self.submit_poll(cx),
+            Button::CreateCup => self.submit_cup(cx),
+            Button::CancelCup => {
+                self.state.write_cup(false);
+                cx.notify();
+            }
             Button::CancelPoll => {
                 self.state.write_poll(false);
                 cx.notify();

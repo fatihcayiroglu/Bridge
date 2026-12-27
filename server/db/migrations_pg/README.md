@@ -102,6 +102,7 @@ DATABASE_URL=postgresql://... node -r ts-node/register db/migrate-postgres.ts do
 | 118 | bot_command_rules | The permission a community asks for before a command of a bot may be used, on top of what the bot asks for |
 | 119 | channel_pages_tasks | Pages (notes, wiki) with their earlier versions, and tasks, of a channel |
 | 120 | game_results | How the rounds of the ten games ended and who played them; rankings and achievements are counted from it |
+| 121 | game_tournaments | Tournaments of the games: who takes part, their places by lot, and the rounds that decided a pairing |
 
 > 085 is taken by B5 #345 (`085_message_report_evidence`); D2 was renumbered to
 > 086/087 so the two branches merge in either order. Every number must be unique

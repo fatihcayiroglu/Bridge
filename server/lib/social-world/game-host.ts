@@ -15,7 +15,7 @@
 
 import { randomInt } from 'node:crypto';
 import type { HandlerSocket } from '../../socket/handler-contracts';
-import { GameResults } from '../../db/repositories';
+import { GameResults, Tournaments } from '../../db/repositories';
 import { FORFEIT } from '../../db/repositories/GameResultRepository';
 import logger from '../logger';
 import { NODE_ID } from '../nodeLiveness';
@@ -53,6 +53,17 @@ const tables = new Map<string, Table>();
 let ticker: ReturnType<typeof setInterval> | null = null;
 
 export const isGame = (game: unknown): game is string => GAME_MODULES.some(m => m.id === game);
+/** The games two people can play against each other. Who escapes, escapes together. */
+export const DUELS: readonly string[] = GAME_MODULES.filter(m => m.minPlayers <= 2 && m.id !== 'escape-room').map(m => m.id);
+
+/** Says that something changed, not what: whoever hears it asks. */
+export function tournamentsChanged(io: { to(room: string): { emit(event: string, payload: unknown): void } } | undefined, serverId: string): void {
+  io?.to(`server:${serverId}`).emit('tournaments:changed', { serverId });
+}
+
+let tournamentMoved: (serverId: string) => void = () => {};
+/** Who is told when a round decided something in a tournament of a community. */
+export function onTournamentMoved(tell: (serverId: string) => void): void { tournamentMoved = tell; }
 export const openTables = (): number => tables.size;
 const tableOf = (userId: string): Table | undefined => [...tables.values()].find(t => t.seats.has(userId));
 /** Whether this user may come back to the game without standing at its portal. */
@@ -91,7 +102,9 @@ function keepRound(table: Table): void {
   });
   // Many games end by their own rules when all but one have gone. That is nobody's victory either.
   const alone = running.players.filter((userId) => match.isMember(userId)).length < 2;
-  GameResults.keep({ channelId, game, reason: alone ? FORFEIT : result.reason ?? null, startedAt: running.startedAt, endedAt: Date.now(), players }).catch((err: unknown) =>
+  GameResults.keep({ channelId, game, reason: alone ? FORFEIT : result.reason ?? null, startedAt: running.startedAt, endedAt: Date.now(), players })
+    .then(async (id) => { const serverId = id && await Tournaments.decideBy(id); if (serverId) tournamentMoved(serverId); })
+    .catch((err: unknown) =>
     logger.error({ event: 'socialworld.result_lost', game, channelId, err }, '[socialworld] the result of a round was not kept'));
 }
 

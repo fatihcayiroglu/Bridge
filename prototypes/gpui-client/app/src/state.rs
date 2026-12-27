@@ -145,6 +145,11 @@ pub enum Command {
         channel_id: String,
         command: WorldCommand,
     },
+    /// Ask one member to a game.
+    Invite {
+        of: SeekOf,
+        user_id: String,
+    },
     /// Look for others to play with until told otherwise.
     Seek(Option<SeekOf>),
     /// Sign in with credentials typed into the app.

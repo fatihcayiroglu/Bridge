@@ -25,6 +25,24 @@ pub enum SeekEvent {
         code: String,
     },
     Found(Found),
+    /// The person this one asked was told, as far as the server says.
+    Invited {
+        server_id: String,
+        game: &'static str,
+        channel_id: String,
+        user_id: String,
+    },
+}
+
+/// How two people come to a game.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum How {
+    /// Both looked for it.
+    Sought,
+    /// This one asks this person.
+    AskedBy(String),
+    /// This person asked that one.
+    Asked(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,6 +50,7 @@ pub struct Found {
     pub server_id: String,
     pub game: &'static str,
     pub channel_id: String,
+    pub how: How,
     /// Everybody who was brought together, this person as well: id and name.
     pub players: Vec<(String, String)>,
 }
@@ -63,9 +82,23 @@ impl SeekEvent {
                     server_id,
                     game,
                     channel_id: text("channelId")?,
+                    how: How::Sought,
                     players: players.iter().map(player).collect::<Option<_>>()?,
                 })
             }
+            "games:invited" => Self::Invited {
+                server_id,
+                game,
+                channel_id: text("channelId")?,
+                user_id: text("userId")?,
+            },
+            "games:invitation" => Self::Found(Found {
+                server_id,
+                game,
+                channel_id: text("channelId")?,
+                how: How::AskedBy(payload["from"]["name"].as_str()?.to_string()),
+                players: vec![],
+            }),
             _ => return None,
         })
     }
@@ -76,8 +109,30 @@ pub struct Games {
     /// What is looked for, and how many others wait for it, once the server said so.
     pub seeking: Option<(SeekOf, Option<u64>)>,
     pub found: Option<Found>,
+    /// Whom this person asked last, with the name they were shown under.
+    inviting: Option<(SeekOf, String, String)>,
+    /// Somebody is being chosen for this game.
+    pub choosing: Option<&'static str>,
     /// How the games of the community `.0` ended.
     pub results: Option<(String, Results)>,
+}
+
+impl Found {
+    pub fn words(&self) -> String {
+        let game = title(self.game);
+        match &self.how {
+            How::Sought => i18n::tf(Msg::GamesFound, &[("game", game)]),
+            How::AskedBy(name) => i18n::tf(Msg::GamesInvitation, &[("name", name), ("game", game)]),
+            How::Asked(name) => i18n::tf(Msg::GamesInvited, &[("name", name), ("game", game)]),
+        }
+    }
+}
+
+fn refused(code: &str) -> Msg {
+    match code {
+        "NO_CHANNEL" => Msg::GamesNoChannel,
+        _ => Msg::GamesSeekFailed,
+    }
 }
 
 pub(crate) fn title(game: &str) -> &'static str {
@@ -91,7 +146,12 @@ impl AppState {
 
     pub fn open_games(&mut self) -> Vec<Command> {
         self.social.games.results = None;
-        self.games_due()
+        self.social.cups.stale = true;
+        let mut due = self.games_due();
+        due.extend(self.cups_due());
+        // Whom to invite.
+        due.extend(self.members_due());
+        due
     }
 
     /// The results of the community on the screen, while the panel is open.
@@ -136,6 +196,28 @@ impl AppState {
         vec![Command::Seek(Some(wanted))]
     }
 
+    /// Asks one member. They are told where; they come, or do not.
+    pub fn invite_to_game(
+        &mut self,
+        server_id: &str,
+        game: &str,
+        user_id: &str,
+        name: &str,
+    ) -> Vec<Command> {
+        let Some(info) = games::lookup(game).filter(|_| self.games_offered()) else {
+            return vec![];
+        };
+        let of = SeekOf {
+            server_id: server_id.into(),
+            game: info.id,
+        };
+        let games = &mut self.social.games;
+        games.choosing = None;
+        games.inviting = Some((of.clone(), user_id.into(), name.into()));
+        let user_id = user_id.into();
+        vec![Command::Invite { of, user_id }]
+    }
+
     pub fn stop_seeking(&mut self) -> Vec<Command> {
         match self.social.games.seeking.take() {
             Some(_) => vec![Command::Seek(None)],
@@ -170,13 +252,62 @@ impl AppState {
         commands
     }
 
+    fn offer_match(&mut self, found: Found) {
+        self.inbox.notice = Some(found.words());
+        self.social.games.found = Some(found);
+    }
+
     pub(crate) fn apply_seek(&mut self, event: SeekEvent) -> Vec<Command> {
         let games = &mut self.social.games;
         let is_wanted = |server_id: &str, game: &str| {
             let wanted = games.seeking.as_ref();
             wanted.is_some_and(|(of, _)| of.server_id == server_id && of.game == game)
         };
+        let asked = games.inviting.clone();
+        let is_asked = |server_id: &str, game: &str| {
+            let of = asked.as_ref().map(|(of, ..)| of);
+            of.is_some_and(|of| of.server_id == server_id && of.game == game)
+        };
         match event {
+            SeekEvent::Invited {
+                server_id,
+                game,
+                channel_id,
+                user_id,
+            } => {
+                let asked = asked.filter(|(of, who, _)| {
+                    (&of.server_id, of.game, who) == (&server_id, game, &user_id)
+                });
+                let Some((_, _, name)) = asked else {
+                    return vec![];
+                };
+                games.inviting = None;
+                self.offer_match(Found {
+                    server_id,
+                    game,
+                    channel_id,
+                    how: How::Asked(name),
+                    players: vec![],
+                });
+                vec![]
+            }
+            // Of a community this person is not in any more there is nothing to accept.
+            SeekEvent::Found(found) if matches!(found.how, How::AskedBy(_)) => {
+                let known = self.servers.iter().any(|s| s.id == found.server_id);
+                if known && self.games_offered() {
+                    self.offer_match(found);
+                }
+                vec![]
+            }
+            SeekEvent::Refused {
+                server_id,
+                game,
+                code,
+            } if is_asked(&server_id, game) => {
+                games.inviting = None;
+                self.say(refused(&code));
+                vec![]
+            }
             SeekEvent::Seeking {
                 server_id,
                 game,
@@ -190,16 +321,11 @@ impl AppState {
                 game,
                 code,
             } if is_wanted(&server_id, game) => {
-                self.say(match code.as_str() {
-                    "NO_CHANNEL" => Msg::GamesNoChannel,
-                    _ => Msg::GamesSeekFailed,
-                });
+                self.say(refused(&code));
                 self.stop_seeking()
             }
             SeekEvent::Found(found) if is_wanted(&found.server_id, found.game) => {
-                let words = i18n::tf(Msg::GamesFound, &[("game", title(found.game))]);
-                games.found = Some(found);
-                self.inbox.notice = Some(words);
+                self.offer_match(found);
                 self.stop_seeking()
             }
             // It comes after this person changed their mind.
@@ -233,6 +359,12 @@ mod tests {
         assert!(found(json!([{"userId": "a", "name": "A"}])).is_some());
         assert!(found(json!([{"userId": "a"}])).is_none());
         assert!(found(json!("all")).is_none());
+        let asked = json!({"serverId": "s", "game": "mini-golf", "channelId": "v",
+            "from": {"userId": "a", "name": "Ada"}});
+        let Some(SeekEvent::Found(asked)) = read("games:invitation", &asked) else {
+            panic!("an invitation")
+        };
+        assert_eq!(asked.how, How::AskedBy("Ada".into()));
         for (event, payload) in [
             (
                 "games:seeking",

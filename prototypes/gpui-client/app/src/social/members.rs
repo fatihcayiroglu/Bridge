@@ -171,7 +171,12 @@ impl AppState {
 
     /// The panels that need the members, when another server was opened or the connection was lost.
     pub(super) fn members_due(&mut self) -> Vec<Command> {
-        let needed = [Panel::Members, Panel::Moderation, Panel::Roles];
+        let needed = [
+            Panel::Members,
+            Panel::Moderation,
+            Panel::Roles,
+            Panel::Games,
+        ];
         let needed = needed.iter().any(|panel| self.is_panel_open(*panel));
         if needed && self.social.members.of != self.selected_server {
             return self.load_members();

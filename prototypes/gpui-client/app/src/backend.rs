@@ -1401,6 +1401,12 @@ async fn session(
                         let _ = fwd.send(NetEvent::Features(Features::from_json(&payload)));
                     } else if event.starts_with("dm:call:") || event.starts_with("gdm:call:") {
                         let _ = pump_calls.send(calls::Input::Socket { event, payload });
+                    } else if event == "tournaments:changed" {
+                        if let Some(server_id) = json_str(&payload, "serverId") {
+                            let server_id = server_id.to_string();
+                            let news = social::Event::CupsChanged { server_id };
+                            let _ = fwd.send(NetEvent::Social(news));
+                        }
                     } else if event.starts_with("games:") {
                         if let Some(event) = social::SeekEvent::from_json(&event, &payload) {
                             let _ = fwd.send(NetEvent::Seek(event));
@@ -2033,6 +2039,12 @@ async fn session(
             Command::Seek(of) => {
                 wanted.send_replace(of);
             }
+            Command::Invite { of, user_id } => {
+                let who = serde_json::json!({
+                    "serverId": of.server_id, "game": of.game, "userId": user_id,
+                });
+                let _ = rt.emit("games:invite", who).await;
+            }
             // In order: a step sent before another must arrive before it.
             Command::World {
                 channel_id,
@@ -2156,9 +2168,11 @@ async fn session(
         sealed_worker.abort();
         let _ = sealed_worker.await;
     }
-    seeker.abort();
-    keeper.abort();
-    let _ = keeper.await;
+    // Each holds the connection until it has really ended.
+    for task in [seeker, keeper] {
+        task.abort();
+        let _ = task.await;
+    }
     if matches!(over, Over::SignedOut(_)) {
         // Whoever still holds the connection, nothing more goes over it.
         let _ = tokio::time::timeout(SOCKET_CLOSE_LIMIT, rt.disconnect()).await;
@@ -2317,6 +2331,7 @@ async fn exec(api: &Api, rt: &Realtime, token: &str, cmd: Command) -> Option<Net
             | Command::Control(_)
             | Command::World { .. }
             | Command::Seek(_)
+            | Command::Invite { .. }
             | Command::ChessStart { .. }
             | Command::ChessJoin { .. }
             | Command::ChessMove { .. }
@@ -3581,6 +3596,36 @@ async fn social_exec(
                 created,
                 refused,
                 result: posts.map_err(|e| err_text(&e)),
+            }
+        }
+        Cmd::Cups {
+            generation,
+            server_id: of,
+            change,
+        } => {
+            use social::CupChange;
+            let made = match &change {
+                None => Ok(()),
+                Some(CupChange::Create { name, game, places }) => {
+                    let created = api.tournament_create(token, &of, name, game, *places);
+                    created.await.map(drop)
+                }
+                Some(CupChange::Start(id)) => api.tournament_start(token, &of, id).await,
+                Some(CupChange::Remove(id)) => api.tournament_remove(token, &of, id).await,
+                Some(CupChange::Join(id)) => api.tournament_join(token, &of, id).await,
+                Some(CupChange::Leave { id, user_id }) => {
+                    api.tournament_leave(token, &of, id, user_id).await
+                }
+            };
+            let words = |e: ApiError| match social::cup_refused(&e) {
+                Some(msg) => i18n::t(msg).to_string(),
+                None => err_text(&e),
+            };
+            Event::Cups {
+                generation,
+                change,
+                refused: made.err().map(words),
+                result: (api.tournaments(token, &of).await).map_err(|e| err_text(&e)),
             }
         }
         Cmd::Games {

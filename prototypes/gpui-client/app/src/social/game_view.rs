@@ -10,6 +10,9 @@ use crate::kit;
 use crate::press::Press;
 use crate::ui::ClientView;
 
+/// How many are offered at once.
+const PEOPLE: usize = 24;
+
 impl ClientView {
     pub(crate) fn games_panel(&self, cx: &Context<Self>) -> AnyElement {
         let view = panel("games-panel");
@@ -29,8 +32,6 @@ impl ClientView {
             let seats = i18n::tf(Msg::GamesPlayers, &[("min", &min), ("max", &max)]);
             let looked = of.seeking.as_ref().is_some_and(|(w, _)| w.game == info.id);
             let words = div()
-                .flex_1()
-                .min_w_0()
                 .child(kit::strong(info.title))
                 .child(line(seats, GREY));
             let find = (!looked).then(|| {
@@ -39,14 +40,16 @@ impl ClientView {
                     v.act(|s| s.seek_players(info), cx)
                 })
             });
-            kit::card().child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(words)
-                    .children(find),
-            )
+            let choosing = of.choosing == Some(info.id);
+            let key = format!("game-invite-{}", info.id);
+            let ask = self.small(key, Msg::GamesInvite, info.title, cx, move |v, cx| {
+                v.state.social.games.choosing = (!choosing).then_some(info.id);
+                cx.notify();
+            });
+            kit::card()
+                .child(words)
+                .child(row().children(find).child(ask))
+                .children(choosing.then(|| self.people_to_ask(info, cx)))
         });
         let results = of.results.as_ref().map(|(_, results)| results);
         let results = crate::world_ui::results(i18n::locale(), results);
@@ -61,9 +64,31 @@ impl ClientView {
             .children(self.seek_card(cx))
             .child(line(t(Msg::GamesSeekHint), GREY))
             .children(rows)
+            .children(self.cups_part(cx))
             .child(heading(t(Msg::GamesResults)))
             .child(again)
             .into_any_element()
+    }
+
+    /// Whoever is there first.
+    fn people_to_ask(&self, info: &'static games::Info, cx: &Context<Self>) -> gpui::Div {
+        let me = self.state.me.as_ref().map(|me| me.id.as_str());
+        let people = self.state.social.members.found("").into_iter();
+        let people = people.filter(|m| Some(m.id.as_str()) != me).take(PEOPLE);
+        let people = people.map(|m| {
+            let (id, name) = (m.id.clone(), m.name.clone());
+            let key = format!("game-ask-{}-{id}", info.id);
+            self.chip_about(key, &m.name, info.title, false, cx, move |v, cx| {
+                let server = v.state.selected_server.clone().unwrap_or_default();
+                v.act(|s| s.invite_to_game(&server, info.id, &id, &name), cx)
+            })
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(line(t(Msg::GamesInviteWho), GREY))
+            .child(row().children(people))
     }
 
     fn seek_card(&self, cx: &Context<Self>) -> Option<gpui::Div> {
@@ -99,7 +124,10 @@ impl ClientView {
         let channels = self.state.voice_channels(&found.server_id);
         let place = channels.into_iter().find(|c| c.id == found.channel_id);
         let place = place.map(super::view::channel_name).unwrap_or_default();
-        let about = format!("{game}, {others}, {place}");
+        let about = match others.is_empty() {
+            true => format!("{}, {place}", found.words()),
+            false => format!("{game}, {others}, {place}"),
+        };
         let join = self.small("game-join".into(), Msg::GamesJoin, &about, cx, |v, cx| {
             v.navigate(|s| s.accept_match(), cx);
             cx.notify();
@@ -116,8 +144,8 @@ impl ClientView {
         );
         Some(
             kit::card()
-                .child(kit::strong(i18n::tf(Msg::GamesFound, &[("game", game)])))
-                .child(line(others, GREY))
+                .child(div().child(found.words()))
+                .children((!others.is_empty()).then(|| line(others, GREY)))
                 .child(line(place, GREY))
                 .child(row().child(join).child(not)),
         )

@@ -22,6 +22,7 @@ import Appeals           from './AppealRepository';
 import PlatformRoles     from './PlatformRoleRepository';
 import ChannelPages      from './ChannelPageRepository';
 import GameResults       from './GameResultRepository';
+import Tournaments       from './TournamentRepository';
 import { Marketplace }   from './MarketplaceRepository';
 import Bots              from './BotRepository';
 import Threads           from './ThreadRepository';
@@ -64,6 +65,7 @@ export {
   PlatformRoles,
   ChannelPages,
   GameResults,
+  Tournaments,
   Marketplace,
   Threads,
   ScheduledMessages,
