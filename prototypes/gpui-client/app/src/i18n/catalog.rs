@@ -78,6 +78,9 @@ pub enum Msg {
     Language,
     // Messaging (R2 from G2, 2026-12-11).
     Reply,
+    ReplyInThread,
+    Answering,
+    AnswerCancel,
     ReplyCount,
     Edit,
     Delete,
@@ -1828,7 +1831,7 @@ pub fn entry(msg: Msg) -> &'static Entry {
 }
 
 /// Indexed by `Msg as usize` (checked by `catalog_is_indexed_by_msg`).
-pub static CATALOG: [Entry; 1798] = [
+pub static CATALOG: [Entry; 1801] = [
     e(
         Msg::AppWindowTitle,
         None,
@@ -2857,6 +2860,54 @@ pub static CATALOG: [Entry; 1798] = [
             "Responder",
             "Antworten",
             "Répondre",
+        ],
+    ),
+    e(
+        Msg::ReplyInThread,
+        Some("thread_reply"),
+        [
+            "İş Parçacığında Yanıtla",
+            "Reply in Thread",
+            "Responder en hilo",
+            "Ответить в ветке",
+            "スレッドで返信",
+            "스레드에서 답장",
+            "在话题中回复",
+            "Responder no tópico",
+            "Im Thread antworten",
+            "Répondre dans le fil",
+        ],
+    ),
+    e(
+        Msg::Answering,
+        Some("mip_replying"),
+        [
+            "Yanıtlanıyor",
+            "Replying",
+            "Respondiendo",
+            "Ответ",
+            "返信中",
+            "답장 중",
+            "正在回复",
+            "Respondendo",
+            "Antwort auf",
+            "Réponse à",
+        ],
+    ),
+    e(
+        Msg::AnswerCancel,
+        Some("mip_cancel_reply"),
+        [
+            "Yanıtı iptal et",
+            "Cancel reply",
+            "Cancelar respuesta",
+            "Отменить ответ",
+            "返信をキャンセル",
+            "답장 취소",
+            "取消回复",
+            "Cancelar resposta",
+            "Antwort abbrechen",
+            "Annuler la réponse",
         ],
     ),
     e(

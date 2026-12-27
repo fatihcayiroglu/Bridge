@@ -117,7 +117,12 @@ impl ClientView {
                 if let Some(outbox) = &self.outbox {
                     for e in &waiting {
                         let (server, channel, ack) = (e.server_id(), e.channel_id(), e.ack_id());
-                        let kept = outbox.queue_send(server, channel, e.content(), ack, now_ms());
+                        let more = crate::outbox::More {
+                            reply_to: crate::outbox::reply_to(e),
+                            ..Default::default()
+                        };
+                        let kept =
+                            outbox.queue_with(server, channel, e.content(), ack, now_ms(), more);
                         if kept.is_ok() && self.outbox_dispatched.contains(ack) {
                             outbox.mark_sending(ack, now_ms());
                         }

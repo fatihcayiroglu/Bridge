@@ -268,9 +268,25 @@ fn messages(lab: &mut Lab) {
         a.sent("silinecek").is_some() && b.sent("silinecek").is_some()
     });
     let id = lab.0[1].sent("silinecek").unwrap();
+    let quote = |c: &Client| {
+        let row = c.sent("cevabım")?;
+        c.state.row_meta(&row)?.quote.clone()
+    };
+    assert!(lab.0[0].state.begin_answer(&id));
+    lab.0[0].act(|s| s.submit("cevabım", now_ms()));
+    lab.wait("an answer shows on both sides what it answers", |a, b| {
+        [a, b]
+            .iter()
+            .all(|c| quote(c).is_some_and(|q| q.id == id && q.words == "silinecek" && !q.gone))
+    });
     lab.0[1].act(|s| s.delete_row(&id, now_ms()));
     lab.wait("a deleted message is gone from both", |a, b| {
         a.gone("silinecek") && b.gone("silinecek")
+    });
+    lab.wait("and from what answers it", |a, b| {
+        [a, b]
+            .iter()
+            .all(|c| quote(c).is_some_and(|q| q.gone && q.words.is_empty()))
     });
     lab.0[1].act(|s| s.submit("sahibin sildiği", now_ms()));
     lab.wait("the member writes again", |a, b| {

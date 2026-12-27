@@ -2997,7 +2997,7 @@ D29-04-01	Messaging and community interface / Complete or improve	Rich Markdown,
 D29-04-02	Messaging and community interface / Complete or improve	Inline image, audio, video and document previews.	unchecked	MR-6U			
 D29-04-03	Messaging and community interface / Complete or improve	Attachment gallery and download management.	unchecked	MR-6U			
 D29-04-04	Messaging and community interface / Complete or improve	Resizable thread and conversation panels.	unchecked	MR-6U			
-D29-04-05	Messaging and community interface / Complete or improve	Message editing, replies, reactions and forwarding.	unchecked	MR-6U			
+D29-04-05	Messaging and community interface / Complete or improve	Message editing, replies, reactions and forwarding.	partial	MR-6U	prototypes/gpui-client/app/src/messaging/inbox.rs prototypes/gpui-client/app/src/ui/message.rs	prototypes/gpui-client/app/tests/live_messaging.rs prototypes/gpui-client/app/tests/state_tests.rs prototypes/gpui-client/app/tests/outbox_tests.rs	native: edits, answers, reactions and deletion between two clients against a running server; forwarding not looked at
 D29-04-06	Messaging and community interface / Complete or improve	Pinned messages, bookmarks and conversation navigation.	unchecked	MR-6U			
 D29-04-07	Messaging and community interface / Complete or improve	Unread indicators and efficient notification management.	unchecked	MR-6U			
 D29-04-08	Messaging and community interface / Complete or improve	Clear pending, sent, synchronized, offline and failed message states.	unchecked	MR-6U			

@@ -421,6 +421,34 @@ fn paced_replay_rechecks_connection_and_settles_a_deferred_echo(cx: &mut TestApp
 }
 
 #[gpui::test]
+fn an_answer_that_waits_for_the_connection_still_answers(cx: &mut TestAppContext) {
+    let mut h = setup(cx, Drafts::in_memory_opener(), true);
+    let asked = serde_json::json!({"_id": "asked", "channelId": "c1", "userId": "u2",
+        "displayName": "Ayşe", "content": "Soru?", "createdAt": 5.0});
+    h.feed(NetEvent::Message(serde_json::from_value(asked).unwrap()));
+    h.feed(NetEvent::Connection(ConnState::Offline));
+    let view = h.view.clone();
+    h.cx.update(|_, cx| {
+        view.update(cx, |v, cx| {
+            assert!(v.state.begin_answer("asked"));
+            cx.notify();
+        })
+    });
+    h.cx.simulate_input("cevap");
+    h.cx.simulate_keystrokes("enter");
+    assert!(h.drain_sends().is_empty(), "held");
+    let entries = h.outbox_entries();
+    let kept = bridge_gpui_client::outbox::reply_to(&entries[0]);
+    assert_eq!(kept, Some("asked"));
+    h.feed(NetEvent::Connection(ConnState::Online));
+    let sent = h.drain_sends();
+    assert!(
+        matches!(&sent[..], [Command::Send { reply_to: Some(id), .. }] if id == "asked"),
+        "{sent:?}"
+    );
+}
+
+#[gpui::test]
 fn a_dropped_connection_requeues_in_flight_sends_for_the_next_reconnect(cx: &mut TestAppContext) {
     let mut h = setup(cx, Drafts::in_memory_opener(), true);
     h.cx.simulate_input("uçarken düşen");

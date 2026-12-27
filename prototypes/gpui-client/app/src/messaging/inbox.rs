@@ -9,8 +9,8 @@ use bridge_net::{
 };
 
 use super::{
-    AttachmentState, Cmd, ComposerTarget, ConvKey, ConvSummary, EditDraft, Event, ReactTarget,
-    ThreadPane,
+    AttachmentState, Cmd, ComposerTarget, ConvKey, ConvSummary, EditDraft, Event, Quote,
+    ReactTarget, ThreadPane,
 };
 use crate::state::{AppState, ChannelLog, Command, Delivery, Panel, Row};
 
@@ -557,6 +557,7 @@ impl AppState {
             return None;
         }
         self.inbox.target = ComposerTarget::Main;
+        self.inbox.answering = None;
         self.inbox.editing = Some(EditDraft {
             channel_id: cid,
             message_id: row_id.to_string(),
@@ -564,6 +565,42 @@ impl AppState {
             original: row.content.clone(),
         });
         Some(row.content.clone())
+    }
+
+    /// The next message to this channel answers this one.
+    pub fn begin_answer(&mut self, row_id: &str) -> bool {
+        let Some(cid) = self.selected_channel.clone() else {
+            return false;
+        };
+        if self.inbox.selected.is_some() {
+            return false;
+        }
+        let row = self.logs.get(&cid).and_then(|log| {
+            let mut rows = log.rows.iter();
+            rows.find(|r| r.id == row_id && r.delivery == Delivery::Sent)
+        });
+        let Some(row) = row else { return false };
+        let quote = Quote {
+            id: row.id.clone(),
+            name: row.author.clone(),
+            words: Quote::beginning(&row.content),
+            gone: false,
+        };
+        self.inbox.editing = None;
+        self.inbox.target = ComposerTarget::Main;
+        self.inbox.answering = Some((cid, quote));
+        true
+    }
+
+    /// What the next message answers. It waits in its channel while one looks elsewhere.
+    pub fn answering(&self) -> Option<&Quote> {
+        let (channel, quote) = self.inbox.answering.as_ref()?;
+        let here = self.inbox.selected.is_none() && self.selected_channel.as_ref() == Some(channel);
+        here.then_some(quote)
+    }
+
+    pub fn cancel_answer(&mut self) -> bool {
+        self.answering().is_some() && self.inbox.answering.take().is_some()
     }
 
     pub fn cancel_edit(&mut self) -> bool {
@@ -1186,12 +1223,21 @@ impl AppState {
                     if log.meta.contains_key(&msg.id) {
                         log.upsert_message(&msg);
                     }
+                    log.requote(&msg.id, Some(&msg.content));
                 }
                 vec![]
             }
             MessagingEvent::Deleted { id } => {
                 for log in self.logs_mut() {
                     log.remove_message(&id);
+                }
+                if self
+                    .inbox
+                    .answering
+                    .as_ref()
+                    .is_some_and(|(_, q)| q.id == id)
+                {
+                    self.inbox.answering = None;
                 }
                 if self
                     .inbox

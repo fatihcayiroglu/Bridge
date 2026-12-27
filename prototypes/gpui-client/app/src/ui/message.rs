@@ -736,9 +736,9 @@ impl ClientView {
         }
         if self.can_answer(main) {
             let rid = row.id.clone();
-            let press = press("thread", i18n::t(Msg::Reply).to_string());
-            let button = self.icon_button(press, Icon::Reply, false, cx, move |v, _, cx| {
-                v.act(|s| s.open_thread(&rid), cx)
+            let press = press("answer", i18n::t(Msg::Reply).to_string());
+            let button = self.icon_button(press, Icon::Reply, false, cx, move |v, w, cx| {
+                v.begin_answer(&rid, w, cx)
             });
             tools = tools.child(button.size(px(28.)));
         }
@@ -792,16 +792,20 @@ impl ClientView {
         let rid = || id.to_string();
         let key = |key: &str| format!("{key}-{id}");
         if sent && self.can_answer(main) {
+            let answered = rid();
+            let name = i18n::t(Msg::Reply);
+            items.push(Item::new(
+                key("menu-answer"),
+                Icon::Reply,
+                name,
+                move |v, w, cx| v.begin_answer(&answered, w, cx),
+            ));
             let rid = rid();
             let run = move |v: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
                 v.act(|s| s.open_thread(&rid), cx)
             };
-            items.push(Item::new(
-                key("menu-thread"),
-                Icon::Reply,
-                i18n::t(Msg::Reply),
-                run,
-            ));
+            let name = i18n::t(Msg::ReplyInThread);
+            items.push(Item::new(key("menu-thread"), Icon::Hash, name, run));
         }
         let meta = log.meta.get(id);
         if sent && meta.is_some_and(|m| self.can_edit(id, m, main)) {

@@ -2072,6 +2072,7 @@ async fn session(
                 channel_id,
                 content,
                 ack_id,
+                reply_to,
             } => {
                 let mut connection = voice_control.subscribe();
                 let generation = connection.borrow().generation;
@@ -2082,7 +2083,7 @@ async fn session(
                         _ = async {
                             let mut last = String::new();
                             for attempt in 0..SEND_RETRIES {
-                                match rt.send_message(&server_id, &channel_id, &content, Some(ack_id.clone()), T).await {
+                                match rt.answer_message(&server_id, &channel_id, &content, reply_to.as_deref(), Some(ack_id.clone()), T).await {
                                     Ok(a) if a.channel_id == channel_id && !a.message_id.is_empty() => {
                                         let _ = ev.send(NetEvent::SendAcked { ack_id, message_id: a.message_id });
                                         return;

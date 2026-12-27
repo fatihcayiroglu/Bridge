@@ -144,6 +144,12 @@ pub struct Quote {
 }
 
 impl Quote {
+    /// On one line, and no more than the server keeps of it.
+    pub(crate) fn beginning(words: &str) -> String {
+        let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
+        words.chars().take(100).collect()
+    }
+
     fn of(extra: &serde_json::Map<String, serde_json::Value>) -> Option<Self> {
         let quote = extra.get("replyTo")?.as_object()?;
         let text = |key: &str| quote.get(key).and_then(|v| v.as_str()).unwrap_or_default();
@@ -151,7 +157,7 @@ impl Quote {
         Some(Quote {
             id: Some(text("_id")).filter(|id| !id.is_empty())?.to_string(),
             name: text("displayName").to_string(),
-            words: words.split_whitespace().collect::<Vec<_>>().join(" "),
+            words: Self::beginning(words),
             gone: quote.get("deleted").and_then(|d| d.as_bool()) == Some(true),
         })
     }
@@ -425,6 +431,8 @@ pub struct Inbox {
     pub selected: Option<ConvKey>,
     pub thread: Option<ThreadPane>,
     pub editing: Option<EditDraft>,
+    /// The channel, and the message there that the next one answers.
+    pub answering: Option<(String, Quote)>,
     pub report: Option<ReportDraft>,
     pub target: ComposerTarget,
     pub attachments: std::collections::HashMap<String, AttachmentState>,

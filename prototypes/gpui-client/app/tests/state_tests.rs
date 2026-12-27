@@ -563,6 +563,81 @@ fn history_pages_prepend_and_paging_is_single_flight() {
 }
 
 #[test]
+fn an_answer_names_its_message_and_shows_nothing_of_one_that_is_gone() {
+    use bridge_net::MessagingEvent;
+    let quoted = |s: &AppState, id: &str| {
+        let quote = s.row_meta(id).and_then(|m| m.quote.clone()).unwrap();
+        (quote.name, quote.words, quote.gone)
+    };
+    let live = |s: &mut AppState, event| {
+        s.apply(NetEvent::Messaging(
+            bridge_gpui_client::messaging::Event::Live(event),
+        ))
+    };
+    let mut s = ready();
+    s.apply(NetEvent::History {
+        channel_id: "c1".into(),
+        page: page(
+            vec![msg("m1", "c1", 10.0, "geheim  und\nlang")],
+            false,
+            None,
+        ),
+        older: false,
+    });
+    assert!(!s.begin_answer("unknown"));
+    assert!(s.begin_answer("m1"));
+    // It waits in its own channel, and does not go with a message of another one.
+    s.select_channel("c2");
+    assert!(s.answering().is_none() && !s.cancel_answer());
+    let elsewhere = s.submit("woanders", 50.0);
+    assert!(matches!(
+        &elsewhere[0],
+        Command::Send { reply_to: None, .. }
+    ));
+    s.select_channel("c1");
+    assert_eq!(s.answering().unwrap().words, "geheim und lang");
+
+    let first = s.submit("Antwort", 100.0).remove(0);
+    let Command::Send {
+        ack_id, reply_to, ..
+    } = first
+    else {
+        panic!()
+    };
+    assert_eq!(reply_to.as_deref(), Some("m1"));
+    assert!(
+        s.answering().is_none(),
+        "one message answers it, not every one after"
+    );
+    let local = format!("local:{ack_id}");
+    let shown = ("Ayşe".to_string(), "geheim und lang".to_string(), false);
+    assert_eq!(quoted(&s, &local), shown, "shown at once");
+    // A second attempt still answers it.
+    s.apply(NetEvent::SendFailed {
+        ack_id: ack_id.clone(),
+        error: "offline".into(),
+    });
+    let again = s.retry(&ack_id);
+    assert!(matches!(&again[0], Command::Send { reply_to: Some(id), .. } if id == "m1"));
+    s.apply(NetEvent::SendAcked {
+        ack_id,
+        message_id: "m2".into(),
+    });
+    assert!(s.row_meta(&local).is_none(), "nothing is left of the echo");
+    assert_eq!(quoted(&s, "m2"), shown);
+
+    live(
+        &mut s,
+        MessagingEvent::Edited(msg("m1", "c1", 10.0, "harmlos")),
+    );
+    assert_eq!(quoted(&s, "m2").1, "harmlos");
+    assert!(s.begin_answer("m1"));
+    live(&mut s, MessagingEvent::Deleted { id: "m1".into() });
+    assert_eq!(quoted(&s, "m2"), ("Ayşe".into(), String::new(), true));
+    assert!(s.answering().is_none(), "there is nothing left to answer");
+}
+
+#[test]
 fn optimistic_send_ack_and_broadcast_do_not_duplicate() {
     let mut s = ready();
     s.apply(NetEvent::History {
@@ -576,6 +651,7 @@ fn optimistic_send_ack_and_broadcast_do_not_duplicate() {
         content,
         channel_id,
         server_id,
+        reply_to: None,
     } = &cmds[0]
     else {
         panic!()

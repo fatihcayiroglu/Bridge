@@ -532,9 +532,26 @@ impl Realtime {
         ack_id: Option<String>,
         timeout: Duration,
     ) -> Result<SendAck> {
-        let payload = json!({
+        self.answer_message(server_id, channel_id, content, None, ack_id, timeout)
+            .await
+    }
+
+    /// The same, as an answer to a message of this channel. The server keeps how that one began.
+    pub async fn answer_message(
+        &self,
+        server_id: &str,
+        channel_id: &str,
+        content: &str,
+        reply_to: Option<&str>,
+        ack_id: Option<String>,
+        timeout: Duration,
+    ) -> Result<SendAck> {
+        let mut payload = json!({
             "channelId": channel_id, "serverId": server_id, "content": content,
         });
+        if let Some(id) = reply_to {
+            payload["replyToId"] = json!(id);
+        }
         self.send_payload(payload, ack_id, timeout).await
     }
 

@@ -52,6 +52,9 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
   ja stopped once because a reload took longer than 15 s on this computer and passed when run alone.
 - **CI on `05c738c3`**: Rust/GPUI passed; the quality gate stopped at "Validate production SQL": the retention query was put together from pieces, which that check cannot read (since `7fa9d0ca`).
   It is one whole query now, and three queries that were skipped by the check are covered by it.
+- **Native, answers**: "Reply" opened a thread and nothing could be answered with a quote. It does now, as on the web; the thread has its own entry in the menu. An answer that waits without a
+  connection, or is tried again, still answers (`replyToId` in the outbox, which the format had already). The words of a message that is deleted stayed in the quotes of it until the next start: gone at once now,
+  and an edit is followed. A file sent while answering does not carry the answer, as on the web. Live, two native clients: 5 of 5 (the scratch home must not hold `uzun.txt` from an earlier run).
 - **Native, call of two**: what is hidden is not decoded any more; when it is shown again a whole picture is asked for.
 - **Not checked**: Firefox here (CI), real telephones, native on Windows and Linux.
 - **Pictures of others in the desktop client**: one that is hidden is no longer turned into colours (16 ms and 33 MB for each picture in 4K, measured on an M2; in a call of two the other side goes on sending), and a

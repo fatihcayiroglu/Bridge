@@ -54,7 +54,7 @@ use crate::{
         mentions::{self, Segment},
         report::DETAIL_MAX,
     },
-    outbox::ChannelOutbox,
+    outbox::{ChannelOutbox, More},
     search::Hit,
     state::{AppState, ChannelLog, Command, ConnState, Delivery, NetEvent, Panel, SignIn},
     video::VideoGrid,
@@ -1674,6 +1674,7 @@ impl ClientView {
                 channel_id,
                 content,
                 ack_id,
+                reply_to,
             } = &cmd
             else {
                 kept.push(cmd);
@@ -1694,13 +1695,16 @@ impl ClientView {
                     .snapshot(server_id, channel_id, now_ms())
                     .map_err(|_| "draft revision unavailable".to_owned())
                     .and_then(|draft| {
-                        outbox.queue_with_draft(
+                        outbox.queue_with(
                             server_id,
                             channel_id,
                             content,
                             ack_id,
                             now_ms(),
-                            draft.as_ref().filter(|draft| draft.text == submitted),
+                            More {
+                                draft: draft.as_ref().filter(|draft| draft.text == submitted),
+                                reply_to: reply_to.as_deref(),
+                            },
                         )
                     }) {
                     Ok(()) => {
@@ -1739,6 +1743,7 @@ impl ClientView {
                 channel_id,
                 content,
                 ack_id,
+                reply_to,
             } = &cmd
             else {
                 kept.push(cmd);
@@ -1755,7 +1760,17 @@ impl ClientView {
                         .is_ok_and(|entries| entries.iter().any(|entry| entry.ack_id() == ack_id));
                     if !known
                         && outbox
-                            .queue_send(server_id, channel_id, content, ack_id, now_ms())
+                            .queue_with(
+                                server_id,
+                                channel_id,
+                                content,
+                                ack_id,
+                                now_ms(),
+                                More {
+                                    reply_to: reply_to.as_deref(),
+                                    ..More::default()
+                                },
+                            )
                             .is_err()
                     {
                         self.state.fail_send(ack_id, &Self::outbox_refused());
@@ -1853,6 +1868,7 @@ impl ClientView {
                             channel_id: entry.channel_id().to_owned(),
                             content: entry.content().to_owned(),
                             ack_id: entry.ack_id().to_owned(),
+                            reply_to: crate::outbox::reply_to(entry).map(str::to_owned),
                         };
                         view.dispatch(vec![cmd], cx);
                         true
@@ -2060,6 +2076,56 @@ impl ClientView {
             window.focus(&self.composer.read(cx).focus_handle(cx));
         }
         cx.notify();
+    }
+
+    /// The next message answers this one. What was written stays; an edit is given up.
+    pub(crate) fn begin_answer(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let was_editing = self.state.inbox.editing.is_some();
+        if self.state.begin_answer(id) {
+            if was_editing {
+                self.composer.update(cx, |f, cx| f.set_text("", cx));
+            }
+            window.focus(&self.composer.read(cx).focus_handle(cx));
+        }
+        cx.notify();
+    }
+
+    /// Whom the next message answers, above the field.
+    fn answer_bar(&self, cx: &Context<Self>) -> Option<gpui::AnyElement> {
+        let quote = self.state.answering()?;
+        let words = match quote.words.as_str() {
+            "" => i18n::t(Msg::QuoteFile),
+            words => words,
+        };
+        let look = div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .mx_4()
+            .px_2()
+            .py_1()
+            .text_size(kit::text(kit::LABEL))
+            .text_color(theme::rgb(theme::MUTED))
+            .child(icons::icon(Icon::Reply, 15., theme::rgb(theme::MENTION)))
+            .child(div().flex_none().child(i18n::t(Msg::Answering)))
+            .child(
+                div()
+                    .flex_none()
+                    .max_w(px(160.))
+                    .truncate()
+                    .text_color(theme::rgb(theme::TEXT))
+                    .child(quote.name.clone()),
+            )
+            .child(div().flex_1().min_w_0().truncate().child(words.to_string()))
+            .child(icons::icon(Icon::Close, 13., theme::rgb(theme::MUTED)));
+        let press = Press::new("answer-banner", i18n::t(Msg::AnswerCancel).to_string());
+        Some(
+            self.press(look, press, cx, |v, _, cx| {
+                v.state.cancel_answer();
+                cx.notify();
+            })
+            .into_any_element(),
+        )
     }
 
     pub(crate) fn act(
@@ -2764,6 +2830,7 @@ impl ClientView {
                     )
                 })
             })
+            .children(self.answer_bar(cx).filter(|_| !only))
             .children(self.report_view(cx))
             .children(self.note_bar(cx))
             .children((!only).then(|| self.composer_bar(window, cx)));
@@ -2963,6 +3030,9 @@ impl ClientView {
                 }
                 if v.state.cancel_edit() {
                     v.composer.update(cx, |f, cx| f.set_text("", cx));
+                    cx.notify();
+                }
+                if v.state.cancel_answer() {
                     cx.notify();
                 }
                 w.focus(&v.composer.read(cx).focus_handle(cx))

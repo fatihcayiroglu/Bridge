@@ -181,6 +181,8 @@ pub enum Command {
         channel_id: String,
         content: String,
         ack_id: String,
+        /// The message it answers.
+        reply_to: Option<String>,
     },
     JoinVoice {
         attempt: u64,
@@ -1006,7 +1008,8 @@ impl ChannelLog {
                 matches!(&r.delivery, Delivery::Sending { ack_id } | Delivery::Failed { ack_id, .. } if ack_id == n)
             })
         {
-            self.rows.remove(i);
+            let echo = self.rows.remove(i);
+            self.meta.remove(&echo.id);
         }
         if let Some(a) = m.attachment.as_ref().filter(|a| a.is_image()) {
             self.new_images.push(a.url.clone());
@@ -1023,9 +1026,19 @@ impl ChannelLog {
         self.upsert(row_from(m));
     }
 
+    /// What answers a message shows how it began: as it reads now, and nothing of it once it is gone.
+    pub(crate) fn requote(&mut self, id: &str, words: Option<&str>) {
+        let quotes = self.meta.values_mut().filter_map(|m| m.quote.as_mut());
+        for quote in quotes.filter(|q| q.id == id && !q.gone) {
+            quote.gone = words.is_none();
+            quote.words = messaging::Quote::beginning(words.unwrap_or_default());
+        }
+    }
+
     /// Drop a message (deleted on the server). Returns whether it was here.
     pub fn remove_message(&mut self, id: &str) -> bool {
         self.meta.remove(id);
+        self.requote(id, None);
         let before = self.rows.len();
         self.rows.retain(|r| r.id != id);
         self.rows.len() != before
@@ -3818,8 +3831,12 @@ impl AppState {
                     if let Some(i) = log.rows.iter().position(|r| matches!(&r.delivery, Delivery::Sending { ack_id: a } if *a == ack_id)
                         || matches!(&r.delivery, Delivery::Failed { ack_id: a, .. } if *a == ack_id)) {
                         let mut row = log.rows.remove(i);
+                        let meta = log.meta.remove(&row.id);
                         if log.index_of(&message_id).is_some() {
                             break; // message:new arrived first; drop the local echo
+                        }
+                        if let Some(meta) = meta {
+                            log.meta.entry(message_id.clone()).or_insert(meta);
                         }
                         row.id = message_id;
                         row.delivery = Delivery::Sent;
@@ -4469,7 +4486,20 @@ impl AppState {
             .as_ref()
             .map(|u| u.display_name.clone())
             .unwrap_or_default();
-        self.logs.entry(cid.clone()).or_default().rows.push(Row {
+        let quote = self.answering().cloned();
+        if quote.is_some() {
+            self.inbox.answering = None;
+        }
+        let reply_to = quote.as_ref().map(|q| q.id.clone());
+        let log = self.logs.entry(cid.clone()).or_default();
+        if quote.is_some() {
+            let meta = RowMeta {
+                quote,
+                ..RowMeta::default()
+            };
+            log.meta.insert(format!("local:{ack_id}"), meta);
+        }
+        log.rows.push(Row {
             id: format!("local:{ack_id}"),
             author,
             content: content.to_string(),
@@ -4483,6 +4513,7 @@ impl AppState {
             channel_id: cid,
             content: content.to_string(),
             ack_id,
+            reply_to,
         }]
     }
 
@@ -4550,6 +4581,9 @@ impl AppState {
                     channel_id: cid.clone(),
                     content: r.content.clone(),
                     ack_id: ack_id.to_string(),
+                    reply_to: (log.meta.get(&r.id))
+                        .and_then(|m| m.quote.as_ref())
+                        .map(|q| q.id.clone()),
                 }];
             }
         }
