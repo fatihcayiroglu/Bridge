@@ -59,6 +59,7 @@ import { limits } from '../middleware/rateLimit';
 import { Messages, Bots, Channels, Members } from '../db/repositories';
 import logger from '../lib/logger';
 import { resolvePermissions, hasPermission, PERMS } from '../lib/permissions';
+import { mayUseCommand, readPersistedCommandArray } from '../lib/botCommands';
 
 import { safeCastAuthed as castAuthed } from '../lib/authSafe';
 interface BotRow { _id: string; username?: string; contextCommands?: string | unknown[]; webhookUrl?: string }
@@ -163,13 +164,15 @@ router.post('/', authMiddleware, limits.write(), async (req: Request, res: Respo
 
     const candidates = await Bots.findInstalledForServer(authoritativeServerId);
     for (const candidate of candidates) {
-      let cmds: { name?: string }[];
-      try {
-        cmds = Array.isArray(candidate.contextCommands)
-          ? candidate.contextCommands as { name?: string }[]
-          : JSON.parse(typeof candidate.contextCommands === 'string' ? candidate.contextCommands : '[]') as { name?: string }[];
-      } catch { cmds = []; }
-      if (cmds.some(c => c.name === customId)) { bot = candidate; break; }
+      const command = readPersistedCommandArray(candidate.contextCommands).find(c => c.name === customId);
+      if (!command) continue;
+      if (command.permission != null) {
+        const perms = await resolvePermissions(_u.id, authoritativeServerId, authoritativeChannelId || null).catch(() => 0);
+        if (!mayUseCommand(perms, command))
+          return void res.status(403).json({ error: 'No permission for this command', code: 'COMMAND_PERMISSION' });
+      }
+      bot = candidate;
+      break;
     }
     if (!bot) return void res.status(404).json({ error: 'Context command is not installed in this server' });
   }
@@ -222,17 +225,10 @@ router.get('/context-commands', authMiddleware, async (req: Request, res: Respon
 
   const commands: object[] = [];
   for (const b of bots) {
-    let cmds: object[] = [];
-    try {
-      const parsed = Array.isArray(b.contextCommands)
-        ? b.contextCommands
-        : JSON.parse(typeof b.contextCommands === 'string' ? b.contextCommands : '[]') as unknown;
-      if (Array.isArray(parsed)) cmds = parsed.filter((entry): entry is object => Boolean(entry) && typeof entry === 'object' && !Array.isArray(entry));
-    } catch {
-      // Malformed persisted plugin/bot metadata must not take down the whole command list.
-      cmds = [];
+    // Malformed persisted plugin/bot metadata must not take down the whole command list.
+    for (const c of readPersistedCommandArray(b.contextCommands)) {
+      if (mayUseCommand(perms, c)) commands.push({ ...c, botId: b._id, botName: b.username });
     }
-    cmds.forEach(c => commands.push({ ...c, botId: b._id, botName: b.username }));
   }
   res.json(commands);
 });

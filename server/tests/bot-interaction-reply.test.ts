@@ -82,6 +82,14 @@ describe('replyToInvocation — canonical send guarantees that apply to a bot', 
     expect(mockInvalidate.mock.invocationCallOrder[0]).toBeGreaterThan(mockMessages.create.mock.invocationCallOrder[0]!);
   });
 
+  it('does not answer a command from somebody without the permission it asks for', async () => {
+    const bot = { ...HOME_BOT, slashCommands: [{ name: 'ping', permission: 'BAN_MEMBERS' }] };
+    await expect(replyToInvocation(bot, 'inv-1', 'done', NOW)).resolves.toEqual({ ok: false, status: 403, error: 'not_invoked' });
+    expect(mockMessages.create).not.toHaveBeenCalled();
+    mockResolvePermissions.mockResolvedValue(PERMS.USE_BOT_COMMANDS | PERMS.BAN_MEMBERS);
+    await expect(replyToInvocation(bot, 'inv-1', 'done', NOW)).resolves.toMatchObject({ ok: true });
+  });
+
   it('refuses a reply AutoMod blocks, logs it, and stores nothing', async () => {
     mockAutomod.findByServer.mockResolvedValue([blockedWordRule({ logChannelId: 'mod-log' })]);
     const io = { to: jest.fn() } as never;

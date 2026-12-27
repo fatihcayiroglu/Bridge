@@ -1,17 +1,39 @@
+import { hasPermission } from './permissions';
+import { PERMS } from './permissionMaskInvariant';
+
+/** The permission of the server a member needs for a command, by its name, e.g. `BAN_MEMBERS`. */
+export type CommandPermission = keyof typeof PERMS;
+
 export interface BotSlashCommandMetadata {
   name: string;
   description: string;
   usage: string;
+  /** Left out: everybody who may use the commands of bots. */
+  permission?: CommandPermission;
 }
 
 export interface BotContextCommandMetadata {
   name: string;
   type: 'USER_COMMAND' | 'MESSAGE_COMMAND';
   description: string;
+  permission?: CommandPermission;
 }
 
 const SLASH_NAME_RE = /^[a-z0-9_-]{1,32}$/;
 const MAX_COMMANDS = 100;
+
+const isCommandPermission = (value: unknown): value is CommandPermission =>
+  typeof value === 'string' && Object.prototype.hasOwnProperty.call(PERMS, value);
+
+/**
+ * Whether somebody with these permissions may use a command. Asked by the server for every invocation, because a bot is
+ * not told what the caller may do. A stored permission nobody knows lets nobody through.
+ */
+export function mayUseCommand(permissions: number, command: Record<string, unknown>): boolean {
+  if (!hasPermission(permissions, PERMS.USE_BOT_COMMANDS)) return false;
+  if (command.permission == null) return true;
+  return isCommandPermission(command.permission) && hasPermission(permissions, PERMS[command.permission]);
+}
 
 function objectArray(value: unknown): Record<string, unknown>[] | null {
   if (!Array.isArray(value) || value.length > MAX_COMMANDS) return null;
@@ -38,7 +60,8 @@ export function normalizeSlashCommands(value: unknown): BotSlashCommandMetadata[
     const description = String(entry.description ?? '').trim();
     const usage = String(entry.usage ?? '').trim();
     if (description.length > 100 || usage.length > 200) return null;
-    out.push({ name, description, usage });
+    if (entry.permission != null && !isCommandPermission(entry.permission)) return null;
+    out.push({ name, description, usage, ...(entry.permission != null ? { permission: entry.permission } : {}) });
   }
   return out;
 }
@@ -57,7 +80,8 @@ export function normalizeContextCommands(value: unknown): BotContextCommandMetad
     if (entry.description != null && typeof entry.description !== 'string') return null;
     const description = String(entry.description ?? '').trim();
     if (description.length > 100) return null;
-    out.push({ name, type: entry.type, description });
+    if (entry.permission != null && !isCommandPermission(entry.permission)) return null;
+    out.push({ name, type: entry.type, description, ...(entry.permission != null ? { permission: entry.permission } : {}) });
   }
   return out;
 }

@@ -12,7 +12,7 @@ import { authMiddleware} from '../middleware/auth';
 import { botAuthMiddleware, type BotAuthedRequest } from '../middleware/botAuth';
 import { limits } from '../middleware/rateLimit';
 import { resolvePermissions, hasPermission, PERMS } from '../lib/permissions';
-import { normalizeContextCommands, normalizeSlashCommands, readPersistedCommandArray } from '../lib/botCommands';
+import { mayUseCommand, normalizeContextCommands, normalizeSlashCommands, readPersistedCommandArray } from '../lib/botCommands';
 import { replyToInvocation } from '../lib/botInteractionReply';
 import { machineContentRefused } from '../lib/messageContentPolicy';
 import type { HandlerServer } from '../socket/handler-contracts';
@@ -89,7 +89,7 @@ router.get('/commands', authMiddleware, async (req, res) => {
   for (const bot of bots) {
     for (const command of readPersistedCommandArray(bot.slashCommands)) {
       const normalized = normalizeSlashCommands([command]);
-      if (!normalized?.length) continue;
+      if (!normalized?.length || !mayUseCommand(perms, command)) continue;
       commands.push({ ...normalized[0], botId: bot._id, botName: bot.username });
     }
   }

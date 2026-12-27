@@ -1,3 +1,4 @@
+import { PERMS } from '../lib/permissionMaskInvariant';
 import express from 'express';
 import request from 'supertest';
 
@@ -45,7 +46,7 @@ jest.mock('../middleware/rateLimit', () => ({
 jest.mock('../lib/permissions', () => ({
   resolvePermissions: (...args: unknown[]) => mockResolvePermissions(...args),
   hasPermission: (actual: number, required: number) => (actual & required) === required,
-  PERMS: { MANAGE_SERVER: 1, ADMIN: 2, USE_BOT_COMMANDS: 4 },
+  PERMS: jest.requireActual('../lib/permissionMaskInvariant').PERMS,
 }));
 jest.mock('uuid', () => ({ v4: () => 'message-1' }));
 
@@ -59,7 +60,7 @@ app.use('/api/webhooks', botsRouter);
 describe('bot command self-service and webhook target boundaries', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockResolvePermissions.mockResolvedValue(4);
+    mockResolvePermissions.mockResolvedValue(PERMS.USE_BOT_COMMANDS);
     mockBots.updateByIdAndServer.mockResolvedValue({ updated: 1 });
     mockBots.findInstalledForServer.mockResolvedValue([]);
   });

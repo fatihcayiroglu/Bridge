@@ -461,6 +461,15 @@ describe('BridgeBot', () => {
     expect(body.commands).toEqual([{ name: 'User info', type: 'USER_COMMAND', description: '' }]);
   });
 
+  it('yönetici komutunun izni iki kayıtta da sunucuya gider', async () => {
+    bot.command('ban', { permission: 'BAN_MEMBERS', handler: async () => {} });
+    bot.contextCommand('Ban', 'USER_COMMAND', async () => {}, { permission: 'BAN_MEMBERS' });
+    await bot.registerSlashCommands();
+    await bot.registerContextCommands();
+    const sent = mockFetch.mock.calls.map(call => JSON.parse(call[1].body).commands[0].permission);
+    expect(sent).toEqual(['BAN_MEMBERS', 'BAN_MEMBERS']);
+  });
+
   it('server canonical message:new olayı kayıtlı slash handlerını tetikler', async () => {
     // Typed parameter: `jest.fn(async () => {})` records calls as `[]`, so reading the
     // context below did not compile and this suite ran 0 tests (found in Final21 Phase 14).

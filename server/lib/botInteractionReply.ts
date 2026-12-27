@@ -30,8 +30,8 @@ import { machineContentRefused } from './messageContentPolicy';
 import { invalidateChannelMessages } from './messageCache';
 import { cache } from './redisAdapter';
 import type { HandlerServer } from '../socket/handler-contracts';
-import { hasPermission, PERMS, resolvePermissions } from './permissions';
-import { readPersistedCommandArray } from './botCommands';
+import { resolvePermissions } from './permissions';
+import { mayUseCommand, readPersistedCommandArray } from './botCommands';
 import { readGrantedBotScopes, type BotScope } from './botScopes';
 
 /** How long after the invocation a bot may still answer it. */
@@ -85,9 +85,9 @@ export async function replyToInvocation(
 
   // It must be an invocation of THIS bot's command.
   const name = invokedCommandName(invocation.content);
-  const owns = name !== null && readPersistedCommandArray(bot.slashCommands)
-    .some((command) => String((command as { name?: unknown }).name ?? '').toLowerCase() === name);
-  if (!owns) return { ok: false, status: 403, error: 'not_invoked' };
+  const command = name === null ? undefined : readPersistedCommandArray(bot.slashCommands)
+    .find((entry) => String(entry.name ?? '').toLowerCase() === name);
+  if (!command) return { ok: false, status: 403, error: 'not_invoked' };
   // PostgreSQL returns BIGINT as a string; `Number.isFinite("…")` is false. The live
   // probe caught this: every fresh invocation was refused as expired.
   const invokedAt = Number(invocation.createdAt);
@@ -103,7 +103,7 @@ export async function replyToInvocation(
   // The invoker must have been entitled to invoke bots in that channel — the same
   // rule that decides whether the invocation was delivered at all.
   const invokerPerms = await resolvePermissions(String(invocation.userId ?? ''), serverId, channelId).catch(() => 0);
-  if (!hasPermission(invokerPerms, PERMS.USE_BOT_COMMANDS)) return { ok: false, status: 403, error: 'not_invoked' };
+  if (!mayUseCommand(invokerPerms, command)) return { ok: false, status: 403, error: 'not_invoked' };
 
   const channel = await Channels.findById(channelId) as { _id: string; serverId?: string } | null;
   if (!channel || String(channel.serverId) !== serverId) return { ok: false, status: 404, error: 'Channel not found' };

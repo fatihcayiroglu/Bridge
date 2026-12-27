@@ -167,6 +167,8 @@ export interface CommandDefinition {
   name:        string;
   description: string;
   usage:       string;
+  /** Sunucunun komut için aradığı izin, ör. "BAN_MEMBERS". Verilmezse bot komutu kullanabilen herkes çağırır. */
+  permission?: string;
   handler:     (ctx: CommandContext) => Promise<void>;
 }
 
@@ -174,6 +176,8 @@ export interface CommandDefinition {
 export interface ContextCommandDefinition {
   name:    string;
   type:    'USER_COMMAND' | 'MESSAGE_COMMAND';
+  /** Sunucunun komut için aradığı izin, ör. "BAN_MEMBERS". */
+  permission?: string;
   handler: (ctx: ContextCommandContext) => Promise<void>;
 }
 
@@ -289,13 +293,14 @@ export class BridgeBot extends EventEmitter<BotEvents> {
   /**
    * Slash komut tanımla.
    * @param name    Komut adı (ör. "ping")
-   * @param options description, usage, handler
+   * @param options description, usage, permission, handler. Yönetici komutlarında `permission` verin:
+   *                bot çağıranın yetkisini bilmez, denetimi sunucu yapar.
    */
   command(
     name: string,
-    options: { description?: string; usage?: string; handler: CommandDefinition['handler'] },
+    options: { description?: string; usage?: string; permission?: string; handler: CommandDefinition['handler'] },
   ): this {
-    const { description = '', usage = '', handler } = options;
+    const { description = '', usage = '', permission, handler } = options;
     if (typeof handler !== 'function')
       throw new Error(`[BridgeBot] command handler fonksiyon olmalı: /${name}`);
     // Yinelenen kayit SESSIZCE UZERINE YAZIYORDU. Bir bot cerçevesinde ayni
@@ -306,7 +311,7 @@ export class BridgeBot extends EventEmitter<BotEvents> {
     if (this._commands.has(key)) {
       throw new Error(`[BridgeBot] komut zaten kayitli: /${name}`);
     }
-    this._commands.set(key, { name, description, usage, handler });
+    this._commands.set(key, { name, description, usage, permission, handler });
     this._log(`Komut kaydedildi: /${name}`);
     return this;
   }
@@ -317,6 +322,7 @@ export class BridgeBot extends EventEmitter<BotEvents> {
       name: c.name.toLowerCase(),
       description: c.description,
       usage: c.usage,
+      ...(c.permission ? { permission: c.permission } : {}),
     }));
     await this._api('PATCH', '/api/v1/bots/me/slash-commands', { commands });
     this._log(`${commands.length} slash command sunucuya kaydedildi`);
@@ -334,12 +340,13 @@ export class BridgeBot extends EventEmitter<BotEvents> {
     name: string,
     type: ContextCommandDefinition['type'],
     handler: ContextCommandDefinition['handler'],
+    options: { permission?: string } = {},
   ): this {
     if (!['USER_COMMAND', 'MESSAGE_COMMAND'].includes(type))
       throw new Error(`[BridgeBot] Geçersiz context command tipi: ${type}`);
     if (typeof handler !== 'function')
       throw new Error(`[BridgeBot] context command handler fonksiyon olmalı: ${name}`);
-    this._contextCommands.set(name, { name, type, handler });
+    this._contextCommands.set(name, { name, type, handler, permission: options.permission });
     this._log(`Context command kaydedildi: ${name} (${type})`);
     return this;
   }
@@ -351,6 +358,7 @@ export class BridgeBot extends EventEmitter<BotEvents> {
       name: c.name,
       type: c.type,
       description: '',
+      ...(c.permission ? { permission: c.permission } : {}),
     }));
     await this._api('PATCH', '/api/v1/bots/me/context-commands', { commands });
     this._log(`${commands.length} context command sunucuya kaydedildi`);

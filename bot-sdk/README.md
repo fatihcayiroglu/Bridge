@@ -62,6 +62,20 @@ bot.command('yardim', {
 // connect() registered slash metadata'yı /api/v1/bots/me/slash-commands'e yazar.
 ```
 
+### Yönetici komutları
+
+Bot, komutu çağıranın yetkisini bilmez. Yetki isteyen komutta `permission` verin (ör. `BAN_MEMBERS`, `KICK_MEMBERS`,
+`MANAGE_MESSAGES`): izni olmayanın çağrısını sunucu bota hiç iletmez ve komutu listesinde göstermez. Bilinmeyen bir
+izin adı kayıtta reddedilir.
+
+```js
+bot.command('sustur', {
+  description: 'Üyeyi sustur',
+  permission: 'TIMEOUT_MEMBERS',
+  handler: async ctx => { /* … */ },
+});
+```
+
 ### Context Menu (Sağ-tık)
 
 ```js
@@ -296,6 +310,7 @@ bot.on('ready', info => console.log(`✅ ${info.username} hazır`));
 
 bot.command('uyar', {
   description: 'Kullanıcıya uyarı ver',
+  permission: 'TIMEOUT_MEMBERS',
   handler: async ctx => {
     const id  = ctx.args[0]?.replace(/[<@>]/g, '');
     const seb = ctx.args.slice(1).join(' ') || 'Sebep yok';

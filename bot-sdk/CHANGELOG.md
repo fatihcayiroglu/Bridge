@@ -5,6 +5,14 @@ Versiyonlama [Semantic Versioning](https://semver.org/) kurallarını izler.
 
 ---
 
+## [Unreleased]
+
+### Eklendi
+- `command(…, { permission })` ve `contextCommand(…, { permission })` — komutun gerektirdiği sunucu izni
+  (ör. `BAN_MEMBERS`). Denetimi sunucu yapar; izni olmayanın çağrısı bota ulaşmaz.
+
+---
+
 ## [2.1.0] — 2026-09-17
 
 ### Eklendi

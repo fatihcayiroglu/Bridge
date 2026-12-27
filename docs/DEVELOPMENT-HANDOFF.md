@@ -45,7 +45,11 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
 - **Not explained**: "several people pair at the same time" hung once in Firefox. Its waits now end after 15 s and name the place.
 - New: `administration-roles.spec.ts`, roles of the platform through the browser, the server and the database.
 - Firefox does not start on this Mac: what concerns it is proven only by CI.
-- Register: D9 and D10-02 to D10-07 assessed. Next: D10-08.
+- **Commands of bots**: everybody who might use bots could call every command, also `/ban`, and the bot is not told who may. A command can now name the permission it asks for
+  (`permission: 'BAN_MEMBERS'`, also in the bot SDK); the server neither delivers nor lists it to anybody else. A command without one works as before,
+  so bots that are out there have to add it. `e2e/tests/bot-command-permission.spec.ts`.
+- `npm ci` in a workspace folder such as `bot-sdk/` empties the `node_modules` of the top: run it at the top only.
+- Register: D9 and D10-02 to D10-13 assessed. Next: D10-14.
 
 ## Batch of 2026-12-27, second (Apple M2): why CI was red, telephones with a notch, questions before removing (directive 38)
 

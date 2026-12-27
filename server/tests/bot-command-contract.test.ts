@@ -29,6 +29,8 @@ import request from 'supertest';
 import db from '../db/loader';
 import botsRouter from '../routes/bots';
 import { Bots } from '../db/repositories';
+import { resolvePermissions } from '../lib/permissions';
+import { PERMS } from '../lib/permissionMaskInvariant';
 import { normalizeContextCommands, normalizeSlashCommands } from '../lib/botCommands';
 
 const SERVER = 'server-bot-contract';
@@ -88,6 +90,15 @@ describe('bot token self-service and slash discovery', () => {
     expect(saved?.slashCommands).toEqual([{ name: 'help', description: 'Help', usage: '/help [topic]' }]);
   });
 
+  test('a command that asks for a permission is listed only for who has it', async () => {
+    await db.bots.update({ _id: 'bot-owned' }, { $set: { slashCommands: [{ name: 'ping' }, { name: 'ban', permission: 'BAN_MEMBERS' }] } });
+    const list = async () => (await request(app()).get(`/api/bots/commands?serverId=${SERVER}`).set('x-test-user', USER))
+      .body.commands.map((c: { name: string }) => c.name);
+    expect(await list()).toEqual(['ping']);
+    (resolvePermissions as jest.Mock).mockResolvedValueOnce(USE_BOT_COMMANDS | PERMS.BAN_MEMBERS);
+    expect(await list()).toEqual(['ping', 'ban']);
+  });
+
   test('command discovery includes direct server bots and linked installed bots, not inactive bots', async () => {
     await db.bots.insert({
       _id: 'portable', serverId: 'home', ownerId: USER, username: 'Portable', tokenHash: 'h2', active: true,
@@ -111,6 +122,15 @@ describe('bot command metadata validators', () => {
     expect(normalizeSlashCommands([{ name: 'Bad Name' }])).toBeNull();
     expect(normalizeSlashCommands([{ name: 'x', description: 7 }])).toBeNull();
     expect(normalizeSlashCommands(Array.from({ length: 101 }, (_, i) => ({ name: `x${i}` })))).toBeNull();
+  });
+
+  test('only a permission that exists can be asked for', () => {
+    expect(normalizeSlashCommands([{ name: 'ban', permission: 'BAN_MEMBERS' }]))
+      .toEqual([{ name: 'ban', description: '', usage: '', permission: 'BAN_MEMBERS' }]);
+    for (const permission of ['', 'EVERYTHING', 'toString', 32]) {
+      expect(normalizeSlashCommands([{ name: 'ban', permission }])).toBeNull();
+      expect(normalizeContextCommands([{ name: 'Ban', type: 'USER_COMMAND', permission }])).toBeNull();
+    }
   });
 
   test('context validation is strict and duplicate-safe', () => {
