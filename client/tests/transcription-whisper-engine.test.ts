@@ -16,6 +16,8 @@ class FakeCache {
   rows = new Map<string, Response>();
   async match(url: string) { const r = this.rows.get(url); return r ? r.clone() : undefined; }
   async put(url: string, res: Response) { this.rows.set(url, res); }
+  async keys() { return [...this.rows.keys()].map((url) => ({ url })); }
+  async delete(url: string) { return this.rows.delete(url); }
 }
 class FakeCaches {
   store = new Map<string, FakeCache>();
@@ -155,6 +157,8 @@ describe('WhisperTinyEngine download', () => {
   it('downloads only this server\'s files, verifies them, reports progress and stores them', async () => {
     const s = setup();
     await s.caches.open(`${CACHE_PREFIX}old-revision`);
+    // A file this revision had before and no longer uses.
+    await (await s.caches.open(`${CACHE_PREFIX}rev1`)).put(`${BASE}models/whisper-tiny/onnx/encoder_model_quantized.onnx`, new Response('old'));
     const progress: number[] = [];
     await s.engine.download((p) => { progress.push(p.loadedBytes); expect(p.totalBytes).toBe(6); }, new AbortController().signal);
     expect(s.engine.status()).toBe('ready');
@@ -163,6 +167,7 @@ describe('WhisperTinyEngine download', () => {
     expect(progress.at(-1)).toBe(6);
     expect(await s.caches.keys()).toEqual([`${CACHE_PREFIX}rev1`]);
     const stored = await (await s.caches.open(`${CACHE_PREFIX}rev1`)).match(`${BASE}ort/ort-wasm-simd-threaded.wasm`);
+    expect(await (await s.caches.open(`${CACHE_PREFIX}rev1`)).match(`${BASE}models/whisper-tiny/onnx/encoder_model_quantized.onnx`)).toBeUndefined();
     expect(stored!.headers.get('content-type')).toBe('application/wasm');
     expect(stored!.headers.get('content-length')).toBe('4');
   });

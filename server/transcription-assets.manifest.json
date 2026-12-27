@@ -16,7 +16,7 @@
     { "path": "models/whisper-tiny/added_tokens.json", "size": 34604, "sha256": "9715fd2243b6f06a5858b5e32950d2853f73dd5bc201aafcf76f5082a2d8acd1", "source": "hf" },
     { "path": "models/whisper-tiny/normalizer.json", "size": 52666, "sha256": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd", "source": "hf" },
     { "path": "models/whisper-tiny/vocab.json", "size": 1036584, "sha256": "50d6a919f0a0601d56a04eb583c780d18553aa388254ba3158eb6a00f13e2c1a", "source": "hf" },
-    { "path": "models/whisper-tiny/onnx/encoder_model_quantized.onnx", "size": 10124990, "sha256": "2af4a414ca47aa30f61246017e5fe82b0a8d229281d1255ba666a2a7f6b84d19", "source": "hf" },
+    { "path": "models/whisper-tiny/onnx/encoder_model_q4.onnx", "size": 9020667, "sha256": "45a55cedf1ff46606520f5938ed40c94bd4f6b38beb2a646eed8636225342488", "source": "hf" },
     { "path": "models/whisper-tiny/onnx/decoder_model_merged_quantized.onnx", "size": 30719241, "sha256": "25e807a962b6349356d0ea5d0dfe530b7e5bf0e2a484aeca0359d03143faddd3", "source": "hf" },
     { "path": "ort/ort-wasm-simd-threaded.wasm", "size": 14264838, "sha256": "06ba057753da3847e4c24f02d91ab133455b0817c69a44993a9a53a2146df9e3", "source": "npm:onnxruntime-web@1.31.0-dev.20260914-8d85527a0:package/dist/ort-wasm-simd-threaded.wasm" }
   ]

@@ -96,6 +96,8 @@
      kenarları nötr kalsın). Bileşenlerde `#000` dağıtmak yerine niyet
      isimlendirilir — VoicePanel `.sfu-tile` ve DmCallPanel uzak video. */
   --surface-video: #000;
+  --text-on-video: #fff;
+  --text-on-video-muted: #d6d6d6;
   --online:   #2ecc9a;
   --text-on-solid: #ffffff;
   /* A QR code is dark on white in every theme: cameras look for that. */

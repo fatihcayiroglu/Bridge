@@ -1210,10 +1210,6 @@
       bind:active={spatialActive}
     />
 
-    {#await import('./voice/transcription/LiveCaptions.svelte') then mod}
-      <mod.default streams={remoteAudioStreams} userIdFor={(key) => peerForSocket(key)?.id} nameFor={displayNameForUser} />
-    {/await}
-
     <!-- Remote audio playback has a concrete DOM owner. -->
     <div class="remote-audio-host" aria-hidden="true">
       {#each [...remoteAudioStreams.entries()] as [socketId, stream] (socketId)}
@@ -1279,6 +1275,13 @@
       </div>
     {/if}
   </div>
+
+  <!-- Between the people and the controls, so that it covers neither. It ends with the visit to the room. -->
+  {#if inVoice}
+    {#await import('./voice/transcription/LiveCaptions.svelte') then mod}
+      <mod.default streams={remoteAudioStreams} userIdFor={(key) => peerForSocket(key)?.id} nameFor={displayNameForUser} />
+    {/await}
+  {/if}
 
   <!-- Canonical voice control dock -->
   <div class="vc-dock-wrap">
@@ -1558,6 +1561,7 @@
   .voice-stage-header {
     min-height: 66px;
     padding: 10px clamp(14px, 2vw, 24px);
+    container-type: inline-size;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1605,7 +1609,7 @@
   .voice-stage-content {
     position: relative; flex: 1; min-height: 0;
     display: flex; flex-direction: column;
-    overflow: hidden;
+    overflow: hidden auto;
   }
   .voice-empty {
     position: absolute; inset: 0;
@@ -1639,6 +1643,7 @@
     display: flex; justify-content: center;
   }
   .vc-controls {
+    max-width: 100%;
     min-height: 62px;
     display: flex; align-items: center; gap: 6px;
     padding: 7px;
@@ -1649,7 +1654,7 @@
   }
 
   .vc-btn {
-    min-width: 58px; min-height: 48px; padding: 5px 8px;
+    flex: 0 1 58px; min-width: 40px; min-height: 48px; padding: 5px 4px;
     border: 1px solid transparent;
     border-radius: var(--radius-control);
     background: transparent;
@@ -1677,13 +1682,13 @@
   }
 
   .voice-peers {
-    flex: 1;
+    /* Never lower than the people in it: what comes after is scrolled to and does not lie over them. */
+    flex: 1 0 auto;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     align-content: start;
     gap: 10px;
     padding: clamp(16px, 2.5vw, 30px);
-    overflow-y: auto;
   }
 
   .voice-peer {
@@ -1799,7 +1804,6 @@
     display: grid;
     gap: 10px;
     padding: clamp(16px, 2.5vw, 30px);
-    overflow-y: auto;
   }
   .sfu-tile {
     position: relative;
@@ -1969,6 +1973,23 @@
   .ptt-paused-icon { display: inline-grid; place-items: center; width: 16px; height: 16px; }
   .ptt-paused-icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 
+  /* The stage can be narrow in a wide window: there are channels on one side of it and members on the other. */
+  @container (max-width: 520px) {
+    .voice-stage-eyebrow { display: none; }
+    .voice-check-trigger { width: 34px; padding: 0; justify-content: center; font-size: 0; }
+    .voice-check-trigger svg { width: 17px; height: 17px; }
+    .voice-quality { padding-inline: 8px; }
+  }
+  /* A phone on its side: the controls first, then the people. */
+  @media (max-height: 480px) {
+    .voice-view { min-height: 232px; }
+    .voice-stage-header { min-height: 44px; padding-block: 4px; }
+    .voice-stage-mark { display: none; }
+    .vc-dock-wrap { padding: 0 8px 6px; }
+    .vc-controls { min-height: 50px; padding: 3px; }
+    .vc-btn { min-height: 42px; }
+  }
+
   @media (max-width: 720px) {
     .screen-share-view.ss-mini {
       bottom: calc(12px + env(safe-area-inset-bottom) + 60px);
@@ -1986,10 +2007,9 @@
     .voice-check-trigger svg { width: 17px; height: 17px; }
     .voice-connection { min-height: 26px; padding: 0 8px; font-size: var(--type-caption); }
     .voice-peers { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); padding: 14px; }
-    .voice-peer { min-height: 132px; }
-    .peer-volume { min-height: 40px; grid-template-columns: auto minmax(56px, 1fr) 38px; }
+    .voice-peer { width: auto; min-height: 132px; }
+    .peer-volume { min-height: 40px; grid-template-columns: auto minmax(36px, 1fr) 32px; gap: 4px; }
     .peer-volume input { min-height: 32px; touch-action: manipulation; }
-    .peer-volume output { min-width: 38px; }
     .vc-dock-wrap { padding: 0 8px 8px; }
     .vc-controls { width: 100%; justify-content: center; min-height: 56px; padding: 5px; }
     .vc-btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding-inline: 4px; }

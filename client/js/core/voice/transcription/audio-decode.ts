@@ -25,6 +25,21 @@ export function resampleLinear(input: Float32Array, fromRate: number, toRate = T
   const length = Math.max(1, Math.round((input.length * toRate) / fromRate));
   const out = new Float32Array(length);
   const step = fromRate / toRate;
+  if (step > 1) {
+    // Fewer samples: each is a mean of those around it. Taking single ones would fold the hiss above 8 kHz into the voice.
+    for (let i = 0; i < length; i += 1) {
+      const pos = i * step;
+      let sum = 0;
+      let weights = 0;
+      for (let j = Math.max(0, Math.ceil(pos - step)); j <= Math.min(input.length - 1, Math.floor(pos + step)); j += 1) {
+        const weight = 1 - Math.abs(j - pos) / step;
+        sum += input[j] * weight;
+        weights += weight;
+      }
+      out[i] = weights > 0 ? sum / weights : input[Math.min(input.length - 1, Math.round(pos))];
+    }
+    return out;
+  }
   for (let i = 0; i < length; i += 1) {
     const pos = i * step;
     const i0 = Math.min(input.length - 1, Math.floor(pos));

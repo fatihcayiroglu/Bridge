@@ -11,47 +11,67 @@ const loud = (n = STEP) => new Float32Array(n).fill(0.2);
 const quiet = (n = STEP) => new Float32Array(n);
 const settle = async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve(); };
 
-/** Feeds blocks of 0.2 s: `L` loud, `.` quiet. */
-function say(pieces: SpeechPieces, pattern: string, from = 0): number {
-  let now = from;
-  for (const c of pattern) { now += 200; pieces.push(c === 'L' ? loud() : quiet(), now); }
-  return now;
+/** Feeds blocks of 0.2 s: `L` loud, `s` soft, `n` noise, `.` quiet. */
+const LEVEL: Record<string, number> = { L: 0.2, s: 0.006, n: 0.02, '.': 0 };
+function say(pieces: SpeechPieces, pattern: string): void {
+  for (const c of pattern) pieces.push(new Float32Array(STEP).fill(LEVEL[c]));
+}
+function cutter() {
+  const got: Float32Array[] = [];
+  return { got, pieces: new SpeechPieces((p) => got.push(p)), seconds: () => got.map((p) => p.length / 16_000) };
 }
 
 describe('SpeechPieces', () => {
   it('cuts at a pause and keeps a little from before the first word', () => {
-    const got: Float32Array[] = [];
-    const pieces = new SpeechPieces((p) => got.push(p));
-    pieces.push(new Float32Array(0), 0);
-    const now = say(pieces, '.....LLLLL....');
+    const { got, pieces } = cutter();
+    pieces.push(new Float32Array(0));
+    say(pieces, '.....LLLLL.....');
     expect(got).toHaveLength(1);
-    expect([...got[0].slice(0, STEP)].every((v) => v === 0)).toBe(true);
+    expect(got[0].findIndex((v) => v > 0)).toBe(16_000 * 0.3);
     expect(got[0].filter((v) => v > 0)).toHaveLength(5 * STEP);
-    expect(got[0].length).toBe((2 + 5 + 3) * STEP);
-    say(pieces, 'LLLL....', now);
+    say(pieces, 'LLLL.....');
     expect(got).toHaveLength(2);
   });
 
-  it('leaves silence and a click out', () => {
-    const got: Float32Array[] = [];
-    const pieces = new SpeechPieces((p) => got.push(p));
-    pieces.push(quiet(), 0);
-    pieces.push(loud(800), 50);
-    pieces.push(quiet(800), 100);
-    pieces.push(quiet(800), 450);
-    pieces.stop();
-    expect(got).toEqual([]);
+  it('does not tear a sentence apart at a breath, and waits less for a pause the longer it gets', () => {
+    const { pieces, seconds } = cutter();
+    say(pieces, 'LLL...LLL.....');
+    expect(seconds()).toHaveLength(1);
+    say(pieces, `${'L'.repeat(32)}..`);
+    expect(seconds()).toHaveLength(2);
   });
 
-  it('writes down somebody who does not pause in parts, with a short last word, and the rest when they leave', () => {
-    const got: Float32Array[] = [];
-    const pieces = new SpeechPieces((p) => got.push(p));
-    const now = say(pieces, `${'L'.repeat(LONGEST / STEP)}L..`);
-    say(pieces, '.', now);
-    expect(got.map((p) => p.length)).toEqual([LONGEST, 4 * STEP]);
-    say(pieces, 'LLLLL', now + 2000);
+  it('hears a soft voice, but neither silence, a click nor a steady noise', () => {
+    const soft = cutter();
+    say(soft.pieces, '.....ssssss.....');
+    expect(soft.got).toHaveLength(1);
+    const nothing = cutter();
+    say(nothing.pieces, '......');
+    nothing.pieces.push(loud(1600));
+    say(nothing.pieces, '......');
+    nothing.pieces.stop();
+    expect(nothing.got).toEqual([]);
+    // A fan: taken for a voice at first, and no longer once it is known.
+    const fan = cutter();
+    say(fan.pieces, 'n'.repeat(300));
+    const before = fan.got.length;
+    say(fan.pieces, 'n'.repeat(300));
+    expect(fan.got).toHaveLength(before);
+    say(fan.pieces, 'LLLLnnnnn');
+    expect(fan.got).toHaveLength(before + 1);
+  });
+
+  it('writes down somebody who does not pause in parts, cut where they were quietest, and the rest when they leave', () => {
+    const { got, pieces, seconds } = cutter();
+    say(pieces, `${'L'.repeat(40)}.${'L'.repeat(9)}`);
+    expect(seconds()).toEqual([8.2]);
+    expect(got[0].length).toBeLessThan(LONGEST);
     pieces.stop();
-    expect(got).toHaveLength(3);
+    expect(seconds()).toEqual([8.2, 1.8]);
+    pieces.stop();
+    expect(got).toHaveLength(2);
+    // Nothing is written down twice: the parts are as long as what was said.
+    expect(got.reduce((n, p) => n + p.length, 0)).toBe(50 * STEP);
   });
 });
 
@@ -59,25 +79,27 @@ it('drops what a model says about silence', () => {
   expect(['[BLANK_AUDIO]', '(müzik)', ' ♪ ♪ ', '...', ''].map(spokenText)).toEqual(['', '', '', '', '']);
   expect(spokenText(' Merhaba  [gürültü] dünya. ')).toBe('Merhaba dünya.');
   expect(spokenText('こんにちは')).toBe('こんにちは');
+  expect(spokenText(`Dil${'-T'.repeat(90)} bitti`)).toBe('Dil-T bitti');
+  expect(spokenText('ha ha ha, evet evet')).toBe('ha ha ha, evet evet');
 });
 
 /** Somebody whose sound the test makes. */
 function ears() {
   const heard = new Map<MediaStream, (pcm: Float32Array) => void>();
   const stopped: MediaStream[] = [];
-  let now = 0;
   const listen: Listen = (stream, on) => { heard.set(stream, on); return { stop: () => { stopped.push(stream); } }; };
-  const speak = (stream: MediaStream, pattern = 'LLLLL....') => { for (const c of pattern) { now += 200; heard.get(stream)!(c === 'L' ? loud() : quiet()); } };
-  return { listen, speak, stopped, heard, now: () => now };
+  const speak = (stream: MediaStream, pattern = 'LLLLL.....') => { for (const c of pattern) heard.get(stream)!(c === 'L' ? loud() : quiet()); };
+  return { listen, speak, stopped, heard };
 }
 const stream = (id: string) => ({ id }) as unknown as MediaStream;
 
 function captioner(caption: (pcm: Float32Array, language: string) => Promise<string>) {
   const ear = ears();
+  const ended = vi.fn();
   let shown: Caption[] = [];
   let behind = false;
-  const live = new LiveCaptions({ service: { caption }, language: () => 'tr', listen: ear.listen, now: ear.now, changed: (c, b) => { shown = c; behind = b; } });
-  return { live, ear, shown: () => shown.map((c) => `${c.name}: ${c.text}`), behind: () => behind };
+  const live = new LiveCaptions({ service: { caption, endCaptions: ended }, language: () => 'tr', listen: ear.listen, changed: (c, b) => { shown = c; behind = b; } });
+  return { live, ear, shown: () => shown.map((c) => `${c.name}: ${c.text}`), behind: () => behind, ended };
 }
 
 describe('LiveCaptions', () => {
@@ -159,15 +181,53 @@ describe('LiveCaptions', () => {
 
   it('shows nothing after it ended', async () => {
     let let_go: (text: string) => void = () => {};
-    const { live, ear, shown } = captioner(() => new Promise((resolve) => { let_go = resolve; }));
+    const { live, ear, shown, ended } = captioner(() => new Promise((resolve) => { let_go = resolve; }));
     live.follow(people);
     ear.speak(ada, 'LLLLL');
     ear.speak(ben);
     live.stop();
+    expect(ended).toHaveBeenCalledOnce();
     let_go('geç');
     await settle();
     expect(shown()).toEqual([]);
   });
+});
+
+it('keeps everybody\'s words apart when they speak at the same time', async () => {
+  const people = ['ada', 'ben', 'cem'].map((id) => ({ key: `s-${id}`, userId: id, name: id, stream: stream(id) }));
+  const level = [0.1, 0.2, 0.3];
+  const { live, ear, shown } = captioner(async (pcm) => `ses ${Math.max(...pcm.slice(0, 16_000)).toFixed(1)}`);
+  live.follow(people);
+  for (const c of 'LLLLLLLL.....') people.forEach((p, i) => ear.heard.get(p.stream)!(new Float32Array(STEP).fill(c === 'L' ? level[i] : 0)));
+  await settle();
+  expect(shown().sort()).toEqual(['ada: ses 0.1', 'ben: ses 0.2', 'cem: ses 0.3']);
+  live.stop();
+});
+
+it('writes down once what one person says over two streams, and again what they repeat', async () => {
+  const people = ['ada-1', 'ada-2'].map((key) => ({ key, userId: 'ada', name: 'ada', stream: stream(key) }));
+  const { live, ear, shown } = captioner(async () => 'evet');
+  live.follow(people);
+  ear.speak(people[0].stream);
+  await settle();
+  ear.speak(people[1].stream);
+  await settle();
+  expect(shown()).toEqual(['ada: evet']);
+  ear.speak(people[0].stream);
+  await settle();
+  expect(shown()).toEqual(['ada: evet', 'ada: evet']);
+  live.stop();
+});
+
+it('uses the name that became known after the sound had begun', async () => {
+  const sound = stream('late');
+  const { live, ear, shown } = captioner(async () => 'merhaba');
+  live.follow([{ key: 's-1', userId: 's-1', name: 's-1', stream: sound }]);
+  live.follow([{ key: 's-1', userId: 'ada', name: 'Ada', stream: sound }]);
+  ear.speak(sound);
+  await settle();
+  expect(shown()).toEqual(['Ada: merhaba']);
+  live.stop();
 });
 
 describe('listenTo', () => {
@@ -252,6 +312,23 @@ describe('captions and voice messages share the engine', () => {
     expect(await code(next)).toBe('engine_failed');
   });
 
+  it('lets go of the model when captions end, unless a voice message needs it', async () => {
+    const { s, asked, engine: e } = service();
+    e.rest = vi.fn();
+    const running = s.caption(pcm(), 'tr');
+    s.endCaptions();
+    expect(asked[0].signal.aborted).toBe(true);
+    expect(e.rest).toHaveBeenCalledOnce();
+    asked[0].fail(new Error('aborted'));
+    expect(await code(running)).toBe('cancelled');
+    const message = s.transcribe({ messageId: 'v2', pcm16k: pcm(), language: 'tr', isDirectMessage: false });
+    await settle();
+    s.endCaptions();
+    expect(e.rest).toHaveBeenCalledOnce();
+    asked[1].done('mesaj');
+    expect((await message).text).toBe('mesaj');
+  });
+
   it('asks for the same consent and ends with it', async () => {
     expect(await code(service('ready', false).s.caption(pcm(), 'tr'))).toBe('not_opted_in');
     expect(await code(service('absent').s.caption(pcm(), 'tr'))).toBe('engine_not_ready');
@@ -289,10 +366,7 @@ describe('the panel', () => {
     await fireEvent.click(getByTestId('live-captions-toggle'));
     await waitFor(() => expect(ear.heard.size).toBe(1));
     await fireEvent.change(getByTestId('live-captions-language'), { target: { value: 'de' } });
-    const real = Date.now;
-    let now = real();
-    Date.now = () => (now += 200);
-    try { ear.speak(voice); } finally { Date.now = real; }
+    ear.speak(voice);
     await waitFor(() => expect(asked).toHaveLength(1));
     expect(asked[0].language).toBe('de');
     asked[0].done('Guten Tag');

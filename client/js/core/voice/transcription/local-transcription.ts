@@ -26,6 +26,8 @@ export interface TranscriptionEngine {
   download(onProgress: (p: EngineDownloadProgress) => void, signal: AbortSignal): Promise<void>;
   /** Deletes every stored model byte for this engine. */
   remove(): Promise<void>;
+  /** Lets go of the memory the loaded model takes; the next piece loads it again. */
+  rest?(): void;
   /** 16 kHz mono PCM in, text out. Never receives a URL. */
   transcribe(pcm16k: Float32Array, language: string, signal: AbortSignal): Promise<string>;
 }
@@ -172,6 +174,12 @@ export class LocalTranscriptionService {
     } catch (error) {
       throw error instanceof TranscriptionError ? error : new TranscriptionError(ctl.signal.aborted ? 'cancelled' : 'engine_failed');
     } finally { if (this.live === making) this.live = null; }
+  }
+
+  /** Captions are off: what is being made ends, and nobody else needing the model it leaves the memory. */
+  endCaptions(): void {
+    this.liveControl?.abort();
+    if (!this.busy && this.waiting === 0) this.o.engine.rest?.();
   }
 
   /** Called when a voice message is deleted. */

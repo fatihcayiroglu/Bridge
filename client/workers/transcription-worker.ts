@@ -25,7 +25,9 @@ const handle = createWorkerHandler({
     ort.env.wasm.proxy = false;
   },
   async createPipeline() {
-    const asr = await pipeline('automatic-speech-recognition', 'whisper-tiny', { dtype: 'q8', device: 'wasm' });
+    // The 8-bit encoder of this model hears badly: 54 % of the words wrong in English and 73 % in Turkish against 22 %
+    // and 63 % with the 4-bit one, which is also smaller (docs/p7-p10-offline/LIVE-CAPTIONS-VALIDATION.md).
+    const asr = await pipeline('automatic-speech-recognition', 'whisper-tiny', { dtype: { encoder_model: 'q4', decoder_model_merged: 'q8' }, device: 'wasm' });
     return asr as unknown as AsrPipeline;
   },
 }, (reply) => self.postMessage(reply));
