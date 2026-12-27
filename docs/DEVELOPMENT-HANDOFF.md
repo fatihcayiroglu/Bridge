@@ -35,6 +35,23 @@ On macOS: `MN_PG_BIN=/opt/homebrew/opt/postgresql@18/bin` for `scripts/selfhost`
 `electron/`; tests that use a second loopback address fail there and pass in CI.
 The whole server suite in one process runs out of memory with 8 GB: `npx jest --maxWorkers=2 --workerIdleMemoryLimit=1200MB`.
 
+## Batch of 2026-12-27, late night (cloud): the owner's age policy, parental controls and regions
+
+- **Age policy** (owner, 2026-12-27; `server/lib/ageAssurance.ts`, migration 123): 13 and over, raised by
+  `BRIDGE_MIN_AGE` where a jurisdiction asks more. Sign-up asks a date of birth and keeps only the day of becoming
+  an adult. Teens: friends-only direct messages, no friend suggestions, no adult (nsfw) channels, no first contact
+  from adults or accounts of unknown age (refusals look like a block). Older accounts declare once
+  (`/api/account/age`, `client/js/core/AgePrompt.svelte`). `self_declared` is never verified age.
+- **Parental controls** (`server/lib/guardians.ts`, `routes/guardian.ts`, migration 124): a teen asks an adult
+  (two at most); the guardian's two locks hold on the server until 18; the guardian sees those two settings only.
+  A real PostgreSQL run found that simultaneous asks passed the limit: the teen's row is now locked before counting.
+- **Regions** (`docs/MULTI-REGION.md`): `DATABASE_URLS`, `db/postgres/primaryFinder.ts` (highest timeline wins,
+  old primaries fenced), `GET /api/health/regions`, `db/region-failover.ts`, `scripts/regionlab` (29 checks,
+  CI `region-evidence.yml`). A physical second region is an external blocker (D10-39-02/17/18 `physical`).
+- Local PostgreSQL 16 here: migration chain, rollback gate and SQL check pass; the pg suite passes file by file but
+  not in one run with Redis on this machine (13 files fail only after others; CI is the judge).
+- Tested here: server suite 15648, all pass but `game-engine` (needs the wasm build CI makes).
+
 ## Batch of 2026-12-27, night (cloud, the Duet that took over): two red phone jobs, and Bridge's sounds (directive 42)
 
 - **Red at `98df8003`, repaired in `3cd206d`**: Android lint (Typos) refused "signed in in a moment" in `pair_allowed`
