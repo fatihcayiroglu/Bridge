@@ -167,18 +167,22 @@ class StatsRepository {
   async getRetention(serverId: string): Promise<RetentionRow & { memberTotal: number }> {
     const now = Date.now();
     // A share of the members: whoever left is in neither number.
-    const still = `EXISTS (SELECT 1 FROM members n WHERE n."serverId"=messages."serverId" AND n."userId"=messages."userId" AND COALESCE(n.banned, FALSE)=FALSE)`;
-    const [dau, wau, mau, memberTotal] = await Promise.all([
-      pool.query<{ count: string }>(`SELECT COUNT(DISTINCT "userId") AS count FROM messages WHERE "serverId"=$1 AND "createdAt">=$2 AND ${still}`, [serverId, now - 86400_000]),
-      pool.query<{ count: string }>(`SELECT COUNT(DISTINCT "userId") AS count FROM messages WHERE "serverId"=$1 AND "createdAt">=$2 AND ${still}`, [serverId, now - 7 * 86400_000]),
-      pool.query<{ count: string }>(`SELECT COUNT(DISTINCT "userId") AS count FROM messages WHERE "serverId"=$1 AND "createdAt">=$2 AND ${still}`, [serverId, now - 30 * 86400_000]),
+    const [active, memberTotal] = await Promise.all([
+      pool.query<{ dau: string; wau: string; mau: string }>(
+        `SELECT COUNT(DISTINCT "userId") FILTER (WHERE "createdAt">=$2) AS dau,
+                COUNT(DISTINCT "userId") FILTER (WHERE "createdAt">=$3) AS wau,
+                COUNT(DISTINCT "userId") AS mau
+         FROM messages WHERE "serverId"=$1 AND "createdAt">=$4
+           AND EXISTS (SELECT 1 FROM members n WHERE n."serverId"=messages."serverId" AND n."userId"=messages."userId" AND COALESCE(n.banned, FALSE)=FALSE)`,
+        [serverId, now - 86400_000, now - 7 * 86400_000, now - 30 * 86400_000]
+      ),
       pool.query<{ count: string }>(`SELECT COUNT(*) AS count FROM members WHERE "serverId"=$1 AND COALESCE(banned, FALSE)=FALSE`, [serverId]),
     ]);
 
     return {
-      dau:         parseInt(dau.rows[0]?.count  ?? '0', 10),
-      wau:         parseInt(wau.rows[0]?.count  ?? '0', 10),
-      mau:         parseInt(mau.rows[0]?.count  ?? '0', 10),
+      dau:         parseInt(active.rows[0]?.dau ?? '0', 10),
+      wau:         parseInt(active.rows[0]?.wau ?? '0', 10),
+      mau:         parseInt(active.rows[0]?.mau ?? '0', 10),
       memberTotal: parseInt(memberTotal.rows[0]?.count ?? '0', 10),
     };
   }

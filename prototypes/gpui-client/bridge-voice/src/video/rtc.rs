@@ -232,6 +232,27 @@ pub(crate) fn spawn_video_sender(
     })
 }
 
+/// What is done with a picture that has arrived.
+#[derive(Debug, PartialEq, Eq)]
+enum Next {
+    Decode,
+    Skip,
+    AskForWhole,
+}
+
+/// A picture is made from the one before it: after a pause only a whole one can be read, and it is asked for
+/// once somebody looks again, not while nobody does.
+fn next(wanted: bool, keyed: &mut bool, is_key: bool) -> Next {
+    if !wanted {
+        *keyed = false;
+        return Next::Skip;
+    }
+    match *keyed || is_key {
+        true => Next::Decode,
+        false => Next::AskForWhole,
+    }
+}
+
 /// Receive one remote track of pictures until it ends or the session stops.
 pub(crate) async fn receive_video(
     track: Arc<TrackRemote>,
@@ -263,9 +284,13 @@ pub(crate) async fn receive_video(
                 let mut keyed = false;
                 while let Ok((data, arrived)) = rx.recv() {
                     let is_key = is_key(codec, &data);
-                    if !keyed && !is_key {
-                        need_keyframe.store(true, Ordering::Release);
-                        continue;
+                    match next(sink.wants(&producer), &mut keyed, is_key) {
+                        Next::Decode => {}
+                        Next::Skip => continue,
+                        Next::AskForWhole => {
+                            need_keyframe.store(true, Ordering::Release);
+                            continue;
+                        }
                     }
                     let began = Instant::now();
                     match dec.decode(&data, arrived) {
@@ -367,5 +392,26 @@ pub(crate) async fn receive_video(
         if frames.ask(now) {
             need_keyframe.store(true, Ordering::Release);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_nobody_sees_is_not_decoded_and_comes_back_with_a_whole_picture() {
+        let mut keyed = false;
+        assert_eq!(next(true, &mut keyed, false), Next::AskForWhole);
+        assert_eq!(next(true, &mut keyed, true), Next::Decode);
+        keyed = true;
+        assert_eq!(next(true, &mut keyed, false), Next::Decode);
+        // Hidden: neither work nor questions, also for a whole one.
+        for is_key in [false, true, false] {
+            assert_eq!(next(false, &mut keyed, is_key), Next::Skip);
+        }
+        // Seen again: what follows a gap would be read as rubbish.
+        assert_eq!(next(true, &mut keyed, false), Next::AskForWhole);
+        assert_eq!(next(true, &mut keyed, true), Next::Decode);
     }
 }

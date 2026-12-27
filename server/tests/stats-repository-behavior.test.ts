@@ -82,19 +82,19 @@ describe('StatsRepository PostgreSQL behavior', () => {
     expect(query.mock.calls[1][1]).toEqual(['s1', 5678, 'UTC']);
   });
 
-  it('returns retention counts and excludes banned rows from the membership denominator', async () => {
+  it('returns retention counts and excludes banned rows from the numbers and from the membership denominator', async () => {
     query
-      .mockResolvedValueOnce({ rows: [{ count: '2' }] })
-      .mockResolvedValueOnce({ rows: [{ count: '7' }] })
-      .mockResolvedValueOnce({ rows: [{ count: '13' }] })
+      .mockResolvedValueOnce({ rows: [{ dau: '2', wau: '7', mau: '13' }] })
       .mockResolvedValueOnce({ rows: [{ count: '21' }] });
 
     await expect(Stats.getRetention('s1')).resolves.toEqual({ dau: 2, wau: 7, mau: 13, memberTotal: 21 });
-    expect(query.mock.calls[3][0]).toContain('COALESCE(banned, FALSE)=FALSE');
-    for (const idx of [0, 1, 2]) {
-      expect(query.mock.calls[idx][1][0]).toBe('s1');
-      expect(Number.isSafeInteger(query.mock.calls[idx][1][1])).toBe(true);
-    }
+    const [[active, values], [members, whose]] = query.mock.calls;
+    expect(active).toContain('COALESCE(n.banned, FALSE)=FALSE');
+    expect(members).toContain('COALESCE(banned, FALSE)=FALSE');
+    expect(whose).toEqual(['s1']);
+    const [server, day, week, month] = values;
+    expect(server).toBe('s1');
+    expect([day - week, day - month]).toEqual([6 * 86400_000, 29 * 86400_000]);
   });
 
   it('returns CSV rows without mutating database string values and excludes banned joins', async () => {

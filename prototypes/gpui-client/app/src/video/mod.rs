@@ -300,6 +300,10 @@ impl VideoSink for VideoSessionSink {
         self.tiles.mark_dirty();
     }
 
+    fn wants(&self, producer_id: &str) -> bool {
+        self.takes(producer_id).is_some()
+    }
+
     fn on_video_ended(&self, producer_id: &str) {
         {
             let mut shared = self.tiles.shared.lock().unwrap();
@@ -468,6 +472,7 @@ mod tests {
         want(Want::Nothing);
         assert_eq!(sink.news(), [("p1".to_string(), Want::Nothing)]);
         assert_eq!(sink.news(), []);
+        assert!(!sink.wants("p1") && sink.wants("p2"), "nor is it decoded");
         // One that was on its way changes nothing, and nothing large is kept.
         sink.on_video_frame("p1", VideoKind::Camera, &f);
         let shown = tiles.shown();
@@ -475,6 +480,7 @@ mod tests {
         assert_eq!(shown[0].key, "u1/video");
         want(Want::Small);
         assert_eq!(sink.news(), [("p1".to_string(), Want::Small)]);
+        assert!(sink.wants("p1"));
         sink.on_video_frame("p1", VideoKind::Camera, &f);
         assert_eq!(tiles.shown()[0].image.size(0).width.0, 64);
     }

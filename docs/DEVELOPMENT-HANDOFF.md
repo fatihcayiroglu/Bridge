@@ -48,7 +48,11 @@ The whole server suite in one process runs out of memory with 8 GB: `npx jest --
   It now finds every capitalised word that a condition chooses (`check-i18n-hardcoded.js`).
 - **Every button of the server settings is pressed** by `server-administration-buttons.spec.ts` and has to do something. Found: buttons that could not be pressed and did not look like it, a guide in a repository that is not ours.
 - **Checked**: Chromium, the whole suite with the settings of CI, 596 of 607; seven of the others need a second loopback address, which macOS does not have (CI has), four were repaired and pass. WebKit: pairing, narrow, passwords, soundboard.
-- **Put right**: the register said since `7fa9d0ca` that the surface sweep ran in WebKit in tr, de and ja (D38-02-06). The only run on record had failed in all three; the row says so now.
+- **Put right**: the register said since `7fa9d0ca` that the surface sweep ran in WebKit in tr, de and ja (D38-02-06). The only run on record had failed in all three. It has been run since: tr and de passed,
+  ja stopped once because a reload took longer than 15 s on this computer and passed when run alone.
+- **CI on `05c738c3`**: Rust/GPUI passed; the quality gate stopped at "Validate production SQL": the retention query was put together from pieces, which that check cannot read (since `7fa9d0ca`).
+  It is one whole query now, and three queries that were skipped by the check are covered by it.
+- **Native, call of two**: what is hidden is not decoded any more; when it is shown again a whole picture is asked for.
 - **Not checked**: Firefox here (CI), real telephones, native on Windows and Linux.
 - **Pictures of others in the desktop client**: one that is hidden is no longer turned into colours (16 ms and 33 MB for each picture in 4K, measured on an M2; in a call of two the other side goes on sending), and a
   large screen in a small place is kept 400 points high (4K: 8 ms, 1 MB).

@@ -154,6 +154,12 @@ pub trait VideoSource: Send {
 /// keep only the newest picture and wake the view.
 pub trait VideoSink: Send + Sync {
     fn on_video_frame(&self, producer_id: &str, kind: VideoKind, frame: &I420Frame);
+    /// Whether anybody looks at these pictures now. What nobody sees is not decoded; in a call of two the
+    /// other side cannot be told to stop sending it.
+    fn wants(&self, producer_id: &str) -> bool {
+        let _ = producer_id;
+        true
+    }
     /// The remote producer closed (the peer stopped its camera/share or left).
     fn on_video_ended(&self, producer_id: &str) {
         let _ = producer_id;
