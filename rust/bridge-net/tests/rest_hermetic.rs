@@ -257,6 +257,20 @@ fn route(request: &Request) -> Reply {
         ("PATCH", "/api/v1/me") if csrf_ok => {
             ok(json!({"_id": "u1", "username": "ben", "displayName": "Ben", "dmPrivacy": "none"}))
         }
+        ("GET", "/api/v1/account/look") if request.bearer() == "none" => {
+            ok(json!({"revision": 0, "look": null}))
+        }
+        ("GET", "/api/v1/account/look") => ok(json!({"revision": 3, "look": {"name": "Gece"}})),
+        ("PUT", "/api/v1/account/look") if csrf_ok => match request.body["revision"].as_u64() {
+            Some(3) => ok(json!({"revision": 4})),
+            Some(9) => ok(json!({"ok": true})),
+            _ => (
+                409,
+                vec![],
+                json!({"error": "LOOK_CHANGED", "revision": 3}).to_string(),
+            ),
+        },
+        ("DELETE", "/api/v1/account/look") if csrf_ok => ok(json!({"ok": true})),
         ("POST", "/api/v1/servers/s%2F1/leave") if csrf_ok => ok(json!({"ok": true})),
         ("GET", "/api/v1/scheduled") => ok(json!([{"_id": "m1", "channelId": "c1",
             "serverId": "s1", "content": "günaydın", "sendAt": 5, "sent": false}])),
@@ -802,6 +816,29 @@ async fn settings_are_changed_and_deleting_asks_for_the_password() {
     ] {
         assert!(sent.iter().any(|r| r.body == body), "{body}");
     }
+}
+
+#[tokio::test]
+async fn the_look_of_an_account_is_replaced_only_by_who_knew_it() {
+    let (base, log) = stub().await;
+    let api = Api::new(&base).unwrap();
+    let look = json!({"name": "Gece"});
+    let kept = api.saved_look("t").await.unwrap();
+    assert_eq!(kept, (3, Some(look.clone())));
+    assert_eq!(api.saved_look("none").await.unwrap(), (0, None));
+    assert_eq!(api.keep_look("t", 3, look.clone()).await.unwrap(), 4);
+    let late = api.keep_look("t", 2, look.clone()).await.unwrap_err();
+    assert!(
+        matches!(late, ApiError::Http { status: 409, .. }),
+        "{late:?}"
+    );
+    let odd = api.keep_look("t", 9, look.clone()).await.unwrap_err();
+    assert!(matches!(odd, ApiError::Decode(_)), "{odd:?}");
+    api.remove_look("t").await.unwrap();
+    let sent = requests_to(&log, "/api/v1/account/look");
+    let first = json!({"revision": 3, "look": look});
+    assert!(sent.iter().any(|r| r.method == "PUT" && r.body == first));
+    assert!(sent.iter().any(|r| r.method == "DELETE"));
 }
 
 #[tokio::test]

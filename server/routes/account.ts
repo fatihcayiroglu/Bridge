@@ -42,6 +42,7 @@ import { getOwnActivity } from '../lib/gameActivity';
 import { ACCESS_REQUEST_NOTE } from '../lib/personalExportPolicy';
 import { readFilteredPersonalData } from '../lib/personalDataFilters';
 import personalDataRequestsRouter from './personalDataRequests';
+import accountLookRouter from './accountLook';
 import { buildPortableIdentityExport, PortableIdentityValidationError, validatePortableIdentityV1, previewPortableIdentity, validatePortableImportExpectedFields, portableImportProposedFields } from '../lib/portableIdentity';
 import { evaluateStepUp, factorsOf, requiredLevel, requireStepUp } from '../lib/stepUp';
 import {
@@ -77,6 +78,8 @@ const PROFILE_FIELDS = [
   'friendSuggestions',
   // Migration 107: the user's avatar in the social world.
   'worldAppearance',
+  // Migration 122: the look they keep for their other devices.
+  'savedLook',
 ] as const;
 
 type PollRow = Record<string, unknown> & { _id: string; options?: unknown };
@@ -538,6 +541,7 @@ router.delete('/', authMiddleware, limits.write(), async (req: Request, res: Res
 
 // P10 (2026-12-10): personal-data access requests for what the export withholds.
 router.use('/data-requests', personalDataRequestsRouter);
+router.use('/look', accountLookRouter);
 
 export default router;
 

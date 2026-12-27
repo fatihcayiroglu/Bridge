@@ -1396,6 +1396,10 @@ async fn session(
                             let conversation = id.to_string();
                             let _ = pump_sealed.send(sealed::Input::Log { conversation });
                         }
+                    } else if event == "account:look" {
+                        let revision = payload["revision"].as_u64().unwrap_or_default();
+                        let moved = social::Event::LookMoved(revision);
+                        let _ = fwd.send(NetEvent::Social(moved));
                     } else if event == "appeal:decided" {
                         let _ = fwd.send(NetEvent::Social(social::Event::AppealDecided));
                     } else if event == "scheduled:failed" {
@@ -4177,6 +4181,31 @@ async fn social_exec(
                 change,
                 refused: refused.map(|e| err_text(&e)),
                 me,
+            }
+        }
+        Cmd::Look { generation, ask } => {
+            use social::shared_look::{LookAnswer, LookAsk};
+            let answer = match ask {
+                LookAsk::Read => {
+                    let kept = api.saved_look(token).await;
+                    kept.map(|(revision, look)| LookAnswer::Read { revision, look })
+                }
+                LookAsk::Keep { revision, look } => match serde_json::from_str(&look) {
+                    Ok(look) => match api.keep_look(token, revision, look).await {
+                        Ok(revision) => Ok(LookAnswer::Kept(revision)),
+                        Err(ApiError::Http { status: 409, .. }) => Ok(LookAnswer::Behind),
+                        Err(error) => Err(error),
+                    },
+                    Err(error) => Err(ApiError::Decode(error.to_string())),
+                },
+                LookAsk::Remove => {
+                    let gone = api.remove_look(token).await;
+                    gone.map(|()| LookAnswer::Removed)
+                }
+            };
+            Event::Look {
+                generation,
+                answer: answer.map_err(|e| err_text(&e)),
             }
         }
         Cmd::OlderActivity { generation, before } => Event::OlderActivity {

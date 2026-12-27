@@ -3979,6 +3979,39 @@ paths:
         '200':
           description: Account export
       operationId: get_account_export
+  /account/look:
+    get:
+      tags:
+      - Account
+      summary: The look of the interface kept in the caller's account
+      responses:
+        '200':
+          description: Its revision (0 without one) and the look
+      operationId: get_account_look
+    put:
+      tags:
+      - Account
+      summary: Keep a look in the caller's account
+      description: Replaces the look when the revision in the body is still the one that is kept (0 for none).
+        The caller's other devices hear of it by the socket event account:look.
+      responses:
+        '200':
+          description: The new revision
+        '400':
+          description: Not a look
+        '409':
+          description: Another device was faster; its revision is in the answer
+        '413':
+          description: Larger than 64 KiB
+      operationId: put_account_look
+    delete:
+      tags:
+      - Account
+      summary: Remove the look from the caller's account
+      responses:
+        '200':
+          description: Removed
+      operationId: delete_account_look
   /account/deletion-preflight:
     get:
       tags:

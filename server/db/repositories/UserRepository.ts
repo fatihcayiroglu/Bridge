@@ -552,6 +552,21 @@ class UserRepository {
     });
   }
 
+  /** Keep `saved` when the look in the account is still the one of `revision` (0: none). False when another device was faster. */
+  async keepLook(id: string, revision: number, saved: { revision: number; look: Record<string, unknown> }): Promise<boolean> {
+    const rawPool = (db as unknown as { _pool?: { query: (sql: string, params: unknown[]) => Promise<{ rowCount?: number }> } })._pool;
+    const pool = postgresPoolOrTestFallback(typeof rawPool?.query === 'function' ? rawPool : null, 'UserRepository keepLook');
+    if (pool) {
+      return ((await pool.query(
+        `UPDATE users SET "savedLook" = $3::jsonb WHERE _id = $1 AND COALESCE("savedLook"->>'revision', '0') = $2::text`,
+        [id, String(revision), JSON.stringify(saved)])).rowCount ?? 0) === 1;
+    }
+    const user = await db.users.findOne({ _id: id }) as { savedLook?: { revision?: number } | null } | null;
+    if (!user || (user.savedLook?.revision ?? 0) !== revision) return false;
+    await db.users.update({ _id: id }, { $set: { savedLook: saved } });
+    return true;
+  }
+
   async setStatus(id: string, status: UserStatus) {
     return db.users.update({ _id: id }, { $set: { status } });
   }

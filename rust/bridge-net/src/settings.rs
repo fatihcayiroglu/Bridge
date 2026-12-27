@@ -222,4 +222,27 @@ impl Api {
     pub async fn edit_me(&self, token: &str, changes: Value) -> Result<User> {
         self.mutate(Method::PATCH, "/me", token, changes).await
     }
+
+    /// The look kept in the account and its revision; 0 when there is none.
+    pub async fn saved_look(&self, token: &str) -> Result<(u64, Option<Value>)> {
+        let kept: Value = self.get("/account/look", token).await?;
+        let look = kept["look"].is_object().then(|| kept["look"].clone());
+        Ok((kept["revision"].as_u64().unwrap_or_default(), look))
+    }
+
+    /// Keep `look` in the place of the one of `revision`. The new revision; 409 when another device
+    /// was faster.
+    pub async fn keep_look(&self, token: &str, revision: u64, look: Value) -> Result<u64> {
+        let body = json!({ "revision": revision, "look": look });
+        let kept: Value = self
+            .mutate(Method::PUT, "/account/look", token, body)
+            .await?;
+        let revision = kept["revision"].as_u64();
+        revision.ok_or_else(|| crate::ApiError::Decode("a look without a revision".into()))
+    }
+
+    pub async fn remove_look(&self, token: &str) -> Result<()> {
+        let gone = self.mutate::<Value>(Method::DELETE, "/account/look", token, json!({}));
+        gone.await.map(drop)
+    }
 }

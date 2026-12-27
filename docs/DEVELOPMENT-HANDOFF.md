@@ -53,6 +53,7 @@ All of it needs `SOCIAL_WORLD_ENABLED=true`, which stays off until the owner acc
 - The rollback gate of `aa600e1d` was red: 121 points to the table of 120, so 120 cannot be undone alone. Declared in `rollback-classification.json`; the ordered chain is lossless. **Run `verify-migration-rollback.js --ordered` for every new migration.**
 - Voice by distance in the world (`WorldUi::voices`, `VoiceControls::set_places`): the ring to the speaker holds both ears now; the numbers are those of `proximity-audio.ts`. A choice, off at first, kept in `sound.json`.
 - Parts of the desktop can be switched off (`parts.rs`, page Modules of the control center, `parts.json`): gate a new entry with `panel_on`/`part_on`. After a change of the game rules run `tools/sync-server.mjs`; it also compiles the modules the web pages load.
+- One look on every device (`social/shared_look.rs`, `server/routes/accountLook.ts`, migration 122): off until asked for; of two devices at once the first in the account counts, the other's look stays as a profile. Picture and speed settings never leave a computer.
 - Open in the world and the games: rooms people furnish, a match that outlives its node. The register has them.
 
 ## Batch of 2026-12-27, sixth (Apple M2): the Appearance settings (directives 43, 44)

@@ -17,6 +17,7 @@ use bridge_gpui_client::{
     search::Hit,
     social::{self, FriendChange},
     state::{AppState, ChannelLog, Command, ConnState, Delivery, Panel, Row},
+    theme::Theme,
     video::VideoTiles,
 };
 use bridge_net::{Api, LoginOutcome, PostFlag, TaskPart, random_id};
@@ -221,6 +222,92 @@ fn two_native_clients_talk() {
         settled.elapsed() > Duration::from_secs(11)
     });
     for client in lab.0 {
+        client.runtime.shutdown().expect("clean shutdown");
+    }
+}
+
+/// Two devices of one person: what one wears comes to the other over the account.
+#[test]
+fn a_look_follows_a_person_to_their_other_device() {
+    let base = env::var("BRIDGE_G6_URL").expect("disposable loopback lab URL");
+    assert!(base.starts_with("http://127.0.0.1:") || base.starts_with("http://localhost:"));
+    let unique = random_id("m1");
+    let names = ["m1a", "m1b"].map(|prefix| format!("{prefix}{}", &unique[3..13]));
+    let password = random_id("M1test!");
+    fixture(&base, &names, &password);
+    let mut lab = Lab([0, 1].map(|_| Client::connect(&base, &names[0], &password)));
+    let dir = env::temp_dir().join(&unique);
+    fs::create_dir_all(&dir).unwrap();
+    for (at, c) in lab.0.iter_mut().enumerate() {
+        c.state.keep_looks_in(dir.join(format!("{at}.json")));
+    }
+    let online = |c: &Client| c.state.conn == Some(ConnState::Online) && c.state.me.is_some();
+    lab.wait("both devices are there", |a, b| online(a) && online(b));
+    let worn = |c: &Client| c.state.looks.kept().theme;
+    let own = worn(&lab.0[1]);
+    lab.0[0]
+        .state
+        .change_look(|l| l.dress(Some(Theme::Midnight)));
+    lab.0[0].act(|s| s.share_look(true));
+    let due = |lab: &mut Lab| {
+        for c in &mut lab.0 {
+            let commands = c.state.social_due();
+            c.send(commands);
+        }
+    };
+    let settle = |lab: &mut Lab, theme: Theme| {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while !lab.0.iter().all(|c| worn(c) == Some(theme)) {
+            assert!(
+                Instant::now() < deadline,
+                "{:?}",
+                lab.0.each_ref().map(worn)
+            );
+            for c in &mut lab.0 {
+                c.pump();
+            }
+            due(lab);
+            thread::sleep(Duration::from_millis(10));
+        }
+    };
+    // The first one in the account counts, so the other device comes after it.
+    let deadline = Instant::now() + Duration::from_secs(15);
+    let kept = || fs::read_to_string(dir.join("0.json")).unwrap_or_default();
+    let revision = |text: String| {
+        let kept: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+        kept["shared"]["revision"].as_u64()
+    };
+    while revision(kept()) != Some(1) {
+        assert!(Instant::now() < deadline, "{}", kept());
+        lab.0[0].pump();
+        due(&mut lab);
+        thread::sleep(Duration::from_millis(10));
+    }
+    lab.0[1].act(|s| s.share_look(true));
+    settle(&mut lab, Theme::Midnight);
+    // The one that was worn there is still among the profiles.
+    let profiles = lab.0[1].state.looks.profiles();
+    assert!(profiles.iter().any(|l| l.theme == own), "{profiles:?}");
+    // No reconnection: the server tells the other device.
+    lab.0[1].state.change_look(|l| l.dress(Some(Theme::Amoled)));
+    settle(&mut lab, Theme::Amoled);
+    lab.0[0].state.change_look(|l| l.dress(Some(Theme::Glass)));
+    settle(&mut lab, Theme::Glass);
+    // One that stopped is left alone.
+    lab.0[1].act(|s| s.share_look(false));
+    lab.0[0].state.change_look(|l| l.dress(Some(Theme::Light)));
+    let until = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < until {
+        for c in &mut lab.0 {
+            c.pump();
+        }
+        due(&mut lab);
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(worn(&lab.0[1]), Some(Theme::Glass));
+    let _ = fs::remove_dir_all(dir);
+    for client in lab.0 {
+        assert_eq!(client.state.last_error, None);
         client.runtime.shutdown().expect("clean shutdown");
     }
 }

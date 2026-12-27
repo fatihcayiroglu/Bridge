@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS users (
   "friendSuggestions" BOOLEAN NOT NULL DEFAULT FALSE,
   -- Migration 107: the avatar of the social world; NULL until the first visit.
   "worldAppearance" JSONB,
+  -- Migration 122: the look of the interface kept for the person's other devices; NULL until they ask for it.
+  "savedLook" JSONB,
   bio TEXT NOT NULL DEFAULT '',
   website TEXT NOT NULL DEFAULT '',
   location TEXT NOT NULL DEFAULT '',

@@ -277,6 +277,8 @@ impl ClientView {
         self.set_pace();
         self.measure_again();
         self.fetch_picture(cx);
+        let due = self.state.look_due();
+        self.dispatch(due, cx);
         cx.notify();
     }
 
@@ -1609,6 +1611,23 @@ impl ClientView {
         )
     }
 
+    /// The choice to have one look on every device.
+    fn shared_look_view(&self, cx: &Context<Self>) -> Option<gpui::Div> {
+        self.state.me.as_ref()?;
+        let on = self.state.look_is_shared();
+        let label = i18n::t(Msg::LookShare);
+        let press = Press::new("look-share", label).on(on);
+        let tick = self.press(kit::tick(label, on), press, cx, move |v, _, cx| {
+            v.act(|s| s.share_look(!on), cx)
+        });
+        let about = match on && self.state.look_waits() {
+            true => Msg::LookShareWaits,
+            false => Msg::LookShareAbout,
+        };
+        let about = note(i18n::t(about), theme::MUTED);
+        Some(div().pt_4().child(tick).child(about))
+    }
+
     fn profiles_page(&self, cx: &Context<Self>) -> gpui::Div {
         let looks = &self.state.looks;
         let kept = &looks.kept().name;
@@ -1729,6 +1748,7 @@ impl ClientView {
             .child(line().pt_3().child(copy).child(export).child(import))
             .children(unknown)
             .children(delete.map(|d| d.pt_2()))
+            .children(self.shared_look_view(cx))
             .children(rules.is_empty().then(|| div().pt_4()))
             .children((!rules.is_empty()).then(|| div().pt_4().children(rules)))
             .child(note(

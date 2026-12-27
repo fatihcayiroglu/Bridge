@@ -8,6 +8,7 @@ import { v4 as uuidv4 } from 'uuid';
 const JSONB_COLS = new Set([
   // `worldAppearance` on users: the avatar of the social world (migration 107).
   'worldAppearance',
+  'savedLook', // users (migration 122)
   'capabilities', // platform_roles (migration 112)
   // `readAt` dm_conversations üzerinde JSONB'dir (userId → zaman damgası
   // eşlemesi). Listede olmadığı için nesne olarak serialize EDİLMİYORDU.
@@ -209,7 +210,7 @@ const ALLOWED_COLUMNS = new Set([
   // Migration 107 (users).
   // admin_logs (111) and audit_logs (114): written by db/repositories/sealedAudit.ts only.
   'seal', 'sealKey',
-  'worldAppearance',
+  'worldAppearance', 'savedLook',
 
   // -- Sema kaymasi duzeltmesi (v1.123) --------------------------
   // Asagidaki 6 ad `information_schema.columns` icinde GERCEKTEN vardir

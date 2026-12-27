@@ -83,6 +83,22 @@ from an earlier design (X3DH bundles, wrapped channel keys) without a client. Th
 part of this, and are kept until the owner has them removed. The feature flags the server announces
 (`features.e2ee`, `/api/e2e/feature-status`) stay `false`: they would be read as a promise for all clients.
 
+## Computers of the future (post-quantum), looked at on 2026-12-27
+
+What somebody records today could be opened later by a large quantum computer: the key agreement (X25519) is what
+is at risk. Signatures would have to be forged while a conversation goes on, so they are not urgent.
+
+- The standard way for MLS is a hybrid, ML-KEM-768 together with X25519: it holds as long as one of the two does.
+  [draft-ietf-mls-pq-ciphersuites](https://datatracker.ietf.org/doc/draft-ietf-mls-pq-ciphersuites/) describes it. The
+  newest version found (06, July 2026) is still a draft, not an RFC; its numbers may change.
+- The library in use has it: `openmls_traits` 0.7.0 and `openmls_rust_crypto` 0.7.0 know
+  `MLS_128_MLKEM768X25519_AES256GCM_SHA384_Ed25519` behind the feature `draft-ietf-mls-pq-ciphersuites`.
+- **Not switched on.** A group cannot change its suite; it has to be begun again. With a number that may still change,
+  devices of two versions could no longer talk, and nobody outside has reviewed what is there now.
+- **When it becomes an RFC and OpenMLS has it without the feature:** offer key packages of both suites, begin new
+  conversations with the hybrid when every device has it, and begin old ones again. Nobody goes back from the hybrid
+  to the older suite without being told. Nothing of our own is invented for it.
+
 ## Before it may be called ready
 
 1. An independent review of `rust/bridge-e2ee`, the courier (`prototypes/gpui-client/app/src/sealed`)

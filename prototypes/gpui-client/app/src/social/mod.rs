@@ -32,6 +32,7 @@ mod reaction_roles;
 mod security;
 pub(crate) mod security_view;
 mod servers;
+pub(crate) mod shared_look;
 pub(crate) mod view;
 
 pub(crate) use appeals::refusal as appeal_refusal;
@@ -92,6 +93,11 @@ const MANAGE_SERVER: u64 = 1 << 3;
 /// Backend work (wrapped in `state::Command::Social`).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Cmd {
+    /// The look that a person has on every device.
+    Look {
+        generation: u64,
+        ask: shared_look::LookAsk,
+    },
     /// Make the change, if any, then read the lists.
     Friends {
         generation: u64,
@@ -278,6 +284,12 @@ pub enum SavedChange {
 /// Backend → state (wrapped in `state::NetEvent::Social`).
 #[derive(Debug, Clone)]
 pub enum Event {
+    Look {
+        generation: u64,
+        answer: Result<shared_look::LookAnswer, String>,
+    },
+    /// Another device kept a look in the account.
+    LookMoved(u64),
     Friends {
         generation: u64,
         /// The change that was made.
@@ -559,6 +571,7 @@ pub struct Social {
     pub security: Security,
     pub appeals: Appeals,
     pub reaction_roles: ReactionRoles,
+    pub(crate) shared_look: shared_look::SharedLook,
     /// Counts on when the account changes, so that no answer to the last one fits.
     generation: u64,
 }
@@ -608,6 +621,7 @@ impl Social {
         self.later.interrupted();
         self.appeals.interrupted();
         self.reaction_roles.interrupted();
+        self.shared_look.interrupted();
         self.events.interrupted();
         self.servers.interrupted();
         self.rules.interrupted();
@@ -903,6 +917,7 @@ impl AppState {
             due.extend(self.appeals_due(now));
             due.extend(self.games_due());
             due.extend(self.cups_due());
+            due.extend(self.look_due());
             due
         } else {
             vec![]
@@ -1054,6 +1069,8 @@ impl AppState {
                 refused,
                 me,
             } => self.apply_profile(generation, change, refused, me),
+            Event::Look { generation, answer } => self.apply_look_answer(generation, answer),
+            Event::LookMoved(revision) => self.look_moved(revision),
             Event::Saved {
                 generation,
                 refused,

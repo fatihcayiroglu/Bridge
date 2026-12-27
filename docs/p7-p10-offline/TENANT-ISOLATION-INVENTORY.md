@@ -225,7 +225,7 @@ Static evidence only: a listed check proves the code calls it, not that it is co
 
 ## Socket.IO events
 
-127 socket events read a community/channel id from the payload (commented-out code excluded): 107 show a recognised gate (named authoriser, room or session-peer test, self-only comparison), 20 were read by hand and carry a written reason (own-state cleanup or a call into an authorising service), **0 are open**.
+128 socket events read a community/channel id from the payload (commented-out code excluded): 108 show a recognised gate (named authoriser, room or session-peer test, self-only comparison), 20 were read by hand and carry a written reason (own-state cleanup or a call into an authorising service), **0 are open**.
 
 | File | Event | Gate found |
 |---|---|---|
@@ -317,6 +317,7 @@ Static evidence only: a listed check proves the code calls it, not that it is co
 | handlers/social-world.ts | `world:appearance` | socket.rooms.has |
 | handlers/social-world.ts | `world:emote` | socket.rooms.has |
 | handlers/social-world.ts | `world:portal` | socket.rooms.has |
+| handlers/social-world.ts | `world:game-watch` | socket.rooms.has |
 | handlers/social-world.ts | `world:game-start` | socket.rooms.has |
 | handlers/social-world.ts | `world:game-input` | socket.rooms.has |
 | handlers/social-world.ts | `world:game-leave` | socket.rooms.has |

@@ -18,6 +18,7 @@ use std::{
 use serde_json::{Map, Value, json};
 
 use crate::i18n::{self, Msg};
+use crate::social::shared_look::Shared;
 use crate::state::{AppState, Panel};
 use crate::theme::{self, Accent, Mixed, Paint, Theme, Tint};
 use crate::ui::modules::{LIKED, Module};
@@ -781,6 +782,8 @@ pub struct Looks {
     profiles: Vec<Look>,
     active: usize,
     pub rules: Vec<Rule>,
+    /// It is the same on the person's other devices.
+    pub(crate) shared: Option<Shared>,
     /// The rule that held last.
     held: Option<usize>,
     trial: Option<Trial>,
@@ -793,6 +796,7 @@ impl Default for Looks {
             profiles: vec![Look::default()],
             active: 0,
             rules: vec![],
+            shared: None,
             held: None,
             trial: None,
         }
@@ -838,12 +842,16 @@ impl Looks {
     }
 
     fn to_json(&self) -> Value {
-        json!({
+        let mut out = json!({
             "version": VERSION,
             "active": self.kept().name,
             "profiles": self.profiles.iter().map(Look::to_json).collect::<Vec<_>>(),
             "rules": self.rules.iter().map(Rule::to_json).collect::<Vec<_>>(),
-        })
+        });
+        if let Some(shared) = &self.shared {
+            out["shared"] = shared.to_json();
+        }
+        out
     }
 
     fn from_json(value: &Value) -> Option<Looks> {
@@ -877,6 +885,7 @@ impl Looks {
             ..rule
         });
         looks.rules = rules.take(20).collect();
+        looks.shared = Shared::from_json(&value["shared"]);
         Some(looks)
     }
 
@@ -1042,7 +1051,7 @@ impl AppState {
         let _ = fs::remove_file(trying);
     }
 
-    fn keep_looks(&mut self) {
+    pub(crate) fn keep_looks(&mut self) {
         let Some(file) = &self.looks.file else {
             return;
         };
@@ -1170,6 +1179,11 @@ impl AppState {
         look.modules = mine.modules.clone();
         look.picture = None;
         look.package = Some(id.into());
+        self.replace_package(id, look)
+    }
+
+    /// The profile that came from `id`, or a new one.
+    pub(crate) fn replace_package(&mut self, id: &str, mut look: Look) -> bool {
         let mut profiles = self.looks.profiles.iter();
         let Some(at) = profiles.position(|l| l.package.as_deref() == Some(id)) else {
             return self.add_profile(look);
