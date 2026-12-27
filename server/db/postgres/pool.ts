@@ -2,7 +2,8 @@
 // PostgreSQL bağlantı havuzu — tek kaynak, tüm DB modülleri buradan import eder.
 // Pool nesnesi process boyunca tek instance olarak yaşar (singleton).
 
-import { Pool, PoolClient, types } from 'pg';
+import { Client, Pool, PoolClient, types, type ClientConfig } from 'pg';
+import { parseDatabaseUrls, PrimaryFinder } from './primaryFinder';
 import logger from '../../lib/logger';
 import { envSafeInt } from '../../lib/envNumbers';
 
@@ -20,6 +21,39 @@ export function parseInt8(value: string): number | string {
 }
 types.setTypeParser(INT8_OID, parseInt8);
 
+// ── SEVERAL REGIONS (primaryFinder.ts) ────────────────────────
+// With DATABASE_URLS every new connection goes to the server that takes the writes now. When that changes
+// (a promotion in another region), the connections still open to the old one are closed, so that nothing more
+// is written there. Without DATABASE_URLS this is not used and DATABASE_URL works as before.
+const regionalEndpoints = parseDatabaseUrls(process.env.DATABASE_URLS);
+/** Where a connection goes when no server takes writes: a socket that does not exist, so it fails at once. */
+const NO_PRIMARY = 'postgresql://bridge@%2Fnonexistent%2Fbridge-no-writable-primary/bridge';
+interface RegionalConnection { readonly region: string | null; end(): Promise<void> }
+const openClients = new Set<RegionalConnection>();
+export const primaryFinder: PrimaryFinder | null = regionalEndpoints
+  ? new PrimaryFinder(regionalEndpoints, (from, to, choice) => {
+    logger.warn({ event: 'db.primary.changed', from, to, choice }, '[DB] The PostgreSQL server that takes writes changed');
+    for (const client of openClients) {
+      if (client.region !== to) client.end().catch(() => undefined);
+    }
+  })
+  : null;
+
+/** Made only with several regions, so that one region needs nothing of pg beyond the pool. */
+function regionalClient(finder: PrimaryFinder) {
+  return class RegionalClient extends Client implements RegionalConnection {
+    /** The region this connection was opened to, fixed for its whole life. */
+    readonly region: string | null;
+    constructor(config: ClientConfig = {}) {
+      const region = finder.writeRegion();
+      super({ ...config, connectionString: (region && finder.writeUrl()) || NO_PRIMARY });
+      this.region = region;
+      openClients.add(this);
+      this.once('end', () => { openClients.delete(this); });
+    }
+  };
+}
+
 // ── HAVUZ OLUŞTURMA ──────────────────────────────────────────
 const pool = new Pool({
   connectionString:        process.env.DATABASE_URL,
@@ -27,7 +61,14 @@ const pool = new Pool({
   idleTimeoutMillis:       30_000,
   connectionTimeoutMillis: 5_000,
   ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : false,
+  ...(primaryFinder ? { Client: regionalClient(primaryFinder) } : {}),
 });
+
+if (primaryFinder) {
+  pool.on('remove', (client) => { openClients.delete(client as unknown as RegionalConnection); });
+  void primaryFinder.check();
+  primaryFinder.start(envSafeInt('BRIDGE_DB_PRIMARY_CHECK_MS', 2_000, { min: 250, max: 60_000 }));
+}
 
 pool.on('error', (err: Error) => {
   logger.error({ event: 'db.pool.error', message: err.message }, '[DB] PostgreSQL pool hatası');

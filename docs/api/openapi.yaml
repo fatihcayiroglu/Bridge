@@ -150,6 +150,16 @@ paths:
                     example: 1.125.0
         503:
           description: DB erişilemiyor
+  /health/regions:
+    get:
+      tags:
+      - Health
+      summary: The regions of the deployment, which takes writes, the standbys and their lag
+      security: []
+      responses:
+        '200':
+          description: The regional status as this node sees it
+      operationId: get_health_regions
   /health/ready:
     get:
       tags:

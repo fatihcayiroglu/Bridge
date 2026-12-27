@@ -1,0 +1,74 @@
+name: Bridge Region Evidence
+
+# Two regions on one runner (scripts/regionlab): PostgreSQL streaming replication, the regional status of
+# every node, a lost region, promotion with server/db/region-failover.ts, fencing of the old primary by its
+# timeline, and recovery with pg_rewind. Owner decision 2026-12-27: proven locally and on free CI; a second
+# physical region is not bought, and its acceptance stays an external blocker (register D10-39-17/18).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 3 * * 1'
+  push:
+    paths:
+      - 'server/db/postgres/primaryFinder.ts'
+      - 'server/db/postgres/pool.ts'
+      - 'server/db/region-failover.ts'
+      - 'server/routes/health.ts'
+      - 'scripts/regionlab/**'
+      - '.github/workflows/region-evidence.yml'
+  pull_request:
+    paths:
+      - 'server/db/postgres/primaryFinder.ts'
+      - 'server/db/postgres/pool.ts'
+      - 'server/db/region-failover.ts'
+      - 'server/routes/health.ts'
+      - 'scripts/regionlab/**'
+      - '.github/workflows/region-evidence.yml'
+
+concurrency:
+  group: region-evidence-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  regions:
+    name: Two regions (replication, failover, recovery)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NODE_VERSION: '24.20.0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - name: Install Redis (PostgreSQL binaries come with the runner)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq redis-server
+          sudo systemctl stop redis-server || true
+          ls -d /usr/lib/postgresql/*/bin
+      - name: Install and build Bridge
+        run: |
+          npm ci --no-audit --no-fund
+          cd server && npm ci --no-audit --no-fund && npm run build
+      - name: Run the region lab
+        run: node scripts/regionlab/run.mjs --work "$RUNNER_TEMP/bridge-rl" --out "$RUNNER_TEMP/bridge-rl-report"
+      - name: Upload report and node logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: region-evidence
+          path: |
+            ${{ runner.temp }}/bridge-rl-report/
+            ${{ runner.temp }}/bridge-rl/logs/
+          retention-days: 30

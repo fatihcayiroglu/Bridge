@@ -11,7 +11,7 @@
 //   index.ts (bu)  → TABLE_MAP, db nesnesi, initSchema orkestrasyonu
 
 import logger from '../../lib/logger';
-import { pool } from './pool';
+import { pool, primaryFinder } from './pool';
 import { SCHEMA } from './schema';
 import { PgCollection as Collection } from './pgCollection';
 import { ftsSearch, unifiedFtsSearch } from './fts';
@@ -60,6 +60,11 @@ import { PGVECTOR_ENABLED, ensurePgvectorSchema } from '../../lib/pgvector';
 
 async function initSchema(): Promise<void> {
   logger.info({ event: 'db.schema.init' }, '[DB] PostgreSQL schema başlatılıyor...');
+  // Several regions (primaryFinder.ts): the schema is changed only on the server that takes writes.
+  if (primaryFinder) {
+    const choice = await primaryFinder.check();
+    if (!choice.ok) throw new Error(`No PostgreSQL server takes writes (${choice.reason}); refusing to start`);
+  }
 
   // Kilit OTURUM kapsamlidir; bu yuzden tek bir istemci uzerinde alinir ve
   // ne olursa olsun ayni istemci uzerinde birakilir.

@@ -9,6 +9,7 @@ import { auditProxyConfig } from './clientIp';
 import { validateWebAuthnOriginConfiguration } from './webauthn-origin';
 import { sharedUploadStorageProblem } from './uploadStorageTopology';
 import { parseRegionConfig } from './regionConfig';
+import { parseDatabaseUrls } from '../db/postgres/primaryFinder';
 import { redisName, sentinelsOf } from './redisSentinelSettings';
 
 const IS_TEST = process.env.NODE_ENV === 'test';
@@ -325,6 +326,18 @@ const rules = [
       };
     }
     return { name: 'METRICS_SECRET', ok: true };
+  })(),
+
+  // ── Several regions of one PostgreSQL cluster (db/postgres/primaryFinder.ts) ──────
+  // Unlike BRIDGE_REGION below, this one is used: a malformed list could send writes to a guessed server,
+  // so it stops the start.
+  ((): EnvResult => {
+    try {
+      const endpoints = parseDatabaseUrls(process.env.DATABASE_URLS);
+      return { name: 'DATABASE_URLS', ok: true, value: endpoints ? endpoints.map((e) => e.region).join(',') : null };
+    } catch (err) {
+      return { name: 'DATABASE_URLS', ok: false, message: err instanceof Error ? err.message : 'invalid' };
+    }
   })(),
 
   // ── P9: regional configuration (optional, ADVISORY ONLY) ─────

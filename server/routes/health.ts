@@ -14,6 +14,7 @@ import { healthCheck as redisHealthCheck } from '../lib/redisAdapter';
 import logger from '../lib/logger';
 import { countPendingMigrations, type MigrationQueryable } from '../db/postgres/versionedMigrations';
 import { isNodeDraining } from '../lib/nodeDraining';
+import { primaryFinder } from '../db/postgres/pool';
 
 
 import pkg from '../../package.json';
@@ -59,6 +60,13 @@ const router: Router = express.Router();
  *     security: []
  *     responses:
  *       200: { description: Süreç ayakta }
+ * /health/regions:
+ *   get:
+ *     tags: [Health]
+ *     summary: The regions of the deployment, which takes writes, the standbys and their lag
+ *     security: []
+ *     responses:
+ *       200: { description: The regional status as this node sees it }
  * /health/ready:
  *   get:
  *     tags: [Health]
@@ -104,6 +112,16 @@ router.get('/', async (_req: Request, res: Response) => {
   }
 });
 
+// The regions of the deployment as this node sees them (db/postgres/primaryFinder.ts): which takes the writes,
+// which are standbys and how far behind, which are fenced or out of reach. Names of regions only: no host,
+// address or error leaves this endpoint. One region: { mode: 'single' }.
+router.get('/regions', (_req: Request, res: Response) => {
+  const region = process.env.BRIDGE_REGION?.trim() || null;
+  if (!primaryFinder) return void res.json({ mode: 'single', region, ts: Date.now() });
+  const topology = primaryFinder.topology();
+  res.json({ mode: 'regions', region, ...topology, ts: Date.now() });
+});
+
 router.get('/live', (_req: Request, res: Response) => {
   res.json({ status: 'ok', check: 'liveness', version: VERSION, uptime: Math.floor(process.uptime()), ts: Date.now() });
 });
@@ -119,6 +137,8 @@ router.get('/ready', async (_req: Request, res: Response) => {
     // X-P9-E: a node shutting down leaves rotation first (lib/gracefulShutdown.ts), whatever its dependencies say.
     if (isNodeDraining()) throw new Error('Node is draining for shutdown');
     dependency = 'database';
+    // Several regions (db/postgres/primaryFinder.ts): without a server that takes writes the node is not ready.
+    if (primaryFinder && !primaryFinder.writeRegion()) throw new Error('No PostgreSQL server takes writes');
     await pingDb();
     // P5 SH-01: a node whose schema is behind the release's migration chain
     // (BRIDGE_AUTO_MIGRATE=false and nobody ran `migrate-postgres up`) serves
