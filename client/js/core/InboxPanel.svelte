@@ -401,7 +401,7 @@
   .mark-read, .inbox-close { color: var(--text-secondary); cursor: pointer; background: transparent; border: 0; border-radius: var(--radius-control); }
   .mark-read { padding: 7px 9px; font-size: var(--text-xs); font-weight: 650; }
   .mark-read:hover { color: var(--brand-ink); background: var(--brand-bg); }
-  .inbox-close { display: grid; width: 34px; height: 34px; font-size: 25px; place-items: center; }
+  .inbox-close { display: grid; width: 34px; height: 34px; font-size: calc(25px * var(--font-scale, 1)); place-items: center; }
   .inbox-close:hover { color: var(--text-primary); background: var(--bg-hover); }
   .inbox-filters { display: flex; gap: 4px; padding: 10px 12px; overflow-x: auto; background: var(--bg-2); border-bottom: 1px solid var(--border); }
   .inbox-filters button { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 10px; color: var(--text-secondary); font: 650 var(--text-xs)/1 var(--font-sans); cursor: pointer; background: transparent; border: 1px solid transparent; border-radius: var(--radius-pill); white-space: nowrap; }
@@ -411,7 +411,7 @@
   .inbox-list { min-height: 0; padding: 8px; overflow-y: auto; }
   .inbox-item { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 82px; padding: 11px 10px; color: var(--text-primary); text-align: left; cursor: pointer; background: transparent; border: 0; border-bottom: 1px solid var(--border); border-radius: var(--radius-control); }
   .inbox-item:hover, .inbox-item:focus-visible { background: var(--bg-hover); outline: 0; }
-  .item-avatar { display: grid; flex: 0 0 36px; width: 36px; height: 36px; color: var(--text-on-solid); font-size: 11px; font-weight: 750; border-radius: 50%; place-items: center; }
+  .item-avatar { display: grid; flex: 0 0 36px; width: 36px; height: 36px; color: var(--text-on-solid); font-size: calc(11px * var(--font-scale, 1)); font-weight: 750; border-radius: 50%; place-items: center; }
   .item-body { display: grid; flex: 1; gap: 3px; min-width: 0; }
   .item-topline { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: var(--text-2xs); }
   .item-topline strong { color: var(--brand-ink); font-size: var(--text-2xs); letter-spacing: .04em; text-transform: uppercase; }

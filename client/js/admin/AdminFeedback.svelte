@@ -24,8 +24,8 @@
   let busy = $state(false);
   let ready = $state(false);
 
-  const kindLabel = (kind: string): string => kind === 'problem' ? t('feedback_kind_problem', 'A problem')
-    : kind === 'idea' ? t('feedback_kind_idea', 'An idea') : t('feedback_kind_praise', 'Something I like');
+  const kindLabel = (kind: string): string => kind === 'problem' ? t('feedback_kind_problem', 'Bir sorun')
+    : kind === 'idea' ? t('feedback_kind_idea', 'Bir fikir') : t('feedback_kind_praise', 'Beğendiğim bir şey');
   const when = (ts: number): string => new Date(ts).toLocaleString(localeTag(), { dateStyle: 'medium', timeStyle: 'short' });
 
   async function load(): Promise<void> {
@@ -58,7 +58,7 @@
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: answer }),
       });
       if (!res.ok) throw new Error(String(res.status));
-      notify(t('adm_feedback_answered', 'Answer sent.'), 'success');
+      notify(t('adm_feedback_answered', 'Yanıt gönderildi.'), 'success');
       answer = '';
       open = null;
       await expand(item);
@@ -80,9 +80,9 @@
 </script>
 
 <div class="admin-feedback" data-testid="admin-feedback">
-  <label class="feedback-closed"><input type="checkbox" bind:checked={showClosed} onchange={() => load()} /> {t('adm_feedback_show_closed', 'Show closed feedback too')}</label>
+  <label class="feedback-closed"><input type="checkbox" bind:checked={showClosed} onchange={() => load()} /> {t('adm_feedback_show_closed', 'Kapanmış geri bildirimleri de göster')}</label>
   {#if ready && items.length === 0}
-    <p class="field-note">{t('adm_feedback_none', 'No open feedback.')}</p>
+    <p class="field-note">{t('adm_feedback_none', 'Açık geri bildirim yok.')}</p>
   {/if}
   <ul class="feedback-items">
     {#each items as item (item._id)}
@@ -97,19 +97,19 @@
             <dl class="feedback-diag">{#each Object.entries(item.diagnostics) as [k, v] (k)}<dt>{k}</dt><dd>{v}</dd>{/each}</dl>
           {/if}
           <ol class="feedback-thread">
-            {#each replies as r (r._id)}<li class:from-support={r.fromSupport}><strong>{r.fromSupport ? t('feedback_from_support', 'Support') : t('adm_feedback_person', 'Person')}</strong> {r.body}</li>{/each}
+            {#each replies as r (r._id)}<li class:from-support={r.fromSupport}><strong>{r.fromSupport ? t('feedback_from_support', 'Destek') : t('adm_feedback_person', 'Kişi')}</strong> {r.body}</li>{/each}
           </ol>
           {#if item.mayAnswer}
             <form class="feedback-reply" onsubmit={(e) => reply(e, item)}>
-              <label class="field-label" for={`adm-feedback-${item._id}`}>{t('feedback_answer_label', 'Answer')}</label>
+              <label class="field-label" for={`adm-feedback-${item._id}`}>{t('feedback_answer_label', 'Yanıt')}</label>
               <textarea id={`adm-feedback-${item._id}`} class="field-input" rows="3" maxlength="2000" bind:value={answer}></textarea>
-              <button type="submit" class="btn btn-primary" disabled={busy}>{t('feedback_send', 'Send')}</button>
+              <button type="submit" class="btn btn-primary" disabled={busy}>{t('feedback_send', 'Gönder')}</button>
             </form>
           {:else}
-            <p class="field-note">{t('adm_feedback_no_answer', 'The person did not ask for an answer, and nobody can tell who sent it.')}</p>
+            <p class="field-note">{t('adm_feedback_no_answer', 'Kişi yanıt istemedi; kimin gönderdiğini kimse bilemez.')}</p>
           {/if}
           {#if item.closedAt === null}
-            <button type="button" class="btn btn-secondary" disabled={busy} onclick={() => close(item)}>{t('adm_feedback_close', 'Mark as dealt with')}</button>
+            <button type="button" class="btn btn-secondary" disabled={busy} onclick={() => close(item)}>{t('adm_feedback_close', 'İlgilenildi olarak işaretle')}</button>
           {/if}
         {/if}
       </li>

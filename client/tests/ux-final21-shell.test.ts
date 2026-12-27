@@ -88,6 +88,13 @@ describe('U-14 — telefonda başlık taşma menüsü', () => {
     expect(more().getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('directive 11: on a mid-sized window it lists only the tools the bar had no room for', () => {
+    document.getElementById('btn-pins')!.style.display = 'none';
+    more().click();
+    const items = [...menu()!.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(items.map((i) => i.textContent)).toEqual(['Sabitlenmiş mesajları göster']);
+  });
+
   it('öğe ASIL düğmeye vekâlet eder ve menüyü kapatır', () => {
     more().click();
     [...menu()!.querySelectorAll<HTMLElement>('[role="menuitem"]')][1]!.click();
@@ -142,5 +149,16 @@ describe('U-14 — telefonda başlık taşma menüsü', () => {
     expect(desktop).toMatch(/#btn-header-more \{ display: none; \}/);
     expect(phone).toMatch(/\.channel-header-actions > \.h-btn:not\(#btn-search\):not\(#btn-header-more\) \{ display: none; \}/);
     expect(phone).toMatch(/#btn-header-more \{ display: grid; \}/);
+    expect(phone).toMatch(/\.channel-header-actions > \.h-sep \{ display: none; \}/);
+  });
+
+  it('CSS (directive 11): two groups with a line between; a mid-sized window moves the less used tools into More', () => {
+    const desktop = noComments(read('css', 'modules', 'layout.css'));
+    expect(desktop).toMatch(/\.channel-header-actions \{ display: flex; align-items: center; gap: 4px;/);
+    expect(desktop).toMatch(/\.channel-header-actions \.h-sep \{ width: 1px;/);
+    const mid = /@media \(min-width: 861px\) and \(max-width: 1200px\) \{([\s\S]*?)\n\}/.exec(desktop)?.[1] ?? '';
+    for (const hidden of ['showInbox', 'showSaved', '#btn-pages', '#btn-channel-search']) expect(mid).toContain(hidden);
+    expect(mid).toContain('#btn-header-more { display: grid; }');
+    expect(read('index.html')).toMatch(/data-bridge-action="showFriendsPanel"[\s\S]*?<\/button>\s*<span class="h-sep" aria-hidden="true"><\/span>/);
   });
 });

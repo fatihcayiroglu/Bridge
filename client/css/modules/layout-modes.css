@@ -25,7 +25,7 @@
 /* Hub rail — köprü metaforu (görsel ipucu) */
 .server-list::before {
   content: "HUB";
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   font-weight: 800;
   letter-spacing: 0.12em;
   color: var(--accent);

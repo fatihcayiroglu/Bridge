@@ -178,6 +178,7 @@
      başlıkta yalnız arama ve "⋯" kalır; diğerleri shell-actions.ts'teki menüde, AYNI düğmelere
      vekâlet ederek listelenir (sabitlenmişler dahil — önceden telefonda hiç erişilemiyordu). */
   .channel-header-actions > .h-btn:not(#btn-search):not(#btn-header-more) { display: none; }
+  .channel-header-actions > .h-sep { display: none; }
   #btn-header-more { display: grid; }
 
   .user-panel { min-height: var(--shell-user-height); }
@@ -193,6 +194,7 @@
   .channel-header .ch-h-divider { display: none; }
   .channel-header-actions { margin-left: auto; }
   .channel-header-actions > .h-btn:not(#btn-search):not(#btn-header-more) { display: none; }
+  .channel-header-actions > .h-sep { display: none; }
   #btn-header-more { display: grid; }
 }
 

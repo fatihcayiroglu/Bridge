@@ -128,9 +128,9 @@
 </div>
 
 <style>
-  .rules { display: grid; gap: 18px; max-width: 860px; color: var(--bridge-text); font-size: 13px; }
+  .rules { display: grid; gap: 18px; max-width: 860px; color: var(--bridge-text); font-size: calc(13px * var(--font-scale, 1)); }
   form:not(.search) { display: grid; gap: 12px; background: var(--bridge-surface2); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 20px; }
-  h3 { margin: 0; font-size: 15px; }
+  h3 { margin: 0; font-size: calc(15px * var(--font-scale, 1)); }
   .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
   .search { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .search input { flex: 1 1 200px; }
@@ -141,7 +141,7 @@
   .about { color: var(--bridge-text); }
   ul { list-style: none; margin: 0; padding: 0; }
   li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); }
-  .emoji { font-size: 20px; }
+  .emoji { font-size: calc(20px * var(--font-scale, 1)); }
   .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .what small { display: block; }
   input:not([type='checkbox']) { min-height: 36px; padding: 6px 10px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bridge-surface3); color: var(--bridge-text); font: inherit; }

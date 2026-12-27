@@ -535,13 +535,13 @@
     color: var(--text-3); text-align: center;
   }
   .msg-state > div { display: grid; gap: 4px; }
-  .msg-state strong { color: var(--text-1); font-size: 14px; font-weight: 650; }
-  .msg-state span { font-size: 12px; line-height: 1.45; }
+  .msg-state strong { color: var(--text-1); font-size: calc(14px * var(--font-scale, 1)); font-weight: 650; }
+  .msg-state span { font-size: calc(12px * var(--font-scale, 1)); line-height: 1.45; }
   .msg-state-error { color: var(--danger); }
   .msg-state-error button {
     flex: none; min-height: 32px; padding: 5px 10px; border: 1px solid currentColor;
     border-radius: var(--r-md, 6px); background: transparent; color: inherit; cursor: pointer;
-    font: inherit; font-size: 12px;
+    font: inherit; font-size: calc(12px * var(--font-scale, 1));
   }
   .msg-state-empty { flex-direction: column; }
   @media (max-height: 500px) { .msg-state { padding-block: 10px; } .msg-state-empty { gap: 10px; } }
@@ -557,7 +557,7 @@
   }
   .first-unread-divider {
     display: flex; align-items: center; gap: 10px; margin: 8px 16px 6px;
-    color: var(--brand-ink); font-size: 11px; font-weight: 700; letter-spacing: .01em;
+    color: var(--brand-ink); font-size: calc(11px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .01em;
   }
   .first-unread-divider::before, .first-unread-divider::after { content: ''; height: 1px; flex: 1; background: currentColor; opacity: .55; }
   .first-unread-divider span { flex: none; }
@@ -566,7 +566,7 @@
     min-height: 34px; margin: 0 20px -34px 0; padding: 6px 11px;
     border: 1px solid color-mix(in srgb, var(--brand) 55%, var(--bg-5)); border-radius: 999px;
     background: var(--bg-2); color: var(--brand-ink); box-shadow: var(--shadow-sm, 0 4px 14px rgba(0,0,0,.22));
-    cursor: pointer; font: inherit; font-size: 12px; font-weight: 650;
+    cursor: pointer; font: inherit; font-size: calc(12px * var(--font-scale, 1)); font-weight: 650;
   }
   .jump-first-unread:disabled { opacity: .7; cursor: progress; }
   .jump-first-unread:hover:not(:disabled) { background: var(--brand-subtle); }
@@ -575,7 +575,7 @@
     display: inline-flex; align-items: center; gap: 7px; min-height: 34px;
     padding: 6px 11px; border: 1px solid var(--bg-5); border-radius: 999px;
     background: var(--bg-2); box-shadow: var(--shadow-sm, 0 4px 14px rgba(0,0,0,.22));
-    margin: 0 20px -34px 0; color: var(--text-2); cursor: pointer; font: inherit; font-size: 12px; font-weight: 600;
+    margin: 0 20px -34px 0; color: var(--text-2); cursor: pointer; font: inherit; font-size: calc(12px * var(--font-scale, 1)); font-weight: 600;
   }
   .jump-latest:hover { background: var(--bg-3); color: var(--text-1); }
   .jump-latest svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }

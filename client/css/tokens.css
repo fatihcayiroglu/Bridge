@@ -118,21 +118,27 @@
   --font-mono: 'JetBrains Mono', 'Cascadia Code', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   --font-display: var(--font-sans);
 
+  /* ── Text size the person chose (directive 11; Settings → Appearance → Text size) ──
+     Every font size, token or written out, is multiplied by --font-scale. "classic" is the size Bridge had before
+     (exactly 1), "standard" is the new default, a little larger for reading; "large" and "larger" are for those
+     who want more. Set on <html data-text-size> by product-preferences.ts. */
+  --font-scale: 1.07;
+
   /* ── Yazı boyutu ölçeği ────────────────────────────────────────────────
      Denetimde 12 farklı ham font-size sayıldı; en çok kullanılan (13px, ~80
      bildirim) ölçekte HİÇ YOKTU, dolayısıyla token kullanmak isteyen kod
      ham değere düşüyordu. Eksik basamaklar eklendi. */
-  --text-2xs:  10px;   /* yalnız sayısal rozet — okunacak metin için KULLANMA */
-  --text-xs:   11px;
-  --text-sm:   12px;
-  --text-sm-p: 13px;   /* yoğun arayüz metni — ölçeğin en çok kullanılan adımı */
-  --text-base: 14px;
-  --text-md:   15px;
-  --text-lg:   16px;
-  --text-lg-p: 18px;   /* modal/panel başlıkları */
-  --text-xl:   20px;
-  --text-2xl:  24px;
-  --text-3xl:  32px;
+  --text-2xs:  calc(10px * var(--font-scale, 1));   /* yalnız sayısal rozet — okunacak metin için KULLANMA */
+  --text-xs:   calc(11px * var(--font-scale, 1));
+  --text-sm:   calc(12px * var(--font-scale, 1));
+  --text-sm-p: calc(13px * var(--font-scale, 1));   /* yoğun arayüz metni — ölçeğin en çok kullanılan adımı */
+  --text-base: calc(14px * var(--font-scale, 1));
+  --text-md:   calc(15px * var(--font-scale, 1));
+  --text-lg:   calc(16px * var(--font-scale, 1));
+  --text-lg-p: calc(18px * var(--font-scale, 1));   /* modal/panel başlıkları */
+  --text-xl:   calc(20px * var(--font-scale, 1));
+  --text-2xl:  calc(24px * var(--font-scale, 1));
+  --text-3xl:  calc(32px * var(--font-scale, 1));
 
   /* ── Semantik tipografi rolleri ────────────────────────────────────────
      Yeni kod ROL kullanmalı, ham boyut değil: rol bir kez değişince o
@@ -691,7 +697,7 @@
 }
 
 html {
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   -webkit-text-size-adjust: 100%;
   tab-size: 4;
 }
@@ -759,6 +765,11 @@ body {
 
 
 /* ==========================================================================\n   v1.125 PRODUCT EXCELLENCE — density is a user preference, not a new theme.\n   Compact mode preserves the same hierarchy while increasing information\n   density on chat-heavy desktop use. Touch layouts keep accessible targets.\n   ========================================================================== */
+:root[data-text-size="classic"]  { --font-scale: 1; }
+:root[data-text-size="standard"] { --font-scale: 1.07; }
+:root[data-text-size="large"]    { --font-scale: 1.2; }
+:root[data-text-size="larger"]   { --font-scale: 1.35; }
+
 :root[data-ui-density="compact"] {
   --shell-header-height: 44px;
   --space-density-row: 3px;

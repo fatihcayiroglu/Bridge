@@ -239,21 +239,21 @@
 </div>
 
 <style>
-  .webhook-hint  { font-size: 13px; color: var(--text-muted); margin: 0 0 16px; }
+  .webhook-hint  { font-size: calc(13px * var(--font-scale, 1)); color: var(--text-muted); margin: 0 0 16px; }
   .webhook-create-row {
     display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
   }
   .webhook-create-row .input-field:first-child { flex: 1; min-width: 120px; }
   .webhook-create-row .input-field:nth-child(2) { flex: 1.5; min-width: 140px; }
   .webhook-loading, .webhook-empty {
-    color: var(--text-muted); font-size: 13px; text-align: center; padding: 20px 0;
+    color: var(--text-muted); font-size: calc(13px * var(--font-scale, 1)); text-align: center; padding: 20px 0;
   }
   .webhook-secret {
     margin-top: 12px; padding: 12px; border: 1px solid var(--warning, #d8a63f); border-radius: 8px;
     background: var(--bg-1); display: grid; gap: 8px;
   }
-  .webhook-secret p { margin: 0; font-size: 12px; color: var(--text-muted); }
-  .webhook-secret code { overflow-wrap: anywhere; user-select: all; font-size: 11px; }
+  .webhook-secret p { margin: 0; font-size: calc(12px * var(--font-scale, 1)); color: var(--text-muted); }
+  .webhook-secret code { overflow-wrap: anywhere; user-select: all; font-size: calc(11px * var(--font-scale, 1)); }
   .webhook-secret-actions { display: flex; gap: 6px; }
   .webhook-list { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
   .webhook-item {
@@ -267,8 +267,8 @@
     flex-wrap: wrap;
   }
   .webhook-meta    { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .webhook-name    { font-weight: 600; font-size: 13px; }
-  .webhook-channel { font-size: 11px; color: var(--text-muted); }
+  .webhook-name    { font-weight: 600; font-size: calc(13px * var(--font-scale, 1)); }
+  .webhook-channel { font-size: calc(11px * var(--font-scale, 1)); color: var(--text-muted); }
   .webhook-actions { display: flex; gap: 6px; flex-shrink: 0; }
   .btn-danger { background: var(--danger, #e05260); color: var(--text-on-solid); }
   .btn-danger:hover { opacity: .85; }

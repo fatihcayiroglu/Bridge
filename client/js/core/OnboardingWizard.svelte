@@ -487,7 +487,7 @@
   background: none;
   border: none;
   color: var(--muted);
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   cursor: pointer;
   padding: 6px 8px;
   border-radius: 6px;
@@ -572,7 +572,7 @@
 .ow-icon svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 .ow-title {
-  font-size: 22px;
+  font-size: calc(22px * var(--font-scale, 1));
   font-weight: 700;
   color: var(--text, #eeeeff);
   text-align: center;
@@ -581,7 +581,7 @@
 }
 
 .ow-text {
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   color: var(--muted);
   text-align: center;
   line-height: 1.65;
@@ -596,7 +596,7 @@
   border: 1px solid color-mix(in srgb, var(--brand) 20%, transparent);
   border-radius: 10px;
   padding: 10px 14px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   color: var(--text, #ccc);
   line-height: 1.5;
   margin-bottom: 8px;
@@ -606,7 +606,7 @@
 
 .ow-counter {
   text-align: center;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   color: var(--muted);
   margin: 12px 0 20px;
   letter-spacing: 0.5px;
@@ -623,7 +623,7 @@
   padding: 11px 20px;
   border-radius: 10px;
   border: none;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   font-weight: 600;
   cursor: pointer;
   transition: opacity 0.15s, transform 0.15s, background 0.15s;
@@ -658,7 +658,7 @@
     border-right: 0; border-bottom: 0; border-left: 0;
     border-radius: var(--radius-modal) var(--radius-modal) 0 0;
   }
-  .ow-title   { font-size: 19px; }
+  .ow-title   { font-size: calc(19px * var(--font-scale, 1)); }
   .ow-icon    { width: 52px; height: 52px; }
   .ow-close   { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
   .ow-btn     { min-height: 44px; }

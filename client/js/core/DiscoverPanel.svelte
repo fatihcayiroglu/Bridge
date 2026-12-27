@@ -791,7 +791,7 @@
     align-items: center;
     justify-content: center;
     color: var(--text-secondary);
-    font-size: 18px;
+    font-size: calc(18px * var(--font-scale, 1));
     cursor: pointer;
     background: var(--bg-3);
     border: 1px solid var(--border);
@@ -819,14 +819,14 @@
   }
   .discover-hero-content { position: relative; }
   .discover-hero-title {
-    font-size: 32px;
+    font-size: calc(32px * var(--font-scale, 1));
     font-weight: 800;
     color: var(--text-on-solid);
     margin: 0 0 8px;
   }
   .discover-hero-sub {
     color: color-mix(in srgb, var(--text-on-solid) 80%, transparent);
-    font-size: 15px;
+    font-size: calc(15px * var(--font-scale, 1));
     margin: 0 0 20px;
   }
   .discover-searchbar-wrap {
@@ -839,14 +839,14 @@
     left: 14px;
     top: 50%;
     transform: translateY(-50%);
-    font-size: 16px;
+    font-size: calc(16px * var(--font-scale, 1));
   }
   .discover-search-input {
     width: 100%;
     padding: 12px 14px 12px 42px;
     border-radius: 10px;
     border: 1px solid var(--border-strong);
-    font-size: 15px;
+    font-size: calc(15px * var(--font-scale, 1));
     background: var(--bg-2);
     color: var(--text-primary);
     box-sizing: border-box;
@@ -867,7 +867,7 @@
     border-radius: 8px;
     border: none;
     cursor: pointer;
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     font-weight: 400;
     background: transparent;
     color: var(--text-3);
@@ -905,7 +905,7 @@
     border: none;
     cursor: pointer;
     white-space: nowrap;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     flex-shrink: 0;
     background: var(--bg-secondary);
     color: var(--text-2);
@@ -926,14 +926,14 @@
     border-radius: 10px;
     margin-bottom: 16px;
     flex-wrap: wrap;
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
   }
-  .online-dot { color: var(--success); font-size: 16px; }
+  .online-dot { color: var(--success); font-size: calc(16px * var(--font-scale, 1)); }
 
   /* Featured section */
   .discover-featured-section { margin-bottom: 28px; }
   .discover-section-title {
-    font-size: 16px;
+    font-size: calc(16px * var(--font-scale, 1));
     font-weight: 700;
     margin: 0 0 12px;
     color: var(--text-1);
@@ -982,12 +982,12 @@
     background: linear-gradient(135deg, var(--accent), #1bc8a8);
     color: var(--text-on-solid);
     font-weight: 800;
-    font-size: 18px;
+    font-size: calc(18px * var(--font-scale, 1));
   }
   .featured-card-info { flex: 1; min-width: 0; }
-  .featured-card-name { font-weight: 700; font-size: 13px; }
-  .featured-card-desc { font-size: 11px; color: var(--text-2); margin: 2px 0; }
-  .featured-card-meta { display: flex; gap: 8px; font-size: 11px; color: var(--text-3); }
+  .featured-card-name { font-weight: 700; font-size: calc(13px * var(--font-scale, 1)); }
+  .featured-card-desc { font-size: calc(11px * var(--font-scale, 1)); color: var(--text-2); margin: 2px 0; }
+  .featured-card-meta { display: flex; gap: 8px; font-size: calc(11px * var(--font-scale, 1)); color: var(--text-3); }
   .discover-online-count { color: var(--success); }
 
   /* Grid */
@@ -1037,7 +1037,7 @@
     background: var(--brand-ink);
     color: var(--text-on-solid);
     font-weight: 800;
-    font-size: 24px;
+    font-size: calc(24px * var(--font-scale, 1));
   }
   .discover-card-meta-wrap { flex: 1; min-width: 0; }
   .discover-card-name-row {
@@ -1047,13 +1047,13 @@
     flex-wrap: wrap;
     margin-bottom: 2px;
   }
-  .discover-card-name { font-weight: 700; font-size: 14px; }
-  .discover-card-counts { display: flex; gap: 10px; font-size: 11px; color: var(--text-3); }
+  .discover-card-name { font-weight: 700; font-size: calc(14px * var(--font-scale, 1)); }
+  .discover-card-counts { display: flex; gap: 10px; font-size: calc(11px * var(--font-scale, 1)); color: var(--text-3); }
   .online-count { color: var(--success); }
   /* Final21 UX: çeviri "●" ile başlıyor, işaretleme bir tane daha ekliyordu ("● ● 0 çevrimiçi"); sıfırda yeşil de yanıltıcıydı. */
   .online-count.none, .discover-online-count.none { color: var(--text-muted); }
   .discover-card-desc {
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     color: var(--text-2);
     line-height: 1.5;
     margin-bottom: 10px;
@@ -1068,13 +1068,13 @@
     background: var(--bg-1);
     border-radius: 12px;
     padding: 2px 7px;
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     color: var(--text-3);
   }
-  .discover-join-btn { width: 100%; font-size: 13px; padding: 7px; }
+  .discover-join-btn { width: 100%; font-size: calc(13px * var(--font-scale, 1)); padding: 7px; }
 
   /* Badges */
-  .badge { font-size: 10px; border-radius: 4px; padding: 1px 5px; }
+  .badge { font-size: calc(10px * var(--font-scale, 1)); border-radius: 4px; padding: 1px 5px; }
   .badge-verified { background: var(--brand-ink); color: var(--text-on-solid); }
   .badge-featured  { background: var(--accent); color: var(--text-on-solid); }
   .badge-boost     { background: var(--brand-ink); color: var(--text-on-solid); }
@@ -1085,7 +1085,7 @@
     text-align: center;
     padding: 60px 20px;
     color: var(--text-3);
-    font-size: 15px;
+    font-size: calc(15px * var(--font-scale, 1));
   }
 
   /* Pagination */
@@ -1131,7 +1131,7 @@
     padding: 60px 20px;
     color: var(--text-2);
   }
-  .discover-error-icon { font-size: 48px; display: block; margin-bottom: 12px; }
+  .discover-error-icon { font-size: calc(48px * var(--font-scale, 1)); display: block; margin-bottom: 12px; }
 
   @media (max-width: 700px) {
     .discover-root {
@@ -1142,8 +1142,8 @@
     }
     .discover-close { position: sticky; top: 0; margin-left: auto; z-index: 2; width: 40px; height: 40px; }
     .discover-hero { padding: 24px 16px; margin-top: 4px; margin-bottom: 18px; border-radius: var(--radius-modal); }
-    .discover-hero-title { font-size: 26px; }
-    .discover-hero-sub { font-size: 14px; }
+    .discover-hero-title { font-size: calc(26px * var(--font-scale, 1)); }
+    .discover-hero-sub { font-size: calc(14px * var(--font-scale, 1)); }
     .discover-search-input { min-height: 44px; }
     .discover-tabs { overflow-x: auto; scrollbar-width: none; }
     .discover-tabs::-webkit-scrollbar { display: none; }
@@ -1155,7 +1155,7 @@
   }
 
   @media (max-width: 420px) {
-    .discover-hero-title { font-size: 23px; }
+    .discover-hero-title { font-size: calc(23px * var(--font-scale, 1)); }
     .discover-hero { padding-inline: 14px; }
   }
 

@@ -269,13 +269,13 @@
     border-bottom: 1px solid var(--border, #3f4147);
     flex-shrink: 0;
   }
-  .ss-title { margin: 0; font-size: 16px; font-weight: 700; }
+  .ss-title { margin: 0; font-size: calc(16px * var(--font-scale, 1)); font-weight: 700; }
   .ss-close {
     display: grid;
     width: 36px; height: 36px; padding: 0; place-items: center;
     background: var(--bg-3); border: none;
     color: var(--text-muted); cursor: pointer;
-    font-size: 16px; border-radius: var(--radius-pill);
+    font-size: calc(16px * var(--font-scale, 1)); border-radius: var(--radius-pill);
   }
   .ss-close:hover { background: var(--bg-3); color: var(--text-primary); }
 
@@ -309,7 +309,7 @@
     cursor: pointer;
     padding: 7px 10px;
     border-radius: 6px;
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     text-align: left;
     width: 100%;
     transition: background .1s, color .1s;
@@ -321,7 +321,7 @@
   .ss-nav-btn.active     { background: var(--brand-alpha, rgba(45,156,219,.2)); color: var(--brand-ink, var(--brand, #2d9cdb)); font-weight: 600; }
   .ss-nav-icon           { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .ss-nav-group {
-    margin: 12px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+    margin: 12px 10px 4px; font-size: calc(11px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .04em;
     text-transform: uppercase; color: var(--text-muted);
   }
   .ss-nav-group:first-child { margin-top: 4px; }
@@ -341,7 +341,7 @@
     gap: 12px;
     padding: 8px 0;
   }
-  .ss-delegated p { color: var(--text-muted); font-size: 13px; margin: 0; }
+  .ss-delegated p { color: var(--text-muted); font-size: calc(13px * var(--font-scale, 1)); margin: 0; }
 
   .ss-nav-btn:focus-visible,
   .ss-close:focus-visible {

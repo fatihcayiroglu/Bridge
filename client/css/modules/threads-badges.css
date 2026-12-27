@@ -5,7 +5,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   color: var(--brand-ink);
   cursor: pointer;
   margin-top: 4px;
@@ -18,7 +18,7 @@
 .thread-badge-new { display: none; }
 .msg-group:hover .thread-badge-new {
   display: inline-flex;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   color: var(--text-muted, #72767d);
   cursor: pointer;
   margin-top: 2px;
@@ -47,12 +47,12 @@
 .slash-item:hover, .slash-item.selected { background: var(--bg-modifier-hover, rgba(79,84,92,.16)); }
 .slash-cmd {
   font-family: monospace;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   color: var(--brand-ink);
   font-weight: 600;
   min-width: 100px;
 }
-.slash-desc { font-size: 13px; color: var(--text-muted, #72767d); }
+.slash-desc { font-size: calc(13px * var(--font-scale, 1)); color: var(--text-muted, #72767d); }
 
 /* /giphy picker */
 .giphy-picker {
@@ -100,7 +100,7 @@
   width: 28px; height: 28px;
   color: #fff;
   cursor: pointer;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   display: flex; align-items: center; justify-content: center;
   transition: background .15s;
 }
@@ -119,7 +119,7 @@
   border: 5px solid var(--bg-secondary, #2f3136);
   background: var(--brand-ink);
   display: flex; align-items: center; justify-content: center;
-  font-size: 24px; font-weight: 700; color: var(--text-on-solid);
+  font-size: calc(24px * var(--font-scale, 1)); font-weight: 700; color: var(--text-on-solid);
   overflow: hidden;
 }
 .profile-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
@@ -136,22 +136,22 @@
 .profile-status-dot.status-dnd     { background: #f23f43; }
 .profile-status-dot.status-offline { background: #747f8d; }
 .profile-info { flex: 1; min-width: 0; padding-top: 36px; }
-.profile-displayname { font-size: 18px; font-weight: 700; color: var(--text-primary, #dcddde); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.profile-username    { font-size: 13px; color: var(--text-muted, #72767d); }
-.profile-pronouns    { font-size: 12px; color: var(--text-muted, #72767d); margin-top: 2px; }
+.profile-displayname { font-size: calc(18px * var(--font-scale, 1)); font-weight: 700; color: var(--text-primary, #dcddde); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-username    { font-size: calc(13px * var(--font-scale, 1)); color: var(--text-muted, #72767d); }
+.profile-pronouns    { font-size: calc(12px * var(--font-scale, 1)); color: var(--text-muted, #72767d); margin-top: 2px; }
 .profile-custom-status {
   padding: 4px 16px 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   color: var(--text-muted, #72767d);
 }
 .profile-sections { padding: 0 16px 16px; }
 .profile-section { margin-bottom: 14px; }
-.profile-section-label { font-size: 11px; font-weight: 700; color: var(--text-muted, #72767d); letter-spacing: .5px; text-transform: uppercase; margin-bottom: 4px; }
-.profile-section-value { font-size: 14px; color: var(--text-primary, #dcddde); line-height: 1.5; word-break: break-word; }
+.profile-section-label { font-size: calc(11px * var(--font-scale, 1)); font-weight: 700; color: var(--text-muted, #72767d); letter-spacing: .5px; text-transform: uppercase; margin-bottom: 4px; }
+.profile-section-value { font-size: calc(14px * var(--font-scale, 1)); color: var(--text-primary, #dcddde); line-height: 1.5; word-break: break-word; }
 .profile-link { color: var(--brand-ink); text-decoration: none; }
 .profile-link:hover { text-decoration: underline; }
 .profile-actions { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
-.profile-loading { padding: 32px; text-align: center; color: var(--text-muted, #72767d); font-size: 14px; }
+.profile-loading { padding: 32px; text-align: center; color: var(--text-muted, #72767d); font-size: calc(14px * var(--font-scale, 1)); }
 .mutual-server-chip {
   display: inline-flex;
   align-items: center;
@@ -159,12 +159,12 @@
   background: var(--bg-tertiary, #202225);
   border-radius: 20px;
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   color: var(--text-secondary, #b9bbbe);
   margin: 2px 4px 2px 0;
 }
-.mutual-icon { font-size: 14px; }
-.mutual-more { font-size: 12px; color: var(--text-muted, #72767d); margin-left: 4px; }
+.mutual-icon { font-size: calc(14px * var(--font-scale, 1)); }
+.mutual-more { font-size: calc(12px * var(--font-scale, 1)); color: var(--text-muted, #72767d); margin-left: 4px; }
 
 /* ═══════════════════════════════════════════════════════════════
    BRIDGE v18 — MOBILE RESPONSIVE

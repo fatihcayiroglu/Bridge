@@ -91,7 +91,7 @@
 </div>
 
 <style>
-  .la-help { margin: 4px 0 8px; font-size: 14px; opacity: .8; }
-  .la-row { display: grid; gap: 4px; margin: 6px 0; font-size: 14px; }
+  .la-help { margin: 4px 0 8px; font-size: calc(14px * var(--font-scale, 1)); opacity: .8; }
+  .la-row { display: grid; gap: 4px; margin: 6px 0; font-size: calc(14px * var(--font-scale, 1)); }
   .la-actions { display: flex; gap: 8px; margin-top: 8px; }
 </style>

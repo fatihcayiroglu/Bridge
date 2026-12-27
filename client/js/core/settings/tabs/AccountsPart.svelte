@@ -74,5 +74,5 @@
 </section>
 
 <style>
-  .picture { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--bg-5); color: var(--text-primary); font-size: 12px; font-weight: 600; }
+  .picture { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--bg-5); color: var(--text-primary); font-size: calc(12px * var(--font-scale, 1)); font-weight: 600; }
 </style>

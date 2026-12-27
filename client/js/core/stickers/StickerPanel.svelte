@@ -427,9 +427,9 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     border: 1px dashed var(--border); border-radius: var(--radius-control);
     color: var(--text-muted); background: var(--surface-content);
-    font-size: 10px; line-height: 1.15; text-align: center;
+    font-size: calc(10px * var(--font-scale, 1)); line-height: 1.15; text-align: center;
   }
-  .sp-img-fallback-mark { font-size: 20px; line-height: 1; color: var(--text-2); }
+  .sp-img-fallback-mark { font-size: calc(20px * var(--font-scale, 1)); line-height: 1; color: var(--text-2); }
   .sp-name {
     font-size: var(--text-xs); color: var(--text-2);
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

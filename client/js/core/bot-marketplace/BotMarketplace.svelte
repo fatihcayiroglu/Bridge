@@ -507,7 +507,7 @@
   .mp-card-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .mp-card-av {
     display: grid; flex: none; place-items: center; width: 40px; height: 40px;
-    border-radius: var(--radius-surface); background: var(--bg-3); font-size: 22px;
+    border-radius: var(--radius-surface); background: var(--bg-3); font-size: calc(22px * var(--font-scale, 1));
   }
   .mp-card-top > div { min-width: 0; }
   .mp-card-name { margin: 0; overflow: hidden; font-size: var(--text-base); text-overflow: ellipsis; white-space: nowrap; }
@@ -548,7 +548,7 @@
   }
   .mp-det-panel:focus { outline: none; }
   .mp-det-hero { display: flex; align-items: center; gap: 12px; padding: 18px; border-bottom: 1px solid var(--border); }
-  .mp-det-av { display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--radius-surface); background: var(--bg-3); font-size: 28px; }
+  .mp-det-av { display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--radius-surface); background: var(--bg-3); font-size: calc(28px * var(--font-scale, 1)); }
   .mp-det-name { margin: 0; font-size: var(--type-title, 16px); }
   .mp-det-body { flex: 1; min-height: 0; padding: 16px 18px; overflow-y: auto; }
   .mp-det-desc { margin: 0; color: var(--text-secondary); line-height: 1.5; white-space: pre-line; }

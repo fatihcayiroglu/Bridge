@@ -600,7 +600,7 @@
   .vcheck-eyebrow { color: var(--brand-ink); font-size: var(--type-caption); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
   .vcheck-header h2 { margin: 3px 0 4px; font-size: var(--type-title-lg); }
   .vcheck-header p, .vcheck-section-head p, .vcheck-meter-label { margin: 0; color: var(--text-muted); font-size: var(--type-body-sm); }
-  .vcheck-close { border: 0; border-radius: var(--radius-control); padding: 5px 8px; color: var(--text-muted); background: transparent; cursor: pointer; font-size: 18px; }
+  .vcheck-close { border: 0; border-radius: var(--radius-control); padding: 5px 8px; color: var(--text-muted); background: transparent; cursor: pointer; font-size: calc(18px * var(--font-scale, 1)); }
   .vcheck-close:hover, .vcheck-close:focus-visible { color: var(--text-primary); background: var(--surface-hover); }
   .vcheck-body { min-height: 0; overflow-y: auto; padding: 18px 22px; display: grid; gap: 16px; }
   .vcheck-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }

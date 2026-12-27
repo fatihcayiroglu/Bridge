@@ -113,9 +113,9 @@
 <style>
   .publisher { display: grid; gap: 16px; max-width: 760px; min-width: 0; }
   h3, p, ul { margin: 0; overflow-wrap: anywhere; }
-  .muted, small { color: var(--text-muted); font-size: 12.5px; font-weight: 400; line-height: 1.5; }
+  .muted, small { color: var(--text-muted); font-size: calc(12.5px * var(--font-scale, 1)); font-weight: 400; line-height: 1.5; }
   code { font-family: var(--font-mono); user-select: all; }
   label { display: grid; gap: 5px; color: var(--text-secondary); }
   form > button { align-self: start; }
-  .ui-item-text ul { padding-inline-start: 18px; font-size: 13px; line-height: 1.6; }
+  .ui-item-text ul { padding-inline-start: 18px; font-size: calc(13px * var(--font-scale, 1)); line-height: 1.6; }
 </style>

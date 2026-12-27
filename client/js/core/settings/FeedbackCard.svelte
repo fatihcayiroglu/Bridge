@@ -54,9 +54,9 @@
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: answer }),
       });
       if (res.ok) { answer = ''; ticketMessage = ''; await loadTickets(); }
-      else ticketMessage = t('feedback_failed', 'It could not be sent. Try again in a moment.');
+      else ticketMessage = t('feedback_failed', 'Gönderilemedi. Biraz sonra tekrar deneyin.');
     } catch {
-      ticketMessage = t('feedback_failed', 'It could not be sent. Try again in a moment.');
+      ticketMessage = t('feedback_failed', 'Gönderilemedi. Biraz sonra tekrar deneyin.');
     } finally {
       busy = false;
     }
@@ -88,30 +88,30 @@
 
   const diagnostics = $derived(diagnosticsNow());
   const areaLabels: Record<(typeof AREAS)[number], string> = $derived({
-    messages: t('feedback_area_messages', 'Messages'),
-    voice: t('feedback_area_voice', 'Voice'),
-    video: t('feedback_area_video', 'Video'),
-    communities: t('feedback_area_communities', 'Communities'),
-    settings: t('feedback_area_settings', 'Settings'),
-    'sign-in': t('feedback_area_sign_in', 'Signing in'),
-    games: t('feedback_area_games', 'Games'),
-    accessibility: t('feedback_area_accessibility', 'Accessibility'),
-    other: t('feedback_area_other', 'Something else'),
+    messages: t('feedback_area_messages', 'Mesajlar'),
+    voice: t('feedback_area_voice', 'Sesli'),
+    video: t('feedback_area_video', 'Görüntülü'),
+    communities: t('feedback_area_communities', 'Topluluklar'),
+    settings: t('feedback_area_settings', 'Ayarlar'),
+    'sign-in': t('feedback_area_sign_in', 'Giriş'),
+    games: t('feedback_area_games', 'Oyunlar'),
+    accessibility: t('feedback_area_accessibility', 'Erişilebilirlik'),
+    other: t('feedback_area_other', 'Başka bir şey'),
   });
   const labels: Record<string, string> = $derived({
-    platform: t('feedback_diag_platform', 'App'),
-    browser: t('feedback_diag_browser', 'Browser'),
-    os: t('feedback_diag_os', 'System'),
-    locale: t('feedback_diag_locale', 'Language'),
-    screen: t('feedback_diag_screen', 'Screen size'),
-    connection: t('feedback_diag_connection', 'Connection'),
-    theme: t('feedback_diag_theme', 'Theme'),
+    platform: t('feedback_diag_platform', 'Uygulama'),
+    browser: t('feedback_diag_browser', 'Tarayıcı'),
+    os: t('feedback_diag_os', 'Sistem'),
+    locale: t('feedback_diag_locale', 'Dil'),
+    screen: t('feedback_diag_screen', 'Ekran boyutu'),
+    connection: t('feedback_diag_connection', 'Bağlantı'),
+    theme: t('feedback_diag_theme', 'Tema'),
   });
 
   async function send(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (busy) return;
-    if (!text.trim()) { message = t('feedback_empty', 'Write a few words first.'); return; }
+    if (!text.trim()) { message = t('feedback_empty', 'Önce birkaç kelime yazın.'); return; }
     busy = true;
     message = '';
     try {
@@ -124,17 +124,17 @@
         const body = await res.json().catch(() => ({})) as { removed?: Record<string, number> };
         const removed = Object.values(body.removed ?? {}).reduce((a, b) => a + b, 0);
         message = removed > 0
-          ? t('feedback_sent_removed', 'Thank you, it was sent. {count} personal detail(s) were taken out first.', { count: removed })
-          : t('feedback_sent', 'Thank you, it was sent.');
+          ? t('feedback_sent_removed', 'Teşekkürler, gönderildi. Önce {count} kişisel bilgi çıkarıldı.', { count: removed })
+          : t('feedback_sent', 'Teşekkürler, gönderildi.');
         text = '';
         if (mayAnswer) await loadTickets();
       } else if (res.status === 429) {
-        message = t('feedback_too_many', 'You have sent a lot of feedback this hour. Try again later.');
+        message = t('feedback_too_many', 'Bu saat içinde çok geri bildirim gönderdiniz. Daha sonra tekrar deneyin.');
       } else {
-        message = t('feedback_failed', 'It could not be sent. Try again in a moment.');
+        message = t('feedback_failed', 'Gönderilemedi. Biraz sonra tekrar deneyin.');
       }
     } catch {
-      message = t('feedback_failed', 'It could not be sent. Try again in a moment.');
+      message = t('feedback_failed', 'Gönderilemedi. Biraz sonra tekrar deneyin.');
     } finally {
       busy = false;
     }
@@ -142,57 +142,57 @@
 </script>
 
 <div class="ui-card feedback-card" data-testid="feedback-card">
-  <h3>{t('feedback_title', 'Send feedback')}</h3>
-  <p class="field-note">{t('feedback_intro', 'Tell the people who run Bridge what works and what does not. E-mail addresses, phone numbers, codes and tokens are taken out before it is kept.')}</p>
+  <h3>{t('feedback_title', 'Geri bildirim gönder')}</h3>
+  <p class="field-note">{t('feedback_intro', 'Bridge’i işletenlere neyin iyi çalışıp neyin çalışmadığını anlatın. E-posta adresleri, telefon numaraları, kodlar ve anahtarlar saklanmadan önce çıkarılır.')}</p>
   <form class="feedback-form" onsubmit={send}>
-    <label class="field-label" for="feedback-kind">{t('feedback_kind', 'What is it?')}</label>
+    <label class="field-label" for="feedback-kind">{t('feedback_kind', 'Ne hakkında?')}</label>
     <select id="feedback-kind" class="field-input" bind:value={kind}>
-      <option value="problem">{t('feedback_kind_problem', 'A problem')}</option>
-      <option value="idea">{t('feedback_kind_idea', 'An idea')}</option>
-      <option value="praise">{t('feedback_kind_praise', 'Something I like')}</option>
+      <option value="problem">{t('feedback_kind_problem', 'Bir sorun')}</option>
+      <option value="idea">{t('feedback_kind_idea', 'Bir fikir')}</option>
+      <option value="praise">{t('feedback_kind_praise', 'Beğendiğim bir şey')}</option>
     </select>
-    <label class="field-label" for="feedback-area">{t('feedback_area', 'Where in Bridge?')}</label>
+    <label class="field-label" for="feedback-area">{t('feedback_area', 'Bridge’in neresinde?')}</label>
     <select id="feedback-area" class="field-input" bind:value={area}>
-      <option value="">{t('feedback_area_none', 'Not sure')}</option>
+      <option value="">{t('feedback_area_none', 'Emin değilim')}</option>
       {#each AREAS as a (a)}<option value={a}>{areaLabels[a]}</option>{/each}
     </select>
-    <label class="field-label" for="feedback-text">{t('feedback_text', 'Your feedback')}</label>
+    <label class="field-label" for="feedback-text">{t('feedback_text', 'Geri bildiriminiz')}</label>
     <textarea id="feedback-text" class="field-input" rows="4" maxlength={MAX} bind:value={text}></textarea>
-    <label class="feedback-check"><input type="checkbox" bind:checked={withDiagnostics} /> {t('feedback_with_diag', 'Add these details about my device')}</label>
+    <label class="feedback-check"><input type="checkbox" bind:checked={withDiagnostics} /> {t('feedback_with_diag', 'Cihazımla ilgili bu bilgileri ekle')}</label>
     {#if withDiagnostics}
       <dl class="feedback-diag" data-testid="feedback-diagnostics">
         {#each Object.entries(diagnostics) as [key, value] (key)}<dt>{labels[key] ?? key}</dt><dd>{value}</dd>{/each}
       </dl>
     {/if}
-    <label class="feedback-check"><input type="checkbox" bind:checked={mayAnswer} /> {t('feedback_may_answer', 'You may answer me about this (my account goes with it)')}</label>
-    <button type="submit" class="btn btn-primary" disabled={busy}>{t('feedback_send', 'Send')}</button>
+    <label class="feedback-check"><input type="checkbox" bind:checked={mayAnswer} /> {t('feedback_may_answer', 'Bu konuda bana yanıt verebilirsiniz (hesabım da gönderilir)')}</label>
+    <button type="submit" class="btn btn-primary" disabled={busy}>{t('feedback_send', 'Gönder')}</button>
   </form>
   <p class="field-note" role="status" aria-live="polite">{message}</p>
 
   {#if tickets.length > 0}
-    <h4>{t('feedback_mine_title', 'Your requests')}</h4>
+    <h4>{t('feedback_mine_title', 'Talepleriniz')}</h4>
     <ul class="feedback-tickets" data-testid="feedback-tickets">
       {#each tickets as ticket (ticket.id)}
         <li>
           <button type="button" class="feedback-ticket" aria-expanded={open === ticket.id} onclick={() => toggle(ticket)}>
             <span class="feedback-ticket-text">{ticket.body}</span>
             <span class="feedback-ticket-state">
-              {#if ticket.unread}{t('feedback_state_new_answer', 'New answer')}
-              {:else if ticket.closedAt}{t('feedback_state_closed', 'Closed')}
-              {:else if ticket.replies.some((r) => r.fromSupport)}{t('feedback_state_answered', 'Answered')}
-              {:else}{t('feedback_state_waiting', 'Waiting for an answer')}{/if}
+              {#if ticket.unread}{t('feedback_state_new_answer', 'Yeni yanıt')}
+              {:else if ticket.closedAt}{t('feedback_state_closed', 'Kapandı')}
+              {:else if ticket.replies.some((r) => r.fromSupport)}{t('feedback_state_answered', 'Yanıtlandı')}
+              {:else}{t('feedback_state_waiting', 'Yanıt bekleniyor')}{/if}
             </span>
           </button>
           {#if open === ticket.id}
             <ol class="feedback-replies">
               {#each ticket.replies as r (r.id)}
-                <li class:from-support={r.fromSupport}><strong>{r.fromSupport ? t('feedback_from_support', 'Support') : t('feedback_from_you', 'You')}</strong> {r.body}</li>
+                <li class:from-support={r.fromSupport}><strong>{r.fromSupport ? t('feedback_from_support', 'Destek') : t('feedback_from_you', 'Siz')}</strong> {r.body}</li>
               {/each}
             </ol>
             <form class="feedback-answer" onsubmit={(e) => sendAnswer(e, ticket)}>
-              <label class="field-label" for={`feedback-answer-${ticket.id}`}>{t('feedback_answer_label', 'Answer')}</label>
+              <label class="field-label" for={`feedback-answer-${ticket.id}`}>{t('feedback_answer_label', 'Yanıt')}</label>
               <textarea id={`feedback-answer-${ticket.id}`} class="field-input" rows="2" maxlength={MAX} bind:value={answer}></textarea>
-              <button type="submit" class="btn btn-secondary" disabled={busy}>{t('feedback_send', 'Send')}</button>
+              <button type="submit" class="btn btn-secondary" disabled={busy}>{t('feedback_send', 'Gönder')}</button>
             </form>
             <p class="field-note" role="status">{ticketMessage}</p>
           {/if}

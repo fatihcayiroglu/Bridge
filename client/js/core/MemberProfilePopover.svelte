@@ -573,7 +573,7 @@
   .mp-x {
     position: absolute; top: 8px; right: 8px;
     border: 0; background: transparent; color: var(--text-muted);
-    font-size: 16px; line-height: 1; cursor: pointer;
+    font-size: calc(16px * var(--font-scale, 1)); line-height: 1; cursor: pointer;
     border-radius: var(--radius-control); padding: 2px 6px;
   }
   .mp-x:hover { background: var(--surface-hover); color: var(--text-primary); }

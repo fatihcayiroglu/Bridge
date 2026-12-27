@@ -492,31 +492,31 @@
   .saved-panel { box-sizing: border-box; padding-right: var(--safe-right); position: absolute; inset: 0 0 0 auto; width: min(430px, 94vw); display: flex; flex-direction: column; overflow-y: auto; background: var(--bg-2); border-left: 1px solid var(--bg-5); box-shadow: var(--shadow-lg); color: var(--text-1); }
   .saved-header { min-height: 90px; padding: 18px 18px 15px 20px; display: flex; align-items: flex-start; gap: 12px; border-bottom: 1px solid var(--bg-5); }
   .saved-header > div { min-width: 0; flex: 1; }
-  .saved-header h2 { margin: 2px 0 0; font-size: 21px; letter-spacing: -.02em; }
-  .saved-header p { margin: 4px 0 0; color: var(--text-3); font-size: 12px; }
-  .eyebrow { color: var(--brand-ink); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
-  .saved-close { width: 36px; height: 36px; border: 1px solid var(--bg-5); border-radius: 9px; background: transparent; color: var(--text-2); cursor: pointer; font-size: 23px; }
+  .saved-header h2 { margin: 2px 0 0; font-size: calc(21px * var(--font-scale, 1)); letter-spacing: -.02em; }
+  .saved-header p { margin: 4px 0 0; color: var(--text-3); font-size: calc(12px * var(--font-scale, 1)); }
+  .eyebrow { color: var(--brand-ink); font-size: calc(10px * var(--font-scale, 1)); font-weight: 800; letter-spacing: .12em; }
+  .saved-close { width: 36px; height: 36px; border: 1px solid var(--bg-5); border-radius: 9px; background: transparent; color: var(--text-2); cursor: pointer; font-size: calc(23px * var(--font-scale, 1)); }
   .saved-close:hover, .saved-close:focus-visible { border-color: var(--brand); color: var(--text-1); }
   .saved-list { min-height: 0; overflow: auto; margin: 0; padding: 10px; display: grid; align-content: start; gap: 8px; list-style: none; }
-  .saved-remove-error { margin: 10px 10px 0; padding: 9px 11px; border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--bg-5)); border-radius: 8px; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); font-size: 12px; }
+  .saved-remove-error { margin: 10px 10px 0; padding: 9px 11px; border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--bg-5)); border-radius: 8px; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); font-size: calc(12px * var(--font-scale, 1)); }
   .saved-item { min-width: 0; display: flex; align-items: stretch; border: 1px solid var(--bg-5); border-radius: 10px; background: var(--bg-3); overflow: hidden; }
   .saved-item:focus-within { border-color: var(--brand); }
   .saved-main { min-width: 0; flex: 1; padding: 12px 13px; display: grid; gap: 6px; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; }
   button.saved-main { cursor: pointer; }
   button.saved-main:hover { background: var(--bg-4); }
   .saved-meta { display: flex; align-items: baseline; gap: 8px; }
-  .saved-meta strong { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-  .saved-meta small, .unavailable-copy small { color: var(--text-3); font-size: 10px; }
-  .saved-preview { overflow: hidden; color: var(--text-2); font-size: 13px; line-height: 1.42; text-overflow: ellipsis; white-space: nowrap; }
-  .saved-destination { color: var(--brand-ink); font-size: 11px; font-weight: 650; }
-  .saved-remove { width: 40px; flex: none; border: 0; border-left: 1px solid var(--bg-5); background: transparent; color: var(--text-3); cursor: pointer; font-size: 19px; }
+  .saved-meta strong { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(13px * var(--font-scale, 1)); }
+  .saved-meta small, .unavailable-copy small { color: var(--text-3); font-size: calc(10px * var(--font-scale, 1)); }
+  .saved-preview { overflow: hidden; color: var(--text-2); font-size: calc(13px * var(--font-scale, 1)); line-height: 1.42; text-overflow: ellipsis; white-space: nowrap; }
+  .saved-destination { color: var(--brand-ink); font-size: calc(11px * var(--font-scale, 1)); font-weight: 650; }
+  .saved-remove { width: 40px; flex: none; border: 0; border-left: 1px solid var(--bg-5); background: transparent; color: var(--text-3); cursor: pointer; font-size: calc(19px * var(--font-scale, 1)); }
   .saved-remove:hover, .saved-remove:focus-visible { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
   .unavailable { border-style: dashed; }
-  .unavailable-copy strong { color: var(--text-2); font-size: 13px; }
-  .unavailable-copy span { color: var(--text-3); font-size: 12px; line-height: 1.4; }
+  .unavailable-copy strong { color: var(--text-2); font-size: calc(13px * var(--font-scale, 1)); }
+  .unavailable-copy span { color: var(--text-3); font-size: calc(12px * var(--font-scale, 1)); line-height: 1.4; }
   .saved-state { margin: auto; padding: 28px; display: grid; justify-items: center; gap: 6px; color: var(--text-3); text-align: center; }
-  .saved-state strong { color: var(--text-1); font-size: 14px; }
-  .saved-state span { font-size: 12px; }
+  .saved-state strong { color: var(--text-1); font-size: calc(14px * var(--font-scale, 1)); }
+  .saved-state span { font-size: calc(12px * var(--font-scale, 1)); }
   .saved-state.error strong { color: var(--danger); }
   .saved-state button { margin-top: 8px; }
   @media (max-width: 600px) {
@@ -532,7 +532,7 @@
   }
   @media (prefers-reduced-motion: no-preference) { .saved-panel { animation: saved-in var(--duration-base) var(--ease-out); } @keyframes saved-in { from { opacity: .7; transform: translateX(18px); } } }
   .saved-followup { display: flex; align-items: center; gap: 4px; }
-  .saved-remind { max-width: 150px; padding: 5px 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--bg-5); border-radius: 7px; background: var(--bg-3); color: var(--text-2); cursor: pointer; font-size: 10px; }
+  .saved-remind { max-width: 150px; padding: 5px 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--bg-5); border-radius: 7px; background: var(--bg-3); color: var(--text-2); cursor: pointer; font-size: calc(10px * var(--font-scale, 1)); }
   .saved-remind:hover:not(:disabled), .saved-remind:focus-visible { border-color: var(--brand); color: var(--text-1); }
   .saved-remind:disabled { opacity: .5; cursor: default; }
   .saved-remind-clear { width: 24px; height: 24px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; }

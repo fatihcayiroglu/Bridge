@@ -790,7 +790,7 @@
   .ch-status {
     padding: 8px 12px;
     color: var(--text-3);
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     display: flex;
     align-items: center;
     gap: 8px;
@@ -802,7 +802,7 @@
     border-radius: var(--r-sm, 4px);
     color: inherit;
     font: inherit;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     padding: 2px 8px;
     cursor: pointer;
   }

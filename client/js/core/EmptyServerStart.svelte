@@ -541,7 +541,7 @@
     align-items: center;
     justify-content: center;
     color: var(--text-secondary, #9aa4b2);
-    font-size: 16px;
+    font-size: calc(16px * var(--font-scale, 1));
     cursor: pointer;
     background: transparent;
     border: 1px solid var(--border, #2a2f3a);
@@ -591,12 +591,12 @@
     margin-bottom: 18px;
     border-radius: 18px;
     background: var(--brand-subtle);
-    font-size: 28px;
+    font-size: calc(28px * var(--font-scale, 1));
   }
 
   h1 {
     margin: 0 0 10px;
-    font-size: 26px;
+    font-size: calc(26px * var(--font-scale, 1));
     line-height: 1.15;
   }
 
@@ -666,7 +666,7 @@
     display: block;
     margin: 14px 0 7px;
     color: var(--text-2);
-    font-size: 14px;
+    font-size: calc(14px * var(--font-scale, 1));
     font-weight: 700;
   }
 
@@ -757,6 +757,6 @@
     }
     .ess-close { width: 40px; height: 40px; top: 10px; right: 10px; }
     .brand { width: 52px; height: 52px; }
-    h1 { padding-right: 34px; font-size: 23px; }
+    h1 { padding-right: 34px; font-size: calc(23px * var(--font-scale, 1)); }
   }
 </style>

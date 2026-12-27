@@ -159,7 +159,7 @@
     margin-bottom: 8px;
   }
   .media-btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
-  .media-hint    { font-size: 11px; color: var(--text-muted); margin: 4px 0 0; }
+  .media-hint    { font-size: calc(11px * var(--font-scale, 1)); color: var(--text-muted); margin: 4px 0 0; }
 
   .media-icon-wrap { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
   .media-icon-preview {
@@ -172,7 +172,7 @@
   }
   .media-icon-preview--letter {
     display: flex; align-items: center; justify-content: center;
-    font-size: 20px; font-weight: 700;
+    font-size: calc(20px * var(--font-scale, 1)); font-weight: 700;
     background: var(--brand-ink);
     color: var(--text-on-solid);
   }

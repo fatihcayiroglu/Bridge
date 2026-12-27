@@ -1286,33 +1286,33 @@ D10-51-13	Final mandatory reminder	Do not restart completed development.	rule
 D10-51-14	Final mandatory reminder	Do not introduce unrelated projects into Bridge.	rule				
 D10-51-15	Final mandatory reminder	Report all progress in Turkish.	rule				
 D10-51-16	Final mandatory reminder	The objective is complete, evidence-backed implementation of the entire previously approved Bridge development scope, with zero silently abandoned requirements.	rule				
-D11-01-01	Original Bridge visual identity	The current interface is functional but still resembles Discord too closely.	unchecked	MR-6U MR-6A			
-D11-01-02	Original Bridge visual identity	Develop a distinctive, premium and recognizable Bridge identity.	unchecked	MR-6U MR-6A			
-D11-01-03	Original Bridge visual identity	Avoid directly copying Discord's visual structure.	unchecked	MR-6U MR-6A			
-D11-01-04	Original Bridge visual identity	Preserve familiar and intuitive navigation.	unchecked	MR-6U MR-6A			
-D11-01-05	Original Bridge visual identity	Establish a consistent visual language across all Bridge modules.	unchecked	MR-6U MR-6A			
-D11-01-06	Original Bridge visual identity	Improve visual hierarchy, proportions, spacing and alignment.	unchecked	MR-6U MR-6A			
-D11-01-07	Original Bridge visual identity	Make the interface modern, elegant and professional.	unchecked	MR-6U MR-6A			
-D11-01-08	Original Bridge visual identity	Preserve the existing Bridge appearance as a selectable preset.	unchecked	MR-6U MR-6A			
-D11-02-01	Top navigation and toolbar	The current top toolbar contains too many closely spaced icons.	unchecked	MR-6U MR-6A			
-D11-02-02	Top navigation and toolbar	Improve icon spacing and alignment.	unchecked	MR-6U MR-6A			
-D11-02-03	Top navigation and toolbar	Group related actions logically.	unchecked	MR-6U MR-6A			
-D11-02-04	Top navigation and toolbar	Prioritize frequently used actions.	unchecked	MR-6U MR-6A			
-D11-02-05	Top navigation and toolbar	Move secondary actions into contextual menus.	unchecked	MR-6U MR-6A			
-D11-02-06	Top navigation and toolbar	Add clear tooltips and accessible labels.	unchecked	MR-6U MR-6A			
-D11-02-07	Top navigation and toolbar	Use responsive overflow menus when window width is limited.	unchecked	MR-6U MR-6A			
-D11-02-08	Top navigation and toolbar	Maintain consistent icon sizes and stroke weights.	unchecked	MR-6U MR-6A			
-D11-02-09	Top navigation and toolbar	Avoid removing existing functionality merely to simplify the toolbar.	unchecked	MR-6U MR-6A			
-D11-03-01	Typography and readability	The current text appears small and some secondary text has insufficient contrast.	unchecked	MR-6U MR-6A			
-D11-03-02	Typography and readability	Improve default font sizes.	unchecked	MR-6U MR-6A			
-D11-03-03	Typography and readability	Establish a consistent typography scale.	unchecked	MR-6U MR-6A			
-D11-03-04	Typography and readability	Improve message readability.	unchecked	MR-6U MR-6A			
-D11-03-05	Typography and readability	Improve line height and paragraph spacing.	unchecked	MR-6U MR-6A			
-D11-03-06	Typography and readability	Improve channel names, timestamps, usernames and secondary labels.	unchecked	MR-6U MR-6A			
-D11-03-07	Typography and readability	Maintain appropriate contrast in every theme.	unchecked	MR-6U MR-6A			
-D11-03-08	Typography and readability	Support user-controlled font scaling.	unchecked	MR-6U MR-6A			
-D11-03-09	Typography and readability	Avoid excessively small text.	unchecked	MR-6U MR-6A			
-D11-03-10	Typography and readability	Verify readability on standard and high-DPI displays.	unchecked	MR-6U MR-6A			
+D11-01-01	Original Bridge visual identity	The current interface is functional but still resembles Discord too closely.	context	MR-6U MR-6A			
+D11-01-02	Original Bridge visual identity	Develop a distinctive, premium and recognizable Bridge identity.	partial	MR-6U MR-6A	docs/DESIGN_DIRECTION.md client/css/tokens.css client/brand/bridge-mark.svg		Own mark, palette, Hub/Space/Flow naming and type scale exist; a full premium redesign of every surface is not done.
+D11-01-03	Original Bridge visual identity	Avoid directly copying Discord's visual structure.	partial	MR-6U MR-6A	docs/DESIGN_DIRECTION.md client/css/tokens.css client/brand/bridge-mark.svg		Colours and naming differ from Discord; the three-column layout is still close to it.
+D11-01-04	Original Bridge visual identity	Preserve familiar and intuitive navigation.	rule	MR-6U MR-6A	docs/DESIGN_DIRECTION.md client/css/tokens.css client/brand/bridge-mark.svg		
+D11-01-05	Original Bridge visual identity	Establish a consistent visual language across all Bridge modules.	partial	MR-6U MR-6A	client/css/tokens.css	client/tests/design-system-tokens.test.ts	Shared tokens and a raw-colour check in CI; not every module uses them yet.
+D11-01-06	Original Bridge visual identity	Improve visual hierarchy, proportions, spacing and alignment.	partial	MR-6U MR-6A	client/css/tokens.css client/css/modules/layout.css	client/tests/ux-final21-shell.test.ts	Toolbar spacing and grouping improved; other surfaces not yet reviewed.
+D11-01-07	Original Bridge visual identity	Make the interface modern, elegant and professional.	partial	MR-6U MR-6A	docs/DESIGN_DIRECTION.md client/css/tokens.css client/brand/bridge-mark.svg		Judged by people; no review with users has been done.
+D11-01-08	Original Bridge visual identity	Preserve the existing Bridge appearance as a selectable preset.	tested	MR-6U MR-6A	client/css/tokens.css client/js/core/product-preferences.ts client/js/core/settings/tabs/AppearanceTab.svelte	client/tests/text-size.test.ts	Text size Classic keeps the earlier type exactly; the earlier themes stay selectable.
+D11-02-01	Top navigation and toolbar	The current top toolbar contains too many closely spaced icons.	context	MR-6U MR-6A			
+D11-02-02	Top navigation and toolbar	Improve icon spacing and alignment.	tested	MR-6U MR-6A	client/css/modules/layout.css client/css/modules/responsive-fixes.css client/js/core/shell-actions.ts client/index.html	client/tests/ux-final21-shell.test.ts	
+D11-02-03	Top navigation and toolbar	Group related actions logically.	tested	MR-6U MR-6A	client/css/modules/layout.css client/css/modules/responsive-fixes.css client/js/core/shell-actions.ts client/index.html	client/tests/ux-final21-shell.test.ts	Two groups: going somewhere, and this channel.
+D11-02-04	Top navigation and toolbar	Prioritize frequently used actions.	tested	MR-6U MR-6A	client/css/modules/layout.css client/css/modules/responsive-fixes.css client/js/core/shell-actions.ts client/index.html	client/tests/ux-final21-shell.test.ts	On mid-sized windows search, messages, friends and members stay; the rest go into More.
+D11-02-05	Top navigation and toolbar	Move secondary actions into contextual menus.	tested	MR-6U MR-6A	client/css/modules/layout.css client/css/modules/responsive-fixes.css client/js/core/shell-actions.ts client/index.html	client/tests/ux-final21-shell.test.ts	
+D11-02-06	Top navigation and toolbar	Add clear tooltips and accessible labels.	tested	MR-6U MR-6A	client/index.html client/js/core/shell-actions.ts	client/tests/channel-shell-accessibility.test.ts	
+D11-02-07	Top navigation and toolbar	Use responsive overflow menus when window width is limited.	tested	MR-6U MR-6A	client/css/modules/layout.css client/css/modules/responsive-fixes.css client/js/core/shell-actions.ts client/index.html	client/tests/ux-final21-shell.test.ts	
+D11-02-08	Top navigation and toolbar	Maintain consistent icon sizes and stroke weights.	implemented	MR-6U MR-6A	client/css/modules/layout.css		
+D11-02-09	Top navigation and toolbar	Avoid removing existing functionality merely to simplify the toolbar.	rule	MR-6U MR-6A	client/css/modules/layout.css client/css/modules/responsive-fixes.css client/js/core/shell-actions.ts client/index.html		
+D11-03-01	Typography and readability	The current text appears small and some secondary text has insufficient contrast.	context	MR-6U MR-6A			
+D11-03-02	Typography and readability	Improve default font sizes.	tested	MR-6U MR-6A	client/css/tokens.css client/js/core/product-preferences.ts client/js/core/settings/tabs/AppearanceTab.svelte	client/tests/text-size.test.ts	Standard is 7% larger than before.
+D11-03-03	Typography and readability	Establish a consistent typography scale.	implemented	MR-6U MR-6A	client/css/tokens.css		
+D11-03-04	Typography and readability	Improve message readability.	partial	MR-6U MR-6A	client/css/tokens.css client/js/core/product-preferences.ts client/js/core/settings/tabs/AppearanceTab.svelte	client/tests/text-size.test.ts	Larger default text; message layout itself not changed.
+D11-03-05	Typography and readability	Improve line height and paragraph spacing.	partial	MR-6U MR-6A	client/css/tokens.css		Line height not changed in this package.
+D11-03-06	Typography and readability	Improve channel names, timestamps, usernames and secondary labels.	partial	MR-6U MR-6A	client/css/tokens.css client/js/core/product-preferences.ts client/js/core/settings/tabs/AppearanceTab.svelte	client/tests/text-size.test.ts	They follow the text size; their own sizes were not changed.
+D11-03-07	Typography and readability	Maintain appropriate contrast in every theme.	tested	MR-6U MR-6A	client/css/tokens.css	client/tests/theme-contrast-aa.test.ts	
+D11-03-08	Typography and readability	Support user-controlled font scaling.	tested	MR-6U MR-6A	client/css/tokens.css client/js/core/product-preferences.ts client/js/core/settings/tabs/AppearanceTab.svelte	client/tests/text-size.test.ts	
+D11-03-09	Typography and readability	Avoid excessively small text.	tested	MR-6U MR-6A	client/css/tokens.css	client/tests/text-size.test.ts	Every stylesheet font size follows the text size; 10 px is kept for numeric badges only.
+D11-03-10	Typography and readability	Verify readability on standard and high-DPI displays.	physical	MR-6U MR-6A	client/css/tokens.css client/js/core/product-preferences.ts client/js/core/settings/tabs/AppearanceTab.svelte		Needs a person on standard and high-DPI displays.
 D11-04-01	Message composer	Redesign and refine the message input area.	unchecked	MR-6U MR-6A			
 D11-04-02	Message composer	Replace the excessively prominent orange outline with a more balanced focus indicator.	unchecked	MR-6U MR-6A			
 D11-04-03	Message composer	Preserve customizable accent colors.	unchecked	MR-6U MR-6A			

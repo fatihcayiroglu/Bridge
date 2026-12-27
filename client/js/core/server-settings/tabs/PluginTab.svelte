@@ -85,9 +85,9 @@
 </div>
 
 <style>
-  .plugin-hint  { font-size: 13px; color: var(--text-muted); margin: 0 0 12px; }
+  .plugin-hint  { font-size: calc(13px * var(--font-scale, 1)); color: var(--text-muted); margin: 0 0 12px; }
   .plugin-status {
-    text-align: center; padding: 20px; color: var(--text-muted); font-size: 13px;
+    text-align: center; padding: 20px; color: var(--text-muted); font-size: calc(13px * var(--font-scale, 1));
   }
   .plugin-status--error { color: var(--red, #e05260); }
   .plugin-list  { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
@@ -99,15 +99,15 @@
     gap: 12px;
     align-items: flex-start;
   }
-  .plugin-icon  { font-size: 28px; flex-shrink: 0; }
+  .plugin-icon  { font-size: calc(28px * var(--font-scale, 1)); flex-shrink: 0; }
   .plugin-info  { flex: 1; min-width: 0; }
-  .plugin-name  { font-weight: 700; font-size: 14px; }
-  .plugin-meta  { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
-  .plugin-desc  { font-size: 12px; color: var(--text-muted); }
+  .plugin-name  { font-weight: 700; font-size: calc(14px * var(--font-scale, 1)); }
+  .plugin-meta  { font-size: calc(11px * var(--font-scale, 1)); color: var(--text-muted); margin-bottom: 4px; }
+  .plugin-desc  { font-size: calc(12px * var(--font-scale, 1)); color: var(--text-muted); }
   .plugin-badge {
     background: var(--green, #3ba55c);
     color: var(--text-on-solid);
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     font-weight: 700;
     padding: 2px 8px;
     border-radius: 10px;
@@ -117,7 +117,7 @@
     background: var(--bg-1);
     border-radius: 8px;
     padding: 12px;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     color: var(--text-muted);
   }
   .plugin-dev-note code {

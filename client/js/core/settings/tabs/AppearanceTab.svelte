@@ -60,6 +60,20 @@
     { id: 'compact', label: t('ui_compact', 'Kompakt'), desc: t("ui_dar_paneller_daha_fazla_icerik_alani", "Dar paneller, daha fazla içerik alanı") },
   ]);
 
+  const TEXT_SIZES = $derived([
+    { id: 'classic' as const, label: t('appearance_text_classic', 'Klasik'), desc: t('appearance_text_classic_hint', 'Bridge\'in önceki boyutu') },
+    { id: 'standard' as const, label: t('appearance_text_standard', 'Standart'), desc: t('appearance_text_standard_hint', 'Rahat okumak için biraz daha büyük') },
+    { id: 'large' as const, label: t('appearance_text_large', 'Büyük'), desc: t('appearance_text_large_hint', 'Her yerde daha büyük yazı') },
+    { id: 'larger' as const, label: t('appearance_text_larger', 'En büyük'), desc: t('appearance_text_larger_hint', 'En büyük yazı') },
+  ]);
+  let selectedTextSize = $state<'classic' | 'standard' | 'large' | 'larger'>(
+    BridgeRegistry.call<'classic' | 'standard' | 'large' | 'larger'>('getTextSize') ?? 'standard',
+  );
+  function applyTextSize(id: 'classic' | 'standard' | 'large' | 'larger') {
+    selectedTextSize = id;
+    BridgeRegistry.call('setTextSize', id);
+  }
+
   const DENSITIES = $derived([
     { id: 'comfortable' as const, rows: 3, label: t('markup_rahat_f39784b', "Rahat"), desc: t("appearance_comfortable_hint") },
     { id: 'compact' as const, rows: 5, label: t('ui_compact'), desc: t("appearance_compact_hint") },
@@ -184,6 +198,21 @@
     </div>
   </fieldset>
 
+  <fieldset class="look-group text-size-group">
+    <legend class="field-label">{t('appearance_text_size', 'Yazı boyutu')}</legend>
+    <p class="field-hint">{t('appearance_text_size_hint', 'Bu cihazda Bridge\'deki tüm yazıların boyutunu değiştirir. Klasik, önceki görünümü korur.')}</p>
+    <div class="look-options text-size-options">
+      {#each TEXT_SIZES as size (size.id)}
+        <button type="button" class="look-btn layout-btn" class:selected={selectedTextSize === size.id}
+                aria-pressed={selectedTextSize === size.id} onclick={() => applyTextSize(size.id)}>
+          <span class="look-preview text-size-preview" aria-hidden="true" data-size={size.id}>Aa</span>
+          <span class="look-words"><span class="look-label layout-label">{size.label}</span><span class="layout-desc">{size.desc}</span></span>
+          {@render mark()}
+        </button>
+      {/each}
+    </div>
+  </fieldset>
+
   <div class="form-group">
     <label class="field-label" for="locale-select">{t('markup_dil_e194b23', "Dil")}</label>
     <p class="field-hint">
@@ -213,6 +242,12 @@
   .theme-options { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .layout-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .density-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .text-size-options { grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }
+  .text-size-preview { display: grid; place-items: center; font-weight: 700; color: var(--text-primary); }
+  .text-size-preview[data-size="classic"] { font-size: 14px; }
+  .text-size-preview[data-size="standard"] { font-size: 15px; }
+  .text-size-preview[data-size="large"] { font-size: 17px; }
+  .text-size-preview[data-size="larger"] { font-size: 19px; }
   .look-btn { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px 8px 10px; color: var(--text-secondary); font-size: var(--text-sm); text-align: start; cursor: pointer; background: var(--bg-3); border: 1px solid var(--border-strong); border-radius: var(--radius-surface); transition: border-color var(--duration-fast), background var(--duration-fast), color var(--duration-fast); }
   .theme-btn { text-align: center; }
   /* Three looks that are not taken for one another: the mouse changes the ground only, what is chosen wears the accent and its

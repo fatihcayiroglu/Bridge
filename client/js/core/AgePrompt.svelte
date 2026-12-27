@@ -42,7 +42,7 @@
     event.preventDefault();
     if (busy) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
-      message = t('auth_birth_required', 'Enter your date of birth.');
+      message = t('auth_birth_required', 'Doğum tarihini gir.');
       return;
     }
     busy = true;
@@ -63,14 +63,14 @@
       if (res.status === 403) {
         tooYoung = true;
         minimumAge = typeof body.minimumAge === 'number' ? body.minimumAge : minimumAge;
-        message = t('age_prompt_too_young', 'Bridge is for people aged {age} and over. You can delete this account in Settings, under Account.', { age: minimumAge });
+        message = t('age_prompt_too_young', 'Bridge {age} yaş ve üzeri kişiler içindir. Bu hesabı Ayarlar’da, Hesap bölümünden silebilirsin.', { age: minimumAge });
       } else if (res.status === 400) {
-        message = t('auth_birth_required', 'Enter your date of birth.');
+        message = t('auth_birth_required', 'Doğum tarihini gir.');
       } else {
-        message = t('age_prompt_failed', 'That did not go through. Try again in a moment.');
+        message = t('age_prompt_failed', 'Bu gönderilemedi. Birazdan yeniden dene.');
       }
     } catch {
-      message = t('age_prompt_failed', 'That did not go through. Try again in a moment.');
+      message = t('age_prompt_failed', 'Bu gönderilemedi. Birazdan yeniden dene.');
     } finally {
       busy = false;
     }
@@ -108,17 +108,17 @@
       onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); later(); } }}
     >
     <form class="age-form" onsubmit={send}>
-      <h2 id="age-prompt-title" class="age-title">{t('age_prompt_title', 'How old are you?')}</h2>
-      <p id="age-prompt-text" class="age-text">{t('age_prompt_text', 'Bridge now asks every account for a date of birth, to keep teens safer. Only whether you are under 18 is kept, not the date.')}</p>
-      <label class="age-label" for="age-prompt-date">{t('auth_birth_date', 'Date of birth')}</label>
+      <h2 id="age-prompt-title" class="age-title">{t('age_prompt_title', 'Kaç yaşındasın?')}</h2>
+      <p id="age-prompt-text" class="age-text">{t('age_prompt_text', 'Bridge, gençleri daha güvende tutmak için artık her hesaptan doğum tarihi istiyor. Tarih değil, yalnızca 18 yaşın altında olup olmadığın saklanır.')}</p>
+      <label class="age-label" for="age-prompt-date">{t('auth_birth_date', 'Doğum tarihi')}</label>
       <input id="age-prompt-date" class="age-input" type="date" bind:value={birthDate} required disabled={tooYoung} aria-invalid={message ? 'true' : undefined} />
       <p class="age-message" role="alert" aria-live="assertive">{message}</p>
       <div class="age-actions">
         {#if !tooYoung}
-          <button type="button" class="age-btn age-btn-ghost" onclick={later}>{t('age_prompt_later', 'Later')}</button>
-          <button type="submit" class="age-btn age-btn-primary" disabled={busy}>{t('age_prompt_save', 'Save')}</button>
+          <button type="button" class="age-btn age-btn-ghost" onclick={later}>{t('age_prompt_later', 'Sonra')}</button>
+          <button type="submit" class="age-btn age-btn-primary" disabled={busy}>{t('age_prompt_save', 'Kaydet')}</button>
         {:else}
-          <button type="button" class="age-btn age-btn-ghost" onclick={later}>{t('close', 'Close')}</button>
+          <button type="button" class="age-btn age-btn-ghost" onclick={later}>{t('close', 'Kapat')}</button>
         {/if}
       </div>
     </form>
@@ -134,7 +134,7 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(0, 0, 0, 0.55);
+  background: color-mix(in srgb, var(--bg-0) 70%, transparent);
 }
 .age-card {
   width: 100%;
@@ -149,7 +149,7 @@
   gap: 10px;
 }
 .age-form { display: flex; flex-direction: column; gap: 10px; }
-.age-title { margin: 0; font-size: 19px; }
+.age-title { margin: 0; font-size: calc(19px * var(--font-scale, 1)); }
 .age-text { margin: 0; color: var(--text-secondary, inherit); line-height: 1.45; }
 .age-label { font-weight: 600; }
 .age-input { min-height: 40px; font: inherit; }
@@ -157,7 +157,7 @@
 .age-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .age-btn { min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; cursor: pointer; }
 .age-btn-ghost { background: transparent; border: 1px solid var(--border, rgba(120,120,255,0.18)); color: inherit; }
-.age-btn-primary { background: var(--brand, #2d9cdb); border: 0; color: #fff; }
+.age-btn-primary { background: var(--brand, #2d9cdb); border: 0; color: var(--text-on-solid); }
 .age-btn:disabled { opacity: 0.6; cursor: default; }
 @media (max-width: 600px) {
   .age-backdrop { align-items: end; padding: 0; }

@@ -60,9 +60,9 @@
 <style>
   .look { color: var(--danger-text); }
   .events { list-style: none; margin: 0; padding: 0; }
-  li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--border); color: var(--text-primary); font-size: 14px; }
+  li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--border); color: var(--text-primary); font-size: calc(14px * var(--font-scale, 1)); }
   li:first-child { border-top: 0; padding-top: 0; }
   .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .what small { display: block; color: var(--text-2); font-size: 12.5px; }
-  time { flex: none; max-width: 45%; color: var(--text-2); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+  .what small { display: block; color: var(--text-2); font-size: calc(12.5px * var(--font-scale, 1)); }
+  time { flex: none; max-width: 45%; color: var(--text-2); font-size: calc(13px * var(--font-scale, 1)); text-align: right; font-variant-numeric: tabular-nums; }
 </style>

@@ -11,7 +11,7 @@
    ══════════════════════════════════════════════════════════════════ */
 
 .scheduled-badge {
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   margin-left: 4px;
   opacity: 0.6;
   cursor: default;
@@ -19,7 +19,7 @@
 }
 
 .schedule-label {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   color: var(--text-3);
   font-weight: 600;
   margin-top: 2px;
@@ -32,12 +32,12 @@
 }
 
 .schedule-error {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   color: var(--red);
 }
 
 .schedule-pending-header {
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   font-weight: 700;
   color: var(--text-3);
   text-transform: uppercase;
@@ -82,7 +82,7 @@
   border: 1.5px solid transparent;
   background: var(--bg-4);
   cursor: pointer;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   transition: background 0.1s, border-color 0.1s;
   display: flex;
   align-items: center;
@@ -129,7 +129,7 @@
   background: var(--bg-4);
   color: var(--text-1);
   cursor: pointer;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   transition: background 0.1s;
 }
 .canvas-btn:hover { background: var(--bg-5); }
@@ -150,7 +150,7 @@
    ══════════════════════════════════════════════════════════════════ */
 
 .dm-tick {
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   color: var(--text-3);
   margin-left: 5px;
   vertical-align: bottom;
@@ -168,7 +168,7 @@
 
 .btn-translate {
   /* msg-action-btn stillerine ek */
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 
 .translated-text {
@@ -177,7 +177,7 @@
   background: rgba(79, 142, 247, 0.08);
   border-left: 2px solid var(--brand);
   border-radius: 0 var(--r-sm) var(--r-sm) 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   color: var(--text-2);
   line-height: 1.5;
   animation: msgIn 0.15s ease;
@@ -209,7 +209,7 @@
   padding: 5px 14px;
   background: rgba(46, 213, 115, 0.12);
   border-bottom: 1px solid rgba(46, 213, 115, 0.3);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   font-weight: 600;
   color: var(--green);
   display: flex;
@@ -247,7 +247,7 @@
   gap: 6px;
   padding: 2px 8px;
   border-radius: var(--r-sm);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   color: var(--text-2);
   transition: background 0.1s;
 }
@@ -259,7 +259,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   font-weight: 700;
   color: white;
   border: 1.5px solid transparent;
@@ -277,7 +277,7 @@
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-toast);
   transform: translateX(-50%); max-width: min(90vw, 480px); padding: 8px 14px;
   border: 1px solid var(--border-strong); border-radius: var(--radius-md, 8px);
-  background: var(--bg-3); color: var(--text-primary); font-size: 13px; line-height: 1.4;
+  background: var(--bg-3); color: var(--text-primary); font-size: calc(13px * var(--font-scale, 1)); line-height: 1.4;
   box-shadow: var(--shadow-md, none); pointer-events: none;
   animation: bridge-cue-in 160ms ease-out;
 }

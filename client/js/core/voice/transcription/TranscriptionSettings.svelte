@@ -102,7 +102,7 @@
 
 <style>
   .tx-settings { margin-top: 24px; }
-  .tx-text { margin: 4px 0 8px; font-size: 14px; }
+  .tx-text { margin: 4px 0 8px; font-size: calc(14px * var(--font-scale, 1)); }
   .tx-muted { opacity: .8; }
   .tx-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .tx-row progress { flex: 1; min-width: 120px; }

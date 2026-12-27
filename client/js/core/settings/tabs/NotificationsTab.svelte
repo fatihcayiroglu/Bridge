@@ -353,32 +353,32 @@
 </section>
 
 <style>
-  .section-title { font-size: 20px; font-weight: 700; margin: 0 0 24px; color: var(--text-primary, #e4e6eb); }
+  .section-title { font-size: calc(20px * var(--font-scale, 1)); font-weight: 700; margin: 0 0 24px; color: var(--text-primary, #e4e6eb); }
   .settings-card { padding: 0 0 18px; margin-bottom: 18px; border-bottom: 1px solid var(--border-subtle, rgba(255,255,255,0.08)); }
-  .settings-card h3 { margin: 0 0 8px; font-size: 15px; color: var(--text-primary, #e4e6eb); }
+  .settings-card h3 { margin: 0 0 8px; font-size: calc(15px * var(--font-scale, 1)); color: var(--text-primary, #e4e6eb); }
   .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; }
   .toggle-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .toggle-title { font-size: 14px; font-weight: 600; color: var(--text-primary, #e4e6eb); }
-  .toggle-desc { font-size: 12px; line-height: 1.45; color: var(--text-muted, #6d6f78); }
+  .toggle-title { font-size: calc(14px * var(--font-scale, 1)); font-weight: 600; color: var(--text-primary, #e4e6eb); }
+  .toggle-desc { font-size: calc(12px * var(--font-scale, 1)); line-height: 1.45; color: var(--text-muted, #6d6f78); }
   .toggle-btn { position: relative; width: 44px; height: 24px; border: 0; border-radius: 999px; background: var(--bg-input); cursor: pointer; transition: background 0.18s ease; flex: 0 0 auto; }
   .toggle-btn.on { background: var(--brand, #2d9cdb); }
   .toggle-btn:disabled { opacity: 0.5; cursor: not-allowed; }
   .toggle-knob { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--text-on-solid, white); transition: transform 0.18s ease; }
   .toggle-btn.on .toggle-knob { transform: translateX(20px); }
-  .field-note { margin: 4px 0 0; font-size: 12px; line-height: 1.45; color: var(--text-muted, #6d6f78); }
+  .field-note { margin: 4px 0 0; font-size: calc(12px * var(--font-scale, 1)); line-height: 1.45; color: var(--text-muted, #6d6f78); }
   .warning { color: var(--warning, #f0b232); }
   .row-actions { display: flex; gap: 8px; margin-top: 8px; }
   .secondary-btn { min-height: 34px; padding: 0 12px; border: 1px solid var(--border-strong, rgba(255,255,255,0.14)); border-radius: var(--radius-sm, 6px); background: var(--bg-3); color: var(--text-primary); cursor: pointer; }
   .secondary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
   .quiet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
-  .quiet-grid label { display: grid; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+  .quiet-grid label { display: grid; gap: 6px; font-size: calc(12px * var(--font-scale, 1)); color: var(--text-secondary); }
   .quiet-grid input { min-height: 36px; padding: 0 10px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm, 6px); background: var(--bg-input); color: var(--text-primary); color-scheme: dark; }
-  .status { margin: 8px 0 0; padding: 9px 11px; border-radius: var(--radius-sm, 6px); background: var(--bg-3); font-size: 12px; color: var(--text-secondary); }
+  .status { margin: 8px 0 0; padding: 9px 11px; border-radius: var(--radius-sm, 6px); background: var(--bg-3); font-size: calc(12px * var(--font-scale, 1)); color: var(--text-secondary); }
   .status.error { color: var(--danger-text, #ff8f8f); }
   .cue-volume { display: grid; grid-template-columns: auto 1fr 4ch; align-items: center; gap: 12px; padding: 12px 0; }
   .cue-volume input { width: 100%; accent-color: var(--brand); }
-  .cue-volume-value { font-size: 12px; color: var(--text-secondary); text-align: right; }
+  .cue-volume-value { font-size: calc(12px * var(--font-scale, 1)); color: var(--text-secondary); text-align: right; }
   .cue-actions { display: flex; align-items: center; gap: 10px; }
-  .cue-sub { margin: 14px 0 0; font-size: 13px; color: var(--text-secondary); }
+  .cue-sub { margin: 14px 0 0; font-size: calc(13px * var(--font-scale, 1)); color: var(--text-secondary); }
   @media (max-width: 520px) { .quiet-grid { grid-template-columns: 1fr; } }
 </style>
