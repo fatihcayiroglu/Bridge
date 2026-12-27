@@ -138,3 +138,5 @@ RUN('limits of signing in, shared by several instances', () => {
     await expect(lost.guard.isNameUnderAttack(name)).rejects.toThrow();
   }, 30_000);
 });
+
+export {}; // A module: its names are its own.

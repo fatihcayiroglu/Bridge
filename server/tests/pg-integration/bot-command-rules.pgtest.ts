@@ -44,3 +44,5 @@ RUN('bot_command_rules — real PostgreSQL', () => {
     expect(await q('SELECT 1 FROM bot_command_rules WHERE "botId" = $1', [BOT])).toEqual([]);
   });
 });
+
+export {}; // A module: its names are its own.

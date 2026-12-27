@@ -290,7 +290,7 @@ class ServerRepository {
         // serverId after migration 032, so both legacy and channel scopes are cleaned.
         const directServerTables = [
           'marketplace_installs',
-          'bot_command_rules', 'channel_pages', 'channel_tasks',
+          'bot_command_rules', 'channel_pages', 'channel_tasks', 'game_results',
           'outgoing_webhook_deliveries', 'outgoing_webhooks', 'automod_rules',
           'onboarding_completions', 'server_onboarding', 'reaction_roles',
           'channel_permissions', 'notification_keywords', 'message_reports', 'notifications', 'messages', 'invites', 'roles',

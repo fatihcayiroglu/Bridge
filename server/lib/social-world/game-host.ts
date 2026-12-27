@@ -10,10 +10,13 @@
 //   · every player gets their own view, so hidden information never reaches a client that must not have it;
 //   · a match lives in this process. While it runs, a lease in the shared store keeps other nodes from opening a
 //     second one for the same channel;
+//   · how a round ended is kept (GameResultRepository), once, with everybody who began it: who leaves has played too;
 //   · a game that fails is closed; it never takes the server down with it.
 
 import { randomInt } from 'node:crypto';
 import type { HandlerSocket } from '../../socket/handler-contracts';
+import { GameResults } from '../../db/repositories';
+import { FORFEIT } from '../../db/repositories/GameResultRepository';
 import logger from '../logger';
 import { NODE_ID } from '../nodeLiveness';
 import { cache } from '../redisAdapter';
@@ -39,6 +42,8 @@ interface Seat { socket: GameSocket | null; name: string; generation: string; se
 interface Table {
   channelId: string; room: string; game: string; match: GameMatch<unknown, unknown>;
   seats: Map<string, Seat>; leasedAt: number; ticks: number;
+  /** The round that is being played and was not kept yet. */
+  running: { players: string[]; startedAt: number } | null;
 }
 
 /** A refusal with a code for the client. */
@@ -74,11 +79,28 @@ function forget(table: Table, userId: string, reason: CloseReason): void {
   seat.socket?.emit('world:game-closed', { channelId: table.channelId, game: table.game, reason });
 }
 
+/** Keeps how the round ended, if it has. A game goes on whether or not that could be written. */
+function keepRound(table: Table): void {
+  const { running, match, channelId, game } = table;
+  const { result } = match;
+  if (!running || match.phase !== 'finished' || !result) return;
+  table.running = null;
+  const players = running.players.map((userId) => {
+    const score = result.scores[userId];
+    return { userId, score: typeof score === 'number' && Number.isFinite(score) ? Math.round(score) : null, won: result.winners.includes(userId) };
+  });
+  // Many games end by their own rules when all but one have gone. That is nobody's victory either.
+  const alone = running.players.filter((userId) => match.isMember(userId)).length < 2;
+  GameResults.keep({ channelId, game, reason: alone ? FORFEIT : result.reason ?? null, startedAt: running.startedAt, endedAt: Date.now(), players }).catch((err: unknown) =>
+    logger.error({ event: 'socialworld.result_lost', game, channelId, err }, '[socialworld] the result of a round was not kept'));
+}
+
 function unseat(table: Table, userId: string, reason: CloseReason): void {
   const seat = table.seats.get(userId);
   if (!seat) return;
   forget(table, userId, reason);
   if (table.match.isMember(userId)) guard(table, () => table.match.leave(userId, seat.generation));
+  keepRound(table);
   if (table.match.empty) tables.delete(`${table.channelId}:${table.game}`);
 }
 
@@ -110,6 +132,7 @@ export function tickGames(): void {
         else if (seat.socket) guard(table, () => table.match.heartbeat(userId, seat.generation));
       }
       guard(table, () => table.match.advance());
+      keepRound(table);
       if (table.match.empty) {
         tables.delete(`${table.channelId}:${table.game}`);
         continue;
@@ -145,7 +168,7 @@ export async function enterGame(channelId: string, room: string, game: string, u
   if (!table) {
     if (tables.size >= MAX_TABLES) throw new GameRefusal('BUSY');
     table = {
-      channelId, room, game, seats: new Map(), leasedAt: steadyNow(), ticks: 0,
+      channelId, room, game, seats: new Map(), leasedAt: steadyNow(), ticks: 0, running: null,
       match: new GameMatch<unknown, unknown>(module, 'match', steadyNow, () => randomInt(2 ** 32), { tickMs: TICK_MS }),
     };
   }
@@ -175,13 +198,16 @@ function mine(channelId: string, userId: string, socket: GameSocket): { table: T
 /** Starts the first round, or another one after a finished round. Only the match's host may. */
 export function startGame(channelId: string, userId: string, socket: GameSocket): void {
   const { table, seat } = mine(channelId, userId, socket);
+  keepRound(table);
   guard(table, () => (table.match.phase === 'finished' ? table.match.restart(userId, seat.generation) : table.match.start(userId, seat.generation)));
+  table.running = { players: table.match.playerIds, startedAt: Date.now() };
   send(table);
 }
 
 export function playGame(channelId: string, userId: string, socket: GameSocket, sequence: unknown, input: unknown): void {
   const { table, seat } = mine(channelId, userId, socket);
   guard(table, () => table.match.input(userId, seat.generation, sequence, input));
+  keepRound(table); // Before anybody can leave a round that is lost.
 }
 
 export function leaveGame(channelId: string, userId: string, socket: GameSocket): void {

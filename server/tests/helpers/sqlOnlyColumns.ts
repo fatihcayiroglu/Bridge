@@ -38,6 +38,11 @@ export const DELIBERATELY_UNREACHABLE: Record<string, string> = {
   savedAt: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
   done: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
   assigneeId: '119 channel_pages/_versions, channel_tasks: raw parameterized SQL in db/repositories/ChannelPageRepository.ts only',
+  game: '120 game_results, game_result_players: raw parameterized SQL in db/repositories/GameResultRepository.ts only',
+  endedAt: '120 game_results, game_result_players: raw parameterized SQL in db/repositories/GameResultRepository.ts only',
+  resultId: '120 game_results, game_result_players: raw parameterized SQL in db/repositories/GameResultRepository.ts only',
+  score: '120 game_results, game_result_players: raw parameterized SQL in db/repositories/GameResultRepository.ts only',
+  won: '120 game_results, game_result_players: raw parameterized SQL in db/repositories/GameResultRepository.ts only',
   // Created by migration 006 and DROPPED by 009 (plaintext private key). Never allowlist it.
   apPrivateKey: 'plaintext ActivityPub private key column, dropped by migration 009',
   token_hash: '081 portable_import_approvals: sensitive, dedicated parameterized SQL only; do not expose via generic PgCollection',

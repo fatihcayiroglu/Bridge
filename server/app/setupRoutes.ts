@@ -33,6 +33,8 @@ import botMarketplaceRouter                 from '../routes/bot-marketplace'; //
 import webhooksRouter                       from '../routes/webhooks';
 import pollsRouter                          from '../routes/polls';
 import channelPagesRouter                   from '../routes/channelPages';
+import gamesRouter                          from '../routes/games';
+import serverGamesRouter                    from '../routes/serverGames';
 import soundboardRouter                     from '../routes/soundboard';
 import discoverRouter, { adminDiscoverRouter } from '../routes/discover';
 import badgesRouter                         from '../routes/badges';
@@ -168,6 +170,8 @@ export function setupRoutes(app: Application): void {
   mountApi('/push', pushRouter);
   mountApi('/channels', pollsRouter);
   mountApi('/channels', channelPagesRouter);
+  mountApi('/servers', serverGamesRouter);
+  mountApi('/games', gamesRouter);
   mountApi('/polls', pollsRouter);
   mountApi('/servers/:sid/soundboard', soundboardRouter);
   mountApi('/discover', discoverRouter);

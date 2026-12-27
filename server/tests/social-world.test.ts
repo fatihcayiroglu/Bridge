@@ -5,6 +5,7 @@ jest.mock('../lib/logger', () => {
   return { __esModule: true, default: logger, createLogger: () => logger };
 });
 const mockAudit = jest.fn(async (_row: Record<string, unknown>) => undefined);
+const mockKeep = jest.fn(async (_round: Record<string, unknown>): Promise<string | null> => 'r1');
 const mockAccounts = new Map<string, { worldAppearance?: unknown }>();
 let mockAccountsDown = false;
 const mockAccount = (id: string) => { if (mockAccountsDown) throw new Error('down'); return mockAccounts.get(id) ?? null; };
@@ -13,6 +14,7 @@ jest.mock('../db/repositories', () => ({
     findById: async (id: string) => mockAccount(id),
     update: async (id: string, fields: object) => { mockAccounts.set(id, { ...mockAccount(id), ...fields }); },
   },
+  GameResults: { keep: (round: Record<string, unknown>) => mockKeep(round) },
   Auth: { insertAuditLog: (row: Record<string, unknown>) => mockAudit(row) },
   Channels: { findById: async (id: string) => (id.startsWith('ch-') ? { _id: id, serverId: 'srv' } : null) },
 }));
@@ -513,6 +515,34 @@ describe('games behind the portals', () => {
     await back.send('disconnect');
     run(37_000);
     expect(alice!.last('game')).toMatchObject({ phase: 'finished', result: { winners: ['alice'], reason: 'forfeit' } });
+  });
+
+  it('keeps how a round ended once, with everybody who began it, and plays on when that fails', async () => {
+    mockKeep.mockClear();
+    const LAST = 'last-one-standing';
+    const { channelId, players: [alice, bob, carol] } = await table(LAST, 'alice', 'bob', 'carol');
+    await alice!.send('game-start');
+    run(500);
+    expect(mockKeep).not.toHaveBeenCalled();
+    await carol!.send('game-leave'); // Going out in the middle is not a way around having played.
+    run(200_000);
+    expect(alice!.last('game')).toMatchObject({ phase: 'finished' });
+    expect(mockKeep).toHaveBeenCalledTimes(1);
+    const kept = mockKeep.mock.calls[0]![0] as { reason: string; startedAt: number; endedAt: number; players: { userId: string; won: boolean }[] };
+    expect(kept).toMatchObject({ channelId, game: LAST, reason: 'survival' });
+    expect(kept.players.map(p => p.userId)).toEqual(['alice', 'bob', 'carol']);
+    const { winners } = alice!.last('game')!.result as { winners: string[] };
+    expect(kept.players.filter(p => p.won).map(p => p.userId).sort()).toEqual([...winners].sort());
+
+    mockKeep.mockRejectedValueOnce(new Error('down'));
+    await alice!.send('game-start');
+    await bob!.send('game-leave');
+    expect(mockKeep).toHaveBeenCalledTimes(2);
+    expect(mockKeep.mock.calls[1]![0]).toMatchObject({ reason: 'forfeit', players: [{ userId: 'alice', won: true }, { userId: 'bob', won: false }] });
+    run(100);
+    expect(alice!.last('game')).toMatchObject({ phase: 'finished' });
+    await alice!.send('game-leave');
+    expect(mockKeep).toHaveBeenCalledTimes(2);
   });
 
   it('a player who only thinks stays connected', async () => {

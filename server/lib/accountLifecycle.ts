@@ -46,6 +46,8 @@ export interface LifecycleRule {
 // ════════════════════════════════════════════════════════════════════════════
 export const LIFECYCLE: LifecycleRule[] = [
   // ── Kimlik ve oturum: KOŞULSUZ SİLİNİR ────────────────────────────────
+  { table: 'game_result_players',   columns: ['userId'],   disposition: 'DELETE',
+    why: 'Kişinin oyun sonuçları; hesapla birlikte gider, turu oynayan ötekilerinki kalır.' },
   { table: 'refresh_tokens',        columns: ['userId'],   disposition: 'DELETE',
     why: 'Oturum sürdürme. Hesap gidince hiçbir anlamı yok.' },
   { table: 'e2ee_devices',          columns: ['userId'],   disposition: 'DELETE',
