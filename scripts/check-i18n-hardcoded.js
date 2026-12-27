@@ -288,9 +288,13 @@ function scan(clientDir = CLIENT) {
         }
       }
     }
+    // A language is called by its own name in every language: just the names of SUPPORTED_LOCALES, each on the option of its own code.
+    const localeFile = path.join(clientDir, 'js/core/i18n/index.ts');
+    const list = fs.existsSync(localeFile) ? /SUPPORTED_LOCALES[^{]*\{([^}]*)\}/.exec(fs.readFileSync(localeFile, 'utf8'))?.[1] ?? '' : '';
+    const ownNames = new Set([...list.matchAll(/(\w+):\s*'([^']+)'/g)].map(m => `option value="${m[1]}">${m[2]}`));
     for (const m of src.matchAll(/<([a-zA-Z][\w-]*)\b([^>]*)>([^<]*[^\s<][^<]*)</g)) {
       const text = m[3].replace(/&[A-Za-z0-9#]+;/g, ' ').trim();
-      if (text && TURKISH.test(text) && !/(?:^|\s)data-i18n\s*=/.test(m[2])) hit(shell, original, m.index, 'shell-text', text);
+      if (text && TURKISH.test(text) && !ownNames.has(`${m[1]}${m[2]}>${text}`) && !/(?:^|\s)data-i18n\s*=/.test(m[2])) hit(shell, original, m.index, 'shell-text', text);
     }
   }
 

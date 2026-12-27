@@ -85,6 +85,40 @@ describe('passwords', () => {
 });
 
 describe('before signing in', () => {
+  /** What the page itself does before, and without, the app: the script beside the two lists. */
+  const boot = () => { const script = [...document.querySelectorAll('#auth-screen script')].map((s) => s.textContent).join('\n'); expect(script).toContain('auth-theme'); new Function(script)(); };
+  const chosen = () => ['#auth-language', '#auth-theme'].map((id) => { const s = $<HTMLSelectElement>(id); return s.options[s.selectedIndex]?.text; });
+
+  it('both lists say what is chosen before the app has loaded', () => {
+    boot();
+    expect(chosen()).toEqual(['English', 'Same as system']);
+    localStorage.setItem('bridge_locale', 'ja');
+    localStorage.setItem('bridge:theme:v1', 'aurora');
+    boot();
+    expect(chosen()).toEqual(['日本語', 'Aurora']);
+    // Something that is no language and no theme any more: the browser and the system decide, as in the app.
+    localStorage.setItem('bridge_locale', 'xx');
+    localStorage.setItem('bridge:theme:v1', 'gone');
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-AT');
+    boot();
+    expect(chosen()).toEqual(['Deutsch', 'Same as system']);
+    localStorage.setItem('bridge_theme', 'light');
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('nl');
+    boot();
+    expect(chosen()).toEqual(['Türkçe', 'Light']);
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('closed'); });
+    boot();
+    expect(chosen()).toEqual(['Türkçe', 'Same as system']);
+  });
+
+  it('the page and the app know the same languages and themes, in the same order and words', async () => {
+    const lists = () => ['#auth-language', '#auth-theme'].map((id) => [...$<HTMLSelectElement>(id).options].map((o) => [o.value, o.text]));
+    const page = lists();
+    expect(page.map((l) => l.length)).toEqual([10, 6]);
+    await screen();
+    expect(lists()).toEqual(page);
+  });
+
   it('the language is changed for the whole screen and kept', async () => {
     const { SUPPORTED_LOCALES, locale } = await screen();
     const select = $<HTMLSelectElement>('#auth-language');

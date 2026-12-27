@@ -224,9 +224,26 @@
     </form>
   </main>
   <div class="auth-prefs">
-    <label class="auth-pref"><span data-i18n="auth_language">Language</span><select id="auth-language"></select></label>
-    <label class="auth-pref"><span data-i18n="auth_theme">Theme</span><select id="auth-theme"></select></label>
+    <label class="auth-pref"><span data-i18n="auth_language">Language</span><select id="auth-language"><option value="tr">Türkçe</option><option value="en">English</option><option value="es">Español</option><option value="ru">Русский</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="zh">简体中文</option><option value="pt">Português</option><option value="de">Deutsch</option><option value="fr">Français</option></select></label>
+    <label class="auth-pref"><span data-i18n="auth_theme">Theme</span><select id="auth-theme"><option value="system" data-i18n="theme_system">Same as system</option><option value="dark" data-i18n="theme_dark">Dark</option><option value="light" data-i18n="theme_light">Light</option><option value="amoled" data-i18n="theme_amoled">AMOLED</option><option value="aurora" data-i18n="theme_aurora">Aurora</option><option value="midnight" data-i18n="theme_midnight">Midnight</option></select></label>
   </div>
+  <!-- What is chosen is shown at once: without this both lists stay empty until the app has loaded (auth-screen.ts), and for good when it cannot.
+       Read the same way as in i18n/index.ts and theme-store.ts. -->
+  <script>
+  (function () {
+    function choose(id, wanted) {
+      var select = document.getElementById(id);
+      for (var i = 0; i < wanted.length; i += 1) {
+        for (var j = 0; j < select.options.length; j += 1) {
+          if (select.options[j].value === wanted[i]) { select.selectedIndex = j; return; }
+        }
+      }
+    }
+    var saved = function (key) { try { return localStorage.getItem(key); } catch (e) { return null; } };
+    choose('auth-language', [saved('bridge_locale'), (navigator.language || 'en').split('-')[0], 'tr']);
+    choose('auth-theme', [saved('bridge:theme:v1'), saved('bridge_theme'), 'system']);
+  })();
+  </script>
 </div>
 
 <!-- MAIN APP -->

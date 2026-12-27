@@ -51,7 +51,8 @@ JWT_SECRET=$(secret) REFRESH_SECRET=$(secret) AP_ENCRYPTION_KEY=$(secret)
 FEDERATION_SECRET=$(secret) METRICS_SECRET=$(secret)
 export JWT_SECRET REFRESH_SECRET AP_ENCRYPTION_KEY FEDERATION_SECRET METRICS_SECRET
 export BRIDGE_UPLOAD_ROOT="$RUN/uploads" BASE_URL="http://localhost:$PORT" INSTANCE_URL="http://localhost:$PORT"
-export ALLOWED_ORIGINS="http://localhost:$PORT" WEBAUTHN_RP_ID=localhost WEBAUTHN_ORIGIN="http://localhost:$PORT"
+# Both names of this Mac: from one that is not here the page comes, but its scripts are refused. Passkeys belong to localhost.
+export ALLOWED_ORIGINS="http://localhost:$PORT,http://127.0.0.1:$PORT" WEBAUTHN_RP_ID=localhost WEBAUTHN_ORIGIN="http://localhost:$PORT"
 # Two clients that never pause read more events in a minute than a person may.
 export RL_SERVER_EVENTS_MAX=1000
 export RL_REGISTER_MAX=10000 MAX_REG_PER_HOUR=10000 RL_LOGIN_MAX=1000 MEDIASOUP_LISTEN_IP=127.0.0.1
@@ -63,7 +64,7 @@ nohup node dist/index.js > "$RUN/node.log" 2>&1 &
 echo $! > "$RUN/node.pid"
 for _ in $(seq 120); do
   if curl -fsS "http://127.0.0.1:$PORT/api/v1/health/live" > /dev/null 2>&1; then
-    echo "Bridge is up: http://127.0.0.1:$PORT"; exit 0
+    echo "Bridge is up: http://localhost:$PORT"; exit 0
   fi
   kill -0 "$(cat "$RUN/node.pid")" 2>/dev/null || break
   sleep 0.5
